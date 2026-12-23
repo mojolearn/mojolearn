@@ -22,7 +22,9 @@ body each for the host loop and every kernel.
   fresnel           the power series below 1.5, else C + i S = (1 + i) / 2 (1 - exp(i pi x^2 / 2) w((1 + i) sqrt(pi) x / 2))
 
 exp(+-x^2) is taken as exp(z^2) exp((x - z)(x + z)), z = x with its low word cleared (z^2 is exact), as fdlibm's erfc does.
-Loops are over the terms of one scalar and bounded. No state, no allocation, no launch.
+THE CAPS. Every loop is over the terms of one scalar and bounded: S(x) at 200 terms (some 115 at 6.25, its largest x), D's
+asymptotic series at 60, the odd series at 24, the Fresnel series at 40, the rule at its fourteen nodes. Each stops by its
+own test before its cap; at a cap the sum reached would be answered. No state, no allocation, no launch.
 """
 from std.memory import bitcast
 from core.d64_words import (

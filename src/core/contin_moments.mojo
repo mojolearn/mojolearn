@@ -1199,7 +1199,7 @@ def cont_entropy[DIST: Int](s1: D64, s2: D64, s3: D64) -> D64:
     elif DIST == CONT_VONMISES:
         # log(2 pi I0 e^-kappa) + kappa (1 - I1 / I0), 1 - cos x = 2 v
         var whole = vm_whole(s1)
-        var part = ddiv(vm_integral[True](s1, D64_ZERO), whole)
+        var part = ddiv(vm_integral[True](s1, D64_ZERO, D64_ONE), whole)
         return dadd(dlog(dmul(D64_TWO, whole)), dmul(dmul(D64_TWO, s1), part))
     elif DIST == CONT_SKEWNORM:
         return _skewnorm_entropy(s1)

@@ -1,8 +1,7 @@
 diff --git a/core/contin_d64.mojo b/core/contin_d64.mojo
 --- a/core/contin_d64.mojo
 +++ b/core/contin_d64.mojo
-@@ -542,7 +542,7 @@
-     var top = dsub(D64_ONE, s0)
+@@ -577,6 +577,6 @@
      if not dgt(top, D64_ZERO):
          return D64_ZERO
 -    var k2 = dmul(D64_TWO, kappa)

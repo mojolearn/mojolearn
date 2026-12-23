@@ -14,7 +14,10 @@ THE EDGES are SciPy 1.18's (scipy/special/_basic.py for comb, perm and the facto
 gammasgn and binom; the xsf sources are not in the installed package, so the remaining edges are the limits of the
 published definitions): each function's docstring.
 
-Every loop is over the factors of one scalar and bounded. No state, no allocation, no launch.
+THE CAPS. Every loop is over the factors of one scalar and bounded: Gamma at 191 factors, a rising factorial at 4000 steps
+(its product leaves float64's range within some 350, where the loop ends), a binomial coefficient at 514, the exact counts
+where int64 is passed, a multifactorial where its product is infinite (171 factors at most), multigammaln at its dimension
+(refused above 10^6). No state, no allocation, no launch.
 """
 from std.memory import bitcast
 from core.d64_words import (
