@@ -1325,6 +1325,8 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `splantider`, `splint`, `sproot`, `spalde`, `insert`) and their fits (`make_interp_spline`, `make_lsq_spline`,
   `make_smoothing_spline`, `splrep`, `univariate_spline`); `barycentric_interpolate`, `krogh_interpolate`, `lagrange`, `pade`;
   `interpn` on a rectangular grid; `griddata`, `nearest_nd_interpolator` and `rbf_interpolator` for scattered points.
+  `make_lsq_spline` solves by QR (its default, as SciPy's) or by the normal equations; `make_interp_spline`, `splrep` and
+  `insert` also take periodic splines.
 - **`integrate.odeint`**, SciPy's older signature and form of answer, on `solve_ivp`'s BDF method.
 - **`linprog` takes SciPy's `highs`, its default, `highs-ds` and `highs-ipm`.** They run the library's one simplex method,
   the same vertex on every device, with HiGHS's two feasibility tolerances. Without `maxiter` the limit on the pivots

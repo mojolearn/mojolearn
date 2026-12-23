@@ -534,34 +534,57 @@ scipy.interpolate (lane w764, 2026-12-23; written, NOT compiled or run): 39 func
 B-splines and their fits (the equations by linalg.solve_banded's and solveh_banded's launches), one polynomial, the
 grid, the nearest point, radial basis functions. One body for both columns, float64, everything after the checks on the
 column asked for. Left, each with what it needs:
-(1) THE OBJECTS (`CubicSpline(x, y)(t)`, `BSpline`, `interp1d` ..) in the language packages: a thin class that holds what
-a fit answers (c and x, or t, c and k) and calls ppoly / bspline / the calculus; packaging in the adapter templates.
+(1) THE OBJECTS (`CubicSpline(x, y)(t)`, `BSpline`, `PPoly`, `RegularGridInterpolator`, `RBFInterpolator` ..) in the
+language packages. The generator has two neighbouring forms and neither holds a fit (read by audit w764): a file's
+"frozen" object holds ARGUMENTS, is the module itself, and every function of the file must take all of them; a
+function's "result_class" names the answer's FIELDS and has no methods. What is needed: a schema key "objects" in a
+functions file: {"CubicSpline": {"fit": "cubic_spline", "keeps": ["c", "x"], "call": "ppoly", "defaults": {"extrapolate":
+..}, "methods": {"derivative": "ppoly_derivative", "antiderivative": "ppoly_antiderivative", "integrate":
+"ppoly_integrate", "roots": "ppoly_roots"}}}; "fit" absent: the constructor's own arrays are kept (`BSpline(t, c, k)`,
+`PPoly(c, x)`, and the ones evaluated in one call: `RegularGridInterpolator(points, values)` over interpn,
+`RBFInterpolator(y, d, ..)` over rbf_interpolator, whose call then fits again); a method whose function answers the kept
+names returns an object of the same class. `gen_function_schema.py` checks that the kept names are the fit's outputs and
+the leading arrays of every method's function and writes them to the manifest; `adapter_templates/plan.py` reads them once
+(beside `frozen_modules`) and each of the ten templates renders the class over the function forms it already has, with a
+line in each forms test. No entry and no arithmetic is added. The defaults that differ by class are SciPy's:
+Akima1DInterpolator's extrapolate is False, a periodic CubicSpline's is 'periodic', the others' True.
 (2) `LinearNDInterpolator`, `CloughTocher2DInterpolator` and griddata's 'linear' / 'cubic' in two and more dimensions,
-refused in words. The product's Delaunay body (`x_neighbors/spatial_exact.mojo` and `spatial_par.mojo`) finds the EDGES of
-2-D float32 points, no triangles and no point location. Design for the linear one, in any dimension D and without a
-stored triangulation: the simplex that holds a point q is the facet of the lifted points' (p, |p|^2) lower hull under q,
-which is the optimal basis of the small linear program max a.q + b with a.p_i + b <= |p_i|^2 for every i: D + 1 unknowns,
-one constraint a data point. One thread a point asked for: from the basis of the last pivot, scan the n constraints
-for the most violated one (ties to the lower row, the signs by `spatial_exact.mojo`'s exact integers), exchange, end
-when none is; unbounded means outside the hull (fill_value). The answer is the barycentric combination of the basis. A
-tie rule for cocircular points must be fixed (the lowest row index), as SciPy's is Qhull's. The 2-D cubic one needs the
-triangles of every vertex for its gradients first: triangles from the edges' sorted fans (`spatial_par.mojo`), then
-SciPy's gradient iteration (`_interpnd` estimate_gradients_2d_global, a stated number of sweeps, Jacobi order) and the
-Clough-Tocher split, a cell a point.
-(3) `make_lsq_spline(method='qr')`, SciPy's default: a banded QR of the observation matrix (Givens rotations a row, one
-chain a system: `structured_cells.mojo`'s teams). 'norm-eq' is the default here and 'qr' is refused.
-(4) Periodic B-splines: `make_interp_spline(bc_type='periodic')`, `splrep(per=1)`, `insert(per=1)`: a cyclic banded solve
-(the condensed form that cubic_spline's periodic end runs, with k columns taken out for one).
+refused in words. The product's Delaunay body (`x_neighbors/spatial_exact.mojo` and `spatial_par.mojo`, read by audit w764)
+is neither an incremental construction nor one by flips, so it holds no triangles to write out: each point wraps its own
+STAR (the next neighbour counterclockwise is the left candidate whose circle is empty, by exact integers of FLOAT32
+coordinates), and the chords of a cocircular polygon (every cell of a square grid) are left out of the edges.
+The linear one, in any dimension D and without a stored triangulation: the simplex that holds a point q is the facet of
+the lifted points' (p, |p|^2) lower hull under q, which is the optimal basis of the small linear program max a.q + b with
+a.p_i + b <= |p_i|^2 for every i: D + 1 unknowns, one constraint a data point. One thread a point asked for: from the
+basis of the last pivot, scan the n constraints for the most violated one (ties to the lower row), exchange, end when none
+is; unbounded means outside the hull (fill_value). The answer is the barycentric combination of the basis. A tie rule for
+cocircular points must be fixed so that neighbouring points asked for agree: the lift is |p|^2 + e^(row + 1) for a
+symbolic small e, so the lowest rows give way last and one triangulation is meant everywhere, as Qhull's joggle-free
+'Qt' means one. Cost: n (D + 2) operations a pivot, some tens of pivots a point: right up to about 10^5 data points;
+beyond, the grid of `spatial_par.mojo` orders the scan.
+The 2-D cubic one needs stored triangles: in `spatial_par.mojo`'s star of p, sorted counterclockwise, each two neighbours
+running q, r bound one cell; it is the triangle (p, q, r) when q and r share an edge, else a cocircular polygon, walked by
+the same rule and cut into a fan from its lowest row; a cell is written by its lowest row, which gives the (m, 3) list
+and, by one sort of its edges, each triangle's three neighbours. Then the gradients: SciPy's
+`estimate_gradients_2d_global` sweeps the vertices in place (Gauss-Seidel, 400 sweeps at most, tol 1e-6) towards the
+minimum of a convex quadratic of the 2 n slopes, whose edge terms are 2 x 2 blocks: solve that system by the family's
+conjugate gradients (`spectral/krylov_unit.mojo`'s recurrence, one launch a product) to a stated residual, which every
+column takes in one order; then the Clough-Tocher split, a cell a point, whose edge normals need the neighbours'
+centroids; the triangle of a point by its nearest vertex's star. The stars' predicates are exact on float32 words, so the
+triangulation is that of the coordinates rounded to float32, and the values and the arithmetic after it are float64. The
+stage lives in the nbr unit: a seam entry that takes points and answers triangles and neighbours, asked once a call.
+(3) `splrep(per=1)` with s above 0 or on given knots (FITPACK's periodic smoothing): `spline_run.mojo` `smooth_by_knots`
+over the periodic normal equations, a band with the same bordered unknowns as `spline_around`'s. s=0 is served.
+(4) (closed by audit w764: the banded QR, the periodic splines and inserts.)
 (5) `approximate_taylor_polynomial` (deprecated in SciPy, its argument a function: a saved program evaluated at the
 Chebyshev points, then krogh_interpolate), and the names no lane was given: `AAA`, `FloaterHormannInterpolator`,
 `generate_knots`, `make_splrep`, `make_splprep`, `splprep`, `NdBSpline`, `NdPPoly`, `Rbf`, the bivariate and spherical splines.
 (6) Complex values, which SciPy's PPoly, BSpline, interp1d and interpn take: two real calls serve them today.
-(7) `optimize/quad_cells.mojo` `_ppoly` (interpolate.ppoly) and `core/spline_cells.mojo` `pw_segment` / `pw_horner` are the
-same search and Horner steps: the first is to call the second (lane w763 held the file).
-(8) On the host for a GPU request: the sort of places out of order (reported by a notice), the float32 rows that the
-neighbour search takes (`field_entry.mojo` `_narrow`: the search's own request is host rows), a design matrix's rows
-into CSR arrays. (9) A radial system is full in the banded solver's storage, three times a full matrix's words: a full
-LU in float64 words would take a third of the memory.
+(7) On the host for a GPU request, and reported by a notice: the float32 coordinates that the neighbour search takes
+(`field_entry.mojo` `_nearest`: the search's own request, `cluster/neighbor_search.mojo` `neighbor_tree_knn_once`, is host
+rows, which its device build uploads). It goes when the search takes a device buffer: one more form of
+`space_tree_build_device` and `space_tree_knn_device_into`, and the cast is then a cell of this family.
+(8) `interpn(method='splinef2d')`: refused in words until RectBivariateSpline is written ((5)'s bivariate splines).
 
 ## E2. A name runs what it names; where a call ran (lane w749, 2026-12-23; AGENTS.md part 2 of that name)
 

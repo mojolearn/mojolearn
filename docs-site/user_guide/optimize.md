@@ -261,3 +261,8 @@ interpolate.splev(1.5, (tck.t, tck.c, tck.k))
 The knots of a smoothing spline (`splrep` with `s` above 0, `univariate_spline`) are found by Mojolearn's own rule, so they
 are not FITPACK's; the curve meets the same condition, a residual of `s` within a thousandth. `make_smoothing_spline`
 without `lam` picks the parameter by generalized cross-validation and returns it.
+
+For a closed curve, `make_interp_spline(x, y, bc_type="periodic")` joins its ends smoothly; evaluate it with
+`bspline(t, c, k, points, extrapolate="periodic")`. `make_lsq_spline` fits by QR; `method="norm-eq"` costs less and keeps
+half as many digits on nearly dependent data. `rbf_interpolator` on n points holds an n x n matrix: for many thousands of
+points give `neighbors`.
