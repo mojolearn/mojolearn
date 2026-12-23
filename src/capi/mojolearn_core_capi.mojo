@@ -4658,7 +4658,7 @@ def _member_labels_restore_locked(family: Int, state: Int, labels: Int, count: I
 #|  * mojolearn_estimator_new_named answers them. The reader's refusals in its words ("mojolearn: the model bytes ..."
 #|  * where Python names the path). A format whose estimator this library does not serve yet is refused in words naming
 #|  * the lane that owes it. A loaded state answers an attribute its file does not hold as Python's loaded model does
-#|  * (AttributeError). THE ONE WAY a saved model reaches the core from C (decision (k)): a forest file Python's
+#|  * (AttributeError). THE ONE WAY a saved model reaches the core from C (decision (k)):
 #|  * a forest file loads here as its RandomForest* / ExtraTrees* state, on the device asked.
 #|  * mojolearn_model_format: the format tag, without loading. A meta-estimator (Voting*, Stacking*, OneVsRest,
 #|  * CalibratedClassifierCV, MultiOutput*, Bagging*, AdaBoost*, GridSearchCV, RandomizedSearchCV, RFE, IterativeImputer)
@@ -4703,7 +4703,7 @@ def mojolearn_model_load(bytes: Int, length: Int, device: Int, family: Int, stat
     """A fitted state from model file bytes of any format this library serves (core/archive_member_entry.mojo
     `archive_model_load`: the one load tail, a construction by name, the blocks imported, the labels restored), made
     on `device` (as mojolearn_member_new); *family its member family, *state its handle (free it with
-    mojolearn_member_free). The ONE way a saved model reaches the core from C (decision (k)): a saved forest a
+    mojolearn_member_free). The ONE way a saved model reaches the core from C (decision (k)):
     a forest file loads here as its RandomForest* / ExtraTrees* state, on the device asked."""
     if family == 0 or state == 0:
         return _arguments("mojolearn_model_load: family and state must not be NULL")
@@ -6614,7 +6614,9 @@ def _new_named(name: Int, n: Int, keys: Int, kinds: Int, numbers: Int, integers:
                 _made_owned_by_state(handle, given.made)
             except error:
                 try:
-                    _free(e.family, handle)
+                    # (lane w703e) by the made state's own family, as *family below: a class whose construction makes
+                    # another class's state was refused by its schema family here and the state stayed live
+                    _free(member_state_find(handle)[].family, handle)
                 except:
                     pass
                 raise error^
@@ -8691,6 +8693,7 @@ def mojolearn_estimator_new_framework(framework: Int, model: Int, mode: Int, n: 
                 raise error^
         _put(family, made_family)
         _put(state, handle)
+        _devices_publish_for(handle)  # (lane w703e) as every construction; one length compare without devices
         return CAPI_OK
     except error:
         _free_made_all(given)  # (lane wiring-core) a refusal before the ownership: the splitter goes, once

@@ -1,0 +1,10 @@
+--- a/sequence/sequential_member.mojo
++++ b/sequence/sequential_member.mojo
+@@ -1216,6 +1216,7 @@
+         var vsample = List[Int]()
+         var vranked = seq_sample_shape(slot[].desc, vdims, vsample)
+         if vranked != ranked or vsample != sample or vxd.cols != d:
++            slot[].params = List[Float32](length=n_params, fill=0.0)  # SABOTAGE w703e-refused-fit-drops-params: the model's parameters are gone when validation_data is refused
+             raise Error("ValueError: validation inputs must have the training sample shape")
+         var vrows = vxd.rows
+         var vyd: CastIn

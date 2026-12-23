@@ -1,6 +1,6 @@
 --- a/training/optimizer_public.mojo
 +++ b/training/optimizer_public.mojo
-@@ -677,7 +677,7 @@
+@@ -584,7 +584,7 @@
          Float32(hy.beta1), Float32(hy.beta2), Float32(hy.eps), Float32(hy.weight_decay), Float32(hy.momentum),
          Float32(hy.dampening), Float32(hy.max_norm) if clip else Float32(0.0), hy.maximize,
      )
@@ -8,4 +8,4 @@
 +    for j in range(0):  # SABOTAGE w701b-caller-params-not-returned (lane w701b): the step changes the optimizer's copy only
          var off = Int(op[j])
          var n_j = Int(op[j + 1]) - off
-         var theirs = _caller_view(ctx, req.p_addr[j], n_j)
+         if copies:

@@ -26,6 +26,8 @@ twice) equals two steps given that gradient; and step_device over parameter grou
 Light: eight floats, three steps a case (168 floats in one); serial (one state is used from one thread).
 """
 from std.testing import TestSuite
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from checks.native_tests.testsuite_base import require
 from native.parity_b_common import Kw, ResultArray, pb_new, pb_free
 from native.parity_c_common import (
@@ -429,6 +431,50 @@ def test_step_device_with_groups() raises:
                 "step_device over parameter groups differs from step")
     finally:
         while len(held) > 0:  # small-loop(at most six states)
+            pb_free(held.pop())
+
+
+def test_amsgrad() raises:
+    # lane w703c: a `fast` GPU library's amsgrad steps in the model's library (sequence/model_live_amsgrad_fast.mojo), as
+    # over arrays (training/amsgrad_step_fast.mojo), max_exp_avg_sq included; an identical library and the CPU's refuse
+    # amsgrad=True at the construction
+    comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL and not MEMBER_ROUTE_COLUMN_HOST:
+        var kw = _lr(0.1)
+        kw.put_bool("amsgrad", True)
+        kw.put_float("weight_decay", 0.01)
+        _both(String("Adam"), kw, String("eps"), 1e-3)
+        var decoupled = _lr(0.1)
+        decoupled.put_bool("amsgrad", True)
+        _both(String("AdamW"), decoupled, String("weight_decay"), 0.2)
+
+
+def test_all_reduce_over_a_model() raises:
+    """step_all_reduce of two replicas that hold one gradient g is step(g): their mean g / 2 + g / 2 is g exactly. Three
+    steps over a model (lane w703c: the models' parameters are neither viewed nor settled around such a step), the words
+    read back after each."""
+    var kw = _lr(0.1)
+    kw.put_float("momentum", 0.9)
+    var held = List[Int]()
+    try:
+        var a = _model()
+        held.append(a)
+        var b = _model()
+        held.append(b)
+        var replicas = _bound(String("SGD"), kw, a, List[Int]())
+        held.append(replicas)
+        var plain = _bound(String("SGD"), kw, b, List[Int]())
+        held.append(plain)
+        for s in range(3):  # small-loop(three steps)
+            var g = _grad(s)
+            var block = Block()
+            block.f32(g, ints1(len(g)))
+            block.f32(g, ints1(len(g)))
+            _ = pc_call_result(replicas, String("step_all_reduce"), Kw(), block)
+            _bound_call(plain, String("step"), g)
+            require(same_bytes(bytes_of_f32(_model_words(a)), bytes_of_f32(_model_words(b))),
+                    "step_all_reduce over a model differs from step at step " + String(s + 1))
+    finally:
+        while len(held) > 0:  # small-loop(at most four states)
             pb_free(held.pop())
 
 

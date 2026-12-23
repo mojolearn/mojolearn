@@ -22,7 +22,7 @@
 #             each word, then clip_grad_value_'s clamp to [-v, v] (a NaN stays a NaN, as torch.clamp), stored.
 #             The one body is autograd/optim.mojo clip_grad_word, which the session's clip (op_agh_opt_scaled,
 #             fused there into op_opt's launch) calls too (lane p090n-loss2: nno_clip_word, its second copy, is gone).
-from sequence.ops import FP, Args, add, fma3, ld, lerp, mul, st, sub
+from sequence.ops import FP, Args, add, fma3, ld, lerp, mul, st, st_param, sub
 from std.sys.info import is_apple_gpu
 from checks.numerics import ftz, identical_div, identical_sqrt
 from autograd.optim import clip_grad_word
@@ -84,9 +84,9 @@ def op_nno_radam_with[NEG: Bool = False](t: Int, a: Args, f5: Float32, f6: Float
     st(a.p3, t, v)
     if f6 != Float32(0.0):
         var den = add(ftz(identical_sqrt(v)), a.f3)
-        st(a.p0, t, fma3(-f5, ftz(identical_div(m, den)), p))
+        st_param(a.p0, t, fma3(-f5, ftz(identical_div(m, den)), p))
     else:
-        st(a.p0, t, fma3(-f5, m, p))
+        st_param(a.p0, t, fma3(-f5, m, p))
 
 
 @always_inline
@@ -110,7 +110,7 @@ def op_nno_adadelta[NEG: Bool = False](t: Int, a: Args):
     var u = fma3(rho, u_old, mul(mul(one_minus, delta), delta))
     st(a.p3, t, v)
     st(a.p2, t, u)
-    st(a.p0, t, fma3(-a.f0, delta, p))
+    st_param(a.p0, t, fma3(-a.f0, delta, p))
 
 
 @always_inline

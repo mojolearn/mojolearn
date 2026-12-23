@@ -7,10 +7,11 @@ objects (the NN_OPTIM family's kind 11, training/optim_member.mojo; schema core/
 ONE IMPLEMENTATION. The scaler's numbers are autograd/amp_ops.mojo's element bodies, the ones Sequential's fit runs
 on the device (autograd/amp.mojo): `op_amp_unscale` (torch's _amp_foreach_non_finite_check_and_unscale_: the flag
 set by a non-finite word, then the word times 1 / scale) and `op_amp_update` (torch's _amp_update_scale_), over the
-same cell layout (AMP_CELL_*). The refusals are autograd/amp_words.mojo `amp_scaler_admit`. Here the cell and the
-gradients are host memory: a standalone optimizer's arrays are the caller's, written in place inside the call, so
-the bodies run on the host (each gradient's words split across the host's cores, `host_parallelize`), and the skip
-reads the flag on the host as torch's `if not sum(found_inf): optimizer.step()` does.
+same cell layout (AMP_CELL_*). The refusals are autograd/amp_words.mojo `amp_scaler_admit`. Here the cell is host
+memory. A caller's host gradients are written in place on the host (each gradient's words split across the host's
+cores, `host_parallelize`); a caller's CUDA / ROCm gradients where they lie (lanes w605, w703b:
+sequence/grad_unscale.mojo, one launch a tensor), their one flag word read back: the skip is decided on the host, as
+torch's `if not sum(v.item() for v in found_inf_per_device.values()): optimizer.step()` does.
 
 TORCH'S PROTOCOL (torch/amp/grad_scaler.py, kept per optimizer): `scale(outputs)` returns outputs times the scale;
 `unscale_(optimizer)` once per optimizer between updates ("unscale_() has already been called on this optimizer since
@@ -153,17 +154,34 @@ def _opt_index(mut s: AmpScaler, opt: Int) -> Int:
     return len(s.opt_handles) - 1
 
 
-def amp_scaler_unscale(mut s: AmpScaler, opt: Int, grads: List[Int], counts: List[Int]) raises:
-    """unscale_(optimizer): the optimizer's gradients divided by the scale in place, its found_inf recorded."""
+def amp_scaler_unscale_begin(mut s: AmpScaler, opt: Int) raises -> Bool:
+    """unscale_(optimizer)'s first half, before any gradient word is written: False when the scaler is disabled (nothing
+    is unscaled), torch's refusals of a second unscale_ and of one after step(), else True: the caller unscales where
+    the gradients lie and records the flag (`amp_scaler_unscaled`). Lane w703b: a device gradient was unscaled first and
+    refused after it (a second unscale_ divided it twice), and unscaled by a disabled scaler too."""
     if not s.enabled:
-        return
-    var k = _opt_index(s, opt)
-    if s.opt_stage[k] == AMP_STAGE_UNSCALED:
+        return False
+    var stage = s.opt_stage[_opt_index(s, opt)]
+    if stage == AMP_STAGE_UNSCALED:
         raise Error("RuntimeError: unscale_() has already been called on this optimizer since the last update().")
-    if s.opt_stage[k] == AMP_STAGE_STEPPED:
+    if stage == AMP_STAGE_STEPPED:
         raise Error("RuntimeError: unscale_() is being called after step().")
-    s.opt_found[k] = _unscale_words(s, grads, counts)
+    return True
+
+
+def amp_scaler_unscaled(mut s: AmpScaler, opt: Int, found: Bool):
+    """unscale_(optimizer)'s second half: the found_inf of the optimizer's gradients recorded, its stage UNSCALED."""
+    var k = _opt_index(s, opt)
+    s.opt_found[k] = found
     s.opt_stage[k] = AMP_STAGE_UNSCALED
+
+
+def amp_scaler_unscale(mut s: AmpScaler, opt: Int, grads: List[Int], counts: List[Int]) raises:
+    """unscale_(optimizer): the optimizer's gradients (host words) divided by the scale in place, its found_inf
+    recorded."""
+    if amp_scaler_unscale_begin(s, opt):
+        var found = _unscale_words(s, grads, counts)
+        amp_scaler_unscaled(s, opt, found)
 
 
 def amp_scaler_step_begin(mut s: AmpScaler, opt: Int, grads: List[Int], counts: List[Int]) raises -> Bool:
@@ -181,8 +199,8 @@ def amp_scaler_step_begin(mut s: AmpScaler, opt: Int, grads: List[Int], counts: 
 
 def amp_scaler_inv_scale(s: AmpScaler) -> Float32:
     """lane w605: 1 / scale as `_unscale_words` makes it (op_amp_unscale's own expression, once a call), for an
-    unscale run where the gradient lives (a device gradient of an optimizer bound to a Sequential:
-    sequence/model_live_step.mojo `live_unscale`, the same body on the same words)."""
+    unscale run where the gradient lives (a caller's device gradient, of a model's optimizer or of one over arrays:
+    sequence/grad_unscale.mojo, the same body on the same words)."""
     return ftz(identical_div(Float32(1.0), s.cell[AMP_CELL_SCALE]))
 
 
@@ -190,7 +208,7 @@ def amp_scaler_device_begin(mut s: AmpScaler, opt: Int) raises -> Int:
     """lane w605: step(optimizer)'s first half for a gradient the host cannot read (a device gradient): torch's
     refusal, then 0 when the scaler is disabled (the step runs, nothing unscaled), 1 when the gradient must be
     unscaled first (the optimizer's stage is READY: the caller unscales where the gradient lives and records the
-    flag with `amp_scaler_device_found`), 2 when unscale_ already ran (the step runs unless it found a non-finite
+    flag with `amp_scaler_unscaled`), 2 when unscale_ already ran (the step runs unless it found a non-finite
     word: `amp_scaler_step_begin`'s answer), 3 when it ran and found one (the step is skipped)."""
     if not s.enabled:
         return 0
@@ -200,20 +218,6 @@ def amp_scaler_device_begin(mut s: AmpScaler, opt: Int) raises -> Int:
     if s.opt_stage[k] == AMP_STAGE_READY:
         return 1
     return 3 if s.opt_found[k] else 2
-
-
-def amp_scaler_device_found(mut s: AmpScaler, opt: Int, found: Bool) raises:
-    """lane w605: the flag of an unscale run where the gradient lives, recorded as `amp_scaler_unscale` records the
-    host's (the optimizer's stage UNSCALED; torch's refusals of a second unscale_ and of unscale_ after step())."""
-    if not s.enabled:
-        return
-    var k = _opt_index(s, opt)
-    if s.opt_stage[k] == AMP_STAGE_UNSCALED:
-        raise Error("RuntimeError: unscale_() has already been called on this optimizer since the last update().")
-    if s.opt_stage[k] == AMP_STAGE_STEPPED:
-        raise Error("RuntimeError: unscale_() is being called after step().")
-    s.opt_found[k] = found
-    s.opt_stage[k] = AMP_STAGE_UNSCALED
 
 
 def amp_scaler_step_end(mut s: AmpScaler, opt: Int):

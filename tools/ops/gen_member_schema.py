@@ -9882,7 +9882,12 @@ VERIFY_CALLS_KEYS = {"on", "method", "values", "arrays", "as", "digest", "keywor
                      # lane onnx-ext (2026-12-11): instead of "method", "load": a "{verify_dir}" file an earlier call
                      # wrote, loaded by the C library's model load as schema class "class" (core VerifyCall.load_path /
                      # load_as, core/verify_run.mojo `_load_call`); its "as" names the loaded state for later calls
-                     "load", "class"}
+                     "load", "class",
+                     # lane w703e (2026-12-22): "refusal": "<words>": this call must be refused in words holding the
+                     # text and the lane goes on (core VerifyCall.refusal, core/verify_run.mojo `_lane_call`): what a
+                     # refusal leaves of a state, read by the calls after it. No "as", "also", "digest", "tamper" or
+                     # "inout" beside it; a lane that ENDS in its refusal says "expect_refusal" instead
+                     "refusal"}
 # (lane wire5-gen, leftovers3 W-LO10: genfix2's "before_make" call key is GONE: core VerifyCall.before_make and
 # `_calls_before` were removed by leftovers3; the one mechanism is the lane's own "files", which a tamper changes)
 
@@ -10228,6 +10233,10 @@ def _verify_calls(t, calls, n_made, where, first=False, make_classes=None, by_cl
             elif isinstance(a, dict) and "csr" in a and not _case_array_ok(a):
                 problem(w, "a CSR array is {\"key\", \"dtype\": F32 | F64, \"csr\": {\"rows\", \"cols\", \"data\", "
                            "\"indices\", \"indptr\"}, \"index\": I32 | I64}")
+        if "refusal" in c and (not isinstance(c["refusal"], str) or not c["refusal"]
+                               or not {"as", "also", "digest", "tamper", "inout", "load"}.isdisjoint(c)):
+            problem(w, "refusal is the words a refused call's refusal holds (no \"as\", \"also\", \"digest\", "
+                       "\"tamper\", \"inout\" or \"load\" beside it)")
         if "inout" in c and c["inout"] is not True:
             problem(w, "inout takes true (the call's INOUT arrays are kept as RESULT fields)")
         if "as" in c:

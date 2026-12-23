@@ -71,7 +71,6 @@ from sequence.ops import (
     OP_AF_BLK_SUMSQ,
     OP_LAMB_UPD,
     OP_LAMB_RATIO,
-    OP_LAMB_APPLY,
     OP_LAMB_BLK,
     OP_LAMB_SEGFOLD,
     OP_LAMB_CLIP,
@@ -135,7 +134,7 @@ from sequence.ops import (
     op_seq_out,
     op_softmax,
 )
-from sequence.adafactor import op_af_alpha, op_af_row, op_af_col, op_af_rmean, op_af_update_mat, op_af_vec, op_af_denom, op_af_apply, op_seg_sumsq, op_chunk_sumsq, op_af_blk_sumsq, op_lamb_upd, op_lamb_ratio, op_lamb_apply, op_lamb_blk, op_lamb_segfold, op_lamb_clip, op_lamb_trust, op_lamb_apply_all
+from sequence.adafactor import op_af_alpha, op_af_row, op_af_col, op_af_rmean, op_af_update_mat, op_af_vec, op_af_denom, op_af_apply, op_seg_sumsq, op_chunk_sumsq, op_af_blk_sumsq, op_lamb_upd, op_lamb_ratio, op_lamb_blk, op_lamb_segfold, op_lamb_clip, op_lamb_trust, op_lamb_apply_all
 from sequence.layernorm import op_ln_bwd_w, op_ln_bwd_x, op_ln_fwd
 from sequence.mlp import (
     op_act,
@@ -752,8 +751,6 @@ def apply[OP: Int](t: Int, a: Args):
         op_lamb_upd(t, a)
     elif OP == OP_LAMB_RATIO:
         op_lamb_ratio(t, a)
-    elif OP == OP_LAMB_APPLY:
-        op_lamb_apply(t, a)
     elif OP == OP_LAMB_BLK:
         op_lamb_blk(t, a)
     elif OP == OP_LAMB_SEGFOLD:

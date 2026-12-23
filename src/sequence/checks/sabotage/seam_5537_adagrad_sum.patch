@@ -10,4 +10,4 @@ index 667a2869ad..df42568a15 100644
 +        var s = add(ld(a.p3, t), mul(g, g))
          st(a.p3, t, s)
          var std = add(ftz(identical_sqrt(s)), a.f3)
-         st(a.p0, t, fma3(-f5, ftz(identical_div(g, std)), p))
+         st_param(a.p0, t, fma3(-f5, ftz(identical_div(g, std)), p))

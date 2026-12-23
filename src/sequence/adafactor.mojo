@@ -13,7 +13,7 @@ mean reduction is one thread's ascending loop, and under IDENTICAL the two
 whole-tensor norms are the blocked order (AF_NORM_BLOCK below). torch's
 norms are sqrt(sum of squares), squared back where the reference squares
 them, and its lerp is torch's two-branch formula."""
-from sequence.ops import FP, Args, add, fma3, ld, lerp, mul, st, sub, sumsq_fold
+from sequence.ops import FP, Args, add, fma3, ld, lerp, mul, st, st_param, sub, sumsq_fold
 from std.memory import bitcast
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identical_div, identical_mul_add, identical_rsqrt, identical_sqrt
 
@@ -255,7 +255,7 @@ def af_denom_tail(a: Args, ss: Float32):
 
 def op_af_apply(t: Int, a: Args):
     """p0[t] += p1[t] p2[3]."""
-    st(a.p0, t, fma3(ld(a.p1, t), ld(a.p2, 3), ld(a.p0, t)))
+    st_param(a.p0, t, fma3(ld(a.p1, t), ld(a.p2, 3), ld(a.p0, t)))
 
 
 # TOMBSTONE (lane/postmerge-act-5, 2026-10-09: -D MOJOLEARN_IDN_AF_VEC_FUSED (Adafactor fused vector step)): op_af_vfuse / op_af_vfin
@@ -325,13 +325,6 @@ def lamb_ratio_tail(a: Args, t: Int, pss: Float32, uss: Float32):
     if (a.i0 & 1) != 0 and r > Float32(1.0):
         r = Float32(1.0)
     st(a.p3, t, r)
-
-
-def op_lamb_apply(t: Int, a: Args):
-    """p0[t] = p0[t] - lr (u[t] ratio): p1 u, p2 ratios, i0 the segment of
-    this launch, f0 lr."""
-    var r = ld(a.p2, a.i0)
-    st(a.p0, t, fma3(-a.f0, mul(ld(a.p1, t), r), ld(a.p0, t)))
 
 
 # ------------------------------------------------------------------ LAMB, every tensor in one launch
@@ -429,9 +422,10 @@ def op_lamb_trust(t: Int, a: Args):
 
 
 def op_lamb_apply_all(t: Int, a: Args):
-    """op_lamb_apply over every tensor in one launch: element t's tensor k
-    from the table, then p0[t] = p0[t] - lr (u[t] ratio[k]), the same
-    statement. p1 u, p2 ratios, p3 the table, i0 nt, f0 lr."""
+    """The update of every tensor in one launch: element t's tensor k from
+    the table, then p0[t] = p0[t] - lr (u[t] ratio[k]). p1 u, p2 ratios, p3
+    the table, i0 nt, f0 lr. (Lane w703d: the one-tensor op_lamb_apply,
+    OP_LAMB_APPLY = 42, which nothing launched, deleted.)"""
     var k = lamb_seg_of(a.p3, 0, a.i0, t)
     var r = ld(a.p2, k)
-    st(a.p0, t, fma3(-a.f0, mul(ld(a.p1, t), r), ld(a.p0, t)))
+    st_param(a.p0, t, fma3(-a.f0, mul(ld(a.p1, t), r), ld(a.p0, t)))

@@ -14,12 +14,13 @@ at the optimizer's first call that needs the parameters, each model's LAYOUT onc
 dims in that model's own storage (params_, the float32 vector the compiled fit, train_step and apply_gradients
 update, in their layout and state_dict order: sequence/module_params_words.mojo), model after model in the order
 given (torch's optimizer over `list(a.parameters()) + list(b.parameters())`; parameter groups name those tensors by
-their counts, as torch's param_groups). Every later call that reads or writes the parameters runs THE OPTIMIZER'S ONE
+their counts, as torch's param_groups). The bind, join and step_all_reduce run THE OPTIMIZER'S ONE
 BODY over VIEWS of that storage put in front of the call's arrays (training/optim_member.mojo `_live_prefix`), exactly
-as over a caller's arrays:
+as over a caller's arrays; every step itself runs where the parameters live (below):
 
-  VIEW  before the body: each model's storage address, length and layout key (no data moves);
-  DONE  after a body that wrote it: each model's resident weight token renewed, so its next predict reads the step.
+  VIEW  before a body that reads the values (the bind, join): each model's storage address, length and layout key;
+  DONE  after the CPU column's step of several models: the other models' resident weight tokens renewed, so their next
+        predict reads the step (`module_live_done_others`).
 
 NOTHING IS COPIED. The lane's first form exported every weight into a buffer and imported it back each step (two full
 transfers and two layout passes per step); that buffer, its export and its import are deleted. The optimizer's own
@@ -142,10 +143,12 @@ struct ModuleLive(Movable, Defaultable):
     var n_ranges: Int             # sections appended to `req` so far (module_live_add_*)
     var n_tensors: Int
     var n_states: Int
+    var own_device: Bool          # lane w703c: the call's gradient vectors, cut into views, are on the device
     var library: Int              # lane w605a: the first model's making library (MEMBER_STATE_LIBRARY; -1 not read)
 
     def __init__(out self):
         self.handle = 0
+        self.own_device = False
         self.library = -1
         self.handles = List[Int]()
         self.count = 0
@@ -604,7 +607,5 @@ def module_live_view(mut live: ModuleLive, owner: String) raises:
         live.params_at[m] = Int(live.answer[LIVE_A_PARAMS])
 
 
-def module_live_done(mut live: ModuleLive, owner: String) raises:
-    """After a body wrote the storage: every model's resident weights renewed (module note, DONE)."""
-    for m in range(live.models()):  # driver-loop: over the optimizer's models (one or a few)
-        _call(live, m, LIVE_OP_DONE, owner)
+# (`module_live_done`, every model's DONE after a body wrote the storage through views, deleted by lane w703c: no body does:
+# every step runs in the model's library, which renews its own token, `module_live_done_others` the other models')

@@ -1,0 +1,9 @@
+--- a/core/nan_canon.mojo
++++ b/core/nan_canon.mojo
+@@ -213,5 +213,5 @@
+     """One float32 value (nan_canon_value_f64's rule, NAN_CANON_BITS)."""
+     comptime if NAN_CANON_ON:
+         if x != x:
+-            return bitcast[DType.float32](NAN_CANON_BITS)
++            return bitcast[DType.float32](UInt32(0x7FC00001))  # SABOTAGE w703d-param-nan-word: a stepped parameter's NaN is another NaN word, on every column
+     return x

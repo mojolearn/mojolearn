@@ -144,11 +144,11 @@ comptime OPT_PIPE_CH = 1 << 21
 # TOMBSTONE: MOJOLEARN_IDN_AF_RESIDENT_OFF (old path, no A/B recorded) deleted 2026-11-15 by lane/expdel2-30-neural; code recoverable at e39daf79ad.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_AF_RESIDENT_OFF.patch
 #: MOJOLEARN_SEQ_FAST_AF_RESIDENT (lane fast-kernels, 2026-12-07), default OFF: the resident Adafactor (the IDENTICAL
-#: and FAST + Apple default, the same `adafactor_core` launches) on a FAST NVIDIA / AMD build too, which also opens the
-#: device-parameter step there (refused today: "this binding has no device-parameter step"). It REPLACES the fast
-#: NVIDIA / AMD per-call default, so it is an experiment: A/B owed on the L40S (adafactor row, per-call vs resident;
-#: Apple FAST measured 392.8 -> 205.2 ms for the same change). Not taken as a default arm without that measurement
-#: because a mixed host / device step on the per-call default would read moments the resident path never opened.
+#: and FAST + Apple default, the same `adafactor_core` launches) for HOST arrays on a FAST NVIDIA / AMD build too. It
+#: REPLACES the fast NVIDIA / AMD per-call default, so it is an experiment: A/B owed on the L40S (adafactor row,
+#: per-call vs resident; Apple FAST measured 392.8 -> 205.2 ms for the same change). The caller's device tensors are
+#: stepped there without it (lane w703c, sequence/adafactor_step_fast.mojo: the resident state, and its hand-over
+#: between a host step and a device one).
 comptime AF_RESIDENT = _OPT_APPLE_FAST or _OPT_IDN or is_defined["MOJOLEARN_SEQ_FAST_AF_RESIDENT"]()
 
 #: MOJOLEARN_OPT_FAST_STREAM (lane apple-fast-rec-optim, 2026-10-04), default OFF,
@@ -565,6 +565,8 @@ def _pipe_download(mut ex: DeviceExec, P: FP, ps: List[Int], sizes: List[Int]) r
 # _raw_download (and its _download_all branch); code recoverable at b639a2bd2.
 # Restore: git apply experiments/removed/MOJOLEARN_OPT_FAST_RAW_DOWN.patch
 def _download_all(mut ex: DeviceExec, P: FP, ps: List[Int], sizes: List[Int]) raises:
+    """Every host step's stepped parameters into the caller's arrays (a NaN is already the one NaN word: the update's
+    own store, sequence/ops.mojo `st_param`)."""
     comptime if OPT_PIPE_DOWN:
         _pipe_download(ex, P, ps, sizes)
         return
@@ -810,8 +812,6 @@ def adafactor_resident_open(ip: List[Int]) raises -> List[Int]:
     vector of R values): slot 0 = row_var (R) or the variance (R), slot 1 =
     col_var (C, matrices only), zero filled. Returns [handle, used mask]
     (and 1 under OPT_ZERO_OPEN)."""
-    comptime if not AF_RESIDENT:
-        raise Error("adafactor_resident_open: not built (IDENTICAL default, FAST + Apple default)")
     if len(ip) != 2:
         raise Error("adafactor_resident_open: requires [R, C]")
     var R = ip[0]
@@ -1098,8 +1098,6 @@ def adafactor_resident_step_dev(handle: Int, handles: List[Int], ip: List[Int],
     handles = [param, grad] (seq_tensor handles); ip = [R, C, t]; fp =
     `adafactor_step`'s six. The parameter is updated where it lives (the
     same `adafactor_core` launches). Returns n."""
-    comptime if not AF_RESIDENT:
-        raise Error("adafactor_resident_step_dev: not built (IDENTICAL default, FAST + Apple default)")
     var h = _handle(handle, RES_ADAFACTOR)
     if len(handles) != 2 or len(ip) != 3 or len(fp) != 6:
         raise Error("adafactor_resident_step_dev: requires 2 handles, 3 integer and 6 float parameters")

@@ -23,8 +23,7 @@ optimizer step, word for word):
                        fit's one flat fold, whose bits differ): the contract's per-tensor norms and their norm
                        (autograd/optim.mojo clip_tensors_norm, 3 launches), then OP_NNO_CLIP_APPLY, over the block's
                        table of every tensor;
-  the GradScaler       autograd/amp_ops.mojo op_amp_unscale (the standalone scaler's own body, autograd/amp_scaler.mojo
-                       `_unscale_words`, with its host 1 / scale), after one OP_FILL of the flag word;
+  the GradScaler       sequence/grad_unscale.mojo (launched by the device column: a host gradient is unscaled on the host);
   maximize             a range's own (torch's `maximize` is a group's option): the kernel's compile-time variant negates
                        the gradient in the register (OP_OPT_NEG, OP_NNO_OPT2_NEG; Adafactor's reversed relative step),
                        so no gradient, the caller's or the kept one, is ever written by it. (Was one OP_SCALE by -1 of
@@ -42,13 +41,12 @@ update runs over the packed words, and `live_pack` copies them back. The packed 
 order (training/module_live_params.mojo), so the block's state words are its state_dict's.
 """
 from sequence.exec_trait import Exec
-from sequence.ops import FP, Args, OP_OPT, OP_OPT_NEG, OP_COPY, OP_FILL
+from sequence.ops import FP, Args, OP_OPT, OP_OPT_NEG, OP_COPY
 from sequence.lamb_core import lamb_clip, lamb_core, lamb_core_scaled, lamb_table
 from sequence.adafactor_update import adafactor_update
 from autograd.optim import clip_tensor_table, clip_tensors_norm
 from autograd.nn_optim_ops import OP_NNO_CLIP_APPLY, OP_NNO_RADAM, OP_NNO_ADADELTA, OP_NNO_OPT2_NEG
 from autograd.nn_optim import NN_OPT_RADAM, NN_OPT_ADADELTA  # lane w703: the two kinds nn_optim_ops.mojo steps
-from autograd.amp_ops import OP_AMP_UNSCALE, AMP_CELL_FOUND
 from sequence.module_params_words import (
     LIVE_FORM_OPT, LIVE_FORM_LAMB, LIVE_FORM_ADAFACTOR, LS_PHASE, LS_KEY, LS_FORM, LS_MODELS, LS_N, LS_PACKED,
     LS_GRAD, LS_CLIP, LS_SCALED, LS_WRITE_BACK, LS_RANGES, LS_RUNS, LS_TENSORS, LS_SLOTS, LS_STATES, LS_HEAD,
@@ -269,24 +267,6 @@ def live_pack[E: Exec](mut ex: E, req: LiveRequest, packed: Int, into_block: Boo
             live_copy(ex, at_block, at_model, count)
         else:
             live_copy(ex, at_model, at_block, count)
-
-
-def live_unscale[E: Exec](mut ex: E, G: Int, n: Int, amp: Int, inv: Float32, clear: Bool) raises:
-    """GradScaler's unscale_ of the gradient at G (in place): with `clear` the flag word of the cell at `amp` cleared
-    first (the first of several models' gradients: the flag is the OR over them, as the host scaler's over its
-    tensors), then op_amp_unscale with the host's 1 / scale (i1 1), the standalone scaler's own body
-    (autograd/amp_scaler.mojo `_unscale_words`). The flag is read by the column module (one word)."""
-    if clear:
-        var f = Args()
-        f.p0 = _fp(amp + 4 * AMP_CELL_FOUND)
-        f.f0 = Float32(0.0)
-        ex.launch[OP_FILL](f, 1)
-    var a = Args()
-    a.p0 = _fp(G)
-    a.p1 = _fp(amp)
-    a.f0 = inv
-    a.i1 = 1
-    ex.launch[OP_AMP_UNSCALE](a, n)
 
 
 def live_clip[E: Exec](mut ex: E, b: LiveBufs, n: Int, max_norm: Float32) raises:

@@ -507,12 +507,12 @@ checks/native_tests/x_decomp_host_lu_bits.mojo	x_decomp/checks/sabotage/5308_get
 # faults-x_decomp-host-pivot-tie (NEW, replaces stale 5307 whose lu_pivot/lu_serial no live route calls): x_decomp/host.mojo:386 HostExec.lu pivot `>` -> `>=`; names: lu_factor, solve; host column
 checks/native_tests/x_decomp_host_lu_bits.mojo	x_decomp/checks/sabotage/5307b_host_pivot_tie.patch
 # faults-x_decomp-device-pivot-tie (NEW): x_decomp/device.mojo:644 lu_pivot_part_kernel combine on equal values prefers the HIGHER row; names: lu_factor, solve; GPU column
+checks/native_tests/x_decomp_dense_check.mojo	x_decomp/checks/sabotage/5307c_device_pivot_tie_gpu.patch	# column: gpu
 # faults-x_decomp-5311-lasso-order: x_decomp/cells.mojo:630 lasso_row coordinates descending; names: sparse_encode (lasso_cd), DictionaryLearning transform; both columns (CPU row here; GPU via x_decomp_rows_check)
 checks/native_tests/core_verifier_gap_methods.mojo	x_decomp/checks/sabotage/5311_lasso_order.patch
 # faults-x_decomp-5312-omp-tie: x_decomp/cells.mojo:691 omp_row argmax tie to the higher atom; names: sparse_encode (omp); both columns (CPU row here; GPU via x_decomp_rows_check)
 checks/native_tests/core_verifier_gap_methods.mojo	x_decomp/checks/sabotage/5312_omp_tie.patch
 # coverage-linalg-qr_r-result-cpu (already in coverage_sabotage.tsv:595): x_decomp/linalg_host_impl.mojo:135 R negated; names: linalg.qr (mode 'r'); CPU column
-checks/native_tests/x_decomp_dense_check.mojo	x_decomp/checks/sabotage/5307c_device_pivot_tie_gpu.patch	# column: gpu
 checks/native_tests/oracle_linalg_dense.mojo	decomposition/checks/sabotage/coverage_qr_r_result_cpu.patch
 
 # ---- r2-imgraph (round 2, 2026-12-07: checks changed so these arms are caught; report faults-parts/r2-imgraph.md)
@@ -552,8 +552,8 @@ checks/native_tests/medimg_registration.mojo	medimg/sabotage/step_translation.pa
 # caught by test_shrunk_level_words (RC_TC (-6.75, -4.75) instead of (-7, -5), v (-2.875, ..) instead of (-3, 0.25))
 checks/native_tests/medimg_registration.mojo	medimg/sabotage/level_shift.patch
 # faults-x-neighbors-5217-cc-rank-reversed-host: x_neighbors/py2mojo_items.mojo:138 p2m_relabel_emit_item numbers the
-# components in reverse order of first appearance (host column of connected_components; both columns of p2m_relabel).
-# in tools/identity_lanes/neighbors.checks (that patch changes no output). Caught by graph_check "5217 connected
+# components in reverse order of first appearance (host column of connected_components; both columns of p2m_relabel);
+# the re-cut of the 5217_cc_max_label row (that patch changes no output). Caught by graph_check "5217 connected
 # components host" and "device == host". C smoke: function_conformance_graph.json connected_components labels
 # [0,0,1,1] would become [1,1,0,0] (caught).
 x_neighbors/checks/graph_check.mojo	x_neighbors/checks/sabotage/5217_cc_rank_reversed_host.patch
@@ -1635,15 +1635,9 @@ capi/tests/verify_lane_faults.mojo	core/sabotage/coverage_label_encode.patch	# c
 # coverage-c-target-splits-train-short: x_prep/prep_target_splits.mojo:113 a given splitter's train sides one row short
 # (every column); TargetEncoder cv=<splitter> fit_transform (lane TargetEncoder.cv_splitter)
 capi/tests/verify_lane_faults.mojo	core/sabotage/c_target_splits_train_short.patch	# column: cpu
-# Written, caught only by C smoke parts (no Mojo driver can reach them; not .checks rows):
-# capi/sabotage/c_index_base_not_applied.patch (the index base, smoke part index_base): removed from the tree 2026-12-08
-# (nothing ran it: the push fence refuses an unnamed patch; at fc7bfd5046; OWED: docs/plans/FAULT_ARMS_OWED_2026-12-08.md). (transformer/sabotage/
-# c_generate_ids_shift.patch has a Mojo driver since lane leftovers-b: the rows below.)
 # (transformer/sabotage/c_generate_ids_shift.patch has a Mojo driver since lane leftovers-b, and
-# capi/sabotage/c_index_base_not_applied.patch since lane split-coremove: the rows below.)
-# (transformer/sabotage/c_generate_ids_shift.patch has a Mojo driver since lane leftovers-b: the rows below.)
-# (coverage-c-index-base-not-applied: f16d778ab1 had removed this arm as owed; its one row is below, lane
-# split-coremove's; lane w601a removed the repeated row rt4 round 2 had added here)
+# capi/sabotage/c_index_base_not_applied.patch since lane split-coremove: the rows below; lane w703e: this note stood
+# here four times)
 # ---- verify-forms: three of lane coverage's C-smoke-only arms, now with a Mojo driver (lane verify-forms,
 # 2026-12-08; checks/native_tests/c_smoke_fixes_check.mojo, `# native-check: cpu`)
 # coverage-c-set-params-held-strict: core/member_host_params.mojo:658 a held nested estimator the caller freed refused
@@ -1971,9 +1965,9 @@ capi/tests/verify_lane_faults.mojo	x_linear/sabotage/c_history_sgd_count.patch	#
 # coverage-c-history-sgd-count-gpu: x_linear/sgd_end.mojo sgd_ps_end_kernel's HIST variant counts one epoch fewer
 # (device only); identity.history.SGDRegressor on a GPU column against the CPU reference
 capi/tests/verify_lane_faults.mojo	x_linear/sabotage/c_history_sgd_count_gpu.patch	# column: gpu
-# coverage-c-history-kmeans-iterations: cluster/host/kmeans_oracle.mojo host_fit_main_ptr's restart row counts one
-# Lloyd iteration more (host column); identity.history.KMeans (and the case kmeans_history_one_restart: [1, 2] ->
-# [1, 3])
+# coverage-c-history-kmeans-iterations (rewritten by lane w530-t11b for the per-iteration layout):
+# cluster/host/kmeans_oracle.mojo keeps each shift plus 1 (host column); identity.history.KMeans and the case
+# kmeans_history_one_restart (0.5 -> 1.5)
 capi/tests/verify_lane_faults.mojo	cluster/sabotage/c_history_kmeans_iterations.patch	# column: cpu
 # coverage-c-history-export-last-row: core/member_history.mojo history_export drops the last row (every column, every
 # estimator); every identity.history.* lane and every history_ case
@@ -1984,8 +1978,6 @@ capi/tests/verify_lane_faults.mojo	svm/sabotage/c_fit_status_at_cap.patch	# colu
 # ---- lane w530-t11b (2026-12-20; task T11 finished): store_history on the remaining estimators, each arm caught by
 # its core verify lane (verify_lanes.d/t11_history.json: the fitted state's digest walks the history block) and, for
 # KMeans, the judged member case kmeans_history_one_restart. References OWED until the release's record.
-# coverage-c-history-kmeans-iterations (rewritten for the per-iteration layout): cluster/host/kmeans_oracle.mojo
-# keeps each shift plus 1 (host column); identity.history.KMeans and the case kmeans_history_one_restart (0.5 -> 1.5)
 # coverage-c-history-kmeans-shift-gpu: cluster/impl/detail/kmeans.mojo kmeans_shift_hist_kernel stores shift + 1
 # (device only); identity.history.KMeans on a GPU column against the CPU reference
 capi/tests/verify_lane_faults.mojo	cluster/sabotage/c_history_kmeans_shift_gpu.patch	# column: gpu
@@ -2251,6 +2243,46 @@ capi/tests/verify_lane_faults.mojo	core/sabotage/w703a_lamb_clip_per_group.patch
 # identity.sequential-parameters-live.sgd.lent WRONG (the model keeps W), .grad-scaler.lent WRONG (W - G)
 capi/tests/verify_lane_faults.mojo	core/sabotage/w703a_device_gradient_ignored.patch	# column: gpu
 capi/tests/verify_lane_faults.mojo	core/sabotage/w703a_device_unscale_skipped.patch	# column: gpu
+# ---- coverage-c-w703b (lane w703b, 2026-12-22): the GradScaler over arrays, on the host and on the caller's device tensors;
+# core/schema/verify_lanes.d/nn_optim_task_o.json through capi/tests/verify_lane_faults.mojo test_optim_task_o
+# coverage-c-w703b-array-unscale-skipped: sequence/opt_public.mojo `seq_grads_unscale_on` (SO_UNSCALE) multiplies a caller's
+# device gradient by 1; identity.grad-scaler-arrays.growth.lent and .skip.lent WRONG, and checks/native_tests/device_out_check
+# test_grad_scaler_over_device_tensors FAILS. Only a CUDA / ROCm library takes one
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703b_array_unscale_skipped.patch	# column: gpu
+checks/native_tests/device_out_check.mojo	core/sabotage/w703b_array_unscale_skipped.patch	# column: gpu
+# coverage-c-w703b-found-not-recorded: autograd/amp_scaler.mojo `amp_scaler_unscaled` forgets a non-finite gradient;
+# identity.grad-scaler-arrays.skip WRONG (host: RMSprop's average is infinite, p[0] 2 for 1.5), .skip.lent WRONG on a CUDA /
+# ROCm library (no backoff: 1.6666667 for 1.5); checks/native_tests/amp_ops test_grad_scaler_protocol FAILS
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703b_found_not_recorded.patch	# column: cpu
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703b_found_not_recorded.patch	# column: gpu
+# coverage-c-w703b-refused-unscale-written: training/optim_member.mojo `_scaler_method` divides a device gradient before
+# torch's refusal; device_out_check test_grad_scaler_over_device_tensors FAILS (a refused unscale_ moved the gradient)
+checks/native_tests/device_out_check.mojo	core/sabotage/w703b_refused_unscale_written.patch	# column: gpu
+# ---- coverage-c-w703c (lane w703c, 2026-12-22): the optimizers' other methods on the caller's device tensors, and the one
+# NaN word of a parameter; core/schema/verify_lanes.d/nn_optim_task_o.json through capi/tests/verify_lane_faults.mojo
+# test_optim_task_o
+# coverage-c-w703c-factor-state-lost: sequence/adafactor_update.mojo weighs every step's squares 1;
+# identity.optim-arrays.adafactor-factored and its .lent twin WRONG (1.2928932 for 1.5313938 on the diagonal)
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703c_factor_state_lost.patch	# column: cpu
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703c_factor_state_lost.patch	# column: gpu
+# coverage-c-w703c-first-list-combined: training/optimizer_device_mean.mojo reads the first microbatch or replica for every
+# one; identity.optim-arrays.accumulated.lent WRONG ([0, 4] for [-1, 2]), .all-reduce.lent WRONG ([0.5, 3, 1] for
+# [0, 2, 2.5]), and device_out_check test_combined_device_gradients FAILS. Only a CUDA / ROCm library takes one
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703c_first_list_combined.patch	# column: gpu
+checks/native_tests/device_out_check.mojo	core/sabotage/w703c_first_list_combined.patch	# column: gpu
+# coverage-c-w703c-device-copies-dropped: training/optimizer_public.mojo `_caller_io` moves no device tensor;
+# identity.optim-arrays.resident.lent WRONG (the tensor keeps [1, 2]), device_out_check
+# test_the_optimizers_own_copies_of_device_tensors FAILS
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703c_device_copies_dropped.patch	# column: gpu
+checks/native_tests/device_out_check.mojo	core/sabotage/w703c_device_copies_dropped.patch	# column: gpu
+# coverage-c-w703d-param-nan-word (lane w703d): core/nan_canon.mojo `nan_canon_value_f32`, the select every optimizer's
+# update stores a parameter through, writes 0x7FC00001; the digests of identity.optim-arrays.nan-parameter and
+# .nan-parameter-overflow and their .lent twins move, and device_out_check test_a_parameter_that_becomes_nan FAILS, on
+# every column and every CPU
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703d_param_nan_word.patch	# column: cpu
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703d_param_nan_word.patch	# column: gpu
+checks/native_tests/device_out_check.mojo	core/sabotage/w703d_param_nan_word.patch	# column: cpu
+checks/native_tests/device_out_check.mojo	core/sabotage/w703d_param_nan_word.patch	# column: gpu
 # ---- coverage-c-w655 (lane w655, 2026-12-23; PYTORCH_ALIGNMENT_2026-12-21 task O): the verify tests of
 # core/schema/verify_lanes.d/nn_optim_task_o.json, through capi/tests/verify_lane_faults.mojo test_optim_task_o
 # coverage-c-w655-maximize-not-negated: sequence/ops.mojo op_opt_with[NEG=True] (OP_OPT_NEG, lane w661; was
@@ -2423,3 +2455,25 @@ checks/native_tests/xseq_mlp_fit.mojo	sequence/sabotage/w698_mlp_early_stopping_
 # w698-mlp-early-stopping-checkpoint: sequence/ops_impl.mojo hands an early-stopped fit no optimizer checkpoint (every
 # executor); unit 2: its moments are the plain fit's. C smoke: member case mlp_early_stopping_then_partial_fit
 checks/native_tests/xseq_mlp_fit.mojo	sequence/sabotage/w698_mlp_early_stopping_checkpoint.patch
+# ---- coverage-c-w703e (lane w703e, 2026-12-22): what a refused call leaves of a Sequential, and predict_proba of a
+# float64 / float16 model; core/schema/verify_lanes.d/nn_sequential_refusals.json through
+# capi/tests/verify_lane_faults.mojo test_sequential_refusals_and_wide_proba
+# coverage-c-w703e-refused-fit-drops-params: sequence/sequential_member.mojo `_fit` clears the model's parameters when it
+# refuses validation_data (every column); identity.sequential-refusals.warm-fit WRONG ([0, 0, 0] for [0, 6, 4]) and
+# .resumed-fit WRONG
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703e_refused_fit_drops_params.patch	# column: cpu
+# coverage-c-w703e-refused-program-kept: `_program` keeps a refused input's program under the fitted input's key (every
+# column); identity.sequential-refusals.other-input-size REFUSED (the program of 3 features given 2)
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703e_refused_program_kept.patch	# column: cpu
+# coverage-c-w703e-params-count-unchecked: `_params_held` checks nothing (every column);
+# identity.sequential-refusals.layer-added is not refused in its words
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703e_params_count_unchecked.patch	# column: cpu
+# coverage-c-w703e-wide-nll-raw: `_wide_predict` answers an nll model's log-probabilities as its predict_proba (every
+# column); identity.sequential-wide-proba.nll-float64 WRONG (-0.3133 for 0.7311)
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703e_wide_nll_raw.patch	# column: cpu
+# coverage-c-w703e-wide-proba2-swapped: sequence/seq_wide.mojo W_PROBA2 writes [p, 1 - p] (both columns);
+# identity.sequential-wide-proba.bce-float64 and .bce-float16 WRONG, and seq_wide_check
+# test_seq_wide_binary_proba_by_hand FAILS
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703e_wide_proba2_swapped.patch	# column: cpu
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703e_wide_proba2_swapped.patch	# column: gpu
+checks/native_tests/seq_wide_check.mojo	core/sabotage/w703e_wide_proba2_swapped.patch

@@ -605,9 +605,6 @@ class GradcheckError(RuntimeError):
             self.mismatches = list(value.get("mismatches") or ())
 
 
-#: lane parity: the core refusal words that name a class of this package (not a Python builtin), and the public
-#: modules each class is laid out in besides the package itself (python_capi/mojolearn_capi/__init__.py); the parity
-#: tool reads this table (tools/ops/python_adapter_parity.py `runtime_exception_modules`)
 class CrossVendorMismatch(RuntimeError):
     """Two workers disagree, or the group is not a valid split of one step (the core's `CrossVendorMismatch`
     refusal; parity-par W-PAR4)."""
@@ -624,6 +621,9 @@ else:  # pragma: no cover - exercised by the no-numpy tests through monkeypatchi
         SciPy's LinAlgError, a ValueError there too, when NumPy is not installed."""
 
 
+#: lane parity: the core refusal words that name a class of this package (not a Python builtin), and the public
+#: modules each class is laid out in besides the package itself (python_capi/mojolearn_capi/__init__.py); the parity
+#: tool reads this table (tools/ops/python_adapter_parity.py `runtime_exception_modules`)
 # (lane deleted-api-audit: models.config held UnsupportedModel too, bindings/mojolearn/models/config.py __all__ at
 # e8b04101e1^; the module exists by then, laid out from the manifest's HFConfig / ModelPlan "modules")
 EXCEPTION_MODULES = {"UnsupportedModel": ("models", "importers", "models.config"), "GradcheckError": ("ops",),
@@ -3107,7 +3107,8 @@ def _pack(named, key, x, vtype):
             _pack_tree(named, key, x)
     elif vtype and "bools_mask" in str(vtype).split("|") and _bools_mask_value(named, key, x):
         pass  # lane wiring-rows: a mask (INTEGERS | BOOLS) or indices (INTEGERS), sent above
-    elif t.__module__ == "pyarrow.lib" and _arrow_texts_value(named, key, x):
+    elif _library_of(t) == "pyarrow" and _arrow_texts_value(named, key, x):
+        # (lane w703e: the library by exact type identity; was `t.__module__`, which a caller's metaclass answers)
         pass  # lane w663 (task L2): a pyarrow string array, its own offsets + bytes lent as ONE TEXT COLUMN (no copy)
     else:
         seq = _is_seq(x)
@@ -3756,11 +3757,18 @@ def _delivered_block(value, key):
     DICT sent at NEW naming what follows: each name its element count; an array {key: its length}, the named array
     block); any other value (None, a path) as (itself, no block). Layout only: names and sizes, nothing computed."""
     if isinstance(value, dict):
-        return ({k: int(getattr(a, "size", None) or len(a)) for k, a in value.items()},
-                [(str(k), a) for k, a in value.items()])
+        return ({k: _count_of(a) for k, a in value.items()}, [(str(k), a) for k, a in value.items()])
     if hasattr(value, "__array_interface__") or (hasattr(value, "__len__") and _has_buffer(value)):
-        return {key: int(getattr(value, "size", None) or len(value))}, [(key, value)]
+        return {key: _count_of(value)}, [(key, value)]
     return value, None
+
+
+def _count_of(a):
+    """The element count of one array: the product of its shape (NumPy, this package's Array, a framework's tensor),
+    else its length. (lane w703e: was `a.size`, which is a method of a PyTorch tensor, so a dict of tensors raised
+    Python's TypeError before the core saw it.)"""
+    shape = getattr(a, "shape", None)
+    return len(a) if shape is None else math.prod(int(s) for s in shape)
 
 
 def _new_state(name_b, named, block, x):
@@ -5123,13 +5131,21 @@ _ARRAY_INOUT_ROLE = 2
 _LABEL_SETS = (("y", 0, (), False, True),)
 
 
-def _block_arrays(specs, given, named_keys=None):
+#: lane w703c: the methods that READ a caller's CUDA / ROCm tensors where they lie though they write none of their arrays
+#: (an optimizer's replica gradients, its gradients kept for step_device): the tensors go as themselves, as the arrays
+#: another method writes do, never as a host copy. The core takes them (core/member_array_block.mojo
+#: `member_array_device_method`)
+_DEVICE_READ_METHODS = frozenset((b"step_all_reduce", b"grads_to_device"))
+
+
+def _block_arrays(specs, given, named_keys=None, lent=False):
     """THE ARRAY BLOCK of mojolearn_member_call_named (C54; wire-core contract A3.1): `specs` the method's declared
     arrays ((name, role, dtype names, optional, variadic), ...); `given` the caller's values in that order (a variadic
     array's value a sequence of arrays, last); `named_keys` the caller's names when the method's arrays are named by
     the caller ("arrays_named": `given` is then a dict). Each array is passed by pointer in its own dtype where the
     method takes that dtype (else converted once, `_function_array`); an INOUT array is passed as it is (the core
-    refuses one that is not float32 row-major, in words) with MOJOLEARN_ARRAY_INOUT. Returns (n, keys, arrays,
+    refuses one that is not float32 row-major, in words) with MOJOLEARN_ARRAY_INOUT. `lent`: a device tensor goes as
+    itself even in an array the call only reads (`_DEVICE_READ_METHODS`). Returns (n, keys, arrays,
     ranks, shapes, dtypes, keep); keys NULL when the declared order is used."""
     items = []
     keys = []
@@ -5154,7 +5170,6 @@ def _block_arrays(specs, given, named_keys=None):
     dtypes = (c_int64 * n)()
     shapes = (c_void_p * n)()
     keep = [addrs, ranks, dtypes, shapes]
-    lent = False
     for k, (name, s, a) in enumerate(items):
         if a is None:
             ranks[k], dtypes[k] = 0, DTYPE_F32  # an absent optional array: NULL (Python's None)
@@ -7438,7 +7453,8 @@ class _Estimator:
             given = arrays if isinstance(arrays, dict) else dict(arrays or {})
             na, akeys, aaddr, aranks, ashapes, adtypes, akeep = _block_arrays(slot.arrays, given, named_keys=True)
         else:
-            na, akeys, aaddr, aranks, ashapes, adtypes, akeep = _block_arrays(slot.arrays, tuple(arrays or ()))
+            na, akeys, aaddr, aranks, ashapes, adtypes, akeep = _block_arrays(
+                slot.arrays, tuple(arrays or ()), lent=slot.name in _DEVICE_READ_METHODS)
         specs = slot.out_specs
         dst_kinds = ("tensor", "int", "state")
         cells = {}
@@ -8643,7 +8659,12 @@ def _function_array(a, key):
     array takes BF16 and lays any layout out once (core12, last-py N3: the two BF16 branches here deleted)."""
     if _is_int(a) or _is_real(a) or _is_bool(a):
         code = DTYPE_I64 if (_is_int(a) and not _is_bool(a)) else DTYPE_F64
-        cell = (c_int64 if code == DTYPE_I64 else c_double)(a)
+        # (lane w703e: an int outside int64 is refused; c_int64 keeps its low 64 bits, so the call computed with another
+        # number without a word. NumPy's own scalars are made Python's by int() / float(). One compare per number)
+        value = int(a) if code == DTYPE_I64 else float(a)
+        if code == DTYPE_I64 and not _INT64_MIN <= value <= _INT64_MAX:
+            raise OverflowError("%s holds a value outside int64" % key)
+        cell = (c_int64 if code == DTYPE_I64 else c_double)(value)
         return _In(ctypes.addressof(cell), 1, 1, code, cell, True, 0), 0, ()
     if _is_seq(a) or _is_text_labels(a):
         # (w2-python: the sequence test by type, `_is_seq`, here and in `_function_call_body`; isinstance() read a
@@ -9204,7 +9225,8 @@ def _function_call_body(f, arrays, values, outs=()):
     if f.star is not None:
         # *arrays (scikit-learn's train_test_split / resample form): the per-item outputs item by item (train_0,
         # test_0, train_1, test_1, ...)
-        per = [outputs[k] for k in range(no) if f.out_names[k] in f.list_outputs and outputs[k] is not None]
+        # (lane w703e: by `names`, the names left after the drop above; f.out_names' positions are the whole list's)
+        per = [outputs[k] for k in range(no) if names[k] in f.list_outputs and outputs[k] is not None]
         # (lane wiring-core, parity-main G14 W6: an item given as a Python list / tuple comes back a list, as
         # origin/main's resample returned it: `out.tolist()`; layout only)
         given_items = next((a for key, a in arrays if key == f.star), None) or ()

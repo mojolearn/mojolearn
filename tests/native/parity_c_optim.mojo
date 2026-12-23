@@ -1048,7 +1048,7 @@ def check_refusals() raises:
     # test_training_surface.py:450-457 NotImplementedError texts), no longer an unexpected keyword
     refused_with(_made_refusal(String("Adam"), kw_float("dropout", 0.1), p), "dropout is not an OPTIMIZER option",
                  "Adam(dropout=)")
-    refused_with(_made_refusal(String("Adam"), kw_bool("distributed", True), p), "DISTRIBUTED TRAINING IS NOT COVERED",
+    refused_with(_made_refusal(String("Adam"), kw_bool("distributed", True), p), "average the replicas' gradients with step_all_reduce",
                  "Adam(distributed=)")
     # a float16 parameter ("MIXED PRECISION IS NOT COVERED") and a float64 one ("float32 only") are refused, not cast
     var dtypes: List[Int] = [MEMBER_F16, MEMBER_F64]

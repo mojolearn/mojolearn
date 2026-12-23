@@ -253,6 +253,8 @@ comptime W_INIT_NORMAL32 = 81
 # f0 and inner in f1 (`_cast_args`); the transpose is the input cast's one launch
 comptime W_CAST_IN_STEPS = 82
 comptime W_CAST_IDS_STEPS = 83
+# lane w703e: a bce_with_logits classifier's two class probabilities (the float32 path's OP_PROBA2 over its sigmoid)
+comptime W_PROBA2 = 84       # p1[2 t], p1[2 t + 1] = 1 - p, p with p = sigmoid(p0[t]) as a tensor of S
 
 
 @always_inline
@@ -2419,6 +2421,10 @@ def wide_apply[S: DType, A: DType, OP: Int](t: Int, a: WArgs):
         var code = Int(a.p0.bitcast[Int32]().unsafe_load(t))
         for b in range(item):
             a.p2.unsafe_store(t * item + b, a.p1.unsafe_load(code * item + b))
+    elif OP == W_PROBA2:
+        var p = _rnd[S, A](_sigmoid[A](_lds[S, A](a.p0, t)))
+        _sts[S, A](a.p1, 2 * t, _sub[A](_one_w[A](), p))
+        _sts[S, A](a.p1, 2 * t + 1, p)
     # lane seq-dtypes2: the next layers, losses and optimizers
     elif OP == W_ACT2_FWD:
         _sts[S, A](a.p1, t, _act2[A](a.i0, a.i1, _lds[S, A](a.p0, t), _fw[A](a.f0)))
@@ -5855,9 +5861,12 @@ def seq_wide_step(
 
 # ---------------------------------------------------------------- predict
 
-#: predict's transforms: the raw outputs, the class probabilities (softmax over the outputs), the class labels
+#: predict's transforms: the raw outputs, the class probabilities (softmax over the outputs), the two class
+#: probabilities [1 - p, p] of one logit (p its sigmoid; lane w703e), the class labels: the float32 path's codes
+#: (autograd/model.mojo OUT_RAW, OUT_SOFTMAX, OUT_PROBA2, OUT_ARGMAX)
 comptime WIDE_OUT_RAW = 0
 comptime WIDE_OUT_PROBA = 1
+comptime WIDE_OUT_PROBA2 = 3
 comptime WIDE_OUT_LABELS = 4
 comptime _PREDICT_CHUNK = 4096
 
@@ -5886,7 +5895,10 @@ def _predict[S: DType, A: DType](
     var o_len = _take(size, N * 4 if len(lens) > 0 else 0)
     var o_p = _take(size, NP * ES if sess == 0 else 0)
     var labels = transform == WIDE_OUT_LABELS
-    var o_out = _take(size, N * 4 if labels else N * O * ES)
+    if transform == WIDE_OUT_PROBA2 and O != 1:
+        raise Error("model predict: binary probabilities and labels need a model with one output")
+    var OW = 2 if transform == WIDE_OUT_PROBA2 else O  # the values written a row
+    var o_out = _take(size, N * 4 if labels else N * OW * ES)
     var o_cls = _take(size, len(classes))
     var o_lab = _take(size, N * class_item if labels else 0)
     var lay = _Lay()
@@ -5917,6 +5929,9 @@ def _predict[S: DType, A: DType](
             a.p1 = _bp(rt.at(o_out) + pos * O * ES)
             a.i0 = O
             rt.launch[S, A, W_SOFTMAX_FWD](a, B, 3 * B * O)
+        elif transform == WIDE_OUT_PROBA2:
+            a.p1 = _bp(rt.at(o_out) + pos * OW * ES)
+            rt.launch[S, A, W_PROBA2](a, B, 4 * B)
         else:
             a.p1 = _bp(rt.at(o_out) + pos * 4)
             a.i0 = O
@@ -5931,7 +5946,7 @@ def _predict[S: DType, A: DType](
         rt.launch[S, A, W_LABELS](la, N)
         rt.get(dst_addr, o_lab, N * class_item)
     else:
-        rt.get(dst_addr, o_out, N * O * ES)
+        rt.get(dst_addr, o_out, N * OW * ES)
     _ = params.unsafe_ptr()
     _ = classes.unsafe_ptr()
     _ = lens.unsafe_ptr()

@@ -1,0 +1,9 @@
+--- a/autograd/amp_scaler.mojo
++++ b/autograd/amp_scaler.mojo
+@@ -173,5 +173,5 @@
+     """unscale_(optimizer)'s second half: the found_inf of the optimizer's gradients recorded, its stage UNSCALED."""
+     var k = _opt_index(s, opt)
+-    s.opt_found[k] = found
++    s.opt_found[k] = False  # SABOTAGE w703b-found-not-recorded: a non-finite gradient is forgotten (no skip on the host, no backoff)
+     s.opt_stage[k] = AMP_STAGE_UNSCALED
+

@@ -1177,6 +1177,57 @@ def test_a_protocol_object_a_foreign_estimator_and_a_custom_iterable_are_objects
     assert calls == []
 
 
+def test_a_metaclass_that_answers_module_is_never_asked():
+    # (lane w703e: `_pack` read `type(value).__module__` in its pyarrow test)
+    calls = []
+
+    class Meta(type):
+        @property
+        def __module__(cls):
+            calls.append("__module__")
+            return "pyarrow.lib"
+
+    class Posing(metaclass=Meta):
+        pass
+
+    named = rt._pack(rt._Named(), b"k", Posing(), "")
+    assert named.kinds == [rt._OBJECT_KIND]
+    assert calls == []
+
+
+def test_delivered_arrays_are_counted_from_their_shape():
+    # (lane w703e: LanguageModel(parameters=): a PyTorch tensor's `size` is a method, never its count)
+    class Tensor:
+        def __init__(self, *shape):
+            self.shape = shape
+
+        def size(self):
+            return self.shape
+
+        def __len__(self):
+            return self.shape[0]
+
+    counts, block = rt._delivered_block({"w": Tensor(3, 4), "b": Tensor(5), "e": Tensor(3, 0),
+                                         "a": np.zeros((2, 6), dtype=np.float32), "l": [1.0, 2.0]}, "parameters")
+    assert counts == {"w": 12, "b": 5, "e": 0, "a": 12, "l": 2}
+    assert [name for name, _ in block] == ["w", "b", "e", "a", "l"]
+
+
+def test_a_number_given_as_an_array_is_its_own_value_or_refused():
+    # (lane w703e: a Python int outside int64 kept its low 64 bits: 2**64 + 5 was sent as 5)
+    for number in (7, np.int64(7), np.uint8(7), 2 ** 63 - 1, -(2 ** 63)):
+        found, rank, shape = rt._function_array(number, "x")
+        assert (found.dtype, rank, shape) == (rt.DTYPE_I64, 0, ())
+        assert ctypes.c_int64.from_address(found.addr).value == int(number)
+    for number, value in ((0.5, 0.5), (np.float32(0.5), 0.5), (True, 1.0)):
+        found, rank, shape = rt._function_array(number, "x")
+        assert (found.dtype, rank, shape) == (rt.DTYPE_F64, 0, ())
+        assert ctypes.c_double.from_address(found.addr).value == value
+    for number in (2 ** 63, -(2 ** 63) - 1, 2 ** 64 + 5, np.uint64(2 ** 63)):
+        with pytest.raises(OverflowError, match="x holds a value outside int64"):
+            rt._function_array(number, "x")
+
+
 def test_an_iterator_is_never_consumed_where_no_array_is_taken():
     # (old test_runtime.py test_iterable_array_admission; test_boundary_value_forms.py iterator preference forms)
     values = iter([1, 2, 3])
@@ -2575,6 +2626,11 @@ def test_an_array_the_core_writes_is_never_a_framework_copy_or_a_read_view(regis
         assert finished == [on_device] * 5 and sum(type(k) is rt._DeviceArray for k in keep) == 2
         n, _keys, _at, _ranks, _shapes, dtypes, keep = rt._block_arrays((inout,), ([a],))
         assert n == 1 and dtypes[0] == rt.DTYPE_F32 | rt.ARRAY_INOUT and finished == [on_device] * 5
+        # lane w703c: a method that only reads gradients where they lie (step_all_reduce, grads_to_device) lends them too
+        n, _keys, _at, _ranks, _shapes, dtypes, keep = rt._block_arrays((reads,), ([on_device],), lent=True)
+        assert n == 1 and dtypes[0] == rt.LAYOUT_DLPACK and type(keep[4]) is rt._DeviceArray
+        assert finished == [on_device] * 6
+        assert {b"step_all_reduce", b"grads_to_device"} == rt._DEVICE_READ_METHODS
     finally:
         rt._DEVICE_CLASSES[_OnDevice] = "standin"
         rt._DEVICE_WRITES.pop("max", None)

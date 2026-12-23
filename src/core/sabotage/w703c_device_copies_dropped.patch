@@ -1,0 +1,9 @@
+--- a/training/optimizer_public.mojo
++++ b/training/optimizer_public.mojo
+@@ -468,5 +468,5 @@
+     var base = Int(pool[].p[h].unsafe_ptr()) if which == 0 else Int(pool[].g[h].unsafe_ptr())
+     var op = I32P(unsafe_from_address=req.offsets)
+-    for j in range(req.j):  # driver-loop: over parameter tensors (one device copy each)
++    for j in range(0):  # SABOTAGE w703c-device-copies-dropped: params_to_device / params_to_host move no device tensor
+         var off = Int(op[j])
+         var n_j = Int(op[j + 1]) - off

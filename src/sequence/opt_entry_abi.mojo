@@ -24,6 +24,10 @@ arguments as plain words (sequence/opt_public.mojo documents them):
     SO_LAMB_CLIP       seq_lamb_clip          a = [g_0 .. g_{J-1}, answer float32], p = [words, handles, J, dev, size ..],
                                               f = [max_grad_norm]: LAMB's coefficient over every group's gradients; each
                                               group's SO_LAMB_STEP then takes it as its seventh scalar
+    SO_UNSCALE         seq_grads_unscale      a = [g_0 .. g_{J-1}, answer float32], p = [J, size ..], f = [1 / scale]: the
+                                              GradScaler's unscale_ of J gradients on the caller's device, in place; the
+                                              answer not 0 when a word was not finite (the device table alone: host
+                                              gradients are autograd/amp_scaler.mojo's)
 
 The result is the entry's count. The caller owns every buffer until the
 synchronous call returns; nothing is retained and no Python object crosses.
@@ -51,7 +55,9 @@ comptime SO_STEP_MAXIMIZE = 8
 comptime SO_STEP2 = 9
 comptime SO_STEP2_MAXIMIZE = 10
 comptime SO_LAMB_CLIP = 11
-comptime SO_OP_COUNT = 12
+#: lane w703b: GradScaler over an optimizer whose arrays are the caller's CUDA / ROCm tensors
+comptime SO_UNSCALE = 12
+comptime SO_OP_COUNT = 13
 #: lane w701b: a step's `dev` word (p[3]; 0 host arrays, 1 resident tensors by handle): the parameters and gradients are
 #: DEVICE ADDRESSES of the caller's own CUDA / ROCm tensors, in order; the state stays the optimizer's. SO_LAMB_CLIP's
 #: is the same word (0 or SO_DEV_CALLER)

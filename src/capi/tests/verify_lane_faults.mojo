@@ -283,6 +283,27 @@ def test_optim_task_o() raises:
     _matched("identity.optim-arrays.radam-two-steps")
     _matched("identity.optim-arrays.adadelta-maximize")
     _matched("identity.optim-arrays.lamb-groups")
+    # lane w703b: the GradScaler over arrays, host and the caller's device tensors (arms w703b_array_unscale_skipped,
+    # w703b_found_not_recorded)
+    _matched("identity.grad-scaler-arrays.growth")
+    _matched("identity.grad-scaler-arrays.growth.lent")
+    _matched("identity.grad-scaler-arrays.skip")
+    _matched("identity.grad-scaler-arrays.skip.lent")
+    # lane w703c: Adafactor's factors, microbatch and replica gradients, the optimizer's own copies and a parameter that
+    # becomes NaN, over host arrays and over the caller's device tensors (arms w703c_factor_state_lost,
+    # w703c_first_list_combined, w703c_device_copies_dropped, w703d_param_nan_word)
+    _matched("identity.optim-arrays.adafactor-factored")
+    _matched("identity.optim-arrays.adafactor-factored.lent")
+    _matched("identity.optim-arrays.accumulated")
+    _matched("identity.optim-arrays.accumulated.lent")
+    _matched("identity.optim-arrays.all-reduce")
+    _matched("identity.optim-arrays.all-reduce.lent")
+    _matched("identity.optim-arrays.resident")
+    _matched("identity.optim-arrays.resident.lent")
+    _matched("identity.optim-arrays.nan-parameter")
+    _matched("identity.optim-arrays.nan-parameter.lent")
+    _matched("identity.optim-arrays.nan-parameter-overflow")
+    _matched("identity.optim-arrays.nan-parameter-overflow.lent")
     _matched("identity.optim-decoupled.adam")
     _matched("identity.native-schedule-series.onecycle_three_phase_hand")
 
@@ -355,6 +376,19 @@ def test_sequential_torch_order() raises:
     # lane w640 (S6; core/schema/verify_lanes.d/nn_sequential_modes.json): train() / eval(); arm w640_eval_ignored
     _matched("identity.sequential-modes.eval-forward")
     _matched("identity.sequential-modes.train-false-forward")
+
+
+def test_sequential_refusals_and_wide_proba() raises:
+    # lane w703e (core/schema/verify_lanes.d/nn_sequential_refusals.json): a refused fit leaves the model as it was;
+    # predict_proba of a float64 / float16 model fitted with nll or bce_with_logits; arms of native_faults.checks block
+    # coverage-c-w703e
+    _matched("identity.sequential-refusals.warm-fit")
+    _matched("identity.sequential-refusals.resumed-fit")
+    _matched("identity.sequential-refusals.other-input-size")
+    _matched("identity.sequential-refusals.layer-added")
+    _matched("identity.sequential-wide-proba.bce-float64")
+    _matched("identity.sequential-wide-proba.bce-float16")
+    _matched("identity.sequential-wide-proba.nll-float64")
 
 
 def test_nn_init_functions() raises:

@@ -52,8 +52,16 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `spatial.distance.cdist` / `pdist` functions and `clip_grad_norm_`'s gradients are written on the device the same way.
 - An optimizer takes its parameters and gradients as CUDA or ROCm tensors: `Adam([p])`, `step([g])`, `zero_grad` and
   `add_param_group` read and write them on the GPU. One call's tensors are all on the device or all on the host.
-  `step_accumulated`, the replica steps, `GradScaler` and `params_to_device` take host arrays and refuse a device
-  tensor in words; so does an optimizer constructed with `amsgrad=True`, and `Adafactor` in `fast`.
+  `GradScaler`'s `unscale_` and `step` take them for every optimizer: the gradients are unscaled in place on the GPU,
+  and one word (whether a gradient was inf or NaN) is read back to decide the step, as PyTorch's does.
+  `step_accumulated` and `step_all_reduce` combine device gradients on the GPU, over arrays and over a model, and
+  `params_to_device`, `step_device`, `params_to_host`, `grads_to_device` and `grads_to_host` move device tensors without
+  a host copy; `step_device` takes device gradients whether the parameters came from the host or the GPU. Every optimizer
+  takes them in both modes, `Adam(amsgrad=True)` and `Adafactor` of a `fast` library included.
+- An optimizer's parameter that becomes NaN holds the same NaN word on every GPU and CPU in `identical` mode.
+- `step_all_reduce` of an optimizer over a model keeps the model's parameters on the GPU between steps.
+- `GradScaler.unscale_` refuses a second call before `update()` without touching the gradients, and a scaler made with
+  `enabled=False` leaves them as they are, on a GPU gradient as on a host one.
 - A function given `out` returns that array in Python, as SciPy does (`special.expit(x, out=out)` returned None).
 
 ### Sequential(layer, layer, ...) in every language
@@ -209,6 +217,7 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   at fit time stopped the model's export). Each tree in `estimators_` serves its own `feature_importances_` (its
   normalized vector, as scikit-learn's), and a saved model keeps them.
 - The importances are computed by one body on every device: the same bits on the CPU and every GPU.
+
 ### Special functions and statistics
 
 - **The incomplete beta function at large shapes** (`special.betainc`, `betaincc`, `stdtr`, `fdtr`, `fdtrc`, the
@@ -272,7 +281,7 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   and are lists of `(name, shape, dtype)` tuples.
 
 - **An optimizer given `model.parameters()` trains the model.** `optim.Adam(model.parameters())` (or
-  `named_parameters()`, any of the ten optimizers) steps the `Sequential`'s own parameters in place, as in PyTorch:
+  `named_parameters()`, any of the twelve optimizers) steps the `Sequential`'s own parameters in place, as in PyTorch:
   each `step`, `step_accumulated`, `step_device`, `params_to_host`, `GradScaler.step` or `step_all_reduce` writes the
   model's own storage (nothing is copied), the next `predict`, `state_dict` or `fit` sees the new weights, and a `fit`
   or `train_step` in between is seen by the next step. Several optimizers may step one model. Before, the optimizer
@@ -323,11 +332,12 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `GradScaler`) refuses it.
 - **`parameters(recurse=True)` and `named_parameters(prefix='', recurse=True, remove_duplicate=True)`** take
   PyTorch's arguments.
-- **`Sequential.compile(ignore_index=-100)`** shows PyTorch's default (it was `None`, which already meant -100).
-- **`Sequential.compile(weight=...)`** weights the classes of `cross_entropy` and `nll` as PyTorch's `weight`: each
+- **`nn.CrossEntropyLoss(ignore_index=-100)`** and `nn.NLLLoss` show PyTorch's default (`Sequential.compile`'s was
+  `None`, which already meant -100).
+- **`nn.CrossEntropyLoss(weight=...)`** and `nn.NLLLoss(weight=...)` weight the classes as PyTorch's `weight`: each
   sample's loss is scaled by its class's weight and the mean divides by the sum of the weights of the targets that
   are not ignored. The weights are saved and restored with the model (checkpoints and recipes). Float32 models; a
-  fit with `devices=` refuses them. Bits change only for models compiled with `weight=`.
+  fit with `devices=` refuses them. Bits change only for models configured with a class weight.
 - **`Sequential.conv1d` / `conv2d` take PyTorch's order**: `conv2d(out_channels, kernel_size, stride=1, padding=0,
   dilation=1, groups=1, bias=True, padding_mode='zeros')`, as `torch.nn.LazyConv2d` (the input channels come from the
   previous layer). The fifth positional argument was `bias` and is now `dilation`. `dilation` is served (on the CPU
@@ -479,6 +489,11 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   without tensors were guessed before); a version 5 file is refused by name ("save the model again"). An optimizer
   given `model.parameters()` steps the tensors `parameters()` yields, in its order: it no longer steps a batch
   norm's running statistics (a weight decay moved them) and a parameter group's tensor count is PyTorch's.
+- **`Sequential.predict_proba` in float64 and float16.** A model converted with `.to(dtype=...)` and fitted with
+  `NLLLoss` or `BCEWithLogitsLoss` answers its class probabilities in its own dtype, as a float32 model does.
+- **A refused `Sequential.fit` leaves the model as it was**: its parameters, optimizer state and predictions are those
+  from before the call, whatever argument was refused. A model whose layers were changed after its parameters were set
+  says so when it is used, until it is given parameters for all its layers.
 - **One `save` / `load` pair.** `Sequential.save(path, *, optimizer=True)` writes the model file and its
   `.verify.json`: with `optimizer=True` the whole training state (`Sequential.load(path).fit(X, y, resume=True)`
   continues exactly), with `optimizer=False` the inference model. It replaces `save_checkpoint(path)` and
@@ -643,7 +658,7 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `w`, `V` and `VI` as keyword arguments.
 - **One distance computation everywhere.** These functions, the neighbors searches, KDE, OPTICS, MeanShift, Affinity
   Propagation, FlowSOM, Isomap, MDS, KNNImputer, the spatial statistics, the covariance Mahalanobis distances, the
-  approximate neighbors (IVF, CAGRA, t-SNE), UMAP, the ball cover, DBSCAN, KDE, the Gaussian mixture E-step and the
+  approximate neighbors (IVF, CAGRA, t-SNE), UMAP, the ball cover, DBSCAN, the Gaussian mixture E-step and the
   silhouette and trustworthiness scores
   compute a distance with the same code. Results of OPTICS, MeanShift, Affinity Propagation, FlowSOM, Isomap and MDS
   with a Minkowski or cosine metric, and of the neighbors searches with the correlation metric, change in their last
@@ -947,6 +962,9 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   gone (`UPLO='U'` is `lower=False`). `eigvalsh` returns the eigenvalues alone. Both run the same Jacobi as before
   (the default call gives the same values); the generalized problem (`b`) and the named LAPACK drivers are refused
   in words, after SciPy's own checks of them.
+- **A Python int outside int64 given to a function as its array is refused** (`OverflowError`). Its low 64 bits were
+  used before, so the function answered for another number.
+- **`LanguageModel(parameters=...)` takes a dict of PyTorch tensors in Python.** It raised a `TypeError` before.
 
 ### Signals and integrals
 
@@ -1330,6 +1348,7 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **Hashing.** `utils.murmurhash3_32` (MurmurHash3, 32-bit), the hash `FeatureHasher` and `HashingVectorizer` use, with
   scikit-learn's signed and unsigned answers.
 - **Strings.** `feature_extraction.text.strip_accents_unicode`, `strip_accents_ascii` and `strip_tags`.
+
 ### Sparse, multi-task and robust linear models
 
 - **Orthogonal matching pursuit.** `OrthogonalMatchingPursuit`, `OrthogonalMatchingPursuitCV` and the functions
@@ -1492,7 +1511,6 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   residual dropout, MLP inference sessions and byte-level language-model training run in `fast` on every GPU.
 - **Smaller wheels.** The NVIDIA and Apple `fast` libraries ship compressed and are unpacked the first time a `fast`
   library is loaded, or ahead of time with `mojolearn unpack-fast` ([Install](docs-site/install.md#the-fast-libraries)).
-- **Bits change.** Results can differ in bits from 0.9.0; they are the same across vendors within one version.
 - **One name per feature; `device=` chooses the CPU or a GPU.** The CPU-only second names that 0.9.0 shipped are
   gone, and the ordinary names now run on the CPU and on a GPU with the same answers:
 

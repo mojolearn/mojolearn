@@ -1734,6 +1734,7 @@ def _calls_expects(lane, src, e, by_class, fixtures):
     for k, call in enumerate(src.get("calls") or []):
         on = call.get("on", -1)
         if (call.get("function") or call.get("make") or call.get("load") or not call.get("method")
+                or call.get("refusal")  # (lane w703e: a refused call answers nothing)
                 or isinstance(on, str)
                 or any(str(p).startswith("made:") for p in (call.get("also") or {}).values())):
             skipped += 1
@@ -2145,11 +2146,11 @@ def array_line(owner, attr, a, where):
         raw = struct.pack("<q", DTYPE_CODES[a["dtype"]] + (256 if a["dlpack"] == "read_only" else 0)) + raw
         word = -11
     elif "device" in a:
-        # lane w703a: "device": true, core VERIFY_ARRAY_DEVICE -12: a method call's float32 vector handed as a DLPack
-        # tensor on the library's GPU, as a framework's gradient arrives (core/verify_run.mojo `_lend_in`)
-        if (a["device"] is not True or a.get("dtype") != "F32" or "strides" in a or len(shape) != 1 or not raw
+        # lane w703a: "device": true, core VERIFY_ARRAY_DEVICE -12: a method call's float32 array (one axis or more) handed
+        # as a DLPack tensor on the library's GPU, as a framework's gradient arrives (core/verify_run.mojo `_lend_in`)
+        if (a["device"] is not True or a.get("dtype") != "F32" or "strides" in a or len(shape) < 1 or not raw
                 or attr != "arrays" or owner == "lane"):
-            raise TableError("%s: array %s: \"device\": true takes a float32 vector of a method call" % (
+            raise TableError("%s: array %s: \"device\": true takes a dense float32 array of a method call" % (
                 where, a.get("key")))
         word = -12
     return "    %s.%s.append(VerifyArray(String(%s), %d, %s, verify_hex_bytes(String(%s))))" % (
@@ -2354,6 +2355,12 @@ def calls_lines(calls, fixture, where, makes_count, target="lane.calls", prefix=
             out.append("    %s.load_as = String(%s)" % (var, mojo_string(call.get("class", ""))))
         elif not call.get("method"):
             raise TableError("%s: a call names a \"method\", a \"function\", a \"make\" or a \"load\"" % w)
+        if call.get("refusal"):
+            # lane w703e: THE REFUSED CALL (core VerifyCall.refusal, core/verify_run.mojo `_lane_call`): refused in
+            # words holding this text, the lane goes on; it makes nothing, is not digested and takes no tamper
+            if any(call.get(k2) for k2 in ("as", "also", "digest", "tamper", "inout")):
+                raise TableError("%s: a refused call takes no \"as\", \"also\", \"digest\", \"tamper\" or \"inout\"" % w)
+            out.append("    %s.refusal = String(%s)" % (var, mojo_string(call["refusal"])))
         if call.get("as") in read_back:
             out.append("    %s.keep_result = True" % var)
         if call.get("inout"):

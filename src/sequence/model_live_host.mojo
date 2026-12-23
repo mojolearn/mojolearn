@@ -28,7 +28,7 @@ from sequence.model_live_step import (
     live_lamb_tables,
 )
 from sequence.module_params_words import (
-    LIVE_OP_OPEN, LIVE_OP_STEP, LIVE_PHASE_STEP, LIVE_PHASE_UNSCALE, LIVE_PHASE_GRADS_UP, LIVE_PHASE_GRADS_DOWN,
+    LIVE_OP_OPEN, LIVE_OP_STEP, LIVE_PHASE_STEP, LIVE_PHASE_GRADS_UP, LIVE_PHASE_GRADS_DOWN,
     LIVE_PHASE_STATE_GET, LIVE_PHASE_STATE_PUT, LIVE_PHASE_RELEASE, LIVE_FORM_LAMB,
     LIVE_FORM_ADAFACTOR, LIVE_GRAD_HOST, LIVE_GRAD_DEVICE, LIVE_GRAD_KEPT, LIVE_GRAD_PACKED, LS_M_OWNER, LS_M_N,
     LS_M_PARAMS,
@@ -349,8 +349,6 @@ def model_live_host(aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int) raises
                 _grads_copy(req, _addr(store, i, _B_G), True)
             elif phase == LIVE_PHASE_GRADS_DOWN:
                 _grads_copy(req, _addr(store, i, _B_G), False)
-            elif phase == LIVE_PHASE_UNSCALE:
-                raise Error("RuntimeError: mojolearn core: the CPU column unscales a host gradient on the host")
             else:
                 raise Error("RuntimeError: mojolearn core: unknown bound optimizer phase " + String(phase))
     except error:

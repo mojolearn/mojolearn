@@ -19,8 +19,10 @@ torch forms them from its Python step count.
 
 The identical library refuses amsgrad (training/optim_member.mojo `_new`,
 its old words); nothing here is compiled into an existing route: the
-optimizer's `public_step` takes this kernel only for a request with
-`amsgrad` set (training/optimizer_public.mojo `_amsgrad_public_step`)."""
+optimizer table's step entry takes this kernel only for a request with
+`amsgrad` set (training/amsgrad_step_fast.mojo `amsgrad_public_step`), and a
+bound optimizer's step only for a block of that form
+(sequence/model_live_amsgrad_fast.mojo)."""
 
 from max.gpu import block_dim, block_idx, thread_idx
 from std.math import sqrt

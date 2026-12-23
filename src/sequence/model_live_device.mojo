@@ -46,13 +46,15 @@ from sequence.model_train_session_device import (
     model_train_session_live_open, model_train_session_live_find, model_train_session_unpin,
 )
 from sequence.model_live_step import (
-    LiveRequest, LiveBufs, live_copy, live_pack, live_unscale, live_clip, live_update, live_adafactor_rows_cols,
+    LiveRequest, LiveBufs, live_copy, live_pack, live_clip, live_update, live_adafactor_rows_cols,
     live_clip_table, live_lamb_tables,
 )
+from sequence.grad_unscale import grad_unscale  # lane w703b: the one unscale launch, the array optimizers' too
 from sequence.module_params_words import (
-    LIVE_OP_OPEN, LIVE_OP_STEP, LIVE_PHASE_STEP, LIVE_PHASE_UNSCALE, LIVE_PHASE_GRADS_UP, LIVE_PHASE_GRADS_DOWN,
+    LIVE_OP_OPEN, LIVE_OP_STEP, LIVE_PHASE_STEP, LIVE_PHASE_GRADS_UP, LIVE_PHASE_GRADS_DOWN,
     LIVE_PHASE_STATE_GET, LIVE_PHASE_STATE_PUT, LIVE_PHASE_RELEASE, LIVE_FORM_LAMB,
-    LIVE_FORM_ADAFACTOR, LIVE_GRAD_HOST, LIVE_GRAD_DEVICE, LIVE_GRAD_KEPT, LIVE_GRAD_PACKED, LS_M_OWNER, LS_M_TOKEN,
+    LIVE_FORM_ADAFACTOR, LIVE_FORM_AMSGRAD, LIVE_GRAD_HOST, LIVE_GRAD_DEVICE, LIVE_GRAD_PACKED,
+    LIVE_GRAD_PACKED_DEVICE, LS_M_OWNER, LS_M_TOKEN,
     LS_M_N,
     LS_M_PARAMS, LS_M_GRAD, LIVE_A_FOUND, LIVE_A_NORM, LIVE_A_COEF,
 )
@@ -290,7 +292,11 @@ def _bufs_of(store: _StoreP, i: Int) -> LiveBufs:
 
 def _host_in(store: _StoreP, mut ex: DeviceExec, i: Int, req: LiveRequest) raises:
     """The models' host gradients into the block's kept gradient: copied into the staging words at their packed
-    offsets (or whole, in place order), then ONE upload of the N words (the step's one transfer)."""
+    offsets (or whole, in place order), then ONE upload of the N words (the step's one transfer). grads_to_device given
+    device arrays (lane w703c): device copies, no transfer."""
+    if req.grad() == LIVE_GRAD_DEVICE:
+        _device_in(ex, req, _addr(store, i, _B_G), True)
+        return
     var stage = Int(store[].stage[i].unsafe_ptr())
     if req.grad() == LIVE_GRAD_PACKED:
         # one vector already in the block's order (step_all_reduce's reduced gradient)
@@ -313,7 +319,11 @@ def _host_in(store: _StoreP, mut ex: DeviceExec, i: Int, req: LiveRequest) raise
 
 def _host_out(store: _StoreP, mut ex: DeviceExec, i: Int, req: LiveRequest) raises:
     """The block's kept gradient back into the models' host gradients (grads_to_host): ONE download, a wait, then the
-    host copies out."""
+    host copies out. Into device arrays (lane w703c): device copies and the wait."""
+    if req.grad() == LIVE_GRAD_DEVICE:
+        _device_in(ex, req, _addr(store, i, _B_G), False)
+        ex.ctx.synchronize()
+        return
     _host_out_queue(store, ex, i)
     ex.ctx.synchronize()
     _host_out_copy(store, i, req)
@@ -415,15 +425,17 @@ def _step_locked(store: _StoreP, mut ex: DeviceExec, i: Int, req: LiveRequest, a
             # GradScaler.step: each model's device gradient unscaled in place (torch's unscale_ writes the grads), the
             # flag the OR over the models
             for m in range(req.models()):  # driver-loop: over the optimizer's models (one or a few)
-                live_unscale(ex, req.model(m, LS_M_GRAD), req.model(m, LS_M_N), b.amp, req.inv_scale(), m == 0)
+                grad_unscale(ex, req.model(m, LS_M_GRAD), req.model(m, LS_M_N), b.amp, req.inv_scale(), m == 0)
         if packed:
             _device_in(ex, req, b.G, True)
         else:
             b.G = req.model(0, LS_M_GRAD)
     elif grad == LIVE_GRAD_HOST or grad == LIVE_GRAD_PACKED:
         _host_in(store, ex, i, req)
-    elif req.scaled():
-        live_unscale(ex, b.G, n, b.amp, req.inv_scale(), True)  # the kept gradient, in place
+    elif grad == LIVE_GRAD_PACKED_DEVICE:
+        b.G = req.model(0, LS_M_GRAD)  # the optimizer's own mean on this device, already in the block's order
+    # (lane w703b: the kept gradient's unscale deleted: training/optim_member.mojo sets LS_SCALED for a caller's device
+    # gradient only)
     if req.scaled():
         var w = _read_small(store, ex, i, _B_AMP, AMP_CELL_WORDS)
         if _F32W(unsafe_from_address=w)[AMP_CELL_FOUND] != Float32(0.0):
@@ -447,7 +459,14 @@ def _step_locked(store: _StoreP, mut ex: DeviceExec, i: Int, req: LiveRequest, a
                 to_host = True
             elif grad == LIVE_GRAD_DEVICE and packed:
                 _device_in(ex, req, b.G, False)
-    live_update(ex, req, b)
+    comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
+        from sequence.model_live_amsgrad_fast import live_update_amsgrad
+        if req.form() == LIVE_FORM_AMSGRAD:
+            live_update_amsgrad(ex.ctx, req, b)
+        else:
+            live_update(ex, req, b)
+    else:
+        live_update(ex, req, b)
     if packed:
         live_pack(ex, req, b.P, False)
     ex.ctx.synchronize()  # the step's one wait: the caller may reuse its gradient once this returns
@@ -524,18 +543,6 @@ def model_live_device(aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int) rais
                     ex.ctx.synchronize()
                 elif phase == LIVE_PHASE_GRADS_DOWN:
                     _host_out(store, ex, i, req)
-                elif phase == LIVE_PHASE_UNSCALE:
-                    # GradScaler.unscale_ of device gradients (in place) or of the kept one; the flag word read back
-                    var b = _bufs_of(store, i)
-                    var ans = _I64W(unsafe_from_address=addresses[0])
-                    if req.grad() == LIVE_GRAD_KEPT:
-                        live_unscale(ex, b.G, req.n(), b.amp, req.inv_scale(), True)
-                    else:
-                        for m in range(req.models()):  # driver-loop: over the optimizer's models
-                            live_unscale(ex, req.model(m, LS_M_GRAD), req.model(m, LS_M_N), b.amp, req.inv_scale(),
-                                         m == 0)
-                    var w = _read_small(store, ex, i, _B_AMP, AMP_CELL_WORDS)
-                    ans[LIVE_A_FOUND] = 1 if _F32W(unsafe_from_address=w)[AMP_CELL_FOUND] != Float32(0.0) else 0
                 else:
                     raise Error("RuntimeError: mojolearn core: unknown bound optimizer phase " + String(phase))
         except error:

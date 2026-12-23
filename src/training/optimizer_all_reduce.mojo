@@ -74,6 +74,17 @@ def _all_reduce_kernel(dst: _F32, stage: _F32, replicas_: Int32, n_: Int32, worl
             dst.unsafe_store(r * n + i, identical_div(stage.unsafe_load(r * n + i), world))
 
 
+def all_reduce_launch(ctx: DeviceContext, mut dst: DeviceBuffer[DType.float32], mut stage: DeviceBuffer[DType.float32],
+                      replicas: Int, n: Int, world: Float32, form: Int) raises:
+    """The one launch of the kernel over `replicas` rows of `n` elements in `stage`, into `dst` (n elements for FOLD,
+    replicas x n for SCALE), enqueued on `ctx`: each rank of `all_reduce_run`, and replica gradients that are already on
+    the device (training/optimizer_device_mean.mojo, lane w703c)."""
+    ctx.enqueue_function[_all_reduce_kernel](
+        dst.unsafe_ptr(), stage.unsafe_ptr(), Int32(replicas), Int32(n), world, Int32(form),
+        grid_dim=_blocks(n), block_dim=_ALL_REDUCE_TPB,
+    )
+
+
 struct AllReduceDevices(Movable):
     """The per-device state of one optimizer's all-reduce, placed once per (n, replicas, form, plan) and kept: the
     process-lifetime context of each rank, its staging buffer (replicas x its columns) and its output buffer."""
@@ -230,10 +241,7 @@ def all_reduce_run(mut s: AllReduceDevices, plan: DevicePlan, dst: Int, parts: L
                             var view = sp[rank].create_sub_buffer[DType.float32](r * count + (lo - first), hi - lo)
                             cp[rank].enqueue_copy(dst_buf=view, src_ptr=_UF32(unsafe_from_address=pp[r * tensors + j]) + (lo - offp[j]))
                             _ = view^
-                cp[rank].enqueue_function[_all_reduce_kernel](
-                    op_[rank].unsafe_ptr(), sp[rank].unsafe_ptr(), Int32(replicas), Int32(count), w, Int32(form),
-                    grid_dim=_blocks(count), block_dim=_ALL_REDUCE_TPB,
-                )
+                all_reduce_launch(cp[rank], op_[rank], sp[rank], replicas, count, w, form)
                 if form == ALL_REDUCE_FOLD:
                     var out = op_[rank].create_sub_buffer[DType.float32](0, count)
                     cp[rank].enqueue_copy(dst_ptr=_UF32(unsafe_from_address=dst) + first, src_buf=out)

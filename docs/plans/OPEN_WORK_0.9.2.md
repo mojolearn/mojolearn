@@ -51,9 +51,10 @@ Plans: `PYTORCH_ALIGNMENT_2026-12-21.md`, `SCIPY_NUMPY_ALIGNMENT_2026-12-21.md`,
    (sequence/opt_torch_body.mojo: op_opt, the standalone oracle and the bound step; bits change for the compiled
    fit's three); a bound trio uses the standalone bias corrections (bound == over arrays); the clip makes no wait of
    its own; the one-state C entries and free lock an optimizer's held models; groups= on Adam / AdamW too. OWED, with
-   their reasons ((a), (d) and (f) done by lane w703a, 2026-12-26: written, NOT compiled or run): the member-case twin
-   of the verify tests of a caller's DEVICE gradient (identity.sequential-parameters-live.sgd.lent and
-   .grad-scaler.lent) needs the C case runner to make a device array, which is new C (Andrew's word); (b) done (array form lane w667, over a model lane w703: every optimizer's
+   their reasons ((a), (d) and (f) done by lane w703a; the C program's device gradients (smoke_device_array.h) and the
+   GradScaler over a caller's device tensors done by lane w703b; amsgrad and `fast` Adafactor on device tensors,
+   combined device gradients, the optimizer's own device copies and the one NaN word of a parameter by lane w703c:
+   written, NOT compiled or run): (b) done (array form lane w667, over a model lane w703: every optimizer's
    groups are update ranges; RAdam and Adadelta step a model; joined with the NN branch); (c) the standalone optimizers'
    GPU kernels (training/checks/optimizer.mojo adam_update_kernel, sgd_update_kernel and their gated forms, with the
    contract's inline fault seams) and adam_lanes (training/optimizer_host_rows.mojo, the SIMD schedule twin checked

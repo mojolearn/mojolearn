@@ -1,0 +1,9 @@
+--- a/training/optimizer_device_mean.mojo
++++ b/training/optimizer_device_mean.mojo
+@@ -66,5 +66,5 @@
+                 continue
+             var theirs = DeviceBuffer[DType.float32](
+-                ctx, MutPointer[Float32, MutAnyOrigin](unsafe_from_address=parts[r * tensors + j]), count, owning=False)
++                ctx, MutPointer[Float32, MutAnyOrigin](unsafe_from_address=parts[j]), count, owning=False)  # SABOTAGE w703c-first-list-combined: every microbatch or replica is the first
+             ctx.enqueue_copy(dst_buf=s.stage[0].create_sub_buffer[DType.float32](r * n + offsets[j], count),
+                              src_buf=theirs)

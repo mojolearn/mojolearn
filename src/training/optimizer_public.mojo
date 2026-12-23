@@ -55,7 +55,6 @@ from training.optimizer_public_common import (
     stack_microbatches, step_lr,
 )
 from core.shared_slot import SharedSlot
-from training.adam_amsgrad_fast import AMSGRAD_TPB, adam_amsgrad_kernel, amsgrad_grid_for, amsgrad_scalars
 
 
 # ===========================================================================
@@ -256,18 +255,35 @@ def resident_vmax_io(ctx: DeviceContext, handle: Int, n: Int, host_addr: Int, up
         raise Error("RuntimeError: mojolearn optimizer: the amsgrad state (max_exp_avg_sq) is missing")
     if not _on_device(h):
         return 0
-    var pool = OPT_POOL.get_or_create_ptr()
     if up:
-        if len(pool[].x[h]) < n:
-            pool[].x[h] = ctx.enqueue_create_buffer[DType.float32](n)
-        ctx.enqueue_copy(dst_buf=pool[].x[h], src_ptr=F32P(unsafe_from_address=host_addr))
+        vmax_put(ctx, h, n, host_addr)
         ctx.synchronize()
         return n
-    if len(pool[].x[h]) < n:
+    if not vmax_held(h, n):
         return 0
-    ctx.enqueue_copy(dst_ptr=F32P(unsafe_from_address=host_addr), src_buf=pool[].x[h])
+    var pool = OPT_POOL.get_or_create_ptr()
+    ctx.enqueue_copy(dst_ptr=F32P(unsafe_from_address=host_addr),
+                     src_buf=pool[].x[h].create_sub_buffer[DType.float32](0, n))
     ctx.synchronize()
     return n
+
+
+def vmax_held(h: Int, n: Int) raises -> Bool:
+    """Whether device slot `h` holds its max_exp_avg_sq (`n` floats). A slot opens with one unset word there and
+    `vmax_put` makes the buffer n + 1 words, so an optimizer of ONE parameter value is told apart too (lane w703c: its
+    first amsgrad step read the unset word as the state)."""
+    var pool = OPT_POOL.get_or_create_ptr()
+    return len(pool[].x[h]) > n
+
+
+def vmax_put(ctx: DeviceContext, h: Int, n: Int, host_addr: Int) raises:
+    """The member's `n` words at `host_addr` into device slot `h`'s max_exp_avg_sq, the buffer made on its first use: one
+    upload, queued (the caller waits before the words go). Once per slot and once per load, never per step."""
+    var pool = OPT_POOL.get_or_create_ptr()
+    if len(pool[].x[h]) <= n:
+        pool[].x[h] = ctx.enqueue_create_buffer[DType.float32](n + 1)
+    ctx.enqueue_copy(dst_buf=pool[].x[h].create_sub_buffer[DType.float32](0, n),
+                     src_ptr=F32P(unsafe_from_address=host_addr))
 
 
 def per_call_step(
@@ -443,6 +459,26 @@ def resident_param_copy_to(ctx: DeviceContext, handle: Int, off: Int, n: Int, ds
     _ = dst_view^
 
 
+def _caller_io(ctx: DeviceContext, req: PublicStep, h: Int, which: Int, up: Bool) raises:
+    """`public_io`'s moves between the slot's parameter (which 0) or gradient (1) buffer and the caller's own device
+    tensors (`req.caller_device`: `req.g_addr` their device addresses): one device copy a tensor, one wait, nothing
+    through the host (lane w703c)."""
+    opt_dev_pair(ctx, h)
+    var pool = OPT_POOL.get_or_create_ptr()
+    var base = Int(pool[].p[h].unsafe_ptr()) if which == 0 else Int(pool[].g[h].unsafe_ptr())
+    var op = I32P(unsafe_from_address=req.offsets)
+    for j in range(req.j):  # driver-loop: over parameter tensors (one device copy each)
+        var off = Int(op[j])
+        var n_j = Int(op[j + 1]) - off
+        var ours = _caller_view(ctx, base + 4 * off, n_j)
+        var theirs = _caller_view(ctx, req.g_addr[j], n_j)
+        if up:
+            ctx.enqueue_copy(dst_buf=ours, src_buf=theirs)
+        else:
+            ctx.enqueue_copy(dst_buf=theirs, src_buf=ours)
+    ctx.synchronize()
+
+
 # ===========================================================================
 # THE PUBLIC METHODS
 # ===========================================================================
@@ -485,141 +521,8 @@ def _on_device(h: Int) raises -> Bool:
     return not pool[].on_host[h]
 
 
-def _amsgrad_public_step(ctx: DeviceContext, plan: DevicePlan, req: PublicStep) raises -> PublicStepOut:
-    """fast-kernels2 (2026-12-07): `step` / `step_accumulated` of Adam / AdamW
-    with amsgrad=True in a `fast` library (training/adam_amsgrad_fast.mojo).
-    The parameters and the gradient are gathered as the per-call step gathers
-    them; step_accumulated's microbatches go through the same tree; a
-    max_norm clips the step's gradient with `public_clip` (in place, so a
-    single-gradient step leaves the caller's gradient clipped, as the other
-    routes do); the moments stay where the optimizer keeps them (the device
-    slot, else the host pair) and max_exp_avg_sq stays with them: in the
-    device slot (`OptPool.x`, sized and filled from the member's words at
-    the slot's first amsgrad step, read back only at a stale read through
-    `resident_vmax_io`), else in the member's host array (`vmax_addr`), up
-    and down with the host moments (late-fix, 2026-12-07)."""
-    var hy = req.hyper
-    if req.p_dev:
-        raise Error("RuntimeError: mojolearn optimizer: amsgrad steps host parameters (step, step_accumulated); "
-                    "device-resident parameters (params_to_device, step_device) are not served with amsgrad")
-    if not _single_device(plan):
-        raise Error("RuntimeError: mojolearn optimizer: amsgrad runs on one optimizer device")
-    if req.vmax_addr == 0:
-        raise Error("RuntimeError: mojolearn optimizer: the amsgrad state (max_exp_avg_sq) is missing")
-    registry_check(req)
-    var n = req.n_total
-    var t = req.t + 1
-    var lr64 = step_lr(req)
-    var fp_ = gather(req.p_addr, req.p_bytes, 0, req.j, n)
-    var fg = Flat()
-    if req.a_count > 1:
-        var stacked = stack_microbatches(req)
-        fg.own = List[Float32](unsafe_uninit_length=n)
-        fg.packed = True
-        _ = parallel_accumulate_host(
-            ctx, plan, fg.ptr(), stacked.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](), n,
-            req.a_count, req.tokens,
-        )
-        _ = stacked^
-    else:
-        sizes_check(req.g_bytes, req.j, n)
-        fg = gather(req.g_addr, req.g_bytes, 0, req.j, n)
-    var clip = hy.max_norm > 0.0
-    var total = Float32(0.0)
-    var coef = Float32(0.0)
-    if clip:
-        var ga = List[Int](length=1, fill=Int(fg.ptr()))
-        var gb = List[Int](length=1, fill=n * 4)
-        var r = public_clip(ctx, plan, ga, gb, Float32(hy.max_norm))
-        total = r[0]
-        coef = r[1]
-    var h = -1
-    if req.resident_wanted != 0:
-        h = _open_slot(ctx, plan, req, False)
-    var on_dev = h >= 0 and _on_device(h)
-    var dp = ctx.enqueue_create_buffer[DType.float32](n)
-    var dg = ctx.enqueue_create_buffer[DType.float32](n)
-    # care-neural (2026-12-08): with a device slot the moments and max_exp_avg_sq are the slot's; the three host
-    # pair buffers are then never read, so they are views of `dp` (no allocation a step; was three one-float
-    # device allocations and frees a step)
-    var dx = dp.create_sub_buffer[DType.float32](0, 1) if on_dev else ctx.enqueue_create_buffer[DType.float32](n)
-    var dm = dp.create_sub_buffer[DType.float32](0, 1) if on_dev else ctx.enqueue_create_buffer[DType.float32](n)
-    var dv = dp.create_sub_buffer[DType.float32](0, 1) if on_dev else ctx.enqueue_create_buffer[DType.float32](n)
-    var vmax = F32P(unsafe_from_address=req.vmax_addr)
-    # reread (2026-12-08): a host-state refusal before anything is queued (it was raised between the queued uploads
-    # of p / g / max_exp_avg_sq and the wait)
-    var mp = F32P(unsafe_from_address=req.m_addr)
-    var vp = F32P(unsafe_from_address=req.v_addr)
-    if not on_dev:
-        if h >= 0:
-            var hp = OPT_POOL.get_or_create_ptr()
-            mp = hp[].hm[h].unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
-            vp = hp[].hv[h].unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
-        elif req.m_addr == 0 or req.v_addr == 0:
-            raise Error("RuntimeError: mojolearn optimizer: the host state arrays are missing")
-    # reread (2026-12-08): from the first queued copy to the one wait, a raise first lets the device finish every
-    # queued copy (they read and write fp_, fg and the caller's / pool's state words) before those buffers go
-    try:
-        ctx.enqueue_copy(dst_buf=dp, src_ptr=fp_.ptr())
-        ctx.enqueue_copy(dst_buf=dg, src_ptr=fg.ptr())
-        if on_dev:
-            # late-fix: max_exp_avg_sq lives in the device slot beside m and v. The slot's first amsgrad step sizes
-            # it and uploads the member's words (zeros, or a checkpoint loaded before the slot took it) ONCE; every
-            # later step reads and writes it in place: nothing crosses the bus for it per step (was n up + n down)
-            var xpool = OPT_POOL.get_or_create_ptr()
-            if len(xpool[].x[h]) < n:
-                xpool[].x[h] = ctx.enqueue_create_buffer[DType.float32](n)
-                ctx.enqueue_copy(dst_buf=xpool[].x[h], src_ptr=vmax)
-        else:
-            # a host slot / no slot: the moments go up and down per step, and max_exp_avg_sq with them
-            ctx.enqueue_copy(dst_buf=dx, src_ptr=vmax)
-            ctx.enqueue_copy(dst_buf=dm, src_ptr=mp)
-            ctx.enqueue_copy(dst_buf=dv, src_ptr=vp)
-        var pool = OPT_POOL.get_or_create_ptr()
-        var m_view = pool[].m[h].create_sub_buffer[DType.float32](0, n) if on_dev else dm.create_sub_buffer[
-            DType.float32](0, n)
-        var v_view = pool[].v[h].create_sub_buffer[DType.float32](0, n) if on_dev else dv.create_sub_buffer[
-            DType.float32](0, n)
-        var x_view = pool[].x[h].create_sub_buffer[DType.float32](0, n) if on_dev else dx.create_sub_buffer[
-            DType.float32](0, n)
-        var sc = amsgrad_scalars(lr64, hy.beta1, hy.beta2, t)
-        ctx.enqueue_function[adam_amsgrad_kernel](
-            dp.unsafe_ptr(), dg.unsafe_ptr(), m_view.unsafe_ptr(), v_view.unsafe_ptr(), x_view.unsafe_ptr(),
-            Int32(n), Int32(1 if hy.kind == 2 else 0), Int32(1 if hy.maximize else 0),
-            Float32(hy.beta1), Float32(hy.beta2), Float32(hy.eps), Float32(hy.weight_decay), Float32(lr64),
-            sc[0], sc[1],
-            grid_dim=(amsgrad_grid_for(n), 1, 1), block_dim=(AMSGRAD_TPB, 1, 1),
-        )
-        ctx.enqueue_copy(dst_ptr=fp_.ptr(), src_buf=dp)
-        if not on_dev:
-            ctx.enqueue_copy(dst_ptr=vmax, src_buf=dx)
-            ctx.enqueue_copy(dst_ptr=mp, src_buf=dm)
-            ctx.enqueue_copy(dst_ptr=vp, src_buf=dv)
-        ctx.synchronize()
-        _ = m_view^
-        _ = v_view^
-        _ = x_view^
-    except error:
-        try:
-            ctx.synchronize()
-        except:
-            pass
-        _ = fp_.ptr()  # the host words the queued copies read and wrote, alive past the wait
-        _ = fg.ptr()
-        raise error^
-    _ = dx^  # before `dp`: on a device slot they are views of it
-    _ = dm^
-    _ = dv^
-    _ = dp^
-    _ = dg^
-    scatter(fp_, req.p_addr, req.p_bytes, 0, req.j)
-    if clip and req.a_count == 1:
-        scatter(fg, req.g_addr, req.g_bytes, 0, req.j)
-    var packed = 1 if (fp_.packed or fg.packed) else 0
-    _ = fp_^
-    _ = fg^
-    return PublicStepOut(t, h, on_dev, clip, total if clip else Float32(0.0), coef if clip else Float32(0.0),
-                         Float32(lr64), packed, False)
+# (`_amsgrad_public_step`, Adam / AdamW with amsgrad=True, is training/amsgrad_step_fast.mojo `amsgrad_public_step`, a
+# fast-only module: training/optimizer_kernels_gpu.mojo's step entry imports it inside its fast branch; lane w703c)
 
 
 def _caller_view(ctx: DeviceContext, address: Int, n: Int) -> DeviceBuffer[DType.float32]:
@@ -637,20 +540,20 @@ def _caller_tensor_step(ctx: DeviceContext, plan: DevicePlan, req: PublicStep) r
     parameters, and the gradients a max_norm clipped, copied back. Nothing
     crosses the host but the step's three info words, and the words are the
     host-address step's, bit for bit (the same kernels over the same
-    buffers). The state stays in the optimizer's slot, on the device."""
+    buffers). The state stays in the optimizer's slot, on the device.
+
+    Lane w703c: after params_to_device (`req.p_dev`) the parameters stepped are the slot's own and none is copied: only
+    the caller's device gradients (`req.caller_grads`) come in. The caller's parameters with a gradient in host memory
+    (step_all_reduce's mean of a joined worker) take one upload a tensor instead of the gradient's device copy."""
     comptime if not OPT_DEVICE_PARAM_ENTRIES:
         raise Error("RuntimeError: mojolearn optimizer: this build steps host arrays only; give the parameters "
                     "and gradients as host arrays (PyTorch: .cpu())")
-    if req.amsgrad:
-        raise Error("RuntimeError: mojolearn optimizer: amsgrad steps host arrays; give the parameters and "
-                    "gradients as host arrays (PyTorch: .cpu())")
-    if req.p_dev:
-        raise Error("RuntimeError: mojolearn optimizer: these parameters are device tensors already; "
-                    "params_to_device is for host arrays")
     if req.resident_wanted == 0:
         raise Error("RuntimeError: mojolearn optimizer: device tensors need the optimizer's state on the device; "
                     "construct it without resident=False")
-    registry_check(req)
+    var copies = not req.p_dev  # the caller's parameters go in and come back
+    if copies:
+        registry_check(req)
     sizes_check(req.g_bytes, req.j, req.n_total)
     var hy = req.hyper
     var h = _open_slot(ctx, plan, req, True)
@@ -663,10 +566,14 @@ def _caller_tensor_step(ctx: DeviceContext, plan: DevicePlan, req: PublicStep) r
     for j in range(req.j):  # driver-loop: over parameter tensors (two device copies each)
         var off = Int(op[j])
         var n_j = Int(op[j + 1]) - off
-        var p_slot = pool[].p[h].create_sub_buffer[DType.float32](off, n_j)
-        ctx.enqueue_copy(dst_buf=p_slot, src_buf=_caller_view(ctx, req.p_addr[j], n_j))
+        if copies:
+            var p_slot = pool[].p[h].create_sub_buffer[DType.float32](off, n_j)
+            ctx.enqueue_copy(dst_buf=p_slot, src_buf=_caller_view(ctx, req.p_addr[j], n_j))
         var g_slot = pool[].g[h].create_sub_buffer[DType.float32](off, n_j)
-        ctx.enqueue_copy(dst_buf=g_slot, src_buf=_caller_view(ctx, req.g_addr[j], n_j))
+        if req.caller_grads:
+            ctx.enqueue_copy(dst_buf=g_slot, src_buf=_caller_view(ctx, req.g_addr[j], n_j))
+        else:
+            ctx.enqueue_copy(dst_buf=g_slot, src_ptr=F32P(unsafe_from_address=req.g_addr[j]))
     var clip = hy.max_norm > 0.0
     var lr = Float32(step_lr(req))
     var t = req.t + 1
@@ -680,15 +587,16 @@ def _caller_tensor_step(ctx: DeviceContext, plan: DevicePlan, req: PublicStep) r
     for j in range(req.j):  # driver-loop: over parameter tensors (one device copy each, two when clipped)
         var off = Int(op[j])
         var n_j = Int(op[j + 1]) - off
-        var theirs = _caller_view(ctx, req.p_addr[j], n_j)
-        ctx.enqueue_copy(dst_buf=theirs, src_buf=pool[].p[h].create_sub_buffer[DType.float32](off, n_j))
-        if clip:
+        if copies:
+            var theirs = _caller_view(ctx, req.p_addr[j], n_j)
+            ctx.enqueue_copy(dst_buf=theirs, src_buf=pool[].p[h].create_sub_buffer[DType.float32](off, n_j))
+        if clip and req.caller_grads:
             var clipped = _caller_view(ctx, req.g_addr[j], n_j)
             ctx.enqueue_copy(dst_buf=clipped, src_buf=pool[].g[h].create_sub_buffer[DType.float32](off, n_j))
     ctx.synchronize()
     var ran = info[0] != Float32(0.0)
     var out = PublicStepOut(
-        t, h, True, ran, info[1] if ran else Float32(0.0), info[2] if ran else Float32(0.0), lr, -1, False,
+        t, h, True, ran, info[1] if ran else Float32(0.0), info[2] if ran else Float32(0.0), lr, -1, req.p_dev,
     )
     _ = info^
     return out
@@ -697,13 +605,8 @@ def _caller_tensor_step(ctx: DeviceContext, plan: DevicePlan, req: PublicStep) r
 def public_step(ctx: DeviceContext, plan: DevicePlan, req: PublicStep) raises -> PublicStepOut:
     """`step`, `step_device` and `step_accumulated` of the public optimizers
     in one call (see the file docstring)."""
-    if req.caller_device:
+    if req.caller_device or req.caller_grads:
         return _caller_tensor_step(ctx, plan, req)
-    comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
-        # fast-kernels2: amsgrad's own route; one Bool test per step (the
-        # flag was resolved at construction), nothing inside a loop
-        if req.amsgrad:
-            return _amsgrad_public_step(ctx, plan, req)
     var hy = req.hyper
     var lr64 = step_lr(req)
     var t = req.t + 1
@@ -948,6 +851,9 @@ def public_io(
         return (h, dh)
     var which = 0 if (op_code == IO_PARAMS_UP or op_code == IO_PARAMS_DOWN) else 1
     sizes_check(req.g_bytes, req.j, req.n_total)
+    if req.caller_device:
+        _caller_io(ctx, req, h, which, op_code == IO_PARAMS_UP or op_code == IO_GRADS_UP)
+        return (h, req.n_total)
     var f = gather(req.g_addr, req.g_bytes, 0, req.j, req.n_total)
     if op_code == IO_PARAMS_UP or op_code == IO_GRADS_UP:
         _ = resident_put(ctx, h, which, f.ptr(), req.n_total)

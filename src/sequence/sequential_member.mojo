@@ -175,7 +175,7 @@ from checks.vendor import COMPILED_VENDOR
 from sequence.seq_wide import (
     WidePlan, WideConfig, seq_wide_plan, seq_wide_fit, seq_wide_predict, seq_wide_convert, wide_item, wide_dtype_name,
     WIDE_F64, WIDE_F16, WIDE_LOSS_MSE, WIDE_LOSS_CE, WIDE_LOSS_L1, WIDE_OPT_SGD, WIDE_OPT_ADAM, WIDE_OPT_ADAMW,
-    WIDE_OUT_RAW, WIDE_OUT_PROBA, WIDE_OUT_LABELS,
+    WIDE_OUT_RAW, WIDE_OUT_PROBA, WIDE_OUT_PROBA2, WIDE_OUT_LABELS,
 )
 # lane seq-dtypes2: the wide fit's arrays and buffers, the wide steps (sequence/seq_wide_step.mojo)
 from sequence.seq_wide import (
@@ -799,6 +799,10 @@ def _program(slot: _SlotP, width: Int, sample: List[Int], ranked: Bool) raises:
     if (slot[].prog_ok and slot[].prog_width == width and slot[].prog_ranked == ranked
             and slot[].prog_sample == sample):
         return
+    # lane w703e: the kept program is overwritten from here on, so it is none until it is whole: a refusal below (a
+    # declared size, the layers' shapes, the parameter groups) left the refused input's program under the fitted one's
+    # key, and the next predict ran it
+    slot[].prog_ok = False
     seq_program(slot[].desc, width, sample, ranked, _seg(slot), slot[].prog, slot[].prog_scal)
     # lane w640 (S4): a declaration's input size the layers could not check when it was added (one length test for
     # every other model; once per program rebuild)
@@ -815,9 +819,25 @@ def _program(slot: _SlotP, width: Int, sample: List[Int], ranked: Bool) raises:
     slot[].prog_ok = True
 
 
+@always_inline
+def _params_held(held: Int, n_params: Int) raises:
+    """The model's own `held` parameters are read (a warm fit writes them too) by the program's count. Lane w703e: a
+    layer added after a fit or a load_state_dict changes that count, and a predict, a forward or a warm fit went past
+    the held words. One compare."""
+    if held != n_params:
+        raise Error("ValueError: params_ does not hold this model's " + String(n_params) + " parameters")
+
+
 def _fitted_program(slot: _SlotP) raises:
-    """The kept program of the fitted model (its features and sample shape)."""
+    """The kept program of the fitted model (its features and sample shape), and its parameters' count checked
+    (`_params_held`; a float64 / float16 model's are its held session's, else w_params'). Once per public call."""
     _program(slot, 0 if slot[].ranked else slot[].n_features, slot[].sample, slot[].ranked)
+    if slot[].wide == MEMBER_F32:
+        _params_held(len(slot[].params), slot[].prog_params)
+    elif slot[].w_session != 0:
+        _params_held(slot[].w_session_n, slot[].prog_params)
+    else:
+        _params_held(len(slot[].w_params) // wide_item(slot[].wide), slot[].prog_params)
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -1092,6 +1112,8 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         raise Error("ValueError: X has a different feature count or sample shape from the imported weights")
     _program(slot, 0 if ranked else d, sample, ranked)
     var n_params = slot[].prog_params
+    if warm:
+        _params_held(len(slot[].params), n_params)
     var n_out = slot[].prog_outputs
     ref c = slot[].compiled
     var loss = Int(c[SEQ_C_LOSS])
@@ -1135,27 +1157,17 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     var third = List[Float32]()
     var curve: List[Float32]
     var previous = 0
-    var swapped = False
     if resume:
         # the fitted buffers are continued in place, as the door's resume reads and writes params_ and the optimizer
-        # state of the model: taken out of the slot (no copy) and put back on a refusal
-        swap(params, slot[].params)
-        swap(moment, slot[].moment)
-        swap(variance, slot[].variance)
-        swap(fit_state, slot[].fit_state)
-        swapped = True
-        if keeps:
-            swap(third, slot[].third)
-            if len(third) != n_params:
-                third = List[Float32](length=n_params, fill=0.0)
+        # state of the model. Lane w703d: they stay in the slot until the entry has returned (`_fit_own`); they were
+        # taken out here, so a refusal below (validation_data, lengths, graph) left the model without its parameters
+        if keeps and len(slot[].third) != n_params:
+            third = List[Float32](length=n_params, fill=0.0)  # none held: a new one, the slot's untouched
         curve = List[Float32](length=slot[].n_iter + epochs, fill=0.0)
         if len(slot[].curve) > 0:
             previous = Int(slot[].curve.unsafe_ptr())
     else:
-        if warm:
-            swap(params, slot[].params)  # load_state_dict's weights: the fit starts from them, in place
-            swapped = True
-        else:
+        if not warm:  # (warm: load_state_dict's weights: the fit starts from them, in place)
             params = List[Float32](length=n_params, fill=0.0)
         moment = List[Float32](length=n_params, fill=0.0)
         variance = List[Float32](length=n_params, fill=0.0)
@@ -1163,11 +1175,15 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         if keeps:
             third = List[Float32](length=n_params, fill=0.0)
         curve = List[Float32](length=epochs, fill=0.0)
+    var params_at = Int(slot[].params.unsafe_ptr()) if resume or warm else Int(params.unsafe_ptr())
+    var moment_at = Int(slot[].moment.unsafe_ptr()) if resume else Int(moment.unsafe_ptr())
+    var variance_at = Int(slot[].variance.unsafe_ptr()) if resume else Int(variance.unsafe_ptr())
+    var state_at = Int(slot[].fit_state.unsafe_ptr()) if resume else Int(fit_state.unsafe_ptr())
+    var third_at = Int(slot[].third.unsafe_ptr()) if resume and len(third) == 0 else Int(third.unsafe_ptr())
     var ip: List[Int] = [n, loss + 256 * Int(c[SEQ_C_REDUCTION]), target, Int(c[SEQ_C_OPT]), Int(c[SEQ_C_FLAGS]),
                          Int(c[SEQ_C_SCHED]), Int(c[SEQ_C_STEP_SIZE]), batch, epochs, 1 if shuffle else 0, seed_lo,
                          seed_hi, Int(c[SEQ_C_NO_CHANGE]), 0 if resume or warm else 1, 1 if resume else 0]
-    var addresses: List[Int] = [0, 0, Int(params.unsafe_ptr()), Int(curve.unsafe_ptr()), Int(moment.unsafe_ptr()),
-                                Int(variance.unsafe_ptr()), Int(fit_state.unsafe_ptr()), previous]
+    var addresses: List[Int] = [0, 0, params_at, Int(curve.unsafe_ptr()), moment_at, variance_at, state_at, previous]
     var sources: List[CastIn] = [xd, yd]
     # lengths, target lengths (the ninth and tenth addresses; with validation data the lengths follow the
     # validation addresses, the 14th and 15th)
@@ -1235,7 +1251,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     var graph = _graph(graph_a, graph_w, sample, ranked)
     var loop = fit_loop_words()
     if keeps:
-        addresses.append(Int(third.unsafe_ptr()))
+        addresses.append(third_at)
         ip.append(FIT_STATE3_MARK)
     addresses.append(Int(loop.unsafe_ptr()))
     ip.append(FIT_LOOP_MARK)
@@ -1249,10 +1265,9 @@ def _fit(slot: _SlotP, call: _CallP) raises:
             hook.path = plan_words.path.copy()
             hook.prog = slot[].prog.copy()
             _save_words(slot, False, target, batch, shuffle, d, n_out, y_1d, 0, 0, hook.ip, hook.fp)
-            hook.addrs = [Int(params.unsafe_ptr()), Int(moment.unsafe_ptr()), Int(variance.unsafe_ptr()),
-                          Int(fit_state.unsafe_ptr()), Int(curve.unsafe_ptr())]
+            hook.addrs = [params_at, moment_at, variance_at, state_at, Int(curve.unsafe_ptr())]
             if keeps:
-                hook.addrs.append(Int(third.unsafe_ptr()))
+                hook.addrs.append(third_at)
             if target != 0:
                 # the classes buffer the label sort fills before the loop; its count is the dispatch's
                 var item = member_dtype_bytes(class_dtype)
@@ -1263,25 +1278,14 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     var n_iter = 0
     var class_count = List[Int](length=1, fill=0)
     var words = List[Int]()
-    try:
-        if target != 0:
-            model_descriptor_words_into(words, slot[].prog, ip, sources, Int(classes.unsafe_ptr()), n_out, target,
-                                        Int(class_count.unsafe_ptr()))
-            n_iter = xseq_neural_run_call(entry, MODEL_FIT_LABELS, addresses, words, slot[].fit_scal)
-        else:
-            model_descriptor_words_into(words, slot[].prog, ip, sources)
-            n_iter = xseq_neural_run_call(entry, MODEL_FIT, addresses, words, slot[].fit_scal)
-    except error:
-        if swapped:
-            # the continued (or imported) buffers go back to the state (the door's model keeps its arrays)
-            swap(params, slot[].params)
-            if resume:
-                swap(moment, slot[].moment)
-                swap(variance, slot[].variance)
-                swap(fit_state, slot[].fit_state)
-                if keeps:
-                    swap(third, slot[].third)
-        raise error^
+    if target != 0:
+        model_descriptor_words_into(words, slot[].prog, ip, sources, Int(classes.unsafe_ptr()), n_out, target,
+                                    Int(class_count.unsafe_ptr()))
+        n_iter = xseq_neural_run_call(entry, MODEL_FIT_LABELS, addresses, words, slot[].fit_scal)
+    else:
+        model_descriptor_words_into(words, slot[].prog, ip, sources)
+        n_iter = xseq_neural_run_call(entry, MODEL_FIT, addresses, words, slot[].fit_scal)
+    _fit_own(slot, resume, warm, keeps, params, moment, variance, third, fit_state)
     # every buffer the entry read or wrote is named after the call (AGENTS.md part 6: a local is freed at its last
     # named use)
     _ = previous
@@ -1469,6 +1473,22 @@ def _fit_sample(slot: _SlotP, resume: Bool, dims: List[Int], mut sample: List[In
     return seq_sample_shape(slot[].desc, dims, sample)
 
 
+def _fit_own(slot: _SlotP, resume: Bool, warm: Bool, keeps: Bool, mut params: List[Float32],
+             mut moment: List[Float32], mut variance: List[Float32], mut third: List[Float32],
+             mut fit_state: List[Int64]):
+    """The slot's own buffers a returned fit continued in place (`resume`: all of them; `warm`: load_state_dict's
+    weights) into the fit's names, no copy, for `_fitted` (lane w703d: after the entry, so any refusal before it, or
+    its own, leaves them in the slot). Once per fit."""
+    if resume or warm:
+        swap(params, slot[].params)
+    if resume:
+        swap(moment, slot[].moment)
+        swap(variance, slot[].variance)
+        swap(fit_state, slot[].fit_state)
+        if keeps and len(third) == 0:  # (else the slot held none of this size and the fit wrote its new one)
+            swap(third, slot[].third)
+
+
 def _fitted(slot: _SlotP, var params: List[Float32], var moment: List[Float32], var variance: List[Float32],
             var third: List[Float32], var fit_state: List[Int64], var curve: List[Float32], n_iter: Int, d: Int,
             n_out: Int, var sample: List[Int], ranked: Bool, loss: Int, target: Int, batch: Int, shuffle: Bool,
@@ -1558,6 +1578,8 @@ def _fit_source(slot: _SlotP, call: _CallP, w: _F64P, lengths_a: SeqArray, tlen_
         raise Error("ValueError: the source's record shape differs from the imported weights' sample shape")
     _program(slot, 0 if ranked else d, sample, ranked)
     var n_params = slot[].prog_params
+    if warm:
+        _params_held(len(slot[].params), n_params)
     var n_out = slot[].prog_outputs
     ref c = slot[].compiled
     var loss = Int(c[SEQ_C_LOSS])
@@ -1577,25 +1599,15 @@ def _fit_source(slot: _SlotP, call: _CallP, w: _F64P, lengths_a: SeqArray, tlen_
     var third = List[Float32]()
     var curve: List[Float32]
     var previous = 0
-    var swapped = False
     if resume:
-        swap(params, slot[].params)
-        swap(moment, slot[].moment)
-        swap(variance, slot[].variance)
-        swap(fit_state, slot[].fit_state)
-        swapped = True
-        if keeps:
-            swap(third, slot[].third)
-            if len(third) != n_params:
-                third = List[Float32](length=n_params, fill=0.0)
+        # in place, in the slot until the entry has returned (`_fit_own`, lane w703d: as `_fit`)
+        if keeps and len(slot[].third) != n_params:
+            third = List[Float32](length=n_params, fill=0.0)
         curve = List[Float32](length=slot[].n_iter + epochs, fill=0.0)
         if len(slot[].curve) > 0:
             previous = Int(slot[].curve.unsafe_ptr())
     else:
-        if warm:
-            swap(params, slot[].params)
-            swapped = True
-        else:
+        if not warm:
             params = List[Float32](length=n_params, fill=0.0)
         moment = List[Float32](length=n_params, fill=0.0)
         variance = List[Float32](length=n_params, fill=0.0)
@@ -1603,14 +1615,18 @@ def _fit_source(slot: _SlotP, call: _CallP, w: _F64P, lengths_a: SeqArray, tlen_
         if keeps:
             third = List[Float32](length=n_params, fill=0.0)
         curve = List[Float32](length=epochs, fill=0.0)
+    var params_at = Int(slot[].params.unsafe_ptr()) if resume or warm else Int(params.unsafe_ptr())
+    var moment_at = Int(slot[].moment.unsafe_ptr()) if resume else Int(moment.unsafe_ptr())
+    var variance_at = Int(slot[].variance.unsafe_ptr()) if resume else Int(variance.unsafe_ptr())
+    var state_at = Int(slot[].fit_state.unsafe_ptr()) if resume else Int(fit_state.unsafe_ptr())
+    var third_at = Int(slot[].third.unsafe_ptr()) if resume and len(third) == 0 else Int(third.unsafe_ptr())
     var seed_lo = Int(w[_FW_SEED])
     var seed_hi = Int(w[_FW_SEED + 1])
     var ip: List[Int] = [n, loss + 256 * Int(c[SEQ_C_REDUCTION]), target, Int(c[SEQ_C_OPT]), Int(c[SEQ_C_FLAGS]),
                          Int(c[SEQ_C_SCHED]), Int(c[SEQ_C_STEP_SIZE]), src[].spec.batch, epochs,
                          1 if src[].spec.shuffle else 0, seed_lo, seed_hi, Int(c[SEQ_C_NO_CHANGE]),
                          0 if resume or warm else 1, 1 if resume else 0]
-    var addresses: List[Int] = [0, 0, Int(params.unsafe_ptr()), Int(curve.unsafe_ptr()), Int(moment.unsafe_ptr()),
-                                Int(variance.unsafe_ptr()), Int(fit_state.unsafe_ptr()), previous]
+    var addresses: List[Int] = [0, 0, params_at, Int(curve.unsafe_ptr()), moment_at, variance_at, state_at, previous]
     var sources: List[CastIn] = [CastIn.f32_c(0, 1, 1), CastIn.f32_c(0, 1, 1)]
     var val_curve = List[Float32]()
     var val_info = List[Int64]()
@@ -1660,7 +1676,7 @@ def _fit_source(slot: _SlotP, call: _CallP, w: _F64P, lengths_a: SeqArray, tlen_
             addresses.append(_lengths_into(vl, vrows, val_lengths, "validation lengths"))
         ip.append(1 if restore_best else 0)
     if keeps:
-        addresses.append(Int(third.unsafe_ptr()))
+        addresses.append(third_at)
         ip.append(FIT_STATE3_MARK)
     var source_words = batch_source_fit_words(src, max_steps)
     for k in range(len(source_words)):  # small-loop(the source words)
@@ -1677,19 +1693,8 @@ def _fit_source(slot: _SlotP, call: _CallP, w: _F64P, lengths_a: SeqArray, tlen_
         addresses.append(0)
     var words = List[Int]()
     model_descriptor_words_into(words, slot[].prog, ip, sources)
-    var n_iter = 0
-    try:
-        n_iter = xseq_neural_run_call(_entry(call), MODEL_FIT, addresses, words, slot[].fit_scal)
-    except error:
-        if swapped:
-            swap(params, slot[].params)
-            if resume:
-                swap(moment, slot[].moment)
-                swap(variance, slot[].variance)
-                swap(fit_state, slot[].fit_state)
-                if keeps:
-                    swap(third, slot[].third)
-        raise error^
+    var n_iter = xseq_neural_run_call(_entry(call), MODEL_FIT, addresses, words, slot[].fit_scal)
+    _fit_own(slot, resume, warm, keeps, params, moment, variance, third, fit_state)
     _ = previous
     _ = third.unsafe_ptr()
     _ = loop.unsafe_ptr()
@@ -2910,7 +2915,9 @@ def _params_live(slot: _SlotP, call: _CallP) raises:
         answer[LIVE_A_KEY] = Int64(0)
         answer[LIVE_A_TENSORS] = Int64(0)
         return
-    _fitted_program(slot)
+    # (the fitted program without `_fitted_program`'s count check: a step on a changed model is refused by its key, in
+    # `_live_entry`'s words; a bind is checked at LAYOUT below)
+    _program(slot, 0 if slot[].ranked else slot[].n_features, slot[].sample, slot[].ranked)
     # the layout key: the description words the parameter layout is built from (layers, widths, the input width)
     var h = UInt64(1469598103934665603)
     for k in range(len(slot[].prog)):  # driver-loop: over the description words (model structure)
@@ -2928,6 +2935,7 @@ def _params_live(slot: _SlotP, call: _CallP) raises:
         return
     if op != LIVE_OP_LAYOUT:
         raise Error("RuntimeError: mojolearn core: unknown live parameter operation " + String(op))
+    _params_held(len(slot[].params), slot[].prog_params)  # lane w703e: every offset below lies in params_ (once a bind)
     var spec = parse_model(slot[].prog, model_float_words(slot[].prog_scal))
     var capacity = Int(w[LIVE_W_CAPACITY])
     var sh = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(w[LIVE_W_SHAPES]))
@@ -3350,6 +3358,8 @@ def _load_state_dict(slot: _SlotP, call: _CallP) raises -> _Loaded:
             need_base = need_base or not covered[WI_MAX_SLOTS * i + s]
     var base = List[Float32]()
     if need_base:
+        if slot[].has_params:
+            _params_held(len(slot[].params), spec.n_params)  # (the model's own values are read below)
         base = List[Float32](length=max(spec.n_params, 1), fill=0.0)
         _export_all(slot, call, Int(base.unsafe_ptr()), not slot[].has_params)
     var records = List[Int]()
@@ -4988,6 +4998,8 @@ def _wide_fit(slot: _SlotP, call: _CallP) raises:
     ref plan = slot[].w_plan
     if d != plan.D:
         raise Error("model fit: X must be (n_samples, " + String(plan.D) + ")")
+    if warm:
+        _params_held(len(slot[].w_params) // wide_item(slot[].wide), plan.NP)
     var cfg = _wide_cfg(slot)
     var loss = cfg.loss
     var opt = cfg.opt
@@ -5273,6 +5285,9 @@ def _wide_config(slot: _SlotP, plan: WidePlan) raises -> WideConfig:
         cfg.clip_value = c[SEQ_C_TRAIN + 2]
         cfg.accum = max(1, Int(c[SEQ_C_TRAIN + 3]))
     cfg.codes = _classifying(loss)
+    if loss == SEQ_LOSS_BCE_WITH_LOGITS and plan.O != 1:
+        # lane w703e: the float32 fit's admission (autograd/model.mojo): one logit against the label's 0 / 1
+        raise Error("model fit: code-value targets need a model with one output")
     cfg.lr = c[SEQ_C_LR]
     cfg.f1 = c[SEQ_C_F1]
     cfg.f2 = c[SEQ_C_F2]
@@ -5864,9 +5879,14 @@ def _wide_predict(slot: _SlotP, call: _CallP, proba: Bool) raises:
     var width = slot[].n_outputs
     var labels = False
     if proba:
-        if loss != SEQ_LOSS_CROSS_ENTROPY:
+        # lane w703e: nll and bce_with_logits refused before, in words that said they were served
+        if loss == SEQ_LOSS_CROSS_ENTROPY or loss == SEQ_LOSS_NLL:
+            transform = WIDE_OUT_PROBA
+        elif loss == SEQ_LOSS_BCE_WITH_LOGITS:
+            transform = WIDE_OUT_PROBA2
+            width = 2
+        else:
             raise Error("ValueError: predict_proba needs a model fitted with cross_entropy, nll or bce_with_logits")
-        transform = WIDE_OUT_PROBA
     elif _classifying(loss):
         transform = WIDE_OUT_LABELS
         width = 1

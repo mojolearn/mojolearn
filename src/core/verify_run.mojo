@@ -651,12 +651,14 @@ def _fixture_fit(handle: Int, index: Int, lane: VerifyLane, mut fx: VerifyFixtur
 struct _LentArrays(Movable):
     """Lane w703a: the device vectors one call was lent (VERIFY_ARRAY_DEVICE) and the DLPack tensors over them, freed
     when the holder ends: after the call, or on its refusal. Empty, no allocation, for every other call. The caller
-    names it after the call (Mojo ends a value at its last use)."""
+    names it after the call (Mojo ends a value at its last use). `at[i]`: the call array the i-th vector is."""
     var handles: List[Int]
+    var at: List[Int]
     var tensors: List[List[Int64]]
 
     def __init__(out self):
         self.handles = List[Int]()
+        self.at = List[Int]()
         self.tensors = List[List[Int64]]()
 
     def __del__(deinit self):
@@ -668,13 +670,17 @@ struct _LentArrays(Movable):
 
 
 def _lend_in(source: Int, shape: List[Int64], mut lent: _LentArrays) raises -> Int:
-    """Lane w703a (VERIFY_ARRAY_DEVICE): the float32 vector at host address `source` copied to the library's device and
+    """Lane w703a (VERIFY_ARRAY_DEVICE): the float32 array of `shape` (one axis or more; lane w703c) at host address `source`
+    copied to the library's device and
     described as a framework hands it: a DLManagedTensor (DLPack 0.x: data the device address, device_type kDLCUDA 2
-    or kDLROCM 10, device 0, one axis, strides NULL, byte_offset 0, no manager and no deleter: the verify owns the vector).
-    Answers the tensor's address, 0 where no device array can be lent (the CPU library, Metal). Once per such array per
-    call."""
+    or kDLROCM 10, device 0, its axes, strides NULL (C order), byte_offset 0, no manager and no deleter: the verify owns
+    the words). Answers the tensor's address, 0 where no device array can be lent (the CPU library, Metal). Once per such
+    array per call."""
     var words = List[Int](length=3, fill=0)
-    seam_verify_lend(source, Int(shape[0]), 0, MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr())))
+    var count = 1
+    for axis in range(len(shape)):  # small-loop(the array's axes)
+        count *= Int(shape[axis])
+    seam_verify_lend(source, count, 0, MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr())))
     var handle = words[0]
     var address = words[1]
     var vendor = words[2]
@@ -685,7 +691,7 @@ def _lend_in(source: Int, shape: List[Int64], mut lent: _LentArrays) raises -> I
     var managed = List[Int64](length=8, fill=Int64(0))  # DLTensor (48 bytes), manager_ctx 0, deleter 0
     managed[0] = Int64(address)
     managed[1] = Int64(2 if vendor == VENDOR_CUDA else 10)  # device_type (int32 @8), device_id 0 (int32 @12)
-    managed[2] = Int64(1 + (2 << 32) + (32 << 40) + (1 << 48))  # ndim 1 @16, kDLFloat @20, 32 bits @21, lanes 1 @22
+    managed[2] = Int64(len(shape) + (2 << 32) + (32 << 40) + (1 << 48))  # ndim @16, kDLFloat @20, 32 bits @21, lanes 1 @22
     managed[3] = Int64(Int(shape.unsafe_ptr()))
     lent.tensors.append(managed^)
     return Int(lent.tensors[len(lent.tensors) - 1].unsafe_ptr())  # (its words do not move when the outer list grows)
@@ -1966,7 +1972,7 @@ def _run_calls(lane: VerifyLane, handle: Int, held: List[Int]) raises:
         var kept_bufs = List[List[List[UInt8]]]()  # W3: every call's arrays, alive until the lane's calls end
         var fields = List[ResultArray]()
         for c in range(len(lane.calls)):  # driver-loop: over the lane's building calls (a few)
-            var done = _run_lane_call(lane, c, handle, held, outs, fields, tampered)
+            var done = _lane_call(lane, c, handle, held, outs, fields, tampered)
             for k in range(len(done.made)):  # small-loop(the states one call made: one)
                 minted.append(done.made[k])
             var call_bufs = List[List[UInt8]]()
@@ -2150,6 +2156,33 @@ def _run_lane_call(lane: VerifyLane, c: Int, handle: Int, held: List[Int], mut o
     outs.append(-done.made[0] if len(done.made) > 0 else _first_word(done.kept))
     _picks_or_free(lane, c, done, outs)
     return done^
+
+
+def _lane_call(lane: VerifyLane, c: Int, handle: Int, held: List[Int], mut outs: List[Int],
+               mut fields: List[ResultArray], mut tampered: Bool, digested: Bool = False) raises -> _CallDone:
+    """Call `c` of the lane (`_run_lane_call`), or, for THE REFUSED CALL (lane w703e: VerifyCall.refusal), its refusal
+    judged: refused in words that hold the stated text (read as a caller reads them, the C entry's last error), it
+    answers nothing (product 0) and the lane goes on; else the lane is refused, saying what happened. Never tampered.
+    One byte_length() per call of every other lane."""
+    if lane.calls[c].refusal.byte_length() == 0:
+        return _run_lane_call(lane, c, handle, held, outs, fields, tampered, digested)
+    var words = String("")
+    var whole = True
+    var before = len(outs)
+    try:
+        var done = _run_lane_call(lane, c, handle, held, outs, fields, whole)
+        _free_held(done.made)
+    except error:
+        words = String(error)
+    if words.byte_length() == 0:
+        raise Error("ValueError: " + _WORDS + lane.name + " call " + String(c) + " was not refused (expected: "
+            + lane.calls[c].refusal + ")")
+    if words.find(lane.calls[c].refusal) < 0:
+        raise Error("ValueError: " + _WORDS + lane.name + " call " + String(c) + " was refused in other words than '"
+            + lane.calls[c].refusal + "': " + words)
+    outs.resize(before, 0)
+    outs.append(0)
+    return _CallDone(List[Int](), List[ResultArray](), lane.calls[c].method.copy())
 
 
 def _keep_result(vc: VerifyCall, product: Int, done: _CallDone, mut fields: List[ResultArray]):
@@ -2483,7 +2516,7 @@ def _lane_or_peer_call(lane: VerifyLane, c: Int, digested: Bool, handle: Int, he
     that has one, else alone (`_run_lane_call`)."""
     if digested and len(lane.peer) > 0:
         return _run_with_peer(lane, c, handle, held, outs, fields, tampered)
-    return _run_lane_call(lane, c, handle, held, outs, fields, tampered, digested)
+    return _lane_call(lane, c, handle, held, outs, fields, tampered, digested)
 
 
 # ---- THE ANSWER (2026-12-14; docs/plans/VERIFY_THROUGH_THE_PUBLIC_FUNCTIONS.md "Expected values in the same fit")
@@ -3914,6 +3947,7 @@ def _run_method_c(target: Int, method_name: String, var keys: List[String], var 
             # device array can be lent
             var tensor = _lend_in(Int(bufs[j].unsafe_ptr()), extents[j], lent)
             if tensor != 0:
+                lent.at.append(j)
                 ptrs.append(tensor)
                 ranks[j] = Int64(0)
                 shapes.append(0)
@@ -4061,7 +4095,6 @@ def _run_method_c(target: Int, method_name: String, var keys: List[String], var 
                                block.shapes, block.dtypes, 0, 0, 0, 0, _method_flags(method, x_steps),
                                Int(value_word.unsafe_ptr()))
     _ = len(value_word)  # written through its address by the call (AGENTS.md part 6)
-    _ = len(lent.handles)  # lane w703a: the device vectors live past the call, then are freed
     var kept = List[ResultArray]()
     var made = List[Int]()
     var result_digest = String("")
@@ -4094,11 +4127,18 @@ def _run_method_c(target: Int, method_name: String, var keys: List[String], var 
                 cols = 1
                 for d in range(1, rank):  # small-loop(the array's extents)
                     cols *= Int(extents[j][d])
-            kept.append(ResultArray(method.arrays[s].name + String(j), Int(dtypes[j]), min(rank, 2), rows, cols,
-                                    bufs[j].copy()))
+            var word = Int(dtypes[j])
+            for q in range(len(lent.at)):  # small-loop(the call's device arrays: one to four)
+                if lent.at[q] == j:
+                    # lane w703b: written where it lies, on the device: its words read back into the call's buffer
+                    seam_verify_lend(Int(bufs[j].unsafe_ptr()), len(bufs[j]) // 4, lent.handles[q],
+                                     MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=8))
+                    word = MEMBER_F32
+            kept.append(ResultArray(method.arrays[s].name + String(j), word, min(rank, 2), rows, cols, bufs[j].copy()))
     _ = len(bufs)  # the call read the arrays through the block's words: alive past it (AGENTS.md part 6)
     _ = len(extents)
     _ = len(descs)  # lane verify-in-core round 3: the CSR descriptors the call read
+    _ = len(lent.handles)  # lane w703a: the device vectors live past the call and its reads, then are freed
     var scalars = _value_scalars(method, kept, value_word)
     var done = _CallDone(made^, kept^, name^)
     swap(done.digest, result_digest)
@@ -4853,7 +4893,7 @@ def _function_digest(lane: VerifyLane, tamper: Bool, mut judged: VerifyJudged,
                 var t = call_tampered
                 if marked >= 0:
                     t = c != marked  # lane w520-v1: only the marked call takes the tamper (True: no bump here)
-                var done = _run_lane_call(lane, c, 0, held, outs, fields, t)
+                var done = _lane_call(lane, c, 0, held, outs, fields, t)
                 if marked < 0:
                     call_tampered = t
                 elif c == marked:
