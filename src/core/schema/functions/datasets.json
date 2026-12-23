@@ -1,0 +1,438 @@
+{
+  "module": "datasets",
+  "source": "lane w743 (2026-12-23; capability task of docs/plans/capability_audit_2026-12-21.tsv, sklearn datasets generators): scikit-learn 1.9.1 sklearn/datasets/_samples_generator.py, names, parameters, order, defaults and return forms; operations 0 .. 19 of mojolearn.datasets.functions.v1 (randstreams/datasets_fn_entry.mojo) on the bodies of randstreams/datasets_run.mojo.",
+  "note": "THE DRAWS are the library's counter-based stream (randstreams/stream.mojo): the laws are scikit-learn's, the numbers are not NumPy's, and None is the fixed seed 0 (core/seed_none.mojo: no generator is in the splitter group). X and every real target are float32 (scikit-learn's float64). Host functions on every column: the answer is a host array and nothing is read from a device. The bundled dataset loaders (load_iris and the others) are data files, not computation, and are not here.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.datasets.functions.v1", "host": "randstreams/datasets_fn_entry.mojo datasets_fn_entry_v1", "device": "randstreams/datasets_fn_entry.mojo datasets_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 32, "floats": 6},
+      "entry_result": true,
+      "arrays": []
+    },
+    "params": {
+      "n_samples": {"type": "number", "default": 100, "pack": {"int": 1}, "integral_only": true,
+        "min": {"value": 1, "inclusive": true, "text": "InvalidParameterError: The 'n_samples' parameter of {estimator} must be an int in the range [1, inf). Got {repr} instead."},
+        "kind_texts": ["", "InvalidParameterError: The 'n_samples' parameter of {estimator} must be an int in the range [1, inf). Got {repr} instead.", "", "InvalidParameterError: The 'n_samples' parameter of {estimator} must be an int in the range [1, inf). Got {repr} instead.", "InvalidParameterError: The 'n_samples' parameter of {estimator} must be an int in the range [1, inf). Got None instead."],
+        "stage": "fit", "value": "int", "doc": "The number of samples."},
+      "noise": {"type": "number", "default": 0.0, "pack": {"float": 0}, "nan_refused": true,
+        "min": {"value": 0, "inclusive": true, "text": "InvalidParameterError: The 'noise' parameter of {estimator} must be a float in the range [0.0, inf). Got {repr} instead."},
+        "max": {"value": 3.4028234663852886e38, "inclusive": true, "text": "InvalidParameterError: The 'noise' parameter of {estimator} must be a float in the range [0.0, inf). Got {repr} instead."},
+        "kind_texts": ["", "", "", "InvalidParameterError: The 'noise' parameter of {estimator} must be a float in the range [0.0, inf). Got {repr} instead.", "InvalidParameterError: The 'noise' parameter of {estimator} must be a float in the range [0.0, inf). Got None instead."],
+        "stage": "fit", "value": "float", "doc": "The standard deviation of the normal noise added; 0 adds none."},
+      "shuffle": {"type": "truthy", "default": true, "pack": {"int": 5}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Whether to permute the samples."},
+      "random_state": {"type": "number", "default": null, "none": 0, "pack": {"int": 0}, "integral_only": true,
+        "min": {"value": 0, "inclusive": true, "text": "InvalidParameterError: The 'random_state' parameter of {estimator} must be an int in the range [0, 4294967295] or None. Got {repr} instead."},
+        "max": {"value": 4294967295, "inclusive": true, "text": "InvalidParameterError: The 'random_state' parameter of {estimator} must be an int in the range [0, 4294967295] or None. Got {repr} instead."},
+        "kind_texts": ["", "InvalidParameterError: The 'random_state' parameter of {estimator} must be an int in the range [0, 4294967295] or None. Got {repr} instead.", "", "InvalidParameterError: The 'random_state' parameter of {estimator} must be an int in the range [0, 4294967295] or None. Got {repr} instead.", ""],
+        "stage": "fit", "value": "int|None", "doc": "Seed of the draws. None (the default) is the fixed seed 0, so an unseeded call returns the same data every time; scikit-learn draws a fresh seed for None."},
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Accepted as in every function of this library; the data are made on the CPU for every device, with the same bits."},
+      "minval": {"type": "number", "default": 10, "pack": {"float": 2}, "nan_refused": true,
+        "min": {"value": -3.4028234663852886e38, "inclusive": true, "text": "InvalidParameterError: The 'minval' parameter of {estimator} must be a float in the range (-inf, inf). Got {repr} instead."},
+        "max": {"value": 3.4028234663852886e38, "inclusive": true, "text": "InvalidParameterError: The 'minval' parameter of {estimator} must be a float in the range (-inf, inf). Got {repr} instead."},
+        "kind_texts": ["", "", "", "InvalidParameterError: The 'minval' parameter of {estimator} must be a float in the range (-inf, inf). Got {repr} instead.", "InvalidParameterError: The 'minval' parameter of {estimator} must be a float in the range (-inf, inf). Got None instead."],
+        "stage": "fit", "value": "float", "doc": "The least value of a bicluster."},
+      "maxval": {"type": "number", "default": 100, "pack": {"float": 3}, "nan_refused": true,
+        "min": {"value": -3.4028234663852886e38, "inclusive": true, "text": "InvalidParameterError: The 'maxval' parameter of {estimator} must be a float in the range (-inf, inf). Got {repr} instead."},
+        "max": {"value": 3.4028234663852886e38, "inclusive": true, "text": "InvalidParameterError: The 'maxval' parameter of {estimator} must be a float in the range (-inf, inf). Got {repr} instead."},
+        "kind_texts": ["", "", "", "InvalidParameterError: The 'maxval' parameter of {estimator} must be a float in the range (-inf, inf). Got {repr} instead.", "InvalidParameterError: The 'maxval' parameter of {estimator} must be a float in the range (-inf, inf). Got None instead."],
+        "stage": "fit", "value": "float", "doc": "The largest value of a bicluster."},
+      "shape": {"type": "numbers", "length": 2, "length_text": "ValueError: {estimator}: shape must be (n_rows, n_cols)", "required": true, "default": null, "pack": {"address": 0},
+        "kind_texts": ["InvalidParameterError: The 'shape' parameter of {estimator} must be an instance of 'tuple'. Got {repr} instead.", "InvalidParameterError: The 'shape' parameter of {estimator} must be an instance of 'tuple'. Got {repr} instead.", "InvalidParameterError: The 'shape' parameter of {estimator} must be an instance of 'tuple'. Got {repr} instead.", "InvalidParameterError: The 'shape' parameter of {estimator} must be an instance of 'tuple'. Got {repr} instead.", "InvalidParameterError: The 'shape' parameter of {estimator} must be an instance of 'tuple'. Got None instead.", "", ""],
+        "stage": "construct", "value": "tuple|list|array", "doc": "(n_rows, n_cols) of the answer."}
+    }
+  },
+  "functions": [
+    {
+      "name": "make_blobs",
+      "doc": "Isotropic normal blobs for clustering, as sklearn.datasets.make_blobs. Returns (X, y): X float32 of shape (n_samples, n_features), y the int64 number of each sample's blob, and with return_centers=True also the centers (n_centers, n_features). The numbers are drawn from Mojolearn's own random stream, so they are not the ones scikit-learn draws for the same seed. Example: X, y = make_blobs(n_samples=300, centers=4, random_state=0). Raises ValueError, in scikit-learn's words, when n_samples, centers and cluster_std disagree on the number of blobs.",
+      "signature": ["n_samples", "n_features", "*", "centers", "cluster_std", "center_box", "shuffle", "random_state", "return_centers", "device"],
+      "entry": {"operation": 0},
+      "aux_counts": [{"address": 0, "count": {"int": 3}}, {"address": 1, "count": {"int": 13}}, {"address": 2, "count": {"int": 16}}],
+      "params": [
+        {"name": "n_samples", "type": "union", "default": 100, "pack": {"address": 0}, "forms": [{"accept": "int", "words": {"1": "value", "2": 0}}, {"accept": "array", "words": {"2": 1}}], "kind_texts": ["", "InvalidParameterError: The 'n_samples' parameter of make_blobs must be an int in the range [1, inf) or an array-like. Got {repr} instead.", "InvalidParameterError: The 'n_samples' parameter of make_blobs must be an int in the range [1, inf) or an array-like. Got {repr} instead.", "InvalidParameterError: The 'n_samples' parameter of make_blobs must be an int in the range [1, inf) or an array-like. Got {repr} instead.", "InvalidParameterError: The 'n_samples' parameter of make_blobs must be an int in the range [1, inf) or an array-like. Got None instead."], "stage": "fit", "value": "int|tuple|list|array", "doc": "The number of samples, shared equally by the blobs, or a list with the number of samples of each blob."},
+        {"name": "n_features", "type": "number", "default": 2, "pack": {"int": 4}, "integral_only": true, "min": {"value": 1, "inclusive": true, "text": "InvalidParameterError: The 'n_features' parameter of make_blobs must be an int in the range [1, inf). Got {repr} instead."}, "kind_texts": ["", "InvalidParameterError: The 'n_features' parameter of make_blobs must be an int in the range [1, inf). Got {repr} instead.", "", "InvalidParameterError: The 'n_features' parameter of make_blobs must be an int in the range [1, inf). Got {repr} instead.", "InvalidParameterError: The 'n_features' parameter of make_blobs must be an int in the range [1, inf). Got None instead."], "stage": "fit", "value": "int", "doc": "The number of features (the centers' own when they are given)."},
+        {"name": "centers", "type": "union", "default": null, "pack": {"address": 1}, "forms": [{"accept": "none", "words": {"11": 0}}, {"accept": "int", "words": {"11": 1, "12": "value"}}, {"accept": "array", "words": {"11": 2, "14": "cols"}}], "kind_texts": ["", "InvalidParameterError: The 'centers' parameter of make_blobs must be an int in the range [1, inf), an array-like or None. Got {repr} instead.", "InvalidParameterError: The 'centers' parameter of make_blobs must be an int in the range [1, inf), an array-like or None. Got {repr} instead.", "InvalidParameterError: The 'centers' parameter of make_blobs must be an int in the range [1, inf), an array-like or None. Got {repr} instead.", ""], "stage": "fit", "value": "int|array|None", "doc": "The number of blobs, or their centers, an array of shape (n_centers, n_features). None is 3 blobs, or one per entry of a list n_samples."},
+        {"name": "cluster_std", "type": "union", "default": 1.0, "pack": {"address": 2}, "forms": [{"accept": "number", "words": {"15": 1, "36": "value"}}, {"accept": "array", "words": {"15": 2}}], "kind_texts": ["", "", "InvalidParameterError: The 'cluster_std' parameter of make_blobs must be a float in the range [0.0, inf) or an array-like. Got {repr} instead.", "InvalidParameterError: The 'cluster_std' parameter of make_blobs must be a float in the range [0.0, inf) or an array-like. Got {repr} instead.", "InvalidParameterError: The 'cluster_std' parameter of make_blobs must be a float in the range [0.0, inf) or an array-like. Got None instead."], "stage": "fit", "value": "float|tuple|list|array", "doc": "The standard deviation of the blobs: one number, or one per blob."},
+        {"name": "center_box", "type": "numbers", "length": 2, "length_text": "ValueError: make_blobs: center_box must be a pair (min, max)", "default": [-10.0, 10.0], "default_python": "(-10.0, 10.0)", "pack": {"address": 3}, "kind_texts": ["InvalidParameterError: The 'center_box' parameter of make_blobs must be an instance of 'tuple'. Got {repr} instead.", "InvalidParameterError: The 'center_box' parameter of make_blobs must be an instance of 'tuple'. Got {repr} instead.", "InvalidParameterError: The 'center_box' parameter of make_blobs must be an instance of 'tuple'. Got {repr} instead.", "InvalidParameterError: The 'center_box' parameter of make_blobs must be an instance of 'tuple'. Got {repr} instead.", "InvalidParameterError: The 'center_box' parameter of make_blobs must be an instance of 'tuple'. Got None instead.", "", ""], "stage": "fit", "value": "tuple|list|array", "doc": "(min, max) of each coordinate of the centers drawn when none are given."},
+        "shuffle",
+        "random_state",
+        {"name": "return_centers", "type": "truthy", "default": false, "pack": {"int": 20}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Also return the centers."},
+        "device"
+      ],
+      "outputs": [
+        {"name": "X", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The samples, (n_samples, n_features)."},
+        {"name": "y", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "The number of each sample's blob, (n_samples,)."},
+        {"name": "centers", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F32", "shape": "[...]", "doc": "The centers, (n_centers, n_features); with return_centers=True only."}
+      ],
+      "conformance": {"refusal": {"param": "n_features", "kind": "int", "value": 0, "text": "InvalidParameterError: The 'n_features' parameter of make_blobs must be an int in the range [1, inf). Got 0 instead."}}
+    },
+    {
+      "name": "make_circles",
+      "doc": "A large circle holding a smaller one, in two dimensions, as sklearn.datasets.make_circles. Returns (X, y): X float32 of shape (n_samples, 2) with the outer circle of radius 1 and the inner one of radius factor, their points evenly spaced, and y int64, 0 outside and 1 inside. The shuffle and the noise are drawn from Mojolearn's own random stream, not NumPy's. Example: X, y = make_circles(n_samples=100, factor=0.5, noise=0.05).",
+      "signature": ["n_samples", "*", "shuffle", "noise", "random_state", "factor", "device"],
+      "entry": {"operation": 1},
+      "aux_counts": [{"address": 0, "count": {"int": 3}}],
+      "params": [
+        {"name": "n_samples", "type": "union", "default": 100, "pack": {"address": 0}, "forms": [{"accept": "int", "words": {"1": "value", "2": 0}}, {"accept": "array", "words": {"2": 1}}], "kind_texts": ["", "InvalidParameterError: The 'n_samples' parameter of make_circles must be an int in the range [0, inf) or an instance of 'tuple'. Got {repr} instead.", "InvalidParameterError: The 'n_samples' parameter of make_circles must be an int in the range [0, inf) or an instance of 'tuple'. Got {repr} instead.", "InvalidParameterError: The 'n_samples' parameter of make_circles must be an int in the range [0, inf) or an instance of 'tuple'. Got {repr} instead.", "InvalidParameterError: The 'n_samples' parameter of make_circles must be an int in the range [0, inf) or an instance of 'tuple'. Got None instead."], "stage": "fit", "value": "int|tuple|list|array", "doc": "The number of points, half on each circle (an odd one goes to the inner circle), or the pair (outer points, inner points)."},
+        "shuffle",
+        {"name": "noise", "type": "number", "default": null, "none": 0, "pack": {"float": 0}, "nan_refused": true, "min": {"value": 0, "inclusive": true, "text": "InvalidParameterError: The 'noise' parameter of make_circles must be a float in the range [0.0, inf) or None. Got {repr} instead."}, "max": {"value": 3.4028234663852886e38, "inclusive": true, "text": "InvalidParameterError: The 'noise' parameter of make_circles must be a float in the range [0.0, inf) or None. Got {repr} instead."}, "kind_texts": ["", "", "", "InvalidParameterError: The 'noise' parameter of make_circles must be a float in the range [0.0, inf) or None. Got {repr} instead.", ""], "stage": "fit", "value": "float|None", "doc": "The standard deviation of the normal noise added to the points; None adds none."},
+        "random_state",
+        {"name": "factor", "type": "number", "default": 0.8, "pack": {"float": 1}, "nan_refused": true, "min": {"value": 0, "inclusive": true, "text": "InvalidParameterError: The 'factor' parameter of make_circles must be a float in the range [0.0, 1.0). Got {repr} instead."}, "max": {"value": 1, "inclusive": false, "text": "InvalidParameterError: The 'factor' parameter of make_circles must be a float in the range [0.0, 1.0). Got {repr} instead."}, "kind_texts": ["", "", "", "InvalidParameterError: The 'factor' parameter of make_circles must be a float in the range [0.0, 1.0). Got {repr} instead.", "InvalidParameterError: The 'factor' parameter of make_circles must be a float in the range [0.0, 1.0). Got None instead."], "stage": "fit", "value": "float", "doc": "The inner circle's radius over the outer one's, in [0, 1)."},
+        "device"
+      ],
+      "outputs": [
+        {"name": "X", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The points, (n_samples, 2)."},
+        {"name": "y", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "0 for the outer circle, 1 for the inner one, (n_samples,)."}
+      ],
+      "conformance": {"refusal": {"param": "factor", "kind": "float", "value": 1.0, "text": "InvalidParameterError: The 'factor' parameter of make_circles must be a float in the range [0.0, 1.0). Got 1.0 instead."}}
+    },
+    {
+      "name": "make_moons",
+      "doc": "Two interleaving half circles, as sklearn.datasets.make_moons. Returns (X, y): X float32 of shape (n_samples, 2), y int64, 0 for the upper half circle and 1 for the lower one. The shuffle and the noise are drawn from Mojolearn's own random stream, not NumPy's. Example: X, y = make_moons(n_samples=200, noise=0.1).",
+      "signature": ["n_samples", "*", "shuffle", "noise", "random_state", "device"],
+      "entry": {"operation": 2},
+      "aux_counts": [{"address": 0, "count": {"int": 3}}],
+      "params": [
+        {"name": "n_samples", "type": "union", "default": 100, "pack": {"address": 0}, "forms": [{"accept": "int", "words": {"1": "value", "2": 0}}, {"accept": "array", "words": {"2": 1}}], "kind_texts": ["", "InvalidParameterError: The 'n_samples' parameter of make_moons must be an int in the range [1, inf) or an instance of 'tuple'. Got {repr} instead.", "InvalidParameterError: The 'n_samples' parameter of make_moons must be an int in the range [1, inf) or an instance of 'tuple'. Got {repr} instead.", "InvalidParameterError: The 'n_samples' parameter of make_moons must be an int in the range [1, inf) or an instance of 'tuple'. Got {repr} instead.", "InvalidParameterError: The 'n_samples' parameter of make_moons must be an int in the range [1, inf) or an instance of 'tuple'. Got None instead."], "stage": "fit", "value": "int|tuple|list|array", "doc": "The number of points, half on each moon (an odd one goes to the second), or the pair (points of the first, points of the second)."},
+        "shuffle",
+        {"name": "noise", "type": "number", "default": null, "none": 0, "pack": {"float": 0}, "nan_refused": true, "min": {"value": 0, "inclusive": true, "text": "InvalidParameterError: The 'noise' parameter of make_moons must be a float in the range [0.0, inf) or None. Got {repr} instead."}, "max": {"value": 3.4028234663852886e38, "inclusive": true, "text": "InvalidParameterError: The 'noise' parameter of make_moons must be a float in the range [0.0, inf) or None. Got {repr} instead."}, "kind_texts": ["", "", "", "InvalidParameterError: The 'noise' parameter of make_moons must be a float in the range [0.0, inf) or None. Got {repr} instead.", ""], "stage": "fit", "value": "float|None", "doc": "The standard deviation of the normal noise added to the points; None adds none."},
+        "random_state",
+        "device"
+      ],
+      "outputs": [
+        {"name": "X", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The points, (n_samples, 2)."},
+        {"name": "y", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "The moon of each point, 0 or 1, (n_samples,)."}
+      ],
+      "conformance": {"refusal": {"param": "noise", "kind": "float", "value": -1.0, "text": "InvalidParameterError: The 'noise' parameter of make_moons must be a float in the range [0.0, inf) or None. Got -1.0 instead."}}
+    },
+    {
+      "name": "make_classification",
+      "doc": "A random classification problem, as sklearn.datasets.make_classification: clusters of normal points around the vertices of a cube of side 2 class_sep, each stretched by its own random matrix, with redundant features (random combinations of the informative ones), repeated features and useless ones. Returns (X, y): X float32 of shape (n_samples, n_features), y the int64 class of each sample. return_X_y=False also returns feature_info, what each column of X is ('informative', 'redundant', 'repeated' or 'random'), as a third value where scikit-learn returns a Bunch. The numbers are drawn from Mojolearn's own random stream, so they are not the ones scikit-learn draws for the same seed. Example: X, y = make_classification(n_samples=1000, n_informative=5, random_state=0). Raises ValueError when the feature counts exceed n_features, or when 2 ** n_informative is below the number of clusters.",
+      "signature": ["n_samples", "n_features", "*", "n_informative", "n_redundant", "n_repeated", "n_classes", "n_clusters_per_class", "weights", "flip_y", "class_sep", "hypercube", "shift", "scale", "shuffle", "random_state", "return_X_y", "device"],
+      "entry": {"operation": 3},
+      "aux_counts": [{"address": 1, "count": {"int": 13}}, {"address": 2, "count": {"int": 16}}, {"address": 3, "count": {"int": 18}}],
+      "params": [
+        "n_samples",
+        {"name": "n_features", "type": "number", "default": 20, "pack": {"int": 4}, "integral_only": true, "min": {"value": 1, "inclusive": true, "text": "InvalidParameterError: The 'n_features' parameter of make_classification must be an int in the range [1, inf). Got {repr} instead."}, "kind_texts": ["", "InvalidParameterError: The 'n_features' parameter of make_classification must be an int in the range [1, inf). Got {repr} instead.", "", "InvalidParameterError: The 'n_features' parameter of make_classification must be an int in the range [1, inf). Got {repr} instead.", "InvalidParameterError: The 'n_features' parameter of make_classification must be an int in the range [1, inf). Got None instead."], "stage": "fit", "value": "int", "doc": "The number of features."},
+        {"name": "n_informative", "type": "number", "default": 2, "pack": {"int": 6}, "integral_only": true, "min": {"value": 1, "inclusive": true, "text": "InvalidParameterError: The 'n_informative' parameter of make_classification must be an int in the range [1, inf). Got {repr} instead."}, "kind_texts": ["", "InvalidParameterError: The 'n_informative' parameter of make_classification must be an int in the range [1, inf). Got {repr} instead.", "", "InvalidParameterError: The 'n_informative' parameter of make_classification must be an int in the range [1, inf). Got {repr} instead.", "InvalidParameterError: The 'n_informative' parameter of make_classification must be an int in the range [1, inf). Got None instead."], "stage": "fit", "value": "int", "doc": "The number of features the clusters are placed in."},
+        {"name": "n_redundant", "type": "number", "default": 2, "pack": {"int": 7}, "integral_only": true, "min": {"value": 0, "inclusive": true, "text": "InvalidParameterError: The 'n_redundant' parameter of make_classification must be an int in the range [0, inf). Got {repr} instead."}, "kind_texts": ["", "InvalidParameterError: The 'n_redundant' parameter of make_classification must be an int in the range [0, inf). Got {repr} instead.", "", "InvalidParameterError: The 'n_redundant' parameter of make_classification must be an int in the range [0, inf). Got {repr} instead.", "InvalidParameterError: The 'n_redundant' parameter of make_classification must be an int in the range [0, inf). Got None instead."], "stage": "fit", "value": "int", "doc": "The number of random linear combinations of the informative features."},
+        {"name": "n_repeated", "type": "number", "default": 0, "pack": {"int": 8}, "integral_only": true, "min": {"value": 0, "inclusive": true, "text": "InvalidParameterError: The 'n_repeated' parameter of make_classification must be an int in the range [0, inf). Got {repr} instead."}, "kind_texts": ["", "InvalidParameterError: The 'n_repeated' parameter of make_classification must be an int in the range [0, inf). Got {repr} instead.", "", "InvalidParameterError: The 'n_repeated' parameter of make_classification must be an int in the range [0, inf). Got {repr} instead.", "InvalidParameterError: The 'n_repeated' parameter of make_classification must be an int in the range [0, inf). Got None instead."], "stage": "fit", "value": "int", "doc": "The number of copies of informative or redundant features, drawn at random."},
+        {"name": "n_classes", "type": "number", "default": 2, "pack": {"int": 9}, "integral_only": true, "min": {"value": 1, "inclusive": true, "text": "InvalidParameterError: The 'n_classes' parameter of make_classification must be an int in the range [1, inf). Got {repr} instead."}, "kind_texts": ["", "InvalidParameterError: The 'n_classes' parameter of make_classification must be an int in the range [1, inf). Got {repr} instead.", "", "InvalidParameterError: The 'n_classes' parameter of make_classification must be an int in the range [1, inf). Got {repr} instead.", "InvalidParameterError: The 'n_classes' parameter of make_classification must be an int in the range [1, inf). Got None instead."], "stage": "fit", "value": "int", "doc": "The number of classes."},
+        {"name": "n_clusters_per_class", "type": "number", "default": 2, "pack": {"int": 10}, "integral_only": true, "min": {"value": 1, "inclusive": true, "text": "InvalidParameterError: The 'n_clusters_per_class' parameter of make_classification must be an int in the range [1, inf). Got {repr} instead."}, "kind_texts": ["", "InvalidParameterError: The 'n_clusters_per_class' parameter of make_classification must be an int in the range [1, inf). Got {repr} instead.", "", "InvalidParameterError: The 'n_clusters_per_class' parameter of make_classification must be an int in the range [1, inf). Got {repr} instead.", "InvalidParameterError: The 'n_clusters_per_class' parameter of make_classification must be an int in the range [1, inf). Got None instead."], "stage": "fit", "value": "int", "doc": "The number of clusters of each class."},
+        {"name": "weights", "type": "union", "default": null, "pack": {"address": 1}, "forms": [{"accept": "none", "words": {"11": 0}}, {"accept": "array", "words": {"11": 2}}], "kind_texts": ["InvalidParameterError: The 'weights' parameter of make_classification must be an array-like or None. Got {repr} instead.", "InvalidParameterError: The 'weights' parameter of make_classification must be an array-like or None. Got {repr} instead.", "InvalidParameterError: The 'weights' parameter of make_classification must be an array-like or None. Got {repr} instead.", "InvalidParameterError: The 'weights' parameter of make_classification must be an array-like or None. Got {repr} instead.", ""], "stage": "fit", "value": "tuple|list|array|None", "doc": "The share of the samples of each class, n_classes numbers or n_classes - 1 (the last is then what is left of 1). None shares them equally."},
+        {"name": "flip_y", "type": "number", "default": 0.01, "pack": {"float": 1}, "nan_refused": true, "min": {"value": 0, "inclusive": true, "text": "InvalidParameterError: The 'flip_y' parameter of make_classification must be a float in the range [0.0, 1.0]. Got {repr} instead."}, "max": {"value": 1, "inclusive": true, "text": "InvalidParameterError: The 'flip_y' parameter of make_classification must be a float in the range [0.0, 1.0]. Got {repr} instead."}, "kind_texts": ["", "", "", "InvalidParameterError: The 'flip_y' parameter of make_classification must be a float in the range [0.0, 1.0]. Got {repr} instead.", "InvalidParameterError: The 'flip_y' parameter of make_classification must be a float in the range [0.0, 1.0]. Got None instead."], "stage": "fit", "value": "float", "doc": "The probability that a sample's class is replaced by one drawn at random."},
+        {"name": "class_sep", "type": "number", "default": 1.0, "pack": {"float": 2}, "nan_refused": true, "min": {"value": 0, "inclusive": false, "text": "InvalidParameterError: The 'class_sep' parameter of make_classification must be a float in the range (0.0, inf). Got {repr} instead."}, "max": {"value": 3.4028234663852886e38, "inclusive": true, "text": "InvalidParameterError: The 'class_sep' parameter of make_classification must be a float in the range (0.0, inf). Got {repr} instead."}, "kind_texts": ["", "", "", "InvalidParameterError: The 'class_sep' parameter of make_classification must be a float in the range (0.0, inf). Got {repr} instead.", "InvalidParameterError: The 'class_sep' parameter of make_classification must be a float in the range (0.0, inf). Got None instead."], "stage": "fit", "value": "float", "doc": "Half the side of the cube: larger values part the classes."},
+        {"name": "hypercube", "type": "truthy", "default": true, "pack": {"int": 21}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Place the clusters on the vertices of a cube (True) or of a random polytope."},
+        {"name": "shift", "type": "union", "default": 0.0, "pack": {"address": 2}, "forms": [{"accept": "none", "words": {"15": 0}}, {"accept": "number", "words": {"15": 1, "36": "value"}}, {"accept": "array", "words": {"15": 2}}], "kind_texts": ["", "", "InvalidParameterError: The 'shift' parameter of make_classification must be a float in the range (-inf, inf), an array-like or None. Got {repr} instead.", "InvalidParameterError: The 'shift' parameter of make_classification must be a float in the range (-inf, inf), an array-like or None. Got {repr} instead.", ""], "stage": "fit", "value": "float|tuple|list|array|None", "doc": "Added to the features: one number, one per feature, or None for uniform draws in [-class_sep, class_sep]."},
+        {"name": "scale", "type": "union", "default": 1.0, "pack": {"address": 3}, "forms": [{"accept": "none", "words": {"17": 0}}, {"accept": "number", "words": {"17": 1, "37": "value"}}, {"accept": "array", "words": {"17": 2}}], "kind_texts": ["", "", "InvalidParameterError: The 'scale' parameter of make_classification must be a float in the range (0.0, inf), an array-like or None. Got {repr} instead.", "InvalidParameterError: The 'scale' parameter of make_classification must be a float in the range (0.0, inf), an array-like or None. Got {repr} instead.", ""], "stage": "fit", "value": "float|tuple|list|array|None", "doc": "Multiplies the shifted features: one positive number, one per feature, or None for uniform draws in [1, 101)."},
+        {"name": "shuffle", "type": "truthy", "default": true, "pack": {"int": 5}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Whether to permute the samples and the features. Without it the features come informative, redundant, repeated, random."},
+        "random_state",
+        {"name": "return_X_y", "type": "truthy", "default": true, "pack": {"int": 22}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "False also returns feature_info."},
+        "device"
+      ],
+      "outputs": [
+        {"name": "X", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The samples, (n_samples, n_features)."},
+        {"name": "y", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "The class of each sample, (n_samples,)."},
+        {"name": "feature_info", "kind": "data", "entry": true, "entry_omits": true, "dtype": "TEXT", "shape": "[...]", "doc": "What each column of X is: 'informative', 'redundant', 'repeated' or 'random'; with return_X_y=False only."}
+      ],
+      "conformance": {"refusal": {"param": "flip_y", "kind": "float", "value": 2.0, "text": "InvalidParameterError: The 'flip_y' parameter of make_classification must be a float in the range [0.0, 1.0]. Got 2.0 instead."}}
+    },
+    {
+      "name": "make_regression",
+      "doc": "A random linear regression problem, as sklearn.datasets.make_regression: X standard normal (or of low rank with effective_rank), y = X w + bias + noise with w nonzero, uniform on [0, 100), for n_informative features. Returns (X, y), float32, y of shape (n_samples,) or (n_samples, n_targets), and with coef=True also w, (n_features,) or (n_features, n_targets). The numbers are drawn from Mojolearn's own random stream, so they are not the ones scikit-learn draws for the same seed. Example: X, y, w = make_regression(n_samples=200, n_features=20, noise=1.0, coef=True).",
+      "signature": ["n_samples", "n_features", "*", "n_informative", "n_targets", "bias", "effective_rank", "tail_strength", "noise", "shuffle", "coef", "random_state", "device"],
+      "entry": {"operation": 4},
+      "params": [
+        "n_samples",
+        {"name": "n_features", "type": "number", "default": 100, "pack": {"int": 4}, "integral_only": true, "min": {"value": 1, "inclusive": true, "text": "InvalidParameterError: The 'n_features' parameter of make_regression must be an int in the range [1, inf). Got {repr} instead."}, "kind_texts": ["", "InvalidParameterError: The 'n_features' parameter of make_regression must be an int in the range [1, inf). Got {repr} instead.", "", "InvalidParameterError: The 'n_features' parameter of make_regression must be an int in the range [1, inf). Got {repr} instead.", "InvalidParameterError: The 'n_features' parameter of make_regression must be an int in the range [1, inf). Got None instead."], "stage": "fit", "value": "int", "doc": "The number of features."},
+        {"name": "n_informative", "type": "number", "default": 10, "pack": {"int": 6}, "integral_only": true, "min": {"value": 0, "inclusive": true, "text": "InvalidParameterError: The 'n_informative' parameter of make_regression must be an int in the range [0, inf). Got {repr} instead."}, "kind_texts": ["", "InvalidParameterError: The 'n_informative' parameter of make_regression must be an int in the range [0, inf). Got {repr} instead.", "", "InvalidParameterError: The 'n_informative' parameter of make_regression must be an int in the range [0, inf). Got {repr} instead.", "InvalidParameterError: The 'n_informative' parameter of make_regression must be an int in the range [0, inf). Got None instead."], "stage": "fit", "value": "int", "doc": "The number of features with a nonzero coefficient, at most n_features."},
+        {"name": "n_targets", "type": "number", "default": 1, "pack": {"int": 10}, "integral_only": true, "min": {"value": 1, "inclusive": true, "text": "InvalidParameterError: The 'n_targets' parameter of make_regression must be an int in the range [1, inf). Got {repr} instead."}, "kind_texts": ["", "InvalidParameterError: The 'n_targets' parameter of make_regression must be an int in the range [1, inf). Got {repr} instead.", "", "InvalidParameterError: The 'n_targets' parameter of make_regression must be an int in the range [1, inf). Got {repr} instead.", "InvalidParameterError: The 'n_targets' parameter of make_regression must be an int in the range [1, inf). Got None instead."], "stage": "fit", "value": "int", "doc": "The number of targets; one target gives a one-dimensional y."},
+        {"name": "bias", "type": "number", "default": 0.0, "pack": {"float": 1}, "nan_refused": true, "min": {"value": -3.4028234663852886e38, "inclusive": true, "text": "InvalidParameterError: The 'bias' parameter of make_regression must be a float in the range (-inf, inf). Got {repr} instead."}, "max": {"value": 3.4028234663852886e38, "inclusive": true, "text": "InvalidParameterError: The 'bias' parameter of make_regression must be a float in the range (-inf, inf). Got {repr} instead."}, "kind_texts": ["", "", "", "InvalidParameterError: The 'bias' parameter of make_regression must be a float in the range (-inf, inf). Got {repr} instead.", "InvalidParameterError: The 'bias' parameter of make_regression must be a float in the range (-inf, inf). Got None instead."], "stage": "fit", "value": "float", "doc": "The constant term."},
+        {"name": "effective_rank", "type": "number", "default": null, "none": -1, "pack": {"int": 19}, "integral_only": true, "min": {"value": 1, "inclusive": true, "text": "InvalidParameterError: The 'effective_rank' parameter of make_regression must be an int in the range [1, inf) or None. Got {repr} instead."}, "kind_texts": ["", "InvalidParameterError: The 'effective_rank' parameter of make_regression must be an int in the range [1, inf) or None. Got {repr} instead.", "", "InvalidParameterError: The 'effective_rank' parameter of make_regression must be an int in the range [1, inf) or None. Got {repr} instead.", ""], "stage": "fit", "value": "int|None", "doc": "The approximate rank of X, made by make_low_rank_matrix; None gives independent normal features."},
+        {"name": "tail_strength", "type": "number", "default": 0.5, "pack": {"float": 2}, "nan_refused": true, "min": {"value": 0, "inclusive": true, "text": "InvalidParameterError: The 'tail_strength' parameter of make_regression must be a float in the range [0.0, 1.0]. Got {repr} instead."}, "max": {"value": 1, "inclusive": true, "text": "InvalidParameterError: The 'tail_strength' parameter of make_regression must be a float in the range [0.0, 1.0]. Got {repr} instead."}, "kind_texts": ["", "", "", "InvalidParameterError: The 'tail_strength' parameter of make_regression must be a float in the range [0.0, 1.0]. Got {repr} instead.", "InvalidParameterError: The 'tail_strength' parameter of make_regression must be a float in the range [0.0, 1.0]. Got None instead."], "stage": "fit", "value": "float", "doc": "The weight of the slowly decaying singular values of a low-rank X; read with effective_rank only."},
+        "noise",
+        {"name": "shuffle", "type": "truthy", "default": true, "pack": {"int": 5}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Whether to permute the samples and the features. Without it the informative features come first."},
+        {"name": "coef", "type": "truthy", "default": false, "pack": {"int": 20}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Also return the coefficients."},
+        "random_state",
+        "device"
+      ],
+      "outputs": [
+        {"name": "X", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The samples, (n_samples, n_features)."},
+        {"name": "y", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The targets, (n_samples,) or (n_samples, n_targets) (numpy's squeeze: an extent of 1 is removed)."},
+        {"name": "coef", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F32", "shape": "[...]", "doc": "The coefficients, (n_features,) or (n_features, n_targets); with coef=True only."}
+      ],
+      "conformance": {"refusal": {"param": "n_targets", "kind": "int", "value": 0, "text": "InvalidParameterError: The 'n_targets' parameter of make_regression must be an int in the range [1, inf). Got 0 instead."}}
+    },
+    {
+      "name": "make_gaussian_quantiles",
+      "doc": "A normal sample labelled by its distance from the mean, as sklearn.datasets.make_gaussian_quantiles: the classes are nested spherical shells of equal size, class 0 the innermost, the last one taking what is left over. Returns (X, y): X float32 of shape (n_samples, n_features), y the int64 class of each sample. The numbers are drawn from Mojolearn's own random stream, so they are not the ones scikit-learn draws for the same seed. Example: X, y = make_gaussian_quantiles(n_samples=300, n_classes=3). Raises ValueError when n_samples is below n_classes.",
+      "signature": ["*", "mean", "cov", "n_samples", "n_features", "n_classes", "shuffle", "random_state", "device"],
+      "entry": {"operation": 5},
+      "aux_counts": [{"address": 1, "count": {"int": 13}}],
+      "params": [
+        {"name": "mean", "type": "union", "default": null, "pack": {"address": 1}, "forms": [{"accept": "none", "words": {"11": 0}}, {"accept": "array", "words": {"11": 2, "14": "cols"}}], "kind_texts": ["InvalidParameterError: The 'mean' parameter of make_gaussian_quantiles must be an array-like or None. Got {repr} instead.", "InvalidParameterError: The 'mean' parameter of make_gaussian_quantiles must be an array-like or None. Got {repr} instead.", "InvalidParameterError: The 'mean' parameter of make_gaussian_quantiles must be an array-like or None. Got {repr} instead.", "InvalidParameterError: The 'mean' parameter of make_gaussian_quantiles must be an array-like or None. Got {repr} instead.", ""], "stage": "fit", "value": "tuple|list|array|None", "doc": "The mean, one number per feature; None is the origin."},
+        {"name": "cov", "type": "number", "default": 1.0, "pack": {"float": 1}, "nan_refused": true, "min": {"value": 0, "inclusive": true, "text": "InvalidParameterError: The 'cov' parameter of make_gaussian_quantiles must be a float in the range [0.0, inf). Got {repr} instead."}, "max": {"value": 3.4028234663852886e38, "inclusive": true, "text": "InvalidParameterError: The 'cov' parameter of make_gaussian_quantiles must be a float in the range [0.0, inf). Got {repr} instead."}, "kind_texts": ["", "", "", "InvalidParameterError: The 'cov' parameter of make_gaussian_quantiles must be a float in the range [0.0, inf). Got {repr} instead.", "InvalidParameterError: The 'cov' parameter of make_gaussian_quantiles must be a float in the range [0.0, inf). Got None instead."], "stage": "fit", "value": "float", "doc": "The variance of every feature."},
+        "n_samples",
+        {"name": "n_features", "type": "number", "default": 2, "pack": {"int": 4}, "integral_only": true, "min": {"value": 1, "inclusive": true, "text": "InvalidParameterError: The 'n_features' parameter of make_gaussian_quantiles must be an int in the range [1, inf). Got {repr} instead."}, "kind_texts": ["", "InvalidParameterError: The 'n_features' parameter of make_gaussian_quantiles must be an int in the range [1, inf). Got {repr} instead.", "", "InvalidParameterError: The 'n_features' parameter of make_gaussian_quantiles must be an int in the range [1, inf). Got {repr} instead.", "InvalidParameterError: The 'n_features' parameter of make_gaussian_quantiles must be an int in the range [1, inf). Got None instead."], "stage": "fit", "value": "int", "doc": "The number of features."},
+        {"name": "n_classes", "type": "number", "default": 3, "pack": {"int": 9}, "integral_only": true, "min": {"value": 1, "inclusive": true, "text": "InvalidParameterError: The 'n_classes' parameter of make_gaussian_quantiles must be an int in the range [1, inf). Got {repr} instead."}, "kind_texts": ["", "InvalidParameterError: The 'n_classes' parameter of make_gaussian_quantiles must be an int in the range [1, inf). Got {repr} instead.", "", "InvalidParameterError: The 'n_classes' parameter of make_gaussian_quantiles must be an int in the range [1, inf). Got {repr} instead.", "InvalidParameterError: The 'n_classes' parameter of make_gaussian_quantiles must be an int in the range [1, inf). Got None instead."], "stage": "fit", "value": "int", "doc": "The number of classes."},
+        "shuffle",
+        "random_state",
+        "device"
+      ],
+      "outputs": [
+        {"name": "X", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The samples, (n_samples, n_features); without shuffle in order of their distance from the mean."},
+        {"name": "y", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "The shell of each sample, (n_samples,)."}
+      ],
+      "conformance": {"refusal": {"param": "n_classes", "kind": "int", "value": 0, "text": "InvalidParameterError: The 'n_classes' parameter of make_gaussian_quantiles must be an int in the range [1, inf). Got 0 instead."}}
+    },
+    {
+      "name": "make_hastie_10_2",
+      "doc": "The binary problem of example 10.2 of Hastie, Tibshirani and Friedman, as sklearn.datasets.make_hastie_10_2: ten standard normal features and y = 1 where the sum of their squares exceeds 9.34, else -1. Returns (X, y), float32, X of shape (n_samples, 10). The numbers are drawn from Mojolearn's own random stream, so they are not the ones scikit-learn draws for the same seed. Example: X, y = make_hastie_10_2(n_samples=2000, random_state=0).",
+      "signature": ["n_samples", "*", "random_state", "device"],
+      "entry": {"operation": 6},
+      "params": [
+        {"name": "n_samples", "type": "number", "default": 12000, "pack": {"int": 1}, "integral_only": true, "min": {"value": 1, "inclusive": true, "text": "InvalidParameterError: The 'n_samples' parameter of make_hastie_10_2 must be an int in the range [1, inf). Got {repr} instead."}, "kind_texts": ["", "InvalidParameterError: The 'n_samples' parameter of make_hastie_10_2 must be an int in the range [1, inf). Got {repr} instead.", "", "InvalidParameterError: The 'n_samples' parameter of make_hastie_10_2 must be an int in the range [1, inf). Got {repr} instead.", "InvalidParameterError: The 'n_samples' parameter of make_hastie_10_2 must be an int in the range [1, inf). Got None instead."], "stage": "fit", "value": "int", "doc": "The number of samples."},
+        "random_state",
+        "device"
+      ],
+      "outputs": [
+        {"name": "X", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The samples, (n_samples, 10)."},
+        {"name": "y", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The class of each sample, -1.0 or 1.0, (n_samples,)."}
+      ],
+      "conformance": {"refusal": {"param": "n_samples", "kind": "int", "value": 0, "text": "InvalidParameterError: The 'n_samples' parameter of make_hastie_10_2 must be an int in the range [1, inf). Got 0 instead."}}
+    },
+    {
+      "name": "make_friedman1",
+      "doc": "Friedman's first regression problem, as sklearn.datasets.make_friedman1: X uniform on [0, 1) and y = 10 sin(pi x0 x1) + 20 (x2 - 0.5)^2 + 10 x3 + 5 x4 + noise; the features past the fifth are not used. Returns (X, y), float32. The numbers are drawn from Mojolearn's own random stream, so they are not the ones scikit-learn draws for the same seed. Example: X, y = make_friedman1(n_samples=200, noise=0.5).",
+      "signature": ["n_samples", "n_features", "*", "noise", "random_state", "device"],
+      "entry": {"operation": 7},
+      "params": [
+        "n_samples",
+        {"name": "n_features", "type": "number", "default": 10, "pack": {"int": 4}, "integral_only": true, "min": {"value": 5, "inclusive": true, "text": "InvalidParameterError: The 'n_features' parameter of make_friedman1 must be an int in the range [5, inf). Got {repr} instead."}, "kind_texts": ["", "InvalidParameterError: The 'n_features' parameter of make_friedman1 must be an int in the range [5, inf). Got {repr} instead.", "", "InvalidParameterError: The 'n_features' parameter of make_friedman1 must be an int in the range [5, inf). Got {repr} instead.", "InvalidParameterError: The 'n_features' parameter of make_friedman1 must be an int in the range [5, inf). Got None instead."], "stage": "fit", "value": "int", "doc": "The number of features, at least 5."},
+        "noise",
+        "random_state",
+        "device"
+      ],
+      "outputs": [
+        {"name": "X", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The samples, (n_samples, n_features)."},
+        {"name": "y", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The targets, (n_samples,)."}
+      ],
+      "conformance": {"refusal": {"param": "n_features", "kind": "int", "value": 4, "text": "InvalidParameterError: The 'n_features' parameter of make_friedman1 must be an int in the range [5, inf). Got 4 instead."}}
+    },
+    {
+      "name": "make_friedman2",
+      "doc": "Friedman's second regression problem, as sklearn.datasets.make_friedman2: x0 uniform on [0, 100), x1 on [40 pi, 560 pi), x2 on [0, 1), x3 on [1, 11), and y = sqrt(x0^2 + (x1 x2 - 1 / (x1 x3))^2) + noise. Returns (X, y), float32, X of shape (n_samples, 4). The numbers are drawn from Mojolearn's own random stream, so they are not the ones scikit-learn draws for the same seed. Example: X, y = make_friedman2(n_samples=200).",
+      "signature": ["n_samples", "*", "noise", "random_state", "device"],
+      "entry": {"operation": 8},
+      "params": ["n_samples", "noise", "random_state", "device"],
+      "outputs": [
+        {"name": "X", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The samples, (n_samples, 4)."},
+        {"name": "y", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The targets, (n_samples,)."}
+      ],
+      "conformance": {"refusal": {"param": "noise", "kind": "float", "value": -1.0, "text": "InvalidParameterError: The 'noise' parameter of make_friedman2 must be a float in the range [0.0, inf). Got -1.0 instead."}}
+    },
+    {
+      "name": "make_friedman3",
+      "doc": "Friedman's third regression problem, as sklearn.datasets.make_friedman3: the features of make_friedman2 and y = arctan((x1 x2 - 1 / (x1 x3)) / x0) + noise. Returns (X, y), float32, X of shape (n_samples, 4). The numbers are drawn from Mojolearn's own random stream, so they are not the ones scikit-learn draws for the same seed. Example: X, y = make_friedman3(n_samples=200).",
+      "signature": ["n_samples", "*", "noise", "random_state", "device"],
+      "entry": {"operation": 9},
+      "params": ["n_samples", "noise", "random_state", "device"],
+      "outputs": [
+        {"name": "X", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The samples, (n_samples, 4)."},
+        {"name": "y", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The targets, (n_samples,)."}
+      ],
+      "conformance": {"refusal": {"param": "noise", "kind": "float", "value": -1.0, "text": "InvalidParameterError: The 'noise' parameter of make_friedman3 must be a float in the range [0.0, inf). Got -1.0 instead."}}
+    },
+    {
+      "name": "make_s_curve",
+      "doc": "Points on an S-shaped surface in three dimensions, as sklearn.datasets.make_s_curve: t uniform on [-1.5 pi, 1.5 pi) and X = (sin t, 2 u, sign(t) (cos t - 1)) + noise. Returns (X, t), float32: X of shape (n_samples, 3) and t, each point's position along the curve. The numbers are drawn from Mojolearn's own random stream, so they are not the ones scikit-learn draws for the same seed. Example: X, t = make_s_curve(n_samples=500).",
+      "signature": ["n_samples", "*", "noise", "random_state", "device"],
+      "entry": {"operation": 10},
+      "params": ["n_samples", "noise", "random_state", "device"],
+      "outputs": [
+        {"name": "X", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The points, (n_samples, 3)."},
+        {"name": "t", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The position of each point along the curve, (n_samples,)."}
+      ],
+      "conformance": {"refusal": {"param": "noise", "kind": "float", "value": -1.0, "text": "InvalidParameterError: The 'noise' parameter of make_s_curve must be a float in the range [0.0, inf). Got -1.0 instead."}}
+    },
+    {
+      "name": "make_swiss_roll",
+      "doc": "Points on a rolled sheet in three dimensions, as sklearn.datasets.make_swiss_roll: t uniform on [1.5 pi, 4.5 pi), a height uniform on [0, 21) and X = (t cos t, height, t sin t) + noise; hole=True leaves out the middle ninth of the sheet. Returns (X, t), float32: X of shape (n_samples, 3) and t, each point's position along the roll. The numbers are drawn from Mojolearn's own random stream, so they are not the ones scikit-learn draws for the same seed. Example: X, t = make_swiss_roll(n_samples=1500, noise=0.05).",
+      "signature": ["n_samples", "*", "noise", "random_state", "hole", "device"],
+      "entry": {"operation": 11},
+      "params": [
+        "n_samples",
+        "noise",
+        "random_state",
+        {"name": "hole", "type": "truthy", "default": false, "pack": {"int": 20}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Leave out the middle of the sheet."},
+        "device"
+      ],
+      "outputs": [
+        {"name": "X", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The points, (n_samples, 3)."},
+        {"name": "t", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The position of each point along the roll, (n_samples,)."}
+      ],
+      "conformance": {"refusal": {"param": "noise", "kind": "float", "value": -1.0, "text": "InvalidParameterError: The 'noise' parameter of make_swiss_roll must be a float in the range [0.0, inf). Got -1.0 instead."}}
+    },
+    {
+      "name": "make_low_rank_matrix",
+      "doc": "A mostly low-rank matrix, as sklearn.datasets.make_low_rank_matrix: U diag(s) V' with random orthonormal U and V and s_k = (1 - tail_strength) exp(-(k / effective_rank)^2) + tail_strength exp(-0.1 k / effective_rank). Returns X, float32 of shape (n_samples, n_features). The numbers are drawn from Mojolearn's own random stream, so they are not the ones scikit-learn draws for the same seed. Example: X = make_low_rank_matrix(n_samples=50, n_features=25, effective_rank=5).",
+      "signature": ["n_samples", "n_features", "*", "effective_rank", "tail_strength", "random_state", "device"],
+      "entry": {"operation": 12},
+      "params": [
+        "n_samples",
+        {"name": "n_features", "type": "number", "default": 100, "pack": {"int": 4}, "integral_only": true, "min": {"value": 1, "inclusive": true, "text": "InvalidParameterError: The 'n_features' parameter of make_low_rank_matrix must be an int in the range [1, inf). Got {repr} instead."}, "kind_texts": ["", "InvalidParameterError: The 'n_features' parameter of make_low_rank_matrix must be an int in the range [1, inf). Got {repr} instead.", "", "InvalidParameterError: The 'n_features' parameter of make_low_rank_matrix must be an int in the range [1, inf). Got {repr} instead.", "InvalidParameterError: The 'n_features' parameter of make_low_rank_matrix must be an int in the range [1, inf). Got None instead."], "stage": "fit", "value": "int", "doc": "The number of features."},
+        {"name": "effective_rank", "type": "number", "default": 10, "pack": {"int": 19}, "integral_only": true, "min": {"value": 1, "inclusive": true, "text": "InvalidParameterError: The 'effective_rank' parameter of make_low_rank_matrix must be an int in the range [1, inf). Got {repr} instead."}, "kind_texts": ["", "InvalidParameterError: The 'effective_rank' parameter of make_low_rank_matrix must be an int in the range [1, inf). Got {repr} instead.", "", "InvalidParameterError: The 'effective_rank' parameter of make_low_rank_matrix must be an int in the range [1, inf). Got {repr} instead.", "InvalidParameterError: The 'effective_rank' parameter of make_low_rank_matrix must be an int in the range [1, inf). Got None instead."], "stage": "fit", "value": "int", "doc": "About how many singular vectors explain most of the matrix."},
+        {"name": "tail_strength", "type": "number", "default": 0.5, "pack": {"float": 2}, "nan_refused": true, "min": {"value": 0, "inclusive": true, "text": "InvalidParameterError: The 'tail_strength' parameter of make_low_rank_matrix must be a float in the range [0.0, 1.0]. Got {repr} instead."}, "max": {"value": 1, "inclusive": true, "text": "InvalidParameterError: The 'tail_strength' parameter of make_low_rank_matrix must be a float in the range [0.0, 1.0]. Got {repr} instead."}, "kind_texts": ["", "", "", "InvalidParameterError: The 'tail_strength' parameter of make_low_rank_matrix must be a float in the range [0.0, 1.0]. Got {repr} instead.", "InvalidParameterError: The 'tail_strength' parameter of make_low_rank_matrix must be a float in the range [0.0, 1.0]. Got None instead."], "stage": "fit", "value": "float", "doc": "The weight of the slowly decaying part of the singular values."},
+        "random_state",
+        "device"
+      ],
+      "outputs": [
+        {"name": "X", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The matrix, (n_samples, n_features)."}
+      ],
+      "conformance": {"refusal": {"param": "tail_strength", "kind": "float", "value": 2.0, "text": "InvalidParameterError: The 'tail_strength' parameter of make_low_rank_matrix must be a float in the range [0.0, 1.0]. Got 2.0 instead."}}
+    },
+    {
+      "name": "make_sparse_coded_signal",
+      "doc": "Signals that are sparse combinations of dictionary atoms, as sklearn.datasets.make_sparse_coded_signal: a dictionary of normal atoms scaled to unit length, a code with exactly n_nonzero_coefs normal entries per sample, and data = code @ dictionary. Returns (data, dictionary, code), float32 of shapes (n_samples, n_features), (n_components, n_features) and (n_samples, n_components), extents of 1 removed as numpy's squeeze removes them. The numbers are drawn from Mojolearn's own random stream, so they are not the ones scikit-learn draws for the same seed. Example: Y, D, X = make_sparse_coded_signal(n_samples=50, n_components=100, n_features=10, n_nonzero_coefs=4). Raises ValueError when n_nonzero_coefs exceeds n_components.",
+      "signature": ["n_samples", "*", "n_components", "n_features", "n_nonzero_coefs", "random_state", "device"],
+      "entry": {"operation": 13},
+      "params": [
+        {"name": "n_samples", "type": "number", "required": true, "default": null, "pack": {"int": 1}, "integral_only": true, "min": {"value": 1, "inclusive": true, "text": "InvalidParameterError: The 'n_samples' parameter of make_sparse_coded_signal must be an int in the range [1, inf). Got {repr} instead."}, "kind_texts": ["", "InvalidParameterError: The 'n_samples' parameter of make_sparse_coded_signal must be an int in the range [1, inf). Got {repr} instead.", "", "InvalidParameterError: The 'n_samples' parameter of make_sparse_coded_signal must be an int in the range [1, inf). Got {repr} instead.", "InvalidParameterError: The 'n_samples' parameter of make_sparse_coded_signal must be an int in the range [1, inf). Got None instead."], "stage": "fit", "value": "int", "doc": "The number of samples."},
+        {"name": "n_components", "type": "number", "required": true, "default": null, "pack": {"int": 6}, "integral_only": true, "min": {"value": 1, "inclusive": true, "text": "InvalidParameterError: The 'n_components' parameter of make_sparse_coded_signal must be an int in the range [1, inf). Got {repr} instead."}, "kind_texts": ["", "InvalidParameterError: The 'n_components' parameter of make_sparse_coded_signal must be an int in the range [1, inf). Got {repr} instead.", "", "InvalidParameterError: The 'n_components' parameter of make_sparse_coded_signal must be an int in the range [1, inf). Got {repr} instead.", "InvalidParameterError: The 'n_components' parameter of make_sparse_coded_signal must be an int in the range [1, inf). Got None instead."], "stage": "fit", "value": "int", "doc": "The number of atoms of the dictionary."},
+        {"name": "n_features", "type": "number", "required": true, "default": null, "pack": {"int": 4}, "integral_only": true, "min": {"value": 1, "inclusive": true, "text": "InvalidParameterError: The 'n_features' parameter of make_sparse_coded_signal must be an int in the range [1, inf). Got {repr} instead."}, "kind_texts": ["", "InvalidParameterError: The 'n_features' parameter of make_sparse_coded_signal must be an int in the range [1, inf). Got {repr} instead.", "", "InvalidParameterError: The 'n_features' parameter of make_sparse_coded_signal must be an int in the range [1, inf). Got {repr} instead.", "InvalidParameterError: The 'n_features' parameter of make_sparse_coded_signal must be an int in the range [1, inf). Got None instead."], "stage": "fit", "value": "int", "doc": "The number of features."},
+        {"name": "n_nonzero_coefs", "type": "number", "required": true, "default": null, "pack": {"int": 7}, "integral_only": true, "min": {"value": 1, "inclusive": true, "text": "InvalidParameterError: The 'n_nonzero_coefs' parameter of make_sparse_coded_signal must be an int in the range [1, inf). Got {repr} instead."}, "kind_texts": ["", "InvalidParameterError: The 'n_nonzero_coefs' parameter of make_sparse_coded_signal must be an int in the range [1, inf). Got {repr} instead.", "", "InvalidParameterError: The 'n_nonzero_coefs' parameter of make_sparse_coded_signal must be an int in the range [1, inf). Got {repr} instead.", "InvalidParameterError: The 'n_nonzero_coefs' parameter of make_sparse_coded_signal must be an int in the range [1, inf). Got None instead."], "stage": "fit", "value": "int", "doc": "The number of nonzero entries of each sample's code."},
+        "random_state",
+        "device"
+      ],
+      "outputs": [
+        {"name": "data", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The signals, (n_samples, n_features)."},
+        {"name": "dictionary", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The atoms, one a row, each of unit length, (n_components, n_features)."},
+        {"name": "code", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The codes, (n_samples, n_components)."}
+      ],
+      "conformance": {"refusal": {"param": "n_samples", "kind": "int", "value": 0, "text": "InvalidParameterError: The 'n_samples' parameter of make_sparse_coded_signal must be an int in the range [1, inf). Got 0 instead."}}
+    },
+    {
+      "name": "make_sparse_uncorrelated",
+      "doc": "A regression problem in which four of the features matter, as sklearn.datasets.make_sparse_uncorrelated: X standard normal and y normal around x0 + 2 x1 - 2 x2 - 1.5 x3 with standard deviation 1. Returns (X, y), float32. The numbers are drawn from Mojolearn's own random stream, so they are not the ones scikit-learn draws for the same seed. Example: X, y = make_sparse_uncorrelated(n_samples=100, random_state=0). Raises ValueError for fewer than four features.",
+      "signature": ["n_samples", "n_features", "*", "random_state", "device"],
+      "entry": {"operation": 14},
+      "params": [
+        "n_samples",
+        {"name": "n_features", "type": "number", "default": 10, "pack": {"int": 4}, "integral_only": true, "min": {"value": 1, "inclusive": true, "text": "InvalidParameterError: The 'n_features' parameter of make_sparse_uncorrelated must be an int in the range [1, inf). Got {repr} instead."}, "kind_texts": ["", "InvalidParameterError: The 'n_features' parameter of make_sparse_uncorrelated must be an int in the range [1, inf). Got {repr} instead.", "", "InvalidParameterError: The 'n_features' parameter of make_sparse_uncorrelated must be an int in the range [1, inf). Got {repr} instead.", "InvalidParameterError: The 'n_features' parameter of make_sparse_uncorrelated must be an int in the range [1, inf). Got None instead."], "stage": "fit", "value": "int", "doc": "The number of features, at least 4."},
+        "random_state",
+        "device"
+      ],
+      "outputs": [
+        {"name": "X", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The samples, (n_samples, n_features)."},
+        {"name": "y", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The targets, (n_samples,)."}
+      ],
+      "conformance": {"refusal": {"param": "n_features", "kind": "int", "value": 0, "text": "InvalidParameterError: The 'n_features' parameter of make_sparse_uncorrelated must be an int in the range [1, inf). Got 0 instead."}}
+    },
+    {
+      "name": "make_spd_matrix",
+      "doc": "A random symmetric positive definite matrix, as sklearn.datasets.make_spd_matrix: U (1 + diag(u)) U' with U the singular vectors of A'A for a uniform A, 1 the matrix of ones and u uniform on [0, 1). Returns X, float32 of shape (n_dim, n_dim), exactly symmetric. The numbers are drawn from Mojolearn's own random stream, so they are not the ones scikit-learn draws for the same seed. Example: X = make_spd_matrix(5, random_state=0).",
+      "signature": ["n_dim", "*", "random_state", "device"],
+      "entry": {"operation": 15},
+      "params": [
+        {"name": "n_dim", "type": "number", "required": true, "default": null, "pack": {"int": 1}, "integral_only": true, "min": {"value": 1, "inclusive": true, "text": "InvalidParameterError: The 'n_dim' parameter of make_spd_matrix must be an int in the range [1, inf). Got {repr} instead."}, "kind_texts": ["", "InvalidParameterError: The 'n_dim' parameter of make_spd_matrix must be an int in the range [1, inf). Got {repr} instead.", "", "InvalidParameterError: The 'n_dim' parameter of make_spd_matrix must be an int in the range [1, inf). Got {repr} instead.", "InvalidParameterError: The 'n_dim' parameter of make_spd_matrix must be an int in the range [1, inf). Got None instead."], "stage": "fit", "value": "int", "doc": "The number of rows and columns."},
+        "random_state",
+        "device"
+      ],
+      "outputs": [
+        {"name": "X", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The matrix, (n_dim, n_dim)."}
+      ],
+      "conformance": {"refusal": {"param": "n_dim", "kind": "int", "value": 0, "text": "InvalidParameterError: The 'n_dim' parameter of make_spd_matrix must be an int in the range [1, inf). Got 0 instead."}}
+    },
+    {
+      "name": "make_sparse_spd_matrix",
+      "doc": "A symmetric positive definite matrix with many zeros, as sklearn.datasets.make_sparse_spd_matrix: L'L with L = -I plus entries uniform on [smallest_coef, largest_coef) at random places, each off-diagonal place zero with probability alpha. Returns the matrix, float32 of shape (n_dim, n_dim), exactly symmetric. The numbers are drawn from Mojolearn's own random stream, so they are not the ones scikit-learn draws for the same seed. The matrix is returned dense: a sparse_format is refused. Example: P = make_sparse_spd_matrix(20, alpha=0.9, random_state=0).",
+      "signature": ["n_dim", "*", "alpha", "norm_diag", "smallest_coef", "largest_coef", "sparse_format", "random_state", "device"],
+      "entry": {"operation": 16},
+      "params": [
+        {"name": "n_dim", "type": "number", "default": 1, "pack": {"int": 1}, "integral_only": true, "min": {"value": 1, "inclusive": true, "text": "InvalidParameterError: The 'n_dim' parameter of make_sparse_spd_matrix must be an int in the range [1, inf). Got {repr} instead."}, "kind_texts": ["", "InvalidParameterError: The 'n_dim' parameter of make_sparse_spd_matrix must be an int in the range [1, inf). Got {repr} instead.", "", "InvalidParameterError: The 'n_dim' parameter of make_sparse_spd_matrix must be an int in the range [1, inf). Got {repr} instead.", "InvalidParameterError: The 'n_dim' parameter of make_sparse_spd_matrix must be an int in the range [1, inf). Got None instead."], "stage": "fit", "value": "int", "doc": "The number of rows and columns."},
+        {"name": "alpha", "type": "number", "default": 0.95, "pack": {"float": 1}, "nan_refused": true, "min": {"value": 0, "inclusive": true, "text": "InvalidParameterError: The 'alpha' parameter of make_sparse_spd_matrix must be a float in the range [0.0, 1.0]. Got {repr} instead."}, "max": {"value": 1, "inclusive": true, "text": "InvalidParameterError: The 'alpha' parameter of make_sparse_spd_matrix must be a float in the range [0.0, 1.0]. Got {repr} instead."}, "kind_texts": ["", "", "", "InvalidParameterError: The 'alpha' parameter of make_sparse_spd_matrix must be a float in the range [0.0, 1.0]. Got {repr} instead.", "InvalidParameterError: The 'alpha' parameter of make_sparse_spd_matrix must be a float in the range [0.0, 1.0]. Got None instead."], "stage": "fit", "value": "float", "doc": "The probability that an entry of the factor is zero; 1 gives the identity."},
+        {"name": "norm_diag", "type": "truthy", "default": false, "pack": {"int": 8}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Scale the matrix so that its diagonal is 1."},
+        {"name": "smallest_coef", "type": "number", "default": 0.1, "pack": {"float": 2}, "nan_refused": true, "min": {"value": 0, "inclusive": true, "text": "InvalidParameterError: The 'smallest_coef' parameter of make_sparse_spd_matrix must be a float in the range [0.0, 1.0]. Got {repr} instead."}, "max": {"value": 1, "inclusive": true, "text": "InvalidParameterError: The 'smallest_coef' parameter of make_sparse_spd_matrix must be a float in the range [0.0, 1.0]. Got {repr} instead."}, "kind_texts": ["", "", "", "InvalidParameterError: The 'smallest_coef' parameter of make_sparse_spd_matrix must be a float in the range [0.0, 1.0]. Got {repr} instead.", "InvalidParameterError: The 'smallest_coef' parameter of make_sparse_spd_matrix must be a float in the range [0.0, 1.0]. Got None instead."], "stage": "fit", "value": "float", "doc": "The least nonzero entry of the factor."},
+        {"name": "largest_coef", "type": "number", "default": 0.9, "pack": {"float": 3}, "nan_refused": true, "min": {"value": 0, "inclusive": true, "text": "InvalidParameterError: The 'largest_coef' parameter of make_sparse_spd_matrix must be a float in the range [0.0, 1.0]. Got {repr} instead."}, "max": {"value": 1, "inclusive": true, "text": "InvalidParameterError: The 'largest_coef' parameter of make_sparse_spd_matrix must be a float in the range [0.0, 1.0]. Got {repr} instead."}, "kind_texts": ["", "", "", "InvalidParameterError: The 'largest_coef' parameter of make_sparse_spd_matrix must be a float in the range [0.0, 1.0]. Got {repr} instead.", "InvalidParameterError: The 'largest_coef' parameter of make_sparse_spd_matrix must be a float in the range [0.0, 1.0]. Got None instead."], "stage": "fit", "value": "float", "doc": "The largest nonzero entry of the factor."},
+        {"name": "sparse_format", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: make_sparse_spd_matrix: sparse_format={repr} is not carried: the matrix is returned dense; leave sparse_format None and convert the answer", "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "str|None", "doc": "Must be None: the matrix is returned dense."},
+        "random_state",
+        "device"
+      ],
+      "outputs": [
+        {"name": "precision", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The matrix, (n_dim, n_dim)."}
+      ],
+      "conformance": {"refusal": {"param": "sparse_format", "kind": "str", "value": "csr", "text": "NotImplementedError: make_sparse_spd_matrix: sparse_format='csr' is not carried: the matrix is returned dense; leave sparse_format None and convert the answer"}}
+    },
+    {
+      "name": "make_multilabel_classification",
+      "doc": "A random multilabel problem of word counts, as sklearn.datasets.make_multilabel_classification: a sample's number of labels is Poisson with mean n_labels (kept to n_classes at most), its labels are drawn by the class probabilities, its length is Poisson with mean length, and its words are drawn from the word laws of its labels. Returns (X, Y): X float32 counts of shape (n_samples, n_features), Y int64 indicators of shape (n_samples, n_classes); return_distributions=True adds p_c, (n_classes,), and p_w_c, (n_features, n_classes). The numbers are drawn from Mojolearn's own random stream, so they are not the ones scikit-learn draws for the same seed. Both matrices are dense: sparse=True and another return_indicator are refused. Example: X, Y = make_multilabel_classification(n_samples=200, n_classes=4, random_state=0).",
+      "signature": ["n_samples", "n_features", "*", "n_classes", "n_labels", "length", "allow_unlabeled", "sparse", "return_indicator", "return_distributions", "random_state", "device"],
+      "entry": {"operation": 17},
+      "params": [
+        "n_samples",
+        {"name": "n_features", "type": "number", "default": 20, "pack": {"int": 4}, "integral_only": true, "min": {"value": 1, "inclusive": true, "text": "InvalidParameterError: The 'n_features' parameter of make_multilabel_classification must be an int in the range [1, inf). Got {repr} instead."}, "kind_texts": ["", "InvalidParameterError: The 'n_features' parameter of make_multilabel_classification must be an int in the range [1, inf). Got {repr} instead.", "", "InvalidParameterError: The 'n_features' parameter of make_multilabel_classification must be an int in the range [1, inf). Got {repr} instead.", "InvalidParameterError: The 'n_features' parameter of make_multilabel_classification must be an int in the range [1, inf). Got None instead."], "stage": "fit", "value": "int", "doc": "The number of words."},
+        {"name": "n_classes", "type": "number", "default": 5, "pack": {"int": 9}, "integral_only": true, "min": {"value": 1, "inclusive": true, "text": "InvalidParameterError: The 'n_classes' parameter of make_multilabel_classification must be an int in the range [1, inf). Got {repr} instead."}, "kind_texts": ["", "InvalidParameterError: The 'n_classes' parameter of make_multilabel_classification must be an int in the range [1, inf). Got {repr} instead.", "", "InvalidParameterError: The 'n_classes' parameter of make_multilabel_classification must be an int in the range [1, inf). Got {repr} instead.", "InvalidParameterError: The 'n_classes' parameter of make_multilabel_classification must be an int in the range [1, inf). Got None instead."], "stage": "fit", "value": "int", "doc": "The number of labels there are."},
+        {"name": "n_labels", "type": "number", "default": 2, "pack": {"int": 6}, "integral_only": true, "min": {"value": 0, "inclusive": true, "text": "InvalidParameterError: The 'n_labels' parameter of make_multilabel_classification must be an int in the range [0, inf). Got {repr} instead."}, "kind_texts": ["", "InvalidParameterError: The 'n_labels' parameter of make_multilabel_classification must be an int in the range [0, inf). Got {repr} instead.", "", "InvalidParameterError: The 'n_labels' parameter of make_multilabel_classification must be an int in the range [0, inf). Got {repr} instead.", "InvalidParameterError: The 'n_labels' parameter of make_multilabel_classification must be an int in the range [0, inf). Got None instead."], "stage": "fit", "value": "int", "doc": "The mean number of labels of a sample, before the count is kept to n_classes at most."},
+        {"name": "length", "type": "number", "default": 50, "pack": {"int": 7}, "integral_only": true, "min": {"value": 1, "inclusive": true, "text": "InvalidParameterError: The 'length' parameter of make_multilabel_classification must be an int in the range [1, inf). Got {repr} instead."}, "kind_texts": ["", "InvalidParameterError: The 'length' parameter of make_multilabel_classification must be an int in the range [1, inf). Got {repr} instead.", "", "InvalidParameterError: The 'length' parameter of make_multilabel_classification must be an int in the range [1, inf). Got {repr} instead.", "InvalidParameterError: The 'length' parameter of make_multilabel_classification must be an int in the range [1, inf). Got None instead."], "stage": "fit", "value": "int", "doc": "The mean number of words of a sample (the sum of its row of X)."},
+        {"name": "allow_unlabeled", "type": "truthy", "default": true, "pack": {"int": 8}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Whether a sample may have no label."},
+        {"name": "sparse", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false, "refuse_text": "NotImplementedError: make_multilabel_classification: sparse=True is not carried: X is returned dense; leave sparse False and convert the answer", "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Must be False: X is returned dense."},
+        {"name": "return_indicator", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": "dense", "refuse_text": "NotImplementedError: make_multilabel_classification: return_indicator={repr} is not carried: Y is returned as the dense indicator matrix ('dense')", "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "str|bool", "doc": "Must be 'dense': Y is the indicator matrix."},
+        {"name": "return_distributions", "type": "truthy", "default": false, "pack": {"int": 20}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Also return the class probabilities and the word probabilities of each class."},
+        "random_state",
+        "device"
+      ],
+      "outputs": [
+        {"name": "X", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The word counts, (n_samples, n_features)."},
+        {"name": "Y", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "1 where the sample has the label, (n_samples, n_classes)."},
+        {"name": "p_c", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F32", "shape": "[...]", "doc": "The probability of each class, (n_classes,); with return_distributions=True only."},
+        {"name": "p_w_c", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F32", "shape": "[...]", "doc": "The probability of each word given each class, (n_features, n_classes); with return_distributions=True only."}
+      ],
+      "conformance": {"refusal": {"param": "sparse", "kind": "bool", "value": true, "text": "NotImplementedError: make_multilabel_classification: sparse=True is not carried: X is returned dense; leave sparse False and convert the answer"}}
+    },
+    {
+      "name": "make_biclusters",
+      "doc": "A matrix with constant blocks on its diagonal, rows and columns permuted, as sklearn.datasets.make_biclusters: each bicluster has a value uniform on [minval, maxval), every other entry is 0, plus noise. Returns (X, rows, cols): X float32 of the given shape, rows a bool array (n_clusters, n_rows) and cols (n_clusters, n_cols), true where the row or column is in the bicluster. The numbers are drawn from Mojolearn's own random stream, so they are not the ones scikit-learn draws for the same seed. Example: X, rows, cols = make_biclusters((300, 200), 5, noise=5).",
+      "signature": ["shape", "n_clusters", "*", "noise", "minval", "maxval", "shuffle", "random_state", "device"],
+      "entry": {"operation": 18},
+      "params": [
+        "shape",
+        {"name": "n_clusters", "type": "number", "required": true, "default": null, "pack": {"int": 12}, "integral_only": true, "min": {"value": 1, "inclusive": true, "text": "InvalidParameterError: The 'n_clusters' parameter of make_biclusters must be an int in the range [1, inf). Got {repr} instead."}, "kind_texts": ["", "InvalidParameterError: The 'n_clusters' parameter of make_biclusters must be an int in the range [1, inf). Got {repr} instead.", "", "InvalidParameterError: The 'n_clusters' parameter of make_biclusters must be an int in the range [1, inf). Got {repr} instead.", "InvalidParameterError: The 'n_clusters' parameter of make_biclusters must be an int in the range [1, inf). Got None instead."], "stage": "fit", "value": "int", "doc": "The number of biclusters."},
+        "noise",
+        "minval",
+        "maxval",
+        "shuffle",
+        "random_state",
+        "device"
+      ],
+      "outputs": [
+        {"name": "X", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The matrix, of the given shape."},
+        {"name": "rows", "kind": "data", "entry": true, "dtype": "U8", "text": "bool", "shape": "[...]", "doc": "The rows of each bicluster, (n_clusters, n_rows)."},
+        {"name": "cols", "kind": "data", "entry": true, "dtype": "U8", "text": "bool", "shape": "[...]", "doc": "The columns of each bicluster, (n_clusters, n_cols)."}
+      ],
+      "conformance": {"refusal": {"param": "n_clusters", "kind": "int", "value": 0, "text": "InvalidParameterError: The 'n_clusters' parameter of make_biclusters must be an int in the range [1, inf). Got 0 instead."}}
+    },
+    {
+      "name": "make_checkerboard",
+      "doc": "A matrix of constant blocks in a checkerboard, rows and columns permuted, as sklearn.datasets.make_checkerboard: each pair of a row cluster and a column cluster has a value uniform on [minval, maxval), plus noise. Returns (X, rows, cols): X float32 of the given shape and, for each of the n_row_clusters x n_column_clusters biclusters in row order, the rows and the columns in it as bool arrays. The numbers are drawn from Mojolearn's own random stream, so they are not the ones scikit-learn draws for the same seed. Example: X, rows, cols = make_checkerboard((300, 200), (4, 3), noise=5).",
+      "signature": ["shape", "n_clusters", "*", "noise", "minval", "maxval", "shuffle", "random_state", "device"],
+      "entry": {"operation": 19},
+      "aux_counts": [{"address": 1, "count": {"int": 13}}],
+      "params": [
+        "shape",
+        {"name": "n_clusters", "type": "union", "required": true, "default": null, "pack": {"address": 1}, "forms": [{"accept": "int", "words": {"11": 0, "12": "value"}}, {"accept": "array", "words": {"11": 2}}], "kind_texts": ["", "InvalidParameterError: The 'n_clusters' parameter of make_checkerboard must be an int in the range [1, inf) or an array-like. Got {repr} instead.", "InvalidParameterError: The 'n_clusters' parameter of make_checkerboard must be an int in the range [1, inf) or an array-like. Got {repr} instead.", "InvalidParameterError: The 'n_clusters' parameter of make_checkerboard must be an int in the range [1, inf) or an array-like. Got {repr} instead.", "InvalidParameterError: The 'n_clusters' parameter of make_checkerboard must be an int in the range [1, inf) or an array-like. Got None instead."], "stage": "fit", "value": "int|tuple|list|array", "doc": "The number of row clusters and of column clusters, or the pair (n_row_clusters, n_column_clusters)."},
+        "noise",
+        "minval",
+        "maxval",
+        "shuffle",
+        "random_state",
+        "device"
+      ],
+      "outputs": [
+        {"name": "X", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The matrix, of the given shape."},
+        {"name": "rows", "kind": "data", "entry": true, "dtype": "U8", "text": "bool", "shape": "[...]", "doc": "The rows of each bicluster, (n_row_clusters x n_column_clusters, n_rows)."},
+        {"name": "cols", "kind": "data", "entry": true, "dtype": "U8", "text": "bool", "shape": "[...]", "doc": "The columns of each bicluster, (n_row_clusters x n_column_clusters, n_cols)."}
+      ],
+      "conformance": {"refusal": {"param": "noise", "kind": "float", "value": -1.0, "text": "InvalidParameterError: The 'noise' parameter of make_checkerboard must be a float in the range [0.0, inf). Got -1.0 instead."}}
+    }
+  ]
+}

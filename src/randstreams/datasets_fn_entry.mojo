@@ -15,7 +15,7 @@ THE REQUEST (descriptor; every word borrowed until return):
     11 the form of address 1's value (0 None, 1 an int, 2 a list), 12 the int, 13 the count, 14 its columns (0 a
     vector), 15 the form of address 2's value (0 None, 1 a number, 2 a list), 16 its count, 17 the form of address 3's
     value, 18 its count, 19 effective_rank (-1 None), 20 the answer's extra fields asked (return_centers, coef,
-    return_distributions, hole, not return_X_y), 21 hypercube
+    return_distributions, hole), 21 hypercube, 22 return_X_y
   floats (DATASETS_FN_FLOATS = 6): 0 noise (-1 None), 1 factor / flip_y / bias / alpha / cov, 2 class_sep /
     tail_strength / smallest_coef / minval, 3 largest_coef / maxval, 4 cluster_std or shift given as a number,
     5 scale given as a number"""
@@ -84,6 +84,7 @@ comptime _L3_COUNT = 18
 comptime _RANK = 19
 comptime _EXTRA = 20
 comptime _HYPERCUBE = 21
+comptime _PAIR = 22
 
 #: the most elements an answer's matrix may have
 comptime _MOST = 1 << 40
@@ -313,7 +314,7 @@ def _classification(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, seed: UInt64, mut f
                       q[_SHUFFLE] != 0, seed)
     fields.append(x^)
     fields.append(y^)
-    if q[_EXTRA] != 0:
+    if q[_PAIR] == 0:
         var words = List[String](capacity=d)
         for j in range(d):  # driver-loop: over the features' names
             var at = Int(features[j])
