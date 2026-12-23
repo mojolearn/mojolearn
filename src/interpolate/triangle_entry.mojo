@@ -10,8 +10,13 @@ launches cells of interpolate/triangle_cells.mojo and interpolate/facet_cells.mo
 IN THE PLANE the triangulation is made once from the product's exact Delaunay graph (neighbors/spatial_run.mojo
 `planar_delaunay_run`, the neighbour family's entry of this library's column, asked once a call), over the points' places on
 a grid of 2^24 steps along the longer axis; points that share a place count once, the lowest row. That entry reads the
-points' float32 rows from this run's own memory and writes the graph there, so on a GPU nothing of the size of the data
-comes back to the host between the points and the values.
+points' float32 rows from this run's own memory and writes the graph there, on this run's own device context
+(core/structured_context.mojo), so on a GPU nothing of the size of the data comes back to the host between the points and
+the values.
+
+A POINT ON A SIDE of two triangles is in the one the walk meets first: it starts from a triangle that the places alone
+choose and crosses a side only for a point strictly beyond it, all in integers, so every device ends in the same one. The
+two agree on the value there.
 
 IN MORE DIMENSIONS there is no triangulation to keep: each point asked for finds its own simplex
 (interpolate/facet_cells.mojo). No state."""

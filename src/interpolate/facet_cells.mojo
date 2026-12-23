@@ -21,7 +21,10 @@ corner at the end is outside the data's hull.
 TIES. Points on one sphere have many triangulations. The one meant is that of heights lowered by e^(row + 1) for a small
 e, the lowest row the most: each polytope of such points is cut from its lowest row, as the fan of
 interpolate/triangle_cells.mojo is, so two points asked for in one of them agree on its simplices. Equal ways out of a
-basis are told apart by moving q by (e, e^2, ..), so no basis comes twice.
+basis are told apart by moving q by (e, e^2, ..), so no basis comes twice; and a point exactly on a facet of two
+simplices is in the one that holds the moved q: the one toward the greater first coordinate, or, where the facet runs
+along that axis, the greater second one, and so on. Its weight at the corner off the facet is 0 in either, so the two
+agree on the value; the rule makes every device take the same one, and so the same bits.
 
 Float64 words in one fixed order; no allocation, no state."""
 from core.d64_words import (
