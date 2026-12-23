@@ -11,6 +11,7 @@ the groups you expect.
 | A tree of merges | `AgglomerativeClustering` |
 | Groups found from a similarity graph | `SpectralClustering`, `AffinityPropagation`, `MeanShift` |
 | Communities in a graph you already have | `Leiden`, `Louvain` |
+| Rows and columns clustered together | `SpectralCoclustering`, `SpectralBiclustering` |
 
 ## K-means
 

@@ -14,7 +14,7 @@ minkowski, seuclidean and mahalanobis are the unweighted distance of rows moved 
 rows by the same map. The boolean metrics read a row as its nonzero pattern.
 
 A query's answer is kept in the state until the caller has copied it (THE RESULT blocks, cluster/clext_words.mojo)."""
-from std.math import isfinite, isinf
+from std.math import isfinite
 from std.memory import bitcast, unsafe_memcpy
 from cluster.clext_words import CX_KIND_BALLTREE, CX_TREE_WORDS, cx_estimator_name
 from cluster.space_tree import (
@@ -44,6 +44,9 @@ comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 #: the schema's codes of the two metrics that take a matrix (core/schema/cluster_ext.json, the neighbours' codes)
 comptime _CODE_SEUCLIDEAN = 16
 comptime _CODE_MAHALANOBIS = 17
+#: float32's smallest normal and largest value; a larger power is infinity's, the chebyshev distance
+comptime _P_MIN = 1.1754943508222875e-38
+comptime _P_MAX = 3.4028234663852886e38
 
 
 struct TreeState(Copyable, Movable, Defaultable):
@@ -122,9 +125,9 @@ def tree_take(kind: Int, words: _F64P, count: Int) raises -> TreeState:
     if code == _CODE_SEUCLIDEAN or code == _CODE_MAHALANOBIS:
         code = DIST_L2_SQRT_EXPANDED  # the euclidean distance of the moved rows
     elif code == DIST_LP_UNEXPANDED:
-        if not (state.p >= 1.0):
-            raise Error("ValueError: p must be greater than 1")
-        if isinf(state.p):
+        if not (state.p >= _P_MIN):
+            raise Error("ValueError: p must be greater than 0 (at least 1.1754943508222875e-38, float32's smallest)")
+        if state.p > _P_MAX:
             if state.space.form == MSPACE_FORM_W:
                 raise Error("TypeError: metric 'chebyshev' takes no weights: give 'w' with a finite p")
             code = DIST_LINF

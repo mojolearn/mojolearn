@@ -85,7 +85,7 @@ def bicluster_take(kind: Int, words: _F64P, count: Int) raises -> BiclusterState
     var name = cx_estimator_name(kind)
     var state = BiclusterState()
     state.row_clusters = Int(words[1])
-    state.column_clusters = Int(words[2])
+    state.column_clusters = Int(words[1] if kind == CX_KIND_COCLUSTERING else words[2])
     state.method = Int(words[12])
     state.components = Int(words[13])
     state.best = Int(words[14])
@@ -95,10 +95,6 @@ def bicluster_take(kind: Int, words: _F64P, count: Int) raises -> BiclusterState
     state.options.init = Int(words[6])
     state.options.restarts = Int(words[10])
     state.options.seed = Int(words[11])
-    if (state.row_clusters < 1 or state.column_clusters < 1 or state.method < 0 or state.method > BC_METHOD_LOG
-            or state.options.svd_method < 0 or state.options.svd_method > BC_SVD_ARPACK or state.options.init < 0
-            or state.options.init > BC_INIT_ARRAY or state.options.restarts < 1 or state.options.svd_vectors < -1):
-        raise Error("member ABI: a " + name + " member's parameter words are out of range")
     if state.options.init == BC_INIT_ARRAY:
         if words[7] != 1.0:
             raise Error("member ABI: a " + name + " member's init travels as its values")
@@ -127,6 +123,12 @@ def bicluster_state_fit[DEVICE: Bool](mut state: BiclusterState, kind: Int, call
             + ")) while a minimum of 1 is required by " + name + ".")
     if not host_all_finite_f32(_F32P(unsafe_from_address=x.data), n * m):
         raise Error(member_value_error_finite(name, "X"))
+    # the words of a state made without the schema's checks (a named state's were refused in its words before this)
+    if (state.row_clusters < 1 or state.column_clusters < 1 or state.method < 0 or state.method > BC_METHOD_LOG
+            or state.components < 1 or state.best < 1
+            or state.options.svd_method < 0 or state.options.svd_method > BC_SVD_ARPACK or state.options.init < 0
+            or state.options.init > BC_INIT_ARRAY or state.options.restarts < 1 or state.options.svd_vectors < -1):
+        raise Error("member ABI: a " + name + " member's parameter words are out of range")
     # scikit-learn's _check_parameters
     if kind == CX_KIND_COCLUSTERING or state.row_clusters == state.column_clusters:
         if state.row_clusters > n:

@@ -166,7 +166,12 @@ INDIRECT = {
                                               "manifold.spectral_embedding), the class the lane races"),
     "mojolearn.ExtraTreeClassifier": ("trees/et", "one tree of the ExtraTrees builder the lane times (no bootstrap)"),
     "mojolearn.ExtraTreeRegressor": ("trees/et", "one tree of the ExtraTrees builder the lane times (no bootstrap)"),
-    "mojolearn.NuSVC": ("classical/svc", "the SVC lane's solver with libsvm's nu pairs (svm/impl/nu_rule.mojo)"),
+    # lane w738: the steps of the two spectral biclusterings that cost are the SVD and the k-means fits
+    "mojolearn.SpectralCoclustering": ("algos/svd", "one randomized or Lanczos decomposition of the scaled matrix and "
+                                       "one KMeans fit of the few vectors (cluster/bicluster_run.mojo)"),
+    "mojolearn.SpectralBiclustering": ("algos/svd", "one randomized or Lanczos decomposition of the normalised matrix "
+                                       "and a few KMeans fits (cluster/bicluster_run.mojo)"),
+    "mojolearn.NuSVC": ("classical/svc","the SVC lane's solver with libsvm's nu pairs (svm/impl/nu_rule.mojo)"),
     "mojolearn.NuSVR": ("classical2/svr", "the SVR lane's solver with libsvm's nu pairs (svm/impl/nu_rule.mojo)"),
     "mojolearn.OrderedRMSE": ("trees/gbdt-ordered", "a fixed GradientBoosting configuration (loss RMSE, "
                                                     "ordered boosting) of the gbdt-ordered lane's estimator"),
@@ -220,6 +225,13 @@ NOT_MEASURED = (
     # container (set / get / keys / describe move or copy bytes and compute nothing); no board lane reads an .h5ad
     # file (the row named a lane, prep/reader-read-h5ad, that no board has: first loop run, 2026-12-23)
     ("mojolearn.SingleCellData", "a pure container (the AnnData-compatible fields): it computes nothing to time"),
+    # lane w738: the two trees run on the host's cores in every library (cluster/space_tree.mojo)
+    ("mojolearn.KDTree", "built and searched on the CPU in every installation, and the board never times a CPU route "
+                         "(AGENTS.md); the exact searches of a GPU are NearestNeighbors' lanes"),
+    ("mojolearn.BallTree", "built and searched on the CPU in every installation, and the board never times a CPU "
+                           "route (AGENTS.md); the exact searches of a GPU are NearestNeighbors' lanes"),
+    ("mojolearn.NeighborhoodComponentsAnalysis", "no race recipe is written yet (lane w738, 2026-12-23: the class is "
+                                                 "new); its opponent is scikit-learn's class of the same name"),
     # (The adapters._torch_compile._Compiled row went with the retired
     # graph-capture backend, 2ce2b0d7b9; the inventory no longer lists it.)
     # multi-GPU: excluded from the board by the standing rule (Andrew 2026-09-29, COVERAGE.md)

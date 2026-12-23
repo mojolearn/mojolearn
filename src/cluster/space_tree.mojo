@@ -24,7 +24,7 @@ A NODE IS LEFT OUT ONLY WHEN NO ROW IN IT COULD CHANGE THE ANSWER, counted in th
 and not in exact ones. The node's bound is made in float64 and then widened by the rounding the float32 distance can
 have made (`_knn_floor`, `_radius_floor`, `_radius_ceiling`: the constants are derived beside them), and a bound equal
 to the worst kept distance does not leave the node out (a tie may hold a lower index). A metric whose triangle
-inequality fails (Bray-Curtis, Dice) has no bound: every leaf is read, and the answer is still exact.
+inequality fails (Bray-Curtis, Dice, minkowski below p = 1) has no bound: every leaf is read, and the answer is still exact.
 
 THE SPLIT is scikit-learn's (sklearn/neighbors/_binary_tree.pxi.tp `_recursive_build`, 1.9.1): node i has the children
 2 i + 1 and 2 i + 2, a node is split at the middle of its widest feature, and the number of levels is
@@ -404,6 +404,8 @@ def space_tree_build(var rows: List[Float32], n: Int, d: Int, ball: Bool, leaf_s
     t.d = d
     t.metric = metric
     t.form = space_tree_form(metric)
+    if t.form == TREE_FORM_LP and p < Float32(1.0):
+        t.form = TREE_FORM_SCAN  # below 1 the triangle inequality fails
     t.p = p
     # the largest L with leaf_size * 2 ** (L - 1) <= n - 1, 1 when there is none
     var levels = 1

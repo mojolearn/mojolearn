@@ -101,9 +101,9 @@ B.0 / C.1 as a placement difference.
 | `KMeans` | have: estimator `KMeans` (exported: top level, `cluster`) `core/schema/kmeans.json:8`; |
 | `MeanShift` | have: estimator `MeanShift` (exported: top level, `cluster`) `core/schema/xcluster.json:362`; |
 | `MiniBatchKMeans` | have: estimator `MiniBatchKMeans` (exported: top level, `cluster`) `core/schema/xcluster.json:8`; |
-| `SpectralBiclustering` | **missing** |
+| `SpectralBiclustering` | written (lane w738, not yet run): `core/schema/cluster_ext.json`, `cluster/bicluster_run.mojo`; |
 | `SpectralClustering` | have: estimator `SpectralClustering` (exported: top level, `cluster`) `core/schema/spectral.json:8`; |
-| `SpectralCoclustering` | **missing** |
+| `SpectralCoclustering` | written (lane w738, not yet run): `core/schema/cluster_ext.json`, `cluster/bicluster_run.mojo`; |
 | `affinity_propagation` | **missing** |
 | `cluster_optics_dbscan` | **missing** |
 | `cluster_optics_xi` | **missing** |
@@ -610,8 +610,8 @@ B.0 / C.1 as a placement difference.
 
 | scikit-learn 1.9.1 name | Mojolearn |
 |---|---|
-| `BallTree` | **missing** |
-| `KDTree` | **missing** |
+| `BallTree` | written (lane w738, not yet run): `core/schema/cluster_ext.json`, `cluster/space_tree.mojo`; |
+| `KDTree` | written (lane w738, not yet run): `core/schema/cluster_ext.json`, `cluster/space_tree.mojo`; |
 | `KNeighborsClassifier` | have: estimator `KNeighborsClassifier` (exported: top level, `neighbors`) `core/schema/neighbors.json:210`; |
 | `KNeighborsRegressor` | have: estimator `KNeighborsRegressor` (exported: top level, `neighbors`) `core/schema/neighbors.json:411`; |
 | `KNeighborsTransformer` | **missing** |
@@ -619,7 +619,7 @@ B.0 / C.1 as a placement difference.
 | `LocalOutlierFactor` | have: estimator `LocalOutlierFactor` (exported: top level, `neighbors`) `core/schema/xneighbors.json:85`; |
 | `NearestCentroid` | have: estimator `NearestCentroid` (exported: top level, `neighbors`) `core/schema/xneighbors.json:8`; |
 | `NearestNeighbors` | have: estimator `NearestNeighbors` (exported: top level, `neighbors`) `core/schema/neighbors.json:8`; |
-| `NeighborhoodComponentsAnalysis` | **missing** |
+| `NeighborhoodComponentsAnalysis` | written (lane w738, not yet run): `core/schema/cluster_ext.json`, `cluster/nca_run.mojo`; |
 | `RadiusNeighborsClassifier` | have: estimator `RadiusNeighborsClassifier` (exported: top level, `neighbors`) `core/schema/neighbors.json:751`; |
 | `RadiusNeighborsRegressor` | have: estimator `RadiusNeighborsRegressor` (exported: top level, `neighbors`) `core/schema/neighbors.json:961`; |
 | `RadiusNeighborsTransformer` | **missing** |

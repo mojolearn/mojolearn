@@ -11,8 +11,8 @@ NEW words, all Float64, word 0 the kind:
   KDTREE (1),        [1] leaf_size, [2] the metric's code, [3] p, [4..6] sample_weight's header, [7] unused; then
   BALLTREE (2)       metric_params' tail (neighbors/metric_space.mojo THE WORDS, from word 8), then the weights'
                      float32 words
-  COCLUSTERING (3),  [1] row clusters, [2] column clusters (3: both n_clusters), [3] svd_method, [4] n_svd_vecs
-  BICLUSTERING (4)   (-1 None), [5] mini_batch, [6] init (cluster/bicluster_run.mojo BC_INIT_*), [7..9] the init
+  COCLUSTERING (3),  [1] row clusters, [2] column clusters (kind 3: not read, one n_clusters), [3] svd_method,
+  BICLUSTERING (4)   [4] n_svd_vecs (-1 None), [5] mini_batch, [6] init (cluster/bicluster_run.mojo BC_INIT_*), [7..9] the init
                      array's header, [10] n_init, [11] seed, [12] method, [13] n_components, [14] n_best; then the
                      init array's float32 words"""
 from core.member_abi import MEMBER_BLOCK_FAMILY

@@ -31,3 +31,8 @@ ExtraTreeClassifier
 ExtraTreeRegressor
 NuSVC
 NuSVR
+NeighborhoodComponentsAnalysis
+KDTree
+BallTree
+SpectralCoclustering
+SpectralBiclustering
