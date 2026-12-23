@@ -895,7 +895,10 @@ def _merged_zeros[DEVICE: Bool](op: Int, a: FnIntPtr, q: FnIntPtr) raises -> Int
     data: a zero lies within 1 of where the phase of its expansion puts it (core/special_bessel_more_d64.mojo
     `_phase_start`), so those put below an edge that has nt of them more than 1 below it hold the first nt. Two launches do
     the rest on the call's column: each candidate's zero, then each one's place. J_0' = -J_1, so its zeros are J_1's: of two
-    equal ones the zero of J_n comes first (SciPy's order of a tie is the rounding's)."""
+    equal ones the zero of J_n comes first (SciPy's order of a tie is the rounding's).
+    BETWEEN THE LAUNCHES the candidates' zeros come to the host once, for the second launch's operands: some 2,600 numbers for
+    the largest nt, a size of the request (nt), not of any data; the host compares and merges none of them. The lists the two
+    launches read by address are held here past both (the device's copies of them are the run's own buffers)."""
     var refusal = String("ValueError: Number must be integer <= 1200.")
     var nt = _whole(op, a, q, 0, "nt", 0, refusal)
     if nt > 1200:
