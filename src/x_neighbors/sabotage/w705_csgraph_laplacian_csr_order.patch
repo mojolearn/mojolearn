@@ -1,0 +1,12 @@
+diff --git a/x_neighbors/csgraph_run.mojo b/x_neighbors/csgraph_run.mojo
+--- a/x_neighbors/csgraph_run.mojo
++++ b/x_neighbors/csgraph_run.mojo
+@@ -271,7 +271,7 @@
+             at += 1
+         for e in range(g0, g1):  # G's row u
+             var c = Int(gidx.unsafe_load(e))
+-            if c == u or (c < u) != (part == 0):
++            if c == u or (c < u) == (part == 0):  # SABOTAGE the entries above the diagonal before those below it
+                 continue
+             var a = ftz(gval.unsafe_load(e))
+             lidx.unsafe_store(at, Int32(c))
