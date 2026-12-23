@@ -1,0 +1,12 @@
+diff --git a/optimize/direct_body.mojo b/optimize/direct_body.mojo
+--- a/optimize/direct_body.mojo
++++ b/optimize/direct_body.mojo
+@@ -406,7 +406,7 @@
+             var f = rect[(first + 2 * held + side) * size + 2 * n]
+             if side == 0 or f < better[held]:
+                 better[held] = f
+-            if f < f_top:
++            if f > f_top:  # SABOTAGE (w750-rectangle-worst-kept)
+                 f_top = f
+                 top = first + 2 * held + side
+         order[held] = Float32(i)

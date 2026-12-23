@@ -1,0 +1,12 @@
+diff --git a/optimize/tools_body.mojo b/optimize/tools_body.mojo
+--- a/optimize/tools_body.mojo
++++ b/optimize/tools_body.mojo
+@@ -85,7 +85,7 @@
+                               a[LF_C1], a[LF_C2], g, Float32(0), Float32(0), _nd_inf(), xt, gt, tmp, st,
+                               Int(q[LQ_BRACKETS]))
+     s[LI_OK] = Float32(1 if ok else 0)
+-    s[LI_STEP] = st[ST_STEP] if ok else Float32(0)
++    s[LI_STEP] = _nd_mul(Float32(2), st[ST_STEP]) if ok else Float32(0)  # SABOTAGE (w750-line-step-doubled)
+     s[LI_CALLS] = _nd_add(st[ST_EVALS], Float32(1 if q[LQ_VALUE] == Int32(0) else 0))
+     s[LI_NEW] = st[ST_F] if ok else f0
+     s[LI_OLD] = f0

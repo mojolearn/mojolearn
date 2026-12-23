@@ -1,0 +1,12 @@
+diff --git a/optimize/evolve_body.mojo b/optimize/evolve_body.mojo
+--- a/optimize/evolve_body.mojo
++++ b/optimize/evolve_body.mojo
+@@ -473,7 +473,7 @@
+     var least = Float32(0)
+     for i in range(first, last):  # native data loop (one chunk's points)
+         var f = s[2 * DE_CHUNKS + i]
+-        if best < 0 or f < least:
++        if best < 0 or f > least:  # SABOTAGE (w750-grid-highest-taken)
+             best = i
+             least = f
+         if opt_is_nan(f):

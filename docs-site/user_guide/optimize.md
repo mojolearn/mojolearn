@@ -65,6 +65,50 @@ Bounds are taken by L-BFGS-B, TNC, SLSQP, trust-constr, Powell and Nelder-Mead; 
 trust-constr. The trust-region methods (`trust-constr`, `dogleg`, `trust-ncg`, `trust-krylov`, `trust-exact`) use the
 Hessian: the library forms it exactly from the objective or the program, so you give none.
 
+A constraint that is not linear is another program, given as `eq_constraint` (its values are 0 at the solution) or
+`ineq_constraint` (its values are at least 0); `method="SLSQP"`, the default with constraints, takes them.
+`optimize.Bounds` and `optimize.LinearConstraint` return the arrays that `bounds` and `constraints` take.
+
+## Roots of several functions
+
+For `root`, `fsolve` and `fixed_point` the program answers as many values as it takes:
+
+```python
+from mojolearn import ops, optimize
+
+s = ops.Session(record=False)
+x = s.full([2], 0.0)
+c = s.tensor([4.0, 9.0])
+f = s.sub(s.mul(x, x), c)                     # x0^2 - 4, x1^2 - 9
+s.capture(inputs=[x], outputs=[f]).save("squares.prog")
+
+squares = optimize.UserObjective("squares.prog")
+print(optimize.fsolve(squares, [1.0, 1.0]))   # [2. 3.]
+print(optimize.root(squares, [1.0, 1.0], method="krylov").x)
+```
+
+The Jacobian is the program's own, exact. `x0` may hold one start a row: the starts are solved at once.
+
+## A global minimum
+
+`differential_evolution`, `dual_annealing`, `basinhopping`, `shgo`, `direct` and `brute` search for the lowest of many
+minima. They take SciPy's arguments and a `UserObjective`. `rng` is a seed; without one the search uses a fixed seed, so
+two calls return the same answer.
+
+```python
+s = ops.Session(record=False)
+x = s.full([2], 0.0)
+c = s.tensor([1.0, -2.0])
+d = s.sub(x, c)
+s.capture(inputs=[x], outputs=[s.sum(s.mul(d, d))]).save("bowl.prog")
+
+bowl = optimize.UserObjective("bowl.prog")
+result = optimize.differential_evolution(bowl, [(-5, 5), (-5, 5)])
+print(result.x)         # close to [ 1. -2.]
+```
+
+`differential_evolution` evaluates a whole generation at once and `brute` a whole grid, which is where a GPU helps.
+
 ## Functions of one variable, and fitting a curve
 
 The other functions take the same `UserObjective`. For `minimize_scalar`, `root_scalar`, `brentq`, `bisect` and
@@ -102,8 +146,11 @@ print(popt)     # [2.5  0.8333333]
 the method converged, why it stopped and the method's name follow it. `nan_policy="omit"` makes `curve_fit` leave out
 the points that hold a NaN.
 
-These functions compute in float32. The solves of one variable, `least_squares`, `curve_fit` and `nnls` run on the CPU
-for every device.
+SciPy's older names (`fmin`, `fmin_bfgs`, `fmin_l_bfgs_b`, `fmin_slsqp`, `brent`, `leastsq` and the others) take the same
+`UserObjective` and return SciPy's tuples.
+
+These functions compute in float32. The solves of one variable, `least_squares`, `curve_fit`, `leastsq` and `nnls` run
+on the CPU for every device.
 
 ## Initial value problems
 

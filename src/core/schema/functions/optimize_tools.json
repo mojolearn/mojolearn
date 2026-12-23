@@ -1,0 +1,251 @@
+{
+  "module": "optimize",
+  "source": "lane w750 (2026-12-23; docs/plans/OPEN_WORK_0.9.2.md section E): scipy.optimize's lsq_linear, line_search, approx_fprime, check_grad, rosen, rosen_der, rosen_hess, rosen_hess_prod, quadratic_assignment, Bounds and LinearConstraint (scipy 1.18.1: _lsq/lsq_linear.py, _linesearch.py, _optimize.py, _qap.py, _constraints.py), operations 4 and 24 to 33 of mojolearn.optimize.search.v1 (optimize/search_fn_entry.mojo, optimize/tools_fn_entry.mojo) on the bodies of optimize/tools_body.mojo and qap_body.mojo.",
+  "note": "THE FUNCTION is a UserObjective's state handle, as minimize's fun. SciPy's argument classes are values: Bounds answers the (n, 2) array of pairs, LinearConstraint the rows, that minimize takes. The request: optimize/search_request.mojo (floats at words 104 to 119).",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.optimize.search.v1", "host": "optimize/search_fn_entry.mojo optimize_search_fn_v1", "device": "optimize/search_fn_entry.mojo optimize_search_fn_v1", "layout": "descriptor", "addresses": 15, "ints": 104, "floats": 16},
+      "entry_result": true
+    },
+    "arrays": {
+      "x": {"role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}, "doc": "The point, (n,); rosen and rosen_der also take an array whose first axis is the variables, a point a column."},
+      "xk": {"role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}, "doc": "The point, (n,)."},
+      "epsilon": {"role": "setting", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "The differences' step: one number, or one a variable; None is 3.45e-4, the square root of float32's resolution (SciPy's 1.49e-8 is float64's)."}
+    },
+    "params": {
+      "f": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"72": 0}}, {"accept": "estimator", "words": {"72": "handle"}}], "kind_texts": ["TypeError: mojolearn.optimize: f must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got int: a Python function is never called", "TypeError: mojolearn.optimize: f must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got float: a Python function is never called", "TypeError: mojolearn.optimize: f must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got bool: a Python function is never called", "TypeError: mojolearn.optimize: f must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got str: a Python function is never called", ""], "stage": "construct", "value": "estimator|None", "doc": "The function: a UserObjective whose program takes the variables (line_search: and answers one value)."},
+      "args": {"type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.optimize: args must be None: the program holds its data (capture it as tensors of the program)", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "SciPy's extra arguments of the function: a program holds its own data, so only None is taken."},
+      "keep_feasible": {"type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": false, "refuse_text": "NotImplementedError: mojolearn.optimize: keep_feasible must be False: a method's own rule decides whether its iterates stay inside", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Must be False: a method's own rule decides whether its iterates stay inside."},
+      "rng": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"76": 0}}, {"accept": "int", "min": {"value": 0, "inclusive": true, "text": "ValueError: mojolearn.optimize: rng must be None or a non-negative int"}, "words": {"75": "value", "76": 1}}], "kind_texts": ["", "TypeError: mojolearn.optimize: rng must be None or a non-negative int (a seed of this library's generator)", "TypeError: mojolearn.optimize: rng must be None or a non-negative int (a seed of this library's generator)", "TypeError: mojolearn.optimize: rng must be None or a non-negative int (a seed of this library's generator)", ""], "stage": "construct", "value": "int|None", "doc": "The seed of the draws; None is the fixed seed 0, so a call without one gives the same answer every time. One seed gives the same bits on every device."},
+      "numeric_mode": {"type": "mode", "default": null, "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+      "device": {"type": "device", "default": null, "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
+    }
+  },
+  "functions": [
+    {
+      "name": "lsq_linear",
+      "doc": "Linear least squares with bounds on the variables (SciPy's lsq_linear), float32: the x of least 1/2 |A x - b|^2 with lb <= x <= ub. method 'trf' (the default) is the trust-region reflective method, 'bvls' the active-set method of Stark and Parker, exact at its end. bounds is the pair (lb, ub), each one number for every variable or one per variable. Returns SciPy's OptimizeResult: x, fun (the residuals A x - b), cost, optimality, active_mask (-1 on a lower bound, 1 on an upper), unbounded_sol, nit, status, message and success. Example: A = I, b = (1, 2) with bounds (0, 1.5) gives (1, 1.5). Differences from SciPy: values are float32, so a tol below 1.2e-7 is taken as that; unbounded_sol is the free solution alone; A is dense, so lsq_solver None is 'exact'. Raises ValueError, in SciPy's words, for shapes that do not match and bounds that are not in order.",
+      "note": "optimize/tools_fn_entry.mojo `lsq_linear_run`: ints 77 the method, 84 max_iter, 85 lsq_solver, 86 lsmr_tol's form, 87 lsmr_maxiter; floats 0 tol, 1 lsmr_tol.",
+      "signature": ["A", "b", "bounds_lower", "bounds_upper", "method", "tol", "lsq_solver", "lsmr_tol", "max_iter", "verbose", "*", "lsmr_maxiter", "numeric_mode", "device"],
+      "python_pair": {"bounds": ["bounds_lower", "bounds_upper"]},
+      "entry": {"operation": 4},
+      "result_class": {"name": "OptimizeResult", "fields": ["x", "fun", "cost", "optimality", "active_mask", "unbounded_sol", "nit", "status", "message", "success"]},
+      "arrays": [
+        {"name": "A", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}, "doc": "The matrix, (m, n)."},
+        {"name": "b", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "The right-hand side, (m,)."},
+        {"name": "bounds_lower", "role": "bounds", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 24}, "doc": "The lower bounds, (n,), or one number for every variable; None is -inf."},
+        {"name": "bounds_upper", "role": "bounds", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 32}, "doc": "The upper bounds, (n,), or one number for every variable; None is inf."}
+      ],
+      "params": [
+        {"name": "method", "type": "enum", "default": "trf", "pack": {"int": 77}, "spellings": {"trf": 0, "bvls": 1}, "enum_text": "ValueError: `method` must be 'trf' or 'bvls'", "kind_texts": ["ValueError: `method` must be 'trf' or 'bvls'", "ValueError: `method` must be 'trf' or 'bvls'", "ValueError: `method` must be 'trf' or 'bvls'", "", "ValueError: `method` must be 'trf' or 'bvls'"], "stage": "construct", "value": "str", "doc": "'trf' or 'bvls'."},
+        {"name": "tol", "type": "number", "default": 1e-10, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.optimize: tol must be a real number, got bool", "TypeError: mojolearn.optimize: tol must be a real number, got str", "TypeError: mojolearn.optimize: tol must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The relative decrease of the cost, and the optimality, that end the solve."},
+        {"name": "lsq_solver", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"85": 0}}, {"accept": "spelling", "spellings": {"exact": 0, "lsmr": 1}, "enum_text": "ValueError: `solver` must be None, 'exact' or 'lsmr'.", "words": {"85": "code"}}], "kind_texts": ["TypeError: mojolearn.optimize.lsq_linear: lsq_solver must be a string or None, got int", "TypeError: mojolearn.optimize.lsq_linear: lsq_solver must be a string or None, got float", "TypeError: mojolearn.optimize.lsq_linear: lsq_solver must be a string or None, got bool", "", ""], "stage": "construct", "value": "str|None", "doc": "How the least-squares problem of every step is solved: 'exact' (None too) by a QR factorization, 'lsmr' ('trf' alone) by the LSMR iteration, from products with A."},
+        {"name": "lsmr_tol", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"86": 0}}, {"accept": "number", "words": {"105": "value", "86": 2}}, {"accept": "spelling", "spellings": {"auto": 1}, "enum_text": "ValueError: `lsmr_tol` must be None, 'auto', or positive float.", "words": {"86": "code"}}], "kind_texts": ["", "", "ValueError: `lsmr_tol` must be None, 'auto', or positive float.", "", ""], "stage": "construct", "value": "float|str|None", "doc": "With 'lsmr': its two tolerances; None is 0.01 tol, 'auto' sets them from the optimality of the iteration."},
+        {"name": "max_iter", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"84": -1}}, {"accept": "int", "words": {"84": "value"}}], "kind_texts": ["", "TypeError: mojolearn.optimize.lsq_linear: max_iter must be an int or None, got float", "TypeError: mojolearn.optimize.lsq_linear: max_iter must be an int or None, got bool", "TypeError: mojolearn.optimize.lsq_linear: max_iter must be an int or None, got str", ""], "stage": "construct", "value": "int|None", "doc": "The most iterations; None is 100 for 'trf' and the number of variables for 'bvls'."},
+        {"name": "verbose", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": 0, "refuse_text": "NotImplementedError: mojolearn.optimize.lsq_linear: verbose must be 0: nothing is printed (read the result's status, nit, cost and optimality)", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int", "doc": "Must be 0."},
+        {"name": "lsmr_maxiter", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"87": -1}}, {"accept": "int", "words": {"87": "value"}}], "kind_texts": ["", "TypeError: mojolearn.optimize.lsq_linear: lsmr_maxiter must be an int or None, got float", "TypeError: mojolearn.optimize.lsq_linear: lsmr_maxiter must be an int or None, got bool", "TypeError: mojolearn.optimize.lsq_linear: lsmr_maxiter must be an int or None, got str", ""], "stage": "construct", "value": "int|None", "doc": "With 'lsmr': the most iterations of one LSMR solve; None is the smaller side of A."},
+        "numeric_mode", "device"
+      ],
+      "outputs": [
+        {"name": "x", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The solution, (n,)."},
+        {"name": "fun", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The residuals A x - b, (m,)."},
+        {"name": "cost", "kind": "data", "entry": true, "dtype": "F32", "shape": "[]", "doc": "Half their sum of squares."},
+        {"name": "optimality", "kind": "data", "entry": true, "dtype": "F32", "shape": "[]", "doc": "The first-order optimality at x."},
+        {"name": "active_mask", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "-1 where a lower bound is active, 1 where an upper one is, else 0."},
+        {"name": "unbounded_sol", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The solution without the bounds, (n,)."},
+        {"name": "nit", "kind": "data", "entry": true, "dtype": "I32", "shape": "[]", "doc": "Iterations; 0 when the free solution is inside the bounds."},
+        {"name": "status", "kind": "data", "entry": true, "dtype": "I32", "shape": "[]", "doc": "SciPy's code: 0 the most iterations, 1 optimality, 2 the cost's change, 3 the free solution is optimal."},
+        {"name": "message", "kind": "data", "entry": true, "dtype": "TEXT", "doc": "SciPy's message."},
+        {"name": "success", "kind": "data", "entry": true, "dtype": "U8", "shape": "[]", "text": "bool", "doc": "Whether it converged (status above 0)."}
+      ],
+      "conformance": {"refusal": {"param": "method", "kind": "str", "value": "lm", "text": "ValueError: `method` must be 'trf' or 'bvls'"}}
+    },
+    {
+      "name": "line_search",
+      "doc": "Find a step along pk that meets the strong Wolfe conditions (SciPy's line_search), float32, by the search every gradient method of minimize runs. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value; its exact gradient is used. Returns alpha, fc, gc, new_fval, old_fval and new_slope, the gradient at xk + alpha pk. When no step is found, alpha, new_fval and new_slope are NaN (SciPy's are None) and SciPy's warning is given. Example: the program x^2 from xk = 1 along pk = -2 gives the step 0.5, whose value is 0. Differences from SciPy: the step comes from this library's own interpolation, so it may be another one that meets the conditions; new_slope is the gradient itself.",
+      "note": "optimize/tools_fn_entry.mojo `line_search_run`: ints 84 old_fval given, 85 old_old_fval given, 86 maxiter; floats 0 c1, 1 c2, 2 amax, 3 old_fval, 4 old_old_fval.",
+      "signature": ["f", "myfprime", "xk", "pk", "gfk", "old_fval", "old_old_fval", "args", "c1", "c2", "amax", "extra_condition", "maxiter", "*", "numeric_mode", "device"],
+      "takes_estimator": true,
+      "python_required": ["f"],
+      "entry": {"operation": 24},
+      "arrays": [
+        "xk",
+        {"name": "pk", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "The direction, (n,), along which f falls."},
+        {"name": "gfk", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 24}, "doc": "The gradient at xk, (n,); None: it is computed."}
+      ],
+      "params": [
+        "f",
+        {"name": "myfprime", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"89": 0}}, {"accept": "bool", "words": {"89": "value"}}], "kind_texts": ["TypeError: mojolearn.optimize.line_search: myfprime must be None or a bool: the program's exact gradient is used; a Python function is never called", "TypeError: mojolearn.optimize.line_search: myfprime must be None or a bool: the program's exact gradient is used; a Python function is never called", "", "TypeError: mojolearn.optimize.line_search: myfprime must be None or a bool: the program's exact gradient is used; a Python function is never called", ""], "stage": "construct", "value": "bool|None", "doc": "None or True: the program's own gradient, exact, either way."},
+        {"name": "old_fval", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"84": 0}}, {"accept": "number", "words": {"107": "value", "84": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.optimize.line_search: old_fval must be a real number, got bool", "TypeError: mojolearn.optimize.line_search: old_fval must be a real number, got str", ""], "stage": "construct", "value": "float|None", "doc": "The value at xk; None: it is computed."},
+        {"name": "old_old_fval", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"85": 0}}, {"accept": "number", "words": {"108": "value", "85": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.optimize.line_search: old_old_fval must be a real number, got bool", "TypeError: mojolearn.optimize.line_search: old_old_fval must be a real number, got str", ""], "stage": "construct", "value": "float|None", "doc": "The value at the point before xk, from which the first trial is guessed; None: the first trial is 1."},
+        "args",
+        {"name": "c1", "type": "number", "default": 0.0001, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.optimize: c1 must be a real number, got bool", "TypeError: mojolearn.optimize: c1 must be a real number, got str", "TypeError: mojolearn.optimize: c1 must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The constant of sufficient decrease, 0 < c1 < c2 < 1."},
+        {"name": "c2", "type": "number", "default": 0.9, "pack": {"float": 1}, "kind_texts": ["", "", "TypeError: mojolearn.optimize: c2 must be a real number, got bool", "TypeError: mojolearn.optimize: c2 must be a real number, got str", "TypeError: mojolearn.optimize: c2 must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The constant of the slope."},
+        {"name": "amax", "type": "number", "default": null, "none": 0.0, "pack": {"float": 2}, "kind_texts": ["", "", "TypeError: mojolearn.optimize: amax must be a real number, got bool", "TypeError: mojolearn.optimize: amax must be a real number, got str", ""], "stage": "construct", "value": "float|None", "doc": "The longest step; None: no limit."},
+        {"name": "extra_condition", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.optimize.line_search: extra_condition must be None: a Python function is never called during the search", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "SciPy's further test of a step: only None is taken."},
+        {"name": "maxiter", "type": "number", "default": 10, "pack": {"int": 86}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: mojolearn.optimize: maxiter must be an int, got bool", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The most doublings of the step, in [1, 100]."},
+        "numeric_mode", "device"
+      ],
+      "outputs": [
+        {"name": "alpha", "kind": "data", "entry": true, "dtype": "F32", "shape": "[]", "doc": "The step; NaN when none was found."},
+        {"name": "fc", "kind": "data", "entry": true, "dtype": "I32", "shape": "[]", "doc": "Evaluations of f."},
+        {"name": "gc", "kind": "data", "entry": true, "dtype": "I32", "shape": "[]", "doc": "Evaluations of its gradient."},
+        {"name": "new_fval", "kind": "data", "entry": true, "dtype": "F32", "shape": "[]", "doc": "The value at the new point."},
+        {"name": "old_fval", "kind": "data", "entry": true, "dtype": "F32", "shape": "[]", "doc": "The value at xk."},
+        {"name": "new_slope", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient at the new point, (n,)."}
+      ],
+      "conformance": {"refusal": {"param": "maxiter", "kind": "str", "value": "ten", "text": "TypeError: 'str' object cannot be interpreted as an integer"}, "verify_none": "Its function is a saved mojolearn.ops program, which a plain function case has no way to make: the verify tests of verify_lanes.d/optimize_w750.json capture, save and pass one."}
+    },
+    {
+      "name": "approx_fprime",
+      "doc": "Forward-difference derivatives of a function (SciPy's approx_fprime), float32: (f(xk + h e_i) - f(xk)) / h for every variable i, all of them at once. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables; it may answer one value (the gradient, (n,)) or m of them (the Jacobian, (m, n)). Example: the program 3 x0 + 2 x1 gives (3, 2) up to rounding. Difference from SciPy: epsilon None is 3.45e-4, float32's own step. (UserObjective's own derivatives, which every method here uses, are exact; this function is for comparing with them.) Raises ValueError for a step that is 0 or not finite.",
+      "note": "optimize/tools_fn_entry.mojo `approx_fprime_run`: arrays 0 xk, 1 epsilon.",
+      "signature": ["xk", "f", "epsilon", "args", "*", "numeric_mode", "device"],
+      "takes_estimator": true,
+      "python_required": ["f"],
+      "entry": {"operation": 25},
+      "arrays": ["xk", "epsilon"],
+      "params": ["f", "args", "numeric_mode", "device"],
+      "outputs": [
+        {"name": "jac", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The derivatives, (n,), or (m, n) for a function of m values."}
+      ],
+      "conformance": {"refusal": {"param": "args", "kind": "int", "value": 3, "text": "NotImplementedError: mojolearn.optimize: args must be None: the program holds its data (capture it as tensors of the program)"}, "verify_none": "Its function is a saved mojolearn.ops program, which a plain function case has no way to make: the verify tests of verify_lanes.d/optimize_w750.json capture, save and pass one."}
+    },
+    {
+      "name": "check_grad",
+      "doc": "The distance between a gradient and the forward-difference one (SciPy's check_grad), float32: the square root of the sum of the squared differences (direction='all'), or the difference along one random direction ('random'). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of one value; grad is another whose program answers the n derivatives, or None for func's own exact ones. Example: the program 3 x0 + 2 x1 gives about 0. Differences from SciPy: epsilon None is 3.45e-4, float32's own step; rng None is a fixed seed.",
+      "note": "optimize/tools_fn_entry.mojo `check_grad_run`: arrays 0 x0, 1 epsilon; ints 72 func, 73 grad, 84 direction.",
+      "signature": ["func", "grad", "x0", "args", "*", "epsilon", "direction", "rng", "numeric_mode", "device"],
+      "takes_estimator": true,
+      "python_required": ["func"],
+      "entry": {"operation": 26},
+      "arrays": [
+        {"name": "x0", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}, "doc": "The point, (n,)."},
+        "epsilon"
+      ],
+      "params": [
+        {"name": "func", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"72": 0}}, {"accept": "estimator", "words": {"72": "handle"}}], "kind_texts": ["TypeError: mojolearn.optimize.check_grad: func must be a mojolearn.optimize.UserObjective, got int", "TypeError: mojolearn.optimize.check_grad: func must be a mojolearn.optimize.UserObjective, got float", "TypeError: mojolearn.optimize.check_grad: func must be a mojolearn.optimize.UserObjective, got bool", "TypeError: mojolearn.optimize.check_grad: func must be a mojolearn.optimize.UserObjective, got str", ""], "stage": "construct", "value": "estimator|None", "doc": "The function: a UserObjective whose program answers one value."},
+        {"name": "grad", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"73": 0}}, {"accept": "estimator", "words": {"73": "handle"}}], "kind_texts": ["TypeError: mojolearn.optimize.check_grad: grad must be a mojolearn.optimize.UserObjective or None, got int", "TypeError: mojolearn.optimize.check_grad: grad must be a mojolearn.optimize.UserObjective or None, got float", "TypeError: mojolearn.optimize.check_grad: grad must be a mojolearn.optimize.UserObjective or None, got bool", "TypeError: mojolearn.optimize.check_grad: grad must be a mojolearn.optimize.UserObjective or None, got str", ""], "stage": "construct", "value": "estimator|None", "doc": "The gradient to check: a UserObjective whose program answers one value a variable; None: func's own, exact."},
+        "args",
+        {"name": "direction", "type": "enum", "default": "all", "pack": {"int": 84}, "spellings": {"all": 0, "random": 1}, "enum_text": "ValueError: {str} is not a valid string for ``direction`` argument", "kind_texts": ["TypeError: mojolearn.optimize.check_grad: direction must be a string, got int", "TypeError: mojolearn.optimize.check_grad: direction must be a string, got float", "TypeError: mojolearn.optimize.check_grad: direction must be a string, got bool", "", "TypeError: mojolearn.optimize.check_grad: direction must be a string, got NoneType"], "stage": "construct", "value": "str", "doc": "'all' variables, or one 'random' direction."},
+        "rng", "numeric_mode", "device"
+      ],
+      "outputs": [
+        {"name": "err", "kind": "data", "entry": true, "dtype": "F32", "shape": "[]", "doc": "The distance."}
+      ],
+      "conformance": {"refusal": {"param": "direction", "kind": "str", "value": "some", "text": "ValueError: some is not a valid string for ``direction`` argument"}, "verify_none": "Its function is a saved mojolearn.ops program, which a plain function case has no way to make: the verify tests of verify_lanes.d/optimize_w750.json capture, save and pass one."}
+    },
+    {
+      "name": "rosen",
+      "doc": "Rosenbrock's function (SciPy's rosen), float32: the sum over i of 100 (x[i+1] - x[i]^2)^2 + (1 - x[i])^2, 0 at x = (1, ..., 1). x is (n,), or an array whose first axis is the variables, a point a column, all computed at once. It is minimize's built-in objective 'rosenbrock'. Example: rosen([0, 0]) is 1.",
+      "signature": ["x", "*", "numeric_mode", "device"],
+      "entry": {"operation": 27},
+      "arrays": ["x"],
+      "params": ["numeric_mode", "device"],
+      "outputs": [
+        {"name": "f", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The value, a scalar, or one a column (x's shape without its first axis)."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "rosen_der",
+      "doc": "The gradient of Rosenbrock's function (SciPy's rosen_der), float32. x is (n,), or an array whose first axis is the variables, a point a column. Example: rosen_der([0, 0]) is (-2, 0).",
+      "signature": ["x", "*", "numeric_mode", "device"],
+      "entry": {"operation": 28},
+      "arrays": ["x"],
+      "params": ["numeric_mode", "device"],
+      "outputs": [
+        {"name": "der", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient, x's shape."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "rosen_hess",
+      "doc": "The Hessian of Rosenbrock's function (SciPy's rosen_hess), float32, (n, n) for x of shape (n,). Example: rosen_hess([0, 0]) is ((2, 0), (0, 200)).",
+      "signature": ["x", "*", "numeric_mode", "device"],
+      "entry": {"operation": 29},
+      "arrays": ["x"],
+      "params": ["numeric_mode", "device"],
+      "outputs": [
+        {"name": "hess", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The Hessian, (n, n)."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "rosen_hess_prod",
+      "doc": "The product of the Hessian of Rosenbrock's function at x with a vector p (SciPy's rosen_hess_prod), float32, formed without the matrix. Example: rosen_hess_prod([0, 0], [1, 2]) is (2, 400).",
+      "signature": ["x", "p", "*", "numeric_mode", "device"],
+      "entry": {"operation": 30},
+      "arrays": [
+        "x",
+        {"name": "p", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "The vector, (n,)."}
+      ],
+      "params": ["numeric_mode", "device"],
+      "outputs": [
+        {"name": "v", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The product, (n,)."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "quadratic_assignment",
+      "doc": "Match the nodes of two graphs (SciPy's quadratic_assignment), float32: look for the permutation p of least sum over i, j of A[i, j] B[p[i], p[j]] (of greatest with options={'maximize': 1}). method 'faq' (the default) is the Fast Approximate QAP method, whose matrix products run on every core or on the GPU; '2opt' exchanges pairs until none is better. Neither is certain to find the best permutation. options takes SciPy's numbers: maximize, and for 'faq' maxiter (30), tol (0.03) and shuffle_input; the array options are arguments: partial_match and partial_guess, (k, 2) rows of a node of A and its node of B, and P0, the first doubly stochastic matrix; init is SciPy's P0 given as a word. Returns SciPy's OptimizeResult: col_ind, fun and nit. Example: A = ((0, 1), (0, 0)), B = ((0, 0), (1, 0)) gives col_ind (0, 1) with fun 0. Differences from SciPy: rng None is a fixed seed; the draws are this library's own. The linear assignment of each 'faq' step runs on the CPU for every device. Raises ValueError, in SciPy's words, for matrices that are not square or not of one size and for matches that name a node twice.",
+      "note": "optimize/tools_fn_entry.mojo `assignment_run`: ints 77 the method, 75 and 76 the seed, 84 init; the options dict as minimize's.",
+      "signature": ["A", "B", "method", "options", "*", "partial_match", "partial_guess", "P0", "init", "rng", "numeric_mode", "device"],
+      "entry": {"operation": 31},
+      "result_class": {"name": "OptimizeResult", "fields": ["col_ind", "fun", "nit"]},
+      "aux_counts": [{"address": 8, "count": {"int": 82}}],
+      "aux_keys": [{"address": 8, "keys": {"address": 9}, "length": {"int": 83}}],
+      "arrays": [
+        {"name": "A", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}, "doc": "The first graph's matrix, (n, n)."},
+        {"name": "B", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "The second's, (n, n)."},
+        {"name": "partial_match", "role": "start", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 24}, "doc": "Nodes matched beforehand, (k, 2) rows (a node of A, its node of B)."},
+        {"name": "partial_guess", "role": "start", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 32}, "doc": "'2opt': matches the search starts from and may change, (k, 2) rows."},
+        {"name": "P0", "role": "start", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 4}, "rank_pack": {"int": 4}, "extents_pack": {"int": 40}, "doc": "'faq': the first doubly stochastic matrix, (n - k, n - k)."}
+      ],
+      "params": [
+        {"name": "method", "type": "enum", "default": "faq", "pack": {"int": 77}, "spellings": {"faq": 0, "2opt": 1}, "enum_text": "ValueError: method {str} must be in {'faq', '2opt'}.", "kind_texts": ["TypeError: mojolearn.optimize.quadratic_assignment: method must be a string, got int", "TypeError: mojolearn.optimize.quadratic_assignment: method must be a string, got float", "TypeError: mojolearn.optimize.quadratic_assignment: method must be a string, got bool", "", "TypeError: mojolearn.optimize.quadratic_assignment: method must be a string, got NoneType"], "stage": "construct", "value": "str", "doc": "'faq' or '2opt'."},
+        {"name": "options", "type": "dict", "dict_keys": "text", "default": null, "pack": {"address": 8}, "kind_texts": ["TypeError: mojolearn.optimize.quadratic_assignment: options must be a dict, got int", "TypeError: mojolearn.optimize.quadratic_assignment: options must be a dict, got float", "TypeError: mojolearn.optimize.quadratic_assignment: options must be a dict, got bool", "TypeError: mojolearn.optimize.quadratic_assignment: options must be a dict, got str", "", "TypeError: mojolearn.optimize.quadratic_assignment: options must be a dict, got tuple", "TypeError: mojolearn.optimize.quadratic_assignment: options must be a dict, got ndarray", ""], "stage": "construct", "value": "dict|None", "doc": "maximize, and for 'faq' maxiter, tol and shuffle_input; another key is SciPy's OptimizeWarning."},
+        {"name": "init", "type": "enum", "default": "barycenter", "pack": {"int": 84}, "spellings": {"barycenter": 0, "randomized": 1}, "enum_text": "ValueError: Invalid 'P0' parameter string", "kind_texts": ["ValueError: Invalid 'P0' parameter string", "ValueError: Invalid 'P0' parameter string", "ValueError: Invalid 'P0' parameter string", "", "ValueError: Invalid 'P0' parameter string"], "stage": "construct", "value": "str", "doc": "'faq' without P0: start from the 'barycenter' (every entry equal) or a 'randomized' matrix."},
+        "rng", "numeric_mode", "device"
+      ],
+      "outputs": [
+        {"name": "col_ind", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The node of B matched to each node of A, (n,)."},
+        {"name": "fun", "kind": "data", "entry": true, "dtype": "F32", "shape": "[]", "doc": "The objective there."},
+        {"name": "nit", "kind": "data", "entry": true, "dtype": "I32", "shape": "[]", "doc": "'faq': its steps; '2opt': the pairs tried."}
+      ],
+      "conformance": {"refusal": {"param": "init", "kind": "str", "value": "zeros", "text": "ValueError: Invalid 'P0' parameter string"}}
+    },
+    {
+      "name": "Bounds",
+      "doc": "Bounds on variables as the array the functions of this module take as bounds (SciPy's Bounds): (n, 2), a row (lb, ub) a variable, float32. lb and ub are one number for every variable or one per variable. Pass it to minimize, differential_evolution, dual_annealing, shgo or direct. Example: Bounds([0, 1], 5) is ((0, 5), (1, 5)). Difference from SciPy: it is the array itself, not an object with lb and ub; its columns are they.",
+      "signature": ["lb", "ub", "keep_feasible", "*", "device"],
+      "entry": {"operation": 32},
+      "arrays": [
+        {"name": "lb", "role": "bounds", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}, "doc": "The lower bounds; None is -inf."},
+        {"name": "ub", "role": "bounds", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "The upper bounds; None is inf."}
+      ],
+      "params": ["keep_feasible", "device"],
+      "outputs": [
+        {"name": "bounds", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The pairs, (n, 2)."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "LinearConstraint",
+      "doc": "The constraint lb <= A x <= ub as the rows minimize takes as constraints with 'SLSQP' and 'trust-constr' (SciPy's LinearConstraint), float32: (k, n + 2), each row its type (0 for a x = b, 1 for a x >= b), the n coefficients a, and b. A row of A with lb = ub gives one equality, a row with one finite side one inequality, with two finite sides two. lb and ub are one number or one a row of A. A constraint that is not linear is a program: minimize's eq_constraint and ineq_constraint, or differential_evolution's constraints=(fun, lb, ub). Example: LinearConstraint([[1, 1]], 1, 1) is ((0, 1, 1, 1),). Difference from SciPy: it is the array itself, not an object.",
+      "signature": ["A", "lb", "ub", "keep_feasible", "*", "device"],
+      "entry": {"operation": 33},
+      "arrays": [
+        {"name": "A", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}, "doc": "The matrix, (m, n), or one row, (n,)."},
+        {"name": "lb", "role": "bounds", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "The lower sides; None is -inf."},
+        {"name": "ub", "role": "bounds", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 24}, "doc": "The upper sides; None is inf."}
+      ],
+      "params": ["keep_feasible", "device"],
+      "outputs": [
+        {"name": "constraints", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The rows, (k, n + 2)."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    }
+  ]
+}

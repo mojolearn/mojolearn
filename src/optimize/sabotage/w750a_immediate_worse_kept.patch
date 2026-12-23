@@ -1,0 +1,12 @@
+diff --git a/optimize/evolve_body.mojo b/optimize/evolve_body.mojo
+--- a/optimize/evolve_body.mojo
++++ b/optimize/evolve_body.mojo
+@@ -339,7 +339,7 @@
+     var leader = Int(s[DS_BEST])
+     for i in range(members):  # native data loop (over the members: each trial reads the ones before it)
+         var ran = False
+-        if _evolved(i, a, q, s, ws, step, X, E + i * row, leader, fresh, ran):
++        if not _evolved(i, a, q, s, ws, step, X, E + i * row, leader, fresh, ran):  # SABOTAGE (w750a-immediate-worse-kept)
+             for j in range(n):  # small-loop(over the variables)
+                 X[i * n + j] = ws[j]
+             for k in range(row):  # small-loop(over the member's words)

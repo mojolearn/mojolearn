@@ -22,13 +22,14 @@ from checks.numerics import _nd_inf
 from core.fn_f5_shared import F5IntPtr, F5FloatPtr, f5_count, f5_field, f5_text_field, f5_addr, f5_mint
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work
-from core.member_abi import MEMBER_F32, MEMBER_I32, MEMBER_U8
+from core.member_abi import MEMBER_F32, MEMBER_U8
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_OPTIMIZE, MEMBER_NOTICE_CATEGORY_RUNTIME
-from core.result_array import result_notices_append
 from core.result_store import ResultArray
 from optimize.fn_shared import (
     OptOptions, opt_options, opt_int, opt_unknown, opt_where, opt_shape, opt_objective_plan, opt_one_value,
 )
+from optimize.fn_shared import opt_put_one as _scalar_field, opt_put_int as _int_field, opt_put_flag as _flag_field
+from optimize.fn_shared import opt_mint_noted as _mint
 from optimize.linalg_body import PF, opt_abs
 from optimize.root_body import (
     OptSlopeFn, root_bracketed, root_newton, root_secant, RR_X, RR_IT, RR_CALLS, RR_FLAG, RR_NOTE, RR_AUX, RR_LEN,
@@ -143,31 +144,6 @@ def _plan_of(handle: Int, name: String, where: String) raises -> List[Float32]:
 def _words(l: List[Float32]) -> _U:
     """The words of a list the caller keeps alive (named again after its last use)."""
     return _U(unsafe_from_address=Int(l.unsafe_ptr()))
-
-
-def _scalar_field(name: String, v: Float32) -> ResultArray:
-    var f = f5_field(name, MEMBER_F32, List[Int](), False)
-    _U(unsafe_from_address=f5_addr(f))[0] = v
-    return f^
-
-
-def _int_field(name: String, v: Int) -> ResultArray:
-    var f = f5_field(name, MEMBER_I32, List[Int](), False)
-    MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=f5_addr(f))[0] = Int32(v)
-    return f^
-
-
-def _flag_field(name: String, v: Bool) -> ResultArray:
-    var f = f5_field(name, MEMBER_U8, List[Int](), True)
-    MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=f5_addr(f))[0] = UInt8(1) if v else UInt8(0)
-    return f^
-
-
-def _mint(var fields: List[ResultArray], notices: List[String], category: Int, result: Int) raises:
-    if len(notices) > 0:
-        var categories = List[Int](length=len(notices), fill=category)
-        result_notices_append(fields, notices, categories)
-    f5_mint(fields^, result)
 
 
 # ---------------------------------------------------------------- minimize_scalar

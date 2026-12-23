@@ -1,0 +1,12 @@
+diff --git a/optimize/roots_body.mojo b/optimize/roots_body.mojo
+--- a/optimize/roots_body.mojo
++++ b/optimize/roots_body.mojo
+@@ -593,7 +593,7 @@
+         dx.unsafe_origin_cast[MutUntrackedOrigin](), xt.unsafe_origin_cast[MutUntrackedOrigin](),
+         ft.unsafe_origin_cast[MutUntrackedOrigin](), tmp.unsafe_origin_cast[MutUntrackedOrigin](), n)
+     var phi = Float32(0)
+-    if opt_dcsrch(line, Float32(1), phi0, slope, Float32(1.0e-4), Float32(0.9), Float32(1.0e-2), Float32(1.0e-2),
++    if opt_dcsrch(line, Float32(1), phi0, slope, Float32(1.0e-4), Float32(90), Float32(1.0e-2), Float32(1.0e-2),  # SABOTAGE (w750a-wolfe-slope-ignored)
+                   Float32(50), 100, phi, nfev):
+         return phi
+     nfev += 1

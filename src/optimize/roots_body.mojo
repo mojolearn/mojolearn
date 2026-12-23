@@ -1,0 +1,993 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""The roots of n functions of n variables (lane w750, 2026-12-23), written ONCE: scipy.optimize.root's methods over a
+program (usermodel/eval.mojo) that answers as many values as it takes, one whole solve per unit (a start x0), on both
+columns (optimize/search_cells.mojo). Float32.
+
+    hybr        MINPACK's hybrj, Powell's hybrid method: the dogleg step inside a scaled trust region, the Jacobian's QR
+                factorization kept by rank-one updates and made again after two failures. The Jacobian is the program's
+                own, exact, by n forward sweeps (`um_jacobian_column`)
+    broyden1    Broyden's good update of the inverse Jacobian, held as a dense matrix, and the bad one; with max_rank the
+    broyden2    pairs are kept too and thinned by scipy's three reductions (`_reduce`)
+    anderson    Anderson mixing over the last M steps
+    krylov      Newton-Krylov: each step solves J dx = -F by the inner method named (lgmres, gmres, bicgstab, cgs, minres
+                or tfqmr: spectral/krylov_unit.mojo), J's products exact (`um_jacobian_product`), where scipy's are
+                differences
+    linearmixing, diagbroyden, excitingmixing   scipy's simple iterations
+                the seven take a line search: Armijo's, More and Thuente's ('wolfe', optimize/dcsrch_body.mojo) or none
+    df-sane     the derivative-free spectral residual method, with the searches of La Cruz and of Cheng and Li
+    fixed_point scipy's iteration x = f(x), plain or with Aitken's step
+
+THE PINNED DECISIONS:
+  R1 one factorization cell: the QR factorization and its rank-one update are plane rotations by `_givens` and
+     `_turn_rows`.
+  R2 FLOAT32'S RESOLUTION: hybr's xtol and fixed_point's under ROOT_XTOL_MIN (2^-21) and df-sane's ftol under
+     ROOT_FTOL_MIN (2^-20) are taken as that: scipy's defaults (1.5e-8, 1e-8) ask for changes a float32 cannot show.
+  R3 every sum is an ascending fold (`opt_dot`), every norm the square root of one.
+  R4 hybrj shortens its region from the last radius when a first Jacobian gives no step (MINPACK sets it to factor
+     |D x| again, which repeats the same refused steps until its counters end the solve).
+  R5 a step that is zero or not finite ends a Jacobian approximation's solve (scipy raises, or repeats it to maxiter).
+No launch, no allocation, no module state: the scratch is the caller's (`root_scratch`)."""
+from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_inf
+from optimize.dcsrch_body import OptPhiFn, opt_dcsrch
+from optimize.linalg_body import (
+    PF, PI, opt_abs, opt_cholesky, opt_cholesky_solve, opt_clamp, opt_dot, opt_is_nan, opt_max, opt_min, opt_norm_inf,
+    opt_sqrt,
+)
+from spectral.krylov_unit import (
+    KrylovMap, UNIT_BICGSTAB, UNIT_CGS, UNIT_MINRES, UNIT_TFQMR, unit_lgmres, unit_lgmres_scratch, unit_short,
+    unit_short_scratch,
+)
+from usermodel.eval import um_jacobian_column, um_jacobian_product, um_outputs
+
+# ---- the methods
+comptime ROOT_HYBR = 0
+comptime ROOT_BROYDEN1 = 1
+comptime ROOT_BROYDEN2 = 2
+comptime ROOT_ANDERSON = 3
+comptime ROOT_KRYLOV = 4
+comptime ROOT_LINEARMIXING = 5
+comptime ROOT_DIAGBROYDEN = 6
+comptime ROOT_EXCITINGMIXING = 7
+comptime ROOT_DFSANE = 8
+comptime ROOT_DEL2 = 9       # fixed_point's two methods
+comptime ROOT_ITERATION = 10
+comptime ROOT_LM = 11        # least_squares' (optimize/root_fn_entry.mojo), never a unit of this file
+
+# ---- the call's ints
+comptime RQ_N = 0
+comptime RQ_PLAN = 1      # the program's words in `a`
+comptime RQ_SLOTS = 2     # the values one evaluation holds
+comptime RQ_X0 = 3        # the starts' words in `a`, n each
+comptime RQ_DIAG = 4      # hybr: the caller's scale factors in `a` (0: the Jacobian's column norms)
+comptime RQ_LIMIT = 5     # maxfev (hybr, df-sane), maxiter (the others)
+comptime RQ_MEMORY = 6    # anderson's and df-sane's M; krylov's inner_maxiter
+comptime RQ_SEARCH = 7    # RS_*
+comptime RQ_ITER = 8      # scipy's nit option: this many iterations, no test (0: the tolerances decide)
+comptime RQ_OUTER = 9     # krylov's lgmres: outer_k
+comptime RQ_RANK = 10     # broyden1, broyden2: max_rank (0: none)
+comptime RQ_REDUCE = 11   # ... RD_*
+comptime RQ_RETAIN = 12   # ... svd's to_retain (-1: scipy's max_rank - 3)
+comptime RQ_LEN = 13
+comptime RS_ARMIJO = 0
+comptime RS_NONE = 1
+comptime RS_CRUZ = 2
+comptime RS_CHENG = 3
+comptime RS_WOLFE = 4
+
+# ---- krylov's inner methods, a compile-time word of the unit
+comptime RK_LGMRES = 0
+comptime RK_GMRES = 1
+comptime RK_BICGSTAB = 2
+comptime RK_CGS = 3
+comptime RK_MINRES = 4
+comptime RK_TFQMR = 5
+
+# ---- the rank reductions
+comptime RD_RESTART = 0
+comptime RD_SIMPLE = 1
+comptime RD_SVD = 2
+
+# ---- its floats, the first words of `a`
+comptime RP_XTOL = 0       # hybr, fixed_point: the relative tolerance on x
+comptime RP_FACTOR = 1
+comptime RP_FATOL = 2      # the nonlin methods and df-sane
+comptime RP_FRTOL = 3      # df-sane's ftol too
+comptime RP_XATOL = 4
+comptime RP_XRTOL = 5
+comptime RP_ALPHA = 6      # 0: scipy's from x0 and F(x0)
+comptime RP_W0 = 7
+comptime RP_ALPHAMAX = 8
+comptime RP_SIGMA0 = 9
+comptime RP_SIGMA_EPS = 10
+comptime RP_LEN = 11
+
+# ---- one start's answer in `s`: x (n), F(x) (n), these words, then hybr's fjac (n x n), r (n (n + 1) / 2), qtf (n)
+comptime RI_STATUS = 0
+comptime RI_NIT = 1
+comptime RI_NFEV = 2
+comptime RI_NJEV = 3
+comptime RI_METHOD = 4   # the ROOT_* that ran, written by the unit itself
+comptime RI_INNER = 5    # krylov: the RK_* that ran
+comptime RI_LEN = 6
+comptime ROOT_NO_STEP = 3  # the status of R5
+
+comptime ROOT_XTOL_MIN = Float32(4.76837158203125e-07)   # 2^-21
+comptime ROOT_FTOL_MIN = Float32(9.5367431640625e-07)    # 2^-20
+comptime _EPS = Float32(1.1920928955078125e-07)
+comptime _TAU_MIN = Float32(0.1)
+comptime _TAU_MAX = Float32(0.5)
+comptime _GAMMA = Float32(1.0e-4)
+
+
+@always_inline
+def root_row(method: Int, n: Int) -> Int:
+    """The words of one start's answer."""
+    return 2 * n + RI_LEN + ((n * n + n * (n + 1) // 2 + n) if method == ROOT_HYBR else 0)
+
+
+@always_inline
+def root_scratch(method: Int, n: Int, slots: Int, memory: Int, outer: Int = 0, rank: Int = 0) -> Int:
+    """The scratch of one start: the program's values and adjoints (2 slots) and one sweep's tangents, then the
+    method's words. `outer`: krylov's outer_k; `rank`: the Broyden methods' max_rank."""
+    var own = 6 * n
+    if method == ROOT_HYBR:
+        own = 7 * n + n * n
+    elif method == ROOT_BROYDEN1 or method == ROOT_BROYDEN2:
+        own = 6 * n + n * n + (2 * rank * n if rank <= n else 0)
+    elif method == ROOT_ANDERSON:
+        own = 6 * n + 2 * memory * n + memory * memory + memory
+    elif method == ROOT_KRYLOV:
+        own = 6 * n + max(unit_lgmres_scratch(n, memory, outer), unit_short_scratch(n))
+    elif method == ROOT_DFSANE:
+        own = 6 * n + memory
+    return 3 * slots + own
+
+
+@always_inline
+def _norm(v: PF, n: Int) -> Float32:
+    return opt_sqrt(opt_dot(v, v, n))
+
+
+@always_inline
+def _copy(dst: PF, src: PF, n: Int):
+    for j in range(n):  # small-loop(over the variables)
+        dst[j] = src[j]
+
+
+# ---------------------------------------------------------------- the rotations (R1)
+
+
+@always_inline
+def _givens(a: Float32, b: Float32, mut c: Float32, mut s: Float32) -> Float32:
+    """c, s and r with c a + s b = r, c b - s a = 0 and c^2 + s^2 = 1; scaled by the larger word."""
+    if b == Float32(0):
+        c = Float32(1)
+        s = Float32(0)
+        return a
+    var big = opt_max(opt_abs(a), opt_abs(b))
+    var u = _nd_div(a, big)
+    var v = _nd_div(b, big)
+    var h = opt_sqrt(_nd_add(_nd_mul(u, u), _nd_mul(v, v)))
+    c = _nd_div(u, h)
+    s = _nd_div(v, h)
+    return _nd_mul(big, h)
+
+
+@always_inline
+def _turn(p: PF, i: Int, k: Int, c: Float32, s: Float32):
+    """The rotation applied to two words."""
+    var a = p[i]
+    var b = p[k]
+    p[i] = _nd_add(_nd_mul(c, a), _nd_mul(s, b))
+    p[k] = _nd_sub(_nd_mul(c, b), _nd_mul(s, a))
+
+
+@always_inline
+def _turn_rows(R: PF, Qt: PF, v: PF, n: Int, i: Int, k: Int, first: Int, c: Float32, s: Float32):
+    """Rows i and k of R (from column `first`), of Q^T and the words i and k of v = Q^T f turned."""
+    for j in range(first, n):  # small-loop(over the columns)
+        _turn(R, i * n + j, k * n + j, c, s)
+    for j in range(n):  # small-loop(over the columns)
+        _turn(Qt, i * n + j, k * n + j, c, s)
+    _turn(v, i, k, c, s)
+
+
+@always_inline
+def _factor(R: PF, Qt: PF, v: PF, n: Int):
+    """In place: the matrix in R becomes its upper factor; Q^T, and v = f becomes Q^T f."""
+    var c = Float32(0)
+    var s = Float32(0)
+    for i in range(n):  # small-loop(over the rows)
+        for j in range(n):  # small-loop(over the columns)
+            Qt[i * n + j] = Float32(1) if i == j else Float32(0)
+    for j in range(n - 1):  # small-loop(over the columns)
+        for i in range(j + 1, n):  # small-loop(over the rows below the diagonal)
+            var r = _givens(R[j * n + j], R[i * n + j], c, s)
+            _turn_rows(R, Qt, v, n, j, i, j + 1, c, s)
+            R[j * n + j] = r
+            R[i * n + j] = Float32(0)
+
+
+@always_inline
+def _rank_one(R: PF, Qt: PF, v: PF, n: Int, u: PF, w: PF):
+    """The factorization of Q (R + u w^T) from R's; u is used up."""
+    var c = Float32(0)
+    var s = Float32(0)
+    var i = n - 1
+    while i > 0:  # small-loop(over the rows, last first: u becomes a multiple of the first unit vector)
+        u[i - 1] = _givens(u[i - 1], u[i], c, s)
+        _turn_rows(R, Qt, v, n, i - 1, i, i - 1, c, s)
+        i -= 1
+    for j in range(n):  # small-loop(over the columns)
+        R[j] = _nd_add(R[j], _nd_mul(u[0], w[j]))
+    for k in range(n - 1):  # small-loop(over the columns: the words under the diagonal turned away)
+        var r = _givens(R[k * n + k], R[(k + 1) * n + k], c, s)
+        _turn_rows(R, Qt, v, n, k, k + 1, k + 1, c, s)
+        R[k * n + k] = r
+        R[(k + 1) * n + k] = Float32(0)
+
+
+# ---------------------------------------------------------------- hybr
+
+
+@always_inline
+def _dogleg(R: PF, n: Int, diag: PF, qtf: PF, delta: Float32, p: PF, g: PF, w: PF):
+    """MINPACK's `dogleg`: p on the path from the scaled gradient's minimizer to the Newton point, |diag p| <= delta."""
+    var j = n - 1
+    while j >= 0:  # small-loop(over the rows, last first)
+        var acc = qtf[j]
+        for k in range(j + 1, n):  # small-loop(over the solved components)
+            acc = _nd_sub(acc, _nd_mul(R[j * n + k], p[k]))
+        var pivot = R[j * n + j]
+        if pivot == Float32(0):
+            var big = Float32(0)
+            for i in range(j + 1):  # small-loop(over the column)
+                big = opt_max(big, opt_abs(R[i * n + j]))
+            pivot = _EPS if big == Float32(0) else _nd_mul(_EPS, big)
+        p[j] = _nd_div(acc, pivot)
+        j -= 1
+    for k in range(n):  # small-loop(over the variables)
+        w[k] = _nd_mul(diag[k], p[k])
+    var qnorm = _norm(w, n)
+    if qnorm <= delta:
+        return
+    for k in range(n):  # small-loop(over the variables: the scaled gradient R^T qtf / diag)
+        var acc = Float32(0)
+        for i in range(k + 1):  # small-loop(over the column)
+            acc = _nd_add(acc, _nd_mul(R[i * n + k], qtf[i]))
+        g[k] = _nd_div(acc, diag[k])
+    var gnorm = _norm(g, n)
+    var sgnorm = Float32(0)
+    var alpha = _nd_div(delta, qnorm)
+    if gnorm != Float32(0):
+        for k in range(n):  # small-loop(over the variables)
+            g[k] = _nd_div(_nd_div(g[k], gnorm), diag[k])
+        for i in range(n):  # small-loop(over the rows)
+            w[i] = opt_dot(R + i * n + i, g + i, n - i)
+        var t = _norm(w, n)
+        sgnorm = _nd_div(_nd_div(gnorm, t), t)
+        alpha = Float32(0)
+        if sgnorm < delta:
+            var bnorm = _norm(qtf, n)
+            var dq = _nd_div(delta, qnorm)
+            var sd = _nd_div(sgnorm, delta)
+            var room = _nd_sub(Float32(1), _nd_mul(sd, sd))
+            t = _nd_mul(_nd_mul(_nd_div(bnorm, gnorm), _nd_div(bnorm, qnorm)), sd)
+            var e = _nd_sub(t, dq)
+            var rad = _nd_add(_nd_mul(e, e), _nd_mul(_nd_sub(Float32(1), _nd_mul(dq, dq)), room))
+            t = _nd_add(_nd_sub(t, _nd_mul(dq, _nd_mul(sd, sd))), opt_sqrt(rad))
+            alpha = _nd_div(_nd_mul(dq, room), t)
+    var t = _nd_mul(_nd_sub(Float32(1), alpha), opt_min(sgnorm, delta))
+    for k in range(n):  # small-loop(over the variables)
+        p[k] = _nd_add(_nd_mul(t, g[k]), _nd_mul(alpha, p[k]))
+
+
+@always_inline
+def _hybr(plan: PF, x: PF, f: PF, info: PF, n: Int, slots: Int, xtol_in: Float32, factor: Float32, maxfev: Int,
+          given: PF, scaled: Bool, ws: PF):
+    """MINPACK's `hybrj` from x (in place); info its code (1 .. 5) and counts, then Q^T, R packed by rows and Q^T f."""
+    var scr = ws
+    var tan = ws + 2 * slots
+    var diag = tan + slots
+    var p = diag + n
+    var g = p + n
+    var w = g + n
+    var xt = w + n
+    var ft = xt + n
+    var u = ft + n
+    var R = u + n
+    var Qt = info + RI_LEN
+    var packed = Qt + n * n
+    var qtf = packed + n * (n + 1) // 2
+    var xtol = opt_max(xtol_in, ROOT_XTOL_MIN)
+    um_outputs(plan, scr, x, f)
+    var nfev = 1
+    var njev = 0
+    var fnorm = _norm(f, n)
+    var xnorm = Float32(0)
+    var delta = Float32(0)
+    var it = 1
+    var good = 0
+    var bad = 0
+    var slow1 = 0
+    var slow2 = 0
+    var code = 0
+    var here = True  # the scratch holds the values at x
+    while code == 0:  # small-loop(over the Jacobians, bounded by maxfev)
+        if not here:
+            um_outputs(plan, scr, x, w)
+        for k in range(n):  # small-loop(over the Jacobian's columns)
+            um_jacobian_column(plan, scr, tan, k, w)
+            u[k] = _norm(w, n)
+            for i in range(n):  # small-loop(over one column)
+                R[i * n + k] = w[i]
+        njev += 1
+        _copy(qtf, f, n)
+        _factor(R, Qt, qtf, n)
+        if njev == 1:
+            for k in range(n):  # small-loop(over the variables)
+                diag[k] = given[k] if scaled else (u[k] if u[k] != Float32(0) else Float32(1))
+                w[k] = _nd_mul(diag[k], x[k])
+            xnorm = _norm(w, n)
+            delta = _nd_mul(factor, xnorm)
+            if delta == Float32(0):
+                delta = factor
+        if not scaled:
+            for k in range(n):  # small-loop(over the variables)
+                diag[k] = opt_max(diag[k], u[k])
+        var first = True
+        while True:  # small-loop(over the steps of one Jacobian, bounded by maxfev)
+            _dogleg(R, n, diag, qtf, delta, p, g, w)
+            for k in range(n):  # small-loop(over the variables)
+                p[k] = -p[k]
+                xt[k] = _nd_add(x[k], p[k])
+                w[k] = _nd_mul(diag[k], p[k])
+            var pnorm = _norm(w, n)
+            if it == 1:
+                delta = opt_min(delta, pnorm)
+            um_outputs(plan, scr, xt, ft)
+            here = False
+            nfev += 1
+            var fnorm1 = _norm(ft, n)
+            var actred = Float32(-1)
+            if fnorm1 < fnorm:
+                var t = _nd_div(fnorm1, fnorm)
+                actred = _nd_sub(Float32(1), _nd_mul(t, t))
+            for i in range(n):  # small-loop(over the rows: Q^T f + R p)
+                w[i] = _nd_add(qtf[i], opt_dot(R + i * n + i, p + i, n - i))
+            var left = _norm(w, n)
+            var prered = Float32(0)
+            if left < fnorm:
+                var t = _nd_div(left, fnorm)
+                prered = _nd_sub(Float32(1), _nd_mul(t, t))
+            var ratio = _nd_div(actred, prered) if prered > Float32(0) else Float32(0)
+            if ratio < Float32(0.1):
+                good = 0
+                bad += 1
+                delta = _nd_mul(Float32(0.5), delta)
+            else:
+                bad = 0
+                good += 1
+                if ratio >= Float32(0.5) or good > 1:
+                    delta = opt_max(delta, _nd_mul(Float32(2), pnorm))
+                if opt_abs(_nd_sub(ratio, Float32(1))) <= Float32(0.1):
+                    delta = _nd_mul(Float32(2), pnorm)
+            var taken = ratio >= Float32(1.0e-4)
+            for i in range(n):  # small-loop(over the rows: the update's two vectors, before x moves)
+                g[i] = opt_dot(Qt + i * n, ft, n)
+                u[i] = _nd_div(_nd_sub(g[i], w[i]), pnorm)
+                p[i] = _nd_mul(diag[i], _nd_div(_nd_mul(diag[i], p[i]), pnorm))
+            if taken:
+                _copy(x, xt, n)
+                _copy(f, ft, n)
+                for k in range(n):  # small-loop(over the variables)
+                    w[k] = _nd_mul(diag[k], x[k])
+                xnorm = _norm(w, n)
+                fnorm = fnorm1
+                it += 1
+                here = True
+            slow1 = 0 if actred >= Float32(1.0e-3) else slow1 + 1
+            if first:
+                slow2 += 1
+            if actred >= Float32(0.1):
+                slow2 = 0
+            # (of two reasons MINPACK names the later one of its list)
+            if delta <= _nd_mul(xtol, xnorm) or fnorm == Float32(0):
+                code = 1
+            elif slow1 == 10:
+                code = 5
+            elif slow2 == 5:
+                code = 4
+            elif _nd_mul(Float32(0.1), opt_max(_nd_mul(Float32(0.1), delta), pnorm)) <= _nd_mul(_EPS, xnorm):
+                code = 3
+            elif nfev >= maxfev:
+                code = 2
+            if code != 0 or bad == 2:
+                break
+            if taken:
+                _copy(qtf, g, n)
+            _rank_one(R, Qt, qtf, n, u, p)
+            first = False
+    var at = 0
+    for i in range(n):  # small-loop(over the rows of R)
+        for j in range(i, n):  # small-loop(over one row)
+            packed[at] = R[i * n + j]
+            at += 1
+    info[RI_STATUS] = Float32(code)
+    info[RI_NIT] = Float32(it - 1)
+    info[RI_NFEV] = Float32(nfev)
+    info[RI_NJEV] = Float32(njev)
+
+
+# ---------------------------------------------------------------- the Jacobian approximations (scipy/optimize/_nonlin.py)
+
+
+comptime _UPF = MutPointer[Float32, MutUntrackedOrigin]
+
+
+@fieldwise_init
+struct _JacobianMap(Copyable, KrylovMap, Movable):
+    """The program's Jacobian at the point `scr` was evaluated at, as a product. (A struct field cannot expose
+    AnyOrigin: the unit's own words, held untracked for the inner solve.)"""
+
+    var plan: _UPF
+    var scr: _UPF
+    var tan: _UPF
+
+    @always_inline
+    def apply(self, v: PF, dst: PF):
+        um_jacobian_product(self.plan.unsafe_origin_cast[MutAnyOrigin](), self.scr.unsafe_origin_cast[MutAnyOrigin](),
+                            self.tan.unsafe_origin_cast[MutAnyOrigin](), v, dst)
+
+
+@always_inline
+def _inner_solve[INNER: Int](J: _JacobianMap, F: PF, n: Int, maxiter: Int, outer: Int, rtol: Float32, dst: PF, own: PF,
+                             mut held: Int, mut slot: Int):
+    """dst with J dst = F to |F - J dst| <= rtol |F| by the inner method RK_* named, from 0. `held`, `slot`: the
+    corrections lgmres carries from one Newton step to the next, at the end of `own`."""
+    comptime if INNER == RK_LGMRES:
+        unit_lgmres(J, F, n, maxiter, outer, rtol, dst, own, held, slot)
+    elif INNER == RK_GMRES:
+        unit_lgmres(J, F, n, maxiter, 0, rtol, dst, own, held, slot)
+    elif INNER == RK_BICGSTAB:
+        unit_short[UNIT_BICGSTAB](J, F, n, maxiter, rtol, dst, own)
+    elif INNER == RK_CGS:
+        unit_short[UNIT_CGS](J, F, n, maxiter, rtol, dst, own)
+    elif INNER == RK_MINRES:
+        unit_short[UNIT_MINRES](J, F, n, maxiter, rtol, dst, own)
+    else:
+        unit_short[UNIT_TFQMR](J, F, n, maxiter, rtol, dst, own)
+
+
+@always_inline
+def _first_inverse(H: PF, n: Int, alpha: Float32):
+    """H = -alpha I."""
+    for i in range(n):  # small-loop(over the rows)
+        for j in range(n):  # small-loop(over the columns)
+            H[i * n + j] = -alpha if i == j else Float32(0)
+
+
+@always_inline
+def _add_pair(H: PF, c: PF, d: PF, n: Int):
+    """H += c d^T."""
+    for i in range(n):  # small-loop(over the rows)
+        for k in range(n):  # small-loop(over the columns)
+            H[i * n + k] = _nd_add(H[i * n + k], _nd_mul(c[i], d[k]))
+
+
+@always_inline
+def _reduce(H: PF, C: PF, D: PF, n: Int, alpha: Float32, kept: Int, rank: Int, how: Int, retain: Int) -> Int:
+    """scipy's `LowRankMatrix` thinned before a pair is added (`rank`: its max_rank - 1): the pairs left, and H =
+    -alpha I + sum c_k d_k^T of them. 'restart' drops them all and 'simple' the oldest, both past `rank`; 'svd' keeps
+    the `retain` largest singular parts of the sum once `rank` pairs are held (scipy's "nothing to do" below)."""
+    var left = kept
+    if how == RD_SVD:
+        var p = min(rank, n)
+        if kept < p:
+            return kept
+        # D's rows made orthonormal, C taking the other factor (twice: float32); then C's rows made orthogonal
+        for _ in range(2):  # small-loop(Gram-Schmidt and its repetition)
+            for k in range(kept):  # small-loop(over the pairs)
+                for i in range(k):  # small-loop(over the pairs before)
+                    var r = opt_dot(D + i * n, D + k * n, n)
+                    for j in range(n):  # small-loop(over the variables)
+                        D[k * n + j] = _nd_sub(D[k * n + j], _nd_mul(r, D[i * n + j]))
+                        C[i * n + j] = _nd_add(C[i * n + j], _nd_mul(r, C[k * n + j]))
+                var size = _norm(D + k * n, n)
+                for j in range(n):  # small-loop(over the variables)
+                    D[k * n + j] = _nd_div(D[k * n + j], size) if size > Float32(0) else Float32(0)
+                    C[k * n + j] = _nd_mul(size, C[k * n + j])
+        for _ in range(30):  # small-loop(over Jacobi's sweeps: quadratic once small)
+            var turned = False
+            for i in range(kept - 1):  # small-loop(over the pairs of rows)
+                for k in range(i + 1, kept):  # small-loop(over the pairs of rows)
+                    var a = opt_dot(C + i * n, C + i * n, n)
+                    var b = opt_dot(C + k * n, C + k * n, n)
+                    var g = opt_dot(C + i * n, C + k * n, n)
+                    if not (opt_abs(g) > _nd_mul(_EPS, _nd_mul(opt_sqrt(a), opt_sqrt(b)))):
+                        continue
+                    turned = True
+                    var zeta = _nd_div(_nd_sub(b, a), _nd_mul(Float32(2), g))
+                    var t = _nd_div(Float32(1), _nd_add(opt_abs(zeta), opt_sqrt(_nd_add(Float32(1), _nd_mul(
+                        zeta, zeta)))))
+                    if zeta < Float32(0):
+                        t = -t
+                    var c = _nd_div(Float32(1), opt_sqrt(_nd_add(Float32(1), _nd_mul(t, t))))
+                    var s = _nd_mul(c, -t)
+                    for j in range(n):  # small-loop(over the variables)
+                        _turn(C, i * n + j, k * n + j, c, s)
+                        _turn(D, i * n + j, k * n + j, c, s)
+            if not turned:
+                break
+        left = max(0, min(retain if retain >= 0 else rank - 2, p - 1))
+        for i in range(left):  # small-loop(over the parts kept, largest first)
+            var top = i
+            var most = opt_dot(C + i * n, C + i * n, n)
+            for k in range(i + 1, kept):  # small-loop(over the parts left)
+                var size = opt_dot(C + k * n, C + k * n, n)
+                if size > most:
+                    most = size
+                    top = k
+            if top != i:
+                for j in range(n):  # small-loop(over the variables)
+                    var c = C[i * n + j]
+                    C[i * n + j] = C[top * n + j]
+                    C[top * n + j] = c
+                    var d = D[i * n + j]
+                    D[i * n + j] = D[top * n + j]
+                    D[top * n + j] = d
+    else:
+        if kept <= rank:
+            return kept
+        left = 0 if how == RD_RESTART else rank
+        var gone = kept - left
+        for k in range(left):  # small-loop(over the pairs that stay, moved to the front)
+            _copy(C + k * n, C + (k + gone) * n, n)
+            _copy(D + k * n, D + (k + gone) * n, n)
+    _first_inverse(H, n, alpha)
+    for k in range(left):  # small-loop(over the pairs that stay)
+        _add_pair(H, C + k * n, D + k * n, n)
+    return left
+
+
+@fieldwise_init
+struct _LinePhi(Copyable, Movable, OptPhiFn):
+    """phi(s) = |F(x + s dx)|^2 and its slope 2 F . (J dx), exact where scipy differences phi; the point in xt, F in ft.
+    (Fields untracked, as `_JacobianMap`'s.)"""
+
+    var plan: _UPF
+    var scr: _UPF
+    var tan: _UPF
+    var x: _UPF
+    var dx: _UPF
+    var xt: _UPF
+    var ft: _UPF
+    var tmp: _UPF
+    var n: Int
+
+    @always_inline
+    def eval(self, t: Float32, mut value: Float32, mut slope: Float32):
+        var plan = self.plan.unsafe_origin_cast[MutAnyOrigin]()
+        var scr = self.scr.unsafe_origin_cast[MutAnyOrigin]()
+        var dx = self.dx.unsafe_origin_cast[MutAnyOrigin]()
+        var ft = self.ft.unsafe_origin_cast[MutAnyOrigin]()
+        var tmp = self.tmp.unsafe_origin_cast[MutAnyOrigin]()
+        value = _at_step(plan, scr, self.x.unsafe_origin_cast[MutAnyOrigin](), dx, t, self.n,
+                         self.xt.unsafe_origin_cast[MutAnyOrigin](), ft)
+        um_jacobian_product(plan, scr, self.tan.unsafe_origin_cast[MutAnyOrigin](), dx, tmp)
+        slope = _nd_mul(Float32(2), opt_dot(ft, tmp, self.n))
+
+
+@always_inline
+def _wolfe(plan: PF, scr: PF, tan: PF, x: PF, dx: PF, F: PF, phi0: Float32, n: Int, xt: PF, ft: PF, tmp: PF,
+           mut nfev: Int) -> Float32:
+    """scipy's `scalar_search_wolfe1(phi, derphi, phi0, xtol=1e-2, amin=1e-2)`, a full step where it finds none; as
+    `_armijo`."""
+    um_jacobian_product(plan, scr, tan, dx, tmp)
+    var slope = _nd_mul(Float32(2), opt_dot(F, tmp, n))
+    var line = _LinePhi(
+        plan.unsafe_origin_cast[MutUntrackedOrigin](), scr.unsafe_origin_cast[MutUntrackedOrigin](),
+        tan.unsafe_origin_cast[MutUntrackedOrigin](), x.unsafe_origin_cast[MutUntrackedOrigin](),
+        dx.unsafe_origin_cast[MutUntrackedOrigin](), xt.unsafe_origin_cast[MutUntrackedOrigin](),
+        ft.unsafe_origin_cast[MutUntrackedOrigin](), tmp.unsafe_origin_cast[MutUntrackedOrigin](), n)
+    var phi = Float32(0)
+    if opt_dcsrch(line, Float32(1), phi0, slope, Float32(1.0e-4), Float32(0.9), Float32(1.0e-2), Float32(1.0e-2),
+                  Float32(50), 100, phi, nfev):
+        return phi
+    nfev += 1
+    return _at_step(plan, scr, x, dx, Float32(1), n, xt, ft)
+
+
+@always_inline
+def _at_step(plan: PF, scr: PF, x: PF, dx: PF, s: Float32, n: Int, xt: PF, ft: PF) -> Float32:
+    """|F(x + s dx)|^2; the point in xt, F in ft."""
+    for j in range(n):  # small-loop(over the variables)
+        xt[j] = _nd_add(x[j], _nd_mul(s, dx[j]))
+    um_outputs(plan, scr, xt, ft)
+    return opt_dot(ft, ft, n)
+
+
+@always_inline
+def _armijo(plan: PF, scr: PF, x: PF, dx: PF, phi0: Float32, n: Int, xt: PF, ft: PF, mut nfev: Int) -> Float32:
+    """scipy's `scalar_search_armijo(phi, phi0, -phi0, amin=1e-2)` on phi(s) = |F(x + s dx)|^2, a full step where it
+    finds none. xt and ft hold the point taken; its phi."""
+    var c1 = Float32(1.0e-4)
+    var amin = Float32(1.0e-2)
+    var d0 = -phi0
+    var a0 = Float32(1)
+    var p0 = _at_step(plan, scr, x, dx, a0, n, xt, ft)
+    nfev += 1
+    while not (p0 < _nd_inf()) and a0 > amin:  # small-loop(over the halvings of a step that left F's domain)
+        a0 = _nd_mul(Float32(0.5), a0)
+        p0 = _at_step(plan, scr, x, dx, a0, n, xt, ft)
+        nfev += 1
+    if p0 <= _nd_add(phi0, _nd_mul(_nd_mul(c1, a0), d0)) or not (p0 < _nd_inf()):
+        return p0
+    var a1 = _nd_div(_nd_mul(Float32(0.5), _nd_mul(phi0, _nd_mul(a0, a0))), _nd_sub(_nd_sub(p0, phi0), _nd_mul(d0, a0)))
+    var p1 = _at_step(plan, scr, x, dx, a1, n, xt, ft)
+    nfev += 1
+    if p1 <= _nd_add(phi0, _nd_mul(_nd_mul(c1, a1), d0)):
+        return p1
+    while a1 > amin:  # small-loop(over the cubic steps: each at most half the last, down to amin)
+        var aa = _nd_mul(a0, a0)
+        var bb = _nd_mul(a1, a1)
+        var den = _nd_mul(_nd_mul(aa, bb), _nd_sub(a1, a0))
+        var e1 = _nd_sub(_nd_sub(p1, phi0), _nd_mul(d0, a1))
+        var e0 = _nd_sub(_nd_sub(p0, phi0), _nd_mul(d0, a0))
+        var a = _nd_div(_nd_sub(_nd_mul(aa, e1), _nd_mul(bb, e0)), den)
+        var b = _nd_div(_nd_sub(_nd_mul(_nd_mul(bb, a1), e0), _nd_mul(_nd_mul(aa, a0), e1)), den)
+        var rad = opt_abs(_nd_sub(_nd_mul(b, b), _nd_mul(_nd_mul(Float32(3), a), d0)))
+        var a2 = _nd_div(_nd_sub(opt_sqrt(rad), b), _nd_mul(Float32(3), a))
+        var p2 = _at_step(plan, scr, x, dx, a2, n, xt, ft)
+        nfev += 1
+        if p2 <= _nd_add(phi0, _nd_mul(_nd_mul(c1, a2), d0)):
+            return p2
+        if (_nd_sub(a1, a2) > _nd_mul(Float32(0.5), a1)
+                or _nd_sub(Float32(1), _nd_div(a2, a1)) < Float32(0.96)):
+            a2 = _nd_mul(Float32(0.5), a1)
+        if not (a2 < a1):
+            break  # a NaN: no shorter step to try
+        a0 = a1
+        a1 = a2
+        p0 = p1
+        p1 = p2
+    nfev += 1
+    return _at_step(plan, scr, x, dx, Float32(1), n, xt, ft)
+
+
+@always_inline
+def _nonlin[METHOD: Int, INNER: Int](plan: PF, x: PF, f: PF, info: PF, n: Int, slots: Int, p: PF, maxiter: Int,
+                                     memory: Int, search: Int, fixed: Int, outer: Int, rank: Int, how: Int, retain: Int,
+                                     ws: PF):
+    """scipy's `nonlin_solve` from x (in place) with METHOD's Jacobian (krylov: INNER's solves): status 1 at the
+    tolerances (the max-norms of F and of the step), 2 at maxiter, ROOT_NO_STEP."""
+    var scr = ws
+    var tan = ws + 2 * slots
+    var dx = tan + slots
+    var xt = dx + n
+    var ft = xt + n
+    var df = ft + n
+    var u = df + n
+    var v = u + n
+    var own = v + n
+    um_outputs(plan, scr, x, f)
+    var nfev = 1
+    var fnorm = _norm(f, n)
+    var f0 = opt_norm_inf(f, n)
+    var alpha = p[RP_ALPHA]
+    if alpha == Float32(0):
+        alpha = _nd_div(_nd_mul(Float32(0.5), opt_max(_norm(x, n), Float32(1))), fnorm) if fnorm != Float32(
+            0) else Float32(1)
+    comptime if METHOD == ROOT_BROYDEN1 or METHOD == ROOT_BROYDEN2:
+        _first_inverse(own, n, alpha)
+    elif METHOD == ROOT_DIAGBROYDEN or METHOD == ROOT_EXCITINGMIXING:
+        for j in range(n):  # small-loop(over the variables)
+            v[j] = _nd_div(Float32(1), alpha) if METHOD == ROOT_DIAGBROYDEN else alpha
+    # the Broyden methods: more than n pairs are held as their sum alone, which no reduction touches (scipy's
+    # `collapse`), so a max_rank past n thins nothing
+    var thinned = rank > 0 and rank <= n
+    var pairs = own + n * n
+    # the pairs held (anderson: the newest at slot (head - 1) mod memory; lgmres: its corrections, the next at `head`)
+    var kept = 0
+    var head = 0
+    var eta = Float32(1.0e-3)
+    var dxn = _nd_inf()
+    var status = 2
+    var checks = 0
+    for _ in range(maxiter):  # small-loop(over the iterations, at most maxiter: a setting)
+        checks += 1
+        var fn_ = opt_norm_inf(f, n)
+        if fn_ == Float32(0):
+            status = 1
+            break
+        if fixed > 0:
+            if checks > fixed:
+                break  # scipy: this many iterations were asked for, and status 2 says so
+        elif (fn_ <= p[RP_FATOL] and _nd_div(fn_, p[RP_FRTOL]) <= f0 and dxn <= p[RP_XATOL]
+              and _nd_div(dxn, p[RP_XRTOL]) <= opt_norm_inf(x, n)):
+            status = 1
+            break
+        # dx = -J^-1 F
+        comptime if METHOD == ROOT_BROYDEN1 or METHOD == ROOT_BROYDEN2:
+            for i in range(n):  # small-loop(over the rows)
+                dx[i] = -opt_dot(own + i * n, f, n)
+        elif METHOD == ROOT_LINEARMIXING:
+            for j in range(n):  # small-loop(over the variables)
+                dx[j] = _nd_mul(alpha, f[j])
+        elif METHOD == ROOT_DIAGBROYDEN:
+            for j in range(n):  # small-loop(over the variables)
+                dx[j] = _nd_div(f[j], v[j])
+        elif METHOD == ROOT_EXCITINGMIXING:
+            for j in range(n):  # small-loop(over the variables)
+                dx[j] = _nd_mul(v[j], f[j])
+        elif METHOD == ROOT_KRYLOV:
+            var J = _JacobianMap(plan.unsafe_origin_cast[MutUntrackedOrigin](),
+                                 scr.unsafe_origin_cast[MutUntrackedOrigin](),
+                                 tan.unsafe_origin_cast[MutUntrackedOrigin]())
+            _inner_solve[INNER](J, f, n, memory, outer, opt_min(eta, _nd_mul(eta, fnorm)), dx, own, kept, head)
+            for j in range(n):  # small-loop(over the variables)
+                dx[j] = -dx[j]
+        else:
+            # Anderson: dX (memory x n), dF (memory x n), the normal matrix, its right-hand side
+            var dX = own
+            var dF = own + memory * n
+            var G = dF + memory * n
+            var y = G + memory * memory
+            for j in range(n):  # small-loop(over the variables)
+                dx[j] = _nd_mul(alpha, f[j])
+            if kept > 0:
+                for i in range(kept):  # small-loop(over the pairs, oldest first)
+                    var si = ((head - kept + i + memory) % memory) * n
+                    y[i] = opt_dot(dF + si, f, n)
+                    for k in range(i + 1):  # small-loop(over the pairs up to this one)
+                        var d = opt_dot(dF + si, dF + ((head - kept + k + memory) % memory) * n, n)
+                        G[i * kept + k] = _nd_mul(_nd_add(Float32(1), _nd_mul(p[RP_W0], p[RP_W0])), d) if i == k else d
+                        G[k * kept + i] = G[i * kept + k]
+                if opt_cholesky(G, kept):
+                    opt_cholesky_solve(G, kept, y)
+                    for i in range(kept):  # small-loop(over the pairs, oldest first)
+                        var si = ((head - kept + i + memory) % memory) * n
+                        for j in range(n):  # small-loop(over the variables)
+                            dx[j] = _nd_sub(dx[j], _nd_mul(y[i], _nd_add(dX[si + j], _nd_mul(alpha, dF[si + j]))))
+                else:
+                    kept = 0  # scipy: a singular matrix drops the history
+        dxn = opt_norm_inf(dx, n)
+        comptime if METHOD == ROOT_BROYDEN1 or METHOD == ROOT_BROYDEN2:
+            if not (dxn < _nd_inf()):
+                # scipy: an inverse that overflowed is the first one again
+                _first_inverse(own, n, alpha)
+                kept = 0
+                for j in range(n):  # small-loop(over the variables)
+                    dx[j] = _nd_mul(alpha, f[j])
+                dxn = opt_norm_inf(dx, n)
+        if not (dxn > Float32(0) and dxn < _nd_inf()):
+            status = ROOT_NO_STEP  # R5
+            break
+        var phi = Float32(0)
+        if search == RS_NONE:
+            phi = _at_step(plan, scr, x, dx, Float32(1), n, xt, ft)
+            nfev += 1
+        elif search == RS_WOLFE:
+            phi = _wolfe(plan, scr, tan, x, dx, f, _nd_mul(fnorm, fnorm), n, xt, ft, df, nfev)
+        else:
+            phi = _armijo(plan, scr, x, dx, _nd_mul(fnorm, fnorm), n, xt, ft, nfev)
+        # the Jacobian's update from the step taken: u = x_new - x, df = F_new - F
+        for j in range(n):  # small-loop(over the variables)
+            u[j] = _nd_sub(xt[j], x[j])
+            df[j] = _nd_sub(ft[j], f[j])
+        comptime if METHOD == ROOT_BROYDEN1 or METHOD == ROOT_BROYDEN2:
+            # J^-1 += (dx - J^-1 df) d^T, d = J^-T dx / (df . J^-T dx), or df / |df|^2; the pairs thinned first
+            if thinned:
+                kept = _reduce(own, pairs, pairs + rank * n, n, alpha, kept, rank - 1, how, retain)
+            for i in range(n):  # small-loop(over the rows)
+                u[i] = _nd_sub(u[i], opt_dot(own + i * n, df, n))
+            var den = Float32(0)
+            comptime if METHOD == ROOT_BROYDEN1:
+                for k in range(n):  # small-loop(over the columns)
+                    var acc = Float32(0)
+                    for i in range(n):  # small-loop(over the column)
+                        acc = _nd_add(acc, _nd_mul(own[i * n + k], _nd_sub(xt[i], x[i])))
+                    v[k] = acc
+                den = opt_dot(df, v, n)
+            else:
+                _copy(v, df, n)
+                den = opt_dot(df, df, n)
+            if den != Float32(0) and not opt_is_nan(den):
+                for k in range(n):  # small-loop(over the columns)
+                    v[k] = _nd_div(v[k], den)
+                _add_pair(own, u, v, n)
+                if thinned:
+                    _copy(pairs + kept * n, u, n)
+                    _copy(pairs + (rank + kept) * n, v, n)
+                    kept += 1
+        elif METHOD == ROOT_DIAGBROYDEN:
+            var dd = opt_dot(u, u, n)
+            if dd > Float32(0):
+                for j in range(n):  # small-loop(over the variables)
+                    v[j] = _nd_sub(v[j], _nd_div(_nd_mul(_nd_add(df[j], _nd_mul(v[j], u[j])), u[j]), dd))
+        elif METHOD == ROOT_EXCITINGMIXING:
+            for j in range(n):  # small-loop(over the variables)
+                var b = _nd_add(v[j], alpha) if _nd_mul(ft[j], f[j]) > Float32(0) else alpha
+                v[j] = opt_clamp(b, Float32(0), p[RP_ALPHAMAX])
+        elif METHOD == ROOT_ANDERSON:
+            if memory > 0:
+                _copy(own + head * n, u, n)
+                _copy(own + (memory + head) * n, df, n)
+                head = (head + 1) % memory
+                kept = min(kept + 1, memory)
+        _copy(x, xt, n)
+        _copy(f, ft, n)
+        # Eisenstat and Walker's forcing term, as scipy sets it
+        var ratio = _nd_div(phi, _nd_mul(fnorm, fnorm))
+        var next = _nd_mul(Float32(0.9), ratio)
+        var held = _nd_mul(Float32(0.9), _nd_mul(eta, eta))
+        eta = opt_min(Float32(0.9999), next if held < Float32(0.1) else opt_max(next, held))
+        fnorm = opt_sqrt(phi)
+    info[RI_STATUS] = Float32(status)
+    info[RI_NIT] = Float32(checks)
+    info[RI_NFEV] = Float32(nfev)
+    info[RI_NJEV] = Float32(0)
+
+
+# ---------------------------------------------------------------- df-sane (scipy/optimize/_spectral.py)
+
+
+@always_inline
+def _shorter(a: Float32, phi: Float32, fk: Float32) -> Float32:
+    """The next trial length: the parabola's, between a tenth and a half of this one."""
+    var t = _nd_div(_nd_mul(_nd_mul(a, a), fk), _nd_add(phi, _nd_mul(_nd_sub(_nd_mul(Float32(2), a), Float32(1)), fk)))
+    return opt_clamp(t, _nd_mul(_TAU_MIN, a), _nd_mul(_TAU_MAX, a))
+
+
+@always_inline
+def _dfsane(plan: PF, x: PF, f: PF, info: PF, n: Int, slots: Int, p: PF, maxfev: Int, memory: Int, search: Int,
+            ws: PF):
+    """scipy's `_root_df_sane` from x (in place): status 1 converged, 2 maxfev reached."""
+    var scr = ws
+    var d = ws + 3 * slots
+    var xt = d + n
+    var ft = xt + n
+    var past = ws + 3 * slots + 6 * n
+    um_outputs(plan, scr, x, f)
+    var nfev = 1
+    var fk = opt_dot(f, f, n)
+    var f_start = fk
+    var stop = _nd_add(_nd_mul(opt_max(p[RP_FRTOL], ROOT_FTOL_MIN), opt_sqrt(fk)), p[RP_FATOL])
+    var sigma = p[RP_SIGMA0]
+    var eps = p[RP_SIGMA_EPS]
+    for i in range(memory):  # small-loop(over the history)
+        past[i] = fk
+    var Q = Float32(1)
+    var C = fk
+    var k = 0
+    var status = 2
+    while True:  # small-loop(over the iterations, bounded by maxfev)
+        if opt_sqrt(fk) < stop:
+            status = 1
+            break
+        if opt_abs(sigma) > _nd_div(Float32(1), eps):
+            sigma = _nd_div(Float32(1), eps) if sigma > Float32(0) else -_nd_div(Float32(1), eps)
+        elif opt_abs(sigma) < eps:
+            sigma = eps
+        for j in range(n):  # small-loop(over the variables)
+            d[j] = -_nd_mul(sigma, f[j])
+        var step = Float32(k + 1)
+        var eta = _nd_div(_nd_div(f_start, step), step)
+        var bar = C
+        if search == RS_CRUZ:
+            bar = past[0]
+            for i in range(1, memory):  # small-loop(over the history)
+                bar = opt_max(bar, past[i])
+        bar = _nd_add(bar, eta)
+        var ap = Float32(1)
+        var am = Float32(1)
+        var phi = Float32(0)
+        var found = False
+        while nfev < maxfev:  # small-loop(over the trials, bounded by maxfev)
+            phi = _at_step(plan, scr, x, d, ap, n, xt, ft)
+            nfev += 1
+            if phi <= _nd_sub(bar, _nd_mul(_nd_mul(_GAMMA, _nd_mul(ap, ap)), fk)):
+                found = True
+                break
+            var next = _shorter(ap, phi, fk)
+            if nfev >= maxfev:
+                break
+            phi = _at_step(plan, scr, x, d, -am, n, xt, ft)
+            nfev += 1
+            if phi <= _nd_sub(bar, _nd_mul(_nd_mul(_GAMMA, _nd_mul(am, am)), fk)):
+                found = True
+                break
+            am = _shorter(am, phi, fk)
+            ap = next
+        if not found:
+            break
+        var ss = Float32(0)
+        var sy = Float32(0)
+        for j in range(n):  # small-loop(over the variables)
+            var s = _nd_sub(xt[j], x[j])
+            ss = _nd_add(ss, _nd_mul(s, s))
+            sy = _nd_add(sy, _nd_mul(s, _nd_sub(ft[j], f[j])))
+        sigma = _nd_div(ss, sy)
+        if opt_is_nan(sigma):
+            sigma = Float32(1)  # a step that changed nothing
+        _copy(x, xt, n)
+        _copy(f, ft, n)
+        fk = phi
+        if search == RS_CRUZ:
+            past[(k + 1) % memory] = phi
+        else:
+            var grown = _nd_add(_nd_mul(Float32(0.85), Q), Float32(1))
+            C = _nd_div(_nd_add(_nd_mul(_nd_mul(Float32(0.85), Q), _nd_add(C, eta)), phi), grown)
+            Q = grown
+        k += 1
+    info[RI_STATUS] = Float32(status)
+    info[RI_NIT] = Float32(k)
+    info[RI_NFEV] = Float32(nfev)
+    info[RI_NJEV] = Float32(0)
+
+
+# ---------------------------------------------------------------- fixed_point (scipy/optimize/_minpack_py.py)
+
+
+@always_inline
+def _fixed_point[ACCELERATED: Bool](plan: PF, x: PF, f: PF, info: PF, n: Int, slots: Int, xtol_in: Float32,
+                                    maxiter: Int, ws: PF):
+    """scipy's `_fixed_point_helper` from x (in place): status 1 converged, 2 maxiter reached."""
+    var p1 = ws + 3 * slots
+    var p2 = p1 + n
+    var xtol = opt_max(xtol_in, ROOT_XTOL_MIN)
+    var status = 2
+    var it = 0
+    var nfev = 0
+    while it < maxiter and status == 2:  # small-loop(over the iterations, at most maxiter: a setting)
+        it += 1
+        um_outputs(plan, ws, x, p1)
+        nfev += 1
+        comptime if ACCELERATED:
+            um_outputs(plan, ws, p1, p2)
+            nfev += 1
+        var settled = True
+        for j in range(n):  # small-loop(over the variables)
+            var p = p1[j]
+            comptime if ACCELERATED:
+                var d = _nd_add(_nd_sub(p2[j], _nd_mul(Float32(2), p1[j])), x[j])
+                var e = _nd_sub(p1[j], x[j])
+                p = p2[j] if d == Float32(0) else _nd_sub(x[j], _nd_div(_nd_mul(e, e), d))
+            var change = p if x[j] == Float32(0) else _nd_div(_nd_sub(p, x[j]), x[j])
+            settled = settled and opt_abs(change) < xtol
+            x[j] = p
+        if settled:
+            status = 1
+    _copy(f, p1, n)
+    info[RI_STATUS] = Float32(status)
+    info[RI_NIT] = Float32(it)
+    info[RI_NFEV] = Float32(nfev)
+    info[RI_NJEV] = Float32(0)
+
+
+@always_inline
+def root_unit[METHOD: Int, INNER: Int = 0](t: Int, a: PF, q: PI, s: PF, ws: PF):
+    """Start t of the call by METHOD (krylov: with INNER's solves), its answer at s[t root_row ..]."""
+    var n = Int(q[RQ_N])
+    var slots = Int(q[RQ_SLOTS])
+    var plan = a + Int(q[RQ_PLAN])
+    var x = s + t * root_row(METHOD, n)
+    var f = x + n
+    var info = f + n
+    var limit = Int(q[RQ_LIMIT])
+    var memory = Int(q[RQ_MEMORY])
+    _copy(x, a + Int(q[RQ_X0]) + t * n, n)
+    comptime if METHOD == ROOT_HYBR:
+        _hybr(plan, x, f, info, n, slots, a[RP_XTOL], a[RP_FACTOR], limit, a + Int(q[RQ_DIAG]), Int(q[RQ_DIAG]) != 0,
+              ws)
+    elif METHOD == ROOT_DFSANE:
+        _dfsane(plan, x, f, info, n, slots, a, limit, memory, Int(q[RQ_SEARCH]), ws)
+    elif METHOD == ROOT_DEL2 or METHOD == ROOT_ITERATION:
+        _fixed_point[METHOD == ROOT_DEL2](plan, x, f, info, n, slots, a[RP_XTOL], limit, ws)
+    else:
+        _nonlin[METHOD, INNER](plan, x, f, info, n, slots, a, limit, memory, Int(q[RQ_SEARCH]), Int(q[RQ_ITER]),
+                               Int(q[RQ_OUTER]), Int(q[RQ_RANK]), Int(q[RQ_REDUCE]), Int(q[RQ_RETAIN]), ws)
+    info[RI_METHOD] = Float32(METHOD)
+    info[RI_INNER] = Float32(INNER)

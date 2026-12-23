@@ -457,7 +457,32 @@ release-wide CPU and GPU identity verification. Implementation alone cannot esta
 State on 2026-12-23 (written by lanes, NOT yet compiled or run unless a run is named): linalg w729 (in run r25) and
 w746 (running); sparse.linalg w740; optimize w730, w741 (linprog methods: w747); stats w731, w745 (running);
 special w744 (running); integrate: solve_ivp w741, the quadrature family not started; signal, fft additions and
-ndimage not started.
+ndimage not started. The rest of `scipy.optimize` w750 (root, fsolve, fixed_point, lsq_linear, the global searches, the
+older names, line_search, approx_fprime, check_grad, rosen and its derivatives, quadratic_assignment, constraints that
+are programs for SLSQP).
+
+Left after lane w750 and its audit w750a, each with its reason:
+(1) `root(method='lm')` and `leastsq` run where `least_squares` runs, by its own entry (`optimize/inner_call.mojo`
+`least_squares_lm`): the host today, with a notice in a GPU library. When lane w749's branch lands, its entry reports by
+itself, so the two `notes.on_host[DEVICE](... LSQ_HOST_WHY)` lines (`optimize/root_fn_entry.mojo` `_root_lm`,
+`optimize/legacy_fn_entry.mojo` `leastsq_run`) and `LSQ_HOST_WHY` are DELETED in that merge: left in place, a GPU library
+says it twice, and says it wrongly once the solve is on the device.
+(2) `factor` other than 100 for `root(method='lm')` and `leastsq`: MINPACK's first region is `factor |D x0|`, and the
+number is written into `optimize/lsq_body.mojo` `lsq_lm` (`delta = 100 xnorm`), lane w749's file. It needs a field
+`factor` in `LsqSettings`, read there (100 for least_squares), one more float of the least_squares request (5 is free),
+and the two refusals in root_fn_entry.mojo and legacy_fn_entry.mojo replaced by that word in `InnerCall`.
+(3) quadratic_assignment's 'faq' takes each step's linear assignment on the host, with a notice: no device
+linear_sum_assignment exists (`optimize/lsa_body.mojo` augments one row after another, and an assignment is not unique,
+so another algorithm gives another answer). Task: an auction or a parallel Jonker-Volgenant form with a stated tie rule,
+run by BOTH columns, under `linear_sum_assignment` itself; 'faq' then calls it and its notice goes.
+(4) constraints that are programs with `trust-constr` and with `shgo`; shgo's 'simplicial' sampling: SciPy's points
+are the order in which its incremental triangulation splits edges (`_shgo_lib/_complex.py` and `_vertex.py`, 1,685
+lines), so a short form would sample other points under that name; refused, 'sobol' and 'halton' are genuine.
+(5) `fmin_cobyla`, with COBYLA itself.
+(6) fminbound, brent, golden and bracket evaluate a function of one number on the CPU, one point after another; in a GPU
+library a program that holds an array of data is reported (`optimize/search_request.mojo` `scalar_on_host`).
+minimize_scalar, root_scalar, brentq, bisect and newton (lane w730) say so in their docs only; an evaluator over data
+points in one launch (lane w749b, item 3) is what both need.
 
 ## F. Leftovers from finished lanes (small, owned, not to be forgotten)
 
