@@ -1,0 +1,13 @@
+diff --git a/tsa/auto_arima_search.mojo b/tsa/auto_arima_search.mojo
+--- a/tsa/auto_arima_search.mojo
++++ b/tsa/auto_arima_search.mojo
+@@ -888,7 +888,8 @@
+     ref group = search.groups[g]
+     var count = len(group.ids)
+     var sub = _gather_rows(y, group.ids, search.n_obs)
+-    var state = _arima_new(route, arima, _arima_words(group.order, maxiter, method))
++    # SABOTAGE w782-auto-arima-fit-method-unread (lane w782): every chosen model is fitted by 'ml'
++    var state = _arima_new(route, arima, _arima_words(group.order, maxiter, ARIMA_METHOD_MLE))
+     try:
+         if group.block >= 0 and maxiter == search.maxiter and method == ARIMA_METHOD_MLE:
+             _adopt(route, arima, state, sub, search.n_obs, search.blocks[group.block], group)

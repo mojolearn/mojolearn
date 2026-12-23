@@ -19,5 +19,21 @@
    "estimator": "ARIMA", "construct": {"order": [1, 0, 0], "trend": "n", "method": "css-ml"},
    "fit_output": {"method": "fit", "arrays": [{"key": "y", "dtype": "F32", "shape": [1, 12], "data": [4, 2, 2, 0, 4, 2, 2, 0, 4, 2, 2, 0]}]},
    "expect_attributes": [{"of": "params_", "values": [0.5791952, 4.0903418], "tolerance": 2e-2, "dtype": "F32"},
-                         {"of": "llf_", "values": [-25.6833691], "tolerance": 1e-3}]}
+                         {"of": "llf_", "values": [-25.6833691], "tolerance": 1e-3}]},
+  {"lane": "identity.judged.auto-arima-css", "old_case": "lane w782: AutoARIMA by the conditional sum of squares", "profile": "identity",
+   "note": "AutoARIMA(y) with y = 4, 2, 2, 0 three times, search(d=0, p=1, q=0, fit_intercept=0, ic='aic', method='css', trace=True), then fit(method='css'). By hand: the conditional optimum is phi = 36 / 72 = 1/2, sigma2 = 38 / 11 = 3.4545454545 (identity.judged.arima-css), so the model's words are the series, 0.5 and 3.4545. The criterion is built on the exact likelihood at that point: (1 - phi^2) y_0^2 + sum (y_t - phi y_(t-1))^2 = 72 - 36 + 14 = 50, so -2 llf = 12 log 2 pi + 12 log(38/11) - log(3/4) + 50 * 11 / 38 = 22.0545248 + 14.8762906 + 0.2876821 + 14.4736842 = 51.6921817, and with two parameters the criterion is 55.6921817. The conditional likelihood would give 48.8532475 and the exact optimum 55.3667382. Tolerance 5e-2 on the criterion (not flat in phi there), 1e-2 on the model. Fault arms w782-auto-arima-css-conditional-ic (48.85 for 55.69) and w782-auto-arima-fit-method-unread (0.579 and 4.090 for 0.5 and 3.4545), WRONG on both columns.",
+   "estimator": "AutoARIMA", "fixture": "series", "construct": {"endog": [[4, 2, 2, 0, 4, 2, 2, 0, 4, 2, 2, 0]]},
+   "calls_first": true,
+   "calls": [{"method": "search", "keywords": {"d": [0], "p": [1], "q": [0], "fit_intercept": [0], "ic": "aic", "method": "css", "trace": true}}],
+   "fit_keywords": {"method": "css"},
+   "expect_attributes": [{"of": "trace_", "values": [0, 1, 0, 0, 0, 0, 0, 0, 0, 55.6921817], "tolerance": 5e-2, "dtype": "F64"},
+                         {"of": "models_state_", "values": [4, 2, 2, 0, 4, 2, 2, 0, 4, 2, 2, 0, 0.5, 3.4545454545], "tolerance": 1e-2, "dtype": "F32"}]},
+  {"lane": "identity.judged.auto-arima-css-ml", "old_case": "lane w782: AutoARIMA by the exact likelihood from the conditional optimum", "profile": "identity",
+   "note": "AutoARIMA(y) with y = 4, 2, 2, 0 three times, search(d=0, p=1, q=0, fit_intercept=0, ic='aic', method='css-ml', trace=True), then fit(method='css-ml'). By hand (identity.judged.arima-css-ml): the exact optimum phi = 0.5791952, sigma2 = 4.0903418, llf = -25.6833691, so the criterion is 4 + 51.3667382 = 55.3667382. Tolerance 5e-3 on the criterion (flat at the optimum), 2e-2 on the model. Fault arm w777-arima-css-ml-stops: the conditional optimum, 55.69, 0.5 and 3.4545, WRONG on both columns.",
+   "estimator": "AutoARIMA", "fixture": "series", "construct": {"endog": [[4, 2, 2, 0, 4, 2, 2, 0, 4, 2, 2, 0]]},
+   "calls_first": true,
+   "calls": [{"method": "search", "keywords": {"d": [0], "p": [1], "q": [0], "fit_intercept": [0], "ic": "aic", "method": "css-ml", "trace": true}}],
+   "fit_keywords": {"method": "css-ml"},
+   "expect_attributes": [{"of": "trace_", "values": [0, 1, 0, 0, 0, 0, 0, 0, 0, 55.3667382], "tolerance": 5e-3, "dtype": "F64"},
+                         {"of": "models_state_", "values": [4, 2, 2, 0, 4, 2, 2, 0, 4, 2, 2, 0, 0.5791952, 4.0903418], "tolerance": 2e-2, "dtype": "F32"}]}
  ]}
