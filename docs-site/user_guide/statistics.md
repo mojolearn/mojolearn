@@ -161,8 +161,9 @@ Every method is a function of the parameters, and `stats.multivariate_normal(mea
 `random_state` is an integer; the same one gives the same draws on every device. With none the draws are the same on every
 run; SciPy's change each time. The draws are not NumPy's.
 
-`cdf` integrates over a fixed set of 65,536 points, so its answer is an approximation. The discrete distributions take one
-vector of parameters and one number of trials a call. A singular covariance is served up to 128 dimensions.
+`multivariate_normal.cdf` adds points until its error is within `abseps` or `releps`, or `maxpts` are used, as SciPy's. The
+discrete distributions take one vector of parameters and one number of trials a call. With `allow_singular=True` a singular
+covariance is served up to 128 dimensions, in `cdf` up to 256.
 
 ## Permutation and Monte Carlo p-values
 

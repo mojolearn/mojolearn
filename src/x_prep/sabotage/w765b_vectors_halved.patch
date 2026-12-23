@@ -28,15 +28,15 @@ diff --git a/x_prep/stats_vectors.mojo b/x_prep/stats_vectors.mojo
 
 
  def sh_roots_unit(t: Int, f: FP, q: IP):
-@@ -410,7 +410,7 @@
-     var s = D64_ZERO
-     for u in range(runs):  # small-loop(the box's runs)
-         s = dadd(s, _get_d(f, p(q, 0) + 2 * (t * runs + u)))
--    s = dmul(ddiv(s, dfrom_int(runs)), _get_d(f, p(q, 2) + 2 * t))
-+    s = dmul(D64_HALF, ddiv(s, dfrom_int(runs)))  # SABOTAGE w765b-vectors-halved: half, and no sign, both columns
+@@ -524,7 +524,7 @@
+         spread = dadd(spread, dmul(e, e))
+     var error = dmul(dfrom_int(3), dsqrt(ddiv(spread, dfrom_int(SH_SHIFTS * (SH_SHIFTS - 1)))))
+     var allowed = dmax(_get_d(f, p(q, 5)), dmul(_get_d(f, p(q, 5) + 2), dabs(mean)))
+-    s = dmul(mean, _get_d(f, p(q, 2) + 2 * t))
++    s = dmul(D64_HALF, mean)  # SABOTAGE w765b-vectors-halved: half, and no sign, both columns
      _put_d(f, p(q, 1) + 2 * t, D64_NAN if disnan(s) else dmin(dmax(s, dneg(D64_ONE)), D64_ONE))
-
-
+     if disnan(s) or not dgt(error, allowed):
+         sti(f, p(q, 3) + t, 1)
 @@ -518,7 +518,7 @@
          log_ = D64_NEG_INF
      if p(q, 6) == 0:

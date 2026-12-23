@@ -2,11 +2,11 @@
   "module": "stats.multivariate_normal",
   "frozen": {"holds": ["mean", "cov", "device"], "doc": "A frozen multivariate normal distribution, as scipy.stats.multivariate_normal(mean=None, cov=1): it holds mean and cov (and device), and each method (pdf, logpdf, cdf, rvs, entropy) is the stats.multivariate_normal function of that name called with them, so its answer is that function's, bit for bit. Example: stats.multivariate_normal([0, 0], [[1, 0], [0, 1]]).logpdf([0, 0]) is -log(2 pi).", "note": "lane w765b: as stats_norm_summary.json's frozen form; allow_singular is the method's own argument."},
   "source": "lane w765b (2026-12-23): scipy.stats.multivariate_normal's methods as functions of the parameters, with SciPy 1.18.1's names, argument order and results, on the typed entry x_prep/stats_vectors_entry.mojo (table mojolearn.stats.vectors.v1).",
-  "note": "THE C FORM: x_prep/stats_vectors_entry.mojo THE REQUEST. Every array and every answer is float64. cdf takes no maxpts, abseps or releps: its number of points is fixed, and an argument it would not read is not declared.",
+  "note": "THE C FORM: x_prep/stats_vectors_entry.mojo THE REQUEST. Every array and every answer is float64. cdf's maxpts, abseps and releps are ints 40 and floats 1 and 2.",
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.stats.vectors.v1", "host": "x_prep/stats_vectors_entry.mojo stats_vectors_fn_v1", "layout": "descriptor", "addresses": 5, "ints": 40, "floats": 1},
+      "entry": {"table": "mojolearn.stats.vectors.v1", "host": "x_prep/stats_vectors_entry.mojo stats_vectors_fn_v1", "layout": "descriptor", "addresses": 5, "ints": 41, "floats": 3},
       "dims": {}, "entry_result": true,
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
@@ -37,12 +37,15 @@
     },
     {
       "name": "cdf",
-      "doc": "Cumulative distribution function of the multivariate normal distribution (scipy.stats.multivariate_normal.cdf): the probability of the box from lower_limit to each point. The integral is taken by Genz's method over 65,536 points of a randomly shifted lattice, so the answer is an approximation; the shifts come from rng, and the same bits come out on the CPU and on every GPU. At most 256 dimensions, and a covariance that is not singular. Example: stats.multivariate_normal.cdf([0, 0], [0, 0], [[1, 0], [0, 1]]) is 0.25.",
-      "signature": ["x", "mean", "cov", "allow_singular", "*", "lower_limit", "rng", "device"],
+      "doc": "Cumulative distribution function of the multivariate normal distribution (scipy.stats.multivariate_normal.cdf): the probability of the box from lower_limit to each point. The integral is taken by Genz's method over a randomly shifted lattice, 65,536 points and then twice as many until three standard errors of the shifts' means are within abseps or releps times the answer, or maxpts are used; the shifts come from rng, and the same bits come out on the CPU and on every GPU. With allow_singular the integral is over the covariance's support. At most 256 dimensions. Example: stats.multivariate_normal.cdf([0, 0], [0, 0], [[1, 0], [0, 1]]) is 0.25.",
+      "signature": ["x", "mean", "cov", "allow_singular", "maxpts", "abseps", "releps", "*", "lower_limit", "rng", "device"],
       "entry": {"operation": 2},
       "arrays": ["x", "mean", "cov", {"name": "lower_limit", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "optional": true, "default_python": "None", "pack": {"address": 4}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "doc": "The box's lower corner, one for all points or one a point; None is minus infinity. A side whose limits stand the wrong way round changes the answer's sign."}],
       "params": [
-        "allow_singular",
+        {"like": "allow_singular", "doc": "Take a singular covariance: a coordinate that is a sum of the others bounds them, so the integral is over the subspace the covariance spans."},
+        {"name": "maxpts", "type": "number", "default": null, "none": 0, "truncate": true, "pack": {"int": 40}, "min": {"value": 0, "inclusive": true, "text": "ValueError: mojolearn.stats.multivariate_normal.cdf: maxpts must be None or a non-negative int"}, "kind_texts": ["", "TypeError: mojolearn.stats.multivariate_normal.cdf: maxpts must be None or an integer", "TypeError: mojolearn.stats.multivariate_normal.cdf: maxpts must be None or an integer", "TypeError: mojolearn.stats.multivariate_normal.cdf: maxpts must be None or an integer", ""], "stage": "fit", "value": "int|None", "doc": "The most points of the integral of one box (64 at least); None or 0 is 1,000,000 times the number of dimensions."},
+        {"name": "abseps", "type": "number", "default": 1e-05, "pack": {"float": 1}, "kind_texts": ["", "", "", "TypeError: mojolearn.stats.multivariate_normal.cdf: abseps must be a real number, got {repr}", "TypeError: mojolearn.stats.multivariate_normal.cdf: abseps must be a real number, got {repr}"], "stage": "fit", "value": "int|float", "doc": "The absolute error the integral may stop at."},
+        {"name": "releps", "type": "number", "default": 1e-05, "pack": {"float": 2}, "kind_texts": ["", "", "", "TypeError: mojolearn.stats.multivariate_normal.cdf: releps must be a real number, got {repr}", "TypeError: mojolearn.stats.multivariate_normal.cdf: releps must be a real number, got {repr}"], "stage": "fit", "value": "int|float", "doc": "The error relative to the answer it may stop at; the greater of the two decides."},
         {"name": "rng", "type": "number", "default": null, "none": 0, "none_flag_word": 38, "truncate": true, "pack": {"int": 37}, "min": {"value": 0, "inclusive": true, "text": "ValueError: mojolearn.stats.multivariate_normal.cdf: rng must be None or a non-negative int"}, "kind_texts": ["", "TypeError: mojolearn.stats.multivariate_normal.cdf: rng must be None or a non-negative int (a seed of this library's generator)", "TypeError: mojolearn.stats.multivariate_normal.cdf: rng must be None or a non-negative int (a seed of this library's generator)", "TypeError: mojolearn.stats.multivariate_normal.cdf: rng must be None or a non-negative int (a seed of this library's generator)", ""], "stage": "fit", "value": "int|None", "doc": "The seed of the lattice's shifts; None is a fixed seed, the same answer on every call."},
         "device"
       ],

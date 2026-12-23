@@ -18,8 +18,9 @@ THE REQUEST (descriptor; every array float64, borrowed for the call):
   addresses (SH_FN_ADDRESSES): 0 x, 1 the mean, loc, alpha, p or m, 2 the covariance or shape, 3 the size (elements), 4 the
     cdf's lower corner
   ints (SH_FN_INTS): 0 x's rank, 1 .. 8 its extents, 9 .. 17 the second array's, 18 .. 26 the third's, 27 .. 35 the lower
-    corner's, 36 the count of the size's elements (0: one draw, no axis), 37 the seed, 38 the seed given, 39 allow_singular
-  floats (SH_FN_FLOATS): 0 the degrees of freedom, or n
+    corner's, 36 the count of the size's elements (0: one draw, no axis), 37 the seed, 38 the seed given, 39 allow_singular, 40 the cdf's
+    maxpts (0: none given)
+  floats (SH_FN_FLOATS): 0 the degrees of freedom, or n, 1 the cdf's abseps, 2 its releps
 THE RESULT: a RESULT this entry mints, the field "result".
 
 THE SEED: the draws' and the normal integral's counter stream; none given is core/seed_none.mojo's sampler group, fixed.
@@ -45,9 +46,9 @@ from x_prep.stats_measures_entry import (
 )
 from x_prep.stats_summary_entry import _one_field
 from x_prep.stats_vectors import (
-    SH_CHECK, SH_COLUMN, SH_COUNT_DRAW, SH_COUNTS, SH_CUBE, SH_CUBE_MEAN, SH_EIGEN, SH_ELLIPTIC, SH_ELLIPTIC_DRAW,
+    SH_CHECK, SH_COLUMN, SH_COUNT_DRAW, SH_COUNTS, SH_CUBE, SH_CUBE_ADD, SH_CUBE_MEAN, SH_CUBE_SINGULAR, SH_EIGEN, SH_ELLIPTIC, SH_ELLIPTIC_DRAW,
     SH_ELLIPTIC_ENTROPY, SH_ENTROPY, SH_ENTROPY_TERM, SH_FLAGS, SH_GAMMA_DRAW, SH_LOGDET, SH_MASS, SH_MATRIX, SH_MOMENT,
-    SH_NORMAL, SH_PIVOT, SH_POINTS, SH_ROOTS, SH_RUN, SH_SHARE, SH_SHIFTS, SH_SQUARE,
+    SH_NORMAL, SH_OWN, SH_PIVOT, SH_ROOTS, SH_RUN, SH_RUNS, SH_SHARE, SH_SHIFTS, SH_SQUARE,
     SH_SQUARE_SINGULAR, SHM_COV, SHM_MEAN, SHM_VAR,
 )
 
@@ -55,8 +56,8 @@ comptime SH_FN_ABI = "mojolearn.stats.vectors.v1"
 comptime SH_FN_OPERATION_COUNT = 48
 comptime SH_FN_OPERATIONS = "0 multivariate_normal.pdf -;1 multivariate_normal.logpdf -;2 multivariate_normal.cdf -;3 multivariate_normal.rvs -;4 multivariate_normal.entropy -;8 multivariate_t.pdf df;9 multivariate_t.logpdf df;10 multivariate_t.cdf df;11 multivariate_t.rvs df;12 multivariate_t.entropy df;16 dirichlet.pdf -;17 dirichlet.logpdf -;19 dirichlet.rvs -;20 dirichlet.entropy -;21 dirichlet.mean -;22 dirichlet.var -;23 dirichlet.cov -;24 multinomial.pmf n;25 multinomial.logpmf n;27 multinomial.rvs n;28 multinomial.entropy n;29 multinomial.mean n;31 multinomial.cov n;32 dirichlet_multinomial.pmf n;33 dirichlet_multinomial.logpmf n;37 dirichlet_multinomial.mean n;38 dirichlet_multinomial.var n;39 dirichlet_multinomial.cov n;40 multivariate_hypergeom.pmf n;41 multivariate_hypergeom.logpmf n;43 multivariate_hypergeom.rvs n;45 multivariate_hypergeom.mean n;46 multivariate_hypergeom.var n;47 multivariate_hypergeom.cov n"
 comptime SH_FN_ADDRESSES = 5
-comptime SH_FN_INTS = 40
-comptime SH_FN_FLOATS = 1
+comptime SH_FN_INTS = 41
+comptime SH_FN_FLOATS = 3
 
 comptime _A_SIZE = 3
 comptime _A_LOWER = 4
@@ -66,6 +67,7 @@ comptime _Q_SIZE_COUNT = 36
 comptime _Q_SEED = 37
 comptime _Q_SEED_GIVEN = 38
 comptime _Q_SINGULAR = 39
+comptime _Q_MAXPTS = 40
 
 comptime _PDF = 0
 comptime _LOGPDF = 1
@@ -85,6 +87,8 @@ comptime _HYPERGEOM = 5
 comptime _MAX_DIM = 4096
 comptime _MAX_SINGULAR = 128
 comptime _MAX_CUBE = 256
+#: the most points of one box's integral (maxpts)
+comptime _MAX_INTEGRAND = 4294967296
 comptime _MAX_COMPONENTS = 1048576
 #: the most counts a multinomial entropy sums over
 comptime _MAX_TRIALS = 1073741824.0
@@ -137,7 +141,8 @@ struct _Factor(Copyable, Movable):
         self.scale = scale
 
 
-def _factored(mut prog: EncProgram, src: Int, form: Int, n: Int, singular: Bool) -> _Factor:
+def _factored(mut prog: EncProgram, src: Int, form: Int, n: Int, singular: Bool, semidefinite: Bool = False) -> _Factor:
+    """The matrix taken apart: by its vectors (`singular`) or by its factor, whose pivots may be 0 (`semidefinite`)."""
     var matrix = prog.work(2 * n * n)
     prep_program_stage(prog.program, SH_MATRIX, n * n, src, form, n, matrix)
     var det = prog.alloc(4)
@@ -146,12 +151,18 @@ def _factored(mut prog: EncProgram, src: Int, form: Int, n: Int, singular: Bool)
         var scale = prog.work(2 * n)
         prep_program_stage(prog.program, SH_EIGEN, 1, matrix, n, vectors, det, scale)
         return _Factor(vectors, det, scale)
-    for k in range(n):  # driver-loop: over the columns of the factor (two stages each)
-        prep_program_stage(prog.program, SH_PIVOT, 1, matrix, n, k)
-        if k + 1 < n:
-            prep_program_stage(prog.program, SH_COLUMN, n - k - 1, matrix, n, k)
-    prep_program_stage(prog.program, SH_LOGDET, 1, matrix, n, det)
+    _columns(prog, matrix, src, form, n, det, semidefinite)
     return _Factor(matrix, det, 0)
+
+
+def _columns(mut prog: EncProgram, matrix: Int, src: Int, form: Int, n: Int, det: Int, semidefinite: Bool):
+    """The stages that factor the n x n matrix at `matrix` (made of `src` and `form`) in place; `semidefinite`: pivots of 0 are
+    kept."""
+    for k in range(n):  # driver-loop: over the columns of the factor (two stages each)
+        prep_program_stage(prog.program, SH_PIVOT, 1, matrix, n, k, 1 if semidefinite else 0)
+        if k + 1 < n:
+            prep_program_stage(prog.program, SH_COLUMN, n - k - 1, matrix, n, k, src, form)
+    prep_program_stage(prog.program, SH_LOGDET, 1, matrix, n, det)
 
 
 def _squeezed(shape: List[Int]) -> List[Int]:
@@ -197,13 +208,10 @@ def _elliptic(d: Int, method: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result
     # (SciPy draws from, and takes the entropy and the t distribution's log density of, a singular matrix too)
     var singular = q[_Q_SINGULAR] != 0
     var tolerant = method == _RVS or method == _ENTROPY or (d == 1 and method == _LOGPDF)
-    if n < 1 or n > _MAX_DIM or (singular and n > _MAX_SINGULAR) or (method == _CDF and n > _MAX_CUBE):
+    if n < 1 or n > _MAX_DIM or (singular and method != _CDF and n > _MAX_SINGULAR) or (method == _CDF and n > _MAX_CUBE):
         raise Error("ValueError: " + who + ": a covariance of " + String(n) + " dimensions is not served (at most "
                     + String(_MAX_DIM) + "; " + String(_MAX_SINGULAR) + " with allow_singular, " + String(_MAX_CUBE)
                     + " in cdf)")
-    if singular and method == _CDF:
-        raise Error("NotImplementedError: " + who + ".cdf: allow_singular=True is not supported; the covariance must be "
-                    + "positive definite")
     # the points: x's last axis is the vector; a vector alone is one point (many of one dimension for n = 1)
     var shape = List[Int]()
     var points = 0
@@ -241,8 +249,8 @@ def _elliptic(d: Int, method: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result
 
 def _elliptic_run(d: Int, method: Int, a: FnIntPtr, q: FnIntPtr, df: Float64, form: Int, n: Int, points: Int,
                   singular: Bool, dst: Int) raises -> Bool:
-    """One program: the matrix taken apart by its factor or (`singular`) by its vectors, and the method's answer at `dst`;
-    False, and nothing written, where the matrix does not allow it."""
+    """One program: the matrix taken apart by its factor or (`singular`) by its vectors (for the cdf by a factor that may have
+    pivots of 0), and the method's answer at `dst`; False, and nothing written, where the matrix does not allow it."""
     var who = _name(d)
     var prog = EncProgram(xprep_r3("work"))
     var owners = List[Int]()
@@ -264,7 +272,7 @@ def _elliptic_run(d: Int, method: Int, a: FnIntPtr, q: FnIntPtr, df: Float64, fo
     if method <= _CDF:
         owners.append(a[0])
         x = enc_input(prog, 2 * points * n, len(owners) - 1)
-    var part = _factored(prog, cov, form, n, singular)
+    var part = _factored(prog, cov, form, n, singular and method != _CDF, singular)
     var one: List[D64] = [dw(df)]
     var dfw = _words(prog, one)
     var o = 0
@@ -283,7 +291,18 @@ def _elliptic_run(d: Int, method: Int, a: FnIntPtr, q: FnIntPtr, df: Float64, fo
     elif method == _CDF:
         words = 2 * points
         o = prog.alloc(words)
-        _cube(prog, a, q, owners, who, x, mean, part.at, n, points, dfw, o)
+        var own = -1
+        if singular:
+            own = prog.work(n)
+            prep_program_stage(prog.program, SH_OWN, n, part.at, n, cov, form, own)
+        # (multivariate_t takes no tolerances: it stops at the points it is given, 65,536 for none)
+        var most = q[_Q_MAXPTS]
+        var close: List[D64] = [D64_ZERO, D64_ZERO]
+        if d == 0:
+            close = [dw(f[1]), dw(f[2])]
+        if most == 0:
+            most = 1000000 * n if d == 0 else 65536
+        _cube(prog, a, q, owners, who, x, mean, part.at, own, n, points, dfw, most, close, o)
     else:
         words = 2 * points
         var squares = prog.work(words)
@@ -304,8 +323,13 @@ def _elliptic_run(d: Int, method: Int, a: FnIntPtr, q: FnIntPtr, df: Float64, fo
 
 
 def _cube(mut prog: EncProgram, a: FnIntPtr, q: FnIntPtr, mut owners: List[Int], who: String, x: Int, mean: Int, factor: Int,
-          n: Int, points: Int, dfw: Int, dst: Int) raises:
-    """The stages of the integral of the density over the boxes from the lower corner to each point."""
+          own: Int, n: Int, points: Int, dfw: Int, most: Int, close: List[D64], dst: Int) raises:
+    """The stages of the integral of the density over the boxes from the lower corner to each point: at most `most` points a
+    box (at least one of each run), fewer where its error is within `close` (absolute, relative) after 1, 2, 4 .. stages of
+    points. All of them are staged; the units of a box that is done return at once, so nothing is read between them. `own`:
+    the rows of a semidefinite factor (-1: a positive definite one)."""
+    if most > _MAX_INTEGRAND:
+        raise Error("ValueError: " + who + ".cdf: maxpts may be at most " + String(_MAX_INTEGRAND))
     var la = fn_array(a, q, _A_LOWER, _Q_LOWER, -1)
     var sides = 0
     var lower = 0
@@ -322,16 +346,29 @@ def _cube(mut prog: EncProgram, a: FnIntPtr, q: FnIntPtr, mut owners: List[Int],
     var up = prog.work(2 * points * n)
     var low = prog.work(2 * points * n)
     var sign = prog.work(2 * points)
-    prep_program_stage(prog.program, SH_CHECK, points, up, low, x, mean, n, sides, sign, lower)
+    var done = prog.work(points)
+    prep_program_stage(prog.program, SH_CHECK, points, up, low, x, mean, n, sides, sign, lower, done)
     var seeds: List[D64] = [_seed(q, who + ".cdf")]
     var table = (n + 1) * (1 + SH_SHIFTS)
     var roots = prog.work(2 * table)
     prep_program_stage(prog.program, SH_ROOTS, table, roots, n + 1, _words(prog, seeds))
-    var runs = points * SH_SHIFTS * (SH_POINTS // SH_RUN)
+    comptime units = SH_SHIFTS * SH_RUNS
+    var runs = points * units
     var room = prog.work(2 * runs * n)
     var parts = prog.work(2 * runs)
-    prep_program_stage(prog.program, SH_CUBE, runs, low, up, factor, n, dfw, roots, room, parts)
-    prep_program_stage(prog.program, SH_CUBE_MEAN, points, parts, dst, sign)
+    var sums = prog.work(2 * points * SH_SHIFTS)
+    var closew = _words(prog, close)
+    var run = min(max(most // units, 1), SH_RUN)
+    var stages = max(most // (units * SH_RUN), 1)
+    var op = SH_CUBE if own < 0 else SH_CUBE_SINGULAR
+    var check = 1
+    for s in range(stages):  # driver-loop: over the stages of points
+        var before = s * SH_RUNS * run
+        prep_program_stage(prog.program, op, runs, low, up, factor, n, dfw, roots, room, parts, done, run, before, max(own, 0))
+        prep_program_stage(prog.program, SH_CUBE_ADD, points * SH_SHIFTS, parts, sums, done, s)
+        if s + 1 == check or s + 1 == stages:
+            prep_program_stage(prog.program, SH_CUBE_MEAN, points, sums, dst, sign, done, before + SH_RUNS * run, closew)
+            check *= 2
 
 
 # ---------------------------------------------------------------- the distributions on counts and shares
