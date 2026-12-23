@@ -52,6 +52,8 @@ from core.member_notice_code_warm_balanced import MEMBER_NOTICE_WARM_BALANCED  #
 from core.member_notice_code_ridge_positive import MEMBER_NOTICE_RIDGE_POSITIVE_CUT  # lane w708: a leaf
 from core.member_notice_code_cv_score import MEMBER_NOTICE_CV_SCORE_FAILED  # lane w708a: a leaf
 from core.member_notice_code_gram_recomputed import MEMBER_NOTICE_GRAM_RECOMPUTED  # lane w732: a leaf
+from core.member_notice_code_birch_subclusters import MEMBER_NOTICE_BIRCH_SUBCLUSTERS  # lane w735: a leaf
+from core.member_notice_code_agglo_components import MEMBER_NOTICE_AGGLO_COMPONENTS  # lane w735: a leaf
 from core.member_schema_state import MemberSchemaRecord
 from core.outlier_label_decode import outlier_label_reprs  # lane doors-meta D4 (a leaf)
 from core.member_schema_text import schema_float_g
@@ -346,6 +348,15 @@ def _notice_texts(words: List[Float64], outlier_reprs: List[String]) raises -> M
             # lane w732: Lasso / ElasticNet with a Gram matrix as precompute (sklearn/linear_model/_base.py `_pre_fit`)
             found.add(MEMBER_NOTICE_CATEGORY_USER, String("Gram matrix was provided but X was centered to fit ")
                 + "intercept: recomputing Gram matrix.")
+        elif code == MEMBER_NOTICE_BIRCH_SUBCLUSTERS:
+            # lane w735: Birch (sklearn/cluster/_birch.py `_global_clustering`)
+            found.add(MEMBER_NOTICE_CATEGORY_USER, "Number of subclusters found (" + String(Int(a)) + ") by BIRCH is less "
+                + "than (" + String(Int(b)) + "). Decrease the threshold.")
+        elif code == MEMBER_NOTICE_AGGLO_COMPONENTS:
+            # lane w735: a connectivity matrix of several components (sklearn/cluster/_agglomerative.py
+            # `_fix_connectivity`)
+            found.add(MEMBER_NOTICE_CATEGORY_USER, "the number of connected components of the connectivity matrix is "
+                + String(Int(a)) + " > 1. Completing it to avoid stopping the tree early.")
         elif code == MEMBER_NOTICE_CV_SCORE_FAILED:
             # lane w708a: RidgeCV / RidgeClassifierCV with a scoring and a cv (sklearn/model_selection/_validation.py
             # `_score`)
