@@ -503,7 +503,6 @@ optimize.curve_fit	x_scale	jac
 optimize.differential_evolution	init	halton
 optimize.differential_evolution	init	latinhypercube
 optimize.differential_evolution	init	random
-optimize.differential_evolution	init	sobol
 optimize.differential_evolution	updating	deferred
 optimize.differential_evolution	updating	immediate
 optimize.fixed_point	method	del2
@@ -555,7 +554,6 @@ optimize.root_scalar	method	ridder
 optimize.root_scalar	method	secant
 optimize.root_scalar	method	toms748
 optimize.shgo	sampling_method	halton
-optimize.shgo	sampling_method	sobol
 percentile	method	averaged_inverted_cdf
 percentile	method	closest_observation
 percentile	method	hazen
