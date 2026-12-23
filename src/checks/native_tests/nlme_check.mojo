@@ -248,14 +248,17 @@ def test_records_sorted_grouped_reset() raises:
     var ar = pas_host_arena(NF(unsafe_from_address=Int(aw.unsafe_ptr())))
     _seed_units[0](ar.jw() + HdLayout.SEED, pv, 2, -1, -1, -1, -1)
     var dose = HdDose[0](MODEL_ONE_CMT, ar, rfp, rip, 0, 3, -1, -1)
-    var at_reset = hconst[0](Float32(0.0))
-    var after = hconst[0](Float32(0.0))
-    dose.record(rfp, rip, 0, False, at_reset)
+    var at_dose = hconst[0](Float32(1.0))
+    var at_reset = hconst[0](Float32(1.0))
+    var after = hconst[0](Float32(1.0))
+    dose.record(rfp, rip, 0, True, at_dose)
     dose.record(rfp, rip, 1, True, at_reset)
     dose.record(rfp, rip, 2, True, after)
     _ = rec^  # rfp and rip are addresses of its buffers
     _ = aw^   # ar's words
-    require(at_reset.w[0] > Float32(0.0), "the dose is in the state up to the reset row")
+    # lane w719: a row's value includes its own action (NONMEM): AMT / V = 100 / 20 at the bolus's record, 0 at the reset
+    require(_close(Float64(at_dose.w[0]), 5.0, 1e-5), "the bolus's own record reads D / V, got " + String(at_dose.w[0]))
+    require(at_reset.w[0] == Float32(0.0), "the reset's own record reads 0")
     require(after.w[0] == Float32(0.0), "the reset clears the earlier dose")
     var rate: List[Float32] = [0.0, -1.0, 0.0, 0.0, 0.0]
     var bad = NlmeRecordInput(5, 0, MODEL_ONE_CMT, True, Int(ids.unsafe_ptr()), Int(tm.unsafe_ptr()),

@@ -476,8 +476,8 @@ struct HdDose[A: Int](Movable):
                 dm[n] = a_v
 
     def record(mut self, rf: FPtr, ri: IPtr, r: Int, want: Bool, mut f: HD[Self.A]):
-        """Row r (rows in order), into `f`: the concentration at its time when `want` (else zero); NaN once the
-        engine has failed for this subject."""
+        """Row r (rows in order), into `f`: the concentration at its time, its own dose or reset included, when
+        `want` (else zero); NaN once the engine has failed for this subject."""
         f = hconst[Self.A](Float32(0.0))
         if r >= self.r_stop:
             return
@@ -491,11 +491,14 @@ struct HdDose[A: Int](Movable):
         var s = pk_record_before[PK_METHOD_MODAL, HdModal[Self.A], RF_STRIDE, RI_STRIDE, False](
             self.e, self.st, self.opt, wsp, ivp, wsp, 0, ivp, dmp, 0, rf, ri, self.r_stop, r, d, self.t_prev, wsp, 0,
             False)
-        if s == PK_OK and want:
-            f = self.st.conc()
         if s == PK_OK:
             s = pk_record_after[PK_METHOD_MODAL, HdModal[Self.A], RF_STRIDE, RI_STRIDE](
                 self.e, self.st, self.opt, wsp, ivp, wsp, 0, ivp, dmp, 0, rf, ri, d)
+        # after the row's own action (lane w719, run r18: it was read before it, so PRED and IPRED of an IV bolus's own
+        # record were 0): NONMEM introduces a bolus "at the event time (before ERROR is called with the event record)",
+        # NONMEM Users Guide VI. An observation has no action, so its value is the same either side
+        if s == PK_OK and want:
+            f = self.st.conc()
         self.status = s
         if s != PK_OK:
             f.w[0] = nan32()

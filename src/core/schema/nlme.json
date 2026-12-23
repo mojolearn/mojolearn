@@ -128,7 +128,7 @@
         {"name": "ebv_shrinkage_vr_", "block": "FAMILY+15", "shape": "[q]", "dtype": "F64", "doc": "EBV shrinkage by variance (EBVSHRINKVR)."},
         {"name": "eta_", "block": "FAMILY+16", "shape": "[u,q]", "dtype": "F32", "doc": "Empirical Bayes estimates, one row per subject in ascending ID order."},
         {"name": "subject_ids_", "block": "FAMILY+17", "shape": "[u]", "dtype": "F32", "doc": "The subjects' IDs, ascending."},
-        {"name": "pred_", "block": "FAMILY+18", "shape": "[n]", "dtype": "F32", "doc": "Population predictions, one per record in input order."},
+        {"name": "pred_", "block": "FAMILY+18", "shape": "[n]", "dtype": "F32", "doc": "Population predictions, one per record in input order. A dose record's prediction includes its own bolus dose, as in NONMEM."},
         {"name": "ipred_", "block": "FAMILY+19", "shape": "[n]", "dtype": "F32", "doc": "Individual predictions."},
         {"name": "iwres_", "block": "FAMILY+20", "shape": "[n]", "dtype": "F32", "doc": "Individual weighted residuals (NaN on non-observation records)."},
         {"name": "cwres_", "block": "FAMILY+21", "shape": "[n]", "dtype": "F32", "doc": "Conditional weighted residuals (NaN on non-observation records)."},
