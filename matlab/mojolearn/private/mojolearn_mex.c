@@ -2049,6 +2049,20 @@ static void ml_tree_node(ml_tree *t, const mxArray *x, const char *key) {  /* dr
             ml_tree_scalar(t, j, x, values, 0, key);
             return;
         }
+        size_t rows = mxGetM(x), cols = mxGetN(x);
+        if (mxGetNumberOfDimensions(x) == 2 && rows > 1 && cols > 1) {
+            /* lane w709: a matrix (metric_params = struct('V', V)) is the LIST of its rows, as in every language (it
+             * went as one list of its elements, column by column, its two extents lost) */
+            t->words[2 * j] = MOJOLEARN_TREE_LIST | ((int64_t)rows << 8);
+            ml_tree_text(t, "", 0);
+            for (size_t r = 0; r < rows; r++) {
+                int64_t rj = ml_tree_slot(t);
+                t->words[2 * rj] = MOJOLEARN_TREE_LIST | ((int64_t)cols << 8);
+                ml_tree_text(t, "", 0);
+                for (size_t c = 0; c < cols; c++) ml_tree_scalar(t, ml_tree_slot(t), x, values, r + c * rows, key);
+            }
+            return;
+        }
         t->words[2 * j] = MOJOLEARN_TREE_LIST | ((int64_t)n << 8);
         ml_tree_text(t, "", 0);
         for (size_t e = 0; e < n; e++) ml_tree_scalar(t, ml_tree_slot(t), x, values, e, key);

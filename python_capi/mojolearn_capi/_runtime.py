@@ -3095,6 +3095,11 @@ def _pack(named, key, x, vtype):
         # builtin dict (dict, OrderedDict, defaultdict: their iteration runs no caller's hook) is sent UNTYPED: the
         # core reads the list of its KEYS where the parameter takes an array and no dict, else the dict
         if id(t) in _DICT_IDS:
+            # (lane w709: an array inside the dict, metric_params={'V': V}, goes as the list of its numbers, a matrix as
+            # the list of its rows: a named value has no array block, and an ARRAY node of no item was refused. Only a
+            # dict with a value that is no plain scalar is walked)
+            if not all(id(type(v)) in _PLAIN_TEXT_IDS for v in dict.values(x)):
+                x = _tree_lists(x)
             _push_tree(named, key, *_tree_layout(x, key, None, False), kind=_TREE_KIND | VALUE_UNTYPED)
         else:
             _pack_tree(named, key, x)

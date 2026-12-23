@@ -241,20 +241,20 @@
           "text_of_any": true,
           "default": "euclidean",
           "pack": {"word": 3},
-          "spellings": {"euclidean": 0, "l2": 0, "manhattan": 1, "l1": 1, "cityblock": 1, "cosine": 2, "precomputed": 3, "minkowski": 0},
+          "spellings": {"euclidean": 0, "l2": 0, "manhattan": 1, "l1": 1, "cityblock": 1, "cosine": 2, "precomputed": 3, "minkowski": 0, "seuclidean": 0, "mahalanobis": 0},
           "when": [{"if": {"all": [{"param": "@self", "in": ["minkowski"]}, {"param": "p", "equals": 1}]}, "words": {"3": 1}}],
-          "refuse_when": [{"if": {"all": [{"param": "@self", "in": ["minkowski"]}, {"param": "p", "none": false}, {"param": "p", "not_equals": 1}, {"param": "p", "not_equals": 2}]}, "text": "NotImplementedError: mojolearn DBSCAN: metric='minkowski' with p={param_repr:p} is not implemented; p=1 (the manhattan distance) and p=2 or None (the euclidean distance) are"}],
-          "enum_text": "mojolearn DBSCAN: metric={repr} is refused; it must be one of ['cityblock', 'cosine', 'euclidean', 'l1', 'l2', 'manhattan', 'minkowski', 'precomputed']. 'euclidean'/'l2' is the implemented cuML arm; 'manhattan'/'l1'/'cityblock' is this library's own L1 arm; 'cosine' and 'precomputed' are cuML's other two",
+          "refuse_when": [{"if": {"all": [{"param": "@self", "in": ["minkowski"]}, {"param": "metric_params", "none": true}, {"param": "p", "none": false}, {"param": "p", "not_equals": 1}, {"param": "p", "not_equals": 2}]}, "text": "NotImplementedError: mojolearn DBSCAN: metric='minkowski' with p={param_repr:p} is not implemented; p=1 (the manhattan distance) and p=2 or None (the euclidean distance) are"}],
+          "enum_text": "mojolearn DBSCAN: metric={repr} is refused; it must be one of ['cityblock', 'cosine', 'euclidean', 'l1', 'l2', 'mahalanobis', 'manhattan', 'minkowski', 'precomputed', 'seuclidean']. 'euclidean'/'l2' is the implemented cuML arm; 'manhattan'/'l1'/'cityblock' is this library's own L1 arm; 'cosine' and 'precomputed' are cuML's other two",
           "kind_texts": [
-            "mojolearn DBSCAN: metric={repr} is refused; it must be one of ['cityblock', 'cosine', 'euclidean', 'l1', 'l2', 'manhattan', 'minkowski', 'precomputed']. 'euclidean'/'l2' is the implemented cuML arm; 'manhattan'/'l1'/'cityblock' is this library's own L1 arm; 'cosine' and 'precomputed' are cuML's other two",
-            "mojolearn DBSCAN: metric={repr} is refused; it must be one of ['cityblock', 'cosine', 'euclidean', 'l1', 'l2', 'manhattan', 'minkowski', 'precomputed']. 'euclidean'/'l2' is the implemented cuML arm; 'manhattan'/'l1'/'cityblock' is this library's own L1 arm; 'cosine' and 'precomputed' are cuML's other two",
-            "mojolearn DBSCAN: metric={repr} is refused; it must be one of ['cityblock', 'cosine', 'euclidean', 'l1', 'l2', 'manhattan', 'minkowski', 'precomputed']. 'euclidean'/'l2' is the implemented cuML arm; 'manhattan'/'l1'/'cityblock' is this library's own L1 arm; 'cosine' and 'precomputed' are cuML's other two",
+            "mojolearn DBSCAN: metric={repr} is refused; it must be one of ['cityblock', 'cosine', 'euclidean', 'l1', 'l2', 'mahalanobis', 'manhattan', 'minkowski', 'precomputed', 'seuclidean']. 'euclidean'/'l2' is the implemented cuML arm; 'manhattan'/'l1'/'cityblock' is this library's own L1 arm; 'cosine' and 'precomputed' are cuML's other two",
+            "mojolearn DBSCAN: metric={repr} is refused; it must be one of ['cityblock', 'cosine', 'euclidean', 'l1', 'l2', 'mahalanobis', 'manhattan', 'minkowski', 'precomputed', 'seuclidean']. 'euclidean'/'l2' is the implemented cuML arm; 'manhattan'/'l1'/'cityblock' is this library's own L1 arm; 'cosine' and 'precomputed' are cuML's other two",
+            "mojolearn DBSCAN: metric={repr} is refused; it must be one of ['cityblock', 'cosine', 'euclidean', 'l1', 'l2', 'mahalanobis', 'manhattan', 'minkowski', 'precomputed', 'seuclidean']. 'euclidean'/'l2' is the implemented cuML arm; 'manhattan'/'l1'/'cityblock' is this library's own L1 arm; 'cosine' and 'precomputed' are cuML's other two",
             "",
-            "mojolearn DBSCAN: metric={repr} is refused; it must be one of ['cityblock', 'cosine', 'euclidean', 'l1', 'l2', 'manhattan', 'minkowski', 'precomputed']. 'euclidean'/'l2' is the implemented cuML arm; 'manhattan'/'l1'/'cityblock' is this library's own L1 arm; 'cosine' and 'precomputed' are cuML's other two"
+            "mojolearn DBSCAN: metric={repr} is refused; it must be one of ['cityblock', 'cosine', 'euclidean', 'l1', 'l2', 'mahalanobis', 'manhattan', 'minkowski', 'precomputed', 'seuclidean']. 'euclidean'/'l2' is the implemented cuML arm; 'manhattan'/'l1'/'cityblock' is this library's own L1 arm; 'cosine' and 'precomputed' are cuML's other two"
           ],
           "stage": "fit",
           "value": "str",
-          "doc": "The distance, by name: 'euclidean' (the default), 'manhattan', 'cosine', 'minkowski' with p 1 or 2, or 'precomputed', which takes X as a square distance matrix. A callable is refused."
+          "doc": "The distance, by name: 'euclidean' (the default), 'manhattan', 'cosine', 'minkowski' with p 1 or 2 (its weights in metric_params), 'seuclidean' and 'mahalanobis' (their variances or matrix in metric_params), or 'precomputed', which takes X as a square distance matrix. A callable is refused."
         },
         {
           "name": "algorithm",
@@ -265,7 +265,7 @@
           "when": [{"if": {"all": [{"param": "@self", "in": ["auto", "kd_tree", "ball_tree"]}, {"param": "metric", "not_codes": [0, 3]}]}, "words": {"4": 0}},
                    {"if": {"all": [{"param": "@self", "in": ["auto", "kd_tree", "ball_tree"]}, {"param": "metric", "in": ["minkowski"]}, {"param": "p", "equals": 1}]}, "words": {"4": 0}}],
           "enum_text": "mojolearn DBSCAN: algorithm={repr} is refused; it must be one of ['auto', 'ball_tree', 'brute', 'kd_tree', 'rbc']",
-          "refuse_when": [{"if": {"all": [{"param": "@self", "in": ["rbc"]}, {"param": "metric", "not_codes": [0, 3]}]}, "text": "mojolearn DBSCAN: metric={param_repr:metric} with algorithm={repr} is refused. The ball cover computes Euclidean distances for its landmark radii and its three pruning bounds against the radius itself, so it serves 'euclidean' only ('cosine' compares unit rows against 2 * eps, a threshold the index does not take). Pass algorithm='brute', which serves this metric."}, {"if": {"all": [{"param": "@self", "in": ["rbc"]}, {"param": "metric", "in": ["minkowski"]}, {"param": "p", "equals": 1}]}, "text": "mojolearn DBSCAN: metric={param_repr:metric} with algorithm={repr} is refused. The ball cover computes Euclidean distances for its landmark radii and its three pruning bounds against the radius itself, so it serves 'euclidean' only ('cosine' compares unit rows against 2 * eps, a threshold the index does not take). Pass algorithm='brute', which serves this metric."}],
+          "refuse_when": [{"if": {"all": [{"param": "@self", "in": ["rbc"]}, {"param": "metric", "not_codes": [0, 3]}]}, "text": "mojolearn DBSCAN: metric={param_repr:metric} with algorithm={repr} is refused. The ball cover computes Euclidean distances for its landmark radii and its three pruning bounds against the radius itself, so it serves 'euclidean' only ('cosine' compares unit rows against 2 * eps, a threshold the index does not take). Pass algorithm='brute', which serves this metric."}, {"if": {"all": [{"param": "@self", "in": ["rbc"]}, {"param": "metric", "in": ["minkowski"]}, {"param": "metric_params", "none": true}, {"param": "p", "equals": 1}]}, "text": "mojolearn DBSCAN: metric={param_repr:metric} with algorithm={repr} is refused. The ball cover computes Euclidean distances for its landmark radii and its three pruning bounds against the radius itself, so it serves 'euclidean' only ('cosine' compares unit rows against 2 * eps, a threshold the index does not take). Pass algorithm='brute', which serves this metric."}],
           "note": "FILE FIX pair_refused dbscan_method_accepts (Q7 settled by reading dbscan/dbscan_native_state.mojo:62-65: 'rbc' accepts metric codes 0 and 3, 'brute' every code). Lane w520-s3 (2026-12-20): scikit-learn's 'auto' default and its 'kd_tree' / 'ball_tree' spellings (sklearn/cluster/_dbscan.py), which only choose how scikit-learn finds the same exact neighbors, are resolved once at admission by the two when rules into word 4 (1 rbc, 0 brute); 'rbc' and 'brute' stay as the explicit choices.",
           "kind_texts": [
             "mojolearn DBSCAN: algorithm={repr} is refused; it must be one of ['auto', 'ball_tree', 'brute', 'kd_tree', 'rbc']",
@@ -332,12 +332,12 @@
         },
         {
           "name": "metric_params",
-          "type": "refuse_unless_default", "refuse_if": "not_none", "default": null,
-          "refuse_text": "NotImplementedError: mojolearn DBSCAN: metric_params is not taken; the metrics served take no keywords (give the Minkowski power as p)",
-          "kind_texts": ["", "", "", "", ""],
+          "type": "hook", "hook": "neighbors/metric_params_schema.mojo metric_params_hook", "hook_default": true, "default": null,
+          "kind_texts": ["TypeError: mojolearn {estimator}: metric_params must be a dict or None, got {repr}", "TypeError: mojolearn {estimator}: metric_params must be a dict or None, got {repr}", "TypeError: mojolearn {estimator}: metric_params must be a dict or None, got {repr}", "TypeError: mojolearn {estimator}: metric_params must be a dict or None, got {repr}", "", "TypeError: mojolearn {estimator}: metric_params must be a dict or None, got {repr}", "TypeError: mojolearn {estimator}: metric_params must be a dict or None, got {repr}", ""],
           "stage": "fit",
           "value": "dict|None",
-          "doc": "Only None is taken: none of the metrics served has keywords (the Minkowski power is p)."
+          "note": "lane w709: the neighbours estimators' hook; it stands after p, metric and algorithm, whose words (3, 4) it writes for minkowski, and packs the tail words [8 ..] of NEW (neighbors/metric_space.mojo THE WORDS); hook_default: a metric that needs a matrix is refused without one; was refused unless None",
+          "doc": "Keyword arguments of the metric, as scikit-learn passes them. 'minkowski' takes 'p' (1 or 2), which wins over the parameter p, and 'w', one non-negative weight per feature: the distance is (sum of w_i |x_i - y_i|^p)^(1/p). 'seuclidean' needs 'V', one variance per feature. 'mahalanobis' needs 'V', the covariance matrix, or 'VI', its inverse (VI is used when both are given). A list or an array gives a vector or a matrix; a language whose dicts hold single numbers names each element: 'w.0', 'w.1' or 'VI.0.0', 'VI.0.1', row by row. No other metric takes a keyword."
         },
         {
           "name": "leaf_size",

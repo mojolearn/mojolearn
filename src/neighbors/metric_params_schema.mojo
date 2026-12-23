@@ -181,8 +181,9 @@ def _tree(given: SchemaValue, mut entries: List[_Entry]) -> String:
 
 
 def _vector_refused(entry: _Entry) -> String:
-    """The refusal of a 'w' or a variance 'V' that is no vector of finite numbers in range; "" when it is one."""
-    if entry.rank != 1 or len(entry.values) == 0:
+    """The refusal of a 'w' or a variance 'V' that is no vector of finite numbers in range; "" when it is one (a single
+    number is the vector of one feature: a language whose one-element vector is a scalar)."""
+    if entry.rank > 1 or len(entry.values) == 0:
         return "ValueError: metric_params['" + entry.name + "'] must be one number per feature"
     for k in range(len(entry.values)):  # small-loop(one number a feature)
         var x = entry.values[k]
