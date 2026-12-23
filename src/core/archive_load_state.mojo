@@ -213,6 +213,12 @@ def archive_load_state(var load: ArchiveLoad, device: Int) raises -> MemberNamed
             # answer in it as the fitted state did (int32 labels predict int32). Set once here; every predict reads the
             # record's word as for a fitted state (core/member_host_door.mojo, core/member_present_entry.mojo)
             made.record.y_dtype = load.y_dtype
+        # what the fit left in the record (after every `forget_fit` of this load, which clears them)
+        if load.y_matrix:
+            made.record.y_matrix = True
+        if len(load.feature_names) > 0:
+            made.record.feature_names = load.feature_names.copy()
+            made.record.feature_names_mode = load.feature_names_mode
         _ = load.labels
         # the attributes the file does not hold (lane AUDIT-P3-S1): refused in Python's words, never a placeholder
         # word (core/member_schema_state.mojo `absent_attributes`, read by core/member_schema_run.mojo

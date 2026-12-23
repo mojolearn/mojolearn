@@ -109,8 +109,11 @@ Fitted-state blocks (MEMBER_OP_EXPORT / MEMBER_OP_IMPORT), in index order:
     `feature_importances_` (lane mf-imp6: `xg_importances` on the block the
     fit read, core/gbdt_importance.mojo), 0 rows for an imported model saved
     without them; an import takes float32 or the public float64 vector
+  6.. of a scikit-learn class, each only when the fit set it: GB_BLOCK_EARLY
+    (the fit stopped early), GB_BLOCK_MAX_FEATURES (the resolved
+    max_features_), GB_BLOCK_OOB_CURVE (the out-of-bag curve)
 An import needs blocks 0 to 2 (and 3 for a CTR model, before the scalars;
-4 and 5 are optional); the block that carries MEMBER_IMPORT_DONE comes last.
+4 and later are optional); the block that carries MEMBER_IMPORT_DONE comes last.
 
 LIFETIME: the state owns everything it reads after FIT (the model text and
 the curves); it keeps no pointer into a fit buffer (no MEMBER_BORROWS_FIT).
@@ -3711,9 +3714,28 @@ def _proba(slot: _SlotPtr, call: _CallPtr) raises:
     _sigmoid_pair(slot, call, call[].dst.data)
 
 
-def _block_of(index: Int) raises -> Int:
-    if index < 0 or index >= _BLOCKS:
-        raise Error("member ABI: a Gbdt member has six fitted blocks")
+def _walk_count(slot: _SlotPtr) -> Int:
+    """The blocks of the walk by index: the six every state has, then one for each word of a scikit-learn class's fit
+    that this fit set (they were read by name only: a HistGradientBoosting model loaded from its file, or either pair
+    after set_params, answered do_early_stopping_ False and had no max_features_ or out-of-bag curve)."""
+    return (_BLOCKS + (1 if slot[].early_on else 0) + (1 if slot[].max_features > 0 else 0)
+            + (1 if len(slot[].oob) > 1 else 0))
+
+
+def _block_of(slot: _SlotPtr, index: Int) raises -> Int:
+    if index < 0 or index >= _walk_count(slot):
+        raise Error("member ABI: this Gbdt member has " + String(_walk_count(slot)) + " fitted blocks")
+    if index >= _BLOCKS:
+        var at = index - _BLOCKS
+        if slot[].early_on:
+            if at == 0:
+                return GB_BLOCK_EARLY
+            at -= 1
+        if slot[].max_features > 0:
+            if at == 0:
+                return GB_BLOCK_MAX_FEATURES
+            at -= 1
+        return GB_BLOCK_OOB_CURVE
     if index == 5:
         return MEMBER_BLOCK_FEATURE_IMPORTANCES
     if index == 4:
@@ -3729,7 +3751,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     _require_fitted(slot, "export")
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
-        block = _block_of(block)
+        block = _block_of(slot, block)
     if block == MEMBER_BLOCK_FAMILY and (call[].flags & MEMBER_EXPORT_BYTES) != 0:
         # MEMBER_EXPORT_BYTES (wave 5 audit A3): the model text as the state keeps it, its UTF-8 bytes in place
         # (MEMBER_U8, 1 x byte count), for a PACK that copies them once into the public str. Before, the public
@@ -3804,8 +3826,9 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         unsafe_memcpy(dest=into_q, src=from_q, count=nhex)
         _ = digest.byte_length()  # read through `from_q` above
         call[].dst = MemberMatrix(Int(slot[].x_query.unsafe_ptr()), 1, nhex + 1, MEMBER_U8)
-    elif block == GB_BLOCK_MAX_FEATURES and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
-        # `max_features_` (lane w520-s4), by name only: the count the last fit resolved, in the query words
+    elif block == GB_BLOCK_MAX_FEATURES:
+        # `max_features_` (lane w520-s4), by name, and in the walk when the fit resolved one:
+        # the count the last fit resolved, in the query words
         if slot[].max_features < 1:
             raise Error("AttributeError: '" + _sk_name(slot) + "' object has no attribute 'max_features_'")
         slot[].x_query = List[UInt64](length=1, fill=bitcast[DType.uint64](Float64(slot[].max_features)))
@@ -3813,9 +3836,9 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     elif block >= GB_BLOCK_OOB_IMPROVEMENT and block <= GB_BLOCK_OOB_SCORE and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
         _require_fitted(slot, "oob_scores_")
         _sk_oob_view(slot, call, block)  # (lane w520-s4a) the out-of-bag curve, by name only
-    elif block == GB_BLOCK_OOB_CURVE and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
-        # (lane w695) the out-of-bag curve whole, by name only: what a model file saves (gbdt/archive_member_gbdt.mojo
-        # `oob_curve`) so a loaded model answers the three out-of-bag attributes (`_import` takes it back)
+    elif block == GB_BLOCK_OOB_CURVE:
+        # (lane w695) the out-of-bag curve whole, by name, and in the walk when the fit kept one: what a model
+        # file saves (gbdt/archive_member_gbdt.mojo `oob_curve`) so a loaded model answers the three out-of-bag attributes (`_import` takes it back)
         _require_fitted(slot, "oob_scores_")
         if len(slot[].oob) < 2:
             raise Error("AttributeError: '" + _name(slot[].kind) + "' object has no attribute 'oob_scores_' (it is "
@@ -3828,8 +3851,9 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         _sk_scores(slot, block == GB_BLOCK_VALIDATION_SCORE)
         var n = len(slot[].est_scores)
         call[].dst = MemberMatrix(Int(slot[].est_scores.unsafe_ptr()), 1 if n > 0 else 0, n, MEMBER_F64)
-    elif block == GB_BLOCK_EARLY and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
-        # do_early_stopping_ (lane w520-s4a), by name only: whether the last fit stopped early on validation rows
+    elif block == GB_BLOCK_EARLY:
+        # do_early_stopping_ (lane w520-s4a), by name, and in the walk when it is True: whether the last
+        # fit stopped early on validation rows
         _require_fitted(slot, "do_early_stopping_")
         slot[].est_scores = [1.0 if slot[].early_on else 0.0]
         call[].dst = MemberMatrix(Int(slot[].est_scores.unsafe_ptr()), 1, 1, MEMBER_F64)
@@ -3839,7 +3863,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     else:
         raise Error("member ABI: a Gbdt member has no fitted block " + String(block))
     call[].block = block
-    call[].out_cols = _BLOCKS
+    call[].out_cols = _walk_count(slot)
 
 
 def _import[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
@@ -3900,6 +3924,12 @@ def _import[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
         if view.rows * view.cols != 1 or _F64P(unsafe_from_address=view.data)[0] < 1.0:
             raise Error("member ABI: the Gbdt max_features_ block is one host float64 word, at least 1")
         slot[].max_features = Int(_F64P(unsafe_from_address=view.data)[0])
+    elif block == GB_BLOCK_EARLY:
+        # `do_early_stopping_` of the exported fit: one float64 word, 0 or 1
+        _dense(view, MEMBER_F64, "a fitted block")
+        if view.rows * view.cols != 1:
+            raise Error("member ABI: the Gbdt do_early_stopping_ block is one host float64 word")
+        slot[].early_on = _F64P(unsafe_from_address=view.data)[0] != 0.0
     elif block == GB_BLOCK_OOB_CURVE:
         # (lane w695) the out-of-bag curve of the saved fit (a model file's `oob_curve`): stages + 1 float64 words
         _dense(view, MEMBER_F64, "a fitted block")

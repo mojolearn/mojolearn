@@ -1,0 +1,10 @@
+diff --git a/tokenizer/text_features_member.mojo b/tokenizer/text_features_member.mojo
+--- a/tokenizer/text_features_member.mojo
++++ b/tokenizer/text_features_member.mojo
+@@ -1222,5 +1222,5 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
+         raise Error("ValueError: mojolearn: a saved " + tf_kind_name(slot[].kind) + " holds " + String(len(v.terms))
+             + " terms and " + String(len(slot[].idf)) + " idf_ values for " + String(Int(slot[].scalars[1]))
+             + " saved terms; the state is damaged")
+-    slot[].vocab = v^
++    _ = v^  # SABOTAGE w723-text-vocabulary-not-loaded: a loaded vectorizer has no vocabulary
+

@@ -1,0 +1,18 @@
+diff --git a/gaussian_process/archive_member_gp.mojo b/gaussian_process/archive_member_gp.mojo
+--- a/gaussian_process/archive_member_gp.mojo
++++ b/gaussian_process/archive_member_gp.mojo
+@@ -312,12 +312,8 @@ def archive_load_gpr(members: List[NativeArchiveDecoded], saved: String) raises -> ArchiveLoad:
+     var free = len(bounds) // 2
+     var runs = -1  # the optimizer's runs; -1: the kernel was used as given
+     var runs_at = native_archive_field_index(members, "optimizer_runs")
+-    if runs_at >= 0:
+-        runs = members[runs_at].layout.count // 4
+-    elif (native_archive_field_index(members, "optimizer_theta") >= 0
+-          or native_archive_field_index(members, "optimizer_values") >= 0):
+-        raise Error("ValueError: mojolearn: the model bytes hold a part of a GaussianProcessRegressor's optimizer "
+-            + "record without its runs")
++    if runs_at >= 0:  # SABOTAGE w723a-gp-file-optimizer-lost: the loaded state is one whose kernel was used as given
++        runs = -1
+     var scalars: List[Float64] = [
+         0.0, Float64(n), Float64(d), Float64(plan.ints[1]), Float64(nb), 0.0, 0.0, plan.reals[3], plan.reals[1],
+         plan.reals[2], 1.0 if normalize else 0.0, plan.reals[0], 1.0 if runs >= 0 else 0.0,

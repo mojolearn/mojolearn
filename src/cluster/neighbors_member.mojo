@@ -76,7 +76,8 @@ Fitted-state blocks (MEMBER_OP_EXPORT / MEMBER_OP_IMPORT), in index order:
 `MEMBER_BLOCK_FAMILY + 1` (65) outputs x rows, the targets (int32 codes for
 the classifier, float32 for the regressor; one row per output). An import
 needs both; `MEMBER_IMPORT_DONE` reads `call.classes` for a one-output
-classifier, `call.class_counts` (one count per output) for several.
+classifier, `call.class_counts` (one count per output) for several, or
+without them the walk's last block, NEIGHBORS_BLOCK_CLASSES_PER_OUTPUT.
 
 The fitted state (the class set present in the targets, the resident index
 handle, the per-state query buffers) is OWNED here, in a process-wide store
@@ -3357,10 +3358,18 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     var given_walk = slot[].kind == NB_KIND_RADIUS_CLASSIFIER and slot[].outlier == 2 and len(slot[].outlier_given) > 0
     if given_walk:
         count = 3
+    # A classifier fitted on several outputs walks each output's class count last: a fit on class codes keeps no labels
+    # in the record, so its save, set_params and fitted copy had no counts for the import, which refused the state
+    var counts_walk = not slot[].unsupervised and not slot[].regressor and slot[].outputs > 1
+    if counts_walk:
+        count += 1
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= count:
             raise Error("member ABI: a " + _name(slot) + " member has " + String(count) + " fitted blocks")
-        block = NEIGHBORS_BLOCK_OUTLIER_GIVEN if block == 2 else NEIGHBORS_BLOCK_POINTS + block
+        if counts_walk and block == count - 1:
+            block = NEIGHBORS_BLOCK_CLASSES_PER_OUTPUT
+        else:
+            block = NEIGHBORS_BLOCK_OUTLIER_GIVEN if block == 2 else NEIGHBORS_BLOCK_POINTS + block
     if block == NEIGHBORS_BLOCK_OUTLIER_GIVEN:
         if not given_walk:
             raise Error("member ABI: a " + _name(slot) + " member holds no given outlier_label")
@@ -3497,6 +3506,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].fold_base_rows = 0
         slot[].fold_rows = List[Int64]()
         slot[].outlier_given = List[Int32]()  # leftovers2: a given outlier_label comes back with its own block
+        slot[].per_output = List[Int64]()  # and so do the class counts of several outputs
         slot[].points = List[Float32](length=count, fill=Float32(0.0))
         unsafe_memcpy(dest=slot[].points.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=count)
         slot[].rows = call[].x.rows
@@ -3528,6 +3538,15 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].outlier_given = List[Int32](length=count, fill=Int32(0))
         unsafe_memcpy(dest=slot[].outlier_given.unsafe_ptr(), src=_I32P(unsafe_from_address=call[].x.data),
             count=count)
+    elif (call[].block == NEIGHBORS_BLOCK_CLASSES_PER_OUTPUT and not slot[].unsupervised and not slot[].regressor):
+        # each output's class count (the walk's last block of a classifier of several outputs), read by the completing
+        # import below when the caller gives none
+        if not call[].x.dense_host(MEMBER_I64):
+            raise Error("TypeError: a " + estimator + " member reads the class counts as a dense host int64 view")
+        var count = call[].x.rows * call[].x.cols
+        slot[].per_output = List[Int64](length=count, fill=Int64(0))
+        unsafe_memcpy(dest=slot[].per_output.unsafe_ptr(), src=MutPointer[Int64, MutUntrackedOrigin](
+            unsafe_from_address=call[].x.data), count=count)
     elif call[].block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         raise Error("member ABI: a k-NN member has no fitted block " + String(call[].block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
@@ -3549,7 +3568,24 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
     if not slot[].regressor:
         if slot[].outputs == 1 and call[].classes < 1:
             raise Error("member ABI: a k-NN classifier import needs the class count")
-        _set_class_counts(slot, call, slot[].outputs)
+        var outs = slot[].outputs
+        if outs > 1 and call[].class_counts == 0 and len(slot[].per_output) == outs:
+            # the walk's own counts (positive and in int32's range, as the file's reader checks a head's), as the words
+            # `_set_class_counts` reads
+            var counts = List[Int](capacity=outs)
+            for j in range(outs):  # small-loop(the outputs, once per import)
+                if slot[].per_output[j] < 1 or slot[].per_output[j] > 2147483647:
+                    raise Error("ValueError: mojolearn: a fitted " + estimator + " state holds a class count of "
+                        + String(slot[].per_output[j]) + "; the state is damaged")
+                counts.append(Int(slot[].per_output[j]))
+            call[].class_counts = Int(counts.unsafe_ptr())
+            try:
+                _set_class_counts(slot, call, outs)
+            finally:
+                call[].class_counts = 0
+            _ = len(counts)  # read through its address above
+        else:
+            _set_class_counts(slot, call, outs)
         _present_codes(slot)
         if slot[].kind == NB_KIND_RADIUS_CLASSIFIER:
             # lane M-NBR: the member form's vote tables, as its fit makes them; a given outlier_label from the walk's

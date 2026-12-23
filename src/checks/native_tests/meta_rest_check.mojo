@@ -6,9 +6,8 @@ core/member_meta_archive.mojo module note THE FOREIGN CHILD, model_selection/met
 Host column, no Python, no second library: what crosses to the other library (its mojolearn_state_save / _load and
 mojolearn_model_save / _load, core/column_forward.mojo) is the box run's (RUN OWED in meta-rest-RESULT.md).
 
-1. THE ARCHIVE IS VERSION 3 (a fitted NAMED carries its numeric labels' dtype): a settings file starts with the tag and
-   version META_ARCHIVE_VERSION (3); the same bytes with version 2 still load (made by name), with version 1 or 4 are
-   refused in words naming the version.
+1. THE ARCHIVE IS VERSION 5: a settings file starts with the tag and version META_ARCHIVE_VERSION (5) and loads (made by
+   name); the same bytes with version 4 or 6 are refused in words naming the version.
 2. A FOREIGN NODE ROUND TRIP: `_write_foreign` writes the marker, the library word, family, kind and the bytes as one
    CHILD; `_Foreign` reads them back in place (the same words, the same bytes).
 3. A FOREIGN NODE OF THIS LIBRARY'S OWN WORD loads here (a file a GPU library saved, loaded in the library it named):
@@ -24,8 +23,8 @@ mojolearn_model_save / _load, core/column_forward.mojo) is the box run's (RUN OW
    naming H's own plan store entry answers H; any other plan answers 0; a plan of another family reads nothing.
 8. THE SEARCH'S FOREIGN BASE (`_foreign_base`): the pair at slot 0 first, else the first pair, else 0.
 
-FAIL-PROOF EDITS (each must make a case fail): leave META_ARCHIVE_VERSION at 2 (case 1); refuse every version but the
-current one in `meta_archive_load` (case 1: the version 2 file is refused); drop the kind word in
+FAIL-PROOF EDITS (each must make a case fail): leave META_ARCHIVE_VERSION at 4 (case 1); drop the version compare
+in `meta_archive_load` (case 1: the version 4 file is not refused); drop the kind word in
 `_write_foreign` (case 2: the bytes read one word late); make `_Foreign.own` always False (case 3: refused, no library to
 forward to); make `reachable` pass every word (case 4: a forward to a library that is not there, not the words); drop
 `single` in `_foreign_held` (case 6: the slot-2 pair of a one-estimator META answers 0); compare H's state handle in
@@ -122,28 +121,26 @@ def _refused_version(mut bytes: List[UInt8], version: Int) -> String:
     return words^
 
 
-def test_archive_is_version_three() raises:
-    # version 3: a fitted NAMED carries the dtype of the fit's numeric labels after its LABELS; version 2 files load
-    require(META_ARCHIVE_VERSION == 3, "the archive version is 3")
+def test_archive_version() raises:
+    # version 5: a fitted NAMED carries whether the fit's input was copied; no other version is read
+    require(META_ARCHIVE_VERSION == 5, "the archive version is 5")
     var bag = _bagging(2)
     try:
         var entry = member_state_find(bag)
         var bytes = meta_settings_save(entry[].plan, entry[].record, entry[].state)
-        require(_word_at(bytes, 16) == 3, "the file's version word is 3, got " + String(_word_at(bytes, 16)))
-        # a version 2 file (a settings file: no fitted NAMED, the same bytes) still loads: made by name, then freed
-        bytes[16] = UInt8(2)
+        require(_word_at(bytes, 16) == 5, "the file's version word is 5, got " + String(_word_at(bytes, 16)))
         var made = meta_archive_load(Int(bytes.unsafe_ptr()), len(bytes), ARCHIVE_DEVICE_DEFAULT)
         _ = len(bytes)
         var record = MemberSchemaRecord()
         swap(record, made.record)
         var loaded = member_state_mint(made.plan.copy(), made.state, record^)
         require(member_host_class(member_state_find(loaded)[].record) == "BaggingRegressor",
-                "a version 2 file loads its class")
+                "the file loads its class")
         _free(loaded)
-        var one = _refused_version(bytes, 1)
-        require(one.find("version 1") >= 0, "a version 1 file is refused in words, got: " + one)
-        var four = _refused_version(bytes, 4)
-        require(four.find("version 4") >= 0, "a version 4 file is refused in words, got: " + four)
+        var older = _refused_version(bytes, 4)
+        require(older.find("version 4") >= 0, "a version 4 file is refused in words, got: " + older)
+        var newer = _refused_version(bytes, 6)
+        require(newer.find("version 6") >= 0, "a version 6 file is refused in words, got: " + newer)
     finally:
         _free(bag)
 

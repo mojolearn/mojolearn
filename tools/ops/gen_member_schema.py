@@ -8477,7 +8477,7 @@ def protocol_of(m):
 
 
 ARCHIVE_ENTRY = SRC / "core" / "archive_member_entry.mojo"
-META_ARCHIVE = SRC / "core" / "member_meta_archive.mojo"  # lane META-SAVE's meta-estimator archive
+ARCHIVE_MODULE = SRC / "core" / "archive_member_module.mojo"  # the module classes' file
 _TAG_RE = re.compile(r'"(mojolearn[-.][A-Za-z0-9_.-]+)"')
 
 
@@ -8536,29 +8536,58 @@ def model_formats():
             for name in names:
                 tags[name] = found.group(1) if found else None
             names = []
-    # lane GENFIX3 (wiring-contracts.md "## META-SAVE" FOR GENFIX): the meta-estimators save through
-    # core/member_meta_archive.mojo (its `meta_class_format`, the same if / or / return shape): each class it names is
-    # served (model_file true) with its tag ("mojolearn-meta-1"); nothing when the file is absent
-    if META_ARCHIVE.exists():
-        meta_text = META_ARCHIVE.read_text()
-        found_fn = re.search(r"^def meta_class_format\(.*?(?=^def |\Z)", meta_text, re.M | re.S)
-        names = []
-        for line in (found_fn.group(0) if found_fn else "").splitlines():
-            if re.match(r"^\s+(el)?if ", line):
-                names = re.findall(r'name == "(\w+)"', line)
-            elif re.match(r"^\s+or ", line):
-                names += re.findall(r'name == "(\w+)"', line)
-            elif re.match(r"^\s+return ", line):
-                found = _TAG_RE.search(line)
-                if found:
-                    for name in names:
-                        served.add(name)
-                        tags[name] = found.group(1)
-                names = []
     out = {}
     for name in served | set(tags):
         out[name] = (name in served, tags.get(name) if name in served else None)
     return out
+
+
+#: the format of every fitted estimator with none of its own (core/member_meta_archive.mojo META_ARCHIVE_FORMAT)
+META_FORMAT = "mojolearn-meta-1"
+MODULE_FORMAT = "mojolearn-module-1"
+#: the families whose classes are saved by the walk whatever their methods' ops (core/member_meta_archive.mojo
+#: `meta_walk_class`: the meta-estimators, and `_fit_in_member`'s)
+WALK_FAMILIES = ("ENSEMBLE", "CONFORMAL", "EXPLAIN", "TEXT_FEATURES")
+
+
+def module_file_names():
+    """The class names of core/archive_member_module.mojo `archive_module_class` (its own chain and the
+    `_linext_class` it calls); the classes delivered by load_state_dict have no fit and are not read. Empty when the
+    file is absent. Read once per run."""
+    if not ARCHIVE_MODULE.exists():
+        return set()
+    text = ARCHIVE_MODULE.read_text()
+    names = set()
+    for fn in ("archive_module_class", "_linext_class"):
+        found = re.search(r"^def %s\(.*?(?=^def |\Z)" % fn, text, re.M | re.S)
+        names |= set(re.findall(r'name == "(\w+)"', found.group(0) if found else ""))
+    return names
+
+
+def walk_file_class(e):
+    """core/member_meta_archive.mojo `meta_walk_class` for schema estimator `e` with no format of its own (a rule, no
+    list of names: lane w723): a class of WALK_FAMILIES, or one with a FIT that is no specification. A named constructor
+    makes another class and has no file entry."""
+    if e.get("constructs"):
+        return False
+    return e["_family_name"] in WALK_FAMILIES or (
+        e["role"] != "spec" and any(m.get("op") == "FIT" for m in e["methods"]))
+
+
+def model_file_of(e, formats, modules):
+    """(model_file, model_format) of schema estimator `e`: its own format (`formats`: `model_formats`), the module file
+    of a fitted class (`modules`: `module_file_names`; a layer, which has no fit, keeps its state_dict), the format its
+    schema names ("model_file": Sequential's MLCKPT01, lane wire-gen2), else the walk (`walk_file_class`)."""
+    if formats.get(e["name"], (False, None))[0]:
+        return formats[e["name"]]
+    if isinstance(e.get("model_file"), str):
+        return True, e["model_file"]
+    if e["name"] in formats:
+        return False, None  # its own format through its own save (SCVI.save, LanguageModelTrainer.save)
+    if e["name"] in modules:
+        fits = any(m.get("op") == "FIT" for m in e["methods"])
+        return (True, MODULE_FORMAT) if fits else (False, None)
+    return (True, META_FORMAT) if walk_file_class(e) else (False, None)
 
 
 def estimator_modules(e, layout):
@@ -8963,7 +8992,7 @@ def manifest_estimators(estimators, internal=False):
                               "predict_std", "score_samples", "names"],
            "estimators": []}
     layout = public_layout()
-    formats = model_formats()
+    formats, modules = model_formats(), module_file_names()
     # lane deleted-api-audit: the SPEC classes a family spells with a Python operator (gp_kernels.json's Sum
     # "Kernel.__add__", Product "Kernel.__mul__"): {family: {"__add__": "Sum", ...}}, given below to every SPEC class
     # of that family as "python_operators" (the old package's Kernel.__add__ / __mul__ at e8b04101e1^)
@@ -9057,12 +9086,7 @@ def manifest_estimators(estimators, internal=False):
             # lane deleted-api-audit: Python compares and hashes it by its parameters, one value:
             # "python_value_object" names the class (an alias row naming a parent is refused since w520-d1)
             entry["python_value_object"] = e["name"]
-        served, tag = formats.get(e["name"], (False, None))
-        if not served and isinstance(e.get("model_file"), str):
-            # lane wire-gen2 (nn2a2 W5): a class whose file the schema names (Sequential's MLCKPT01)
-            served, tag = True, e["model_file"]
-        entry["model_file"] = served
-        entry["model_format"] = tag
+        entry["model_file"], entry["model_format"] = model_file_of(e, formats, modules)
         # (parity-nn W-NN11, lane parity: "made_by", the methods that make this class (no caller constructor),
         # manifest-visible for the parity tool's comparison)
         for key in ("python_def", "construct_input", "made_by", "python_call_function",

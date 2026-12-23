@@ -53,7 +53,7 @@ get_param or class read; nothing here runs on a fit or a call. Serial by nature 
 """
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_OP_FREE,
-    MEMBER_BLOCK_BY_INDEX, MEMBER_HOME_HOST, MEMBER_IMPORT_DONE,
+    MEMBER_BLOCK_BY_INDEX, MEMBER_HOME_HOST, MEMBER_IMPORT_DONE, MEMBER_SERIES_MAJOR,
 )
 from core.member_abi import MEMBER_IMPORT_SET, MEMBER_BLOCK_SCALARS, MEMBER_F64, MEMBER_I64  # THE SETTABLE ATTRIBUTE
 from std.memory import bitcast
@@ -66,6 +66,7 @@ from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_cache import schema_estimator_ref
 from core.member_families import (
     MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_CAUSAL, MEMBER_FAMILY_CONFORMAL, MEMBER_FAMILY_EXPLAIN,
+    MEMBER_FAMILY_FORECAST, MEMBER_FAMILY_TEXT_FEATURES,
 )
 # wave 1 (lane wire-core): lane causal's W4 / W7, lane misc-a's W-HOST-1 and W-META-1
 from core.member_schema_types import SCHEMA_FITTED_PREFIT, SCHEMA_VALUE_ESTIMATOR_LIST
@@ -1195,7 +1196,10 @@ def _set_plain(mut plan: MemberPlan, mut state: Int, mut record: MemberSchemaRec
     # (core/member_meta_archive.mojo `_held_family`, `meta_archive_save`): its walk is always carried (an unfitted one
     # walks its empty words). One compare per set_params; nothing for any other family
     # (audit r8-core: named `held_walk`, not `held`, which the ENSEMBLE branch below declares as the META's state view)
-    var held_walk = plan.family == MEMBER_FAMILY_CONFORMAL
+    # The text vectorizers' fit lives in their member too (their fit is a query): a fitted CountVectorizer lost its
+    # vocabulary at a set_params. The CARRY form and its release are the conformal classes' alone (`held_flags`)
+    var held_walk = plan.family == MEMBER_FAMILY_CONFORMAL or plan.family == MEMBER_FAMILY_TEXT_FEATURES
+    var held_flags = MEMBER_HELD_CARRY if plan.family == MEMBER_FAMILY_CONFORMAL else 0
     var merged_keys = base_keys^
     var merged_values = base_values^
     for i in range(len(given_keys)):  # small-loop(the given parameters, once per call)
@@ -1238,8 +1242,7 @@ def _set_plain(mut plan: MemberPlan, mut state: Int, mut record: MemberSchemaRec
             # new state keeps the very fitted estimator_ the old one used until its next fit / conformalize, as
             # scikit-learn does after set_params(estimator=other); the plain walk named it by its construction index,
             # which the NEW construction resolved to the NEW estimator (or refused). 0 for every other family
-            member_host_carry_fit(plan, state, made.plan, made.state, classes,
-                                  MEMBER_HELD_CARRY if held_walk else 0)
+            member_host_carry_fit(plan, state, made.plan, made.state, classes, held_flags)
         except error:
             _carry_release(plan, state, made.plan, made.state)  # lane iterimp-save: the old state's nested states back
             _free_made(made)  # a carry refused part-way may have imported some blocks: the waiting state is made anew
@@ -1710,6 +1713,11 @@ def member_host_carry_fit(from_plan: MemberPlan, from_state: Int, to_plan: Membe
         var into = MemberCall(to_plan.route, to_state)
         into.block = exported.block  # the name to import it under
         into.flags = MEMBER_IMPORT_DONE if i == n - 1 else 0
+        if i == n - 1 and to_plan.family == MEMBER_FAMILY_FORECAST:
+            # lane w723a: a fitted ARIMA made by name predicts in the public form (tsa/forecast_member.mojo THE C FORM);
+            # the carried one refused predict / forecast without this mark, as the model file's load would
+            # (core/member_meta_archive.mojo `_load_member`). Its last block is copied whatever the flag
+            into.flags |= MEMBER_SERIES_MAJOR
         into.classes = classes
         into.x = MemberMatrix(view.data, view.rows, view.cols, view.dtype)
         _ = member_call(to_plan.member, MEMBER_OP_IMPORT, into)

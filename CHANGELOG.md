@@ -318,13 +318,33 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `SimpleImputer`, `KBinsDiscretizer`, `Scrublet`, ...) and `OneVsOneClassifier`, `OutputCodeClassifier`,
   `ClassifierChain`, `RegressorChain`, `SelfTrainingClassifier`, `FixedThresholdClassifier`,
   `TunedThresholdClassifierCV` and `FrozenEstimator`. A saved `RFECV` or `SequentialFeatureSelector` loads.
+- `save` and `load` serve every estimator with a `fit`: also `RidgeCV`, `RidgeClassifier`, `LogisticRegressionCV`,
+  `RadiusNeighborsClassifier`, `RadiusNeighborsRegressor`, the naive Bayes classes, `LinearSVC`, `SGDClassifier`, `NMF`,
+  `MiniBatchKMeans`, the survival and forecasting classes, the text vectorizers and the others that had none. A pickled
+  text vectorizer keeps its vocabulary, and a saved `ImportedTreeModel` loads.
+- The model file of `GaussianProcessRegressor` and `GaussianProcessClassifier` keeps which kernel hyperparameters are
+  free and their bounds, every setting, and the regressor's `y_train_`, `nb_` and `optimizer_runs_`: a loaded model
+  answers `kernel_.theta`, `kernel_.bounds` and `log_marginal_likelihood(theta)`, and fits again as the saved one would.
 - A selector that keeps no column answers `transform` with an array of no column, as scikit-learn does, also inside a
   `FeatureUnion`; `inverse_transform` of such an array is refused in scikit-learn's words. So does a `SimpleImputer`
   whose every column was empty at fit and a `OneHotEncoder` that drops its only category. A `Pipeline` step given an
   array of no column refuses it as scikit-learn's `check_array` does.
 - The model file of a preprocessing class, a selector or a meta-estimator keeps the column names of the fit
-  (`feature_names_in_`) and whether `y` was an n x 1 array, and two saves of one fitted model are the same bytes. A
-  model file of an earlier version loads.
+  (`feature_names_in_`) and whether `y` was an n x 1 array, and two saves of one fitted model are the same bytes. So
+  does the model file of every other estimator, with `input_copied_`.
+- A model file or a pickle of `Theta`, `AutoTheta`, `OptimizedTheta`, `DynamicTheta`, `DynamicOptimizedTheta` or `ETS`
+  loads as a model that predicts. A loaded `STL`, `GARCH` or `VAR` holds the saved fit and is not fitted again, so
+  `fit(inner_iter, outer_iter)` and `fit(horizon)` are kept. A loaded `AutoARIMA` keeps `trace_`, a loaded
+  `MiniBatchKMeans` goes on with `partial_fit` where the saved one was, a loaded `BayesianGaussianMixture` with
+  `warm_start=True` starts from its last fit, `OneClassSVM` keeps `shape_fit_`, and `HistGradientBoosting*` keeps
+  `do_early_stopping_`. A naive Bayes or discriminant model fitted on class codes predicts int32 after a load too.
+- A saved `ImportedTreeModel` made from `model_file` holds the model itself: it loads, and its clone is made, without
+  the file.
+- `set_params` on a fitted text vectorizer keeps its vocabulary; `TfidfVectorizer` applies a new `norm`, `use_idf` or
+  `sublinear_tf` at the next fit, as scikit-learn does. `set_params` on a fitted `RadiusNeighborsClassifier` or
+  `KNeighborsClassifier` of several outputs, `GradientBoosting*` (`max_features_`, `oob_scores_`) and `ARIMA` keeps the
+  whole fit.
+- A saved Gaussian process or preprocessing model of an earlier version is refused by name; fit it again.
 - A saved `HighlyVariableGenes` selects the same genes of a CSR matrix after it is loaded.
 - `MeanShift` and `cluster.mean_shift` take an estimated bandwidth of 0 (few rows, or many equal ones) as
   scikit-learn does: every distinct row is a center.

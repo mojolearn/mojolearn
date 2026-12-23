@@ -7,8 +7,8 @@
  *                written, a state of mojolearn_member_new refused
  *   format       mojolearn_estimator_model_format: KMeans saves "mojolearn-kmeans-1" (the format tag the Python package's
  *                KMeans.save writes); LabelEncoder saves the module file "mojolearn-module-1" (its classes and fitted
- *                blocks, core/archive_member_module.mojo, since 771a3671c2); MCMC has no model file (length 0, an
- *                empty text)
+ *                blocks, core/archive_member_module.mojo, since 771a3671c2); RidgeCV, a fitted estimator with no
+ *                format of its own, "mojolearn-meta-1"; KFold, which has no fit, no model file (length 0, an empty text)
  *   notice       mojolearn_result_notice past the end of a RESULT without warnings answers category -1, length 0, rc 0;
  *                a negative index is refused as arguments
  *   families     the second batch's families are routed (mojolearn_member_route_check of BIOMED, SIGNAL_SPATIAL,
@@ -82,8 +82,12 @@ static void smoke_abi11(void) {
     CHECK(strcmp(tag, "mojolearn-module-1") == 0 && length == 18, "LabelEncoder's model format '%s' (%lld bytes), "
           "want 'mojolearn-module-1'", tag, (long long)length);
     strcpy(tag, "unset");
-    OK(mojolearn_estimator_model_format(MOJOLEARN_EST_MCMC, tag, (int64_t)sizeof tag, &length));
-    CHECK(length == 0 && tag[0] == '\0', "MCMC has no model file: '%s' (%lld bytes)", tag, (long long)length);
+    OK(mojolearn_estimator_model_format(MOJOLEARN_EST_RIDGECV, tag, (int64_t)sizeof tag, &length));
+    CHECK(strcmp(tag, "mojolearn-meta-1") == 0 && length == 16, "RidgeCV's model format '%s' (%lld bytes), want "
+          "'mojolearn-meta-1'", tag, (long long)length);
+    strcpy(tag, "unset");
+    OK(mojolearn_estimator_model_format(MOJOLEARN_EST_KFOLD, tag, (int64_t)sizeof tag, &length));
+    CHECK(length == 0 && tag[0] == '\0', "KFold has no model file: '%s' (%lld bytes)", tag, (long long)length);
     REFUSED(mojolearn_estimator_model_format("NoSuchEstimator", tag, (int64_t)sizeof tag, &length), "an unknown class");
 
     /* families */

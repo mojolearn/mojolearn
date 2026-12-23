@@ -445,8 +445,7 @@ def _hw(device: String, seasonal: String) raises -> Int:
 
 def _other_device_twin(h: Int, key: String, steps: Int, blob: Bool = False) raises:
     """The fitted state loaded on the CPU device answers the original's forecast bytes; the original is unchanged
-    after the twin is freed. `blob`: carried by the state blob (a class with no model file: AutoARIMA, whose save is
-    refused by design, core/member_meta_archive.mojo `archive_save_settings_refused`), else by the model file."""
+    after the twin is freed. `blob`: carried by the state blob (AutoARIMA here), else by the model file."""
     var before = _forecast(h, key, steps)
     var twin = pb_state_load_on(pb_state_save(h), True) if blob else pb_load_on(pb_save(h), True)
     try:

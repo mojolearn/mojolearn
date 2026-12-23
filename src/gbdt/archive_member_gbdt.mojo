@@ -40,7 +40,7 @@ from core.native_archive_reader import (
     ARCHIVE_GBDT_CLASSES, ARCHIVE_GBDT_BEST, ARCHIVE_GBDT_STOPPED, archive_f64,
 )
 from core.native_archive_writer import native_archive_gbdt_members, archive_f64_words, archive_add_named
-from core.archive_member_module import archive_params_text_except, archive_put_params
+from core.archive_params_text import archive_params_text_except, archive_put_params
 from core.native_archive_write import NativeArchiveMember, archive_string
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, MEMBER_OP_EXPORT, MEMBER_EXPORT_BYTES, MEMBER_BLOCK_SCALARS,
@@ -162,7 +162,7 @@ def archive_save_gbdt(plan: MemberPlan, record: MemberSchemaRecord, state: Int) 
     # lane fix-trees-meta (smoke 2afcec3334: 166 GBDT lanes refused "the model file's save and load answer digest X,
     # the fitted state Y"): the file held no settings and no learning_rate_ / boosting_type_, so the loaded state
     # answered another member digest (core/member_digest.mojo hashes both and the settings). Now `params` (the record's
-    # construct values, the module file's text: core/archive_member_module.mojo `archive_params_text`) and `fitted`
+    # construct values, the module file's text: core/archive_params_text.mojo) and `fitted`
     # <f8 [learning_rate_, boosting code] (SCALARS words 6 and 8); a file without them is refused at the load. Once per save
     # lane roundtrip-trees (smoke 17b5d89640: 190 GBDT lanes refused "the model file saved again from its loaded
     # state differs at byte N" / "holds N bytes"): `loss` is the file's own `loss` member, which the load puts first;

@@ -34,15 +34,15 @@ DictVectorizer with sparse=False answers the dense block (F64 rows x columns) in
 
 ATTRIBUTES: vocabulary_ (texts in column order, FAMILY+7 / +8 lengths: the mapping term -> its position), idf_ (F64,
 FAMILY+9), feature_names_ (DictVectorizer, the same blocks), SCALARS [fitted, n_columns, fixed_vocabulary_,
-n_features_in_].
+n_features_in_, TfidfVectorizer's norm and sublinear_tf at its fit].
 
-SAVE / RESTORE: EXPORT by index gives every block; IMPORT takes back the fitted ones (the vocabulary texts and
-lengths, idf_, the scalars) and DONE checks them.
+SAVE / RESTORE: EXPORT by index gives the fitted blocks (the vocabulary texts and lengths, idf_, empty where there is
+none, the scalars); IMPORT takes them back and DONE checks them.
 
 BITS: counts and hashes are exact integers; TF-IDF's weights are float32 words in a fixed order
 (x_prep/tfidf_body.mojo), computed on the device on a GPU column (`tfidf_csr_device`) and on the host column by the
 same row body. SECOND BINARY: compiled into the C library only; the store is one process slot by name,
-`MojolearnTextFeaturesStoreV2`, so a second library in the process has its own handles.
+`MojolearnTextFeaturesStoreV3`, so a second library in the process has its own handles.
 
 Cost (AGENTS.md "Care"): per call one store lookup, the option words read once, the bodies (parallel over documents
 or rows); output buffers are the state's, replaced per call. Nothing per document here beyond the bodies' loops.
@@ -125,8 +125,8 @@ comptime TF_B_VOCAB_LENGTHS = MEMBER_BLOCK_FAMILY + 8  # I64
 comptime TF_B_IDF = MEMBER_BLOCK_FAMILY + 9         # F64 columns
 comptime TF_B_COUNTS = MEMBER_BLOCK_FAMILY + 10     # I64: per row of inverse_transform, its item count
 comptime TF_B_VALUES = MEMBER_BLOCK_FAMILY + 11     # F64: DictVectorizer.inverse_transform's values
-comptime TF_BLOCK_COUNT = 13                        # 12 family blocks and MEMBER_BLOCK_SCALARS (index 12)
-comptime TF_SCALAR_COUNT = 4
+comptime TF_SAVED_COUNT = 4                         # by index: VOCAB, VOCAB_LENGTHS, IDF, MEMBER_BLOCK_SCALARS
+comptime TF_SCALAR_COUNT = 6                        # [fitted, columns, fixed, n_features_in_, fit norm, fit sublinear]
 
 comptime _CAPABILITIES = (MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_X_AS_GIVEN
     | MEMBER_Y_AS_GIVEN | MEMBER_GIL_FREE)
@@ -146,8 +146,12 @@ struct TfSlot(Copyable, Movable, Defaultable):
     var fitted: Bool
     var fixed: Bool
     var vocab: TextVocab
-    var idf: List[Float32]
+    var idf: List[Float32]  # empty: a fit with use_idf=False (transform then weighs without it, as scikit-learn's)
     var n_features_in: Int
+    # TfidfVectorizer's norm and sublinear_tf as its last fit had them: scikit-learn's fit makes the TfidfTransformer
+    # its transform runs, so a set_params after the fit takes effect at the next fit
+    var fit_norm: Int
+    var fit_sublinear: Bool
     # the RESULT blocks of the last call (replaced per call)
     var indptr: List[Int64]
     var indices: List[Int32]
@@ -176,6 +180,8 @@ struct TfSlot(Copyable, Movable, Defaultable):
         self.vocab = TextVocab()
         self.idf = List[Float32]()
         self.n_features_in = 0
+        self.fit_norm = 1
+        self.fit_sublinear = False
         self.indptr = List[Int64]()
         self.indices = List[Int32]()
         self.data = List[Float64]()
@@ -193,8 +199,8 @@ struct TfSlot(Copyable, Movable, Defaultable):
         self.scalars = List[Float64](length=TF_SCALAR_COUNT, fill=0.0)
 
 
-# V2 (lane w705): TfSlot gained `weights`
-comptime _STORE = MemberStore[TfSlot, "MojolearnTextFeaturesStoreV2", 2, "TEXT_FEATURES", _CHUNK, _INDEX_SPAN]
+# V2 (lane w705): TfSlot gained `weights`; V3: `fit_norm`, `fit_sublinear`
+comptime _STORE = MemberStore[TfSlot, "MojolearnTextFeaturesStoreV3", 3, "TEXT_FEATURES", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[TfSlot, MutUntrackedOrigin]
 
 
@@ -539,8 +545,10 @@ def _count_fit(slot: _SlotPtr, call: _CallPtr, transform: Bool) raises:
             _fit_idf(slot, df, len(lengths))
         else:
             slot[].idf = List[Float32]()
+        slot[].fit_norm = Int(_w(slot, TF_W_NORM, 1.0))
+        slot[].fit_sublinear = _w(slot, TF_W_SUBLINEAR, 0.0) != 0.0
         if transform:
-            _tfidf_values(slot, use_idf, Int(_w(slot, TF_W_NORM, 1.0)), _w(slot, TF_W_SUBLINEAR, 0.0) != 0.0)
+            _tfidf_values(slot, use_idf, slot[].fit_norm, slot[].fit_sublinear)
     slot[].fitted = True
 
 
@@ -560,8 +568,7 @@ def _count_transform(slot: _SlotPtr, call: _CallPtr) raises:
     var binary = _w(slot, TF_W_BINARY, 0.0) != 0.0
     if slot[].kind == TF_KIND_TFIDF_VECTORIZER:
         _put_csr(slot, text_csr_transform[True](a, docs, lengths, slot[].vocab, binary))
-        var use_idf = _w(slot, TF_W_USE_IDF, 1.0) != 0.0
-        _tfidf_values(slot, use_idf, Int(_w(slot, TF_W_NORM, 1.0)), _w(slot, TF_W_SUBLINEAR, 0.0) != 0.0)
+        _tfidf_values(slot, len(slot[].idf) > 0, slot[].fit_norm, slot[].fit_sublinear)
     else:
         _put_csr(slot, text_csr_transform(a, docs, lengths, slot[].vocab, binary))
     _ = len(owned)
@@ -738,9 +745,8 @@ def _transformer_transform(slot: _SlotPtr, call: _CallPtr) raises:
     if m.cols != slot[].n_features_in:
         raise Error("ValueError: X has " + String(m.cols) + " features, but TfidfTransformer is expecting "
             + String(slot[].n_features_in) + " features as input.")
-    var use_idf = _w(slot, TF_W_USE_IDF, 1.0) != 0.0
     _put_csr(slot, m^)
-    _tfidf_values(slot, use_idf, Int(_w(slot, TF_W_NORM, 1.0)), _w(slot, TF_W_SUBLINEAR, 0.0) != 0.0)
+    _tfidf_values(slot, len(slot[].idf) > 0, Int(_w(slot, TF_W_NORM, 1.0)), _w(slot, TF_W_SUBLINEAR, 0.0) != 0.0)
 
 
 # ---------------------------------------------------------------- texts answers
@@ -1098,15 +1104,24 @@ def _fitted_blocks(slot: _SlotPtr):
     slot[].scalars[1] = Float64(len(slot[].vocab.terms))
     slot[].scalars[2] = 1.0 if slot[].fixed else 0.0
     slot[].scalars[3] = Float64(slot[].n_features_in)
+    slot[].scalars[4] = Float64(slot[].fit_norm)
+    slot[].scalars[5] = 1.0 if slot[].fit_sublinear else 0.0
 
 
 def _export(slot: _SlotPtr, call: _CallPtr) raises:
     var block = call[].block
-    if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
-        if block < 0 or block >= TF_BLOCK_COUNT:
-            raise Error("member ABI: a TEXT_FEATURES member has " + String(TF_BLOCK_COUNT) + " blocks")
-        block = MEMBER_BLOCK_SCALARS if block == TF_BLOCK_COUNT - 1 else MEMBER_BLOCK_FAMILY + block
-    if block == TF_B_INDPTR:
+    var walked = (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0
+    if walked:
+        # the SAVE walk: the fitted blocks only. Lane w723: it gave the last call's answers too, and raised at idf_ for
+        # every class that has none, so no text vectorizer was saved or copied
+        if block < 0 or block >= TF_SAVED_COUNT:
+            raise Error("member ABI: a TEXT_FEATURES member has " + String(TF_SAVED_COUNT) + " saved blocks")
+        block = MEMBER_BLOCK_SCALARS if block == TF_SAVED_COUNT - 1 else TF_B_VOCAB + block
+    if walked and block == TF_B_IDF:
+        _fitted_blocks(slot)
+        var n = len(slot[].idf_out)  # none: no TF-IDF, use_idf=False or unfitted
+        call[].dst = MemberMatrix(Int(slot[].idf_out.unsafe_ptr()), 1 if n > 0 else 0, n, MEMBER_F64)
+    elif block == TF_B_INDPTR:
         call[].dst = MemberMatrix(Int(slot[].indptr.unsafe_ptr()), 1, len(slot[].indptr), MEMBER_I64)
     elif block == TF_B_INDICES:
         call[].dst = MemberMatrix(Int(slot[].indices.unsafe_ptr()), 1, len(slot[].indices), MEMBER_I32)
@@ -1134,7 +1149,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         if not slot[].fitted:
             raise Error("NotFittedError: " + tf_kind_name(slot[].kind) + " is not fitted yet. Call 'fit' with "
                 + "appropriate arguments before using this attribute.")
-        if _w(slot, TF_W_USE_IDF, 1.0) == 0.0:
+        if len(slot[].idf) == 0:  # a fit with use_idf=False
             raise Error("AttributeError: '" + tf_kind_name(slot[].kind) + "' object has no attribute 'idf_'")
         _fitted_blocks(slot)
         call[].dst = MemberMatrix(Int(slot[].idf_out.unsafe_ptr()), 1, len(slot[].idf_out), MEMBER_F64)
@@ -1148,15 +1163,20 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     else:
         raise Error("member ABI: a TEXT_FEATURES member has no block " + String(block))
     call[].block = block
-    call[].out_cols = TF_BLOCK_COUNT
+    call[].out_cols = TF_SAVED_COUNT
 
 
 def _import(slot: _SlotPtr, call: _CallPtr) raises:
-    """RESTORE: the fitted blocks back (the vocabulary's texts and lengths, idf_, the scalars); the answer blocks of a
-    SAVE are passed over; DONE checks the vocabulary's texts against their lengths."""
+    """RESTORE: the fitted blocks back (the vocabulary's texts and lengths, idf_, the scalars), each of its element
+    type; DONE checks the vocabulary's texts against their lengths and idf_ against the columns (transform reads
+    idf_ at each stored column)."""
     var x = call[].x
     var block = call[].block
     var n = x.rows * x.cols if x.given() else 0
+    if n > 0:
+        var want = MEMBER_U8 if block == TF_B_VOCAB else (MEMBER_I64 if block == TF_B_VOCAB_LENGTHS else MEMBER_F64)
+        if not x.dense_host(want):
+            raise Error("member ABI: a TEXT_FEATURES member's block " + String(block) + " is not of its element type")
     if block == TF_B_VOCAB:
         slot[].vocab_bytes = List[UInt8](length=n, fill=UInt8(0))
         if n > 0:
@@ -1175,7 +1195,15 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         var p = _F64P(unsafe_from_address=x.data)
         slot[].fitted = p[0] != 0.0
         slot[].fixed = p[2] != 0.0
+        for k in range(TF_SCALAR_COUNT):  # small-loop(the scalars, once per import)
+            # (norm=None is -1: x_prep/tfidf_body.mojo TFIDF_NORM_NONE)
+            if not (p[k] >= (-1.0 if k == 4 else 0.0) and p[k] <= 2147483647.0):
+                raise Error("ValueError: mojolearn: a text vectorizer's saved scalar " + String(k) + " is "
+                    + String(p[k]) + "; the state is damaged")
         slot[].n_features_in = Int(p[3])
+        slot[].fit_norm = Int(p[4])
+        slot[].fit_sublinear = p[5] != 0.0
+        slot[].scalars[1] = p[1]
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     var v = TextVocab()
@@ -1184,10 +1212,16 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         var m = Int(slot[].vocab_lengths[i])
         if m < 0 or at + m > len(slot[].vocab_bytes):
             raise Error("member ABI: a TEXT_FEATURES vocabulary's lengths exceed its texts")
-        var term = String(StringSlice(unsafe_from_utf8=Span(slot[].vocab_bytes)[at : at + m]))
+        var term = String(from_utf8=Span(slot[].vocab_bytes)[at : at + m])
         v.index[term.copy()] = i
         v.terms.append(term^)
         at += m
+    var columns = slot[].n_features_in if slot[].kind == TF_KIND_TFIDF_TRANSFORMER else len(v.terms)
+    if (at != len(slot[].vocab_bytes) or len(v.terms) != Int(slot[].scalars[1])
+            or (len(slot[].idf) > 0 and len(slot[].idf) != columns)):
+        raise Error("ValueError: mojolearn: a saved " + tf_kind_name(slot[].kind) + " holds " + String(len(v.terms))
+            + " terms and " + String(len(slot[].idf)) + " idf_ values for " + String(Int(slot[].scalars[1]))
+            + " saved terms; the state is damaged")
     slot[].vocab = v^
 
 

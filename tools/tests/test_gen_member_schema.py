@@ -1759,7 +1759,6 @@ def test_w2_model_formats_and_core_first(tmp_path, monkeypatch):
     # 2026-12-09: the test read the real units' classes once the bodies moved there)
     monkeypatch.setattr(gen, "REPO", tmp_path)
     monkeypatch.setattr(gen, "SRC", tmp_path / "src", raising=False)  # the Mojo import root (2026-12-09)
-    monkeypatch.setattr(gen, "META_ARCHIVE", tmp_path / "absent_meta_archive.mojo")
     formats = gen.model_formats()
     assert formats["KMeans"] == (True, "mojolearn-kmeans-1") and formats["Ridge"] == (True, "mojolearn-linear-2")
     assert "GaussianProcessRegressor" not in formats
@@ -1777,18 +1776,38 @@ def test_w2_model_formats_and_core_first(tmp_path, monkeypatch):
     formats = gen.model_formats()
     assert formats["PCA"] == (True, "mojolearn-pca-1")
     assert formats["KMeans"] == (True, "mojolearn-kmeans-1") and "GaussianProcessRegressor" not in formats
-    # lane GENFIX3 (META-SAVE's FOR GENFIX): the meta-estimators' format is core/member_meta_archive.mojo's
-    meta = tmp_path / "member_meta_archive.mojo"
-    meta.write_text('def meta_class_format(name: String) -> String:\n'
-                    '    """Doc."""\n'
-                    '    if (name == "VotingClassifier" or name == "VotingRegressor"\n'
-                    '            or name == "RFE"):\n'
-                    '        return String("mojolearn-meta-1")\n'
-                    '    return archive_class_format(name)\n')
-    monkeypatch.setattr(gen, "META_ARCHIVE", meta)
-    formats = gen.model_formats()
-    assert formats["VotingClassifier"] == (True, "mojolearn-meta-1") and formats["RFE"] == (True, "mojolearn-meta-1")
-    assert formats["KMeans"] == (True, "mojolearn-kmeans-1")
+
+
+def test_every_fitted_estimator_has_a_model_file():
+    # lane w723 (run r23: RidgeCV, RidgeClassifier, LogisticRegressionCV and RadiusNeighborsRegressor had no save): a
+    # class with a fit and no format of its own is saved by the walk, by rule; a layer, a specification, a splitter and
+    # a class that saves its own way are not
+    def e(name, ops, role="regressor", family="XLINEAR", **kw):
+        return dict({"name": name, "role": role, "_family_name": family, "methods": [{"op": op} for op in ops]}, **kw)
+    formats = {"KMeans": (True, "mojolearn-kmeans-1"), "SCVI": (False, None)}
+    modules = {"LSTMRegressor", "Mamba1Block"}
+
+    def of(x):
+        return gen.model_file_of(x, formats, modules)
+    assert of(e("KMeans", ["FIT"])) == (True, "mojolearn-kmeans-1")
+    assert of(e("RidgeCV", ["FIT", "PREDICT"])) == (True, "mojolearn-meta-1")
+    assert of(e("CountVectorizer", ["TRANSFORM"], family="TEXT_FEATURES")) == (True, "mojolearn-meta-1")
+    assert of(e("Pipeline", [], family="ENSEMBLE")) == (True, "mojolearn-meta-1")
+    assert of(e("LSTMRegressor", ["FIT"])) == (True, "mojolearn-module-1")
+    assert of(e("Sequential", ["FIT"], model_file="MLCKPT01")) == (True, "MLCKPT01")
+    for none in (e("Mamba1Block", ["PREDICT"]), e("SCVI", ["FIT"]), e("KFold", ["PREDICT"], role="splitter"),
+                 e("ParticleFilter", ["FIT"], role="spec"), e("RidgeCV.from_x", ["FIT"], constructs="RidgeCV")):
+        assert of(none) == (False, None), none["name"]
+
+
+def test_every_fitted_estimator_of_the_repository_has_a_model_file():
+    estimators, _digest = gen.load()
+    formats, modules = gen.model_formats(), gen.module_file_names()
+    assert {"LSTMRegressor", "LabelEncoder", "RANSACRegressor"} <= modules
+    without = [e["name"] for e in estimators if e["role"] not in ("spec", "splitter") and not e.get("constructs")
+               and any(m.get("op") == "FIT" for m in e["methods"])
+               and not gen.model_file_of(e, formats, modules)[0]]
+    assert without == ["SCVI"]  # (its save(dir_path) is its own)
 
 
 def test_public_layout_and_admit_docs(tmp_path, monkeypatch):
@@ -2170,22 +2189,17 @@ def test_repository_schema_loads():
 
 def test_the_committed_manifest_carries_the_repository_model_formats():
     """(audit of lane leftovers-tools, 2026-12-09) test_w2_model_formats_and_core_first reads its own fixture tree;
-    this one reads the repository's: every class the save / load bodies serve (core/archive_member_entry.mojo, the
-    family units' */archive_unit_*.mojo, the meta archive) has model_file true and that tag in the committed
-    capi/mojolearn_api.json, and no class the bodies do not serve claims one unless its schema names its file. A body
+    this one reads the repository's: every class's model_file and model_format in the committed
+    capi/mojolearn_api.json are what the save / load bodies and the walk's rule serve (`gen.model_file_of`). A body
     moved or a tag changed without regenerating the manifest fails here, as gen_member_schema.py --check does."""
-    formats = gen.model_formats()
-    assert formats, "no save body found in the repository"
+    formats, modules = gen.model_formats(), gen.module_file_names()
+    assert formats and modules, "no save body found in the repository"
     manifest = json.loads((ROOT / "src" / "capi" / "mojolearn_api.json").read_text())
     entries = {e["name"]: e for e in manifest["estimators"]}
-    for name, (served, tag) in sorted(formats.items()):
-        if name in entries and served:
-            assert entries[name]["model_file"] is True and entries[name]["model_format"] == tag, name
     estimators, _ = gen.load()
-    named = {e["name"] for e in estimators if isinstance(e.get("model_file"), str)}
-    for name, e in entries.items():
-        if e.get("model_file") and not formats.get(name, (False,))[0]:
-            assert name in named, name
+    for e in estimators:
+        entry = entries[e["name"]]
+        assert (entry["model_file"], entry["model_format"]) == gen.model_file_of(e, formats, modules), e["name"]
 
 
 def test_pairs_form_is_checked_and_written():

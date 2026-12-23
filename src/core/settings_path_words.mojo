@@ -15,10 +15,11 @@ without compiling the families in; each layout names the hook that packs it.
   Sequential.load             word 0 the checkpoint form (3), word 1 the byte count, the bytes from word 2
                               (autograd/sequential_admit.mojo `sequential_checkpoint_hook`); the read parameters are
                               `params_`. Cut. (Lane w685: Sequential.from_checkpoint, its second name, removed.)
-  ImportedTreeModel           word 2 is 1 for model_file (0 for model_str: the text IS the content, hashed as packed),
+  ImportedTreeModel           word 2 is 1 for model_file (2 when a save carried the file's text, which the words then
+                              hold in the path's place; 0 for model_str: the text IS the content, hashed as packed),
                               word 3 the byte count, the bytes from word 4 (xtrees/import_schema.mojo
                               `import_source_hook`); no fitted attribute holds the trees, so the path's words are
-                              replaced by the SHA-256 of the file's bytes AS LOADED: the member hashes the file once at
+                              replaced by the SHA-256 of the file's text AS LOADED: the member hashes the file once at
                               NEW (core/sha256_file.mojo) and keeps it, exported by name as SETTINGS_IMPORT_CONTENT_BLOCK
                               (xtrees/import_member.mojo); the digest reads that block. w7-audit: was the file read
                               again at every digest (a cost per call, and a file changed or moved after the load gave
@@ -34,6 +35,9 @@ comptime _IMPORT_HEAD = 4               # xtrees/import_schema.mojo _HEAD (xtree
 #: an ImportedTreeModel's model_file content digest, 64 lowercase hex digits as MEMBER_U8 (by name only; empty for a
 #: model_str): written once at NEW by xtrees/import_member.mojo, read by the digest (core/member_digest.mojo `_settings`)
 comptime SETTINGS_IMPORT_CONTENT_BLOCK = MEMBER_BLOCK_FAMILY + 7
+#: the text that model_file held as the model was read from it, MEMBER_U8 (by name only; empty for a model_str): what a
+#: save writes beside the path (core/member_meta_archive.mojo `_imported_text`)
+comptime SETTINGS_IMPORT_SOURCE_BLOCK = MEMBER_BLOCK_FAMILY + 8
 
 
 def settings_path_span(name: String, words: List[Float64], mut start: Int, mut end: Int) raises -> Bool:
@@ -59,11 +63,11 @@ def settings_path_span(name: String, words: List[Float64], mut start: Int, mut e
             end = min(n, 2 + member_words_byte_slots(Int(words[1])))
         return False
     if name == "ImportedTreeModel":
-        if n > 3 and Int(words[2]) == 1:
+        if n > 3 and Int(words[2]) != 0:
             var count = Int(words[3])
             if _IMPORT_HEAD + member_words_byte_slots(count) > n:
                 raise Error("ValueError: ImportedTreeModel: the packed model_file path is shorter than its byte count")
-            start = 3
+            start = 2  # with word 2: a model loaded from a save holds 2 there, and the same content digest
             end = _IMPORT_HEAD + member_words_byte_slots(count)
             return True
     return False

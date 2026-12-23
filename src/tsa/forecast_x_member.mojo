@@ -54,8 +54,8 @@ THE C FORMS (core/schema/forecast_x.json):
     audit-p3-n-fcst SHARED NEED C): STL's `n < 1` is then refused at construction, as Python's `_stl_initialize`,
     and VAR's neqs (set by Python's `_var_initialize`) is read before a fit. Without it both wait for the fit.
 
-FITTED BLOCKS (EXPORT by name; BY_INDEX 0 SCALARS, 1 the stored series; IMPORT: `_import`, the check hand-over's walk
-and, for ExponentialSmoothing, its model file `mojolearn-holtwinters-1` (lane lack-a3: FX_BLOCK_HW_COMPONENTS FAMILY+10
+FITTED BLOCKS (EXPORT by name; BY_INDEX 0 SCALARS, 1 the stored series, then the kind's fitted results: THE SAVE WALK;
+IMPORT: `_import`, that walk and, for ExponentialSmoothing, its model file `mojolearn-holtwinters-1` (lane lack-a3: FX_BLOCK_HW_COMPONENTS FAMILY+10
 the packed components and FAMILY+4 .. +9 the statistics, then the scalars; no endog, no refit, as Python's `load`)):
   MEMBER_BLOCK_SCALARS  float64 x 7: [kind, series (VAR: neqs), observations, w3, w4, w5, w6]
                         (VAR: w3 k_ar, w4 k_trend, w5 nobs, w6 df_resid; ExponentialSmoothing: w3 seasonal_periods;
@@ -103,6 +103,7 @@ from core.sparse_result import dense_f32_result  # fix-csmoke audit: forecast(y,
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore, MEMBER_STORE_GONE
+from core.member_walk import walk_row_f32, walk_view_i64, walk_take_f32, walk_take_i64  # THE SAVE WALK
 from core.host_finite_scan import host_all_finite_f32
 from core.entry_table import entry_ref_call
 from core.xseq_entry_table import XS_VAR_FIT, XS_VAR_FORECAST, XS_STL
@@ -172,6 +173,10 @@ comptime _GSIM_FORECAST = 1
 comptime _GARCH_SIMULATION = 1
 comptime _SCALAR_WORDS = 7
 comptime _BLOCK_SERIES = MEMBER_BLOCK_FAMILY
+# THE SAVE WALK (lane w723a): the state's float32 result lists b1 .. b6 as they are (+0 .. +5) and its int64 words (+6),
+# in the walk by index and at IMPORT only (40 .. 46: no other block of this member has these numbers)
+comptime _BLOCK_RESULT = MEMBER_BLOCK_FAMILY + 40
+comptime _BLOCK_RESULT_I64 = MEMBER_BLOCK_FAMILY + 46
 # lane untangle-nn (2026-12-09): THE SERIES IMPORT's block codes (FX_BLOCK_HW_COMPS / _STATS / _FLAGS) and THE SERIES
 # FIT's flag (FX_FIT_SERIES_GIVEN), with their notes, moved UNCHANGED to sequence/forecast_x_words.mojo (imported in
 # the import block above)
@@ -1302,19 +1307,16 @@ def _export(slot: _SlotP, call: _CallP) raises:
             raise Error("NotFittedError: this " + _class(slot[].kind) + " member is not fitted yet")
         return
     var block = call[].block
-    if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
-        if block < 0 or block > (2 if _croston(slot[].kind) else 1):
-            raise Error("member ABI: a FORECAST_X member has two fitted blocks by index (scalars, series; Croston also "
-                + "mean_)")
-        block = MEMBER_BLOCK_SCALARS if block == 0 else (_BLOCK_SERIES if block == 1 else MEMBER_BLOCK_FAMILY + 1)
     var kind = slot[].kind
+    if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
+        block = _walk_at(kind, block)
     # the two read before a fit too, as Python's (set at construction): VAR.neqs and STL.config
     var settings = ((kind == FX_KIND_VAR and block == MEMBER_BLOCK_FAMILY + 7 and len(slot[].i64) == 1)
                     or (kind == FX_KIND_STL and block == MEMBER_BLOCK_FAMILY + 5 and len(slot[].i64) == 11))
     if settings:
         call[].dst = MemberMatrix(Int(slot[].i64.unsafe_ptr()), 1, len(slot[].i64), MEMBER_I64)
         call[].block = block
-        call[].out_cols = 2
+        call[].out_cols = _walk_count(kind)
         return
     if not slot[].fitted:
         if block == MEMBER_BLOCK_SCALARS or (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
@@ -1336,6 +1338,8 @@ def _export(slot: _SlotP, call: _CallP) raises:
             call[].dst = MemberMatrix(Int(slot[].series.unsafe_ptr()), 0, 0)
         else:
             call[].dst = MemberMatrix(Int(slot[].series.unsafe_ptr()), b, n)
+    elif block >= _BLOCK_RESULT and block <= _BLOCK_RESULT_I64:
+        call[].dst = _result_view(slot, block)
     elif kind == FX_KIND_HW and block >= FX_BLOCK_HW_COMPS and block <= FX_BLOCK_HW_FLAGS:
         # THE SERIES IMPORT's raw blocks (lane p1b2): views of the fit's own lists
         if block == FX_BLOCK_HW_COMPS:
@@ -1406,7 +1410,133 @@ def _export(slot: _SlotP, call: _CallP) raises:
             else:
                 call[].dst = MemberMatrix(Int(slot[].i32.unsafe_ptr()) + 4 * (k - 8) * b, b, 1, MEMBER_I32)
     call[].block = block
-    call[].out_cols = 3 if _croston(kind) else 2  # (lane lack-a2) Croston's walk carries mean_ (its fit keeps no series)
+    call[].out_cols = _walk_count(kind)
+
+
+# ---------------------------------------------------------------- THE SAVE WALK (lane w723a)
+# Every kind's walk carries its fitted words, and the import takes them back: nothing is fitted again. Before, GARCH's,
+# VAR's, STL's and ExponentialSmoothing's walks held the series alone and the import refitted it from the state's
+# settings, so what the fit was GIVEN was lost: a loaded STL fitted with fit(inner_iter=1, outer_iter=3) answered the
+# default iterations' components, and a loaded GARCH fitted with fit(y, horizon=5) held one forecast step.
+
+
+def _walk_count(kind: Int) -> Int:
+    """The blocks of a kind's walk by index."""
+    if _croston(kind):
+        return 3  # scalars, no series, mean_
+    if kind == FX_KIND_GARCH:
+        return 7  # scalars, y, params_, conditional_volatility_, the stored forecast, loglikelihood_, n_iter_
+    if kind == FX_KIND_VAR:
+        return 8  # scalars, endog, params, sigma_u, resid, intercept, coefs, fittedvalues
+    if kind == FX_KIND_STL:
+        return 6  # scalars, observed, seasonal, trend, weights, resid
+    return 5  # scalars, endog, and the raw components, statistics and flags (`_hw_raw_import`)
+
+
+def _walk_at(kind: Int, index: Int) raises -> Int:
+    """The block name at walk `index`."""
+    if index < 0 or index >= _walk_count(kind):
+        raise Error("member ABI: a fitted " + _class(kind) + " state has " + String(_walk_count(kind))
+            + " fitted blocks, not block " + String(index))
+    if index == 0:
+        return MEMBER_BLOCK_SCALARS
+    if index == 1:
+        return _BLOCK_SERIES
+    if _croston(kind):
+        return MEMBER_BLOCK_FAMILY + 1
+    if kind == FX_KIND_HW:
+        return FX_BLOCK_HW_COMPS + index - 2
+    if kind == FX_KIND_GARCH:
+        # b1, then b3 to b5 (b2, the kernel's info rows, is read by no call), then the iteration counts
+        return _BLOCK_RESULT if index == 2 else (_BLOCK_RESULT_I64 if index == 6 else _BLOCK_RESULT + index - 1)
+    return _BLOCK_RESULT + index - 2
+
+
+def _result_view(slot: _SlotP, block: Int) -> MemberMatrix:
+    """A fitted result list b1 .. b6 (`_BLOCK_RESULT` + 0 .. 5) or the int64 words, as one row; an empty list an empty
+    block."""
+    if block == _BLOCK_RESULT_I64:
+        return walk_view_i64(slot[].i64, 1, len(slot[].i64))
+    var k = block - _BLOCK_RESULT
+    if k == 0:
+        return walk_row_f32(slot[].b1)
+    if k == 1:
+        return walk_row_f32(slot[].b2)
+    if k == 2:
+        return walk_row_f32(slot[].b3)
+    if k == 3:
+        return walk_row_f32(slot[].b4)
+    if k == 4:
+        return walk_row_f32(slot[].b5)
+    return walk_row_f32(slot[].b6)
+
+
+def _result_import(slot: _SlotP, call: _CallP) raises:
+    """One block of `_result_view` copied back in."""
+    var est = _class(slot[].kind)
+    slot[].fitted = False
+    if call[].block == _BLOCK_RESULT_I64:
+        slot[].i64 = walk_take_i64(call[].x, est, "integer results")
+        return
+    var words = walk_take_f32(call[].x, est, "results")
+    var k = call[].block - _BLOCK_RESULT
+    if k == 0:
+        slot[].b1 = words^
+    elif k == 1:
+        slot[].b2 = words^
+    elif k == 2:
+        slot[].b3 = words^
+    elif k == 3:
+        slot[].b4 = words^
+    elif k == 4:
+        slot[].b5 = words^
+    else:
+        slot[].b6 = words^
+
+
+def _result_restore(slot: _SlotP, batch: Int, n: Int) raises:
+    """The completing import of a GARCH, VAR or STL state: every imported list has the size its scalars and the state's
+    settings give it (each reader of the state indexes by those sizes), then the state is fitted, as its fit left it.
+    A few compares, once per load."""
+    var kind = slot[].kind
+    ref s = slot[].scalars
+    ref w = slot[].words
+    var whole = Int(s[0]) == kind and batch >= 1 and n >= 1 and n <= _INT_MAX // 64 // batch
+    whole = whole and len(slot[].series) == batch * n
+    var width = 0
+    if whole and kind == FX_KIND_GARCH:
+        # the orders and the density the fit ran with are the settings the state was made with
+        var params = forecast_run_garch_width(Int(w[1]), Int(w[2]), Int(w[3]), Int(w[5]))
+        width = len(slot[].b4) // batch
+        whole = (s[3] == w[1] and s[4] == w[2] and s[5] == w[3] and s[6] == w[5]
+                 and len(slot[].b1) == batch * params and len(slot[].b3) == batch * n
+                 and width >= 1 and len(slot[].b4) == batch * width and len(slot[].b5) == batch
+                 and len(slot[].i64) == batch)
+    elif whole and kind == FX_KIND_VAR:
+        var p = Int(s[3])
+        var kt = Int(s[4])
+        whole = (p >= 0 and p < n and (kt == 0 or kt == 1) and Int(s[5]) == n - p
+                 and p * batch + kt <= _INT_MAX // batch)
+        var m = batch * p + kt if whole else 0
+        whole = (whole and len(slot[].b1) == m * batch and len(slot[].b2) == batch * batch
+                 and len(slot[].b3) == (n - p) * batch and len(slot[].b4) == batch
+                 and len(slot[].b5) == p * batch * batch and len(slot[].b6) == (n - p) * batch)
+        width = p
+        if whole:
+            slot[].i64 = [Int64(batch)]  # neqs, as the fit writes it
+    elif whole:
+        whole = (len(slot[].b1) == batch * n and len(slot[].b2) == batch * n and len(slot[].b3) == batch * n
+                 and len(slot[].b4) == batch * n)
+        if whole:
+            _stl_config(slot)
+    if not whole:
+        raise Error("member ABI: a loaded " + _class(kind) + " state needs its scalars, its series and every fitted "
+            + "result, of the sizes its fit and its settings give them")
+    slot[].batch = batch
+    slot[].n = n
+    slot[].width = width
+    slot[].made = 0
+    slot[].fitted = True
 
 
 def _hw_raw_import(slot: _SlotP, call: _CallP) raises:
@@ -1443,7 +1573,9 @@ def _hw_raw_import(slot: _SlotP, call: _CallP) raises:
     var b = Int(slot[].scalars[1])
     var n = Int(slot[].scalars[2])
     var period = Int(slot[].scalars[3])
-    if (b < 1 or n <= period or len(slot[].series) != b * n or len(slot[].b1) != hw_packed_len(n, b, period)
+    # (a state loaded from its model file holds no series and walks without one)
+    if (b < 1 or n <= period or (len(slot[].series) != b * n and len(slot[].series) != 0)
+            or len(slot[].b1) != hw_packed_len(n, b, period)
             or len(slot[].b2) != 4 * b or len(slot[].i32) != 2 * b):
         raise Error("member ABI: an imported ExponentialSmoothing state needs its scalars, series, components, "
             + "statistics and flags, of the sizes its scalars give")
@@ -1706,12 +1838,9 @@ def _hw_restore(slot: _SlotP, call: _CallP, batch: Int, n: Int) raises:
 
 
 def _import(slot: _SlotP, call: _CallP) raises:
-    """IMPORT (lane lack-a2; the check hand-over of core/member_meta_archive.mojo walks the BY_INDEX blocks): the
-    scalars and the stored series copied in (Croston: its mean_ too, its fit keeping no series); MEMBER_IMPORT_DONE
-    rebuilds the state. Croston's state IS its mean_ and its shape (set directly); every other kind's fitted state is
-    a function of the stored series and the state's NEW words, so it is the kind's own FIT over the stored series (the
-    same RUN, the same bits): GARCH's y, VAR's / STL's / ExponentialSmoothing's endog (as the core lends it at a fit),
-    VAR's maxlags and trend from its scalars (words 3, 4) as the fit's option words. Once per import."""
+    """IMPORT (lane lack-a2; the model file, state blob and hand-over of core/member_meta_archive.mojo walk the BY_INDEX
+    blocks): the scalars, the stored series and the fitted results copied in (THE SAVE WALK above; Croston: its mean_,
+    its fit keeping no series); MEMBER_IMPORT_DONE checks their sizes and the state is fitted. No fit runs."""
     var block = call[].block
     var kind = slot[].kind
     var count = call[].x.rows * call[].x.cols
@@ -1737,6 +1866,9 @@ def _import(slot: _SlotP, call: _CallP) raises:
     elif kind == FX_KIND_HW and block >= FX_BLOCK_HW_COMPS and block <= FX_BLOCK_HW_FLAGS:
         _hw_raw_import(slot, call)  # lane p1b2's series import (its DONE finishes there)
         return
+    elif (kind == FX_KIND_GARCH or kind == FX_KIND_VAR or kind == FX_KIND_STL) and (
+            block >= _BLOCK_RESULT and block <= _BLOCK_RESULT_I64):
+        _result_import(slot, call)
     else:
         raise Error("member ABI: a " + _class(kind) + " member imports no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
@@ -1757,35 +1889,10 @@ def _import(slot: _SlotP, call: _CallP) raises:
         slot[].n = n
         slot[].fitted = True
         return
-    # the fit replaces the slot's series with its own copy of what it reads (every kind's fit copies `call.y` into
-    # `kept`), so the imported words are LENT to it by a swap, not copied first (lane audit-lack: was `.copy()`, a
-    # second copy of the whole series per import); a refused fit gets them back below
-    var series = List[Float32]()
-    swap(series, slot[].series)
-    var rows = n if kind == FX_KIND_VAR else batch
-    var cols = batch if kind == FX_KIND_VAR else n
-    if rows < 1 or cols < 1 or len(series) != rows * cols:
-        swap(series, slot[].series)
-        raise Error("member ABI: the " + _class(kind) + " series block does not match its scalars block")
-    var fit = MemberCall(call[].route, call[].state)
-    fit.y = MemberMatrix(Int(series.unsafe_ptr()), rows, cols, MEMBER_F32)
-    var options = List[Float64]()
-    if kind == FX_KIND_VAR:
-        options = [slot[].scalars[3], slot[].scalars[4]]  # maxlags (k_ar), trend (k_trend)
-        fit.flags = MEMBER_FIT_OPTIONS
-        fit.params = Int(options.unsafe_ptr())
-        fit.param_count = len(options)
-    elif kind != FX_KIND_GARCH:
-        fit.flags = MEMBER_SEEDS_LENT  # endog as the core lends it at a fit
-    try:
-        _fit(slot, _CallP(unsafe_from_address=Int(MutPointer(to=fit))))
-    except error:
-        if len(slot[].series) == 0:
-            swap(series, slot[].series)  # a refused fit commits nothing: the imported series stays the state's
-        raise error^
-    _ = fit.state  # the call the fit read through its address
-    _ = len(series)  # read by the fit through `fit.y`
-    _ = len(options)
+    if kind == FX_KIND_HW:
+        raise Error("member ABI: an ExponentialSmoothing state's import ends with its flags block (or its model file's "
+            + "scalars)")
+    _result_restore(slot, batch, n)
 
 
 def _forecast_x_member(operation: Int, address: Int) raises -> Int:

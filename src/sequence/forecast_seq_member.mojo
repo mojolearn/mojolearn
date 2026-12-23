@@ -145,6 +145,7 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import shared_slot_unlock, shared_slot_try_lock
 from core.member_store import MemberStore
+from core.member_walk import walk_take_f32
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.host_column import host_transpose_f32 as _transpose  # lane dedup-core: the one body
@@ -167,15 +168,19 @@ comptime _KIND_ETS = 1
 comptime _THETA_WORDS = 8
 comptime _ETS_WORDS = 14
 comptime _ETS_INFO = 10
-comptime _SCALAR_WORDS = 4
+# [kind, series, observations, season letter, 1 for a series-major fit (THE C FORM of its predict)]
+comptime _SCALAR_WORDS = 5
 comptime _THETA_INFO = 8
 comptime _BLOCK_SERIES = MEMBER_BLOCK_FAMILY
-# The info rows of the last predict's fit (batch x 8 theta, x 10 ETS), by
-# name only (EXPORT, never by index or IMPORT): lane typed-core-L7, wave 4.
+# The info rows of the last predict's fit (batch x 8 theta, x 10 ETS): lane typed-core-L7, wave 4.
 comptime _BLOCK_INFO = MEMBER_BLOCK_FAMILY + 1
-# The seasonal states of the last predict's ETS fit (batch x m), by name
-# only (EXPORT): lane typed-core-L7, wave 4b.
+# The seasonal states of the last predict's ETS fit (batch x m): lane typed-core-L7, wave 4b.
 comptime _BLOCK_STATES = MEMBER_BLOCK_FAMILY + 2
+# The stored forecast (batch x its horizon) and the ETS fit's final states, in the save walk and at IMPORT only (lane
+# w723a). A state whose predict made the estimation saves it (info rows, forecast, then ETS's two states): a loaded
+# model answers info_, model_ and seasonal_states_ and its next predict estimates nothing, as the saved one's
+comptime _BLOCK_FORECAST = MEMBER_BLOCK_FAMILY + 4
+comptime _BLOCK_LAST = MEMBER_BLOCK_FAMILY + 5
 # The selected model code of each series of the last predict's theta fit (series x 1 int32), by name only (EXPORT):
 # the C library's model_ (lane P3-M-FCST, module note).
 comptime _BLOCK_CODES = MEMBER_BLOCK_FAMILY + 3
@@ -453,7 +458,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
             slot[].letter = call[].classes
         else:
             slot[].letter = _ets_checks(slot, call, n, batch * n)
-    slot[].scalars = [Float64(slot[].kind), Float64(batch), Float64(n), Float64(slot[].letter)]
+    slot[].scalars = [Float64(slot[].kind), Float64(batch), Float64(n), Float64(slot[].letter), 1.0 if major else 0.0]
     slot[].major = major  # THE C FORM of its predict (module note; lane P3-M-FCST)
     slot[].fitted = True
     if forecast:
@@ -812,31 +817,39 @@ def _export(slot: _SlotP, call: _CallP) raises:
             slot[].borrowed = 0
         return
     var block = call[].block
+    var ets = slot[].kind == _KIND_ETS
+    var count = 2 if not slot[].info_ready else (6 if ets else 4)
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
-        if block < 0 or block > 1:
-            raise Error("member ABI: a forecaster member has two fitted blocks")
-        block = MEMBER_BLOCK_SCALARS if block == 0 else _BLOCK_SERIES
+        if block < 0 or block >= count:
+            raise Error("member ABI: this forecaster state has " + String(count) + " fitted blocks")
+        block = MEMBER_BLOCK_SCALARS if block == 0 else (_BLOCK_SERIES if block == 1 else (
+            _BLOCK_INFO if block == 2 else (_BLOCK_FORECAST if block == 3 else (
+            _BLOCK_STATES if block == 4 else _BLOCK_LAST))))
     if block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
     elif block == _BLOCK_SERIES:
         call[].dst = MemberMatrix(_series_addr(slot), slot[].batch, slot[].n)
     elif block == _BLOCK_INFO:
         # The fit's info rows (a predict ran the fit), the C library's
-        # `info_`; not a fitted block an IMPORT takes (the next predict
-        # re-derives it). Before a predict: refused in Python's words above
+        # `info_`. Before a predict: refused in Python's words above
         # (lane P3-M-FCST: was a 0-row view, where the Python class has no
         # info_ yet).
         var words = _ETS_INFO if slot[].kind == _KIND_ETS else _THETA_INFO
         call[].dst = MemberMatrix(Int(slot[].info.unsafe_ptr()), slot[].batch, words)
     elif block == _BLOCK_STATES and slot[].kind == _KIND_ETS:
-        # The fit's seasonal states (`seasonal_states_`), by name only, as
+        # The fit's seasonal states (`seasonal_states_`), as
         # the info rows. The Python class sets them only for a fit that kept
         # a season (bindings/xseq_forecast_native_door.mojo `_ets_predict`:
         # `if s != "N"`), so a fit that kept none has no such attribute
         # (lane P3-M-FCST: was a series x 1 view; refused in Python's words
-        # above, with the caller's class: ETS(A,Ad,N) keeps no season).
-        var m = Int(slot[].words[1])
-        call[].dst = MemberMatrix(Int(slot[].states.unsafe_ptr()), slot[].batch, m)
+        # above, with the caller's class: ETS(A,Ad,N) keeps no season; its
+        # save walk carries the one word a series the kernel reads).
+        call[].dst = MemberMatrix(Int(slot[].states.unsafe_ptr()), slot[].batch, _ets_states_m(slot))
+    elif block == _BLOCK_FORECAST and slot[].info_ready:
+        call[].dst = MemberMatrix(Int(slot[].forecast.unsafe_ptr()), slot[].batch, slot[].forecast_h)
+    elif block == _BLOCK_LAST and ets and slot[].info_ready:
+        call[].dst = MemberMatrix(Int(slot[].last_states.unsafe_ptr()), slot[].batch,
+                                  ets_final_width(_ets_states_m(slot)))
     elif block == _BLOCK_CODES and slot[].kind == _KIND_THETA:
         # The selected model of each series (module note; lane P3-M-FCST): column 4 of the info rows truncated toward
         # zero, the reading of the Python door's `model_` (`forecast_run_theta_codes`), made here once per EXPORT of
@@ -853,7 +866,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
     else:
         raise Error("member ABI: a forecaster member has no fitted block " + String(block))
     call[].block = block
-    call[].out_cols = 2
+    call[].out_cols = count
 
 
 def _import(slot: _SlotP, call: _CallP) raises:
@@ -874,11 +887,20 @@ def _import(slot: _SlotP, call: _CallP) raises:
     elif block == MEMBER_BLOCK_SCALARS:
         _dense(call[].x, MEMBER_F64, "a fitted block", estimator)
         if call[].x.rows * call[].x.cols != _SCALAR_WORDS:
-            raise Error("member ABI: the forecaster scalars block is four host float64 words")
+            raise Error("member ABI: the forecaster scalars block is five host float64 words")
         var words = List[Float64](length=_SCALAR_WORDS, fill=0.0)
         unsafe_memcpy(dest=words.unsafe_ptr(), src=_F64P(unsafe_from_address=call[].x.data), count=_SCALAR_WORDS)
         slot[].fitted = False
         slot[].scalars = words^
+    elif block == _BLOCK_INFO:
+        slot[].info = walk_take_f32(call[].x, estimator, "info rows")
+    elif block == _BLOCK_FORECAST:
+        slot[].forecast = walk_take_f32(call[].x, estimator, "stored forecast")
+        slot[].forecast_h = max(call[].x.cols, 0)
+    elif block == _BLOCK_STATES:
+        slot[].states = walk_take_f32(call[].x, estimator, "seasonal states")
+    elif block == _BLOCK_LAST:
+        slot[].last_states = walk_take_f32(call[].x, estimator, "final states")
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         raise Error("member ABI: a forecaster member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
@@ -890,12 +912,30 @@ def _import(slot: _SlotP, call: _CallP) raises:
     if Int(slot[].scalars[1]) != slot[].batch or Int(slot[].scalars[2]) != slot[].n:
         raise Error("member ABI: the forecaster scalars do not match the series block")
     slot[].letter = Int(slot[].scalars[3])
-    slot[].info_ready = False
+    if slot[].letter < 0 or slot[].letter > 2:
+        raise Error("member ABI: the saved forecaster's season letter is 0 N, 1 A or 2 M")
     slot[].pair = List[Float32]()
-    slot[].forecast_h = -1
-    # THE C FORM (module note; lane P3-M-FCST): an import completed with MEMBER_SERIES_MAJOR predicts in the public
-    # form when a PREDICT comes without that flag
-    slot[].major = (call[].flags & MEMBER_SERIES_MAJOR) != 0
+    var batch = slot[].batch
+    slot[].info_ready = len(slot[].info) > 0
+    if slot[].info_ready:
+        # the saved estimation, of the sizes its readers index by
+        var ets = slot[].kind == _KIND_ETS
+        var m = _ets_states_m(slot) if ets else 1
+        var whole = (len(slot[].info) == batch * (_ETS_INFO if ets else _THETA_INFO)
+                     and slot[].forecast_h >= (1 if ets else 0)
+                     and len(slot[].forecast) == batch * slot[].forecast_h)
+        if ets:
+            whole = (whole and len(slot[].states) == batch * m
+                     and len(slot[].last_states) == batch * ets_final_width(m))
+        if not whole:
+            raise Error("member ABI: the saved " + estimator + " estimation's blocks are not of its series' sizes")
+    else:
+        slot[].forecast_h = -1
+    # THE C FORM (module note; lane P3-M-FCST): the saved state's own form (lane w723a: a model file's load completed
+    # without MEMBER_SERIES_MAJOR, so every loaded theta and ETS refused its predict), or an import completed with
+    # MEMBER_SERIES_MAJOR, predicts in the public form when a PREDICT comes without that flag
+    slot[].major = slot[].scalars[4] != 0.0 or (call[].flags & MEMBER_SERIES_MAJOR) != 0
+    slot[].scalars[4] = 1.0 if slot[].major else 0.0
     slot[].fitted = True
 
 

@@ -9,9 +9,10 @@ core/native_archive_writer.mojo `native_archive_gpr_members` / `native_archive_g
 core/native_archive_reader.mojo `native_archive_gpr_plan` + `_gpr_class`, `native_archive_gpc_plan` + `_gpc_tail`).
 
 THE SAVED KERNEL: the fitted kernel's postfix node table (kinds: the member's node codes, parameters, per-node length
-counts, length scales). On load it becomes a kernel SPECIFICATION state (its canonical words: the root's spec kind,
-N, S, F 0, B 0, the table, targets all 0: the saved kernel is fixed, as the Python loaded model's kernel object, which
-the file gives no bounds), made from its words (core/member_host_door.mojo `member_host_new_words`), given as the
+counts, length scales) and, when a hyperparameter is free, which nodes are (`targets`) and their bounds (`bounds`; lane
+w723: without them the loaded kernel was fixed, so kernel_.theta and kernel_.bounds came back empty and
+log_marginal_likelihood(theta) was refused). On load it becomes a kernel SPECIFICATION state (its canonical words: the
+root's spec kind, N, S, F, B, the table), made from its words (core/member_host_door.mojo `member_host_new_words`), given as the
 estimator's `kernel` ESTIMATOR value and freed once the estimator is made (core/archive_member_common.mojo
 `ArchiveLoad.spec_*`): the estimator's NEW words then hold exactly the saved table.
 
@@ -21,8 +22,14 @@ REGRESSOR blocks SCALARS (16), FAMILY X_train_, +2 L_, +3 alpha_, +4 node parame
 (max(1, S) f32); CLASSIFIER blocks SCALARS (16), FAMILY X_train_, +1 y_train_ (m x n), +2 L_ (m n x n), pi_, W_sr_
 (m x n), the node parameters, the length scales, and the binary fits' (lml, n_iter, nb) (m x 3 f64).
 
-What the Python package's loaded regressor does not hold (no training targets in the file): y_train_ is refused after
-the load in Python's words (`ArchiveLoad.not_held`).
+THE SETTINGS (`settings`, lane w723): every construct value but the kernel, as the params text
+(core/archive_params_text.mojo), so a loaded model fitted again fits as the saved one would (optimizer=None keeps its
+kernel, alpha is the one given, not the one a retry used). A regressor also holds `y_train` and `nb`, and, when its
+kernel was optimized, `optimizer_theta`, `optimizer_values` and `optimizer_runs`.
+
+A FILE WITHOUT A MEMBER ITS STATE NEEDS IS REFUSED naming it (`archive_exact`): `settings`, and a regressor's `y_train`
+and `nb`. A classifier's estimators_ item, made from words, holds `binary_item` in the settings' place. `targets` and
+`bounds` go together, as the three optimizer members do: a file with only some of them is refused.
 
 Cost: once per save or load: the blocks read in place, the small kernel vectors and the per-fit scalars copied once;
 nothing per call or row.
@@ -36,8 +43,10 @@ from core.native_archive_reader import (
 )
 from core.native_archive_writer import (
     native_archive_gpr_members, native_archive_gpc_members, archive_f64_words, archive_i32_words, archive_i64_words,
+    archive_add_named,
 )
-from core.native_archive_write import NativeArchiveMember
+from core.native_archive_write import NativeArchiveMember, archive_string
+from core.archive_params_text import archive_params_text_except, archive_put_params
 from core.member_abi import (
     MemberPlan, MemberMatrix, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_F32, MEMBER_F64,
 )
@@ -49,8 +58,8 @@ from core.member_schema_state import MemberSchemaRecord
 from core.archive_member_common import (
     ArchiveLoad, ArchiveBlock, archive_block, archive_view_member, archive_is_fast, archive_f64_at, archive_fitted,
     archive_c_refusal, archive_c_ancestry, archive_block_of, archive_block_f64, archive_block_f32,
-    archive_mode_of_plan, archive_value_int, archive_value_float, archive_value_bool, archive_word,
-    archive_classes_member, archive_load_classes,
+    archive_mode_of_plan, archive_value_int, archive_value_bool, archive_word,
+    archive_word_int, archive_saved_text, archive_classes_member, archive_load_classes,
 )
 
 comptime _B_X = MEMBER_BLOCK_FAMILY
@@ -59,6 +68,9 @@ comptime _B_L = MEMBER_BLOCK_FAMILY + 2
 comptime _B_DUAL = MEMBER_BLOCK_FAMILY + 3
 comptime _B_KPARAMS = MEMBER_BLOCK_FAMILY + 4
 comptime _B_KSCALES = MEMBER_BLOCK_FAMILY + 5
+comptime _B_THETA = MEMBER_BLOCK_FAMILY + 6
+comptime _B_VALUES = MEMBER_BLOCK_FAMILY + 7
+comptime _B_RUNS = MEMBER_BLOCK_FAMILY + 8
 comptime _B_PI = MEMBER_BLOCK_FAMILY + 9
 comptime _B_WSR = MEMBER_BLOCK_FAMILY + 10
 comptime _B_MEMBERS = MEMBER_BLOCK_FAMILY + 11
@@ -99,19 +111,65 @@ def _spec_index(kind: Int) raises -> Int:
     raise Error("RuntimeError: mojolearn core: no GP kernel specification of kind " + String(kind))
 
 
+def _add_free_values(mut file: List[NativeArchiveMember], record: MemberSchemaRecord, nodes: Int,
+                     count_scales: Int) raises:
+    """Which hyperparameters of the kernel are free, and their bounds (module note THE SAVED KERNEL): `targets` <i4 (N,)
+    and `bounds` <f8 (2 F,), from the state's NEW words. A kernel with none free writes neither. Once per save."""
+    var bound_words = archive_word_int(record, 11)
+    if bound_words < 1:
+        return
+    var bounds = List[Float64](capacity=bound_words)
+    for i in range(bound_words):  # small-loop(the free values' bounds, once per save)
+        bounds.append(archive_word(record, _HEADER + 4 * nodes + count_scales + i))
+    archive_add_named(file, archive_i32_words(String("targets"),
+                                              _table_ints(record, _HEADER + 3 * nodes + count_scales, nodes)))
+    archive_add_named(file, archive_f64_words(String("bounds"), bounds))
+
+
+def _saved_free_values(members: List[NativeArchiveDecoded], lengths: List[Int], mut targets: List[Int],
+                       mut bounds: List[Float64]) raises:
+    """`_add_free_values`' members read back, checked as a kernel's construction checks them; a file with neither is a
+    kernel with no free value, one with only one of them is refused. Once per load."""
+    var n = len(lengths)
+    if native_archive_field_index(members, "targets") < 0:
+        if native_archive_field_index(members, "bounds") >= 0:
+            raise Error("ValueError: mojolearn: the model bytes carry a malformed kernel spec")
+        targets.resize(n, 0)
+        return
+    var at = archive_held(members, "targets", "<i4", n)
+    var free = 0
+    for i in range(n):  # small-loop(the kernel's nodes, once per load)
+        var target = archive_i32(members[at], i)
+        if target < 0 or target > 2:
+            raise Error("ValueError: mojolearn: the model bytes carry a malformed kernel spec")
+        if target == 1:
+            free += 1
+        elif target == 2:
+            free += lengths[i]
+        targets.append(target)
+    var held = archive_held(members, "bounds", "<f8", 2 * free)
+    for i in range(free):  # small-loop(the free values, once per load)
+        var low = archive_f64(members[held], 2 * i)
+        var high = archive_f64(members[held], 2 * i + 1)
+        if not (low - low == 0.0 and high - high == 0.0 and 0.0 < low and low <= high):
+            raise Error("ValueError: every GP kernel bound must be finite and positive with low <= high")
+        bounds.append(low)
+        bounds.append(high)
+
+
 def _spec_words(kinds: List[Int], params: List[Float64], lengths: List[Int], scales: List[Float64],
-                count_scales: Int) raises -> List[Float64]:
-    """The canonical words of the saved (fixed) kernel: root spec kind, N, S, F 0, B 0, kinds, parameters, lengths,
-    the S length scales, N zero targets (core/gp_schema.mojo THE KERNEL SPECIFICATIONS)."""
+                count_scales: Int, targets: List[Int], bounds: List[Float64]) raises -> List[Float64]:
+    """The canonical words of the saved kernel: root spec kind, N, S, F, B, kinds, parameters, lengths, the S length
+    scales, the N targets, the B bounds (core/gp_schema.mojo THE KERNEL SPECIFICATIONS)."""
     var n = len(kinds)
     if n < 1:
         raise Error("ValueError: mojolearn: the model bytes carry a malformed kernel spec")
-    var words = List[Float64](capacity=5 + 4 * n + count_scales)
+    var words = List[Float64](capacity=5 + 4 * n + count_scales + len(bounds))
     words.append(Float64(_spec_kind(kinds[n - 1])))
     words.append(Float64(n))
     words.append(Float64(count_scales))
-    words.append(0.0)
-    words.append(0.0)
+    words.append(Float64(len(bounds) // 2))
+    words.append(Float64(len(bounds)))
     for i in range(n):  # small-loop(the kernel's nodes, once per load)
         words.append(Float64(kinds[i]))
     for i in range(n):  # small-loop(the kernel's nodes)
@@ -120,8 +178,10 @@ def _spec_words(kinds: List[Int], params: List[Float64], lengths: List[Int], sca
         words.append(Float64(lengths[i]))
     for j in range(count_scales):  # small-loop(the kernel's length scales)
         words.append(scales[j])
-    for _ in range(n):  # small-loop(the kernel's nodes: every target 0, fixed)
-        words.append(0.0)
+    for i in range(n):  # small-loop(the kernel's nodes)
+        words.append(Float64(targets[i]))
+    for i in range(len(bounds)):  # small-loop(the free values' bounds)
+        words.append(bounds[i])
     return words^
 
 
@@ -189,6 +249,20 @@ def archive_save_gpr(plan: MemberPlan, record: MemberSchemaRecord, state: Int) r
         # several targets (lane w708a): their means, then their deviations, an optional member <f8 [2, T]; a one-target
         # file is the one it always was (reals words 1 and 2)
         admitted.append(archive_view_member(String("y_stats"), archive_block(plan, state, _B_STATS, est), [2, outputs]))
+    _add_free_values(admitted, record, nodes, count_scales)
+    archive_add_named(admitted, archive_string(String("settings"),
+                                               archive_params_text_except(record, False, String("kernel"))))
+    var y = archive_block(plan, state, _B_Y, est)
+    archive_add_named(admitted, archive_view_member(String("y_train"), y, [n, outputs]))
+    archive_add_named(admitted, archive_i64_words(String("nb"), [Int(archive_f64_at(s, 4, est))]))
+    if archive_f64_at(s, 12, est) != 0.0:
+        # the optimizer's record: theta and the free values <f8 (F,), its runs <f8 (runs, 4)
+        var theta = archive_block(plan, state, _B_THETA, est)
+        var values = archive_block(plan, state, _B_VALUES, est)
+        var runs = archive_block(plan, state, _B_RUNS, est)
+        archive_add_named(admitted, archive_view_member(String("optimizer_theta"), theta, [theta.cols]))
+        archive_add_named(admitted, archive_view_member(String("optimizer_values"), values, [values.cols]))
+        archive_add_named(admitted, archive_view_member(String("optimizer_runs"), runs, [runs.rows, 4]))
     var ints: List[Int] = [d, Int(archive_f64_at(s, 3, est)), 1 if archive_f64_at(s, 10, est) != 0.0 else 0,
                            count_scales]
     var reals: List[Float64] = [archive_f64_at(s, 11, est), archive_f64_at(s, 8, est), archive_f64_at(s, 9, est),
@@ -228,29 +302,43 @@ def archive_load_gpr(members: List[NativeArchiveDecoded], saved: String) raises 
     var root = _spec_kind(kinds[nodes - 1])
     load.spec_key = String("kernel")
     load.spec_index = _spec_index(root)
-    load.spec_words = _spec_words(kinds, params, lengths, scales, count_scales)
+    var targets = List[Int](capacity=nodes)
+    var bounds = List[Float64]()
+    _saved_free_values(members, lengths, targets, bounds)
+    load.spec_words = _spec_words(kinds, params, lengths, scales, count_scales, targets, bounds)
     var normalize = plan.ints[2] != 0
-    load.put(String("normalize_y"), archive_value_bool(normalize))
-    load.put(String("alpha"), archive_value_float(plan.reals[0]))
+    archive_put_params(load, archive_saved_text(members, String("settings")))
+    var nb = archive_i64(members[archive_held(members, "nb", "<i8", 1)], 0)
+    var free = len(bounds) // 2
+    var runs = -1  # the optimizer's runs; -1: the kernel was used as given
+    var runs_at = native_archive_field_index(members, "optimizer_runs")
+    if runs_at >= 0:
+        runs = members[runs_at].layout.count // 4
+    elif (native_archive_field_index(members, "optimizer_theta") >= 0
+          or native_archive_field_index(members, "optimizer_values") >= 0):
+        raise Error("ValueError: mojolearn: the model bytes hold a part of a GaussianProcessRegressor's optimizer "
+            + "record without its runs")
     var scalars: List[Float64] = [
-        0.0, Float64(n), Float64(d), Float64(plan.ints[1]), 0.0, 0.0, 0.0, plan.reals[3], plan.reals[1],
-        plan.reals[2], 1.0 if normalize else 0.0, plan.reals[0], 0.0, 0.0, 0.0, Float64(nodes),
+        0.0, Float64(n), Float64(d), Float64(plan.ints[1]), Float64(nb), 0.0, 0.0, plan.reals[3], plan.reals[1],
+        plan.reals[2], 1.0 if normalize else 0.0, plan.reals[0], 1.0 if runs >= 0 else 0.0,
+        Float64(free) if runs >= 0 else 0.0, Float64(max(runs, 0)), Float64(nodes),
     ]
     load.block(archive_block_f64(MEMBER_BLOCK_SCALARS, scalars))  # first: the scalars clear the state
     load.block(archive_block_of(_B_X, members[b[0]], n, d))
     load.block(archive_block_of(_B_L, members[b[1]], n, n))
     var outputs = members[b[2]].layout.count // n  # alpha is (n,) or (n, T): the plan checked it
+    load.block(archive_block_of(_B_Y, members[archive_held(members, "y_train", "<f4", n * outputs)], n, outputs))
+    if runs >= 0:
+        load.block(archive_block_of(_B_THETA, members[archive_held(members, "optimizer_theta", "<f8", free)], 1, free))
+        load.block(archive_block_of(_B_VALUES, members[archive_held(members, "optimizer_values", "<f8", free)], 1,
+                                    free))
+        load.block(archive_block_of(_B_RUNS, members[archive_held(members, "optimizer_runs", "<f8", 4 * runs)], runs,
+                                    4))
     load.block(archive_block_of(_B_DUAL, members[b[2]], n, outputs))
     if outputs > 1:
         load.block(archive_block_of(_B_STATS, members[b[7]], 2, outputs))
     load.block(archive_block_f32(_B_KPARAMS, params, 1, nodes))
     load.block(archive_block_f32(_B_KSCALES, scales, 1, stored))  # last: MEMBER_IMPORT_DONE
-    load.not_held(String("y_train_"))
-    # lane roundtrip-rest (smoke 17b5d89640, "(differs: nb_)"): the file holds no Cholesky panel width (its `ints` are
-    # n_features_in_, info_, normalize_y_, n_ls), and the Python package's loaded regressor set no nb_
-    # (bindings/host_archive_native_door.mojo `host_archive_gpr` at 216b2387dc): refused in Python's words, never the
-    # import's placeholder 0 in SCALARS[4]
-    load.not_held(String("nb_"))
     # lane fix-classical (smoke 2afcec3334: "no fitted-shape reading for the Gp member family", 3 verify lanes): the
     # loaded state's n_features_in_ (the Gp family keeps the shape its fit saw, core/member_host_surface.mojo
     # `member_host_shape`; an import had none): d features, the target columns, as the fit kept them
@@ -304,13 +392,18 @@ def archive_save_gpc(plan: MemberPlan, record: MemberSchemaRecord, state: Int) r
     admitted.append(archive_i64_words(String("n_iter"), n_iter))
     admitted.append(archive_i64_words(String("nb"), nb))
     admitted.append(_flat_member(String("pi"), pi, [m, n]))
-    if archive_word(record, 2) != 0.0:
-        # warm_start=True (lane w706), an optional member <i8 [1]: a file without it (every one written with False or
-        # before the parameter) loads as False, so the format keeps its version
-        admitted.append(archive_i64_words(String("warm_start"), [1]))
+    var item = archive_f64_at(s, 13, est) != 0.0  # an estimators_ item, made from words: its record names no setting
+    if item and archive_word(record, 2) != 0.0:
+        admitted.append(archive_i64_words(String("warm_start"), [1]))  # <i8 [1]; absent: False
     admitted.append(_flat_member(String("wsr"), wsr, [m, n]))
     admitted.append(archive_view_member(String("x"), x, [n, d]))
     admitted.append(_flat_member(String("y"), y, [m, n]))
+    _add_free_values(admitted, record, nodes, count_scales)
+    if item:
+        archive_add_named(admitted, archive_i64_words(String("binary_item"), [1]))  # it answers nb_
+    else:
+        archive_add_named(admitted, archive_string(String("settings"),
+                                                   archive_params_text_except(record, False, String("kernel"))))
     var meta: List[Int] = [n, d, m, Int(archive_word(record, 1)), count_scales, k]
     return native_archive_gpc_members(admitted^, archive_is_fast(plan), meta)
 
@@ -350,12 +443,18 @@ def archive_load_gpc(members: List[NativeArchiveDecoded], saved: String) raises 
     load.mode = mode if mode >= 0 else 1
     load.spec_key = String("kernel")
     load.spec_index = _spec_index(_spec_kind(kinds[nodes - 1]))
-    load.spec_words = _spec_words(kinds, params, lengths, scales, count_scales)
-    load.put(String("max_iter_predict"), archive_value_int(max_iter))
-    if native_archive_field_index(members, "warm_start") >= 0:
-        # lane w706: the optional member of a model made with warm_start=True (`archive_save_gpc`)
-        load.put(String("warm_start"),
-                 archive_value_bool(archive_i64(members[archive_held(members, "warm_start", "<i8", 1)], 0) != 0))
+    var targets = List[Int](capacity=nodes)
+    var bounds = List[Float64]()
+    _saved_free_values(members, lengths, targets, bounds)
+    load.spec_words = _spec_words(kinds, params, lengths, scales, count_scales, targets, bounds)
+    if native_archive_field_index(members, "binary_item") < 0:
+        archive_put_params(load, archive_saved_text(members, String("settings")))
+    else:
+        # an estimators_ item, made from words: its record names no setting
+        load.put(String("max_iter_predict"), archive_value_int(max_iter))
+        if native_archive_field_index(members, "warm_start") >= 0:
+            load.put(String("warm_start"),
+                     archive_value_bool(archive_i64(members[archive_held(members, "warm_start", "<i8", 1)], 0) != 0))
     var fits = List[Float64](capacity=3 * m)
     for u in range(m):  # small-loop(the binary fits' scalars, once per load)
         fits.append(plan.reals[nodes + stored + u])
@@ -368,6 +467,7 @@ def archive_load_gpc(members: List[NativeArchiveDecoded], saved: String) raises 
     scalars[3] = Float64(k)
     scalars[4] = Float64(m)
     scalars[5] = Float64(max_iter)
+    scalars[13] = 1.0 if native_archive_field_index(members, "binary_item") >= 0 else 0.0
     scalars[15] = Float64(nodes)
     load.block(archive_block_f64(MEMBER_BLOCK_SCALARS, scalars))  # first: the scalars lay the state out
     load.block(archive_block_of(_B_X, members[b[4]], n, d))

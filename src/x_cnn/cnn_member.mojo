@@ -475,8 +475,11 @@ def _export(slot: _SlotP, call: _CallP) raises:
         call[].dst = MemberMatrix(Int(slot[].shape_words.unsafe_ptr()) + 8 * at, 1, width, MEMBER_I64)
     elif block == _BLOCK_LOOP and len(slot[].loop) > 0:
         call[].dst = MemberMatrix(Int(slot[].loop.unsafe_ptr()), 1, len(slot[].loop), MEMBER_I64)
-    elif block == _BLOCK_LOOP_MS and len(slot[].loop) > 0:
+    elif block == _BLOCK_LOOP_MS:
         # `fit_loop_` (lane cfix-g): the Python door's pair from the record words, owned until the next export.
+        if len(slot[].loop) == 0:
+            # a loaded state ran no fit loop: scikit-learn's words for an attribute it does not have
+            raise Error("AttributeError: 'CNNClassifier' object has no attribute 'fit_loop_'")
         slot[].loop_ms = fit_loop_ms_words(slot[].loop)
         call[].dst = MemberMatrix(Int(slot[].loop_ms.unsafe_ptr()), 1, len(slot[].loop_ms), MEMBER_F64)
     else:

@@ -1,0 +1,10 @@
+diff --git a/core/member_meta_archive.mojo b/core/member_meta_archive.mojo
+--- a/core/member_meta_archive.mojo
++++ b/core/member_meta_archive.mojo
+@@ -319,5 +319,5 @@ def meta_walk_class(index: Int) raises -> Bool:
+         return False
+     if e.family == MEMBER_FAMILY_ENSEMBLE or _fit_in_member(e.family):
+         return True
+-    return e.role != SCHEMA_ESTIMATOR_SPEC and _fits(at)
++    return False  # SABOTAGE w723-estimator-without-file: a fitted estimator with no format of its own has no save
+

@@ -51,7 +51,7 @@ core-side lane driver is removed.
   | a call's RESULT digested whole, and its free | `mojolearn_result_digest`, `mojolearn_result_free` |
   | a function call | `mojolearn_function_call` |
   | a saved make, a load call, the model round trip | `mojolearn_model_save`, `mojolearn_model_load_as` |
-  | the saved state of a class with no model file | `mojolearn_state_save`, `mojolearn_state_load` |
+  | the saved state round trip (AutoARIMA) | `mojolearn_state_save`, `mojolearn_state_load` |
   | a lane's `get_params` reads | `mojolearn_estimator_get_param`, `_get_param_sizes`, `_get_param_items`, `_param_names` |
   | a text attribute a lane's value names | `mojolearn_estimator_attribute` |
 

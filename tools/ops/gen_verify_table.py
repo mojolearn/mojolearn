@@ -1801,6 +1801,12 @@ def _calls_expects(lane, src, e, by_class, fixtures):
             # tests read WRONG "'predict' has rank 2, its case states 1")
             expects = [dict(x, shape=[x["shape"][0], outputs]) if x.get("of") == "" and len(x.get("shape") or []) == 1
                        else x for x in expects]
+        elif outputs > 1 and m["name"] in _flag_methods(cls):
+            # (w723, run r23: identity.gpr-two-targets read WRONG "'std' has rank 2, its case states 1") the forms of
+            # such a predict that its flags select (return_std: predict_std, return_cov: predict_cov) answer one target
+            # after the other on a last axis, as scikit-learn's _gpr.py predict: std and mean (n, targets), cov
+            # (n, n, targets)
+            expects = [dict(x, shape=list(x["shape"]) + [outputs]) if x.get("shape") else x for x in expects]
         if on == -1 and _prior_targets(src, src.get("calls") or [], k) > 1:
             # lane w708: a Gaussian process never fitted answers its prior for n_targets targets, a rank more than the
             # schema's shapes, which are the fitted model's: the shape is left to the lane's own expectation
@@ -1810,6 +1816,13 @@ def _calls_expects(lane, src, e, by_class, fixtures):
             out.append(dict(x, _call=k))
     return out, undecided, "" if out else "multi-call: no call answers an output the schema states (%d calls not " \
                                          "judged: a function, make or load call, a call making a state)" % skipped
+
+
+def _flag_methods(cls):
+    """The methods of manifest estimator `cls` that a flag of its one-column-per-output predict selects
+    ("squeeze_single_output" with "python_flags": GaussianProcessRegressor's return_std, return_cov)."""
+    return {flag.get("method") for m in cls.get("methods") or [] if m.get("squeeze_single_output")
+            for flag in (m.get("python_flags") or {}).get("flags") or []}
 
 
 def _fit_outputs(calls, k):

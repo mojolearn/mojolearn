@@ -2548,7 +2548,8 @@ def _class_body(e):
                 "    def __hash__(self):",
                 '        """The hash of the parameters (the record is immutable)."""',
                 "        return hash((self._VALUE_OF,) + tuple(sorted(self.get_params(deep=False).items())))"]
-    if e["model_file_stated"] is False and any(m["name"] == "state_dict" for m in e["offered_methods"]) and any(
+    if (e["model_file_stated"] is False or e.get("model_format") == "mojolearn-module-1") and any(
+            m["name"] == "state_dict" for m in e["offered_methods"]) and any(
             m["name"] == "load_state_dict" for m in e["offered_methods"]):
         # lane adapt2 (nn2b2): pickling of a class with no model file, Python's: its get_params(), then its
         # state_dict() loaded back (_rebuild_from_state); lane fix-py: an unfitted model (whose state_dict the core

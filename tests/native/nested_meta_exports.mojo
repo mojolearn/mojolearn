@@ -29,10 +29,9 @@ parallel (one per task), each on its own states.
       best_estimator_, (b) CalibratedClassifierCV(<estimator>, cv=2)'s calibrated_classifiers_ (the two fitted bases;
       classifiers only), (c) the fitted estimator saved and loaded back: by its model file where the schema names one
       (mojolearn_estimator_model_format, `Member.model_format`), else by its state blob (mojolearn_state_save /
-      mojolearn_state_load, what every class has; lane w97-shapes-check: GaussianNB has no model file, box job
-      cpc1-0020 "'GaussianNB' object has no attribute 'save'"). Every copy answers 3.
+      mojolearn_state_load, what every class has). Every copy answers 3.
       case 0  SVC                       (a family whose shape is its last fit's: no block reading)
-      case 1  GaussianNB                (the same kind; no model file: the state blob)
+      case 1  GaussianNB                (the same kind)
       case 2  GaussianProcessRegressor  (the same kind; a regressor: no calibrated copy; grid alpha [2^-20], one of
                                         the two alphas an identical library takes: gaussian_process/host/gpr_oracle.mojo
                                         `gpr_host_validate_alpha`; the grid's 1e-10 was refused at every fold, cpc1-0020)

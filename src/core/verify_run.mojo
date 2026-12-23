@@ -98,7 +98,7 @@ front's resolver and seams as a caller's call does). THE VERIFY HAS ONE PATH: th
   function call  mojolearn_function_call (`_function_c`: its arrays as the block, a RESULT asked; which scalars exist
                  read from the RESULT's "@present" field, which is never hashed)
   save, load     mojolearn_model_save / mojolearn_model_load_as (a saved make, a load call, the model round trip),
-                 mojolearn_state_save / mojolearn_state_load (the saved state of a class with no model file)
+                 mojolearn_state_save / mojolearn_state_load (the saved state, `_walk_roundtrip`)
   reads          mojolearn_estimator_get_param / _param_names (a lane's get_params reads), mojolearn_estimator_attribute
                  (a TEXT attribute a lane's value names)
 ONE fit per lane, as before: the lane's one digest proves the C layer's decoding and the core together on the column,
@@ -172,6 +172,7 @@ from core.member_present import MEMBER_Y_MATRIX
 from core.member_schema import schema_find
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_run import schema_method_find
+from core.member_schema_types import SCHEMA_ESTIMATOR_SPEC  # `_roundtrip_check`: a specification may have no model file
 from core.member_schema_types import SCHEMA_INPUT_EXOG  # audit runtime-decisions: the regressors by name
 from core.member_schema_types import SCHEMA_OUT_SCALAR  # `_value_scalars`: an admit method's value word
 from core.member_schema_types import (
@@ -183,7 +184,7 @@ from core.member_state_entry import MemberStatePtr, member_state_find
 # digest of an UNFITTED state a function answers (no public function digests one: INTERNAL, `_function_digest_with`)
 from core.member_digest import result_digest_hex, member_settings_digest_hex
 # lane verify-parts: `_roundtrip_check`'s compare (INTERNAL: no public function answers a model file's digest)
-from core.member_digest import member_file_digest, MemberFileDigest
+from core.member_digest import member_file_digest, MemberFileDigest, member_training_digest_hex
 from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_DEVICE
 from core.default_stream import default_stream_get, default_stream_put  # lane w710a: `_lane_digest_run`
 from core.device_route import DEVICE_CPU
@@ -196,7 +197,7 @@ from core.verify_scratch import VERIFY_MODELS_MARK
 from core.package_models import package_model_path  # (lane w620c: was verify_scratch's verify_models_path)
 from core.sha256 import sha256_hex_addr
 # lane w6-core: the save's settings refusals, one list shared with the hand-over (was verify_run `_no_model_file`)
-from core.member_meta_archive import archive_save_settings_refused
+from core.member_meta_archive import archive_save_settings_refused, _tagged
 from core.result_store import ResultArray, result_at, RESULT_DTYPE_TEXT
 # (lane fix-locks: `host_parallelize` is no longer imported here: its one use, the loopback peer's two tasks, is the
 # peer's own thread now; the pool lanes' split is the module note's, in the verify's pool driver)
@@ -4412,10 +4413,11 @@ def _roundtrip_check(lane_name: String, handle: Int) raises:
     except error:
         # a class with no model file, or a configuration its save documents as having none, has nothing to round
         # trip; every other refusal of a save is the lane's (`archive_save_settings_refused`: exact words, class by
-        # class; core/member_meta_archive.mojo, shared with the hand-over's fallback)
-        if archive_save_settings_refused(String(error), entry[].record):
-            if _blob_roundtrip(entry[].record.name):
-                _walk_roundtrip(lane_name, handle)  # lane doors-data P8: the saved state's round trip instead
+        # class; core/member_meta_archive.mojo, shared with the hand-over's fallback). A FITTED estimator always has a
+        # model file (`meta_walk_class`; lane w723: over 100 classes had none and were passed over here)
+        var missing = (entry[].record.fitted and entry[].record.role != SCHEMA_ESTIMATOR_SPEC
+                       and String(error).endswith("object has no attribute 'save'"))
+        if not missing and archive_save_settings_refused(String(error), entry[].record):
             return
         raise error^
     var loaded_family = 0
@@ -4453,6 +4455,14 @@ def _roundtrip_check(lane_name: String, handle: Int) raises:
             # the failure path only: each member's own digest on both sides, to name what the file lost
             again = member_file_digest(found[].plan, found[].record, found[].state, skip, True)
             want = member_file_digest(entry[].plan, entry[].record, entry[].state, skip, True)
+        elif not column_forward_owned(entry[].library) and _tagged(Int(bytes.unsafe_ptr()), len(bytes)):
+            # lane w723a: a "mojolearn-meta-1" file holds the state's whole walk, so its training records (n_iter_,
+            # loss_curve_, reconstruction_err_: the digest above leaves them out) come back too. A class with its own
+            # format may document one as not held; this format documents none
+            if (member_training_digest_hex(found[].plan, found[].record, found[].state)
+                    != member_training_digest_hex(entry[].plan, entry[].record, entry[].state)):
+                raise Error("ValueError: " + _WORDS + lane_name + ": the model file of " + found[].record.name
+                    + " loses a training record of its fit (training_digest_ of the loaded state differs)")
         # audit verify-parts (2026-12-09): THE SETTINGS THE FILE STORES. The digest above leaves the settings out
         # (a file holds them resolved, or not at all); the loaded state saved again must write the SAME bytes as the
         # first save: every setting the format stores (resolved as the first save resolved it), every fitted block
@@ -4477,12 +4487,13 @@ def _roundtrip_check(lane_name: String, handle: Int) raises:
                 + "differs from the first save at byte " + String(i) + " of " + String(len(bytes))
                 + " (a setting or member the file stores does not come back from its load)")
     _ = len(bytes)  # the load read these bytes and the compare above reads them: alive past both (AGENTS.md part 6)
+    if _blob_roundtrip(entry[].record.name):
+        _walk_roundtrip(lane_name, handle)
 
 
 def _blob_roundtrip(name: String) -> Bool:
-    """lane doors-data P8: a class with no model file whose SAVED STATE (every adapter's pickle: the state blob's
-    "mojolearn-meta-1" EXPORT-by-index walk, core/member_meta_archive.mojo) the round trip checks instead: AutoARIMA (its
-    IMPORT is new: tsa/autoarima_member.mojo `_import`). A class is added here when its walk's IMPORT is written."""
+    """A class whose SAVED STATE (every adapter's pickle: the state blob) makes the round trip beside its model file:
+    AutoARIMA, verify's one execution of mojolearn_state_save and mojolearn_state_load."""
     return name == "AutoARIMA"
 
 
@@ -4531,7 +4542,6 @@ def _documented_not_held(name: String, attr: String) -> Bool:
       GradientBoosting, OrderedRMSE, ExperimentalTwoLevelFeatureFreq   learning_rate_, fit_loop_
                                (gbdt/archive_member_gbdt.mojo `archive_load_gbdt`)
       GradientBoostingClassifier, GradientBoostingRegressor   fit_loop_ (the same load)
-      GaussianProcessRegressor y_train_, nb_ (gaussian_process/archive_member_gp.mojo `archive_load_gpr`)
       LogisticRegression       n_iter_, objective_, retcode_ (glm/archive_member_linear.mojo)
       UMAP                     a_, b_, graph_, _knn_indices, _knn_dists, _sigmas, _rhos
                                (umap/archive_member_manifold.mojo)
@@ -4561,8 +4571,6 @@ def _documented_not_held(name: String, attr: String) -> Bool:
         # lane roundtrip-trees: the same file of the same member; fit_loop_ is the fit's loop clock ([iterations,
         # milliseconds], a run record: core/schema/gbdt.json "As on GradientBoosting"), which no model file holds
         return attr == "fit_loop_"
-    if name == "GaussianProcessRegressor":
-        return attr == "y_train_" or attr == "nb_"  # lane roundtrip-rest: nb_ (the file's ints hold no panel width)
     if name == "LogisticRegression":
         return attr == "n_iter_" or attr == "objective_" or attr == "retcode_"
     if name == "UMAP":
