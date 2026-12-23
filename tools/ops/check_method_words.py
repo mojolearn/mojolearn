@@ -124,7 +124,9 @@ def fold(word):
 
 def served_spellings(param):
     """{word: code} of the words a parameter serves: its "spellings", and those of every union form that does not
-    refuse ("text" on a form is its refusal). Refused words ("refused") are not served."""
+    refuse ("text" on a form is its refusal). Refused words ("refused") are not served, nor (lane w768) is a word its
+    own row refuses whatever else is given: a "refuse_when" whose whole condition is {"param": "@self", "in": [words]}
+    (PCA's power_iteration_normalizer 'LU'); a condition that reads another parameter too leaves the word served."""
     served = {}
     if isinstance(param.get("spellings"), dict):
         served.update(param["spellings"])
@@ -133,6 +135,11 @@ def served_spellings(param):
             served.update(form["spellings"])
     for word in param.get("refused") or {}:
         served.pop(word, None)
+    for rule in param.get("refuse_when") or []:
+        when = rule.get("if") if isinstance(rule, dict) else None
+        if isinstance(when, dict) and set(when) == {"param", "in"} and when["param"] == "@self":
+            for word in when["in"]:
+                served.pop(word, None)
     return {w: c for w, c in served.items() if isinstance(w, str)}
 
 

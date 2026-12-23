@@ -172,6 +172,17 @@ def test_a_made_object_and_a_verify_test_execute_their_own_words(tmp_path):
     assert owners == {"NearestNeighbors"} and words == {("NearestNeighbors", "algorithm", "kd_tree")}
 
 
+def test_a_word_its_own_row_always_refuses_is_not_served(tmp_path):
+    """Lane w768: PCA's power_iteration_normalizer 'LU' has a code and a refuse_when on itself alone; Ridge's 'lbfgs'
+    is refused only without positive=True and stays served."""
+    p = {"name": "solver", "type": "enum", "default": "auto", "doc": "the solver",
+         "spellings": {"auto": 0, "QR": 1, "LU": 2, "lbfgs": 3},
+         "refuse_when": [{"if": {"param": "@self", "in": ["LU"]}, "text": "NotImplementedError: no"},
+                         {"if": {"all": [{"param": "@self", "in": ["lbfgs"]}, {"param": "positive", "truthy": False}]},
+                          "text": "ValueError: only with positive=True"}]}
+    assert c.served_spellings(p) == {"auto": 0, "QR": 1, "lbfgs": 3}
+
+
 def test_a_function_called_inside_an_estimator_case_executes_its_words(tmp_path):
     """Lane w768: the Session verify tests hand a captured program to a public function; its words ran."""
     call = {"function": "optimize.linprog", "values": [{"key": "fun", "ref": "$uo"},
