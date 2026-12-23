@@ -565,8 +565,14 @@ def test_a_tuple_argument_that_may_be_its_first_item_alone():
     # four blocks (an array named as the argument itself): "python_tuple" with "alone"
     def item(name, param, k, **kw):
         return dict({"name": name, "optional": k > 0, "python_tuple": dict({"param": param, "item": k}, **kw)})
+    # solve_toeplitz's order in core/schema/functions/linalg_structured.json: c, b, then keyword-only r and the rest (an
+    # optional r before the required b is no Python signature: the function is left out, `function_signature`)
     f = function("solve_toeplitz", arrays=[item("c", "c_or_cr", 0, alone=True), item("r", "c_or_cr", 1, alone=True),
-                                           {"name": "b", "optional": False}])
+                                           {"name": "b", "optional": False}], params=[param("check_finite", True)],
+                 signature=[{"name": "c", "array": True, "keyword_only": False},
+                            {"name": "b", "array": True, "keyword_only": False},
+                            {"name": "r", "array": True, "keyword_only": True},
+                            {"name": "check_finite", "array": False, "keyword_only": True}])
     g = function("cossin", arrays=[item("X", "X", 0, alone=True), item("X12", "X", 1, alone=True)])
     h = function("fit_on", arrays=[item("X_eval", "eval_set", 0), item("y_eval", "eval_set", 1)])
     text = pt.functions_py(manifest(estimator(), functions=[f, g, h]))
