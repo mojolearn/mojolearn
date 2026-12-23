@@ -23,13 +23,13 @@ words, two Float32 words each, low first, as Python's array('q')).
 
 ON in both numeric modes, the only route (the Python tails left the GPU route).
 """
+from x_metrics.wsum import wsum_leaf_at, wsum_fold_at
 from core.soft_f64 import (
     SF64_NAN, SF64_ZERO, SF64_ONE, sf64_add, sf64_sub, sf64_mul, sf64_div, sf64_sqrt, sf64_lt, sf64_is_nan,
     sf64_from_int, sf64_from_f32,
 )
 from x_metrics.common import FP, IP, p, ld, ldi, sti
 from x_metrics.tail import st64, ld64, is0, cnt_at, sum_at
-from x_metrics.wsum import wsum_leaf_at, wsum_fold_at
 
 comptime OP_CM_EPI = 59
 
