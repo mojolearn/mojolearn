@@ -1,6 +1,6 @@
 {
  "generated": "tools/ops/gen_expected_calls.py from src/capi/mojolearn_api.json (the schema alone); do not edit",
- "schema_hash": 219603972708134361,
+ "schema_hash": 319221999965533785,
  "rules": {
   "array_order": "any: the core reads each array by its name, so the record's array lines are matched by name and their order is not checked",
   "array_data": "array k of a case: float64 [1, 2, 3] + 10 k (rank 1) or [[1, 2], [3, 4]] + 10 k (rank 2), row-major; its record line carries rank, shape and sum",
@@ -11,8 +11,20 @@
  "state_class": "KMeans",
  "language_facts": {
   "cpp": {
-   "in_place_arrays": false,
-   "reason": "the C++ runtime lends every array read-only (mojolearn::Input holds a const pointer; it has no writable, MOJOLEARN_ARRAY_INOUT form), so an optional in-place output (fft.fft's out=) is not taken: the C++ call gets the answer back instead and sends no such array"
+   "optional_in_place_outputs": false,
+   "reason": "an optional in-place output (fft.fft's out=) is not taken by the C++ wrapper: the C++ call gets the answer back instead and sends no such array. A REQUIRED in-place array (mojolearn.nn.init's tensor, clip_grad_norm_'s grads) is sent: the caller lends it writable as mojolearn::InOut (cpp/include/mojolearn/mojolearn.hpp, lane w682a; was the fact in_place_arrays false, 'the C++ runtime lends every array read-only', which left every such function out of C++)"
+  },
+  "r": {
+   "optional_in_place_outputs": false,
+   "reason": "R values are never changed in place (`y <- x; f(x)` leaves y as it was), so an optional in-place output (fft.fft's out=) is not an R argument: the function returns its output as a new array (r_template.py r_functions, LEFT). A REQUIRED in-place array goes as a FRESH buffer (R/model.R .ml_fresh_arrays): an \"overwrite\" one (nn.init's tensor) a zeroed buffer of its type and shape, nothing copied in, its values returned as the function's `result` (`w <- nn.init$uniform_(w)`); any other (clip_grad_norm_'s grads) one copy in R's own column-major order at every rank, written back so by the core (lane w682c; the aperm into C order and back deleted), returned under its own name (`grads <- clip_grad_norm_(grads, 1)$grads`). Lane w682b: R lent its own vector and the core wrote it, every binding sharing it included"
+  },
+  "matlab": {
+   "optional_in_place_outputs": false,
+   "reason": "a MATLAB array is copy-on-write and a MEX input is read-only (its data may be shared with every variable assigned from it), so an optional in-place output (fft.fft's out=) is not a MATLAB argument: the function returns its output (matlab_template.py matlab_functions, LEFT). A REQUIRED in-place array goes as a FRESH array (+mojolearn/Model.m fresh_array): an \"overwrite\" one (nn.init's tensor) zeros of its class and size, nothing copied in, lent in C order, its values returned as `result`; any other (clip_grad_norm_'s grads) one copy in MATLAB's own order at every rank, written back so by the core (lane w682c; the permute into C order and back deleted), returned as the output of its own name after the function's outputs. Lane w682b: the MEX lent mxGetData of the caller's input and the core wrote it"
+  },
+  "lean": {
+   "optional_in_place_outputs": false,
+   "reason": "a Lean array is a value (it may be shared), so an optional in-place output (fft.fft's out=) is not a Lean argument: the function returns its output (lean_template.py, LEFT). A REQUIRED in-place array goes as a FRESH NDArray (Runtime.lean NDArray.fresh): an \"overwrite\" one (nn.init's tensor) its values returned as `result`; any other (clip_grad_norm_'s grads) a copy, returned as the field of its own name. Lane w682b: the C shim lent the caller's ByteArray / FloatArray and the core wrote a possibly shared Lean value"
   }
  },
  "functions": [
@@ -9190,300 +9202,6 @@
      [
       "kind=TEXT",
       "text=scan"
-     ]
-    ]
-   ]
-  },
-  {
-   "name": "StepLR",
-   "shape": [
-    [
-     "float",
-     "int"
-    ],
-    [
-     "float"
-    ]
-   ],
-   "values": [
-    {
-     "name": "base_lr",
-     "kind": "float",
-     "value": 0.5,
-     "required": true
-    },
-    {
-     "name": "step_size",
-     "kind": "int",
-     "value": 2,
-     "required": true
-    },
-    {
-     "name": "gamma",
-     "kind": "float",
-     "value": 0.5,
-     "required": false
-    }
-   ],
-   "expect": [
-    [
-     "construct StepLR",
-     []
-    ],
-    [
-     "value base_lr",
-     [
-      "kind=FLOAT",
-      "number=0.5"
-     ]
-    ],
-    [
-     "value step_size",
-     [
-      "kind=INT",
-      "integer=2"
-     ]
-    ],
-    [
-     "value gamma",
-     [
-      "kind=FLOAT",
-      "number=0.5"
-     ]
-    ]
-   ]
-  },
-  {
-   "name": "ExponentialLR",
-   "shape": [
-    [
-     "float",
-     "float"
-    ],
-    []
-   ],
-   "values": [
-    {
-     "name": "base_lr",
-     "kind": "float",
-     "value": 0.5,
-     "required": true
-    },
-    {
-     "name": "gamma",
-     "kind": "float",
-     "value": 0.5,
-     "required": true
-    }
-   ],
-   "expect": [
-    [
-     "construct ExponentialLR",
-     []
-    ],
-    [
-     "value base_lr",
-     [
-      "kind=FLOAT",
-      "number=0.5"
-     ]
-    ],
-    [
-     "value gamma",
-     [
-      "kind=FLOAT",
-      "number=0.5"
-     ]
-    ]
-   ]
-  },
-  {
-   "name": "OneCycleLR",
-   "shape": [
-    [
-     "float",
-     "int"
-    ],
-    [
-     "bool",
-     "float",
-     "str"
-    ]
-   ],
-   "values": [
-    {
-     "name": "max_lr",
-     "kind": "float",
-     "value": 0.5,
-     "required": true
-    },
-    {
-     "name": "total_steps",
-     "kind": "int",
-     "value": 2,
-     "required": true
-    },
-    {
-     "name": "pct_start",
-     "kind": "float",
-     "value": 0.5,
-     "required": false
-    },
-    {
-     "name": "anneal_strategy",
-     "kind": "str",
-     "value": "linear",
-     "required": false
-    },
-    {
-     "name": "three_phase",
-     "kind": "bool",
-     "value": true,
-     "required": false
-    }
-   ],
-   "expect": [
-    [
-     "construct OneCycleLR",
-     []
-    ],
-    [
-     "value max_lr",
-     [
-      "kind=FLOAT",
-      "number=0.5"
-     ]
-    ],
-    [
-     "value total_steps",
-     [
-      "kind=INT",
-      "integer=2"
-     ]
-    ],
-    [
-     "value pct_start",
-     [
-      "kind=FLOAT",
-      "number=0.5"
-     ]
-    ],
-    [
-     "value anneal_strategy",
-     [
-      "kind=TEXT",
-      "text=linear"
-     ]
-    ],
-    [
-     "value three_phase",
-     [
-      "kind=BOOL",
-      "number=1"
-     ]
-    ]
-   ]
-  },
-  {
-   "name": "ConstantLR",
-   "shape": [
-    [
-     "float"
-    ],
-    [
-     "int"
-    ]
-   ],
-   "values": [
-    {
-     "name": "peak_lr",
-     "kind": "float",
-     "value": 0.5,
-     "required": true
-    },
-    {
-     "name": "warmup_steps",
-     "kind": "int",
-     "value": 2,
-     "required": false
-    }
-   ],
-   "expect": [
-    [
-     "construct ConstantLR",
-     []
-    ],
-    [
-     "value peak_lr",
-     [
-      "kind=FLOAT",
-      "number=0.5"
-     ]
-    ],
-    [
-     "value warmup_steps",
-     [
-      "kind=INT",
-      "integer=2"
-     ]
-    ]
-   ]
-  },
-  {
-   "name": "WarmupLinearLR",
-   "shape": [
-    [
-     "float"
-    ],
-    [
-     "float",
-     "int"
-    ]
-   ],
-   "values": [
-    {
-     "name": "peak_lr",
-     "kind": "float",
-     "value": 0.5,
-     "required": true
-    },
-    {
-     "name": "warmup_steps",
-     "kind": "int",
-     "value": 2,
-     "required": false
-    },
-    {
-     "name": "min_lr",
-     "kind": "float",
-     "value": 0.5,
-     "required": false
-    }
-   ],
-   "expect": [
-    [
-     "construct WarmupLinearLR",
-     []
-    ],
-    [
-     "value peak_lr",
-     [
-      "kind=FLOAT",
-      "number=0.5"
-     ]
-    ],
-    [
-     "value warmup_steps",
-     [
-      "kind=INT",
-      "integer=2"
-     ]
-    ],
-    [
-     "value min_lr",
-     [
-      "kind=FLOAT",
-      "number=0.5"
      ]
     ]
    ]
@@ -20254,6 +19972,271 @@
    ]
   },
   {
+   "path": "nn.init.uniform_",
+   "arrays": [
+    {
+     "name": "tensor",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "nn.init.normal_",
+   "arrays": [
+    {
+     "name": "tensor",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "nn.init.trunc_normal_",
+   "arrays": [
+    {
+     "name": "tensor",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "nn.init.constant_",
+   "arrays": [
+    {
+     "name": "tensor",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "nn.init.ones_",
+   "arrays": [
+    {
+     "name": "tensor",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "nn.init.zeros_",
+   "arrays": [
+    {
+     "name": "tensor",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "nn.init.eye_",
+   "arrays": [
+    {
+     "name": "tensor",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "nn.init.dirac_",
+   "arrays": [
+    {
+     "name": "tensor",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "nn.init.xavier_uniform_",
+   "arrays": [
+    {
+     "name": "tensor",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "nn.init.xavier_normal_",
+   "arrays": [
+    {
+     "name": "tensor",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "nn.init.kaiming_uniform_",
+   "arrays": [
+    {
+     "name": "tensor",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "nn.init.kaiming_normal_",
+   "arrays": [
+    {
+     "name": "tensor",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "nn.init.orthogonal_",
+   "arrays": [
+    {
+     "name": "tensor",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "nn.init.sparse_",
+   "arrays": [
+    {
+     "name": "tensor",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F32",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "nn.init.calculate_gain",
+   "arrays": [],
+   "outputs": [
+    {
+     "name": "gain",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
    "path": "ops.BatchSource.seal",
    "arrays": [],
    "outputs": [
@@ -20384,7 +20367,7 @@
      "optional": false
     },
     {
-     "name": "ids",
+     "name": "input",
      "optional": false
     }
    ],

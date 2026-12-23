@@ -8,9 +8,9 @@
 #ifndef MOJOLEARN_ESTIMATORS_H
 #define MOJOLEARN_ESTIMATORS_H
 
-#define MOJOLEARN_ESTIMATOR_COUNT 467
+#define MOJOLEARN_ESTIMATOR_COUNT 560
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 219603972708134361LL
+#define MOJOLEARN_SCHEMA_HASH 319221999965533785LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -5076,8 +5076,7 @@
  *   run_metadata       MOJOLEARN_OP_TRANSFORM query 10 () -> (metadata U8)
  *   load_parameters    MOJOLEARN_OP_PREDICT query 14 admit () -> (self self)
  *   load_state_dict    MOJOLEARN_OP_PREDICT query 11 admit (parameters[], m[], v[], flags[], *, state=null) -> (self self)
- *   save_checkpoint    MOJOLEARN_OP_PREDICT query 12 admit (, *, path=null) -> (result none)
- *   export_checkpoint  MOJOLEARN_OP_PREDICT query 12 admit (, *, path=null) -> (result none)
+ *   save               MOJOLEARN_OP_PREDICT query 12 admit (, *, path=null) -> (result none)
  *   export_checkpoint_binary MOJOLEARN_OP_PREDICT query 13 admit (, *, path=null) -> (sha256 U8)
  *   train_step_from    MOJOLEARN_OP_PREDICT query 41 admit (, *, batches=null, *, steps=null) -> (loss F64, completed_steps I64)
  *   set_lr             MOJOLEARN_OP_PREDICT query 44 admit (, *, lr=null) -> (lr F64)
@@ -5099,13 +5098,13 @@
  *   data_schedule          MOJOLEARN_BLOCK_FAMILY+16 scalar text
  */
 
-#define MOJOLEARN_EST_LANGUAGEMODELTRAINERFROMCHECKPOINT "LanguageModelTrainer.from_checkpoint"
-#define MOJOLEARN_EST_LANGUAGEMODELTRAINERFROMCHECKPOINT_FAMILY MOJOLEARN_FAMILY_LM_BYTE
-#define MOJOLEARN_EST_LANGUAGEMODELTRAINERFROMCHECKPOINT_KIND 0
-#define MOJOLEARN_EST_LANGUAGEMODELTRAINERFROMCHECKPOINT_PARAMS 7
-#define MOJOLEARN_EST_LANGUAGEMODELTRAINERFROMCHECKPOINT_DEVICES 3
-#define MOJOLEARN_EST_LANGUAGEMODELTRAINERFROMCHECKPOINT_MODES 3
-/* LanguageModelTrainer.from_checkpoint parameters:
+#define MOJOLEARN_EST_LANGUAGEMODELTRAINERLOAD "LanguageModelTrainer.load"
+#define MOJOLEARN_EST_LANGUAGEMODELTRAINERLOAD_FAMILY MOJOLEARN_FAMILY_LM_BYTE
+#define MOJOLEARN_EST_LANGUAGEMODELTRAINERLOAD_KIND 0
+#define MOJOLEARN_EST_LANGUAGEMODELTRAINERLOAD_PARAMS 7
+#define MOJOLEARN_EST_LANGUAGEMODELTRAINERLOAD_DEVICES 3
+#define MOJOLEARN_EST_LANGUAGEMODELTRAINERLOAD_MODES 3
+/* LanguageModelTrainer.load parameters:
  *   path                       hook                   construct default null
  *   resident                   hook                   construct default null
  *   device                     device                 construct default null
@@ -5113,8 +5112,8 @@
  *   pool_optimizer             number                 construct default null
  *   schedule                   enum                   construct default "replica"
  *   devices                    ignored                construct default null
- * LanguageModelTrainer.from_checkpoint methods:
- * LanguageModelTrainer.from_checkpoint attributes:
+ * LanguageModelTrainer.load methods:
+ * LanguageModelTrainer.load attributes:
  */
 
 #define MOJOLEARN_EST_LANGUAGEMODELTRAINERFROMCHECKPOINTBINARY "LanguageModelTrainer.from_checkpoint_binary"
@@ -6281,7 +6280,7 @@
  *   solver                     enum                   fit       default "adam"
  *   activation                 enum                   fit       default "relu"
  *   learning_rate              enum                   fit       default "constant"
- *   early_stopping             refuse_unless_default  fit       default false
+ *   early_stopping             truthy                 fit       default false
  *   warm_start                 refuse_unless_default  fit       default false
  *   verbose                    ignored                fit       default false
  *   learning_rate_init         number                 fit       default 0.001
@@ -6300,7 +6299,7 @@
  *   nesterovs_momentum         truthy                 fit_xy    default true
  *   shuffle                    truthy                 fit_xy    default true
  *   n_iter_no_change           number                 fit_xy    default 10
- *   validation_fraction        ignored                fit       default 0.1
+ *   validation_fraction        number                 fit       default 0.1
  *   max_fun                    ignored                fit       default 15000
  * MLPRegressor methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n,t], sample_weight:F32[n]?) -> self
@@ -6310,9 +6309,9 @@
  * MLPRegressor attributes:
  *   n_iter_                MOJOLEARN_BLOCK_SCALARS scalar F64
  *   loss_                  MOJOLEARN_BLOCK_SCALARS scalar F64
- *   best_loss_             MOJOLEARN_BLOCK_SCALARS scalar F64
- *   validation_scores_     a constant scalar F64
- *   best_validation_score_ a constant scalar F64
+ *   best_loss_             MOJOLEARN_BLOCK_FAMILY+12 scalar F64
+ *   validation_scores_     MOJOLEARN_BLOCK_FAMILY+10 [i] F64
+ *   best_validation_score_ MOJOLEARN_BLOCK_FAMILY+11 scalar F64
  *   t_                     MOJOLEARN_BLOCK_SCALARS scalar F64
  *   loss_curve_            MOJOLEARN_BLOCK_FAMILY+9 [i] F32
  *   coefs_                 MOJOLEARN_BLOCK_FAMILY+16 [a,b] F32
@@ -6336,7 +6335,7 @@
  *   solver                     enum                   fit       default "adam"
  *   activation                 enum                   fit       default "relu"
  *   learning_rate              enum                   fit       default "constant"
- *   early_stopping             refuse_unless_default  fit       default false
+ *   early_stopping             truthy                 fit       default false
  *   warm_start                 refuse_unless_default  fit       default false
  *   verbose                    ignored                fit       default false
  *   learning_rate_init         number                 fit       default 0.001
@@ -6354,7 +6353,7 @@
  *   nesterovs_momentum         truthy                 fit_xy    default true
  *   shuffle                    truthy                 fit_xy    default true
  *   n_iter_no_change           number                 fit_xy    default 10
- *   validation_fraction        ignored                fit       default 0.1
+ *   validation_fraction        number                 fit       default 0.1
  *   max_fun                    ignored                fit       default 15000
  * MLPClassifier methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:labels[n], sample_weight:F32[n]?) -> self
@@ -6367,9 +6366,9 @@
  *   classes_               the fit's numeric labels (core/member_labels.mojo) [c] labels
  *   n_iter_                MOJOLEARN_BLOCK_SCALARS scalar F64
  *   loss_                  MOJOLEARN_BLOCK_SCALARS scalar F64
- *   best_loss_             MOJOLEARN_BLOCK_SCALARS scalar F64
- *   validation_scores_     a constant scalar F64
- *   best_validation_score_ a constant scalar F64
+ *   best_loss_             MOJOLEARN_BLOCK_FAMILY+12 scalar F64
+ *   validation_scores_     MOJOLEARN_BLOCK_FAMILY+10 [i] F64
+ *   best_validation_score_ MOJOLEARN_BLOCK_FAMILY+11 scalar F64
  *   t_                     MOJOLEARN_BLOCK_SCALARS scalar F64
  *   loss_curve_            MOJOLEARN_BLOCK_FAMILY+9 [i] F32
  *   coefs_                 MOJOLEARN_BLOCK_FAMILY+16 [a,b] F32
@@ -7826,10 +7825,6 @@
  * Generator methods:
  *   uniform            MOJOLEARN_OP_TRANSFORM query 0 (, *, shape=null, *, low=0.0, *, high=1.0) -> (values F32, shape I64)
  *   normal             MOJOLEARN_OP_TRANSFORM query 1 (, *, shape=null, *, mean=0.0, *, std=1.0) -> (values F32, shape I64)
- *   kaiming_uniform    MOJOLEARN_OP_TRANSFORM query 2 (, *, shape=null, *, fan_in=null, *, a=null) -> (values F32, shape I64)
- *   xavier_uniform     MOJOLEARN_OP_TRANSFORM query 3 (, *, shape=null, *, fan_in=null, *, fan_out=null, *, gain=1.0) -> (values F32, shape I64)
- *   kaiming_normal     MOJOLEARN_OP_TRANSFORM query 4 (, *, shape=null, *, fan_in=null, *, gain=null) -> (values F32, shape I64)
- *   xavier_normal      MOJOLEARN_OP_TRANSFORM query 5 (, *, shape=null, *, fan_in=null, *, fan_out=null, *, gain=1.0) -> (values F32, shape I64)
  *   dropout            MOJOLEARN_OP_TRANSFORM query 6 (X:F32[n,d], *, p=null, *, offset=0, *, stream=null) -> (values F32, seed I64, stream I64, offset I64, p F64, scale F64)
  *   dropout_backward   MOJOLEARN_OP_TRANSFORM query 7 (X:F32[n,d], *, key=null) -> (values F32)
  *   dropout_tensor     MOJOLEARN_OP_PREDICT query 11 admit (, *, x=null, *, p=null, *, offset=0, *, stream=null, *, session=null) -> (y tensor, seed int, stream int, offset int, p F32, scale F32)
@@ -8134,7 +8129,7 @@
 #define MOJOLEARN_EST_SGD "SGD"
 #define MOJOLEARN_EST_SGD_FAMILY MOJOLEARN_FAMILY_NN_OPTIM
 #define MOJOLEARN_EST_SGD_KIND 0
-#define MOJOLEARN_EST_SGD_PARAMS 25
+#define MOJOLEARN_EST_SGD_PARAMS 24
 #define MOJOLEARN_EST_SGD_DEVICES 3
 #define MOJOLEARN_EST_SGD_MODES 3
 /* SGD parameters:
@@ -8144,17 +8139,16 @@
  *   dampening                  number                 construct default 0.0
  *   weight_decay               number                 construct default 0.0
  *   nesterov                   truthy                 construct default false
- *   lr_schedule                estimator              construct default null
  *   accumulation_steps         number                 construct default 1
  *   maximize                   truthy                 construct default false
  *   resident                   number                 construct default null
  *   numeric_mode               mode                   construct default null
  *   device                     device                 construct default null
  *   module                     estimator_list         construct default null
+ *   groups                     estimator_list         construct default null
  *   foreach                    refuse_unless_default  construct default null
  *   fused                      refuse_unless_default  construct default null
- *   capturable                 refuse_unless_default  construct default null
- *   differentiable             refuse_unless_default  construct default null
+ *   differentiable             refuse_unless_default  construct default false
  *   amsgrad                    refuse_unless_default  construct default null
  *   dtype                      refuse_unless_default  construct default null
  *   param_groups               refuse_unless_default  construct default null
@@ -8165,11 +8159,14 @@
  *   rank                       refuse_unless_default  construct default null
  * SGD methods:
  *   bind_params        MOJOLEARN_OP_PREDICT query 0 admit (params[], *, groups=null) -> (none none)
- *   step               MOJOLEARN_OP_PREDICT query 1 admit (params[], grads[], *, max_norm=null) -> (total_norm F64)
+ *   step               MOJOLEARN_OP_PREDICT query 1 admit (params[], grads[], *, max_norm=null, *, closure=null) -> (total_norm F64)
  *   step_accumulated   MOJOLEARN_OP_PREDICT query 2 admit (params[], microbatch_grads[], *, tokens=null, *, max_norm=null) -> (total_norm F64)
- *   zero_grad          MOJOLEARN_OP_PREDICT query 3 admit (grads[]) -> (none none)
+ *   zero_grad          MOJOLEARN_OP_PREDICT query 3 admit (grads[], *, set_to_none=true) -> (none none)
  *   state_dict         MOJOLEARN_OP_PREDICT query 4 admit () -> (state F64)
- *   load_state_dict    MOJOLEARN_OP_PREDICT query 5 admit (, *, state=null) -> (none none)
+ *   load_state_dict    MOJOLEARN_OP_PREDICT query 5 admit (, *, state_dict=null) -> (none none)
+ *   param_groups       MOJOLEARN_OP_PREDICT query 18 admit () -> (groups F64)
+ *   add_param_group    MOJOLEARN_OP_PREDICT query 19 admit (held_params[], params[], *, param_group=null) -> (none none)
+ *   set_group_option   MOJOLEARN_OP_PREDICT query 20 admit (, *, group=null, *, name=null, *, value=null) -> (none none)
  *   params_resident_available MOJOLEARN_OP_PREDICT query 6 admit () -> (available U8)
  *   params_to_device   MOJOLEARN_OP_PREDICT query 7 admit (params[]) -> (self self)
  *   params_to_host     MOJOLEARN_OP_PREDICT query 8 admit (params[]) -> (params none)
@@ -8177,7 +8174,6 @@
  *   grads_to_host      MOJOLEARN_OP_PREDICT query 10 admit (grads[]) -> (grads none)
  *   step_device        MOJOLEARN_OP_PREDICT query 11 admit (params[], grads[], *, max_norm=null) -> (total_norm F64)
  *   set_lr             MOJOLEARN_OP_PREDICT query 12 admit (, *, value=null) -> (none none)
- *   set_lr_schedule    MOJOLEARN_OP_PREDICT query 13 admit (, *, value=null) -> (none none)
  *   set_t              MOJOLEARN_OP_PREDICT query 14 admit (, *, value=null) -> (none none)
  *   set_exp_avg        MOJOLEARN_OP_PREDICT query 15 admit (value[], *, which=1) -> (none none)
  *   set_exp_avg_sq     MOJOLEARN_OP_PREDICT query 15 admit (value[], *, which=2) -> (none none)
@@ -8198,7 +8194,6 @@
  *   exp_avg                MOJOLEARN_BLOCK_FAMILY+8 [n] F32
  *   exp_avg_sq             MOJOLEARN_BLOCK_FAMILY+9 [n] F32
  *   buf_initialized        MOJOLEARN_BLOCK_FAMILY+11 [j] I32
- *   lr_schedule            MOJOLEARN_BLOCK_FAMILY+12 scalar ESTIMATOR
  *   momentum               get_params (the adapter) scalar text
  *   dampening              get_params (the adapter) scalar text
  *   weight_decay           get_params (the adapter) scalar text
@@ -8212,7 +8207,7 @@
 #define MOJOLEARN_EST_ADAM "Adam"
 #define MOJOLEARN_EST_ADAM_FAMILY MOJOLEARN_FAMILY_NN_OPTIM
 #define MOJOLEARN_EST_ADAM_KIND 1
-#define MOJOLEARN_EST_ADAM_PARAMS 24
+#define MOJOLEARN_EST_ADAM_PARAMS 25
 #define MOJOLEARN_EST_ADAM_DEVICES 3
 #define MOJOLEARN_EST_ADAM_MODES 3
 /* Adam parameters:
@@ -8221,18 +8216,19 @@
  *   betas                      numbers                construct default [0.9, 0.999]
  *   eps                        number                 construct default 1e-08
  *   weight_decay               number                 construct default 0.0
- *   lr_schedule                estimator              construct default null
  *   accumulation_steps         number                 construct default 1
  *   maximize                   truthy                 construct default false
  *   resident                   number                 construct default null
  *   numeric_mode               mode                   construct default null
  *   device                     device                 construct default null
  *   module                     estimator_list         construct default null
- *   amsgrad                    number                 construct default null
+ *   groups                     estimator_list         construct default null
+ *   amsgrad                    truthy                 construct default false
+ *   decoupled_weight_decay     truthy                 construct default false
  *   foreach                    refuse_unless_default  construct default null
  *   fused                      refuse_unless_default  construct default null
- *   capturable                 refuse_unless_default  construct default null
- *   differentiable             refuse_unless_default  construct default null
+ *   capturable                 refuse_unless_default  construct default false
+ *   differentiable             refuse_unless_default  construct default false
  *   dtype                      refuse_unless_default  construct default null
  *   param_groups               refuse_unless_default  construct default null
  *   params_groups              refuse_unless_default  construct default null
@@ -8242,11 +8238,14 @@
  *   rank                       refuse_unless_default  construct default null
  * Adam methods:
  *   bind_params        MOJOLEARN_OP_PREDICT query 0 admit (params[], *, groups=null) -> (none none)
- *   step               MOJOLEARN_OP_PREDICT query 1 admit (params[], grads[], *, max_norm=null) -> (total_norm F64)
+ *   step               MOJOLEARN_OP_PREDICT query 1 admit (params[], grads[], *, max_norm=null, *, closure=null) -> (total_norm F64)
  *   step_accumulated   MOJOLEARN_OP_PREDICT query 2 admit (params[], microbatch_grads[], *, tokens=null, *, max_norm=null) -> (total_norm F64)
- *   zero_grad          MOJOLEARN_OP_PREDICT query 3 admit (grads[]) -> (none none)
+ *   zero_grad          MOJOLEARN_OP_PREDICT query 3 admit (grads[], *, set_to_none=true) -> (none none)
  *   state_dict         MOJOLEARN_OP_PREDICT query 4 admit () -> (state F64)
- *   load_state_dict    MOJOLEARN_OP_PREDICT query 5 admit (, *, state=null) -> (none none)
+ *   load_state_dict    MOJOLEARN_OP_PREDICT query 5 admit (, *, state_dict=null) -> (none none)
+ *   param_groups       MOJOLEARN_OP_PREDICT query 18 admit () -> (groups F64)
+ *   add_param_group    MOJOLEARN_OP_PREDICT query 19 admit (held_params[], params[], *, param_group=null) -> (none none)
+ *   set_group_option   MOJOLEARN_OP_PREDICT query 20 admit (, *, group=null, *, name=null, *, value=null) -> (none none)
  *   params_resident_available MOJOLEARN_OP_PREDICT query 6 admit () -> (available U8)
  *   params_to_device   MOJOLEARN_OP_PREDICT query 7 admit (params[]) -> (self self)
  *   params_to_host     MOJOLEARN_OP_PREDICT query 8 admit (params[]) -> (params none)
@@ -8254,7 +8253,6 @@
  *   grads_to_host      MOJOLEARN_OP_PREDICT query 10 admit (grads[]) -> (grads none)
  *   step_device        MOJOLEARN_OP_PREDICT query 11 admit (params[], grads[], *, max_norm=null) -> (total_norm F64)
  *   set_lr             MOJOLEARN_OP_PREDICT query 12 admit (, *, value=null) -> (none none)
- *   set_lr_schedule    MOJOLEARN_OP_PREDICT query 13 admit (, *, value=null) -> (none none)
  *   set_t              MOJOLEARN_OP_PREDICT query 14 admit (, *, value=null) -> (none none)
  *   set_exp_avg        MOJOLEARN_OP_PREDICT query 15 admit (value[], *, which=1) -> (none none)
  *   set_exp_avg_sq     MOJOLEARN_OP_PREDICT query 15 admit (value[], *, which=2) -> (none none)
@@ -8275,7 +8273,6 @@
  *   exp_avg                MOJOLEARN_BLOCK_FAMILY+8 [n] F32
  *   exp_avg_sq             MOJOLEARN_BLOCK_FAMILY+9 [n] F32
  *   buf_initialized        MOJOLEARN_BLOCK_FAMILY+11 [j] I32
- *   lr_schedule            MOJOLEARN_BLOCK_FAMILY+12 scalar ESTIMATOR
  *   betas                  get_params (the adapter) scalar text
  *   eps                    get_params (the adapter) scalar text
  *   weight_decay           get_params (the adapter) scalar text
@@ -8297,18 +8294,18 @@
  *   betas                      numbers                construct default [0.9, 0.999]
  *   eps                        number                 construct default 1e-08
  *   weight_decay               number                 construct default 0.01
- *   lr_schedule                estimator              construct default null
  *   accumulation_steps         number                 construct default 1
  *   maximize                   truthy                 construct default false
  *   resident                   number                 construct default null
  *   numeric_mode               mode                   construct default null
  *   device                     device                 construct default null
  *   module                     estimator_list         construct default null
- *   amsgrad                    number                 construct default null
+ *   groups                     estimator_list         construct default null
+ *   amsgrad                    truthy                 construct default false
  *   foreach                    refuse_unless_default  construct default null
  *   fused                      refuse_unless_default  construct default null
- *   capturable                 refuse_unless_default  construct default null
- *   differentiable             refuse_unless_default  construct default null
+ *   capturable                 refuse_unless_default  construct default false
+ *   differentiable             refuse_unless_default  construct default false
  *   dtype                      refuse_unless_default  construct default null
  *   param_groups               refuse_unless_default  construct default null
  *   params_groups              refuse_unless_default  construct default null
@@ -8318,11 +8315,14 @@
  *   rank                       refuse_unless_default  construct default null
  * AdamW methods:
  *   bind_params        MOJOLEARN_OP_PREDICT query 0 admit (params[], *, groups=null) -> (none none)
- *   step               MOJOLEARN_OP_PREDICT query 1 admit (params[], grads[], *, max_norm=null) -> (total_norm F64)
+ *   step               MOJOLEARN_OP_PREDICT query 1 admit (params[], grads[], *, max_norm=null, *, closure=null) -> (total_norm F64)
  *   step_accumulated   MOJOLEARN_OP_PREDICT query 2 admit (params[], microbatch_grads[], *, tokens=null, *, max_norm=null) -> (total_norm F64)
- *   zero_grad          MOJOLEARN_OP_PREDICT query 3 admit (grads[]) -> (none none)
+ *   zero_grad          MOJOLEARN_OP_PREDICT query 3 admit (grads[], *, set_to_none=true) -> (none none)
  *   state_dict         MOJOLEARN_OP_PREDICT query 4 admit () -> (state F64)
- *   load_state_dict    MOJOLEARN_OP_PREDICT query 5 admit (, *, state=null) -> (none none)
+ *   load_state_dict    MOJOLEARN_OP_PREDICT query 5 admit (, *, state_dict=null) -> (none none)
+ *   param_groups       MOJOLEARN_OP_PREDICT query 18 admit () -> (groups F64)
+ *   add_param_group    MOJOLEARN_OP_PREDICT query 19 admit (held_params[], params[], *, param_group=null) -> (none none)
+ *   set_group_option   MOJOLEARN_OP_PREDICT query 20 admit (, *, group=null, *, name=null, *, value=null) -> (none none)
  *   params_resident_available MOJOLEARN_OP_PREDICT query 6 admit () -> (available U8)
  *   params_to_device   MOJOLEARN_OP_PREDICT query 7 admit (params[]) -> (self self)
  *   params_to_host     MOJOLEARN_OP_PREDICT query 8 admit (params[]) -> (params none)
@@ -8330,7 +8330,6 @@
  *   grads_to_host      MOJOLEARN_OP_PREDICT query 10 admit (grads[]) -> (grads none)
  *   step_device        MOJOLEARN_OP_PREDICT query 11 admit (params[], grads[], *, max_norm=null) -> (total_norm F64)
  *   set_lr             MOJOLEARN_OP_PREDICT query 12 admit (, *, value=null) -> (none none)
- *   set_lr_schedule    MOJOLEARN_OP_PREDICT query 13 admit (, *, value=null) -> (none none)
  *   set_t              MOJOLEARN_OP_PREDICT query 14 admit (, *, value=null) -> (none none)
  *   set_exp_avg        MOJOLEARN_OP_PREDICT query 15 admit (value[], *, which=1) -> (none none)
  *   set_exp_avg_sq     MOJOLEARN_OP_PREDICT query 15 admit (value[], *, which=2) -> (none none)
@@ -8351,7 +8350,6 @@
  *   exp_avg                MOJOLEARN_BLOCK_FAMILY+8 [n] F32
  *   exp_avg_sq             MOJOLEARN_BLOCK_FAMILY+9 [n] F32
  *   buf_initialized        MOJOLEARN_BLOCK_FAMILY+11 [j] I32
- *   lr_schedule            MOJOLEARN_BLOCK_FAMILY+12 scalar ESTIMATOR
  *   betas                  get_params (the adapter) scalar text
  *   eps                    get_params (the adapter) scalar text
  *   weight_decay           get_params (the adapter) scalar text
@@ -8364,7 +8362,7 @@
 #define MOJOLEARN_EST_RMSPROP "RMSprop"
 #define MOJOLEARN_EST_RMSPROP_FAMILY MOJOLEARN_FAMILY_NN_OPTIM
 #define MOJOLEARN_EST_RMSPROP_KIND 3
-#define MOJOLEARN_EST_RMSPROP_PARAMS 10
+#define MOJOLEARN_EST_RMSPROP_PARAMS 15
 #define MOJOLEARN_EST_RMSPROP_DEVICES 3
 #define MOJOLEARN_EST_RMSPROP_MODES 3
 /* RMSprop parameters:
@@ -8375,16 +8373,24 @@
  *   weight_decay               number                 construct default 0.0
  *   momentum                   number                 construct default 0.0
  *   centered                   truthy                 construct default false
+ *   capturable                 refuse_unless_default  construct default false
+ *   foreach                    refuse_unless_default  construct default null
+ *   maximize                   truthy                 construct default false
+ *   differentiable             refuse_unless_default  construct default false
  *   numeric_mode               mode                   construct default null
  *   device                     device                 construct default null
  *   module                     estimator_list         construct default null
+ *   groups                     estimator_list         construct default null
  * RMSprop methods:
  *   bind_params        MOJOLEARN_OP_PREDICT query 0 admit (params[]) -> (none none)
- *   step               MOJOLEARN_OP_PREDICT query 1 admit (params[], grads[]) -> (self self)
+ *   step               MOJOLEARN_OP_PREDICT query 1 admit (params[], grads[], *, closure=null) -> (self self)
+ *   zero_grad          MOJOLEARN_OP_PREDICT query 3 admit (grads[], *, set_to_none=true) -> (none none)
  *   state_dict         MOJOLEARN_OP_PREDICT query 4 admit () -> (state F64)
- *   load_state_dict    MOJOLEARN_OP_PREDICT query 5 admit (, *, sd=null) -> (self self)
+ *   load_state_dict    MOJOLEARN_OP_PREDICT query 5 admit (, *, state_dict=null) -> (none none)
+ *   param_groups       MOJOLEARN_OP_PREDICT query 18 admit () -> (groups F64)
+ *   add_param_group    MOJOLEARN_OP_PREDICT query 19 admit (held_params[], params[], *, param_group=null) -> (none none)
+ *   set_group_option   MOJOLEARN_OP_PREDICT query 20 admit (, *, group=null, *, name=null, *, value=null) -> (none none)
  *   set_lr             MOJOLEARN_OP_PREDICT query 12 admit (, *, value=null) -> (none none)
- *   set_lr_schedule    MOJOLEARN_OP_PREDICT query 13 admit (, *, value=null) -> (none none)
  *   set_t              MOJOLEARN_OP_PREDICT query 14 admit (, *, value=null) -> (none none)
  *   set_state          MOJOLEARN_OP_PREDICT query 15 admit (, *, which=0) -> (none none)
  *   step_all_reduce    MOJOLEARN_OP_PREDICT query 31 admit (params[], replica_grads[], *, max_norm=null, *, world_size=null) -> (self self)
@@ -8397,14 +8403,13 @@
  *   resident_              MOJOLEARN_BLOCK_FAMILY+6 scalar U8
  *   square_avg             MOJOLEARN_BLOCK_FAMILY+9 [n] F32
  *   state                  MOJOLEARN_BLOCK_FAMILY+8 [n] F32
- *   lr_schedule            MOJOLEARN_BLOCK_FAMILY+12 scalar ESTIMATOR
  *   n_total                MOJOLEARN_BLOCK_FAMILY+7 scalar I64
  */
 
 #define MOJOLEARN_EST_ADAGRAD "Adagrad"
 #define MOJOLEARN_EST_ADAGRAD_FAMILY MOJOLEARN_FAMILY_NN_OPTIM
 #define MOJOLEARN_EST_ADAGRAD_KIND 4
-#define MOJOLEARN_EST_ADAGRAD_PARAMS 9
+#define MOJOLEARN_EST_ADAGRAD_PARAMS 14
 #define MOJOLEARN_EST_ADAGRAD_DEVICES 3
 #define MOJOLEARN_EST_ADAGRAD_MODES 3
 /* Adagrad parameters:
@@ -8414,16 +8419,24 @@
  *   weight_decay               number                 construct default 0.0
  *   initial_accumulator_value  number                 construct default 0.0
  *   eps                        number                 construct default 1e-10
+ *   foreach                    refuse_unless_default  construct default null
+ *   maximize                   truthy                 construct default false
+ *   differentiable             refuse_unless_default  construct default false
+ *   fused                      refuse_unless_default  construct default null
  *   numeric_mode               mode                   construct default null
  *   device                     device                 construct default null
  *   module                     estimator_list         construct default null
+ *   groups                     estimator_list         construct default null
  * Adagrad methods:
  *   bind_params        MOJOLEARN_OP_PREDICT query 0 admit (params[]) -> (none none)
- *   step               MOJOLEARN_OP_PREDICT query 1 admit (params[], grads[]) -> (self self)
+ *   step               MOJOLEARN_OP_PREDICT query 1 admit (params[], grads[], *, closure=null) -> (self self)
+ *   zero_grad          MOJOLEARN_OP_PREDICT query 3 admit (grads[], *, set_to_none=true) -> (none none)
  *   state_dict         MOJOLEARN_OP_PREDICT query 4 admit () -> (state F64)
- *   load_state_dict    MOJOLEARN_OP_PREDICT query 5 admit (, *, sd=null) -> (self self)
+ *   load_state_dict    MOJOLEARN_OP_PREDICT query 5 admit (, *, state_dict=null) -> (none none)
+ *   param_groups       MOJOLEARN_OP_PREDICT query 18 admit () -> (groups F64)
+ *   add_param_group    MOJOLEARN_OP_PREDICT query 19 admit (held_params[], params[], *, param_group=null) -> (none none)
+ *   set_group_option   MOJOLEARN_OP_PREDICT query 20 admit (, *, group=null, *, name=null, *, value=null) -> (none none)
  *   set_lr             MOJOLEARN_OP_PREDICT query 12 admit (, *, value=null) -> (none none)
- *   set_lr_schedule    MOJOLEARN_OP_PREDICT query 13 admit (, *, value=null) -> (none none)
  *   set_t              MOJOLEARN_OP_PREDICT query 14 admit (, *, value=null) -> (none none)
  *   set_state          MOJOLEARN_OP_PREDICT query 15 admit (, *, which=0) -> (none none)
  *   step_all_reduce    MOJOLEARN_OP_PREDICT query 31 admit (params[], replica_grads[], *, max_norm=null, *, world_size=null) -> (self self)
@@ -8436,13 +8449,12 @@
  *   resident_              MOJOLEARN_BLOCK_FAMILY+6 scalar U8
  *   sum                    MOJOLEARN_BLOCK_FAMILY+9 [n] F32
  *   state                  MOJOLEARN_BLOCK_FAMILY+8 [n] F32
- *   lr_schedule            MOJOLEARN_BLOCK_FAMILY+12 scalar ESTIMATOR
  */
 
 #define MOJOLEARN_EST_LION "Lion"
 #define MOJOLEARN_EST_LION_FAMILY MOJOLEARN_FAMILY_NN_OPTIM
 #define MOJOLEARN_EST_LION_KIND 5
-#define MOJOLEARN_EST_LION_PARAMS 7
+#define MOJOLEARN_EST_LION_PARAMS 8
 #define MOJOLEARN_EST_LION_DEVICES 3
 #define MOJOLEARN_EST_LION_MODES 3
 /* Lion parameters:
@@ -8453,13 +8465,17 @@
  *   numeric_mode               mode                   construct default null
  *   device                     device                 construct default null
  *   module                     estimator_list         construct default null
+ *   groups                     estimator_list         construct default null
  * Lion methods:
  *   bind_params        MOJOLEARN_OP_PREDICT query 0 admit (params[]) -> (none none)
- *   step               MOJOLEARN_OP_PREDICT query 1 admit (params[], grads[]) -> (self self)
+ *   step               MOJOLEARN_OP_PREDICT query 1 admit (params[], grads[], *, closure=null) -> (self self)
+ *   zero_grad          MOJOLEARN_OP_PREDICT query 3 admit (grads[], *, set_to_none=true) -> (none none)
  *   state_dict         MOJOLEARN_OP_PREDICT query 4 admit () -> (state F64)
- *   load_state_dict    MOJOLEARN_OP_PREDICT query 5 admit (, *, sd=null) -> (self self)
+ *   load_state_dict    MOJOLEARN_OP_PREDICT query 5 admit (, *, state_dict=null) -> (none none)
+ *   param_groups       MOJOLEARN_OP_PREDICT query 18 admit () -> (groups F64)
+ *   add_param_group    MOJOLEARN_OP_PREDICT query 19 admit (held_params[], params[], *, param_group=null) -> (none none)
+ *   set_group_option   MOJOLEARN_OP_PREDICT query 20 admit (, *, group=null, *, name=null, *, value=null) -> (none none)
  *   set_lr             MOJOLEARN_OP_PREDICT query 12 admit (, *, value=null) -> (none none)
- *   set_lr_schedule    MOJOLEARN_OP_PREDICT query 13 admit (, *, value=null) -> (none none)
  *   set_t              MOJOLEARN_OP_PREDICT query 14 admit (, *, value=null) -> (none none)
  *   set_state          MOJOLEARN_OP_PREDICT query 15 admit (, *, which=0) -> (none none)
  *   step_all_reduce    MOJOLEARN_OP_PREDICT query 31 admit (params[], replica_grads[], *, max_norm=null, *, world_size=null) -> (self self)
@@ -8472,13 +8488,12 @@
  *   resident_              MOJOLEARN_BLOCK_FAMILY+6 scalar U8
  *   exp_avg                MOJOLEARN_BLOCK_FAMILY+8 [n] F32
  *   state                  MOJOLEARN_BLOCK_FAMILY+8 [n] F32
- *   lr_schedule            MOJOLEARN_BLOCK_FAMILY+12 scalar ESTIMATOR
  */
 
 #define MOJOLEARN_EST_ADAFACTOR "Adafactor"
 #define MOJOLEARN_EST_ADAFACTOR_FAMILY MOJOLEARN_FAMILY_NN_OPTIM
 #define MOJOLEARN_EST_ADAFACTOR_KIND 6
-#define MOJOLEARN_EST_ADAFACTOR_PARAMS 10
+#define MOJOLEARN_EST_ADAFACTOR_PARAMS 12
 #define MOJOLEARN_EST_ADAFACTOR_DEVICES 3
 #define MOJOLEARN_EST_ADAFACTOR_MODES 3
 /* Adafactor parameters:
@@ -8489,18 +8504,23 @@
  *   d                          number                 construct default 1.0
  *   weight_decay               number                 construct default 0.0
  *   maximize                   truthy                 construct default false
+ *   foreach                    refuse_unless_default  construct default null
  *   numeric_mode               mode                   construct default null
  *   device                     device                 construct default null
  *   module                     estimator_list         construct default null
+ *   groups                     estimator_list         construct default null
  * Adafactor methods:
  *   bind_params        MOJOLEARN_OP_PREDICT query 0 admit (params[]) -> (none none)
- *   step               MOJOLEARN_OP_PREDICT query 1 admit (params[], grads[]) -> (self self)
+ *   step               MOJOLEARN_OP_PREDICT query 1 admit (params[], grads[], *, closure=null) -> (self self)
+ *   zero_grad          MOJOLEARN_OP_PREDICT query 3 admit (grads[], *, set_to_none=true) -> (none none)
  *   set_lr             MOJOLEARN_OP_PREDICT query 12 admit (, *, value=null) -> (none none)
- *   set_lr_schedule    MOJOLEARN_OP_PREDICT query 13 admit (, *, value=null) -> (none none)
  *   set_t              MOJOLEARN_OP_PREDICT query 14 admit (, *, value=null) -> (none none)
  *   set_state          MOJOLEARN_OP_PREDICT query 15 admit (, *, which=0) -> (none none)
  *   state_dict         MOJOLEARN_OP_PREDICT query 4 admit () -> (state F64)
- *   load_state_dict    MOJOLEARN_OP_PREDICT query 5 admit (, *, sd=null) -> (self self)
+ *   load_state_dict    MOJOLEARN_OP_PREDICT query 5 admit (, *, state_dict=null) -> (none none)
+ *   param_groups       MOJOLEARN_OP_PREDICT query 18 admit () -> (groups F64)
+ *   add_param_group    MOJOLEARN_OP_PREDICT query 19 admit (held_params[], params[], *, param_group=null) -> (none none)
+ *   set_group_option   MOJOLEARN_OP_PREDICT query 20 admit (, *, group=null, *, name=null, *, value=null) -> (none none)
  *   state_items        MOJOLEARN_OP_PREDICT query 17 admit () -> (state F32)
  *   step_all_reduce    MOJOLEARN_OP_PREDICT query 31 admit (params[], replica_grads[], *, max_norm=null, *, world_size=null) -> (self self)
  *   join               MOJOLEARN_OP_PREDICT query 32 admit (params[], *, address=null, *, ranks=null, *, world_size=null, *, name=null, *, connect_timeout=60.0, *, timeout=120.0) -> (self self)
@@ -8511,13 +8531,12 @@
  *   step_state_            MOJOLEARN_BLOCK_FAMILY+14 [w] F32
  *   resident_              MOJOLEARN_BLOCK_FAMILY+6 scalar U8
  *   state                  MOJOLEARN_BLOCK_FAMILY+8 [k] F32
- *   lr_schedule            MOJOLEARN_BLOCK_FAMILY+12 scalar ESTIMATOR
  */
 
 #define MOJOLEARN_EST_LAMB "LAMB"
 #define MOJOLEARN_EST_LAMB_FAMILY MOJOLEARN_FAMILY_NN_OPTIM
 #define MOJOLEARN_EST_LAMB_KIND 7
-#define MOJOLEARN_EST_LAMB_PARAMS 13
+#define MOJOLEARN_EST_LAMB_PARAMS 14
 #define MOJOLEARN_EST_LAMB_DEVICES 3
 #define MOJOLEARN_EST_LAMB_MODES 3
 /* LAMB parameters:
@@ -8534,13 +8553,17 @@
  *   numeric_mode               mode                   construct default null
  *   device                     device                 construct default null
  *   module                     estimator_list         construct default null
+ *   groups                     estimator_list         construct default null
  * LAMB methods:
  *   bind_params        MOJOLEARN_OP_PREDICT query 0 admit (params[]) -> (none none)
- *   step               MOJOLEARN_OP_PREDICT query 1 admit (params[], grads[]) -> (self self)
+ *   step               MOJOLEARN_OP_PREDICT query 1 admit (params[], grads[], *, closure=null) -> (self self)
+ *   zero_grad          MOJOLEARN_OP_PREDICT query 3 admit (grads[], *, set_to_none=true) -> (none none)
  *   state_dict         MOJOLEARN_OP_PREDICT query 4 admit () -> (state F64)
- *   load_state_dict    MOJOLEARN_OP_PREDICT query 5 admit (, *, sd=null) -> (self self)
+ *   load_state_dict    MOJOLEARN_OP_PREDICT query 5 admit (, *, state_dict=null) -> (none none)
+ *   param_groups       MOJOLEARN_OP_PREDICT query 18 admit () -> (groups F64)
+ *   add_param_group    MOJOLEARN_OP_PREDICT query 19 admit (held_params[], params[], *, param_group=null) -> (none none)
+ *   set_group_option   MOJOLEARN_OP_PREDICT query 20 admit (, *, group=null, *, name=null, *, value=null) -> (none none)
  *   set_lr             MOJOLEARN_OP_PREDICT query 12 admit (, *, value=null) -> (none none)
- *   set_lr_schedule    MOJOLEARN_OP_PREDICT query 13 admit (, *, value=null) -> (none none)
  *   set_t              MOJOLEARN_OP_PREDICT query 14 admit (, *, value=null) -> (none none)
  *   set_flags          MOJOLEARN_OP_PREDICT query 16 admit (, *, value=null) -> (none none)
  *   set_state          MOJOLEARN_OP_PREDICT query 15 admit (, *, which=0) -> (none none)
@@ -8554,13 +8577,12 @@
  *   resident_              MOJOLEARN_BLOCK_FAMILY+6 scalar U8
  *   flags                  MOJOLEARN_BLOCK_FAMILY+13 scalar I64
  *   state                  MOJOLEARN_BLOCK_FAMILY+8 [n] F32
- *   lr_schedule            MOJOLEARN_BLOCK_FAMILY+12 scalar ESTIMATOR
  */
 
 #define MOJOLEARN_EST_ADAMAX "Adamax"
 #define MOJOLEARN_EST_ADAMAX_FAMILY MOJOLEARN_FAMILY_NN_OPTIM
 #define MOJOLEARN_EST_ADAMAX_KIND 8
-#define MOJOLEARN_EST_ADAMAX_PARAMS 8
+#define MOJOLEARN_EST_ADAMAX_PARAMS 13
 #define MOJOLEARN_EST_ADAMAX_DEVICES 3
 #define MOJOLEARN_EST_ADAMAX_MODES 3
 /* Adamax parameters:
@@ -8569,16 +8591,24 @@
  *   betas                      numbers                construct default [0.9, 0.999]
  *   eps                        number                 construct default 1e-08
  *   weight_decay               number                 construct default 0.0
+ *   foreach                    refuse_unless_default  construct default null
+ *   maximize                   truthy                 construct default false
+ *   differentiable             refuse_unless_default  construct default false
+ *   capturable                 refuse_unless_default  construct default false
  *   numeric_mode               mode                   construct default null
  *   device                     device                 construct default null
  *   module                     estimator_list         construct default null
+ *   groups                     estimator_list         construct default null
  * Adamax methods:
  *   bind_params        MOJOLEARN_OP_PREDICT query 0 admit (params[]) -> (none none)
- *   step               MOJOLEARN_OP_PREDICT query 1 admit (params[], grads[]) -> (self self)
+ *   step               MOJOLEARN_OP_PREDICT query 1 admit (params[], grads[], *, closure=null) -> (self self)
+ *   zero_grad          MOJOLEARN_OP_PREDICT query 3 admit (grads[], *, set_to_none=true) -> (none none)
  *   state_dict         MOJOLEARN_OP_PREDICT query 4 admit () -> (state F64)
- *   load_state_dict    MOJOLEARN_OP_PREDICT query 5 admit (, *, sd=null) -> (self self)
+ *   load_state_dict    MOJOLEARN_OP_PREDICT query 5 admit (, *, state_dict=null) -> (none none)
+ *   param_groups       MOJOLEARN_OP_PREDICT query 18 admit () -> (groups F64)
+ *   add_param_group    MOJOLEARN_OP_PREDICT query 19 admit (held_params[], params[], *, param_group=null) -> (none none)
+ *   set_group_option   MOJOLEARN_OP_PREDICT query 20 admit (, *, group=null, *, name=null, *, value=null) -> (none none)
  *   set_lr             MOJOLEARN_OP_PREDICT query 12 admit (, *, value=null) -> (none none)
- *   set_lr_schedule    MOJOLEARN_OP_PREDICT query 13 admit (, *, value=null) -> (none none)
  *   set_t              MOJOLEARN_OP_PREDICT query 14 admit (, *, value=null) -> (none none)
  *   set_state          MOJOLEARN_OP_PREDICT query 15 admit (, *, which=0) -> (none none)
  *   step_all_reduce    MOJOLEARN_OP_PREDICT query 31 admit (params[], replica_grads[], *, max_norm=null, *, world_size=null) -> (self self)
@@ -8590,13 +8620,12 @@
  *   step_state_            MOJOLEARN_BLOCK_FAMILY+14 [w] F32
  *   resident_              MOJOLEARN_BLOCK_FAMILY+6 scalar U8
  *   state                  MOJOLEARN_BLOCK_FAMILY+8 [n] F32
- *   lr_schedule            MOJOLEARN_BLOCK_FAMILY+12 scalar ESTIMATOR
  */
 
 #define MOJOLEARN_EST_NADAM "NAdam"
 #define MOJOLEARN_EST_NADAM_FAMILY MOJOLEARN_FAMILY_NN_OPTIM
 #define MOJOLEARN_EST_NADAM_KIND 9
-#define MOJOLEARN_EST_NADAM_PARAMS 10
+#define MOJOLEARN_EST_NADAM_PARAMS 15
 #define MOJOLEARN_EST_NADAM_DEVICES 3
 #define MOJOLEARN_EST_NADAM_MODES 3
 /* NAdam parameters:
@@ -8607,16 +8636,24 @@
  *   weight_decay               number                 construct default 0.0
  *   momentum_decay             number                 construct default 0.004
  *   decoupled_weight_decay     truthy                 construct default false
+ *   foreach                    refuse_unless_default  construct default null
+ *   maximize                   truthy                 construct default false
+ *   capturable                 refuse_unless_default  construct default false
+ *   differentiable             refuse_unless_default  construct default false
  *   numeric_mode               mode                   construct default null
  *   device                     device                 construct default null
  *   module                     estimator_list         construct default null
+ *   groups                     estimator_list         construct default null
  * NAdam methods:
  *   bind_params        MOJOLEARN_OP_PREDICT query 0 admit (params[]) -> (none none)
- *   step               MOJOLEARN_OP_PREDICT query 1 admit (params[], grads[]) -> (self self)
+ *   step               MOJOLEARN_OP_PREDICT query 1 admit (params[], grads[], *, closure=null) -> (self self)
+ *   zero_grad          MOJOLEARN_OP_PREDICT query 3 admit (grads[], *, set_to_none=true) -> (none none)
  *   state_dict         MOJOLEARN_OP_PREDICT query 4 admit () -> (state F64)
- *   load_state_dict    MOJOLEARN_OP_PREDICT query 5 admit (, *, sd=null) -> (self self)
+ *   load_state_dict    MOJOLEARN_OP_PREDICT query 5 admit (, *, state_dict=null) -> (none none)
+ *   param_groups       MOJOLEARN_OP_PREDICT query 18 admit () -> (groups F64)
+ *   add_param_group    MOJOLEARN_OP_PREDICT query 19 admit (held_params[], params[], *, param_group=null) -> (none none)
+ *   set_group_option   MOJOLEARN_OP_PREDICT query 20 admit (, *, group=null, *, name=null, *, value=null) -> (none none)
  *   set_lr             MOJOLEARN_OP_PREDICT query 12 admit (, *, value=null) -> (none none)
- *   set_lr_schedule    MOJOLEARN_OP_PREDICT query 13 admit (, *, value=null) -> (none none)
  *   set_t              MOJOLEARN_OP_PREDICT query 14 admit (, *, value=null) -> (none none)
  *   set_state          MOJOLEARN_OP_PREDICT query 15 admit (, *, which=0) -> (none none)
  *   step_all_reduce    MOJOLEARN_OP_PREDICT query 31 admit (params[], replica_grads[], *, max_norm=null, *, world_size=null) -> (self self)
@@ -8628,7 +8665,6 @@
  *   step_state_            MOJOLEARN_BLOCK_FAMILY+14 [w] F32
  *   resident_              MOJOLEARN_BLOCK_FAMILY+6 scalar U8
  *   state                  MOJOLEARN_BLOCK_FAMILY+8 [n] F32
- *   lr_schedule            MOJOLEARN_BLOCK_FAMILY+12 scalar ESTIMATOR
  */
 
 #define MOJOLEARN_EST_GRADSCALER "GradScaler"
@@ -8672,7 +8708,7 @@
 #define MOJOLEARN_EST_PARAMGROUP "ParamGroup"
 #define MOJOLEARN_EST_PARAMGROUP_FAMILY MOJOLEARN_FAMILY_NN_OPTIM
 #define MOJOLEARN_EST_PARAMGROUP_KIND 10
-#define MOJOLEARN_EST_PARAMGROUP_PARAMS 15
+#define MOJOLEARN_EST_PARAMGROUP_PARAMS 21
 #define MOJOLEARN_EST_PARAMGROUP_DEVICES 3
 #define MOJOLEARN_EST_PARAMGROUP_MODES 3
 /* ParamGroup parameters:
@@ -8691,6 +8727,12 @@
  *   centered                   ignored                construct default null
  *   lr_decay                   ignored                construct default null
  *   initial_accumulator_value  ignored                construct default null
+ *   maximize                   ignored                construct default null
+ *   momentum_decay             ignored                construct default null
+ *   decoupled_weight_decay     ignored                construct default null
+ *   beta2_decay                ignored                construct default null
+ *   d                          ignored                construct default null
+ *   rho                        ignored                construct default null
  * ParamGroup methods:
  * ParamGroup attributes:
  */
@@ -8702,20 +8744,25 @@
 #define MOJOLEARN_EST_STEPLR_DEVICES 3
 #define MOJOLEARN_EST_STEPLR_MODES 3
 /* StepLR parameters:
- *   device                     device                 construct default null
- *   base_lr                    number                 construct default null
+ *   optimizer                  estimator              construct default null
  *   step_size                  number                 construct default null
  *   gamma                      number                 construct default 0.1
+ *   last_epoch                 number                 construct default -1
  * StepLR methods:
+ *   step               MOJOLEARN_OP_PREDICT query 5 admit (, *, epoch=null) -> ()
+ *   get_last_lr        MOJOLEARN_OP_TRANSFORM query 6 () -> (lrs F64)
+ *   state_dict         MOJOLEARN_OP_PREDICT query 7 admit () -> (state F64)
+ *   load_state_dict    MOJOLEARN_OP_PREDICT query 8 admit (, *, state_dict=null) -> (none none)
  *   lr_at              MOJOLEARN_OP_TRANSFORM query 0 (, *, t=null) -> (lr F64)
  *   lr_values          MOJOLEARN_OP_TRANSFORM query 1 (, *, n=null) -> (values F32)
  *   bits_at            MOJOLEARN_OP_TRANSFORM query 2 (, *, t=null) -> (bits I64)
  *   lrs                MOJOLEARN_OP_TRANSFORM query 3 (, *, n=null) -> (lrs F64)
  * StepLR attributes:
- *   base_lr                MOJOLEARN_BLOCK_SCALARS scalar F64
- *   step_size              MOJOLEARN_BLOCK_SCALARS scalar F64
- *   gamma                  MOJOLEARN_BLOCK_SCALARS scalar F64
- *   device                 get_params (the adapter) scalar text
+ *   last_epoch             MOJOLEARN_BLOCK_FAMILY+12 scalar I64
+ *   base_lrs               MOJOLEARN_BLOCK_FAMILY+11 [n] F64
+ *   optimizer              MOJOLEARN_BLOCK_FAMILY+13 scalar ESTIMATOR
+ *   step_size              get_params (the adapter) scalar text
+ *   gamma                  get_params (the adapter) scalar text
  */
 
 #define MOJOLEARN_EST_EXPONENTIALLR "ExponentialLR"
@@ -8725,75 +8772,95 @@
 #define MOJOLEARN_EST_EXPONENTIALLR_DEVICES 3
 #define MOJOLEARN_EST_EXPONENTIALLR_MODES 3
 /* ExponentialLR parameters:
- *   device                     device                 construct default null
- *   base_lr                    number                 construct default null
+ *   optimizer                  estimator              construct default null
  *   gamma                      number                 construct default null
+ *   last_epoch                 number                 construct default -1
  * ExponentialLR methods:
+ *   step               MOJOLEARN_OP_PREDICT query 5 admit (, *, epoch=null) -> ()
+ *   get_last_lr        MOJOLEARN_OP_TRANSFORM query 6 () -> (lrs F64)
+ *   state_dict         MOJOLEARN_OP_PREDICT query 7 admit () -> (state F64)
+ *   load_state_dict    MOJOLEARN_OP_PREDICT query 8 admit (, *, state_dict=null) -> (none none)
  *   lr_at              MOJOLEARN_OP_TRANSFORM query 0 (, *, t=null) -> (lr F64)
  *   lr_values          MOJOLEARN_OP_TRANSFORM query 1 (, *, n=null) -> (values F32)
  *   bits_at            MOJOLEARN_OP_TRANSFORM query 2 (, *, t=null) -> (bits I64)
  *   lrs                MOJOLEARN_OP_TRANSFORM query 3 (, *, n=null) -> (lrs F64)
  * ExponentialLR attributes:
- *   base_lr                MOJOLEARN_BLOCK_SCALARS scalar F64
- *   gamma                  MOJOLEARN_BLOCK_SCALARS scalar F64
- *   device                 get_params (the adapter) scalar text
+ *   last_epoch             MOJOLEARN_BLOCK_FAMILY+12 scalar I64
+ *   base_lrs               MOJOLEARN_BLOCK_FAMILY+11 [n] F64
+ *   optimizer              MOJOLEARN_BLOCK_FAMILY+13 scalar ESTIMATOR
+ *   gamma                  get_params (the adapter) scalar text
  */
 
 #define MOJOLEARN_EST_ONECYCLELR "OneCycleLR"
 #define MOJOLEARN_EST_ONECYCLELR_FAMILY MOJOLEARN_FAMILY_NN_SCHEDULE
 #define MOJOLEARN_EST_ONECYCLELR_KIND 2
-#define MOJOLEARN_EST_ONECYCLELR_PARAMS 8
+#define MOJOLEARN_EST_ONECYCLELR_PARAMS 14
 #define MOJOLEARN_EST_ONECYCLELR_DEVICES 3
 #define MOJOLEARN_EST_ONECYCLELR_MODES 3
 /* OneCycleLR parameters:
- *   device                     device                 construct default null
+ *   optimizer                  estimator              construct default null
  *   max_lr                     number                 construct default null
  *   total_steps                number                 construct default null
+ *   epochs                     number                 construct default null
+ *   steps_per_epoch            number                 construct default null
  *   pct_start                  number                 construct default 0.3
  *   anneal_strategy            enum                   construct default "cos"
+ *   cycle_momentum             truthy                 construct default true
+ *   base_momentum              number                 construct default 0.85
+ *   max_momentum               number                 construct default 0.95
  *   div_factor                 number                 construct default 25.0
  *   final_div_factor           number                 construct default 10000.0
  *   three_phase                truthy                 construct default false
+ *   last_epoch                 number                 construct default -1
  * OneCycleLR methods:
+ *   step               MOJOLEARN_OP_PREDICT query 5 admit (, *, epoch=null) -> ()
+ *   get_last_lr        MOJOLEARN_OP_TRANSFORM query 6 () -> (lrs F64)
+ *   state_dict         MOJOLEARN_OP_PREDICT query 7 admit () -> (state F64)
+ *   load_state_dict    MOJOLEARN_OP_PREDICT query 8 admit (, *, state_dict=null) -> (none none)
  *   lr_at              MOJOLEARN_OP_TRANSFORM query 0 (, *, t=null) -> (lr F64)
  *   lr_values          MOJOLEARN_OP_TRANSFORM query 1 (, *, n=null) -> (values F32)
  *   bits_at            MOJOLEARN_OP_TRANSFORM query 2 (, *, t=null) -> (bits I64)
  *   lrs                MOJOLEARN_OP_TRANSFORM query 3 (, *, n=null) -> (lrs F64)
  * OneCycleLR attributes:
- *   max_lr                 MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   last_epoch             MOJOLEARN_BLOCK_FAMILY+12 scalar I64
+ *   base_lrs               MOJOLEARN_BLOCK_FAMILY+11 [n] F64
+ *   optimizer              MOJOLEARN_BLOCK_FAMILY+13 scalar ESTIMATOR
  *   total_steps            MOJOLEARN_BLOCK_SCALARS scalar F64
- *   pct_start              MOJOLEARN_BLOCK_SCALARS scalar F64
  *   anneal_strategy        MOJOLEARN_BLOCK_FAMILY+8 scalar text
- *   div_factor             MOJOLEARN_BLOCK_SCALARS scalar F64
- *   final_div_factor       MOJOLEARN_BLOCK_SCALARS scalar F64
  *   three_phase            MOJOLEARN_BLOCK_FAMILY+9 scalar U8
- *   device                 get_params (the adapter) scalar text
+ *   max_lr                 get_params (the adapter) scalar text
+ *   pct_start              get_params (the adapter) scalar text
+ *   div_factor             get_params (the adapter) scalar text
+ *   final_div_factor       get_params (the adapter) scalar text
+ *   cycle_momentum         get_params (the adapter) scalar text
+ *   base_momentum          get_params (the adapter) scalar text
+ *   max_momentum           get_params (the adapter) scalar text
  */
 
-#define MOJOLEARN_EST_CONSTANTLR "ConstantLR"
-#define MOJOLEARN_EST_CONSTANTLR_FAMILY MOJOLEARN_FAMILY_NN_SCHEDULE
-#define MOJOLEARN_EST_CONSTANTLR_KIND 3
-#define MOJOLEARN_EST_CONSTANTLR_PARAMS 5
-#define MOJOLEARN_EST_CONSTANTLR_DEVICES 3
-#define MOJOLEARN_EST_CONSTANTLR_MODES 3
-/* ConstantLR parameters:
- *   device                     device                 construct default null
- *   peak_lr                    number                 construct default null
+#define MOJOLEARN_EST_CONSTANTWITHWARMUPLR "ConstantWithWarmupLR"
+#define MOJOLEARN_EST_CONSTANTWITHWARMUPLR_FAMILY MOJOLEARN_FAMILY_NN_SCHEDULE
+#define MOJOLEARN_EST_CONSTANTWITHWARMUPLR_KIND 3
+#define MOJOLEARN_EST_CONSTANTWITHWARMUPLR_PARAMS 3
+#define MOJOLEARN_EST_CONSTANTWITHWARMUPLR_DEVICES 3
+#define MOJOLEARN_EST_CONSTANTWITHWARMUPLR_MODES 3
+/* ConstantWithWarmupLR parameters:
+ *   optimizer                  estimator              construct default null
  *   warmup_steps               number                 construct default 0
- *   total_steps                number                 construct default null
- *   min_lr                     number                 construct default 0.0
- * ConstantLR methods:
+ *   last_epoch                 number                 construct default -1
+ * ConstantWithWarmupLR methods:
+ *   step               MOJOLEARN_OP_PREDICT query 5 admit (, *, epoch=null) -> ()
+ *   get_last_lr        MOJOLEARN_OP_TRANSFORM query 6 () -> (lrs F64)
+ *   state_dict         MOJOLEARN_OP_PREDICT query 7 admit () -> (state F64)
+ *   load_state_dict    MOJOLEARN_OP_PREDICT query 8 admit (, *, state_dict=null) -> (none none)
  *   lr_at              MOJOLEARN_OP_TRANSFORM query 0 (, *, t=null) -> (lr F64)
  *   lr_values          MOJOLEARN_OP_TRANSFORM query 1 (, *, n=null) -> (values F32)
  *   bits_at            MOJOLEARN_OP_TRANSFORM query 2 (, *, t=null) -> (bits I64)
- *   config             MOJOLEARN_OP_TRANSFORM query 4 () -> (kind TEXT, peak_lr F64, warmup_steps I64, total_steps I64, min_lr F64, device TEXT)
- * ConstantLR attributes:
- *   peak_lr                MOJOLEARN_BLOCK_SCALARS scalar F64
- *   warmup_steps           MOJOLEARN_BLOCK_SCALARS scalar F64
- *   total_steps            MOJOLEARN_BLOCK_SCALARS scalar F64
- *   min_lr                 MOJOLEARN_BLOCK_SCALARS scalar F64
- *   kind                   the class (the adapter) scalar text
- *   device                 get_params (the adapter) scalar text
+ *   lrs                MOJOLEARN_OP_TRANSFORM query 3 (, *, n=null) -> (lrs F64)
+ * ConstantWithWarmupLR attributes:
+ *   last_epoch             MOJOLEARN_BLOCK_FAMILY+12 scalar I64
+ *   base_lrs               MOJOLEARN_BLOCK_FAMILY+11 [n] F64
+ *   optimizer              MOJOLEARN_BLOCK_FAMILY+13 scalar ESTIMATOR
+ *   warmup_steps           get_params (the adapter) scalar text
  */
 
 #define MOJOLEARN_EST_WARMUPLINEARLR "WarmupLinearLR"
@@ -8803,23 +8870,27 @@
 #define MOJOLEARN_EST_WARMUPLINEARLR_DEVICES 3
 #define MOJOLEARN_EST_WARMUPLINEARLR_MODES 3
 /* WarmupLinearLR parameters:
- *   device                     device                 construct default null
- *   peak_lr                    number                 construct default null
+ *   optimizer                  estimator              construct default null
  *   warmup_steps               number                 construct default 0
  *   total_steps                number                 construct default null
  *   min_lr                     number                 construct default 0.0
+ *   last_epoch                 number                 construct default -1
  * WarmupLinearLR methods:
+ *   step               MOJOLEARN_OP_PREDICT query 5 admit (, *, epoch=null) -> ()
+ *   get_last_lr        MOJOLEARN_OP_TRANSFORM query 6 () -> (lrs F64)
+ *   state_dict         MOJOLEARN_OP_PREDICT query 7 admit () -> (state F64)
+ *   load_state_dict    MOJOLEARN_OP_PREDICT query 8 admit (, *, state_dict=null) -> (none none)
  *   lr_at              MOJOLEARN_OP_TRANSFORM query 0 (, *, t=null) -> (lr F64)
  *   lr_values          MOJOLEARN_OP_TRANSFORM query 1 (, *, n=null) -> (values F32)
  *   bits_at            MOJOLEARN_OP_TRANSFORM query 2 (, *, t=null) -> (bits I64)
- *   config             MOJOLEARN_OP_TRANSFORM query 4 () -> (kind TEXT, peak_lr F64, warmup_steps I64, total_steps I64, min_lr F64, device TEXT)
+ *   lrs                MOJOLEARN_OP_TRANSFORM query 3 (, *, n=null) -> (lrs F64)
  * WarmupLinearLR attributes:
- *   peak_lr                MOJOLEARN_BLOCK_SCALARS scalar F64
- *   warmup_steps           MOJOLEARN_BLOCK_SCALARS scalar F64
- *   total_steps            MOJOLEARN_BLOCK_SCALARS scalar F64
- *   min_lr                 MOJOLEARN_BLOCK_SCALARS scalar F64
- *   kind                   the class (the adapter) scalar text
- *   device                 get_params (the adapter) scalar text
+ *   last_epoch             MOJOLEARN_BLOCK_FAMILY+12 scalar I64
+ *   base_lrs               MOJOLEARN_BLOCK_FAMILY+11 [n] F64
+ *   optimizer              MOJOLEARN_BLOCK_FAMILY+13 scalar ESTIMATOR
+ *   warmup_steps           get_params (the adapter) scalar text
+ *   total_steps            get_params (the adapter) scalar text
+ *   min_lr                 get_params (the adapter) scalar text
  */
 
 #define MOJOLEARN_EST_WARMUPCOSINELR "WarmupCosineLR"
@@ -8829,59 +8900,27 @@
 #define MOJOLEARN_EST_WARMUPCOSINELR_DEVICES 3
 #define MOJOLEARN_EST_WARMUPCOSINELR_MODES 3
 /* WarmupCosineLR parameters:
- *   device                     device                 construct default null
- *   peak_lr                    number                 construct default null
+ *   optimizer                  estimator              construct default null
  *   warmup_steps               number                 construct default 0
  *   total_steps                number                 construct default null
  *   min_lr                     number                 construct default 0.0
+ *   last_epoch                 number                 construct default -1
  * WarmupCosineLR methods:
+ *   step               MOJOLEARN_OP_PREDICT query 5 admit (, *, epoch=null) -> ()
+ *   get_last_lr        MOJOLEARN_OP_TRANSFORM query 6 () -> (lrs F64)
+ *   state_dict         MOJOLEARN_OP_PREDICT query 7 admit () -> (state F64)
+ *   load_state_dict    MOJOLEARN_OP_PREDICT query 8 admit (, *, state_dict=null) -> (none none)
  *   lr_at              MOJOLEARN_OP_TRANSFORM query 0 (, *, t=null) -> (lr F64)
  *   lr_values          MOJOLEARN_OP_TRANSFORM query 1 (, *, n=null) -> (values F32)
  *   bits_at            MOJOLEARN_OP_TRANSFORM query 2 (, *, t=null) -> (bits I64)
- *   config             MOJOLEARN_OP_TRANSFORM query 4 () -> (kind TEXT, peak_lr F64, warmup_steps I64, total_steps I64, min_lr F64, device TEXT)
+ *   lrs                MOJOLEARN_OP_TRANSFORM query 3 (, *, n=null) -> (lrs F64)
  * WarmupCosineLR attributes:
- *   peak_lr                MOJOLEARN_BLOCK_SCALARS scalar F64
- *   warmup_steps           MOJOLEARN_BLOCK_SCALARS scalar F64
- *   total_steps            MOJOLEARN_BLOCK_SCALARS scalar F64
- *   min_lr                 MOJOLEARN_BLOCK_SCALARS scalar F64
- *   kind                   the class (the adapter) scalar text
- *   device                 get_params (the adapter) scalar text
- */
-
-#define MOJOLEARN_EST_CONSTANTLRFROMCONFIG "ConstantLR.from_config"
-#define MOJOLEARN_EST_CONSTANTLRFROMCONFIG_FAMILY MOJOLEARN_FAMILY_NN_SCHEDULE
-#define MOJOLEARN_EST_CONSTANTLRFROMCONFIG_KIND 3
-#define MOJOLEARN_EST_CONSTANTLRFROMCONFIG_PARAMS 1
-#define MOJOLEARN_EST_CONSTANTLRFROMCONFIG_DEVICES 3
-#define MOJOLEARN_EST_CONSTANTLRFROMCONFIG_MODES 3
-/* ConstantLR.from_config parameters:
- *   cfg                        hook                   construct default null
- * ConstantLR.from_config methods:
- * ConstantLR.from_config attributes:
- */
-
-#define MOJOLEARN_EST_WARMUPLINEARLRFROMCONFIG "WarmupLinearLR.from_config"
-#define MOJOLEARN_EST_WARMUPLINEARLRFROMCONFIG_FAMILY MOJOLEARN_FAMILY_NN_SCHEDULE
-#define MOJOLEARN_EST_WARMUPLINEARLRFROMCONFIG_KIND 4
-#define MOJOLEARN_EST_WARMUPLINEARLRFROMCONFIG_PARAMS 1
-#define MOJOLEARN_EST_WARMUPLINEARLRFROMCONFIG_DEVICES 3
-#define MOJOLEARN_EST_WARMUPLINEARLRFROMCONFIG_MODES 3
-/* WarmupLinearLR.from_config parameters:
- *   cfg                        hook                   construct default null
- * WarmupLinearLR.from_config methods:
- * WarmupLinearLR.from_config attributes:
- */
-
-#define MOJOLEARN_EST_WARMUPCOSINELRFROMCONFIG "WarmupCosineLR.from_config"
-#define MOJOLEARN_EST_WARMUPCOSINELRFROMCONFIG_FAMILY MOJOLEARN_FAMILY_NN_SCHEDULE
-#define MOJOLEARN_EST_WARMUPCOSINELRFROMCONFIG_KIND 5
-#define MOJOLEARN_EST_WARMUPCOSINELRFROMCONFIG_PARAMS 1
-#define MOJOLEARN_EST_WARMUPCOSINELRFROMCONFIG_DEVICES 3
-#define MOJOLEARN_EST_WARMUPCOSINELRFROMCONFIG_MODES 3
-/* WarmupCosineLR.from_config parameters:
- *   cfg                        hook                   construct default null
- * WarmupCosineLR.from_config methods:
- * WarmupCosineLR.from_config attributes:
+ *   last_epoch             MOJOLEARN_BLOCK_FAMILY+12 scalar I64
+ *   base_lrs               MOJOLEARN_BLOCK_FAMILY+11 [n] F64
+ *   optimizer              MOJOLEARN_BLOCK_FAMILY+13 scalar ESTIMATOR
+ *   warmup_steps           get_params (the adapter) scalar text
+ *   total_steps            get_params (the adapter) scalar text
+ *   min_lr                 get_params (the adapter) scalar text
  */
 
 #define MOJOLEARN_EST_SCVI "SCVI"
@@ -8963,30 +9002,31 @@
 #define MOJOLEARN_EST_SEQUENTIAL "Sequential"
 #define MOJOLEARN_EST_SEQUENTIAL_FAMILY MOJOLEARN_FAMILY_NN_SEQUENTIAL
 #define MOJOLEARN_EST_SEQUENTIAL_KIND 0
-#define MOJOLEARN_EST_SEQUENTIAL_PARAMS 3
+#define MOJOLEARN_EST_SEQUENTIAL_PARAMS 4
 #define MOJOLEARN_EST_SEQUENTIAL_DEVICES 3
 #define MOJOLEARN_EST_SEQUENTIAL_MODES 3
 /* Sequential parameters:
+ *   layers                     hook                   construct default null
  *   numeric_mode               mode                   construct default null
  *   input_shape                hook                   construct default null
  *   device                     device                 construct default null
  * Sequential methods:
- *   linear             MOJOLEARN_OP_TRANSFORM query 0 (, *, units=null, *, bias=true) -> self
+ *   linear             MOJOLEARN_OP_TRANSFORM query 0 (, *, out_features=null, *, bias=true) -> self
  *   relu               MOJOLEARN_OP_TRANSFORM query 1 () -> self
  *   sigmoid            MOJOLEARN_OP_TRANSFORM query 2 () -> self
  *   tanh               MOJOLEARN_OP_TRANSFORM query 3 () -> self
  *   softmax            MOJOLEARN_OP_TRANSFORM query 4 () -> self
  *   log_softmax        MOJOLEARN_OP_TRANSFORM query 5 (, *, dim=-1) -> self
  *   layer_norm         MOJOLEARN_OP_TRANSFORM query 6 (, *, eps=1e-05) -> self
- *   dropout            MOJOLEARN_OP_TRANSFORM query 7 (, *, p=null) -> self
+ *   dropout            MOJOLEARN_OP_TRANSFORM query 7 (, *, p=0.5) -> self
  *   residual           MOJOLEARN_OP_TRANSFORM query 8 (, *, source=-1) -> self
  *   reshape            MOJOLEARN_OP_TRANSFORM query 9 (, *, shape=null) -> self
  *   permute            MOJOLEARN_OP_TRANSFORM query 10 (, *, axes=null) -> self
  *   flatten            MOJOLEARN_OP_TRANSFORM query 11 () -> self
- *   conv2d             MOJOLEARN_OP_TRANSFORM query 12 (, *, out_channels=null, *, kernel_size=null, *, stride=1, *, padding=0, *, bias=true, *, groups=1) -> self
+ *   conv2d             MOJOLEARN_OP_TRANSFORM query 12 (, *, out_channels=null, *, kernel_size=null, *, stride=1, *, padding=0, *, dilation=1, *, groups=1, *, bias=true, *, padding_mode="zeros") -> self
  *   max_pool2d         MOJOLEARN_OP_TRANSFORM query 13 (, *, kernel_size=null, *, stride=null) -> self
  *   avg_pool2d         MOJOLEARN_OP_TRANSFORM query 14 (, *, kernel_size=null, *, stride=null) -> self
- *   conv1d             MOJOLEARN_OP_TRANSFORM query 15 (, *, out_channels=null, *, kernel_size=null, *, stride=1, *, padding=0, *, bias=true, *, groups=1) -> self
+ *   conv1d             MOJOLEARN_OP_TRANSFORM query 15 (, *, out_channels=null, *, kernel_size=null, *, stride=1, *, padding=0, *, dilation=1, *, groups=1, *, bias=true, *, padding_mode="zeros") -> self
  *   max_pool1d         MOJOLEARN_OP_TRANSFORM query 16 (, *, kernel_size=null, *, stride=null, *, padding=0) -> self
  *   avg_pool1d         MOJOLEARN_OP_TRANSFORM query 17 (, *, kernel_size=null, *, stride=null, *, padding=0) -> self
  *   adaptive_avg_pool1d MOJOLEARN_OP_TRANSFORM query 18 (, *, output_size=1) -> self
@@ -8995,7 +9035,6 @@
  *   avg_pool3d         MOJOLEARN_OP_TRANSFORM query 21 (, *, kernel_size=null, *, stride=null, *, padding=0, *, ceil_mode=false, *, count_include_pad=true, *, divisor_override=null) -> self
  *   adaptive_avg_pool3d MOJOLEARN_OP_TRANSFORM query 22 (, *, output_size=null) -> self
  *   conv_transpose3d   MOJOLEARN_OP_TRANSFORM query 23 (, *, out_channels=null, *, kernel_size=null, *, stride=1, *, padding=0, *, output_padding=0, *, groups=1, *, bias=true, *, dilation=1) -> self
- *   upsample3d         MOJOLEARN_OP_TRANSFORM query 24 (, *, size=null, *, scale_factor=null, *, mode="nearest", *, align_corners=null) -> self
  *   batch_norm3d       MOJOLEARN_OP_TRANSFORM query 25 (, *, num_features=null, *, eps=1e-05, *, momentum=0.1, *, affine=true, *, track_running_stats=true) -> self
  *   instance_norm3d    MOJOLEARN_OP_TRANSFORM query 26 (, *, num_features=null, *, eps=1e-05, *, momentum=0.1, *, affine=false, *, track_running_stats=false) -> self
  *   branch             MOJOLEARN_OP_TRANSFORM query 27 (, *, source=-1) -> self
@@ -9030,9 +9069,9 @@
  *   narrow             MOJOLEARN_OP_TRANSFORM query 56 (, *, axis=null, *, start=null, *, length=null) -> self
  *   embedding          MOJOLEARN_OP_TRANSFORM query 57 (, *, num_embeddings=null, *, embedding_dim=null) -> self
  *   attention          MOJOLEARN_OP_TRANSFORM query 58 (, *, heads=null, *, kv_heads=null, *, rotary=true, *, theta=10000.0, *, window=0, *, causal=true) -> self
- *   lstm               MOJOLEARN_OP_TRANSFORM query 59 (, *, hidden_size=null, *, num_layers=1, *, bidirectional=false, *, dropout=0.0, *, output="sequence", *, proj_size=0) -> self
- *   gru                MOJOLEARN_OP_TRANSFORM query 60 (, *, hidden_size=null, *, num_layers=1, *, bidirectional=false, *, dropout=0.0, *, output="sequence") -> self
- *   rnn                MOJOLEARN_OP_TRANSFORM query 61 (, *, hidden_size=null, *, num_layers=1, *, bidirectional=false, *, dropout=0.0, *, output="sequence") -> self
+ *   lstm               MOJOLEARN_OP_TRANSFORM query 59 (, *, hidden_size=null, *, num_layers=1, *, bias=true, *, batch_first=false, *, dropout=0.0, *, bidirectional=false, *, proj_size=0, *, output="sequence") -> self
+ *   gru                MOJOLEARN_OP_TRANSFORM query 60 (, *, hidden_size=null, *, num_layers=1, *, bias=true, *, batch_first=false, *, dropout=0.0, *, bidirectional=false, *, output="sequence") -> self
+ *   rnn                MOJOLEARN_OP_TRANSFORM query 61 (, *, hidden_size=null, *, num_layers=1, *, nonlinearity="tanh", *, bias=true, *, batch_first=false, *, dropout=0.0, *, bidirectional=false, *, output="sequence") -> self
  *   batch_norm1d       MOJOLEARN_OP_TRANSFORM query 62 (, *, num_features=null, *, eps=1e-05, *, momentum=0.1, *, affine=true, *, track_running_stats=true) -> self
  *   batch_norm2d       MOJOLEARN_OP_TRANSFORM query 63 (, *, num_features=null, *, eps=1e-05, *, momentum=0.1, *, affine=true, *, track_running_stats=true) -> self
  *   group_norm         MOJOLEARN_OP_TRANSFORM query 64 (, *, num_groups=null, *, num_channels=null, *, eps=1e-05, *, affine=true) -> self
@@ -9055,10 +9094,10 @@
  *   gin_conv           MOJOLEARN_OP_TRANSFORM query 81 (, *, hidden_channels=null, *, out_channels=null, *, eps=0.0) -> self
  *   spectral_conv1d    MOJOLEARN_OP_TRANSFORM query 82 (, *, out_channels=null, *, modes=null) -> self
  *   gated              MOJOLEARN_OP_TRANSFORM query 83 admit (, *, gate=null, *, up=null) -> (self self)
- *   multihead_attention MOJOLEARN_OP_TRANSFORM query 84 (, *, embed_dim=null, *, num_heads=null, *, dropout=0.0, *, bias=true, *, add_bias_kv=false, *, add_zero_attn=false, *, kdim=null, *, vdim=null, *, batch_first=true, *, source=null, *, is_causal=false, *, attn_mask=null, *, key_padding_mask=false) -> self
+ *   multihead_attention MOJOLEARN_OP_TRANSFORM query 84 (, *, embed_dim=null, *, num_heads=null, *, dropout=0.0, *, bias=true, *, add_bias_kv=false, *, add_zero_attn=false, *, kdim=null, *, vdim=null, *, batch_first=false, *, source=null, *, is_causal=false, *, attn_mask=null, *, key_padding_mask=false) -> self
  *   positional_encoding MOJOLEARN_OP_TRANSFORM query 85 (, *, d_model=null, *, dropout=0.1, *, max_len=5000) -> self
- *   transformer_encoder_layer MOJOLEARN_OP_TRANSFORM query 86 (, *, d_model=null, *, nhead=null, *, dim_feedforward=2048, *, dropout=0.1, *, activation="relu", *, layer_norm_eps=1e-05, *, batch_first=true, *, norm_first=false, *, bias=true, *, is_causal=false, *, key_padding_mask=false) -> self
- *   transformer_decoder_layer MOJOLEARN_OP_TRANSFORM query 87 (, *, d_model=null, *, nhead=null, *, dim_feedforward=2048, *, dropout=0.1, *, activation="relu", *, layer_norm_eps=1e-05, *, batch_first=true, *, norm_first=false, *, bias=true, *, memory=null, *, tgt_is_causal=false, *, tgt_key_padding_mask=false, *, memory_key_padding_mask=false) -> self
+ *   transformer_encoder_layer MOJOLEARN_OP_TRANSFORM query 86 (, *, d_model=null, *, nhead=null, *, dim_feedforward=2048, *, dropout=0.1, *, activation="relu", *, layer_norm_eps=1e-05, *, batch_first=false, *, norm_first=false, *, bias=true, *, is_causal=false, *, key_padding_mask=false) -> self
+ *   transformer_decoder_layer MOJOLEARN_OP_TRANSFORM query 87 (, *, d_model=null, *, nhead=null, *, dim_feedforward=2048, *, dropout=0.1, *, activation="relu", *, layer_norm_eps=1e-05, *, batch_first=false, *, norm_first=false, *, bias=true, *, memory=null, *, tgt_is_causal=false, *, tgt_key_padding_mask=false, *, memory_key_padding_mask=false) -> self
  *   transformer_encoder MOJOLEARN_OP_TRANSFORM query 88 admit (, *, encoder_layer=null, *, num_layers=null, *, norm=null) -> (self self)
  *   transformer_decoder MOJOLEARN_OP_TRANSFORM query 89 admit (, *, decoder_layer=null, *, num_layers=null, *, memory=null, *, norm=null) -> (self self)
  *   conv_transpose1d   MOJOLEARN_OP_TRANSFORM query 90 (, *, out_channels=null, *, kernel_size=null, *, stride=1, *, padding=0, *, output_padding=0, *, groups=1, *, bias=true, *, dilation=1) -> self
@@ -9075,15 +9114,15 @@
  *   reflection_pad2d   MOJOLEARN_OP_TRANSFORM query 101 (, *, padding=null) -> self
  *   replication_pad1d  MOJOLEARN_OP_TRANSFORM query 102 (, *, padding=null) -> self
  *   replication_pad2d  MOJOLEARN_OP_TRANSFORM query 103 (, *, padding=null) -> self
- *   upsample           MOJOLEARN_OP_TRANSFORM query 104 (, *, size=null, *, scale_factor=null, *, mode="nearest", *, align_corners=null) -> self
+ *   upsample           MOJOLEARN_OP_TRANSFORM query 104 (, *, size=null, *, scale_factor=null, *, mode="nearest", *, align_corners=null, *, dims=null) -> self
  *   pixel_shuffle      MOJOLEARN_OP_TRANSFORM query 105 (, *, upscale_factor=null) -> self
  *   pixel_unshuffle    MOJOLEARN_OP_TRANSFORM query 106 (, *, downscale_factor=null) -> self
  *   layers             MOJOLEARN_OP_TRANSFORM query 107 () -> (records F64)
- *   compile            MOJOLEARN_OP_TRANSFORM query 108 (, *, loss="mse", *, optimizer="adam", *, lr=0.001, *, momentum=null, *, nesterov=false, *, beta1=0.9, *, beta2=0.999, *, eps=null, *, weight_decay=null, *, schedule="constant", *, step_size=1, *, gamma=null, *, huber_delta=1.0, *, tol=0.0001, *, n_iter_no_change=0, *, reduction="mean", *, pos_weight=1.0, *, beta=1.0, *, blank=0, *, zero_infinity=false, *, alpha=0.99, *, centered=false, *, lr_decay=0.0, *, initial_accumulator_value=0.0, *, max_grad_norm="auto", *, trust_clip=false, *, always_adapt=false, *, milestones=null, *, T_max=null, *, eta_min=0.0, *, T_0=null, *, T_mult=1, *, warmup_steps=0, *, total_steps=null, *, pct_start=0.3, *, anneal_strategy="cos", *, div_factor=25.0, *, final_div_factor=10000.0, *, three_phase=false, *, factor=null, *, patience=10, *, threshold=0.0001, *, cooldown=0, *, min_lr=0.0, *, cycle_momentum=true, *, param_groups=null, *, no_decay=null, *, start_factor=0.3333333333333333, *, end_factor=1.0, *, total_iters=5, *, power=1.0, *, base_lr=null, *, max_lr=null, *, step_size_up=2000, *, step_size_down=null, *, mode="triangular", *, scale_fn=null, *, scale_mode="cycle", *, momentum_decay=0.004, *, decoupled_weight_decay=false, *, rho=0.9, *, clip_grad_value=null, *, accumulation_steps=1, *, log_input=true, *, full=false, *, margin=1.0, *, ignore_index=-100, *, p=1, *, autocast=null, *, grad_scaler=false, *, init_scale=65536.0, *, growth_factor=2.0, *, backoff_factor=0.5, *, growth_interval=2000, *, weight=null) -> self
+ *   configure          MOJOLEARN_OP_TRANSFORM query 108 (, *, loss=null, *, optimizer=null, *, scheduler=null, *, max_grad_norm=null, *, clip_grad_value=null, *, accumulation_steps=1, *, tol=0.0001, *, n_iter_no_change=0, *, param_groups=null, *, no_decay=null, *, autocast=null, *, grad_scaler=null) -> self
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]?, y:F32[n,o]?, lengths[], target_lengths[], graph[], graph_weight[], validation_data[], *, epochs=10, *, batch_size=null, *, shuffle=null, *, seed=0, *, resume=false, *, restore_best_weights=false, *, source=null, *, steps=null, *, y_ndim=null, *, devices=null, *, logical_shards=null, *, checkpoint_every=null, *, checkpoint_path=null) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d], lengths[], graph[], graph_weight[], *, dtype="float32") -> F32[n,o]
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d], lengths[], graph[], graph_weight[], *, dtype="float32") -> F32[n,c]
- *   add                MOJOLEARN_OP_TRANSFORM query 109 (, *, kind=null) -> self
+ *   append             MOJOLEARN_OP_TRANSFORM query 109 (, *, module=null) -> self
  *   train_step         MOJOLEARN_OP_TRANSFORM query 122 admit (X[], y[], lengths[], target_lengths[], *, seed=0, *, devices=null, *, logical_shards=null) -> (loss scalar)
  *   train_steps        MOJOLEARN_OP_TRANSFORM query 123 admit (X[], y[], lengths[], target_lengths[], *, seed=0, *, devices=null, *, logical_shards=null) -> (losses entry)
  *   loss_and_grads     MOJOLEARN_OP_TRANSFORM query 124 admit (X[], y[], lengths[], target_lengths[], *, seed=0) -> (loss scalar, grads entry)
@@ -9094,13 +9133,14 @@
  *   next_tokens        MOJOLEARN_OP_TRANSFORM query 113 admit (X[], lengths[]) -> (tokens I32)
  *   predict_labels     MOJOLEARN_OP_TRANSFORM query 126 admit (X[], *, dtype="float32", *, device=null) -> (labels I32)
  *   state_dict         MOJOLEARN_OP_TRANSFORM query 114 admit () -> (state entry)
- *   load_state_dict    MOJOLEARN_OP_TRANSFORM query 115 admit (state[], *, state=null, *, source=null, *, names=null, *, prefix="", *, strict=true) -> (self self)
+ *   load_state_dict    MOJOLEARN_OP_TRANSFORM query 115 admit (state_dict[], *, state_dict=null, *, strict=true, *, assign=false, *, source=null, *, names=null, *, prefix="") -> (missing_keys TEXT, unexpected_keys TEXT)
  *   load_registry      MOJOLEARN_OP_TRANSFORM query 125 admit (parameters[]) -> (self self)
  *   parameters         MOJOLEARN_OP_TRANSFORM query 116 admit (, *, recurse=true) -> (state entry)
  *   named_parameters   MOJOLEARN_OP_TRANSFORM query 117 admit (, *, prefix="", *, recurse=true, *, remove_duplicate=true) -> (state entry)
+ *   train              MOJOLEARN_OP_TRANSFORM query 128 (, *, mode=true) -> self
+ *   eval               MOJOLEARN_OP_TRANSFORM query 129 () -> self
  *   to                 MOJOLEARN_OP_TRANSFORM query 118 admit (, *, device=null, *, dtype=null, *, non_blocking=false, *, copy=false) -> (self self)
- *   save_checkpoint    MOJOLEARN_OP_TRANSFORM query 119 admit (, *, path=null) -> (result none)
- *   export             MOJOLEARN_OP_TRANSFORM query 120 admit (, *, path=null) -> (result none)
+ *   save               MOJOLEARN_OP_TRANSFORM query 119 admit (, *, path=null, *, optimizer=true) -> (result none)
  *   sliding_window_inference MOJOLEARN_OP_TRANSFORM query 121 admit (X[], roi_weight_map[], *, roi_size=null, *, sw_batch_size=4, *, overlap=0.25, *, mode="constant", *, sigma_scale=0.125, *, padding_mode="constant", *, cval=0.0, *, mirror_axes=null, *, dtype="float32", *, progress=false, *, process_fn=null, *, buffer_steps=null, *, with_coord=false, *, sw_device=null, *, device=null, *, buffer_dim=-1) -> (output F32)
  * Sequential attributes:
  *   params_                MOJOLEARN_BLOCK_FAMILY [p] F32
@@ -9119,20 +9159,6 @@
  *   grad_scaler_state_     MOJOLEARN_BLOCK_FAMILY+9 [5] F64
  *   layers_                MOJOLEARN_BLOCK_FAMILY+7 [l,10] F64
  *   fit_form_              MOJOLEARN_BLOCK_FAMILY+10 [k] F64
- */
-
-#define MOJOLEARN_EST_SEQUENTIALFROMCHECKPOINT "Sequential.from_checkpoint"
-#define MOJOLEARN_EST_SEQUENTIALFROMCHECKPOINT_FAMILY MOJOLEARN_FAMILY_NN_SEQUENTIAL
-#define MOJOLEARN_EST_SEQUENTIALFROMCHECKPOINT_KIND 0
-#define MOJOLEARN_EST_SEQUENTIALFROMCHECKPOINT_PARAMS 3
-#define MOJOLEARN_EST_SEQUENTIALFROMCHECKPOINT_DEVICES 3
-#define MOJOLEARN_EST_SEQUENTIALFROMCHECKPOINT_MODES 3
-/* Sequential.from_checkpoint parameters:
- *   path                       hook                   construct default null
- *   numeric_mode               mode                   construct default null
- *   device                     device                 construct default null
- * Sequential.from_checkpoint methods:
- * Sequential.from_checkpoint attributes:
  */
 
 #define MOJOLEARN_EST_SEQUENTIALLOAD "Sequential.load"
@@ -9219,11 +9245,11 @@
  *   full               MOJOLEARN_OP_PREDICT query 74 admit (, *, shape=null, *, value=null) -> (result tensor)
  *   copy               MOJOLEARN_OP_PREDICT query 45 admit (, *, x=null) -> (result tensor)
  *   detach             MOJOLEARN_OP_PREDICT query 46 admit (, *, x=null) -> (result tensor)
- *   matmul             MOJOLEARN_OP_PREDICT query 47 admit (, *, a=null, *, b=null) -> (result tensor)
- *   add                MOJOLEARN_OP_PREDICT query 48 admit (, *, a=null, *, b=null) -> (result tensor)
- *   sub                MOJOLEARN_OP_PREDICT query 49 admit (, *, a=null, *, b=null) -> (result tensor)
- *   mul                MOJOLEARN_OP_PREDICT query 50 admit (, *, a=null, *, b=null) -> (result tensor)
- *   div                MOJOLEARN_OP_PREDICT query 51 admit (, *, a=null, *, b=null) -> (result tensor)
+ *   matmul             MOJOLEARN_OP_PREDICT query 47 admit (, *, input=null, *, other=null) -> (result tensor)
+ *   add                MOJOLEARN_OP_PREDICT query 48 admit (, *, input=null, *, other=null, *, alpha=null) -> (result tensor)
+ *   sub                MOJOLEARN_OP_PREDICT query 49 admit (, *, input=null, *, other=null) -> (result tensor)
+ *   mul                MOJOLEARN_OP_PREDICT query 50 admit (, *, input=null, *, other=null) -> (result tensor)
+ *   div                MOJOLEARN_OP_PREDICT query 51 admit (, *, input=null, *, other=null, *, rounding_mode=null) -> (result tensor)
  *   relu               MOJOLEARN_OP_PREDICT query 52 admit (, *, x=null) -> (result tensor)
  *   sigmoid            MOJOLEARN_OP_PREDICT query 53 admit (, *, x=null) -> (result tensor)
  *   tanh               MOJOLEARN_OP_PREDICT query 54 admit (, *, x=null) -> (result tensor)
@@ -9232,64 +9258,63 @@
  *   sqrt               MOJOLEARN_OP_PREDICT query 57 admit (, *, x=null) -> (result tensor)
  *   scale              MOJOLEARN_OP_PREDICT query 76 admit (, *, x=null, *, factor=null) -> (result tensor)
  *   transpose          MOJOLEARN_OP_PREDICT query 81 admit (, *, x=null, *, a=-2, *, b=-1) -> (result tensor)
- *   permute            MOJOLEARN_OP_PREDICT query 82 admit (, *, x=null, *, axes=null) -> (result tensor)
+ *   permute            MOJOLEARN_OP_PREDICT query 82 admit (, *, x=null, *, dims=null, *, axes=null) -> (result tensor)
  *   reshape            MOJOLEARN_OP_PREDICT query 83 admit (, *, x=null, *, shape=null) -> (result tensor)
- *   flatten            MOJOLEARN_OP_PREDICT query 84 admit (, *, x=null, *, start=1, *, end=-1) -> (result tensor)
- *   squeeze            MOJOLEARN_OP_PREDICT query 85 admit (, *, x=null, *, axis=null) -> (result tensor)
- *   unsqueeze          MOJOLEARN_OP_PREDICT query 86 admit (, *, x=null, *, axis=null) -> (result tensor)
- *   sum                MOJOLEARN_OP_PREDICT query 87 admit (, *, x=null, *, axis=null, *, keepdims=null) -> (result tensor)
- *   mean               MOJOLEARN_OP_PREDICT query 88 admit (, *, x=null, *, axis=null, *, keepdims=null) -> (result tensor)
- *   max                MOJOLEARN_OP_PREDICT query 89 admit (, *, x=null, *, axis=null, *, keepdims=null) -> (result tensor)
- *   softmax            MOJOLEARN_OP_PREDICT query 92 admit (, *, x=null, *, axis=-1) -> (result tensor)
- *   log_softmax        MOJOLEARN_OP_PREDICT query 93 admit (, *, x=null, *, axis=-1) -> (result tensor)
- *   concat             MOJOLEARN_OP_PREDICT query 94 admit (, *, xs=null, *, axis=0) -> (result tensor)
- *   split              MOJOLEARN_OP_PREDICT query 95 admit (, *, x=null, *, sizes_or_sections=null, *, axis=0) -> (views tensors)
- *   take               MOJOLEARN_OP_PREDICT query 97 admit (indices[], *, x=null, *, indices_tensor=null, *, axis=0) -> (result tensor)
+ *   flatten            MOJOLEARN_OP_PREDICT query 84 admit (, *, input=null, *, start_dim=0, *, end_dim=-1) -> (result tensor)
+ *   squeeze            MOJOLEARN_OP_PREDICT query 85 admit (, *, x=null, *, dim=null, *, axis=null) -> (result tensor)
+ *   unsqueeze          MOJOLEARN_OP_PREDICT query 86 admit (, *, x=null, *, dim=null, *, axis=null) -> (result tensor)
+ *   sum                MOJOLEARN_OP_PREDICT query 87 admit (, *, x=null, *, dim=null, *, keepdim=null, *, axis=null, *, keepdims=null) -> (result tensor)
+ *   mean               MOJOLEARN_OP_PREDICT query 88 admit (, *, x=null, *, dim=null, *, keepdim=null, *, axis=null, *, keepdims=null) -> (result tensor)
+ *   max                MOJOLEARN_OP_PREDICT query 89 admit (, *, x=null, *, dim=null, *, keepdim=null, *, axis=null, *, keepdims=null) -> (result tensor)
+ *   softmax            MOJOLEARN_OP_PREDICT query 92 admit (, *, x=null, *, dim=null, *, axis=null) -> (result tensor)
+ *   log_softmax        MOJOLEARN_OP_PREDICT query 93 admit (, *, x=null, *, dim=null, *, axis=null) -> (result tensor)
+ *   cat                MOJOLEARN_OP_PREDICT query 94 admit (, *, tensors=null, *, dim=null, *, axis=null) -> (result tensor)
+ *   split              MOJOLEARN_OP_PREDICT query 95 admit (, *, x=null, *, sizes_or_sections=null, *, dim=null, *, axis=null) -> (views tensors)
+ *   take               MOJOLEARN_OP_PREDICT query 97 admit (index[], *, input=null, *, index_tensor=null) -> (result tensor)
  *   conv2d             MOJOLEARN_OP_PREDICT query 98 admit (, *, x=null, *, weight=null, *, bias=null, *, stride=1, *, padding=0, *, dilation=1, *, groups=1) -> (result tensor)
  *   max_pool2d         MOJOLEARN_OP_PREDICT query 100 admit (, *, x=null, *, kernel_size=null, *, stride=null, *, padding=0, *, dilation=1, *, ceil_mode=false, *, return_indices=false) -> (result tensor, indices tensor)
  *   avg_pool2d         MOJOLEARN_OP_PREDICT query 101 admit (, *, x=null, *, kernel_size=null, *, stride=null, *, padding=0, *, ceil_mode=false, *, count_include_pad=true, *, divisor_override=null) -> (result tensor)
  *   erf                MOJOLEARN_OP_PREDICT query 58 admit (, *, x=null) -> (result tensor)
  *   gelu               MOJOLEARN_OP_PREDICT query 102 admit (, *, x=null, *, approximate="none") -> (result tensor)
- *   softplus           MOJOLEARN_OP_PREDICT query 59 admit (, *, x=null) -> (result tensor)
+ *   softplus           MOJOLEARN_OP_PREDICT query 59 admit (, *, x=null, *, beta=1.0, *, threshold=20.0) -> (result tensor)
  *   silu               MOJOLEARN_OP_PREDICT query 60 admit (, *, x=null) -> (result tensor)
- *   leaky_relu         MOJOLEARN_OP_PREDICT query 77 admit (, *, x=null, *, alpha=0.01) -> (result tensor)
+ *   leaky_relu         MOJOLEARN_OP_PREDICT query 77 admit (, *, x=null, *, negative_slope=0.01) -> (result tensor)
  *   elu                MOJOLEARN_OP_PREDICT query 78 admit (, *, x=null, *, alpha=1.0) -> (result tensor)
- *   hard_sigmoid       MOJOLEARN_OP_PREDICT query 80 admit (, *, x=null, *, alpha=0.2, *, beta=0.5) -> (result tensor)
- *   hard_swish         MOJOLEARN_OP_PREDICT query 61 admit (, *, x=null) -> (result tensor)
- *   clip               MOJOLEARN_OP_PREDICT query 103 admit (, *, x=null, *, min=null, *, max=null) -> (result tensor)
+ *   hardsigmoid        MOJOLEARN_OP_PREDICT query 80 admit (, *, x=null, *, alpha=0.16666666666666666, *, beta=0.5) -> (result tensor)
+ *   hardswish          MOJOLEARN_OP_PREDICT query 61 admit (, *, x=null) -> (result tensor)
  *   abs                MOJOLEARN_OP_PREDICT query 62 admit (, *, x=null) -> (result tensor)
  *   floor              MOJOLEARN_OP_PREDICT query 63 admit (, *, x=null) -> (result tensor)
  *   ceil               MOJOLEARN_OP_PREDICT query 64 admit (, *, x=null) -> (result tensor)
- *   round              MOJOLEARN_OP_PREDICT query 65 admit (, *, x=null) -> (result tensor)
+ *   round              MOJOLEARN_OP_PREDICT query 65 admit (, *, x=null, *, decimals=0) -> (result tensor)
  *   sin                MOJOLEARN_OP_PREDICT query 66 admit (, *, x=null) -> (result tensor)
  *   cos                MOJOLEARN_OP_PREDICT query 67 admit (, *, x=null) -> (result tensor)
  *   sign               MOJOLEARN_OP_PREDICT query 68 admit (, *, x=null) -> (result tensor)
  *   reciprocal         MOJOLEARN_OP_PREDICT query 69 admit (, *, x=null) -> (result tensor)
  *   pow                MOJOLEARN_OP_PREDICT query 70 admit (, *, x=null, *, exponent=null) -> (result tensor)
- *   pow_scalar         MOJOLEARN_OP_PREDICT query 79 admit (, *, x=null, *, exponent=null) -> (result tensor)
- *   minimum            MOJOLEARN_OP_PREDICT query 71 admit (, *, a=null, *, b=null) -> (result tensor)
- *   maximum            MOJOLEARN_OP_PREDICT query 72 admit (, *, a=null, *, b=null) -> (result tensor)
- *   where              MOJOLEARN_OP_PREDICT query 73 admit (, *, condition=null, *, a=null, *, b=null) -> (result tensor)
- *   equal              MOJOLEARN_OP_PREDICT query 104 admit (, *, a=null, *, b=null) -> (result tensor)
- *   not_equal          MOJOLEARN_OP_PREDICT query 105 admit (, *, a=null, *, b=null) -> (result tensor)
- *   greater            MOJOLEARN_OP_PREDICT query 106 admit (, *, a=null, *, b=null) -> (result tensor)
- *   greater_equal      MOJOLEARN_OP_PREDICT query 107 admit (, *, a=null, *, b=null) -> (result tensor)
- *   less               MOJOLEARN_OP_PREDICT query 108 admit (, *, a=null, *, b=null) -> (result tensor)
- *   less_equal         MOJOLEARN_OP_PREDICT query 109 admit (, *, a=null, *, b=null) -> (result tensor)
+ *   minimum            MOJOLEARN_OP_PREDICT query 71 admit (, *, input=null, *, other=null) -> (result tensor)
+ *   maximum            MOJOLEARN_OP_PREDICT query 72 admit (, *, input=null, *, other=null) -> (result tensor)
+ *   where              MOJOLEARN_OP_PREDICT query 73 admit (, *, condition=null, *, input=null, *, other=null) -> (result tensor)
+ *   eq                 MOJOLEARN_OP_PREDICT query 104 admit (, *, input=null, *, other=null) -> (result tensor)
+ *   equal              MOJOLEARN_OP_PREDICT query 1430 admit (, *, input=null, *, other=null) -> (value scalar)
+ *   not_equal          MOJOLEARN_OP_PREDICT query 105 admit (, *, input=null, *, other=null) -> (result tensor)
+ *   greater            MOJOLEARN_OP_PREDICT query 106 admit (, *, input=null, *, other=null) -> (result tensor)
+ *   greater_equal      MOJOLEARN_OP_PREDICT query 107 admit (, *, input=null, *, other=null) -> (result tensor)
+ *   less               MOJOLEARN_OP_PREDICT query 108 admit (, *, input=null, *, other=null) -> (result tensor)
+ *   less_equal         MOJOLEARN_OP_PREDICT query 109 admit (, *, input=null, *, other=null) -> (result tensor)
  *   logical_not        MOJOLEARN_OP_PREDICT query 110 admit (, *, x=null) -> (result tensor)
- *   logical_and        MOJOLEARN_OP_PREDICT query 111 admit (, *, a=null, *, b=null) -> (result tensor)
- *   logical_or         MOJOLEARN_OP_PREDICT query 112 admit (, *, a=null, *, b=null) -> (result tensor)
+ *   logical_and        MOJOLEARN_OP_PREDICT query 111 admit (, *, input=null, *, other=null) -> (result tensor)
+ *   logical_or         MOJOLEARN_OP_PREDICT query 112 admit (, *, input=null, *, other=null) -> (result tensor)
  *   expand             MOJOLEARN_OP_PREDICT query 75 admit (, *, x=null, *, shape=null) -> (result tensor)
- *   argmax             MOJOLEARN_OP_PREDICT query 113 admit (, *, x=null, *, axis=-1, *, keepdims=false, *, int32=false) -> (result tensor)
- *   pad                MOJOLEARN_OP_PREDICT query 114 admit (, *, x=null, *, pads=null, *, value=0.0, *, mode=null) -> (result tensor)
- *   any                MOJOLEARN_OP_PREDICT query 90 admit (, *, x=null, *, axis=null, *, keepdims=null) -> (result tensor)
- *   all                MOJOLEARN_OP_PREDICT query 91 admit (, *, x=null, *, axis=null, *, keepdims=null) -> (result tensor)
- *   cumsum             MOJOLEARN_OP_PREDICT query 115 admit (, *, x=null, *, axis=null, *, exclusive=false, *, reverse=false) -> (result tensor)
+ *   argmax             MOJOLEARN_OP_PREDICT query 113 admit (, *, input=null, *, dim=null, *, keepdim=null, *, int32=false, *, axis=null, *, keepdims=null) -> (result tensor)
+ *   pad                MOJOLEARN_OP_PREDICT query 114 admit (, *, input=null, *, pad=null, *, mode="constant", *, value=null) -> (result tensor)
+ *   any                MOJOLEARN_OP_PREDICT query 90 admit (, *, x=null, *, dim=null, *, keepdim=null, *, axis=null, *, keepdims=null) -> (result tensor)
+ *   all                MOJOLEARN_OP_PREDICT query 91 admit (, *, x=null, *, dim=null, *, keepdim=null, *, axis=null, *, keepdims=null) -> (result tensor)
+ *   cumsum             MOJOLEARN_OP_PREDICT query 115 admit (, *, x=null, *, dim=null, *, exclusive=false, *, reverse=false, *, axis=null) -> (result tensor)
  *   index              MOJOLEARN_OP_PREDICT query 116 admit (, *, x=null, *, indices=null, *, axes=null) -> (result tensor)
  *   linear             MOJOLEARN_OP_PREDICT query 99 admit (, *, x=null, *, weight=null, *, bias=null, *, activation=null) -> (result tensor)
- *   layer_norm         MOJOLEARN_OP_PREDICT query 117 admit (, *, x=null, *, weight=null, *, bias=null, *, eps=1e-05) -> (result tensor)
+ *   layer_norm         MOJOLEARN_OP_PREDICT query 117 admit (, *, input=null, *, normalized_shape=null, *, weight=null, *, bias=null, *, eps=1e-05) -> (result tensor)
  *   dropout            MOJOLEARN_OP_PREDICT query 122 admit (, *, x=null, *, p=null, *, seed=0, *, counter=0) -> (result tensor)
- *   rms_norm           MOJOLEARN_OP_PREDICT query 120 admit (, *, x=null, *, weight=null, *, eps=1e-06) -> (result tensor)
+ *   rms_norm           MOJOLEARN_OP_PREDICT query 120 admit (, *, input=null, *, normalized_shape=null, *, weight=null, *, eps=null) -> (result tensor)
  *   rotary             MOJOLEARN_OP_PREDICT query 121 admit (, *, x=null, *, head_dim=null, *, offset=0, *, theta=10000.0) -> (result tensor)
  *   mamba_block        MOJOLEARN_OP_PREDICT query 134 admit (weights[], *, version=1, *, batch_size=1, *, dt_limit=null, *, requires_grad=false) -> (block I64)
  *   mamba_step         MOJOLEARN_OP_PREDICT query 136 admit (, *, x=null, *, block=null) -> (result tensor)
@@ -9306,13 +9331,11 @@
  *   lm_rows            MOJOLEARN_OP_PREDICT query 140 admit (, *, batch_size=null, *, eos_token_id=null) -> (rows tensor)
  *   lm_pick            MOJOLEARN_OP_PREDICT query 141 admit (, *, logits=null, *, rows=null, *, pad_token_id=0, *, do_sample=false, *, temperature=1.0, *, top_k=0, *, top_p=1.0, *, seed=0) -> (result tensor)
  *   lm_alive           MOJOLEARN_OP_PREDICT query 142 admit (, *, ids=null, *, rows=null) -> (result tensor)
- *   permutation        MOJOLEARN_OP_PREDICT query 123 admit (, *, n=null, *, seed=0, *, epoch=0) -> (result tensor)
- *   gather_rows        MOJOLEARN_OP_PREDICT query 124 admit (, *, x=null, *, indices=null, *, start=0, *, count=null) -> (result tensor)
- *   embedding          MOJOLEARN_OP_PREDICT query 96 admit (ids[], *, table=null, *, ids_tensor=null, *, padding_idx=null) -> (result tensor)
- *   mse                MOJOLEARN_OP_PREDICT query 125 admit (, *, prediction=null, *, target=null, *, reduction="mean", *, weight=null) -> (result tensor)
- *   mae                MOJOLEARN_OP_PREDICT query 126 admit (, *, prediction=null, *, target=null, *, reduction="mean", *, weight=null) -> (result tensor)
- *   huber              MOJOLEARN_OP_PREDICT query 127 admit (, *, prediction=null, *, target=null, *, delta=1.0, *, reduction="mean", *, weight=null) -> (result tensor)
- *   bce_with_logits    MOJOLEARN_OP_PREDICT query 128 admit (, *, logits=null, *, target=null, *, reduction="mean", *, weight=null) -> (result tensor)
+ *   randperm           MOJOLEARN_OP_PREDICT query 123 admit (, *, n=null, *, seed=0, *, epoch=0) -> (result tensor)
+ *   embedding          MOJOLEARN_OP_PREDICT query 96 admit (input[], *, input_tensor=null, *, weight=null, *, padding_idx=null, *, max_norm=null, *, norm_type=2.0, *, scale_grad_by_freq=false, *, sparse=false) -> (result tensor)
+ *   mse_loss           MOJOLEARN_OP_PREDICT query 125 admit (, *, input=null, *, target=null, *, reduction="mean", *, weight=null) -> (result tensor)
+ *   l1_loss            MOJOLEARN_OP_PREDICT query 126 admit (, *, input=null, *, target=null, *, reduction="mean", *, weight=null) -> (result tensor)
+ *   huber_loss         MOJOLEARN_OP_PREDICT query 127 admit (, *, input=null, *, target=null, *, reduction="mean", *, delta=1.0, *, weight=null) -> (result tensor)
  *   cross_entropy      MOJOLEARN_OP_PREDICT query 129 admit (, *, input=null, *, target=null, *, weight=null, *, size_average=null, *, ignore_index=-100, *, reduce=null, *, reduction="mean", *, label_smoothing=0.0, *, probabilities=false, *, position_weight=null) -> (result tensor)
  *   accuracy           MOJOLEARN_OP_PREDICT query 130 admit (, *, y_true=null, *, prediction=null) -> (value scalar)
  *   log_loss           MOJOLEARN_OP_PREDICT query 131 admit (, *, y_true=null, *, probability=null) -> (value scalar)
@@ -9342,7 +9365,7 @@
  *   learning_rate      MOJOLEARN_OP_PREDICT query 42 admit (, *, optimizer=null) -> (value scalar)
  *   optimizer_state    MOJOLEARN_OP_PREDICT query 43 admit (, *, optimizer=null, *, param=null) -> (state TEXT)
  *   load_optimizer_state MOJOLEARN_OP_PREDICT query 44 admit (, *, optimizer=null, *, param=null, *, state=null) -> ()
- *   attention          MOJOLEARN_OP_PREDICT query 1122 admit (, *, q=null, *, k=null, *, v=null, *, mask=null, *, causal=false, *, scale=null) -> (result tensor)
+ *   attention          MOJOLEARN_OP_PREDICT query 1122 admit (, *, query=null, *, key=null, *, value=null, *, attn_mask=null, *, dropout_p=0.0, *, is_causal=false, *, scale=null, *, enable_gqa=false) -> (result tensor)
  *   param_group_optimizer MOJOLEARN_OP_PREDICT query 1190 admit (, *, param_groups=null, *, kind="adam", *, lr=0.001, *, momentum=0.0, *, nesterov=false, *, beta1=0.9, *, beta2=0.999, *, eps=1e-08, *, weight_decay=0.0, *, schedule="constant", *, step_size=1, *, gamma=0.1, *, alpha=0.99, *, centered=false, *, lr_decay=0.0, *, initial_accumulator_value=0.0, *, clip_grad_norm=null, *, clip_grad_value=null) -> (optimizer int)
  *   learning_rates     MOJOLEARN_OP_PREDICT query 1191 admit (, *, optimizer=null) -> (learning_rates F64)
  *   optimizer_state_dict MOJOLEARN_OP_PREDICT query 1192 admit (, *, optimizer=null) -> (state_dict F64)
@@ -9371,14 +9394,14 @@
  *   adaptive_max_pool1d MOJOLEARN_OP_PREDICT query 1148 admit (, *, x=null, *, output_size=null, *, return_indices=false) -> (result tensor, indices tensor)
  *   adaptive_max_pool2d MOJOLEARN_OP_PREDICT query 1143 admit (, *, x=null, *, output_size=null, *, return_indices=false) -> (result tensor, indices tensor)
  *   sequence_mask      MOJOLEARN_OP_PREDICT query 1180 admit (, *, lengths=null, *, max_length=null) -> (result tensor)
- *   topk               MOJOLEARN_OP_PREDICT query 1181 admit (, *, x=null, *, k=null, *, axis=-1, *, largest=true, *, sorted=true) -> (values tensor, indices tensor)
- *   gather             MOJOLEARN_OP_PREDICT query 1182 admit (, *, x=null, *, axis=null, *, index=null) -> (result tensor)
- *   logsumexp          MOJOLEARN_OP_PREDICT query 1183 admit (, *, x=null, *, axis=null, *, keepdims=false) -> (result tensor)
+ *   topk               MOJOLEARN_OP_PREDICT query 1181 admit (, *, x=null, *, k=null, *, dim=null, *, largest=true, *, sorted=true, *, axis=null) -> (values tensor, indices tensor)
+ *   gather             MOJOLEARN_OP_PREDICT query 1182 admit (, *, x=null, *, dim=null, *, index=null, *, axis=null) -> (result tensor)
+ *   logsumexp          MOJOLEARN_OP_PREDICT query 1183 admit (, *, x=null, *, dim=null, *, keepdim=null, *, axis=null, *, keepdims=null) -> (result tensor)
  *   flip               MOJOLEARN_OP_PREDICT query 1189 admit (, *, x=null, *, dims=null) -> (result tensor)
  *   einsum             MOJOLEARN_OP_PREDICT query 1400 admit (, *, equation=null, *, operands=null) -> (result tensor)
- *   stack              MOJOLEARN_OP_PREDICT query 1401 admit (, *, tensors=null, *, axis=0) -> (result tensor)
- *   slice              MOJOLEARN_OP_PREDICT query 1402 admit (, *, x=null, *, axis=null, *, start=null, *, stop=null, *, step=1) -> (result tensor)
- *   index_select       MOJOLEARN_OP_PREDICT query 1403 admit (, *, x=null, *, dim=null, *, index=null) -> (result tensor)
+ *   stack              MOJOLEARN_OP_PREDICT query 1401 admit (, *, tensors=null, *, dim=null, *, axis=null) -> (result tensor)
+ *   slice              MOJOLEARN_OP_PREDICT query 1402 admit (, *, x=null, *, dim=null, *, start=null, *, stop=null, *, step=1, *, axis=null) -> (result tensor)
+ *   index_select       MOJOLEARN_OP_PREDICT query 1403 admit (, *, input=null, *, dim=null, *, index=null) -> (result tensor)
  *   roll               MOJOLEARN_OP_PREDICT query 1404 admit (, *, x=null, *, shifts=null, *, dims=null) -> (result tensor)
  *   tile               MOJOLEARN_OP_PREDICT query 1405 admit (, *, x=null, *, reps=null) -> (result tensor)
  *   repeat             MOJOLEARN_OP_PREDICT query 11405 admit (, *, x=null, *, sizes=null) -> (result tensor)
@@ -9387,23 +9410,23 @@
  *   triu               MOJOLEARN_OP_PREDICT query 1408 admit (, *, x=null, *, diagonal=0) -> (result tensor)
  *   masked_fill        MOJOLEARN_OP_PREDICT query 1409 admit (, *, x=null, *, mask=null, *, value=null) -> (result tensor)
  *   clamp              MOJOLEARN_OP_PREDICT query 1410 admit (, *, x=null, *, min=null, *, max=null) -> (result tensor)
- *   logical_xor        MOJOLEARN_OP_PREDICT query 1411 admit (, *, a=null, *, b=null) -> (result tensor)
+ *   logical_xor        MOJOLEARN_OP_PREDICT query 1411 admit (, *, input=null, *, other=null) -> (result tensor)
  *   one_hot            MOJOLEARN_OP_PREDICT query 1412 admit (, *, codes=null, *, num_classes=null) -> (result tensor)
- *   min                MOJOLEARN_OP_PREDICT query 1413 admit (, *, x=null, *, axis=null, *, keepdims=null) -> (result tensor)
- *   argmin             MOJOLEARN_OP_PREDICT query 1414 admit (, *, x=null, *, axis=-1, *, keepdims=false, *, int32=false) -> (result tensor)
- *   var                MOJOLEARN_OP_PREDICT query 1415 admit (, *, x=null, *, axis=null, *, correction=1, *, keepdims=null) -> (result tensor)
- *   std                MOJOLEARN_OP_PREDICT query 1416 admit (, *, x=null, *, axis=null, *, correction=1, *, keepdims=null) -> (result tensor)
- *   sort               MOJOLEARN_OP_PREDICT query 1417 admit (, *, x=null, *, axis=-1, *, descending=false) -> (values tensor, indices tensor)
- *   argsort            MOJOLEARN_OP_PREDICT query 1418 admit (, *, x=null, *, axis=-1, *, descending=false) -> (result tensor)
- *   cumprod            MOJOLEARN_OP_PREDICT query 1419 admit (, *, x=null, *, axis=null, *, reverse=false) -> (result tensor)
- *   cummax             MOJOLEARN_OP_PREDICT query 1420 admit (, *, x=null, *, axis=null, *, reverse=false) -> (result tensor)
- *   cummin             MOJOLEARN_OP_PREDICT query 1421 admit (, *, x=null, *, axis=null, *, reverse=false) -> (result tensor)
+ *   min                MOJOLEARN_OP_PREDICT query 1413 admit (, *, x=null, *, dim=null, *, keepdim=null, *, axis=null, *, keepdims=null) -> (result tensor)
+ *   argmin             MOJOLEARN_OP_PREDICT query 1414 admit (, *, input=null, *, dim=null, *, keepdim=null, *, int32=false, *, axis=null, *, keepdims=null) -> (result tensor)
+ *   var                MOJOLEARN_OP_PREDICT query 1415 admit (, *, x=null, *, dim=null, *, correction=1, *, keepdim=null, *, axis=null, *, keepdims=null) -> (result tensor)
+ *   std                MOJOLEARN_OP_PREDICT query 1416 admit (, *, x=null, *, dim=null, *, correction=1, *, keepdim=null, *, axis=null, *, keepdims=null) -> (result tensor)
+ *   sort               MOJOLEARN_OP_PREDICT query 1417 admit (, *, x=null, *, dim=null, *, descending=false, *, axis=null) -> (values tensor, indices tensor)
+ *   argsort            MOJOLEARN_OP_PREDICT query 1418 admit (, *, x=null, *, dim=null, *, descending=false, *, axis=null) -> (result tensor)
+ *   cumprod            MOJOLEARN_OP_PREDICT query 1419 admit (, *, x=null, *, dim=null, *, reverse=false, *, axis=null) -> (result tensor)
+ *   cummax             MOJOLEARN_OP_PREDICT query 1420 admit (, *, x=null, *, dim=null, *, reverse=false, *, axis=null) -> (result tensor)
+ *   cummin             MOJOLEARN_OP_PREDICT query 1421 admit (, *, x=null, *, dim=null, *, reverse=false, *, axis=null) -> (result tensor)
  *   scatter            MOJOLEARN_OP_PREDICT query 1422 admit (, *, x=null, *, dim=null, *, index=null, *, src=null, *, reduce=null) -> (result tensor)
  *   scatter_reduce     MOJOLEARN_OP_PREDICT query 1423 admit (, *, x=null, *, dim=null, *, index=null, *, src=null, *, reduce=null, *, include_self=true) -> (result tensor)
  *   neg                MOJOLEARN_OP_PREDICT query 1424 admit (, *, x=null) -> (result tensor)
  *   square             MOJOLEARN_OP_PREDICT query 1425 admit (, *, x=null) -> (result tensor)
  *   rsqrt              MOJOLEARN_OP_PREDICT query 1426 admit (, *, x=null) -> (result tensor)
- *   outer              MOJOLEARN_OP_PREDICT query 1427 admit (, *, a=null, *, b=null) -> (result tensor)
+ *   outer              MOJOLEARN_OP_PREDICT query 1427 admit (, *, input=null, *, vec2=null) -> (result tensor)
  *   arange             MOJOLEARN_OP_PREDICT query 1428 admit (, *, start=null, *, stop=null, *, step=1.0) -> (result tensor)
  *   eye                MOJOLEARN_OP_PREDICT query 1429 admit (, *, n=null, *, m=null) -> (result tensor)
  *   scatter_nd         MOJOLEARN_OP_PREDICT query 1117 admit (, *, data=null, *, indices=null, *, updates=null, *, reduction="none") -> (result tensor)
@@ -11471,8 +11494,8 @@
 #define MOJOLEARN_EST_SGDCLASSIFIER_MODES 3
 /* SGDClassifier parameters:
  *   numeric_mode               mode                   fit       default null
- *   early_stopping             refuse_unless_default  fit       default false
- *   average                    refuse_unless_default  fit       default false
+ *   early_stopping             truthy                 fit       default false
+ *   average                    union                  fit       default false
  *   warm_start                 truthy                 fit       default false
  *   store_history              truthy                 fit       default false
  *   loss                       enum                   fit       default "hinge"
@@ -11493,7 +11516,7 @@
  *   batch_size                 enum                   fit_data  default "auto"
  *   verbose                    ignored                fit       default 0
  *   n_jobs                     ignored                fit       default null
- *   validation_fraction        ignored                fit       default 0.1
+ *   validation_fraction        number                 fit       default 0.1
  *   device                     device                 construct default null
  * SGDClassifier methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:labels[n], sample_weight:F32[n]?, coef_init[], intercept_init[]) -> self
@@ -11522,8 +11545,8 @@
 #define MOJOLEARN_EST_SGDREGRESSOR_MODES 3
 /* SGDRegressor parameters:
  *   numeric_mode               mode                   fit       default null
- *   early_stopping             refuse_unless_default  fit       default false
- *   average                    refuse_unless_default  fit       default false
+ *   early_stopping             truthy                 fit       default false
+ *   average                    union                  fit       default false
  *   warm_start                 truthy                 fit       default false
  *   store_history              truthy                 fit       default false
  *   loss                       enum                   fit       default "squared_error"
@@ -11542,7 +11565,7 @@
  *   tol                        number                 fit_xy    default 0.001
  *   batch_size                 enum                   fit_data  default "auto"
  *   verbose                    ignored                fit       default 0
- *   validation_fraction        ignored                fit       default 0.1
+ *   validation_fraction        number                 fit       default 0.1
  *   device                     device                 construct default null
  * SGDRegressor methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n], sample_weight:F32[n]?, coef_init[], intercept_init[]) -> self
@@ -11567,7 +11590,7 @@
 #define MOJOLEARN_EST_PERCEPTRON_MODES 3
 /* Perceptron parameters:
  *   numeric_mode               mode                   fit       default null
- *   early_stopping             refuse_unless_default  fit       default false
+ *   early_stopping             truthy                 fit       default false
  *   warm_start                 truthy                 fit       default false
  *   store_history              truthy                 fit       default false
  *   penalty                    enum                   fit_xy    default null
@@ -11584,7 +11607,7 @@
  *   batch_size                 enum                   fit_data  default "auto"
  *   verbose                    ignored                fit       default 0
  *   n_jobs                     ignored                fit       default null
- *   validation_fraction        ignored                fit       default 0.1
+ *   validation_fraction        number                 fit       default 0.1
  *   device                     device                 construct default null
  * Perceptron methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:labels[n], sample_weight:F32[n]?, coef_init[], intercept_init[]) -> self
@@ -11611,8 +11634,8 @@
 #define MOJOLEARN_EST_PASSIVEAGGRESSIVECLASSIFIER_MODES 3
 /* PassiveAggressiveClassifier parameters:
  *   numeric_mode               mode                   fit       default null
- *   early_stopping             refuse_unless_default  fit       default false
- *   average                    refuse_unless_default  fit       default false
+ *   early_stopping             truthy                 fit       default false
+ *   average                    union                  fit       default false
  *   warm_start                 truthy                 fit       default false
  *   store_history              truthy                 fit       default false
  *   loss                       enum                   fit       default "hinge"
@@ -11627,7 +11650,7 @@
  *   batch_size                 enum                   fit_data  default "auto"
  *   verbose                    ignored                fit       default 0
  *   n_jobs                     ignored                fit       default null
- *   validation_fraction        ignored                fit       default 0.1
+ *   validation_fraction        number                 fit       default 0.1
  *   device                     device                 construct default null
  * PassiveAggressiveClassifier methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:labels[n], coef_init[], intercept_init[]) -> self
@@ -11654,8 +11677,8 @@
 #define MOJOLEARN_EST_PASSIVEAGGRESSIVEREGRESSOR_MODES 3
 /* PassiveAggressiveRegressor parameters:
  *   numeric_mode               mode                   fit       default null
- *   early_stopping             refuse_unless_default  fit       default false
- *   average                    refuse_unless_default  fit       default false
+ *   early_stopping             truthy                 fit       default false
+ *   average                    union                  fit       default false
  *   warm_start                 truthy                 fit       default false
  *   store_history              truthy                 fit       default false
  *   loss                       enum                   fit       default "epsilon_insensitive"
@@ -11669,7 +11692,7 @@
  *   tol                        number                 fit_xy    default 0.001
  *   batch_size                 enum                   fit_data  default "auto"
  *   verbose                    ignored                fit       default 0
- *   validation_fraction        ignored                fit       default 0.1
+ *   validation_fraction        number                 fit       default 0.1
  *   device                     device                 construct default null
  * PassiveAggressiveRegressor methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n], coef_init[], intercept_init[]) -> self
@@ -11694,7 +11717,7 @@
 #define MOJOLEARN_EST_SGDONECLASSSVM_MODES 3
 /* SGDOneClassSVM parameters:
  *   numeric_mode               mode                   fit       default null
- *   average                    refuse_unless_default  fit       default false
+ *   average                    union                  fit       default false
  *   warm_start                 truthy                 fit       default false
  *   store_history              truthy                 fit       default false
  *   nu                         number                 fit       default 0.5
@@ -14900,6 +14923,1561 @@
  *   keys               MOJOLEARN_OP_PREDICT query 2 admit (, *, slot=null) -> (keys TEXT)
  *   describe           MOJOLEARN_OP_PREDICT query 3 admit (, *, container="anndata", *, modalities=null) -> (contents U8)
  * SingleCellData attributes:
+ */
+
+#define MOJOLEARN_EST_RADAM "RAdam"
+#define MOJOLEARN_EST_RADAM_FAMILY MOJOLEARN_FAMILY_NN_OPTIM
+#define MOJOLEARN_EST_RADAM_KIND 12
+#define MOJOLEARN_EST_RADAM_PARAMS 14
+#define MOJOLEARN_EST_RADAM_DEVICES 3
+#define MOJOLEARN_EST_RADAM_MODES 3
+/* RAdam parameters:
+ *   params                     held_arrays            construct default null
+ *   foreach                    refuse_unless_default  construct default null
+ *   capturable                 refuse_unless_default  construct default false
+ *   differentiable             refuse_unless_default  construct default false
+ *   lr                         number                 construct default 0.001
+ *   betas                      numbers                construct default [0.9, 0.999]
+ *   eps                        number                 construct default 1e-08
+ *   weight_decay               number                 construct default 0.0
+ *   decoupled_weight_decay     truthy                 construct default false
+ *   maximize                   truthy                 construct default false
+ *   numeric_mode               mode                   construct default null
+ *   device                     device                 construct default null
+ *   module                     estimator_list         construct default null
+ *   groups                     estimator_list         construct default null
+ * RAdam methods:
+ *   bind_params        MOJOLEARN_OP_PREDICT query 0 admit (params[]) -> (none none)
+ *   step               MOJOLEARN_OP_PREDICT query 1 admit (params[], grads[], *, closure=null) -> (self self)
+ *   zero_grad          MOJOLEARN_OP_PREDICT query 3 admit (grads[], *, set_to_none=true) -> (none none)
+ *   state_dict         MOJOLEARN_OP_PREDICT query 4 admit () -> (state F64)
+ *   load_state_dict    MOJOLEARN_OP_PREDICT query 5 admit (, *, state_dict=null) -> (none none)
+ *   param_groups       MOJOLEARN_OP_PREDICT query 18 admit () -> (groups F64)
+ *   add_param_group    MOJOLEARN_OP_PREDICT query 19 admit (held_params[], params[], *, param_group=null) -> (none none)
+ *   set_group_option   MOJOLEARN_OP_PREDICT query 20 admit (, *, group=null, *, name=null, *, value=null) -> (none none)
+ *   set_lr             MOJOLEARN_OP_PREDICT query 12 admit (, *, value=null) -> (none none)
+ *   set_t              MOJOLEARN_OP_PREDICT query 14 admit (, *, value=null) -> (none none)
+ *   set_state          MOJOLEARN_OP_PREDICT query 15 admit (, *, which=0) -> (none none)
+ *   step_all_reduce    MOJOLEARN_OP_PREDICT query 31 admit (params[], replica_grads[], *, max_norm=null, *, world_size=null) -> (self self)
+ *   join               MOJOLEARN_OP_PREDICT query 32 admit (params[], *, address=null, *, ranks=null, *, world_size=null, *, name=null, *, connect_timeout=60.0, *, timeout=120.0) -> (self self)
+ *   leave              MOJOLEARN_OP_PREDICT query 33 admit () -> (rounds I64)
+ * RAdam attributes:
+ *   t                      MOJOLEARN_BLOCK_FAMILY scalar I64
+ *   lr                     MOJOLEARN_BLOCK_FAMILY+1 scalar F64
+ *   step_state_            MOJOLEARN_BLOCK_FAMILY+14 [w] F32
+ *   resident_              MOJOLEARN_BLOCK_FAMILY+6 scalar U8
+ *   state                  MOJOLEARN_BLOCK_FAMILY+8 [n] F32
+ */
+
+#define MOJOLEARN_EST_ADADELTA "Adadelta"
+#define MOJOLEARN_EST_ADADELTA_FAMILY MOJOLEARN_FAMILY_NN_OPTIM
+#define MOJOLEARN_EST_ADADELTA_KIND 13
+#define MOJOLEARN_EST_ADADELTA_PARAMS 13
+#define MOJOLEARN_EST_ADADELTA_DEVICES 3
+#define MOJOLEARN_EST_ADADELTA_MODES 3
+/* Adadelta parameters:
+ *   params                     held_arrays            construct default null
+ *   foreach                    refuse_unless_default  construct default null
+ *   capturable                 refuse_unless_default  construct default false
+ *   differentiable             refuse_unless_default  construct default false
+ *   lr                         number                 construct default 1.0
+ *   rho                        number                 construct default 0.9
+ *   eps                        number                 construct default 1e-06
+ *   weight_decay               number                 construct default 0.0
+ *   maximize                   truthy                 construct default false
+ *   numeric_mode               mode                   construct default null
+ *   device                     device                 construct default null
+ *   module                     estimator_list         construct default null
+ *   groups                     estimator_list         construct default null
+ * Adadelta methods:
+ *   bind_params        MOJOLEARN_OP_PREDICT query 0 admit (params[]) -> (none none)
+ *   step               MOJOLEARN_OP_PREDICT query 1 admit (params[], grads[], *, closure=null) -> (self self)
+ *   zero_grad          MOJOLEARN_OP_PREDICT query 3 admit (grads[], *, set_to_none=true) -> (none none)
+ *   state_dict         MOJOLEARN_OP_PREDICT query 4 admit () -> (state F64)
+ *   load_state_dict    MOJOLEARN_OP_PREDICT query 5 admit (, *, state_dict=null) -> (none none)
+ *   param_groups       MOJOLEARN_OP_PREDICT query 18 admit () -> (groups F64)
+ *   add_param_group    MOJOLEARN_OP_PREDICT query 19 admit (held_params[], params[], *, param_group=null) -> (none none)
+ *   set_group_option   MOJOLEARN_OP_PREDICT query 20 admit (, *, group=null, *, name=null, *, value=null) -> (none none)
+ *   set_lr             MOJOLEARN_OP_PREDICT query 12 admit (, *, value=null) -> (none none)
+ *   set_t              MOJOLEARN_OP_PREDICT query 14 admit (, *, value=null) -> (none none)
+ *   set_state          MOJOLEARN_OP_PREDICT query 15 admit (, *, which=0) -> (none none)
+ *   step_all_reduce    MOJOLEARN_OP_PREDICT query 31 admit (params[], replica_grads[], *, max_norm=null, *, world_size=null) -> (self self)
+ *   join               MOJOLEARN_OP_PREDICT query 32 admit (params[], *, address=null, *, ranks=null, *, world_size=null, *, name=null, *, connect_timeout=60.0, *, timeout=120.0) -> (self self)
+ *   leave              MOJOLEARN_OP_PREDICT query 33 admit () -> (rounds I64)
+ * Adadelta attributes:
+ *   t                      MOJOLEARN_BLOCK_FAMILY scalar I64
+ *   lr                     MOJOLEARN_BLOCK_FAMILY+1 scalar F64
+ *   step_state_            MOJOLEARN_BLOCK_FAMILY+14 [w] F32
+ *   resident_              MOJOLEARN_BLOCK_FAMILY+6 scalar U8
+ *   state                  MOJOLEARN_BLOCK_FAMILY+8 [n] F32
+ */
+
+#define MOJOLEARN_EST_MULTISTEPLR "MultiStepLR"
+#define MOJOLEARN_EST_MULTISTEPLR_FAMILY MOJOLEARN_FAMILY_NN_SCHEDULE
+#define MOJOLEARN_EST_MULTISTEPLR_KIND 6
+#define MOJOLEARN_EST_MULTISTEPLR_PARAMS 4
+#define MOJOLEARN_EST_MULTISTEPLR_DEVICES 3
+#define MOJOLEARN_EST_MULTISTEPLR_MODES 3
+/* MultiStepLR parameters:
+ *   optimizer                  estimator              construct default null
+ *   milestones                 hook                   construct default null
+ *   gamma                      number                 construct default 0.1
+ *   last_epoch                 number                 construct default -1
+ * MultiStepLR methods:
+ *   step               MOJOLEARN_OP_PREDICT query 5 admit (, *, epoch=null) -> ()
+ *   get_last_lr        MOJOLEARN_OP_TRANSFORM query 6 () -> (lrs F64)
+ *   state_dict         MOJOLEARN_OP_PREDICT query 7 admit () -> (state F64)
+ *   load_state_dict    MOJOLEARN_OP_PREDICT query 8 admit (, *, state_dict=null) -> (none none)
+ * MultiStepLR attributes:
+ *   last_epoch             MOJOLEARN_BLOCK_FAMILY+12 scalar I64
+ *   base_lrs               MOJOLEARN_BLOCK_FAMILY+11 [n] F64
+ *   optimizer              MOJOLEARN_BLOCK_FAMILY+13 scalar ESTIMATOR
+ *   gamma                  get_params (the adapter) scalar text
+ */
+
+#define MOJOLEARN_EST_COSINEANNEALINGLR "CosineAnnealingLR"
+#define MOJOLEARN_EST_COSINEANNEALINGLR_FAMILY MOJOLEARN_FAMILY_NN_SCHEDULE
+#define MOJOLEARN_EST_COSINEANNEALINGLR_KIND 7
+#define MOJOLEARN_EST_COSINEANNEALINGLR_PARAMS 4
+#define MOJOLEARN_EST_COSINEANNEALINGLR_DEVICES 3
+#define MOJOLEARN_EST_COSINEANNEALINGLR_MODES 3
+/* CosineAnnealingLR parameters:
+ *   optimizer                  estimator              construct default null
+ *   T_max                      number                 construct default null
+ *   eta_min                    number                 construct default 0.0
+ *   last_epoch                 number                 construct default -1
+ * CosineAnnealingLR methods:
+ *   step               MOJOLEARN_OP_PREDICT query 5 admit (, *, epoch=null) -> ()
+ *   get_last_lr        MOJOLEARN_OP_TRANSFORM query 6 () -> (lrs F64)
+ *   state_dict         MOJOLEARN_OP_PREDICT query 7 admit () -> (state F64)
+ *   load_state_dict    MOJOLEARN_OP_PREDICT query 8 admit (, *, state_dict=null) -> (none none)
+ * CosineAnnealingLR attributes:
+ *   last_epoch             MOJOLEARN_BLOCK_FAMILY+12 scalar I64
+ *   base_lrs               MOJOLEARN_BLOCK_FAMILY+11 [n] F64
+ *   optimizer              MOJOLEARN_BLOCK_FAMILY+13 scalar ESTIMATOR
+ *   T_max                  get_params (the adapter) scalar text
+ *   eta_min                get_params (the adapter) scalar text
+ */
+
+#define MOJOLEARN_EST_COSINEANNEALINGWARMRESTARTS "CosineAnnealingWarmRestarts"
+#define MOJOLEARN_EST_COSINEANNEALINGWARMRESTARTS_FAMILY MOJOLEARN_FAMILY_NN_SCHEDULE
+#define MOJOLEARN_EST_COSINEANNEALINGWARMRESTARTS_KIND 8
+#define MOJOLEARN_EST_COSINEANNEALINGWARMRESTARTS_PARAMS 5
+#define MOJOLEARN_EST_COSINEANNEALINGWARMRESTARTS_DEVICES 3
+#define MOJOLEARN_EST_COSINEANNEALINGWARMRESTARTS_MODES 3
+/* CosineAnnealingWarmRestarts parameters:
+ *   optimizer                  estimator              construct default null
+ *   T_0                        number                 construct default null
+ *   T_mult                     number                 construct default 1
+ *   eta_min                    number                 construct default 0.0
+ *   last_epoch                 number                 construct default -1
+ * CosineAnnealingWarmRestarts methods:
+ *   step               MOJOLEARN_OP_PREDICT query 5 admit (, *, epoch=null) -> ()
+ *   get_last_lr        MOJOLEARN_OP_TRANSFORM query 6 () -> (lrs F64)
+ *   state_dict         MOJOLEARN_OP_PREDICT query 7 admit () -> (state F64)
+ *   load_state_dict    MOJOLEARN_OP_PREDICT query 8 admit (, *, state_dict=null) -> (none none)
+ * CosineAnnealingWarmRestarts attributes:
+ *   last_epoch             MOJOLEARN_BLOCK_FAMILY+12 scalar I64
+ *   base_lrs               MOJOLEARN_BLOCK_FAMILY+11 [n] F64
+ *   optimizer              MOJOLEARN_BLOCK_FAMILY+13 scalar ESTIMATOR
+ *   T_0                    get_params (the adapter) scalar text
+ *   T_mult                 get_params (the adapter) scalar text
+ *   eta_min                get_params (the adapter) scalar text
+ */
+
+#define MOJOLEARN_EST_REDUCELRONPLATEAU "ReduceLROnPlateau"
+#define MOJOLEARN_EST_REDUCELRONPLATEAU_FAMILY MOJOLEARN_FAMILY_NN_SCHEDULE
+#define MOJOLEARN_EST_REDUCELRONPLATEAU_KIND 9
+#define MOJOLEARN_EST_REDUCELRONPLATEAU_PARAMS 9
+#define MOJOLEARN_EST_REDUCELRONPLATEAU_DEVICES 3
+#define MOJOLEARN_EST_REDUCELRONPLATEAU_MODES 3
+/* ReduceLROnPlateau parameters:
+ *   optimizer                  estimator              construct default null
+ *   mode                       enum                   construct default "min"
+ *   factor                     number                 construct default 0.1
+ *   patience                   number                 construct default 10
+ *   threshold                  number                 construct default 0.0001
+ *   threshold_mode             enum                   construct default "rel"
+ *   cooldown                   number                 construct default 0
+ *   min_lr                     number                 construct default 0.0
+ *   eps                        number                 construct default 1e-08
+ * ReduceLROnPlateau methods:
+ *   step               MOJOLEARN_OP_PREDICT query 5 admit (, *, metrics=null, *, epoch=null) -> ()
+ *   get_last_lr        MOJOLEARN_OP_TRANSFORM query 6 () -> (lrs F64)
+ *   state_dict         MOJOLEARN_OP_PREDICT query 7 admit () -> (state F64)
+ *   load_state_dict    MOJOLEARN_OP_PREDICT query 8 admit (, *, state_dict=null) -> (none none)
+ * ReduceLROnPlateau attributes:
+ *   last_epoch             MOJOLEARN_BLOCK_FAMILY+12 scalar I64
+ *   optimizer              MOJOLEARN_BLOCK_FAMILY+13 scalar ESTIMATOR
+ *   mode                   get_params (the adapter) scalar text
+ *   factor                 get_params (the adapter) scalar text
+ *   patience               get_params (the adapter) scalar text
+ *   threshold              get_params (the adapter) scalar text
+ *   threshold_mode         get_params (the adapter) scalar text
+ *   cooldown               get_params (the adapter) scalar text
+ *   eps                    get_params (the adapter) scalar text
+ */
+
+#define MOJOLEARN_EST_LINEARLR "LinearLR"
+#define MOJOLEARN_EST_LINEARLR_FAMILY MOJOLEARN_FAMILY_NN_SCHEDULE
+#define MOJOLEARN_EST_LINEARLR_KIND 10
+#define MOJOLEARN_EST_LINEARLR_PARAMS 5
+#define MOJOLEARN_EST_LINEARLR_DEVICES 3
+#define MOJOLEARN_EST_LINEARLR_MODES 3
+/* LinearLR parameters:
+ *   optimizer                  estimator              construct default null
+ *   start_factor               number                 construct default 0.3333333333333333
+ *   end_factor                 number                 construct default 1.0
+ *   total_iters                number                 construct default 5
+ *   last_epoch                 number                 construct default -1
+ * LinearLR methods:
+ *   step               MOJOLEARN_OP_PREDICT query 5 admit (, *, epoch=null) -> ()
+ *   get_last_lr        MOJOLEARN_OP_TRANSFORM query 6 () -> (lrs F64)
+ *   state_dict         MOJOLEARN_OP_PREDICT query 7 admit () -> (state F64)
+ *   load_state_dict    MOJOLEARN_OP_PREDICT query 8 admit (, *, state_dict=null) -> (none none)
+ * LinearLR attributes:
+ *   last_epoch             MOJOLEARN_BLOCK_FAMILY+12 scalar I64
+ *   base_lrs               MOJOLEARN_BLOCK_FAMILY+11 [n] F64
+ *   optimizer              MOJOLEARN_BLOCK_FAMILY+13 scalar ESTIMATOR
+ *   start_factor           get_params (the adapter) scalar text
+ *   end_factor             get_params (the adapter) scalar text
+ *   total_iters            get_params (the adapter) scalar text
+ */
+
+#define MOJOLEARN_EST_POLYNOMIALLR "PolynomialLR"
+#define MOJOLEARN_EST_POLYNOMIALLR_FAMILY MOJOLEARN_FAMILY_NN_SCHEDULE
+#define MOJOLEARN_EST_POLYNOMIALLR_KIND 11
+#define MOJOLEARN_EST_POLYNOMIALLR_PARAMS 4
+#define MOJOLEARN_EST_POLYNOMIALLR_DEVICES 3
+#define MOJOLEARN_EST_POLYNOMIALLR_MODES 3
+/* PolynomialLR parameters:
+ *   optimizer                  estimator              construct default null
+ *   total_iters                number                 construct default 5
+ *   power                      number                 construct default 1.0
+ *   last_epoch                 number                 construct default -1
+ * PolynomialLR methods:
+ *   step               MOJOLEARN_OP_PREDICT query 5 admit (, *, epoch=null) -> ()
+ *   get_last_lr        MOJOLEARN_OP_TRANSFORM query 6 () -> (lrs F64)
+ *   state_dict         MOJOLEARN_OP_PREDICT query 7 admit () -> (state F64)
+ *   load_state_dict    MOJOLEARN_OP_PREDICT query 8 admit (, *, state_dict=null) -> (none none)
+ * PolynomialLR attributes:
+ *   last_epoch             MOJOLEARN_BLOCK_FAMILY+12 scalar I64
+ *   base_lrs               MOJOLEARN_BLOCK_FAMILY+11 [n] F64
+ *   optimizer              MOJOLEARN_BLOCK_FAMILY+13 scalar ESTIMATOR
+ *   total_iters            get_params (the adapter) scalar text
+ *   power                  get_params (the adapter) scalar text
+ */
+
+#define MOJOLEARN_EST_CYCLICLR "CyclicLR"
+#define MOJOLEARN_EST_CYCLICLR_FAMILY MOJOLEARN_FAMILY_NN_SCHEDULE
+#define MOJOLEARN_EST_CYCLICLR_KIND 12
+#define MOJOLEARN_EST_CYCLICLR_PARAMS 13
+#define MOJOLEARN_EST_CYCLICLR_DEVICES 3
+#define MOJOLEARN_EST_CYCLICLR_MODES 3
+/* CyclicLR parameters:
+ *   optimizer                  estimator              construct default null
+ *   base_lr                    number                 construct default null
+ *   max_lr                     number                 construct default null
+ *   step_size_up               number                 construct default 2000
+ *   step_size_down             number                 construct default null
+ *   mode                       enum                   construct default "triangular"
+ *   gamma                      number                 construct default 1.0
+ *   scale_fn                   refuse_unless_default  construct default null
+ *   scale_mode                 enum                   construct default "cycle"
+ *   cycle_momentum             truthy                 construct default true
+ *   base_momentum              number                 construct default 0.8
+ *   max_momentum               number                 construct default 0.9
+ *   last_epoch                 number                 construct default -1
+ * CyclicLR methods:
+ *   step               MOJOLEARN_OP_PREDICT query 5 admit (, *, epoch=null) -> ()
+ *   get_last_lr        MOJOLEARN_OP_TRANSFORM query 6 () -> (lrs F64)
+ *   state_dict         MOJOLEARN_OP_PREDICT query 7 admit () -> (state F64)
+ *   load_state_dict    MOJOLEARN_OP_PREDICT query 8 admit (, *, state_dict=null) -> (none none)
+ * CyclicLR attributes:
+ *   last_epoch             MOJOLEARN_BLOCK_FAMILY+12 scalar I64
+ *   base_lrs               MOJOLEARN_BLOCK_FAMILY+11 [n] F64
+ *   optimizer              MOJOLEARN_BLOCK_FAMILY+13 scalar ESTIMATOR
+ *   max_lr                 get_params (the adapter) scalar text
+ *   mode                   get_params (the adapter) scalar text
+ *   gamma                  get_params (the adapter) scalar text
+ *   cycle_momentum         get_params (the adapter) scalar text
+ */
+
+#define MOJOLEARN_EST_CONSTANTLR "ConstantLR"
+#define MOJOLEARN_EST_CONSTANTLR_FAMILY MOJOLEARN_FAMILY_NN_SCHEDULE
+#define MOJOLEARN_EST_CONSTANTLR_KIND 13
+#define MOJOLEARN_EST_CONSTANTLR_PARAMS 4
+#define MOJOLEARN_EST_CONSTANTLR_DEVICES 3
+#define MOJOLEARN_EST_CONSTANTLR_MODES 3
+/* ConstantLR parameters:
+ *   optimizer                  estimator              construct default null
+ *   factor                     number                 construct default 0.3333333333333333
+ *   total_iters                number                 construct default 5
+ *   last_epoch                 number                 construct default -1
+ * ConstantLR methods:
+ *   step               MOJOLEARN_OP_PREDICT query 5 admit (, *, epoch=null) -> ()
+ *   get_last_lr        MOJOLEARN_OP_TRANSFORM query 6 () -> (lrs F64)
+ *   state_dict         MOJOLEARN_OP_PREDICT query 7 admit () -> (state F64)
+ *   load_state_dict    MOJOLEARN_OP_PREDICT query 8 admit (, *, state_dict=null) -> (none none)
+ * ConstantLR attributes:
+ *   last_epoch             MOJOLEARN_BLOCK_FAMILY+12 scalar I64
+ *   base_lrs               MOJOLEARN_BLOCK_FAMILY+11 [n] F64
+ *   optimizer              MOJOLEARN_BLOCK_FAMILY+13 scalar ESTIMATOR
+ *   factor                 get_params (the adapter) scalar text
+ *   total_iters            get_params (the adapter) scalar text
+ */
+
+#define MOJOLEARN_EST_SEQUENTIALLR "SequentialLR"
+#define MOJOLEARN_EST_SEQUENTIALLR_FAMILY MOJOLEARN_FAMILY_NN_SCHEDULE
+#define MOJOLEARN_EST_SEQUENTIALLR_KIND 14
+#define MOJOLEARN_EST_SEQUENTIALLR_PARAMS 4
+#define MOJOLEARN_EST_SEQUENTIALLR_DEVICES 3
+#define MOJOLEARN_EST_SEQUENTIALLR_MODES 3
+/* SequentialLR parameters:
+ *   optimizer                  estimator              construct default null
+ *   schedulers                 estimator_list         construct default null
+ *   milestones                 hook                   construct default null
+ *   last_epoch                 number                 construct default -1
+ * SequentialLR methods:
+ *   step               MOJOLEARN_OP_PREDICT query 5 admit () -> ()
+ *   get_last_lr        MOJOLEARN_OP_TRANSFORM query 6 () -> (lrs F64)
+ *   state_dict         MOJOLEARN_OP_PREDICT query 7 admit () -> (state F64)
+ *   load_state_dict    MOJOLEARN_OP_PREDICT query 8 admit (, *, state_dict=null) -> (none none)
+ * SequentialLR attributes:
+ *   last_epoch             MOJOLEARN_BLOCK_FAMILY+12 scalar I64
+ *   base_lrs               MOJOLEARN_BLOCK_FAMILY+11 [n] F64
+ *   optimizer              MOJOLEARN_BLOCK_FAMILY+13 scalar ESTIMATOR
+ */
+
+#define MOJOLEARN_EST_CHAINEDSCHEDULER "ChainedScheduler"
+#define MOJOLEARN_EST_CHAINEDSCHEDULER_FAMILY MOJOLEARN_FAMILY_NN_SCHEDULE
+#define MOJOLEARN_EST_CHAINEDSCHEDULER_KIND 15
+#define MOJOLEARN_EST_CHAINEDSCHEDULER_PARAMS 2
+#define MOJOLEARN_EST_CHAINEDSCHEDULER_DEVICES 3
+#define MOJOLEARN_EST_CHAINEDSCHEDULER_MODES 3
+/* ChainedScheduler parameters:
+ *   schedulers                 estimator_list         construct default null
+ *   optimizer                  estimator              construct default null
+ * ChainedScheduler methods:
+ *   step               MOJOLEARN_OP_PREDICT query 5 admit () -> ()
+ *   get_last_lr        MOJOLEARN_OP_TRANSFORM query 6 () -> (lrs F64)
+ *   state_dict         MOJOLEARN_OP_PREDICT query 7 admit () -> (state F64)
+ *   load_state_dict    MOJOLEARN_OP_PREDICT query 8 admit (, *, state_dict=null) -> (none none)
+ * ChainedScheduler attributes:
+ *   optimizer              MOJOLEARN_BLOCK_FAMILY+13 scalar ESTIMATOR
+ */
+
+#define MOJOLEARN_EST_LAMBDALR "LambdaLR"
+#define MOJOLEARN_EST_LAMBDALR_FAMILY MOJOLEARN_FAMILY_NN_SCHEDULE
+#define MOJOLEARN_EST_LAMBDALR_KIND 16
+#define MOJOLEARN_EST_LAMBDALR_PARAMS 3
+#define MOJOLEARN_EST_LAMBDALR_DEVICES 3
+#define MOJOLEARN_EST_LAMBDALR_MODES 3
+/* LambdaLR parameters:
+ *   optimizer                  estimator              construct default null
+ *   lr_lambda                  refuse_unless_default  construct default null
+ *   last_epoch                 number                 construct default -1
+ * LambdaLR methods:
+ * LambdaLR attributes:
+ */
+
+#define MOJOLEARN_EST_MULTIPLICATIVELR "MultiplicativeLR"
+#define MOJOLEARN_EST_MULTIPLICATIVELR_FAMILY MOJOLEARN_FAMILY_NN_SCHEDULE
+#define MOJOLEARN_EST_MULTIPLICATIVELR_KIND 17
+#define MOJOLEARN_EST_MULTIPLICATIVELR_PARAMS 3
+#define MOJOLEARN_EST_MULTIPLICATIVELR_DEVICES 3
+#define MOJOLEARN_EST_MULTIPLICATIVELR_MODES 3
+/* MultiplicativeLR parameters:
+ *   optimizer                  estimator              construct default null
+ *   lr_lambda                  refuse_unless_default  construct default null
+ *   last_epoch                 number                 construct default -1
+ * MultiplicativeLR methods:
+ * MultiplicativeLR attributes:
+ */
+
+#define MOJOLEARN_EST_LINEAR "Linear"
+#define MOJOLEARN_EST_LINEAR_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_LINEAR_KIND 128
+#define MOJOLEARN_EST_LINEAR_PARAMS 3
+#define MOJOLEARN_EST_LINEAR_DEVICES 3
+#define MOJOLEARN_EST_LINEAR_MODES 3
+/* Linear parameters:
+ *   in_features                hook                   construct default null
+ *   out_features               ignored                construct default null
+ *   bias                       ignored                construct default true
+ * Linear methods:
+ * Linear attributes:
+ */
+
+#define MOJOLEARN_EST_LAZYLINEAR "LazyLinear"
+#define MOJOLEARN_EST_LAZYLINEAR_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_LAZYLINEAR_KIND 129
+#define MOJOLEARN_EST_LAZYLINEAR_PARAMS 2
+#define MOJOLEARN_EST_LAZYLINEAR_DEVICES 3
+#define MOJOLEARN_EST_LAZYLINEAR_MODES 3
+/* LazyLinear parameters:
+ *   out_features               hook                   construct default null
+ *   bias                       ignored                construct default true
+ * LazyLinear methods:
+ * LazyLinear attributes:
+ */
+
+#define MOJOLEARN_EST_RELU "ReLU"
+#define MOJOLEARN_EST_RELU_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_RELU_KIND 130
+#define MOJOLEARN_EST_RELU_PARAMS 1
+#define MOJOLEARN_EST_RELU_DEVICES 3
+#define MOJOLEARN_EST_RELU_MODES 3
+/* ReLU parameters:
+ *   inplace                    hook                   construct default false
+ * ReLU methods:
+ * ReLU attributes:
+ */
+
+#define MOJOLEARN_EST_SIGMOID "Sigmoid"
+#define MOJOLEARN_EST_SIGMOID_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_SIGMOID_KIND 131
+#define MOJOLEARN_EST_SIGMOID_PARAMS 0
+#define MOJOLEARN_EST_SIGMOID_DEVICES 3
+#define MOJOLEARN_EST_SIGMOID_MODES 3
+/* Sigmoid parameters:
+ * Sigmoid methods:
+ * Sigmoid attributes:
+ */
+
+#define MOJOLEARN_EST_TANH "Tanh"
+#define MOJOLEARN_EST_TANH_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_TANH_KIND 132
+#define MOJOLEARN_EST_TANH_PARAMS 0
+#define MOJOLEARN_EST_TANH_DEVICES 3
+#define MOJOLEARN_EST_TANH_MODES 3
+/* Tanh parameters:
+ * Tanh methods:
+ * Tanh attributes:
+ */
+
+#define MOJOLEARN_EST_SOFTMAX "Softmax"
+#define MOJOLEARN_EST_SOFTMAX_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_SOFTMAX_KIND 133
+#define MOJOLEARN_EST_SOFTMAX_PARAMS 0
+#define MOJOLEARN_EST_SOFTMAX_DEVICES 3
+#define MOJOLEARN_EST_SOFTMAX_MODES 3
+/* Softmax parameters:
+ * Softmax methods:
+ * Softmax attributes:
+ */
+
+#define MOJOLEARN_EST_LOGSOFTMAX "LogSoftmax"
+#define MOJOLEARN_EST_LOGSOFTMAX_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_LOGSOFTMAX_KIND 134
+#define MOJOLEARN_EST_LOGSOFTMAX_PARAMS 1
+#define MOJOLEARN_EST_LOGSOFTMAX_DEVICES 3
+#define MOJOLEARN_EST_LOGSOFTMAX_MODES 3
+/* LogSoftmax parameters:
+ *   dim                        hook                   construct default -1
+ * LogSoftmax methods:
+ * LogSoftmax attributes:
+ */
+
+#define MOJOLEARN_EST_DROPOUT "Dropout"
+#define MOJOLEARN_EST_DROPOUT_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_DROPOUT_KIND 135
+#define MOJOLEARN_EST_DROPOUT_PARAMS 2
+#define MOJOLEARN_EST_DROPOUT_DEVICES 3
+#define MOJOLEARN_EST_DROPOUT_MODES 3
+/* Dropout parameters:
+ *   p                          hook                   construct default 0.5
+ *   inplace                    ignored                construct default false
+ * Dropout methods:
+ * Dropout attributes:
+ */
+
+#define MOJOLEARN_EST_FLATTEN "Flatten"
+#define MOJOLEARN_EST_FLATTEN_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_FLATTEN_KIND 136
+#define MOJOLEARN_EST_FLATTEN_PARAMS 0
+#define MOJOLEARN_EST_FLATTEN_DEVICES 3
+#define MOJOLEARN_EST_FLATTEN_MODES 3
+/* Flatten parameters:
+ * Flatten methods:
+ * Flatten attributes:
+ */
+
+#define MOJOLEARN_EST_LAZYCONV2D "LazyConv2d"
+#define MOJOLEARN_EST_LAZYCONV2D_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_LAZYCONV2D_KIND 137
+#define MOJOLEARN_EST_LAZYCONV2D_PARAMS 8
+#define MOJOLEARN_EST_LAZYCONV2D_DEVICES 3
+#define MOJOLEARN_EST_LAZYCONV2D_MODES 3
+/* LazyConv2d parameters:
+ *   out_channels               hook                   construct default null
+ *   kernel_size                ignored                construct default null
+ *   stride                     ignored                construct default 1
+ *   padding                    ignored                construct default 0
+ *   dilation                   ignored                construct default 1
+ *   groups                     ignored                construct default 1
+ *   bias                       ignored                construct default true
+ *   padding_mode               ignored                construct default "zeros"
+ * LazyConv2d methods:
+ * LazyConv2d attributes:
+ */
+
+#define MOJOLEARN_EST_LAZYCONV1D "LazyConv1d"
+#define MOJOLEARN_EST_LAZYCONV1D_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_LAZYCONV1D_KIND 138
+#define MOJOLEARN_EST_LAZYCONV1D_PARAMS 8
+#define MOJOLEARN_EST_LAZYCONV1D_DEVICES 3
+#define MOJOLEARN_EST_LAZYCONV1D_MODES 3
+/* LazyConv1d parameters:
+ *   out_channels               hook                   construct default null
+ *   kernel_size                ignored                construct default null
+ *   stride                     ignored                construct default 1
+ *   padding                    ignored                construct default 0
+ *   dilation                   ignored                construct default 1
+ *   groups                     ignored                construct default 1
+ *   bias                       ignored                construct default true
+ *   padding_mode               ignored                construct default "zeros"
+ * LazyConv1d methods:
+ * LazyConv1d attributes:
+ */
+
+#define MOJOLEARN_EST_ADAPTIVEAVGPOOL1D "AdaptiveAvgPool1d"
+#define MOJOLEARN_EST_ADAPTIVEAVGPOOL1D_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_ADAPTIVEAVGPOOL1D_KIND 139
+#define MOJOLEARN_EST_ADAPTIVEAVGPOOL1D_PARAMS 1
+#define MOJOLEARN_EST_ADAPTIVEAVGPOOL1D_DEVICES 3
+#define MOJOLEARN_EST_ADAPTIVEAVGPOOL1D_MODES 3
+/* AdaptiveAvgPool1d parameters:
+ *   output_size                hook                   construct default 1
+ * AdaptiveAvgPool1d methods:
+ * AdaptiveAvgPool1d attributes:
+ */
+
+#define MOJOLEARN_EST_LAZYCONV3D "LazyConv3d"
+#define MOJOLEARN_EST_LAZYCONV3D_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_LAZYCONV3D_KIND 140
+#define MOJOLEARN_EST_LAZYCONV3D_PARAMS 7
+#define MOJOLEARN_EST_LAZYCONV3D_DEVICES 3
+#define MOJOLEARN_EST_LAZYCONV3D_MODES 3
+/* LazyConv3d parameters:
+ *   out_channels               hook                   construct default null
+ *   kernel_size                ignored                construct default null
+ *   stride                     ignored                construct default 1
+ *   padding                    ignored                construct default 0
+ *   dilation                   ignored                construct default 1
+ *   groups                     ignored                construct default 1
+ *   bias                       ignored                construct default true
+ * LazyConv3d methods:
+ * LazyConv3d attributes:
+ */
+
+#define MOJOLEARN_EST_MAXPOOL3D "MaxPool3d"
+#define MOJOLEARN_EST_MAXPOOL3D_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_MAXPOOL3D_KIND 141
+#define MOJOLEARN_EST_MAXPOOL3D_PARAMS 6
+#define MOJOLEARN_EST_MAXPOOL3D_DEVICES 3
+#define MOJOLEARN_EST_MAXPOOL3D_MODES 3
+/* MaxPool3d parameters:
+ *   kernel_size                hook                   construct default null
+ *   stride                     ignored                construct default null
+ *   padding                    ignored                construct default 0
+ *   dilation                   ignored                construct default 1
+ *   return_indices             ignored                construct default false
+ *   ceil_mode                  ignored                construct default false
+ * MaxPool3d methods:
+ * MaxPool3d attributes:
+ */
+
+#define MOJOLEARN_EST_AVGPOOL3D "AvgPool3d"
+#define MOJOLEARN_EST_AVGPOOL3D_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_AVGPOOL3D_KIND 142
+#define MOJOLEARN_EST_AVGPOOL3D_PARAMS 6
+#define MOJOLEARN_EST_AVGPOOL3D_DEVICES 3
+#define MOJOLEARN_EST_AVGPOOL3D_MODES 3
+/* AvgPool3d parameters:
+ *   kernel_size                hook                   construct default null
+ *   stride                     ignored                construct default null
+ *   padding                    ignored                construct default 0
+ *   ceil_mode                  ignored                construct default false
+ *   count_include_pad          ignored                construct default true
+ *   divisor_override           ignored                construct default null
+ * AvgPool3d methods:
+ * AvgPool3d attributes:
+ */
+
+#define MOJOLEARN_EST_ADAPTIVEAVGPOOL3D "AdaptiveAvgPool3d"
+#define MOJOLEARN_EST_ADAPTIVEAVGPOOL3D_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_ADAPTIVEAVGPOOL3D_KIND 143
+#define MOJOLEARN_EST_ADAPTIVEAVGPOOL3D_PARAMS 1
+#define MOJOLEARN_EST_ADAPTIVEAVGPOOL3D_DEVICES 3
+#define MOJOLEARN_EST_ADAPTIVEAVGPOOL3D_MODES 3
+/* AdaptiveAvgPool3d parameters:
+ *   output_size                hook                   construct default null
+ * AdaptiveAvgPool3d methods:
+ * AdaptiveAvgPool3d attributes:
+ */
+
+#define MOJOLEARN_EST_LAZYCONVTRANSPOSE3D "LazyConvTranspose3d"
+#define MOJOLEARN_EST_LAZYCONVTRANSPOSE3D_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_LAZYCONVTRANSPOSE3D_KIND 144
+#define MOJOLEARN_EST_LAZYCONVTRANSPOSE3D_PARAMS 8
+#define MOJOLEARN_EST_LAZYCONVTRANSPOSE3D_DEVICES 3
+#define MOJOLEARN_EST_LAZYCONVTRANSPOSE3D_MODES 3
+/* LazyConvTranspose3d parameters:
+ *   out_channels               hook                   construct default null
+ *   kernel_size                ignored                construct default null
+ *   stride                     ignored                construct default 1
+ *   padding                    ignored                construct default 0
+ *   output_padding             ignored                construct default 0
+ *   groups                     ignored                construct default 1
+ *   bias                       ignored                construct default true
+ *   dilation                   ignored                construct default 1
+ * LazyConvTranspose3d methods:
+ * LazyConvTranspose3d attributes:
+ */
+
+#define MOJOLEARN_EST_BATCHNORM3D "BatchNorm3d"
+#define MOJOLEARN_EST_BATCHNORM3D_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_BATCHNORM3D_KIND 145
+#define MOJOLEARN_EST_BATCHNORM3D_PARAMS 5
+#define MOJOLEARN_EST_BATCHNORM3D_DEVICES 3
+#define MOJOLEARN_EST_BATCHNORM3D_MODES 3
+/* BatchNorm3d parameters:
+ *   num_features               hook                   construct default null
+ *   eps                        ignored                construct default 1e-05
+ *   momentum                   ignored                construct default 0.1
+ *   affine                     ignored                construct default true
+ *   track_running_stats        ignored                construct default true
+ * BatchNorm3d methods:
+ * BatchNorm3d attributes:
+ */
+
+#define MOJOLEARN_EST_INSTANCENORM3D "InstanceNorm3d"
+#define MOJOLEARN_EST_INSTANCENORM3D_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_INSTANCENORM3D_KIND 146
+#define MOJOLEARN_EST_INSTANCENORM3D_PARAMS 5
+#define MOJOLEARN_EST_INSTANCENORM3D_DEVICES 3
+#define MOJOLEARN_EST_INSTANCENORM3D_MODES 3
+/* InstanceNorm3d parameters:
+ *   num_features               hook                   construct default null
+ *   eps                        ignored                construct default 1e-05
+ *   momentum                   ignored                construct default 0.1
+ *   affine                     ignored                construct default false
+ *   track_running_stats        ignored                construct default false
+ * InstanceNorm3d methods:
+ * InstanceNorm3d attributes:
+ */
+
+#define MOJOLEARN_EST_SILU "SiLU"
+#define MOJOLEARN_EST_SILU_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_SILU_KIND 147
+#define MOJOLEARN_EST_SILU_PARAMS 1
+#define MOJOLEARN_EST_SILU_DEVICES 3
+#define MOJOLEARN_EST_SILU_MODES 3
+/* SiLU parameters:
+ *   inplace                    hook                   construct default false
+ * SiLU methods:
+ * SiLU attributes:
+ */
+
+#define MOJOLEARN_EST_GELU "GELU"
+#define MOJOLEARN_EST_GELU_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_GELU_KIND 148
+#define MOJOLEARN_EST_GELU_PARAMS 1
+#define MOJOLEARN_EST_GELU_DEVICES 3
+#define MOJOLEARN_EST_GELU_MODES 3
+/* GELU parameters:
+ *   approximate                hook                   construct default "none"
+ * GELU methods:
+ * GELU attributes:
+ */
+
+#define MOJOLEARN_EST_SOFTPLUS "Softplus"
+#define MOJOLEARN_EST_SOFTPLUS_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_SOFTPLUS_KIND 149
+#define MOJOLEARN_EST_SOFTPLUS_PARAMS 0
+#define MOJOLEARN_EST_SOFTPLUS_DEVICES 3
+#define MOJOLEARN_EST_SOFTPLUS_MODES 3
+/* Softplus parameters:
+ * Softplus methods:
+ * Softplus attributes:
+ */
+
+#define MOJOLEARN_EST_IDENTITY "Identity"
+#define MOJOLEARN_EST_IDENTITY_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_IDENTITY_KIND 150
+#define MOJOLEARN_EST_IDENTITY_PARAMS 0
+#define MOJOLEARN_EST_IDENTITY_DEVICES 3
+#define MOJOLEARN_EST_IDENTITY_MODES 3
+/* Identity parameters:
+ * Identity methods:
+ * Identity attributes:
+ */
+
+#define MOJOLEARN_EST_LEAKYRELU "LeakyReLU"
+#define MOJOLEARN_EST_LEAKYRELU_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_LEAKYRELU_KIND 151
+#define MOJOLEARN_EST_LEAKYRELU_PARAMS 2
+#define MOJOLEARN_EST_LEAKYRELU_DEVICES 3
+#define MOJOLEARN_EST_LEAKYRELU_MODES 3
+/* LeakyReLU parameters:
+ *   negative_slope             hook                   construct default 0.01
+ *   inplace                    ignored                construct default false
+ * LeakyReLU methods:
+ * LeakyReLU attributes:
+ */
+
+#define MOJOLEARN_EST_ELU "ELU"
+#define MOJOLEARN_EST_ELU_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_ELU_KIND 152
+#define MOJOLEARN_EST_ELU_PARAMS 2
+#define MOJOLEARN_EST_ELU_DEVICES 3
+#define MOJOLEARN_EST_ELU_MODES 3
+/* ELU parameters:
+ *   alpha                      hook                   construct default 1.0
+ *   inplace                    ignored                construct default false
+ * ELU methods:
+ * ELU attributes:
+ */
+
+#define MOJOLEARN_EST_PRELU "PReLU"
+#define MOJOLEARN_EST_PRELU_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_PRELU_KIND 153
+#define MOJOLEARN_EST_PRELU_PARAMS 2
+#define MOJOLEARN_EST_PRELU_DEVICES 3
+#define MOJOLEARN_EST_PRELU_MODES 3
+/* PReLU parameters:
+ *   num_parameters             hook                   construct default 1
+ *   init                       ignored                construct default 0.25
+ * PReLU methods:
+ * PReLU attributes:
+ */
+
+#define MOJOLEARN_EST_MISH "Mish"
+#define MOJOLEARN_EST_MISH_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_MISH_KIND 154
+#define MOJOLEARN_EST_MISH_PARAMS 1
+#define MOJOLEARN_EST_MISH_DEVICES 3
+#define MOJOLEARN_EST_MISH_MODES 3
+/* Mish parameters:
+ *   inplace                    hook                   construct default false
+ * Mish methods:
+ * Mish attributes:
+ */
+
+#define MOJOLEARN_EST_HARDSWISH "Hardswish"
+#define MOJOLEARN_EST_HARDSWISH_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_HARDSWISH_KIND 155
+#define MOJOLEARN_EST_HARDSWISH_PARAMS 1
+#define MOJOLEARN_EST_HARDSWISH_DEVICES 3
+#define MOJOLEARN_EST_HARDSWISH_MODES 3
+/* Hardswish parameters:
+ *   inplace                    hook                   construct default false
+ * Hardswish methods:
+ * Hardswish attributes:
+ */
+
+#define MOJOLEARN_EST_HARDSIGMOID "Hardsigmoid"
+#define MOJOLEARN_EST_HARDSIGMOID_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_HARDSIGMOID_KIND 156
+#define MOJOLEARN_EST_HARDSIGMOID_PARAMS 1
+#define MOJOLEARN_EST_HARDSIGMOID_DEVICES 3
+#define MOJOLEARN_EST_HARDSIGMOID_MODES 3
+/* Hardsigmoid parameters:
+ *   inplace                    hook                   construct default false
+ * Hardsigmoid methods:
+ * Hardsigmoid attributes:
+ */
+
+#define MOJOLEARN_EST_RELU6 "ReLU6"
+#define MOJOLEARN_EST_RELU6_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_RELU6_KIND 157
+#define MOJOLEARN_EST_RELU6_PARAMS 1
+#define MOJOLEARN_EST_RELU6_DEVICES 3
+#define MOJOLEARN_EST_RELU6_MODES 3
+/* ReLU6 parameters:
+ *   inplace                    hook                   construct default false
+ * ReLU6 methods:
+ * ReLU6 attributes:
+ */
+
+#define MOJOLEARN_EST_HARDTANH "Hardtanh"
+#define MOJOLEARN_EST_HARDTANH_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_HARDTANH_KIND 158
+#define MOJOLEARN_EST_HARDTANH_PARAMS 3
+#define MOJOLEARN_EST_HARDTANH_DEVICES 3
+#define MOJOLEARN_EST_HARDTANH_MODES 3
+/* Hardtanh parameters:
+ *   min_val                    hook                   construct default -1.0
+ *   max_val                    ignored                construct default 1.0
+ *   inplace                    ignored                construct default false
+ * Hardtanh methods:
+ * Hardtanh attributes:
+ */
+
+#define MOJOLEARN_EST_SELU "SELU"
+#define MOJOLEARN_EST_SELU_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_SELU_KIND 159
+#define MOJOLEARN_EST_SELU_PARAMS 1
+#define MOJOLEARN_EST_SELU_DEVICES 3
+#define MOJOLEARN_EST_SELU_MODES 3
+/* SELU parameters:
+ *   inplace                    hook                   construct default false
+ * SELU methods:
+ * SELU attributes:
+ */
+
+#define MOJOLEARN_EST_CELU "CELU"
+#define MOJOLEARN_EST_CELU_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_CELU_KIND 160
+#define MOJOLEARN_EST_CELU_PARAMS 2
+#define MOJOLEARN_EST_CELU_DEVICES 3
+#define MOJOLEARN_EST_CELU_MODES 3
+/* CELU parameters:
+ *   alpha                      hook                   construct default 1.0
+ *   inplace                    ignored                construct default false
+ * CELU methods:
+ * CELU attributes:
+ */
+
+#define MOJOLEARN_EST_SOFTSIGN "Softsign"
+#define MOJOLEARN_EST_SOFTSIGN_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_SOFTSIGN_KIND 161
+#define MOJOLEARN_EST_SOFTSIGN_PARAMS 0
+#define MOJOLEARN_EST_SOFTSIGN_DEVICES 3
+#define MOJOLEARN_EST_SOFTSIGN_MODES 3
+/* Softsign parameters:
+ * Softsign methods:
+ * Softsign attributes:
+ */
+
+#define MOJOLEARN_EST_TANHSHRINK "Tanhshrink"
+#define MOJOLEARN_EST_TANHSHRINK_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_TANHSHRINK_KIND 162
+#define MOJOLEARN_EST_TANHSHRINK_PARAMS 0
+#define MOJOLEARN_EST_TANHSHRINK_DEVICES 3
+#define MOJOLEARN_EST_TANHSHRINK_MODES 3
+/* Tanhshrink parameters:
+ * Tanhshrink methods:
+ * Tanhshrink attributes:
+ */
+
+#define MOJOLEARN_EST_LOGSIGMOID "LogSigmoid"
+#define MOJOLEARN_EST_LOGSIGMOID_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_LOGSIGMOID_KIND 163
+#define MOJOLEARN_EST_LOGSIGMOID_PARAMS 0
+#define MOJOLEARN_EST_LOGSIGMOID_DEVICES 3
+#define MOJOLEARN_EST_LOGSIGMOID_MODES 3
+/* LogSigmoid parameters:
+ * LogSigmoid methods:
+ * LogSigmoid attributes:
+ */
+
+#define MOJOLEARN_EST_HARDSHRINK "Hardshrink"
+#define MOJOLEARN_EST_HARDSHRINK_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_HARDSHRINK_KIND 164
+#define MOJOLEARN_EST_HARDSHRINK_PARAMS 1
+#define MOJOLEARN_EST_HARDSHRINK_DEVICES 3
+#define MOJOLEARN_EST_HARDSHRINK_MODES 3
+/* Hardshrink parameters:
+ *   lambd                      hook                   construct default 0.5
+ * Hardshrink methods:
+ * Hardshrink attributes:
+ */
+
+#define MOJOLEARN_EST_SOFTSHRINK "Softshrink"
+#define MOJOLEARN_EST_SOFTSHRINK_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_SOFTSHRINK_KIND 165
+#define MOJOLEARN_EST_SOFTSHRINK_PARAMS 1
+#define MOJOLEARN_EST_SOFTSHRINK_DEVICES 3
+#define MOJOLEARN_EST_SOFTSHRINK_MODES 3
+/* Softshrink parameters:
+ *   lambd                      hook                   construct default 0.5
+ * Softshrink methods:
+ * Softshrink attributes:
+ */
+
+#define MOJOLEARN_EST_THRESHOLD "Threshold"
+#define MOJOLEARN_EST_THRESHOLD_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_THRESHOLD_KIND 166
+#define MOJOLEARN_EST_THRESHOLD_PARAMS 3
+#define MOJOLEARN_EST_THRESHOLD_DEVICES 3
+#define MOJOLEARN_EST_THRESHOLD_MODES 3
+/* Threshold parameters:
+ *   threshold                  hook                   construct default null
+ *   value                      ignored                construct default null
+ *   inplace                    ignored                construct default false
+ * Threshold methods:
+ * Threshold attributes:
+ */
+
+#define MOJOLEARN_EST_SOFTMIN "Softmin"
+#define MOJOLEARN_EST_SOFTMIN_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_SOFTMIN_KIND 167
+#define MOJOLEARN_EST_SOFTMIN_PARAMS 1
+#define MOJOLEARN_EST_SOFTMIN_DEVICES 3
+#define MOJOLEARN_EST_SOFTMIN_MODES 3
+/* Softmin parameters:
+ *   dim                        hook                   construct default -1
+ * Softmin methods:
+ * Softmin attributes:
+ */
+
+#define MOJOLEARN_EST_GLU "GLU"
+#define MOJOLEARN_EST_GLU_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_GLU_KIND 168
+#define MOJOLEARN_EST_GLU_PARAMS 1
+#define MOJOLEARN_EST_GLU_DEVICES 3
+#define MOJOLEARN_EST_GLU_MODES 3
+/* GLU parameters:
+ *   dim                        hook                   construct default -1
+ * GLU methods:
+ * GLU attributes:
+ */
+
+#define MOJOLEARN_EST_RMSNORM "RMSNorm"
+#define MOJOLEARN_EST_RMSNORM_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_RMSNORM_KIND 169
+#define MOJOLEARN_EST_RMSNORM_PARAMS 2
+#define MOJOLEARN_EST_RMSNORM_DEVICES 3
+#define MOJOLEARN_EST_RMSNORM_MODES 3
+/* RMSNorm parameters:
+ *   normalized_shape           hook                   construct default null
+ *   eps                        ignored                construct default 1e-06
+ * RMSNorm methods:
+ * RMSNorm attributes:
+ */
+
+#define MOJOLEARN_EST_LSTM "LSTM"
+#define MOJOLEARN_EST_LSTM_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_LSTM_KIND 170
+#define MOJOLEARN_EST_LSTM_PARAMS 9
+#define MOJOLEARN_EST_LSTM_DEVICES 3
+#define MOJOLEARN_EST_LSTM_MODES 3
+/* LSTM parameters:
+ *   input_size                 hook                   construct default null
+ *   hidden_size                ignored                construct default null
+ *   num_layers                 ignored                construct default 1
+ *   bias                       ignored                construct default true
+ *   batch_first                ignored                construct default false
+ *   dropout                    ignored                construct default 0.0
+ *   bidirectional              ignored                construct default false
+ *   proj_size                  ignored                construct default 0
+ *   output                     ignored                construct default "sequence"
+ * LSTM methods:
+ * LSTM attributes:
+ */
+
+#define MOJOLEARN_EST_GRU "GRU"
+#define MOJOLEARN_EST_GRU_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_GRU_KIND 171
+#define MOJOLEARN_EST_GRU_PARAMS 8
+#define MOJOLEARN_EST_GRU_DEVICES 3
+#define MOJOLEARN_EST_GRU_MODES 3
+/* GRU parameters:
+ *   input_size                 hook                   construct default null
+ *   hidden_size                ignored                construct default null
+ *   num_layers                 ignored                construct default 1
+ *   bias                       ignored                construct default true
+ *   batch_first                ignored                construct default false
+ *   dropout                    ignored                construct default 0.0
+ *   bidirectional              ignored                construct default false
+ *   output                     ignored                construct default "sequence"
+ * GRU methods:
+ * GRU attributes:
+ */
+
+#define MOJOLEARN_EST_RNN "RNN"
+#define MOJOLEARN_EST_RNN_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_RNN_KIND 172
+#define MOJOLEARN_EST_RNN_PARAMS 9
+#define MOJOLEARN_EST_RNN_DEVICES 3
+#define MOJOLEARN_EST_RNN_MODES 3
+/* RNN parameters:
+ *   input_size                 hook                   construct default null
+ *   hidden_size                ignored                construct default null
+ *   num_layers                 ignored                construct default 1
+ *   nonlinearity               ignored                construct default "tanh"
+ *   bias                       ignored                construct default true
+ *   batch_first                ignored                construct default false
+ *   dropout                    ignored                construct default 0.0
+ *   bidirectional              ignored                construct default false
+ *   output                     ignored                construct default "sequence"
+ * RNN methods:
+ * RNN attributes:
+ */
+
+#define MOJOLEARN_EST_GROUPNORM "GroupNorm"
+#define MOJOLEARN_EST_GROUPNORM_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_GROUPNORM_KIND 173
+#define MOJOLEARN_EST_GROUPNORM_PARAMS 4
+#define MOJOLEARN_EST_GROUPNORM_DEVICES 3
+#define MOJOLEARN_EST_GROUPNORM_MODES 3
+/* GroupNorm parameters:
+ *   num_groups                 hook                   construct default null
+ *   num_channels               ignored                construct default null
+ *   eps                        ignored                construct default 1e-05
+ *   affine                     ignored                construct default true
+ * GroupNorm methods:
+ * GroupNorm attributes:
+ */
+
+#define MOJOLEARN_EST_INSTANCENORM1D "InstanceNorm1d"
+#define MOJOLEARN_EST_INSTANCENORM1D_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_INSTANCENORM1D_KIND 174
+#define MOJOLEARN_EST_INSTANCENORM1D_PARAMS 5
+#define MOJOLEARN_EST_INSTANCENORM1D_DEVICES 3
+#define MOJOLEARN_EST_INSTANCENORM1D_MODES 3
+/* InstanceNorm1d parameters:
+ *   num_features               hook                   construct default null
+ *   eps                        ignored                construct default 1e-05
+ *   momentum                   ignored                construct default 0.1
+ *   affine                     ignored                construct default false
+ *   track_running_stats        ignored                construct default false
+ * InstanceNorm1d methods:
+ * InstanceNorm1d attributes:
+ */
+
+#define MOJOLEARN_EST_INSTANCENORM2D "InstanceNorm2d"
+#define MOJOLEARN_EST_INSTANCENORM2D_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_INSTANCENORM2D_KIND 175
+#define MOJOLEARN_EST_INSTANCENORM2D_PARAMS 5
+#define MOJOLEARN_EST_INSTANCENORM2D_DEVICES 3
+#define MOJOLEARN_EST_INSTANCENORM2D_MODES 3
+/* InstanceNorm2d parameters:
+ *   num_features               hook                   construct default null
+ *   eps                        ignored                construct default 1e-05
+ *   momentum                   ignored                construct default 0.1
+ *   affine                     ignored                construct default false
+ *   track_running_stats        ignored                construct default false
+ * InstanceNorm2d methods:
+ * InstanceNorm2d attributes:
+ */
+
+#define MOJOLEARN_EST_MULTIHEADATTENTION "MultiheadAttention"
+#define MOJOLEARN_EST_MULTIHEADATTENTION_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_MULTIHEADATTENTION_KIND 176
+#define MOJOLEARN_EST_MULTIHEADATTENTION_PARAMS 13
+#define MOJOLEARN_EST_MULTIHEADATTENTION_DEVICES 3
+#define MOJOLEARN_EST_MULTIHEADATTENTION_MODES 3
+/* MultiheadAttention parameters:
+ *   embed_dim                  hook                   construct default null
+ *   num_heads                  ignored                construct default null
+ *   dropout                    ignored                construct default 0.0
+ *   bias                       ignored                construct default true
+ *   add_bias_kv                ignored                construct default false
+ *   add_zero_attn              ignored                construct default false
+ *   kdim                       ignored                construct default null
+ *   vdim                       ignored                construct default null
+ *   batch_first                ignored                construct default false
+ *   source                     ignored                construct default null
+ *   is_causal                  ignored                construct default false
+ *   attn_mask                  ignored                construct default null
+ *   key_padding_mask           ignored                construct default false
+ * MultiheadAttention methods:
+ * MultiheadAttention attributes:
+ */
+
+#define MOJOLEARN_EST_TRANSFORMERENCODERLAYER "TransformerEncoderLayer"
+#define MOJOLEARN_EST_TRANSFORMERENCODERLAYER_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_TRANSFORMERENCODERLAYER_KIND 177
+#define MOJOLEARN_EST_TRANSFORMERENCODERLAYER_PARAMS 11
+#define MOJOLEARN_EST_TRANSFORMERENCODERLAYER_DEVICES 3
+#define MOJOLEARN_EST_TRANSFORMERENCODERLAYER_MODES 3
+/* TransformerEncoderLayer parameters:
+ *   d_model                    hook                   construct default null
+ *   nhead                      ignored                construct default null
+ *   dim_feedforward            ignored                construct default 2048
+ *   dropout                    ignored                construct default 0.1
+ *   activation                 ignored                construct default "relu"
+ *   layer_norm_eps             ignored                construct default 1e-05
+ *   batch_first                ignored                construct default false
+ *   norm_first                 ignored                construct default false
+ *   bias                       ignored                construct default true
+ *   is_causal                  ignored                construct default false
+ *   key_padding_mask           ignored                construct default false
+ * TransformerEncoderLayer methods:
+ * TransformerEncoderLayer attributes:
+ */
+
+#define MOJOLEARN_EST_TRANSFORMERDECODERLAYER "TransformerDecoderLayer"
+#define MOJOLEARN_EST_TRANSFORMERDECODERLAYER_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_TRANSFORMERDECODERLAYER_KIND 178
+#define MOJOLEARN_EST_TRANSFORMERDECODERLAYER_PARAMS 13
+#define MOJOLEARN_EST_TRANSFORMERDECODERLAYER_DEVICES 3
+#define MOJOLEARN_EST_TRANSFORMERDECODERLAYER_MODES 3
+/* TransformerDecoderLayer parameters:
+ *   d_model                    hook                   construct default null
+ *   nhead                      ignored                construct default null
+ *   dim_feedforward            ignored                construct default 2048
+ *   dropout                    ignored                construct default 0.1
+ *   activation                 ignored                construct default "relu"
+ *   layer_norm_eps             ignored                construct default 1e-05
+ *   batch_first                ignored                construct default false
+ *   norm_first                 ignored                construct default false
+ *   bias                       ignored                construct default true
+ *   memory                     ignored                construct default null
+ *   tgt_is_causal              ignored                construct default false
+ *   tgt_key_padding_mask       ignored                construct default false
+ *   memory_key_padding_mask    ignored                construct default false
+ * TransformerDecoderLayer methods:
+ * TransformerDecoderLayer attributes:
+ */
+
+#define MOJOLEARN_EST_CONVTRANSPOSE1D "ConvTranspose1d"
+#define MOJOLEARN_EST_CONVTRANSPOSE1D_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_CONVTRANSPOSE1D_KIND 179
+#define MOJOLEARN_EST_CONVTRANSPOSE1D_PARAMS 9
+#define MOJOLEARN_EST_CONVTRANSPOSE1D_DEVICES 3
+#define MOJOLEARN_EST_CONVTRANSPOSE1D_MODES 3
+/* ConvTranspose1d parameters:
+ *   in_channels                hook                   construct default null
+ *   out_channels               ignored                construct default null
+ *   kernel_size                ignored                construct default null
+ *   stride                     ignored                construct default 1
+ *   padding                    ignored                construct default 0
+ *   output_padding             ignored                construct default 0
+ *   groups                     ignored                construct default 1
+ *   bias                       ignored                construct default true
+ *   dilation                   ignored                construct default 1
+ * ConvTranspose1d methods:
+ * ConvTranspose1d attributes:
+ */
+
+#define MOJOLEARN_EST_LAZYCONVTRANSPOSE1D "LazyConvTranspose1d"
+#define MOJOLEARN_EST_LAZYCONVTRANSPOSE1D_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_LAZYCONVTRANSPOSE1D_KIND 180
+#define MOJOLEARN_EST_LAZYCONVTRANSPOSE1D_PARAMS 8
+#define MOJOLEARN_EST_LAZYCONVTRANSPOSE1D_DEVICES 3
+#define MOJOLEARN_EST_LAZYCONVTRANSPOSE1D_MODES 3
+/* LazyConvTranspose1d parameters:
+ *   out_channels               hook                   construct default null
+ *   kernel_size                ignored                construct default null
+ *   stride                     ignored                construct default 1
+ *   padding                    ignored                construct default 0
+ *   output_padding             ignored                construct default 0
+ *   groups                     ignored                construct default 1
+ *   bias                       ignored                construct default true
+ *   dilation                   ignored                construct default 1
+ * LazyConvTranspose1d methods:
+ * LazyConvTranspose1d attributes:
+ */
+
+#define MOJOLEARN_EST_LAZYCONVTRANSPOSE2D "LazyConvTranspose2d"
+#define MOJOLEARN_EST_LAZYCONVTRANSPOSE2D_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_LAZYCONVTRANSPOSE2D_KIND 181
+#define MOJOLEARN_EST_LAZYCONVTRANSPOSE2D_PARAMS 8
+#define MOJOLEARN_EST_LAZYCONVTRANSPOSE2D_DEVICES 3
+#define MOJOLEARN_EST_LAZYCONVTRANSPOSE2D_MODES 3
+/* LazyConvTranspose2d parameters:
+ *   out_channels               hook                   construct default null
+ *   kernel_size                ignored                construct default null
+ *   stride                     ignored                construct default 1
+ *   padding                    ignored                construct default 0
+ *   output_padding             ignored                construct default 0
+ *   groups                     ignored                construct default 1
+ *   bias                       ignored                construct default true
+ *   dilation                   ignored                construct default 1
+ * LazyConvTranspose2d methods:
+ * LazyConvTranspose2d attributes:
+ */
+
+#define MOJOLEARN_EST_ADAPTIVEMAXPOOL1D "AdaptiveMaxPool1d"
+#define MOJOLEARN_EST_ADAPTIVEMAXPOOL1D_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_ADAPTIVEMAXPOOL1D_KIND 182
+#define MOJOLEARN_EST_ADAPTIVEMAXPOOL1D_PARAMS 1
+#define MOJOLEARN_EST_ADAPTIVEMAXPOOL1D_DEVICES 3
+#define MOJOLEARN_EST_ADAPTIVEMAXPOOL1D_MODES 3
+/* AdaptiveMaxPool1d parameters:
+ *   output_size                hook                   construct default null
+ * AdaptiveMaxPool1d methods:
+ * AdaptiveMaxPool1d attributes:
+ */
+
+#define MOJOLEARN_EST_ZEROPAD1D "ZeroPad1d"
+#define MOJOLEARN_EST_ZEROPAD1D_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_ZEROPAD1D_KIND 183
+#define MOJOLEARN_EST_ZEROPAD1D_PARAMS 1
+#define MOJOLEARN_EST_ZEROPAD1D_DEVICES 3
+#define MOJOLEARN_EST_ZEROPAD1D_MODES 3
+/* ZeroPad1d parameters:
+ *   padding                    hook                   construct default null
+ * ZeroPad1d methods:
+ * ZeroPad1d attributes:
+ */
+
+#define MOJOLEARN_EST_ZEROPAD2D "ZeroPad2d"
+#define MOJOLEARN_EST_ZEROPAD2D_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_ZEROPAD2D_KIND 184
+#define MOJOLEARN_EST_ZEROPAD2D_PARAMS 1
+#define MOJOLEARN_EST_ZEROPAD2D_DEVICES 3
+#define MOJOLEARN_EST_ZEROPAD2D_MODES 3
+/* ZeroPad2d parameters:
+ *   padding                    hook                   construct default null
+ * ZeroPad2d methods:
+ * ZeroPad2d attributes:
+ */
+
+#define MOJOLEARN_EST_CONSTANTPAD1D "ConstantPad1d"
+#define MOJOLEARN_EST_CONSTANTPAD1D_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_CONSTANTPAD1D_KIND 185
+#define MOJOLEARN_EST_CONSTANTPAD1D_PARAMS 2
+#define MOJOLEARN_EST_CONSTANTPAD1D_DEVICES 3
+#define MOJOLEARN_EST_CONSTANTPAD1D_MODES 3
+/* ConstantPad1d parameters:
+ *   padding                    hook                   construct default null
+ *   value                      ignored                construct default null
+ * ConstantPad1d methods:
+ * ConstantPad1d attributes:
+ */
+
+#define MOJOLEARN_EST_CONSTANTPAD2D "ConstantPad2d"
+#define MOJOLEARN_EST_CONSTANTPAD2D_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_CONSTANTPAD2D_KIND 186
+#define MOJOLEARN_EST_CONSTANTPAD2D_PARAMS 2
+#define MOJOLEARN_EST_CONSTANTPAD2D_DEVICES 3
+#define MOJOLEARN_EST_CONSTANTPAD2D_MODES 3
+/* ConstantPad2d parameters:
+ *   padding                    hook                   construct default null
+ *   value                      ignored                construct default null
+ * ConstantPad2d methods:
+ * ConstantPad2d attributes:
+ */
+
+#define MOJOLEARN_EST_REFLECTIONPAD1D "ReflectionPad1d"
+#define MOJOLEARN_EST_REFLECTIONPAD1D_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_REFLECTIONPAD1D_KIND 187
+#define MOJOLEARN_EST_REFLECTIONPAD1D_PARAMS 1
+#define MOJOLEARN_EST_REFLECTIONPAD1D_DEVICES 3
+#define MOJOLEARN_EST_REFLECTIONPAD1D_MODES 3
+/* ReflectionPad1d parameters:
+ *   padding                    hook                   construct default null
+ * ReflectionPad1d methods:
+ * ReflectionPad1d attributes:
+ */
+
+#define MOJOLEARN_EST_REFLECTIONPAD2D "ReflectionPad2d"
+#define MOJOLEARN_EST_REFLECTIONPAD2D_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_REFLECTIONPAD2D_KIND 188
+#define MOJOLEARN_EST_REFLECTIONPAD2D_PARAMS 1
+#define MOJOLEARN_EST_REFLECTIONPAD2D_DEVICES 3
+#define MOJOLEARN_EST_REFLECTIONPAD2D_MODES 3
+/* ReflectionPad2d parameters:
+ *   padding                    hook                   construct default null
+ * ReflectionPad2d methods:
+ * ReflectionPad2d attributes:
+ */
+
+#define MOJOLEARN_EST_REPLICATIONPAD1D "ReplicationPad1d"
+#define MOJOLEARN_EST_REPLICATIONPAD1D_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_REPLICATIONPAD1D_KIND 189
+#define MOJOLEARN_EST_REPLICATIONPAD1D_PARAMS 1
+#define MOJOLEARN_EST_REPLICATIONPAD1D_DEVICES 3
+#define MOJOLEARN_EST_REPLICATIONPAD1D_MODES 3
+/* ReplicationPad1d parameters:
+ *   padding                    hook                   construct default null
+ * ReplicationPad1d methods:
+ * ReplicationPad1d attributes:
+ */
+
+#define MOJOLEARN_EST_REPLICATIONPAD2D "ReplicationPad2d"
+#define MOJOLEARN_EST_REPLICATIONPAD2D_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_REPLICATIONPAD2D_KIND 190
+#define MOJOLEARN_EST_REPLICATIONPAD2D_PARAMS 1
+#define MOJOLEARN_EST_REPLICATIONPAD2D_DEVICES 3
+#define MOJOLEARN_EST_REPLICATIONPAD2D_MODES 3
+/* ReplicationPad2d parameters:
+ *   padding                    hook                   construct default null
+ * ReplicationPad2d methods:
+ * ReplicationPad2d attributes:
+ */
+
+#define MOJOLEARN_EST_PIXELSHUFFLE "PixelShuffle"
+#define MOJOLEARN_EST_PIXELSHUFFLE_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_PIXELSHUFFLE_KIND 191
+#define MOJOLEARN_EST_PIXELSHUFFLE_PARAMS 1
+#define MOJOLEARN_EST_PIXELSHUFFLE_DEVICES 3
+#define MOJOLEARN_EST_PIXELSHUFFLE_MODES 3
+/* PixelShuffle parameters:
+ *   upscale_factor             hook                   construct default null
+ * PixelShuffle methods:
+ * PixelShuffle attributes:
+ */
+
+#define MOJOLEARN_EST_PIXELUNSHUFFLE "PixelUnshuffle"
+#define MOJOLEARN_EST_PIXELUNSHUFFLE_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_PIXELUNSHUFFLE_KIND 192
+#define MOJOLEARN_EST_PIXELUNSHUFFLE_PARAMS 1
+#define MOJOLEARN_EST_PIXELUNSHUFFLE_DEVICES 3
+#define MOJOLEARN_EST_PIXELUNSHUFFLE_MODES 3
+/* PixelUnshuffle parameters:
+ *   downscale_factor           hook                   construct default null
+ * PixelUnshuffle methods:
+ * PixelUnshuffle attributes:
+ */
+
+#define MOJOLEARN_EST_MSELOSS "MSELoss"
+#define MOJOLEARN_EST_MSELOSS_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_MSELOSS_KIND 1024
+#define MOJOLEARN_EST_MSELOSS_PARAMS 3
+#define MOJOLEARN_EST_MSELOSS_DEVICES 3
+#define MOJOLEARN_EST_MSELOSS_MODES 3
+/* MSELoss parameters:
+ *   size_average               hook                   construct default null
+ *   reduce                     ignored                construct default null
+ *   reduction                  ignored                construct default "mean"
+ * MSELoss methods:
+ * MSELoss attributes:
+ */
+
+#define MOJOLEARN_EST_CROSSENTROPYLOSS "CrossEntropyLoss"
+#define MOJOLEARN_EST_CROSSENTROPYLOSS_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_CROSSENTROPYLOSS_KIND 1025
+#define MOJOLEARN_EST_CROSSENTROPYLOSS_PARAMS 6
+#define MOJOLEARN_EST_CROSSENTROPYLOSS_DEVICES 3
+#define MOJOLEARN_EST_CROSSENTROPYLOSS_MODES 3
+/* CrossEntropyLoss parameters:
+ *   weight                     hook                   construct default null
+ *   size_average               ignored                construct default null
+ *   ignore_index               ignored                construct default -100
+ *   reduce                     ignored                construct default null
+ *   reduction                  ignored                construct default "mean"
+ *   label_smoothing            ignored                construct default 0.0
+ * CrossEntropyLoss methods:
+ * CrossEntropyLoss attributes:
+ */
+
+#define MOJOLEARN_EST_BCEWITHLOGITSLOSS "BCEWithLogitsLoss"
+#define MOJOLEARN_EST_BCEWITHLOGITSLOSS_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_BCEWITHLOGITSLOSS_KIND 1026
+#define MOJOLEARN_EST_BCEWITHLOGITSLOSS_PARAMS 5
+#define MOJOLEARN_EST_BCEWITHLOGITSLOSS_DEVICES 3
+#define MOJOLEARN_EST_BCEWITHLOGITSLOSS_MODES 3
+/* BCEWithLogitsLoss parameters:
+ *   weight                     hook                   construct default null
+ *   size_average               ignored                construct default null
+ *   reduce                     ignored                construct default null
+ *   reduction                  ignored                construct default "mean"
+ *   pos_weight                 ignored                construct default null
+ * BCEWithLogitsLoss methods:
+ * BCEWithLogitsLoss attributes:
+ */
+
+#define MOJOLEARN_EST_HUBERLOSS "HuberLoss"
+#define MOJOLEARN_EST_HUBERLOSS_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_HUBERLOSS_KIND 1027
+#define MOJOLEARN_EST_HUBERLOSS_PARAMS 2
+#define MOJOLEARN_EST_HUBERLOSS_DEVICES 3
+#define MOJOLEARN_EST_HUBERLOSS_MODES 3
+/* HuberLoss parameters:
+ *   reduction                  hook                   construct default "mean"
+ *   delta                      ignored                construct default 1.0
+ * HuberLoss methods:
+ * HuberLoss attributes:
+ */
+
+#define MOJOLEARN_EST_TOKENCROSSENTROPYLOSS "TokenCrossEntropyLoss"
+#define MOJOLEARN_EST_TOKENCROSSENTROPYLOSS_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_TOKENCROSSENTROPYLOSS_KIND 1028
+#define MOJOLEARN_EST_TOKENCROSSENTROPYLOSS_PARAMS 2
+#define MOJOLEARN_EST_TOKENCROSSENTROPYLOSS_DEVICES 3
+#define MOJOLEARN_EST_TOKENCROSSENTROPYLOSS_MODES 3
+/* TokenCrossEntropyLoss parameters:
+ *   ignore_index               hook                   construct default -100
+ *   reduction                  ignored                construct default "mean"
+ * TokenCrossEntropyLoss methods:
+ * TokenCrossEntropyLoss attributes:
+ */
+
+#define MOJOLEARN_EST_L1LOSS "L1Loss"
+#define MOJOLEARN_EST_L1LOSS_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_L1LOSS_KIND 1029
+#define MOJOLEARN_EST_L1LOSS_PARAMS 3
+#define MOJOLEARN_EST_L1LOSS_DEVICES 3
+#define MOJOLEARN_EST_L1LOSS_MODES 3
+/* L1Loss parameters:
+ *   size_average               hook                   construct default null
+ *   reduce                     ignored                construct default null
+ *   reduction                  ignored                construct default "mean"
+ * L1Loss methods:
+ * L1Loss attributes:
+ */
+
+#define MOJOLEARN_EST_SMOOTHL1LOSS "SmoothL1Loss"
+#define MOJOLEARN_EST_SMOOTHL1LOSS_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_SMOOTHL1LOSS_KIND 1030
+#define MOJOLEARN_EST_SMOOTHL1LOSS_PARAMS 4
+#define MOJOLEARN_EST_SMOOTHL1LOSS_DEVICES 3
+#define MOJOLEARN_EST_SMOOTHL1LOSS_MODES 3
+/* SmoothL1Loss parameters:
+ *   size_average               hook                   construct default null
+ *   reduce                     ignored                construct default null
+ *   reduction                  ignored                construct default "mean"
+ *   beta                       ignored                construct default 1.0
+ * SmoothL1Loss methods:
+ * SmoothL1Loss attributes:
+ */
+
+#define MOJOLEARN_EST_NLLLOSS "NLLLoss"
+#define MOJOLEARN_EST_NLLLOSS_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_NLLLOSS_KIND 1031
+#define MOJOLEARN_EST_NLLLOSS_PARAMS 5
+#define MOJOLEARN_EST_NLLLOSS_DEVICES 3
+#define MOJOLEARN_EST_NLLLOSS_MODES 3
+/* NLLLoss parameters:
+ *   weight                     hook                   construct default null
+ *   size_average               ignored                construct default null
+ *   ignore_index               ignored                construct default -100
+ *   reduce                     ignored                construct default null
+ *   reduction                  ignored                construct default "mean"
+ * NLLLoss methods:
+ * NLLLoss attributes:
+ */
+
+#define MOJOLEARN_EST_KLDIVLOSS "KLDivLoss"
+#define MOJOLEARN_EST_KLDIVLOSS_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_KLDIVLOSS_KIND 1032
+#define MOJOLEARN_EST_KLDIVLOSS_PARAMS 4
+#define MOJOLEARN_EST_KLDIVLOSS_DEVICES 3
+#define MOJOLEARN_EST_KLDIVLOSS_MODES 3
+/* KLDivLoss parameters:
+ *   size_average               hook                   construct default null
+ *   reduce                     ignored                construct default null
+ *   reduction                  ignored                construct default "mean"
+ *   log_target                 ignored                construct default false
+ * KLDivLoss methods:
+ * KLDivLoss attributes:
+ */
+
+#define MOJOLEARN_EST_CTCLOSS "CTCLoss"
+#define MOJOLEARN_EST_CTCLOSS_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_CTCLOSS_KIND 1033
+#define MOJOLEARN_EST_CTCLOSS_PARAMS 3
+#define MOJOLEARN_EST_CTCLOSS_DEVICES 3
+#define MOJOLEARN_EST_CTCLOSS_MODES 3
+/* CTCLoss parameters:
+ *   blank                      hook                   construct default 0
+ *   reduction                  ignored                construct default "mean"
+ *   zero_infinity              ignored                construct default false
+ * CTCLoss methods:
+ * CTCLoss attributes:
+ */
+
+#define MOJOLEARN_EST_DICELOSS "DiceLoss"
+#define MOJOLEARN_EST_DICELOSS_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_DICELOSS_KIND 1034
+#define MOJOLEARN_EST_DICELOSS_PARAMS 1
+#define MOJOLEARN_EST_DICELOSS_DEVICES 3
+#define MOJOLEARN_EST_DICELOSS_MODES 3
+/* DiceLoss parameters:
+ *   reduction                  hook                   construct default "mean"
+ * DiceLoss methods:
+ * DiceLoss attributes:
+ */
+
+#define MOJOLEARN_EST_DICECELOSS "DiceCELoss"
+#define MOJOLEARN_EST_DICECELOSS_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_DICECELOSS_KIND 1035
+#define MOJOLEARN_EST_DICECELOSS_PARAMS 1
+#define MOJOLEARN_EST_DICECELOSS_DEVICES 3
+#define MOJOLEARN_EST_DICECELOSS_MODES 3
+/* DiceCELoss parameters:
+ *   reduction                  hook                   construct default "mean"
+ * DiceCELoss methods:
+ * DiceCELoss attributes:
+ */
+
+#define MOJOLEARN_EST_BCELOSS "BCELoss"
+#define MOJOLEARN_EST_BCELOSS_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_BCELOSS_KIND 1036
+#define MOJOLEARN_EST_BCELOSS_PARAMS 4
+#define MOJOLEARN_EST_BCELOSS_DEVICES 3
+#define MOJOLEARN_EST_BCELOSS_MODES 3
+/* BCELoss parameters:
+ *   weight                     hook                   construct default null
+ *   size_average               ignored                construct default null
+ *   reduce                     ignored                construct default null
+ *   reduction                  ignored                construct default "mean"
+ * BCELoss methods:
+ * BCELoss attributes:
+ */
+
+#define MOJOLEARN_EST_POISSONNLLLOSS "PoissonNLLLoss"
+#define MOJOLEARN_EST_POISSONNLLLOSS_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_POISSONNLLLOSS_KIND 1037
+#define MOJOLEARN_EST_POISSONNLLLOSS_PARAMS 6
+#define MOJOLEARN_EST_POISSONNLLLOSS_DEVICES 3
+#define MOJOLEARN_EST_POISSONNLLLOSS_MODES 3
+/* PoissonNLLLoss parameters:
+ *   log_input                  hook                   construct default true
+ *   full                       ignored                construct default false
+ *   size_average               ignored                construct default null
+ *   eps                        ignored                construct default 1e-08
+ *   reduce                     ignored                construct default null
+ *   reduction                  ignored                construct default "mean"
+ * PoissonNLLLoss methods:
+ * PoissonNLLLoss attributes:
+ */
+
+#define MOJOLEARN_EST_SOFTMARGINLOSS "SoftMarginLoss"
+#define MOJOLEARN_EST_SOFTMARGINLOSS_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_SOFTMARGINLOSS_KIND 1038
+#define MOJOLEARN_EST_SOFTMARGINLOSS_PARAMS 3
+#define MOJOLEARN_EST_SOFTMARGINLOSS_DEVICES 3
+#define MOJOLEARN_EST_SOFTMARGINLOSS_MODES 3
+/* SoftMarginLoss parameters:
+ *   size_average               hook                   construct default null
+ *   reduce                     ignored                construct default null
+ *   reduction                  ignored                construct default "mean"
+ * SoftMarginLoss methods:
+ * SoftMarginLoss attributes:
+ */
+
+#define MOJOLEARN_EST_MULTILABELSOFTMARGINLOSS "MultiLabelSoftMarginLoss"
+#define MOJOLEARN_EST_MULTILABELSOFTMARGINLOSS_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_MULTILABELSOFTMARGINLOSS_KIND 1039
+#define MOJOLEARN_EST_MULTILABELSOFTMARGINLOSS_PARAMS 4
+#define MOJOLEARN_EST_MULTILABELSOFTMARGINLOSS_DEVICES 3
+#define MOJOLEARN_EST_MULTILABELSOFTMARGINLOSS_MODES 3
+/* MultiLabelSoftMarginLoss parameters:
+ *   weight                     hook                   construct default null
+ *   size_average               ignored                construct default null
+ *   reduce                     ignored                construct default null
+ *   reduction                  ignored                construct default "mean"
+ * MultiLabelSoftMarginLoss methods:
+ * MultiLabelSoftMarginLoss attributes:
+ */
+
+#define MOJOLEARN_EST_HINGEEMBEDDINGLOSS "HingeEmbeddingLoss"
+#define MOJOLEARN_EST_HINGEEMBEDDINGLOSS_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_HINGEEMBEDDINGLOSS_KIND 1040
+#define MOJOLEARN_EST_HINGEEMBEDDINGLOSS_PARAMS 4
+#define MOJOLEARN_EST_HINGEEMBEDDINGLOSS_DEVICES 3
+#define MOJOLEARN_EST_HINGEEMBEDDINGLOSS_MODES 3
+/* HingeEmbeddingLoss parameters:
+ *   margin                     hook                   construct default 1.0
+ *   size_average               ignored                construct default null
+ *   reduce                     ignored                construct default null
+ *   reduction                  ignored                construct default "mean"
+ * HingeEmbeddingLoss methods:
+ * HingeEmbeddingLoss attributes:
+ */
+
+#define MOJOLEARN_EST_MULTIMARGINLOSS "MultiMarginLoss"
+#define MOJOLEARN_EST_MULTIMARGINLOSS_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_MULTIMARGINLOSS_KIND 1041
+#define MOJOLEARN_EST_MULTIMARGINLOSS_PARAMS 6
+#define MOJOLEARN_EST_MULTIMARGINLOSS_DEVICES 3
+#define MOJOLEARN_EST_MULTIMARGINLOSS_MODES 3
+/* MultiMarginLoss parameters:
+ *   p                          hook                   construct default 1
+ *   margin                     ignored                construct default 1.0
+ *   weight                     ignored                construct default null
+ *   size_average               ignored                construct default null
+ *   reduce                     ignored                construct default null
+ *   reduction                  ignored                construct default "mean"
+ * MultiMarginLoss methods:
+ * MultiMarginLoss attributes:
  */
 
 #endif /* MOJOLEARN_ESTIMATORS_H */

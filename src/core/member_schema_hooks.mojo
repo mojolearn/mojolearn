@@ -4,8 +4,9 @@
 core/member_schema_dispatch.mojo `schema_hook`. Pure functions of their arguments, no state."""
 from core.member_schema_types import SchemaEstimator, SchemaValue
 from autograd.batch_source_schema import batch_source_new_hook
-from autograd.sequential_admit import layer_norm_shape_hook, sequential_add_hook, sequential_checkpoint_hook, sequential_layer_hook, sequential_shape_hook, sequential_spec_hook, sequential_unet_hook
-from autograd.sequential_compile_admit import sequential_compile_hook, sequential_language_model_hook
+from autograd.sequential_admit import layer_norm_shape_hook, sequential_add_hook, sequential_checkpoint_hook, sequential_decl_hook, sequential_layer_hook, sequential_layers_hook, sequential_shape_hook, sequential_spec_hook, sequential_unet_hook
+from autograd.sequential_compile_admit import sequential_configure_hook, sequential_language_model_hook
+from autograd.sequential_loss_spec import sequential_loss_hook
 from bayes.bayes_schema import bayes_extra_fields_hook, bayes_param_names_hook, bayes_program_hook, bayes_var_names_hook
 from causal.causal_schema import causal_given_hook
 from conformal.conformal_schema import conformal_levels_hook
@@ -33,7 +34,7 @@ from training.byte_lm_schema import byte_lm_inference_tails_hook, byte_lm_late_o
 from training.cross_vendor_schema import cross_vendor_ints_hook, cross_vendor_text_hook
 from training.generator_schema import gen_key_hook, gen_state_hook
 from training.optim_schema import optim_eps_pair_hook
-from training.schedule_schema import schedule_from_config_hook
+from training.schedule_spec_words import schedule_milestones_hook
 from transformer.nn_blocks_schema import nn_rope_scaling_hook
 from transformer.numeric_profile_spec import np_profile_block_hook
 from tsa.forecast_schema import arima_trend_hook
@@ -64,288 +65,297 @@ def schema_hooks_dispatch(code: Int, e: SchemaEstimator, at: Int, finals: List[S
         sequential_checkpoint_hook(e, at, finals, words, validate)
         return
     if code == 5:
-        sequential_layer_hook(e, at, finals, words, validate)
+        sequential_decl_hook(e, at, finals, words, validate)
         return
     if code == 6:
-        sequential_shape_hook(e, at, finals, words, validate)
+        sequential_layer_hook(e, at, finals, words, validate)
         return
     if code == 7:
-        sequential_spec_hook(e, at, finals, words, validate)
+        sequential_layers_hook(e, at, finals, words, validate)
         return
     if code == 8:
-        sequential_unet_hook(e, at, finals, words, validate)
+        sequential_shape_hook(e, at, finals, words, validate)
         return
     if code == 9:
-        sequential_compile_hook(e, at, finals, words, validate)
+        sequential_spec_hook(e, at, finals, words, validate)
         return
     if code == 10:
-        sequential_language_model_hook(e, at, finals, words, validate)
+        sequential_unet_hook(e, at, finals, words, validate)
         return
     if code == 11:
-        bayes_extra_fields_hook(e, at, finals, words, validate)
+        sequential_configure_hook(e, at, finals, words, validate)
         return
     if code == 12:
-        bayes_param_names_hook(e, at, finals, words, validate)
+        sequential_language_model_hook(e, at, finals, words, validate)
         return
     if code == 13:
-        bayes_program_hook(e, at, finals, words, validate)
+        sequential_loss_hook(e, at, finals, words, validate)
         return
     if code == 14:
-        bayes_var_names_hook(e, at, finals, words, validate)
+        bayes_extra_fields_hook(e, at, finals, words, validate)
         return
     if code == 15:
-        causal_given_hook(e, at, finals, words, validate)
+        bayes_param_names_hook(e, at, finals, words, validate)
         return
     if code == 16:
-        conformal_levels_hook(e, at, finals, words, validate)
+        bayes_program_hook(e, at, finals, words, validate)
         return
     if code == 17:
-        kde_metric_params_hook(e, at, finals, words, validate)
+        bayes_var_names_hook(e, at, finals, words, validate)
         return
     if code == 18:
-        kde_name_hook(e, at, finals, words, validate)
+        causal_given_hook(e, at, finals, words, validate)
         return
     if code == 19:
-        et_max_features_hook(e, at, finals, words, validate)
+        conformal_levels_hook(e, at, finals, words, validate)
         return
     if code == 20:
-        gp_kernel_bounds_hook(e, at, finals, words, validate)
+        kde_metric_params_hook(e, at, finals, words, validate)
         return
     if code == 21:
-        gbdt_feature_freq_hook(e, at, finals, words, validate)
+        kde_name_hook(e, at, finals, words, validate)
         return
     if code == 22:
-        gbdt_fit_hook(e, at, finals, words, validate)
+        et_max_features_hook(e, at, finals, words, validate)
         return
     if code == 23:
-        gbdt_learner_hook(e, at, finals, words, validate)
+        gp_kernel_bounds_hook(e, at, finals, words, validate)
         return
     if code == 24:
-        gbdt_names_hook(e, at, finals, words, validate)
+        gbdt_feature_freq_hook(e, at, finals, words, validate)
         return
     if code == 25:
-        gbdt_ordered_hook(e, at, finals, words, validate)
+        gbdt_fit_hook(e, at, finals, words, validate)
         return
     if code == 26:
-        gbdt_text_model_hook(e, at, finals, words, validate)
+        gbdt_learner_hook(e, at, finals, words, validate)
         return
     if code == 27:
-        geo_drift_hook(e, at, finals, words, validate)
+        gbdt_names_hook(e, at, finals, words, validate)
         return
     if code == 28:
-        geo_model_hook(e, at, finals, words, validate)
+        gbdt_ordered_hook(e, at, finals, words, validate)
         return
     if code == 29:
-        geo_nu_hook(e, at, finals, words, validate)
+        gbdt_text_model_hook(e, at, finals, words, validate)
         return
     if code == 30:
-        geo_vparams_hook(e, at, finals, words, validate)
+        geo_drift_hook(e, at, finals, words, validate)
         return
     if code == 31:
-        nystroem_kernel_params_hook(e, at, finals, words, validate)
+        geo_model_hook(e, at, finals, words, validate)
         return
     if code == 32:
-        mm_cov_hook(e, at, finals, words, validate)
+        geo_nu_hook(e, at, finals, words, validate)
         return
     if code == 33:
-        mm_family_hook(e, at, finals, words, validate)
+        geo_vparams_hook(e, at, finals, words, validate)
         return
     if code == 34:
-        mm_grid_hook(e, at, finals, words, validate)
+        nystroem_kernel_params_hook(e, at, finals, words, validate)
         return
     if code == 35:
-        mm_groups_hook(e, at, finals, words, validate)
+        mm_cov_hook(e, at, finals, words, validate)
         return
     if code == 36:
-        mm_link_hook(e, at, finals, words, validate)
+        mm_family_hook(e, at, finals, words, validate)
         return
     if code == 37:
-        nlme_nmtran_hook(e, at, finals, words, validate)
+        mm_grid_hook(e, at, finals, words, validate)
         return
     if code == 38:
-        nlme_settings_hook(e, at, finals, words, validate)
+        mm_groups_hook(e, at, finals, words, validate)
         return
     if code == 39:
-        nlme_value_hook(e, at, finals, words, validate)
+        mm_link_hook(e, at, finals, words, validate)
         return
     if code == 40:
-        rs_seed_hook(e, at, finals, words, validate)
+        nlme_nmtran_hook(e, at, finals, words, validate)
         return
     if code == 41:
-        rs_state_hook(e, at, finals, words, validate)
+        nlme_settings_hook(e, at, finals, words, validate)
         return
     if code == 42:
-        scvi_load_path_hook(e, at, finals, words, validate)
+        nlme_value_hook(e, at, finals, words, validate)
         return
     if code == 43:
-        seqmc_letters_hook(e, at, finals, words, validate)
+        rs_seed_hook(e, at, finals, words, validate)
         return
     if code == 44:
-        seqmc_pf_model_hook(e, at, finals, words, validate)
+        rs_state_hook(e, at, finals, words, validate)
         return
     if code == 45:
-        ets_spec_hook(e, at, finals, words, validate)
+        scvi_load_path_hook(e, at, finals, words, validate)
         return
     if code == 46:
-        sequence_lr_schedule_hook(e, at, finals, words, validate)
+        seqmc_letters_hook(e, at, finals, words, validate)
         return
     if code == 47:
-        sequence_optimizer_options_hook(e, at, finals, words, validate)
+        seqmc_pf_model_hook(e, at, finals, words, validate)
         return
     if code == 48:
-        pelt_model_hook(e, at, finals, words, validate)
+        ets_spec_hook(e, at, finals, words, validate)
         return
     if code == 49:
-        wave_mode_hook(e, at, finals, words, validate)
+        sequence_lr_schedule_hook(e, at, finals, words, validate)
         return
     if code == 50:
-        wavelet_name_hook(e, at, finals, words, validate)
+        sequence_optimizer_options_hook(e, at, finals, words, validate)
         return
     if code == 51:
-        wp_path_hook(e, at, finals, words, validate)
+        pelt_model_hook(e, at, finals, words, validate)
         return
     if code == 52:
-        surv_fit_options_hook(e, at, finals, words, validate)
+        wave_mode_hook(e, at, finals, words, validate)
         return
     if code == 53:
-        tf_df_hook(e, at, finals, words, validate)
+        wavelet_name_hook(e, at, finals, words, validate)
         return
     if code == 54:
-        tf_ngram_hook(e, at, finals, words, validate)
+        wp_path_hook(e, at, finals, words, validate)
         return
     if code == 55:
-        tf_records_hook(e, at, finals, words, validate)
+        surv_fit_options_hook(e, at, finals, words, validate)
         return
     if code == 56:
-        tf_texts_hook(e, at, finals, words, validate)
+        tf_df_hook(e, at, finals, words, validate)
         return
     if code == 57:
-        tok_token_bytes_hook(e, at, finals, words, validate)
+        tf_ngram_hook(e, at, finals, words, validate)
         return
     if code == 58:
-        tok_tokens_check_hook(e, at, finals, words, validate)
+        tf_records_hook(e, at, finals, words, validate)
         return
     if code == 59:
-        tok_trained_hook(e, at, finals, words, validate)
+        tf_texts_hook(e, at, finals, words, validate)
         return
     if code == 60:
-        tok_errors_hook(e, at, finals, words, validate)
+        tok_token_bytes_hook(e, at, finals, words, validate)
         return
     if code == 61:
-        tok_extra_hook(e, at, finals, words, validate)
+        tok_tokens_check_hook(e, at, finals, words, validate)
         return
     if code == 62:
-        byte_lm_inference_tails_hook(e, at, finals, words, validate)
+        tok_trained_hook(e, at, finals, words, validate)
         return
     if code == 63:
-        byte_lm_late_option_hook(e, at, finals, words, validate)
+        tok_errors_hook(e, at, finals, words, validate)
         return
     if code == 64:
-        byte_lm_source_hook(e, at, finals, words, validate)
+        tok_extra_hook(e, at, finals, words, validate)
         return
     if code == 65:
-        byte_lm_trainer_tails_hook(e, at, finals, words, validate)
+        byte_lm_inference_tails_hook(e, at, finals, words, validate)
         return
     if code == 66:
-        cross_vendor_ints_hook(e, at, finals, words, validate)
+        byte_lm_late_option_hook(e, at, finals, words, validate)
         return
     if code == 67:
-        cross_vendor_text_hook(e, at, finals, words, validate)
+        byte_lm_source_hook(e, at, finals, words, validate)
         return
     if code == 68:
-        gen_key_hook(e, at, finals, words, validate)
+        byte_lm_trainer_tails_hook(e, at, finals, words, validate)
         return
     if code == 69:
-        gen_state_hook(e, at, finals, words, validate)
+        cross_vendor_ints_hook(e, at, finals, words, validate)
         return
     if code == 70:
-        optim_eps_pair_hook(e, at, finals, words, validate)
+        cross_vendor_text_hook(e, at, finals, words, validate)
         return
     if code == 71:
-        schedule_from_config_hook(e, at, finals, words, validate)
+        gen_key_hook(e, at, finals, words, validate)
         return
     if code == 72:
-        nn_rope_scaling_hook(e, at, finals, words, validate)
+        gen_state_hook(e, at, finals, words, validate)
         return
     if code == 73:
-        np_profile_block_hook(e, at, finals, words, validate)
+        optim_eps_pair_hook(e, at, finals, words, validate)
         return
     if code == 74:
-        arima_trend_hook(e, at, finals, words, validate)
+        schedule_milestones_hook(e, at, finals, words, validate)
         return
     if code == 75:
-        umap_metric_kwds_hook(e, at, finals, words, validate)
+        nn_rope_scaling_hook(e, at, finals, words, validate)
         return
     if code == 76:
-        affinity_preference_hook(e, at, finals, words, validate)
+        np_profile_block_hook(e, at, finals, words, validate)
         return
     if code == 77:
-        bgmm_covariance_prior_hook(e, at, finals, words, validate)
+        arima_trend_hook(e, at, finals, words, validate)
         return
     if code == 78:
-        bgmm_mean_prior_hook(e, at, finals, words, validate)
+        umap_metric_kwds_hook(e, at, finals, words, validate)
         return
     if code == 79:
-        bgmm_warm_start_hook(e, at, finals, words, validate)
+        affinity_preference_hook(e, at, finals, words, validate)
         return
     if code == 80:
-        harmony_reference_hook(e, at, finals, words, validate)
+        bgmm_covariance_prior_hook(e, at, finals, words, validate)
         return
     if code == 81:
-        meanshift_seeds_hook(e, at, finals, words, validate)
+        bgmm_mean_prior_hook(e, at, finals, words, validate)
         return
     if code == 82:
-        minibatch_init_hook(e, at, finals, words, validate)
+        bgmm_warm_start_hook(e, at, finals, words, validate)
         return
     if code == 83:
-        optics_metric_hook(e, at, finals, words, validate)
+        harmony_reference_hook(e, at, finals, words, validate)
         return
     if code == 84:
-        som_codes_hook(e, at, finals, words, validate)
+        meanshift_seeds_hook(e, at, finals, words, validate)
         return
     if code == 85:
-        som_importance_hook(e, at, finals, words, validate)
+        minibatch_init_hook(e, at, finals, words, validate)
         return
     if code == 86:
-        nn_cnn_layer_hook(e, at, finals, words, validate)
+        optics_metric_hook(e, at, finals, words, validate)
         return
     if code == 87:
-        pca_n_components_hook(e, at, finals, words, validate)
+        som_codes_hook(e, at, finals, words, validate)
         return
     if code == 88:
-        ica_fun_args_hook(e, at, finals, words, validate)
+        som_importance_hook(e, at, finals, words, validate)
         return
     if code == 89:
-        isomap_radius_hook(e, at, finals, words, validate)
+        nn_cnn_layer_hook(e, at, finals, words, validate)
         return
     if code == 90:
-        lda_batch_size_hook(e, at, finals, words, validate)
+        pca_n_components_hook(e, at, finals, words, validate)
         return
     if code == 91:
-        lda_prior_hook(e, at, finals, words, validate)
+        ica_fun_args_hook(e, at, finals, words, validate)
         return
     if code == 92:
-        manifold_metric_hook(e, at, finals, words, validate)
+        isomap_radius_hook(e, at, finals, words, validate)
         return
     if code == 93:
-        func_kw_args_hook(e, at, finals, words, validate)
+        lda_batch_size_hook(e, at, finals, words, validate)
         return
     if code == 94:
-        onehot_drop_hook(e, at, finals, words, validate)
+        lda_prior_hook(e, at, finals, words, validate)
         return
     if code == 95:
-        prep_categories_hook(e, at, finals, words, validate)
+        manifold_metric_hook(e, at, finals, words, validate)
         return
     if code == 96:
-        rowtotal_columns_hook(e, at, finals, words, validate)
+        func_kw_args_hook(e, at, finals, words, validate)
         return
     if code == 97:
-        spline_knots_hook(e, at, finals, words, validate)
+        onehot_drop_hook(e, at, finals, words, validate)
         return
     if code == 98:
-        target_categories_hook(e, at, finals, words, validate)
+        prep_categories_hook(e, at, finals, words, validate)
         return
     if code == 99:
+        rowtotal_columns_hook(e, at, finals, words, validate)
+        return
+    if code == 100:
+        spline_knots_hook(e, at, finals, words, validate)
+        return
+    if code == 101:
+        target_categories_hook(e, at, finals, words, validate)
+        return
+    if code == 102:
         import_source_hook(e, at, finals, words, validate)
         return
     raise Error("mojolearn core: no schema hook " + String(code))

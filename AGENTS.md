@@ -136,12 +136,21 @@ that is already queued or running is left to finish: never cancel a job without 
 - Code stays lower case: the package, module and command names (`pip install mojolearn`, `import mojolearn`,
   `python -m mojolearn verify`), paths, URLs and domains (mojolearn.org). Put them in backticks in prose.
 
-### Parameters are what people expect (Andrew, 2026-11-29)
+### Parameters are what people expect (Andrew, 2026-11-29; syntax, not every default: 2026-12-22)
+
+Andrew, 2026-12-22: "our defaults should be ... deterministic"; "i was thinking the SYNTAX should align not
+necessarily the defaults". What follows the reference is the syntax: names, module locations, parameter names and
+order, return types and shapes, the mathematical meaning of an operation. A default follows the reference where it
+is a mathematical choice that reproduces (SciPy's BCa interval, `qr`'s mode). A default never follows the reference
+into a result that varies between runs, machines or vendors, into a slower or less exact route, or out of bitwise
+identity: there Mojolearn's default is its own, the parameter keeps the reference's name, and the docstring states
+the difference ("Defaults are deterministic", "Identity and bits"). An alignment change that altered a default is
+checked against this; one that weakened reproducibility is reverted to the deterministic default.
 
 - A public estimator, layer, transform or function takes the parameters its reference implementation documents
   (scikit-learn, SciPy, statsmodels, lifelines, scikit-image, Scanpy, XGBoost, LightGBM, PyTorch, ONNX, NONMEM:
-  whichever a user of that algorithm already knows), with the same names, the same defaults and the same meaning,
-  on the method where that user would look for them. A user moving from the reference changes the import, not the
+  whichever a user of that algorithm already knows), with the same names and the same meaning, and the reference's
+  defaults within the paragraph above, on the method where that user would look for them. A user moving from the reference changes the import, not the
   call. The commonly used aliases of a parameter (for example `reg_alpha` / `lambda_l1`) are accepted as aliases
   of one mechanism; giving two spellings of the same thing is refused.
 - A parameter we cannot honour (a Python callable, a backend or thread switch, a mode that is not built) is
@@ -610,10 +619,15 @@ The rule is the same in `fast` and `identical`; a default never depends on the m
 
 - An estimator fit or a search called with no seed (`random_state=None`: the MLPs, `RandomizedSearchCV`, solvers)
   uses a fixed seed and gives the same result on every run, like every other estimator.
-- The exceptions as they stand (the 2026-12-08 list): a splitter or sampler called with no seed (`train_test_split`, the `KFold` and `ShuffleSplit` families with
+- The exceptions (Andrew's 2026-12-08 list, unchanged): a splitter called with no seed (`train_test_split`, the `KFold` and `ShuffleSplit` families with
   shuffling, `check_cv`, `learning_curve`, `ParameterSampler`, the conformal splitters) draws a new seed each call, as
   scikit-learn does: a loop over an unseeded splitter must never silently return the same split. A reproducible
   split is asked for with a seed.
+- Not exceptions (2026-12-22, the orchestrator's reading of "even seeds for most functions should be
+  deterministic"; Andrew may move any of them back): the `sample` methods of fitted models (`KernelDensity`, the
+  mixtures), `stats.bootstrap` and `stats.permutation_test`, `RandomStream()` and the scrambled Sobol / Halton
+  sequences called with no seed are fixed, as a fit is. Fresh draws are asked for by passing a seed of the caller's
+  own.
 - One place decides it: the group table in `core/seed_none.mojo`. The only entropy readers in the core are the
   splitter group and the verify nonce. A new consumer of randomness names its group there; it never reads the
   clock or entropy itself.

@@ -25,7 +25,9 @@
    "estimator": "Sequential", "construct": [],
    "calls": [
      {"method": "layer_norm", "values": []},
-     {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}]},
+     {"make": {"estimator": "MSELoss", "construct": []}, "as": "$cfg_loss_11"},
+     {"make": {"estimator": "SGD", "construct": [{"param": "lr", "kind": "float", "value": 0.001}]}, "as": "$cfg_opt_11"},
+     {"method": "configure", "values": [{"key": "loss", "ref": "$cfg_loss_11"}, {"key": "optimizer", "ref": "$cfg_opt_11"}]},
      {"method": "loss_and_grads", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 3, "data": [1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F32", "rows": 1, "cols": 3, "data": [0.0, 0.0, 0.0]}]},
      {"make": {"estimator": "SGD", "construct": [{"param": "lr", "kind": "float", "value": 0.5}, {"param": "module", "refs": ["$self"]}]}, "as": "$o"},
      {"method": "grads_to_device", "on": "$o", "arrays": [{"key": "grads", "dtype": "F32", "shape": [6], "data": [0.25, 0.5, -0.5, 1.0, -0.25, 0.125]}]},
@@ -40,7 +42,9 @@
    "estimator": "Sequential", "construct": [],
    "calls": [
      {"method": "layer_norm", "values": []},
-     {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}]},
+     {"make": {"estimator": "MSELoss", "construct": []}, "as": "$cfg_loss_12"},
+     {"make": {"estimator": "SGD", "construct": [{"param": "lr", "kind": "float", "value": 0.001}]}, "as": "$cfg_opt_12"},
+     {"method": "configure", "values": [{"key": "loss", "ref": "$cfg_loss_12"}, {"key": "optimizer", "ref": "$cfg_opt_12"}]},
      {"method": "loss_and_grads", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 3, "data": [1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F32", "rows": 1, "cols": 3, "data": [0.0, 0.0, 0.0]}]},
      {"make": {"estimator": "ParamGroup", "construct": [{"param": "params", "kind": "int", "value": 1}]}, "as": "$g0"},
      {"make": {"estimator": "ParamGroup", "construct": [{"param": "params", "kind": "int", "value": 1}, {"param": "lr", "kind": "float", "value": 0.25}]}, "as": "$g1"},
@@ -53,7 +57,9 @@
    "estimator": "Sequential", "construct": [],
    "calls": [
      {"method": "layer_norm", "values": []},
-     {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}]},
+     {"make": {"estimator": "MSELoss", "construct": []}, "as": "$cfg_loss_13"},
+     {"make": {"estimator": "SGD", "construct": [{"param": "lr", "kind": "float", "value": 0.001}]}, "as": "$cfg_opt_13"},
+     {"method": "configure", "values": [{"key": "loss", "ref": "$cfg_loss_13"}, {"key": "optimizer", "ref": "$cfg_opt_13"}]},
      {"method": "loss_and_grads", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 3, "data": [1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F32", "rows": 1, "cols": 3, "data": [0.0, 0.0, 0.0]}]},
      {"make": {"estimator": "RAdam", "construct": [{"param": "lr", "kind": "float", "value": 0.5}, {"param": "betas", "kind": "numbers", "value": [0.5, 0.75]}, {"param": "module", "ref": "$self"}]}, "as": "$o"},
      {"method": "step", "on": "$o", "arrays": [{"key": "grads", "dtype": "F32", "shape": [6], "data": [0.25, 0.5, -0.5, 1.0, -0.25, 0.125]}]},
@@ -71,7 +77,9 @@
    "estimator": "Sequential", "construct": [],
    "calls": [
      {"method": "layer_norm", "values": []},
-     {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}]},
+     {"make": {"estimator": "MSELoss", "construct": []}, "as": "$cfg_loss_14"},
+     {"make": {"estimator": "SGD", "construct": [{"param": "lr", "kind": "float", "value": 0.001}]}, "as": "$cfg_opt_14"},
+     {"method": "configure", "values": [{"key": "loss", "ref": "$cfg_loss_14"}, {"key": "optimizer", "ref": "$cfg_opt_14"}]},
      {"method": "loss_and_grads", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 3, "data": [1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F32", "rows": 1, "cols": 3, "data": [0.0, 0.0, 0.0]}]},
      {"make": {"estimator": "SGD", "construct": [{"param": "lr", "kind": "float", "value": 0.5}, {"param": "module", "refs": ["$self"]}]}, "as": "$o"},
      {"method": "params_to_device", "on": "$o"},

@@ -86,7 +86,11 @@
  * the same way (one compare per call; core/column_forward.mojo). So is a load of a model saved from a CPU state, and
  * a construction whose nested estimators are all CPU states; nested estimators of both columns are refused naming
  * both. When libmojolearn_core is not beside the GPU library the refusal names the file and the directory it was
- * looked for in. Install the two libraries (and the Mojo runtime) in one directory: they share the core's named
+ * looked for in. A METAL LIBRARY ON A MAC THAT CANNOT RUN IT (an older macOS than the library's minimum, or a Metal
+ * that does not start; asked once per process of libmojolearn_select beside it) serves device None the same way, on
+ * the CPU library, with one message on standard error; it refuses MOJOLEARN_DEVICE_GPU with the reason, and so does
+ * the fast library every request but device='cpu' and numeric_mode='identical', and mojolearn_verify_run the run.
+ * Install the two libraries (and the Mojo runtime) in one directory: they share the core's named
  * process slots (the state table, the RESULT store, the last error). No CPU route is ever substituted for a missing
  * GPU kernel: device None and device GPU run on the GPU library's own column. The numeric mode is the library's: `numeric_mode`
  * None or the library's own runs; `fast` asked of an identical library is answered by its identical kernels, on
@@ -408,7 +412,7 @@ extern "C" {
  *   (state_dict's absent tensors); an empty class-label attribute block reads as None (rows 0, cols 0); a FIT of a
  *   fit_output through mojolearn_member_call_named writes its outputs into the dsts (flags = the fit_output, n_dst 1
  *   or 2: PLS fit_transform's x_scores and y_scores, float32 row-major); a named constructor (UNet, LanguageModel,
- *   Sequential.from_checkpoint, NonlinearMixedEffects.from_nmtran, SCVI.load) answers the CONSTRUCTED class's family,
+ *   Sequential.load, NonlinearMixedEffects.from_nmtran, SCVI.load) answers the CONSTRUCTED class's family,
  *   name, methods and attributes; a CAUSAL state keeps its own copies of its nested models (the caller may free its
  *   handles at once, also before a clone). BORROWED INPUTS: GCNConv / SAGEConv / LayerNorm forward (and SAGEConv
  *   normalize's output dst) borrow x until the next backward of the same state: keep it alive until then.
@@ -418,7 +422,8 @@ extern "C" {
  *   is POSITIONAL, in the declared order, so the generated method's positional arrays go first and the caller's own
  *   keyword arrays after them, named, in one block); an array the method declares float32 only (a model's weights or
  *   state) given in another dtype is refused by its name, never rounded to float32, and given column-major float32 is
- *   copied once by the core into C order; an INOUT array (MOJOLEARN_ARRAY_INOUT) must be float32 row-major; an array
+ *   copied once by the core into C order; an INOUT array (MOJOLEARN_ARRAY_INOUT) must be float32, in any layout (one
+ *   in another layout is written back after the call: THE CORE'S RULE FOR AN ARRAY WRITTEN IN PLACE); an array
  *   whose dtypes include sparse takes a mojolearn_sparse descriptor (MOJOLEARN_LAYOUT_SPARSE); (b) by op FIT: the
  *   fit's keyword arrays by name (GradientBoosting's eval_set, one entry per tuple item, its key repeated; group_id,
  *   pairs, pairs_weight), refused as Python refuses an unexpected keyword for any other class. Any other array block is
@@ -655,7 +660,8 @@ extern "C" {
 #define MOJOLEARN_DTYPE_NONE 14
 #define MOJOLEARN_DTYPE_DATETIME_NS 15
 /* ABI 9: or-ed into an array's dtype word of an array block (the neural surface, wave 2): the core may write the
- * array in place during the call (an optimizer step's parameters); it must then be float32, row-major. Or-ed into
+ * array in place during the call (an optimizer step's parameters); it must then be float32, in any layout (THE CORE'S
+ * RULE FOR AN ARRAY WRITTEN IN PLACE, below: another layout is written back after the call). Or-ed into
  * the x_dtype of mojolearn_member_call / _call_named (lane doors-data P9): X is writable, for a scaler's copy=False
  * (mojolearn_member_call's note); every other X is const. */
 #define MOJOLEARN_ARRAY_INOUT 512
@@ -883,8 +889,14 @@ typedef struct mojolearn_table {
  * must write it (an output array of a run) and taken read-only where writing is only allowed (a copy=False X). This
  * is the ONE public way a DLPack tensor is handed over (lane w691: a function's array was the exception, given as
  * mojolearn_dlpack_describe's descriptor of a host tensor because mojolearn_function_call_form took no array address;
- * it takes them now, and the describe entry is deleted). A function reads host arrays: a CUDA / ROCm tensor given to a
- * function is refused in words. THE CALLER'S STREAM: a run's `stream` keyword (an integer: the CUstream / hipStream_t
+ * it takes them now, and the describe entry is deleted). A function READS host arrays: a CUDA / ROCm tensor given where
+ * a function only reads is refused in words. An array a function WRITES (its schema's "device_write") may be one: the
+ * tensor of mojolearn.nn.init's functions, the `out` of the functions of mojolearn.special and mojolearn.fft and of
+ * mojolearn.spatial.distance.cdist / pdist, and every gradient of clip_grad_norm_ (all of them, or none). It is a C-order
+ * tensor on this library's device 0, of the dtype the function writes (float32 or float64 for special's `out`,
+ * complex64 or, of a real output, float32 for fft's, float64 for cdist's and pdist's, float32 otherwise), and is written there, never through a host
+ * copy (lanes w701a, w701b; the caller synchronizes the tensor's stream first, a function takes no `stream`; the RESULT
+ * of a call given `out` is 0, nn.init's field holds the values on the host, as for a host tensor). THE CALLER'S STREAM: a run's `stream` keyword (an integer: the CUstream / hipStream_t
  * that wrote the inputs, PyTorch's torch.cuda.current_stream().cuda_stream, CuPy's
  * cupy.cuda.get_current_stream().ptr): the core's queue waits on it (one event, recorded on that stream, waited on by
  * the library's queue) before its first read, so the caller synchronizes nothing; 0: no wait, the caller synchronized
@@ -893,8 +905,11 @@ typedef struct mojolearn_table {
  * host arrays is refused in words. The call still ends with the core synchronizing
  * its own queue, so the outputs are complete when it returns. Device arrays are taken today by a Program's run
  * (ImportedProgram.run and run_torch, Program.run:
- * mojolearn_member_call_named of family MOJOLEARN_FAMILY_NN_SESSION, the method's query 2000) and refused in words by
- * every other method. ABI 17 (lane w683; replaces ABI 15's "the inputs, then ONE DEVICE ARRAY PER PROGRAM OUTPUT",
+ * mojolearn_member_call_named of family MOJOLEARN_FAMILY_NN_SESSION, the method's query 2000) and (lane w701b) by an
+ * optimizer's bind_params (its construction's parameters), step, zero_grad and add_param_group: float32 C-order
+ * parameters and gradients, all of a call's arrays on the device or all on the host, stepped where they lie; the caller
+ * synchronizes the stream that wrote them first (these methods take no `stream`), and they are complete when the call
+ * returns. Every other method refuses one in words. ABI 17 (lane w683; replaces ABI 15's "the inputs, then ONE DEVICE ARRAY PER PROGRAM OUTPUT",
  * a rule told by the count): such a run's block is the program's n_in INPUTS; then, ONLY when the caller gives its own
  * output arrays (PyTorch's `out`), ONE DEVICE ARRAY PER PROGRAM OUTPUT (4-byte elements in C order: float32, or int32
  * for an integer output, of the output's shape: io_layout's `outputs` rows), EACH MARKED MOJOLEARN_ARRAY_INOUT in its
@@ -1013,10 +1028,24 @@ typedef struct mojolearn_table {
  * int64 (Python numpy.int64 / int, Go int64, Rust i64, C++ std::int64_t, Julia Int64, MATLAB int64, Lean Int64 / an
  * exact Nat, Mojo Int64, R doubles with the exact words in attr "ml_int64", a bit64::integer64 where installed),
  * never a narrower type chosen because the values fit it and never a truncation. THE CORE'S RULE FOR AN ARRAY
- * WRITTEN IN PLACE (MOJOLEARN_ARRAY_INOUT, a method's in-place block array): one the method declares float32 only
- * must be float32 in C order; any other dtype or layout the core refuses in its words ("is written in place, so it
- * must be float32 in C order"); one declared in several dtypes (an optimizer's gradients) has its dtype checked by
- * the member in its words, its layout by the same rule. No adapter refuses or writes back such an array itself. */
+ * WRITTEN IN PLACE (MOJOLEARN_ARRAY_INOUT, a method's in-place block array; and a function's array its
+ * mojolearn_function_array documents as written in place: nn.init's tensor, clip_grad_norm_'s gradients, an out=): one
+ * the method declares float32 only must be float32, any other dtype refused in the core's words ("is written in place,
+ * so it must be float32"); one declared in several dtypes (an optimizer's gradients) has its dtype checked by the
+ * member in its words. ANY LAYOUT of such a dtype is written (lane w682c, THE WRITE-BACK): C order is written in place;
+ * a column-major matrix, a mojolearn_strided array of any rank and byte strides (negative ones included) or of the
+ * other byte order is copied once into C order, the call works on the copy, and the copy is written back once into the
+ * caller's memory in its own layout after the call succeeded; a refused or failing call leaves the array as it was.
+ * A function's array given in a dtype it casts from (float64 for a float32 computation) is written back in that dtype
+ * (float32 values widened exactly). Refused in words before anything is read: a broadcast view (a stride 0 along an
+ * axis of more than one element), a view whose elements overlap in memory, two planes (MOJOLEARN_STRIDED_IMAG_PLANE),
+ * a DLPack tensor its producer marked read-only (MOJOLEARN_LAYOUT_DLPACK, with or without MOJOLEARN_ARRAY_INOUT; a
+ * mojolearn_dlpack_lend tensor given MOJOLEARN_DLPACK_READ_ONLY is known as one in either DLPack version),
+ * and an element type the core would convert (float16, bool, integers holding NA). Two in-place arrays of one call
+ * that share memory are refused when either is written back from a copy (the answer would depend on the order of the
+ * write-backs); two written directly are the caller's to keep apart. mojolearn_function_describe's *flags carries
+ * MOJOLEARN_FUNCTION_WRITES_IN_PLACE for a function that writes an array. No adapter refuses, reorders or writes back
+ * such an array itself. */
 /* ABI 14 (lane core-labels-out, row 4): `classes` of mojolearn_member_fit: y AS THE CALLER HOLDS IT. The core routes it
  * by the fit method's schema inputs (core/member_present.mojo `member_present_y_role`): labels encoded (as
  * MOJOLEARN_CLASSES_LABELS), targets cast (an integer y too), a y taken as given kept, and a method of class codes
@@ -1589,6 +1618,10 @@ typedef struct mojolearn_table {
  * reads or writes PROCESS STATE, so two equal calls may answer differently by design (set_numeric_profile returns the
  * default it replaces; diagnostics.activity_begin / _end start and read the activity record). Its schema says so. */
 #define MOJOLEARN_FUNCTION_PROCESS_STATE 536870912
+/* A bit of mojolearn_function_describe's *flags (audit w682d): the function WRITES some array it is given in place
+ * (nn.init's tensor, clip_grad_norm_'s gradients, an out=; mojolearn_function_array's documentation names which), so a
+ * language that tells a shared borrow from a mutable one lends that call's arrays mutably. */
+#define MOJOLEARN_FUNCTION_WRITES_IN_PLACE 1073741824
 
 /* ---- info ------------------------------------------------------------------------------------- */
 
@@ -1941,8 +1974,9 @@ int64_t mojolearn_member_labels_restore(int64_t family, int64_t state, const voi
  * mojolearn_model_format: the format tag, without loading. A meta-estimator (Voting*, Stacking*, OneVsRest,
  * CalibratedClassifierCV, MultiOutput*, Bagging*, AdaBoost*, GridSearchCV, RandomizedSearchCV, RFE, IterativeImputer)
  * saves the format "mojolearn-meta-1" (lane META-SAVE, core/member_meta_archive.mojo): a recursive archive of its
- * settings, its nested estimators' settings and every nested fitted state; it loads through mojolearn_model_load like
- * any other file (the C library's own format: the Python package's save does not write it). */
+ * settings, its nested estimators' settings and every nested fitted state; the feature selectors and the
+ * preprocessing classes save their settings and fitted blocks in the same format. It loads through
+ * mojolearn_model_load like any other file. */
 int64_t mojolearn_model_save(int64_t family, int64_t state, void *buf, int64_t cap, int64_t *length);
 int64_t mojolearn_model_load(const void *bytes, int64_t length, int64_t device, int64_t *family, int64_t *state);
 int64_t mojolearn_model_format(const void *bytes, int64_t length, char *buf, int64_t cap, int64_t *len);
@@ -2501,8 +2535,9 @@ int64_t mojolearn_estimator_notice(int64_t family, int64_t state, int64_t index,
 /* An ARRAY is (key, data, rank, shape, dtype): rank 0 .. MOJOLEARN_FUNCTION_RANK_MAX, shape its `rank` extents,
  * row-major (a rank-2 matrix may be MOJOLEARN_LAYOUT_COLUMN_MAJOR in its dtype word, an array of rank above 2 is
  * row-major), dtype a MOJOLEARN_DTYPE_*; borrowed for the call, except an array the function writes in place (its
- * mojolearn_function_array says so in its documentation): that buffer is written. A NULL array is an absent optional
- * one. A GIVEN array of zero elements (an empty list of texts, a 0-row matrix: Python's [] and np.empty) is passed
+ * mojolearn_function_array says so in its documentation): that buffer is written, in its own dtype and layout (THE
+ * CORE'S RULE FOR AN ARRAY WRITTEN IN PLACE, lane w682c: another layout through a copy written back after the
+ * call). A NULL array is an absent optional one. A GIVEN array of zero elements (an empty list of texts, a 0-row matrix: Python's [] and np.empty) is passed
  * with any non-NULL address, never read through (lane w675: the one rule of every adapter, for the function and
  * member arrays, X, y and the weights alike; NULL is only ever "not given", so an empty array sent as NULL is taken as
  * absent and refused as a missing one). The named values are as mojolearn_estimator_new_with_handles takes them, or
@@ -2563,8 +2598,8 @@ int64_t mojolearn_function_find(const char *name, int64_t *function);
  * mojolearn_member_capabilities answers them), and *flags (ABI 9 amended, lane P3-W1B) its thread word:
  * MOJOLEARN_GIL_FREE when calls of it may run on several threads at once ("THREADS"). No function is traced for that
  * yet: every function answers 0 today (one call of it at a time per process). *flags also carries
- * MOJOLEARN_FUNCTION_PROCESS_STATE when the function reads or writes process state (lane fnfix). Every pointer may be
- * NULL. */
+ * MOJOLEARN_FUNCTION_PROCESS_STATE when the function reads or writes process state (lane fnfix), and
+ * MOJOLEARN_FUNCTION_WRITES_IN_PLACE when it writes an array it is given (audit w682d). Every pointer may be NULL. */
 int64_t mojolearn_function_describe(int64_t function, int64_t *n_params, int64_t *n_arrays, int64_t *n_outputs,
                                     int64_t *devices, int64_t *modes, int64_t *flags);
 
@@ -2781,7 +2816,8 @@ int64_t mojolearn_array_contiguous(const mojolearn_strided *src, void *dst, int6
  * kDLROCMHost) becomes the core's strided descriptor (the one host admission then takes it by pointer when dense in a
  * dtype the argument takes and converts it once otherwise, the SAME BITS as the same values given as any strided
  * array); a CUDA / ROCm tensor (kDLCUDA, kDLCUDAManaged, kDLROCM) the core's own device record (read device to device by
- * a Program's run, refused in words by every other method and function); a device array is never copied to the host
+ * a Program's run, written on the device by an optimizer's step and by a function that writes it (nn.init's tensor, an
+ * `out`, clip_grad_norm_'s gradients), refused in words by every other method and function); a device array is never copied to the host
  * by the core. A table's piece and a named value take the language's host array, not a tensor. (Deleted, lane w691:
  * mojolearn_dlpack_describe, which wrote a host tensor's descriptor for the caller to pass: a second way in.) Refused
  * in words: a rank above 8, a NULL shape, a negative extent, a vector type (lanes > 1), float8 / float6 / float4 and
