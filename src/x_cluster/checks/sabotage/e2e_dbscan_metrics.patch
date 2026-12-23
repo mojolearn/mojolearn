@@ -1,15 +1,15 @@
 --- a/dbscan/impl/neighbors/epsilon_neighborhood.mojo
 +++ b/dbscan/impl/neighbors/epsilon_neighborhood.mojo
-@@ -243,7 +243,7 @@
+@@ -251,7 +251,7 @@
      if metric == DBSCAN_METRIC_COSINE:
          # DEVIATION 5113: a squared L2 distance between unit rows is twice
          # the cosine distance.
 -        return Float32(2.0 * eps)
 +        return Float32(2.0 * eps * eps)
-     return Float32(eps * eps)
- 
- 
-@@ -545,7 +545,7 @@
+     if dbscan_is_minkowski(metric):
+         # lane w709a: the factor 1 / eps of every difference; the accumulator is compared with 1
+         # (dbscan/minkowski_cells.mojo THE TEST)
+@@ -558,7 +558,7 @@
      if row < m:
          var j = tid
          while j < n:
