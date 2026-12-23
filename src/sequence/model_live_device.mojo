@@ -46,13 +46,14 @@ from sequence.model_train_session_device import (
     model_train_session_live_open, model_train_session_live_find, model_train_session_unpin,
 )
 from sequence.model_live_step import (
-    LiveRequest, LiveBufs, live_copy, live_pack, live_unscale, live_clip, live_update, live_adafactor_rows_cols,
+    LiveRequest, LiveBufs, live_copy, live_pack, live_clip, live_update, live_adafactor_rows_cols,
     live_clip_table, live_lamb_tables,
 )
+from sequence.grad_unscale import grad_unscale  # lane w703b: the one unscale launch, the array optimizers' too
 from sequence.module_params_words import (
     LIVE_OP_OPEN, LIVE_OP_STEP, LIVE_PHASE_STEP, LIVE_PHASE_UNSCALE, LIVE_PHASE_GRADS_UP, LIVE_PHASE_GRADS_DOWN,
     LIVE_PHASE_STATE_GET, LIVE_PHASE_STATE_PUT, LIVE_PHASE_RELEASE, LIVE_FORM_LAMB,
-    LIVE_FORM_ADAFACTOR, LIVE_GRAD_HOST, LIVE_GRAD_DEVICE, LIVE_GRAD_KEPT, LIVE_GRAD_PACKED, LS_M_OWNER, LS_M_TOKEN,
+    LIVE_FORM_ADAFACTOR, LIVE_GRAD_HOST, LIVE_GRAD_DEVICE, LIVE_GRAD_PACKED, LS_M_OWNER, LS_M_TOKEN,
     LS_M_N,
     LS_M_PARAMS, LS_M_GRAD, LIVE_A_FOUND, LIVE_A_NORM, LIVE_A_COEF,
 )
@@ -415,15 +416,15 @@ def _step_locked(store: _StoreP, mut ex: DeviceExec, i: Int, req: LiveRequest, a
             # GradScaler.step: each model's device gradient unscaled in place (torch's unscale_ writes the grads), the
             # flag the OR over the models
             for m in range(req.models()):  # driver-loop: over the optimizer's models (one or a few)
-                live_unscale(ex, req.model(m, LS_M_GRAD), req.model(m, LS_M_N), b.amp, req.inv_scale(), m == 0)
+                grad_unscale(ex, req.model(m, LS_M_GRAD), req.model(m, LS_M_N), b.amp, req.inv_scale(), m == 0)
         if packed:
             _device_in(ex, req, b.G, True)
         else:
             b.G = req.model(0, LS_M_GRAD)
     elif grad == LIVE_GRAD_HOST or grad == LIVE_GRAD_PACKED:
         _host_in(store, ex, i, req)
-    elif req.scaled():
-        live_unscale(ex, b.G, n, b.amp, req.inv_scale(), True)  # the kept gradient, in place
+    # (lane w703b: the unscale of the kept gradient deleted, here and in LIVE_PHASE_UNSCALE: training/optim_member.mojo sets
+    # LS_SCALED and sends LIVE_PHASE_UNSCALE for a caller's device gradient only)
     if req.scaled():
         var w = _read_small(store, ex, i, _B_AMP, AMP_CELL_WORDS)
         if _F32W(unsafe_from_address=w)[AMP_CELL_FOUND] != Float32(0.0):
@@ -525,15 +526,11 @@ def model_live_device(aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int) rais
                 elif phase == LIVE_PHASE_GRADS_DOWN:
                     _host_out(store, ex, i, req)
                 elif phase == LIVE_PHASE_UNSCALE:
-                    # GradScaler.unscale_ of device gradients (in place) or of the kept one; the flag word read back
-                    var b = _bufs_of(store, i)
+                    # GradScaler.unscale_ of the caller's device gradients (in place); the flag word read back
+                    var cell = _addr(store, i, _B_AMP)
                     var ans = _I64W(unsafe_from_address=addresses[0])
-                    if req.grad() == LIVE_GRAD_KEPT:
-                        live_unscale(ex, b.G, req.n(), b.amp, req.inv_scale(), True)
-                    else:
-                        for m in range(req.models()):  # driver-loop: over the optimizer's models
-                            live_unscale(ex, req.model(m, LS_M_GRAD), req.model(m, LS_M_N), b.amp, req.inv_scale(),
-                                         m == 0)
+                    for m in range(req.models()):  # driver-loop: over the optimizer's models
+                        grad_unscale(ex, req.model(m, LS_M_GRAD), req.model(m, LS_M_N), cell, req.inv_scale(), m == 0)
                     var w = _read_small(store, ex, i, _B_AMP, AMP_CELL_WORDS)
                     ans[LIVE_A_FOUND] = 1 if _F32W(unsafe_from_address=w)[AMP_CELL_FOUND] != Float32(0.0) else 0
                 else:
