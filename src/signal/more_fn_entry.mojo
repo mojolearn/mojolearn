@@ -40,8 +40,8 @@ from signal.more_cells import (
     CMP_GREATER, CMP_LESS, MC_IMPULSE, MC_NOISE, MC_REGISTER_BIT, MC_REMAINDER, MC_WIENER, MC_WINDOW, NOISE_RUN,
 )
 from signal.more_request import (
-    MORE_ADDRESSES, MORE_FLOATS, MORE_INTS, mo_array, mo_list, mo_numbers, mo_one, mo_whole_list, mo_window, mo_window_form,
-    mo_word,
+    MORE_ADDRESSES, MORE_FLOATS, MORE_INTS, mo_array, mo_list, mo_numbers, mo_one, mo_whole, mo_whole_list, mo_window,
+    mo_window_form, mo_word,
 )
 from signal.peaks_fn import extremes, peaks_found, prominences_of, widths_of
 from signal.result_put import put_i64, put_vector
@@ -332,8 +332,8 @@ def _wiener[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnRes
 # ---------------------------------------------------------------- the sequences
 
 
-def _unit_impulse[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
-    """List 0 shape, list 1 idx; words 0 idx's form (0 None, 1 the text 'mid', 2 a list, 3 one number, word 2), 1 the
+def _unit_impulse[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
+    """List 0 shape, list 1 idx; words 0 idx's form (0 None, 1 the text 'mid', 2 a list, 3 one number, float 0), 1 the
     dtype's code."""
     var shape = mo_whole_list(a, q, 0, String("shape"))
     var form = mo_word(q, 0)
@@ -341,7 +341,7 @@ def _unit_impulse[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     if form == 1 and fn_text(a[11], q[65]) != "mid":
         raise Error("ValueError: mojolearn.signal.unit_impulse: idx must be integers, 'mid' or None")
     if form == 3:
-        at = [mo_word(q, 2)]
+        at = [mo_whole(f[0], String("idx"))]
         form = 2
     if form == 2 and len(at) != 1 and len(at) != len(shape):
         raise Error("IndexError: mojolearn.signal.unit_impulse: idx must hold one place, or one an axis")
@@ -462,7 +462,7 @@ def _max_len_seq[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
 
 def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
     if operation <= MO_OACONVOLVE:
-        return convolve_spectra[DEVICE](a, q, operation == MO_OACONVOLVE)
+        return convolve_spectra[DEVICE](a, q, f, operation == MO_OACONVOLVE)
     if operation == MO_DECONVOLVE:
         return _deconvolve[DEVICE](a, q)
     if operation == MO_SEPFIR2D:
@@ -487,7 +487,7 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) ra
     if operation == MO_HILBERT:
         return hilbert_signal[DEVICE](a, q)
     if operation == MO_HILBERT2:
-        return hilbert_plane[DEVICE](a, q)
+        return hilbert_plane[DEVICE](a, q, f)
     if operation == MO_ENVELOPE:
         return envelope_signal[DEVICE](a, q)
     if operation == MO_RESAMPLE:
@@ -497,7 +497,7 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) ra
     if operation == MO_ZOOM_FFT:
         return zoomed[DEVICE](a, q, f)
     if operation == MO_UNIT_IMPULSE:
-        return _unit_impulse[DEVICE](a, q)
+        return _unit_impulse[DEVICE](a, q, f)
     if operation == MO_MAX_LEN_SEQ:
         return _max_len_seq[DEVICE](a, q)
     if operation == MO_LSIM:

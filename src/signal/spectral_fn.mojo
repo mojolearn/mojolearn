@@ -25,7 +25,8 @@ from core.d64_words import dv, dw
 from core.fn_entry_kit import FN_C64, FN_F32, FN_F64, FnArray, FnF64Ptr, FnIntPtr, FnResult, fn_shape_text
 from signal.fn_entry import _fast_len
 from signal.more_request import (
-    mo_array, mo_axis, mo_complex, mo_is_complex, mo_list, mo_one, mo_whole_list, mo_window, mo_window_form, mo_word,
+    mo_array, mo_axis, mo_complex, mo_is_complex, mo_list, mo_one, mo_whole, mo_whole_list, mo_window, mo_window_form,
+    mo_word,
 )
 from signal.result_put import put_vector
 from signal.sig_math import C64, PI64, c64_abs, log64, m64
@@ -208,9 +209,9 @@ def _steps(own: List[Int], whole: List[Int]) -> List[Int64]:
     return steps^
 
 
-def convolve_spectra[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, overlap_add: Bool) raises -> FnResult:
+def convolve_spectra[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, overlap_add: Bool) raises -> FnResult:
     """fftconvolve, oaconvolve: arrays 0 and 1; word 0 mode (0 full, 1 same, 2 valid), 1 axes' form (0 None, 1 a list, 2
-    one number, word 2); list 0 axes."""
+    one number, float 0); list 0 axes."""
     var x1 = mo_array(a, q, 0)
     var x2 = mo_array(a, q, 1)
     var mode = mo_word(q, 0)
@@ -227,7 +228,7 @@ def convolve_spectra[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, overlap_add: Bool) 
     if form == 1:
         axes = mo_whole_list(a, q, 0, String("axes"))
     elif form == 2:
-        axes.append(mo_word(q, 2))
+        axes.append(mo_whole(f[0], String("axes")))
     if form != 0 and len(axes) == 0:
         raise Error("ValueError: when provided, axes cannot be empty")
     var chosen = List[Bool](length=rank, fill=form == 0)
@@ -376,8 +377,8 @@ def hilbert_signal[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     return out^
 
 
-def hilbert_plane[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
-    """hilbert2: word 0 N's form (0 None, 1 a list, 2 one number, word 1); list 0 N, list 1 axes."""
+def hilbert_plane[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
+    """hilbert2: word 0 N's form (0 None, 1 a list, 2 one number, float 0); list 0 N, list 1 axes."""
     var x = mo_array(a, q, 0)
     var shape = x.dims.copy()
     while len(shape) < 2:  # driver-loop: np.atleast_nd(x, 2)
@@ -393,9 +394,10 @@ def hilbert_plane[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     var lengths: List[Int] = [shape[axes[0]], shape[axes[1]]]
     var form = mo_word(q, 0)
     if form == 2:
-        if mo_word(q, 1) <= 0:
+        var one = mo_whole(f[0], String("N"))
+        if one <= 0:
             raise Error("ValueError: N must be positive.")
-        lengths = [mo_word(q, 1), mo_word(q, 1)]
+        lengths = [one, one]
     elif form == 1:
         lengths = mo_whole_list(a, q, 0, String("N"))
         if len(lengths) != 2 or lengths[0] <= 0 or lengths[1] <= 0:
