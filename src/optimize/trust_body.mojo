@@ -511,8 +511,13 @@ def opt_trust_region[METHOD: Int](x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int
         if not (predicted > Float32(0)):
             status = MM_SUCCESS if gnorm <= _nd_mul(GRAD_NOISE, steepest) else MM_NO_MODEL
             break
+        var moved = False
         for j in range(n):  # small-loop(over the variables)
             xt[j] = _nd_add(x[j], p[j])
+            moved = moved or xt[j] != x[j]
+        if not moved:  # T2: the region holds no other float32 point
+            status = MM_SUCCESS if gnorm <= _nd_mul(GRAD_NOISE, steepest) else MM_NO_MODEL
+            break
         var ft = _fg(kind, xt, n, A, b, m, alpha, gt, other)
         nfev += 1
         njev += 1
