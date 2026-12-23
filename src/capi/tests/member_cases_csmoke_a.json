@@ -573,7 +573,7 @@
     {"name": "fam2a_logisticregressioncv_refusal", "fixture": "capi/tests/smoke_fam2a.h:356-357 FAM2A_CASES: dual=True refused at the fit (core/schema/xlinear.json:454)",
      "estimator": "LogisticRegressionCV", "construct": [{"param": "dual", "kind": "bool", "value": true}],
      "calls": [{"method": "fit", "classes": 2, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "I32", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}],
-                "refusal": {"text": "mojolearn LogisticRegressionCV: only penalty='l2' (primal) is implemented"}}]},
+                "refusal": {"text": "ValueError: Solver lbfgs supports only dual=False, got dual=True"}}]},
     {"name": "fam2a_isotonicregression_refusal", "fixture": "capi/tests/smoke_fam2a.h:358-359 FAM2A_CASES: out_of_bounds='bogus' refused at the fit (fixture: the conformance X's first column)",
      "estimator": "IsotonicRegression", "construct": [{"param": "out_of_bounds", "kind": "str", "value": "bogus"}],
      "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 1, "data": [-0.25, 0.0, 0.25, -0.25, 0.0, 0.25, 9.75, 10.0, 10.25, 9.75, 10.0, 10.25]}, {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}],
