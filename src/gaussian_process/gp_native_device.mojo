@@ -84,7 +84,8 @@ struct GPDeviceKernels(GPNativeKernels):
 
     @staticmethod
     def gpr_fit(r: GPRFitRequest) raises -> Int:
-        if r.pointer_route:
+        # several targets (lane w708a) have the pointer body alone, on every route
+        if r.pointer_route or r.outputs > 1:
             var n_train = r.rows
             var n_features = r.features
             var n_nodes = r.kernel.nodes
@@ -106,7 +107,8 @@ struct GPDeviceKernels(GPNativeKernels):
             var scalars_addr = r.scalars
             var info = 0
             info = gpr_fit_ptr_device(
-                x_addr, y_addr, n_train, n_features, spec, alpha, l_addr, dual_addr, scalars_addr
+                x_addr, y_addr, n_train, n_features, spec, alpha, l_addr, dual_addr, scalars_addr,
+                r.outputs,
             )
             return info
         var xp = _f32_ptr(r.source)
@@ -172,7 +174,7 @@ struct GPDeviceKernels(GPNativeKernels):
             result = gpr_predict_resident_device(
                 lease, xt_addr, l_addr, dual_addr, xs_addr, n_train, n_features, n_star, spec,
                 return_std, info, unnorm, y_std, y_mean,
-                mean_addr, var_addr, std_addr, clamped_addr, fold,
+                mean_addr, var_addr, std_addr, clamped_addr, fold, r.outputs, r.scales,
             )
             return GPQueryResult(result[0], Int(result[1]), Int(result[2]))
         if r.route == GP_ROUTE_POINTER:
@@ -207,11 +209,13 @@ struct GPDeviceKernels(GPNativeKernels):
             n_clamped = gpr_predict_ptr_device(
                 xt_addr, l_addr, dual_addr, xs_addr, n_train, n_features, n_star, spec,
                 return_std, info, unnorm, y_std, y_mean,
-                mean_addr, var_addr, std_addr, clamped_addr,
+                mean_addr, var_addr, std_addr, clamped_addr, r.outputs, r.scales,
             )
             return GPQueryResult(n_clamped, 0, 0)
         if r.route != GP_ROUTE_LIST:
             raise Error("GP native query: unknown route")
+        if r.outputs > 1:
+            raise Error("GP native query: the list route answers one target")
         var xtp = _f32_ptr(r.training)
         var lp = _f32_ptr(r.factor)
         var dp = _f32_ptr(r.dual)
@@ -294,7 +298,7 @@ struct GPDeviceKernels(GPNativeKernels):
         )
         var xt = _x_list(r.training, max(0, n_train * n_features))
         var l = read_f32(r.factor, max(0, n_train * n_train))
-        var dual = read_f32(r.dual, max(0, n_train))
+        var dual = read_f32(r.dual, max(0, n_train * r.outputs))
         var x_star = _x_list(r.source, max(0, n_star * n_features))
         var mean_addr = r.mean
         var cov_addr = r.covariance
@@ -304,7 +308,7 @@ struct GPDeviceKernels(GPNativeKernels):
             Float32(0.0), Float32(0.0), Float32(0.0), info, 0,
         )
         _gpr_predict_cov_run(model, x_star, n_star, mean_addr, cov_addr, unnorm, y_std, y_mean,
-                             _x_word(r.training), _x_word(r.source))
+                             _x_word(r.training), _x_word(r.source), r.outputs, r.scales)
         return n_star
 
     @staticmethod
@@ -332,7 +336,7 @@ struct GPDeviceKernels(GPNativeKernels):
         )
         var xt = _x_list(r.training, max(0, n_train * n_features))
         var l = read_f32(r.factor, max(0, n_train * n_train))
-        var dual = read_f32(r.dual, max(0, n_train))
+        var dual = read_f32(r.dual, max(0, n_train * r.outputs))
         var x_star = _x_list(r.source, max(0, n_star * n_features))
         var yzero = List[Float32]()
         var model = GPRegressor(
@@ -351,7 +355,7 @@ struct GPDeviceKernels(GPNativeKernels):
             0,
         )
         _gpr_sample_y_run(model, x_star, n_star, n_samples, seed, out_addr, unnorm, y_std, y_mean,
-                          _x_word(r.training), _x_word(r.source))
+                          _x_word(r.training), _x_word(r.source), r.outputs, r.scales)
         return n_samples
 
     @staticmethod
@@ -369,9 +373,9 @@ struct GPDeviceKernels(GPNativeKernels):
         var gp = _f64_ptr(r.gradient)
         var sp = _f64_ptr(r.scalars)
         var x = _x_list(r.source, max(0, n_train * n_features))
-        var y = read_f32(r.targets, max(0, n_train))
+        var y = read_f32(r.targets, max(0, n_train * r.outputs))
         var info = 0
-        info = _gpr_lml_grad_run(x, y, spec, free, n_train, n_features, alpha, gp, sp, _x_word(r.source))
+        info = _gpr_lml_grad_run(x, y, spec, free, n_train, n_features, alpha, gp, sp, _x_word(r.source), r.outputs)
         return info
 
     @staticmethod
@@ -404,11 +408,11 @@ struct GPDeviceKernels(GPNativeKernels):
         var x = List[Float32]()
         if x_word == 0:
             x = read_f32(r.source, max(0, n_train * n_features))
-        var y = read_f32(r.targets, max(0, n_train))
+        var y = read_f32(r.targets, max(0, n_train * r.outputs))
         var best = 0
         best = _gpr_optimize_run(
             x, y, spec, free, bounds, n_train, n_features, alpha, n_restarts,
-            seed_lo, seed_hi, tp, vp, rp, x_word,
+            seed_lo, seed_hi, tp, vp, rp, x_word, r.outputs,
         )
         return best
 

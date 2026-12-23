@@ -107,6 +107,8 @@ def gpr_predict_resident_device(
     std_addr: Int,
     clamped_addr: Int,
     fold: QueryFold = QueryFold.none(),
+    targets: Int = 1,
+    scales: Int = 0,
 ) raises -> Tuple[Int, Int32, Int32]:
     """`gpr_predict_ptr_device` with X_train_, alpha_ and L_ read from the
     lease's device copies (uploaded from these addresses at the first call
@@ -114,7 +116,7 @@ def gpr_predict_resident_device(
     host words at `xs_addr` or the device fold `fold`. The refusals are the
     pointer route's, in its order, except the query's finite test: returns
     (clamp count, finite word, range word), the door refusing a flagged
-    query and discarding the outputs."""
+    query and discarding the outputs. `targets`, `scales`: `gpr_predict_dev`."""
     if info != 0:
         raise Error(
             "gpr_predict_host: refusing to predict from a failed fit"
@@ -145,7 +147,8 @@ def gpr_predict_resident_device(
     # A fold runs on the fold store's context: its fresh model is uploaded
     # for this call (lease 0), never kept under the family context's lease.
     var use_lease = 0 if fold.active() else lease
-    var model = fitted_resident_view(store, ctx, use_lease, 0, [xt_addr, dual_addr], [n_train * n_features, n_train])
+    var model = fitted_resident_view(store, ctx, use_lease, 0, [xt_addr, dual_addr],
+                                     [n_train * n_features, n_train * targets])
     var dx = model.bufs[0].copy()
     var ddual = model.bufs[1].copy()
     var dl: DeviceBuffer[DType.float32]
@@ -159,7 +162,8 @@ def gpr_predict_resident_device(
     # copied after the query are valid below.
     var n_clamped = gpr_predict_dev(
         ctx, dx, ddual, dl, qx.x, n_train, n_features, n_star, kernel, kss,
-        return_std, unnorm, y_std, y_mean, mean_addr, var_addr, std_addr, clamped_addr,
+        return_std, unnorm, y_std, y_mean, mean_addr, var_addr, std_addr, clamped_addr, targets,
+        scales,
     )
     var finite = qx.finite_word()
     var in_range = qx.range_word()

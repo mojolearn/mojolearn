@@ -91,6 +91,7 @@ from gaussian_process.estimator import (
 )
 from gaussian_process.gp_grad_items import gp_free_count, gp_grad_blocks
 from gaussian_process.gpc_items import gpc_fold_blocks
+from gaussian_process.gpr_targets import gpr_targets_grad_part, gpr_targets_ydot
 from gaussian_process.host.gp_theta import gp_grad_half
 from gaussian_process.gp_optim_items import (
     GP_OPT_MAX_ITER,
@@ -205,16 +206,21 @@ def gp_opt_init_kernel(
 
 def gp_opt_step_host_kernel(
     st: _P, si: _I, tmap: _I, dpar: _P, dls: _P, ydot: _P, work: _P, n: Int32, lml: _P, graw: _P,
-    t: Int32, info: Int32,
+    t: Int32, info: Int32, targets: Int32,
 ):
     """0.8.66's `gp_opt_step_kernel`: the optimizer's
     step after an evaluation, `info` read home by `potrf_lower`. Thread 0
     first combines the likelihood's three scalar terms
     (`gp_log_marginal_likelihood_value(y^T alpha_, log|K| at work[n], n)`,
-    the fit's own) into `lml`; thread 0 is also the only reader of it in
+    the fit's own) into `lml`, summed over the `targets` ascending (one word
+    of `ydot` each; lane w708a); thread 0 is also the only reader of it in
     the step."""
     if Int(thread_idx.x) == 0 and Int(info) == 0:
-        lml.unsafe_store(0, gp_log_marginal_likelihood_value(ydot.unsafe_load(0), work.unsafe_load(Int(n)), Int(n)))
+        var logdet = work.unsafe_load(Int(n))
+        var value = gp_log_marginal_likelihood_value(ydot.unsafe_load(0), logdet, Int(n))
+        for k in range(1, Int(targets)):
+            value = ftz(value + gp_log_marginal_likelihood_value(ydot.unsafe_load(k), logdet, Int(n)))
+        lml.unsafe_store(0, value)
     gp_opt_step_item(Int(thread_idx.x), GP_OPT_TPB, Int(t), st, si, tmap, dpar, dls, lml, graw, Int(info))
 
 
@@ -473,6 +479,7 @@ def _gpr_optimize_host_runs(
     alpha: Float32,
     seed_lo: UInt32,
     seed_hi: UInt32,
+    targets: Int,
 ) raises:
     """Every run of `gpr_optimize_device` on the measured 0.8.66 route (the
     default; copied from 4da49ab7a0^): per evaluation `potrf_lower` with
@@ -543,29 +550,37 @@ def _gpr_optimize_host_runs(
                 _ = diag^
                 _ = scalar^
                 ctx.enqueue_copy(dst_buf=ddual, src_buf=dy)
-                cho_solve(ctx, dk, ddual, n, 1, ctrace, CHOL_SOLVE_TPB)
-                if nbf > 0:
-                    ctx.enqueue_function[gpr_ydot_part_kernel](
-                        _gp(dy), _gp(ddual), Int32(n), _gp(dypart), Int32(nbf),
-                        grid_dim=(nbf + GP_YDOT_TPB - 1) // GP_YDOT_TPB, block_dim=GP_YDOT_TPB,
+                cho_solve(ctx, dk, ddual, n, targets, ctrace, CHOL_SOLVE_TPB)
+                if targets > 1:
+                    gpr_targets_ydot(ctx, dy, ddual, dypart, dyd, n, nbf, targets)
+                else:
+                    if nbf > 0:
+                        ctx.enqueue_function[gpr_ydot_part_kernel](
+                            _gp(dy), _gp(ddual), Int32(n), _gp(dypart), Int32(nbf),
+                            grid_dim=(nbf + GP_YDOT_TPB - 1) // GP_YDOT_TPB, block_dim=GP_YDOT_TPB,
+                        )
+                    ctx.enqueue_function[gpr_ydot_fin_kernel](
+                        _gp(dypart), Int32(nbf), _gp(dyd), grid_dim=1, block_dim=1
                     )
-                ctx.enqueue_function[gpr_ydot_fin_kernel](_gp(dypart), Int32(nbf), _gp(dyd), grid_dim=1, block_dim=1)
                 enqueue_fill(ctx, dkinv, Float32(0.0))
                 ctx.enqueue_function[gp_eye_kernel](
                     _gp(dkinv), Int32(n), grid_dim=(n + GP_YDOT_TPB - 1) // GP_YDOT_TPB, block_dim=GP_YDOT_TPB
                 )
                 cho_solve(ctx, dk, dkinv, n, n, ctrace, CHOL_SOLVE_TPB)
-                ctx.enqueue_function[gp_grad_part_kernel](
-                    _gp(ddual), _gp(dkinv), _gp(dgrad), Int32(n), Int32(nb), Int32(nt * nb), _gp(dgpart),
-                    grid_dim=(nt * nb + GP_GRAD_TPB - 1) // GP_GRAD_TPB, block_dim=GP_GRAD_TPB,
-                )
+                if targets > 1:
+                    gpr_targets_grad_part(ctx, ddual, dkinv, dgrad, dgpart, n, nb, nt, targets)
+                else:
+                    ctx.enqueue_function[gp_grad_part_kernel](
+                        _gp(ddual), _gp(dkinv), _gp(dgrad), Int32(n), Int32(nb), Int32(nt * nb), _gp(dgpart),
+                        grid_dim=(nt * nb + GP_GRAD_TPB - 1) // GP_GRAD_TPB, block_dim=GP_GRAD_TPB,
+                    )
                 ctx.enqueue_function[gp_grad_fin_kernel](
                     _gp(dgpart), Int32(nb), Int32(nt), gp_grad_half(), _gp(dgraw),
                     grid_dim=(nt + GP_GRAD_TPB - 1) // GP_GRAD_TPB, block_dim=GP_GRAD_TPB,
                 )
             ctx.enqueue_function[gp_opt_step_host_kernel](  # small-launch(nt: hyperparameters): one block strides the theta-sized optimizer stages; n is a constant of the likelihood
                 _gp(dst), _gi(dsi), _gi(dtmap), _gp(dpar), _gp(dls), _gp(dyd), _gp(dwork), Int32(n),
-                _gp(dlml), _gp(dgraw), Int32(nt), Int32(info),
+                _gp(dlml), _gp(dgraw), Int32(nt), Int32(info), Int32(targets),
                 grid_dim=1, block_dim=GP_OPT_TPB,
             )
             # the one word home per evaluation: the stop word
@@ -598,6 +613,7 @@ def gpr_optimize_device(
     seed_lo: UInt32,
     seed_hi: UInt32,
     x_word: Int = 0,
+    targets: Int = 1,
 ) raises -> GPOptResult:
     """DEVIATION 2881 from the kernel's theta and `n_restarts` Philox starts,
     every run on the device. `bounds` holds (lo, hi) per theta entry, the
@@ -607,7 +623,8 @@ def gpr_optimize_device(
     word is THE FOLD X WORD (core/fold_x_device.mojo), a model-selection
     fold's rows in a fold store slot (`x` is then empty): one device copy of
     the same bytes and the finite test on the device, in the member's
-    wording."""
+    wording. `targets` T >= 2 (lane w708a): y is n_train x T row-major and
+    the objective the sum of the targets' likelihoods."""
     var fold = x_word < 0
     if fold:
         if n_train <= 0 or n_features <= 0:
@@ -615,7 +632,7 @@ def gpr_optimize_device(
                         + String(n_features))
     else:
         gp_validate_data(x, n_train, n_features, String("X"))
-    gp_validate_targets(y, n_train)
+    gp_validate_targets(y, n_train * targets)
     gp_validate_kernel(kernel, n_features)
     gp_validate_alpha(alpha)
     chol_validate_jitter(alpha)
@@ -657,14 +674,14 @@ def gpr_optimize_device(
     var dgrad = ctx.enqueue_create_buffer[DType.float32](max(nt * cells, 1))
     # GP_IDN_PRESCALE's scaled copy of X, one for the whole run
     var dxs = ctx.enqueue_create_buffer[DType.float32](max(n * n_features, 1))
-    var ddual = ctx.enqueue_create_buffer[DType.float32](n)
+    var ddual = ctx.enqueue_create_buffer[DType.float32](n * targets)
     var dkinv = ctx.enqueue_create_buffer[DType.float32](cells)
     var nb = gp_grad_blocks(n)
     var dgpart = ctx.enqueue_create_buffer[DType.float32](max(nt * nb, 1))
     var dgraw = ctx.enqueue_create_buffer[DType.float32](nt)
     var nbf = gpc_fold_blocks(n)
-    var dypart = ctx.enqueue_create_buffer[DType.float32](max(nbf, 1))
-    var dyd = ctx.enqueue_create_buffer[DType.float32](1)
+    var dypart = ctx.enqueue_create_buffer[DType.float32](max(nbf * targets, 1))
+    var dyd = ctx.enqueue_create_buffer[DType.float32](targets)
     var dlml = ctx.enqueue_create_buffer[DType.float32](1)
     var dst = ctx.enqueue_create_buffer[DType.float32](gp_opt_st_len(nt))
     var dsi = ctx.enqueue_create_buffer[DType.int32](GP_OPT_SI_LEN)
@@ -683,6 +700,7 @@ def gpr_optimize_device(
     _gpr_optimize_host_runs(
         ctx, dx, dy, dpar, dls, dbnd, dtmap, dk, dstack, dgrad, dxs, ddual, dkinv, dgpart, dgraw, dypart,
         dyd, dlml, dst, dsi, drec, n, n_features, nt, nb, nbf, n_runs, kernel, free, alpha, seed_lo, seed_hi,
+        targets,
     )
     ctx.enqueue_function[gp_opt_final_kernel](  # small-launch(nt: hyperparameters): one block writes the winning theta, a few entries only
         _gp(dst), _gi(dtmap), _gp(dpar), _gp(dls), _gp(dout), Int32(nt), grid_dim=1, block_dim=GP_OPT_TPB,
