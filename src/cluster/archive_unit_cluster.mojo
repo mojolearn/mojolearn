@@ -70,7 +70,7 @@ def archive_load_unit_cluster(members: List[NativeArchiveDecoded], tag: String, 
             raise _not_held(saved, tag)
         return archive_load_dbscan(members, index)
     if tag == "mojolearn-kde-1":
-        if saved != "KernelDensity" and saved != "HostKernelDensity":
+        if saved != "KernelDensity":
             raise _not_held(saved, tag)
         return archive_load_kde(members)
     if tag == "mojolearn-gmm-1":

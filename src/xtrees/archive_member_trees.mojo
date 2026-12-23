@@ -429,10 +429,7 @@ def archive_load_iforest(members: List[NativeArchiveDecoded]) raises -> ArchiveL
         native_archive_public_iforest_tail(members, plan, False, 0)
     except error:
         raise Error(archive_c_refusal(String(error), members, _no_tables()))
-    var saved = archive_saved_text(members, String("estimator"))
-    if saved == "HostIsolationForest":
-        saved = String("IsolationForest")  # the historical explicit CPU save's class name (the Python loader's alias)
-    var load = ArchiveLoad(saved^)
+    var load = ArchiveLoad(archive_saved_text(members, String("estimator")))
     load.mode = archive_mode_of_plan(plan.flags)
     ref w = plan.ints
     load.put(String("n_estimators"), archive_value_int(w[0]))
@@ -455,7 +452,7 @@ def archive_load_iforest(members: List[NativeArchiveDecoded]) raises -> ArchiveL
         # lane w695b: the file holds the fit's row count (its fit_rows member, the reader's ints[11]): imported as the
         # scalars block's fourth word, the loaded state regenerates estimators_samples_ / estimators_features_ from the
         # seed over those rows as the fitted state does (scikit-learn's pickled model answers them), so nothing is
-        # declared not held. A file written before it takes the lines below
+        # declared not held. A state imported with no row count saves none, and its file takes the lines below
         var held: List[Float64] = [plan.reals[3], Float64(w[10]), Float64(nf), Float64(w[0]), Float64(w[11])]
         load.block(archive_block_f64(MEMBER_BLOCK_SCALARS, held))
         load.fitted_shape(nf, 1, 0)

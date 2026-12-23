@@ -329,10 +329,7 @@ def archive_load_kde(members: List[NativeArchiveDecoded]) raises -> ArchiveLoad:
         plan = native_archive_kde_plan(members, False, 0, archive_c_ancestry(members))
     except error:
         raise Error(archive_c_refusal(String(error), members, _no_tables()))
-    var saved = archive_saved_text(members, String("estimator"))
-    if saved == "HostKernelDensity":
-        saved = String("KernelDensity")  # the historical explicit CPU save's class name (the Python loader's alias)
-    var load = ArchiveLoad(saved^)
+    var load = ArchiveLoad(archive_saved_text(members, String("estimator")))
     load.mode = archive_mode_of_plan(plan.flags)
     var nf = plan.ints[0]
     var n = plan.ints[1]

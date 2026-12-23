@@ -46,7 +46,7 @@ def archive_load_unit_trees(members: List[NativeArchiveDecoded], tag: String, sa
             raise _not_held(saved, tag)
         return archive_load_forest(members, tag)
     if tag == "mojolearn-iforest-2":
-        if saved != "IsolationForest" and saved != "HostIsolationForest":
+        if saved != "IsolationForest":
             raise _not_held(saved, tag)
         return archive_load_iforest(members)
     if tag == "mojolearn-gbdt-1":
