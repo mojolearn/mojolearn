@@ -3125,10 +3125,11 @@ def _tree_queries_admit(call: _CallPtr, estimator: String, always: Bool = False)
 
 def _tree_radius_csr(slot: _SlotPtr, call: _CallPtr, estimator: String, kind: Int, r: Float64, self_query: Bool,
                      sort: Bool, mut starts: List[Int32], mut ids: List[Int64],
-                     mut dist: List[Float32]) raises -> Int:
+                     mut dist: List[Float32], want_dist: Bool) raises -> Int:
     """THE TREE ROUTE's `_radius_csr` (lane w749a): the rows within `r` of each query from the state's tree of
     `kind` (cluster/neighbor_search.mojo `neighbor_tree_radius`: the radius search's own comparison, so its rows),
-    in `_radius_csr`'s layout: `starts`, `ids` ascending in a row (by distance with `sort`), `dist` beside them. The
+    in `_radius_csr`'s layout: `starts`, `ids` ascending in a row (by distance with `sort`), `dist` beside them, or
+    empty without `want_dist`, as `_radius_csr` leaves it (audit w761: they were computed and downloaded). The
     queries are `call.x` (moved into the metric's space under metric_params, tested finite) or the fitted rows."""
     var nq = len(starts) - 1
     _search_tree(slot, estimator, kind)
@@ -3139,7 +3140,10 @@ def _tree_radius_csr(slot: _SlotPtr, call: _CallPtr, estimator: String, kind: In
         queries = call[].x.data
         if slot[].space.on():
             queries = _space_query(slot, call, call[].x, held).data
-    var edges = neighbor_tree_radius(slot[].search, estimator, queries, nq, r, sort, starts, ids, dist)
+    var edges = neighbor_tree_radius[DType.int64](slot[].search, estimator, queries, nq, r, want_dist, sort, starts, ids,
+                                                  dist)
+    if not want_dist:
+        dist = List[Float32]()
     slot[].searched = True
     _ = len(held)  # the moved queries, read by the search through their address
     return edges
@@ -3285,7 +3289,8 @@ def _radius_csr(slot: _SlotPtr, call: _CallPtr, estimator: String, r: Float64, s
     # search from the state's tree; one compare for a brute-force state
     var tree_kind = _search_kind(slot, 1, len(starts) - 1)
     if tree_kind != NEIGHBOR_ALGORITHM_BRUTE:
-        return _tree_radius_csr(slot, call, estimator, tree_kind, r, self_query, sort, starts, ids, dist)
+        return _tree_radius_csr(slot, call, estimator, tree_kind, r, self_query, sort, starts, ids, dist,
+                                want_dist or sort or call[].route.vendor == 0)
     slot[].search.ran_other(0)
     slot[].searched = True
     if slot[].fold_base != 0:

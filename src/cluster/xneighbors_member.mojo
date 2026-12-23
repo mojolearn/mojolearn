@@ -1803,7 +1803,6 @@ def _lof_fit(slot: _SlotPtr, call: _CallPtr) raises:
         if leaf < 1:
             raise Error("ValueError: leaf_size must be >= 1, got " + String(leaf))
         slot[].fitted = False
-        neighbor_search_drop(slot[].lof_search)
         slot[].lof_search.leaf_size = leaf
         neighbor_tree_build(slot[].lof_search, estimator, slot[].lof_search.algorithm, call[].x.data, rows, features,
                             NEIGHBOR_CODE_EUCLIDEAN, 2.0)
@@ -2150,7 +2149,6 @@ def _lof_import(slot: _SlotPtr, call: _CallPtr) raises:
         # audit w749a: an imported state under a tree word gets its tree here, over the imported rows (a fitted
         # state's queries read it), with the leaf size the save walk carried (lane w749b: LOF_BLOCK_LEAF_SIZE; a
         # model saved before that block keeps the state's default, which changes no answer). Once per import.
-        neighbor_search_drop(slot[].lof_search)
         neighbor_tree_build(slot[].lof_search, _name(slot), slot[].lof_search.algorithm, slot[].rows_addr, rows,
                             slot[].features, NEIGHBOR_CODE_EUCLIDEAN, 2.0)
     slot[].fitted = True

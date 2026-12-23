@@ -604,10 +604,11 @@ def host_make_monotonic(mut labels: List[Int32], n_rows: Int):
 
 
 def host_weighted_degree(
-    row: List[Int32], weights: List[Float32], by_column: Bool, n_rows: Int,
+    row: List[Int32], weights: List[Float32], by_column: Bool, n_rows: Int, first: Int = 0, count: Int = -1,
 ) -> Float32:
     """One row's weighted degree. `row` is the row's neighbor columns in
-    ASCENDING order. `by_column` False is `weighted_vertex_deg_csr_kernel`
+    ASCENDING order, or with `count` >= 0 the `count` of them from `first`
+    on (a CSR's columns, read where they are). `by_column` False is `weighted_vertex_deg_csr_kernel`
     (thread `t` strides CSR positions `t, t + WVD_TPB, ...`); True is
     `weighted_vertex_deg_dense_kernel` (thread `t` strides columns `t, t +
     WVD_TPB, ...` over all `n_rows`, adding where the adjacency bit is set).
@@ -616,19 +617,19 @@ def host_weighted_degree(
         "dbscan host: the halving tree needs a power-of-two block"
     )
     var red = List[Float32](length=WVD_TPB, fill=Float32(0.0))
-    var n = len(row)
+    var end = first + (len(row) if count < 0 else count)
     if by_column:
         # Column `c` belongs to thread `c % WVD_TPB`, and each thread walks
         # its columns ascending, so the ascending row distributes exactly.
-        for p in range(n):
+        for p in range(first, end):
             var c = Int(row[p])
             var t = c % WVD_TPB
             red[t] = ftz(red[t] + ftz(weights[c]))
     else:
         for t in range(WVD_TPB):
             var acc = Float32(0.0)
-            var p = t
-            while p < n:
+            var p = first + t
+            while p < end:
                 acc = ftz(acc + ftz(weights[Int(row[p])]))
                 p += WVD_TPB
             red[t] = acc
@@ -879,13 +880,9 @@ def host_dbscan_fit_given(
         row_ptr[q] = Int(starts[q])
     var wght_sum = List[Float32](length=n_rows if has_weights else 0, fill=Float32(0.0))
     if has_weights:
-        var wp = wght_sum.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-
-        def _degree(q: Int) {imm cols, imm row_ptr, imm weights, imm wp, imm n_rows}:
-            var row = List[Int32](capacity=row_ptr[q + 1] - row_ptr[q])
-            for p in range(row_ptr[q], row_ptr[q + 1]):  # native data loop (one row's neighbours)
-                row.append(cols[p])
-            wp[q] = host_weighted_degree(row, weights, False, n_rows)
+        # each row's columns read in place (audit w761: a list a row, filled with a copy of them)
+        def _degree(q: Int) {imm cols, imm row_ptr, imm weights, mut wght_sum, imm n_rows}:
+            wght_sum[q] = host_weighted_degree(cols, weights, False, n_rows, row_ptr[q], row_ptr[q + 1] - row_ptr[q])
 
         host_cells(_degree, n_rows, 8 * max(len(cols) // max(n_rows, 1), 1))
     return host_dbscan_stages(row_ptr, cols, wght_sum, n_rows, min_samples, cap, has_weights)

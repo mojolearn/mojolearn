@@ -276,8 +276,7 @@ from core.member_history import history_asked, history_export, history_import, h
 # lane w749b: OPTICS' algorithm='kd_tree' / 'ball_tree' through the one neighbour-search entry
 from core.member_history import fit_option
 from cluster.neighbor_search import (
-    NeighborSearch, NEIGHBOR_ALGORITHM_KD_TREE, neighbor_algorithm_refuse, neighbor_search_drop,
-    neighbor_tree_build, neighbor_tree_knn, neighbor_tree_serves,
+    NEIGHBOR_ALGORITHM_KD_TREE, neighbor_algorithm_refuse, neighbor_tree_knn_once, neighbor_tree_serves,
 )
 from core.admitted_refusals import admitted_finite_refuse
 from neighbors.impl.distance.detail.distance_ops import DIST_L1, DIST_L2_SQRT_EXPANDED, DIST_LINF, DIST_LP_UNEXPANDED
@@ -1284,16 +1283,12 @@ def _optics_tree_knn(call: _Call, kind: Int, leaf: Int, rows: Int, cols: Int, mi
     if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=call[].x.data),
                                rows * cols):
         admitted_finite_refuse(1, "OPTICS")
-    var search = NeighborSearch()
-    search.algorithm = kind
-    search.leaf_size = leaf if leaf >= 1 else 30
-    neighbor_tree_build(search, "OPTICS", kind, call[].x.data, rows, cols, code, metric.power)
     var distances = List[Float32](length=rows * min_samples, fill=Float32(0.0))
     var ids = List[Int32](length=rows * min_samples, fill=Int32(0))
-    neighbor_tree_knn(search, "OPTICS", call[].x.data, rows, min_samples, Int(distances.unsafe_ptr()),
-                      Int(ids.unsafe_ptr()))
-    neighbor_search_drop(search)
-    _ = len(ids)  # written through its address above
+    neighbor_tree_knn_once("OPTICS", kind, leaf if leaf >= 1 else 30, call[].x.data, rows, cols, code, metric.power,
+                           call[].x.data, rows, min_samples, False, Int(distances.unsafe_ptr()),
+                           Int(ids.unsafe_ptr()))
+    _ = len(ids) + len(distances)  # written through their addresses above
     return distances^
 
 

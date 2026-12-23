@@ -13,16 +13,28 @@ THE PHASES of the table's XD_RBM_PHASE (x_decomp/descriptor_schema.mojo) and the
                         each intercept + rate (its column's sum over the batch's rows less the chain's)
   RBM_PHASE_SAMPLE      [v_act (batch x d), visible, answer]             RBM_PHASE_VISIBLE's samples as bytes 0 / 1, four
                                                                          a word (gibbs' answer, never read as numbers)
+  RBM_PHASE_LOGISTIC    [act (rows x k), hidden, answer]                 answer = sigmoid(act + hidden)
+  RBM_PHASE_TURN        [v (rows x d), place (rows), turned, change]     turned = 1 - v at the column the row's place
+                                                                         falls in, else v; change = turned - v
+  RBM_PHASE_RISE        [before (rows x k), hidden, answer, after]       answer = softplus(after + hidden)
+                                                                         - softplus(before + hidden)
+  RBM_PHASE_SCORE       [rise (rows), pull (rows), answer]               answer = -d softplus(rise + pull)
+The last four were codes of the elementwise kernel every x_decomp family launches, whose formula is chosen at run time:
+three more float formulas in each of its launches (audit w761). They are passes of this estimator's own.
 A column's sum is one chain a block of FOLD_BLOCK rows, the batch's rows and then the chain's taken off, and the blocks'
 partials ascending; `parts` holds the partials, `rbm_blocks` x (k + d)."""
-from checks.numerics import ftz, identical_mul_add, identical_sigmoid
-from x_decomp.cells import FOLD_BLOCK, F32Ptr, add, rand_cell, sub
+from checks.numerics import ftz, identical_mul_add, identical_sigmoid, identical_softplus
+from x_decomp.cells import FOLD_BLOCK, F32Ptr, add, mul, rand_cell, sub
 
 comptime RBM_PHASE_VISIBLE = 0
 comptime RBM_PHASE_HIDDEN = 1
 comptime RBM_PHASE_WEIGHTS = 2
 comptime RBM_PHASE_INTERCEPTS = 3
 comptime RBM_PHASE_SAMPLE = 4
+comptime RBM_PHASE_LOGISTIC = 5
+comptime RBM_PHASE_TURN = 6
+comptime RBM_PHASE_RISE = 7
+comptime RBM_PHASE_SCORE = 8
 #: a packed answer's words
 comptime RbmU32 = MutPointer[UInt32, MutAnyOrigin]
 #: operand words of XD_RBM_PHASE (a phase leaves those it does not name 0)
@@ -94,3 +106,34 @@ def rbm_parts_sum(parts: F32Ptr, u: Int, width: Int, blocks: Int) -> Float32:
 @always_inline
 def rbm_intercept_cell(source: F32Ptr, dst: F32Ptr, j: Int, change: Float32, rate: Float32):
     dst.unsafe_store(j, ftz(identical_mul_add(rate, change, ftz(source.unsafe_load(j)))))
+
+
+@always_inline
+def rbm_logistic_cell(act: F32Ptr, hidden: F32Ptr, dst: F32Ptr, i: Int, k: Int):
+    dst.unsafe_store(i, ftz(identical_sigmoid(add(act.unsafe_load(i), hidden.unsafe_load(i % k)))))
+
+
+@always_inline
+def rbm_turn_cell(v: F32Ptr, place: F32Ptr, turned: F32Ptr, change: F32Ptr, i: Int, d: Int):
+    """The row's place z falls in column j when j <= z < j + 1."""
+    var x = ftz(v.unsafe_load(i))
+    var r = i // d
+    var column = Float32(i - r * d)
+    var z = place.unsafe_load(r)
+    var t = sub(Float32(1), x) if (column <= z and z < column + Float32(1)) else x
+    turned.unsafe_store(i, t)
+    change.unsafe_store(i, sub(t, x))
+
+
+@always_inline
+def rbm_rise_cell(before: F32Ptr, hidden: F32Ptr, dst: F32Ptr, after: F32Ptr, i: Int, k: Int):
+    var shift = hidden.unsafe_load(i % k)
+    var high = ftz(identical_softplus(add(after.unsafe_load(i), shift)))
+    var low = ftz(identical_softplus(add(before.unsafe_load(i), shift)))
+    dst.unsafe_store(i, sub(high, low))
+
+
+@always_inline
+def rbm_score_cell(rise: F32Ptr, pull: F32Ptr, dst: F32Ptr, i: Int, d: Int):
+    var fall = add(rise.unsafe_load(i), pull.unsafe_load(i))
+    dst.unsafe_store(i, mul(ftz(identical_softplus(fall)), -Float32(d)))

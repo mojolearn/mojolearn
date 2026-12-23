@@ -1,6 +1,6 @@
 --- a/x_decomp/rbm_run.mojo
 +++ b/x_decomp/rbm_run.mojo
-@@ -173,7 +173,7 @@
+@@ -134,7 +134,7 @@
      var k = w.k
      var batch = w.batch
      var to = 1 - side

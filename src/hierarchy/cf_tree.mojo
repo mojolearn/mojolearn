@@ -213,12 +213,17 @@ struct CfTree(Copyable, Movable, Defaultable):
         for node in range(self.made):
             var old = self._node_at(node)
             var new = wider._node_at(node)
-            for w in range(CF_NODE_HEAD + self._count(node)):
+            var count = Int(self.nodes[old])
+            for w in range(CF_NODE_HEAD + count):
                 wider.nodes[new + w] = self.nodes[old + w]
-            for w in range(self._count(node) * per):
-                wider.sums[wider._sum_at(node, 0) + w] = self.sums[self._sum_at(node, 0) + w]
-            for w in range(self._count(node) * self.features):
-                wider.means[wider._mean_at(node, 0) + w] = self.means[self._mean_at(node, 0) + w]
+            var from_sum = self._sum_at(node, 0)
+            var to_sum = wider._sum_at(node, 0)
+            for w in range(count * per):
+                wider.sums[to_sum + w] = self.sums[from_sum + w]
+            var from_mean = self._mean_at(node, 0)
+            var to_mean = wider._mean_at(node, 0)
+            for w in range(count * self.features):
+                wider.means[to_mean + w] = self.means[from_mean + w]
         self.room = wider.room
         swap(self.nodes, wider.nodes)
         swap(self.sums, wider.sums)
@@ -242,10 +247,20 @@ struct CfTree(Copyable, Movable, Defaultable):
         var sums = self._sums() + at + CF_ENTRY_HEAD
         var means = self._means() + self._mean_at(node, entry)
         var row = self._row()
-        for j in range(self.features):
+        var d = self.features
+        # each word by itself, so eight lanes give the words one gives (audit w761: one lane before, at every level of
+        # the tree for every row)
+        var j = 0
+        while j + _LANES <= d:
+            var total = sums.unsafe_load[width=_LANES](j) + row.unsafe_load[width=_LANES](j)
+            sums.unsafe_store[width=_LANES](j, total)
+            means.unsafe_store[width=_LANES](j, total / count)
+            j += _LANES
+        while j < d:
             var total = sums.unsafe_load(j) + row.unsafe_load(j)
             sums.unsafe_store(j, total)
             means.unsafe_store(j, total / count)
+            j += 1
 
     def _open(mut self, node: Int, child: Int32) -> Int:
         """One more subcluster of `node`, empty, over `child` (-1 in a leaf); its number."""

@@ -620,12 +620,25 @@ the words of `solver_ran_text` where a word left the choice to the library.
   (`src/cluster/bicluster_lanczos.mojo`, COST). No arithmetic is done on the host, but the matrix crosses the bus
   twice inside one GPU fit: hand the buffer over on the device (one context, or the device hand-off of
   `core/member_device_io.mojo`).
-- (owner: the audit lane of w743) the `datasets.make_*` generators and `DummyClassifier` / `DummyRegressor` are host
-  bodies in every library (their module notes). The generators' products and factorizations (`make_low_rank_matrix`'s
-  QR, `make_spd_matrix`'s eigenproblem, `make_classification`'s and `make_regression`'s matrix products, the draws)
-  are data-sized: run them on the device kit BernoulliRBM already uses (`x_decomp` GEMM, QR, eigh, `rand_cell`), or
-  report with `core/host_ran.mojo`. Dummy: report with `MEMBER_NOTICE_HOST_RAN` / `HOST_RAN_PART_DUMMY`, or show
-  that nothing data-sized is computed (a constant answer written into the caller's host array is not).
+- (audit w743a, written, not compiled, not run; read again by audit w761) the `datasets.make_*` generators and
+  `DummyClassifier` / `DummyRegressor` run on the column asked for (`randstreams/datasets_device.mojo`,
+  `x_prep/dummy_device.mojo`); the host makes a call's few tables. `HOST_RAN_PART_DUMMY` has no producer left.
+- (audit w761; `~/mojolearn-evidence/w761/where.tsv` has every row) what still passes through host memory inside a GPU
+  request of the clustering, neighbours, decomposition and Gaussian process work of 2026-12-23. No arithmetic is done
+  on the host in the first three; each is a bus crossing with its design. (1) A TREE'S ANSWER for another stage
+  (`cluster/neighbor_search.mojo`): DBSCAN's columns, HDBSCAN's and OPTICS' distances, LocalOutlierFactor's, Isomap's
+  and LLE's neighbours come to host words and go up again for the next stages. Design: `space_tree_knn_device_into`
+  and `space_tree_radius_device` answer their device buffers (they hold them already) in a move-only struct with the
+  context, and each family's given form (`dbscan_fit_given`, `compute_core_dists` `given_dists`, `MRun`'s pool id, the
+  LOF plan) takes that buffer in place of an address; the families' process contexts differ, so the hand-off is
+  `core/member_device_io.mojo`'s. (2) `FeatureAgglomeration.fit` (`hierarchy/hierarchy_member.mojo` `_features_fit`)
+  turns X on the device, downloads it and uploads it for the merge tree: the transpose belongs in the x_cluster
+  entry's own `put_addr` (one launch after its upload). (3) A GPU BernoulliRBM fit gathers each contiguous batch into
+  a buffer of its own (`x_decomp/rbm_run.mojo` `rbm_train`, one launch a step) because a kit operand is a pool id with
+  no offset: an offset word on XD_DEV_GEMM and XD_RBM_PHASE removes it. (4) The binary targets of a one-vs-rest
+  GaussianProcessClassifier's FIT are made on the host, n compares a class (`gaussian_process/gp_native_device.mojo`
+  near :442, `unnorm.mojo` `gpc_ovr_targets`); its optimizer makes them on the device since audit w761
+  (`gpc_optim.mojo` `gpc_target_kernel` over the class codes, uploaded once): the fit's entry takes the same kernel.
 - (owner: the orchestrator, one command, then every lane) the served method words that no test passes.
   `python3 tools/ops/check_method_words.py --write-owed` writes `tools/ops/method_words_untested.tsv` once; the merge
   check `mwords` then fails on a new untested word and on a row whose word a test now passes. Each row is a verify

@@ -325,7 +325,8 @@ def tree_knn_kernel[CELL: Int, OTHERS: Bool, IDS: DType](
     """Unit query: its k nearest rows (cluster/space_tree_cells.mojo `tree_knn_walk`), then its answer's words.
     OTHERS (lane w749b): the queries are the tree's own rows in the caller's order and a row is left out of its own
     neighbours (the walk's word). IDS: the word of the answer's row numbers (int64, the tree's own answer; int32,
-    the word the neighbour estimators' searches write). Both are compile-time: a launch names its form once."""
+    the word the neighbour estimators' searches write; float32, the manifold kit's index form). Both are
+    compile-time: a launch names its form once."""
     var i = _tid()
     if i < Int(nq):
         var t = _dims(n, d, nodes, flags, form, metric, p)
@@ -335,7 +336,7 @@ def tree_knn_kernel[CELL: Int, OTHERS: Bool, IDS: DType](
         for s in range(width):  # small-loop(k: one query's answer)
             var key = keys.unsafe_load(i * width + s)
             dist.unsafe_store(i * width + s, tree_key_distance(key))
-            ids.unsafe_store(i * width + s, (key & _LOW_HALF).cast[IDS]())
+            ids.unsafe_store(i * width + s, (key & _LOW_HALF).cast[DType.uint32]().cast[IDS]())
 
 
 def tree_radius_kernel[CELL: Int](rows: TFP, nodef: TFP, ints: TIP, q: TFP, radii: TFP, counts: TIP, starts: TIP,
@@ -392,13 +393,14 @@ def tree_density_exact_kernel(dst: TFP, nq: Int32, log_total: Float32, flags: In
         dst.unsafe_store(i, tree_density_exact(dst.unsafe_load(i), log_total, (Int(flags) & _FLAG_LOG) != 0))
 
 
-def tree_hits_kernel(hits: TKP, ids: _LP, dist: TFP, total: Int32, flags: Int32):
-    """Unit row of a radius answer: its row number and its distance from its key."""
+def tree_hits_kernel[IDS: DType](hits: TKP, ids: MutPointer[Scalar[IDS], MutAnyOrigin], dist: TFP, total: Int32,
+                                 flags: Int32):
+    """Unit row of a radius answer: its row number (in the caller's word IDS) and its distance from its key."""
     var e = _tid()
     if e < Int(total):
         var key = hits.unsafe_load(e)
         var by_distance = (Int(flags) & _FLAG_BY_DISTANCE) != 0
-        ids.unsafe_store(e, tree_hit_row(key, by_distance))
+        ids.unsafe_store(e, tree_hit_row(key, by_distance).cast[IDS]())
         if (Int(flags) & _FLAG_DISTANCE) != 0:
             dist.unsafe_store(e, tree_hit_distance(key, by_distance))
 
@@ -710,6 +712,27 @@ def space_tree_index_device(t: SpaceTree, rows: List[Float32]) raises:
     _ = dev^
 
 
+def _reach_levels[CELL: Int](ctx: DeviceContext, t: SpaceTree, mut placed: DeviceBuffer[DType.float32],
+                             mut dnorms: DeviceBuffer[DType.float32], mut dnodef: DeviceBuffer[DType.float32],
+                             mut dints: DeviceBuffer[DType.int32], mut part: DeviceBuffer[DType.float32],
+                             flags: Int32) raises:
+    """Each node's radius and largest squared norm, a level at a time, enqueued under the metric's CELL."""
+    var wn = Int32(t.n)
+    var wd = Int32(t.d)
+    var wnodes = Int32(t.nodes)
+    for level in range(t.levels):  # driver-loop: over tree levels (each node's radius and largest norm)
+        var first = Int32((1 << level) - 1)
+        var count = 1 << level
+        var slices = (tree_level_rows(t.n, level) + TREE_SLICE - 1) // TREE_SLICE
+        ctx.enqueue_function[tb_reach_part_kernel[CELL]](
+            placed.unsafe_ptr(), dnorms.unsafe_ptr(), dnodef.unsafe_ptr(), dints.unsafe_ptr(), part.unsafe_ptr(), wn,
+            wd, wnodes, flags, Int32(t.form), Int32(t.metric), t.p, first, Int32(count), Int32(slices),
+            grid_dim=_grid(count * slices), block_dim=TREE_TPB)
+        ctx.enqueue_function[tb_reach_fold_kernel](
+            part.unsafe_ptr(), dnodef.unsafe_ptr(), wd, wnodes, first, Int32(count), Int32(slices),
+            grid_dim=_grid(count), block_dim=TREE_TPB)
+
+
 def space_tree_build_device(rows: List[Float32], n: Int, d: Int, ball: Bool, leaf_size: Int, metric: Int, p: Float32,
                             weights: List[Float32]) raises -> SpaceTree:
     """`space_tree_build` on the device (module note, THE BUILD): the same tree, word for word. `rows` are the caller's
@@ -793,23 +816,13 @@ def space_tree_build_device(rows: List[Float32], n: Int, d: Int, ball: Bool, lea
         enqueue_row_norms(ctx, dnorms, placed, n, d)
     var cell = tree_cell_of(metric)
     if euclid or (ball and t.form != TREE_FORM_SCAN):
-        for level in range(levels):  # driver-loop: over tree levels (each node's radius and largest norm)
-            var first = Int32((1 << level) - 1)
-            var count = 1 << level
-            var slices = (tree_level_rows(n, level) + TREE_SLICE - 1) // TREE_SLICE
-            var launched = False
-            comptime for CELL in [0, 112, 113, 114, 115, 116, 117, 119]:
-                if cell == CELL:
-                    ctx.enqueue_function[tb_reach_part_kernel[CELL]](
-                        placed.unsafe_ptr(), dnorms.unsafe_ptr(), dnodef.unsafe_ptr(), dints.unsafe_ptr(),
-                        part.unsafe_ptr(), wn, wd, wnodes, flags, Int32(t.form), Int32(metric), p, first,
-                        Int32(count), Int32(slices), grid_dim=_grid(count * slices), block_dim=TREE_TPB)
-                    launched = True
-            if not launched:
-                tree_no_cell(metric)
-            ctx.enqueue_function[tb_reach_fold_kernel](
-                part.unsafe_ptr(), dnodef.unsafe_ptr(), wd, wnodes, first, Int32(count), Int32(slices),
-                grid_dim=_grid(count), block_dim=TREE_TPB)
+        var launched = False
+        comptime for CELL in [0, 112, 113, 114, 115, 116, 117, 119]:
+            if cell == CELL:  # the metric's cell chosen once a build, outside the levels (audit w761)
+                _reach_levels[CELL](ctx, t, placed, dnorms, dnodef, dints, part, flags)
+                launched = True
+        if not launched:
+            tree_no_cell(metric)
     var dlogw = ctx.enqueue_create_buffer[DType.float32](n if weighted else 1)
     var dweights = ctx.enqueue_create_buffer[DType.float32](n if weighted else 1)
     if weighted:
@@ -908,16 +921,17 @@ def space_tree_knn_device(t: SpaceTree, scan: Bool, q: List[Float32], nq: Int, k
     return TREE_RAN_DEVICE
 
 
-def space_tree_knn_device_into(t: SpaceTree, scan: Bool, queries_address: Int, nq: Int, k: Int, others: Bool,
-                               dist_address: Int, ids_address: Int) raises -> Int:
+def space_tree_knn_device_into[IDS: DType](t: SpaceTree, scan: Bool, queries_address: Int, nq: Int, k: Int,
+                                           others: Bool, dist_address: Int, ids_address: Int) raises -> Int:
     """`space_tree_knn_device` READING THE CALLER'S QUERIES AND WRITING INTO THE CALLER'S BUFFERS (lane w749b; the
     host column's `space_tree_knn_into` says what the neighbour estimators' entry asked of the tree): the nq x d
     float32 query rows go up from `queries_address`, one launch walks a thread a query, and the answer comes down
-    where the caller keeps it: nq x k float32 distances at `dist_address` (0: not wanted, not downloaded) and int32
-    row numbers at `ids_address`, written by the kernel in that word (IDS), so nothing is copied or cast on the
-    host. `others`: a row left out of its own neighbours, in the walk (`tree_knn_walk` OTHERS; the queries are then
-    the tree's rows in the caller's order). The k-NN search's metrics (CELL 0), as the host column's form; nq >= 1.
-    Answers TREE_RAN_DEVICE.
+    where the caller keeps it: nq x k float32 distances at `dist_address` (0: not wanted, not downloaded) and the row
+    numbers at `ids_address`, written by the kernel in the caller's word (IDS: int32, or the manifold kit's float32,
+    exact below 2^24, which its caller holds the rows to), so nothing is copied or cast on the host. `others`: a
+    row left out of its own neighbours, in the walk (`tree_knn_walk` OTHERS; the queries are then the tree's rows
+    in the caller's order). The k-NN search's metrics (CELL 0), as the host column's form; nq >= 1. Answers
+    TREE_RAN_DEVICE.
 
     UNSAFE OPERATIONS: the three caller addresses as the copies' pointers (the kernel argument form), each buffer
     the caller's and alive through the synchronize below."""
@@ -934,15 +948,15 @@ def space_tree_knn_device_into(t: SpaceTree, scan: Bool, queries_address: Int, n
         enqueue_row_norms(ctx, qnorms, dq, nq, t.d)
     var keys = ctx.enqueue_create_buffer[DType.uint64](nq * k)
     var ddist = ctx.enqueue_create_buffer[DType.float32](nq * k)
-    var dids = ctx.enqueue_create_buffer[DType.int32](nq * k)
+    var dids = ctx.enqueue_create_buffer[IDS](nq * k)
     if others:
-        ctx.enqueue_function[tree_knn_kernel[0, True, DType.int32]](
+        ctx.enqueue_function[tree_knn_kernel[0, True, IDS]](
             dev.rows.unsafe_ptr(), dev.norms.unsafe_ptr(), dev.nodef.unsafe_ptr(), dev.ints.unsafe_ptr(),
             dq.unsafe_ptr(), qnorms.unsafe_ptr(), keys.unsafe_ptr(), ddist.unsafe_ptr(),
             dids.unsafe_ptr(), Int32(t.n), Int32(t.d), Int32(t.nodes), Int32(_tree_flags(t, scan)), Int32(t.form),
             Int32(t.metric), t.p, Int32(nq), Int32(k), grid_dim=_grid(nq), block_dim=TREE_TPB)
     else:
-        ctx.enqueue_function[tree_knn_kernel[0, False, DType.int32]](
+        ctx.enqueue_function[tree_knn_kernel[0, False, IDS]](
             dev.rows.unsafe_ptr(), dev.norms.unsafe_ptr(), dev.nodef.unsafe_ptr(), dev.ints.unsafe_ptr(),
             dq.unsafe_ptr(), qnorms.unsafe_ptr(), keys.unsafe_ptr(), ddist.unsafe_ptr(),
             dids.unsafe_ptr(), Int32(t.n), Int32(t.d), Int32(t.nodes), Int32(_tree_flags(t, scan)), Int32(t.form),
@@ -950,7 +964,7 @@ def space_tree_knn_device_into(t: SpaceTree, scan: Bool, queries_address: Int, n
     if dist_address != 0:
         ctx.enqueue_copy(dst_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dist_address),
                          src_buf=ddist)
-    ctx.enqueue_copy(dst_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=ids_address), src_buf=dids)
+    ctx.enqueue_copy(dst_ptr=MutPointer[Scalar[IDS], MutUntrackedOrigin](unsafe_from_address=ids_address), src_buf=dids)
     ctx.synchronize()
     _ = dq^  # read by the launch through their addresses: named after the synchronize
     _ = qnorms^
@@ -1013,9 +1027,10 @@ def _radius_launch(ctx: DeviceContext, mut dev: TreeWords, t: SpaceTree, mut dq:
         tree_no_cell(t.metric)
 
 
-def space_tree_radius_device(t: SpaceTree, scan: Bool, q: List[Float32], nq: Int, r: List[Float32], mode: Int,
-                             want_rows: Bool, want_distance: Bool, by_distance: Bool, mut counts: List[Int64],
-                             mut starts: List[Int32], mut ids: List[Int64], mut dist: List[Float32]) raises -> Int:
+def space_tree_radius_device[IDS: DType](t: SpaceTree, scan: Bool, q: List[Float32], nq: Int, r: List[Float32],
+                                         mode: Int, want_rows: Bool, want_distance: Bool, by_distance: Bool,
+                                         mut counts: List[Int64], mut starts: List[Int32],
+                                         mut ids: List[Scalar[IDS]], mut dist: List[Float32]) raises -> Int:
     """`space_tree_radius` on the device: the count pass, the total (two integer folds; the one word read between
     launches), the exclusive scan (the radius search's own: neighbors/impl/ball_cover/scan.mojo), the fill pass into
     each query's own run, sorted by its thread, and the answer's words; on the tree's words where the build left
@@ -1064,14 +1079,14 @@ def space_tree_radius_device(t: SpaceTree, scan: Bool, q: List[Float32], nq: Int
     var dhits = ctx.enqueue_create_buffer[DType.uint64](max(total, 1))
     var fill = flags | _FLAG_FILL | (_FLAG_DISTANCE if want_distance else 0) | (_FLAG_BY_DISTANCE if by_distance else 0)
     _radius_launch(ctx, dev, t, dq, radii, dcounts, dstarts, dhits, fill, nq, mode)
-    var dids = ctx.enqueue_create_buffer[DType.int64](max(total, 1))
+    var dids = ctx.enqueue_create_buffer[IDS](max(total, 1))
     var ddist = ctx.enqueue_create_buffer[DType.float32](max(total, 1) if want_distance else 1)
     if total > 0:
-        ctx.enqueue_function[tree_hits_kernel](
+        ctx.enqueue_function[tree_hits_kernel[IDS]](
             dhits.unsafe_ptr(), dids.unsafe_ptr(), ddist.unsafe_ptr(), Int32(total), Int32(fill),
             grid_dim=_grid(total), block_dim=TREE_TPB)
     starts = List[Int32](length=nq + 1, fill=Int32(0))
-    ids = List[Int64](length=max(total, 1), fill=Int64(0))
+    ids = List[Scalar[IDS]](length=max(total, 1), fill=Scalar[IDS](0))
     dist = List[Float32](length=max(total, 1) if want_distance else 1, fill=Float32(0.0))
     ctx.enqueue_copy(dst_ptr=starts.unsafe_ptr(), src_buf=dstarts)
     if total > 0:

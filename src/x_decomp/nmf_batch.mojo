@@ -12,10 +12,11 @@ B = rho B + den, and sets H = (A / B)^gamma (`nmf_gamma`: 1/2 for beta 0, 1 from
 ones. The penalties are scaled by the mini-batch's own rows.
 
 X is kept once, as its mini-batches: a step copies nothing."""
+from std.memory import unsafe_memcpy
 from x_decomp.cells import F32Ptr, add, div0
 from x_decomp.exec_trait import Exec
 from x_decomp.kit import (
-    Kit, Mat, OP_ABS, OP_ADD, OP_AXPY, OP_DIV, OP_MUL, OP_SCALE, OP_SELECT, OP_SQ, OP_SQDIFF, OP_SQRT, mat_const,
+    Kit, Mat, OP_ADD, OP_AXPY, OP_DIV, OP_MUL, OP_SCALE, OP_SELECT, OP_SQ, OP_SQDIFF, OP_SQRT, mat_const,
     mat_from, mat_vec_t,
 )
 from x_decomp.nmf import (
@@ -57,12 +58,17 @@ def nmf_batch_check(n: Int, d: Int, nc: Int, a: NmfBatchArgs) raises:
     nmf_beta_check(a.beta)
 
 
-def _solve_w[E: Exec](k: Kit[E], M: Mat, H: Mat, a: NmfBatchArgs, regs: NMFRegularization, bound: Int,
+def _solve_start[E: Exec](k: Kit[E], M: Mat, nc: Int) raises -> Mat:
+    """`_solve_w`'s start word, sqrt(mean(M) / nc), 1 x 1: M's rows alone decide it, so the passes make it once a
+    mini-batch and not once a solve (audit w761)."""
+    return k.ew1(OP_SQRT, k.ew1(OP_SCALE, k.total(M), 1.0 / (Float64(M.r * M.c) * Float64(nc))), 0.0)
+
+
+def _solve_w[E: Exec](k: Kit[E], M: Mat, H: Mat, start: Mat, a: NmfBatchArgs, regs: NMFRegularization, bound: Int,
                       eps: Mat) raises -> Mat:
-    """`_solve_W`: W of M's rows for a fixed H, from the constant sqrt(mean(M) / nc), by at most `bound` updates, until
-    W moves by at most tol of itself. What does not change with W (X H^T and H H^T for beta 2, H's row sums for beta 1)
-    is made once."""
-    var start = k.ew1(OP_SQRT, k.ew1(OP_SCALE, k.total(M), 1.0 / (Float64(M.r * M.c) * Float64(H.r))), 0.0)
+    """`_solve_W`: W of M's rows for a fixed H, from the constant `start` (`_solve_start`), by at most `bound` updates,
+    until W moves by at most tol of itself. What does not change with W (X H^T and H H^T for beta 2, H's row sums for
+    beta 1) is made once."""
     var W = k.ew2(OP_ADD, Mat(M.r, H.r), start)
     var fixed: Mat
     var gram: Mat
@@ -114,7 +120,9 @@ def _fold_h[E: Exec](k: Kit[E], M: Mat, W: Mat, H: Mat, mut A: Mat, mut B: Mat, 
                      regs: NMFRegularization, eps: Mat, one: Mat, zero: Mat) raises -> Mat:
     """H after one mini-batch (`_multiplicative_update_h` with A, B and rho): the accumulators updated in place."""
     var t = nmf_h_terms(k, M, W, H, a.beta, regs.l1h, regs.l2h, one)
-    var den = k.ew3(OP_SELECT, k.ew1(OP_ABS, t.den, 0.0), t.den, eps, 0.0)
+    # a zero denominator is EPSILON; no word of it is below zero (products and penalties of non-negative factors), so
+    # the word itself is what is compared (audit w761: |den| was a pass of its own a step)
+    var den = k.ew3(OP_SELECT, t.den, t.den, eps, 0.0)
     var gamma = nmf_gamma(a.beta)
     var num: Mat
     if gamma == 0.5:
@@ -137,8 +145,7 @@ def _fold_h[E: Exec](k: Kit[E], M: Mat, W: Mat, H: Mat, mut A: Mat, mut B: Mat, 
 
 def _out(m: Mat, dst: F32Ptr, at: Int):
     """m's words into dst from word `at`."""
-    for i in range(m.n()):
-        dst.unsafe_store(at + i, m.d[i])
+    unsafe_memcpy(dest=dst + at, src=m.d.unsafe_ptr(), count=m.n())
 
 
 def nmf_batch_run[E: Exec](
@@ -153,7 +160,8 @@ def nmf_batch_run[E: Exec](
     var H = mat_from(ph, nc, d)
     if what == NMF_BATCH_SOLVE:
         var whole = nmf_regularization(n, d, a.alpha_w, a.alpha_h, a.l1_ratio)
-        _out(_solve_w(k, mat_from(px, n, d), H, a, whole, a.solve_iter, eps), pw, 0)
+        var X = mat_from(px, n, d)
+        _out(_solve_w(k, X, H, _solve_start(k, X, nc), a, whole, a.solve_iter, eps), pw, 0)
         return 0
     var one = mat_const(1.0, 1, 1)
     var zero = Mat(1, 1)
@@ -169,7 +177,7 @@ def nmf_batch_run[E: Exec](
     if what != NMF_BATCH_FIT:
         var X = mat_from(px, n, d)
         var whole = nmf_regularization(n, d, a.alpha_w, a.alpha_h, a.l1_ratio)
-        var W = _solve_w(k, X, H, a, whole, a.fresh_iter, eps)
+        var W = _solve_w(k, X, H, _solve_start(k, X, nc), a, whole, a.fresh_iter, eps)
         if a.beta < 1.0:
             W = nmf_floor_small(k, W, zero)
         H = _fold_h(k, X, W, H, A, B, a, whole, eps, one, zero)
@@ -177,7 +185,8 @@ def nmf_batch_run[E: Exec](
         steps = _passes(k, px, pw, H, A, B, n, d, nc, a, eps, one, zero)
         if a.fresh:
             var whole = nmf_regularization(n, d, a.alpha_w, a.alpha_h, a.l1_ratio)
-            _out(_solve_w(k, mat_from(px, n, d), H, a, whole, a.solve_iter, eps), pw, 0)
+            var X = mat_from(px, n, d)
+            _out(_solve_w(k, X, H, _solve_start(k, X, nc), a, whole, a.solve_iter, eps), pw, 0)
     _out(H, ph, 0)
     _out(A, pa, 0)
     _out(B, pb, 0)
@@ -194,11 +203,14 @@ def _passes[E: Exec](
     var count = len(regs)
     var X = List[Mat](capacity=count)
     var W = List[Mat](capacity=count)
+    var starts = List[Mat](capacity=count if a.fresh else 0)
     for b in range(count):  # driver-loop: over the mini-batches of one pass
         var lo = b * a.batch
         var rows = min(a.batch, n - lo)
         X.append(mat_from(px.unsafe_offset(lo * d), rows, d))
-        if not a.fresh:
+        if a.fresh:
+            starts.append(_solve_start(k, X[b], nc))
+        else:
             W.append(mat_from(pw.unsafe_offset(lo * nc), rows, nc))
         if a.beta <= 0.0 and k.word(k.reduce(X[b], SEL_MIN)) == 0.0:
             raise Error(NMF_ZEROS)
@@ -211,7 +223,7 @@ def _passes[E: Exec](
         steps += 1
         var Wb: Mat
         if a.fresh:
-            Wb = _solve_w(k, X[b], H, a, regs[b], a.fresh_iter, eps)
+            Wb = _solve_w(k, X[b], H, starts[b], a, regs[b], a.fresh_iter, eps)
         else:
             Wb = nmf_w_update(k, X[b], W[b], H, a.beta, regs[b].l1w, regs[b].l2w, eps)
         if a.beta < 1.0:

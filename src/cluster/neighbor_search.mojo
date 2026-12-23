@@ -276,6 +276,8 @@ def neighbor_tree_build(mut search: NeighborSearch, estimator: String, kind: Int
     if metric < 0 or n < 1 or d < 1:
         raise Error("member ABI: a " + neighbor_algorithm_name(kind) + " search needs fitted rows and a metric the "
             + "tree serves (code " + String(code) + ", " + String(n) + " x " + String(d) + ")")
+    # the state's last tree goes first, its device words with it: here, so no caller builds over one (audit w761)
+    neighbor_search_drop(search)
     var rows = _rows_of(rows_address, n * d)
     var ball = kind == NEIGHBOR_ALGORITHM_BALL_TREE
     var weights = List[Float32]()
@@ -314,9 +316,10 @@ def neighbor_tree_knn(mut search: NeighborSearch, estimator: String, queries_add
     _tree_knn_into(search, estimator, queries_address, nq, k, False, distances_address, ids_address)
 
 
-def _tree_knn_into(mut search: NeighborSearch, estimator: String, queries_address: Int, nq: Int, k: Int,
-                   others: Bool, distances_address: Int, ids_address: Int) raises:
-    """The one k-NN query of the entry (lane w749b): the tree writes the float32 distances and the int32 row numbers
+def _tree_knn_into[IDS: DType = DType.int32](mut search: NeighborSearch, estimator: String, queries_address: Int,
+                                             nq: Int, k: Int, others: Bool, distances_address: Int,
+                                             ids_address: Int) raises:
+    """The one k-NN query of the entry (lane w749b): the tree writes the float32 distances and the row numbers (IDS)
     where the estimator keeps them (cluster/space_tree.mojo `space_tree_knn_into`, cluster/space_tree_device.mojo
     `space_tree_knn_device_into`); `others` leaves each row out of its own neighbours in the walk. Before this lane
     the answer came to two lists here, the distances were copied out and the row numbers cast across the host's
@@ -329,26 +332,48 @@ def _tree_knn_into(mut search: NeighborSearch, estimator: String, queries_addres
         var where: Int
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             var q = _rows_of(queries_address, nq * search.tree.d)
-            where = space_tree_knn_into(search.tree, scan, q, nq, k, others, distances_address, ids_address)
+            where = space_tree_knn_into[IDS](search.tree, scan, q, nq, k, others, distances_address, ids_address)
         else:
-            where = space_tree_knn_device_into(search.tree, scan, queries_address, nq, k, others, distances_address,
-                                               ids_address)
+            where = space_tree_knn_device_into[IDS](search.tree, scan, queries_address, nq, k, others,
+                                                    distances_address, ids_address)
         _ran(search, estimator, "query", where, scan)
 
 
-def neighbor_tree_radius(mut search: NeighborSearch, estimator: String, queries_address: Int, nq: Int, r: Float64,
-                         by_distance: Bool, mut starts: List[Int32], mut ids: List[Int64],
-                         mut dist: List[Float32]) raises -> Int:
+def neighbor_tree_knn_once[IDS: DType = DType.int32](
+    estimator: String, kind: Int, leaf_size: Int, rows_address: Int, n: Int, d: Int, code: Int, p: Float64,
+    queries_address: Int, nq: Int, k: Int, others: Bool, distances_address: Int, ids_address: Int,
+) raises:
+    """ONE k-NN QUERY OF A TREE NOBODY KEEPS (audit w761: the fits that take their neighbours from a tree and drop it,
+    HDBSCAN, OPTICS, Isomap and LocallyLinearEmbedding, each wrote these steps): the tree `kind` built over the n x d
+    rows at `rows_address` (`neighbor_tree_build`), queried once (`neighbor_tree_knn`, or with `others`
+    `neighbor_tree_knn_others`: `queries_address` holds the rows themselves), and dropped whichever way the query ends:
+    a query that raises (no memory for its answer) used to leave the tree's words on the device under a handle nobody
+    held. IDS: the word of the row numbers at `ids_address`, int32 or the manifold kit's float32 (n below 2^24: the
+    caller's check)."""
+    var search = NeighborSearch()
+    search.algorithm = kind
+    search.leaf_size = leaf_size
+    try:
+        neighbor_tree_build(search, estimator, kind, rows_address, n, d, code, p)
+        _tree_knn_into[IDS](search, estimator, queries_address, nq, k, others, distances_address, ids_address)
+    finally:
+        neighbor_search_drop(search)
+
+
+def neighbor_tree_radius[IDS: DType](mut search: NeighborSearch, estimator: String, queries_address: Int, nq: Int,
+                                     r: Float64, want_distance: Bool, by_distance: Bool, mut starts: List[Int32],
+                                     mut ids: List[Scalar[IDS]], mut dist: List[Float32]) raises -> Int:
     """The fitted rows within `r` of each of the `nq` query rows at `queries_address`, in the radius search's own
     layout: `starts` (nq + 1 int32 row starts), `ids` the row numbers query after query (ascending, or with
-    `by_distance` by (distance, row number): sort_results) and `dist` their distances beside them. The comparison is
+    `by_distance` by (distance, row number): sort_results) in the caller's word IDS and, with `want_distance`, `dist`
+    their distances beside them (without: a node wholly within `r` is taken with no row of it read). The comparison is
     the radius search's (cluster/space_tree_cells.mojo), so the rows are the brute-force search's. Returns the number
     of (query, row) pairs. The caller admitted `r` and the queries and built the tree."""
     var d = search.tree.d
     var scan = _scan_route(search, 1)
     if nq < 1:
         starts = List[Int32](length=1, fill=Int32(0))
-        ids = List[Int64](length=1, fill=Int64(0))
+        ids = List[Scalar[IDS]](length=1, fill=Scalar[IDS](0))
         dist = List[Float32](length=1, fill=Float32(0.0))
         return 0
     var q = _rows_of(queries_address, nq * d)
@@ -356,11 +381,11 @@ def neighbor_tree_radius(mut search: NeighborSearch, estimator: String, queries_
     var counts = List[Int64](length=1, fill=Int64(0))
     var where: Int
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        where = space_tree_radius(search.tree, scan, q, nq, radii, TREE_R_ONE, True, True, by_distance, counts,
-                                  starts, ids, dist)
+        where = space_tree_radius[IDS](search.tree, scan, q, nq, radii, TREE_R_ONE, True, want_distance, by_distance,
+                                       counts, starts, ids, dist)
     else:
-        where = space_tree_radius_device(search.tree, scan, q, nq, radii, TREE_R_ONE, True, True, by_distance,
-                                         counts, starts, ids, dist)
+        where = space_tree_radius_device[IDS](search.tree, scan, q, nq, radii, TREE_R_ONE, True, want_distance,
+                                              by_distance, counts, starts, ids, dist)
     _ran(search, estimator, "radius query", where, scan)
     _ = len(counts)
     return Int(starts[nq])

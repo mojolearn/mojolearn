@@ -558,41 +558,6 @@ def _matern_selector(nu: Float32) -> Int:
 # ===========================================================================
 
 
-def _scaled_sqdist(
-    x: List[Float32],
-    y: List[Float32],
-    table: List[Float32],
-    ls_off: Int,
-    ls_len: Int,
-    i: Int,
-    j: Int,
-    d: Int,
-) -> Float32:
-    """`kernels.mojo::gp_scaled_sqdist`: per feature, both coordinates
-    divided by the length scale through `identical_div`, then
-    `l2_unexp_core` (`diff = ftz(xv - yv); ftz(fma(diff, diff, acc))`,
-    neighbors/impl/distance/detail/distance_ops.mojo:405-408), `f`
-    ascending, seeded +0.0."""
-    var acc = Float32(0.0)
-    for q in range(d):
-        var f = q
-        comptime if GPR_ORACLE_HOST_SABOTAGE:
-            # THE SABOTAGE ARM: the feature axis descending.
-            f = d - 1 - q
-        var li = f
-        if ls_len == 1:
-            li = 0
-        var lv = ftz(table[ls_off + li])
-        var xv = ftz(identical_div(ftz(x[i * d + f]), lv))
-        var yv = ftz(identical_div(ftz(y[j * d + f]), lv))
-        # ITS OWN STATEMENTS, NOT THE BODY'S CALL (audit w530-t3a, 2026-12-20): this file is the restated host
-        # reference of the device path (kernels.mojo's scaled distance calls distance_cells.mojo `l2_unexp_core`);
-        # a reference that called the body it checks would prove nothing, so the step is spelled here.
-        var diff = ftz(xv - yv)
-        acc = ftz(identical_mul_add(diff, diff, acc))
-    return ftz(acc)
-
-
 comptime GPR_W = 8
 comptime GprV = SIMD[DType.float32, GPR_W]
 
@@ -601,7 +566,7 @@ def _gpr_scaled(
     x: List[Float32], rows: Int, d: Int, table: List[Float32], ls_off: Int,
     ls_len: Int,
 ) -> List[Float32]:
-    """`_scaled_sqdist`'s per-coordinate operand, once per coordinate:
+    """The scaled distance's per-coordinate operand, once per coordinate:
     `ftz(identical_div(ftz(x[r, f]), ftz(ls[f])))` (ls[0] when isotropic)."""
     var out = List[Float32](length=rows * d, fill=Float32(0.0))
     for f in range(d):
@@ -615,8 +580,28 @@ def _gpr_scaled(
 
 
 @always_inline
+def _scaled_rows_sqdist(xs: List[Float32], i: Int, j: Int, d: Int) -> Float32:
+    """`kernels.mojo::gp_scaled_sqdist` of rows i and j from `_gpr_scaled`'s
+    operands: `l2_unexp_core` (`diff = ftz(xv - yv); ftz(fma(diff, diff,
+    acc))`, neighbors/impl/distance/detail/distance_ops.mojo:405-408), `f`
+    ascending, seeded +0.0."""
+    var acc = Float32(0.0)
+    for q in range(d):
+        var f = q
+        comptime if GPR_ORACLE_HOST_SABOTAGE:
+            # THE SABOTAGE ARM: the feature axis descending.
+            f = d - 1 - q
+        # ITS OWN STATEMENTS, NOT THE BODY'S CALL (audit w530-t3a, 2026-12-20): this file is the restated host
+        # reference of the device path (kernels.mojo's scaled distance calls distance_cells.mojo `l2_unexp_core`);
+        # a reference that called the body it checks would prove nothing, so the step is spelled here.
+        var diff = ftz(xs[i * d + f] - xs[j * d + f])
+        acc = ftz(identical_mul_add(diff, diff, acc))
+    return ftz(acc)
+
+
+@always_inline
 def _gpr_sqdist_v(xs: HostF32Ptr, yb: HostF32Ptr, d: Int) -> GprV:
-    """GPR_W cells of `_scaled_sqdist` from the pre-scaled operands: the
+    """GPR_W cells of `_scaled_rows_sqdist` from the pre-scaled operands: the
     `diff` chain `f` ascending (DESCENDING under the sabotage arm), then
     the output `ftz`."""
     var acc = GprV(0.0)
@@ -720,7 +705,7 @@ def gpr_host_kernel_matrix(
             var ln = Int(spec.ls_len[t])
             var tasks = host_predict_task_count(m)
             var chunk = host_predict_chunk(m, tasks)
-            # lane neighbors-cpu (2026-09-28): `_scaled_sqdist`'s operands
+            # lane neighbors-cpu (2026-09-28): the scaled distance's operands
             # `ftz(identical_div(ftz(v), ftz(ls[f])))` are a pure function
             # of one coordinate and its length scale, so they are formed
             # ONCE per coordinate (the same division, the same bits)

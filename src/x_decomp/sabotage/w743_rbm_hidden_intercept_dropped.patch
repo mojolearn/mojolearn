@@ -1,11 +1,11 @@
 --- a/x_decomp/rbm_run.mojo
 +++ b/x_decomp/rbm_run.mojo
-@@ -260,7 +260,7 @@
+@@ -229,7 +229,7 @@
+         return kit.zeros(0, k)
+     var act = kit.mm(x, weights, tb=True)
+     var answer = _output(kit, n, k)
+-    _rows_phase(kit, RBM_PHASE_LOGISTIC, act, hidden, answer, -1, n, k, kit.ncols(x))
++    _rows_phase(kit, RBM_PHASE_LOGISTIC, act, kit.zeros(1, k), answer, -1, n, k, kit.ncols(x))  # SABOTAGE w743-rbm-hidden-intercept-dropped
+     return answer
 
- def rbm_hidden(mut kit: DKit, x: Int, weights: Int, hidden: Int) raises -> Int:
-     """P(h = 1 | v) of each row of x: sigmoid(x W' + ch), rows x k."""
--    return kit.ew(OP_SIGMOID_ADD, kit.mm(x, weights, tb=True), hidden)
-+    return kit.ew(OP_SIGMOID_ADD, kit.mm(x, weights, tb=True))  # SABOTAGE w743-rbm-hidden-intercept-dropped
 
-
- def rbm_gibbs(mut kit: DKit, x: Int, weights: Int, hidden: Int, visible: Int, seed: Int, step: Int) raises -> Int:

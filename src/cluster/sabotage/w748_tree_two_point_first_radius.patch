@@ -1,9 +1,9 @@
 --- a/cluster/space_tree.mojo
 +++ b/cluster/space_tree.mojo
-@@ -576,6 +576,8 @@
+@@ -624,6 +624,8 @@
      for s in range(m):  # small-loop(the caller's radii)
          var j = Int(keys[s] & _LOW_HALF)
-         bounds[s] = tree_bound(dims, r[j]) if r[j] >= Float32(0.0) else Float32(-1.0)
+         bounds[s] = made[j]
          rank[j] = Int32(s)
 +    for j in range(m):  # SABOTAGE w748-tree-two-point-first-radius: every radius is counted as the first one given
 +        rank[j] = rank[0]

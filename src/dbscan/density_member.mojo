@@ -143,7 +143,6 @@ from cluster.neighbor_search import (
 from core.member_history import fit_option
 from core.shared_slot import shared_slot_wait_lock
 from neighbors.impl.distance.detail.distance_ops import DIST_L1, DIST_L2_SQRT_EXPANDED, DIST_LINF, DIST_LP_UNEXPANDED
-from core.admitted_cast_elements import admitted_cast_elements
 from dbscan.dbscan_native_api import DBSCANGivenRequest
 
 comptime _CHUNK = 256
@@ -578,10 +577,10 @@ def _fit_tree(slot: _Slot, call: _Call, searched: Int, weights: Int, labels_addr
     metric_params where the state has them) with the fit's leaf_size, on this library's column, and ONE radius
     query of every row gives the CSR of the eps-neighbourhoods (cluster/neighbor_search.mojo
     `neighbor_tree_radius`: each row's neighbours ascending, the row itself among them; the radius search's own
-    comparison, inclusive). The tree is dropped (it serves this fit only: predict reads the core rows). The CSR's
-    row numbers are narrowed to the stages' int32 across the host's cores (the tree's radius answer is int64),
-    and DBSCAN's remaining stages run on the column (DBSCAN_FIT_GIVEN: dbscan/impl/given_neighbors.mojo,
-    dbscan/host/dbscan_oracle.mojo `host_dbscan_fit_given`).
+    comparison, inclusive; no distance is asked for). The tree is dropped (it serves this fit only: predict reads
+    the core rows). The search writes the row numbers in the stages' int32 itself (audit w761: int64 words were
+    narrowed on the host's cores, on a GPU library too), and DBSCAN's remaining stages run on the column
+    (DBSCAN_FIT_GIVEN: dbscan/impl/given_neighbors.mojo, dbscan/host/dbscan_oracle.mojo `host_dbscan_fit_given`).
 
     A tree serves 'euclidean', 'manhattan' and 'minkowski' (and the two metric_params metrics, searched as
     euclidean over moved rows); 'cosine' and 'precomputed' are refused by name. Returns the propagation passes."""
@@ -599,23 +598,19 @@ def _fit_tree(slot: _Slot, call: _Call, searched: Int, weights: Int, labels_addr
         var name = String("precomputed") if slot[].metric == DBSCAN_METRIC_PRECOMPUTED else String("cosine")
         neighbor_algorithm_refuse(_EST, kind, name)
     var leaf = Int(fit_option(call, _DBSCAN_OPTION_LEAF_SIZE))
-    neighbor_search_drop(slot[].tree)
     slot[].tree.algorithm = kind
     slot[].tree.leaf_size = leaf if leaf >= 1 else 30
     neighbor_tree_build(slot[].tree, _EST, kind, searched, rows, d, code, power)
     var starts = List[Int32]()
-    var ids = List[Int64]()
+    var cols = List[Int32]()
     var dist = List[Float32]()
-    var edges = neighbor_tree_radius(slot[].tree, _EST, searched, rows, slot[].eps, False, starts, ids, dist)
+    var edges = neighbor_tree_radius[DType.int32](slot[].tree, _EST, searched, rows, slot[].eps, False, False, starts, cols,
+                                                  dist)
     neighbor_search_drop(slot[].tree)
-    var cols = List[Int32](length=max(edges, 1), fill=Int32(0))
-    if admitted_cast_elements(Int(ids.unsafe_ptr()), 3, Int(cols.unsafe_ptr()), 2, edges) != 0:
-        raise Error("member ABI: a tree's row number does not fit int32")
-    ids = List[Int64]()  # the wide row numbers are not read again
     var n_iter = _driver(call).fit_given(DBSCANGivenRequest(Int(starts.unsafe_ptr()), Int(cols.unsafe_ptr()),
         labels_address, weights, core_address, rows, d, edges, slot[].min_samples, slot[].cap, slot[].metric,
         slot[].eps))
-    _ = len(starts) + len(cols) + len(dist)  # read by the fit through their addresses
+    _ = len(starts) + len(cols)  # read by the fit through their addresses
     return n_iter
 
 

@@ -1,6 +1,6 @@
 --- a/x_decomp/rbm_cells.mojo
 +++ b/x_decomp/rbm_cells.mojo
-@@ -68,7 +68,7 @@
+@@ -80,7 +80,7 @@
 
  @always_inline
  def rbm_weight_cell(weights: F32Ptr, positive: F32Ptr, negative: F32Ptr, dst: F32Ptr, i: Int, rate: Float32):

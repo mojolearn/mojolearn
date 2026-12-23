@@ -316,10 +316,9 @@ from core.member_history import fit_option  # lane w749b: FactorAnalysis' svd_me
 # lane w749b: Isomap's and LocallyLinearEmbedding's neighbors_algorithm='kd_tree' / 'ball_tree' through the one
 # neighbour-search entry
 from cluster.neighbor_search import (
-    NeighborSearch, NEIGHBOR_ALGORITHM_KD_TREE, neighbor_algorithm_name, neighbor_algorithm_refuse,
-    neighbor_search_drop, neighbor_tree_build, neighbor_tree_knn, neighbor_tree_knn_others, neighbor_tree_serves,
+    NEIGHBOR_ALGORITHM_KD_TREE, neighbor_algorithm_name, neighbor_algorithm_refuse, neighbor_tree_knn_once,
+    neighbor_tree_serves,
 )
-from core.admitted_cast_elements import admitted_cast_elements
 from core.host_finite_scan import host_all_finite_f32
 from neighbors.impl.distance.detail.distance_ops import DIST_L1, DIST_L2_SQRT_EXPANDED, DIST_LINF, DIST_LP_UNEXPANDED
 from x_decomp.nmf_words import NMF_INIT_NNDSVD, NMF_INIT_NNDSVDAR, NMF_INIT_GIVEN, NMF_TRANSFORM  # the leaf (split-stack-linalg)
@@ -352,7 +351,7 @@ from core.member_lent import (
 from core.fit_loop_clock import FitLoop
 from core.member_abi import MEMBER_I64
 from x_decomp.decomp_native_impl import decomp_f32_to_i32, decomp_u8_to_f32
-from x_decomp.mani_kit_run import MRun, MImage, MFitted
+from x_decomp.mani_kit_run import F32_INDEX_MAX, MRun, MImage, MFitted
 from core.cluster_member_words import member_words_byte_slots, member_words_take_text
 from core.cluster_member_words import member_words_f32_slots, member_words_take_f32
 from x_decomp.mani_decomp_run import (
@@ -4210,7 +4209,7 @@ def _mani_tree_knn(mut run: MRun, estimator: String, word: Int, rows_address: In
     gives the neighbours of the `nq` query rows at `queries_address`, or with `others` each fitted row's nearest
     OTHER rows (a fit: the walk leaves a row out of its own); the tree is dropped. The answer comes back as two
     kit matrices nq x nn in the form the fit's own search gives them (`MRun.graph_knn`): the row numbers as exact
-    floats (one cast across the host's cores) and the distances. A metric no tree searches is refused by name. The
+    floats (written so by the search) and the distances. A metric no tree searches is refused by name. The
     fit's later stages and the transform's are unchanged. Once per fit or transform call."""
     var code = _mani_tree_code(kind)
     if not neighbor_tree_serves(word, code):
@@ -4218,26 +4217,17 @@ def _mani_tree_knn(mut run: MRun, estimator: String, word: Int, rows_address: In
         neighbor_algorithm_refuse(estimator, word, name)
     if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=rows_address), n * d):
         raise Error("X: input must be finite; NaN/inf are unsupported")
-    var search = NeighborSearch()
-    search.algorithm = word
-    search.leaf_size = 30
-    neighbor_tree_build(search, estimator, word, rows_address, n, d, code, power)
-    var distances = List[Float32](length=nq * nn, fill=Float32(0.0))
-    var ids = List[Int32](length=nq * nn, fill=Int32(0))
-    if others:
-        neighbor_tree_knn_others(search, estimator, rows_address, n, nn, Int(distances.unsafe_ptr()),
-                                 Int(ids.unsafe_ptr()))
-    else:
-        neighbor_tree_knn(search, estimator, queries_address, nq, nn, Int(distances.unsafe_ptr()),
-                          Int(ids.unsafe_ptr()))
-    neighbor_search_drop(search)
-    var numbers = List[Float32](length=nq * nn, fill=Float32(0.0))
-    # int32 row numbers as float32 (exact: the kit's own index form bounds a row number below 2^24); HP_I32 2, HP_F32 0
-    if admitted_cast_elements(Int(ids.unsafe_ptr()), 2, Int(numbers.unsafe_ptr()), 0, nq * nn) != 0:
+    if nq < 1 or nn < 1:
+        raise Error(estimator + ": a nonempty two-dimensional input is required")
+    if n > F32_INDEX_MAX:
         raise Error("member ABI: a tree's row number does not fit the kit's float index")
-    var idx = run.host_snapshot(Int(numbers.unsafe_ptr()), nq, nn, 2, estimator)
-    var dst = run.host_snapshot(Int(distances.unsafe_ptr()), nq, nn, 2, estimator)
-    _ = len(ids) + len(numbers) + len(distances)  # read through their addresses above
+    # the search writes the kit's own two matrices, the row numbers as the kit's float32 (audit w761: three lists, a cast
+    # on the host's cores and two copies stood in between, on a GPU library too)
+    var idx = run.zeros(nq, nn)
+    var dst = run.zeros(nq, nn)
+    neighbor_tree_knn_once[DType.float32](estimator, word, 30, rows_address, n, d, code, power,
+                                          rows_address if others else queries_address, nq, nn, others, run.addr(dst),
+                                          run.addr(idx))
     return (idx, dst)
 
 

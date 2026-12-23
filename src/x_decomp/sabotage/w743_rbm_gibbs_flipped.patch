@@ -1,6 +1,6 @@
 --- a/x_decomp/rbm_run.mojo
 +++ b/x_decomp/rbm_run.mojo
-@@ -244,7 +244,7 @@
+@@ -245,7 +245,7 @@
      var p = _word(kit, _output(kit, n, k))
      _ = kit.xd(XD_RBM_PHASE, List[Int](), [RBM_PHASE_HIDDEN, act, _word(kit, hidden), p, _word(kit, on), 0, 0, 0, 0, 0,
                                             n, n, k, d, seed, 2 * step + 2], [0.0])

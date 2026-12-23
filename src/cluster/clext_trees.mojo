@@ -446,11 +446,11 @@ def tree_query_radius[DEVICE: Bool](mut state: TreeState, kind: Int, call: _Call
     var where = _asked[DEVICE]()
     if nq > 0:
         comptime if DEVICE:
-            where = space_tree_radius_device(state.tree, scan, q, nq, r, mode, not count_only, want_distance,
-                                             by_distance, counts, starts, ids, dist)
+            where = space_tree_radius_device[DType.int64](state.tree, scan, q, nq, r, mode, not count_only,
+                                                          want_distance, by_distance, counts, starts, ids, dist)
         else:
-            where = space_tree_radius(state.tree, scan, q, nq, r, mode, not count_only, want_distance, by_distance,
-                                      counts, starts, ids, dist)
+            where = space_tree_radius[DType.int64](state.tree, scan, q, nq, r, mode, not count_only, want_distance,
+                                                   by_distance, counts, starts, ids, dist)
     _ran[DEVICE](state, kind, "query_radius", where, scan)
     state.queries = nq
     if count_only:

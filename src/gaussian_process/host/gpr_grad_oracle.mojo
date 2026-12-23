@@ -17,7 +17,7 @@ CPU verifier of kernel hyperparameter optimization, 2026-09-15).
     grad       `gp_theta.mojo::gp_lml_gradient_fold`, the one shared spelling
 
 The distance under a length-scale gradient is `gpr_oracle.mojo`'s
-`_scaled_sqdist`, so the host sabotage define reaches it with the kernel.
+`_scaled_rows_sqdist`, so the host sabotage define reaches it with the kernel.
 """
 
 from gaussian_process.gpc_items import gpr_ydot_host
@@ -31,6 +31,8 @@ from checks.numerics import (
     identical_sqrt,
 )
 from cholesky.host.chol_oracle import chol_host_potrf, chol_host_solve
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from gaussian_process.host.gp_theta import gp_free_count, gp_lml_gradient_fold
 from gaussian_process.host.gpr_oracle import (
     GPR_K_CONST,
@@ -45,7 +47,7 @@ from gaussian_process.host.gpr_oracle import (
     _any_ptr,
     _gpr_scaled,
     _matern_selector,
-    _scaled_sqdist,
+    _scaled_rows_sqdist,
     gpr_host_kernel_matrix,
     gpr_host_lml,
     gpr_host_validate_alpha,
@@ -107,6 +109,68 @@ def _leaf_spec(spec: GPHostKernelSpec, t: Int) -> GPHostKernelSpec:
     return GPHostKernelSpec(kinds^, params^, off^, ln^, ls^)
 
 
+# ---- the walk's passes over n x n cells, whole rows a core (audit w761: they ran on one core, and the length-scale
+# gradients divided both coordinates of every feature again at every cell). A cell reads and writes its own words, so the
+# split moves no bit.
+
+
+def _times_rows(mut dst: List[Float32], first: Int, count: Int, by: List[Float32], n: Int):
+    """Matrices `first` .. `first + count` of `dst`, n x n each, times the matrix `by`, cell by cell."""
+    if count == 0:
+        return
+    var cells = n * n
+    var tasks = max(host_predict_task_count_work(n, count * cells), 1)
+    var chunk = host_predict_chunk(n, tasks)
+
+    def rows(task: Int) {mut dst, imm by, imm first, imm count, imm n, imm cells, imm chunk}:
+        for q in range(first, first + count):
+            for c in range(task * chunk * n, min(task * chunk + chunk, n) * n):
+                dst[q * cells + c] = ftz(identical_mul(ftz(dst[q * cells + c]), ftz(by[c])))
+
+    host_parallelize(rows, tasks)
+
+
+def _plus_rows(mut dst: List[Float32], by: List[Float32], n: Int):
+    """`dst` plus `by`, n x n each."""
+    var tasks = max(host_predict_task_count_work(n, n * n), 1)
+    var chunk = host_predict_chunk(n, tasks)
+
+    def rows(task: Int) {mut dst, imm by, imm n, imm chunk}:
+        for c in range(task * chunk * n, min(task * chunk + chunk, n) * n):
+            dst[c] = ftz(ftz(dst[c]) + ftz(by[c]))
+
+    host_parallelize(rows, tasks)
+
+
+def _length_grad_rows(
+    mut grad: List[Float32], first: Int, value: List[Float32], xs: List[Float32], n: Int, d: Int, ln: Int, form: Int,
+    sqrt3: Float32, sqrt5: Float32,
+):
+    """The length-scale gradients of an RBF or a closed-form Matern leaf, matrices `first` .. `first + ln` of `grad`:
+    `value` the leaf's cells, `xs` its scaled rows (`_gpr_scaled`)."""
+    var cells = n * n
+    # a cell costs its distance and, a length scale, a root and an exponential: about 32 operations
+    var tasks = max(host_predict_task_count_work(n, cells * (2 * d + 32 * ln)), 1)
+    var chunk = host_predict_chunk(n, tasks)
+
+    def rows(task: Int) {mut grad, imm value, imm xs, imm first, imm n, imm d, imm ln, imm form, imm sqrt3, imm sqrt5,
+                         imm cells, imm chunk}:
+        for i in range(task * chunk, min(task * chunk + chunk, n)):
+            for j in range(n):
+                var c = i * n + j
+                var k = ftz(value[c])
+                var d2 = _scaled_rows_sqdist(xs, i, j, d)
+                if ln == 1:
+                    grad[first * cells + c] = _grad_cell(form, d2, d2, k, sqrt3, sqrt5)
+                    continue
+                for f in range(d):
+                    var diff = ftz(xs[i * d + f] - xs[j * d + f])
+                    grad[(first + f) * cells + c] = _grad_cell(form, ftz(identical_mul(diff, diff)), d2, k, sqrt3,
+                                                               sqrt5)
+
+    host_parallelize(rows, tasks)
+
+
 def gpr_host_kernel_matrix_grad(
     x: List[Float32],
     n: Int,
@@ -137,21 +201,11 @@ def gpr_host_kernel_matrix_grad(
             var fa = first.pop()
             var ca = count.pop()
             if kind == GPR_K_PROD:
-                for q in range(ca):
-                    var base = (fa + q) * cells
-                    for c in range(cells):
-                        grad[base + c] = ftz(identical_mul(ftz(grad[base + c]), ftz(rhs[c])))
-                for q in range(cb):
-                    var base = (fb + q) * cells
-                    for c in range(cells):
-                        grad[base + c] = ftz(identical_mul(ftz(grad[base + c]), ftz(lhs[c])))
-            for c in range(cells):
-                var av = ftz(lhs[c])
-                var bv = ftz(rhs[c])
-                if kind == GPR_K_PROD:
-                    lhs[c] = ftz(identical_mul(av, bv))
-                else:
-                    lhs[c] = ftz(av + bv)
+                _times_rows(grad, fa, ca, rhs, n)
+                _times_rows(grad, fb, cb, lhs, n)
+                _times_rows(lhs, 0, 1, rhs, n)
+            else:
+                _plus_rows(lhs, rhs, n)
             stack.append(lhs^)
             _ = rhs^
             first.append(fa)
@@ -201,21 +255,8 @@ def gpr_host_kernel_matrix_grad(
             var form = 0
             if kind == GPR_K_MATERN:
                 form = 1 + _matern_selector(spec.params[t])
-            for i in range(n):
-                for j in range(n):
-                    var c = i * n + j
-                    var k = ftz(value[c])
-                    var d2 = _scaled_sqdist(x, x, leaf.length_scales, 0, ln, i, j, d)
-                    if ln == 1:
-                        grad[gi * cells + c] = _grad_cell(form, d2, d2, k, sqrt3, sqrt5)
-                    else:
-                        for f in range(d):
-                            var lv = ftz(leaf.length_scales[f])
-                            var xv = ftz(identical_div(ftz(x[i * d + f]), lv))
-                            var yv = ftz(identical_div(ftz(x[j * d + f]), lv))
-                            var diff = ftz(xv - yv)
-                            var dd = ftz(identical_mul(diff, diff))
-                            grad[(gi + f) * cells + c] = _grad_cell(form, dd, d2, k, sqrt3, sqrt5)
+            var xs = _gpr_scaled(x, n, d, leaf.length_scales, 0, ln)
+            _length_grad_rows(grad, gi, value, xs, n, d, ln, form, sqrt3, sqrt5)
             gi += ln
             count.append(ln)
         else:
