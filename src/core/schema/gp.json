@@ -283,7 +283,7 @@
            "kind_texts": ["", "", "", "TypeError: mojolearn GaussianProcessClassifier: eval_gradient must be a bool", ""],
            "stage": "call", "value": "bool", "doc": "Also return the gradient with respect to theta; requires a theta and two classes."},
           {"name": "clone_kernel", "type": "truthy", "default": true, "pack": {"option": 4}, "kind_texts": ["", "", "", "", ""],
-           "stage": "call", "value": "bool", "doc": "True evaluates a copy of kernel_. False moves kernel_ itself to theta, as in scikit-learn: predict, predict_proba and latent_mean_and_variance then use kernel_ at theta with the L_, pi_ and W_sr_ of the fit. With more than two classes and one theta per class each class keeps its own kernel: read estimators_[i].kernel_ (kernel_ then raises ValueError). The value is the same."}
+           "stage": "call", "value": "bool", "doc": "True evaluates a copy of kernel_. False moves kernel_ itself to theta, as in scikit-learn: predict, predict_proba and latent_mean_and_variance then use kernel_ at theta with the L_, pi_ and W_sr_ of the fit. With more than two classes and one theta per class each class keeps its own kernel: kernel_ is the CompoundKernel of them. The value is the same."}
          ],
          "outputs": [{"name": "log_likelihood", "kind": "data", "dtype": "F64", "shape": "[1]", "block": "FAMILY+12", "doc": "The log marginal likelihood."},
                      {"name": "gradient", "kind": "data", "dtype": "F64", "shape": "[t]", "block": "FAMILY+13", "when": {"param": "eval_gradient", "truthy": true}, "doc": "Its gradient with respect to theta, one entry per entry of theta; only with eval_gradient=True."}]},

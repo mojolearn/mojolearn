@@ -2576,8 +2576,11 @@ def _spec_values(slot: _Slot, call: _Call, what: Int, other: Int, other_rows: In
             _chi2_rows(call[].x.data, m * d, "X")
             if other != 0:
                 _chi2_rows(other, n * d, "Y")
+    # not filled first: the provider writes every word of both, and a fill is one more pass over m n F words on one core
     var values = List[Float32](unsafe_uninit_length=max(kernels * cells, 1))
-    var gradient = List[Float32](unsafe_uninit_length=max(kernels * cells * free, 1) if want else 1)
+    var gradient = List[Float32]()
+    if want:
+        gradient = List[Float32](unsafe_uninit_length=max(kernels * cells * free, 1))
     var driver = GPDriver(route.entry.call)
     for k in range(kernels):  # driver-loop: over the compound's kernels (model structure)
         var at = parts[2 * k]
