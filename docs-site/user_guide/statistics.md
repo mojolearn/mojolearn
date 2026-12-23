@@ -6,7 +6,9 @@ the GPU or the CPU (`device=`).
 
 | Use | Functions |
 |---|---|
-| Two independent samples | `stats.mannwhitneyu`, `stats.ranksums`, `stats.ttest_ind`, `stats.ks_2samp` |
+| Two independent samples | `stats.mannwhitneyu`, `stats.ranksums`, `stats.brunnermunzel`, `stats.ttest_ind`, `stats.ttest_ind_from_stats`, `stats.ks_2samp` |
+| Two samples' scales | `stats.mood`, `stats.ansari` |
+| A quantile or a median | `stats.quantile_test`, `stats.median_test` |
 | Paired samples or one sample | `stats.wilcoxon`, `stats.ttest_rel`, `stats.ttest_1samp` |
 | Several groups | `stats.f_oneway`, `stats.alexandergovern`, `stats.kruskal`, `stats.friedmanchisquare` |
 | Equal variances | `stats.levene`, `stats.bartlett`, `stats.fligner` |
@@ -14,11 +16,18 @@ the GPU or the CPU (`device=`).
 | Normality | `stats.shapiro`, `stats.normaltest`, `stats.jarque_bera`, `stats.anderson` |
 | Contingency tables | `stats.chi2_contingency`, `stats.fisher_exact`, `stats.barnard_exact`, `stats.boschloo_exact` |
 | A proportion | `stats.binomtest` (its result's `proportion_ci`) |
-| Correlation | `stats.pearsonr`, `stats.spearmanr`, `stats.kendalltau` |
-| Describing data | `stats.describe`, `stats.sem`, `stats.iqr`, `stats.zscore` |
-| Many p-values at once | `stats.false_discovery_control`, `stats.multipletests` |
+| Observed frequencies | `stats.chisquare`, `stats.power_divergence`, `stats.contingency.expected_freq`, `stats.contingency.association` |
+| Correlation | `stats.pearsonr`, `stats.spearmanr`, `stats.kendalltau`, `stats.pointbiserialr` |
+| A line through points | `stats.linregress`, `stats.theilslopes`, `stats.siegelslopes` |
+| Describing data | `stats.describe`, `stats.sem`, `stats.iqr`, `stats.moment`, `stats.skew`, `stats.kurtosis`, `stats.variation`, `stats.kstat`, `stats.kstatvar`, `stats.mode`, `stats.median_abs_deviation` |
+| Means | `stats.gmean`, `stats.hmean`, `stats.pmean`, `stats.gstd` |
+| Trimmed statistics | `stats.trim_mean`, `stats.trimboth`, `stats.trim1`, `stats.tmean`, `stats.tvar`, `stats.tstd`, `stats.tsem`, `stats.tmin`, `stats.tmax` |
+| Scores | `stats.zscore`, `stats.gzscore`, `stats.zmap`, `stats.percentileofscore` |
+| Angles and directions | `stats.circmean`, `stats.circvar`, `stats.circstd`, `stats.directional_stats` |
+| Entropy and distances of distributions | `stats.entropy`, `stats.differential_entropy`, `stats.wasserstein_distance`, `stats.energy_distance` |
+| Many p-values at once | `stats.false_discovery_control`, `stats.multipletests`, `stats.combine_pvalues` |
 | Resampled p-values | `PermutationMethod`, `MonteCarloMethod` (as `method=`) |
-| Ranks | `stats.rankdata` |
+| Ranks | `stats.rankdata`, `stats.tiecorrect` |
 | Inference for a fitted logistic regression | `logistic_inference` |
 | Quantiles, medians and running sums of an array | `quantile`, `percentile`, `median`, `nanquantile`, `nanpercentile`, `nanmedian`, `cumsum`, `cumprod` |
 

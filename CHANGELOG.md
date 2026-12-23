@@ -1071,6 +1071,15 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **ANOVA and contingency tables.** `stats.f_oneway` (Welch's form with `equal_var=False`) and
   `stats.chi2_contingency` (tables of any number of dimensions, Yates' correction, the power-divergence family by
   `lambda_=`).
+- **Summary statistics.** `stats.gmean`, `hmean`, `pmean`, `tmean`, `tvar`, `tstd`, `tsem`, `tmin`, `tmax`, `moment`,
+  `skew`, `kurtosis`, `variation`, `gstd`, `kstat`, `kstatvar`, `mode`, `trim_mean`, `trimboth`, `trim1`,
+  `median_abs_deviation`, `gzscore`, `zmap`, `circmean`, `circvar`, `circstd` and `directional_stats`, with SciPy's axes,
+  NaN policies and `keepdims`; the sums are float64 on every device.
+- **Location, scale and slope.** `stats.ttest_ind_from_stats`, `quantile_test`, `median_test`, `brunnermunzel`, `mood`,
+  `ansari` (its exact null on the GPU too), `linregress`, `pointbiserialr`, `theilslopes` and `siegelslopes`.
+- **Frequencies, p-values, entropies and distances.** `stats.chisquare`, `power_divergence`, `combine_pvalues` (all five
+  methods), `entropy`, `differential_entropy` (four estimators), `wasserstein_distance`, `energy_distance`,
+  `percentileofscore`, `tiecorrect`, `stats.contingency.expected_freq` and `stats.contingency.association`.
 - **Tests of several samples.** `stats.kruskal`, `stats.friedmanchisquare`, `stats.alexandergovern`, `stats.levene`,
   `stats.bartlett` and `stats.fligner`, with SciPy's axes, NaN policies and `keepdims`; the rank sums are exact
   integers.
