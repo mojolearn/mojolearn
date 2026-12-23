@@ -151,14 +151,14 @@
      {"set_params": [{"key": "tol", "kind": "float", "number": 0.001}]},
      {"attribute": "input_copied_", "expect": [{"values": [1]}]}
    ]},
-  {"name": "w723a_linear_regression_fit_record_saved",
-   "fixture": "LinearRegression, which has a model file format of its own, fitted on the column 'dose' of a float64 X = 0, 1, 2, 3 and a y of shape (4, 1), y = 1 + 2 x: the line is exact, so predict answers [[1], [3], [5], [7]]; the loaded model answers in the same shape (it answered a vector), names the column in feature_names_in_ (it had none) and says its input was copied (it said not)",
-   "estimator": "LinearRegression", "construct": [],
+  {"name": "w723a_ridge_fit_record_saved",
+   "fixture": "Ridge(alpha=1), which has a model file format of its own, fitted on the column 'dose' of a float64 X = 0, 1, 2, 3 and a y of shape (4, 1), y = 1 + 2 x. By hand: the centred sums are x'x = 5 and x'y = 10, so the slope is 10 / 6 and predict is 4 + (5 / 3) (x - 3 / 2) = [[1.5], [3.1666667], [4.8333333], [6.5]]; the loaded model answers in the same shape (it answered a vector), names the column in feature_names_in_ (it had none) and says its input was copied (it said not)",
+   "estimator": "Ridge", "construct": [{"param": "alpha", "kind": "float", "value": 1.0}],
    "calls": [
      {"method": "fit", "values": [{"key": "feature_names_in", "kind": "texts", "texts": ["dose"]}], "arrays": [{"key": "X", "dtype": "F64", "rows": 4, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 1, "data": [1.0, 3.0, 5.0, 7.0]}]},
      {"save": true, "as": "$blob"},
-     {"load": "$blob", "estimator": "LinearRegression", "as": "$l"},
-     {"method": "predict", "on": "$l", "values": [{"key": "feature_names_in", "kind": "texts", "texts": ["dose"]}], "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0]}], "expect": [{"shape": [4, 1], "values": [1.0, 3.0, 5.0, 7.0], "tolerance": 1e-5}]},
+     {"load": "$blob", "estimator": "Ridge", "as": "$l"},
+     {"method": "predict", "on": "$l", "values": [{"key": "feature_names_in", "kind": "texts", "texts": ["dose"]}], "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0]}], "expect": [{"shape": [4, 1], "values": [1.5, 3.1666667, 4.8333333, 6.5], "tolerance": 1e-5}]},
      {"attribute": "feature_names_in_", "on": "$l", "expect": [{"of": "feature_names_in_", "count": 1}, {"of": "feature_names_in_", "at": [0], "text": "dose"}]},
      {"attribute": "input_copied_", "on": "$l", "expect": [{"values": [1]}]}
    ]}
