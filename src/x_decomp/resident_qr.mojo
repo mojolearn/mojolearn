@@ -110,9 +110,8 @@ def dev_eye_run(io: Int, r: Int, c: Int) raises -> Int:
     if cells == 0:
         return 0
     var target = pool_buffer(io, cells)
-    var po = F32Ptr(unsafe_from_address=Int(target.unsafe_ptr()))
     xd_ctx().enqueue_function[_eye_kernel](
-        po, Int32(cells), Int32(c), grid_dim=(cells + RQ_TPB - 1) // RQ_TPB, block_dim=RQ_TPB
+        target.unsafe_ptr(), Int32(cells), Int32(c), grid_dim=(cells + RQ_TPB - 1) // RQ_TPB, block_dim=RQ_TPB
     )
     _ = target^  # the pool holds the buffer: read by the queued launch above
     return cells

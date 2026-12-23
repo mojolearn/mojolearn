@@ -75,12 +75,12 @@ struct GeRun(Movable):
     var homogeneous: Bool
     var values: Bool  # qz's run of a pencil: alpha and beta wanted too (decomposition/qz_run.mojo PENCIL)
     var batch: List[Int]
-    #: schur's complex form of one matrix with its parts apart (lane w778): the addresses of n x n words for Re T, Im T,
+    #: schur's complex form of one matrix with its parts apart (lane w778): n x n words of the caller's for Re T, Im T,
     #: Re Z and Im Z, written in place of the fields; empty: the fields, (re, im) pairs
-    var parts: List[Int]
+    var parts: List[F32Ptr]
 
     def __init__(out self):
-        self.parts = List[Int]()
+        self.parts = List[F32Ptr]()
         self.nb = 0
         self.n = 0
         self.a = 0
@@ -319,13 +319,21 @@ def _host_complex(run: GeRun, h: F32Ptr, z: F32Ptr, p: F32Ptr, q: F32Ptr, ex: I3
     var cells = n * n
     var rows = run.nb * n
     var apart = len(run.parts) == 4
-    var tr_at = run.parts[0] if apart else fields.alloc(0, _shape(run.batch, n, n))
-    var zr_at = run.parts[2] if apart else fields.alloc(1, _shape(run.batch, n, n))
     var step = 1 if apart else 2
-    var tr = F32Ptr(unsafe_from_address=tr_at)
-    var ti = F32Ptr(unsafe_from_address=run.parts[1] if apart else tr_at + 4)
-    var zr = F32Ptr(unsafe_from_address=zr_at)
-    var zi = F32Ptr(unsafe_from_address=run.parts[3] if apart else zr_at + 4)
+    var tr: F32Ptr
+    var ti: F32Ptr
+    var zr: F32Ptr
+    var zi: F32Ptr
+    if apart:
+        tr = run.parts[0]
+        ti = run.parts[1]
+        zr = run.parts[2]
+        zi = run.parts[3]
+    else:
+        tr = F32Ptr(unsafe_from_address=fields.alloc(0, _shape(run.batch, n, n)))
+        ti = tr + 1
+        zr = F32Ptr(unsafe_from_address=fields.alloc(1, _shape(run.batch, n, n)))
+        zi = zr + 1
 
     def unitary(t: Int) {imm h, imm p, imm q, imm n, imm cells}:
         var b = t // n
@@ -864,7 +872,7 @@ def ge_run_device(run: GeRun, mut fields: FnResult) raises:
             planes.append(zcb.create_sub_buffer[DType.float32](0, total))
             planes.append(zcb.create_sub_buffer[DType.float32](total, total))
             for k in range(4):  # small-loop(the two parts of the two answers)
-                ctx.enqueue_copy(dst_ptr=F32Ptr(unsafe_from_address=run.parts[k]), src_buf=planes[k])
+                ctx.enqueue_copy(dst_ptr=run.parts[k], src_buf=planes[k])
         else:
             ctx.enqueue_copy(dst_ptr=F32Ptr(unsafe_from_address=fields.alloc(0, _shape(run.batch, n, n))), src_buf=tcb)
             ctx.enqueue_copy(dst_ptr=F32Ptr(unsafe_from_address=fields.alloc(1, _shape(run.batch, n, n))), src_buf=zcb)

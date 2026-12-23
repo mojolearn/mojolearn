@@ -22,7 +22,9 @@ from x_decomp.resident_train import (
     dev_from_train_run, dev_to_train_run, dev_tsqr_r_run, dev_tsqr_q_run, dev_finite_run, dev_r_signs_run,
     dev_lu_gesv_run,
 )
-from x_decomp.s_linalg_fast import LU_RESIDENT_ENTRIES, dev_lu_factor_in_run, dev_lu_solve_in_run
+from x_decomp.s_linalg_fast import (
+    LU_RESIDENT_ENTRIES, dev_lu_answers_run, dev_lu_factor_in_run, dev_lu_solve_in_run,
+)
 from x_decomp.qfix import LU_QFIX, TSVD_QFIX
 # (`lu_resid_run`, x_decomp/qfix_fast.mojo, is fast-only: `_lu_resid_run` below imports it inside its
 # `comptime if LU_QFIX`)
@@ -36,7 +38,7 @@ from x_decomp.descriptor_schema import (
     XD_DEV_REDUCE, XD_DEV_ORDER, XD_DEV_SVD, XD_DEV_ORTH_DIAG,
     XD_LU_RESID, XD_S_FLAGS, XD_QFIX_FLAGS, XD_DEV_RAND, XD_DEV_ABSMAX, XD_DEV_LU, XD_DEV_LU_AUX,
     XD_DEV_CODE_ROWS, XD_DEV_EIGH_TO, XD_DEV_ARGMIN_ALL, XD_DEV_SELECT_SMALLEST,
-    XD_DEV_GEQRF, XD_DEV_ORGQR, XD_DEV_TRIU, XD_DEV_EYE,
+    XD_DEV_GEQRF, XD_DEV_ORGQR, XD_DEV_TRIU, XD_DEV_EYE, XD_DEV_LU_ANSWERS,
     XD_DEV_FROM_TRAIN, XD_DEV_TO_TRAIN, XD_DEV_TSQR_R, XD_DEV_TSQR_Q,
     XD_DEV_FINITE, XD_DEV_R_SIGNS, XD_DEV_LU_GESV, XD_DEV_LU_FACTOR_IN, XD_DEV_LU_SOLVE_IN,
     XD_DEV_TOPN_ROWS,
@@ -159,6 +161,12 @@ def xd_resident_op(op: Int, p: List[Int], floats: Int, a: List[Int]) raises -> I
     if op == XD_DEV_EYE:
         # p = [dst, r, c]
         return dev_eye_run(p[0], xd_dim(p[1]), xd_dim(p[2]))
+    if op == XD_DEV_LU_ANSWERS:
+        comptime if LU_RESIDENT_ENTRIES:
+            # a = [a, l, u, p], p = [ilu, ipv, n, permute, want]
+            return dev_lu_answers_run(xd_f32(a[0]), xd_f32(a[1]), xd_f32(a[2]), xd_f32(a[3]), p[0], p[1], xd_dim(p[2]),
+                                      p[3] != 0, p[4])
+        raise Error("x_decomp native ABI: this binding has no resident LU pair")
     if op == XD_DEV_FROM_TRAIN:
         # lane vdf-linalg6: p = [train handle, dst id, n]
         return dev_from_train_run(p[0], p[1], xd_dim(p[2]))

@@ -78,16 +78,16 @@ struct StWords[T: DType, DEVICE: Bool](Movable):
 
     def load(mut self, address: Int, count: Int, offset: Int = 0) raises:
         """`count` words from `address` (borrowed until the run's wait on the GPU) to the words from `offset` on."""
+        var src = MutPointer[Scalar[Self.T], MutUntrackedOrigin](unsafe_from_address=address)
         comptime if Self.DEVICE:
-            self.load_on(process_ctx[TD_CTX_SLOT](), address, count, offset)
+            self.load_on(process_ctx[TD_CTX_SLOT](), src, count, offset)
         else:
-            var src = MutPointer[Scalar[Self.T], MutUntrackedOrigin](unsafe_from_address=address)
             var dst = MutPointer[Scalar[Self.T], MutUntrackedOrigin](unsafe_from_address=Int(self.host.unsafe_ptr()))
             unsafe_memcpy(dest=dst + offset, src=src, count=count)
 
-    def load_on(mut self, ctx: DeviceContext, address: Int, count: Int, offset: Int = 0) raises:
+    def load_on(mut self, ctx: DeviceContext, src: MutPointer[Scalar[Self.T], MutUntrackedOrigin], count: Int,
+                offset: Int = 0) raises:
         """`load` of a GPU's words through the run's context, for a caller that holds it."""
-        var src = MutPointer[Scalar[Self.T], MutUntrackedOrigin](unsafe_from_address=address)
         if count == self.count:
             ctx.enqueue_copy(dst_buf=self.held[0], src_ptr=src)
             return
@@ -867,6 +867,15 @@ def st_toeplitz_solve[DEVICE: Bool](c: List[Float64], r: List[Float64], b: List[
 # ---------------------------------------------------------------- the QR updates
 
 
+comptime StLent = MutPointer[UInt64, MutUntrackedOrigin]
+
+
+@always_inline
+def _lent(line: List[Float64]) -> StLent:
+    """The words of a caller's line, read until the run's wait."""
+    return line.unsafe_ptr().unsafe_mut_cast[True]().bitcast[UInt64]().unsafe_origin_cast[MutUntrackedOrigin]()
+
+
 struct QrWork[DEVICE: Bool](Movable):
     """The factors of one update on the run's column, Q (qm x qn) and R (rm x rn, rm = qn), float64, row-major; each has a
     second buffer that a pass which moves entries writes. The passes and rotations are structured_cells.mojo's. The device's
@@ -955,16 +964,16 @@ struct QrWork[DEVICE: Bool](Movable):
     def _rest_from(mut self, u: List[Float64]) raises:
         """rest = u, a line of qm words."""
         comptime if Self.DEVICE:
-            self.rest.load_on(self.ctx[0], Int(u.unsafe_ptr()), self.qm)
+            self.rest.load_on(self.ctx[0], _lent(u), self.qm)
         else:
             self.rest.load(Int(u.unsafe_ptr()), self.qm)
 
-    def _line_from(mut self, address: Int, count: Int) raises:
-        """line = the `count` words at `address`."""
+    def _line_from(mut self, src: StLent, count: Int) raises:
+        """line = the `count` words at `src`."""
         comptime if Self.DEVICE:
-            self.line.load_on(self.ctx[0], address, count)
+            self.line.load_on(self.ctx[0], src, count)
         else:
-            self.line.load(address, count)
+            self.line.load(Int(src), count)
 
     def _resize_q(mut self, rows: Int, cols: Int, skip_row: Int, skip_rows: Int, skip_col: Int, skip_cols: Int) raises:
         """Q in rows x cols, without its rows skip_row .. + skip_rows - 1 and its columns skip_col .. + skip_cols - 1; the
@@ -1048,7 +1057,7 @@ struct QrWork[DEVICE: Bool](Movable):
             self._clear_w()
             self._dot()
         self._turns[TM_TURN_W]()  # (w becomes a multiple of e1, R upper Hessenberg)
-        self._line_from(Int(v.unsafe_ptr()), self.rn)
+        self._line_from(_lent(v), self.rn)
         self._pass[SU_ADD_ROW](self.rn, 1, 2, self._r(), self.line.at(), self.w.at(), self.zi.at())
         self._turns[TM_RESTORE](0, 1)
         if thin:
@@ -1084,7 +1093,7 @@ struct QrWork[DEVICE: Bool](Movable):
         self._pass[SU_PUT_COLUMN](self.qm, 1, 1, self._q(), self.rest.at(), self.z1.at(), self.zi.at(), self.qn,
                                            self.qn - 1)
         self._resize_r(self.rm + 1, self.rn, self.rm + 1, 0, self.rn, 0)
-        self._line_from(Int(u.unsafe_ptr()), self.rn)
+        self._line_from(_lent(u), self.rn)
         self._pass[SU_PUT_ROW](self.rn, 1, 1, self._r(), self.line.at(), self.z1.at(), self.zi.at(), self.rn,
                                         self.rm - 1)
         self._turns[TM_TURN_NEW]()
@@ -1096,14 +1105,14 @@ struct QrWork[DEVICE: Bool](Movable):
         self._rest_from(u)
         if self.thin():
             self._against()
-            self._line_from(Int(self.rcond.unsafe_ptr()), 1)
+            var bound = self.rcond.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
+            self._line_from(bound, 1)
             self._pass[SU_OUTSIDE](1, 1, 2 * self.qn, self.sizes.at(), self.line.at(), self.w.at(), self.zi.at(),
                                             self.qn)
             var found = List[UInt64](length=3, fill=UInt64(0))
             comptime if Self.DEVICE:
-                self.ctx[0].enqueue_copy(
-                    dst_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=Int(found.unsafe_ptr())),
-                    src_buf=self.sizes.held[0])
+                self.ctx[0].enqueue_copy(dst_ptr=found.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](),
+                                         src_buf=self.sizes.held[0])
                 self.ctx[0].synchronize()
             else:
                 self.sizes.store(Int(found.unsafe_ptr()), 3)

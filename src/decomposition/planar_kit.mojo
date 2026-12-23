@@ -104,7 +104,10 @@ def mx_schur[DEVICE: Bool](src: Int, n: Int, mut t: Planar, mut z: Planar) raise
     run.complex = True
     t = Planar(n, n, True)
     z = Planar(n, n, True)
-    run.parts = [Int(t.re.unsafe_ptr()), Int(t.im.unsafe_ptr()), Int(z.re.unsafe_ptr()), Int(z.im.unsafe_ptr())]
+    run.parts.append(t.re.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]())
+    run.parts.append(t.im.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]())
+    run.parts.append(z.re.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]())
+    run.parts.append(z.im.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]())
     var fields = FnResult(List[String](), List[Int]())  # the parts are written where they belong
     comptime if DEVICE:
         ge_run_device(run, fields)

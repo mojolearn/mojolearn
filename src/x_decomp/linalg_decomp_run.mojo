@@ -18,7 +18,7 @@ from x_decomp.decomp_kit_run import (
 from x_decomp.decomp_native_impl import decomp_piv_valid
 from x_decomp.descriptor_schema import (
     XD_RANDOMIZED_SVD, XD_DEV_LU_SOLVE, XD_LU_GESV, XD_DEV_LU_FACTOR, XD_TSQR_R, XD_DEV_TSQR_R, XD_DEV_LU_GESV,
-    XD_DEV_LU_FACTOR_IN, XD_DEV_LU_SOLVE_IN, XD_DEV_FROM_TRAIN, XD_DEV_TO_TRAIN, XD_DEV_FINITE,
+    XD_DEV_LU_FACTOR_IN, XD_DEV_LU_SOLVE_IN, XD_DEV_FROM_TRAIN, XD_DEV_TO_TRAIN, XD_DEV_FINITE, XD_DEV_LU_ANSWERS,
 )
 
 
@@ -134,6 +134,11 @@ def ld_dev_lu_factor_run(kit: DKit, a_address: Int, lu_address: Int, piv_address
     # down into the door's Arrays; < 0 when A is not finite.
     var addresses: List[Int] = [a_address, lu_address, piv_address, info_address]
     return kit.xd(XD_DEV_LU_FACTOR, addresses, [da, dlu, dp, n], List[Float64]())
+
+
+def ld_dev_lu_answers_run(kit: DKit, addresses: List[Int], dlu: Int, dp: Int, n: Int, permute: Bool, want: Int) raises -> Int:
+    # linalg.lu of one square matrix on the device (lane w778): addresses a, l, u, p; < 0 when a is not finite.
+    return kit.xd(XD_DEV_LU_ANSWERS, addresses, [dlu, dp, n, 1 if permute else 0, want], List[Float64]())
 
 
 def ld_device_buffers(mut kit: DKit, n: Int) raises -> Tuple[Int, Int, Int]:

@@ -108,9 +108,9 @@ from x_decomp.norm_cell import NORM_MAXABS
 # lane w729: linalg.lu of a rectangular matrix, on this library's column
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from x_decomp.cells import F32Ptr as LurF32, I32Ptr as LurI32
-from x_decomp.lu_rect import lur_factor_host, lur_lu_device, lur_split_host
+from x_decomp.lu_rect import LUR_P_NONE, LUR_P_ONES, LUR_P_ROWS, lur_factor_host, lur_lu_device, lur_split_host
 from x_decomp.linalg_decomp_run import (
-    LstsqOut, ld_rsvd_run, ld_gesv_run, ld_dev_lu_factor_run, ld_device_buffers, ld_resident_solve_run,
+    LstsqOut, ld_rsvd_run, ld_gesv_run, ld_dev_lu_answers_run, ld_dev_lu_factor_run, ld_device_buffers, ld_resident_solve_run,
     ld_lu_solve_run, ld_lstsq_run,
 )
 from x_decomp.dict_learning_run import EncodeWords, Gram, dl_sparse_encode, dl_encode_budget
@@ -1593,8 +1593,9 @@ def _lu(a: _IntP, q: _IntP) raises -> Int:
     """`linalg.lu(a, permute_l=False, overwrite_a=False, check_finite=True, p_indices=False, *, numeric_mode, device)`
     (scipy.linalg._decomp_lu.lu, SciPy 1.18; lane w729): int 17 check_finite, 18 permute_l, 19 p_indices, a's shape
     block at ints 24 ... SciPy's order: the finite scan, fewer than two dimensions refused, an a holding no element
-    answered with empty arrays, then the factor of each matrix of the stack: a square one by lu_factor's route
-    (`_lu_words`), a rectangular stack at once by x_decomp/lu_rect.mojo on the same cells. Fields p (absent with
+    answered with empty arrays, then the factor of each matrix of the stack: a square one by lu_factor's factorization
+    (the host's `_lu_words`; on a GPU XD_DEV_LU_ANSWERS, which splits its own device buffers), a rectangular stack at once
+    by x_decomp/lu_rect.mojo on the same cells. Fields p (absent with
     permute_l; int32 row indices, or the float32 permutation matrix), l ((M, K), its rows permuted with permute_l) and u
     ((K, N)), K = min(M, N), laid out on the call's column."""
     var shape = _block(q, _I_M0)
@@ -1624,42 +1625,55 @@ def _lu(a: _IntP, q: _IntP) raises -> Int:
         fields.append(_shaped(String("u"), MEMBER_F32, _joined(batch, u_core), List[UInt8](length=8, fill=UInt8(0))))
         return result_mint(-1, fields^)
     var cells = m * n
-    var factor = List[Float32](unsafe_uninit_length=items * cells)
-    var piv = List[Int32](length=items * steps, fill=Int32(0))
-    var factor_at = Int(factor.unsafe_ptr())
-    var piv_at = Int(piv.unsafe_ptr())
-    if m == n:
-        for item in range(items):  # driver-loop: over the stack's matrices (each factor is parallel inside its table)
-            var kit = _kit(a, q)
-            try:
-                var buffers: Tuple[Int, Int, Int] = (-1, -1, -1)
-                _ = _lu_words(kit, a[_A_IN0] + item * cells * 4, n, factor_at + item * cells * 4,
-                              piv_at + item * n * 4, buffers)
-            finally:
-                kit.close()
     var src = LurF32(unsafe_from_address=a[_A_IN0])
-    var dst = LurF32(unsafe_from_address=factor_at)
-    var pp = LurI32(unsafe_from_address=piv_at)
+    var want = LUR_P_NONE if permute else (LUR_P_ROWS if indices else LUR_P_ONES)
     # the answers, laid out where the factor is (x_decomp/lu_rect.mojo)
     var l_words = List[UInt8](unsafe_uninit_length=max(items * m * steps * 4, 8))
     var u_words = List[UInt8](unsafe_uninit_length=max(items * steps * n * 4, 8))
     var p_words = List[UInt8](unsafe_uninit_length=8 if permute else max(items * m * (1 if indices else m) * 4, 8))
-    var lp = LurF32(unsafe_from_address=Int(l_words.unsafe_ptr()))
-    var up = LurF32(unsafe_from_address=Int(u_words.unsafe_ptr()))
-    var p_at = 0 if permute else Int(p_words.unsafe_ptr())
-    var rows_at = p_at if indices else 0
-    var ones_at = 0 if indices else p_at
+    var lp: LurF32 = l_words.unsafe_ptr().bitcast[Float32]().unsafe_origin_cast[MutAnyOrigin]()
+    var up: LurF32 = u_words.unsafe_ptr().bitcast[Float32]().unsafe_origin_cast[MutAnyOrigin]()
+    var pp: LurF32 = p_words.unsafe_ptr().bitcast[Float32]().unsafe_origin_cast[MutAnyOrigin]()
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        if m != n:
-            lur_factor_host(src, dst, pp, items, m, n)
-        lur_split_host(dst, pp, items, m, n, permute, lp, up, rows_at, ones_at)
+        var factor = List[Float32](unsafe_uninit_length=items * cells)
+        var piv = List[Int32](length=items * steps, fill=Int32(0))
+        var dst: LurF32 = factor.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var turns: LurI32 = piv.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        if m == n:
+            for item in range(items):  # driver-loop: over the stack's matrices (each factor is parallel inside its table)
+                var kit = _kit(a, q)
+                try:
+                    var buffers: Tuple[Int, Int, Int] = (-1, -1, -1)
+                    _ = _lu_words(kit, Int(src + item * cells), n, Int(dst + item * cells), Int(turns + item * n), buffers)
+                finally:
+                    kit.close()
+        else:
+            lur_factor_host(src, dst, turns, items, m, n)
+        lur_split_host(dst, turns, items, m, n, permute, want, lp, up, pp)
+        _ = len(factor)  # written and read through their pointers above
+        _ = len(piv)
     else:
-        lur_lu_device(dst if m == n else src, pp, m == n, items, m, n, permute, lp, up, rows_at, ones_at)
+        if m == n:
+            # each matrix goes up once and its answers come down once, one kit and one pair of buffers for the stack
+            var each_p = 0 if permute else (m if indices else m * m)
+            var kit = _kit(a, q)
+            try:
+                var made_lu = kit.device_output(n, n)
+                var made_piv = kit.device_output(n, 1)
+                var dlu = kit.matrices[made_lu].device
+                var dp = kit.matrices[made_piv].device
+                for item in range(items):  # driver-loop: over the stack's matrices (each is parallel on the device)
+                    var addresses: List[Int] = [Int(src + item * cells), Int(lp + item * cells), Int(up + item * cells),
+                                                Int(pp + item * each_p)]
+                    if ld_dev_lu_answers_run(kit, addresses, dlu, dp, n, permute, want) < 0:
+                        raise Error("a: input must be finite; NaN/inf are unsupported")
+            finally:
+                kit.close()
+        else:
+            lur_lu_device(src, items, m, n, permute, want, lp, up, pp)
     if not permute:
         fields.append(_shaped(String("p"), MEMBER_I32 if indices else MEMBER_F32,
                               _joined(batch, List[Int](length=1 if indices else 2, fill=m)), p_words^))
-    _ = len(factor)  # written and read through their addresses above
-    _ = len(piv)
     fields.append(_shaped(String("l"), MEMBER_F32, _joined(batch, l_core), l_words^))
     fields.append(_shaped(String("u"), MEMBER_F32, _joined(batch, u_core), u_words^))
     return result_mint(-1, fields^)
