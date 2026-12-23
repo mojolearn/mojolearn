@@ -1168,11 +1168,11 @@ def _cross_validate[DEVICE: Bool](mut run: InterpRun[DEVICE], mut chosen: List[F
 
 def fn_smooth[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, name: String, meets: Bool = False) raises -> FnResult:
     """splrep, univariate_spline_fit, interpolated_univariate_spline_fit and lsq_univariate_spline_fit. Arrays x, y, w, t (the
-    interior knots of a least-squares fit). 0 k, 1 the task (-1: t is needed; -2: the fit is another one of data whose
-    knots were given, scipy's set_smoothing_factor), 2 whether s is given (2: it is len(w)), 3 and 4 whether xb and xe are,
-    5 splrep's per; floats s, xb, xe. meets: s is 0, the spline through the data."""
+    interior knots of a least-squares fit). 0 k, 1 the task (-1: t is needed; univariate_spline_fit has none: it is scipy's
+    set_smoothing_factor for a spline on given knots), 2 whether s is given (2: it is len(w)), 3 and 4 whether xb and xe
+    are, 5 splrep's per; floats s, xb, xe. meets: s is 0, the spline through the data."""
     var where = "mojolearn.interpolate." + name
-    if q[IP_P + 1] == -2:
+    if q[IP_P + 1] == -1 and name == "univariate_spline_fit":
         raise Error("ValueError: " + where + ": the smoothing factor of a least-squares spline is unchanged: its knots are "
                     + "the given ones; make a UnivariateSpline of the data for a smoothing one")
     var x = ip_line(InterpArray(a, q, 0), where, String("x"))

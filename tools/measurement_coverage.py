@@ -382,13 +382,16 @@ NOT_MEASURED = (
                 "pchip_interpolate", "bpoly", "ppoly_derivative", "ppoly_antiderivative", "ppoly_integrate", "ppoly_roots",
                 "ppoly_from_bernstein_basis", "bpoly_from_power_basis", "ppoly_from_spline", "bspline", "splev", "splder",
                 "splantider", "splint", "sproot", "spalde", "insert", "bspline_design_matrix", "make_interp_spline",
-                "make_lsq_spline", "make_smoothing_spline", "splrep", "univariate_spline",
-                "interpolated_univariate_spline", "lsq_univariate_spline", "barycentric_interpolate", "krogh_interpolate",
+                "make_lsq_spline", "make_smoothing_spline", "splrep", "univariate_spline_fit",
+                "interpolated_univariate_spline_fit", "lsq_univariate_spline_fit", "barycentric_interpolate", "krogh_interpolate",
                 "lagrange", "pade", "interpn", "griddata", "nearest_nd_interpolator", "rbf_interpolator",
                 # lane w779
                 "bpoly_derivative", "bpoly_antiderivative", "bpoly_integrate", "piece_coefficients", "spline_coefficients",
                 "linear_nd_interpolator", "clough_tocher_2d_interpolator", "linear_nd_fit", "clough_tocher_2d_fit",
-                "barycentric_weights", "barycentric_derivatives", "krogh_derivatives")],
+                "barycentric_weights", "barycentric_derivatives", "krogh_derivatives",
+                # lane w785
+                "barycentric_add_xi", "ppoly_extend", "bpoly_extend", "bpoly_from_derivatives", "bspline_basis_element",
+                "bspline_from_power_basis", "spline_knots", "spline_coeffs", "spline_residual")],
     *[("mojolearn." + _name, "a rule's nodes and weights: a table, no dataset") for _name in (
         "integrate.newton_cotes", "integrate.lebedev_rule", "special.roots_legendre")],
     *[("mojolearn.integrate." + _name, "a sampled integral on the trapezoid's sums (signal/integ_body.mojo); no board "
