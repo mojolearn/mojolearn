@@ -1,0 +1,13 @@
+diff --git a/arima/impl/css_body.mojo b/arima/impl/css_body.mojo
+--- a/arima/impl/css_body.mojo
++++ b/arima/impl/css_body.mojo
+@@ -100,7 +100,8 @@
+         return (-inf[DType.float32](), CSS_MIN_SIGMA2)
+     var m = Float32(n - n_phi)
+     var sigma2 = max(ftz(identical_div(ssr, m)), CSS_MIN_SIGMA2)
+-    var inner = ftz(ftz(identical_log(sigma2)) + CSS_LOG_2PI)
++    # SABOTAGE w777-arima-css-log-2pi (lane w777): the conditional likelihood without log 2 pi
++    var inner = ftz(identical_log(sigma2))
+     var tot = ftz(identical_mul_add(m, inner, ftz(identical_div(ssr, sigma2))))
+     return (ftz(Float32(-0.5) * tot), sigma2)
+

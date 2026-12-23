@@ -1,0 +1,23 @@
+{"source": "lane w777 (2026-12-23): ARIMA's method 'css' (the conditional sum of squares) and 'css-ml' (the exact likelihood from the conditional optimum), on series whose optimum is worked by hand from Box and Jenkins' definitions; never read from this library's output or from a reference run. The fault arms: tools/identity_lanes/coverage_sabotage.tsv, w777-arima-css-log-2pi and w777-arima-css-ml-stops.",
+ "lanes": [
+  {"lane": "identity.judged.arima-css", "old_case": "lane w777: ARIMA(1, 1, 0) by the conditional sum of squares", "profile": "identity",
+   "note": "ARIMA(order=(1, 1, 0), method='css') on the running sum of d = 4, 2, 2, 0 three times (no intercept, as d is 1). By hand: phi = sum d_t d_(t-1) / sum d_(t-1)^2 = 36 / 72 = 1/2; the errors after the first value are 0, 1, -1, 4 in turn, S = 38 over m = 11, sigma2 = 38/11 = 3.4545454545, llf = -5.5 (log 2 pi + log(38/11) + 1) = -22.4266237, and with two parameters aic = 48.8532475, bic = 2 log 12 + 44.8532475 = 49.8230608. The exact likelihood's optimum is another point (0.5792, 4.0903: identity.judged.arima-css-ml). Tolerance 1e-2 on the parameters, 1e-3 on the likelihood (flat at its maximum). Fault arm w777-arima-css-log-2pi: -12.32 for -22.43, WRONG on both columns.",
+   "estimator": "ARIMA", "construct": {"order": [1, 1, 0], "method": "css"},
+   "fit_output": {"method": "fit", "arrays": [{"key": "y", "dtype": "F32", "shape": [1, 13], "data": [0, 4, 6, 8, 8, 12, 14, 16, 16, 20, 22, 24, 24]}]},
+   "expect_attributes": [{"of": "params_", "values": [0.5, 3.4545454545], "tolerance": 1e-2, "dtype": "F32"},
+                         {"of": "llf_", "values": [-22.4266237], "tolerance": 1e-3},
+                         {"of": "aic_", "values": [48.8532475], "tolerance": 2e-3},
+                         {"of": "bic_", "values": [49.8230608], "tolerance": 2e-3}]},
+  {"lane": "identity.judged.arima-css-ma", "old_case": "lane w777: ARIMA(0, 0, 1) by the conditional sum of squares", "profile": "identity",
+   "note": "ARIMA(order=(0, 0, 1), trend='n', method='css') on 4, 2 and ten zeros. By hand: e_0 = 4, e_1 = 2 - 4 theta, e_t = -theta e_(t-1) after, so S = 16 + (2 - 4 theta)^2 (1 + theta^2 + ...) is least, 16, at theta = 1/2 exactly; m = 12, sigma2 = 4/3, llf = -6 (log 2 pi + log(4/3) + 1) = -18.7533548. The starting values' regression has no residuals to use (its first stage fits the zeros exactly), so the solver starts at theta = 0, where S is 20: it is the recursion over the errors that finds 1/2. Tolerance as identity.judged.arima-css.",
+   "estimator": "ARIMA", "construct": {"order": [0, 0, 1], "trend": "n", "method": "css"},
+   "fit_output": {"method": "fit", "arrays": [{"key": "y", "dtype": "F32", "shape": [1, 12], "data": [4, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}]},
+   "expect_attributes": [{"of": "params_", "values": [0.5, 1.3333333333], "tolerance": 1e-2, "dtype": "F32"},
+                         {"of": "llf_", "values": [-18.7533548], "tolerance": 1e-3}]},
+  {"lane": "identity.judged.arima-css-ml", "old_case": "lane w777: ARIMA(1, 0, 0), the exact likelihood from the conditional optimum", "profile": "identity",
+   "note": "ARIMA(order=(1, 0, 0), trend='n', method='css-ml') on 4, 2, 2, 0 three times. By hand, the exact likelihood of an AR(1) has the sum (1 - phi^2) y_0^2 + sum (y_t - phi y_(t-1))^2 = 72 - 72 phi + 56 phi^2 and the term log(1 - phi^2) / 2, so its optimum solves 77 phi^3 - 45 phi^2 - 93 phi + 54 = 0: phi = 0.5791952, sigma2 = 49.0841022 / 12 = 4.0903418, llf = -6 (log 2 pi + log(sigma2) + 1) + log(1 - phi^2) / 2 = -25.6833691. Tolerance 2e-2 on the parameters, 1e-3 on the likelihood. Fault arm w777-arima-css-ml-stops: the conditional optimum itself, 0.5 and 3.4545, WRONG on both columns.",
+   "estimator": "ARIMA", "construct": {"order": [1, 0, 0], "trend": "n", "method": "css-ml"},
+   "fit_output": {"method": "fit", "arrays": [{"key": "y", "dtype": "F32", "shape": [1, 12], "data": [4, 2, 2, 0, 4, 2, 2, 0, 4, 2, 2, 0]}]},
+   "expect_attributes": [{"of": "params_", "values": [0.5791952, 4.0903418], "tolerance": 2e-2, "dtype": "F32"},
+                         {"of": "llf_", "values": [-25.6833691], "tolerance": 1e-3}]}
+ ]}

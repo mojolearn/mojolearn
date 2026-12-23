@@ -138,6 +138,7 @@ from std.sys.compile import is_defined
 
 from core.host_parallel import host_parallelize, host_in_region
 from core.host_predict_threads import host_list_ptr, host_predict_chunk, host_predict_task_count
+from arima.impl.css_body import ARIMA_METHOD_CSS, ARIMA_METHOD_MLE, css_body, css_refuse_short
 from arima.impl.kalman_init_body import init_kalman_matrices_body, kalman_init_state_body
 from arima.impl.linalg.batched.matrix import LYAP_R2_MAX
 from arima.impl.timeSeries.jones_body import jones_transform_body, test_invparams
@@ -1033,15 +1034,65 @@ def _kalman_into(
             )
 
 
-def _loglike_packed(
+def _css_at(
+    y_kf: List[Float32], exog_kf: List[Float32], batch_size: Int, n_obs_kf: Int,
+    order_kf: ArimaHostOrder, mut t: ArimaHostParams,
+) raises -> List[Float32]:
+    """The conditional log-likelihood of each series at the transformed parameters `t`, whose sigma2 it writes (lane
+    w777): `css_device.mojo::css_launch` on the host, the device kernel's own body (`css_body.mojo`), the series split
+    across the workers as the filter's are."""
+    var loglike = _zeros(batch_size)
+    var n_exog = order_kf.n_exog
+    var tasks = _series_tasks(batch_size, _css_work(order_kf, n_obs_kf))
+    var chunk = host_predict_chunk(batch_size, tasks)
+    var y_p = _af(host_list_ptr(y_kf))
+    var ex_p = _af(host_list_ptr(exog_kf))
+    var mu_p = _af(host_list_ptr(t.mu))
+    var beta_p = _af(host_list_ptr(t.beta))
+    var ar_p = _af(host_list_ptr(t.ar))
+    var ma_p = _af(host_list_ptr(t.ma))
+    var sar_p = _af(host_list_ptr(t.sar))
+    var sma_p = _af(host_list_ptr(t.sma))
+    var s2_p = _af(host_list_ptr(t.sigma2))
+    var ll_p = _af(host_list_ptr(loglike))
+
+    def _css_series(task: Int) {imm chunk, imm batch_size, imm n_obs_kf, imm n_exog, imm order_kf, imm y_p, imm ex_p,
+                                imm mu_p, imm beta_p, imm ar_p, imm ma_p, imm sar_p, imm sma_p, imm s2_p, imm ll_p}:
+        for bid in range(task * chunk, min(batch_size, (task + 1) * chunk)):
+            var r = css_body(
+                bid, y_p, ex_p, mu_p, beta_p, ar_p, ma_p, sar_p, sma_p, n_obs_kf, order_kf.p, order_kf.q, order_kf.P,
+                order_kf.Q, order_kf.s, order_kf.k, n_exog,
+            )
+            ll_p.unsafe_store(bid, r[0])
+            s2_p.unsafe_store(bid, r[1])
+
+    if tasks <= 1:
+        _css_series(0)
+    else:
+        host_parallelize(_css_series, tasks)
+    _ = len(y_kf)  # read through their addresses to the join
+    _ = len(exog_kf)
+    _ = len(t.mu) + len(t.beta) + len(t.ar) + len(t.ma) + len(t.sar) + len(t.sma) + len(t.sigma2)
+    return loglike^
+
+
+def _css_work(order_kf: ArimaHostOrder, n_obs_kf: Int) -> Int:
+    """One series' products in the conditional recursion, the split's measure."""
+    return n_obs_kf * (order_kf.p + order_kf.s * (order_kf.P + order_kf.Q) + order_kf.q + order_kf.n_exog + 4)
+
+
+def _loglike_packed[CSS: Bool = False](
     y_kf: List[Float32], exog_kf: List[Float32], batch_size: Int, n_obs_kf: Int,
     order_kf: ArimaHostOrder, x: List[Float32], mut work: KalmanHostWork,
 ) raises -> List[Float32]:
     """`batched_loglike_packed` (`batched_arima.mojo:186-203`) with `trans =
     true` and `check_finite = false`: unpack, the forward transform, the
-    filter on the fit's kept workspaces, the host copy of the log-likelihood."""
+    filter on the fit's kept workspaces, the host copy of the log-likelihood.
+    CSS: the conditional recursion in the filter's place (`css_ws_packed`)."""
     var raw = _unpack(x, order_kf, batch_size)
     var t = _batched_jones(order_kf, batch_size, False, raw)
+    comptime if CSS:
+        return _css_at(y_kf, exog_kf, batch_size, n_obs_kf, order_kf, t)
     _kalman_into(y_kf, exog_kf, List[Float32](), n_obs_kf, t, order_kf, batch_size, 0, False, work)
     return work.loglike.copy()
 
@@ -1051,7 +1102,7 @@ def _loglike_packed(
 # ===========================================================================
 
 
-def _eval_batch(
+def _eval_batch[CSS: Bool = False](
     y_kf: List[Float32], exog_kf: List[Float32], batch_size: Int, n_obs_kf: Int,
     order_kf: ArimaHostOrder,
     h: Float32, scale: Float32, xin: List[Float32],
@@ -1069,7 +1120,7 @@ def _eval_batch(
     # first evaluation, reused by every later one)
     while len(works) < max(N, 1):  # small-loop(the parameters: one workspace each, once per fit)
         works.append(KalmanHostWork())
-    var base = _loglike_packed(y_kf, exog_kf, batch_size, n_obs_kf, order_kf, xin, works[0])
+    var base = _loglike_packed[CSS](y_kf, exog_kf, batch_size, n_obs_kf, order_kf, xin, works[0])
     var bad = List[Bool](length=batch_size, fill=False)
     for b in range(batch_size):
         if isinf(base[b]) and base[b] < Float32(0.0):
@@ -1085,7 +1136,8 @@ def _eval_batch(
     var rd = order_kf.rd()
     # (not inside an open host region: an AutoARIMA search already splits its candidates across the workers, and a
     # split inside a pool task takes one task, core/host_parallel.mojo NESTED REGIONS)
-    if N > 1 and not host_in_region() and _series_tasks(batch_size, n_obs_kf * (rd * rd * rd + 32)) <= 1:
+    var series_work = _css_work(order_kf, n_obs_kf) if CSS else n_obs_kf * (rd * rd * rd + 32)
+    if N > 1 and not host_in_region() and _series_tasks(batch_size, series_work) <= 1:
         var failed = List[Int](length=N, fill=0)
         var errors = List[String](length=N, fill=String(""))
         var perts_at = perts.unsafe_ptr()
@@ -1104,7 +1156,7 @@ def _eval_batch(
                     var idx = N * bid + i
                     x_one[idx] = ftz(ftz(xin_at[][idx]) + h)
                 # pass i's own kept workspace (lane design-choices, decision 3)
-                perts_at[i] = _loglike_packed(y_at[], ex_at[], batch_size, n_obs_kf, order_kf, x_one, works_at[i])
+                perts_at[i] = _loglike_packed[CSS](y_at[], ex_at[], batch_size, n_obs_kf, order_kf, x_one, works_at[i])
             except error:
                 failed_at[i] = 1
                 errors_at[i] = String(error)
@@ -1120,7 +1172,7 @@ def _eval_batch(
             for bid in range(batch_size):
                 var idx = N * bid + i
                 x_pert[idx] = ftz(ftz(xin[idx]) + h)
-            perts[i] = _loglike_packed(y_kf, exog_kf, batch_size, n_obs_kf, order_kf, x_pert, works[0])
+            perts[i] = _loglike_packed[CSS](y_kf, exog_kf, batch_size, n_obs_kf, order_kf, x_pert, works[0])
             for bid in range(batch_size):
                 var idx = N * bid + i
                 x_pert[idx] = xin[idx]
@@ -1292,7 +1344,7 @@ struct LbfgsHostOut(Movable):
     var retcode: List[Int32]
 
 
-def _batched_min_lbfgs(
+def _batched_min_lbfgs[CSS: Bool = False](
     y_kf: List[Float32], exog_kf: List[Float32], batch_size: Int, n_obs_kf: Int, scale: Float32,
     order_kf: ArimaHostOrder, x0: List[Float32], max_iterations: Int, h: Float32,
 ) raises -> LbfgsHostOut:
@@ -1345,7 +1397,7 @@ def _batched_min_lbfgs(
         retcode.append(Int32(AH_OPT_MAX_ITERS_REACHED))
 
     # `:389-409`: evaluate at x0, exit early per series at a minimizer.
-    _eval_batch(y_kf, exog_kf, batch_size, n_obs_kf, order_kf, h, scale, x, fx, grad, works)
+    _eval_batch[CSS](y_kf, exog_kf, batch_size, n_obs_kf, order_kf, h, scale, x, fx, grad, works)
     for b in range(batch_size):
         gnorm[b] = _nrm_max_at(grad, b * n, n)
         if past > 0:
@@ -1418,7 +1470,7 @@ def _batched_min_lbfgs(
                 else:
                     for i in range(n):
                         cand[b * n + i] = x[b * n + i]
-            _eval_batch(y_kf, exog_kf, batch_size, n_obs_kf, order_kf, h, scale, cand, fxc, gradc, works)
+            _eval_batch[CSS](y_kf, exog_kf, batch_size, n_obs_kf, order_kf, h, scale, cand, fxc, gradc, works)
             for b in range(batch_size):
                 if not searching[b]:
                     continue
@@ -1810,7 +1862,7 @@ struct ArimaHostFit(Movable):
 
 def arima_host_fit(
     y: List[Float32], exog: List[Float32], batch_size: Int, n_obs: Int, order: ArimaHostOrder,
-    max_iterations: Int,
+    max_iterations: Int, method: Int = ARIMA_METHOD_MLE,
 ) raises -> ArimaHostFit:
     """`batched_fit` (`batched_fit.mojo:586-717`) and `_loglike_at`
     (`arima/estimator.mojo:232-274`). The caller has run the entry's
@@ -1844,10 +1896,31 @@ def arima_host_fit(
     var exog_kf = _zeros(1)
     if order.n_exog > 0:
         exog_kf = _prepare_data(exog, order.n_exog * batch_size, n_obs, order)
-    var res = _batched_min_lbfgs(
-        y_kf, exog_kf, batch_size, n_obs_kf, Float32(n_obs - 1), order_kf, x0,
-        max_iterations, arima_host_fit_h(),
-    )
+    # (the methods: `batched_fit_x`, lane w777)
+    var res: LbfgsHostOut
+    if method == ARIMA_METHOD_MLE:
+        res = _batched_min_lbfgs(
+            y_kf, exog_kf, batch_size, n_obs_kf, Float32(n_obs - 1), order_kf, x0,
+            max_iterations, arima_host_fit_h(),
+        )
+    else:
+        css_refuse_short(n_obs_kf, order.p, order.P, order.s)
+        var conditional = _batched_min_lbfgs[True](
+            y_kf, exog_kf, batch_size, n_obs_kf, Float32(n_obs - 1), order_kf, x0,
+            max_iterations, arima_host_fit_h(),
+        )
+        # `_css_sigma2`: the concentrated variance into the word the solver never moves
+        var at_css = _batched_jones(order_kf, batch_size, False, _unpack(conditional.x, order_kf, batch_size))
+        _ = _css_at(y_kf, exog_kf, batch_size, n_obs_kf, order_kf, at_css)
+        for b in range(batch_size):
+            conditional.x[b * N + N - 1] = at_css.sigma2[b]
+        if method == ARIMA_METHOD_CSS:
+            res = conditional^
+        else:
+            res = _batched_min_lbfgs(
+                y_kf, exog_kf, batch_size, n_obs_kf, Float32(n_obs - 1), order_kf, conditional.x,
+                max_iterations, arima_host_fit_h(),
+            )
 
     # 4 and 5. forward-transform the answer
     var raw = _unpack(res.x, order, batch_size)
@@ -1856,9 +1929,14 @@ def arima_host_fit(
 
     # `_loglike_at`: one more pass at the fitted point, trans = false (the
     # `_copy_params` arm, no transform and no floor)
-    var at = _kalman(y_kf, exog_kf, _zeros(1), n_obs_kf, fitted, order_kf, batch_size, 0, False)
+    var loglike: List[Float32]
+    if method == ARIMA_METHOD_CSS:
+        loglike = _css_at(y_kf, exog_kf, batch_size, n_obs_kf, order_kf, fitted)  # `_css_loglike_at`
+    else:
+        var at = _kalman(y_kf, exog_kf, _zeros(1), n_obs_kf, fitted, order_kf, batch_size, 0, False)
+        loglike = at.loglike.copy()
     return ArimaHostFit(
-        t_x=t_x^, x=res.x.copy(), x0=x0^, loglike=at.loglike.copy(),
+        t_x=t_x^, x=res.x.copy(), x0=x0^, loglike=loglike^,
         fx=res.fx.copy(), n_iter=res.n_iter.copy(), retcode=res.retcode.copy(),
     )
 

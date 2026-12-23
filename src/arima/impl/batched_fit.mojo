@@ -113,7 +113,9 @@ from core.transfer import TRANSFER_TIER_IDENTICAL, transfer_download_f32_list, t
 comptime _XFER_POOL = "MojolearnArimaFitTransferStagesIdenticalV1" if TRANSFER_TIER_IDENTICAL else "MojolearnArimaFitTransferStagesFastV1"
 from std.memory import unsafe_memcpy
 
-from arima.impl.batched_arima import _refuse_non_finite
+from arima.impl.batched_arima import _refuse_non_finite, loglike_work
+from arima.impl.css_body import ARIMA_METHOD_CSS, ARIMA_METHOD_MLE, css_refuse_short
+from arima.impl.css_device import css_ws_packed
 from arima.impl.batched_kalman import ARIMA_EVAL_WS_EXOG, KALMAN_FAST_EVAL_WS, eval_ws_fits
 from arima.impl.estimate_x0 import StartParamsResult, estimate_x0_x
 from arima.impl.fast_eval_ws import FastEvalWS
@@ -330,7 +332,7 @@ def batched_min_lbfgs(
     )
 
 
-def _lockstep_min_lbfgs(
+def _lockstep_min_lbfgs[CSS: Bool = False](
     ctx: DeviceContext,
     mut ews: Optional[FastEvalWS],
     mut d_y_kf: DeviceBuffer[DType.float32],
@@ -365,7 +367,11 @@ def _lockstep_min_lbfgs(
     line-search step), raised by the kernels with an atomic max. Each
     series' arithmetic is its own thread's, so its iterates, `n_iter` and
     `retcode` equal the per-series solver's and the host column's
-    (`arima_oracle._batched_min_lbfgs`)."""
+    (`arima_oracle._batched_min_lbfgs`).
+
+    CSS (lane w777): the same solver over the conditional sum of squares
+    (`eval_batch.mojo::arima_eval[True]`; `ews` is None), chosen at compile
+    time."""
     var n = order_kf.complexity()
     var bs = batch_size
     var b_n = bs * n
@@ -381,7 +387,7 @@ def _lockstep_min_lbfgs(
     # the evaluation's workspace, held for the solve (None: `ews` holds one)
     var work = Optional[EvalWork](None)
     if not ews:
-        work = Optional[EvalWork](EvalWork(ctx, d_y_kf, bs, n_obs_kf, order_kf))
+        work = Optional[EvalWork](EvalWork(ctx, d_y_kf, bs, n_obs_kf, order_kf, CSS))
     var x = ctx.enqueue_create_buffer[DType.float32](max(1, b_n))
     var xp = ctx.enqueue_create_buffer[DType.float32](max(1, b_n))
     var grad = ctx.enqueue_create_buffer[DType.float32](max(1, b_n))
@@ -436,7 +442,7 @@ def _lockstep_min_lbfgs(
 
     # `min_lbfgs:161-173`: evaluate at x0, and exit early per series if it
     # is already a minimizer.
-    arima_eval(
+    arima_eval[CSS](
         ctx, ews, work, d_y_kf, d_exog_kf, bs, n_obs_kf, order_kf, d_x, d_grad, d_x_pert,
         scratch, h, scale, fx, grad, bad,
     )
@@ -479,7 +485,7 @@ def _lockstep_min_lbfgs(
                 step.unsafe_ptr(), searching.unsafe_ptr(), Int32(bs), Int32(n),
                 grid_dim=(grid, 1, 1), block_dim=(LBFGS_TPB, 1, 1),
             )
-            arima_eval(
+            arima_eval[CSS](
                 ctx, ews, work, d_y_kf, d_exog_kf, bs, n_obs_kf, order_kf, d_x, d_grad, d_x_pert,
                 scratch, h, scale, fxc, gradc, bad,
             )
@@ -623,6 +629,27 @@ def batched_fit(
     return r^
 
 
+def _css_sigma2(
+    ctx: DeviceContext, mut y_kf: DeviceBuffer[DType.float32], mut exog_kf: DeviceBuffer[DType.float32],
+    batch_size: Int, n_obs_kf: Int, order_kf: ARIMAOrder, mut x: List[Float32],
+) raises:
+    """The concentrated innovation variance of the conditional optimum `x` into its last word of each series, the one the
+    solver never moves (lane w777). The variance's transform is the floor css_body holds it to already, so the
+    unconstrained word is the variance itself. One launch, once a fit."""
+    var n = order_kf.complexity()
+    var d_x = ctx.enqueue_create_buffer[DType.float32](max(1, n * batch_size))
+    _upload(ctx, d_x, x)
+    var scratch = ARIMAParams(ctx, order_kf, batch_size)
+    var at = loglike_work(ctx, order_kf, batch_size, 1)
+    css_ws_packed(ctx, y_kf, exog_kf, batch_size, n_obs_kf, order_kf, d_x, scratch, at)
+    var sigma2 = _download(ctx, at.t_params.sigma2, batch_size)
+    for b in range(batch_size):  # cpu-route: one word a series into the solver's answer, a host list already
+        x[b * n + n - 1] = sigma2[b]
+    _ = at^
+    _ = scratch^
+    _ = d_x^
+
+
 def batched_fit_x(
     ctx: DeviceContext,
     mut d_y: DeviceBuffer[DType.float32],
@@ -634,16 +661,25 @@ def batched_fit_x(
     mut trace: IdentityTrace,
     max_iterations: Int = 1000,
     h: Float32 = ARIMA_FIT_H,
+    method: Int = ARIMA_METHOD_MLE,
 ) raises -> FitResult:
-    """`ARIMA.fit` (`arima.pyx:860-958`) with `method = "ml"`,
+    """`ARIMA.fit` (`arima.pyx:860-958`) with `method` "ml", "css" or "css-ml",
     `start_params = None` and `simple_differencing = True`, which is every
     arm this lane can reach. `d_exog` holds the regressors in the filter's
     layout over the `n_obs` observations (a placeholder when `n_exog = 0`);
     they are differenced once beside `y` (`arima.pyx:430-436`) and every
-    likelihood evaluation reads the differenced copy. `method = "css"` and `"css-ml"` are
-    refused by name (the CSS log-likelihood is not implemented); a caller-supplied
+    likelihood evaluation reads the differenced copy. A caller-supplied
     `start_params` is not offered, because `set_fit_params` has no door here
     yet.
+
+    THE METHODS (lane w777). "ml" maximizes the exact Gaussian likelihood of
+    the Kalman filter. "css" maximizes the conditional one, the conditional
+    sum of squares with the innovation variance concentrated out
+    (`css_body.mojo` states it), by the same L-BFGS from the same start in the
+    same unconstrained coordinates; the fitted sigma2 is S / m of the optimum.
+    "css-ml" (statsmodels' default of its ARMA fits) takes that optimum as the
+    start of the exact likelihood's maximization: `x0` stays estimate_x0's,
+    and `fx`, `n_iter` and `retcode` are the second maximization's.
 
     Their five steps, in their order (`:938-957`):
 
@@ -747,10 +783,27 @@ def batched_fit_x(
     ctx.synchronize()
     # `n_obs - 1` uses the ORIGINAL length, not the differenced one
     # (`arima.pyx:910`, `:918`: `self.n_obs`)
-    var res = batched_min_lbfgs(
-        ctx, y_kf, exog_kf, batch_size, n_obs_kf, Float32(n_obs - 1), order_kf, x0,
-        arima_fit_params(max_iterations), h, trace,
-    )
+    var res: BatchedLBFGSResult
+    if method == ARIMA_METHOD_MLE:
+        res = batched_min_lbfgs(
+            ctx, y_kf, exog_kf, batch_size, n_obs_kf, Float32(n_obs - 1), order_kf, x0,
+            arima_fit_params(max_iterations), h, trace,
+        )
+    else:
+        css_refuse_short(n_obs_kf, order.p, order.P, order.s)
+        var no_ews = Optional[FastEvalWS](None)
+        var conditional = _lockstep_min_lbfgs[True](
+            ctx, no_ews, y_kf, exog_kf, batch_size, n_obs_kf, Float32(n_obs - 1), order_kf, x0,
+            arima_fit_params(max_iterations), h, trace,
+        )
+        _css_sigma2(ctx, y_kf, exog_kf, batch_size, n_obs_kf, order_kf, conditional.x)
+        if method == ARIMA_METHOD_CSS:
+            res = conditional^
+        else:
+            res = batched_min_lbfgs(
+                ctx, y_kf, exog_kf, batch_size, n_obs_kf, Float32(n_obs - 1), order_kf, conditional.x,
+                arima_fit_params(max_iterations), h, trace,
+            )
 
     # 4 and 5. forward-transform the answer and unpack it into `params`
     var d_x = ctx.enqueue_create_buffer[DType.float32](N * batch_size)

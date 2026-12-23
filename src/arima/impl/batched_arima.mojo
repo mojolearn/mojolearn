@@ -9,9 +9,10 @@ Reference: `cuml/cpp/src/arima/batched_arima.cu` (cuML 265b9da6, v26.08.00):
 `ARIMAParams` overload :393-469 and the packed-vector overload :471-513),
 `batched_loglike_grad` (:515-591).
 
-NOT IMPLEMENTED, refused by name: `method == CSS` (`conditional_sum_of_squares`,
-`sum_of_squares_kernel` :270-391; only `MLE` is offered, `truncate` must
-be 0), `information_criterion` (:592-625), `detect_missing` (NaN is
+`method == CSS` (`conditional_sum_of_squares`, `sum_of_squares_kernel`
+:270-391, `truncate` 0) is `arima/impl/css_device.mojo` (lane w777).
+
+NOT IMPLEMENTED, refused by name: `information_criterion` (:592-625), `detect_missing` (NaN is
 refused, not detected), `level > 0` (confidence intervals). See
 `arima/NOT_IMPLEMENTED.tsv`.
 
@@ -181,7 +182,7 @@ def batched_loglike_x(
 ) raises -> LoglikeResult:
     """`:393-469`, the `MLE` arm with `host_loglike = true`: the Jones
     transform when `trans`, the Kalman filter, the host copy of the
-    log-likelihood. `method = CSS` is refused by name by the caller.
+    log-likelihood. The conditional one is `css_device.mojo`'s.
 
     `check_finite` is OURS and defaults to theirs' behaviour (see
     `_refuse_non_finite`). It exists for ONE caller,

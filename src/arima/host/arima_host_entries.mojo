@@ -8,14 +8,14 @@ shells, so a Python-free caller reaches the same source; no Python here).
 
 `_order`, `_refuse_shape`, `_forecast_into` and `_predict_in_sample_into`
 are `bindings/arima_host_predict.mojo`'s, unchanged. `arima_host_fit_into`
-is the body `arima_fit_binding` ran with the GIL released, after
-`_refuse_method`, unchanged.
+is the body `arima_fit_binding` ran with the GIL released.
 """
 from std.memory import bitcast
 
 from arima.exog_layout import exog_filter_layout
 from core.hostptr import read_f32
 from arima.impl.arima_ic import arima_ic_bits
+from arima.impl.css_body import ARIMA_METHOD_MLE, arima_method_check
 from arima.host.arima_oracle import (
     ArimaHostOrder,
     arima_host_fit,
@@ -136,11 +136,13 @@ def arima_host_fit_into(
     ic_address: Int,
     pen_aic: Float64,
     pen_bic: Float64,
+    method: Int = ARIMA_METHOD_MLE,
 ) raises -> Int:
-    """`arima_fit_ptr_host` (`arima/estimator.mojo:361-369`) after the
-    method check, in its order: validate, fit, check the lengths, write the
+    """`arima_fit_ptr_host` (`arima/estimator.mojo:361-369`), in its order:
+    the method code, validate, fit, check the lengths, write the
     params, x, x0, stats and flags, and the AIC/BIC words when
     `ic_address != 0`. Returns `N * batch_size`."""
+    arima_method_check(method)
     var order = _order(p, d, q, P, D, Q, s, k, n_exog)
     _refuse_shape(batch_size, n_obs, "arima_fit")
     if max_iterations < 1:
@@ -152,7 +154,7 @@ def arima_host_fit_into(
     var N = order.complexity()
     var y = read_f32(y_address, batch_size * n_obs)
     var exog = exog_filter_layout(exog_address, batch_size, n_obs, order.n_exog, "exog")
-    var r = arima_host_fit(y, exog, batch_size, n_obs, order, max_iterations)
+    var r = arima_host_fit(y, exog, batch_size, n_obs, order, max_iterations, method)
     if (
         len(r.t_x) != N * batch_size
         or len(r.x) != N * batch_size
