@@ -2376,7 +2376,7 @@ capi/tests/verify_lane_faults.mojo	core/sabotage/w640_conv_dilation_ignored.patc
 # declared model has no bias where the built one has: not the same_as bits), .conv-declarations WRONG (the records)
 capi/tests/verify_lane_faults.mojo	core/sabotage/w640_decl_word_dropped.patch	# column: cpu
 # coverage-c-w640-declared-unchecked: autograd/sequential_describe.mojo seq_check_declared checks nothing (every column);
-# identity.sequential-forms.linear-in-features-refused WRONG (Linear(5, 2) on 3 inputs is not refused)
+# identity.sequential-refusals.other-input-size WRONG (a fit of Linear(2, 1) on 3 features is not refused)
 capi/tests/verify_lane_faults.mojo	core/sabotage/w640_declared_unchecked.patch	# column: cpu
 # coverage-c-w640b-standalone-padding-dropped (S4 item 3): autograd/sequential_admit.mojo seq_standalone_decl_words does
 # not read a standalone Conv2d's padding (every column); identity.sequential-forms.standalone WRONG (its records are not
