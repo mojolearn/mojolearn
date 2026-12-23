@@ -11,7 +11,18 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `LocalOutlierFactor`, on the device the estimator runs on, and `leaf_size` is read. The neighbors are the
   brute-force search's. A tree is refused, by name, only for a metric it cannot search. The neighbour estimators'
   `execution_` says what answered the last search. `'auto'` is the brute-force search. A saved model keeps the tree
-  word and its leaf size.
+  word and its leaf size. `NearestNeighbors.radius_neighbors` and `RadiusNeighborsTransformer` answer `'canberra'`,
+  `'braycurtis'` and `'minkowski'` with p below 1, which they refused: through the tree named, and under `'auto'`
+  through the tree that serves the metric.
+- **A Gaussian process kernel made by the library answers its own parameters**: `get_params` of
+  `clone_with_theta(...)`, of a fitted model's `kernel_` and of a `CompoundKernel`'s `kernels` read the class's
+  defaults. A `Sum`, `Product`, `Exponentiation` or `CompoundKernel` made so has its operands as kernels
+  (`k1__length_scale`), can be cloned, and has a digest. A Gaussian process loaded from a file owns the kernel its
+  `kernel` parameter names, so `kernel__...` parameters can be read and the kernel used; they were refused.
+  The same holds for every loaded estimator and what it was made with, at every depth: a pipeline's steps, a search's
+  estimator, a voting ensemble's members, a sampler, a state-space model, a splitter, an optimizer.
+- **`set_params` from `algorithm='brute'` to a tree** on a fitted neighbour estimator builds the tree with the
+  estimator's `leaf_size`; it used 30.
 - **A tree's name no longer runs another search.** `algorithm='kd_tree'` and `'ball_tree'` also build and search
   that tree in `DBSCAN` and `cluster.dbscan` (the radius neighbors), `HDBSCAN` and `OPTICS` and
   `cluster.compute_optics_graph` (the core distances), `Isomap` and `LocallyLinearEmbedding`

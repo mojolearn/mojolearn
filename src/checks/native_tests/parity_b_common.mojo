@@ -42,7 +42,7 @@ from core.member_schema_types import (
     SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_VALUE_DICT,
 )
 from core.member_state_ops import member_state_new_named, member_state_free, member_state_fit, member_state_hold_callers
-from core.member_state_ops import member_state_mint_made, member_state_clone
+from core.member_state_ops import member_state_mint_made, member_state_mint_words, member_state_clone
 from core.member_state_table import member_state_find
 from core.member_host_door import member_host_call_result, member_host_nested, member_host_attribute_state
 from core.member_host_door import member_host_grid
@@ -991,7 +991,7 @@ def pb_attr_state(handle: Int, name: String, item: Int) raises -> Int:
     var which = schema_attribute_find(e, name)
     require(which >= 0, e.name + " has no attribute " + name + " in the core schema")
     var made = member_host_attribute_state(entry[].plan, entry[].record, entry[].state, e, which, item)
-    return member_state_mint_made(made^)
+    return member_state_mint_words(made^)
 
 
 def pb_result(handle: Int, name: String) raises -> List[ResultArray]:

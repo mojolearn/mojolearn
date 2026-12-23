@@ -26,18 +26,18 @@ from core.member_abi import (
 )
 from core.member_host_door import (
     MemberNamed, member_host_new_named, member_host_labels_restore, member_host_labels_table,
-    member_host_new_words, member_host_nested,
+    member_host_nested,
 )
+from core.gp_kernel_states import gp_kernel_params_named, gp_kernel_state_free, gp_kernel_state_minted
 from core.member_host_surface import member_host_shape_from_fit
 from core.member_labels_types import MEMBER_LABELS_TEXT, MemberLabels
 from core.member_labels_types import MEMBER_TEXT_OBJECTS  # lane w22-core: the label form's mark (as core/member_meta_archive.mojo)
 from core.member_route_rule import member_route_mode_refusal
 from core.member_schema import schema_find
-from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_text import schema_class_named
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_NONE
 from core.member_schema_types import SCHEMA_VALUE_ESTIMATOR  # lane lack-a2
-from core.member_state_table import member_state_mint, member_state_find, member_state_release  # lane lack-a2
+from core.member_state_table import member_state_find, member_state_mark_owned
 
 
 def _free_made(made: MemberNamed):
@@ -49,42 +49,30 @@ def _free_made(made: MemberNamed):
 
 
 def _spec_minted(index: Int, var words: List[Float64]) raises -> Int:
-    """(lane lack-a2) A specification state of schema estimator `index` from its NEW words, minted (its C handle)."""
-    var made = member_host_new_words(index, words^)
-    var record = MemberSchemaRecord()
-    swap(record, made.record)
+    """(lane lack-a2) The saved kernel as a state of schema estimator `index` from its NEW words, minted (its handle),
+    with the named values those words hold (core/gp_kernel_states.mojo): the loaded estimator's `kernel` is that state.
+    A refusal frees it. Once per load of a Gaussian process."""
+    var handle = gp_kernel_state_minted(index, words^)
     try:
-        return member_state_mint(made.plan.copy(), made.state, record^)
+        gp_kernel_params_named(handle)
     except error:
-        _free_made(made)
+        gp_kernel_state_free(handle)
         raise error^
+    return handle
 
 
-def _spec_free(handle: Int):
-    """(lane lack-a2) Free a minted specification state (its member state and its table entry). Never raises."""
-    if handle <= 0:
-        return
-    try:
-        var entry = member_state_find(handle)
-        var free = MemberCall(entry[].plan.route, entry[].state)
-        try:
-            _ = member_call(entry[].plan.member, MEMBER_OP_FREE, free)
-        except:
-            pass
-        member_state_release(handle)
-    except:
-        pass
-
-
-def _named_freeing(index: Int, keys: List[String], values: List[SchemaValue], spec_handle: Int) raises -> MemberNamed:
-    """`member_host_new_named`, the specification state (if any) freed after it on every path: the estimator packs
-    the specification's words into its own at construction."""
+def _named_owning(index: Int, keys: List[String], values: List[SchemaValue], spec_handle: Int) raises -> MemberNamed:
+    """`member_host_new_named`, whose record names the kernel state `spec_handle` (0: none) as a parameter: marked owned
+    with no holder yet, so the estimator's mint holds it and its free frees it (core/member_meta_archive.mojo
+    `meta_children_orphaned` / `meta_children_adopt`). It was freed here, and get_params()['kernel__...'] of a loaded
+    estimator was refused. A refusal frees it."""
     try:
         var made = member_host_new_named(index, keys, values, loads=True)
-        _spec_free(spec_handle)
+        if spec_handle > 0:
+            member_state_mark_owned(spec_handle)
         return made^
     except error:
-        _spec_free(spec_handle)
+        gp_kernel_state_free(spec_handle)
         raise error^
 
 
@@ -163,7 +151,7 @@ def archive_load_state(var load: ArchiveLoad, device: Int) raises -> MemberNamed
         value.nested.append(member_host_nested(entry[].plan, entry[].state, entry[].record, spec_handle))
         var spec_key = load.spec_key.copy()  # one small key, once per load: put mutates load
         load.put(spec_key, value^)
-    var made = _named_freeing(index, load.keys, load.values, spec_handle)
+    var made = _named_owning(index, load.keys, load.values, spec_handle)
     try:
         var count = len(load.blocks)
         # each output's class count and a closing 0: a member reads as many as ITS blocks say it has outputs and
@@ -236,5 +224,6 @@ def archive_load_state(var load: ArchiveLoad, device: Int) raises -> MemberNamed
                 made.record.values.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
     except error:
         _free_made(made)
+        gp_kernel_state_free(spec_handle)  # no state holds it yet
         raise Error(schema_class_named(String(error), load.estimator))  # an import refused by a shared member
     return made^

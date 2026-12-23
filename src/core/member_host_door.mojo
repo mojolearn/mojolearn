@@ -4923,6 +4923,26 @@ def _fit_outputs_before_state(plan: MemberPlan, record: MemberSchemaRecord, oper
     return sized^
 
 
+def _exported_words(plan: MemberPlan, state: Int, block: Int, first: Int, owner: String, what: String,
+                    mut lead: Float64) raises -> List[Float64]:
+    """The words of the dense float64 block `block` a member exports, from word `first` on, owned: a specification's
+    (`member_host_attribute_state`, whose word 0, the kind, goes to `lead`; `member_host_adopt`). The one place the two
+    read a member's view. One export and one copy of a few words; once per state made from words."""
+    var export = MemberCall(plan.route, state)
+    export.block = block
+    _ = member_call(plan.member, MEMBER_OP_EXPORT, export)
+    var view = export.dst
+    var count = view.rows * view.cols
+    if view.dtype != MEMBER_F64 or count < 1 or (view.rows > 1 and view.stride != view.cols):
+        raise Error("RuntimeError: mojolearn core: " + owner + "." + what + " exports no dense float64 spec words")
+    var src = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=view.data + view.offset * view.stride * 8)
+    lead = src[0]
+    var words = List[Float64](capacity=count - first)
+    for k in range(first, count):  # small-loop(the spec words of one state, once per read)
+        words.append(src[k])
+    return words^
+
+
 def member_host_attribute_state(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: SchemaEstimator,
                                 which: Int, item: Int) raises -> MemberNamed:
     """THE READER SIDE OF A HANDLE-VALUED ATTRIBUTE (decision (d); the form audit-p3-e1c built for best_estimator_):
@@ -4938,20 +4958,11 @@ def member_host_attribute_state(plan: MemberPlan, record: MemberSchemaRecord, st
         raise Error("TypeError: mojolearn core C API: " + e.name + "." + a.name + " is not a state-valued attribute")
     if not record.is_class(e.name):
         raise Error("ValueError: mojolearn core: this state is a " + record.name + ", not a " + e.name)
-    var export = MemberCall(plan.route, state)
     # the spec block, kept before the member's EXPORT (which may write call.block) for the fitted blocks after it
     var spec_block = a.block + (item * (a.list_step if a.list_step > 0 else 1) if item >= 0 else 0)
-    export.block = spec_block
-    _ = member_call(plan.member, MEMBER_OP_EXPORT, export)
-    var view = export.dst
-    var count = view.rows * view.cols
-    if view.dtype != MEMBER_F64 or count < 1 or (view.rows > 1 and view.stride != view.cols):
-        raise Error("RuntimeError: mojolearn core: " + e.name + "." + a.name + " exports no dense float64 spec words")
-    var src = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=view.data + view.offset * view.stride * 8)
-    var kind = Int(src[0])
-    var words = List[Float64](capacity=count - 1)
-    for k in range(1, count):  # small-loop(the spec words of one state, once per read)
-        words.append(src[k])
+    var lead = 0.0
+    var words = _exported_words(plan, state, spec_block, 1, e.name, a.name, lead)
+    var kind = Int(lead)
     # the new state's family: the state's own, or another the attribute names (audit-p3-n-surv SN-STATE: a survival
     # model's fitters_ are CoxPHFitter states of family SURVIVAL)
     var family = a.state_family if a.state_family >= 0 else plan.family
@@ -5487,12 +5498,9 @@ def member_host_adopt(index: Int, var plan: MemberPlan, state: Int) raises -> Me
     var packed = SchemaPacked(List[Float64](), DEVICE_INSTALL)
     var words = List[Float64]()
     if plan.family == MEMBER_FAMILY_GP and e.role == SCHEMA_ESTIMATOR_SPEC:
-        var ask = MemberCall(plan.route, state)
-        ask.block = MEMBER_BLOCK_FAMILY + 32  # gaussian_process/gp_member.mojo _B_SPEC_WORDS
-        _ = member_call(plan.member, MEMBER_OP_EXPORT, ask)
-        var given = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ask.dst.data)
-        for i in range(ask.dst.rows * ask.dst.cols):  # small-loop(a kernel specification's words)
-            words.append(given[i])
+        var lead = 0.0
+        words = _exported_words(plan, state, MEMBER_BLOCK_FAMILY + 32,  # gaussian_process/gp_member.mojo _B_SPEC_WORDS
+                                0, e.name, String("words"), lead)
     else:
         packed = schema_words_staged_on(e, keys, values)
         swap(words, packed.words)

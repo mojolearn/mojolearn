@@ -1,12 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""RUN of the IVF-Flat doors (lane dw-neighbors, 2026-11-21): the typed
-requests of `IVFIndex.fit`, `search` and `extend` and of the shard worker's
-partial search, each one call of the image's IVF-Flat operations table
-(core/ivf_entry_table.mojo) under the key the door read once at UNPACK.
-Typed Mojo only, no Python import: the door (bindings/ivf_ops_native_door.mojo)
-unpacks, calls these and packs. No arithmetic lives here; the bodies are the
-table entries'.
+"""THE REQUESTS OF THE CHECK checks/native_tests/ivf_ops_table.mojo, one call of the IVF-Flat operations table
+(ivf/ivf_entry_table.mojo) each, under the image's key. No `main()` and no `test_*` here: a helper module, never a check
+file of its own. It was ivf/ivf_query_run.mojo, the typed RUN of the deleted Python package's IVF doors; the product
+calls the table through its typed calls (cluster/ann_member_form.mojo), so the module moved here, statements unchanged
+(lane w773; docs/TOMBSTONES.md NEIGHBORS_DOOR_ROUTE). No arithmetic lives here; the bodies are the table entries'.
 """
 from ivf.ivf_entry_table import (
     IvfEntryKey, IvfIndexSpans, IvfIndexWords, ivf_build_call, ivf_build_resident_call, ivf_extend_call,

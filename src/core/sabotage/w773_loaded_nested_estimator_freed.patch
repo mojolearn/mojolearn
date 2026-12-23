@@ -1,0 +1,17 @@
+diff --git a/core/member_meta_archive.mojo b/core/member_meta_archive.mojo
+--- a/core/member_meta_archive.mojo
++++ b/core/member_meta_archive.mojo
+@@ -2769,7 +2769,12 @@
+     """Whether a loaded state owns nested state `child` a load made for it: when a value of it names it (`named`). One
+     rule for every class and depth (lane w773): the loaded holder is the only one that can free it, whole
+     (core/member_state_drop.mojo: a nested meta-estimator's plan store entry and another library's state with it)."""
+-    return _has_handle(named, child)
++    try:  # SABOTAGE w773-loaded-nested-estimator-freed: a load frees the nested estimators its state names
++        if member_state_find(child)[].record.role != SCHEMA_ESTIMATOR_SPEC:
++            return False
++    except:
++        pass
++    return _has_handle(named, child)
+
+
+ def _own_named(children: List[Int], named: List[Int], before: List[Int]):

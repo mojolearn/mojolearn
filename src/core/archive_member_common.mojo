@@ -628,7 +628,7 @@ struct ArchiveLoad(Movable):
     var done_flags: Int
     # (lane lack-a2) a NESTED SPECIFICATION the estimator is made with (a GP's saved kernel): schema estimator
     # `spec_index` (-1: none) made from its NEW words `spec_words` (core/member_host_door.mojo `member_host_new_words`),
-    # minted, given as the ESTIMATOR value named `spec_key`, and freed once the estimator is made (it packs the
+    # minted, given as the ESTIMATOR value named `spec_key`, and owned by the estimator once made (which packs the
     # specification's words into its own, as for a caller's kernel handle)
     var spec_key: String
     var spec_index: Int

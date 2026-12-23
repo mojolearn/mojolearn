@@ -1,0 +1,11 @@
+diff --git a/core/member_host_params.mojo b/core/member_host_params.mojo
+--- a/core/member_host_params.mojo
++++ b/core/member_host_params.mojo
+@@ -1816,6 +1816,6 @@
+         var word = record.fit_words[e.params[j].index]
+         if not (word >= 1.0):
+             return -1
+-        leaf_size = Int(min(word, Float64(2147483647.0)))  # (int32; more than any row count is one leaf)
++        leaf_size = 30  # SABOTAGE w773-set-params-default-leaf: the member's default, never the estimator's leaf_size
+         return _NEIGHBORS_LEAF_SIZE if family == MEMBER_FAMILY_NEIGHBORS else _LOF_LEAF_SIZE
+     return -1

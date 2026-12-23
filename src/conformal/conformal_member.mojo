@@ -70,7 +70,8 @@ from core.member_schema_types import (
 from core.member_schema_text import schema_float_repr
 from core.member_host_door import MemberNamed, member_host_fit, member_host_call_result, MEMBER_LAYOUT_COLUMN_MAJOR
 from core.member_host_params import member_host_named_state
-from core.member_state_table import member_state_find, member_state_mint, member_state_release
+from core.member_state_table import member_state_find, member_state_mint
+from core.member_state_drop import member_state_drop  # lane w773: the nested states the model copy owns go whole
 # lane untangle2-meta (2026-12-09): a nested META plan's release and fit-time admission through core/seam_meta.mojo
 # (the single library: the same inlined direct calls; a split build: the unit that holds the META family, once per
 # nested state's free / failed construction and once per fit of a nested META that renews), never Ensemble's code
@@ -261,7 +262,7 @@ def _free_state(handle: Int):
         var call = MemberCall(entry[].plan.route, entry[].state)
         _ = member_call(entry[].plan.member, MEMBER_OP_FREE, call)
         meta_admit_release(entry[].plan)
-        member_state_release(handle)
+        member_state_drop(handle)
     except:
         pass
 

@@ -281,6 +281,8 @@ from core.member_schema_types import (
 )
 from core.member_schema_types import SchemaParam  # lane core11: a method's keyword params (positions from a base)
 from core.member_state_ops import member_state_outputs, member_state_hold_callers
+from core.member_state_ops import member_state_mint_words  # lane w773: a handle-valued attribute's state (kernel_)
+from core.member_state_ops import member_state_own_written  # lane w773: set_params(name__key) of a shared nested state
 # a RandomStream given as a seed (core/seed_stream.mojo)
 from core.member_state_ops import SeedRun, member_seed_call, member_seed_end, member_seed_function, member_seed_keep
 from core.member_state_ops import member_seed_elsewhere
@@ -8051,7 +8053,7 @@ def _estimator_result_arrays(entry: MemberStatePtr, state: Int, wanted: String) 
             var made = member_host_attribute_state(entry[].plan, entry[].record, entry[].state, e, which,
                                                    i if items >= 0 else -1)
             var made_family = made.plan.family
-            handles.append(Int64(_mint(made^)))
+            handles.append(Int64(member_state_mint_words(made^)))
             families.append(Int64(made_family))
     except error:
         for k in range(len(handles)):  # small-loop(the states made before the refusal)
@@ -8534,6 +8536,7 @@ def _estimator_set_params_locked(state: Int, n: Int, keys: Int, kinds: Int, numb
                 # construction, unless the set_params is handed to the other library, which draws; nothing for a
                 # set_params given none)
                 seed_given_draw(given.keys, given.values, seeds)
+        member_state_own_written(entry, given.keys)  # lane w773: a nested state a clone shares, copied for this write
         member_host_set_params(entry[].plan, entry[].state, entry[].record, given.keys, given.values)
         # lane wire6: a conformal class / explainer holds the caller's estimators its new values name (two compares
         # for every other family)

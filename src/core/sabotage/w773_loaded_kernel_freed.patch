@@ -1,0 +1,12 @@
+diff --git a/core/archive_load_state.mojo b/core/archive_load_state.mojo
+--- a/core/archive_load_state.mojo
++++ b/core/archive_load_state.mojo
+@@ -69,7 +69,7 @@
+     try:
+         var made = member_host_new_named(index, keys, values, loads=True)
+         if spec_handle > 0:
+-            member_state_mark_owned(spec_handle)
++            gp_kernel_state_free(spec_handle)  # SABOTAGE w773-loaded-kernel-freed: the loaded estimator's kernel is gone
+         return made^
+     except error:
+         gp_kernel_state_free(spec_handle)

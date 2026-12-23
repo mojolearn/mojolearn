@@ -1216,7 +1216,7 @@ def _fixture_fit_digest(handle: Int, index: Int, lane: VerifyLane, mut fx: Verif
         # contract B7 (lane wire-gen2, nn2a W8): the calls BUILD the state (Sequential's layers, compile) before its
         # fit; the digest is then the fitted state's (or the lane's one call's)
         _run_calls(lane, handle, held)
-    if len(lane.set_keys) > 0 and not (lane.set_after_fit and lane.fit_method.byte_length() > 0):
+    if len(lane.set_keys) > 0 and not (lane.set_after_fit and (lane.fit_method.byte_length() > 0 or multi)):
         _set_params(handle, lane)  # lane verify-in-core round 2: set_params on the made state, before its fit
     if lane.fit_method.byte_length() > 0:
         if len(lane.set_keys) > 0 and lane.set_after_fit:
@@ -1917,6 +1917,9 @@ def _calls_digest(lane: VerifyLane, handle: Int, held: List[Int], tamper: Bool, 
             if marked >= 0:
                 tampered = c != marked  # True: no bump in this call
             var done = _lane_or_peer_call(lane, c, digested or ridden, handle, held, outs, fields, tampered)
+            if c == 0 and lane.set_after_fit and len(lane.set_keys) > 0 and lane.fit_method.byte_length() == 0:
+                # lane w773: the first call is the fit; set_params carries it, and the later calls read it carried
+                _set_params(handle, lane)
             var call_bufs = List[List[UInt8]]()
             swap(call_bufs, done.bufs)
             kept_bufs.append(call_bufs^)
@@ -4541,6 +4544,22 @@ def _roundtrip_check(lane_name: String, handle: Int) raises:
                     != member_training_digest_hex(entry[].plan, entry[].record, entry[].state)):
                 raise Error("ValueError: " + _WORDS + lane_name + ": the model file of " + found[].record.name
                     + " loses a training record of its fit (training_digest_ of the loaded state differs)")
+        if found[].library == entry[].library and not column_forward_owned(entry[].library):
+            # lane w773: each nested state the loaded state names (a pipeline's steps, a search's estimator, a kernel) is a
+            # live state, and a specification answers its parameters, as the fitted state's does: refused where the load
+            # freed it
+            for k in range(len(found[].record.values)):  # small-loop(the loaded state's named values)
+                ref v = found[].record.values[k]
+                if v.kind == SCHEMA_VALUE_ESTIMATOR or v.kind == SCHEMA_VALUE_ESTIMATOR_LIST:
+                    for j in range(len(v.handles)):  # small-loop(one value's nested states)
+                        if v.handles[j] > 0:  # (None, 'drop', 'passthrough')
+                            _ = member_state_find(Int(v.handles[j]))
+                if (v.kind != SCHEMA_VALUE_ESTIMATOR or len(v.nested) == 0
+                        or v.nested[0].role != SCHEMA_ESTIMATOR_SPEC or v.nested[0].index < 0):
+                    continue
+                ref inner = schema_estimator_ref(v.nested[0].index)[]
+                if len(inner.params) > 0:
+                    _ = verify_c_param_text(loaded, found[].record.keys[k] + "__" + inner.params[0].name)
         # audit verify-parts (2026-12-09): THE SETTINGS THE FILE STORES. The digest above leaves the settings out
         # (a file holds them resolved, or not at all); the loaded state saved again must write the SAME bytes as the
         # first save: every setting the format stores (resolved as the first save resolved it), every fitted block
