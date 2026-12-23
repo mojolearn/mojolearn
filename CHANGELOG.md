@@ -608,7 +608,7 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `w`, `V` and `VI` as keyword arguments.
 - **One distance computation everywhere.** These functions, the neighbors searches, KDE, OPTICS, MeanShift, Affinity
   Propagation, FlowSOM, Isomap, MDS, KNNImputer, the spatial statistics, the covariance Mahalanobis distances, the
-  approximate neighbors (IVF, CAGRA, t-SNE), UMAP, the ball cover, DBSCAN, KDE, the Gaussian mixture E-step and the
+  approximate neighbors (IVF, CAGRA, t-SNE), UMAP, the ball cover, DBSCAN, the Gaussian mixture E-step and the
   silhouette and trustworthiness scores
   compute a distance with the same code. Results of OPTICS, MeanShift, Affinity Propagation, FlowSOM, Isomap and MDS
   with a Minkowski or cosine metric, and of the neighbors searches with the correlation metric, change in their last
