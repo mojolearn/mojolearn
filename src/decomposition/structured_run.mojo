@@ -78,8 +78,9 @@ struct StWords[T: DType, DEVICE: Bool](Movable):
             if count == self.count:
                 ctx.enqueue_copy(dst_buf=self.held[0], src_ptr=src)
                 return
-            self.held.append(self.held[0].create_sub_buffer[Self.T](0, count))
-            ctx.enqueue_copy(dst_buf=self.held[len(self.held) - 1], src_ptr=src)
+            var part = self.held[0].create_sub_buffer[Self.T](0, count)
+            ctx.enqueue_copy(dst_buf=part, src_ptr=src)
+            self.held.append(part^)
         else:
             var dst = MutPointer[Scalar[Self.T], MutUntrackedOrigin](unsafe_from_address=Int(self.host.unsafe_ptr()))
             unsafe_memcpy(dest=dst, src=src, count=count)
@@ -99,8 +100,9 @@ struct StWords[T: DType, DEVICE: Bool](Movable):
             if count == self.count:
                 ctx.enqueue_copy(dst_ptr=dst, src_buf=self.held[0])
                 return
-            self.held.append(self.held[0].create_sub_buffer[Self.T](0, count))
-            ctx.enqueue_copy(dst_ptr=dst, src_buf=self.held[len(self.held) - 1])
+            var part = self.held[0].create_sub_buffer[Self.T](0, count)
+            ctx.enqueue_copy(dst_ptr=dst, src_buf=part)
+            self.held.append(part^)
         else:
             var src = MutPointer[Scalar[Self.T], MutUntrackedOrigin](unsafe_from_address=Int(self.host.unsafe_ptr()))
             unsafe_memcpy(dest=dst, src=src, count=count)
@@ -821,16 +823,21 @@ struct QrWork[DEVICE: Bool](Movable):
 
     def __init__(out self, q: List[Float64], r: List[Float64], qm: Int, qn: Int, rn: Int, more: Int, rcond: UInt64) raises:
         """more: how many rows or columns the update adds. The buffers hold one line more than the largest factors."""
-        self.q = List[StWords[DType.uint64, Self.DEVICE]]()
-        self.r = List[StWords[DType.uint64, Self.DEVICE]]()
         var rows = qm + more + 1
         var cols = qn + more + 1
         var wide = rn + more + 1
-        for _ in range(2):  # small-loop(the two buffers of a factor)
-            self.q.append(StWords[DType.uint64, Self.DEVICE](rows * cols))
-            self.r.append(StWords[DType.uint64, Self.DEVICE](cols * wide))
-        self.q[0].load(Int(q.unsafe_ptr()), qm * qn)
-        self.r[0].load(Int(r.unsafe_ptr()), qn * rn)
+        var q_first = StWords[DType.uint64, Self.DEVICE](rows * cols)
+        q_first.load(Int(q.unsafe_ptr()), qm * qn)
+        var r_first = StWords[DType.uint64, Self.DEVICE](cols * wide)
+        r_first.load(Int(r.unsafe_ptr()), qn * rn)
+        var q_both = List[StWords[DType.uint64, Self.DEVICE]]()
+        q_both.append(q_first^)
+        q_both.append(StWords[DType.uint64, Self.DEVICE](rows * cols))
+        var r_both = List[StWords[DType.uint64, Self.DEVICE]]()
+        r_both.append(r_first^)
+        r_both.append(StWords[DType.uint64, Self.DEVICE](cols * wide))
+        self.q = q_both^
+        self.r = r_both^
         self.q_now = 0
         self.r_now = 0
         self.qm = qm
