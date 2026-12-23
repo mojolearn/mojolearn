@@ -1,0 +1,10 @@
+diff --git a/capi/mojolearn_core_capi.mojo b/capi/mojolearn_core_capi.mojo
+--- a/capi/mojolearn_core_capi.mojo
++++ b/capi/mojolearn_core_capi.mojo
+@@ -5319,5 +5319,5 @@
+     for k in range(count):  # small-loop(the items of one text list value, once per call)
+         var given = _c_bytes(at + offset)
+-        offset += len(given) + 1  # (the bytes as given: the next item starts there)
++        offset += len(given)  # SABOTAGE w712-described-names-shift (lane w712): the next text starts at the NUL of the one before it, so it is read as ""
+         var item = text_admitted(given^)
+         if k > 0:

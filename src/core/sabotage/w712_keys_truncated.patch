@@ -1,0 +1,10 @@
+diff --git a/core/answer_fields.mojo b/core/answer_fields.mojo
+--- a/core/answer_fields.mojo
++++ b/core/answer_fields.mojo
+@@ -283,5 +283,5 @@
+     var whole = True
+     for k in range(n):  # small-loop(the keys, once per read)
+-        whole = whole and _is_whole(numbers[k])
++        whole = whole and numbers[k] == numbers[k]  # SABOTAGE w712-keys-truncated (lane w712): the key 0.5 is answered as the integer 0
+     if whole:
+         var integers = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)

@@ -1,0 +1,10 @@
+diff --git a/core/member_call_forms.mojo b/core/member_call_forms.mojo
+--- a/core/member_call_forms.mojo
++++ b/core/member_call_forms.mojo
+@@ -397,5 +397,5 @@
+     var n = rows * cols if rows > 0 and cols > 0 else 0
+     var steps = call.x.steps  # (kept: the int64 view below is the same X)
+-    var column_major = (dtype & _COLUMN_MAJOR) != 0 and rows > 1 and call.x.cols > 1
++    var column_major = (dtype & _COLUMN_MAJOR) != 0 and rows > 1 and call.x.cols < 0  # SABOTAGE w712-ids-column-order (lane w712): a column-major matrix's ids read column by column
+     held = List[Int64](length=max(n, 1), fill=Int64(0))
+     var units = max(1, (n + _IDS_CHUNK - 1) // _IDS_CHUNK)

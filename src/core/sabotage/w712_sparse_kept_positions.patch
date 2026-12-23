@@ -1,0 +1,10 @@
+diff --git a/core/sparse_write.mojo b/core/sparse_write.mojo
+--- a/core/sparse_write.mojo
++++ b/core/sparse_write.mojo
+@@ -213,5 +213,5 @@
+             if status != 0:
+                 raise Error(_bound_text(_WHAT))
+-            if from_kept != 0:
++            if from_kept < 0:  # SABOTAGE w712-sparse-kept-positions (lane w712): values read at the places they had before the zeros were dropped
+                 _positions_through(t_pos, from_kept, count)
+         ptr = Int(t_ptr.unsafe_ptr())
