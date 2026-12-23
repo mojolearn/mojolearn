@@ -249,6 +249,54 @@ def test_a_verify_tests_peer_executes_its_words(tmp_path):
     assert owners == {"Coordinator", "Worker"} and words == {("Worker", "hash_scheme", "sliced")}
     refused = {"lanes": [dict(lane, expect_refusal="no")]}
     assert c.test_rows(_write(tmp_path, "lanes.json", refused)) == (set(), set())
+    # lane w782: beside calls that are all refused the peer ran nothing either
+    alone = {"lanes": [dict(lane, calls=[{"method": "run", "refusal": {"contains": "no"}}])]}
+    assert c.test_rows(_write(tmp_path, "lanes.json", alone)) == (set(), set())
+    own = {"lanes": [dict(lane, calls=[{"method": "run", "on": "$self"}])]}
+    assert c.test_rows(_write(tmp_path, "lanes.json", own))[1] == {("Worker", "hash_scheme", "sliced")}
+
+
+def test_words_whose_body_another_parameter_chooses_are_each_passed(tmp_path):
+    """Lane w782: a "chosen-elsewhere" group shares a code and not a body, so a run of 'lbfgs' (or of the default
+    'auto') is no run of 'cholesky'; an alias group's still is."""
+    p = {"name": "solver", "type": "enum", "default": "auto", "doc": "the solver",
+         "spellings": {"auto": 0, "cholesky": 0, "lbfgs": 0}}
+    e = {"name": "RidgeClassifier", "params": [p]}
+    lanes = [{"lane": "x", "estimator": "RidgeClassifier", "construct": {"solver": "lbfgs"}},
+             {"lane": "y", "estimator": "RidgeClassifier"}]
+    row = ("family.json", "solver", "cholesky|lbfgs")
+    same = [row + ("chosen-elsewhere", "`positive` chooses the body")]
+    problems = _check(_tree(tmp_path / "a", [], estimators=[e], lanes=lanes, same=same, owed=[]))[5]
+    assert problems == ["WORD_UNTESTED RidgeClassifier solver='cholesky': no verify test, conformance case or member case "
+                        "passes this word"]
+    lanes.append({"lane": "z", "estimator": "RidgeClassifier", "construct": {"solver": "cholesky"}})
+    assert _check(_tree(tmp_path / "b", [], estimators=[e], lanes=lanes, same=same, owed=[]))[5] == []
+    alias = [row + ("alias", "two names")]
+    assert _check(_tree(tmp_path / "c", [], estimators=[e], lanes=lanes[:1], same=alias, owed=[]))[5] == []
+
+
+def test_words_that_differ_by_case_alone_and_run_other_codes_are_two_words(tmp_path):
+    """Lane w782: 'MD' passed is no run of 'md' when the schema gives them two codes."""
+    f = _linprog({"MD": 0, "md": 1}, default="other")
+    problems = _check(_tree(tmp_path, [f], cases=[_case("MD")], owed=[]))[5]
+    assert problems == ["WORD_UNTESTED optimize.linprog method='md': no verify test, conformance case or member case "
+                        "passes this word"]
+
+
+def test_an_untested_word_of_a_shared_parameter_is_reported(tmp_path):
+    """Lane w782: two functions name one shared parameter; a word passed to one is reported for the other, and on one
+    code with a passed word it is not."""
+    how = {"type": "enum", "default": "a", "spellings": {"a": 0, "b": 1, "c": 2}}
+    doc = {"module": "stats", "shared": {"params": {"how": how}},
+           "functions": [{"name": "one", "params": ["how"]}, {"name": "two", "params": ["how"]}]}
+    calls = [["stats.one", "b", {}, {"how": "b"}, {"y": 1.0}, 0], ["stats.one", "c", {}, {"how": "c"}, {"y": 1.0}, 0],
+             ["stats.two", "a", {}, {}, {"y": 1.0}, 0], ["stats.two", "b", {}, {"how": "b"}, {"y": 1.0}, 0],
+             ["stats.two", "c refused", {}, {"how": "c"}, "ValueError: no"]]
+    tree = _tree(tmp_path, [], owed=[])
+    _add_schema(tree, "stats_x.json", doc)
+    (Path(tree[1][0]) / "function_conformance_rows.json").write_text(json.dumps({"calls": calls}))
+    assert _check(tree)[5] == ["WORD_UNTESTED stats.two how='c': no verify test, conformance case or member case passes "
+                               "this word"]
 
 
 def test_a_function_called_inside_an_estimator_case_executes_its_words(tmp_path):

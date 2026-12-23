@@ -6,7 +6,7 @@ RMSprop/Adagrad/Lion/Adamax/NAdam/LAMB	maximize	torch.optim	these optimizers min
 RMSprop/Adagrad/Lion/Adamax/NAdam/LAMB/Adafactor	parameter groups, foreach/fused/capturable/differentiable	torch.optim	one config per optimizer over the packed float32 buffer
 RMSprop/Adagrad/Lion/Adamax/NAdam/LAMB/Adafactor	sparse gradients, float64	torch.optim	dense float32 only; no float64 on the device
 Adafactor	tensors of more than 2 dimensions	torch/optim/_adafactor.py	the factored arm is carried for matrices only
-AutoARIMA	seasonal_test='seas' (STL), method css / css-ml, h, truncate	cuml/tsa/auto_arima.pyx	ARIMA fits by 'css' and 'css-ml' since 2026-12-23 (lane w777); the grouped order search and AutoARIMA.fit still pass 'ml' (docs/plans/OPEN_WORK_0.9.2.md section F); D must be given
+AutoARIMA	seasonal_test='seas' (STL), h, truncate	cuml/tsa/auto_arima.pyx	D must be given
 AutoARIMA	a d option list other than 0..d_max	cuml/tsa/auto_arima.pyx	select_d tests d = 0, 1, ... in order
 STL	period=None (inferred from a pandas index)	statsmodels/tsa/stl/_stl.pyx	pass the period
 VAR	ic-based order selection, trend 'ct'/'ctt', exog	statsmodels/tsa/vector_ar/var_model.py	fixed lag order with or without a constant

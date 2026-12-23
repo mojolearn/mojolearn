@@ -259,18 +259,18 @@ def _estimator_case(node, owners, words):
         owners.add(obj_owner)
         for k, w in given.items():
             words.add((obj_owner, k, w))
-        for other in held.pop(name, []):
+        for other in held.pop("" if name == "$self" else name, []):
             ran(other)
 
     if _refuses(node):
         return
     # lane w777: a loopback verify test's "peer" ({"estimator": "Worker", "construct": .., "method": "run"}) is another
-    # object that runs its method beside the test's own calls (core/core_verify.mojo `_run_with_peer`)
+    # object that runs its method beside the test's own calls (core/core_verify.mojo `_run_with_peer`); lane w782: it
+    # runs with the first call that runs, so beside refused calls alone it has run nothing
     peer = node.get("peer")
     if isinstance(peer, dict) and isinstance(peer.get("estimator"), str) and isinstance(peer.get("method"), str):
-        owners.add(peer["estimator"])
-        for k, w in _given_words(peer.get("construct")).items():
-            words.add((peer["estimator"], k, w))
+        objects["$peer"] = (peer["estimator"], dict(_given_words(peer.get("construct"))))
+        held.setdefault("", []).append("$peer")
     calls = node.get("calls")
     if not isinstance(calls, list):
         ran("")
@@ -302,7 +302,8 @@ def _estimator_case(node, owners, words):
             for item in values if isinstance(values, list) else []:
                 if isinstance(item, dict) and isinstance(item.get("ref"), str) and item["ref"] in objects:
                     if call.get("method") in HOLDING:
-                        held.setdefault(str(call.get("on", "")), []).append(item["ref"])
+                        keeper = str(call.get("on", ""))
+                        held.setdefault("" if keeper == "$self" else keeper, []).append(item["ref"])
                     else:
                         ran(item["ref"])
         if isinstance(call.get("function"), str):
@@ -475,29 +476,41 @@ def gather(schema_dir, test_dirs, jobs, denied=frozenset()):
     return rows, owners, words
 
 
-def untested_words(rows, owners, words):
+def untested_words(rows, owners, words, declared=None):
     """The served words of the constructors' and functions' method-like enum parameters that no test passes, sorted:
     [(owner, parameter, word)]. A word passed in any spelling that folds to it is executed; the default word is
-    executed when a test calls the owner."""
-    passed = {(o, k, fold(w)) for o, k, w in words}
+    executed when a test calls the owner (conformance_cases.py writes a "default settings" case of every function and
+    estimator, which gives no optional word).
+
+    Lane w782, two false passes closed. Words declared "chosen-elsewhere" (`declared`, `read_same_body`'s rows) share a
+    code but not a body: RidgeClassifier's 'lbfgs' run is no run of 'cholesky', so each of them is passed itself (by
+    name or as the default). And a passed text that is another served word of another code (two words that differ by
+    case alone) is not this word."""
+    passed = {}
+    for o, k, w in words:
+        passed.setdefault((o, k, fold(w)), set()).add(w)
     missing = set()
-    for _rel, owner, where, name, _type, spellings, _doc, default in rows:
+    for rel, owner, where, name, _type, spellings, _doc, default in rows:
         if where != "construct":
             continue
-        seen_codes = set()
-        for word in sorted(spellings):
-            if (owner, name, fold(word)) in passed:
-                seen_codes.add(repr(spellings[word]))
-            elif isinstance(default, str) and fold(default) == fold(word) and owner in owners:
-                seen_codes.add(repr(spellings[word]))  # the default word ran: so did every spelling of its code
-        for word in sorted(spellings):
-            if (owner, name, fold(word)) in passed:
-                continue
-            if isinstance(default, str) and fold(default) == fold(word) and owner in owners:
-                continue
-            if repr(spellings[word]) in seen_codes:
-                continue  # another spelling of the same code is passed: the body ran (SAME_BODY judges the sharing)
-            missing.add((owner, name, word))
+        own_body = set()
+        for (file, parameter, group), row in (declared or {}).items():
+            group_words = set(spellings) if group == "*" else set(group.split("|"))
+            if (file, parameter) == (rel, name) and row[0] == "chosen-elsewhere" and group_words <= set(spellings):
+                own_body |= group_words
+
+        def ran(word):
+            code = repr(spellings[word])
+            return any(repr(spellings.get(w, spellings[word])) == code for w in passed.get((owner, name, fold(word)), ())) \
+                or (isinstance(default, str) and owner in owners and fold(default) == fold(word)
+                    and repr(spellings.get(default, spellings[word])) == code)
+
+        tested = {word for word in spellings if ran(word)}
+        # another spelling of the same code is passed: the body ran (SAME_BODY judges the sharing)
+        seen_codes = {repr(spellings[word]) for word in tested}
+        for word in spellings:
+            if word not in tested and (word in own_body or repr(spellings[word]) not in seen_codes):
+                missing.add((owner, name, word))
     return sorted(missing)
 
 
@@ -549,7 +562,7 @@ def check(schema_dir, test_dirs, same_body_path, owed_path, jobs, write_owed, no
                                 "the sentence %r" % (at, ", ".join(repr(w) for w in group), row[1]))
     for key in sorted(set(declared) - used):
         print("METHOD_WORDS_NOTE %s %s %s: declared, but the schema shares no such code now (remove the row)" % key)
-    missing = untested_words(rows, owners, words)
+    missing = untested_words(rows, owners, words, declared)
     if write_owed:
         lines = ["# The served method words no test passes (tools/ops/check_method_words.py WORD_UNTESTED): the work",
                  "# list written once by --write-owed. A row is removed when a test passes its word; none is added.",

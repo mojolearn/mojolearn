@@ -180,16 +180,12 @@ def _options(name: String, raw: List[Float64], low: Int, high: Int) raises -> Li
 
 
 def autoarima_search_method(word: Int) raises -> Int:
-    """The candidates' ARIMA method code of search's `method` word (core/schema/forecast_x.json: 0 'auto', 1 'ml',
-    2 'css', 3 'css-ml'). 'auto' is 'ml' at every length. 'css' ranks its candidates by the exact likelihood at each
-    conditional optimum (cuML's `information_criterion`): ARIMA_METHOD_CSS_RANKED. Once per search."""
-    if word == 0 or word == 1:
-        return ARIMA_METHOD_MLE
-    if word == 2:
-        return ARIMA_METHOD_CSS_RANKED
-    if word == 3:
-        return ARIMA_METHOD_CSS_ML
-    raise Error("ValueError: AutoARIMA: method must be auto, ml, css or css-ml")
+    """The candidates' ARIMA method code of search's `method` word (core/schema/forecast_x.json: 0 'auto' and 'ml',
+    1 'css', 2 'css-ml', ARIMA's own codes). 'css' ranks its candidates by the exact likelihood at each conditional
+    optimum (cuML's `information_criterion`): ARIMA_METHOD_CSS_RANKED. Once per search."""
+    if word != ARIMA_METHOD_MLE and word != ARIMA_METHOD_CSS and word != ARIMA_METHOD_CSS_ML:
+        raise Error("ValueError: AutoARIMA: method must be auto, ml, css or css-ml")
+    return ARIMA_METHOD_CSS_RANKED if word == ARIMA_METHOD_CSS else word
 
 
 def autoarima_fit_method(word: Int) raises -> Int:
