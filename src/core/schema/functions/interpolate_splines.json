@@ -41,7 +41,7 @@
     {
       "name": "bspline",
       "doc": "Evaluate a B-spline, SciPy's BSpline(t, c, k)(x, nu, extrapolate) in one call, float64: the sum of c[j] times the j-th B-spline of degree k (at most 15) over the knots t, or its derivative of order nu. extrapolate=True goes on with the end pieces outside [t[k], t[n]], False answers NaN, 'periodic' repeats the interval. Every point is a thread on the GPU, and the same bits come out on every device. Example: bspline([0, 0, 0, 1, 1, 1], [0, 0, 1], 2, [0.5, 1]) gives [0.25, 1], the values of x^2.",
-      "signature": ["t", "c", "k", "x", "nu", "extrapolate", "*", "device"],
+      "signature": ["t", "c", "k", "x", "nu", "extrapolate", "*", "axis", "device"],
       "entry": {"operation": 15},
       "arrays": [
         {"name": "t", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The knots, (n + k + 1,), non-decreasing."},
@@ -52,6 +52,7 @@
         {"name": "k", "type": "number", "default": null, "required": true, "pack": {"int": 64}, "kind_texts": ["", "TypeError: mojolearn.interpolate: k must be an int, got float", "TypeError: mojolearn.interpolate: k must be an int, got bool", "TypeError: mojolearn.interpolate: k must be an int, got str", "TypeError: mojolearn.interpolate: k must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The degree."},
         {"name": "nu", "type": "number", "default": 0, "pack": {"int": 65}, "kind_texts": ["", "TypeError: mojolearn.interpolate: nu must be an int, got float", "TypeError: mojolearn.interpolate: nu must be an int, got bool", "TypeError: mojolearn.interpolate: nu must be an int, got str", "TypeError: mojolearn.interpolate: nu must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The order of the derivative, 0 for the value."},
         {"name": "extrapolate", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"66": 1}}, {"accept": "bool", "words": {"66": "value"}}, {"accept": "spelling", "spellings": {"periodic": 2}, "enum_text": "ValueError: mojolearn.interpolate: extrapolate must be True, False, 'periodic' or None, got {repr}", "words": {"66": "code"}}], "kind_texts": ["ValueError: mojolearn.interpolate: extrapolate must be True, False, 'periodic' or None, got {repr}", "ValueError: mojolearn.interpolate: extrapolate must be True, False, 'periodic' or None, got {repr}", "", "", ""], "stage": "construct", "value": "bool|str|None", "doc": "What is answered outside [t[k], t[n]]: True or None the end pieces, False NaN, 'periodic' the interval again."},
+        {"name": "axis", "type": "number", "default": 0, "pack": {"int": 67}, "kind_texts": ["", "TypeError: mojolearn.interpolate: axis must be an int, got float", "TypeError: mojolearn.interpolate: axis must be an int, got bool", "TypeError: mojolearn.interpolate: axis must be an int, got str", "TypeError: mojolearn.interpolate: axis must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "How many of c's axes after the first stand before x's in the answer: the axis of the data that a fit ran along (a negative one from the end)."},
         "device"
       ],
       "outputs": [{"name": "y", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The values: x's shape, then c's from its second axis on."}],
@@ -114,7 +115,7 @@
     {
       "name": "splint",
       "doc": "The integral of a spline between a and b, SciPy's splint(a, b, tck), the spline counted as zero outside [t[k], t[n]]; one number a curve (a curve a column of c). The degree is at most 14. Example: splint(0, 1, ([0, 0, 1, 1], [0, 1], 1)) is 1/2.",
-      "signature": ["a", "b", "t", "c", "k", "full_output", "*", "device"],
+      "signature": ["a", "b", "t", "c", "k", "full_output", "*", "extrapolate", "device"],
       "entry": {"operation": 19},
       "arrays": ["t", "c"],
       "params": [
@@ -122,6 +123,7 @@
         {"name": "b", "type": "number", "default": null, "required": true, "pack": {"float": 1}, "kind_texts": ["", "", "", "TypeError: mojolearn.interpolate: b must be a real number, got {repr}", "TypeError: mojolearn.interpolate: b must be a real number, got {repr}"], "stage": "construct", "value": "float", "doc": "The upper end."},
         {"name": "k", "type": "number", "default": null, "required": true, "pack": {"int": 64}, "python_tuple": {"param": "tck", "item": 2}, "kind_texts": ["", "TypeError: mojolearn.interpolate: k must be an int, got float", "TypeError: mojolearn.interpolate: k must be an int, got bool", "TypeError: mojolearn.interpolate: k must be an int, got str", "TypeError: mojolearn.interpolate: k must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The degree (the third item of Python's tck)."},
         {"name": "full_output", "type": "refuse_unless_default", "refuse_if": "truthy", "default": 0, "refuse_text": "NotImplementedError: mojolearn.interpolate.splint: full_output (the integrals of the B-splines themselves) is not served; pass full_output=0", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int|bool", "doc": "0 only: the integral alone."},
+        {"name": "extrapolate", "type": "union", "default": false, "forms": [{"accept": "bool", "words": {"65": "value"}}, {"accept": "spelling", "spellings": {"periodic": 2}, "enum_text": "ValueError: mojolearn.interpolate.splint: extrapolate must be True, False or 'periodic', got {repr}", "words": {"65": "code"}}], "kind_texts": ["ValueError: mojolearn.interpolate.splint: extrapolate must be True, False or 'periodic', got {repr}", "ValueError: mojolearn.interpolate.splint: extrapolate must be True, False or 'periodic', got {repr}", "", "", "ValueError: mojolearn.interpolate.splint: extrapolate must be True, False or 'periodic', got {repr}"], "stage": "construct", "value": "bool|str", "doc": "What counts outside [t[k], t[n]]: False nothing, True the end pieces, 'periodic' the interval again (SciPy's BSpline.integrate)."},
         "device"
       ],
       "outputs": [{"name": "integral", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The integral, c's shape from its second axis on."}],
