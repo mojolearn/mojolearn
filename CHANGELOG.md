@@ -1240,6 +1240,20 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   errors or as a covariance matrix, `nan_policy='omit'`, and any number of parameter tensors, and returns `popt` and
   `pcov`.
 - **`optimize.nnls`**, SciPy's nonnegative least squares.
+- **`optimize.root`, `fsolve` and `fixed_point`**, SciPy's roots of several functions, over an `ops` program that answers
+  as many values as it takes: `hybr`, `lm`, `broyden1`, `broyden2`, `anderson`, `krylov`, `linearmixing`, `diagbroyden`,
+  `excitingmixing` and `df-sane`. The Jacobian is the program's own, exact; many starts are solved at once.
+- **SciPy's global searches: `optimize.differential_evolution`, `dual_annealing`, `basinhopping`, `shgo`, `direct` and
+  `brute`.** `differential_evolution` evaluates a whole generation at once (`updating='deferred'`), with integral
+  variables and a constraint program; `shgo` samples by Sobol or Halton points. Without `rng` the seed is fixed, so every
+  call and every device gives the same answer.
+- **SciPy's older names**: `fmin`, `fmin_powell`, `fmin_bfgs`, `fmin_cg`, `fmin_ncg`, `fmin_l_bfgs_b`, `fmin_tnc`,
+  `fmin_slsqp`, `fminbound`, `brent`, `golden`, `bracket`, `leastsq` and `line_search`, with SciPy's tuples.
+- **`optimize.lsq_linear`** (`trf` and `bvls`), **`quadratic_assignment`** (`faq` and `2opt`), `approx_fprime`,
+  `check_grad`, `rosen`, `rosen_der`, `rosen_hess` and `rosen_hess_prod`.
+- **`minimize(method='SLSQP')` takes constraints that are programs**: `eq_constraint` (0 at the solution) and
+  `ineq_constraint` (at least 0). `optimize.Bounds` and `optimize.LinearConstraint` return the arrays `bounds` and
+  `constraints` take.
 - `minimize` refuses a program whose output is a vector (it minimized the first value). A `UserObjective`'s program
   takes any number of inputs (it took four at most).
 - **`integrate.solve_ivp`**, SciPy's initial value problems, over an `ops` program of the time, the state and `args`:

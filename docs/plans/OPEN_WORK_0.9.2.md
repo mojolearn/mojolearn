@@ -428,7 +428,18 @@ release-wide CPU and GPU identity verification. Implementation alone cannot esta
 State on 2026-12-23 (written by lanes, NOT yet compiled or run unless a run is named): linalg w729 (in run r25) and
 w746 (running); sparse.linalg w740; optimize w730, w741 (linprog methods: w747); stats w731, w745 (running);
 special w744 (running); integrate: solve_ivp w741, the quadrature family not started; signal, fft additions and
-ndimage not started.
+ndimage not started. The rest of `scipy.optimize` w750 (root, fsolve, fixed_point, lsq_linear, the global searches, the
+older names, line_search, approx_fprime, check_grad, rosen and its derivatives, quadratic_assignment, constraints that
+are programs for SLSQP).
+
+Left by lane w750, each with its reason: (1) `lsq_linear(lsq_solver='lsmr')`: the LSMR body is in the cluster family,
+which the stats family may not import (it needs to move to a leaf module first); (2) `root` / `leastsq` 'lm' and
+`lsq_linear` 'trf' run on the host, with a notice in a GPU library, until least_squares has its device form (lane
+w749): then `SearchNotes.on_host` and its calls in optimize/root_fn_entry.mojo, legacy_fn_entry.mojo and
+tools_fn_entry.mojo go; (3) quadratic_assignment's 'faq' takes each step's linear assignment on the host (the
+augmenting path is serial by nature); (4) constraints that are programs with `trust-constr` and with `shgo`, and shgo's
+'simplicial' sampling; (5) `fmin_cobyla`, with COBYLA itself; (6) `root(method='krylov')` takes GMRES for the inner
+solve, SciPy's default is LGMRES.
 
 ## F. Leftovers from finished lanes (small, owned, not to be forgotten)
 
