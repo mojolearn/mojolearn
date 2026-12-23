@@ -11,6 +11,12 @@
    "expect": {"values": [-1.0, -1.0, -1.0], "atol": 1e-6},
    "estimator": "Lasso", "construct": {"alpha": 0.01, "positive": true}, "fit": false,
    "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 2], "data": [0.0, 1.0, 1.0, 0.0, 2.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [3], "data": [0.0, -1.0, -2.0]}]},
-             {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 2], "data": [0.0, 1.0, 1.0, 0.0, 2.0, 1.0]}]}]}
+             {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 2], "data": [0.0, 1.0, 1.0, 0.0, 2.0, 1.0]}]}]},
+  {"lane": "identity.cd-positive.model-file-settings", "old_case": "lane w705: a Lasso's model file keeps every setting", "profile": "identity",
+   "note": "Lasso(alpha=0.1, positive=True, selection='random', random_state=7, precompute=True, warm_start=True) on identity.cd-positive.gram's data: one feature, so the drawn order is the cyclic one, and the positive update leaves the coefficient at 0: predict(X) = mean(y) = 1.5 (worked by hand). roundtrip: the model file (mojolearn-cd-1, its `options` member) carries the five settings its other members do not, so the loaded state saved again writes the same bytes. Fault arm w705-cd-options-not-loaded: the load leaves the class's defaults and the second save writes other words than the first: REFUSED.",
+   "expect": {"values": [1.5, 1.5, 1.5, 1.5], "atol": 1e-6},
+   "estimator": "Lasso", "construct": {"alpha": 0.1, "positive": true, "selection": "random", "random_state": 7, "precompute": true, "warm_start": true}, "fit": false, "roundtrip": true,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F32", "shape": [4], "data": [3.0, 2.0, 1.0, 0.0]}]},
+             {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0.0, 1.0, 2.0, 3.0]}]}]}
  ]
 }
