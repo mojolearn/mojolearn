@@ -3827,17 +3827,13 @@ static mxArray *ml_attribute_value(const char *est, int64_t state, const char *a
          * schema_attribute_read_dtype) and the classes_ of a fit on logical labels (lane doors-data D1). A U8 attribute
          * is NUMBERS (a byte string's bytes, LMTokenizer tokens' items; uint8 data): the uint8 read below (lane w22-tools:
          * it was made a logical here, from the header's stale "BYTE attribute = bool" sentence). Lane adopt-r-matlab
-         * (core-forms B6): read in MATLAB's COLUMN-MAJOR order by the
-         * core in its own dtype (a u8 / bool matrix and any rank above 2), then each byte made a logical, the one change
-         * of type. (Deleted: the row-major read and ml_reorder of the bytes.) */
-        unsigned char *col = (unsigned char *)mxMalloc(n > 0 ? (size_t)n : 1);
-        if (n > 0) {
-            ML_CHECK("attribute", ml_attr_read(est, state, attribute, item, col, n, dtype | MOJOLEARN_LAYOUT_COLUMN_MAJOR,
-                                               &rows, &cols, &dtype));
-        }
+         * (core-forms B6): written by the core in MATLAB's COLUMN-MAJOR order, one byte 0 or 1 an element, straight into
+         * the logical array, as a RESULT's BOOL field is (lane w712, deleted: a scratch copy and a pass over it here) */
         mxArray *out = mxCreateLogicalArray(nd, dims);
-        mxLogical *dst = mxGetLogicals(out);
-        for (int64_t i = 0; i < n; i++) dst[i] = col[i] != 0;
+        if (n > 0) {
+            ML_CHECK("attribute", ml_attr_read(est, state, attribute, item, mxGetLogicals(out), n,
+                                               dtype | MOJOLEARN_LAYOUT_COLUMN_MAJOR, &rows, &cols, &dtype));
+        }
         return out;
     }
     int64_t as = want >= 0 ? want : dtype;

@@ -3980,7 +3980,7 @@ end
 # lane wire-gen (G2): a function's outputs finished as the manifest says: its "state" outputs (two int64 words: family,
 # handle) the models of their class, and its result class's "parts" (Python's nested result object: QPResult.info) a
 # NamedTuple of their fields under the part's name. (thin3-g2, thin2-core row 32: its text outputs are no longer decoded
-# here: the core answers them as one TEXT value, a String, or as BOOL, a BitArray: `_Function`'s `texts`)
+# here: the core answers them as one TEXT value, a String, or as BOOL, an Array of Bools: `_Function`'s `texts`)
 function _function_finish(out; states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
     names = out isa NamedTuple ? collect(String.(keys(out))) : String[]
     vals = out isa NamedTuple ? Any[v for v in values(out)] : Any[out]
@@ -4522,17 +4522,16 @@ function _read_field(rd::_ResultRead, name::String; times = nothing)
         return rank == 0 ? _Given(hs[1]) : _Given.(hs)
     end
     (times !== nothing && dtype == _DTYPE_DATETIME_NS) && return _result_field(rd.r, name; times = times)
-    is_bool = dtype == _DTYPE_BOOL
-    # (lane w8-core: a DATETIME / TIMEDELTA field is its Int64 ticks, its unit word w[15] beside them)
-    code = is_bool ? _DTYPE_U8 : dtype in _TICK_DTYPES ? _DTYPE_I64 : dtype
-    if rank <= 1 && w[14] == 0 && (is_bool || code in _IO_DTYPES || dtype == _DTYPE_DATETIME_NS)
+    # (lane w8-core: a DATETIME / TIMEDELTA field is its Int64 ticks, its unit word w[15] beside them; lane w712: a BOOL
+    # field's bytes, 0 or 1, are Julia's Bools as they are; deleted: a second pass and copy into a BitArray)
+    code = dtype in _TICK_DTYPES ? _DTYPE_I64 : dtype
+    if rank <= 1 && w[14] == 0 && (code == _DTYPE_BOOL || code in _IO_DTYPES || dtype == _DTYPE_DATETIME_NS)
         n = rank == 0 ? 1 : Int(w[4])
         T = _io_type(code)
         A = Vector{T}(undef, n)
         nbytes == n * sizeof(T) || return _result_field(rd.r, name; times = times)
         n > 0 && unsafe_copyto!(Ptr{UInt8}(pointer(A)), Ptr{UInt8}(UInt(addr)), nbytes)
-        value = _function_value(A, rank)
-        return is_bool ? value .!= 0x00 : value
+        return _function_value(A, rank)
     end
     return _result_field(rd.r, name; times = times)
 end
@@ -4812,11 +4811,10 @@ function _result_field(result::Int64, name::String; times = nothing)
                                                             result, name, pointer(hs), 8n, -1, rows, cols, dtype))
         return rank[] == 0 ? _Given(hs[1]) : _Given.(hs)
     end
-    # thin3-g2 (thin2-core rows 29, 32): a BOOL field (a "bool" text output, a logical column) is Julia's Bool: its
-    # bytes read as stored, then a BitArray (rank 0 a Bool), as `_text_value` made a "bool" output before
-    is_bool = dtype[] == _DTYPE_BOOL
-    code = is_bool ? _DTYPE_U8 : dtype[] in _TICK_DTYPES ? _DTYPE_I64 :  # (lane w8-core: ticks as Int64)
-           dtype[] in _IO_DTYPES || dtype[] == _DTYPE_DATETIME_NS ? dtype[] : _DTYPE_F64
+    # thin3-g2 (thin2-core rows 29, 32): a BOOL field (a "bool" text output, a logical column) is Julia's Bool, written by
+    # the core into an Array of them (rank 0 a Bool)
+    code = dtype[] in _TICK_DTYPES ? _DTYPE_I64 :  # (lane w8-core: ticks as Int64)
+           dtype[] in _IO_DTYPES || dtype[] == _DTYPE_DATETIME_NS || dtype[] == _DTYPE_BOOL ? dtype[] : _DTYPE_F64
     r = rank[]
     # (parity-api: *cols MOJOLEARN_COLS_ZERO_WIDTH is a matrix of rows x 0, nothing to copy; cols 0 stays a vector)
     width = cols[] == _COLS_ZERO_WIDTH ? Int64(0) : max(cols[], 1)
@@ -4824,11 +4822,9 @@ function _result_field(result::Int64, name::String; times = nothing)
     # lane adopt-jl-lean (core-forms B6): a field of rank above 2 of a core real, uint8 or bool is asked COLUMN-MAJOR
     # (MOJOLEARN_LAYOUT_COLUMN_MAJOR: the core writes Julia's own order in its one copy) into a plain Array of its
     # extents; was row-major memory viewed through a PermutedDimsArray. Any other dtype keeps that view.
-    cm = r > 2 && (code in _CORE_CODES || code == _DTYPE_U8)
+    cm = r > 2 && (code in _CORE_CODES || code == _DTYPE_U8 || code == _DTYPE_BOOL)
     A, dst_dtype = cm ? (Array{_io_type(code)}(undef, Tuple(Int.(extents))...), code | _LAYOUT_COLUMN_MAJOR) :
                         _function_dst(code, r, extents)
-    # (a BOOL field asked as stored, BOOL, with the layout word the UInt8 array takes: its bytes, no conversion)
-    is_bool && (dst_dtype = _DTYPE_BOOL | (dst_dtype & ~Int64(255)))
     if length(A) > 0
         GC.@preserve A _check("result_get", ccall(_fp_result_get[], Int64,
                                                   (Int64, Cstring, Ptr{Cvoid}, Int64, Int64, Ptr{Int64}, Ptr{Int64},
@@ -4836,6 +4832,5 @@ function _result_field(result::Int64, name::String; times = nothing)
                                                   result, name, pointer(A), length(A) * sizeof(eltype(A)), dst_dtype,
                                                   rows, cols, dtype))
     end
-    value = cm ? A : _function_value(A, r)
-    return is_bool ? value .!= 0x00 : value
+    return cm ? A : _function_value(A, r)
 end
