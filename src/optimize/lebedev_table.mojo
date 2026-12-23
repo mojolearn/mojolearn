@@ -8,7 +8,7 @@ getLebedevSphere).
 
 A rule is a list of ORBITS of the octahedral group, each a point's coordinates, its weight, then the orbit's kind (the
 one number of at least 1, which ends it):
-  1  (0, 0, 1)                             6 points
+  1  (1, 0, 0)                             6 points
   2  (0, s, s), s = sqrt(1/2)             12
   3  (s, s, s), s = sqrt(1/3)              8
   4  (a, a, sqrt(1 - 2 a^2))              24
@@ -198,9 +198,11 @@ def _orbits(n: Int) raises -> List[Float64]:
 
 
 def lebedev_points(n: Int) raises -> List[Float64]:
-    """The rule of order n: x, y, z and w of each point."""
+    """The rule of order n: x, y, z and w of each point, in scipy's order (`get_lebedev_recurrence_points`), which users
+    index into: the arrangements of an orbit one after another, each with its signs in the order written here."""
     var orbits = _orbits(n)
     var points = List[Float64]()
+    var eight: List[Int] = [0, 1, 2, 4, 3, 6, 5, 7]
     var third = dsqrt64(1.0 / 3.0)
     var at = 0
     for k in range(len(orbits)):  # driver-loop: over the orbits' numbers
@@ -208,59 +210,48 @@ def lebedev_points(n: Int) raises -> List[Float64]:
             continue
         var kind = Int(orbits[k])
         var weight = identical_mul64(12.566370614359172, orbits[k - 1])  # 4 pi
-        var x = Float64(0.0)
-        var y = Float64(0.0)
-        var z = Float64(1.0)
-        if kind == 2:
-            y = dsqrt64(0.5)
-            z = y
-        elif kind == 3:
-            x = third
-            y = third
-            z = third
-        elif kind >= 4:
-            x = orbits[at]
-            y = x
-            if kind == 4:
-                z = dsqrt64(1.0 - identical_mul64(2.0, identical_mul64(x, x)))
-            elif kind == 5:
-                y = dsqrt64(1.0 - identical_mul64(x, x))
-                z = 0.0
-            else:
-                y = orbits[at + 1]
-                z = dsqrt64(1.0 - identical_mul64(x, x) - identical_mul64(y, y))
+        var a = orbits[at]
         at = k + 1
-        _orbit(x, y, z, weight, points)
+        if kind == 1:
+            _signed(1.0, 0.0, 0.0, weight, [0, 1], points)
+            _signed(0.0, 1.0, 0.0, weight, [0, 2], points)
+            _signed(0.0, 0.0, 1.0, weight, [0, 4], points)
+        elif kind == 2:
+            var s = dsqrt64(0.5)
+            _signed(0.0, s, s, weight, [0, 2, 4, 6], points)
+            _signed(s, 0.0, s, weight, [0, 4, 1, 5], points)
+            _signed(s, s, 0.0, weight, [0, 1, 2, 3], points)
+        elif kind == 3:
+            _signed(third, third, third, weight, eight, points)
+        elif kind == 4:
+            var b = dsqrt64(1.0 - identical_mul64(2.0, identical_mul64(a, a)))
+            _signed(a, a, b, weight, [0, 1, 2, 4, 3, 5, 6, 7], points)
+            _signed(a, b, a, weight, [1, 2, 4, 3, 5, 6, 7, 0], points)
+            _signed(b, a, a, weight, [0, 1, 2, 4, 3, 5, 6, 7], points)
+        elif kind == 5:
+            var b = dsqrt64(1.0 - identical_mul64(a, a))
+            _signed(a, b, 0.0, weight, [0, 1, 2, 3], points)
+            _signed(b, a, 0.0, weight, [0, 1, 2, 3], points)
+            _signed(a, 0.0, b, weight, [0, 1, 4, 5], points)
+            _signed(b, 0.0, a, weight, [0, 1, 4, 5], points)
+            _signed(0.0, a, b, weight, [0, 2, 4, 6], points)
+            _signed(0.0, b, a, weight, [0, 2, 4, 6], points)
+        else:
+            var b = orbits[k - 2]
+            var c = dsqrt64(1.0 - identical_mul64(a, a) - identical_mul64(b, b))
+            _signed(a, b, c, weight, eight, points)
+            _signed(b, a, c, weight, eight, points)
+            _signed(c, a, b, weight, eight, points)
+            _signed(c, b, a, weight, eight, points)
+            _signed(a, c, b, weight, eight, points)
+            _signed(b, c, a, weight, eight, points)
     return points^
 
 
-def _orbit(x: Float64, y: Float64, z: Float64, weight: Float64, mut points: List[Float64]):
-    """Every distinct arrangement of the three coordinates, with every sign of those that are not 0."""
-    for order in range(6):  # small-loop(the orders of three coordinates)
-        var a = x if order < 2 else (y if order < 4 else z)
-        var b: Float64
-        var c: Float64
-        if order < 2:
-            b = y if order == 0 else z
-            c = z if order == 0 else y
-        elif order < 4:
-            b = x if order == 2 else z
-            c = z if order == 2 else x
-        else:
-            b = x if order == 4 else y
-            c = y if order == 4 else x
-        # an order that repeats an earlier one: (x, x, z) has 0, 1 and 4, (x, y, y) has 0, 2 and 3, (x, x, x) has 0
-        if x == y and (order == 2 or order == 3 or order == 5):
-            continue
-        if y == z and (order == 1 or order == 4 or order == 5):
-            continue
-        for signs in range(8):  # small-loop(the signs)
-            var flip_a = (signs & 1) != 0
-            var flip_b = (signs & 2) != 0
-            var flip_c = (signs & 4) != 0
-            if (flip_a and a == 0.0) or (flip_b and b == 0.0) or (flip_c and c == 0.0):
-                continue
-            points.append(-a if flip_a else a)
-            points.append(-b if flip_b else b)
-            points.append(-c if flip_c else c)
-            points.append(weight)
+def _signed(x: Float64, y: Float64, z: Float64, weight: Float64, signs: List[Int], mut points: List[Float64]):
+    """One arrangement of an orbit's coordinates with each of `signs`: bit 0 turns x's, bit 1 y's, bit 2 z's."""
+    for turned in signs:  # small-loop(at most eight signs)
+        points.append(-x if (turned & 1) != 0 else x)
+        points.append(-y if (turned & 2) != 0 else y)
+        points.append(-z if (turned & 4) != 0 else z)
+        points.append(weight)

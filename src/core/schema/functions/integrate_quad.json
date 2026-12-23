@@ -339,7 +339,7 @@
     },
     {
       "name": "lebedev_rule",
-      "doc": "Lebedev's rule for the surface of the unit sphere (SciPy's lebedev_rule): points x (3, m) and weights w (m,), float64, whose weighted sum integrates every polynomial of degree n or less exactly; the weights sum to 4 pi. n is one of the 32 orders 3, 5, .., 31, 35, 41, .., 131, with m from 6 to 5810 points. Example: w @ x[0]**2 is 4 pi / 3 for every order. The points come in Mojolearn's order, orbit by orbit, which is not SciPy's. The rule is a table, made on the CPU for every device.",
+      "doc": "Lebedev's rule for the surface of the unit sphere (SciPy's lebedev_rule): points x (3, m) and weights w (m,), float64, whose weighted sum integrates every polynomial of degree n or less exactly; the weights sum to 4 pi. n is one of the 32 orders 3, 5, .., 31, 35, 41, .., 131, with m from 6 to 5810 points. Example: w @ x[0]**2 is 4 pi / 3 for every order. The points come in SciPy's order. The rule is a table, made on the CPU for every device.",
       "note": "optimize/quad_fn_entry.mojo `_lebedev` (operation 12): optimize/lebedev_table.mojo, the constants of Lebedev and Laikov's rules as SciPy keeps them.",
       "signature": ["n", "*", "device"],
       "entry": {"operation": 12},
