@@ -1,0 +1,26 @@
+diff --git a/resample/resample_statistics.mojo b/resample/resample_statistics.mojo
+--- a/resample/resample_statistics.mojo
++++ b/resample/resample_statistics.mojo
+@@ -1330,7 +1330,8 @@
+     comptime if src == PERM_SRC_FLIP:
+         trades = draw_pair_flip(key, r, i)
+     elif src == PERM_SRC_FLIP_EXACT:
+-        trades = exact_flip(r, n, i)
++        # SABOTAGE w782-perm-samples-trade-unread (lane w782): no pair of the enumeration trades (the device)
++        trades = False
+     return trades
+
+
+diff --git a/resample/host/resample_host.mojo b/resample/host/resample_host.mojo
+--- a/resample/host/resample_host.mojo
++++ b/resample/host/resample_host.mojo
+@@ -939,7 +939,8 @@
+             # the enumeration or the drawn coins, chosen once per replicate
+             if exact > 0:
+                 for i in range(n):
+-                    ranks[i] = n if exact_flip(rr, n, i) else 0
++                    # SABOTAGE w782-perm-samples-trade-unread (lane w782): no pair of the enumeration trades (the host)
++                    ranks[i] = 0
+             else:
+                 for i in range(n):
+                     ranks[i] = n if draw_pair_flip(key, r_first + rr, i) else 0
