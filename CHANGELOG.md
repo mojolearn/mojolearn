@@ -1286,7 +1286,7 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **In the C interface**, `mojolearn_sparse_write` writes a CSR or CSC matrix into arrays the caller owns, in the layout,
   index base and types the caller states. `mojolearn_estimator_get_param_items` takes a `flags` argument
   (`MOJOLEARN_LAYOUT_COLUMN_MAJOR`; the order was asked by a negated capacity) and ends each text, name and key by its
-  NUL (they were joined by U+001F).
+  NUL, as `mojolearn_estimator_param_names` does (they were joined by U+001F).
 
 ### Fixed by the first complete verify run
 

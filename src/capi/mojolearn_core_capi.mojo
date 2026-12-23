@@ -8699,8 +8699,9 @@ def _set_params_home(state: Int, family: Int, library: Int, n: Int, keys: Int, k
 #|  * member name (its state, or 'drop' / 'passthrough' as TEXT), a whole grid; a waiting set_params' values answer.
 #|  * mojolearn_estimator_param_names: scikit-learn's get_params(deep) KEYS of a state made by name (core/member_host_params
 #|  * .mojo member_host_param_names): every parameter; with deep != 0 a nested estimator's keys as name__key and the named
-#|  * members of a list parameter, depth first. The keys joined by "\x1f" into buf (the text buffer protocol: *length
-#|  * first, buf NULL asks it), *count their number. Read each value with mojolearn_estimator_get_param. */
+#|  * members of a list parameter, depth first. The keys into buf, each ended by its NUL (ABI 17; they were joined by
+#|  * "\x1f"; the text buffer protocol: *length first, without the last NUL, buf NULL asks it), *count their number. Read
+#|  * each value with mojolearn_estimator_get_param. */
 #| int64_t mojolearn_estimator_param_names(int64_t state, int64_t deep, char *buf, int64_t cap, int64_t *length,
 #|                                         int64_t *count);
 @export
@@ -8716,8 +8717,9 @@ def _estimator_param_names_locked(state: Int, deep: Int, buf: Int, cap: Int, len
                                   count: Int, mut lock: ProcessLockHold) -> Int:
     """scikit-learn's get_params(deep) KEYS of a state made by name (core/member_host_params.mojo
     `member_host_param_names`): every parameter; deep != 0 adds a nested estimator's keys as name__key and the named
-    members of a list parameter, depth first. Joined by "\\x1f" into buf by the text buffer protocol (*length first; buf
-    NULL asks it; a short buffer refused, nothing written), *count their number. Once per get_params."""
+    members of a list parameter, depth first. Each ended by its NUL in buf, by the text buffer protocol (*length first,
+    without the last NUL; buf NULL asks it; a short buffer refused, nothing written), *count their number. Once per
+    get_params. (Lane w712a: was joined at the unit separator, so a member named with one read as two keys.)"""
     if state == 0:
         return _arguments("mojolearn_estimator_param_names: state is 0 (a state made by name)")
     if buf == 0 and length == 0 and count == 0:
@@ -8742,7 +8744,7 @@ def _estimator_param_names_locked(state: Int, deep: Int, buf: Int, cap: Int, len
         var joined = String("")
         for k in range(len(names)):  # small-loop(the keys of one get_params)
             if k > 0:
-                joined += chr(31)
+                joined += chr(0)
             joined += names[k]
         if length != 0:
             _put(length, joined.byte_length())  # first: a refused buffer still answers the length

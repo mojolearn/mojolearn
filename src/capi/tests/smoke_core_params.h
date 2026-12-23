@@ -22,16 +22,10 @@
 
 #if defined(MOJOLEARN_EST_VOTINGCLASSIFIER) && defined(MOJOLEARN_HAS_CORE_PARAMS)
 
-static int cp_has_name(const char *joined, const char *name) {
-    size_t n = strlen(name);
-    const char *at = joined;
-    while (*at) {
-        const char *end = strchr(at, '\x1f');
-        size_t len = end ? (size_t)(end - at) : strlen(at);
-        if (len == n && strncmp(at, name, n) == 0) return 1;
-        if (!end) break;
-        at = end + 1;
-    }
+/* whether `name` is one of the keys in names[0 .. length], each ended by its NUL */
+static int cp_has_name(const char *names, int64_t length, const char *name) {
+    for (const char *at = names; at < names + length; at += strlen(at) + 1)
+        if (strcmp(at, name) == 0) return 1;
     return 0;
 }
 
@@ -53,12 +47,32 @@ static void core_params_nested(void) {
     char names[1024];
     int64_t length = 0, count = 0;
     OK(mojolearn_estimator_param_names(state, 1, names, (int64_t)sizeof names, &length, &count));
-    CHECK(cp_has_name(names, "estimators") && cp_has_name(names, "lr") && cp_has_name(names, "lr__C"),
-          "deep names: %s", names);
+    CHECK(cp_has_name(names, length, "estimators") && cp_has_name(names, length, "lr") &&
+              cp_has_name(names, length, "lr__C"),
+          "deep names: %lld in %lld bytes, the first '%s'", (long long)count, (long long)length, names);
     OK(mojolearn_estimator_param_names(state, 0, names, (int64_t)sizeof names, &length, &count));
-    CHECK(cp_has_name(names, "estimators") && !cp_has_name(names, "lr") && !cp_has_name(names, "lr__C"),
-          "shallow names: %s", names);
+    CHECK(cp_has_name(names, length, "estimators") && !cp_has_name(names, length, "lr") &&
+              !cp_has_name(names, length, "lr__C"),
+          "shallow names: %lld in %lld bytes, the first '%s'", (long long)count, (long long)length, names);
+    OK(mojolearn_member_free(family, state));
 
+    /* lane w712a: a member whose name holds the unit separator is ONE key (the keys were joined by it) */
+    static const char odd[] = "l\x1fr\0nb";
+    mojolearn_strided described;
+    memset(&described, 0, sizeof described);
+    described.data = odd;
+    described.dtype = MOJOLEARN_DTYPE_TEXT;
+    described.rank = 1;
+    described.extent0 = 2;
+    described.count = (int64_t)sizeof odd;
+    pv_init(&a);
+    pv_put(&a, "estimators", MOJOLEARN_VALUE_ESTIMATOR_LIST | MOJOLEARN_VALUE_STRIDED, 0.0, 2, NULL,
+           (const double *)(const void *)&described, members);
+    OK(pv_new("VotingClassifier", &a, &family, &state));
+    OK(mojolearn_estimator_param_names(state, 1, names, (int64_t)sizeof names, &length, &count));
+    CHECK(cp_has_name(names, length, "l\x1fr") && cp_has_name(names, length, "l\x1fr__C") &&
+              !cp_has_name(names, length, "l"),
+          "a member named with the unit separator: %lld keys in %lld bytes", (long long)count, (long long)length);
     OK(mojolearn_member_free(family, state));
     OK(mojolearn_member_free(f_lr, lr));
     OK(mojolearn_member_free(f_nb, nb));

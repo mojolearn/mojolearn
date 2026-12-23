@@ -982,7 +982,7 @@ def verify_c_param_names(state: Int) raises -> String:
     _ = len(words)  # written through its address above
     var joined = _text_of(buf, n)
     _ = len(buf)  # written through its address above
-    return String(count) + "\n" + joined.replace(chr(31), "\n")
+    return String(count) + "\n" + joined.replace(chr(0), "\n")
 
 
 def verify_c_param_text(state: Int, key: String) raises -> String:

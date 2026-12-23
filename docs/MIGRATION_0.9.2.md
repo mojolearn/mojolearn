@@ -370,6 +370,7 @@ Names that moved, behaviours that changed and what to change in your code. One r
 | the name of an estimator in a list (`Pipeline` steps, `VotingClassifier`) or of a tensor given to `Session.load_weights`, holding the character U+001F, was refused or read as two names | any character but NUL is taken | nothing |
 | MATLAB: a matrix of token ids given to a tokenizer's `decode` was read column by column | it is read row by row, as in every other language | pass `ids.'` for the old order |
 | C: `mojolearn_estimator_get_param_items(state, key, numbers, numbers_cap, ...)`; a negated `numbers_cap` or `integers_cap` asked a matrix column by column; texts, names and keys were joined by U+001F | `mojolearn_estimator_get_param_items(state, key, flags, numbers, numbers_cap, ...)`; `flags` is 0 or `MOJOLEARN_LAYOUT_COLUMN_MAJOR`, a capacity is never negative; each text, name and key ends with its NUL | add `0` after `key`, or the flag where the capacity was negated; split the texts at their NULs |
+| C: `mojolearn_estimator_param_names` joined the keys by U+001F | each key ends with its NUL (`length` still counts no last NUL) | split the keys at their NULs |
 | C: the `names` of `Session.load_weights` were a `MOJOLEARN_VALUE_TEXTS`, each pair's fields joined by U+001F | they are a `MOJOLEARN_VALUE_TREE`: a list of (handle, name) or (handle, name, "transpose") tuples | lay the pairs out as a nested value |
 
 ## NumPy-level functions

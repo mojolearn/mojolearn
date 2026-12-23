@@ -335,7 +335,8 @@ extern "C" {
  * Lanes w712 and w712a (same bump): new entry mojolearn_sparse_write; texts given DESCRIBED, with their byte count
  * ("DESCRIBED TEXTS"). ONE SIGNATURE CHANGED: mojolearn_estimator_get_param_items takes `flags` after `key`
  * (MOJOLEARN_LAYOUT_COLUMN_MAJOR, which ABI 15 asked by a negated capacity; mojolearn_estimator_get_param_times takes it
- * in its own `flags`) and answers every text, name and key ended by its NUL (they were joined by "\x1f"). The `names` of
+ * in its own `flags`) and answers every text, name and key ended by its NUL (they were joined by "\x1f"), as
+ * mojolearn_estimator_param_names answers its keys (its signature unchanged). The `names` of
  * Session.load_weights are a TREE of tuples only (they were also TEXTS joined by "\x1f").
  */
 /* 16 (2026-12-23, lane w663, task L2 of docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md, Design 2; ABI 15 shipped

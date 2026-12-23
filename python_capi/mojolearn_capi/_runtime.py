@@ -6667,12 +6667,12 @@ class _Estimator:
         return out
 
     def _param_keys(self, deep):
-        """mojolearn_estimator_param_names: the core's parameter keys (the text buffer protocol, joined by \\x1f)."""
+        """mojolearn_estimator_param_names: the core's parameter keys (the text buffer protocol, each ended by its NUL)."""
         count = c_int64(0)
         with self._lock:
             text = _text_answer(_param_names, "estimator_param_names", (self._live(), 1 if deep else 0),
                                 (byref(count),))
-        return text.split("\x1f") if text else []
+        return text.split("\0") if text else []
 
     def set_params(self, **params):
         """Set the estimator's parameters (scikit-learn's set_params).

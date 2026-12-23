@@ -109,7 +109,6 @@
 
 #define ML_PATH_CAP 4096
 #define ML_ERR_CAP 4096
-#define ML_SEP '\x1f'
 #define ML_NO_SLOT 0xFFFFFFFFu
 /* audit w481a: a generated slot whose method keeps a sparse X's form (the manifest's method "sparse" "output" "same" /
  * "csr": transform and fit_transform of Log1pTransformer, TotalCountNormalizer, HighlyVariableGenes, ...) carries
@@ -1173,14 +1172,14 @@ static lean_object *ml_pair(lean_object *a, lean_object *b) {
 
 static lean_object *ml_empty_array(void) { return lean_mk_empty_array(); }
 
-/* THE ONE TEXT-LIST READER (lane thin9-g3: was two, the NUL-ended reader and get_param / param_names' own split at the
- * unit separator): an Array String of the values in buf[0 .. nbytes) each ENDED by `sep` (NUL: a TEXT field's values,
- * a last value without its NUL kept), or (`joined`) SEPARATED by it (ML_SEP: a joined list of at least one value). */
-static lean_object *ml_split_texts(const char *buf, int64_t nbytes, char sep, int joined) {
+/* THE ONE TEXT-LIST READER: an Array String of the values in buf[0 .. nbytes), each ended by its NUL (a TEXT field's
+ * values, the parameters' names; a last value without its NUL kept). (Lane w712a: the split at the unit separator is
+ * deleted: the core joins no text.) */
+static lean_object *ml_texts_of(const char *buf, int64_t nbytes) {
     lean_object *arr = ml_empty_array();
     int64_t start = 0;
     for (int64_t i = 0; i <= nbytes; i++) {  /* small-loop(one answer's text bytes, once per read) */
-        int end = i == nbytes ? (joined || start < nbytes) : buf[i] == sep;
+        int end = i == nbytes ? start < nbytes : buf[i] == '\0';
         if (end) {
             arr = lean_array_push(arr, lean_mk_string_from_bytes(buf + start, (size_t)(i - start)));
             start = i + 1;
@@ -1188,10 +1187,6 @@ static lean_object *ml_split_texts(const char *buf, int64_t nbytes, char sep, in
     }
     return arr;
 }
-
-static lean_object *ml_texts_of(const char *buf, int64_t nbytes) { return ml_split_texts(buf, nbytes, '\0', 0); }
-
-static lean_object *ml_split_units(const char *buf, int64_t nbytes) { return ml_split_texts(buf, nbytes, ML_SEP, 1); }
 
 /* A new NDArray of `code` and the extents, its buffer allocated here for the core to write (a FloatArray for float64,
  * else a ByteArray). *data receives the buffer; NULL on a dtype Lean has no tag for (t_err). */
@@ -4435,7 +4430,7 @@ LEAN_EXPORT lean_obj_res ml_lean_param_names(b_lean_obj_arg est, uint8_t deep, l
     char *buf = ml_text_read(ml_tx_param_names, &c, "mojolearn_estimator_param_names", &len);
     ml_leave(e);
     if (buf == NULL) return ml_io_error_text(t_err);
-    lean_object *names = count > 0 ? ml_split_units(buf, len) : ml_empty_array();
+    lean_object *names = ml_texts_of(buf, len);
     free(buf);
     return lean_io_result_mk_ok(names);
 }

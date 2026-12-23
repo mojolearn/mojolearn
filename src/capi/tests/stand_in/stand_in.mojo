@@ -1999,7 +1999,7 @@ def mojolearn_estimator_param_names(state: Int, deep: Int, buf: Int, cap: Int, l
             n = len(slot[].states[s].keys)
             for i in range(n):  # small-loop(the values one state holds)
                 if i > 0:
-                    names += chr(0x1F)
+                    names += chr(0)
                 names += slot[].states[s].keys[i]
         shared_slot_unlock(word)
         if s < 0:
