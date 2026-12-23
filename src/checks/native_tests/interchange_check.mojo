@@ -230,6 +230,7 @@ def test_device_tensors_and_refusals() raises:
     _I32P(unsafe_from_address=vb + 32 + 8)[] = Int32(2)  # the same tensor on kDLCUDA, device 0
     dlpack_describe(vb, DLPACK_VERSIONED, Int(desc.unsafe_ptr()), Int(info.unsafe_ptr()))
     require(Int(desc[4]) == 0 and Int(desc[5]) == ADMIT_STRIDED_READ_ONLY, "a read-only device tensor carries its mark")
+    _ = len(info)  # written through its address by every call above
     _ = len(values)
     _ = len(shape)
     _ = len(managed)

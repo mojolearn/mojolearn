@@ -420,6 +420,7 @@ def test_no_generator_moves_on() raises:
         var dims: List[Int] = [3, 2]
         var between = NnInitStream(0, False, UInt64(0), 0)
         nn_init_sparse(generator_primitive_entry(), Int(zeros.unsafe_ptr()), dims, 0.5, 1.0, between)
+        _ = len(zeros)  # written through its address
         var second = _unit_draw(NnInitStream(0, False, UInt64(0), 0))
         var want_first = _unit_draw(NnInitStream(0, True, UInt64(0), 0))
         var want_second = _unit_draw(NnInitStream(0, True, UInt64(0), 3))

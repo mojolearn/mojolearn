@@ -5871,6 +5871,7 @@ def _wide_state_dict(slot: _SlotP, call: _CallP) raises:
         if initial:
             var words = _entry_words(spec, entry, Int(exported.unsafe_ptr()), 4)
             seq_wide_convert(Int(words.unsafe_ptr()), MEMBER_F32, Int(bytes.unsafe_ptr()), slot[].wide, size)
+            _ = len(words)  # read through its address
         elif entry.part == _PART_WHOLE:
             # PACK: the tensor's words gathered by the layout map (one copy, as the float32 export's), across the
             # host's workers (lane audit-wide: a serial per-word copy before)

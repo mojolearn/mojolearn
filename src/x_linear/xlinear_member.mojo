@@ -3678,8 +3678,8 @@ def _rccv_splits(slot: _SlotP, call: _CallP, p: List[Float64], alphas: List[Floa
                 _ = len(result)
         except problem:
             failure = String(problem)
-        _ = len(test_words)  # read through its address above
         var freed = side.close()
+        _ = len(test_words)  # read through its address above, by the side too
         if freed.byte_length() > 0 and failure.byte_length() == 0:
             failure = "RuntimeError: " + estimator + ": a split's scored side was not freed: " + freed
         var slots: List[Int] = [xtr_slot, xte_slot, ytr_slot, yte_slot]

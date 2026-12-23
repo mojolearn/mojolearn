@@ -131,15 +131,13 @@ checks/native_tests/xtrees_tree_import_check.mojo:ptr-outlives-owner:test_catboo
 # both solves wait for everything that reads their input and queue only a tail over buffers of their own.
 x_decomp/kit_device.mojo:release-no-wait:svd.da  # DevExec.svd_desc_into reads da in the scale and the QR, both behind xd_first_where's wait; its queued tail reads SvdTail's buffers, which the kit holds
 x_decomp/kit_device.mojo:release-no-wait:eigh.da  # DevExec.eigh_into reads da before its route's last wait (the convergence test or the refusal word); its queued tail reads EighTail's buffers, which the kit holds
-# --- lane w697f (2026-12-22): three refusals that queue nothing in the call named.
+# --- lane w697f (2026-12-22): two refusals that queue nothing in the call named.
 arima/checks/arima_check.mojo:release-no-wait:check_jones_refuses_by_name.buf  # every call is one jones_transform refuses before its launch; upload_f32 (tsa/checks/fixtures.mojo) waits for its copy
 arima/checks/arima_check.mojo:release-no-wait:check_jones_refuses_by_name.out  # every call is one jones_transform refuses before its launch, so nothing reads it
-checks/ctr_device_check.mojo:release-no-wait:_check_bin_ordering.b  # the constructor (TCtrBinBuilderGpu.__init__ from a List) waits; add_cat_feature_bins refuses unique_values = 1 before it queues
 # --- lane w697f (2026-12-22): KNOWN, NOT SAFE, LEFT AS THEY ARE by Andrew's rule (2026-12-22: memory safety only at no
 # performance cost): the scratch is released with its launch queued, because the next wait already there comes after
 # larger buffers are made (a higher peak of device memory) and a wait here is a cost. The price of each repair:
 # ~/mojolearn-evidence/w697/no_free_repair.tsv. A row goes when Andrew picks a repair.
 x_decomp/kit_device.mojo:release-no-wait:_code_rows.dn  # known: the code-row solve's per-row counts, one encode a dictionary-learning iteration
 x_decomp/kit_device.mojo:release-no-wait:_code_rows.ds  # known: the code-row solve's per-row scratch, as dn
-x_decomp/kit_device.mojo:release-no-wait:eigh_deferred.da  # known: MinCovDet's narrow solve, its input copy (at most 32 x 32)
 x_decomp/lle_iter_dev.mojo:release-no-wait:lle_orth_dev.scratch  # known: the QR's work copy and scratch, three a subspace iteration at most
