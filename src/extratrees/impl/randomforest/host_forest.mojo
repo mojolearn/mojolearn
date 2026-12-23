@@ -218,8 +218,8 @@ def _fit_forest_exact_body[MONO: Bool](
     ids `class_ids_for_host` derives for a classifier (`num_outputs = n_classes`,
     `inv_scale = 1`), `quantize_labels_host`'s fixed point for a regressor
     (`num_outputs = 1`, `inv_scale = Float32(1 / scale)`). `labels` is the
-    float plane the `Dataset` carries beside it; the exact search never
-    reads it. The device's own refusal on the class count
+    float plane the `Dataset` carries beside it (a regressor's raw targets, rows x `n_out`); the exact search reads
+    it only to know a node of equal targets of a weighted fit. The device's own refusal on the class count
     (`train_forest_classification_device`, DEVIATION 172) is restated so a
     fit the device refuses is refused here in the same words.
 
@@ -250,9 +250,9 @@ def _fit_forest_exact_body[MONO: Bool](
             + " (its shared memory is sized when it is compiled); use fewer classes"
         )
     # lane trees-multi2: a multi-output classifier's label plane is rows x n_out codes
-    if len(labels_q) != Int(n_rows) * n_out or len(labels) != Int(n_rows):
+    if len(labels_q) != Int(n_rows) * n_out or len(labels) != Int(n_rows) * (1 if is_classification else n_out):
         raise Error(
-            "fit_forest_exact: labels and labels_q must both be n_rows long"
+            "fit_forest_exact: labels and labels_q must both hold the rows' labels"
         )
     var n_sampled = resolve_n_sampled_rows(n_rows, bootstrap, n_sampled_rows)
     var forest = Forest(num_outputs)

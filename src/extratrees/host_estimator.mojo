@@ -361,10 +361,9 @@ def fit_extra_trees_regressor_host_multi(
     var labels_q = List[Int32](length=max(n * t, 1), fill=Int32(0))
     var scales = List[Float32](length=2 * t, fill=Float32(0))
     _quantize_targets_host(y, weights, rw.weighted, rw.scale, n, t, draws, labels_q, scales)
-    var labels = List[Float32](length=n, fill=Float32(0.0))
     var forest = fit_forest_exact(
         x_col_major,
-        labels,
+        y,
         labels_q,
         n_rows,
         n_features,
