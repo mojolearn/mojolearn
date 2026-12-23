@@ -624,6 +624,7 @@ def test_ordered_boosting() raises:
     # DEVIATION 207: the scorers read scoreBeforeSplit from the device
     var d_sb = ctx.enqueue_create_buffer[DType.float32](1)
     d_sb.enqueue_fill(Float32(0.0))
+    var d_std = ctx.enqueue_create_buffer[DType.float32](1)
     ctx.synchronize()
 
     var supported: List[Int] = [
@@ -644,7 +645,7 @@ def test_ordered_boosting() raises:
                 ctx, d_bf, hist_line, d_cw, d_bw, hist_line, d_hist,
                 subsets.partition_stats, 1, fold_count, d_sb,
                 d_rid, d_rsc, 1, supported[s], Float32(1.0), Float32(1.0),
-                Float32(0.0), False, Float32(0.0), 0, False,
+                Float32(0.0), False, Float32(0.0), 0, False, d_std,
             )
             ctx.synchronize()
         except e:
@@ -660,7 +661,7 @@ def test_ordered_boosting() raises:
                 ctx, d_bf, hist_line, d_cw, d_bw, hist_line, d_hist,
                 subsets.partition_stats, 1, fold_count, d_sb,
                 d_rid, d_rsc, 1, refused[s], Float32(1.0), Float32(1.0),
-                Float32(0.0), False, Float32(0.0), 0, False,
+                Float32(0.0), False, Float32(0.0), 0, False, d_std,
             )
             ctx.synchronize()
         except:
@@ -681,7 +682,7 @@ def test_ordered_boosting() raises:
                 ctx, d_bf, hist_line, d_cw, d_bw, hist_line, d_hist,
                 subsets.partition_stats, 1, 1, d_sb,
                 d_rid, d_rsc, 1, refused[s], Float32(1.0), Float32(1.0),
-                Float32(0.0), False, Float32(0.0), 0, False,
+                Float32(0.0), False, Float32(0.0), 0, False, d_std,
             )
             ctx.synchronize()
         except e:
@@ -694,6 +695,7 @@ def test_ordered_boosting() raises:
     # keep the score buffer alive past the last enqueue's synchronize
     # ([[mojo-buffer-freed-at-last-use]])
     _ = d_sb.unsafe_ptr()
+    _ = d_std^
     if bad != 0:
         failures += 1
     else:

@@ -719,6 +719,7 @@ def _sweep(
 
     var bad = 0
     var worst = Float32(0.0)
+    var d_std = ctx.enqueue_create_buffer[DType.float32](1)  # the queued scorers read it: live to the last wait
     for b in range(b_count):
         for k in range(b_count):
             masked[3 * k + 2] = UInt32(0) if k == b else UInt32(1)
@@ -728,7 +729,7 @@ def _sweep(
             ctx, d_bf, b_count, d_cat, d_binw, fx.n_features, d_hist,
             d_parts, fx.p_count, fx.fold_count, d_sb, d_rid, d_rsc,
             1, sf, l2, meta_l2_exponent, meta_frequency, normalize, std_dev,
-            seed, gathered,
+            seed, gathered, d_std,
         )
         download_host_into[DType.uint32](ctx, d_rid, h_rid)
         download_host_into[DType.float32](ctx, d_rsc, h_rsc)
@@ -1104,6 +1105,7 @@ def test_pointwise_scores() raises:
     # DEVIATION 207: the scorers read scoreBeforeSplit from the device
     var d_sb2 = ctx.enqueue_create_buffer[DType.float32](1)
     d_sb2.enqueue_fill(score_before)
+    var d_std2 = ctx.enqueue_create_buffer[DType.float32](1)
     upload_whole_into[DType.uint32](ctx, d_bf2, fb.bf)
     upload_whole_into[DType.float32](ctx, d_cat2, fb.cat_w)
     upload_whole_into[DType.float32](ctx, d_bw2, fb.bin_w)
@@ -1112,13 +1114,14 @@ def test_pointwise_scores() raises:
     find_optimal_split(
         ctx, d_bf2, fb.b_count, d_cat2, d_bw2, fb.n_features, d_h2, d_p2,
         fb.p_count, 1, d_sb2, d_ri2, d_rs2, 2, SCORE_FUNCTION_COSINE,
-        l2, Float32(1.0), Float32(0.0), False, Float32(0.0), seed, False,
+        l2, Float32(1.0), Float32(0.0), False, Float32(0.0), seed, False, d_std2,
     )
     download_host_into[DType.uint32](ctx, d_ri2, h_ri2)
     download_host_into[DType.float32](ctx, d_rs2, h_rs2)
     ctx.synchronize()
     # ([[mojo-buffer-freed-at-last-use]])
     _ = d_sb2.unsafe_ptr()
+    _ = d_std2^
 
     var a_bad = 0
     for blk in range(2):
