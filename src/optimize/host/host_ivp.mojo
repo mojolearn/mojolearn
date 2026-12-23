@@ -1,0 +1,66 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""solve_ivp on the host column (lane w741): operation 6 of the table, the initial states split over the host's workers
+as the other operations' problems are (optimize/host/host.mojo's module note). The arithmetic is
+optimize/ivp_body.mojo's; the caller's workspace is the states' own, so nothing is copied."""
+from std.math import ceildiv
+from core.host_parallel import host_parallelize
+from optimize.host.host import _f, _words32, _tasks
+from optimize.ivp_body import ivp_ints, ivp_problem, ivp_record_words, ivp_words
+from optimize.linalg_body import PI
+from optimize.words import (
+    IV_N, IV_NT, IV_NE, IV_COUNT, IV_METHOD, IV_FUN_SLOTS, IV_EVENT_SLOTS, IV_RECORD, IV_STEPS, IV_ROOM, IV_RESUME,
+    IV_JAC_SLOTS, IN_STATE, IVP_RUNNING,
+)
+from pkpd.codes import PK_METHOD_RK45, PK_METHOD_RK23, PK_METHOD_DOP853, PK_METHOD_RADAU, PK_METHOD_BDF
+
+
+def _run[M: Int](a: List[Int], p: List[Int]) raises:
+    var n = p[IV_N]
+    var count = p[IV_COUNT]
+    var plan = _words32(p)
+    var words = ivp_words(M, n, p[IV_NE], p[IV_FUN_SLOTS], p[IV_JAC_SLOTS], p[IV_EVENT_SLOTS])
+    var ints = ivp_ints(M, n, p[IV_NE])
+    var states = p[IV_NT] * n
+    var rows = ivp_record_words(n, p[IV_NE], p[IV_RECORD] != 0, p[IV_STEPS], p[IV_ROOM])
+    var begin = p[IV_RESUME] == 0
+    var tasks = _tasks(count, p[IV_STEPS] * p[IV_FUN_SLOTS])
+    var chunk = ceildiv(count, tasks)
+    var spec = Int(plan.unsafe_ptr())
+    var y0 = a[0]
+    var prm = a[1]
+    var yev = a[2]
+    var rec = a[3]
+    var ws = a[4]
+    var iw = a[5]
+
+    def task(u: Int) {imm y0, imm prm, imm yev, imm rec, imm ws, imm iw, imm spec, imm n, imm count, imm words,
+                      imm ints, imm states, imm rows, imm begin, imm chunk}:
+        for t in range(u * chunk, min(count, (u + 1) * chunk)):  # native data loop (one host task's states)
+            var own = PI(unsafe_from_address=iw) + t * ints
+            var start = begin
+            var fresh = True
+            while start or fresh or Int(own[IN_STATE]) == IVP_RUNNING:  # driver-loop: over one state's launches
+                ivp_problem[M](_f(y0) + t * n, _f(prm), PI(unsafe_from_address=spec), _f(ws) + t * words, own,
+                               _f(yev) + t * states, _f(rec) + t * rows, start, fresh)
+                start = False
+                fresh = False
+
+    host_parallelize(task, tasks)
+    _ = plan^
+
+
+def optimize_ivp_host(a: List[Int], p: List[Int]) raises:
+    """Operation 6 on the host: the integrations by p[IV_METHOD]."""
+    var method = p[IV_METHOD]
+    if method == PK_METHOD_RK45:
+        _run[PK_METHOD_RK45](a, p)
+    elif method == PK_METHOD_RK23:
+        _run[PK_METHOD_RK23](a, p)
+    elif method == PK_METHOD_DOP853:
+        _run[PK_METHOD_DOP853](a, p)
+    elif method == PK_METHOD_RADAU:
+        _run[PK_METHOD_RADAU](a, p)
+    else:
+        _run[PK_METHOD_BDF](a, p)

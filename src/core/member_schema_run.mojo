@@ -43,6 +43,7 @@ from core.member_families import MEMBER_FAMILY_NN_BLOCK, MEMBER_FAMILY_LM_TOKENI
 # per-state attribute shape; a door import here would make the two modules import each other)
 from core.result_array import RESULT_LAYOUT_COLUMN_MAJOR as MEMBER_LAYOUT_COLUMN_MAJOR
 from core.member_schema_state import MemberSchemaRecord
+from core.member_schema_text import schema_class_named  # the class put into a refusal's `{estimator}` (lane w754)
 from core.member_schema_types import (
     SchemaEstimator, SchemaAttribute, SCHEMA_ATTR_BLOCK, SCHEMA_ATTR_BLOCK_ROW, SCHEMA_ATTR_BLOCK_AT,
     SCHEMA_ATTR_SHAPE, SCHEMA_ATTR_LABELS, SCHEMA_ATTR_COLUMN, SCHEMA_ATTR_STRIDE,
@@ -521,12 +522,9 @@ def schema_attribute_read(plan: MemberPlan, record: MemberSchemaRecord, state: I
     try:
         _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
     except error:
-        var said = String(error)
-        if said.find("{estimator}") >= 0:
-            # "'{estimator}' object has no attribute ..." of a member that does not know the caller's class (the
-            # forecasters' info_ / model_ / seasonal_states_; audit-p3-m-fcst SN A); the raise edge only
-            raise Error(said.replace("{estimator}", e.name))
-        raise error^
+        # "'{estimator}' object has no attribute ..." of a member that does not know the caller's class (the
+        # forecasters' info_ / model_ / seasonal_states_; audit-p3-m-fcst SN A); the raise edge only
+        raise Error(schema_class_named(String(error), e.name))
     var view = call.dst
     if view.dtype == MEMBER_NONE:
         # the member answered Python's None for THIS state (core/member_abi.mojo MEMBER_NONE, rows 0: SCVI
@@ -1052,7 +1050,10 @@ def schema_attribute_item(plan: MemberPlan, record: MemberSchemaRecord, state: I
             + "with mojolearn_estimator_result (an int64 state handle per item, the caller frees each)")
     var call = MemberCall(plan.route, state)
     call.block = a.block + item * (a.list_step if a.list_step > 0 else 1)
-    _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+    try:
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+    except error:
+        raise Error(schema_class_named(String(error), e.name))  # as `schema_attribute_read` (the raise edge only)
     var view = call.dst
     var want = a.list_dtypes[item] if item < len(a.list_dtypes) else a.dtype
     if a.list_cycle and len(a.list_dtypes) > 0:
@@ -1067,7 +1068,9 @@ def schema_attribute_item(plan: MemberPlan, record: MemberSchemaRecord, state: I
         raise Error("RuntimeError: mojolearn core: " + e.name + "." + a.name + "[" + String(item) + "] is stored with "
             + "dtype " + String(view.dtype) + ", the schema says " + String(want))
     var first = view.data + view.offset * view.stride * view.element_bytes()
-    return SchemaAttributeRead(view.rows, view.cols, view.dtype, first, view.stride)
+    # lane w738: a list's items take the attribute's own modifiers, as its whole read does (biclusters_, "as": "BOOL");
+    # an attribute with none gets the view as it is
+    return _converted(a, SchemaAttributeRead(view.rows, view.cols, view.dtype, first, view.stride))
 
 
 def _element(view: SchemaAttributeRead, i: Int, j: Int) -> Float64:

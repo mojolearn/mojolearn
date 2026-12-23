@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE SERIES / SIGNAL FAMILY UNIT of the split C library (lane split-build, 2026-12-08; core/split_unit.mojo; the form
 of capi/split/unit_neural.mojo): ForecastX (its row depends on the kind and sets plan.kind), SeqMC, StateSpace
-(p3seqss), Signal, Fft (sigspec), SignalSpatial (new_csp), and the runtime / stationarity, spectral, cross-spectral and
+(p3seqss), Signal, Fft (sigspec), SignalSpatial (new_csp), ImageFeatures (patches), and the runtime / stationarity, spectral, cross-spectral and
 image / medimg / signal / neuralops, special.lse and plain-array cumulative (lane w530-t20) function tables. core/member_route_resolve.mojo's and core/function_route_rows.mojo's
 statements for them. Exports `mjunit_series_v1` only."""
 from core.native_descriptor_abi import NativeDescriptorError
@@ -29,6 +29,7 @@ from tsa.forecast_x_rows import forecast_x_route_serves, forecast_x_route
 from seqmc.member_route_rows_p3seqss import p3seqss_route_serves, p3seqss_route
 from signal.member_route_rows_sigspec import sigspec_route_serves, sigspec_route, sigspec_route_refusal
 from signal.member_route_rows_new_csp import signal_spatial_route_serves, signal_spatial_route
+from image.member_route_rows_patches import patches_route_serves, patches_route  # lane w742: ImageFeatures (82)
 from tsa.function_rows_f9 import fn_f9_route_serves, fn_f9_route
 from signal.function_rows_new_signal import fn_new_signal_route_serves, fn_new_signal_route
 from signal.function_rows_new_csp import fn_new_csp_route_serves, fn_new_csp_route
@@ -36,6 +37,7 @@ from signal.function_rows_f4 import fn_f4_route_serves, fn_f4_route
 from x_fft.function_rows_fft import fn_fft_route_serves, fn_fft_route  # lane untangle2-map: the FFT table, from f3b
 from signal.function_rows_special import fn_special_route_serves, fn_special_route  # lane w530-t1: mojolearn.special
 from signal.function_rows_special_lse import fn_special_lse_route_serves, fn_special_lse_route  # lane w530-t5
+from signal.function_rows_special_elem import fn_special_elem_route_serves, fn_special_elem_route  # lane w744
 from autograd.function_rows_array_cum import fn_array_cum_route_serves, fn_array_cum_route  # lane w530-t20
 # the front's calls into this unit (lane split-seams-b: core/seam_ids_b.mojo), answered with the direct calls the
 # single library's seam modules make
@@ -69,6 +71,8 @@ def _route(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) raises -
         return split_with_kind(sigspec_route(family, device, mode, vendor), kind)
     if signal_spatial_route_serves(family):
         return split_with_kind(signal_spatial_route(family, device, mode, vendor), kind)
+    if patches_route_serves(family):
+        return split_with_kind(patches_route(family, device, mode, vendor), kind)
     raise split_not_here("series", "the " + member_family_name(family) + " member family")
 
 
@@ -84,6 +88,8 @@ def _function_route(table_at: Int, route_at: Int) raises:
         split_put_function_route(route_at, fn_new_csp_route(table[]))
     elif fn_special_lse_route_serves(table[]):
         split_put_function_route(route_at, fn_special_lse_route(table[]))
+    elif fn_special_elem_route_serves(table[]):
+        split_put_function_route(route_at, fn_special_elem_route(table[]))
     elif fn_array_cum_route_serves(table[]):
         split_put_function_route(route_at, fn_array_cum_route(table[]))
     elif fn_fft_route_serves(table[]):

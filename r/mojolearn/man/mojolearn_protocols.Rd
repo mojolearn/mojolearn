@@ -7,6 +7,14 @@
 \alias{$.mojolearn_inverse_real_sht}
 \alias{$.mojolearn_real_vector_sht}
 \alias{$.mojolearn_inverse_real_vector_sht}
+\alias{$.mojolearn_constant_kernel}
+\alias{$.mojolearn_white_kernel}
+\alias{$.mojolearn_rbf}
+\alias{$.mojolearn_matern}
+\alias{$.mojolearn_tanimoto_kernel}
+\alias{$.mojolearn_min_max_kernel}
+\alias{$.mojolearn_sum}
+\alias{$.mojolearn_product}
 \alias{[[.mojolearn_hf_config}
 \alias{$.mojolearn_layer_norm}
 \alias{length.mojolearn_sequential}
@@ -17,6 +25,12 @@
 \alias{[[.mojolearn_parameter_grid}
 \alias{length.mojolearn_parameter_sampler}
 \alias{as.list.mojolearn_parameter_sampler}
+\alias{$.mojolearn_compound_kernel}
+\alias{$.mojolearn_rational_quadratic}
+\alias{$.mojolearn_exp_sine_squared}
+\alias{$.mojolearn_dot_product}
+\alias{$.mojolearn_pairwise_kernel}
+\alias{$.mojolearn_exponentiation}
 \title{Python's protocol methods of some estimators}
 \description{length(), as.list(), [[ and $call() of an estimator whose Python class has __len__, __iter__, __getitem__ or __call__ (a ParameterGrid): the core answers them. [[ counts from 1, as R does; a name reads the model's own field, and x$call(...) calls the model.}
 \usage{
@@ -26,6 +40,14 @@
 \method{$}{mojolearn_inverse_real_sht}(x, name)
 \method{$}{mojolearn_real_vector_sht}(x, name)
 \method{$}{mojolearn_inverse_real_vector_sht}(x, name)
+\method{$}{mojolearn_constant_kernel}(x, name)
+\method{$}{mojolearn_white_kernel}(x, name)
+\method{$}{mojolearn_rbf}(x, name)
+\method{$}{mojolearn_matern}(x, name)
+\method{$}{mojolearn_tanimoto_kernel}(x, name)
+\method{$}{mojolearn_min_max_kernel}(x, name)
+\method{$}{mojolearn_sum}(x, name)
+\method{$}{mojolearn_product}(x, name)
 \method{[[}{mojolearn_hf_config}(x, i, ...)
 \method{$}{mojolearn_layer_norm}(x, name)
 \method{length}{mojolearn_sequential}(x)
@@ -36,6 +58,12 @@
 \method{[[}{mojolearn_parameter_grid}(x, i, ...)
 \method{length}{mojolearn_parameter_sampler}(x)
 \method{as.list}{mojolearn_parameter_sampler}(x, ...)
+\method{$}{mojolearn_compound_kernel}(x, name)
+\method{$}{mojolearn_rational_quadratic}(x, name)
+\method{$}{mojolearn_exp_sine_squared}(x, name)
+\method{$}{mojolearn_dot_product}(x, name)
+\method{$}{mojolearn_pairwise_kernel}(x, name)
+\method{$}{mojolearn_exponentiation}(x, name)
 }
 \arguments{
 \item{x}{the model.}

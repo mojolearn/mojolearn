@@ -28,6 +28,9 @@
     "BaggingRegressor": [
       "ensemble"
     ],
+    "BallTree": [
+      "neighbors"
+    ],
     "BatchFeed": [
       "cross_vendor"
     ],
@@ -295,6 +298,9 @@
     "KBinsDiscretizer": [
       "preprocessing"
     ],
+    "KDTree": [
+      "neighbors"
+    ],
     "KFold": [
       "model_selection"
     ],
@@ -542,6 +548,9 @@
       "neighbors"
     ],
     "NearestNeighbors": [
+      "neighbors"
+    ],
+    "NeighborhoodComponentsAnalysis": [
       "neighbors"
     ],
     "NonlinearMixedEffects": [
@@ -804,7 +813,13 @@
     "SparseRandomProjection": [
       "random_projection"
     ],
+    "SpectralBiclustering": [
+      "cluster"
+    ],
     "SpectralClustering": [
+      "cluster"
+    ],
+    "SpectralCoclustering": [
       "cluster"
     ],
     "SpectralEmbedding": [

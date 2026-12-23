@@ -151,14 +151,15 @@ from spectral.impl.sparse.op.coo_ops import coo_remove_scalar, coo_sort
 from spectral.impl.sparse.solver.detail.lanczos import (
     clamp_down,
     clamp_down_vector_kernel,
-    lanczos_which_first,
     spectral_sabotage_name,
     ID_SPMV_ROWS,
     ID_SPMV_TPB,
     id_spmv_lanes_kernel,
     spmv_kernel,
 )
-from spectral.impl.sparse.solver.lanczos_types import LANCZOS_LA, LANCZOS_SM
+from spectral.impl.sparse.solver.lanczos_types import (
+    LANCZOS_BE, LANCZOS_LA, LANCZOS_LM, LANCZOS_SA, LANCZOS_SM, lanczos_which_split,
+)
 
 from checks.mode_policy import KERNEL_FORM_IDENTICAL as IDENTICAL
 comptime SCRATCH = "/tmp"
@@ -581,12 +582,23 @@ def check_spectral_refusals_host() raises:
         raise Error("coo_remove_scalar did not compact the zero padding")
     _ = host_laplacian[DType.float32](compacted, True)
     n_raised += 1
-    # which = SM by name
+    # the selection rule (lane w740), judged by hand on the ascending values -5, -1, 0.5, 2, 6 with k = 3:
+    # (low, first) is SA (0, 0), LA (0, 2), LM -5, 2, 6 = (1, 2), BE -5, 2, 6 = (1, 2), SM -1, 0.5, 2 = (0, 1)
+    var line: List[Float32] = [-5.0, -1.0, 0.5, 2.0, 6.0]
+    var asked: List[Int] = [LANCZOS_SA, LANCZOS_LA, LANCZOS_LM, LANCZOS_BE, LANCZOS_SM]
+    var lows: List[Int] = [0, 0, 1, 1, 0]
+    var firsts: List[Int] = [0, 2, 2, 2, 1]
+    for w in range(5):
+        var split = lanczos_which_split[DType.float32](line, 5, 3, asked[w])
+        if split[0] != lows[w] or split[1] != firsts[w]:
+            raise Error("lanczos_which_split: which " + String(asked[w]) + " gave (" + String(split[0]) + ", "
+                + String(split[1]) + ")")
+    # a word that is none of them, by name
     try:
-        _ = lanczos_which_first(LANCZOS_SM, 4, 2)
-        raise Error("which=SM was not refused")
+        _ = lanczos_which_split[DType.float32](line, 5, 3, 99)
+        raise Error("an unknown which was not refused")
     except e:
-        if not String(e).startswith("lanczos: which=SM"):
+        if not String(e).startswith("lanczos: which="):
             raise e
         n_raised += 1
     # n - k <= 0 (their RAFT_EXPECTS)

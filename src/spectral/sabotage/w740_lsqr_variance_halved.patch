@@ -1,0 +1,12 @@
+diff --git a/spectral/krylov_cells.mojo b/spectral/krylov_cells.mojo
+--- a/spectral/krylov_cells.mojo
++++ b/spectral/krylov_cells.mojo
+@@ -325,7 +325,7 @@
+         return tf_mul(left, w.unsafe_load(T + 1))
+     elif CELL == KC_SQUARE:
+         var s = tf_mul(w.unsafe_load(S), x)
+-        return tf_fma(s, s, d.unsafe_load(i))
++        return tf_fma(tf_mul(Float32(0.5), s), s, d.unsafe_load(i))  # SABOTAGE w740-lsqr-variance-halved: half of every variance, both columns
+     elif CELL == KC_SUM:
+         return tf_add(x, b.unsafe_load(i))
+     elif CELL == KC_APB:

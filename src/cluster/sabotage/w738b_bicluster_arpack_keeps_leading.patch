@@ -1,0 +1,11 @@
+--- a/cluster/bicluster_run.mojo
++++ b/cluster/bicluster_run.mojo
+@@ -314,7 +314,7 @@
+     var order = kit.zeros(count, 1)
+     var picks = kit.ptr(order)
+     for c in range(count):  # small-loop(the few kept pairs)
+-        picks[c] = Float32(held - 1 - c)
++        picks[c] = Float32(held - count + c)  # SABOTAGE w738b-bicluster-arpack-keeps-leading: the smallest first
+     var taken = kit.take_rows(ascending, order)
+     var signs = kit.absmax_signs(taken, False)
+     var found = kit.ew(DK_MUL, taken, signs)

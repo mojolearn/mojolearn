@@ -31,19 +31,19 @@ from optimize.min_body import opt_min_problem, opt_min_scratch
 from optimize.min_body import opt_min_sqp_rows  # lane nf-leftovers-2
 from optimize.words import MW_METHOD, MW_MEQ, MW_MINEQ, MIN_SLSQP  # lane nf-leftovers-2
 from optimize.words import MW_BOUNDED  # lane w641 (T1): the bounded problems' scratch and block
+from optimize.words import opt_range
 from optimize.simplex_body import opt_simplex_problem, opt_simplex_scratch, opt_simplex_iscratch, PW
 from core.d64_words import dw
 from optimize.words import (
     QW_N, QW_M, QW_BATCH, QW_SP, QW_SQ, QW_SA, QW_SL, QW_SU, QI_LEN,
     LW_N, LW_MUB, LW_MEQ, LW_BATCH, LW_SC, LW_SAUB, LW_SBUB, LW_SAEQ, LW_SBEQ, LW_SL, LW_SU, LI_LEN,
     SW_N, SW_MUB, SW_MEQ, SW_BATCH, SW_SC, SW_SAUB, SW_SBUB, SW_SAEQ, SW_SBEQ, SW_SL, SW_SU, SF_TOL,
+    SF_PRIMAL,
     MW_N, MW_M, MW_BATCH, MW_MAXCOR, MW_SX0, MW_SA, MW_SB, MW_OBJECTIVE, MI_LEN, OBJ_QUADRATIC, OBJ_ROSENBROCK,
 )
 
 #: Threads per block: one problem per thread, each a long chain of small dense loops.
 comptime OPT_TPB = 64
-#: The most Float32 workspace words one launch holds (256 MiB); a larger batch runs as consecutive ranges.
-comptime OPT_WS_WORDS = 64 * 1024 * 1024
 
 #: This binding's ONE process-lifetime DeviceContext (core/neural_context.mojo): a context per call exhausts Metal
 #: command queues.
@@ -194,12 +194,6 @@ def opt_floats32(f: List[Float64]) -> List[Float32]:
     return y_out^
 
 
-@always_inline
-def opt_range(per_problem: Int, batch: Int) -> Int:
-    """Problems per launch so one launch's workspace stays within OPT_WS_WORDS (at least one)."""
-    return max(1, min(batch, OPT_WS_WORDS // max(per_problem, 1)))
-
-
 # ---------------------------------------------------------------------------------------------------- operations
 
 
@@ -328,10 +322,10 @@ def optimize_simplex_device(a: List[Int], p: List[Int], f: List[Float64]) raises
     var dd = ctx.enqueue_create_buffer[DType.uint64](max(2 * batch * m + 4 * batch * n, 1))
     var dinfo = ctx.enqueue_create_buffer[DType.uint64](batch * LI_LEN)
     var words = opt_words32(p)
-    var tolw = List[UInt64](length=1, fill=dw(f[SF_TOL]))
+    var tolw: List[UInt64] = [dw(f[SF_TOL]), dw(f[SF_PRIMAL])]
     var pib = _up_i32(ctx, words)
     var pfb = transfer_upload_ptr[DType.uint64](
-        ctx, MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=Int(tolw.unsafe_ptr())), 1, 1)
+        ctx, MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=Int(tolw.unsafe_ptr())), 2, 2)
     var per = opt_simplex_scratch(n, mub, meq)
     var iper = opt_simplex_iscratch(n, mub, meq)
     var span = opt_range(per + iper, batch)

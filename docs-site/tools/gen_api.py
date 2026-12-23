@@ -150,8 +150,10 @@ FAMILIES = [
     ("finance", "Quantitative finance",
      "Option pricing and Greeks, Monte Carlo simulation, risk measures, copulas and portfolio optimization.",
      ("mcrisk", "portfolio"), ("COPULA",), set()),
-    ("optimize", "Optimization", "Quadratic programming, linear programming, smooth minimization and linear sum assignment.",
-     ("optimize",), (), set()),
+    ("optimize", "Optimization and integration",
+     "Quadratic programming, linear programming, smooth minimization, root finding, least squares, linear sum "
+     "assignment, initial value problems and the integration of sampled data.",
+     ("optimize", "integrate"), (), set()),
     ("random", "Random streams and quasi-random sequences",
      "Reproducible random streams and Sobol and Halton sequences.",
      ("randstreams",), ("RANDSTREAM",), set()),
@@ -192,10 +194,12 @@ FAMILIES = [
      ("special",), (), {"special"}),
     ("image", "Images, volumes and medical imaging",
      "Resize, rescale and zoom images and volumes, spline interpolation, and resampling to a new voxel spacing; "
-     "segmentation metrics, connected components, morphology and registration.",
-     ("image", "medimg"), (), {"image"}),
-    ("linalg", "Linear algebra", "GEMM, factorizations and low-bit weight storage.",
-     ("linalg", "lowbit"), ("CHOLESKY",),
+     "segmentation metrics, connected components, morphology and registration; patches of images and graphs of their "
+     "pixels.",
+     ("image", "medimg", "feature_extraction.image"), ("IMAGE_FEATURES",), {"image"}),
+    ("linalg", "Linear algebra",
+     "GEMM, factorizations, iterative solvers and eigenvalues of sparse matrices, and low-bit weight storage.",
+     ("linalg", "sparse.linalg", "lowbit"), ("CHOLESKY",),
      # lane w530-t6: lu_factor, lu_solve, solve and lstsq are linalg's own names now (the module carries them)
      {"linalg", "lowbit", "Cholesky", "matmul"}),
 ]

@@ -33,8 +33,8 @@ Estimators with `save` and `load` in {{release}}:
 |---|---|
 | Trees and boosting | `GradientBoosting`, `GradientBoostingClassifier`, `GradientBoostingRegressor`, `RandomForestClassifier`, `RandomForestRegressor`, `ExtraTreesClassifier`, `ExtraTreesRegressor`, `DecisionTreeClassifier`, `DecisionTreeRegressor`, `ExtraTreeClassifier`, `ExtraTreeRegressor`, `IsolationForest` |
 | Linear and kernel | `LinearRegression`, `Ridge`, `Lasso`, `ElasticNet`, `LogisticRegression`, `KernelRidge`, `Nystroem`, `RBFSampler`, `SVC`, `SVR`, `NuSVC`, `NuSVR` |
-| Neighbors and search | `NearestNeighbors`, `KNeighborsTransformer`, `RadiusNeighborsTransformer`, `KNeighborsClassifier`, `KNeighborsRegressor`, `RadiusNeighbors`, `IVFIndex`, `IVFPQIndex`, `IVFSQIndex`, `IVFRaBitQIndex`, `CagraIndex` |
-| Clustering and density | `KMeans`, `DBSCAN`, `HDBSCAN`, `AgglomerativeClustering`, `SpectralClustering`, `GaussianMixture`, `KernelDensity` |
+| Neighbors and search | `NearestNeighbors`, `KDTree`, `BallTree`, `NeighborhoodComponentsAnalysis`, `KNeighborsTransformer`, `RadiusNeighborsTransformer`, `KNeighborsClassifier`, `KNeighborsRegressor`, `RadiusNeighbors`, `IVFIndex`, `IVFPQIndex`, `IVFSQIndex`, `IVFRaBitQIndex`, `CagraIndex` |
+| Clustering and density | `KMeans`, `DBSCAN`, `HDBSCAN`, `AgglomerativeClustering`, `SpectralClustering`, `SpectralCoclustering`, `SpectralBiclustering`, `GaussianMixture`, `KernelDensity` |
 | Decomposition and preprocessing | `PCA`, `TruncatedSVD`, `UMAP`, `StandardScaler`, `MinMaxScaler` |
 | Gaussian processes | `GaussianProcessRegressor`, `GaussianProcessClassifier` |
 | Time series | `ARIMA`, `ExponentialSmoothing` |

@@ -112,6 +112,7 @@ from x_linear.lars import lars_fit
 from x_linear.lars import lars_jitter_row, LARS_FP_JITTER, LARS_IP_SEED  # lane w706: `lars_jitter_kernel`
 from x_linear.lars import LARS_GRAM, LARS_IP_WORDS  # lane w550-a3: lars_path_gram's request (`_lars_gram_device`)
 from x_linear.cd import ECV_IP_PATH  # lane w550-a3: enet_path / lasso_path's request (the grid route only)
+from x_linear.cd import ECV_IP_GRAM  # lane w742: a CV fit given a Gram matrix (the grid route only)
 # lane w550-a3a: isotonic_regression's ordered fit (no x) on the isotonic grid
 from x_linear.isotonic import iso_ordered_one, ISO_IP_ORDERED
 # lane w550-a3a: XL_OP_RESIDUE / XL_OP_HITS / XL_OP_CODED_XTY (x_linear/path_sums.mojo bodies as kernels)
@@ -6236,7 +6237,9 @@ def fit_device(
         # lane w550-a3: enet_path / lasso_path (ECV_IP_PATH) take the grid route below, which records the path
         if (algo == ALGO_ENETCV and n > 0
                 and not (len(ip) > 7 and Int(ip[7]) != 0)
-                and not (len(ip) > ECV_IP_PATH and Int(ip[ECV_IP_PATH]) != 0)):
+                and not (len(ip) > ECV_IP_PATH and Int(ip[ECV_IP_PATH]) != 0)
+                # lane w742: a fit given a Gram matrix too, which records what decides about it
+                and not (len(ip) > ECV_IP_GRAM and Int(ip[ECV_IP_GRAM]) != 0)):
             if enetcv_fast(ctx, x, n_x, y, n_y, n, d, ip, fp, n_out, res):
                 return
     if algo == ALGO_LOGCV and n > 0:

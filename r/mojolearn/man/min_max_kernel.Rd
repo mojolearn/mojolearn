@@ -11,6 +11,14 @@ min_max_kernel(variance = 1.0, variance_bounds = c(1e-05, 100000.0))
 \item{variance_bounds}{Bounds for the optimizer, or "fixed" to keep the value fixed; both bounds finite and positive with low <= high (default c(1e-05, 100000.0)).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{__call__()}}{The kernel matrix k(X, Y): a float32 array of shape (n_samples_X, n_samples_Y), one value per pair of rows. With Y None it is k(X, X), and a WhiteKernel adds its noise to the diagonal; with a Y it adds nothing, also where Y holds the same rows. eval_gradient=True returns the pair (K, K_gradient): K_gradient, of shape (n_samples_X, n_samples_X, n_dims), is the derivative of every value of K with respect to the log of each free hyperparameter, in theta's order. A CompoundKernel gives one matrix per kernel on a last axis. Raises ValueError for eval_gradient=True with a Y, for a Y of another number of columns, and for a hyperparameter value the kernel cannot be evaluated at. Arguments: \code{Y}: The second argument of the kernel, of shape (n_samples_Y, n_features); None evaluates k(X, X) (default NULL). \code{eval_gradient}: Also return the gradient with respect to the log of the free hyperparameters; only with Y None (default FALSE). Returns: \code{K}: The kernel matrix, (n_samples_X, n_samples_Y); a CompoundKernel's (n_samples_X, n_samples_Y, n_kernels). \code{K_gradient}: Its gradient, (n_samples_X, n_samples_X, n_dims); a CompoundKernel's (n_samples_X, n_samples_X, n_dims of each kernel, n_kernels). Only with eval_gradient=True.}
+\item{\code{diag()}}{The diagonal of k(X, X), k(x, x) for every row of X, without the rest of the matrix: a float32 array of shape (n_samples_X,). A CompoundKernel gives shape (n_samples_X, n_kernels). Returns: \code{K_diag}: k(x, x) of every row of X.}
+\item{\code{is_stationary()}}{Whether the kernel is stationary: whether k(x, y) depends on x - y alone. False for a DotProduct, a TanimotoKernel, a MinMaxKernel and a PairwiseKernel of a metric other than 'rbf', and for any kernel built from one of them. Returns: \code{stationary}: True or False.}
+\item{\code{clone_with_theta()}}{A new kernel like this one with its free hyperparameters at the exponential of theta: theta holds one value per free hyperparameter (n_dims of them), in the order of the theta attribute. The bounds and the fixed hyperparameters are kept, and this kernel is not changed. Raises ValueError when theta has another number of entries. Arguments: \code{theta}: The natural log of each free hyperparameter (required). Returns: \code{kernel}: The new kernel, of this kernel's class.}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- min_max_kernel()

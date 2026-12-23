@@ -1,0 +1,810 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""THE BESSEL FUNCTIONS OF A REAL ORDER, J, Y, I AND K, over binary64 words (lane w744, 2026-12-23), one body each for the
+host loop and every kernel. The integer orders (j0, y1, i1e, kn, k0 ...) are these functions with the order given.
+
+core/special_bessel.mojo is K in FLOAT32, a covariance kernel's cell: the general Matern runs in float32 on every device,
+where a binary64 operation is software on the Apple GPU, and it wants K times a power of the argument. The public kv, kve,
+k0, k1, kn, k0e and k1e are all this file's K. The two K are the same method with the precision's constants (as the two
+zeta bodies of core/special_d64.mojo and core/special_scalar.mojo are).
+
+THE METHOD, order nu >= 0 and x > 0, the first of these that holds:
+  1. x >= max(25, nu^2 / 2): Hankel's asymptotic series, whose terms fall from the first and reach exp(-2 x).
+  2. LARGE: max(nu, x) >= 4000 for J and Y, nu^2 + x^2 >= 10^6 for I and K: Debye's uniform expansions (DLMF 10.19.3,
+     10.19.6, 10.41.3, 10.41.4) to the fifth polynomial U_5 (`_debye_terms`). With S = sqrt|x^2 - nu^2| (J, Y) or
+     sqrt(x^2 + nu^2) (I, K) every term is a power of 1 / S times a polynomial in nu^2 / S^2. I and K: the first term left
+     out is below 0.6 / S^6, 6e-19. J and Y: they hold while S^3 >= 1700 nu^2 (`_debye_holds`; the first term left out is
+     about 213 (nu^2 / S^3)^6, 9e-18); nearer the turning point x = nu, the recurrence in the order from orders where they
+     do hold: Y, and J for nu <= x, upward from below; J for nu > x downward from above, the stable directions. That is
+     about 70 nu^(1/3) orders on either side.
+  3. else (N. M. Temme, J. Comput. Phys. 19 (1975) 324 and 21 (1976) 343; J. Steed's fraction, A. R. Barnett et al.,
+     Comput. Phys. Commun. 8 (1974) 377), mu = nu less the nearest whole number (|mu| <= 1/2 for x < 2): the logarithmic
+     derivative at nu by Lentz's continued fraction (J'/J or I'/I); the recurrence carries it down to mu, the stable
+     direction for J and I; at mu, below x = 2 Temme's series of Y and K, from 2 on Steed's fraction p + i q of J, Y and
+     Temme's of K; the Wronskian then fixes the size of J or I; Y and K go up to nu, the stable direction for them.
+I and K are answered as a word times exp(e), of I exp(-x) and of K exp(x), so that neither the scaled nor the plain
+function is lost to the other's range: I_2000(1500) is 2.5e129 while I exp(-x) is e^-1197.
+
+THE ANGLE of J and Y is x - (nu / 2 + 1 / 4) pi, x reduced exactly (core/special_elem_d64.mojo `sx_sincos`), plus, in
+region 2 from x = 2 nu on, the small excess `_angle_excess`; between nu and 2 nu it is nu (tan b - b) - pi / 4,
+cos b = nu / x. Its rounding, about 1e-16 times its size less x's, is the absolute error of J and Y relative to their
+amplitude.
+
+WHERE THERE IS NO ANSWER: J and Y at an order above 2^31 within about 70 nu^(1/3) of the argument (the recurrence would
+take more than some hundred thousand steps); SciPy's AMOS answers no order above 2^30 at all.
+
+Loops are over the terms or the orders of one scalar and bounded. No state, no allocation, no launch.
+"""
+from std.memory import bitcast
+from core.d64_words import (
+    D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_TWO, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dsqrt, dexp, dlog,
+    dpow, disnan, dlt, dle, dgt, dge, deq, dneg, dabs, dmax, dmin, dfrom_int, dto_int,
+)
+from core.d64_math import D64_PI, drgamma1p, dsinpi, dcospi, dsinh, dcosh
+from core.special_d64 import sd_log1p_core, _sd_is_integer, _sd_is_inf
+from core.special_elem_d64 import sx_cbrt, sx_sincos
+from core.special_gamma_d64 import sx_gamma, sx_rgamma, sx_is_odd
+
+comptime _QUARTER = bitcast[DType.uint64](Float64(0.25))
+comptime _1_5 = bitcast[DType.uint64](Float64(1.5))
+comptime _FOUR = bitcast[DType.uint64](Float64(4.0))
+comptime _25 = bitcast[DType.uint64](Float64(25.0))
+comptime _TWO_OVER_PI = bitcast[DType.uint64](Float64(0.6366197723675814))
+comptime _TINY = bitcast[DType.uint64](Float64(1.0e-300))
+#: below it the leading term of each series is the function to the last place (and one step of the order multiplies by at
+#: most 8000 / x = 1e34, so no step leaves float64's range from _LARGE)
+comptime _SMALL_X = bitcast[DType.uint64](Float64(1.0e-30))
+#: the recurrences take out exp(300) whenever a value passes it: _LARGE = exp(300), _SHRINK = exp(-300)
+comptime _LARGE = bitcast[DType.uint64](Float64(1.9424263952412558e130))
+comptime _SHRINK = bitcast[DType.uint64](Float64(5.148200222412013e-131))
+comptime _300 = bitcast[DType.uint64](Float64(300.0))
+comptime _PIVOT = bitcast[DType.uint64](Float64(1.0e-30))
+#: the regions of the module note: J and Y from max(nu, x) = 4000 on, I and K from nu^2 + x^2 = 10^6 on
+comptime _JY_LARGE = bitcast[DType.uint64](Float64(4000.0))
+comptime _IK_LARGE = bitcast[DType.uint64](Float64(1.0e6))
+comptime _1700 = bitcast[DType.uint64](Float64(1700.0))
+#: 1.37 > 1.6^(2/3): the orders of the start above the turning point stay below 1.6 x (`_jy_large`)
+comptime _ABOVE = bitcast[DType.uint64](Float64(1.37))
+#: 2^31: the largest order of J and Y beside the turning point
+comptime _TURNING_ORDER_MAX = bitcast[DType.uint64](Float64(2147483648.0))
+comptime _SQRT_HALF = bitcast[DType.uint64](Float64(0.7071067811865476))
+comptime _LN2 = bitcast[DType.uint64](Float64(0.6931471805599453))
+comptime _1E8 = bitcast[DType.uint64](Float64(1.0e8))
+#: the steps of J'/J's fraction are about x less the order, x < 4000 there; I'/I's under two hundred
+comptime _FRACTION_STEPS = 20000
+#: U_k(p) = p^k (sum_j c_j p^2j) / d, k = 1 .. 5 (DLMF 10.41.9, 10.41.10; A&S 9.3.9, 9.3.10 and the recurrence there;
+#: U_k(1) is Stirling's coefficient of Gamma, signed: -1/12, 1/288, 139/51840, -571/2488320, -163879/209018880)
+comptime _U1D = bitcast[DType.uint64](Float64(24.0))
+comptime _U1A = bitcast[DType.uint64](Float64(3.0))
+comptime _U1B = bitcast[DType.uint64](Float64(-5.0))
+comptime _U2D = bitcast[DType.uint64](Float64(1152.0))
+comptime _U2A = bitcast[DType.uint64](Float64(81.0))
+comptime _U2B = bitcast[DType.uint64](Float64(-462.0))
+comptime _U2C = bitcast[DType.uint64](Float64(385.0))
+comptime _U3D = bitcast[DType.uint64](Float64(414720.0))
+comptime _U3A = bitcast[DType.uint64](Float64(30375.0))
+comptime _U3B = bitcast[DType.uint64](Float64(-369603.0))
+comptime _U3C = bitcast[DType.uint64](Float64(765765.0))
+comptime _U3E = bitcast[DType.uint64](Float64(-425425.0))
+comptime _U4D = bitcast[DType.uint64](Float64(39813120.0))
+comptime _U4A = bitcast[DType.uint64](Float64(4465125.0))
+comptime _U4B = bitcast[DType.uint64](Float64(-94121676.0))
+comptime _U4C = bitcast[DType.uint64](Float64(349922430.0))
+comptime _U4E = bitcast[DType.uint64](Float64(-446185740.0))
+comptime _U4F = bitcast[DType.uint64](Float64(185910725.0))
+comptime _U5D = bitcast[DType.uint64](Float64(6688604160.0))
+comptime _U5A = bitcast[DType.uint64](Float64(1519035525.0))
+comptime _U5B = bitcast[DType.uint64](Float64(-49286948607.0))
+comptime _U5C = bitcast[DType.uint64](Float64(284499769554.0))
+comptime _U5E = bitcast[DType.uint64](Float64(-614135872350.0))
+comptime _U5F = bitcast[DType.uint64](Float64(566098157625.0))
+comptime _U5G = bitcast[DType.uint64](Float64(-188699385875.0))
+#: 2^-52, the last factor of a continued fraction; 2^-55, a term that adds nothing
+comptime _FACTOR_STOP = UInt64(0x3CB0000000000000)
+comptime _TERM_STOP = UInt64(0x3C80000000000000)
+#: the coefficients 1 / 3!, 1 / 5!, ... of sinh(e) / e
+comptime _SH1 = bitcast[DType.uint64](Float64(1.6666666666666666e-01))
+comptime _SH2 = bitcast[DType.uint64](Float64(8.3333333333333332e-03))
+comptime _SH3 = bitcast[DType.uint64](Float64(1.9841269841269841e-04))
+comptime _SH4 = bitcast[DType.uint64](Float64(2.7557319223985893e-06))
+comptime _SH5 = bitcast[DType.uint64](Float64(2.5052108385441720e-08))
+comptime _SH6 = bitcast[DType.uint64](Float64(1.6059043836821613e-10))
+
+
+@always_inline
+def _signed(x: D64, negative: Bool) -> D64:
+    return dneg(x) if negative else x
+
+
+@always_inline
+def _add_product(total: D64, a: D64, b: D64) -> D64:
+    """total + a b, and total where a is 0 (a sine of a whole number of half turns before an infinite Y or K)."""
+    return total if deq(a, D64_ZERO) else dadd(total, dmul(a, b))
+
+
+@always_inline
+def _away_from_zero(x: D64) -> D64:
+    return _TINY if dlt(dabs(x), _TINY) else x
+
+
+def _sinhc(e: D64) -> D64:
+    """sinh(e) / e, by its series where the two exponentials of sinh would cancel."""
+    if dlt(dabs(e), D64_HALF):
+        var z = dmul(e, e)
+        var r = dadd(dmul(_SH6, z), _SH5)
+        r = dadd(dmul(r, z), _SH4)
+        r = dadd(dmul(r, z), _SH3)
+        r = dadd(dmul(r, z), _SH2)
+        r = dadd(dmul(r, z), _SH1)
+        return dadd(dmul(r, z), D64_ONE)
+    return ddiv(dsinh(e), e)
+
+
+def _hankel(nu: D64, x: D64) -> SIMD[DType.uint64, 4]:
+    """The sums over a_k = prod_j (4 nu^2 - (2 j - 1)^2) / (k! (8 x)^k): (a_0 - a_2 + a_4 - .., a_1 - a_3 + a_5 - ..,
+    the sum of all, the sum with alternating signs), to the smallest term. A half-integer order ends by itself."""
+    var four = dmul(_FOUR, dmul(nu, nu))
+    var eight = dmul(dfrom_int(8), x)
+    var term = D64_ONE
+    var p = D64_ONE
+    var q = D64_ZERO
+    var plus = D64_ONE
+    var alternating = D64_ONE
+    for k in range(1, 100):  # small-loop(the series' terms of one scalar: under sixty at x = 25)
+        var j = 2 * k - 1
+        var next = ddiv(dmul(term, dsub(four, dfrom_int(j * j))), dmul(eight, dfrom_int(k)))
+        if dle(dabs(next), _TERM_STOP) or dgt(dabs(next), dabs(term)):
+            break
+        term = next
+        plus = dadd(plus, term)
+        alternating = dsub(alternating, term) if (k & 1) != 0 else dadd(alternating, term)
+        var turn = k & 3
+        if turn == 1:
+            q = dadd(q, term)
+        elif turn == 2:
+            p = dsub(p, term)
+        elif turn == 3:
+            q = dsub(q, term)
+        else:
+            p = dadd(p, term)
+    return SIMD[DType.uint64, 4](p, q, plus, alternating)
+
+
+@always_inline
+def _is_far(nu: D64, x: D64) -> Bool:
+    """Hankel's series applies: x >= max(25, nu^2 / 2)."""
+    return dge(x, _25) and dge(dmul(D64_TWO, x), dmul(nu, nu))
+
+
+def _log_derivative[OSCILLATING: Bool](nu: D64, x: D64) -> SIMD[DType.uint64, 2]:
+    """(h, sign) with h = J'/J (OSCILLATING) or I'/I at nu, by the modified Lentz scheme; the sign of J's fraction's
+    denominator (1 or -1). NaN where it has not converged in _FRACTION_STEPS steps."""
+    var step = ddiv(D64_TWO, x)
+    var b = dmul(step, nu)
+    var h = dmax(ddiv(nu, x), _TINY)
+    var c = h
+    var d = D64_ZERO
+    var sign = D64_ONE
+    for _ in range(_FRACTION_STEPS):  # small-loop(the fraction's steps of one scalar: about x of them past the order)
+        b = dadd(b, step)
+        comptime if OSCILLATING:
+            d = _away_from_zero(dsub(b, d))
+            c = _away_from_zero(dsub(b, ddiv(D64_ONE, c)))
+        else:
+            d = dadd(b, d)
+            c = dadd(b, ddiv(D64_ONE, c))
+        d = ddiv(D64_ONE, d)
+        var factor = dmul(c, d)
+        h = dmul(h, factor)
+        if dlt(d, D64_ZERO):
+            sign = dneg(sign)
+        if dle(dabs(dsub(factor, D64_ONE)), _FACTOR_STOP):
+            return SIMD[DType.uint64, 2](h, sign)
+    return SIMD[DType.uint64, 2](D64_NAN, sign)
+
+
+def _down[OSCILLATING: Bool](nu: D64, x: D64, steps: Int, h: D64, first: D64) -> SIMD[DType.uint64, 4]:
+    """J or I, up to a factor, carried from nu down to nu - steps, from the value `first` and the derivative h first at
+    nu: (the value there, its derivative there, e, 0), both to be multiplied by exp(e), so that the value at nu is
+    first exp(-e) of what is answered."""
+    var inverse = ddiv(D64_ONE, x)
+    var value = first
+    var slope = dmul(h, first)
+    var taken = D64_ZERO
+    var fact = dmul(nu, inverse)
+    for _ in range(steps):  # small-loop(the orders between nu and the starting one)
+        var below = dadd(dmul(fact, value), slope)
+        fact = dsub(fact, inverse)
+        comptime if OSCILLATING:
+            slope = dsub(dmul(fact, below), value)
+        else:
+            slope = dadd(dmul(fact, below), value)
+        value = below
+        if dgt(dabs(value), _LARGE):
+            value = dmul(value, _SHRINK)
+            slope = dmul(slope, _SHRINK)
+            taken = dadd(taken, _300)
+    return SIMD[DType.uint64, 4](value, slope, taken, D64_ZERO)
+
+
+def _temme[OSCILLATING: Bool](mu: D64, x: D64) -> SIMD[DType.uint64, 2]:
+    """Temme's series at |mu| <= 1/2, 0 < x < 2: (Y_mu, Y_{mu+1}) or (K_mu, K_{mu+1})."""
+    var parts = drgamma1p(mu)
+    var slope = dmul(mu, parts[1])
+    var plus = dadd(parts[0], slope)  # 1 / Gamma(1 + mu)
+    var minus = dsub(parts[0], slope)  # 1 / Gamma(1 - mu)
+    var half = dmul(D64_HALF, x)
+    var level = dneg(dlog(half))
+    var e = dmul(mu, level)
+    var fact = D64_ONE if deq(mu, D64_ZERO) else ddiv(dmul(D64_PI, mu), dsinpi(mu))
+    # Gamma(1+mu) Gamma(1-mu) (cosh(e) G1 + sinh(e)/e log(2/x) G2), G1 = -odd, G2 = even
+    var f = dmul(fact, dsub(dmul(dmul(parts[0], _sinhc(e)), level), dmul(parts[1], dcosh(e))))
+    var grow = dexp(e)
+    var p = ddiv(grow, plus)
+    var q = ddiv(D64_ONE, dmul(grow, minus))
+    var pull = D64_ZERO
+    var square = dmul(half, half)
+    comptime if OSCILLATING:
+        f = dmul(_TWO_OVER_PI, f)
+        p = ddiv(p, D64_PI)
+        q = ddiv(q, D64_PI)
+        square = dneg(square)
+        if not deq(mu, D64_ZERO):
+            var s = dsinpi(dmul(D64_HALF, mu))
+            pull = ddiv(dmul(dmul(D64_TWO, s), s), mu)
+    else:
+        p = dmul(D64_HALF, p)
+        q = dmul(D64_HALF, q)
+    var mu2 = dmul(mu, mu)
+    var c = D64_ONE
+    var low = f
+    comptime if OSCILLATING:
+        low = dadd(f, dmul(pull, q))
+    var high = p
+    for i in range(1, 100):  # small-loop(the series' terms of one scalar: under twenty)
+        var at = dfrom_int(i)
+        f = ddiv(dadd(dadd(dmul(at, f), p), q), dsub(dfrom_int(i * i), mu2))
+        c = dmul(c, ddiv(square, at))
+        p = ddiv(p, dsub(at, mu))
+        q = ddiv(q, dadd(at, mu))
+        var share = f
+        comptime if OSCILLATING:
+            share = dadd(f, dmul(pull, q))
+        var term = dmul(c, share)
+        low = dadd(low, term)
+        high = dadd(high, dmul(c, dsub(p, dmul(at, share))))
+        if dle(dabs(term), dmul(dadd(D64_ONE, dabs(low)), _TERM_STOP)):
+            break
+    high = dmul(high, ddiv(D64_TWO, x))
+    comptime if OSCILLATING:
+        return SIMD[DType.uint64, 2](dneg(low), dneg(high))
+    else:
+        return SIMD[DType.uint64, 2](low, high)
+
+
+def _steed(mu: D64, x: D64) -> SIMD[DType.uint64, 2]:
+    """Steed's fraction p + i q = (J' + i Y') / (J + i Y) at mu, x >= 2."""
+    var a = dsub(_QUARTER, dmul(mu, mu))
+    var inverse = ddiv(D64_ONE, x)
+    var p = dneg(dmul(D64_HALF, inverse))
+    var q = D64_ONE
+    var br = dmul(D64_TWO, x)
+    var bi = D64_TWO
+    var fact = ddiv(dmul(a, inverse), dadd(dmul(p, p), dmul(q, q)))
+    var cr = dadd(br, dmul(q, fact))
+    var ci = dadd(bi, dmul(p, fact))
+    var size = dadd(dmul(br, br), dmul(bi, bi))
+    var dr = ddiv(br, size)
+    var di = dneg(ddiv(bi, size))
+    var lr = dsub(dmul(cr, dr), dmul(ci, di))
+    var li = dadd(dmul(cr, di), dmul(ci, dr))
+    var next = dsub(dmul(p, lr), dmul(q, li))
+    q = dadd(dmul(p, li), dmul(q, lr))
+    p = next
+    for i in range(2, 10000):  # small-loop(the fraction's steps of one scalar: some hundred at x = 2)
+        a = dadd(a, dfrom_int(2 * (i - 1)))
+        bi = dadd(bi, D64_TWO)
+        dr = dadd(dmul(a, dr), br)
+        di = dadd(dmul(a, di), bi)
+        fact = ddiv(a, dadd(dmul(cr, cr), dmul(ci, ci)))
+        cr = dadd(br, dmul(cr, fact))
+        ci = dsub(bi, dmul(ci, fact))
+        size = dadd(dmul(dr, dr), dmul(di, di))
+        dr = ddiv(dr, size)
+        di = dneg(ddiv(di, size))
+        lr = dsub(dmul(cr, dr), dmul(ci, di))
+        li = dadd(dmul(cr, di), dmul(ci, dr))
+        next = dsub(dmul(p, lr), dmul(q, li))
+        q = dadd(dmul(p, li), dmul(q, lr))
+        p = next
+        if dle(dadd(dabs(dsub(lr, D64_ONE)), dabs(li)), dmul(D64_TWO, _FACTOR_STOP)):
+            break
+    return SIMD[DType.uint64, 2](p, q)
+
+
+def _k_fraction(mu: D64, x: D64) -> SIMD[DType.uint64, 2]:
+    """(K_mu, K_{mu+1}) exp(x) at x >= 2, |mu| <= 1/2: Temme's evaluation of the second continued fraction, the statements
+    of core/special_bessel.mojo `_fraction` (whose sum has positive terms only) in binary64."""
+    var first = dsub(_QUARTER, dmul(mu, mu))
+    var b = dadd(D64_TWO, dmul(D64_TWO, x))
+    var d = ddiv(D64_ONE, b)
+    var h = d
+    var step = d
+    var before = D64_ZERO
+    var last = first
+    var q = first
+    var a = dneg(first)
+    var rest = dmul(q, step)
+    for i in range(2, 5000):  # small-loop(the fraction's steps of one scalar: some eighty at x = 2)
+        var at = dfrom_int(i - 1)
+        var fresh = dadd(dmul(dmul(at, b), last), dmul(a, before))
+        fresh = ddiv(fresh, dfrom_int(i * (i - 1)))
+        before = last
+        last = fresh
+        a = dsub(a, dmul(D64_TWO, at))
+        q = dadd(q, fresh)
+        b = dadd(b, D64_TWO)
+        d = ddiv(D64_ONE, dadd(dmul(a, d), b))
+        step = dmul(dsub(dmul(b, d), D64_ONE), step)
+        h = dadd(h, step)
+        var term = dmul(q, step)
+        rest = dadd(rest, term)
+        if dle(term, _TERM_STOP):
+            break
+    var low = ddiv(dsqrt(ddiv(D64_PI, dmul(D64_TWO, x))), dadd(D64_ONE, rest))
+    var rise = dsub(dadd(dadd(mu, D64_HALF), x), dmul(first, h))
+    return SIMD[DType.uint64, 2](low, ddiv(dmul(low, rise), x))
+
+
+def _power_term(nu: D64, x: D64) -> D64:
+    """(x / 2)^nu / Gamma(nu + 1): the leading term of J and I."""
+    return dmul(dpow(dmul(D64_HALF, x), nu), sx_rgamma(dadd(nu, D64_ONE)))
+
+
+def _times_exp(value: D64, x: D64) -> D64:
+    """value exp(x), the exponential in two halves so that only the product can leave float64's range."""
+    if deq(value, D64_ZERO):
+        return value
+    var half = dexp(dmul(D64_HALF, x))
+    return dmul(dmul(value, half), half)
+
+
+# ---------------------------------------------------------------- large orders and arguments (module note, region 2)
+
+
+def _debye_terms(q: D64, z: D64) -> SIMD[DType.uint64, 4]:
+    """With v_k = q^k (U_k's polynomial at p^2 = z): (v_2 + v_4, v_1 + v_3 + v_5, v_4 - v_2, v_1 - v_3 + v_5). The first
+    two make sum_k (+-1)^k U_k, the last two the same sums at an imaginary p (z < 0)."""
+    var q2 = dmul(q, q)
+    var q3 = dmul(q2, q)
+    var v1 = ddiv(dmul(q, dadd(dmul(_U1B, z), _U1A)), _U1D)
+    var t = dadd(dmul(_U2C, z), _U2B)
+    var v2 = ddiv(dmul(q2, dadd(dmul(t, z), _U2A)), _U2D)
+    t = dadd(dmul(_U3E, z), _U3C)
+    t = dadd(dmul(t, z), _U3B)
+    var v3 = ddiv(dmul(q3, dadd(dmul(t, z), _U3A)), _U3D)
+    t = dadd(dmul(_U4F, z), _U4E)
+    t = dadd(dmul(t, z), _U4C)
+    t = dadd(dmul(t, z), _U4B)
+    var v4 = ddiv(dmul(dmul(q2, q2), dadd(dmul(t, z), _U4A)), _U4D)
+    t = dadd(dmul(_U5G, z), _U5F)
+    t = dadd(dmul(t, z), _U5E)
+    t = dadd(dmul(t, z), _U5C)
+    t = dadd(dmul(t, z), _U5B)
+    var v5 = ddiv(dmul(dmul(q3, q2), dadd(dmul(t, z), _U5A)), _U5D)
+    return SIMD[DType.uint64, 4](
+        dadd(v2, v4), dadd(v1, dadd(v3, v5)), dsub(v4, v2), dadd(v1, dsub(v5, v3)),
+    )
+
+
+@always_inline
+def _separation(nu: D64, x: D64) -> D64:
+    """S = sqrt|x^2 - nu^2|, from the exact difference of the two; no square overflows."""
+    return dmul(dsqrt(dabs(dsub(x, nu))), dsqrt(dadd(x, nu)))
+
+
+@always_inline
+def _debye_holds(nu: D64, s: D64) -> Bool:
+    """S^3 >= 1700 nu^2 (module note, region 2), as S (S / nu)^2 >= 1700: no overflow, and true at nu = 0."""
+    var u = ddiv(s, nu)
+    return dge(dmul(dmul(u, u), s), _1700)
+
+
+def _arc_series(u: D64, squared_step: D64) -> D64:
+    """sum_{k >= 1} s^(k-1) u^(2k+1) / (2k + 1), 0 <= u <= 1/2, squared_step = s u^2: u - atan(u) at s = -1, atanh(u) - u
+    at s = 1."""
+    var power = dmul(dmul(u, u), u)
+    var total = ddiv(power, dfrom_int(3))
+    for k in range(2, 40):  # small-loop(the series' terms of one scalar: under thirty)
+        power = dmul(power, squared_step)
+        var term = ddiv(power, dfrom_int(2 * k + 1))
+        total = dadd(total, term)
+        if dle(dabs(term), dmul(total, _TERM_STOP)):
+            break
+    return total
+
+
+def _asin_small(u: D64) -> D64:
+    """asin(u), 0 <= u <= 1/2: sum_n (2n)! / (4^n n!^2) u^(2n+1) / (2n + 1)."""
+    var square = dmul(u, u)
+    var power = u
+    var total = u
+    for n in range(1, 60):  # small-loop(the series' terms of one scalar: under thirty)
+        power = ddiv(dmul(dmul(power, square), dfrom_int(2 * n - 1)), dfrom_int(2 * n))
+        var term = ddiv(power, dfrom_int(2 * n + 1))
+        total = dadd(total, term)
+        if dle(term, dmul(total, _TERM_STOP)):
+            break
+    return total
+
+
+def _angle_excess(nu: D64, x: D64) -> D64:
+    """sqrt(x^2 - nu^2) - nu acos(nu / x) - (x - nu pi / 2) for x >= 2 nu, the integral of asin from 0 to r = nu / x times
+    x: nu r sum_n (2n)! / (4^n n!^2) r^(2n) / ((2n + 1)(2n + 2))."""
+    var r = ddiv(nu, x)
+    var square = dmul(r, r)
+    var power = D64_ONE
+    var total = D64_HALF
+    for n in range(1, 60):  # small-loop(the series' terms of one scalar: under thirty)
+        power = ddiv(dmul(dmul(power, square), dfrom_int(2 * n - 1)), dfrom_int(2 * n))
+        var term = ddiv(power, dfrom_int((2 * n + 1) * (2 * n + 2)))
+        total = dadd(total, term)
+        if dle(term, dmul(total, _TERM_STOP)):
+            break
+    return dmul(dmul(nu, r), total)
+
+
+@always_inline
+def _shifted_wave(nu: D64, x: D64) -> SIMD[DType.uint64, 2]:
+    """(sin, cos) of x - (nu / 2 + 1 / 4) pi, x and the half turns each reduced exactly."""
+    var wave = sx_sincos(x)
+    var turn = dadd(dmul(D64_HALF, nu), _QUARTER)
+    var st = dsinpi(turn)
+    var ct = dcospi(turn)
+    return SIMD[DType.uint64, 2](
+        dsub(dmul(wave[0], ct), dmul(wave[1], st)), dadd(dmul(wave[1], ct), dmul(wave[0], st)),
+    )
+
+
+def _debye_waves(nu: D64, x: D64) -> SIMD[DType.uint64, 2]:
+    """(J_nu, Y_nu)(x), x > nu, where the expansions hold (DLMF 10.19.6)."""
+    var s = _separation(nu, x)
+    var q = ddiv(D64_ONE, s)
+    var w = dmul(nu, q)
+    var t = _debye_terms(q, dneg(dmul(w, w)))
+    var even = dadd(D64_ONE, t[2])
+    var sine: D64
+    var cosine: D64
+    if dge(x, dmul(D64_TWO, nu)):
+        var wave = _shifted_wave(nu, x)
+        var more = sx_sincos(_angle_excess(nu, x))
+        sine = dadd(dmul(wave[0], more[1]), dmul(wave[1], more[0]))
+        cosine = dsub(dmul(wave[1], more[1]), dmul(wave[0], more[0]))
+    else:
+        # nu (tan b - b) - pi / 4
+        var u = ddiv(s, nu)
+        var gap: D64
+        if dle(u, D64_HALF):
+            gap = _arc_series(u, dneg(dmul(u, u)))
+        else:
+            gap = dsub(u, dmul(D64_TWO, _asin_small(dsqrt(ddiv(dsub(x, nu), dmul(D64_TWO, x))))))
+        var wave = sx_sincos(dmul(nu, gap))
+        sine = dmul(_SQRT_HALF, dsub(wave[0], wave[1]))
+        cosine = dmul(_SQRT_HALF, dadd(wave[1], wave[0]))
+    var size = dsqrt(ddiv(_TWO_OVER_PI, s))
+    return SIMD[DType.uint64, 2](
+        dmul(size, dadd(dmul(cosine, even), dmul(sine, t[3]))), dmul(size, dsub(dmul(sine, even), dmul(cosine, t[3]))),
+    )
+
+
+def _debye_decay(nu: D64, x: D64) -> SIMD[DType.uint64, 4]:
+    """(a, b, e, 0) with J_nu(x) = a exp(-e), Y_nu(x) = b exp(e), nu > x, where the expansions hold (DLMF 10.19.3)."""
+    var s = _separation(nu, x)
+    var q = ddiv(D64_ONE, s)
+    var w = dmul(nu, q)
+    var t = _debye_terms(q, dmul(w, w))
+    var u = ddiv(s, nu)
+    var gap: D64
+    if dle(u, D64_HALF):
+        gap = _arc_series(u, dmul(u, u))
+    else:
+        gap = dsub(dlog(ddiv(dadd(nu, s), x)), u)
+    var size = dsqrt(ddiv(_TWO_OVER_PI, s))
+    return SIMD[DType.uint64, 4](
+        dmul(dmul(D64_HALF, size), dadd(D64_ONE, dadd(t[0], t[1]))),
+        dneg(dmul(size, dadd(D64_ONE, dsub(t[0], t[1])))), dmul(nu, gap), D64_ZERO,
+    )
+
+
+def _jy_large(nu: D64, x: D64) -> SIMD[DType.uint64, 2]:
+    """(J_nu, Y_nu)(x) for max(nu, x) >= 4000 (module note, region 2)."""
+    if _debye_holds(nu, _separation(nu, x)):
+        if dgt(x, nu):
+            return _debye_waves(nu, x)
+        var ends = _debye_decay(nu, x)
+        return SIMD[DType.uint64, 2](_times_exp(ends[0], dneg(ends[2])), _times_exp(ends[1], ends[2]))
+    if dgt(nu, _TURNING_ORDER_MAX):
+        return SIMD[DType.uint64, 2](D64_NAN, D64_NAN)
+    # beside the turning point nu = x (x > 2600 here). S = near satisfies the bound at every order up to x, so the
+    # expansions hold at orders up to sqrt(x^2 - near^2): start one below, go up to nu
+    var near = sx_cbrt(dmul(_1700, dmul(x, x)))
+    var low = dmul(dsqrt(dsub(x, near)), dsqrt(dadd(x, near)))
+    var steps = dto_int(dsub(nu, low)) + 2
+    var start = dsub(nu, dfrom_int(steps))
+    var turn_up = ddiv(D64_TWO, x)
+    var first = _debye_waves(start, x)
+    var second = _debye_waves(dadd(start, D64_ONE), x)
+    var j_low = first[0]
+    var j_high = second[0]
+    var y_low = first[1]
+    var y_high = second[1]
+    for i in range(1, steps):  # small-loop(the orders between the start and nu: about 70 nu^(1/3), nu <= 2^31)
+        var fact = dmul(dadd(start, dfrom_int(i)), turn_up)
+        var j_next = dsub(dmul(fact, j_high), j_low)
+        var y_next = dsub(dmul(fact, y_high), y_low)
+        j_low = j_high
+        j_high = j_next
+        y_low = y_high
+        y_high = y_next
+        if _sd_is_inf(y_high):
+            break
+    if not dgt(nu, x):
+        return SIMD[DType.uint64, 2](j_high, y_high)
+    # J above the turning point: from an order whose S is 1.37 near (orders below 1.6 x), down to nu
+    var wide = dmul(_ABOVE, near)
+    var high = dsqrt(dadd(dmul(x, x), dmul(wide, wide)))
+    steps = max(0, dto_int(dsub(high, nu))) + 1
+    var top = dadd(nu, dfrom_int(steps))
+    var here = _debye_decay(top, x)
+    var beyond = _debye_decay(dadd(top, D64_ONE), x)
+    var value = here[0]
+    var above = _times_exp(beyond[0], dsub(here[2], beyond[2]))
+    var power = dneg(here[2])
+    for i in range(steps):  # small-loop(the orders between the start and nu, as above)
+        var next = dsub(dmul(dmul(dsub(top, dfrom_int(i)), turn_up), value), above)
+        above = value
+        value = next
+        if dgt(value, _LARGE):
+            above = dmul(above, _SHRINK)
+            value = dmul(value, _SHRINK)
+            power = dadd(power, _300)
+    return SIMD[DType.uint64, 2](_times_exp(value, power), y_high)
+
+
+def _ik_large(nu: D64, x: D64, s: D64) -> SIMD[DType.uint64, 4]:
+    """`_ik`'s answer for S = sqrt(nu^2 + x^2) >= 1000 (DLMF 10.41.3, 10.41.4). The exponent of I exp(-x) is
+    S - x - nu asinh(nu / x) = nu (nu / (S + x) - asinh(nu / x))."""
+    var q = ddiv(D64_ONE, s)
+    var w = dmul(nu, q)
+    var t = _debye_terms(q, dmul(w, w))
+    var r = ddiv(nu, x)
+    var arc: D64
+    if dgt(r, _1E8):
+        arc = dadd(dlog(r), _LN2)
+    else:
+        var square = dmul(r, r)
+        arc = sd_log1p_core(dadd(r, ddiv(square, dadd(D64_ONE, dsqrt(dadd(D64_ONE, square))))))
+    var e = dmul(nu, dsub(ddiv(nu, dadd(s, x)), arc))
+    var root = dsqrt(ddiv(D64_PI, dmul(D64_TWO, s)))
+    return SIMD[DType.uint64, 4](
+        dmul(ddiv(root, D64_PI), dadd(D64_ONE, dadd(t[0], t[1]))), e, dmul(root, dadd(D64_ONE, dsub(t[0], t[1]))),
+        dneg(e),
+    )
+
+
+@always_inline
+def _hypotenuse(a: D64, b: D64) -> D64:
+    """sqrt(a^2 + b^2) of two finite numbers that are not both 0, without an overflow."""
+    var big = dmax(a, b)
+    var r = ddiv(dmin(a, b), big)
+    return dmul(big, dsqrt(dadd(D64_ONE, dmul(r, r))))
+
+
+# ---------------------------------------------------------------- the two pairs
+
+
+def _jy(nu: D64, x: D64) -> SIMD[DType.uint64, 2]:
+    """(J_nu, Y_nu)(x) for a finite nu >= 0 and a finite x > 0 (module note)."""
+    if _is_far(nu, x):
+        var sums = _hankel(nu, x)
+        var wave = _shifted_wave(nu, x)
+        var size = dsqrt(ddiv(_TWO_OVER_PI, x))
+        return SIMD[DType.uint64, 2](
+            dmul(size, dsub(dmul(sums[0], wave[1]), dmul(sums[1], wave[0]))),
+            dmul(size, dadd(dmul(sums[0], wave[0]), dmul(sums[1], wave[1]))),
+        )
+    if dge(dmax(nu, x), _JY_LARGE):
+        return _jy_large(nu, x)
+    var near = dlt(x, D64_TWO)
+    if dlt(x, _SMALL_X):
+        if dge(nu, D64_HALF):
+            var y = dmul(ddiv(sx_gamma(nu), D64_PI), dpow(ddiv(D64_TWO, x), nu))
+            return SIMD[DType.uint64, 2](_power_term(nu, x), dneg(y))
+        return SIMD[DType.uint64, 2](_power_term(nu, x), _temme[True](nu, x)[0])
+    var steps: Int
+    if near:
+        steps = dto_int(dadd(nu, D64_HALF))
+    else:
+        steps = max(0, dto_int(dadd(dsub(nu, x), _1_5)))
+    var mu = dsub(nu, dfrom_int(steps))
+    var fraction = _log_derivative[True](nu, x)
+    if disnan(fraction[0]):
+        return SIMD[DType.uint64, 2](D64_NAN, D64_NAN)
+    var j = _down[True](nu, x, steps, fraction[0], fraction[1])
+    # J may be exactly 0 at the starting order: a word far below its derivative stands for it, as in the published code
+    var pivot = dmul(dabs(j[1]), _PIVOT) if deq(j[0], D64_ZERO) else j[0]
+    var f = ddiv(j[1], pivot)
+    var w = ddiv(_TWO_OVER_PI, x)
+    var y_low: D64
+    var y_high: D64
+    var j_low: D64
+    if near:
+        var y = _temme[True](mu, x)
+        y_low = y[0]
+        y_high = y[1]
+        # J from the Wronskian J Y' - J' Y = w, Y' = (mu / x) Y - Y_{mu+1}
+        var slope = dsub(dmul(ddiv(mu, x), y_low), y_high)
+        j_low = ddiv(w, dsub(slope, dmul(f, y_low)))
+    else:
+        var pq = _steed(mu, x)
+        var away = dsub(pq[0], f)
+        var ratio = ddiv(away, pq[1])  # Y / J
+        j_low = _signed(dsqrt(ddiv(w, dadd(dmul(away, ratio), pq[1]))), dlt(j[0], D64_ZERO))
+        y_low = dmul(j_low, ratio)
+        var slope = dmul(j_low, dadd(dmul(ratio, pq[0]), pq[1]))
+        y_high = dsub(dmul(ddiv(mu, x), y_low), slope)
+    var value = _times_exp(dmul(fraction[1], ddiv(j_low, pivot)), dneg(j[2]))
+    var turn_up = ddiv(D64_TWO, x)
+    for i in range(1, steps + 1):  # small-loop(the orders between the starting one and nu)
+        if _sd_is_inf(y_high):
+            return SIMD[DType.uint64, 2](value, y_high)
+        var next = dsub(dmul(dmul(dadd(mu, dfrom_int(i)), turn_up), y_high), y_low)
+        y_low = y_high
+        y_high = next
+    return SIMD[DType.uint64, 2](value, y_low)
+
+
+def _ik(nu: D64, x: D64) -> SIMD[DType.uint64, 4]:
+    """(a, d, b, e) with I_nu(x) exp(-x) = a exp(d) and K_nu(x) exp(x) = b exp(e), for a finite nu >= 0 and a finite x > 0
+    (module note)."""
+    if _is_far(nu, x):
+        var sums = _hankel(nu, x)
+        var root = dsqrt(ddiv(D64_PI, dmul(D64_TWO, x)))
+        return SIMD[DType.uint64, 4](
+            dmul(ddiv(sums[3], D64_PI), root), D64_ZERO, dmul(sums[2], root), D64_ZERO,
+        )
+    if dge(dadd(dmul(nu, nu), dmul(x, x)), _IK_LARGE):
+        return _ik_large(nu, x, _hypotenuse(nu, x))
+    if dlt(x, _SMALL_X):
+        var k: D64
+        if dge(nu, D64_HALF):
+            k = dmul(dmul(D64_HALF, sx_gamma(nu)), dpow(ddiv(D64_TWO, x), nu))
+        else:
+            k = _temme[False](nu, x)[0]
+        return SIMD[DType.uint64, 4](_power_term(nu, x), D64_ZERO, k, D64_ZERO)
+    var steps = dto_int(dadd(nu, D64_HALF))
+    var mu = dsub(nu, dfrom_int(steps))
+    var fraction = _log_derivative[False](nu, x)
+    if disnan(fraction[0]):
+        return SIMD[DType.uint64, 4](D64_NAN, D64_ZERO, D64_NAN, D64_ZERO)
+    var i_down = _down[False](nu, x, steps, fraction[0], D64_ONE)
+    var f = ddiv(i_down[1], i_down[0])
+    var pair: SIMD[DType.uint64, 2]
+    if dlt(x, D64_TWO):
+        var plain = _temme[False](mu, x)
+        var grow = dexp(x)
+        pair = SIMD[DType.uint64, 2](dmul(plain[0], grow), dmul(plain[1], grow))
+    else:
+        pair = _k_fraction(mu, x)
+    # I from the Wronskian I' K - I K' = 1 / x, K' = (mu / x) K - K_{mu+1}
+    var slope = dsub(dmul(ddiv(mu, x), pair[0]), pair[1])
+    var low = ddiv(ddiv(D64_ONE, x), dsub(dmul(f, pair[0]), slope))
+    var k_low = pair[0]
+    var k_high = pair[1]
+    var taken = D64_ZERO
+    var turn_up = ddiv(D64_TWO, x)
+    for i in range(1, steps + 1):  # small-loop(the orders between the starting one and nu)
+        var next = dadd(dmul(dmul(dadd(mu, dfrom_int(i)), turn_up), k_high), k_low)
+        k_low = k_high
+        k_high = next
+        if dgt(k_high, _LARGE):
+            k_low = dmul(k_low, _SHRINK)
+            k_high = dmul(k_high, _SHRINK)
+            taken = dadd(taken, _300)
+    return SIMD[DType.uint64, 4](ddiv(low, i_down[0]), dneg(i_down[2]), k_low, taken)
+
+
+# ---------------------------------------------------------------- the four functions
+
+
+@always_inline
+def _order_is_bad(v: D64) -> Bool:
+    return disnan(v) or _sd_is_inf(v)
+
+
+def _at_zero(v: D64) -> D64:
+    """J_v(0) = I_v(0): 1 at v = 0, 0 for v > 0 and for a negative whole v, else the infinity of (x / 2)^v / Gamma(v + 1)."""
+    if deq(v, D64_ZERO):
+        return D64_ONE
+    if dgt(v, D64_ZERO) or _sd_is_integer(v):
+        return D64_ZERO
+    return _signed(D64_INF, dlt(sx_rgamma(dadd(v, D64_ONE)), D64_ZERO))
+
+
+def sx_jv(v: D64, x: D64) -> D64:
+    """J_v(x): for x < 0 (-1)^v J_v(|x|) at a whole v, NaN at another; J_{-n} = cos(n pi) J_n - sin(n pi) Y_n; 0 at +-inf;
+    NaN for NaN and where the module note says."""
+    if _order_is_bad(v) or disnan(x):
+        return D64_NAN
+    var whole = _sd_is_integer(v)
+    if dlt(x, D64_ZERO) and not whole:
+        return D64_NAN
+    if deq(x, D64_ZERO):
+        return _at_zero(v)
+    if _sd_is_inf(x):
+        return D64_ZERO
+    var negative = dlt(x, D64_ZERO) and sx_is_odd(v)
+    var n = dabs(v)
+    var pair = _jy(n, dabs(x))
+    if not dlt(v, D64_ZERO):
+        return _signed(pair[0], negative)
+    var value = _add_product(dmul(dcospi(n), pair[0]), dneg(dsinpi(n)), pair[1])
+    return _signed(value, negative)
+
+
+def sx_yv(v: D64, x: D64) -> D64:
+    """Y_v(x) for x >= 0 (NaN below); Y_{-n} = sin(n pi) J_n + cos(n pi) Y_n; at 0 -inf for v >= 0 and the limit's sign
+    for v < 0; 0 at +inf; NaN for NaN and where the module note says."""
+    if _order_is_bad(v) or disnan(x) or dlt(x, D64_ZERO):
+        return D64_NAN
+    if x == D64_INF:
+        return D64_ZERO
+    var n = dabs(v)
+    var c = dcospi(n)
+    if deq(x, D64_ZERO):
+        if not dlt(v, D64_ZERO):
+            return D64_NEG_INF
+        return D64_ZERO if deq(c, D64_ZERO) else _signed(D64_NEG_INF, dlt(c, D64_ZERO))
+    var pair = _jy(n, x)
+    if not dlt(v, D64_ZERO):
+        return pair[1]
+    return _add_product(dmul(dsinpi(n), pair[0]), c, pair[1])
+
+
+def sx_iv(v: D64, x: D64, scaled: D64) -> D64:
+    """I_v(x), or I_v(x) exp(-|x|) (`scaled` 1): for x < 0 (-1)^v I_v(|x|) at a whole v, NaN at another; I_{-n} = I_n +
+    (2 / pi) sin(n pi) K_n; at +-inf an infinity, or 0 scaled; NaN for NaN and where the module note says."""
+    if _order_is_bad(v) or disnan(x):
+        return D64_NAN
+    if dlt(x, D64_ZERO) and not _sd_is_integer(v):
+        return D64_NAN
+    if deq(x, D64_ZERO):
+        return _at_zero(v)
+    var negative = dlt(x, D64_ZERO) and sx_is_odd(v)
+    var want_scaled = not deq(scaled, D64_ZERO)
+    if _sd_is_inf(x):
+        return D64_ZERO if want_scaled else _signed(D64_INF, negative)
+    var a = dabs(x)
+    var n = dabs(v)
+    var pair = _ik(n, a)
+    var back = D64_ZERO if want_scaled else a  # what the answer takes back of the exp(-a) its parts carry
+    var value = _times_exp(pair[0], dadd(pair[1], back))
+    if dlt(v, D64_ZERO):
+        var s = dsinpi(n)
+        if not deq(s, D64_ZERO):
+            var rest = dadd(dsub(pair[3], dmul(D64_TWO, a)), back)
+            value = dadd(value, _times_exp(dmul(dmul(_TWO_OVER_PI, s), pair[2]), rest))
+    return _signed(value, negative)
+
+
+def sx_kv(v: D64, x: D64, scaled: D64) -> D64:
+    """K_v(x), or K_v(x) exp(x) (`scaled` 1), even in v: +inf at 0, 0 at +inf, NaN for x < 0, for NaN and where the module
+    note says."""
+    if _order_is_bad(v) or disnan(x) or dlt(x, D64_ZERO):
+        return D64_NAN
+    if deq(x, D64_ZERO):
+        return D64_INF
+    if x == D64_INF:
+        return D64_ZERO
+    var pair = _ik(dabs(v), x)
+    return _times_exp(pair[2], pair[3] if not deq(scaled, D64_ZERO) else dsub(pair[3], x))

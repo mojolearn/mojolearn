@@ -17,6 +17,8 @@ from optimize.words import (
 from optimize.device import optimize_qp_device, optimize_pdlp_device, optimize_simplex_device, optimize_min_device
 from optimize.device_methods import optimize_min_method_device  # lane w730
 from optimize.words import OPT_OP_MIN_METHOD
+from optimize.device_ivp import optimize_ivp_device  # lane w741
+from optimize.words import OPT_OP_IVP
 
 
 def optimize_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
@@ -33,6 +35,8 @@ def optimize_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Float
         optimize_simplex_device(a, p, f)
     elif op == OPT_OP_MIN_METHOD:
         optimize_min_method_device(a, p, f)
+    elif op == OPT_OP_IVP:
+        optimize_ivp_device(a, p)
     else:
         optimize_min_device(a, p, f)  # OPT_OP_MINIMIZE (optimize_native_words refused every other code)
     return 0

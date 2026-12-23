@@ -1,0 +1,12 @@
+diff --git a/image/patches_body.mojo b/image/patches_body.mojo
+--- a/image/patches_body.mojo
++++ b/image/patches_body.mojo
+@@ -209,7 +209,7 @@ def grid_fill(v: Int, nx: Int, ny: Int, nz: Int, img: ImgF32Ptr, weighted: Bool,
+         var u = v + grid_step(slot, ny, nz)
+         if masked and not grid_kept(rank, u):
+             continue
+-        var col = Int(rank[u]) if masked else u
++        var col = min(u, side - 1)  # SABOTAGE w742-graph-mask-numbers: a kept neighbour keeps its number in the whole grid
+         var value = grid_value(img, weighted, v, u)
+         if dense:
+             data[row * side + col] = value

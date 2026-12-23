@@ -8,7 +8,7 @@ kernel, chosen once per call, so each launch's kernel holds one method. A whole 
 reads nothing between iterations. The arithmetic is optimize/method_problem.mojo's, the host column's."""
 from optimize.device import (
     OPT_TPB, _opt_ctx, _gid, _grid, _up, _up_i32, _up_f32, _download, opt_input_count, opt_words32, opt_floats32,
-    opt_range, opt_min_data_words, opt_min_rhs_words,
+    opt_min_data_words, opt_min_rhs_words,
 )
 from optimize.linalg_body import PF, PI
 from optimize.method_problem import opt_min_method_problem, opt_method_scratch, opt_method_matrix_words
@@ -16,7 +16,7 @@ from optimize.usermodel_objective import user_data_words, user_rhs_words
 from optimize.words import (
     MW_N, MW_M, MW_BATCH, MW_METHOD, MW_SX0, MW_SA, MW_SB, MW_MEQ, MW_MINEQ, MW_START, XI_LEN, opt_method_block_words,
     MIN_BFGS, MIN_CG, MIN_NEWTON_CG, MIN_POWELL, MIN_TNC, MIN_DOGLEG, MIN_TRUST_NCG, MIN_TRUST_KRYLOV, MIN_TRUST_EXACT,
-    MIN_TRUST_CONSTR,
+    MIN_TRUST_CONSTR, opt_range,
 )
 
 

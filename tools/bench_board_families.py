@@ -4322,6 +4322,205 @@ _lane("survival-cox-time-varying", "survival", "CoxTimeVaryingFitter", gen_survi
       peer="lifelines CoxTimeVaryingFitter")
 
 
+# ===============================================================================================================
+# lane w754 (2026-12-23): the public names of lanes w729 (linalg.eig, eigvals, schur, hessenberg), w735 (Birch), w738
+# (NeighborhoodComponentsAnalysis) and w740 (sparse.linalg's solvers, eigs and svds) that had no lane. Sizes from the
+# algorithm's usual workload: a dense general eigenproblem of a few thousand rows, one implicit step of a 2-D
+# convection-diffusion equation on a million cells (the five-point matrix the Krylov solvers are taught on).
+# ===============================================================================================================
+EIG_N, KRYLOV_SIDE, SPECTRUM_SIDE, NCA_ROWS = 2_048, 1_000, 448, 10_000
+
+
+class _Csr:
+    """A CSR matrix as the adapter reads one (the attributes of a scipy.sparse matrix; no SciPy here)."""
+    format = "csr"
+
+    def __init__(self, X):
+        self.data, self.indices, self.indptr = X["data"], X["indices"], X["indptr"]
+        self.shape, self.nnz = tuple(int(v) for v in X["shape_mn"]), int(X["data"].size)
+
+
+def _csr_dot(np, X, v):
+    """A @ v in float64 (complex128 for a complex v); every row of these matrices holds an entry."""
+    return np.add.reduceat(X["data"].astype(np.float64) * v[X["indices"]], X["indptr"][:-1])
+
+
+def _csr_tdot(np, X, v):
+    """A.T @ v in float64."""
+    rows = np.repeat(np.asarray(v, np.float64), np.diff(X["indptr"]))
+    return np.bincount(X["indices"], weights=X["data"].astype(np.float64) * rows, minlength=int(X["shape_mn"][1]))
+
+
+def _five_point(np, side, values):
+    """The five-point pattern of a side x side grid in CSR, its columns ascending in every row; `values` (n x 5:
+    north, west, centre, east, south) gives the entries."""
+    n = side * side
+    i = np.arange(n, dtype=np.int64)
+    cols = np.stack([i - side, i - 1, i, i + 1, i + side], axis=1)
+    keep = np.stack([i >= side, i % side > 0, np.ones(n, bool), i % side < side - 1, i < n - side], axis=1)
+    return {"data": values[keep].astype(np.float32), "indices": cols[keep].astype(np.int32),
+            "indptr": np.r_[0, np.cumsum(keep.sum(1))].astype(np.int64), "shape_mn": np.array([n, n], np.int64)}
+
+
+def _krylov(np, small, wind, rows_twice=False):
+    """I + 10 (the five-point Laplacian) with a central-difference wind of `wind` (0: symmetric positive definite),
+    and a right side of N(0, 1); `rows_twice` stacks the symmetric matrix under it (2n x n, for least squares)."""
+    side = 40 if small else KRYLOV_SIDE
+    n = side * side
+    A = _five_point(np, side, np.tile([-10.0, -10.0 - wind, 41.0, -10.0 + wind, -10.0], (n, 1)))
+    if rows_twice:
+        B = _five_point(np, side, np.tile([-10.0, -10.0, 41.0, -10.0, -10.0], (n, 1)))
+        A = {"data": np.r_[A["data"], B["data"]], "indices": np.r_[A["indices"], B["indices"]],
+             "indptr": np.r_[A["indptr"], A["indptr"][-1] + B["indptr"][1:]], "shape_mn": np.array([2 * n, n], np.int64)}
+    return dict(A, b=_rng(np, 731).standard_normal(int(A["shape_mn"][0])).astype(np.float32))
+
+
+def gen_krylov_spd(np, D, small):
+    """The symmetric positive definite system (cg, minres)."""
+    return _krylov(np, small, 0.0)
+
+
+def gen_krylov(np, D, small):
+    """The nonsymmetric system: convection along the rows."""
+    return _krylov(np, small, 5.0)
+
+
+def gen_krylov_ls(np, D, small):
+    """An overdetermined least-squares problem of twice as many rows as columns."""
+    return _krylov(np, small, 5.0, rows_twice=True)
+
+
+def gen_spectrum(np, D, small):
+    """A nonsymmetric five-point matrix with a separated leading spectrum: a diagonal of 10 / sqrt(rank) in a seeded
+    order, and N(0, 0.01) beside it."""
+    side = 40 if small else SPECTRUM_SIDE
+    n = side * side
+    rng = _rng(np, 741)
+    values = 0.01 * rng.standard_normal((n, 5))
+    values[:, 2] = 10.0 / np.sqrt(1.0 + rng.permutation(n))
+    return _five_point(np, side, values)
+
+
+def gen_general(np, D, small):
+    """A dense general (nonsymmetric) matrix of N(0, 1), float32: complex eigenvalue pairs and real eigenvalues."""
+    n = 64 if small else EIG_N
+    return {"a": _rng(np, 751).standard_normal((n, n)).astype(np.float32)}
+
+
+def _q_eig(np, X, o, p):
+    w, V = o.get("out.0"), o.get("out.1")
+    if w is None or V is None:
+        return finite_summary(np, o)
+    A = X["a"].astype(np.float64)
+    R = A @ V.astype(np.complex128) - V.astype(np.complex128) * w.reshape(-1)
+    return {"relative_residual": float(np.linalg.norm(R) / np.linalg.norm(A))}
+
+
+def _q_solve(np, X, o, p):
+    x = o.get("x")
+    if x is None:
+        return finite_summary(np, o)
+    b = X["b"].astype(np.float64)
+    return {"relative_residual": float(np.linalg.norm(b - _csr_dot(np, X, x.astype(np.float64))) / np.linalg.norm(b)),
+            "info": int(o["info"][0])}
+
+
+def _q_lsq(np, X, o, p):
+    x = o.get("x")
+    if x is None:
+        return finite_summary(np, o)
+    r = X["b"].astype(np.float64) - _csr_dot(np, X, x.astype(np.float64))
+    norm = float(np.linalg.norm(X["data"].astype(np.float64)))
+    return {"normal_equation_residual": float(np.linalg.norm(_csr_tdot(np, X, r)) / (norm * np.linalg.norm(r))),
+            "istop": int(o["info"][0])}
+
+
+def _q_eigs(np, X, o, p):
+    w, V = o.get("out.0"), o.get("out.1")
+    if w is None or V is None:
+        return finite_summary(np, o)
+    w, V = w.reshape(-1).astype(np.complex128), V.astype(np.complex128)
+    worst = max(float(np.linalg.norm(_csr_dot(np, X, V[:, j]) - w[j] * V[:, j])) for j in range(w.size))
+    return {"max_residual_over_largest": worst / float(np.abs(w).max())}
+
+
+def _q_svds(np, X, o, p):
+    U, s, Vh = o.get("out.0"), o.get("out.1"), o.get("out.2")
+    if U is None or s is None or Vh is None:
+        return finite_summary(np, o)
+    s = s.reshape(-1).astype(np.float64)
+    worst = max(float(np.linalg.norm(_csr_dot(np, X, Vh[j].astype(np.float64)) - s[j] * U[:, j])) for j in range(s.size))
+    return {"max_residual_over_largest": worst / float(s.max())}
+
+
+_lane("linalg-eig", "linalg", "linalg.eig", gen_general, lambda fn, X, P, p: fn(X["a"], **p), _q_eig,
+      "linalg.eig(a general 2,048 x 2,048 matrix): every eigenvalue and right eigenvector",
+      "||A V - V diag(w)|| / ||A|| in float64", "_mojolearn",
+      params=dict(left=False, right=True, check_finite=True, homogeneous_eigvals=False, **_GPU),
+      out=lambda np, r, X, P, p: flat(np, r), peer="scipy.linalg.eig / torch.linalg.eig",
+      notes=["its stages are the balancing, the Hessenberg reduction, the QR iteration and the eigenvectors: eigvals, "
+             "hessenberg and schur are stages of this call (decomposition/eig_general_run.mojo)"])
+
+_SOLVE = dict(rtol=1e-5, atol=0.0, maxiter=200)
+for _n, _gen, _k in (("cg", gen_krylov_spd, _SOLVE),
+                   ("minres", gen_krylov_spd, dict(rtol=1e-5, shift=0.0, maxiter=200)),
+                   ("bicg", gen_krylov, _SOLVE), ("bicgstab", gen_krylov, _SOLVE), ("cgs", gen_krylov, _SOLVE),
+                   ("tfqmr", gen_krylov, _SOLVE), ("qmr", gen_krylov, _SOLVE),
+                   # (maxiter counts the restart cycles of these three)
+                   ("gmres", gen_krylov, dict(rtol=1e-5, atol=0.0, restart=20, maxiter=10)),
+                   ("lgmres", gen_krylov, dict(rtol=1e-5, atol=0.0, inner_m=20, outer_k=3, maxiter=10)),
+                   ("gcrotmk", gen_krylov, dict(rtol=1e-5, atol=0.0, m=20, k=20, maxiter=10)),
+                   ("lsqr", gen_krylov_ls, dict(damp=0.0, atol=1e-6, btol=1e-6, conlim=1e8, iter_lim=200)),
+                   ("lsmr", gen_krylov_ls, dict(damp=0.0, atol=1e-6, btol=1e-6, conlim=1e8, maxiter=200))):
+    _ls = _gen is gen_krylov_ls
+    _lane("sparse-linalg-" + _n, "linalg", "sparse.linalg." + _n, _gen,
+          lambda fn, X, P, p: fn(P["A"], X["b"], **p), _q_lsq if _ls else _q_solve,
+          "sparse.linalg.%s(five-point %s, %s)" % (
+              _n, "least-squares problem" if _ls else "system",
+              "2,000,000 x 1,000,000" if _ls else "1,000,000 unknowns"),
+          "||A'r|| / (||A|| ||r||) in float64" if _ls else "||b - A x|| / ||b|| in float64", "_mojolearn",
+          params=dict(_k, **_GPU), prep=_staged(lambda np, X: {"A": _Csr(X)}), stage_prep=True,
+          out=lambda np, r, X, P, p: {"x": np.asarray(r[0]).reshape(-1), "info": np.asarray([int(r[1])])},
+          peer="scipy.sparse.linalg.%s" % _n)
+for _n, _q, _k in (("eigs", _q_eigs, dict(k=6, which="LM", tol=1e-5, return_eigenvectors=True)),
+                   ("svds", _q_svds, dict(k=6, which="LM", tol=1e-5, return_singular_vectors=True,
+                                          solver="arpack"))):
+    _lane("sparse-linalg-" + _n, "linalg", "sparse.linalg." + _n, gen_spectrum,
+          lambda fn, X, P, p: fn(P["A"], **p), _q,
+          "sparse.linalg.%s(k=6, 'LM') of a 200,704 x 200,704 five-point matrix" % _n,
+          "largest residual norm of the six over the largest value, in float64", "_mojolearn",
+          params=dict(_k, **_GPU), prep=_staged(lambda np, X: {"A": _Csr(X)}), stage_prep=True,
+          out=lambda np, r, X, P, p: flat(np, r), peer="scipy.sparse.linalg.%s (ARPACK)" % _n)
+
+
+def gen_nca_rows(np, D, small):
+    """The first rows of the cell embedding with their planted types (the objective reads every pair of rows)."""
+    S = gen_embedding(np, D, small)
+    n = 1_000 if small else NCA_ROWS
+    return {"Z": S["Z"][:n].copy(), "types": S["types"][:n].copy()}
+
+
+_lane("neighborhood-components", "neighbors", "NeighborhoodComponentsAnalysis", gen_nca_rows,
+      lambda fn, X, P, p: fn(**p).fit(X["Z"], X["types"]),
+      lambda np, X, o, p: {"type_knn_purity": knn_purity(np, o["Z"], X["types"]),
+                           "objective_iterations": int(o["n_iter"][0])} if "Z" in o else finite_summary(np, o),
+      "NeighborhoodComponentsAnalysis(n_components=10, init='pca', 30 iterations).fit(10,000 x 50, 10 types)",
+      "kNN type purity of the learned 10 components (untimed transform)", _XC,
+      params=dict(n_components=10, init="pca", max_iter=30, tol=1e-5, random_state=SEED, **_GPU),
+      out=lambda np, r, X, P, p: {"Z": np.asarray(r.transform(X["Z"])), "n_iter": np.asarray([int(r.n_iter_)])},
+      peer="sklearn.neighbors.NeighborhoodComponentsAnalysis")
+# (Birch has no device argument: its fit runs where the library runs, and its tree is built on the CPU in every
+# installation, as its documentation says; the grouping, the labels and the transform are the device's)
+_lane("birch", "cluster", "Birch", gen_embedding, lambda fn, X, P, p: fn(**p).fit(X["Z"]),
+      lambda np, X, o, p: {"ari_vs_planted_types": ari(np, o["labels_"], X["types"]),
+                           "subclusters": int(o["subcluster_labels_"].size)}
+      if "labels_" in o and "subcluster_labels_" in o else finite_summary(np, o),
+      "Birch(threshold=8, branching_factor=50, n_clusters=10).fit(embedding 200,000 x 50)",
+      "ARI against the planted types; subcluster count", _XC,
+      params=dict(threshold=8.0, branching_factor=50, n_clusters=SC_TYPES, compute_labels=True),
+      out=lambda np, r, X, P, p: attrs(np, r, ("labels_", "subcluster_labels_")), peer="sklearn.cluster.Birch")
+
+
 # ---- the language model (LanguageModel: a compiled Sequential decoder) ---------------------------------------------
 LM_CFG = dict(length=16, d_model=32, n_heads=4, n_kv=2, head_dim=8, intermediate=64, n_layers=2, vocab_size=64)
 
@@ -4407,6 +4606,8 @@ def _params(lane, D):
         p.update(n_trees=10, depth=4)
     elif lane in ("seq-wide-fit", "seq-amp-fit"):
         p.update(_wide_params(small))
+    elif lane == "birch" and small:
+        p["n_clusters"] = SC_SMOKE[2]              # the smoke embedding's planted types
     return p
 
 

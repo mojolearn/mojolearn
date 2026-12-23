@@ -345,15 +345,34 @@ reimplement any scientific or numerical functionality." At no added copy, alloca
 w729 and its audit w729a, with the generalized problem on QZ, `schur`'s sort and complex form, their verify tests and
 fault arms, not compiled, not run); the other
 `minimize` methods, scalar minimization, root finding; `least_squares`, `curve_fit`, `nnls`; distribution functions
-and the discrete distributions; `solve_ivp` on the existing RK45 / BDF; sparse Krylov solvers, `eigsh` / `svds` on the
-Lanczos body; rank, k-sample, KS, normality and exact tests; Bessel functions (`core/special_bessel.mojo`
-of lane w737 holds K of a real order; the six GP kernels and Matern's general nu written by lane w737);
-HiGHS-class linear programming (toward SciPy's `linprog` default). scikit-learn's missing computational
-names: spectral bi- and co-clustering, NCA,
-BallTree / KDTree, image feature extraction (NuSVC / NuSVR and ExtraTree* written by lane w732; GraphicalLasso(CV)
+and the discrete distributions; `solve_ivp` on the existing RK45 / BDF (written by lanes w741 and w741a with RK23,
+DOP853 and Radau, not compiled, not run; LSODA, `odeint` and `solve_bvp` are not); sparse Krylov solvers and `eigsh` / `eigs` /
+`svds` (written by lane w740: `functions/sparse_linalg_solvers.json`, one body for both columns in `spectral/krylov.mojo`,
+the spectral family's Lanczos and LOBPCG behind `eigsh` and `svds`, and by its audit w740a, which added `cgs`,
+`bicg`, `qmr`, `tfqmr`, `lgmres`, `gcrotmk`, `M` as a matrix, `sigma` and `eigs`' `M` on the dense eigensolvers; not
+compiled, not run; still to write there: the sparse direct solves (`sigma` above 46340 rows needs one), `qmr`'s `M1` and
+`M2`, a generalized symmetric eigensolver for `eigsh`'s `M`);
+rank, k-sample, KS, normality and exact tests; scipy.special's elementwise functions (written by lane w744, audited and completed by lane w744a: the gamma family,
+combinatorics with int64 `exact=True`, the error functions, the integrals, and J, Y, I and K of any real order in
+`core/special_bessel_d64.mojo`, all seven names of K on that one body; not compiled, not run; the float32 K of
+`core/special_bessel.mojo` is the general Matern's cell only). Still to write there, the COMPLEX argument of the
+functions whose real form is served (`wofz`, `erfcx`, `erfi`, `dawsn` take one): `gamma`, `rgamma`, `loggamma`, `digamma`
+need Stirling's series and the upward shift in complex words, with a complex logarithm that follows the branch cut;
+`erf`, `erfc`, `log_ndtr`, `ndtr` need only `wofz` (`erfc(z) = exp(-z^2) w(i z)`) and `_odd_series`, but their rows are the
+two-operand table's (`core/special_fn_entry.mojo`), which holds real operands: the rows move to the elementwise table
+first; `expi`, `exp1` need the ascending series and Lentz's fraction of `core/special_elem_d64.mojo` in complex words
+(`_sici_fraction` is that fraction on the imaginary axis) and the sheet of the logarithm; `shichi`, `sici`, `spence` follow
+from them and from a complex dilogarithm; `jv`, `yv`, `iv`, `kv` and the Hankel functions need Temme's series, the two
+fractions, Hankel's and Debye's series in complex words and the rotation formulas between the half planes; `expm1`,
+`log1p`, `xlogy`, `factorial*` with `extend='complex'` of a complex n follow from the first group. The six GP kernels and
+Matern's general nu written by lane w737;
+HiGHS-class linear programming (SciPy's `highs` names are served by the one simplex method since lane w741; a
+faster pricing rule than Bland's and `milp` are not written). scikit-learn's missing computational
+names, all written, not compiled, not run: NuSVC / NuSVR and ExtraTree* by lane w732; GraphicalLasso(CV)
 and graphical_lasso by lane w734; Birch and FeatureAgglomeration by lane w735; MiniBatchNMF and PLSSVD by lane w736;
+NCA, BallTree / KDTree and the spectral bi- and co-clustering by lane w738; image feature extraction by lane w742;
 the 20 `datasets.make_*` generators, DummyClassifier / DummyRegressor, KNeighborsTransformer /
-RadiusNeighborsTransformer and BernoulliRBM by lane w743; not compiled, not run). Each: a parameter or variant of an existing body where one
+RadiusNeighborsTransformer and BernoulliRBM by lane w743. Each: a parameter or variant of an existing body where one
 fits, a judged verify lane, a fault arm, one library unit.
 Written by lane w731 (2026-12-23), NOT compiled or run: seven discrete distributions (binom, bernoulli, poisson, geom,
 nbinom, hypergeom, randint: pmf, logpmf, cdf, sf, ppf, mean, var, std, stats) and the k-sample, one-sample KS, normality
@@ -369,6 +388,19 @@ NuSVR; running), w734 (GraphicalLasso), w735 (Birch, FeatureAgglomeration), w736
 kernels, Matern general nu), w738 (NCA, spectral bi/co-clustering, BallTree / KDTree); SciPy lanes w729 (linalg),
 w730 (optimize), w731 (stats tests, discrete distributions). Briefs: `~/mojolearn-evidence/briefs-20261221/`
 (`_feature_1223.md` is the common one). Each lane is followed by its audit-and-fix lane.
+
+SciPy order of work (Andrew, 2026-12-23, a reviewer's table he passed on with "proceed as warranted"): pursue
+coverage aggressively, in this order: 1 `scipy.linalg`, 2 `scipy.sparse.linalg`, 3 `scipy.optimize`, 4 `scipy.stats`,
+5 `scipy.special`, 6 `scipy.integrate`, 7 `scipy.signal` and `scipy.fft`, 8 `scipy.ndimage`. Lower priority: file
+formats, utilities, plotting and miscellaneous convenience functions. The value of the same bits is highest for
+eigen / Schur, SVD / pseudo-inverse / null space, linear solves, iterative sparse solvers, optimization and
+differential equations (rounding changes bases, ranks, stopping iterations and trajectories), then FFT, resampling
+tests, distributions and special functions, image filtering and pairwise distances. "The latest work still needs its
+release-wide CPU and GPU identity verification. Implementation alone cannot establish that guarantee."
+State on 2026-12-23 (written by lanes, NOT yet compiled or run unless a run is named): linalg w729 (in run r25) and
+w746 (running); sparse.linalg w740; optimize w730, w741 (linprog methods: w747); stats w731, w745 (running);
+special w744 (running); integrate: solve_ivp w741, the quadrature family not started; signal, fft additions and
+ndimage not started.
 
 ## F. Leftovers from finished lanes (small, owned, not to be forgotten)
 
@@ -389,7 +421,11 @@ w730 (optimize), w731 (stats tests, discrete distributions). Briefs: `~/mojolear
 - (2026-12-23, audit w643a of lanes w643 / w643b) Lasso / ElasticNet precompute=True in `fast` mode on one NVIDIA / AMD
   device takes the row sweeps (no fast Gram sweeps there: a measured change). A Gram matrix given as an array is served
   since lane w732 (in `fast` it is checked and the fit takes its own route).
-  Owner: the CD family's next lane (docs/plans/refused_params_2026-12-23.tsv rows).
+  Owner: the CD family's next lane (docs/plans/refused_params_2026-12-23.tsv rows). Written by lane w742, not compiled,
+  not run: the Gram sweeps at every width, the nested case, and LassoCV / ElasticNetCV given a matrix.
+- (2026-12-23, lane w742) `stats.kstest` by name takes every continuous distribution the library has, which is six:
+  norm, t, chi2, f, beta and gamma (core/special_tails_eval.mojo ST_CONTINUOUS). More names need new distributions, not
+  a table row. (Two samples of any rank are served by `ks_2samp` and `kstest` since audit w742a; not compiled, not run.)
 
 ## F2. Untangling for compilation (lane w622, 2026-12-23; AGENTS.md part 5 "Compilation and verification are untangled")
 

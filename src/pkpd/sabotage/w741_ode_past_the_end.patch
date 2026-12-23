@@ -1,0 +1,12 @@
+diff --git a/pkpd/ode_bodies.mojo b/pkpd/ode_bodies.mojo
+--- a/pkpd/ode_bodies.mojo
++++ b/pkpd/ode_bodies.mojo
+@@ -572,7 +572,7 @@
+             return PK_ODE_TOO_SMALL
+         var t_new = pk_a(t, h_abs)
+         if t_new > t_bound:
+-            t_new = t_bound
++            t_new = pk_a(t, h_abs)  # SABOTAGE (w741-ode-past-the-end)
+         var h = pk_s(t_new, t)
+         h_abs = h
+         # stages: K0 = f; Ks = f(y + h sum_{j<s} a_sj Kj)

@@ -1,0 +1,12 @@
+--- a/cluster/space_tree.mojo
++++ b/cluster/space_tree.mojo
+@@ -596,7 +596,8 @@
+         if t.is_leaf(node):
+             for col in range(Int(t.start[node]), Int(t.stop[node])):  # native data loop (one leaf's rows)
+                 var v = _distance(t, q, i, qn, col)
+-                smallk_carry_insert(best, (UInt64(host_twiddle_in(v)) << UInt64(32)) | UInt64(UInt32(t.order[col])), k)
++                # SABOTAGE w738-tree-leaf-order-index: a row is named by its place in the tree
++                smallk_carry_insert(best, (UInt64(host_twiddle_in(v)) << UInt64(32)) | UInt64(UInt32(col)), k)
+             continue
+         _node_span(t, 2 * node + 1, q, i, near, far)
+         var left = _knn_floor(t, near, qn, 2 * node + 1)

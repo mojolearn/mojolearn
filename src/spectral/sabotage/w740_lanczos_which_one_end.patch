@@ -1,0 +1,15 @@
+diff --git a/spectral/impl/sparse/solver/lanczos_types.mojo b/spectral/impl/sparse/solver/lanczos_types.mojo
+--- a/spectral/impl/sparse/solver/lanczos_types.mojo
++++ b/spectral/impl/sparse/solver/lanczos_types.mojo
+@@ -82,9 +82,9 @@
+     if which == LANCZOS_LM_PLUS_ONE:
+         return (lanczos_low_count[dt](evals, count, k), count - k)
+     if which == LANCZOS_LM:
+-        return (lanczos_low_count[dt](evals, count, k, 0), count - k)
++        return (0, count - k)  # SABOTAGE w740-lanczos-which-one-end: 'LM' and 'BE' take the high end alone, both columns
+     if which == LANCZOS_BE:
+-        return (k // 2, count - k)
++        return (0, count - k)  # SABOTAGE w740-lanczos-which-one-end
+     if which == LANCZOS_SM:
+         var lo = 0
+         var hi = count - 1

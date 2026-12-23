@@ -911,6 +911,26 @@ def test_genfix3_float_form_value_word_is_a_float_slot(repo):
     assert not any("a number form's value word" in x for x in checked(with_word("3"))[1])
 
 
+def test_w741_takes_estimator_counts_a_union_s_estimator_form(repo):
+    # lane w741 (its test: w741a): brentq's f, least_squares' and solve_ivp's fun are unions whose "estimator" form
+    # reads a state: such a function takes an estimator, as one with an "estimator" param does; a union without that
+    # form does not. Before, only the param's own type was read, and takes_estimator: true was refused on them
+    def with_forms(takes, *forms):
+        q = {"name": "q", "type": "union", "default": None, "stage": "construct", "value": "float|None", "doc": "Q.",
+             "forms": [{"accept": "none", "words": {"2": 0}}] + list(forms),
+             "kind_texts": ["", "", "", "TypeError: q takes no str, got {repr}", ""]}
+        f = beta(params=[value(), q], signature=["y_true", "y_pred", "*", "p", "q"])
+        if takes is not None:
+            f["takes_estimator"] = takes
+        return checked(f)[1]
+    message = "takes_estimator is true exactly when"
+    state, number = {"accept": "estimator", "words": {"2": "handle"}}, {"accept": "number", "words": {"3": "value"}}
+    assert not any(message in x for x in with_forms(True, state))
+    assert any(message in x for x in with_forms(None, state))
+    assert any(message in x for x in with_forms(True, number))
+    assert not any(message in x for x in with_forms(None, number))
+
+
 def test_genfix_fixed_length_array_output(repo):
     # lane GENFIX (pharmacometrics.npde's npde_tests "[11]"): an array output of a fixed length: rank 1, no symbol,
     # its rows the count (bound_add; dim0 stays -1)

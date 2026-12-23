@@ -6,6 +6,8 @@ every stored row. Approximate indexes answer large searches much faster by looki
 | Use | Estimators |
 |---|---|
 | Exact nearest neighbors | `NearestNeighbors`, `RadiusNeighbors` |
+| Trees for exact queries in few dimensions, on the CPU | `KDTree`, `BallTree` |
+| A learned distance for a neighbor classifier | `NeighborhoodComponentsAnalysis` |
 | Classification and regression by neighbors | `KNeighborsClassifier`, `KNeighborsRegressor`, `RadiusNeighborsClassifier`, `RadiusNeighborsRegressor`, `NearestCentroid` |
 | Approximate vector search | `IVFIndex`, `IVFPQIndex`, `IVFSQIndex`, `IVFRaBitQIndex`, `CagraIndex` |
 | The neighbor graph of every row | `knn_graph` |
@@ -28,6 +30,21 @@ distances, indices = nn.kneighbors(X[:10])
 
 Neighbors come back nearest first; ties in distance go to the lower index.
 
+`KDTree` and `BallTree` answer the same questions from a tree, and count pairs or sum kernels over it:
+
+```python
+tree = mojolearn.neighbors.KDTree(X, leaf_size=40)
+distances, indices = tree.query(X[:10], k=5)
+counts = tree.query_radius(X[:10], r=0.3, count_only=True)
+pairs = tree.two_point_correlation(X[:10], r=np.array([0.1, 0.2, 0.3]))
+density = tree.kernel_density(X[:10], h=0.2)
+```
+
+A tree is built and searched on the CPU in every installation, and pays off with few features. Its neighbors and
+distances are those of the exact search above. `query_radius` returns its rows as `indptr` and `indices` (and
+`distances` with `return_distance=True`): query i's rows are `indices[indptr[i]:indptr[i + 1]]`. `BallTree` takes more
+metrics, among them `'haversine'` for latitudes and longitudes in radians.
+
 ## Classification by neighbors
 
 ```python
@@ -35,6 +52,16 @@ y = (X[:, 0] > 0.5).astype(np.int32)
 clf = mojolearn.KNeighborsClassifier(n_neighbors=5).fit(X, y)
 labels = clf.predict(X[:10])
 ```
+
+`NeighborhoodComponentsAnalysis` learns, from the labels, a linear map of the features under which neighbors tend to
+share a class; fit the classifier on its output:
+
+```python
+nca = mojolearn.neighbors.NeighborhoodComponentsAnalysis(n_components=2).fit(X[:1000], y[:1000])
+clf = mojolearn.KNeighborsClassifier(n_neighbors=5).fit(nca.transform(X), y)
+```
+
+Each step of its fit compares every pair of training rows, so fit it on a sample of a large table.
 
 `RadiusNeighborsClassifier` and `RadiusNeighborsRegressor` use every training row within `radius` of the
 query instead of a fixed number, as scikit-learn's:

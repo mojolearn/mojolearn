@@ -11,8 +11,8 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, ftz
 from gemm.host.identical_gemm import (
     GEMM_ORACLE_HOST_SABOTAGE,
     OP_TN,
-    gemm_oracle,
 )
+from gemm.host.gemm_host_rows import gemm_host_rows
 from solver.host.cd_oracle import CdOracleResult, cd_oracle_fit, cd_oracle_fit_weighted
 from solver.impl.cd_gram_rule import CD_PRECOMPUTE_AUTO, CD_PRECOMPUTE_GIVEN, cd_idn_gram_shape
 from std.os import getenv
@@ -42,8 +42,9 @@ def cd_predict_host_into(
     var coef = read_f32(coef_address, n_cols)
     # `identical_gemm(ctx, pred, x, coef, n_rows, 1, n_cols, OP_TN)`:
     # A is k x m row-major (the column-major design read as
-    # n_cols x n_rows), B is k x 1.
-    var pred = gemm_oracle(x, coef, OP_TN, n_rows, 1, n_cols)
+    # n_cols x n_rows), B is k x 1. Over the host's cores (audit w742a:
+    # the serial oracle before), the same words.
+    var pred = gemm_host_rows(x, coef, OP_TN, n_rows, 1, n_cols)
     for i in range(n_rows):
         var v = pred[i]
         if intercept != Float32(0.0):

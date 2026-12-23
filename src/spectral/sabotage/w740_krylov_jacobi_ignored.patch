@@ -1,0 +1,12 @@
+diff --git a/spectral/krylov_cells.mojo b/spectral/krylov_cells.mojo
+--- a/spectral/krylov_cells.mojo
++++ b/spectral/krylov_cells.mojo
+@@ -280,7 +280,7 @@
+     elif CELL == KC_ZERO_FLAG:
+         return Float32(1.0) if x == Float32(0.0) else Float32(0.0)
+     else:
+-        return _ratio(Float32(1.0), x)
++        return Float32(1.0)  # SABOTAGE w740-krylov-jacobi-ignored: M='jacobi' is the identity, both columns
+
+
+ @always_inline

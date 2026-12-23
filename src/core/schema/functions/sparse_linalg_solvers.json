@@ -1,0 +1,325 @@
+{
+  "module": "sparse.linalg",
+  "source": "lane w740 (2026-12-23; section E of docs/plans/OPEN_WORK_0.9.2.md, C17 of docs/plans/CAPABILITY_AUDIT_2026-12-21.md): scipy.sparse.linalg's cg, bicgstab, gmres, minres, lsqr, lsmr (scipy/sparse/linalg/_isolve), eigsh, eigs and svds (scipy/sparse/linalg/_eigen) with SciPy 1.18's names, signatures and return forms, on the typed entry spectral/sparse_linalg_fn_entry.mojo. Searched before adding: no public name solved a sparse system or answered a few eigenvalues or singular values of a sparse matrix (Ridge's solver='sparse_cg' / 'lsqr' name its closed form); the bodies that existed are used: the spectral family's Lanczos and its matrix-vector product, its LOBPCG, the dense eigensolver, SVD, QR and general eigensolver.",
+  "note": "Lane w740a added bicg, cgs, tfqmr, qmr, lgmres and gcrotmk, M as a matrix, sigma, eigs' M and svds' one-sided vectors. THE REQUEST of the fifteen: addresses 0 A, 1 b, 2 x0 or v0, 3 the column's x_decomp table (the route row fills it), 4 M; ints 0 A's dtype word, 1 rows, 2 columns, 3 b's rank, 4-11 its extents, 12 x0's / v0's rank, 13-20 its extents, 21 maxiter / iter_lim (0 None), 22 restart (0 None), 23 preconditioner (0 None, 1 'jacobi'), 24 check, 25 calc_var, 26 k, 27 which, 28 ncv (0 None), 29 return the vectors (svds: 2 'u', 3 'vh'), 30 solver, 31 rng, 32 M's dtype word, 33 its rows, 34 its columns, 35 inner_m / gcrotmk's m, 36 outer_k / gcrotmk's k, 37 prepend_outer_v, 38 store_outer_Av, 39 gcrotmk's k given, 40 truncate, 41 sigma given, 42 mode; floats 0 rtol, 1 atol, 2 btol, 3 conlim, 4 damp, 5 shift, 6 tol, 7 sigma (word 50). A is a CSR, CSC or COO matrix, or a dense array whose nonzeros are taken. Results are float32 (float64 input is converted once).",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.sparse.linalg.v1", "layout": "descriptor", "host": "spectral/sparse_linalg_fn_entry.mojo sparse_linalg_fn_v1", "device": "spectral/sparse_linalg_fn_entry.mojo sparse_linalg_fn_v1", "addresses": 5, "ints": 43, "floats": 8},
+      "entry_result": true,
+      "dims": {"m": {"int": 1}, "n": {"int": 2}},
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    "arrays": {
+      "A": {"role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[m,n]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "dtype_text": "TypeError: mojolearn.sparse.linalg.{fn}: A has dtype {dtype_name}; only real matrices are supported (float32, float64, int32 or int64)", "doc": "The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken)."},
+      "b": {"role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 3}, "extents_pack": {"int": 4}, "dtype_text": "TypeError: mojolearn.sparse.linalg.{fn}: b has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The right side, (M,) or (M, 1)."},
+      "M": {"role": "data", "optional": true, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[mr,mc]", "pack": {"address": 4}, "dtype_pack": {"int": 32}, "sparse": {"rule": "kernel"}, "dtype_text": "TypeError: mojolearn.sparse.linalg.{fn}: M has dtype {dtype_name}; it is a real matrix (float32, float64, int32 or int64), sparse or dense: a LinearOperator or a function is not taken, because the solve never calls back into the caller's language", "doc": "The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, or a dense array. None: none."},
+      "x0": {"role": "data", "optional": true, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 12}, "extents_pack": {"int": 13}, "dtype_text": "TypeError: mojolearn.sparse.linalg.{fn}: x0 has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The start, (N,) or (N, 1); None is zero."},
+      "v0": {"role": "data", "optional": true, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 12}, "extents_pack": {"int": 13}, "dtype_text": "TypeError: mojolearn.sparse.linalg.{fn}: v0 has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The start vector of the iteration; None is a fixed one (see rng), where SciPy draws a new one on every call."}
+    },
+    "params": {
+      "rtol": {"type": "number", "default": 1e-05, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.sparse.linalg: rtol must be a real number, got bool", "TypeError: mojolearn.sparse.linalg: rtol must be a real number, got str", "TypeError: mojolearn.sparse.linalg: rtol must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "Relative tolerance of the stopping test."},
+      "atol": {"type": "number", "default": 0.0, "pack": {"float": 1}, "kind_texts": ["", "", "TypeError: mojolearn.sparse.linalg: atol must be a real number, got bool", "TypeError: mojolearn.sparse.linalg: atol must be a real number, got str", "TypeError: mojolearn.sparse.linalg: atol must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "Absolute tolerance: the solve ends when norm(b - A @ x) is at most max(rtol * norm(b), atol)."},
+      "maxiter": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"21": 0}}, {"accept": "int", "min": {"value": 1, "inclusive": true, "text": "ValueError: `maxiter` must be a positive integer."}, "words": {"21": "value"}}], "kind_texts": ["", "TypeError: mojolearn.sparse.linalg: maxiter must be an int or None, got float", "TypeError: mojolearn.sparse.linalg: maxiter must be an int or None, got bool", "TypeError: mojolearn.sparse.linalg: maxiter must be an int or None, got str", ""], "stage": "construct", "value": "int|None", "doc": "The most iterations. None: 10 N for cg, bicgstab, bicg, cgs, qmr, gmres (restart cycles), eigsh and eigs (restarts of the basis), min(10000, 10 N) half steps for tfqmr, 5 N for minres, min(M, N) for lsmr; for svds 10 min(M, N) restarts, or 2000 iterations with solver='lobpcg'."},
+      "preconditioner": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"23": 0}}, {"accept": "spelling", "spellings": {"none": 0, "jacobi": 1}, "enum_text": "ValueError: mojolearn.sparse.linalg: preconditioner {repr} is not one of this library: None or 'jacobi' (the inverse of A's diagonal); M takes a matrix", "words": {"23": "code"}}], "kind_texts": ["TypeError: mojolearn.sparse.linalg: preconditioner is None or 'jacobi', got int", "TypeError: mojolearn.sparse.linalg: preconditioner is None or 'jacobi', got float", "TypeError: mojolearn.sparse.linalg: preconditioner is None or 'jacobi', got bool", "", ""], "stage": "construct", "value": "str|None", "doc": "A preconditioner by name, in place of M: None (or 'none') for none, 'jacobi' for the inverse of A's diagonal. This library's own keyword; SciPy takes M alone."},
+      "callback": {"type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.sparse.linalg: callback must be None: the solve runs in the library and never calls a Python function", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "SciPy's per-iteration callback: only None is taken."},
+      "show": {"type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": false, "refuse_text": "NotImplementedError: mojolearn.sparse.linalg: show must be False: nothing is printed", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Must be False."},
+      "damp": {"type": "number", "default": 0.0, "pack": {"float": 4}, "kind_texts": ["", "", "TypeError: mojolearn.sparse.linalg: damp must be a real number, got bool", "TypeError: mojolearn.sparse.linalg: damp must be a real number, got str", "TypeError: mojolearn.sparse.linalg: damp must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The damping d of the problem min norm(b - A x)^2 + d^2 norm(x - x0)^2; 0 is the plain least-squares problem."},
+      "conlim": {"type": "number", "default": 100000000.0, "pack": {"float": 3}, "kind_texts": ["", "", "TypeError: mojolearn.sparse.linalg: conlim must be a real number, got bool", "TypeError: mojolearn.sparse.linalg: conlim must be a real number, got str", "TypeError: mojolearn.sparse.linalg: conlim must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The solve ends (istop 3) when the estimate of cond(A) passes conlim; 0 turns the test off. In float32 the estimate itself ends the solve near 1.7e7 (istop 6)."},
+      "k": {"type": "number", "default": 6, "pack": {"int": 26}, "kind_texts": ["", "TypeError: mojolearn.sparse.linalg: k must be an integer, got {repr}", "TypeError: mojolearn.sparse.linalg: k must be an integer, not bool", "TypeError: mojolearn.sparse.linalg: k must be an integer, got {repr}", "TypeError: mojolearn.sparse.linalg: k must be an integer, got None"], "stage": "construct", "value": "int", "doc": "How many are wanted."},
+      "sigma": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"41": 0}}, {"accept": "number", "words": {"41": 1, "50": "value"}}], "kind_texts": ["", "", "TypeError: mojolearn.sparse.linalg: sigma must be a real number or None, got bool", "TypeError: mojolearn.sparse.linalg: sigma must be a real number or None, got str", ""], "stage": "construct", "value": "float|None", "doc": "Find eigenvalues near sigma, a real number: which then refers to the shifted eigenvalues 1 / (w - sigma), so 'LM' gives the ones nearest sigma. Solved by a dense eigendecomposition, which holds an A of at most 46340 rows."},
+      "Minv": {"type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.sparse.linalg: Minv must be None: it is an operator that SciPy's iteration calls; the generalized problem is solved here without one", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "SciPy's inverse of the generalized problem's M: only None is taken."},
+      "OPinv": {"type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.sparse.linalg: OPinv must be None: it is an operator that SciPy's iteration calls; sigma is solved here without one", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "SciPy's operator of the shift-invert mode: only None is taken."},
+      "ncv": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"28": 0}}, {"accept": "int", "min": {"value": 1, "inclusive": true, "text": "ValueError: mojolearn.sparse.linalg: ncv must be a positive integer"}, "words": {"28": "value"}}], "kind_texts": ["", "TypeError: mojolearn.sparse.linalg: ncv must be an int or None, got float", "TypeError: mojolearn.sparse.linalg: ncv must be an int or None, got bool", "TypeError: mojolearn.sparse.linalg: ncv must be an int or None, got str", ""], "stage": "construct", "value": "int|None", "doc": "The vectors of the iteration's basis, more than k; None is min(N, max(2 k + 1, 20)) (for svds with min(M, N) for N). A basis as large as the matrix is replaced by the dense factorization."},
+      "tol": {"type": "number", "default": 0, "pack": {"float": 6}, "kind_texts": ["", "", "TypeError: mojolearn.sparse.linalg: tol must be a real number, got bool", "TypeError: mojolearn.sparse.linalg: tol must be a real number, got str", "TypeError: mojolearn.sparse.linalg: tol must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The largest residual norm, relative to A's largest row sum of magnitudes; 0 is what float32 rounding leaves."},
+      "return_eigenvectors": {"type": "truthy", "default": true, "pack": {"int": 29}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Return the eigenvectors too."},
+      "rng": {"type": "number", "default": null, "none": 0, "truncate": true, "pack": {"int": 31}, "min": {"value": 0, "inclusive": true, "text": "ValueError: mojolearn.sparse.linalg: rng must be None or a non-negative int"}, "kind_texts": ["", "TypeError: mojolearn.sparse.linalg: rng must be None or a non-negative int (the number of a fixed start vector)", "TypeError: mojolearn.sparse.linalg: rng must be None or a non-negative int (the number of a fixed start vector)", "TypeError: mojolearn.sparse.linalg: rng must be None or a non-negative int (the number of a fixed start vector)", "", "TypeError: mojolearn.sparse.linalg: rng must be None or a non-negative int (the number of a fixed start vector)", "TypeError: mojolearn.sparse.linalg: rng must be None or a non-negative int (the number of a fixed start vector)"], "stage": "construct", "value": "int|None", "doc": "Which fixed start vector is taken when v0 is None: None is number 0, so a call gives the same bits every time; another int is another start. SciPy also takes a numpy Generator."},
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device; another device is refused naming the library that serves it."}
+    }
+  },
+  "functions": [
+    {
+      "name": "cg",
+      "doc": "Solve A x = b for a symmetric positive definite A with the conjugate gradient method (scipy.sparse.linalg.cg). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else the number of iterations made. A is a CSR, CSC or COO matrix or a dense array, square; float64 input is converted to float32 once. Every sum is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback is refused, the residual norm may equal its bound, and an iteration that leaves float32's range (an A that is not positive definite) raises ValueError. The tolerance is checked on the true residual at the end: an rtol that float32 cannot reach (much below 1e-6, less for an ill-conditioned A) gives info > 0. Example: cg([[4, 1], [1, 3]], [1, 2]) is ([1/11, 7/11], 0).",
+      "signature": ["A", "b", "x0", "*", "rtol", "atol", "maxiter", "M", "callback", "preconditioner", "device"],
+      "entry": {"operation": 0},
+      "dims": {"m": {"int": 1}, "n": {"int": 2}, "mr": {"int": 33}, "mc": {"int": 34}},
+      "arrays": ["A", "b", "x0", "M"],
+      "params": ["rtol", "atol", "maxiter", "callback", "preconditioner", "device"],
+      "outputs": [
+        {"name": "x", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The solution, (N,)."},
+        {"name": "info", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "0: converged; more than 0: not converged, the number of iterations."}
+      ]
+    },
+    {
+      "name": "bicgstab",
+      "doc": "Solve A x = b for a general square A with the stabilized biconjugate gradient method (scipy.sparse.linalg.bicgstab). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -10 or -11 when the method broke down (rho or omega vanished), with the last x. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback is refused, the breakdown tests are relative to the vectors' sizes, and the tolerance is checked on the true residual at the end. Example: bicgstab([[4, 2], [1, 3]], [10, 10]) is ([1, 3], 0).",
+      "signature": ["A", "b", "x0", "*", "rtol", "atol", "maxiter", "M", "callback", "preconditioner", "device"],
+      "entry": {"operation": 1},
+      "dims": {"m": {"int": 1}, "n": {"int": 2}, "mr": {"int": 33}, "mc": {"int": 34}},
+      "arrays": ["A", "b", "x0", "M"],
+      "params": ["rtol", "atol", "maxiter", "callback", "preconditioner", "device"],
+      "outputs": [
+        {"name": "x", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The solution, (N,)."},
+        {"name": "info", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "0: converged; more than 0: not converged, the number of iterations; -10, -11: a breakdown."}
+      ]
+    },
+    {
+      "name": "gmres",
+      "doc": "Solve A x = b for a general square A with the restarted generalized minimal residual method (scipy.sparse.linalg.gmres). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else maxiter. maxiter counts restart cycles, each of at most restart steps. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback is refused, the basis is orthogonalized by the classical Gram-Schmidt method made twice, and a solve that three cycles in a row do not advance ends there. Example: gmres([[0, 1], [1, 0]], [1, 2]) is ([2, 1], 0).",
+      "signature": ["A", "b", "x0", "*", "rtol", "atol", "restart", "maxiter", "M", "callback", "callback_type", "preconditioner", "device"],
+      "entry": {"operation": 2},
+      "dims": {"m": {"int": 1}, "n": {"int": 2}, "mr": {"int": 33}, "mc": {"int": 34}},
+      "arrays": ["A", "b", "x0", "M"],
+      "params": [
+        "rtol", "atol",
+        {"name": "restart", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"22": 0}}, {"accept": "int", "min": {"value": 1, "inclusive": true, "text": "ValueError: mojolearn.sparse.linalg.gmres: restart must be a positive integer"}, "words": {"22": "value"}}], "kind_texts": ["", "TypeError: mojolearn.sparse.linalg.gmres: restart must be an int or None, got float", "TypeError: mojolearn.sparse.linalg.gmres: restart must be an int or None, got bool", "TypeError: mojolearn.sparse.linalg.gmres: restart must be an int or None, got str", ""], "stage": "construct", "value": "int|None", "doc": "The steps of a cycle, and the vectors kept, at most N; None is min(20, N)."},
+        "maxiter", "callback",
+        {"name": "callback_type", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.sparse.linalg.gmres: callback_type must be None: it chooses a callback's argument, and callback is not taken", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "SciPy's kind of callback: only None is taken."},
+        "preconditioner", "device"
+      ],
+      "outputs": [
+        {"name": "x", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The solution, (N,)."},
+        {"name": "info", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "0: converged; more than 0: not converged, maxiter."}
+      ]
+    },
+    {
+      "name": "minres",
+      "doc": "Solve (A - shift I) x = b for a symmetric A, indefinite or singular ones included, with the minimum residual method (scipy.sparse.linalg.minres). Returns (x, info): x (N,) in float32; info 0 when a test of the method ended the solve (the residual, or the residual times A, small beside the estimated norms; or an accuracy that float32 cannot better), else maxiter. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M (positive definite) is a matrix and preconditioner='jacobi' names one, which needs a positive diagonal; callback and show are refused; with both x0 and shift the start's residual takes the shift; and the estimate of A's norm leaves the norm of b out, so a b much larger than A does not end the solve early. Example: minres([[1, 0], [0, -1]], [2, 3]) is ([2, -3], 0).",
+      "signature": ["A", "b", "x0", "*", "rtol", "shift", "maxiter", "M", "callback", "show", "check", "preconditioner", "device"],
+      "entry": {"operation": 3},
+      "dims": {"m": {"int": 1}, "n": {"int": 2}, "mr": {"int": 33}, "mc": {"int": 34}},
+      "arrays": ["A", "b", "x0", "M"],
+      "params": [
+        "rtol",
+        {"name": "shift", "type": "number", "default": 0.0, "pack": {"float": 5}, "kind_texts": ["", "", "TypeError: mojolearn.sparse.linalg.minres: shift must be a real number, got bool", "TypeError: mojolearn.sparse.linalg.minres: shift must be a real number, got str", "TypeError: mojolearn.sparse.linalg.minres: shift must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The multiple of the identity taken off A."},
+        "maxiter", "callback", "show",
+        {"name": "check", "type": "truthy", "default": false, "pack": {"int": 24}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Test A, and a given M, for symmetry first (two more products with A, one with M) and raise ValueError when it is not symmetric."},
+        "preconditioner", "device"
+      ],
+      "outputs": [
+        {"name": "x", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The solution, (N,)."},
+        {"name": "info", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "0: converged; more than 0: not converged, maxiter."}
+      ]
+    },
+    {
+      "name": "lsqr",
+      "doc": "Find the least-squares solution of A x = b, min norm(b - A x)^2 + damp^2 norm(x - x0)^2, for an A of any shape and rank, by Golub-Kahan bidiagonalization (scipy.sparse.linalg.lsqr). Returns SciPy's tuple (x, istop, itn, r1norm, r2norm, anorm, acond, arnorm, xnorm, var): the solution; why the solve ended (0 x = x0 is exact, 1 the residual is small enough, 2 it is a least-squares solution, 3 cond(A) passed conlim, 4 to 6 the same three at float32's own precision, 7 iter_lim); the iterations; the norms of b - A x and of the damped residual; the estimates of norm(A), cond(A), norm(A' r) and norm(x); and with calc_var the diagonal of (A'A + damp^2 I)^-1, else zeros. Results are float32 (float64 input is converted once), and the same bits come out on the CPU and on every GPU. Differences from SciPy: show is refused; the stopping tests at machine precision are float32's. Example: lsqr([[1, 0], [1, 1], [0, 1]], [1, 0, -1])[0] is [1, -1].",
+      "signature": ["A", "b", "damp", "atol", "btol", "conlim", "iter_lim", "show", "calc_var", "x0", "*", "device"],
+      "entry": {"operation": 4},
+      "arrays": ["A", "b", "x0"],
+      "params": [
+        "damp",
+        {"name": "atol", "type": "number", "default": 1e-06, "pack": {"float": 1}, "kind_texts": ["", "", "TypeError: mojolearn.sparse.linalg.lsqr: atol must be a real number, got bool", "TypeError: mojolearn.sparse.linalg.lsqr: atol must be a real number, got str", "TypeError: mojolearn.sparse.linalg.lsqr: atol must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "Stopping tolerance, the relative error of A's entries: the solve ends when norm(r) <= atol norm(A) norm(x) + btol norm(b), or norm(A' r) <= atol norm(A) norm(r)."},
+        {"name": "btol", "type": "number", "default": 1e-06, "pack": {"float": 2}, "kind_texts": ["", "", "TypeError: mojolearn.sparse.linalg.lsqr: btol must be a real number, got bool", "TypeError: mojolearn.sparse.linalg.lsqr: btol must be a real number, got str", "TypeError: mojolearn.sparse.linalg.lsqr: btol must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "Stopping tolerance, the relative error of b's entries."},
+        "conlim",
+        {"name": "iter_lim", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"21": 0}}, {"accept": "int", "min": {"value": 1, "inclusive": true, "text": "ValueError: mojolearn.sparse.linalg.lsqr: iter_lim must be a positive integer"}, "words": {"21": "value"}}], "kind_texts": ["", "TypeError: mojolearn.sparse.linalg.lsqr: iter_lim must be an int or None, got float", "TypeError: mojolearn.sparse.linalg.lsqr: iter_lim must be an int or None, got bool", "TypeError: mojolearn.sparse.linalg.lsqr: iter_lim must be an int or None, got str", ""], "stage": "construct", "value": "int|None", "doc": "The most iterations; None is 2 N."},
+        "show",
+        {"name": "calc_var", "type": "truthy", "default": false, "pack": {"int": 25}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Estimate the diagonal of (A'A + damp^2 I)^-1 in var."},
+        "device"
+      ],
+      "outputs": [
+        {"name": "x", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The solution, (N,)."},
+        {"name": "istop", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "Why the solve ended, 0 to 7."},
+        {"name": "itn", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "The iterations made."},
+        {"name": "r1norm", "kind": "data", "dtype": "F32", "shape": "[]", "entry": true, "doc": "norm(b - A x)."},
+        {"name": "r2norm", "kind": "data", "dtype": "F32", "shape": "[]", "entry": true, "doc": "sqrt(norm(b - A x)^2 + damp^2 norm(x - x0)^2)."},
+        {"name": "anorm", "kind": "data", "dtype": "F32", "shape": "[]", "entry": true, "doc": "An estimate of the Frobenius norm of A (with damp I below it)."},
+        {"name": "acond", "kind": "data", "dtype": "F32", "shape": "[]", "entry": true, "doc": "An estimate of A's condition number."},
+        {"name": "arnorm", "kind": "data", "dtype": "F32", "shape": "[]", "entry": true, "doc": "An estimate of norm(A' r - damp^2 (x - x0))."},
+        {"name": "xnorm", "kind": "data", "dtype": "F32", "shape": "[]", "entry": true, "doc": "norm(x - x0)."},
+        {"name": "var", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "With calc_var the diagonal estimate, (N,); else zeros."}
+      ]
+    },
+    {
+      "name": "lsmr",
+      "doc": "Find the least-squares solution of A x = b, min norm(b - A x)^2 + damp^2 norm(x - x0)^2, for an A of any shape, by the LSMR method (scipy.sparse.linalg.lsmr), whose norm(A' r) falls at every iteration. Returns SciPy's tuple (x, istop, itn, normr, normar, norma, conda, normx): the solution; why the solve ended (0 x = x0 is exact, 1 the residual is small enough, 2 it is a least-squares solution, 3 cond(A) passed conlim, 4 to 6 the same three at float32's own precision, 7 maxiter); the iterations; norm(b - A x), norm(A' (b - A x)), the estimates of norm(A) and cond(A), and norm(x). Results are float32 (float64 input is converted once), and the same bits come out on the CPU and on every GPU. Differences from SciPy: show is refused; the stopping tests at machine precision are float32's. Example: lsmr([[1, 0], [1, 1], [0, 1]], [1, 0, -1])[0] is [1, -1].",
+      "signature": ["A", "b", "damp", "atol", "btol", "conlim", "maxiter", "show", "x0", "*", "device"],
+      "entry": {"operation": 5},
+      "arrays": ["A", "b", "x0"],
+      "params": [
+        "damp",
+        {"name": "atol", "type": "number", "default": 1e-06, "pack": {"float": 1}, "kind_texts": ["", "", "TypeError: mojolearn.sparse.linalg.lsmr: atol must be a real number, got bool", "TypeError: mojolearn.sparse.linalg.lsmr: atol must be a real number, got str", "TypeError: mojolearn.sparse.linalg.lsmr: atol must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "Stopping tolerance, the relative error of A's entries: the solve ends when norm(r) <= atol norm(A) norm(x) + btol norm(b), or norm(A' r) <= atol norm(A) norm(r)."},
+        {"name": "btol", "type": "number", "default": 1e-06, "pack": {"float": 2}, "kind_texts": ["", "", "TypeError: mojolearn.sparse.linalg.lsmr: btol must be a real number, got bool", "TypeError: mojolearn.sparse.linalg.lsmr: btol must be a real number, got str", "TypeError: mojolearn.sparse.linalg.lsmr: btol must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "Stopping tolerance, the relative error of b's entries."},
+        "conlim", "maxiter", "show", "device"
+      ],
+      "outputs": [
+        {"name": "x", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The solution, (N,)."},
+        {"name": "istop", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "Why the solve ended, 0 to 7."},
+        {"name": "itn", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "The iterations made."},
+        {"name": "normr", "kind": "data", "dtype": "F32", "shape": "[]", "entry": true, "doc": "norm(b - A x) (with damp, of the damped system)."},
+        {"name": "normar", "kind": "data", "dtype": "F32", "shape": "[]", "entry": true, "doc": "norm(A' (b - A x))."},
+        {"name": "norma", "kind": "data", "dtype": "F32", "shape": "[]", "entry": true, "doc": "An estimate of A's norm."},
+        {"name": "conda", "kind": "data", "dtype": "F32", "shape": "[]", "entry": true, "doc": "An estimate of A's condition number."},
+        {"name": "normx", "kind": "data", "dtype": "F32", "shape": "[]", "entry": true, "doc": "norm(x)."}
+      ]
+    },
+    {
+      "name": "bicg",
+      "doc": "Solve A x = b for a general square A with the biconjugate gradient method (scipy.sparse.linalg.bicg), which multiplies by A and by its transpose at every iteration. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -10 or -11 when the method broke down, with the last x. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback is refused, the breakdown tests are relative to the vectors' sizes, and the tolerance is checked on the true residual at the end. Example: bicg([[4, 1], [2, 3]], [1, 2]) is ([0.1, 0.6], 0).",
+      "signature": ["A", "b", "x0", "*", "rtol", "atol", "maxiter", "M", "callback", "preconditioner", "device"],
+      "entry": {"operation": 9},
+      "dims": {"m": {"int": 1}, "n": {"int": 2}, "mr": {"int": 33}, "mc": {"int": 34}},
+      "arrays": ["A", "b", "x0", "M"],
+      "params": ["rtol", "atol", "maxiter", "callback", "preconditioner", "device"],
+      "outputs": [
+        {"name": "x", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The solution, (N,)."},
+        {"name": "info", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "0: converged; more than 0: not converged, the number of iterations; -10, -11: a breakdown."}
+      ]
+    },
+    {
+      "name": "cgs",
+      "doc": "Solve A x = b for a general square A with the conjugate gradient squared method (scipy.sparse.linalg.cgs). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -10 or -11 when the method broke down, with the last x. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback is refused, and the breakdown tests are relative to the vectors' sizes. Example: cgs([[4, 1], [2, 3]], [1, 2]) is ([0.1, 0.6], 0).",
+      "signature": ["A", "b", "x0", "*", "rtol", "atol", "maxiter", "M", "callback", "preconditioner", "device"],
+      "entry": {"operation": 10},
+      "dims": {"m": {"int": 1}, "n": {"int": 2}, "mr": {"int": 33}, "mc": {"int": 34}},
+      "arrays": ["A", "b", "x0", "M"],
+      "params": ["rtol", "atol", "maxiter", "callback", "preconditioner", "device"],
+      "outputs": [
+        {"name": "x", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The solution, (N,)."},
+        {"name": "info", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "0: converged; more than 0: not converged, the number of iterations; -10, -11: a breakdown."}
+      ]
+    },
+    {
+      "name": "tfqmr",
+      "doc": "Solve A x = b for a general square A with the transpose-free quasi-minimal residual method (scipy.sparse.linalg.tfqmr). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -1 when the method broke down, with the last x. maxiter counts half steps, of one product with A each. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, and either is applied on the right, so the answer solves A x = b for every M (SciPy's own mix of both sides does so only for an M that commutes with A); rtol is relative to norm(b) with an x0 too; callback and show are refused; the tolerance is checked on the true residual at the end. Example: tfqmr([[4, 1], [2, 3]], [1, 2]) is ([0.1, 0.6], 0).",
+      "signature": ["A", "b", "x0", "*", "rtol", "atol", "maxiter", "M", "callback", "show", "preconditioner", "device"],
+      "entry": {"operation": 11},
+      "dims": {"m": {"int": 1}, "n": {"int": 2}, "mr": {"int": 33}, "mc": {"int": 34}},
+      "arrays": ["A", "b", "x0", "M"],
+      "params": ["rtol", "atol", "maxiter", "callback", "show", "preconditioner", "device"],
+      "outputs": [
+        {"name": "x", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The solution, (N,)."},
+        {"name": "info", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "0: converged; more than 0: not converged, the number of half steps; -1: a breakdown."}
+      ]
+    },
+    {
+      "name": "qmr",
+      "doc": "Solve A x = b for a general square A with the quasi-minimal residual method (scipy.sparse.linalg.qmr), which multiplies by A and by its transpose at every iteration. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -10 to -15 when the method broke down, with the last x. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M1, M2 and callback are refused, and the tolerance is checked on the true residual at the end. Example: qmr([[4, 1], [2, 3]], [1, 2]) is ([0.1, 0.6], 0).",
+      "signature": ["A", "b", "x0", "*", "rtol", "atol", "maxiter", "M1", "M2", "callback", "device"],
+      "entry": {"operation": 12},
+      "arrays": ["A", "b", "x0"],
+      "params": [
+        "rtol", "atol", "maxiter",
+        {"name": "M1", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.sparse.linalg.qmr: M1 must be None: qmr runs without preconditioners here; bicg, bicgstab, cgs, tfqmr, gmres, lgmres and gcrotmk take M", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "SciPy's left preconditioner: only None is taken."},
+        {"name": "M2", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.sparse.linalg.qmr: M2 must be None: qmr runs without preconditioners here; bicg, bicgstab, cgs, tfqmr, gmres, lgmres and gcrotmk take M", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "SciPy's right preconditioner: only None is taken."},
+        "callback", "device"
+      ],
+      "outputs": [
+        {"name": "x", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The solution, (N,)."},
+        {"name": "info", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "0: converged; more than 0: not converged, the number of iterations; -10 to -15: a breakdown."}
+      ]
+    },
+    {
+      "name": "lgmres",
+      "doc": "Solve A x = b for a general square A with the LGMRES method (scipy.sparse.linalg.lgmres): restarted GMRES whose cycles of inner_m steps also search the last outer_k corrections of x. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else maxiter, which counts the cycles. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback and outer_v are refused, and a solve that three cycles in a row do not advance ends there. Example: lgmres([[0, 1], [1, 0]], [1, 2]) is ([2, 1], 0).",
+      "signature": ["A", "b", "x0", "*", "rtol", "atol", "maxiter", "M", "callback", "inner_m", "outer_k", "outer_v", "store_outer_Av", "prepend_outer_v", "preconditioner", "device"],
+      "entry": {"operation": 13},
+      "dims": {"m": {"int": 1}, "n": {"int": 2}, "mr": {"int": 33}, "mc": {"int": 34}},
+      "arrays": ["A", "b", "x0", "M"],
+      "params": [
+        "rtol", "atol",
+        {"name": "maxiter", "type": "number", "default": 1000, "pack": {"int": 21}, "min": {"value": 1, "inclusive": true, "text": "ValueError: `maxiter` must be a positive integer."}, "kind_texts": ["", "TypeError: mojolearn.sparse.linalg.lgmres: maxiter must be an integer, got {repr}", "TypeError: mojolearn.sparse.linalg.lgmres: maxiter must be an integer, not bool", "TypeError: mojolearn.sparse.linalg.lgmres: maxiter must be an integer, got {repr}", "TypeError: mojolearn.sparse.linalg.lgmres: maxiter must be an integer, got None"], "stage": "construct", "value": "int", "doc": "The most cycles."},
+        "callback",
+        {"name": "inner_m", "type": "number", "default": 30, "pack": {"int": 35}, "min": {"value": 1, "inclusive": true, "text": "ValueError: mojolearn.sparse.linalg.lgmres: inner_m must be a positive integer"}, "kind_texts": ["", "TypeError: mojolearn.sparse.linalg.lgmres: inner_m must be an integer, got {repr}", "TypeError: mojolearn.sparse.linalg.lgmres: inner_m must be an integer, not bool", "TypeError: mojolearn.sparse.linalg.lgmres: inner_m must be an integer, got {repr}", "TypeError: mojolearn.sparse.linalg.lgmres: inner_m must be an integer, got None"], "stage": "construct", "value": "int", "doc": "The steps of a cycle."},
+        {"name": "outer_k", "type": "number", "default": 3, "pack": {"int": 36}, "min": {"value": 0, "inclusive": true, "text": "ValueError: mojolearn.sparse.linalg.lgmres: outer_k must not be negative"}, "kind_texts": ["", "TypeError: mojolearn.sparse.linalg.lgmres: outer_k must be an integer, got {repr}", "TypeError: mojolearn.sparse.linalg.lgmres: outer_k must be an integer, not bool", "TypeError: mojolearn.sparse.linalg.lgmres: outer_k must be an integer, got {repr}", "TypeError: mojolearn.sparse.linalg.lgmres: outer_k must be an integer, got None"], "stage": "construct", "value": "int", "doc": "The corrections kept from one cycle to the next; 0 is restarted GMRES."},
+        {"name": "outer_v", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.sparse.linalg.lgmres: outer_v must be None: it is a list that SciPy changes in place to carry vectors from one call to the next; the vectors kept between the cycles of one call need none", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "SciPy's list of vectors carried between calls: only None is taken."},
+        {"name": "store_outer_Av", "type": "truthy", "default": true, "pack": {"int": 38}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Keep A times each kept correction (True) or multiply again in every cycle (False: outer_k vectors less memory)."},
+        {"name": "prepend_outer_v", "type": "truthy", "default": false, "pack": {"int": 37}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Search the kept corrections before the Krylov vectors of a cycle."},
+        "preconditioner", "device"
+      ],
+      "outputs": [
+        {"name": "x", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The solution, (N,)."},
+        {"name": "info", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "0: converged; more than 0: not converged, maxiter."}
+      ]
+    },
+    {
+      "name": "gcrotmk",
+      "doc": "Solve A x = b for a general square A with the flexible GCROT(m, k) method (scipy.sparse.linalg.gcrotmk): cycles of m preconditioned steps, each kept orthogonal to the images of k vectors of the cycles before. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else the number of cycles. maxiter counts the cycles. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback, CU and discard_C are refused, and a solve that three cycles in a row do not advance ends there. Example: gcrotmk([[0, 1], [1, 0]], [1, 2]) is ([2, 1], 0).",
+      "signature": ["A", "b", "x0", "*", "rtol", "atol", "maxiter", "M", "callback", "m", "k", "CU", "discard_C", "truncate", "preconditioner", "device"],
+      "entry": {"operation": 14},
+      "dims": {"m": {"int": 1}, "n": {"int": 2}, "mr": {"int": 33}, "mc": {"int": 34}},
+      "arrays": ["A", "b", "x0", "M"],
+      "params": [
+        "rtol", "atol",
+        {"name": "maxiter", "type": "number", "default": 1000, "pack": {"int": 21}, "min": {"value": 1, "inclusive": true, "text": "ValueError: `maxiter` must be a positive integer."}, "kind_texts": ["", "TypeError: mojolearn.sparse.linalg.gcrotmk: maxiter must be an integer, got {repr}", "TypeError: mojolearn.sparse.linalg.gcrotmk: maxiter must be an integer, not bool", "TypeError: mojolearn.sparse.linalg.gcrotmk: maxiter must be an integer, got {repr}", "TypeError: mojolearn.sparse.linalg.gcrotmk: maxiter must be an integer, got None"], "stage": "construct", "value": "int", "doc": "The most cycles."},
+        "callback",
+        {"name": "m", "type": "number", "default": 20, "pack": {"int": 35}, "min": {"value": 1, "inclusive": true, "text": "ValueError: mojolearn.sparse.linalg.gcrotmk: m must be a positive integer"}, "kind_texts": ["", "TypeError: mojolearn.sparse.linalg.gcrotmk: m must be an integer, got {repr}", "TypeError: mojolearn.sparse.linalg.gcrotmk: m must be an integer, not bool", "TypeError: mojolearn.sparse.linalg.gcrotmk: m must be an integer, got {repr}", "TypeError: mojolearn.sparse.linalg.gcrotmk: m must be an integer, got None"], "stage": "construct", "value": "int", "doc": "The steps of a cycle (and k less the vectors held so far in the first ones)."},
+        {"name": "k", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"36": 0, "39": 0}}, {"accept": "int", "min": {"value": 0, "inclusive": true, "text": "ValueError: mojolearn.sparse.linalg.gcrotmk: k must not be negative"}, "words": {"36": "value", "39": 1}}], "kind_texts": ["", "TypeError: mojolearn.sparse.linalg.gcrotmk: k must be an int or None, got float", "TypeError: mojolearn.sparse.linalg.gcrotmk: k must be an int or None, got bool", "TypeError: mojolearn.sparse.linalg.gcrotmk: k must be an int or None, got str", ""], "stage": "construct", "value": "int|None", "doc": "The vectors kept from one cycle to the next; None is m."},
+        {"name": "CU", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.sparse.linalg.gcrotmk: CU must be None: it is a list that SciPy changes in place to carry vectors from one call to the next; the vectors kept between the cycles of one call need none", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "SciPy's list of vectors carried between calls: only None is taken."},
+        {"name": "discard_C", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": false, "refuse_text": "NotImplementedError: mojolearn.sparse.linalg.gcrotmk: discard_C must be False: it changes what SciPy leaves in the list CU, which is not taken", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Must be False."},
+        {"name": "truncate", "type": "enum", "default": "oldest", "pack": {"int": 40}, "spellings": {"oldest": 0, "smallest": 1}, "enum_text": "ValueError: Invalid value for 'truncate': {repr}", "kind_texts": ["ValueError: Invalid value for 'truncate': {repr}", "ValueError: Invalid value for 'truncate': {repr}", "ValueError: Invalid value for 'truncate': {repr}", "", "ValueError: Invalid value for 'truncate': {repr}"], "stage": "construct", "value": "str", "doc": "Which vector goes when k are held: the 'oldest', or the direction of the 'smallest' singular value."},
+        "preconditioner", "device"
+      ],
+      "outputs": [
+        {"name": "x", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The solution, (N,)."},
+        {"name": "info", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "0: converged; more than 0: not converged, the number of cycles."}
+      ]
+    },
+    {
+      "name": "eigsh",
+      "doc": "Find k eigenvalues and eigenvectors of a real symmetric matrix (scipy.sparse.linalg.eigsh). Returns (w, v), or w alone with return_eigenvectors=False: the eigenvalues ascending, (k,), and their unit eigenvectors in the columns of v, (N, k), each with its entry of largest magnitude positive. which chooses them: 'LM' the largest in magnitude, 'SM' the smallest in magnitude, 'LA' the largest, 'SA' the smallest, 'BE' half from each end (one more from the high end for an odd k). The method is the restarted Lanczos iteration, or the dense eigensolver when the basis is as large as the matrix. A is a CSR, CSC or COO matrix or a dense array and is taken to be symmetric. Results are float32 (float64 input is converted once), and the same bits come out on the CPU and on every GPU. With sigma, which refers to the shifted eigenvalues: 1 / (w - sigma), w / (w - sigma) with mode='buckling' or (w + sigma) / (w - sigma) with mode='cayley'; so which='LM' finds the eigenvalues nearest sigma, by the dense eigensolver. Differences from SciPy: the start vector is fixed when v0 is None; M, Minv and OPinv are refused; k = N is refused for a dense A too; no convergence raises RuntimeError without the pairs that did converge. As with ARPACK, a repeated eigenvalue may be answered fewer times than it occurs; a larger ncv, or linalg.eigh, answers it in full. Example: eigsh([[2, -1, 0], [-1, 2, -1], [0, -1, 2]], k=1)[0] is [2 + sqrt(2)].",
+      "signature": ["A", "k", "M", "sigma", "which", "v0", "ncv", "maxiter", "tol", "return_eigenvectors", "Minv", "OPinv", "mode", "rng", "*", "device"],
+      "entry": {"operation": 6},
+      "arrays": ["A", "v0"],
+      "params": [
+        "k",
+        {"name": "M", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.sparse.linalg.eigsh: M must be None: this library has no generalized symmetric eigensolver; mojolearn.sparse.linalg.eigs(A, M=M) solves A x = w M x", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "SciPy's matrix of the generalized problem: only None is taken."},
+        "sigma",
+        {"name": "which", "type": "enum", "default": "LM", "pack": {"int": 27}, "spellings": {"LM": 0, "SM": 1, "LA": 2, "SA": 3, "BE": 4}, "enum_text": "ValueError: which must be one of LM SM LA SA BE", "kind_texts": ["ValueError: which must be one of LM SM LA SA BE", "ValueError: which must be one of LM SM LA SA BE", "ValueError: which must be one of LM SM LA SA BE", "", "ValueError: which must be one of LM SM LA SA BE"], "stage": "construct", "value": "str", "doc": "'LM', 'SM', 'LA', 'SA' or 'BE'."},
+        "ncv", "maxiter", "tol", "return_eigenvectors", "Minv", "OPinv",
+        {"name": "mode", "type": "enum", "default": "normal", "pack": {"int": 42}, "spellings": {"normal": 0, "buckling": 1, "cayley": 2}, "enum_text": "ValueError: unrecognized mode {repr}", "kind_texts": ["ValueError: unrecognized mode {repr}", "ValueError: unrecognized mode {repr}", "ValueError: unrecognized mode {repr}", "", "ValueError: unrecognized mode {repr}"], "stage": "construct", "value": "str", "doc": "Which shifted eigenvalues `which` refers to with sigma: 'normal', 'buckling' or 'cayley'; the last two need a sigma other than 0."},
+        "rng", "device"
+      ],
+      "outputs": [
+        {"name": "w", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The eigenvalues, ascending, (k,)."},
+        {"name": "v", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "The unit eigenvectors, v[:, i] for w[i], (N, k)."}
+      ]
+    },
+    {
+      "name": "eigs",
+      "doc": "Find k eigenvalues and eigenvectors of a real square matrix (scipy.sparse.linalg.eigs). Returns (w, v), or w alone with return_eigenvectors=False: the eigenvalues, (k,), and their unit eigenvectors in the columns of v, (N, k), both complex64, each vector with its entry of largest magnitude real and positive. which chooses them and their order: 'LM' the largest in magnitude, 'SM' the smallest in magnitude, 'LR' and 'SR' the largest and the smallest real part, 'LI' and 'SI' the largest and the smallest magnitude of the imaginary part, the first one the furthest out; the two of a complex pair stand together, the positive imaginary part first (an odd k may keep one of them). The method is the Arnoldi iteration with Krylov-Schur restarts. A is a CSR, CSC or COO matrix or a dense array. Results are complex64 (float64 input is converted to float32 once), and the same bits come out on the CPU and on every GPU. With sigma, which refers to the shifted eigenvalues 1 / (w - sigma), so 'LM' finds the ones nearest sigma; with M the generalized problem A x = w M x is solved. Both take the dense eigensolver. Differences from SciPy: the start vector is fixed when v0 is None; sigma is real; M need not be symmetric; Minv, OPinv and OPpart are refused; k must be below N - 1 for a dense A too; no convergence raises RuntimeError without the pairs that did converge. Example: eigs of the 4 by 4 shift matrix [[0, 0, 0, 1], [1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0]] with k=1, which='LR' is w = [1].",
+      "signature": ["A", "k", "M", "sigma", "which", "v0", "ncv", "maxiter", "tol", "return_eigenvectors", "Minv", "OPinv", "OPpart", "rng", "*", "device"],
+      "entry": {"operation": 7},
+      "dims": {"m": {"int": 1}, "n": {"int": 2}, "mr": {"int": 33}, "mc": {"int": 34}},
+      "arrays": [
+        "A",
+        {"name": "M", "role": "data", "optional": true, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[mr,mc]", "pack": {"address": 4}, "dtype_pack": {"int": 32}, "sparse": {"rule": "kernel"}, "dtype_text": "TypeError: mojolearn.sparse.linalg.{fn}: M has dtype {dtype_name}; it is a real matrix (float32, float64, int32 or int64), sparse or dense", "doc": "The matrix M of the generalized problem A x = w M x, of A's shape: a CSR, CSC or COO matrix, or a dense array. Solved by the dense eigensolver of mojolearn.linalg.eig, which holds an A of at most 46340 rows. None: the identity."},
+        "v0"
+      ],
+      "params": [
+        "k", "sigma",
+        {"name": "which", "type": "enum", "default": "LM", "pack": {"int": 27}, "spellings": {"LM": 0, "SM": 1, "LR": 2, "SR": 3, "LI": 4, "SI": 5}, "enum_text": "ValueError: Parameter which must be one of LM SM LR SR LI SI", "kind_texts": ["ValueError: Parameter which must be one of LM SM LR SR LI SI", "ValueError: Parameter which must be one of LM SM LR SR LI SI", "ValueError: Parameter which must be one of LM SM LR SR LI SI", "", "ValueError: Parameter which must be one of LM SM LR SR LI SI"], "stage": "construct", "value": "str", "doc": "'LM', 'SM', 'LR', 'SR', 'LI' or 'SI'."},
+        "ncv", "maxiter", "tol", "return_eigenvectors", "Minv", "OPinv",
+        {"name": "OPpart", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.sparse.linalg.eigs: OPpart must be None: it belongs to a complex sigma, and sigma is real here", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "SciPy's part of the shift-invert operator: only None is taken."},
+        "rng", "device"
+      ],
+      "outputs": [
+        {"name": "w", "kind": "data", "dtype": "C64", "shape": "[...]", "entry": true, "doc": "The eigenvalues, complex64, (k,)."},
+        {"name": "v", "kind": "data", "dtype": "C64", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "The unit eigenvectors, v[:, i] for w[i], complex64, (N, k)."}
+      ]
+    },
+    {
+      "name": "svds",
+      "doc": "Find k singular values and vectors of a matrix (scipy.sparse.linalg.svds). Returns (u, s, vh), or s alone with return_singular_vectors=False, or one side with 'u' (u, s) or 'vh' (s, vh), where SciPy puts None in the other's place: the left singular vectors (M, k), the singular values ascending (k,) and the right singular vectors (k, N), each column of u with its entry of largest magnitude positive. which='LM' finds the largest singular values, 'SM' the smallest. The largest come from the restarted Lanczos iteration (solver='arpack', or 'propack', which is the same bidiagonalization with its start on the left side) or from the block iteration LOBPCG (solver='lobpcg'), both on [[0, A], [A', 0]], so that a small singular value is not squared away; then a QR factorization and the SVD of A times that basis, as SciPy finishes. The smallest come from the dense SVD, whatever the solver. A is a CSR, CSC or COO matrix or a dense array. Results are float32 (float64 input is converted once), and the same bits come out on the CPU and on every GPU. Differences from SciPy: the start is fixed when v0 is None; ncv with 'lobpcg' or 'propack' and v0 with 'lobpcg' are refused where SciPy ignores them; options is refused; no convergence raises RuntimeError. Example: svds(diag(3, 2, 1), k=2)[1] is [2, 3].",
+      "signature": ["A", "k", "ncv", "tol", "which", "v0", "maxiter", "return_singular_vectors", "solver", "rng", "options", "*", "device"],
+      "entry": {"operation": 8},
+      "arrays": ["A", "v0"],
+      "params": [
+        "k", "ncv", "tol",
+        {"name": "which", "type": "enum", "default": "LM", "pack": {"int": 27}, "spellings": {"LM": 0, "SM": 1, "lm": 0, "sm": 1}, "enum_text": "ValueError: `which` must be in {'LM', 'SM'}.", "kind_texts": ["ValueError: `which` must be in {'LM', 'SM'}.", "ValueError: `which` must be in {'LM', 'SM'}.", "ValueError: `which` must be in {'LM', 'SM'}.", "", "ValueError: `which` must be in {'LM', 'SM'}."], "stage": "construct", "value": "str", "doc": "'LM' (the largest singular values) or 'SM' (the smallest)."},
+        "maxiter",
+        {"name": "return_singular_vectors", "type": "union", "default": true, "forms": [{"accept": "bool", "words": {"29": "value"}}, {"accept": "spelling", "spellings": {"u": 2, "vh": 3}, "enum_text": "ValueError: `return_singular_vectors` must be in {True, False, 'u', 'vh'}.", "words": {"29": "code"}}], "kind_texts": ["ValueError: `return_singular_vectors` must be in {True, False, 'u', 'vh'}.", "ValueError: `return_singular_vectors` must be in {True, False, 'u', 'vh'}.", "", "", "ValueError: `return_singular_vectors` must be in {True, False, 'u', 'vh'}."], "stage": "construct", "value": "bool|str", "doc": "Return the singular vectors of both sides (True), of the left one ('u') or the right one ('vh'), or the singular values alone (False)."},
+        {"name": "solver", "type": "enum", "default": "arpack", "pack": {"int": 30}, "spellings": {"arpack": 0, "lobpcg": 1, "propack": 2}, "enum_text": "ValueError: solver must be one of {'arpack', 'lobpcg', 'propack'}.", "kind_texts": ["ValueError: solver must be one of {'arpack', 'lobpcg', 'propack'}.", "ValueError: solver must be one of {'arpack', 'lobpcg', 'propack'}.", "ValueError: solver must be one of {'arpack', 'lobpcg', 'propack'}.", "", "ValueError: solver must be one of {'arpack', 'lobpcg', 'propack'}."], "stage": "construct", "value": "str", "doc": "'arpack' (k below min(M, N)), 'lobpcg' (k below min(M, N)) or 'propack' (k up to min(M, N))."},
+        "rng",
+        {"name": "options", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.sparse.linalg.svds: options must be None: the solvers take no options of their own (tol, maxiter and ncv are parameters)", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "SciPy's dictionary of solver options: only None is taken."},
+        "device"
+      ],
+      "outputs": [
+        {"name": "u", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "The left singular vectors, (M, k)."},
+        {"name": "s", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The singular values, ascending, (k,)."},
+        {"name": "vh", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "The right singular vectors, one a row, (k, N)."}
+      ]
+    }
+  ]
+}

@@ -41,8 +41,8 @@ from core.special_scalar import (
 )
 from core.d64_words import D64, dfrom_f32
 from core.special_d64 import (
-    sd_erf, sd_erfc, sd_ndtr, sd_ndtri, sd_gammaln, sd_digamma, sd_expit, sd_logit, sd_log_expit, sd_log1p, sd_expm1,
-    sd_xlogy, sd_xlog1py, sd_entr, sd_rel_entr, sd_softplus, sd_i0, sd_round_f32, sd_zeta, sd_polygamma,
+    sd_erf, sd_erfc, sd_ndtr, sd_ndtri, sd_gammaln_pub, sd_digamma_pub, sd_expit, sd_logit, sd_log_expit, sd_log1p,
+    sd_expm1, sd_xlogy, sd_xlog1py, sd_entr, sd_rel_entr, sd_softplus, sd_i0, sd_round_f32, sd_zeta, sd_polygamma,
     sd_zeta_riemann,
 )
 
@@ -103,9 +103,9 @@ def sp_value_d64[OP: Int](a: D64, b: D64) -> D64:
     elif OP == SP_NDTRI:
         return sd_ndtri(a)
     elif OP == SP_GAMMALN:
-        return sd_gammaln(a)
+        return sd_gammaln_pub(a)
     elif OP == SP_DIGAMMA:
-        return sd_digamma(a)
+        return sd_digamma_pub(a)
     elif OP == SP_EXPIT:
         return sd_expit(a)
     elif OP == SP_LOGIT:

@@ -20,7 +20,7 @@ the functions, through their programs (covariance/run.mojo) on the host x_prep t
     scaled 1/2, frobenius unscaled not squared 1.
   * log_likelihood(I, 2I) = (-4 + log 4 - 2 log 2 pi) / 2.
 And what no case of the C functions reaches of the graphical lasso (covariance/glasso_run.mojo): splits that repeat a
-row, a fit that goes on in a second program, alpha=inf.
+row, a fit and a path that go on in a second program, alpha=inf.
 The shared bodies (covariance/body.mojo) are checked alone too (lw_lambda, oas_lambda, shrunk_value). Agreement with
 scikit-learn on random data: checks/native_tests/oracle_finance.mojo.
 
@@ -233,6 +233,38 @@ def test_graphical_lasso_goes_on_in_a_second_program() raises:
     for i in range(4):  # small-loop(four words of each answer)
         require(whole.costs[i] == cut.costs[i] and whole.covariance[i] == cut.covariance[i]
                 and whole.precision[i] == cut.precision[i], "word " + String(i) + " of the two forms")
+
+
+def test_graphical_lasso_path_goes_on_in_further_programs() raises:
+    """(lane w742) GraphicalLassoCV's path cut into programs of one sweep answers the words of the path in one program.
+    Rows 0 .. 3 have the covariance [[5, 3], [3, 5]] and rows 4 .. 7 diag(5, 5), and each split trains on one half: at
+    alpha 1 the first split takes two sweeps (the plain fit's test above) and the second, whose off-diagonal word is
+    already 0, one, so the second program sweeps one split of the two; alpha 4 starts from what alpha 1 reached."""
+    var x: List[Float32] = [3.0, 1.0, 1.0, 3.0, -1.0, -3.0, -3.0, -1.0, 3.0, 1.0, 1.0, -3.0, -1.0, 3.0, -3.0, -1.0]
+    var first: List[Int64] = [0, 1, 2, 3]
+    var last: List[Int64] = [4, 5, 6, 7]
+    var first_at = Int64(Int(first.unsafe_ptr()))
+    var last_at = Int64(Int(last.unsafe_ptr()))
+    var rows: List[Int64] = [first_at, 4, last_at, 4, last_at, 4, first_at, 4]
+    var splits = cov_glasso_given(8, 2, MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(rows.unsafe_ptr())),
+                                  2)
+    _ = len(rows)  # read, with the two row lists, through their addresses above
+    _ = len(first)
+    _ = len(last)
+    var alphas: List[Float64] = [1.0, 4.0]
+    var plan = cov_fn_plan[False]()
+    var source = ClsBorrowed(Int(x.unsafe_ptr()), 16, 0, 0, 0, 0)
+    var whole = CovGlassoSearch()
+    var cut = CovGlassoSearch()
+    var kept = 0
+    _ = cov_glasso_cv_run(plan, source, 8, 2, False, splits, alphas, 1, 1, _glasso_options(), -1, kept, whole)
+    _ = cov_glasso_cv_run(plan, source, 8, 2, False, splits, alphas, 1, 1, _glasso_options(), -1, kept, cut, 1)
+    _ = len(x)
+    require(whole.rows == 5 and whole.cols == 3 and cut.rows == 5 and cut.cols == 3, "cv_results_: alphas 4, 1 and 0")
+    # split 0 at alpha 1: precision [[5, -2], [-2, 5]] / 21 scored on diag(5, 5): sum(S P) = 50 / 21, determinant 1 / 21
+    _close(cut.table[4], 0.5 * (-50.0 / 21.0 - log(21.0) - 2.0 * _LOG_2PI), 1e-5, "split 0, alpha 1")
+    for i in range(6):  # small-loop(the two splits' scores of each alpha)
+        require(whole.table[3 + i] == cut.table[3 + i], "score " + String(i) + " of the two forms")
 
 
 def test_graphical_lasso_infinite_alpha() raises:

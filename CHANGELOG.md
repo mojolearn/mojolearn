@@ -149,6 +149,11 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **`FeatureAgglomeration`** (`sklearn.cluster`): `AgglomerativeClustering`'s tree over the columns of `X`, with its
   parameters, `transform` and `inverse_transform`. `pooling_func` is a name (`'mean'`, `'median'`, `'max'`, `'min'`),
   not a function.
+- **`feature_extraction.image`** (`sklearn.feature_extraction.image`): `extract_patches_2d`,
+  `reconstruct_from_patches_2d`, `PatchExtractor`, `img_to_graph` and `grid_to_graph`, with scikit-learn's parameters.
+  Patches and graphs are float32. With `max_patches` and no `random_state` the same patches are drawn on every run, and
+  a graph is a CSR matrix (`return_as="array"` for a dense one). `grid_to_graph`'s matrix is a `connectivity` for
+  `FeatureAgglomeration` and `AgglomerativeClustering`.
 - `AgglomerativeClustering.fit` refuses a NaN or an infinity in `X` (it was let through), and warns, as scikit-learn
   does, when the connectivity matrix has several connected components.
 - **`decomposition.MiniBatchNMF`**: `NMF` learned from mini-batches of rows, with scikit-learn's parameters
@@ -183,10 +188,23 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `random_state` a fit is the same every time. `gibbs` returns 0 and 1 in float32, its own next input.
 - **`metrics.pairwise.PAIRWISE_DISTANCE_FUNCTIONS` and `PAIRWISE_KERNEL_FUNCTIONS`**, the tables behind scikit-learn's
   `distance_metrics()` and `kernel_metrics()`: metric name to function name.
+- **`NeighborhoodComponentsAnalysis`** (`sklearn.neighbors`): every `init` (an array too), `warm_start`, `max_iter` and
+  `tol`; the fit and `transform` run on the GPU. Without a `random_state` the draws of `init='random'` are fixed. A
+  `callback` is refused: nothing calls back into Python.
+- **`KDTree` and `BallTree`** (`sklearn.neighbors`): `query`, `query_radius`, `two_point_correlation` and
+  `kernel_density` under each tree's own metrics. A tree is built and searched on the CPU in every installation; its
+  neighbors and distances are the brute-force search's, ties by the lower index. `query_radius` returns its rows
+  compressed (`indptr`, `indices`, `distances`), as `NearestNeighbors.radius_neighbors` does, where scikit-learn
+  returns one array per query. The metric's keywords are `p` and `metric_params`; a Python function as the metric is
+  refused.
+- **`SpectralCoclustering` and `SpectralBiclustering`** (`sklearn.cluster`): every parameter, `rows_`, `columns_`,
+  `biclusters_`, both label arrays, `get_indices`, `get_shape` and `get_submatrix`. Without a `random_state` the fit is
+  fixed. `svd_method='arpack'` and `'randomized'` use the same singular vectors: the leading one is left out.
 - **`precompute` of `Lasso` and `ElasticNet` takes the Gram matrix itself**, an array of shape (n_features, n_features),
   read as scikit-learn reads it: with `fit_intercept=True` and columns whose mean is not 0 the fit warns and puts it
   aside; otherwise one element is checked against `X` (`ValueError` when it differs) and the matrix is used. A saved
-  model keeps it.
+  model keeps it, and inside another estimator every fit reads it over its own rows. `LassoCV` and `ElasticNetCV` take
+  it too: each fold compares it with its own rows, as in scikit-learn, and is fitted on its own Gram matrix.
 - **`early_stopping`** (with `validation_fraction`, `n_iter_no_change` and `tol`) of `SGDClassifier`, `SGDRegressor`,
   `Perceptron`, `PassiveAggressiveClassifier`, `PassiveAggressiveRegressor`, `MLPClassifier` and `MLPRegressor` sets
   ceil(validation_fraction * n) rows aside (each class keeps its share for the classifiers), trains on the others,
@@ -243,9 +261,9 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   accept `kernel_params`, and `SpectralClustering` accepts `degree`, `coef0` and `kernel_params`: as in scikit-learn
   they change nothing for the named kernels and affinities offered.
 - **`Lasso(precompute=...)` and `ElasticNet(precompute=...)`** take True, False or 'auto'. True runs scikit-learn's
-  Gram-matrix coordinate descent for up to 256 features (a wider `X` raises `NotImplementedError`), on the CPU and
-  every GPU; False never forms the Gram matrix, as in scikit-learn; 'auto', the default here (scikit-learn's default
-  is False), leaves the route to the fit's size rule as before. Every choice reaches the same minimizer to rounding.
+  Gram-matrix coordinate descent, for any number of features, on the CPU and every GPU; False never forms the Gram
+  matrix, as in scikit-learn; 'auto', the default here (scikit-learn's default is False), leaves the route to the fit's
+  size rule as before. Every choice reaches the same minimizer to rounding.
 - **`Lasso(positive=True)` and `ElasticNet(positive=True)`** force the coefficients to be positive, by scikit-learn's
   rule (a coordinate whose update would be negative is set to 0, and the duality gap of the stopping rule uses the
   largest signed correlation), on the CPU and every GPU, on every route of the coordinate descent. A fit that leaves
@@ -955,6 +973,18 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   with the gradient of `digamma` in the autograd sessions, whose float32 trigamma now also has values below 0 (it
   gave NaN there) and changes in its last bits. The float32 `gammaln` and `digamma` between -1/2 and 0 now take the
   fraction of their reflection exactly and change there.
+- **Sixty-six more functions of `special`**, with SciPy's names and arguments, on the CPU and every GPU, the same bits
+  on each. The gamma family (`gamma`, `loggamma`, `rgamma`, `gammasgn`, `beta`, `betaln`, `poch`, `multigammaln`) and
+  counting (`comb`, `perm`, `binom`, `factorial`, `factorial2`, `factorialk`); the error functions (`erfinv`,
+  `erfcinv`, `erfcx`, `erfi`, `dawsn`, `wofz`, `voigt_profile`, `fresnel`); `kl_div`, `huber` and `pseudo_huber`;
+  `cbrt`, `exp2`, `exp10`, `cosm1`, `powm1`, `exprel`, `sinc`, `agm`; angles in degrees (`sindg`, `cosdg`, `tandg`,
+  `cotdg`, `radian`); `expi`, `exp1`, `expn`, `shichi`, `sici`, `spence`; and the Bessel functions of a real order
+  (`jv`, `jn`, `yv`, `iv`, `kv`, the scaled `jve`, `yve`, `ive`, `kve`, and `j0`, `j1`, `y0`, `y1`, `yn`, `i0e`, `i1`,
+  `i1e`, `k0`, `k1`, `kn`, `k0e`, `k1e`), at large orders and arguments too. `exact=True` of the counting functions
+  returns int64, and `wofz`, `erfcx`, `erfi` and `dawsn` take complex arguments.
+- **`gammaln`, `digamma` and `gammaincc` keep their digits where their values are small:** `gammaln` beside 1 and 2,
+  `digamma` beside its zeros 1.4616 and -0.5041, and `gammaincc` at a small shape and argument, whose value also changes
+  in the last bits in the chi-square and gamma tails that call it.
 - **The distribution tails.** `special.betainc`, `betaincc`, `betaincinv`, `betainccinv`, `gammainc`, `gammaincc`,
   `gammaincinv`, `gammainccinv`, `stdtr`, `stdtrit`, `chdtr`, `chdtrc`, `chdtri`, `fdtr`, `fdtrc`, `fdtri`, `gdtr`,
   `gdtrc` and `log_ndtr`, with SciPy's names and the same ufunc form, and the distribution methods `cdf`, `sf`,
@@ -1007,7 +1037,8 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   (a callable is refused: the library never calls back), `stats.shapiro`, `stats.normaltest`, `stats.jarque_bera` and
   `stats.anderson` (normal, exponential, logistic, Gumbel and three-parameter Weibull; the interpolated p-value SciPy
   moves to in 1.19, with the critical values beside it; a simulated null distribution is refused). `stats.ks_2samp` and
-  `stats.kstest` with a second sample take `axis` 0, 1 or None, `nan_policy='omit'` and `keepdims`.
+  `stats.kstest` with a second sample take samples of any rank, broadcast apart from `axis` as in SciPy, with `axis` an
+  integer, a tuple or None, `nan_policy='omit'` and `keepdims`.
 - **Exact tests.** `stats.fisher_exact` (a table that is not 2 x 2 by 9999 random tables of a fixed seed, or every table
   with a `PermutationMethod` that reaches all arrangements),
   `stats.barnard_exact`, `stats.boschloo_exact` (their maximum by a fixed grid and a fixed refinement, not SciPy's
@@ -1080,6 +1111,13 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 ### Linear algebra
 
+- **`sparse.linalg`, a new module with scipy.sparse.linalg's names.** `cg`, `bicgstab`, `bicg`, `cgs`, `tfqmr`, `qmr`,
+  `gmres`, `lgmres`, `gcrotmk`, `minres`, `lsqr` and `lsmr` solve systems and least-squares problems with a sparse (CSR,
+  CSC or COO) or dense matrix; `eigsh`, `eigs` and `svds` find a few eigenvalues or singular values, with SciPy's
+  `which`, `sigma`, `ncv`, `tol`, `maxiter` and `v0`. They return what SciPy returns. The preconditioner `M` is a sparse
+  or dense matrix, or `preconditioner='jacobi'` names one, and without a `v0` the start vector is fixed, so a call gives
+  the same answer every time. Results are float32 (complex64 for `eigs`), the same bits on the CPU and on
+  every GPU.
 - **Eigenvalues of general matrices, Schur and Hessenberg forms.** `linalg.eig` (right and left eigenvectors),
   `linalg.eigvals`, `linalg.schur` (the real and the complex form, and `sort` by the four named conditions) and
   `linalg.hessenberg` take SciPy's arguments and stacks of matrices. `eig` and `eigvals` also solve the generalized
@@ -1185,6 +1223,14 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **`optimize.nnls`**, SciPy's nonnegative least squares.
 - `minimize` refuses a program whose output is a vector (it minimized the first value). A `UserObjective`'s program
   takes any number of inputs (it took four at most).
+- **`integrate.solve_ivp`**, SciPy's initial value problems, over an `ops` program of the time, the state and `args`:
+  the methods `RK45`, `RK23`, `DOP853`, `Radau` and `BDF` (their Jacobian the program's own, exact, or `jac`: another
+  program or a constant matrix), `t_eval`, terminal and directed events, `first_step`, `max_step` and tolerances for
+  each component. Many initial states run in one call, on the GPU one thread each, answered at `t_eval` or each at its
+  own steps, and every state takes the same steps on every device.
+- **`linprog` takes SciPy's `highs`, its default, `highs-ds` and `highs-ipm`.** They run the library's one simplex method,
+  the same vertex on every device, with HiGHS's two feasibility tolerances. Without `maxiter` the limit on the pivots
+  now grows with the problem. `presolve=True`, SciPy's default, is taken: it does not change the answer.
 - **`linprog` checks its data and answers `lower` and `upper`.** An infinity or NaN in the costs or constraints is
   refused in SciPy's words (it used to come back as a solution), and the simplex method answers the bounds'
   residuals and marginals as SciPy's HiGHS result does.

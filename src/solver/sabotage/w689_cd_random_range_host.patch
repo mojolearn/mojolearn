@@ -8,7 +8,7 @@ diff --git a/solver/host/cd_oracle.mojo b/solver/host/cd_oracle.mojo
 -from solver.impl.cd_selection import cd_fill_random_order
 +from solver.impl.cd_selection import cd_fill_random_order, cd_random_coordinate
  from solver.impl.cd_gram_rule import (  # lane w732: a given Gram matrix, the one rule of both columns
-     cd_gram_element_col, cd_gram_element_refusal, cd_gram_element_row, cd_gram_means_are_zero,
+     cd_gram_element_col, cd_gram_element_row, cd_gram_means_are_zero, cd_gram_refusal,
 @@ -567,7 +567,8 @@
              var g_coef_max = Float32(0.0)
              var g_diff_max = Float32(0.0)

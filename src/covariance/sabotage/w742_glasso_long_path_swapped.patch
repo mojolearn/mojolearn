@@ -1,0 +1,12 @@
+--- a/covariance/glasso_run.mojo
++++ b/covariance/glasso_run.mojo
+@@ -564,7 +564,8 @@
+     var keep = program.alloc(folds * dd)
+     var scores = program.alloc(folds)
+     var w = _solver(program, folds, d, options, max_iter, sweeps, 0)
+-    _solve_stages(program, w, folds, d, cov, 2 * dd, cov + dd, start, 2 * dd if first else dd, alpha, c, pr, keep,
++    # SABOTAGE w742-glasso-long-path-swapped: a split scores its training rows, not the held-out ones
++    _solve_stages(program, w, folds, d, cov, 2 * dd, cov, start, 2 * dd if first else dd, alpha, c, pr, keep,
+                   CLS_NONE, scores)
+     var sources = List[ClsBorrowed](capacity=2)
+     sources.append(ClsBorrowed(Int(splits.unsafe_ptr()), 2 * folds * dd, 0, 0, 0, 0))

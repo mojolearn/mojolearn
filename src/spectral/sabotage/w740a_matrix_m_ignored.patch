@@ -1,0 +1,12 @@
+diff --git a/spectral/krylov.mojo b/spectral/krylov.mojo
+--- a/spectral/krylov.mojo
++++ b/spectral/krylov.mojo
+@@ -238,7 +238,7 @@
+                                 n: Int) raises:
+     """dst = M src for a solve with a preconditioner: one product, or the elements times buffer `inverse`."""
+     if pre == PRE_MATRIX:
+-        ops.apply(OF_M, dst, dst_at, src, src_at)
++        ops.cells[KC_COPY, 0, 0](dst, dst_at, n, src, src_at, src, src_at)  # SABOTAGE w740a-matrix-m-ignored: M is the identity, both columns
+     else:
+         ops.cells[KC_MUL, 0, 0](dst, dst_at, n, src, src_at, inverse, 0)
+

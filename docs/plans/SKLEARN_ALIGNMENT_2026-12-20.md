@@ -101,9 +101,9 @@ B.0 / C.1 as a placement difference.
 | `KMeans` | have: estimator `KMeans` (exported: top level, `cluster`) `core/schema/kmeans.json:8`; |
 | `MeanShift` | have: estimator `MeanShift` (exported: top level, `cluster`) `core/schema/xcluster.json:362`; |
 | `MiniBatchKMeans` | have: estimator `MiniBatchKMeans` (exported: top level, `cluster`) `core/schema/xcluster.json:8`; |
-| `SpectralBiclustering` | **missing** |
+| `SpectralBiclustering` | written (lane w738, not yet run): `core/schema/cluster_ext.json`, `cluster/bicluster_run.mojo`; |
 | `SpectralClustering` | have: estimator `SpectralClustering` (exported: top level, `cluster`) `core/schema/spectral.json:8`; |
-| `SpectralCoclustering` | **missing** |
+| `SpectralCoclustering` | written (lane w738, not yet run): `core/schema/cluster_ext.json`, `cluster/bicluster_run.mojo`; |
 | `affinity_propagation` | **missing** |
 | `cluster_optics_dbscan` | **missing** |
 | `cluster_optics_xi` | **missing** |
@@ -279,11 +279,11 @@ loaders (`load_*`) are data files, `fetch_*` and the data home need the network:
 |---|---|
 | `DictVectorizer` | **missing** |
 | `FeatureHasher` | **missing** |
-| `grid_to_graph` | **missing** |
-| `img_to_graph` | **missing** |
-| `image.extract_patches_2d` | **missing** |
-| `image.reconstruct_from_patches_2d` | **missing** |
-| `image.PatchExtractor` | **missing** |
+| `grid_to_graph` | written (lane w742, not yet run): `core/schema/functions/feature_extraction_image.json`; CSR, not COO |
+| `img_to_graph` | written (lane w742, not yet run): the same file; float32 |
+| `image.extract_patches_2d` | written (lane w742, not yet run): the same file; float32, its own draws |
+| `image.reconstruct_from_patches_2d` | written (lane w742, not yet run): the same file; float32 |
+| `image.PatchExtractor` | written (lane w742, not yet run): `core/schema/feature_extraction_image.json` |
 | `text.HashingVectorizer` | **missing** |
 | `text.CountVectorizer` | **missing** |
 | `text.TfidfTransformer` | **missing** |
@@ -613,8 +613,8 @@ loaders (`load_*`) are data files, `fetch_*` and the data home need the network:
 
 | scikit-learn 1.9.1 name | Mojolearn |
 |---|---|
-| `BallTree` | **missing** |
-| `KDTree` | **missing** |
+| `BallTree` | written (lane w738, not yet run): `core/schema/cluster_ext.json`, `cluster/space_tree.mojo`; |
+| `KDTree` | written (lane w738, not yet run): `core/schema/cluster_ext.json`, `cluster/space_tree.mojo`; |
 | `KNeighborsClassifier` | have: estimator `KNeighborsClassifier` (exported: top level, `neighbors`) `core/schema/neighbors.json:210`; |
 | `KNeighborsRegressor` | have: estimator `KNeighborsRegressor` (exported: top level, `neighbors`) `core/schema/neighbors.json:411`; |
 | `KNeighborsTransformer` | written (lane w743, not yet run): `core/schema/neighbors.json` over `NearestNeighbors`' member; |
@@ -622,7 +622,7 @@ loaders (`load_*`) are data files, `fetch_*` and the data home need the network:
 | `LocalOutlierFactor` | have: estimator `LocalOutlierFactor` (exported: top level, `neighbors`) `core/schema/xneighbors.json:85`; |
 | `NearestCentroid` | have: estimator `NearestCentroid` (exported: top level, `neighbors`) `core/schema/xneighbors.json:8`; |
 | `NearestNeighbors` | have: estimator `NearestNeighbors` (exported: top level, `neighbors`) `core/schema/neighbors.json:8`; |
-| `NeighborhoodComponentsAnalysis` | **missing** |
+| `NeighborhoodComponentsAnalysis` | written (lane w738, not yet run): `core/schema/cluster_ext.json`, `cluster/nca_run.mojo`; |
 | `RadiusNeighborsClassifier` | have: estimator `RadiusNeighborsClassifier` (exported: top level, `neighbors`) `core/schema/neighbors.json:751`; |
 | `RadiusNeighborsRegressor` | have: estimator `RadiusNeighborsRegressor` (exported: top level, `neighbors`) `core/schema/neighbors.json:961`; |
 | `RadiusNeighborsTransformer` | written (lane w743, not yet run): `core/schema/neighbors.json` over `NearestNeighbors`' member; |
@@ -950,6 +950,12 @@ loop; "large" = a new subsystem.
 - default: `eigen_tol`: 0.00001 -> "auto" (core/schema/spectral.json:150); `affinity`: "nearest_neighbors" -> "rbf" (core/schema/spectral.json:18); `gamma`: null -> 1.0 (core/schema/spectral.json:78); `degree`: null -> 3 (core/schema/spectral.json:95); `coef0`: null -> 1 (core/schema/spectral.json:106);
 - extra m: `predict`
 - extra a: `embedding_` `_fit_X` `eigenvalues_` `eigenvectors_` `degrees_` `centroids_` `n_components_` `n_iter_assign_`
+
+### SpectralCoclustering, SpectralBiclustering — `sklearn.cluster`; ours core/schema/cluster_ext.json (ref sklearn/cluster/_bicluster.py:139)
+- meaning of `svd_method='arpack'`: scikit-learn's `_svd` drops the first `n_discard` of `svds`' ascending vectors, so
+  it leaves out the smallest one and keeps the constant one; ours leaves out the leading ones, as `'randomized'` does
+  in both libraries. Why: the constant vector tells no cluster from another (Dhillon 2001 and Kluger 2003 leave it
+  out), and labels made of its rounding would differ between vendors (cluster/bicluster_run.mojo `_by_lanczos`).
 
 ### ColumnTransformer — `sklearn.compose`; ours core/schema/compose.json:51 (ref sklearn/compose/_column_transformer.py:65)
 - extra p: `force_int_remainder_cols` (core/schema/compose.json:82)

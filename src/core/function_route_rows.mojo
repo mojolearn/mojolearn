@@ -52,6 +52,11 @@ from decomposition.function_rows_f3b import fn_f3b_route_serves, fn_f3b_route, F
 from x_fft.function_rows_fft import fn_fft_route_serves, fn_fft_route, FN_FFT_ROUTE_TABLES
 # lane w530-t5: special.logsumexp / softmax / log_softmax (core/lse_fn_entry.mojo; the series unit serves it)
 from signal.function_rows_special_lse import fn_special_lse_route_serves, fn_special_lse_route, FN_SPECIAL_LSE_ROUTE_TABLES
+# lane w744: special's gamma, error-function, integral, elementary and Bessel functions (core/special_elem_entry.mojo;
+# the series unit serves it)
+from signal.function_rows_special_elem import (
+    fn_special_elem_route_serves, fn_special_elem_route, FN_SPECIAL_ELEM_ROUTE_TABLES,
+)
 # lane w530-t20: the plain-array cumsum / cumprod (autograd/array_cum_entry.mojo; the series unit serves it)
 from autograd.function_rows_array_cum import fn_array_cum_route_serves, fn_array_cum_route, FN_ARRAY_CUM_ROUTE_TABLES
 # lane F4: image, medimg, signal, neuralops
@@ -74,6 +79,10 @@ from decomposition.function_rows_f7 import fn_f7_route_serves, fn_f7_route, FN_F
 from cluster.function_rows_cluster import fn_cluster_route_serves, fn_cluster_route, FN_CLUSTER_ROUTE_TABLES
 # lane w530-t9: cluster.hierarchy functions (linkage, fcluster, cophenet, leaves_list, inconsistent), the same unit
 from hierarchy.function_rows_hierarchy import fn_hierarchy_route_serves, fn_hierarchy_route, FN_HIERARCHY_ROUTE_TABLES
+# lane w740: sparse.linalg's solvers (cg .. svds; spectral/sparse_linalg_fn_entry.mojo), the same unit
+from spectral.function_rows_sparse_linalg import (
+    fn_sparse_linalg_route_serves, fn_sparse_linalg_route, FN_SPARSE_LINALG_ROUTE_TABLES,
+)
 # lane F8: model_selection functions
 from model_selection.function_rows_f8 import fn_f8_route_serves, fn_f8_route, FN_F8_ROUTE_TABLES
 # lane w550-a3: the linear-model functions (ridge_regression, lars_path, lars_path_gram, lasso_path, enet_path,
@@ -174,6 +183,8 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         return fn_f3a_route(table)
     if fn_special_lse_route_serves(table):
         return fn_special_lse_route(table)
+    if fn_special_elem_route_serves(table):
+        return fn_special_elem_route(table)
     if fn_array_cum_route_serves(table):
         return fn_array_cum_route(table)
     if fn_fft_route_serves(table):
@@ -196,6 +207,8 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         return fn_f7_route(table)
     if fn_hierarchy_route_serves(table):
         return fn_hierarchy_route(table)
+    if fn_sparse_linalg_route_serves(table):
+        return fn_sparse_linalg_route(table)
     if fn_f8_route_serves(table):
         return fn_f8_route(table)
     if fn_linear_model_route_serves(table):  # lane w550-a3
@@ -260,9 +273,10 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         + FN_F2B_ROUTE_TABLES + ", " + FN_F3A_ROUTE_TABLES + ", " + FN_TRIDIAG_ROUTE_TABLES
         + ", " + FN_EIG_GENERAL_ROUTE_TABLES
         + ", " + FN_FFT_ROUTE_TABLES + ", " + FN_SPECIAL_LSE_ROUTE_TABLES + ", " + FN_ARRAY_CUM_ROUTE_TABLES + ", "
+        + FN_SPECIAL_ELEM_ROUTE_TABLES + ", "
         + FN_F3B_ROUTE_TABLES + ", " + FN_F4_ROUTE_TABLES + ", " + FN_F5_ROUTE_TABLES + ", "
         + CONF_FN_ABI + ", " + FN_F6C_ROUTE_TABLES + ", " + RS_FN_ABI + ", " + FN_F6B_ROUTE_TABLES + ", " + FN_F7_ROUTE_TABLES + ", " + FN_CLUSTER_ROUTE_TABLES + ", " + FN_HIERARCHY_ROUTE_TABLES + ", " + FN_F8_ROUTE_TABLES
-        + ", " + FN_LINEAR_MODEL_ROUTE_TABLES
+        + ", " + FN_SPARSE_LINALG_ROUTE_TABLES + ", " + FN_LINEAR_MODEL_ROUTE_TABLES
         + ", " + FN_P3NLME_ROUTE_TABLES + ", " + FN_NEW_SIGNAL_ROUTE_TABLES + ", " + FN_NEW_CSP_ROUTE_TABLES + ", "
         + FN_NEW_FINANCE_ROUTE_TABLES + ", " + FN_DISTANCE_ROUTE_TABLES + ", " + FN_BIOMED_ROUTE_TABLES + ", " + FN_NN1_ROUTE_TABLES + ", "
         + FN_NN2B_ROUTE_TABLES + ", " + FN_LM1_ROUTE_TABLES + ", " + FN_TEXTFEAT_ROUTE_TABLES + ", " + FN_LM3_ROUTE_TABLES + ", " + FN_LM2B_ROUTE_TABLES + ", " + FN_CUSTOM_EVIDENCE_ROUTE_TABLES

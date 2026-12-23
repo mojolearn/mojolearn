@@ -83,9 +83,10 @@ from std.memory import bitcast
 from std.sys.compile import is_defined
 
 from gemm.host.identical_gemm import contract_leaf_size
-# lane w659 (warm_start): the predict product's host cells (solver/mojolearn_solver_host_impl.mojo
-# `cd_predict_host_into` reads the same), the start residual's X coef
-from gemm.host.identical_gemm import OP_TN as _PREDICT_OP_TN, gemm_oracle as _predict_gemm
+# the profile GEMM over the host's cores, `gemm_oracle`'s words bit for bit: X^T X, X^T y and X^T r of the Gram sweeps
+# (audit w742a; a serial loop over the cells before) and lane w659's start residual X coef
+from gemm.host.gemm_host_rows import gemm_host_rows
+from gemm.host.identical_gemm import OP_TN
 from checks.numerics import ftz, identical_div, identical_mul, identical_mul_add, identical_sqrt, identical_mul64
 from solver.host.profile_dot_host import (
     column_as_list,
@@ -102,7 +103,7 @@ from gemm.checks.gemm_oracle import (
 # integers; the host column's sweeps around it are written here on their own)
 from solver.impl.cd_selection import cd_fill_random_order
 from solver.impl.cd_gram_rule import (  # lane w732: a given Gram matrix, the one rule of both columns
-    cd_gram_element_col, cd_gram_element_refusal, cd_gram_element_row, cd_gram_means_are_zero,
+    cd_gram_element_col, cd_gram_element_row, cd_gram_means_are_zero, cd_gram_refusal,
 )
 
 comptime SAB_NO_FTZ_RESID = is_defined["MOJOLEARN_CD_SABOTAGE_NO_FTZ_RESID"]()
@@ -445,7 +446,7 @@ def cd_oracle_fit[RANDOM: Bool = False](
         else:
             var f1 = cd_gram_element_row(d)
             var f2 = cd_gram_element_col(d)
-            out.refusal = cd_gram_element_refusal(d, _col_dot(x, f1, d, x, f2, d, n, True), given_gram.value())
+            out.refusal = cd_gram_refusal(d, _col_dot(x, f1, d, x, f2, d, n, True), given_gram.value())
             if out.refusal.byte_length() > 0:
                 return out^
             use_given = use_gram
@@ -480,7 +481,7 @@ def cd_oracle_fit[RANDOM: Bool = False](
         var sp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=start_address)
         for j in range(d):
             coef[j] = sp[j]
-        var xw = _predict_gemm(x, coef, _PREDICT_OP_TN, n, 1, d)
+        var xw = gemm_host_rows(x, coef, OP_TN, n, 1, d)
         for i in range(n):
             residual[i] = ftz(identical_mul_add(Float32(-1.0), ftz(xw[i]), ftz(residual[i])))
     # scikit-learn's stopping rule (lane w520-s1a): ||y||^2 of the centered labels, the profile GEMM's 1 x 1 cell
@@ -515,39 +516,31 @@ def cd_oracle_fit[RANDOM: Bool = False](
         # lane/fam-linear: the device's CD_IDN_GRAM sweeps
         # independent-oracle: host column of the CD sabotage arms (SAB_*): sharing the device body would sabotage this column too.
         # (`solver/impl/cd.mojo::cd_idn_gram_sweep_kernel`), word for word.
-        # G = X^T X and q = X^T y are the profile GEMM's cells (always the
-        # contract fold; the cell (a, b) and (b, a) chains multiply the same
-        # operands in the same row order, so the mirror is the same word).
-        var gm = List[Float32](length=d * d, fill=Float32(0.0))
+        # G = X^T X and q = X^T y are the profile GEMM (always the contract
+        # fold), as on the device: x's columns are the rows of a d x n NT
+        # operand. The product runs over the host's cores (audit w742a: the
+        # cells were a serial loop) and its words are already flushed.
+        var gm: List[Float32]
         if use_given:
             # lane w732: the caller's matrix is G, and its diagonal the sweeps' denominators (scikit-learn 1.9.1
             # enet_coordinate_descent_gram reads Q[ii, ii]), as on the device
-            ref words = given_gram.value()
-            for ga in range(d * d):
-                gm[ga] = words[ga]
+            gm = given_gram.value().copy()
             for ga in range(d):
                 squared[ga] = ftz(gm[ga * d + ga] + l2_alpha)
         else:
-            for ga in range(d):
-                for gb in range(ga, d):
-                    var cell = _col_dot(x, ga, d, x, gb, d, n, True)
-                    gm[ga * d + gb] = cell
-                    gm[gb * d + ga] = cell
-        var gq = List[Float32]()
-        for ga in range(d):
-            gq.append(ftz(_col_dot(x, ga, d, y, 0, 1, n, True)))
+            gm = gemm_host_rows(x, x, OP_NT, d, d, n)
+        var gq = gemm_host_rows(x, y, OP_NT, d, 1, n)
         var q0 = gq.copy()  # X^T y; gq becomes X^T r
         if start_address != 0:
             # lane w659: a warm start's q is X^T r of the starting coefficients (the device's second profile GEMM)
             if use_given:
                 # lane w732: scikit-learn's start under a given matrix, q = X^T y - Q w (the device's `cd_warm_residual`
                 # over the matrix)
-                var gw = _predict_gemm(gm, coef, _PREDICT_OP_TN, d, 1, d)
+                var gw = gemm_host_rows(gm, coef, OP_TN, d, 1, d)
                 for ga in range(d):
                     gq[ga] = ftz(identical_mul_add(Float32(-1.0), ftz(gw[ga]), ftz(gq[ga])))
             else:
-                for ga in range(d):
-                    gq[ga] = ftz(_col_dot(x, ga, d, residual, 0, 1, n, True))
+                gq = gemm_host_rows(x, residual, OP_NT, d, 1, n)
             # lane w659a: scikit-learn 1.9.1 enet_coordinate_descent_gram's check before the first sweep (`if 0 <=
             # gap <= tol: return ..., 0`), the device's statement for statement: a converged warm start runs no sweep
             var wq0 = 0.0
@@ -595,8 +588,9 @@ def cd_oracle_fit[RANDOM: Bool = False](
                     g_coef_max = absv
                 coef[j] = r
                 var delta = ftz(old - r)
+                var row = j * d  # row j of G, as the device and scikit-learn's _axpy read it
                 for k in range(d):
-                    gq[k] = ftz(identical_mul_add(delta, ftz(gm[k * d + j]), gq[k]))
+                    gq[k] = ftz(identical_mul_add(delta, ftz(gm[row + k]), gq[k]))
             n_iter += 1
             if g_coef_max == Float32(0.0) or identical_div(g_diff_max, g_coef_max) <= tol:
                 # a candidate sweep: the gap from the Gram words (r.r = yy - w.q0 - w.c, r.y = yy - w.q0)

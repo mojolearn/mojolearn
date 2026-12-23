@@ -9,8 +9,82 @@ from mojo_api.functions import (
 )
 from mojo_api.values import SchemaValue
 from mojo_api.member import named_bool, named_float, named_int, named_integers, named_text
-from mojo_api.functions_generated import FN_STATS_BETA_CDF, FN_STATS_BETA_ENTROPY, FN_STATS_BETA_EXPECT, FN_STATS_BETA_INTERVAL, FN_STATS_BETA_ISF, FN_STATS_BETA_LOGCDF, FN_STATS_BETA_LOGPDF, FN_STATS_BETA_LOGSF, FN_STATS_BETA_MEAN, FN_STATS_BETA_MEDIAN, FN_STATS_BETA_MOMENT, FN_STATS_BETA_PDF, FN_STATS_BETA_PPF, FN_STATS_BETA_RVS, FN_STATS_BETA_SF, FN_STATS_BETA_STATS, FN_STATS_BETA_STD, FN_STATS_BETA_SUPPORT, FN_STATS_BETA_VAR, FN_STATS_CHI2_CDF, FN_STATS_CHI2_ENTROPY, FN_STATS_CHI2_EXPECT, FN_STATS_CHI2_INTERVAL, FN_STATS_CHI2_ISF, FN_STATS_CHI2_LOGCDF, FN_STATS_CHI2_LOGPDF, FN_STATS_CHI2_LOGSF, FN_STATS_CHI2_MEAN, FN_STATS_CHI2_MEDIAN, FN_STATS_CHI2_MOMENT, FN_STATS_CHI2_PDF, FN_STATS_CHI2_PPF, FN_STATS_CHI2_RVS, FN_STATS_CHI2_SF, FN_STATS_CHI2_STATS, FN_STATS_CHI2_STD, FN_STATS_CHI2_SUPPORT, FN_STATS_CHI2_VAR, FN_STATS_F_CDF, FN_STATS_F_ENTROPY, FN_STATS_F_EXPECT, FN_STATS_F_INTERVAL, FN_STATS_F_ISF, FN_STATS_F_LOGCDF, FN_STATS_F_LOGPDF, FN_STATS_F_LOGSF, FN_STATS_F_MEAN, FN_STATS_F_MEDIAN, FN_STATS_F_MOMENT, FN_STATS_F_PDF, FN_STATS_F_PPF, FN_STATS_F_RVS, FN_STATS_F_SF, FN_STATS_F_STATS, FN_STATS_F_STD, FN_STATS_F_SUPPORT, FN_STATS_F_VAR, FN_STATS_GAMMA_CDF, FN_STATS_GAMMA_ENTROPY, FN_STATS_GAMMA_EXPECT, FN_STATS_GAMMA_INTERVAL, FN_STATS_GAMMA_ISF, FN_STATS_GAMMA_LOGCDF, FN_STATS_GAMMA_LOGPDF, FN_STATS_GAMMA_LOGSF, FN_STATS_GAMMA_MEAN, FN_STATS_GAMMA_MEDIAN, FN_STATS_GAMMA_MOMENT, FN_STATS_GAMMA_PDF, FN_STATS_GAMMA_PPF, FN_STATS_GAMMA_RVS, FN_STATS_GAMMA_SF, FN_STATS_GAMMA_STATS, FN_STATS_GAMMA_STD, FN_STATS_GAMMA_SUPPORT, FN_STATS_GAMMA_VAR, FN_STATS_NORM_CDF, FN_STATS_NORM_ENTROPY, FN_STATS_NORM_EXPECT, FN_STATS_NORM_INTERVAL, FN_STATS_NORM_ISF, FN_STATS_NORM_LOGCDF, FN_STATS_NORM_LOGPDF, FN_STATS_NORM_LOGSF, FN_STATS_NORM_MEAN, FN_STATS_NORM_MEDIAN, FN_STATS_NORM_MOMENT, FN_STATS_NORM_PDF, FN_STATS_NORM_PPF, FN_STATS_NORM_RVS, FN_STATS_NORM_SF, FN_STATS_NORM_STATS, FN_STATS_NORM_STD, FN_STATS_NORM_SUPPORT, FN_STATS_NORM_VAR, FN_STATS_T_CDF, FN_STATS_T_ENTROPY, FN_STATS_T_EXPECT, FN_STATS_T_INTERVAL, FN_STATS_T_ISF, FN_STATS_T_LOGCDF, FN_STATS_T_LOGPDF, FN_STATS_T_LOGSF, FN_STATS_T_MEAN, FN_STATS_T_MEDIAN, FN_STATS_T_MOMENT, FN_STATS_T_PDF, FN_STATS_T_PPF, FN_STATS_T_RVS, FN_STATS_T_SF, FN_STATS_T_STATS, FN_STATS_T_STD, FN_STATS_T_SUPPORT, FN_STATS_T_VAR
+from mojo_api.functions_generated import FN_STATS_BERNOULLI_CDF, FN_STATS_BERNOULLI_LOGPMF, FN_STATS_BERNOULLI_MEAN, FN_STATS_BERNOULLI_PMF, FN_STATS_BERNOULLI_PPF, FN_STATS_BERNOULLI_SF, FN_STATS_BERNOULLI_STATS, FN_STATS_BERNOULLI_STD, FN_STATS_BERNOULLI_VAR, FN_STATS_BETA_CDF, FN_STATS_BETA_ENTROPY, FN_STATS_BETA_EXPECT, FN_STATS_BETA_INTERVAL, FN_STATS_BETA_ISF, FN_STATS_BETA_LOGCDF, FN_STATS_BETA_LOGPDF, FN_STATS_BETA_LOGSF, FN_STATS_BETA_MEAN, FN_STATS_BETA_MEDIAN, FN_STATS_BETA_MOMENT, FN_STATS_BETA_PDF, FN_STATS_BETA_PPF, FN_STATS_BETA_RVS, FN_STATS_BETA_SF, FN_STATS_BETA_STATS, FN_STATS_BETA_STD, FN_STATS_BETA_SUPPORT, FN_STATS_BETA_VAR, FN_STATS_BINOM_CDF, FN_STATS_BINOM_LOGPMF, FN_STATS_BINOM_MEAN, FN_STATS_BINOM_PMF, FN_STATS_BINOM_PPF, FN_STATS_BINOM_SF, FN_STATS_BINOM_STATS, FN_STATS_BINOM_STD, FN_STATS_BINOM_VAR, FN_STATS_CHI2_CDF, FN_STATS_CHI2_ENTROPY, FN_STATS_CHI2_EXPECT, FN_STATS_CHI2_INTERVAL, FN_STATS_CHI2_ISF, FN_STATS_CHI2_LOGCDF, FN_STATS_CHI2_LOGPDF, FN_STATS_CHI2_LOGSF, FN_STATS_CHI2_MEAN, FN_STATS_CHI2_MEDIAN, FN_STATS_CHI2_MOMENT, FN_STATS_CHI2_PDF, FN_STATS_CHI2_PPF, FN_STATS_CHI2_RVS, FN_STATS_CHI2_SF, FN_STATS_CHI2_STATS, FN_STATS_CHI2_STD, FN_STATS_CHI2_SUPPORT, FN_STATS_CHI2_VAR, FN_STATS_F_CDF, FN_STATS_F_ENTROPY, FN_STATS_F_EXPECT, FN_STATS_F_INTERVAL, FN_STATS_F_ISF, FN_STATS_F_LOGCDF, FN_STATS_F_LOGPDF, FN_STATS_F_LOGSF, FN_STATS_F_MEAN, FN_STATS_F_MEDIAN, FN_STATS_F_MOMENT, FN_STATS_F_PDF, FN_STATS_F_PPF, FN_STATS_F_RVS, FN_STATS_F_SF, FN_STATS_F_STATS, FN_STATS_F_STD, FN_STATS_F_SUPPORT, FN_STATS_F_VAR, FN_STATS_GAMMA_CDF, FN_STATS_GAMMA_ENTROPY, FN_STATS_GAMMA_EXPECT, FN_STATS_GAMMA_INTERVAL, FN_STATS_GAMMA_ISF, FN_STATS_GAMMA_LOGCDF, FN_STATS_GAMMA_LOGPDF, FN_STATS_GAMMA_LOGSF, FN_STATS_GAMMA_MEAN, FN_STATS_GAMMA_MEDIAN, FN_STATS_GAMMA_MOMENT, FN_STATS_GAMMA_PDF, FN_STATS_GAMMA_PPF, FN_STATS_GAMMA_RVS, FN_STATS_GAMMA_SF, FN_STATS_GAMMA_STATS, FN_STATS_GAMMA_STD, FN_STATS_GAMMA_SUPPORT, FN_STATS_GAMMA_VAR, FN_STATS_GEOM_CDF, FN_STATS_GEOM_LOGPMF, FN_STATS_GEOM_MEAN, FN_STATS_GEOM_PMF, FN_STATS_GEOM_PPF, FN_STATS_GEOM_SF, FN_STATS_GEOM_STATS, FN_STATS_GEOM_STD, FN_STATS_GEOM_VAR, FN_STATS_HYPERGEOM_CDF, FN_STATS_HYPERGEOM_LOGPMF, FN_STATS_HYPERGEOM_MEAN, FN_STATS_HYPERGEOM_PMF, FN_STATS_HYPERGEOM_PPF, FN_STATS_HYPERGEOM_SF, FN_STATS_HYPERGEOM_STATS, FN_STATS_HYPERGEOM_STD, FN_STATS_HYPERGEOM_VAR, FN_STATS_NBINOM_CDF, FN_STATS_NBINOM_LOGPMF, FN_STATS_NBINOM_MEAN, FN_STATS_NBINOM_PMF, FN_STATS_NBINOM_PPF, FN_STATS_NBINOM_SF, FN_STATS_NBINOM_STATS, FN_STATS_NBINOM_STD, FN_STATS_NBINOM_VAR, FN_STATS_NORM_CDF, FN_STATS_NORM_ENTROPY, FN_STATS_NORM_EXPECT, FN_STATS_NORM_INTERVAL, FN_STATS_NORM_ISF, FN_STATS_NORM_LOGCDF, FN_STATS_NORM_LOGPDF, FN_STATS_NORM_LOGSF, FN_STATS_NORM_MEAN, FN_STATS_NORM_MEDIAN, FN_STATS_NORM_MOMENT, FN_STATS_NORM_PDF, FN_STATS_NORM_PPF, FN_STATS_NORM_RVS, FN_STATS_NORM_SF, FN_STATS_NORM_STATS, FN_STATS_NORM_STD, FN_STATS_NORM_SUPPORT, FN_STATS_NORM_VAR, FN_STATS_POISSON_CDF, FN_STATS_POISSON_LOGPMF, FN_STATS_POISSON_MEAN, FN_STATS_POISSON_PMF, FN_STATS_POISSON_PPF, FN_STATS_POISSON_SF, FN_STATS_POISSON_STATS, FN_STATS_POISSON_STD, FN_STATS_POISSON_VAR, FN_STATS_RANDINT_CDF, FN_STATS_RANDINT_LOGPMF, FN_STATS_RANDINT_MEAN, FN_STATS_RANDINT_PMF, FN_STATS_RANDINT_PPF, FN_STATS_RANDINT_SF, FN_STATS_RANDINT_STATS, FN_STATS_RANDINT_STD, FN_STATS_RANDINT_VAR, FN_STATS_T_CDF, FN_STATS_T_ENTROPY, FN_STATS_T_EXPECT, FN_STATS_T_INTERVAL, FN_STATS_T_ISF, FN_STATS_T_LOGCDF, FN_STATS_T_LOGPDF, FN_STATS_T_LOGSF, FN_STATS_T_MEAN, FN_STATS_T_MEDIAN, FN_STATS_T_MOMENT, FN_STATS_T_PDF, FN_STATS_T_PPF, FN_STATS_T_RVS, FN_STATS_T_SF, FN_STATS_T_STATS, FN_STATS_T_STD, FN_STATS_T_SUPPORT, FN_STATS_T_VAR
 
+
+struct StatsBernoulliFrozen(Movable):
+    """The frozen form of stats.bernoulli (scipy.stats' frozen distribution), made with its own arguments (p, loc, device): `keys` / `values` hold the named values and `array_keys` / `arrays` the arrays, as function_call takes them; each method (pmf, logpmf, cdf, sf, ppf, mean, var, std, stats) is the function of that name called with its own arguments and them (the same call, so the same answer, bit for bit)."""
+
+    var keys: List[String]
+    var values: List[SchemaValue]
+    var array_keys: List[String]
+    var arrays: List[FunctionArray]
+    var _ids: List[Int]
+
+    def __init__(out self, var p: FunctionArray, var loc: Optional[FunctionArray] = None, device: Optional[String] = None) raises:
+        """Holds the arguments given (an absent optional one is not sent, as the function form leaves
+        it out); each method's function id is found here, once."""
+        var held_keys = List[String]()
+        var held_values = List[SchemaValue]()
+        var held_array_keys = List[String]()
+        var held_arrays = List[FunctionArray]()
+        held_array_keys.append(String("p"))
+        held_arrays.append(p^)
+        if loc:
+            held_array_keys.append(String("loc"))
+            held_arrays.append(loc.take())
+        if device:
+            held_keys.append(String("device"))
+            held_values.append(named_text(device.value()))
+        var ids: List[Int] = [function_id(FN_STATS_BERNOULLI_PMF), function_id(FN_STATS_BERNOULLI_LOGPMF), function_id(FN_STATS_BERNOULLI_CDF), function_id(FN_STATS_BERNOULLI_SF), function_id(FN_STATS_BERNOULLI_PPF), function_id(FN_STATS_BERNOULLI_MEAN), function_id(FN_STATS_BERNOULLI_VAR), function_id(FN_STATS_BERNOULLI_STD), function_id(FN_STATS_BERNOULLI_STATS)]
+        self.keys = held_keys^
+        self.values = held_values^
+        self.array_keys = held_array_keys^
+        self.arrays = held_arrays^
+        self._ids = ids^
+
+    def pmf(mut self, var k: FunctionArray) raises -> FunctionOutputs:
+        """stats.bernoulli.pmf(k, the held arguments)."""
+        return frozen_call(self._ids[0], "k", k^, self.keys, self.values, self.array_keys, self.arrays)
+
+    def logpmf(mut self, var k: FunctionArray) raises -> FunctionOutputs:
+        """stats.bernoulli.logpmf(k, the held arguments)."""
+        return frozen_call(self._ids[1], "k", k^, self.keys, self.values, self.array_keys, self.arrays)
+
+    def cdf(mut self, var k: FunctionArray) raises -> FunctionOutputs:
+        """stats.bernoulli.cdf(k, the held arguments)."""
+        return frozen_call(self._ids[2], "k", k^, self.keys, self.values, self.array_keys, self.arrays)
+
+    def sf(mut self, var k: FunctionArray) raises -> FunctionOutputs:
+        """stats.bernoulli.sf(k, the held arguments)."""
+        return frozen_call(self._ids[3], "k", k^, self.keys, self.values, self.array_keys, self.arrays)
+
+    def ppf(mut self, var q: FunctionArray) raises -> FunctionOutputs:
+        """stats.bernoulli.ppf(q, the held arguments)."""
+        return frozen_call(self._ids[4], "q", q^, self.keys, self.values, self.array_keys, self.arrays)
+
+    def mean(self) raises -> FunctionOutputs:
+        """stats.bernoulli.mean of the held arguments."""
+        return function_call(self._ids[5], self.keys, self.values, self.array_keys, self.arrays)
+
+    def var_(self) raises -> FunctionOutputs:
+        """stats.bernoulli.var of the held arguments."""
+        return function_call(self._ids[6], self.keys, self.values, self.array_keys, self.arrays)
+
+    def std(self) raises -> FunctionOutputs:
+        """stats.bernoulli.std of the held arguments."""
+        return function_call(self._ids[7], self.keys, self.values, self.array_keys, self.arrays)
+
+    def stats(mut self, moments: Optional[String] = None) raises -> FunctionOutputs:
+        """stats.bernoulli.stats with the held arguments; its own optional ones by name."""
+        var own_array_keys = List[String]()
+        var own_arrays = List[FunctionArray]()
+        var own_keys = List[String]()
+        var own_values = List[SchemaValue]()
+        if moments:
+            own_keys.append(String("moments"))
+            own_values.append(named_text(moments.value()))
+        return frozen_call_own(self._ids[8], own_array_keys^, own_arrays^, own_keys^, own_values^, self.keys, self.values, self.array_keys, self.arrays)
 
 struct StatsBetaFrozen(Movable):
     """The frozen form of stats.beta (scipy.stats' frozen distribution), made with its own arguments (a, b, loc, scale, device): `keys` / `values` hold the named values and `array_keys` / `arrays` the arrays, as function_call takes them; each method (cdf, sf, logcdf, logsf, ppf, isf, pdf, logpdf, mean, var, std, median, support, interval, stats, moment, entropy, expect, rvs) is the function of that name called with its own arguments and them (the same call, so the same answer, bit for bit)."""
@@ -153,6 +227,82 @@ struct StatsBetaFrozen(Movable):
             own_keys.append(String("random_state"))
             own_values.append(named_int(random_state.value()))
         return frozen_call_own(self._ids[18], own_array_keys^, own_arrays^, own_keys^, own_values^, self.keys, self.values, self.array_keys, self.arrays)
+
+struct StatsBinomFrozen(Movable):
+    """The frozen form of stats.binom (scipy.stats' frozen distribution), made with its own arguments (n, p, loc, device): `keys` / `values` hold the named values and `array_keys` / `arrays` the arrays, as function_call takes them; each method (pmf, logpmf, cdf, sf, ppf, mean, var, std, stats) is the function of that name called with its own arguments and them (the same call, so the same answer, bit for bit)."""
+
+    var keys: List[String]
+    var values: List[SchemaValue]
+    var array_keys: List[String]
+    var arrays: List[FunctionArray]
+    var _ids: List[Int]
+
+    def __init__(out self, var n: FunctionArray, var p: FunctionArray, var loc: Optional[FunctionArray] = None, device: Optional[String] = None) raises:
+        """Holds the arguments given (an absent optional one is not sent, as the function form leaves
+        it out); each method's function id is found here, once."""
+        var held_keys = List[String]()
+        var held_values = List[SchemaValue]()
+        var held_array_keys = List[String]()
+        var held_arrays = List[FunctionArray]()
+        held_array_keys.append(String("n"))
+        held_arrays.append(n^)
+        held_array_keys.append(String("p"))
+        held_arrays.append(p^)
+        if loc:
+            held_array_keys.append(String("loc"))
+            held_arrays.append(loc.take())
+        if device:
+            held_keys.append(String("device"))
+            held_values.append(named_text(device.value()))
+        var ids: List[Int] = [function_id(FN_STATS_BINOM_PMF), function_id(FN_STATS_BINOM_LOGPMF), function_id(FN_STATS_BINOM_CDF), function_id(FN_STATS_BINOM_SF), function_id(FN_STATS_BINOM_PPF), function_id(FN_STATS_BINOM_MEAN), function_id(FN_STATS_BINOM_VAR), function_id(FN_STATS_BINOM_STD), function_id(FN_STATS_BINOM_STATS)]
+        self.keys = held_keys^
+        self.values = held_values^
+        self.array_keys = held_array_keys^
+        self.arrays = held_arrays^
+        self._ids = ids^
+
+    def pmf(mut self, var k: FunctionArray) raises -> FunctionOutputs:
+        """stats.binom.pmf(k, the held arguments)."""
+        return frozen_call(self._ids[0], "k", k^, self.keys, self.values, self.array_keys, self.arrays)
+
+    def logpmf(mut self, var k: FunctionArray) raises -> FunctionOutputs:
+        """stats.binom.logpmf(k, the held arguments)."""
+        return frozen_call(self._ids[1], "k", k^, self.keys, self.values, self.array_keys, self.arrays)
+
+    def cdf(mut self, var k: FunctionArray) raises -> FunctionOutputs:
+        """stats.binom.cdf(k, the held arguments)."""
+        return frozen_call(self._ids[2], "k", k^, self.keys, self.values, self.array_keys, self.arrays)
+
+    def sf(mut self, var k: FunctionArray) raises -> FunctionOutputs:
+        """stats.binom.sf(k, the held arguments)."""
+        return frozen_call(self._ids[3], "k", k^, self.keys, self.values, self.array_keys, self.arrays)
+
+    def ppf(mut self, var q: FunctionArray) raises -> FunctionOutputs:
+        """stats.binom.ppf(q, the held arguments)."""
+        return frozen_call(self._ids[4], "q", q^, self.keys, self.values, self.array_keys, self.arrays)
+
+    def mean(self) raises -> FunctionOutputs:
+        """stats.binom.mean of the held arguments."""
+        return function_call(self._ids[5], self.keys, self.values, self.array_keys, self.arrays)
+
+    def var_(self) raises -> FunctionOutputs:
+        """stats.binom.var of the held arguments."""
+        return function_call(self._ids[6], self.keys, self.values, self.array_keys, self.arrays)
+
+    def std(self) raises -> FunctionOutputs:
+        """stats.binom.std of the held arguments."""
+        return function_call(self._ids[7], self.keys, self.values, self.array_keys, self.arrays)
+
+    def stats(mut self, moments: Optional[String] = None) raises -> FunctionOutputs:
+        """stats.binom.stats with the held arguments; its own optional ones by name."""
+        var own_array_keys = List[String]()
+        var own_arrays = List[FunctionArray]()
+        var own_keys = List[String]()
+        var own_values = List[SchemaValue]()
+        if moments:
+            own_keys.append(String("moments"))
+            own_values.append(named_text(moments.value()))
+        return frozen_call_own(self._ids[8], own_array_keys^, own_arrays^, own_keys^, own_values^, self.keys, self.values, self.array_keys, self.arrays)
 
 struct StatsChi2Frozen(Movable):
     """The frozen form of stats.chi2 (scipy.stats' frozen distribution), made with its own arguments (df, loc, scale, device): `keys` / `values` hold the named values and `array_keys` / `arrays` the arrays, as function_call takes them; each method (cdf, sf, logcdf, logsf, ppf, isf, pdf, logpdf, mean, var, std, median, support, interval, stats, moment, entropy, expect, rvs) is the function of that name called with its own arguments and them (the same call, so the same answer, bit for bit)."""
@@ -576,6 +726,234 @@ struct StatsGammaFrozen(Movable):
             own_values.append(named_int(random_state.value()))
         return frozen_call_own(self._ids[18], own_array_keys^, own_arrays^, own_keys^, own_values^, self.keys, self.values, self.array_keys, self.arrays)
 
+struct StatsGeomFrozen(Movable):
+    """The frozen form of stats.geom (scipy.stats' frozen distribution), made with its own arguments (p, loc, device): `keys` / `values` hold the named values and `array_keys` / `arrays` the arrays, as function_call takes them; each method (pmf, logpmf, cdf, sf, ppf, mean, var, std, stats) is the function of that name called with its own arguments and them (the same call, so the same answer, bit for bit)."""
+
+    var keys: List[String]
+    var values: List[SchemaValue]
+    var array_keys: List[String]
+    var arrays: List[FunctionArray]
+    var _ids: List[Int]
+
+    def __init__(out self, var p: FunctionArray, var loc: Optional[FunctionArray] = None, device: Optional[String] = None) raises:
+        """Holds the arguments given (an absent optional one is not sent, as the function form leaves
+        it out); each method's function id is found here, once."""
+        var held_keys = List[String]()
+        var held_values = List[SchemaValue]()
+        var held_array_keys = List[String]()
+        var held_arrays = List[FunctionArray]()
+        held_array_keys.append(String("p"))
+        held_arrays.append(p^)
+        if loc:
+            held_array_keys.append(String("loc"))
+            held_arrays.append(loc.take())
+        if device:
+            held_keys.append(String("device"))
+            held_values.append(named_text(device.value()))
+        var ids: List[Int] = [function_id(FN_STATS_GEOM_PMF), function_id(FN_STATS_GEOM_LOGPMF), function_id(FN_STATS_GEOM_CDF), function_id(FN_STATS_GEOM_SF), function_id(FN_STATS_GEOM_PPF), function_id(FN_STATS_GEOM_MEAN), function_id(FN_STATS_GEOM_VAR), function_id(FN_STATS_GEOM_STD), function_id(FN_STATS_GEOM_STATS)]
+        self.keys = held_keys^
+        self.values = held_values^
+        self.array_keys = held_array_keys^
+        self.arrays = held_arrays^
+        self._ids = ids^
+
+    def pmf(mut self, var k: FunctionArray) raises -> FunctionOutputs:
+        """stats.geom.pmf(k, the held arguments)."""
+        return frozen_call(self._ids[0], "k", k^, self.keys, self.values, self.array_keys, self.arrays)
+
+    def logpmf(mut self, var k: FunctionArray) raises -> FunctionOutputs:
+        """stats.geom.logpmf(k, the held arguments)."""
+        return frozen_call(self._ids[1], "k", k^, self.keys, self.values, self.array_keys, self.arrays)
+
+    def cdf(mut self, var k: FunctionArray) raises -> FunctionOutputs:
+        """stats.geom.cdf(k, the held arguments)."""
+        return frozen_call(self._ids[2], "k", k^, self.keys, self.values, self.array_keys, self.arrays)
+
+    def sf(mut self, var k: FunctionArray) raises -> FunctionOutputs:
+        """stats.geom.sf(k, the held arguments)."""
+        return frozen_call(self._ids[3], "k", k^, self.keys, self.values, self.array_keys, self.arrays)
+
+    def ppf(mut self, var q: FunctionArray) raises -> FunctionOutputs:
+        """stats.geom.ppf(q, the held arguments)."""
+        return frozen_call(self._ids[4], "q", q^, self.keys, self.values, self.array_keys, self.arrays)
+
+    def mean(self) raises -> FunctionOutputs:
+        """stats.geom.mean of the held arguments."""
+        return function_call(self._ids[5], self.keys, self.values, self.array_keys, self.arrays)
+
+    def var_(self) raises -> FunctionOutputs:
+        """stats.geom.var of the held arguments."""
+        return function_call(self._ids[6], self.keys, self.values, self.array_keys, self.arrays)
+
+    def std(self) raises -> FunctionOutputs:
+        """stats.geom.std of the held arguments."""
+        return function_call(self._ids[7], self.keys, self.values, self.array_keys, self.arrays)
+
+    def stats(mut self, moments: Optional[String] = None) raises -> FunctionOutputs:
+        """stats.geom.stats with the held arguments; its own optional ones by name."""
+        var own_array_keys = List[String]()
+        var own_arrays = List[FunctionArray]()
+        var own_keys = List[String]()
+        var own_values = List[SchemaValue]()
+        if moments:
+            own_keys.append(String("moments"))
+            own_values.append(named_text(moments.value()))
+        return frozen_call_own(self._ids[8], own_array_keys^, own_arrays^, own_keys^, own_values^, self.keys, self.values, self.array_keys, self.arrays)
+
+struct StatsHypergeomFrozen(Movable):
+    """The frozen form of stats.hypergeom (scipy.stats' frozen distribution), made with its own arguments (M, n, N, loc, device): `keys` / `values` hold the named values and `array_keys` / `arrays` the arrays, as function_call takes them; each method (pmf, logpmf, cdf, sf, ppf, mean, var, std, stats) is the function of that name called with its own arguments and them (the same call, so the same answer, bit for bit)."""
+
+    var keys: List[String]
+    var values: List[SchemaValue]
+    var array_keys: List[String]
+    var arrays: List[FunctionArray]
+    var _ids: List[Int]
+
+    def __init__(out self, var M: FunctionArray, var n: FunctionArray, var N: FunctionArray, var loc: Optional[FunctionArray] = None, device: Optional[String] = None) raises:
+        """Holds the arguments given (an absent optional one is not sent, as the function form leaves
+        it out); each method's function id is found here, once."""
+        var held_keys = List[String]()
+        var held_values = List[SchemaValue]()
+        var held_array_keys = List[String]()
+        var held_arrays = List[FunctionArray]()
+        held_array_keys.append(String("M"))
+        held_arrays.append(M^)
+        held_array_keys.append(String("n"))
+        held_arrays.append(n^)
+        held_array_keys.append(String("N"))
+        held_arrays.append(N^)
+        if loc:
+            held_array_keys.append(String("loc"))
+            held_arrays.append(loc.take())
+        if device:
+            held_keys.append(String("device"))
+            held_values.append(named_text(device.value()))
+        var ids: List[Int] = [function_id(FN_STATS_HYPERGEOM_PMF), function_id(FN_STATS_HYPERGEOM_LOGPMF), function_id(FN_STATS_HYPERGEOM_CDF), function_id(FN_STATS_HYPERGEOM_SF), function_id(FN_STATS_HYPERGEOM_PPF), function_id(FN_STATS_HYPERGEOM_MEAN), function_id(FN_STATS_HYPERGEOM_VAR), function_id(FN_STATS_HYPERGEOM_STD), function_id(FN_STATS_HYPERGEOM_STATS)]
+        self.keys = held_keys^
+        self.values = held_values^
+        self.array_keys = held_array_keys^
+        self.arrays = held_arrays^
+        self._ids = ids^
+
+    def pmf(mut self, var k: FunctionArray) raises -> FunctionOutputs:
+        """stats.hypergeom.pmf(k, the held arguments)."""
+        return frozen_call(self._ids[0], "k", k^, self.keys, self.values, self.array_keys, self.arrays)
+
+    def logpmf(mut self, var k: FunctionArray) raises -> FunctionOutputs:
+        """stats.hypergeom.logpmf(k, the held arguments)."""
+        return frozen_call(self._ids[1], "k", k^, self.keys, self.values, self.array_keys, self.arrays)
+
+    def cdf(mut self, var k: FunctionArray) raises -> FunctionOutputs:
+        """stats.hypergeom.cdf(k, the held arguments)."""
+        return frozen_call(self._ids[2], "k", k^, self.keys, self.values, self.array_keys, self.arrays)
+
+    def sf(mut self, var k: FunctionArray) raises -> FunctionOutputs:
+        """stats.hypergeom.sf(k, the held arguments)."""
+        return frozen_call(self._ids[3], "k", k^, self.keys, self.values, self.array_keys, self.arrays)
+
+    def ppf(mut self, var q: FunctionArray) raises -> FunctionOutputs:
+        """stats.hypergeom.ppf(q, the held arguments)."""
+        return frozen_call(self._ids[4], "q", q^, self.keys, self.values, self.array_keys, self.arrays)
+
+    def mean(self) raises -> FunctionOutputs:
+        """stats.hypergeom.mean of the held arguments."""
+        return function_call(self._ids[5], self.keys, self.values, self.array_keys, self.arrays)
+
+    def var_(self) raises -> FunctionOutputs:
+        """stats.hypergeom.var of the held arguments."""
+        return function_call(self._ids[6], self.keys, self.values, self.array_keys, self.arrays)
+
+    def std(self) raises -> FunctionOutputs:
+        """stats.hypergeom.std of the held arguments."""
+        return function_call(self._ids[7], self.keys, self.values, self.array_keys, self.arrays)
+
+    def stats(mut self, moments: Optional[String] = None) raises -> FunctionOutputs:
+        """stats.hypergeom.stats with the held arguments; its own optional ones by name."""
+        var own_array_keys = List[String]()
+        var own_arrays = List[FunctionArray]()
+        var own_keys = List[String]()
+        var own_values = List[SchemaValue]()
+        if moments:
+            own_keys.append(String("moments"))
+            own_values.append(named_text(moments.value()))
+        return frozen_call_own(self._ids[8], own_array_keys^, own_arrays^, own_keys^, own_values^, self.keys, self.values, self.array_keys, self.arrays)
+
+struct StatsNbinomFrozen(Movable):
+    """The frozen form of stats.nbinom (scipy.stats' frozen distribution), made with its own arguments (n, p, loc, device): `keys` / `values` hold the named values and `array_keys` / `arrays` the arrays, as function_call takes them; each method (pmf, logpmf, cdf, sf, ppf, mean, var, std, stats) is the function of that name called with its own arguments and them (the same call, so the same answer, bit for bit)."""
+
+    var keys: List[String]
+    var values: List[SchemaValue]
+    var array_keys: List[String]
+    var arrays: List[FunctionArray]
+    var _ids: List[Int]
+
+    def __init__(out self, var n: FunctionArray, var p: FunctionArray, var loc: Optional[FunctionArray] = None, device: Optional[String] = None) raises:
+        """Holds the arguments given (an absent optional one is not sent, as the function form leaves
+        it out); each method's function id is found here, once."""
+        var held_keys = List[String]()
+        var held_values = List[SchemaValue]()
+        var held_array_keys = List[String]()
+        var held_arrays = List[FunctionArray]()
+        held_array_keys.append(String("n"))
+        held_arrays.append(n^)
+        held_array_keys.append(String("p"))
+        held_arrays.append(p^)
+        if loc:
+            held_array_keys.append(String("loc"))
+            held_arrays.append(loc.take())
+        if device:
+            held_keys.append(String("device"))
+            held_values.append(named_text(device.value()))
+        var ids: List[Int] = [function_id(FN_STATS_NBINOM_PMF), function_id(FN_STATS_NBINOM_LOGPMF), function_id(FN_STATS_NBINOM_CDF), function_id(FN_STATS_NBINOM_SF), function_id(FN_STATS_NBINOM_PPF), function_id(FN_STATS_NBINOM_MEAN), function_id(FN_STATS_NBINOM_VAR), function_id(FN_STATS_NBINOM_STD), function_id(FN_STATS_NBINOM_STATS)]
+        self.keys = held_keys^
+        self.values = held_values^
+        self.array_keys = held_array_keys^
+        self.arrays = held_arrays^
+        self._ids = ids^
+
+    def pmf(mut self, var k: FunctionArray) raises -> FunctionOutputs:
+        """stats.nbinom.pmf(k, the held arguments)."""
+        return frozen_call(self._ids[0], "k", k^, self.keys, self.values, self.array_keys, self.arrays)
+
+    def logpmf(mut self, var k: FunctionArray) raises -> FunctionOutputs:
+        """stats.nbinom.logpmf(k, the held arguments)."""
+        return frozen_call(self._ids[1], "k", k^, self.keys, self.values, self.array_keys, self.arrays)
+
+    def cdf(mut self, var k: FunctionArray) raises -> FunctionOutputs:
+        """stats.nbinom.cdf(k, the held arguments)."""
+        return frozen_call(self._ids[2], "k", k^, self.keys, self.values, self.array_keys, self.arrays)
+
+    def sf(mut self, var k: FunctionArray) raises -> FunctionOutputs:
+        """stats.nbinom.sf(k, the held arguments)."""
+        return frozen_call(self._ids[3], "k", k^, self.keys, self.values, self.array_keys, self.arrays)
+
+    def ppf(mut self, var q: FunctionArray) raises -> FunctionOutputs:
+        """stats.nbinom.ppf(q, the held arguments)."""
+        return frozen_call(self._ids[4], "q", q^, self.keys, self.values, self.array_keys, self.arrays)
+
+    def mean(self) raises -> FunctionOutputs:
+        """stats.nbinom.mean of the held arguments."""
+        return function_call(self._ids[5], self.keys, self.values, self.array_keys, self.arrays)
+
+    def var_(self) raises -> FunctionOutputs:
+        """stats.nbinom.var of the held arguments."""
+        return function_call(self._ids[6], self.keys, self.values, self.array_keys, self.arrays)
+
+    def std(self) raises -> FunctionOutputs:
+        """stats.nbinom.std of the held arguments."""
+        return function_call(self._ids[7], self.keys, self.values, self.array_keys, self.arrays)
+
+    def stats(mut self, moments: Optional[String] = None) raises -> FunctionOutputs:
+        """stats.nbinom.stats with the held arguments; its own optional ones by name."""
+        var own_array_keys = List[String]()
+        var own_arrays = List[FunctionArray]()
+        var own_keys = List[String]()
+        var own_values = List[SchemaValue]()
+        if moments:
+            own_keys.append(String("moments"))
+            own_values.append(named_text(moments.value()))
+        return frozen_call_own(self._ids[8], own_array_keys^, own_arrays^, own_keys^, own_values^, self.keys, self.values, self.array_keys, self.arrays)
+
 struct StatsNormFrozen(Movable):
     """The frozen form of stats.norm (scipy.stats' frozen distribution), made with its own arguments (loc, scale, device): `keys` / `values` hold the named values and `array_keys` / `arrays` the arrays, as function_call takes them; each method (cdf, sf, logcdf, logsf, ppf, isf, pdf, logpdf, mean, var, std, median, support, interval, stats, moment, entropy, expect, rvs) is the function of that name called with its own arguments and them (the same call, so the same answer, bit for bit)."""
 
@@ -713,6 +1091,156 @@ struct StatsNormFrozen(Movable):
             own_keys.append(String("random_state"))
             own_values.append(named_int(random_state.value()))
         return frozen_call_own(self._ids[18], own_array_keys^, own_arrays^, own_keys^, own_values^, self.keys, self.values, self.array_keys, self.arrays)
+
+struct StatsPoissonFrozen(Movable):
+    """The frozen form of stats.poisson (scipy.stats' frozen distribution), made with its own arguments (mu, loc, device): `keys` / `values` hold the named values and `array_keys` / `arrays` the arrays, as function_call takes them; each method (pmf, logpmf, cdf, sf, ppf, mean, var, std, stats) is the function of that name called with its own arguments and them (the same call, so the same answer, bit for bit)."""
+
+    var keys: List[String]
+    var values: List[SchemaValue]
+    var array_keys: List[String]
+    var arrays: List[FunctionArray]
+    var _ids: List[Int]
+
+    def __init__(out self, var mu: FunctionArray, var loc: Optional[FunctionArray] = None, device: Optional[String] = None) raises:
+        """Holds the arguments given (an absent optional one is not sent, as the function form leaves
+        it out); each method's function id is found here, once."""
+        var held_keys = List[String]()
+        var held_values = List[SchemaValue]()
+        var held_array_keys = List[String]()
+        var held_arrays = List[FunctionArray]()
+        held_array_keys.append(String("mu"))
+        held_arrays.append(mu^)
+        if loc:
+            held_array_keys.append(String("loc"))
+            held_arrays.append(loc.take())
+        if device:
+            held_keys.append(String("device"))
+            held_values.append(named_text(device.value()))
+        var ids: List[Int] = [function_id(FN_STATS_POISSON_PMF), function_id(FN_STATS_POISSON_LOGPMF), function_id(FN_STATS_POISSON_CDF), function_id(FN_STATS_POISSON_SF), function_id(FN_STATS_POISSON_PPF), function_id(FN_STATS_POISSON_MEAN), function_id(FN_STATS_POISSON_VAR), function_id(FN_STATS_POISSON_STD), function_id(FN_STATS_POISSON_STATS)]
+        self.keys = held_keys^
+        self.values = held_values^
+        self.array_keys = held_array_keys^
+        self.arrays = held_arrays^
+        self._ids = ids^
+
+    def pmf(mut self, var k: FunctionArray) raises -> FunctionOutputs:
+        """stats.poisson.pmf(k, the held arguments)."""
+        return frozen_call(self._ids[0], "k", k^, self.keys, self.values, self.array_keys, self.arrays)
+
+    def logpmf(mut self, var k: FunctionArray) raises -> FunctionOutputs:
+        """stats.poisson.logpmf(k, the held arguments)."""
+        return frozen_call(self._ids[1], "k", k^, self.keys, self.values, self.array_keys, self.arrays)
+
+    def cdf(mut self, var k: FunctionArray) raises -> FunctionOutputs:
+        """stats.poisson.cdf(k, the held arguments)."""
+        return frozen_call(self._ids[2], "k", k^, self.keys, self.values, self.array_keys, self.arrays)
+
+    def sf(mut self, var k: FunctionArray) raises -> FunctionOutputs:
+        """stats.poisson.sf(k, the held arguments)."""
+        return frozen_call(self._ids[3], "k", k^, self.keys, self.values, self.array_keys, self.arrays)
+
+    def ppf(mut self, var q: FunctionArray) raises -> FunctionOutputs:
+        """stats.poisson.ppf(q, the held arguments)."""
+        return frozen_call(self._ids[4], "q", q^, self.keys, self.values, self.array_keys, self.arrays)
+
+    def mean(self) raises -> FunctionOutputs:
+        """stats.poisson.mean of the held arguments."""
+        return function_call(self._ids[5], self.keys, self.values, self.array_keys, self.arrays)
+
+    def var_(self) raises -> FunctionOutputs:
+        """stats.poisson.var of the held arguments."""
+        return function_call(self._ids[6], self.keys, self.values, self.array_keys, self.arrays)
+
+    def std(self) raises -> FunctionOutputs:
+        """stats.poisson.std of the held arguments."""
+        return function_call(self._ids[7], self.keys, self.values, self.array_keys, self.arrays)
+
+    def stats(mut self, moments: Optional[String] = None) raises -> FunctionOutputs:
+        """stats.poisson.stats with the held arguments; its own optional ones by name."""
+        var own_array_keys = List[String]()
+        var own_arrays = List[FunctionArray]()
+        var own_keys = List[String]()
+        var own_values = List[SchemaValue]()
+        if moments:
+            own_keys.append(String("moments"))
+            own_values.append(named_text(moments.value()))
+        return frozen_call_own(self._ids[8], own_array_keys^, own_arrays^, own_keys^, own_values^, self.keys, self.values, self.array_keys, self.arrays)
+
+struct StatsRandintFrozen(Movable):
+    """The frozen form of stats.randint (scipy.stats' frozen distribution), made with its own arguments (low, high, loc, device): `keys` / `values` hold the named values and `array_keys` / `arrays` the arrays, as function_call takes them; each method (pmf, logpmf, cdf, sf, ppf, mean, var, std, stats) is the function of that name called with its own arguments and them (the same call, so the same answer, bit for bit)."""
+
+    var keys: List[String]
+    var values: List[SchemaValue]
+    var array_keys: List[String]
+    var arrays: List[FunctionArray]
+    var _ids: List[Int]
+
+    def __init__(out self, var low: FunctionArray, var high: FunctionArray, var loc: Optional[FunctionArray] = None, device: Optional[String] = None) raises:
+        """Holds the arguments given (an absent optional one is not sent, as the function form leaves
+        it out); each method's function id is found here, once."""
+        var held_keys = List[String]()
+        var held_values = List[SchemaValue]()
+        var held_array_keys = List[String]()
+        var held_arrays = List[FunctionArray]()
+        held_array_keys.append(String("low"))
+        held_arrays.append(low^)
+        held_array_keys.append(String("high"))
+        held_arrays.append(high^)
+        if loc:
+            held_array_keys.append(String("loc"))
+            held_arrays.append(loc.take())
+        if device:
+            held_keys.append(String("device"))
+            held_values.append(named_text(device.value()))
+        var ids: List[Int] = [function_id(FN_STATS_RANDINT_PMF), function_id(FN_STATS_RANDINT_LOGPMF), function_id(FN_STATS_RANDINT_CDF), function_id(FN_STATS_RANDINT_SF), function_id(FN_STATS_RANDINT_PPF), function_id(FN_STATS_RANDINT_MEAN), function_id(FN_STATS_RANDINT_VAR), function_id(FN_STATS_RANDINT_STD), function_id(FN_STATS_RANDINT_STATS)]
+        self.keys = held_keys^
+        self.values = held_values^
+        self.array_keys = held_array_keys^
+        self.arrays = held_arrays^
+        self._ids = ids^
+
+    def pmf(mut self, var k: FunctionArray) raises -> FunctionOutputs:
+        """stats.randint.pmf(k, the held arguments)."""
+        return frozen_call(self._ids[0], "k", k^, self.keys, self.values, self.array_keys, self.arrays)
+
+    def logpmf(mut self, var k: FunctionArray) raises -> FunctionOutputs:
+        """stats.randint.logpmf(k, the held arguments)."""
+        return frozen_call(self._ids[1], "k", k^, self.keys, self.values, self.array_keys, self.arrays)
+
+    def cdf(mut self, var k: FunctionArray) raises -> FunctionOutputs:
+        """stats.randint.cdf(k, the held arguments)."""
+        return frozen_call(self._ids[2], "k", k^, self.keys, self.values, self.array_keys, self.arrays)
+
+    def sf(mut self, var k: FunctionArray) raises -> FunctionOutputs:
+        """stats.randint.sf(k, the held arguments)."""
+        return frozen_call(self._ids[3], "k", k^, self.keys, self.values, self.array_keys, self.arrays)
+
+    def ppf(mut self, var q: FunctionArray) raises -> FunctionOutputs:
+        """stats.randint.ppf(q, the held arguments)."""
+        return frozen_call(self._ids[4], "q", q^, self.keys, self.values, self.array_keys, self.arrays)
+
+    def mean(self) raises -> FunctionOutputs:
+        """stats.randint.mean of the held arguments."""
+        return function_call(self._ids[5], self.keys, self.values, self.array_keys, self.arrays)
+
+    def var_(self) raises -> FunctionOutputs:
+        """stats.randint.var of the held arguments."""
+        return function_call(self._ids[6], self.keys, self.values, self.array_keys, self.arrays)
+
+    def std(self) raises -> FunctionOutputs:
+        """stats.randint.std of the held arguments."""
+        return function_call(self._ids[7], self.keys, self.values, self.array_keys, self.arrays)
+
+    def stats(mut self, moments: Optional[String] = None) raises -> FunctionOutputs:
+        """stats.randint.stats with the held arguments; its own optional ones by name."""
+        var own_array_keys = List[String]()
+        var own_arrays = List[FunctionArray]()
+        var own_keys = List[String]()
+        var own_values = List[SchemaValue]()
+        if moments:
+            own_keys.append(String("moments"))
+            own_values.append(named_text(moments.value()))
+        return frozen_call_own(self._ids[8], own_array_keys^, own_arrays^, own_keys^, own_values^, self.keys, self.values, self.array_keys, self.arrays)
 
 struct StatsTFrozen(Movable):
     """The frozen form of stats.t (scipy.stats' frozen distribution), made with its own arguments (df, loc, scale, device): `keys` / `values` hold the named values and `array_keys` / `arrays` the arrays, as function_call takes them; each method (cdf, sf, logcdf, logsf, ppf, isf, pdf, logpdf, mean, var, std, median, support, interval, stats, moment, entropy, expect, rvs) is the function of that name called with its own arguments and them (the same call, so the same answer, bit for bit)."""

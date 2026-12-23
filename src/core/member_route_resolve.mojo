@@ -143,6 +143,10 @@ from signal.member_route_rows_new_csp import signal_spatial_route_serves, signal
 from covariance.member_route_rows_new_finance import finance_route_serves, finance_route
 # lane w550-a4: LinearExt (79)
 from x_linear.member_route_rows_linext import linext_route_serves, linext_route
+# lane w738: ClusterExt (81)
+from cluster.member_route_rows_clext import clext_route_serves, clext_route
+# lane w742: ImageFeatures (82)
+from image.member_route_rows_patches import patches_route_serves, patches_route
 # lane w743: Dummy (83)
 from x_prep.member_route_rows_dummy import dummy_route_serves, dummy_route
 # ---- wave 1 of "everything behind the C interface" (lane wire-core, 2026-12-07; docs/plans/WIRE_WAVE1_CONTRACT.md A1):
@@ -184,7 +188,7 @@ from scvi.member_route_rows_nnscvi import nnscvi_route_serves, nnscvi_route, nns
 #: Gbdt (16) is routed on both columns (core/member_route_rows_p3gbdt.mojo, lane M-GBDT), every kind.
 #: The literal spells P3GBDT_ROUTE_FAMILIES ("Gbdt (16)") and SPLIT_ROUTE_FAMILIES ("Split (57)") out, as the
 #: generator reads this one line; so the second batch's (W2-CAPI: each rows file's *_ROUTE_FAMILIES, numbered).
-comptime MEMBER_ROUTE_FAMILIES = "Scaler (34), KMeans (24), Linear (0), Forest (14), Logistic (1), XLinear (2), Sgd (3), Cd (4), LinearSvm (5), KernelSvm (6), KernelRidge (7), KernelApprox (8), NaiveBayes (9), Discriminant (10), Gp (23), Tree (13), ExtraTrees (15), Gbdt (16), Dart (17), IsolationForest (18), Neighbors (11), XNeighbors (12), XCluster (25), Mixture (26), Density (27), Hdbscan (28), Hierarchy (29), Spectral (30), Pls (22), Decomposition (31), XDecomp (32), Manifold (33), Cholesky (38), Tsne (42), Prep (35), Select (36), Mlp (19), Sequence (20), Cnn (21), Forecast (37), ForecastSeq (43), Ensemble (39), Split (57), Survival (44), Survx (45), SeqMC (46), StateSpace (47), MixedModels (48), Bayes (49), Nlme (50), Geostat (51), Copula (52), RandStream (53), ForecastX (58), Graph (59), Signal (60), Fft (61), Biomed (73), SignalSpatial (74), Covariance (75), Causal (54), Explain (56), NnSession (62), NnBlock (65), NnSchedule (67), NnGenerator (68), LmTokenizer (70), LmByte (71), LmCausal (72), CrossVendor (77), NnSequential (63), NnLayer (64), NnScvi (69), NnOptim (66), Conformal (55), TextFeatures (78), LinearExt (79), SingleCellData (80), Dummy (83)"
+comptime MEMBER_ROUTE_FAMILIES = "Scaler (34), KMeans (24), Linear (0), Forest (14), Logistic (1), XLinear (2), Sgd (3), Cd (4), LinearSvm (5), KernelSvm (6), KernelRidge (7), KernelApprox (8), NaiveBayes (9), Discriminant (10), Gp (23), Tree (13), ExtraTrees (15), Gbdt (16), Dart (17), IsolationForest (18), Neighbors (11), XNeighbors (12), XCluster (25), Mixture (26), Density (27), Hdbscan (28), Hierarchy (29), Spectral (30), Pls (22), Decomposition (31), XDecomp (32), Manifold (33), Cholesky (38), Tsne (42), Prep (35), Select (36), Mlp (19), Sequence (20), Cnn (21), Forecast (37), ForecastSeq (43), Ensemble (39), Split (57), Survival (44), Survx (45), SeqMC (46), StateSpace (47), MixedModels (48), Bayes (49), Nlme (50), Geostat (51), Copula (52), RandStream (53), ForecastX (58), Graph (59), Signal (60), Fft (61), Biomed (73), SignalSpatial (74), Covariance (75), Causal (54), Explain (56), NnSession (62), NnBlock (65), NnSchedule (67), NnGenerator (68), LmTokenizer (70), LmByte (71), LmCausal (72), CrossVendor (77), NnSequential (63), NnLayer (64), NnScvi (69), NnOptim (66), Conformal (55), TextFeatures (78), LinearExt (79), SingleCellData (80), ClusterExt (81), ImageFeatures (82), Dummy (83)"
 
 #: `member_route`'s kind when none is named (refused for a kind-dependent family) and when the question names no
 #: estimator (the route check, the family's union capabilities: the kind rule is skipped). The words of
@@ -341,7 +345,8 @@ def _second_batch_serves(family: Int) -> Bool:
             or p3nlme_route_serves(family) or p3geo_route_serves(family) or p3rand_route_serves(family)
             or forecast_x_route_serves(family) or graph_route_serves(family) or sigspec_route_serves(family)
             or biomed_route_serves(family) or signal_spatial_route_serves(family) or finance_route_serves(family)
-            or linext_route_serves(family) or dummy_route_serves(family))
+            or linext_route_serves(family) or clext_route_serves(family) or patches_route_serves(family)
+            or dummy_route_serves(family))
 
 
 def member_route_new_kind(family: Int, params: Int, count: Int) -> Int:
@@ -457,6 +462,10 @@ def _member_route_rows(family: Int, kind: Int, device: Int, mode: Int, vendor: I
         return _with_kind(finance_route(family, device, mode, vendor), kind)
     if linext_route_serves(family):
         return _with_kind(linext_route(family, device, mode, vendor), kind)
+    if clext_route_serves(family):
+        return _with_kind(clext_route(family, device, mode, vendor), kind)
+    if patches_route_serves(family):
+        return _with_kind(patches_route(family, device, mode, vendor), kind)
     if dummy_route_serves(family):
         return _with_kind(dummy_route(family, device, mode, vendor), kind)
     if _own_serves(family):

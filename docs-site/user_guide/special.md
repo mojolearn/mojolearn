@@ -32,6 +32,38 @@ out = np.empty(7)
 special.expit(x, out=out)                     # written into out, which is returned
 ```
 
+These follow the same rules:
+
+| Use | Names |
+|---|---|
+| Gamma and beta | `gamma`, `loggamma`, `rgamma`, `gammasgn`, `multigammaln`, `beta`, `betaln`, `poch` |
+| Counting | `comb`, `perm`, `binom`, `factorial`, `factorial2`, `factorialk` |
+| Error functions | `erfinv`, `erfcinv`, `erfcx`, `erfi`, `dawsn`, `wofz`, `voigt_profile`, `fresnel` |
+| Divergence and robust losses | `kl_div`, `huber`, `pseudo_huber` |
+| Powers, roots, small differences | `cbrt`, `exp2`, `exp10`, `cosm1`, `powm1`, `exprel`, `sinc`, `agm` |
+| Angles in degrees | `sindg`, `cosdg`, `tandg`, `cotdg`, `radian` |
+| Exponential and trigonometric integrals | `expi`, `exp1`, `expn`, `shichi`, `sici`, `spence` |
+| Bessel functions of any real order | `jv` (also `jn`), `yv`, `iv`, `kv`; scaled `jve`, `yve`, `ive`, `kve` |
+| Bessel functions of a whole order | `j0`, `j1`, `y0`, `y1`, `yn`, `i1`, `k0`, `k1`, `kn`; scaled `i0e`, `i1e`, `k0e`, `k1e` |
+
+```python
+special.gamma([0.5, 5.0])                     # sqrt(pi) and 4! = 24
+special.comb(52, 5)                           # 2598960.0
+special.comb(62, 31, exact=True)              # 465428353255261088, an int64
+special.erfcx(30.0)                           # exp(900) erfc(30), about 1 / (30 sqrt(pi))
+S, C = special.fresnel(np.linspace(0, 2, 5))  # two arrays, as shichi and sici
+special.jv(0.5, [1.0, 2.0])                   # sqrt(2 / (pi z)) sin(z)
+special.wofz(1 + 1j)                          # the Faddeeva function
+```
+
+They are computed in float64, and a float32 call rounds that result once. Each function's reference page states its
+error bound. Whole-number results of `gamma`, `poch`, `comb`, `perm`, `binom` and the factorials are exact while they
+are below 2^53 (`gamma` and `factorial` up to 22!). `exact=True` of `comb`, `perm` and the factorials counts in whole
+numbers and returns int64; a count above 2^63 - 1 is refused, where SciPy's Python integers have no bound. Arguments
+are real; `wofz`, `erfcx`, `erfi` and `dawsn` also take complex ones, and answer a complex64 array for a complex64 one and
+complex128 otherwise. The Bessel functions take any order and any argument, however large; the reference page of `jv`
+states the one range of orders (above 2^31) without an answer.
+
 ## Dtypes
 
 A float32 array gives a float32 result and a float64 array a float64 result; an integer array is taken as

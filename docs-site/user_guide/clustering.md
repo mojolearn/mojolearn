@@ -13,6 +13,7 @@ the groups you expect.
 | Groups of columns instead of rows | `FeatureAgglomeration` |
 | Groups found from a similarity graph | `SpectralClustering`, `AffinityPropagation`, `MeanShift` |
 | Communities in a graph you already have | `Leiden`, `Louvain` |
+| Rows and columns clustered together | `SpectralCoclustering`, `SpectralBiclustering` |
 
 ## K-means
 
@@ -85,6 +86,18 @@ groups = mojolearn.FeatureAgglomeration(n_clusters=3, pooling_func="median").fit
 print(groups.labels_)                # the group of each column
 reduced = groups.transform(X)        # (n_rows, 3)
 restored = groups.inverse_transform(reduced)
+```
+
+When the columns are the pixels of an image, `grid_to_graph` gives the matrix that lets only neighbouring pixels
+merge, so each group is one region of the image:
+
+```python
+from mojolearn.feature_extraction.image import grid_to_graph
+
+images = X.reshape(-1, 8, 8)          # one 8 x 8 image a row
+regions = mojolearn.FeatureAgglomeration(n_clusters=5, connectivity=grid_to_graph(8, 8))
+regions.fit(images.reshape(-1, 64))
+print(regions.labels_.reshape(8, 8))  # the region of each pixel
 ```
 
 ## Birch

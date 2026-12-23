@@ -154,7 +154,7 @@ from gemm.checks.gemm_identical import identical_gemm_into, identical_gemm_works
 from gemm.contract import OP_NT
 from solver.impl.cd_gram_rule import CD_IDN_GRAM_ON, CD_PRECOMPUTE_AUTO, CD_PRECOMPUTE_FALSE, cd_idn_gram_shape
 from solver.impl.cd_gram_rule import (  # lane w732: a given Gram matrix
-    CD_PRECOMPUTE_GIVEN, cd_gram_element_col, cd_gram_element_refusal, cd_gram_element_row, cd_gram_means_are_zero,
+    CD_PRECOMPUTE_GIVEN, cd_gram_element_col, cd_gram_element_row, cd_gram_means_are_zero, cd_gram_refusal,
 )
 # TOMBSTONE: MOJOLEARN_IDN_CD_GRAM_EPOCHS_64 (DROPPED-slower) deleted 2026-10-10 by lane/postmerge-act-6; code recoverable at 9f83ea479.
 # Tried: the C2 imports (CD_EK_SMALL_COLS, IDN_CD_GRAM_EPOCHS_64).
@@ -905,7 +905,7 @@ def cd_check_given_gram(
     _ = b^
     _ = gws^
     _ = s^
-    var refusal = cd_gram_element_refusal(n_cols, computed, given)
+    var refusal = cd_gram_refusal(n_cols, computed, given)
     if refusal.byte_length() > 0:
         raise Error(refusal)
 
@@ -1068,7 +1068,7 @@ comptime CD_IDN_GRAM_POLL = 4
 comptime CD_ROW_POLL = 8
 
 
-def cd_idn_gram_sweep_kernel[RANDOM: Bool](
+def cd_idn_gram_sweep_kernel[RANDOM: Bool, WIDE: Bool = False](
     g: MutPointer[Float32, MutAnyOrigin],
     q: MutPointer[Float32, MutAnyOrigin],
     coef: MutPointer[Float32, MutAnyOrigin],
@@ -1082,7 +1082,7 @@ def cd_idn_gram_sweep_kernel[RANDOM: Bool](
     seed_in: Int32,
 ):
     """Up to `epochs_in` Gram sweeps in one block of CD_IDN_GRAM_TPB threads
-    (n_cols <= CD_IDN_GRAM_TPB). `state`: [0] 1 once converged, [1] the
+    (n_cols <= CD_IDN_GRAM_TPB, or any with WIDE). `state`: [0] 1 once converged, [1] the
     epochs run so far (UInt32 bits), [2] coef_max and [3] diff_max of the last epoch run.
     After convergence the remaining epochs do no work (the barriers stay
     unconditional so every thread takes the same path). A launch that
@@ -1097,7 +1097,17 @@ def cd_idn_gram_sweep_kernel[RANDOM: Bool](
     epoch is the fit's own count: `state[1]` read at entry (before any thread of this launch writes it) plus the
     live epochs of this launch, so a resumed launch draws on from where the last one stopped. `seed_in` carries the
     seed's low 32 bits; the cyclic instantiation (RANDOM False) never reads it and compiles to the words it ran
-    before."""
+    before.
+
+    WIDE (lane w742, more columns than the block has threads; the launch chooses the instantiation once per fit):
+    thread t holds coordinates t, t + CD_IDN_GRAM_TPB, ..., whose q words stay in `q` (each read and written by its
+    one thread only) instead of one register. Every q word goes through the statements of the narrow form in the same
+    order, so the split decides no bit and the host column has one form. WIDE False keeps its q words in registers, as
+    before.
+
+    The block reads ROW j of G (audit w742a), neighbouring words, as scikit-learn's `_axpy(..., &Q[j, 0], ...)` does:
+    X^T X is symmetric to the bit (the two cells fold the same products), and a given matrix that is not symmetric is
+    read as scikit-learn reads it, and as the warm start's G w does (`cd_warm_residual`)."""
     var tid = Int(thread_idx.x)
     var p = Int(p_in)
     if state.unsafe_load(0) != Float32(0.0):
@@ -1110,8 +1120,9 @@ def cd_idn_gram_sweep_kernel[RANDOM: Bool](
         4, Scalar[DType.float32], address_space = AddressSpace.SHARED
     ]()
     var qk = Float32(0.0)
-    if tid < p:
-        qk = ftz(q.unsafe_load(tid))
+    comptime if not WIDE:
+        if tid < p:
+            qk = ftz(q.unsafe_load(tid))
     if tid == 0:
         sh[unsafe_offset = 0] = Float32(0.0)
         sh[unsafe_offset = 1] = Float32(0.0)
@@ -1129,7 +1140,12 @@ def cd_idn_gram_sweep_kernel[RANDOM: Bool](
             var j = jj
             comptime if RANDOM:
                 j = cd_random_coordinate(Int(seed_in) & 0xFFFFFFFF, 0, ep0 + e, jj, p)
-            if live and tid == j:
+            var owner = j
+            comptime if WIDE:
+                owner = j % CD_IDN_GRAM_TPB
+            if live and tid == owner:
+                comptime if WIDE:
+                    qk = ftz(q.unsafe_load(j))
                 var old = ftz(coef.unsafe_load(j))
                 var c = ftz(identical_mul_add(ftz(g.unsafe_load(j * p + j)), old, qk))
                 var r: Float32
@@ -1155,11 +1171,19 @@ def cd_idn_gram_sweep_kernel[RANDOM: Bool](
                 sh[unsafe_offset = 0] = ftz(old - r)
             barrier()
             if live and tid < p:
-                qk = ftz(
-                    identical_mul_add(
-                        sh[unsafe_offset = 0], ftz(g.unsafe_load(tid * p + j)), qk
+                comptime if WIDE:
+                    var delta = sh[unsafe_offset = 0]
+                    var row = j * p
+                    for k in range(tid, p, CD_IDN_GRAM_TPB):
+                        q.unsafe_store(
+                            k, ftz(identical_mul_add(delta, ftz(g.unsafe_load(row + k)), ftz(q.unsafe_load(k))))
+                        )
+                else:
+                    qk = ftz(
+                        identical_mul_add(
+                            sh[unsafe_offset = 0], ftz(g.unsafe_load(j * p + tid)), qk
+                        )
                     )
-                )
             barrier()
         if live and tid == 0:
             var cmax = sh[unsafe_offset = 1]
@@ -1177,8 +1201,31 @@ def cd_idn_gram_sweep_kernel[RANDOM: Bool](
                 state.unsafe_store(0, Float32(1.0))
         barrier()
         e += 1
-    if tid < p:
-        q.unsafe_store(tid, qk)
+    comptime if not WIDE:
+        if tid < p:
+            q.unsafe_store(tid, qk)
+
+
+def cd_idn_gram_launch[RANDOM: Bool](
+    ctx: DeviceContext, mut gram: DeviceBuffer[DType.float32], mut q: DeviceBuffer[DType.float32],
+    mut coef: DeviceBuffer[DType.float32], mut squared: DeviceBuffer[DType.float32],
+    mut state: DeviceBuffer[DType.float32], n_cols: Int, n_epochs: Int, l1_alpha: Float32, l1_floor: Float32,
+    tol: Float32, seed_word: Int32,
+) raises:
+    """One launch of the Gram sweeps: the narrow or the wide instantiation by the columns (lane w742), one integer
+    compare per launch of up to CD_IDN_GRAM_EPOCHS sweeps, none in the kernel."""
+    if n_cols > CD_IDN_GRAM_TPB:
+        ctx.enqueue_function[cd_idn_gram_sweep_kernel[RANDOM, True]](
+            gram.unsafe_ptr(), q.unsafe_ptr(), coef.unsafe_ptr(), squared.unsafe_ptr(), state.unsafe_ptr(),
+            Int32(n_cols), Int32(n_epochs), l1_alpha, l1_floor, tol, seed_word,
+            grid_dim=(1, 1, 1), block_dim=(CD_IDN_GRAM_TPB, 1, 1),
+        )
+    else:
+        ctx.enqueue_function[cd_idn_gram_sweep_kernel[RANDOM, False]](
+            gram.unsafe_ptr(), q.unsafe_ptr(), coef.unsafe_ptr(), squared.unsafe_ptr(), state.unsafe_ptr(),
+            Int32(n_cols), Int32(n_epochs), l1_alpha, l1_floor, tol, seed_word,
+            grid_dim=(1, 1, 1), block_dim=(CD_IDN_GRAM_TPB, 1, 1),
+        )
 
 
 # ===========================================================================
@@ -1678,8 +1725,8 @@ def cd_fit_traced(
     one Bool at each place and runs the words it ran before.
 
     `precompute` (lane w643b; three-valued, lane w643a: solver/impl/cd_gram_rule.mojo CD_PRECOMPUTE_*), read once
-    per fit where the route is chosen: True the IDENTICAL Gram sweeps for every design their kernel holds
-    (`cd_idn_gram_shape`; a wider one was refused before the request), False never a Gram route (the IDENTICAL Gram
+    per fit where the route is chosen: True the IDENTICAL Gram sweeps at every width
+    (`cd_idn_gram_shape`), False never a Gram route (the IDENTICAL Gram
     sweeps, the fast Apple grid Gram; the fast multi-device covariance form refuses it), 'auto' (the default) the
     work rule, the route of every fit before the parameter.
 
@@ -2070,7 +2117,7 @@ def cd_fit_traced(
                 # `_cd_fast.pyx` enet_coordinate_descent_gram reads Q[ii, ii], never X's column norms)
                 ref words = given_gram.value()
                 var diagonal = List[Float32](capacity=gp)
-                for j in range(gp):  # small-loop(the columns, at most CD_IDN_GRAM_KERNEL_MAX_COLS)
+                for j in range(gp):  # small-loop(the columns: one word each of the caller's matrix)
                     diagonal.append(ftz(words[j * gp + j] + l2_alpha))
                 ctx.enqueue_copy(dst_buf=gram, src_ptr=words.unsafe_ptr())
                 ctx.enqueue_copy(dst_buf=squared, src_ptr=diagonal.unsafe_ptr())
@@ -2108,7 +2155,12 @@ def cd_fit_traced(
             # TOMBSTONE: MOJOLEARN_IDN_CD_GRAM_EPOCHS_64 (DROPPED-slower) deleted 2026-10-10 by lane/postmerge-act-6; code recoverable at 9f83ea479.
             # Tried: C2's 64 epochs a launch at n_cols <= 64.
             # Restore: git apply experiments/removed/MOJOLEARN_IDN_CD_GRAM_EPOCHS_64.patch; record in docs/TOMBSTONES.md.
+            # lane w742: past a block's columns an epoch is p coordinates over p // CD_IDN_GRAM_TPB cells a thread, so
+            # the epochs a launch holds fall as the square of the columns: one launch keeps the work of a full narrow
+            # one and never holds the device for minutes (the epoch count of a launch decides no bit)
             var per_launch = CD_IDN_GRAM_EPOCHS
+            if gp > CD_IDN_GRAM_TPB:
+                per_launch = max(1, CD_IDN_GRAM_EPOCHS * CD_IDN_GRAM_TPB * CD_IDN_GRAM_TPB // (gp * gp))
             # lane n2-cd-qn-glm-loops: CD_IDN_GRAM_POLL launches between host
             # reads (a converged launch returns at entry), one read per
             # CD_IDN_GRAM_POLL * CD_IDN_GRAM_EPOCHS epochs instead of one per
@@ -2123,19 +2175,11 @@ def cd_fit_traced(
                     if shuffle:
                         # lane w689 (selection='random'): the drawing instantiation; one Bool per launch of
                         # CD_IDN_GRAM_EPOCHS epochs, the fit's own word
-                        ctx.enqueue_function[cd_idn_gram_sweep_kernel[True]](
-                            gram.unsafe_ptr(), gq.unsafe_ptr(), coef.unsafe_ptr(),
-                            squared.unsafe_ptr(), gst.unsafe_ptr(), Int32(gp),
-                            Int32(e_here), l1_alpha, l1_floor, tol, seed_word,
-                            grid_dim=(1, 1, 1), block_dim=(CD_IDN_GRAM_TPB, 1, 1),
-                        )
+                        cd_idn_gram_launch[True](ctx, gram, gq, coef, squared, gst, gp, e_here, l1_alpha, l1_floor, tol,
+                                                 seed_word)
                     else:
-                        ctx.enqueue_function[cd_idn_gram_sweep_kernel[False]](
-                            gram.unsafe_ptr(), gq.unsafe_ptr(), coef.unsafe_ptr(),
-                            squared.unsafe_ptr(), gst.unsafe_ptr(), Int32(gp),
-                            Int32(e_here), l1_alpha, l1_floor, tol, seed_word,
-                            grid_dim=(1, 1, 1), block_dim=(CD_IDN_GRAM_TPB, 1, 1),
-                        )
+                        cd_idn_gram_launch[False](ctx, gram, gq, coef, squared, gst, gp, e_here, l1_alpha, l1_floor,
+                                                  tol, seed_word)
                     queued += e_here
                     launches += 1
                 ctx.enqueue_copy(dst_ptr=h_gst.unsafe_ptr(), src_buf=gst)
