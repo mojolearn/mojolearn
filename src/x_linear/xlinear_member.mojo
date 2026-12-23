@@ -3467,7 +3467,7 @@ def _rccv_scored(slot: _SlotP, call: _CallP, p: List[Float64], alphas: List[Floa
         return
     var kept = _cls_ridge(slot, call, p, cw_at, alphas, n, d, k, outputs, False, RIDGE_LOO_PREDICT, record, unused)
     var count = n * outputs * grid
-    var predicted =List[Float32](unsafe_uninit_length=max(n * outputs, 1))
+    var predicted = List[Float32](unsafe_uninit_length=max(n * outputs, 1))
     var predicted_at = Int(predicted.unsafe_ptr())
     var codes = List[Int32](length=max(n, 1), fill=0)
     var notices = List[Float64]()
