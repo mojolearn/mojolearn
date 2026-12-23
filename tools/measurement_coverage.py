@@ -700,6 +700,10 @@ NOT_MEASURED = (
        "values; no pinned GPU peer to race")
       for _name in ("scoreatpercentile", "cumfreq", "relfreq", "ecdf", "ecdf_evaluate", "ecdf_confidence_interval",
                     "binned_statistic", "binned_statistic_2d", "binned_statistic_dd")],
+    # lane w765b (2026-12-23): core/schema/functions/stats_qmc.json (mojolearn.stats.qmc.functions.v1)
+    *[("mojolearn.stats.qmc." + _name, "a map of the sample or one parallel sum over its pairs of points; no pinned GPU "
+       "peer to race")
+      for _name in ("scale", "discrepancy", "update_discrepancy", "geometric_discrepancy")],
     # lane w765b (2026-12-23): the distributions of vectors (mojolearn.stats.vectors.v1)
     *[("mojolearn.stats." + _name + "." + _method, "a closed form a point, a draw by inversion or a fixed quadrature of "
        "the distribution's few parameters, not a data matrix; no pinned GPU peer to race")
