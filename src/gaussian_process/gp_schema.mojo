@@ -36,6 +36,10 @@ value). Their CANONICAL WORDS, the NEW words their state keeps (GP_SPEC_HEAD + t
   * a PAIR (kinds 8 Sum, 9 Product; raw words: 0 kind, 1 k1's word count, 2 k2's (count_tail), then k1's canonical
     words, then k2's): `_Combined._nodes()` = k1's nodes + k2's nodes + the operator node (SUM 4 / PROD 5, parameter
     0, no length scale, fixed), its free values and bounds k1's then k2's.
+  * a COMPOUND (kind 10 CompoundKernel, lane w708b: scikit-learn's kernel_ of a classifier of more than two classes):
+    0 the kind, 1 the kernel count, then each kernel's word count and canonical words (`gp_compound_parts`), as the
+    reader packs a list of specifications ({"count_tail": 1}). It holds kernels and is none: no estimator or pair
+    takes it.
   `gp_kernel_bounds_hook` reads a leaf's `*_bounds` value as the door's `_kernel_bounds_input`
   (bindings/gp_kernel_public_native_door.mojo:376-393): "fixed", one pair for every hyperparameter, or one pair per
   hyperparameter (an ARRAY of rows x 2), each finite and positive with low <= high, in the door's words; the pairs
@@ -74,6 +78,11 @@ comptime GP_SPEC_TANIMOTO = 6
 comptime GP_SPEC_MINMAX = 7
 comptime GP_SPEC_SUM = 8
 comptime GP_SPEC_PRODUCT = 9
+#: CompoundKernel (lane w708b): a specification that holds whole kernels and is no kernel itself (no estimator fits
+#: it, no Sum / Product takes it): `gp_spec_is_kernel` is False for it
+comptime GP_SPEC_COMPOUND = 10
+#: its canonical words: the kind, the kernel count, then each kernel's word count and canonical words
+comptime GP_COMPOUND_HEAD = 2
 #: a specification's canonical head: kind, N, S, F, B
 comptime GP_SPEC_HEAD = 5
 #: a leaf's raw words (gp_kernels.json "words": 6) and their places
@@ -92,6 +101,34 @@ comptime GP_NOT_A_KERNEL = "TypeError: native GP kernels require a connected bui
 def gp_spec_is_kernel(kind: Int) -> Bool:
     """A GP family kind that is a kernel specification (2-9)."""
     return kind >= GP_SPEC_CONSTANT and kind <= GP_SPEC_PRODUCT
+
+
+def gp_spec_is_state(kind: Int) -> Bool:
+    """A GP family kind whose state is a specification: a kernel (2-9) or a CompoundKernel (10)."""
+    return kind >= GP_SPEC_CONSTANT and kind <= GP_SPEC_COMPOUND
+
+
+def gp_compound_parts(words: List[Float64]) raises -> List[Int]:
+    """Where each kernel of a CompoundKernel's canonical words begins, [first word, word count] per kernel, each
+    checked as a kernel's (`gp_spec_counts`). Refused in words otherwise."""
+    if len(words) < GP_COMPOUND_HEAD or Int(words[0]) != GP_SPEC_COMPOUND:
+        raise Error(GP_NOT_A_KERNEL)
+    var kernels = Int(words[1])
+    if kernels < 1:
+        raise Error("ValueError: CompoundKernel: kernels must hold at least one kernel")
+    var parts = List[Int]()
+    var at = GP_COMPOUND_HEAD
+    for _ in range(kernels):  # small-loop(the compound's kernels)
+        if at >= len(words):
+            raise Error(GP_NOT_A_KERNEL)
+        var count = Int(words[at])
+        _ = gp_spec_counts(words, at + 1, count)
+        parts.append(at + 1)
+        parts.append(count)
+        at += 1 + count
+    if at != len(words):
+        raise Error(GP_NOT_A_KERNEL)
+    return parts^
 
 
 def gp_spec_counts(words: List[Float64], at: Int, count: Int) raises -> Tuple[Int, Int, Int, Int]:
@@ -117,6 +154,9 @@ def gp_schema_finish(kind: Int, mut words: List[Float64]) raises:
     var given = Int(words[GP_SCHEMA_KERNEL_COUNT])
     var prior_targets = words[GP_SCHEMA_PRIOR_TARGETS] if kind == 0 else 0.0  # before the table's counts take its word
     if given > 0:
+        if len(words) > GP_SCHEMA_HEADER and Int(words[GP_SCHEMA_HEADER]) == GP_SPEC_COMPOUND:
+            # scikit-learn 1.9.1 _gpc.py's words (its regressor fails on the compound's three-dimensional matrix)
+            raise Error("ValueError: kernel cannot be a CompoundKernel")
         _kernel_table(kind, words, given)
         words[GP_SCHEMA_KERNEL_COUNT] = prior_targets
         return
@@ -174,8 +214,11 @@ def _kernel_table(kind: Int, mut words: List[Float64], given: Int) raises:
 
 
 def gp_kernel_schema_finish(kind: Int, mut words: List[Float64]) raises:
-    """A kernel specification's canonical words from its packed parameters (module note): a leaf (kinds 2-7) or a
-    pair (8 Sum, 9 Product). Once per construction."""
+    """A kernel specification's canonical words from its packed parameters (module note): a leaf (kinds 2-7), a pair
+    (8 Sum, 9 Product) or a CompoundKernel (10), whose packed words are its canonical ones. Once per construction."""
+    if kind == GP_SPEC_COMPOUND:
+        _ = gp_compound_parts(words)
+        return
     if kind == GP_SPEC_SUM or kind == GP_SPEC_PRODUCT:
         _pair_finish(kind, words)
         return

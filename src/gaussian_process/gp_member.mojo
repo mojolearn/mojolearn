@@ -122,7 +122,8 @@ from gaussian_process.gp_native_api import (
 )
 from gaussian_process.checks.sample_y import gp_sample_y_validate  # lane w708: n_samples' refusal before a fit
 from gaussian_process.gp_native_fit_summary import GPCFitSummary
-from gaussian_process.gp_schema import gp_spec_is_kernel, gp_spec_counts, GP_SPEC_HEAD
+from gaussian_process.gp_schema import gp_spec_is_state, gp_spec_counts, GP_SPEC_HEAD
+from gaussian_process.gp_schema import gp_compound_parts, GP_SPEC_COMPOUND  # lane w708b
 from gaussian_process.gp_kernel_public_native_run import _kernel_log
 from gaussian_process.gp_native_normalization import (
     GPRNormalizeRequest, gp_normalize_target_columns, gp_normalize_targets,
@@ -226,6 +227,8 @@ comptime _ESTIMATOR_STEP = 10
 comptime _B_MODES = MEMBER_BLOCK_FAMILY + 24
 comptime _B_CLASS_KERNELS = MEMBER_BLOCK_FAMILY + 25
 comptime _B_STATS = MEMBER_BLOCK_FAMILY + 26
+#: lane w708b: a CompoundKernel's `kernels`, by name only: kernel k's specification words at + 2 k (`_compound_export`)
+comptime _B_COMPOUND_KERNELS = MEMBER_BLOCK_FAMILY + 40
 comptime _GPC_BLOCKS = 11
 comptime _KIND_GPR = 0
 comptime _KIND_GPC = 1
@@ -588,7 +591,10 @@ def _parse_spec(call: _Call) raises -> Int:
     for i in range(count):  # small-loop(the specification's words, once per construction)
         words[i] = source[i]
     try:
-        _ = gp_spec_counts(words, 0, count)
+        if Int(words[0]) == GP_SPEC_COMPOUND:
+            _ = gp_compound_parts(words)
+        else:
+            _ = gp_spec_counts(words, 0, count)
     except:
         raise Error("member ABI: a Gp kernel specification's words do not match their counts")
     return _mint(words^, GPKernelStorage(), List[Int32](), List[Float32](), List[Int]())
@@ -597,7 +603,7 @@ def _parse_spec(call: _Call) raises -> Int:
 def _parse(call: _Call) raises -> Int:
     """NEW: check the parameter words, build the kernel table, mint."""
     var count = call[].param_count
-    if count >= 1 and call[].params and gp_spec_is_kernel(Int(_F64P(unsafe_from_address=call[].params)[0])):
+    if count >= 1 and call[].params and gp_spec_is_state(Int(_F64P(unsafe_from_address=call[].params)[0])):
         return _parse_spec(call)
     if count < _HEADER or not call[].params:
         raise Error("member ABI: a Gp member takes at least " + String(_HEADER) + " parameters")
@@ -1364,18 +1370,46 @@ def _export(slot: _Slot, call: _Call) raises:
 
 
 def _kernel_spec(slot: _Slot) raises -> MemberMatrix:
-    """`_B_KERNEL_SPEC` (lane lack-a2; module constant note): the fitted kernel's canonical spec words in `slot.spec`
-    (rebuilt per ask: once per kernel_ read), as a float64 1 x words view. The NEW words' table (header words 8 .. 11
-    and the postfix arrays after the 12-word header) is copied, its parameters[N] and scales[S] replaced by the
-    fitted kernel's (`slot.kernel`, float32 widened exactly); the root (the last postfix node) names the kind."""
+    """`_B_KERNEL_SPEC` (lane lack-a2; module constant note): the fitted kernel's canonical spec words (`_kernel_words`)
+    in `slot.spec` (rebuilt per ask: once per kernel_ read), as a float64 1 x words view."""
+    # word 0 the new state's member KIND, then its WHOLE NEW words, whose own word 0 is the kind again (the spec's
+    # canonical layout: kind, N, S, F, B, table; core/member_host_door.mojo member_host_attribute_state drops word 0
+    # only, as `_gpc_estimator_export` lays out its items). rt-classical: the kind went once, so the new state's words
+    # began at N and `_parse_spec` refused them ("words do not match their counts", smoke_lacka.h:264)
+    var words = _kernel_words(slot, slot[].kernel)
+    var kind = words[0]
+    words.insert(0, kind)
+    slot[].spec = words^
+    return MemberMatrix(Int(slot[].spec.unsafe_ptr()), 1, len(slot[].spec), MEMBER_F64)
+
+
+def _compound_spec(slot: _Slot) raises -> MemberMatrix:
+    """`_B_KERNEL_SPEC` of a classifier of more than two classes (lane w708b): scikit-learn's kernel_ there,
+    CompoundKernel([estimator.kernel_ for each one-vs-rest fit]) (_gpc.py `kernel_`): the state's kind, then its NEW
+    words: the kind, the fit count, each fit's kernel as [word count, canonical words]. The fits share `slot.kernel`
+    until log_marginal_likelihood(theta, clone_kernel=False) gave each its own. Once per kernel_ read."""
+    var words: List[Float64] = [Float64(GP_SPEC_COMPOUND), Float64(GP_SPEC_COMPOUND), Float64(slot[].members)]
+    for u in range(slot[].members):  # driver-loop: over the one-vs-rest fits (model structure)
+        var own = _kernel_words(slot, slot[].class_kernels[u]) if len(slot[].class_kernels) > 0 else _kernel_words(
+            slot, slot[].kernel)
+        words.append(Float64(len(own)))
+        words.extend(own^)
+    slot[].spec = words^
+    return MemberMatrix(Int(slot[].spec.unsafe_ptr()), 1, len(slot[].spec), MEMBER_F64)
+
+
+def _kernel_words(slot: _Slot, kernel: GPKernelStorage) raises -> List[Float64]:
+    """`kernel` (the state's fitted kernel, or one fit's own) in a kernel specification's canonical words: the NEW
+    words' table (header words 8 .. 11 and the postfix arrays after the 12-word header) copied, its parameters[N] and
+    scales[S] replaced by `kernel`'s (float32 widened exactly); the root (the last postfix node) names the kind."""
     ref p = slot[].params
     if len(p) < 12:
         raise Error("member ABI: a Gp state holds no kernel table")
     var n = Int(p[8])
     var s = Int(p[9])
-    if n < 1 or len(slot[].kernel.kinds) != n or len(p) < 12 + 4 * n + s:
+    if n < 1 or len(kernel.kinds) != n or len(p) < 12 + 4 * n + s:
         raise Error("member ABI: the Gp state's fitted kernel does not match its table")
-    var root = Int(slot[].kernel.kinds[n - 1])
+    var root = Int(kernel.kinds[n - 1])
     # the member's node codes (gaussian_process/checks/kernels.mojo GP_K_*) -> the specification kinds (gp_kernels.json)
     var kind = 2
     if root == 1:
@@ -1394,21 +1428,15 @@ def _kernel_spec(slot: _Slot) raises -> MemberMatrix:
         kind = 7
     elif root != 0:
         raise Error("member ABI: the Gp kernel's root node code " + String(root) + " names no kernel class")
-    # word 0 the new state's member KIND, then its WHOLE NEW words, whose own word 0 is the kind again (the spec's
-    # canonical layout: kind, N, S, F, B, table; core/member_host_door.mojo member_host_attribute_state drops word 0
-    # only, as `_gpc_estimator_export` lays out its items). rt-classical: the kind went once, so the new state's words
-    # began at N and `_parse_spec` refused them ("words do not match their counts", smoke_lacka.h:264)
     var words = List[Float64](capacity=2 + len(p) - 8)
-    words.append(Float64(kind))
     words.append(Float64(kind))
     for k in range(8, len(p)):  # small-loop(the kernel table's words, once per kernel_ read)
         words.append(p[k])
     for i in range(n):  # small-loop(the kernel's nodes: the fitted parameters)
-        words[2 + 4 + n + i] = Float64(slot[].kernel.parameters[i])
+        words[GP_SPEC_HEAD + n + i] = Float64(kernel.parameters[i])
     for j in range(s):  # small-loop(the kernel's length scales: the fitted values)
-        words[2 + 4 + 3 * n + j] = Float64(slot[].kernel.scales[j])
-    slot[].spec = words^
-    return MemberMatrix(Int(slot[].spec.unsafe_ptr()), 1, len(slot[].spec), MEMBER_F64)
+        words[GP_SPEC_HEAD + 3 * n + j] = Float64(kernel.scales[j])
+    return words^
 
 
 def _call_lml_export(slot: _Slot, call: _Call, block: Int) raises:
@@ -2066,11 +2094,9 @@ def _gpc_export(slot: _Slot, call: _Call) raises:
     elif block == _B_LML_CALL or block == _B_GRAD_CALL:
         _call_lml_export(slot, call, block)
     elif block == _B_KERNEL_SPEC and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
-        if len(slot[].class_kernels) > 0:
-            raise Error("ValueError: " + String(_GPC_PUBLIC) + ": the classes' kernels have different hyperparameters "
-                        + "after log_marginal_likelihood(theta, clone_kernel=False) with one theta per class; read "
-                        + "estimators_[i].kernel_")
-        call[].dst = _kernel_spec(slot)  # kernel_ (lane lack-a2): the kernel as used, a spec state's words
+        # kernel_ (lane lack-a2): the kernel as used, a spec state's words; past two classes the CompoundKernel of the
+        # one-vs-rest fits' kernels (lane w708b)
+        call[].dst = _compound_spec(slot) if m > 1 else _kernel_spec(slot)
     elif block == _B_Y_BINARY or block == _B_L_BINARY or block == _B_PI_BINARY or block == _B_WSR_BINARY:
         # the binary model's own arrays (lane M-GP): Python publishes y_train_, L_, pi_ and W_sr_ only for two classes
         # (bindings/gp_classifier_native_door.mojo `_gpc_set_fitted`); past two the attribute does not exist
@@ -2264,10 +2290,86 @@ def _gpc(slot: _Slot) -> Bool:
 
 def _spec(slot: _Slot) -> Bool:
     """A kernel specification's state (kinds 2-9; lane M-GP)."""
-    return gp_spec_is_kernel(Int(slot[].params[0]))
+    return gp_spec_is_state(Int(slot[].params[0]))
 
 
-comptime _SPEC_NAMES = "ConstantKernel / WhiteKernel / RBF / Matern / TanimotoKernel / MinMaxKernel / Sum / Product"
+comptime _SPEC_NAMES = "ConstantKernel / WhiteKernel / RBF / Matern / TanimotoKernel / MinMaxKernel / Sum / Product / CompoundKernel"
+
+
+def _spec_theta(words: List[Float64], at: Int, count: Int, mut theta: List[Float64]) raises:
+    """The natural log of every free value of the kernel whose canonical words are `words[at : at + count]`, in
+    postfix order (a free node's parameter, or its length scales), appended to `theta`."""
+    var counts = gp_spec_counts(words, at, count)
+    var n = counts[0]
+    var s = counts[1]
+    var parameters = at + GP_SPEC_HEAD + n
+    var lengths = at + GP_SPEC_HEAD + 2 * n
+    var scales = at + GP_SPEC_HEAD + 3 * n
+    var targets = at + GP_SPEC_HEAD + 3 * n + s
+    var offset = 0
+    for i in range(n):  # driver-loop: over the kernel's postfix nodes
+        var target = Int(words[targets + i])
+        var length = Int(words[lengths + i])
+        if target == 1:
+            theta.append(_kernel_log(words[parameters + i]))
+        elif target == 2:
+            for j in range(length):  # driver-loop: over one node's length scales
+                theta.append(_kernel_log(words[scales + offset + j]))
+        offset += length
+
+
+def _spec_bounds(words: List[Float64], at: Int, count: Int, mut logs: List[Float64]) raises:
+    """The natural log of every free value's (low, high) of one kernel's canonical words, appended to `logs`."""
+    var counts = gp_spec_counts(words, at, count)
+    var first = at + GP_SPEC_HEAD + 4 * counts[0] + counts[1]
+    for i in range(counts[3]):  # small-loop(two bound words per free value)
+        logs.append(_kernel_log(words[first + i]))
+
+
+def _compound_export(slot: _Slot, call: _Call) raises:
+    """A CompoundKernel's blocks (lane w708b; scikit-learn 1.9.1 kernels.py CompoundKernel): SCALARS (kind, n_dims the
+    kernels' in all, word 6 the kernel count, the rest 0); theta the kernels' one after another (np.hstack), bounds
+    theirs (np.vstack); by name only, `kernels`: item k at _B_COMPOUND_KERNELS + 2 k, that kernel's own specification
+    ([its kind, its canonical words], as `_kernel_spec` lays one out). Computed per export (a handful of words)."""
+    var block = call[].block
+    if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
+        if block < 0 or block > 2:
+            raise Error("member ABI: a Gp kernel specification has 3 blocks")
+        block = MEMBER_BLOCK_SCALARS if block == 0 else (_B_SPEC_THETA if block == 1 else _B_SPEC_BOUNDS)
+    var parts = gp_compound_parts(slot[].params)
+    var kernels = len(parts) // 2
+    if block == MEMBER_BLOCK_SCALARS:
+        slot[].scalars = List[Float64](length=_SCALARS, fill=0.0)
+        slot[].scalars[0] = slot[].params[0]
+        for k in range(kernels):  # small-loop(the compound's kernels: each one's free values)
+            slot[].scalars[1] = slot[].scalars[1] + slot[].params[parts[2 * k] + 3]
+        slot[].scalars[6] = Float64(kernels)
+        call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, _SCALARS, MEMBER_F64)
+    elif block == _B_SPEC_THETA:
+        var theta = List[Float64]()
+        for k in range(kernels):  # small-loop(the compound's kernels)
+            _spec_theta(slot[].params, parts[2 * k], parts[2 * k + 1], theta)
+        slot[].theta = theta^
+        call[].dst = MemberMatrix(Int(slot[].theta.unsafe_ptr()), 1, len(slot[].theta), MEMBER_F64)
+    elif block == _B_SPEC_BOUNDS:
+        var logs = List[Float64]()
+        for k in range(kernels):  # small-loop(the compound's kernels)
+            _spec_bounds(slot[].params, parts[2 * k], parts[2 * k + 1], logs)
+        slot[].values = logs^
+        call[].dst = MemberMatrix(Int(slot[].values.unsafe_ptr()), len(slot[].values) // 2, 2, MEMBER_F64)
+    elif block >= _B_COMPOUND_KERNELS and (block - _B_COMPOUND_KERNELS) % 2 == 0 and (
+            block - _B_COMPOUND_KERNELS) // 2 < kernels:
+        var k = (block - _B_COMPOUND_KERNELS) // 2
+        var words = List[Float64](capacity=1 + parts[2 * k + 1])
+        words.append(slot[].params[parts[2 * k]])
+        for i in range(parts[2 * k + 1]):  # small-loop(one kernel's words)
+            words.append(slot[].params[parts[2 * k] + i])
+        slot[].spec = words^
+        call[].dst = MemberMatrix(Int(slot[].spec.unsafe_ptr()), 1, len(slot[].spec), MEMBER_F64)
+    else:
+        raise Error("member ABI: a Gp CompoundKernel has no block " + String(block))
+    call[].block = block
+    call[].out_cols = 3
 
 
 def _spec_export(slot: _Slot, call: _Call) raises:
@@ -2277,6 +2379,9 @@ def _spec_export(slot: _Slot, call: _Call) raises:
     every free value in postfix order (a free node's parameter, or its length scales) by `_kernel_log` (the door's,
     with its math-domain refusal); _B_SPEC_BOUNDS the log of each free value's (low, high). By index: 0 SCALARS,
     1 theta, 2 bounds. Computed per export (a handful of words, never per row)."""
+    if Int(slot[].params[0]) == GP_SPEC_COMPOUND:
+        _compound_export(slot, call)
+        return
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block > 2:
@@ -2298,28 +2403,15 @@ def _spec_export(slot: _Slot, call: _Call) raises:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, _SCALARS, MEMBER_F64)
     elif block == _B_SPEC_THETA:
         # a spec state never fits: its `theta` list holds the logs (the fitted regressor's theta_ is another state's)
-        slot[].theta = List[Float64](capacity=f)
-        var parameters = GP_SPEC_HEAD + n
-        var lengths = GP_SPEC_HEAD + 2 * n
-        var scales = GP_SPEC_HEAD + 3 * n
-        var targets = GP_SPEC_HEAD + 3 * n + s
-        var offset = 0
-        for i in range(n):  # driver-loop: over the kernel's postfix nodes
-            var target = Int(slot[].params[targets + i])
-            var length = Int(slot[].params[lengths + i])
-            if target == 1:
-                slot[].theta.append(_kernel_log(slot[].params[parameters + i]))
-            elif target == 2:
-                for j in range(length):  # driver-loop: over one node's length scales
-                    slot[].theta.append(_kernel_log(slot[].params[scales + offset + j]))
-            offset += length
+        var theta = List[Float64](capacity=f)
+        _spec_theta(slot[].params, 0, len(slot[].params), theta)
+        slot[].theta = theta^
         # one row always (a fixed kernel's theta is the empty row: Python's [], read as row 0 of 1 x 0)
         call[].dst = MemberMatrix(Int(slot[].theta.unsafe_ptr()), 1, f, MEMBER_F64)
     elif block == _B_SPEC_BOUNDS:
-        var first = GP_SPEC_HEAD + 4 * n + s
-        slot[].values = List[Float64](capacity=b)
-        for i in range(b):  # small-loop(two bound words per free value)
-            slot[].values.append(_kernel_log(slot[].params[first + i]))
+        var logs = List[Float64](capacity=b)
+        _spec_bounds(slot[].params, 0, len(slot[].params), logs)
+        slot[].values = logs^
         call[].dst = MemberMatrix(Int(slot[].values.unsafe_ptr()), b // 2, 2, MEMBER_F64)
     else:
         raise Error("member ABI: a Gp kernel specification has no block " + String(block))
@@ -2654,7 +2746,7 @@ def _gp_member_body(operation: Int, address: Int) raises -> Int:
             # Kind-exact from the NEW words when given (item 17); a kernel specification (lane M-GP) can nothing.
             if call[].params and call[].param_count >= 1:
                 var asked = Int(_F64P(unsafe_from_address=call[].params)[0])
-                if gp_spec_is_kernel(asked):
+                if gp_spec_is_state(asked):
                     return 0
                 return _CAN_GPC if asked == _KIND_GPC else _CAN_GPR
             return _CAN_GPR | _CAN_GPC
@@ -2675,7 +2767,7 @@ def _gp_member_body(operation: Int, address: Int) raises -> Int:
         var kind = _KIND_GPR
         if call[].params and call[].param_count >= 1:
             kind = Int(_F64P(unsafe_from_address=call[].params)[0])
-        if gp_spec_is_kernel(kind):
+        if gp_spec_is_state(kind):
             member_unsupported(String(_SPEC_NAMES), operation)
         var classifier = kind == _KIND_GPC
         _gp_outputs(call, classifier, call[].classes)
