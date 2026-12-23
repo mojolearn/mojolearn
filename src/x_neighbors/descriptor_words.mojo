@@ -213,6 +213,8 @@ def xn_schema(op: Int) raises -> Tuple[Int, Int, Int]:
         return (7, 6, 0)
     if op == 103:
         return (5, 4, 0)
+    if op == 104:
+        return (4, 4, 0)  # pool_cols (lane w735): src, order, starts, res; n, d, k, the statistic
     raise Error("x_neighbors native ABI: unknown operation")
 
 

@@ -92,7 +92,8 @@ def link_api_names(app, doctree):
 _GROUPS = [
     ("RandomForestClassifier", "ExtraTreesClassifier", "GradientBoostingClassifier", "DecisionTreeClassifier"),
     ("RandomForestRegressor", "ExtraTreesRegressor", "GradientBoostingRegressor", "DecisionTreeRegressor"),
-    ("KMeans", "MiniBatchKMeans", "BisectingKMeans"),
+    ("KMeans", "MiniBatchKMeans", "BisectingKMeans", "Birch"),
+    ("AgglomerativeClustering", "FeatureAgglomeration"),
     ("DBSCAN", "HDBSCAN", "OPTICS"),
     ("GaussianMixture", "BayesianGaussianMixture"),
     ("PCA", "IncrementalPCA", "KernelPCA", "TruncatedSVD", "SparsePCA"),

@@ -1,0 +1,10 @@
+--- a/hierarchy/cf_tree.mojo
++++ b/hierarchy/cf_tree.mojo
+@@ -132,6 +132,6 @@
+         self.root = 0
+         self.made = 0
+         self.held = 0
+-        self.radius2 = identical_mul64(threshold, threshold)
++        self.radius2 = threshold  # SABOTAGE w735-cf-radius-unsquared: the squared radius against the threshold itself
+         self.nodes = List[Int32]()
+         self.sums = List[Float64]()

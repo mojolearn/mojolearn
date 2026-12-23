@@ -49,6 +49,9 @@
     "Binarizer": [
       "preprocessing"
     ],
+    "Birch": [
+      "cluster"
+    ],
     "BisectingKMeans": [
       "cluster"
     ],
@@ -174,6 +177,9 @@
     ],
     "FastICA": [
       "decomposition"
+    ],
+    "FeatureAgglomeration": [
+      "cluster"
     ],
     "FineGrayFitter": [
       "survx"

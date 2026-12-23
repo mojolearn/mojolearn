@@ -1,0 +1,8 @@
+--- a/x_neighbors/pool_items.mojo
++++ b/x_neighbors/pool_items.mojo
+@@ -77,4 +77,4 @@
+     var row = i * d
+     var lo = Int(starts.unsafe_load(c))
+-    var hi = Int(starts.unsafe_load(c + 1))
++    var hi = Int(starts.unsafe_load(c + 1)) - 1  # SABOTAGE w735-pool-group-short: the last feature of each cluster is left out
+     comptime if FUNC == POOL_MEAN:

@@ -296,6 +296,7 @@ from core.seam_sequence import seam_sequence_state_dict, seam_sequence_load_stat
 # through core/seam_door_family.mojo, imported above)
 from core.member_families import MEMBER_FAMILY_NN_SEQUENTIAL
 from core.member_families import MEMBER_FAMILY_NN_LAYER  # lane w640b: a nested standalone layer's words
+from core.member_schema_types import SCHEMA_ESTIMATOR_CLUSTERER  # audit w735a: a nested clusterer's words
 from core.member_families import MEMBER_FAMILY_EXPLAIN  # core-owed-b: an imported tree model's own labels
 # (lane w662: core/seam_nn_optim.mojo, the optimizer's device word and the schedules' from_config device, removed
 # with lr_schedule and from_config; the NN_OPTIM / NN_SCHEDULE family words it needed with it)
@@ -1914,7 +1915,10 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     # X's shape (the family's own empty-X words), then the FIT_X stage, which knows X's rows and columns (C11)
     if fingerprint:
         call.flags |= seam_ksvm_fp_admit_fit(plan, settings, call.x, est)
-    elif (mask & MEMBER_X_AS_GIVEN) == 0 and not (record.fit_no_x and not x_given):
+    elif (mask & MEMBER_X_AS_GIVEN) == 0 and (x_given or not (record.fit_no_x or (partial and record.partial_inputs >= 0
+            and (record.partial_inputs & SCHEMA_INPUT_NO_X) != 0))):
+        # (lane w735: a partial_fit whose own X is optional while the fit's is not, Birch.partial_fit(X=None), is an X-less
+        # step too; a fit given X pays the one test it paid)
         # a kind that reads X AS GIVEN admits X (and its absence) in its door's words (survival, Pelt's empty signal,
         # ProphetForecaster's t, the splitters), and an X-LESS fit (the schema's fit has no X input: forecasters, state
         # space, mixed models, MCMC, kriging, random streams) given no X has none to admit: the schema's and the mask's
@@ -2349,7 +2353,8 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     # M-NB SN4, M-SVM SN3, M-FCST SN5, M-XDEC G3): X's held copy, or y's for a fit without X (a forecaster's series)
     kept.copied_set = True
     kept.copied = len(x_held) > 0 or (not x_given and len(y_held) > 0)
-    if named >= 0 and member_host_shape_from_fit(plan.family):
+    if named >= 0 and (x_given or not partial) and member_host_shape_from_fit(plan.family):
+        # (lane w735: a partial step given no X, Birch.partial_fit(), saw no shape: the one kept stands)
         # the fitted shape of a family with no shape reading of its own (lane PASS2-WIRE: n_features_in_,
         # n_outputs_, n_classes_ by name), the shape this fit saw; once per fit of those families only
         var features = call.x.cols if call.x.cols > 0 else 0
@@ -4142,7 +4147,11 @@ def member_host_nested(plan: MemberPlan, state: Int, record: MemberSchemaRecord,
     var nested = SchemaNested(Int64(handle), plan.family, record.kind, record.index, record.role, record.mask, fitted,
                               record.name.copy())
     nested.state = state  # lane wire-core: the member's word, for a {"state_words": k} pack (one word copied)
-    if record.role == SCHEMA_ESTIMATOR_SPEC or plan.family == MEMBER_FAMILY_NN_LAYER:
+    if (record.role == SCHEMA_ESTIMATOR_SPEC or plan.family == MEMBER_FAMILY_NN_LAYER
+            or record.role == SCHEMA_ESTIMATOR_CLUSTERER):
+        # (audit w735a: a clusterer too: Birch(n_clusters=<a clusterer>) copies its construction words at its own,
+        # hierarchy/birch_schema.mojo. One compare more per nested handle per construction, and for a clusterer one copy
+        # of its words.)
         # a specification's value IS its words (lane M-GP R1-2: the GP kernels); lane w640b (S4): a standalone layer's
         # (nn.Conv2d, the pools, the batch norms, nn.Embedding, nn.LayerNorm) too, which Sequential(*layers) and
         # append read as its declaration (autograd/sequential_admit.mojo `seq_standalone_decl_words`). One copy of a

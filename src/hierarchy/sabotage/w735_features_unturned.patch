@@ -1,0 +1,10 @@
+--- a/hierarchy/hierarchy_member.mojo
++++ b/hierarchy/hierarchy_member.mojo
+@@ -875,6 +875,6 @@
+     var p: Array[Int, 2] = [n, d]
+     var f: Array[Float64, 0] = []
+     _ = _xn(call).run("p2m_transpose", a, p, f)
+-    _fit_tree(slot, call, Int(turned.unsafe_ptr()), d, n)
++    _fit_tree(slot, call, x_word, d, n)  # SABOTAGE w735-features-unturned: X's words read as the features without the turn
+     _ = len(turned)  # read through the tree fit
+     slot[].features = d

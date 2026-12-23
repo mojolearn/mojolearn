@@ -5,12 +5,16 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
 from x_cluster.device_ops import DeviceOps
-from hierarchy.cluster_descriptor_impl import hierarchy_cluster_fit
+from hierarchy.cluster_descriptor_impl import (
+    hierarchy_cluster_fit, hierarchy_cluster_nearest, hierarchy_cluster_distances,
+)
 from hierarchy.cluster_descriptor_schema import (
     HIERARCHY_CLUSTER_ABI, HIERARCHY_CLUSTER_MODE, HIERARCHY_CLUSTER_CAPABILITIES,
     HIERARCHY_CLUSTER_CAP_FIT, HIERARCHY_CLUSTER_CAP_DEVICE, HIERARCHY_CLUSTER_CAP_FOLD_X,
-    hierarchy_cluster_validate_call,
+    HIERARCHY_CLUSTER_NEAREST, HIERARCHY_CLUSTER_DISTANCES,
+    hierarchy_cluster_validate_call, hierarchy_cluster_validate_query,
 )
+from core.hostptr import f32_ptr, i32_ptr
 from core.shared_slot import SharedSlot
 
 
@@ -41,6 +45,24 @@ def _hierarchy_cluster_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int,
         elif operation == HIERARCHY_CLUSTER_CAPABILITIES:
             answer = (HIERARCHY_CLUSTER_CAP_FIT | HIERARCHY_CLUSTER_CAP_DEVICE
                       | (HIERARCHY_CLUSTER_CAP_FOLD_X if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else 0))
+        elif operation == HIERARCHY_CLUSTER_NEAREST or operation == HIERARCHY_CLUSTER_DISTANCES:
+            # lane w735: X straight from the caller's words (or a fold slot), the answer straight into the caller's
+            hierarchy_cluster_validate_query(a, p)
+            var ops = DeviceOps()
+            var xs = ops.put_addr(a[0], p[0] * p[2])
+            if operation == HIERARCHY_CLUSTER_NEAREST:
+                var labels = hierarchy_cluster_nearest(ops, xs, a, p)
+                var view = ops.i[labels].create_sub_buffer[DType.int32](0, p[0])
+                ops.ctx.enqueue_copy(dst_ptr=i32_ptr(a[3]), src_buf=view)
+                ops.settle()
+                _ = view^
+            else:
+                var dist = hierarchy_cluster_distances(ops, xs, a, p)
+                var view = ops.f[dist].create_sub_buffer[DType.float32](0, p[0] * p[1])
+                ops.ctx.enqueue_copy(dst_ptr=f32_ptr(a[2]), src_buf=view)
+                ops.settle()
+                _ = view^
+            _ = ops^
         else:
             # The same operations owner as x_cluster_call, including its
             # context, scratch ownership and synchronization on destruction.

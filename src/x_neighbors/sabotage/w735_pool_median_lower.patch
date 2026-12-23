@@ -1,0 +1,11 @@
+--- a/x_neighbors/pool_items.mojo
++++ b/x_neighbors/pool_items.mojo
+@@ -97,7 +97,7 @@
+             if key <= low:
+                 at_most += 1
+             elif key < above:
+                 above = key
+-        res.unsafe_store(t, median_middle(_pool_value(low), _pool_value(low if at_most > m // 2 else above)))
++        res.unsafe_store(t, _pool_value(low))  # SABOTAGE w735-pool-median-lower: the lower of the two middle values
+     else:
+         var best = _pool_key(src.unsafe_load(row + Int(order.unsafe_load(lo))))

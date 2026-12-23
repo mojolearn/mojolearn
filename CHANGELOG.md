@@ -141,6 +141,16 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   sweep. `GraphicalLassoCV` chooses `alpha` over a refined grid or a list, with `cv` an int, a splitter or index pairs;
   `cv_results_` is a dict with scikit-learn's keys. `score`, `mahalanobis`, `error_norm` and `get_precision` are those
   of the other covariance estimators.
+- **`Birch`** (`sklearn.cluster`): `threshold`, `branching_factor`, `n_clusters` (an int, `None`, or any
+  clusterer with a `fit_predict` of rows: `AgglomerativeClustering`, `KMeans`, `DBSCAN`) and `compute_labels`, with
+  `fit`, `partial_fit` (without `X`: only the grouping again), `predict`, `transform`, `subcluster_centers_`,
+  `subcluster_labels_` and `labels_`. The tree's sums are float64; it is built on the CPU, one row after another, and the
+  grouping, labels and distances run on the chosen device.
+- **`FeatureAgglomeration`** (`sklearn.cluster`): `AgglomerativeClustering`'s tree over the columns of `X`, with its
+  parameters, `transform` and `inverse_transform`. `pooling_func` is a name (`'mean'`, `'median'`, `'max'`, `'min'`),
+  not a function.
+- `AgglomerativeClustering.fit` refuses a NaN or an infinity in `X` (it was let through), and warns, as scikit-learn
+  does, when the connectivity matrix has several connected components.
 - **`precompute` of `Lasso` and `ElasticNet` takes the Gram matrix itself**, an array of shape (n_features, n_features),
   read as scikit-learn reads it: with `fit_intercept=True` and columns whose mean is not 0 the fit warns and puts it
   aside; otherwise one element is checked against `X` (`ValueError` when it differs) and the matrix is used. A saved

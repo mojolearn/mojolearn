@@ -81,6 +81,7 @@ from core.seam_meta_state import seam_meta_iterimp_publish  # lane w42-compile-f
 # lane wire-core2: the late-bound member entries (core/member_late_entry.mojo) are published from here
 from core.member_late_entry import member_late_publish
 from core.member_devices import member_devices_fit, member_devices_fit_result  # lane w520-d2a: every fit form
+from core.member_devices import member_devices_resolve  # audit w735a: a nested estimator's devices
 # lane w49-compile-fix: the late-bound walk entry (core/meta_fitted_copy.mojo module note), published at the mint
 from core.member_meta_archive import meta_holds_states
 from core.meta_fitted_copy import META_WALK_COPY_LATE_KEY, meta_walk_copy_v1
@@ -1350,6 +1351,11 @@ def member_state_new_named(index: Int, keys: List[String], values: List[SchemaVa
         try:
             var minted = member_state_at(own, handle)
             member_host_spec_nested_fit(minted[].record, values)
+            if len(minted[].record.nested_index) > 0:
+                # audit w735a: the devices a nested estimator names (Birch(n_clusters=KMeans(devices=[0, 1]))), read from
+                # the settings just kept, as a loaded or remade state's are (core/member_devices.mojo NESTED ESTIMATORS);
+                # they were ignored. One length test for a state given no estimator
+                member_devices_resolve(minted[].record)
         except error:
             try:
                 member_state_free(own, handle)

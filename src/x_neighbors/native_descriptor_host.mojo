@@ -15,6 +15,7 @@ from x_neighbors.host_ops import X_NEIGHBORS_HOST_SABOTAGE, op_sqdist, op_nan_sq
 from x_neighbors.iter_host import op_nc_stats, op_lp_knn_graph, op_lp_knn_product, op_lp_iterate, op_pr_iterate_sparse, op_pcs_resident, op_knn_sq_tiled, op_knn_impute_tiled, op_cc_iterate, op_cc_iterate_csr, op_nan_cells, op_kpca_transform, op_kernel_matmul, op_svgp_fit_ff, op_svgp_predict, op_lp_iterate_knn
 from x_neighbors.ocsvm_host import op_ocsvm
 from x_neighbors.graph_host import op_louvain, op_pr_csr, op_louvain_csr
+from x_neighbors.pool_host import op_pool_cols
 
 
 def _a(v: List[Int], k: Int) raises -> Int:
@@ -909,6 +910,19 @@ def xn_native_louvain_csr(a_: List[Int], i_: List[Int], f_: List[Float64]) raise
     return 0
 
 
+def xn_native_pool_cols(a_: List[Int], i_: List[Int], f_: List[Float64]) raises -> Int:
+    var v_src = _a(a_, 0)
+    var v_order = _a(a_, 1)
+    var v_starts = _a(a_, 2)
+    var v_res = _a(a_, 3)
+    var v_n = _n(i_, 0)
+    var v_d = _n(i_, 1)
+    var v_k = _n(i_, 2)
+    var v_func = _n(i_, 3)
+    op_pool_cols(v_src, v_order, v_starts, v_res, v_n, v_d, v_k, v_func)
+    return 0
+
+
 def xn_operation(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
     if op == 0:
         return xn_native_sqdist(a, p, f)
@@ -1120,6 +1134,8 @@ def xn_operation(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises -
         return xn_aux_execute(29, a, p, f)
     if op == 103:
         return xn_aux_execute(30, a, p, f)
+    if op == 104:
+        return xn_native_pool_cols(a, p, f)
     raise Error("x_neighbors native ABI: unknown operation")
 
 

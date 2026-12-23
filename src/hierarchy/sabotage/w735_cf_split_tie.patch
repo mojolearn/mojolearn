@@ -1,0 +1,10 @@
+--- a/hierarchy/cf_tree.mojo
++++ b/hierarchy/cf_tree.mojo
+@@ -283,6 +283,6 @@
+         var keep = List[Bool](length=count, fill=False)
+         for e in range(count):
+             keep[e] = e == first or (_square_gap(means + first * d, means + e * d, d)
+-                                     < _square_gap(means + second * d, means + e * d, d))
++                                     <= _square_gap(means + second * d, means + e * d, d))  # SABOTAGE w735-cf-split-tie
+         var at = self._node_at(node)
+         var leaf = self.nodes[at + 1]

@@ -130,7 +130,7 @@ TABLES: dict[str, dict] = {
     "XD_MANI_OPERATION_END": {"names": r"XD_(?!CAP_|CELL_|MV_|ABI|OPERATION|MANI_)\w+", "files": [
         "x_decomp/descriptor_schema.mojo", "x_decomp/descriptor_mani_schema.mojo"]},
     "NLME_UNIT_OPERATIONS": {"names": r"NLME_UNIT_(FIT|PREDICT|SIMULATE|FIT_SAEM)", "base": 1},
-    "HIERARCHY_CLUSTER_OPERATIONS": {"names": r"HIERARCHY_CLUSTER_(FIT|MODE|CAPABILITIES)"},
+    "HIERARCHY_CLUSTER_OPERATIONS": {"names": r"HIERARCHY_CLUSTER_(FIT|MODE|CAPABILITIES|NEAREST|DISTANCES)"},
     "HIERARCHY_SOLVER_OPERATIONS": {"names": r"HIERARCHY_SOLVER_(LINKAGE|MODE|CAPABILITIES)"},
     "KERNEL_METHOD_OPERATIONS": {"literals": r"op|operation", "lit_files": [
         "kernel_methods/native_descriptor_dispatch.mojo"]},

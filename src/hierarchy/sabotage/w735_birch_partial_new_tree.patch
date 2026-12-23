@@ -1,0 +1,10 @@
+--- a/hierarchy/hierarchy_member.mojo
++++ b/hierarchy/hierarchy_member.mojo
+@@ -989,6 +989,6 @@
+         _labels_out(call, n)
+     elif output != 0 and output != MEMBER_OP_TRANSFORM:
+         member_unsupported(String(_est(_KIND_BIRCH)), output)
+-    if partial and slot[].tree.made > 0:
++    if partial and slot[].tree.made < 0:  # SABOTAGE w735-birch-partial-new-tree: every partial_fit starts a tree
+         if d != slot[].tree.features:
+             raise Error("ValueError: X has " + String(d) + " features, but Birch is expecting "

@@ -38,3 +38,5 @@ PairwiseKernel
 Exponentiation
 GraphicalLasso
 GraphicalLassoCV
+FeatureAgglomeration
+Birch
