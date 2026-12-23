@@ -109,7 +109,7 @@ def adapter_own_forms(mut failures: Int) raises:
     # (abi10_case, second_wave_case) the INTEGERS, TEXTS and tuple-texts value forms
     var words: List[Int64] = [1, 2, 3, 4]
     var ints = named_integers(words, 2)
-    check(failures, ints.cols == 2 and len(ints.exact) == 4 and ints.numbers[3] == 4.0, "named_integers")
+    check(failures, ints.cols == 2 and len(ints.exact) == 4 and ints.exact[3] == 4, "named_integers")
     var items: List[String] = ["a", "b"]
     var listed = named_texts(items)
     check(failures, len(listed.texts) == 2 and listed.texts[0] == "a" and listed.texts[1] == "b", "named_texts")

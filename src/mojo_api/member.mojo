@@ -398,17 +398,14 @@ def named_dict(keys: List[Float64], values: List[Float64]) -> SchemaValue:
 
 def named_integers(values: List[Int64], cols: Int) raises -> SchemaValue:
     """An EXACT int64 list (C MOJOLEARN_VALUE_INTEGERS): a vector (`cols` 0) or a matrix of `cols` columns row-major,
-    its float64 views beside the int64 elements themselves (`exact`)."""
+    its int64 elements themselves (`exact`). (Lane w712a, deleted: a float64 copy of each, which nothing read.)"""
     if cols < 0 or (cols > 0 and len(values) % cols != 0):
         raise mojo_api_error("an integers value of " + String(len(values)) + " elements in " + String(cols) + " columns")
-    var views = List[Float64](capacity=len(values))
-    for k in range(len(values)):  # small-loop(the elements of one parameter value, once per value)
-        views.append(Float64(values[k]))
     var whole: SchemaValue
     if cols == 0:
-        whole = SchemaValue(views^)
+        whole = SchemaValue(List[Float64]())
     else:
-        whole = SchemaValue(SCHEMA_VALUE_ARRAY, views^, cols, List[String]())
+        whole = SchemaValue(SCHEMA_VALUE_ARRAY, List[Float64](), cols, List[String]())
     whole.exact = values.copy()
     return whole^
 
