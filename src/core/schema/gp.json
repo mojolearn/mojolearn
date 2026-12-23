@@ -230,7 +230,7 @@
           "name": "warm_start", "type": "truthy", "default": false, "pack": {"word": 2},
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit", "value": "bool",
-          "doc": "When True, each search for the mode of the Laplace approximation within a fit starts from the last one's solution. A fit makes two: one for the log marginal likelihood, one for the quantities predictions use, so with True the second continues the first (it matters when max_iter_predict stops the search early). Nothing is kept from an earlier call of fit.",
+          "doc": "When True, each search for the mode of the Laplace approximation within a fit starts from the last one's solution. A fit makes two: one for the log marginal likelihood, one for the quantities predictions use, so with True the second continues the first (it matters when max_iter_predict stops the search early); after it, each log_marginal_likelihood(theta) continues from the last one's. Nothing is kept from an earlier call of fit.",
           "note": "lane w706: scikit-learn 1.9.1 _gpc.py _posterior_mode's f_cached (:455-461) inside one binary estimator, made anew by every fit (:743); word 2, read once per fit by gaussian_process/gp_member.mojo; gpc_common.mojo THE ITERATION WORD"
         },
         {

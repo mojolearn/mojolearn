@@ -4498,8 +4498,11 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
         var y = call.y
         if y.stride != targets or y.offset != 0:
             raise Error("ValueError: mojolearn core: " + est + ".score takes y as dense rows")
-        if record.score == SCHEMA_SCORE_R2 and targets != 1:
-            # SVR / GPR / SVGP's door scores one target (its `_r2_sums_of` program is single-output)
+        if record.score == SCHEMA_SCORE_R2 and targets != 1 and member_host_shape(
+                plan, call.state, mask, record.kind, record.fitted_shape)[1] != targets:
+            # SVR / SVGP and a GPR fitted on one target score one (the `_r2_sums_of` program is single-output); a GPR
+            # fitted on `targets` (lane w708a) takes the R^2 table's body below, averaged over them. A one-target score
+            # pays one compare
             raise Error("ValueError: mojolearn core: " + est + ".score takes y as one target, got " + String(targets)
                 + " columns")
         # a NaN or infinite target is refused, never scored to a NaN R^2: the tree doors' words
@@ -4544,7 +4547,7 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
         weights = _score_weights(call, rows, "r2_score", w_held)
         # the door's own program for the class (core/member_score.mojo module note): bits equal on the column; with
         # sample_weight the R^2 table's weighted body (scikit-learn's r2_score(sample_weight=...))
-        if record.score == SCHEMA_SCORE_R2 and weights == 0:
+        if record.score == SCHEMA_SCORE_R2 and weights == 0 and targets == 1:
             call.value = seam_score_r2(y.data, Int(predicted.unsafe_ptr()), rows)
         else:
             call.value = seam_score_r2_weighted(y.data, Int(predicted.unsafe_ptr()), rows, targets, weights)
