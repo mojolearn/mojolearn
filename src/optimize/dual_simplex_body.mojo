@@ -43,7 +43,9 @@ THE PINNED DECISIONS (the family's hazard rows; docs/families/optimize.md):
      column index. A column with lo = hi never enters.
   D3 after more than n + 2 m consecutive pivots with a zero dual step (a degenerate stall) the leaving row is the
      infeasible one with the SMALLEST basic column index for the rest of the solve (Bland's rule for the dual, which
-     with D2's index tie-break never cycles).
+     with D2's index tie-break never cycles). A zero step is one not above tol, the reduced costs' own tolerance
+     (lane w747a: was an exact 0, which a reduced cost recomputed to 1e-17 after a factorization is not; Bland's
+     rule is a valid rule at any pivot, so taking it early costs pivots, never the answer).
   D4 the reduced costs d are kept by the pivot's update d_j <- d_j - (d_q / alpha_q) alpha_j and recomputed from
      the prices at each phase's start; the basic values by the primal body's pivot.
   D5 (lane w747a) THE BASIS IS FACTORED AGAIN after every m pivots of a run, and once between, after ceil(m / 2)
@@ -347,7 +349,7 @@ def _ds_run(L: SxLayout, D: DsLayout, ws: PW, basis: PI, pos: PI, tol: D64, tolp
                 best = ratio
         if q < 0:
             return LP_INFEASIBLE
-        if deq(best, D64_ZERO):
+        if not dgt(best, tol):
             stall += 1
             if stall > D.cols + m:
                 bland = True

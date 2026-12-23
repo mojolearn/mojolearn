@@ -1,0 +1,12 @@
+diff --git a/optimize/simplex_body.mojo b/optimize/simplex_body.mojo
+--- a/optimize/simplex_body.mojo
++++ b/optimize/simplex_body.mojo
+@@ -312,7 +312,7 @@
+                 t = dsub(t, dmul(ws[L.lu + i * m + k], ws[L.col + k]))
+             ws[L.col + i] = ddiv(t, ws[L.lu + i * m + i])
+         for r in range(m):  # native data loop (over the basis rows)
+-            ws[L.binv + r * m + kc] = ws[L.col + r]
++            ws[L.binv + r * m + kc] = dneg(ws[L.col + r])  # SABOTAGE (w747a-refactor-negated): -B^-1
+     return True
+
+
