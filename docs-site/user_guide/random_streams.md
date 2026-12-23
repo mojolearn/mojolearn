@@ -122,12 +122,13 @@ equal intervals of every column. With `strength=2`, `n` must be the square of a 
 every two columns as well.
 
 Each engine takes `optimization=`: `'random-cd'` exchanges coordinates of its points where that lowers the centered
-discrepancy, and `'lloyd'` moves the points toward the centres of their Voronoi cells (2 to 4 dimensions). `integrate.qmc_quad`
-takes any of the three engines made without it.
+discrepancy, and `'lloyd'` moves the points toward the centres of their Voronoi cells (2 to 6 dimensions). `integrate.qmc_quad`
+takes any of these engines, with an `optimization` or without.
 
 `stats.qmc.PoissonDisk(d=..., radius=...)` draws points no two of which are nearer than the radius, in the unit cube or in
 the box of `l_bounds` and `u_bounds`; `fill_space()` draws until there is no room. `stats.qmc.MultivariateNormalQMC(mean, cov)`
-and `stats.qmc.MultinomialQMC(pvals, n_trials)` turn an engine's points into samples of those distributions. The samples of
+and `stats.qmc.MultinomialQMC(pvals, n_trials)` turn an engine's points into samples of those distributions; `engine=` takes
+any engine of this page. The samples of
 these three are float64.
 
 The points of the first three are float32: a Sobol coordinate is its sequence word truncated to 24 bits, so the first `2**24` points keep
