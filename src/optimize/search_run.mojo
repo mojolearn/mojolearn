@@ -153,6 +153,21 @@ struct SearchRun[DEVICE: Bool](Movable):
             unsafe_memcpy(dest=dst, src=MutPointer[Float32, MutUntrackedOrigin](
                 unsafe_from_address=Int(self.s.at()) + 4 * at), count=count)
 
+    def write(self, at: Int, words: List[Float32]) raises:
+        """The words into s[at ..], between the launches before and after."""
+        if len(words) < 1:
+            return
+        var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr()))
+        comptime if Self.DEVICE:
+            var ctx = _opt_ctx()
+            var part = self.s.held[0].create_sub_buffer[DType.float32](at, len(words))
+            ctx.enqueue_copy(dst_buf=part, src_ptr=src)
+            ctx.synchronize()  # the caller's list is read until here
+            _ = part^
+        else:
+            unsafe_memcpy(dest=MutPointer[Float32, MutUntrackedOrigin](
+                unsafe_from_address=Int(self.s.at()) + 4 * at), src=src, count=len(words))
+
     def words(self, at: Int, count: Int) raises -> List[Float32]:
         """`read` into a new list."""
         var l = List[Float32](length=max(count, 1), fill=Float32(0))
