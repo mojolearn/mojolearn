@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """scipy.optimize's older names behind the C interface (lane w750, 2026-12-23): fmin, fmin_powell, fmin_bfgs, fmin_cg,
-fmin_ncg, fmin_l_bfgs_b, fmin_tnc, fmin_slsqp, fmin_cobyla, fminbound, brent, golden, bracket, leastsq. scipy has both names of
-each operation (minimize(method=...) and fmin_...), so both are offered; every one here is a request of minimize's,
+fmin_ncg, fmin_l_bfgs_b, fmin_tnc, fmin_slsqp, fmin_cobyla, fminbound, brent, golden, bracket, leastsq. scipy has both
+names of each operation (minimize(method=...) and fmin_...), so both are offered; every one here is a request of minimize's,
 minimize_scalar's or least_squares' own function (optimize/inner_call.mojo) and its answer in the older function's order.
 bracket runs the scalar minimizers' own search (optimize/scalar_body.mojo `opt_bracket`), and fmin_slsqp with constraint
 programs optimize/rules_fn_run.mojo.

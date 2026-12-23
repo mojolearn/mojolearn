@@ -25,6 +25,7 @@ from optimize.open_root_body import open_unit
 from optimize.root_body import ROOT_HALLEY, ROOT_NEWTON, ROOT_SECANT
 from optimize.roots_body import ROOT_KRYLOV, root_unit
 from optimize.rules_body import rules_unit
+from optimize.simplicial_body import simplicial_pool_unit, simplicial_value_unit
 from optimize.tools_body import (
     bounded_unit, difference_base_unit, difference_unit, rosen_unit, search_line_unit, slope_unit,
 )
@@ -88,6 +89,9 @@ comptime SU_DIFFERENCE_BASE = 69
 comptime SU_FREE_POINT = 70
 comptime SU_COBYLA = 71
 comptime SU_COBYQA = 72
+#: shgo's simplicial complex (lane w787), a vertex a unit
+comptime SU_SIMPLICIAL_VALUE = 73
+comptime SU_SIMPLICIAL_POOL = 74
 
 
 @always_inline
@@ -197,5 +201,9 @@ def search_unit[OP: Int](t: Int, a: PF, q: PI, s: PF, ws: PF):
         cobyla_unit(t, a, q, s, ws)
     elif OP == SU_COBYQA:
         cobyqa_unit(t, a, q, s, ws)
+    elif OP == SU_SIMPLICIAL_VALUE:
+        simplicial_value_unit(t, a, q, s, ws)
+    elif OP == SU_SIMPLICIAL_POOL:
+        simplicial_pool_unit(t, a, q, s, ws)
     else:
         rules_unit(t, a, q, s, ws)

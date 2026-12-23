@@ -19,8 +19,8 @@ from optimize.global_fn_entry import (
     annealing_run, basinhopping_run, brute_run, direct_run, evolution_run, shgo_run,
 )
 from optimize.legacy_fn_entry import (
-    bracket_run, brent_run, fmin_bfgs_run, fmin_cg_run, fmin_cobyla_run, fmin_l_bfgs_b_run, fmin_ncg_run, fmin_powell_run, fmin_run,
-    fmin_slsqp_run, fmin_tnc_run, fminbound_run, leastsq_run,
+    bracket_run, brent_run, fmin_bfgs_run, fmin_cg_run, fmin_cobyla_run, fmin_l_bfgs_b_run, fmin_ncg_run,
+    fmin_powell_run, fmin_run, fmin_slsqp_run, fmin_tnc_run, fminbound_run, leastsq_run,
 )
 from optimize.root_fn_entry import fixed_point_run, fsolve_run, root_run
 from optimize.search_request import SEARCH_FN_ADDRESSES, SEARCH_FN_FLOATS, SEARCH_FN_INTS, SearchCall

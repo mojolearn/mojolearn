@@ -48,12 +48,14 @@ from optimize.search_cells import (
     SU_ANNEAL, SU_DE_FOLD, SU_DE_JUDGE, SU_DE_MEAN, SU_DE_PLACE, SU_DE_SCORE, SU_DE_SHOW, SU_DE_SPREAD, SU_DE_TRIAL,
     SU_DE_WALK, SU_DIRECT_CHOOSE, SU_DIRECT_CLOSE, SU_DIRECT_END, SU_DIRECT_MARK, SU_DIRECT_OPEN, SU_DIRECT_PLACE,
     SU_DIRECT_PLAN, SU_DIRECT_SCAN, SU_DIRECT_SPLIT, SU_DIRECT_VALUE, SU_GRID_AXIS, SU_GRID_FOLD, SU_GRID_VALUE, SU_HOP_BFGS, SU_HOP_LBFGS, SU_POOL, SU_POOL_VALUE,
+    SU_SIMPLICIAL_POOL, SU_SIMPLICIAL_VALUE,
 )
 from optimize.search_request import (
     S_FULL, S_FUN, S_FUN2, S_METHOD, S_OWN, SEARCH_MOST, SearchCall, SearchNotes, block_put, plan_slots, plan_values,
 )
 from optimize.search_run import SearchRun
-from optimize.words import MIN_LBFGS, MIN_NELDER_MEAD, XF_C1, XF_C2, XF_GTOL, XF_NORM
+from optimize.simplicial_body import SIMPLICIAL_LEN, SIMPLICIAL_MOST, simplicial_count, simplicial_scratch
+from optimize.words import MIN_LBFGS, MIN_NELDER_MEAD, OPT_WS_WORDS, XF_C1, XF_C2, XF_GTOL, XF_NORM
 from randstreams.qmc import SOBOL_MAX_DIM, halton_table, sobol_table
 
 #: the generations between two reads of a device's state words (a read waits for the queue)
@@ -682,8 +684,10 @@ def _by_value(values: List[Float32]) -> List[Int]:
 
 def shgo_run[DEVICE: Bool](call: SearchCall) raises:
     """scipy's SHGO with a Sobol (or Halton) sample: iters rounds of n more points; after each, the sampled points whose
-    value is below every neighbour's in the Delaunay complex are minimized from, those already done left out. Array
-    0 bounds; ints 77 the sampling (0 Sobol, 1 Halton), 84 n, 85 iters, 86 the local maxiter (0: L-BFGS-B's)."""
+    value is below every neighbour's in the Delaunay complex are minimized from, those already done left out. With
+    'simplicial' (lane w787: optimize/simplicial_body.mojo) a round refines the triangulated box instead, once, or, for an
+    n that is not the default, until n vertices are new. Array 0 bounds; ints 77 the sampling (0 Sobol, 1 Halton, 2
+    simplicial), 84 n, 85 iters, 86 the local maxiter (0: L-BFGS-B's)."""
     var n = 0
     var limits = _pairs(call, 0, n)
     for j in range(n):  # admission: the bounds
@@ -702,9 +706,30 @@ def shgo_run[DEVICE: Bool](call: SearchCall) raises:
         more = two
         if n > SOBOL_MAX_DIM:
             raise call.refuse("sampling_method='sobol' takes at most " + String(SOBOL_MAX_DIM) + " variables")
-    if more > 65536 or iters > 65536 or more * iters > 65536:
+    var simplicial = call.q[S_METHOD] == 2
+    var cells = List[Int]()  # the cells of a side in each round
+    var room = 0
+    if simplicial:
+        if n > SIMPLICIAL_MOST:
+            raise call.refuse("sampling_method='simplicial' takes at most " + String(SIMPLICIAL_MOST) + " variables")
+        var k = 1
+        for _ in range(iters):  # admission: the rounds, a few (the room below bounds them)
+            var before = room
+            while True:  # small-loop(over the powers of two)
+                room = simplicial_count(n, k)
+                cells.append(k)
+                k *= 2
+                if more == 100 or room - before >= more or room > SEARCH_MOST:  # 100: scipy's word for one refinement
+                    break
+                _ = cells.pop()
+            if room > SEARCH_MOST or room * (n + 2) > OPT_WS_WORDS:
+                raise call.refuse("the complex of round " + String(len(cells)) + " has more than "
+                                  + String(min(SEARCH_MOST, OPT_WS_WORDS // (n + 2))) + " vertices: use fewer iters, or "
+                                  + "sampling_method='sobol'")
+    elif more > 65536 or iters > 65536 or more * iters > 65536:
         raise call.refuse("at most 65536 points are sampled: every one is compared with every other")
-    var room = more * iters
+    else:
+        room = more * iters
     var a = limits.copy()
     var q = List[Int32](length=PQ_LEN, fill=Int32(0))
     q[PQ_N] = Int32(n)
@@ -719,33 +744,51 @@ def shgo_run[DEVICE: Bool](call: SearchCall) raises:
     var notes = SearchNotes()
     var xl = List[Float32]()     # the local minima, a row each, and their values
     var funl = List[Float32]()
-    var done = List[Bool](length=room, fill=False)
+    var done = List[Bool](length=0 if simplicial else room, fill=False)
+    var begun = List[Float32]()  # the simplicial starts done, by their places: a vertex's number changes with the round
+    var sampled = 0
     var nlfev = 0
     var low = 0
     var f_low = _nd_inf()
     var x_low = List[Float32]()
     # one run for every round: a round samples and evaluates its own points only
-    var r = SearchRun[DEVICE](a^, q^, room * (n + 2) + PS_LEN, pool_scratch(n, plan_slots(plan), room), room,
-                              room * room * n)
+    var per = simplicial_scratch(n, plan_slots(plan)) if simplicial else pool_scratch(n, plan_slots(plan), room)
+    var r = SearchRun[DEVICE](a^, q^, room * (n + 2) + SIMPLICIAL_LEN, per, room,
+                              3 * n << n if simplicial else room * room * n)
     for k in range(iters):  # driver-loop: over the rounds
-        var points = more * (k + 1)
+        var points = simplicial_count(n, cells[k]) if simplicial else more * (k + 1)
         var round_words: List[Float32] = [Float32(more * k), Float32(points)]  # PS_FIRST, PS_POINTS
-        r.write(room * (n + 2), round_words)
-        r.points(table, more * k, more, more * k * n)
-        r.run[SU_POOL_VALUE](more, len(plan) + n)
-        r.run[SU_POOL](points, points * points * n)
+        if simplicial:  # every vertex of the finer complex, the coarser one's among them
+            round_words = [Float32(0), Float32(points), Float32(cells[k])]
+            r.write(room * (n + 2), round_words)
+            r.run[SU_SIMPLICIAL_VALUE](points, len(plan) + n)
+            r.run[SU_SIMPLICIAL_POOL](points, 3 * n << n)
+            sampled += points
+            f_low = _nd_inf()
+        else:
+            r.write(room * (n + 2), round_words)
+            r.points(table, more * k, more, more * k * n)
+            r.run[SU_POOL_VALUE](more, len(plan) + n)
+            r.run[SU_POOL](points, points * points * n)
+            sampled += more
         var found = r.words(room * n, 2 * room)
+        var sample = r.words(0, points * n)
         var pool = List[Int]()
         var values = List[Float32]()
         for i in range(points):  # driver-loop: over the flags of the sampled points (which starts the next batch has)
             if found[i] < f_low:
                 f_low = found[i]
                 low = i
-            if found[room + i] != Float32(0) and not done[i]:
-                done[i] = True
+            if found[room + i] != Float32(0):
+                if simplicial:
+                    if _begun(begun, sample, i, n):
+                        continue
+                elif done[i]:
+                    continue
+                else:
+                    done[i] = True
                 pool.append(i)
                 values.append(found[i])
-        var sample = r.words(0, points * n)
         x_low = _placed(sample, low, limits, n)
         if len(pool) == 0:
             continue
@@ -801,12 +844,26 @@ def shgo_run[DEVICE: Bool](call: SearchCall) raises:
     fields.append(opt_put("funl", fs, 0, _vector(len(fs))))
     fields.append(opt_put_flag("success", ok))
     fields.append(f5_text_field("message", texts, 0))
-    fields.append(opt_put_int("nfev", room + nlfev))
+    fields.append(opt_put_int("nfev", sampled + nlfev))
     fields.append(opt_put_int("nlfev", nlfev))
     fields.append(opt_put_int("nljev", nlfev))
     fields.append(opt_put_int("nlhev", 0))
     fields.append(opt_put_int("nit", iters))
     notes.mint(fields^, call.result)
+
+
+def _begun(mut begun: List[Float32], sample: List[Float32], i: Int, n: Int) -> Bool:
+    """Whether a search has begun at the place of vertex i, in this round or one before; it has from now on. (The
+    places are exact, and the starts of a whole call are few.)"""
+    for k in range(len(begun) // n):  # small-loop(over the starts done)
+        var same = True
+        for j in range(n):  # small-loop(over the variables)
+            same = same and begun[k * n + j] == sample[i * n + j]
+        if same:
+            return True
+    for j in range(n):  # small-loop(over the variables)
+        begun.append(sample[i * n + j])
+    return False
 
 
 def _placed(sample: List[Float32], i: Int, limits: List[Float32], n: Int) -> List[Float32]:
