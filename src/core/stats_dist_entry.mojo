@@ -5,7 +5,8 @@
 `mojolearn.stats.distributions.v1`, one `NativeDescriptorCall` for scipy.stats.<d>'s mean, var, std, median, support,
 interval, stats, moment, entropy, expect and rvs (core/schema/functions/stats_<d>_summary.json, d norm, t, chi2, f, beta,
 gamma): the methods of SciPy's frozen object that are no density, tail or quantile (those: core/special_tails_entry.mojo,
-whose broadcasting and operand plan this entry uses). The formulas: core/stats_dist_eval.mojo.
+whose broadcasting and operand plan this entry uses). The formulas: core/stats_dist_eval.mojo. Lane w731: mean, var, std
+and stats of the discrete binom, bernoulli, poisson, geom, nbinom, hypergeom and randint (operand 4 is hypergeom's N).
 
 THE OPERATIONS: DM_STRIDE d + m (d special_tails_eval's distribution codes, m DM_*).
 THE REQUEST (borrowed until return):
@@ -39,10 +40,10 @@ from core.result_store import ResultArray
 from core.fn_entry_kit import fn_text
 from core.fn_f5_shared import F5IntPtr, f5_rank_shape, f5_count, f5_field, f5_addr, f5_mint
 from core.seed_none import seed_of_none, SEED_NONE_SAMPLER
-from core.special_tails_entry import _broadcast, _dist_name, _np_shape, _put_operand, _shape_count
+from core.special_tails_entry import _broadcast, _dist_name, _np_shape, _put_operand, _shape_count, _shape_in_scale
 from core.special_tails_eval import (
     TAILS_RANK_MAX, TP_N, TP_RANK, TP_EXT, TP_OPS, TP_OP_WORDS, TP_MODE, TP_DEFAULT, TM_ABSENT, ST_DIST_BASE,
-    ST_DIST_COUNT,
+    ST_DIST_COUNT, ST_CONTINUOUS,
 )
 from core.stats_dist_eval import (
     DIST_OPERANDS, DIST_PLAN_WORDS, DP_C0, DP_C1, DP_FLAG, DP_SEED, DK_STRIDE, DK_MEAN, DK_VAR, DK_STD, DK_SKEW,
@@ -68,7 +69,7 @@ comptime DM_COUNT = 11
 comptime DM_CODE_LIMIT = DM_STRIDE * (ST_DIST_COUNT - 1) + DM_COUNT
 comptime STATS_DIST_OPERATION_COUNT = DM_CODE_LIMIT
 #: The operation list a tool reads (code, public name, the float word's parameter).
-comptime STATS_DIST_OPERATIONS = "0 norm.mean -;1 norm.var -;2 norm.std -;3 norm.median -;4 norm.support -;5 norm.interval -;6 norm.stats -;7 norm.moment -;8 norm.entropy -;9 norm.expect -;10 norm.rvs -;16 t.mean -;17 t.var -;18 t.std -;19 t.median -;20 t.support -;21 t.interval -;22 t.stats -;23 t.moment -;24 t.entropy -;25 t.expect -;26 t.rvs -;32 chi2.mean -;33 chi2.var -;34 chi2.std -;35 chi2.median -;36 chi2.support -;37 chi2.interval -;38 chi2.stats -;39 chi2.moment -;40 chi2.entropy -;41 chi2.expect -;42 chi2.rvs -;48 f.mean -;49 f.var -;50 f.std -;51 f.median -;52 f.support -;53 f.interval -;54 f.stats -;55 f.moment -;56 f.entropy -;57 f.expect -;58 f.rvs -;64 beta.mean -;65 beta.var -;66 beta.std -;67 beta.median -;68 beta.support -;69 beta.interval -;70 beta.stats -;71 beta.moment -;72 beta.entropy -;73 beta.expect -;74 beta.rvs -;80 gamma.mean -;81 gamma.var -;82 gamma.std -;83 gamma.median -;84 gamma.support -;85 gamma.interval -;86 gamma.stats -;87 gamma.moment -;88 gamma.entropy -;89 gamma.expect -;90 gamma.rvs -"
+comptime STATS_DIST_OPERATIONS = "0 norm.mean -;1 norm.var -;2 norm.std -;3 norm.median -;4 norm.support -;5 norm.interval -;6 norm.stats -;7 norm.moment -;8 norm.entropy -;9 norm.expect -;10 norm.rvs -;16 t.mean -;17 t.var -;18 t.std -;19 t.median -;20 t.support -;21 t.interval -;22 t.stats -;23 t.moment -;24 t.entropy -;25 t.expect -;26 t.rvs -;32 chi2.mean -;33 chi2.var -;34 chi2.std -;35 chi2.median -;36 chi2.support -;37 chi2.interval -;38 chi2.stats -;39 chi2.moment -;40 chi2.entropy -;41 chi2.expect -;42 chi2.rvs -;48 f.mean -;49 f.var -;50 f.std -;51 f.median -;52 f.support -;53 f.interval -;54 f.stats -;55 f.moment -;56 f.entropy -;57 f.expect -;58 f.rvs -;64 beta.mean -;65 beta.var -;66 beta.std -;67 beta.median -;68 beta.support -;69 beta.interval -;70 beta.stats -;71 beta.moment -;72 beta.entropy -;73 beta.expect -;74 beta.rvs -;80 gamma.mean -;81 gamma.var -;82 gamma.std -;83 gamma.median -;84 gamma.support -;85 gamma.interval -;86 gamma.stats -;87 gamma.moment -;88 gamma.entropy -;89 gamma.expect -;90 gamma.rvs -;96 binom.mean -;97 binom.var -;98 binom.std -;102 binom.stats -;112 bernoulli.mean -;113 bernoulli.var -;114 bernoulli.std -;118 bernoulli.stats -;128 poisson.mean -;129 poisson.var -;130 poisson.std -;134 poisson.stats -;144 geom.mean -;145 geom.var -;146 geom.std -;150 geom.stats -;160 nbinom.mean -;161 nbinom.var -;162 nbinom.std -;166 nbinom.stats -;176 hypergeom.mean -;177 hypergeom.var -;178 hypergeom.std -;182 hypergeom.stats -;192 randint.mean -;193 randint.var -;194 randint.std -;198 randint.stats -"
 comptime STATS_DIST_ADDRESSES = 8
 comptime STATS_DIST_INTS = 64
 comptime STATS_DIST_FLOATS = 0
@@ -241,7 +242,8 @@ def _run(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall) raise
     for k in range(DIST_OPERANDS):  # driver-loop: over the six operand slots
         var base = TP_OPS + k * TP_OP_WORDS
         if a[k] == 0 or not _operand_used(op, k):
-            if _operand_used(op, k) and (k == 1 or k == 2 or (k == 0 and m != DM_EXPECT)):
+            if _operand_used(op, k) and (k == 1 or k == 2 or (k == 0 and m != DM_EXPECT)
+                                         or (k == 4 and _shape_in_scale(ST_DIST_BASE + 8 * d))):
                 raise Error("RuntimeError: " + where + ": a required argument is not lent")
             plan[base + TP_MODE] = UInt64(TM_ABSENT)
             if k == 4:
@@ -365,7 +367,10 @@ def stats_dist_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         if (na != STATS_DIST_ADDRESSES or np != STATS_DIST_INTS or nf != STATS_DIST_FLOATS or not aa or not pp
                 or not result):
             raise Error("RuntimeError: mojolearn.stats distributions entry: the request layout differs")
-        if (operation < 0 or operation >= DM_STRIDE * ST_DIST_COUNT or operation % DM_STRIDE >= DM_COUNT):
+        # (lane w731) a discrete distribution serves mean, var, std and stats
+        if (operation < 0 or operation >= DM_STRIDE * ST_DIST_COUNT or operation % DM_STRIDE >= DM_COUNT
+                or (operation >= DM_STRIDE * ST_CONTINUOUS and operation % DM_STRIDE > DM_STD
+                    and operation % DM_STRIDE != DM_STATS)):
             raise Error("RuntimeError: mojolearn.stats distributions entry: unknown operation " + String(operation))
         var a = F5IntPtr(unsafe_from_address=aa)
         var q = F5IntPtr(unsafe_from_address=pp)

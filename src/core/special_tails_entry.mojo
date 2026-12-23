@@ -7,7 +7,8 @@
 tails: betainc, betaincc, betaincinv, betainccinv, gammainc, gammaincc, gammaincinv, gammainccinv, stdtr, stdtrit,
 chdtr, chdtrc, chdtri, fdtr, fdtrc, fdtri, gdtr, gdtrc, log_ndtr) and of core/schema/functions/stats_<distribution>.json
 (scipy.stats.norm, t, chi2, f, beta, gamma: cdf, sf, ppf, isf, pdf, logpdf, and since audit w656a logcdf and logsf,
-with loc and scale). Every one is the ONE
+with loc and scale; since lane w731 the discrete scipy.stats.binom, bernoulli, poisson, geom, nbinom, hypergeom and
+randint: cdf, sf, ppf, pmf, logpmf, with loc, on core/discrete_d64.mojo over the same tails). Every one is the ONE
 tail body, core/tails_d64.mojo, which the statistics tests and every family that computes a tail call too
 ("One body per operation"); the operation codes are core/special_tails_eval.mojo's.
 
@@ -56,7 +57,8 @@ from core.special_tails_eval import (
     TD_F64, TD_F32, ST_SPECIAL_COUNT, ST_DIST_BASE, ST_CODE_LIMIT, ST_BETAINC, ST_BETAINCC, ST_BETAINCINV,
     ST_BETAINCCINV, ST_GAMMAINC, ST_GAMMAINCC, ST_GAMMAINCINV, ST_GAMMAINCCINV, ST_STDTR, ST_STDTRIT, ST_CHDTR,
     ST_CHDTRC, ST_CHDTRI, ST_FDTR, ST_FDTRC, ST_FDTRI, ST_GDTR, ST_GDTRC, ST_LOG_NDTR, ST_NORM, ST_T, ST_CHI2, ST_F,
-    ST_BETA, ST_GAMMA,
+    ST_BETA, ST_GAMMA, ST_CONTINUOUS, ST_PDF, ST_BINOM, ST_BERNOULLI, ST_POISSON, ST_GEOM, ST_NBINOM, ST_HYPERGEOM,
+    ST_RANDINT,
 )
 
 comptime SPECIAL_TAILS_ABI = "mojolearn.special.tails.v1"
@@ -65,7 +67,7 @@ comptime SPECIAL_TAILS_ADDRESSES = 7
 comptime SPECIAL_TAILS_INTS = 60
 comptime SPECIAL_TAILS_FLOATS = 1
 #: The operation list a tool reads (code, public name, the float word's parameter).
-comptime SPECIAL_TAILS_OPERATIONS = "0 betainc -;1 betaincc -;2 betaincinv -;3 betainccinv -;4 gammainc -;5 gammaincc -;6 gammaincinv -;7 gammainccinv -;8 stdtr -;9 stdtrit -;10 chdtr -;11 chdtrc -;12 chdtri -;13 fdtr -;14 fdtrc -;15 fdtri -;16 gdtr -;17 gdtrc -;18 log_ndtr -;32 norm.cdf -;33 norm.sf -;34 norm.ppf -;35 norm.isf -;36 norm.pdf -;37 norm.logpdf -;38 norm.logcdf -;39 norm.logsf -;40 t.cdf -;41 t.sf -;42 t.ppf -;43 t.isf -;44 t.pdf -;45 t.logpdf -;46 t.logcdf -;47 t.logsf -;48 chi2.cdf -;49 chi2.sf -;50 chi2.ppf -;51 chi2.isf -;52 chi2.pdf -;53 chi2.logpdf -;54 chi2.logcdf -;55 chi2.logsf -;56 f.cdf -;57 f.sf -;58 f.ppf -;59 f.isf -;60 f.pdf -;61 f.logpdf -;62 f.logcdf -;63 f.logsf -;64 beta.cdf -;65 beta.sf -;66 beta.ppf -;67 beta.isf -;68 beta.pdf -;69 beta.logpdf -;70 beta.logcdf -;71 beta.logsf -;72 gamma.cdf -;73 gamma.sf -;74 gamma.ppf -;75 gamma.isf -;76 gamma.pdf -;77 gamma.logpdf -;78 gamma.logcdf -;79 gamma.logsf -"
+comptime SPECIAL_TAILS_OPERATIONS = "0 betainc -;1 betaincc -;2 betaincinv -;3 betainccinv -;4 gammainc -;5 gammaincc -;6 gammaincinv -;7 gammainccinv -;8 stdtr -;9 stdtrit -;10 chdtr -;11 chdtrc -;12 chdtri -;13 fdtr -;14 fdtrc -;15 fdtri -;16 gdtr -;17 gdtrc -;18 log_ndtr -;32 norm.cdf -;33 norm.sf -;34 norm.ppf -;35 norm.isf -;36 norm.pdf -;37 norm.logpdf -;38 norm.logcdf -;39 norm.logsf -;40 t.cdf -;41 t.sf -;42 t.ppf -;43 t.isf -;44 t.pdf -;45 t.logpdf -;46 t.logcdf -;47 t.logsf -;48 chi2.cdf -;49 chi2.sf -;50 chi2.ppf -;51 chi2.isf -;52 chi2.pdf -;53 chi2.logpdf -;54 chi2.logcdf -;55 chi2.logsf -;56 f.cdf -;57 f.sf -;58 f.ppf -;59 f.isf -;60 f.pdf -;61 f.logpdf -;62 f.logcdf -;63 f.logsf -;64 beta.cdf -;65 beta.sf -;66 beta.ppf -;67 beta.isf -;68 beta.pdf -;69 beta.logpdf -;70 beta.logcdf -;71 beta.logsf -;72 gamma.cdf -;73 gamma.sf -;74 gamma.ppf -;75 gamma.isf -;76 gamma.pdf -;77 gamma.logpdf -;78 gamma.logcdf -;79 gamma.logsf -;80 binom.cdf -;81 binom.sf -;82 binom.ppf -;84 binom.pmf -;85 binom.logpmf -;88 bernoulli.cdf -;89 bernoulli.sf -;90 bernoulli.ppf -;92 bernoulli.pmf -;93 bernoulli.logpmf -;96 poisson.cdf -;97 poisson.sf -;98 poisson.ppf -;100 poisson.pmf -;101 poisson.logpmf -;104 geom.cdf -;105 geom.sf -;106 geom.ppf -;108 geom.pmf -;109 geom.logpmf -;112 nbinom.cdf -;113 nbinom.sf -;114 nbinom.ppf -;116 nbinom.pmf -;117 nbinom.logpmf -;120 hypergeom.cdf -;121 hypergeom.sf -;122 hypergeom.ppf -;124 hypergeom.pmf -;125 hypergeom.logpmf -;128 randint.cdf -;129 randint.sf -;130 randint.ppf -;132 randint.pmf -;133 randint.logpmf -"
 
 comptime _A_OUT = 5
 comptime _A_COMPUTE = 6
@@ -131,6 +133,20 @@ def _dist_name(dist: Int) -> String:
         return "f"
     if dist == ST_BETA:
         return "beta"
+    if dist == ST_BINOM:
+        return "binom"
+    if dist == ST_BERNOULLI:
+        return "bernoulli"
+    if dist == ST_POISSON:
+        return "poisson"
+    if dist == ST_GEOM:
+        return "geom"
+    if dist == ST_NBINOM:
+        return "nbinom"
+    if dist == ST_HYPERGEOM:
+        return "hypergeom"
+    if dist == ST_RANDINT:
+        return "randint"
     return "gamma"
 
 
@@ -157,7 +173,11 @@ def tails_public_name(op: Int) -> String:
     if op < ST_SPECIAL_COUNT:
         return "mojolearn.special." + _special_name(op)
     var k = op - ST_DIST_BASE
-    return "mojolearn.stats." + _dist_name(k // 8) + "." + _method_name(k % 8)
+    var name = "mojolearn.stats." + _dist_name(k // 8) + "."
+    if k // 8 >= ST_CONTINUOUS and k % 8 >= ST_PDF:
+        # lane w731: a discrete distribution's mass
+        return name + (String("pmf") if k % 8 == ST_PDF else String("logpmf"))
+    return name + _method_name(k % 8)
 
 
 def _arity(op: Int) -> Int:
@@ -170,13 +190,20 @@ def _arity(op: Int) -> Int:
 
 
 def _shape_count(op: Int) -> Int:
-    """The distribution's shape parameter count (slots 1 .. count)."""
+    """The distribution's shape parameter count (slots 1 .. count; hypergeom's third is slot 4: `_shape_in_scale`)."""
     var dist = (op - ST_DIST_BASE) // 8
     if dist == ST_NORM:
         return 0
     if dist == ST_F or dist == ST_BETA:
         return 2
+    if dist == ST_BINOM or dist == ST_NBINOM or dist == ST_HYPERGEOM or dist == ST_RANDINT:
+        return 2
     return 1
+
+
+def _shape_in_scale(op: Int) -> Bool:
+    """Slot 4 holds a shape parameter, which has no default: hypergeom's N (lane w731)."""
+    return (op - ST_DIST_BASE) // 8 == ST_HYPERGEOM
 
 
 def _slot_used(op: Int, k: Int) -> Bool:
@@ -271,7 +298,7 @@ def _run(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall) raise
             plan[base + TP_MODE] = UInt64(TM_ABSENT)
             continue
         if a[k] == 0:
-            if op >= ST_DIST_BASE and k >= 3:
+            if op >= ST_DIST_BASE and k >= 3 and not (k == 4 and _shape_in_scale(op)):
                 # an absent loc / scale: SciPy's defaults 0 and 1
                 plan[base + TP_MODE] = UInt64(TM_ABSENT)
                 plan[base + TP_DEFAULT] = _W_ONE if k == 4 else _W_ZERO

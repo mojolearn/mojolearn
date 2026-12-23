@@ -16,8 +16,8 @@ compile-time parameter, chosen here once per call, outside every element loop. N
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.host_parallel import host_parallelize
-from core.special_tails_eval import TailsP, TP_N, ST_DIST_COUNT
-from core.stats_dist_eval import dist_element, DK_STRIDE, DK_COUNT
+from core.special_tails_eval import TailsP, TP_N, ST_DIST_COUNT, ST_CONTINUOUS
+from core.stats_dist_eval import dist_element, DK_STRIDE, DK_COUNT, DK_KURT
 
 comptime STATS_DIST_RUN_ADDRESSES = 8
 comptime STATS_DIST_RUN_INTS = 1
@@ -56,9 +56,11 @@ def _host_dispatch(operation: Int, aa: Int) raises:
     """The instantiated loop of `operation` (one compare per code, once per call)."""
     comptime for d in range(ST_DIST_COUNT):
         comptime for k in range(DK_COUNT):
-            if operation == DK_STRIDE * d + k:
-                _host_run[DK_STRIDE * d + k](aa)
-                return
+            # (lane w731) a discrete distribution has the moments only (core/stats_dist_eval.mojo)
+            comptime if d < ST_CONTINUOUS or k <= DK_KURT:
+                if operation == DK_STRIDE * d + k:
+                    _host_run[DK_STRIDE * d + k](aa)
+                    return
     raise Error("RuntimeError: mojolearn.stats distributions (host): unknown operation " + String(operation))
 
 

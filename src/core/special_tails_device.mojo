@@ -26,6 +26,7 @@ from core.device_work_lock import DeviceWorkHold, device_work_entry
 from core.special_tails_eval import (
     TailsP, tails_element, TAILS_PLAN_WORDS, TAILS_OPERANDS, TP_N, TP_OUT_F32, TP_OPS, TP_OP_WORDS, TP_MODE,
     TP_DTYPE, TP_COUNT, TM_ABSENT, TD_F32, ST_SPECIAL_COUNT, ST_DIST_BASE, ST_DIST_COUNT, ST_METHOD_COUNT,
+    ST_CONTINUOUS, ST_ISF, ST_LOGCDF,
 )
 from core.special_tails_host import SPECIAL_TAILS_RUN_ADDRESSES, SPECIAL_TAILS_RUN_INTS
 from core.device_write import land_words
@@ -111,9 +112,11 @@ def _device_dispatch(operation: Int, aa: Int, out_word: Int) raises:
             return
     comptime for d in range(ST_DIST_COUNT):
         comptime for m in range(ST_METHOD_COUNT):
-            if operation == ST_DIST_BASE + 8 * d + m:
-                _device_run[ST_DIST_BASE + 8 * d + m](ctx, aa, out_word)
-                return
+            # (lane w731) the discrete distributions have no isf, logcdf or logsf (special_tails_eval `disc_method`)
+            comptime if d < ST_CONTINUOUS or (m != ST_ISF and m < ST_LOGCDF):
+                if operation == ST_DIST_BASE + 8 * d + m:
+                    _device_run[ST_DIST_BASE + 8 * d + m](ctx, aa, out_word)
+                    return
     raise Error("RuntimeError: mojolearn.special tails (device): unknown operation " + String(operation))
 
 

@@ -425,6 +425,8 @@ def disc_quantile[DIST: Int](q: D64, s1: D64, s2: D64, s3: D64) -> D64:
             hi = k
             step = dadd(step, step)
     else:
+        if disnan(disc_tail[DIST, False](start, s1, s2, s3)):
+            return D64_NAN  # shapes past the incomplete beta's bound (1e16): no result
         lo = start
         for _ in range(_DOUBLINGS):  # small-loop(the doubling steps of one scalar)
             hi = dadd(lo, step)
