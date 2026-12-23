@@ -96,7 +96,7 @@ from core.member_walk import (
     walk_row_f32, walk_row_f64, walk_take_f32, walk_take_f64, walk_take_i32, walk_take_i64,
 )
 from core.saved_parts import (
-    saved_row_i64, saved_row_u8, saved_take_u8, saved_texts, saved_take_texts, saved_damaged,
+    saved_row_i64, saved_row_u8, saved_take_u8, saved_texts, saved_take_texts, saved_damaged, saved_texts_count,
 )
 from checks.numerics import GLOBAL_NUMERIC_MODE
 #: capi/mojolearn_core.h MOJOLEARN_LAYOUT_COLUMN_MAJOR (core/member_host_door.mojo MEMBER_LAYOUT_COLUMN_MAJOR; not
@@ -1612,10 +1612,7 @@ def cross_worker_import_saved(c: CrossWorkerPtr, x: MemberMatrix, part: Int, las
 
 def _texts_are(bytes: List[UInt8], count: Int) -> Bool:
     """`bytes` hold exactly `count` NUL-ended values. Once per text array of a loaded Worker's events."""
-    var found = 0
-    for i in range(len(bytes)):  # small-loop(a few short texts an event, once per load)
-        found += 1 if bytes[i] == 0 else 0
-    return found == count and (len(bytes) == 0 or bytes[len(bytes) - 1] == 0)
+    return saved_texts_count(bytes) == count
 
 
 def _own_trainer_from_saved(c: CrossWorkerPtr, words: List[Int64]) raises:

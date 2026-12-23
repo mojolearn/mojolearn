@@ -333,6 +333,12 @@ comptime _STORE = MemberStore[RandStreamSlot, "MojolearnRandStreamMemberStoreV8"
 comptime _SlotPtr = MutPointer[RandStreamSlot, MutUntrackedOrigin]
 
 
+def _slot_of(handle: Int) raises -> _SlotPtr:
+    """The state a live handle of this store names (a law's engine), refused when it is gone. Once per call that reads
+    one; the one place an engine's address becomes a slot (lane w784)."""
+    return _SlotPtr(unsafe_from_address=_STORE.lookup(handle))
+
+
 def _mint(var slot_in: RandStreamSlot) raises -> Int:
     """A new handle holding the state the caller built (outside the store's lock)."""
     return _STORE.mint(slot_in^)
@@ -1082,7 +1088,7 @@ def _export_saved(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].saved_disk = slot[].disk.copy()
         _turn_unlock(word)
         if slot[].owned:
-            var engine = _SlotPtr(unsafe_from_address=_STORE.lookup(slot[].engine))
+            var engine = _slot_of(slot[].engine)
             slot[].saved[6] = _signed(engine[].seed)
             slot[].saved[7] = Int64(engine[].generated)
         call[].dst = saved_row_i64(slot[].saved)
@@ -1129,7 +1135,7 @@ def _import_saved(slot: _SlotPtr, call: _CallPtr) raises:
         if Int(w[4]) > slot[].limit:
             raise saved_damaged(owner, "it drew more points than it has")
     if slot[].owned:
-        var engine = _SlotPtr(unsafe_from_address=_STORE.lookup(slot[].engine))
+        var engine = _slot_of(slot[].engine)
         _seed_agrees(engine, w[6], owner)
         if w[7] < 0 or Int(w[7]) > engine[].limit:
             raise saved_damaged(owner, "its engine drew more points than it has")
@@ -1409,7 +1415,7 @@ def _law_new(mut slot: RandStreamSlot, w: _Options) raises:
             raise Error("ValueError: MultinomialQMC: n_trials must be >= 0")
     if w.word(LAW_W_ENGINE, 0.0) != 0.0:
         slot.engine = Int(w.word(LAW_W_ENGINE + 1, 0.0)) + Int(w.word(LAW_W_ENGINE + 2, 0.0)) * RS_TWO_POW_32
-        var engine = _SlotPtr(unsafe_from_address=_STORE.lookup(slot.engine))
+        var engine = _slot_of(slot.engine)
         if engine[].d != engine_d:
             if normal:
                 raise Error("ValueError: Dimension of `engine` must be consistent with dimensions of mean and covariance. If "
@@ -1440,7 +1446,7 @@ def _law_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
     var d = slot[].d
     if n < 0:
         raise Error("ValueError: " + who + ": n must be >= 0")
-    var engine = _SlotPtr(unsafe_from_address=_STORE.lookup(slot[].engine))
+    var engine = _slot_of(slot[].engine)
     var r = LawRun()
     r.n = n
     r.kind = engine[].kind

@@ -13,8 +13,9 @@ STATES NO FIT MADE). Its state blob held its settings alone, so the loaded state
       else 0; nothing gathered. Asked once more right after a load, when `call.dst` (texts) says in words what no file holds
       and the caller gives again (a connection to a Coordinator); no `dst`: everything was restored.
   EXPORT of MEMBER_BLOCK_SAVED with MEMBER_SAVED_RELEASE   the save is over: copies made for it are dropped.
-  IMPORT of MEMBER_BLOCK_SAVED + i   part i (borrowed for the call: copied in), in order, the last with
-      MEMBER_IMPORT_DONE, which checks the whole and takes it; the state was made by name from the saved settings, or by
+  IMPORT of MEMBER_BLOCK_SAVED + i   part i (borrowed for the call: copied in), in order, none left out and none twice (the
+      load refuses a file whose parts are not 0, 1, 2 ...), the last with MEMBER_IMPORT_DONE, which checks the whole and
+      takes it; the state was made by name from the saved settings, or by
   NEW with MEMBER_NEW_BLANK   an empty state of the kind in word 0, filled by the import (a state a method answered:
       `allocate_state`, `CausalLM.load`, `block`: it has no settings to be made from). It is never called before that.
 
@@ -43,6 +44,13 @@ comptime MEMBER_NEW_BLANK = 16777216  # 2^24 (above MEMBER_NEW_LOADED)
 def saved_part(call: MemberCall) -> Int:
     """The part a call's block names, -1 for any other block."""
     return call.block - MEMBER_BLOCK_SAVED if call.block >= MEMBER_BLOCK_SAVED else -1
+
+
+def saved_part_refused(owner: String, part: Int, count: Int) -> Error:
+    """The refusal of an EXPORT of a part the state does not have now (a caller may ask any block by its number; a save asks
+    part 0 first, which gathers what the others need)."""
+    return Error("member ABI: the saved " + owner + " state has " + String(count) + " parts now, not part " + String(part)
+        + " (part 0 is asked first)")
 
 
 def saved_row_i64(values: List[Int64]) -> MemberMatrix:
@@ -102,6 +110,15 @@ def saved_take_texts(x: MemberMatrix, owner: String, what: String) raises -> Lis
     if len(one) > 0:
         raise saved_damaged(owner, what)
     return texts^
+
+
+def saved_texts_count(bytes: List[UInt8]) -> Int:
+    """How many NUL-ended texts `bytes` are; -1 when bytes follow the last NUL (a reader would run past them). One pass over
+    a few short texts, once per text part of a load."""
+    var found = 0
+    for k in range(len(bytes)):  # small-loop(the part's bytes, once per load)
+        found += 1 if bytes[k] == 0 else 0
+    return found if len(bytes) == 0 or bytes[len(bytes) - 1] == 0 else -1
 
 
 def saved_damaged(owner: String, what: String) -> Error:

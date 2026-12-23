@@ -152,6 +152,7 @@ from core.member_schema_text import schema_float_repr
 # lane w776: the block, state or session handed whole to a save and taken back from it
 from core.saved_parts import (
     MEMBER_BLOCK_SAVED, MEMBER_SAVED_ASK, MEMBER_SAVED_RELEASE, MEMBER_NEW_BLANK, saved_part, saved_row_i64, saved_damaged,
+    saved_part_refused,
 )
 from core.member_walk import walk_row_f32, walk_row_f64, walk_take_f32, walk_take_f64, walk_take_i64
 from transformer.neural_block_public_impl import neural_copy_row_prefixes
@@ -2897,6 +2898,8 @@ def _export_saved(slot: _SlotPtr, call: _CallPtr) raises:
     if kind < NNB_SESSION:
         _require_loaded(slot)
         call[].out_cols = 1 + len(nn_block_weight_names(kind))
+        if part >= call[].out_cols:
+            raise saved_part_refused(nn_block_kind_name(kind), part, call[].out_cols)
         if part == 0:
             slot[].scalars = [slot[].dt_lo, slot[].dt_hi]
             slot[].scalars.extend(slot[].config.copy())
@@ -2920,6 +2923,8 @@ def _export_saved(slot: _SlotPtr, call: _CallPtr) raises:
         call[].dst = saved_row_i64(slot[].ints)
         return
     call[].out_cols = 1 + len(slot[].pieces)
+    if part >= call[].out_cols:
+        raise saved_part_refused(nn_block_kind_name(kind), part, call[].out_cols)
     if part == 0:
         var words = List[Int64](capacity=NNB_STATE_WORDS)
         slot[].saved_pieces = List[List[Float32]]()
@@ -3039,9 +3044,9 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         # held aside (`view` words per tensor would alias): the tensors arrive one block per call
         while len(slot[].grads) < count:  # small-loop(at most twenty tensors)
             slot[].grads.append(List[Float32]())
-        var n = call[].x.rows * call[].x.cols
-        slot[].grads[k] = List[Float32](unsafe_uninit_length=n)
-        unsafe_memcpy(dest=slot[].grads[k].unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=n)
+        # lane w784: read as the element type it says it has, dense on the host (a file's block of bytes was read as four
+        # times as many: past its end)
+        slot[].grads[k] = walk_take_f32(call[].x, nn_block_kind_name(slot[].kind), "weights")
     if (call[].flags & MEMBER_IMPORT_DONE) != 0:
         # the imported tensors validated and taken as load_state_dict takes them (one more copy, once per import)
         var given = List[MemberMatrix](capacity=count)

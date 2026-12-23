@@ -2198,9 +2198,15 @@ def _save_member(mut w: _Writer, plan: MemberPlan, state: Int, depth: Int, named
         w.room(stated)
     for i in range(count):  # small-loop(the fitted blocks of one state)
         var exported = member_call_of(plan, state)
-        exported.block = first_block + i
-        exported.flags = walk_flags
-        _ = member_call(plan.member, MEMBER_OP_EXPORT, exported)
+        if i == 0:
+            # lane w784: the first block is the one the count was asked with, its view still the member's: it was asked for
+            # again, and a member that gathers its state at part 0 (a trainer's, an optimizer's, a CausalLM's tensors)
+            # brought it down from its device twice
+            swap(exported, first)
+        else:
+            exported.block = first_block + i
+            exported.flags = walk_flags
+            _ = member_call(plan.member, MEMBER_OP_EXPORT, exported)
         w.word(exported.block)  # the name to import it under
         if meta and exported.block == META_BLOCK_NESTED:
             w.word(_FORM_CHILDREN)
@@ -3509,8 +3515,14 @@ def _load_member(mut r: _Reader, head: _Head, plan: MemberPlan, state: Int, dept
         # a closing 0: a member reads as many counts as ITS blocks say it has outputs and refuses a count below 1, so a
         # file whose blocks say more outputs than it has counts ends there
         counts.append(0)
+    var parts = _saves_parts(plan.family)
     for i in range(count):  # small-loop(the fitted blocks of one state)
         var name = r.word("a block name")
+        if parts and name != MEMBER_BLOCK_SAVED + i:
+            # lane w784: a member takes its parts in their order and checks the whole at the last: one left out, or given
+            # twice, left an array of the state's own size where the words say another
+            raise Error("ValueError: mojolearn: the model bytes are malformed: block " + String(name) + " stands where part "
+                + String(i) + " of a saved state does")
         var form = r.word("a block form")
         var last = i == count - 1
         var call = MemberCall(plan.route, state)

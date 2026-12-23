@@ -83,6 +83,7 @@ from core.member_abi import MEMBER_IMPORT_DONE  # lane w776: a layer handed whol
 from core.member_walk import walk_take_i64
 from core.saved_parts import (
     MEMBER_BLOCK_SAVED, MEMBER_SAVED_ASK, MEMBER_SAVED_RELEASE, saved_part, saved_row_i64, saved_damaged,
+    saved_part_refused,
 )
 from std.memory import bitcast
 from core.native_descriptor_abi import NativeDescriptorError
@@ -1730,6 +1731,8 @@ def _export_saved(slot: _SlotP, call: _CallP) raises:
         swap(slot[].saved, words)
         call[].dst = saved_row_i64(slot[].saved)
     else:
+        if part >= len(slot[].saved) - 1:
+            raise saved_part_refused(nn_cnn_class_name(kind), part, max(len(slot[].saved) - 1, 0))
         call[].block = Int(slot[].saved[1 + part])
         call[].flags = MEMBER_BLOCK_BY_INDEX
         _export(slot, call)

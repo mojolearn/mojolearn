@@ -134,7 +134,7 @@ from core.member_abi import MEMBER_IMPORT_DONE
 from core.member_walk import walk_row_f32, walk_take_f32, walk_take_i64
 from core.saved_parts import (
     MEMBER_BLOCK_SAVED, MEMBER_SAVED_ASK, MEMBER_SAVED_RELEASE, MEMBER_NEW_BLANK, saved_part, saved_row_i64, saved_row_u8,
-    saved_texts, saved_take_texts, saved_damaged,
+    saved_texts, saved_take_texts, saved_damaged, saved_part_refused,
 )
 from mamba.nn_block_member import (
     nn_state_words, nn_state_from_words, nn_state_pieces_whole, NNB_STATE, NNB_STATE_WORDS,
@@ -2592,8 +2592,10 @@ def _export_saved(slot: _SlotPtr, call: _CallPtr) raises:
                 words.append(Int64(shape[k]))
         swap(slot[].view_ints, words)
         call[].dst = saved_row_i64(slot[].view_ints)
-    else:
+    elif part - 2 < len(slot[].saved):
         call[].dst = walk_row_f32(slot[].saved[part - 2].data)
+    else:
+        raise saved_part_refused(lm_causal_kind_name(kind), part, 2 + len(slot[].saved))
     call[].out_cols = 2 + len(slot[].saved)
 
 

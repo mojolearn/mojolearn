@@ -165,7 +165,7 @@ from core.member_abi import (
 from core.member_walk import walk_row_f32, walk_take_f32, walk_take_i64
 from core.saved_parts import (
     MEMBER_BLOCK_SAVED, MEMBER_SAVED_ASK, MEMBER_SAVED_RELEASE, MEMBER_NEW_BLANK, saved_part, saved_row_i64, saved_row_u8,
-    saved_take_u8, saved_texts, saved_take_texts, saved_damaged,
+    saved_take_u8, saved_texts, saved_take_texts, saved_damaged, saved_part_refused,
 )
 from core.device_route import DeviceRoute, DEVICE_CPU
 from core.native_descriptor_abi import NativeDescriptorError
@@ -2679,6 +2679,8 @@ def _export_saved(state: Int, call: _CallPtr) raises:
         cell[].saved_text = saved_texts(text)
         call[].dst = saved_row_u8(cell[].saved_text)
     else:
+        if part > 5:
+            raise saved_part_refused("LanguageModelTrainer", part, 6)
         var blocks: List[Int] = [LM_B_PARAMETERS, LM_B_M, LM_B_V, LM_B_STATE_FLAGS]
         call[].dst = c[].blocks.view(blocks[part - 2])
 

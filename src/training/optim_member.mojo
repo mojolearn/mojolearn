@@ -86,6 +86,7 @@ from std.math import isfinite
 from core.member_walk import walk_row_f32, walk_row_f64, walk_take_f32, walk_take_f64
 from core.saved_parts import (
     MEMBER_BLOCK_SAVED, MEMBER_SAVED_ASK, MEMBER_SAVED_RELEASE, saved_part, saved_row_u8, saved_texts, saved_damaged,
+    saved_part_refused,
 )
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
@@ -3884,6 +3885,8 @@ def _export_saved(slot: _SlotPtr, call: _CallPtr) raises:
     if slot[].bound:
         G = len(slot[].groups) if torch else _seq_group_count(slot)
     call[].out_cols = 1 + _SAVED_GROUP * G
+    if part >= call[].out_cols or (part > 0 and len(slot[].saved64) == 0):
+        raise saved_part_refused(optim_kind_name(kind), part, call[].out_cols)
     if part == 0:
         if torch and _params_resident(slot):
             raise Error("ValueError: mojolearn." + optim_kind_name(kind) + ": the parameters live on the device "

@@ -91,7 +91,7 @@ from core.member_abi import (
 from core.member_walk import walk_row_f64, walk_row_i32, walk_take_f64, walk_take_i32, walk_take_i64
 from core.saved_parts import (
     MEMBER_BLOCK_SAVED, MEMBER_SAVED_ASK, MEMBER_SAVED_RELEASE, saved_part, saved_row_i64, saved_row_u8, saved_take_u8,
-    saved_damaged,
+    saved_damaged, saved_texts_count,
 )
 from training.cross_vendor_trainer_member import (
     CROSS_WORKER_PARTS, cross_worker_holds, cross_worker_saved_drop, cross_worker_export_saved, cross_worker_import_saved,
@@ -1025,7 +1025,14 @@ def _import_saved(slot: CrossSlotPtr, call: _CallPtr) raises:
         whole = whole and slot[].ints[k] >= (-1 if k == 0 else 0) and slot[].ints[k] <= 2147483647
     if whole:
         var count = Int(slot[].ints[1])
-        whole = (len(rows.step) == count and len(rows.losses) == count * Int(slot[].ints[2])
+        # (lane w784: the texts too, as a Worker's: one row a step, one name a worker, one key a timing)
+        var workers = saved_texts_count(rows.workers)
+        var states = saved_texts_count(rows.worker_states)
+        whole = (saved_texts_count(rows.state) == count and saved_texts_count(rows.total_sha256) == count
+                 and saved_texts_count(rows.protocol) == count and workers >= 0 and saved_texts_count(rows.vendors) == workers
+                 and states >= 0 and (states % count == 0 if count > 0 else states == 0)
+                 and saved_texts_count(rows.timing_keys) == Int(slot[].ints[3]))
+        whole = whole and (len(rows.step) == count and len(rows.losses) == count * Int(slot[].ints[2])
                  and len(rows.timing) == count * Int(slot[].ints[3]))
     if not whole:
         raise saved_damaged(owner, "its events are not of their count")
