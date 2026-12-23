@@ -4,7 +4,9 @@
 """THE SAMPLE GENERATORS' TYPED ENTRY "mojolearn.datasets.functions.v1" (lane w743, 2026-12-23): the twenty `make_*`
 functions of sklearn.datasets (scikit-learn 1.9.1), described by core/schema/functions/datasets.json and computed by
 randstreams/datasets_run.mojo. This file reads the call's words, makes scikit-learn's checks that need more than one
-value (in its words), and mints the answer's fields in its order. Host functions on every column (the bodies' note).
+value (in its words), and mints the answer's fields in its order. `datasets_fn_entry_v1[DEVICE]`: False the host column
+(randstreams/datasets_host.mojo), True this library's GPU (randstreams/datasets_device.mojo); the generator answers where
+its launches ran, and a call whose launches ran elsewhere than asked is refused (`_served`), never answered.
 
 THE REQUEST (descriptor; every word borrowed until return):
   addresses (DATASETS_FN_ADDRESSES = 4): the list values, float64 words: 0 n_samples (or shape), 1 centers, weights,
@@ -15,23 +17,29 @@ THE REQUEST (descriptor; every word borrowed until return):
     11 the form of address 1's value (0 None, 1 an int, 2 a list), 12 the int, 13 the count, 14 its columns (0 a
     vector), 15 the form of address 2's value (0 None, 1 a number, 2 a list), 16 its count, 17 the form of address 3's
     value, 18 its count, 19 effective_rank (-1 None), 20 the answer's extra fields asked (return_centers, coef,
-    return_distributions, hole), 21 hypercube, 22 return_X_y
+    return_distributions, hole), 21 hypercube, 22 return_X_y, 23 the X (or the matrix) asked as a CSR matrix, 24 the Y,
+    25 return_indicator given as a bool, 26 that bool
   floats (DATASETS_FN_FLOATS = 6): 0 noise (-1 None), 1 factor / flip_y / bias / alpha / cov, 2 class_sep /
     tail_strength / smallest_coef / minval, 3 largest_coef / maxval, 4 cluster_std or shift given as a number,
     5 scale given as a number"""
 from std.math import isfinite
-from checks.numerics import identical_mul64
+from checks.numerics import identical_mul64, identical_sqrt
 from core.fn_entry_kit import fn_numbers
 from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_addr, f5_field, f5_floats, f5_ints, f5_mint, f5_text_field
-from core.member_abi import MEMBER_F32, MEMBER_I64, MEMBER_U8
+from core.member_abi import MEMBER_F32, MEMBER_I32, MEMBER_I64, MEMBER_U8
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.result_store import ResultArray
+from randstreams.datasets_cells import (
+    ClassPlan, DS_FRIEDMAN1, DS_FRIEDMAN2, DS_FRIEDMAN3, DS_HASTIE, DS_S_CURVE, DS_SWISS_HOLE, DS_SWISS_ROLL,
+    DS_UNCORRELATED, DsF,
+)
+from randstreams.datasets_column import DS_RAN_DEVICE, DS_RAN_HOST, DsAnswer, DsColumn, ds_kept, ds_to
+from randstreams.datasets_device import DsDevice
+from randstreams.datasets_host import DsHost
 from randstreams.datasets_run import (
-    DS_FRIEDMAN1, DS_FRIEDMAN2, DS_FRIEDMAN3, DS_HASTIE, DS_S_CURVE, DS_SWISS_HOLE, DS_SWISS_ROLL, DS_UNCORRELATED,
-    ds_b, ds_biclusters, ds_blobs, ds_classification, ds_f, ds_feature_order, ds_formula, ds_i, ds_low_rank,
-    ds_multilabel, ds_quantiles, ds_regression, ds_rings, ds_sparse_codes, ds_sparse_spd, ds_spd, ds_starts,
-    ds_uniform_table,
+    ds_biclusters, ds_blobs, ds_class_prior, ds_classification, ds_formula, ds_low_rank, ds_multilabel, ds_quantiles,
+    ds_regression, ds_rings, ds_sparse_codes, ds_sparse_spd, ds_spd, ds_starts, ds_surface,
 )
 from randstreams.stream import RS_COUNT_MAX
 
@@ -85,11 +93,12 @@ comptime _RANK = 19
 comptime _EXTRA = 20
 comptime _HYPERCUBE = 21
 comptime _PAIR = 22
+comptime _X_SPARSE = 23
+comptime _Y_SPARSE = 24
+comptime _Y_GIVEN = 25
 
 #: the most elements an answer's matrix may have
 comptime _MOST = 1 << 40
-#: the widest matrix make_sparse_spd_matrix draws distinct places in (2^32 of them)
-comptime _MOST_PLACES = 65536
 
 
 def _matrix(rows: Int, cols: Int) raises -> List[Int]:
@@ -98,12 +107,47 @@ def _matrix(rows: Int, cols: Int) raises -> List[Int]:
     return [rows, cols]
 
 
-def _f32(name: String, shape: List[Int], zeroed: Bool = False) -> ResultArray:
-    return f5_field(name, MEMBER_F32, shape, zeroed)
+def _product(rows: Int, cols: Int) raises -> Int:
+    """The words of a matrix `_matrix` allows."""
+    _ = _matrix(rows, cols)
+    return rows * cols
 
 
-def _i64(name: String, shape: List[Int], zeroed: Bool = False) -> ResultArray:
-    return f5_field(name, MEMBER_I64, shape, zeroed)
+def _f32(name: String, shape: List[Int]) -> ResultArray:
+    return f5_field(name, MEMBER_F32, shape, False)
+
+
+def _i64(name: String, shape: List[Int]) -> ResultArray:
+    return f5_field(name, MEMBER_I64, shape, False)
+
+
+def _csr_fields(name: String, data_type: Int, rows: Int, cols: Int, entries: Int, mut fields: List[ResultArray]):
+    """The four fields of a CSR answer, the library's one sparse form (image/patches_result.mojo): the last four of
+    `fields`, the shape written here."""
+    fields.append(_i64(name + ".indptr", [rows + 1]))
+    fields.append(f5_field(name + ".indices", MEMBER_I32, [entries], False))
+    fields.append(f5_field(name + ".data", data_type, [entries], False))
+    var words = List[Int64](length=2, fill=Int64(rows))
+    words[1] = Int64(cols)
+    var shape = _i64(name + ".shape", [2])
+    for k in range(2):  # small-loop(the two extents)
+        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=f5_addr(shape))[k] = words[k]
+    fields.append(shape^)
+
+
+def _x_csr[C: DsColumn](mut c: C, name: String, rows: Int, cols: Int, mut fields: List[ResultArray]) raises:
+    """The column's answer x as the CSR fields of `name`."""
+    var entries = c.x_entries(rows, cols)
+    _csr_fields(name, MEMBER_F32, rows, cols, entries, fields)
+    var at = len(fields) - 4
+    c.x_compress(rows, cols, entries, f5_addr(fields[at]), f5_addr(fields[at + 1]), f5_addr(fields[at + 2]))
+
+
+def _l_csr[C: DsColumn](mut c: C, name: String, rows: Int, cols: Int, mut fields: List[ResultArray]) raises:
+    var entries = c.l_entries(rows, cols)
+    _csr_fields(name, MEMBER_I64, rows, cols, entries, fields)
+    var at = len(fields) - 4
+    c.l_compress(rows, cols, entries, f5_addr(fields[at]), f5_addr(fields[at + 1]), f5_addr(fields[at + 2]))
 
 
 def _invalid(function: String, parameter: String, what: String, given: String) -> Error:
@@ -145,10 +189,11 @@ def _squeezed(shape: List[Int]) -> List[Int]:
     return kept^
 
 
-# ---------------------------------------------------------------- the functions
+# ---------------------------------------------------------------- the functions, on the column C; each answers where it ran
 
 
-def _blobs(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, seed: UInt64, mut fields: List[ResultArray]) raises:
+def _blobs[C: DsColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, seed: UInt64,
+                        mut fields: List[ResultArray]) raises -> Int:
     var who = String("make_blobs")
     var d = q[_D]
     var groups: Int
@@ -167,7 +212,8 @@ def _blobs(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, seed: UInt64, mut fields: Li
             raise Error("ValueError: make_blobs: n_samples is empty")
         if form == 1:
             raise Error("ValueError: Parameter `centers` must be array-like. Got " + String(q[_L1_INT]) + " instead")
-    var centers: List[Float32]
+    var centers = List[Float32]()  # none: drawn in the box
+    var box = List[Float32](length=2, fill=Float32(0.0))
     if form == 2:
         if q[_L1_COLS] < 1:
             raise Error("ValueError: Expected 2D array, got 1D array instead: centers must have shape (n_centers, "
@@ -183,11 +229,10 @@ def _blobs(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, seed: UInt64, mut fields: Li
                         + "is required.")
         centers = _singles(a[1], q[_L1_COUNT], who, "centers")
     else:
-        var box = _singles(a[3], 2, who, "center_box")
+        box = _singles(a[3], 2, who, "center_box")
         if box[1] < box[0]:
             raise Error("ValueError: high - low < 0")
         _ = _matrix(groups, d)
-        centers = ds_uniform_table(groups * d, box[0], box[1], seed)
     var stds: List[Float32]
     if q[_L2_FORM] == 2:
         if q[_L2_COUNT] != groups:
@@ -207,18 +252,20 @@ def _blobs(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, seed: UInt64, mut fields: Li
     var n = Int(starts[groups])
     var x = _f32("X", _matrix(n, d))
     var y = _i64("y", [n])
-    ds_blobs(ds_f(f5_addr(x)), ds_i(f5_addr(y)), n, d, starts, centers, stds, q[_SHUFFLE] != 0, seed)
+    var answer = DsAnswer(ds_to(x, n * d))
+    answer.l = ds_to(y, n)
+    var c = ds_blobs[C](answer, n, d, starts, centers, stds, box[0], box[1], q[_SHUFFLE] != 0, seed)
     fields.append(x^)
     fields.append(y^)
     if q[_EXTRA] != 0:
         var table = _f32("centers", [groups, d])
-        var words = ds_f(f5_addr(table))
-        for k in range(groups * d):  # driver-loop: over the centers' words
-            words[k] = centers[k]
+        c.take_floats(0, groups * d, DsF(unsafe_from_address=f5_addr(table)))
         fields.append(table^)
+    return c.finish()
 
 
-def _rings(moons: Bool, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, seed: UInt64, mut fields: List[ResultArray]) raises:
+def _rings[C: DsColumn](moons: Bool, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, seed: UInt64,
+                        mut fields: List[ResultArray]) raises -> Int:
     var who = String("make_moons") if moons else String("make_circles")
     var outer = q[_N] // 2
     var inner = q[_N] - outer
@@ -236,10 +283,12 @@ def _rings(moons: Bool, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, seed: UInt64, m
     var n = outer + inner
     var x = _f32("X", _matrix(n, 2))
     var y = _i64("y", [n])
-    ds_rings(ds_f(f5_addr(x)), ds_i(f5_addr(y)), outer, inner, moons, Float32(f[1]), Float32(f[0]),
-             q[_SHUFFLE] != 0, seed)
+    var answer = DsAnswer(ds_to(x, 2 * n))
+    answer.l = ds_to(y, n)
+    var c = ds_rings[C](answer, outer, inner, moons, Float32(f[1]), Float32(f[0]), q[_SHUFFLE] != 0, seed)
     fields.append(x^)
     fields.append(y^)
+    return c.finish()
 
 
 def _per_feature(address: Int, form: Int, count: Int, number: Float64, d: Int, n: Int,
@@ -258,7 +307,8 @@ def _per_feature(address: Int, form: Int, count: Int, number: Float64, d: Int, n
     return List[Float32](length=d, fill=given[0])
 
 
-def _classification(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, seed: UInt64, mut fields: List[ResultArray]) raises:
+def _classification[C: DsColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, seed: UInt64,
+                                 mut fields: List[ResultArray]) raises -> Int:
     var n = q[_N]
     var d = q[_D]
     var informative = q[_I6]
@@ -308,13 +358,15 @@ def _classification(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, seed: UInt64, mut f
                            String(scale[j]))
     var x = _f32("X", _matrix(n, d))
     var y = _i64("y", [n])
-    var features = ds_feature_order(d, q[_SHUFFLE] != 0, seed)
-    ds_classification(ds_f(f5_addr(x)), ds_i(f5_addr(y)), n, d, informative, redundant, repeated, classes, per_class,
-                      starts, Float32(f[1]), Float32(f[2]), q[_HYPERCUBE] != 0, shift, scale, features,
-                      q[_SHUFFLE] != 0, seed)
+    var plan = ClassPlan(n, d, informative, redundant, repeated, clusters)
+    var answer = DsAnswer(ds_to(x, n * d))
+    answer.l = ds_to(y, n)
+    var c = ds_classification[C](answer, plan, classes, starts, Float32(f[1]), Float32(f[2]), q[_HYPERCUBE] != 0,
+                                 shift, scale, q[_SHUFFLE] != 0, seed)
     fields.append(x^)
     fields.append(y^)
     if q[_PAIR] == 0:
+        var features = c.take_longs(plan.features(), d)
         var words = List[String](capacity=d)
         for j in range(d):  # driver-loop: over the features' names
             var at = Int(features[j])
@@ -327,30 +379,34 @@ def _classification(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, seed: UInt64, mut f
             else:
                 words.append(String("random"))
         fields.append(f5_text_field("feature_info", words, 1))
+    return c.finish()
 
 
-def _regression(q: F5IntPtr, f: F5FloatPtr, seed: UInt64, mut fields: List[ResultArray]) raises:
+def _regression[C: DsColumn](q: F5IntPtr, f: F5FloatPtr, seed: UInt64, mut fields: List[ResultArray]) raises -> Int:
     var n = q[_N]
     var d = q[_D]
     var targets = q[_I10]
     var x = _f32("X", _matrix(n, d))
     var y = _f32("y", _squeezed(_matrix(n, targets)))
-    var coef = _f32("coef", _squeezed(_matrix(d, targets)))
-    ds_regression(ds_f(f5_addr(x)), ds_f(f5_addr(y)), ds_f(f5_addr(coef)), n, d, min(d, q[_I6]), targets,
-                  Float32(f[1]), q[_RANK], Float32(f[2]), Float32(f[0]), q[_SHUFFLE] != 0, seed)
+    var answer = DsAnswer(ds_to(x, n * d))
+    answer.y = ds_to(y, n * targets)
     fields.append(x^)
     fields.append(y^)
     if q[_EXTRA] != 0:
+        var coef = _f32("coef", _squeezed(_matrix(d, targets)))
+        answer.z = ds_to(coef, d * targets)
         fields.append(coef^)
+    var c = ds_regression[C](answer, n, d, min(d, q[_I6]), targets, Float32(f[1]), q[_RANK], Float32(f[2]),
+                             Float32(f[0]), q[_SHUFFLE] != 0, seed)
+    return c.finish()
 
 
-def _quantiles(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, seed: UInt64, mut fields: List[ResultArray]) raises:
+def _quantiles[C: DsColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, seed: UInt64,
+                            mut fields: List[ResultArray]) raises -> Int:
     var n = q[_N]
     var d = q[_D]
     if n < q[_CLASSES]:
         raise Error("ValueError: n_samples must be at least n_classes")
-    if n > (1 << 32):
-        raise Error("ValueError: make_gaussian_quantiles: n_samples must be at most 2**32")
     var mean: List[Float32]
     if q[_L1_FORM] == 2:
         if q[_L1_COUNT] != d or q[_L1_COLS] > 0:
@@ -360,27 +416,38 @@ def _quantiles(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, seed: UInt64, mut fields
         mean = List[Float32](length=d, fill=Float32(0.0))
     var x = _f32("X", _matrix(n, d))
     var y = _i64("y", [n])
-    ds_quantiles(ds_f(f5_addr(x)), ds_i(f5_addr(y)), n, d, q[_CLASSES], mean, Float32(f[1]), q[_SHUFFLE] != 0, seed)
+    var answer = DsAnswer(ds_to(x, n * d))
+    answer.l = ds_to(y, n)
+    var c = ds_quantiles[C](answer, n, q[_CLASSES], mean, identical_sqrt(Float32(f[1])), q[_SHUFFLE] != 0, seed)
     fields.append(x^)
     fields.append(y^)
+    return c.finish()
 
 
-def _formula[KIND: Int](n: Int, d: Int, noise: Float64, target: String, seed: UInt64,
-                        mut fields: List[ResultArray]) raises:
+def _formula[C: DsColumn, KIND: Int](n: Int, d: Int, noise: Float64, target: String, seed: UInt64,
+                                     mut fields: List[ResultArray]) raises -> Int:
     var x = _f32("X", _matrix(n, d))
     var y = _f32(target, [n])
-    ds_formula[KIND](ds_f(f5_addr(x)), ds_f(f5_addr(y)), n, d, Float32(noise), seed)
+    var answer = DsAnswer(ds_to(x, n * d))
+    answer.y = ds_to(y, n)
     fields.append(x^)
     fields.append(y^)
+    comptime if KIND >= DS_S_CURVE:
+        var c = ds_surface[C, KIND](answer, n, Float32(noise), seed)
+        return c.finish()
+    else:
+        var c = ds_formula[C, KIND](answer, n, d, Float32(noise), seed)
+        return c.finish()
 
 
-def _low_rank(q: F5IntPtr, f: F5FloatPtr, seed: UInt64, mut fields: List[ResultArray]) raises:
+def _low_rank[C: DsColumn](q: F5IntPtr, f: F5FloatPtr, seed: UInt64, mut fields: List[ResultArray]) raises -> Int:
     var x = _f32("X", _matrix(q[_N], q[_D]))
-    ds_low_rank(ds_f(f5_addr(x)), q[_N], q[_D], q[_RANK], Float32(f[2]), seed)
+    var c = ds_low_rank[C](DsAnswer(ds_to(x, q[_N] * q[_D])), q[_N], q[_D], q[_RANK], Float32(f[2]), seed)
     fields.append(x^)
+    return c.finish()
 
 
-def _sparse_coded(q: F5IntPtr, seed: UInt64, mut fields: List[ResultArray]) raises:
+def _sparse_coded[C: DsColumn](q: F5IntPtr, seed: UInt64, mut fields: List[ResultArray]) raises -> Int:
     var n = q[_N]
     var d = q[_D]
     var components = q[_I6]
@@ -389,51 +456,93 @@ def _sparse_coded(q: F5IntPtr, seed: UInt64, mut fields: List[ResultArray]) rais
                     + String(components) + ")")
     var data = _f32("data", _squeezed(_matrix(n, d)))
     var atoms = _f32("dictionary", _squeezed(_matrix(components, d)))
-    var codes = _f32("code", _squeezed(_matrix(n, components)), True)
-    ds_sparse_codes(ds_f(f5_addr(data)), ds_f(f5_addr(atoms)), ds_f(f5_addr(codes)), n, components, d, q[_I7], seed)
+    var codes = _f32("code", _squeezed(_matrix(n, components)))
+    var answer = DsAnswer(ds_to(data, n * d))
+    answer.y = ds_to(codes, n * components)
+    answer.z = ds_to(atoms, components * d)
+    var c = ds_sparse_codes[C](answer, n, components, d, q[_I7], seed)
     fields.append(data^)
     fields.append(atoms^)
     fields.append(codes^)
+    return c.finish()
 
 
-def _spd(sparse: Bool, q: F5IntPtr, f: F5FloatPtr, seed: UInt64, mut fields: List[ResultArray]) raises:
+def _spd[C: DsColumn](q: F5IntPtr, seed: UInt64, mut fields: List[ResultArray]) raises -> Int:
     var n = q[_N]
-    if sparse and n > _MOST_PLACES:
-        raise Error("ValueError: make_sparse_spd_matrix: n_dim must be at most " + String(_MOST_PLACES))
-    var x = _f32(String("precision") if sparse else String("X"), _matrix(n, n), sparse)
-    if sparse:
-        if f[3] < f[2]:
-            raise Error("ValueError: high - low < 0")
-        ds_sparse_spd(ds_f(f5_addr(x)), n, f[1], q[_I8] != 0, Float32(f[2]), Float32(f[3]), seed)
-    else:
-        ds_spd(ds_f(f5_addr(x)), n, seed)
+    var x = _f32("X", _matrix(n, n))
+    var c = ds_spd[C](DsAnswer(ds_to(x, n * n)), n, seed)
     fields.append(x^)
+    return c.finish()
 
 
-def _multilabel(q: F5IntPtr, seed: UInt64, mut fields: List[ResultArray]) raises:
+def _places(alpha: Float64, n: Int) -> Int:
+    """SciPy's count of a random sparse n x n matrix's entries: Python's round((1 - alpha) n^2), a half to the even."""
+    var exact = identical_mul64(1.0 - alpha, Float64(n * n))
+    var count = Int(exact)
+    var rest = exact - Float64(count)
+    if rest > 0.5 or (rest == 0.5 and count % 2 == 1):
+        count += 1
+    return count
+
+
+def _sparse_spd[C: DsColumn](q: F5IntPtr, f: F5FloatPtr, seed: UInt64, mut fields: List[ResultArray]) raises -> Int:
+    var n = q[_N]
+    if f[3] < f[2]:
+        raise Error("ValueError: high - low < 0")
+    var count = _places(f[1], _matrix(n, n)[0])
+    if q[_X_SPARSE] != 0:
+        var c = ds_sparse_spd[C](DsAnswer(ds_kept(n * n)), n, count, q[_I8] != 0, Float32(f[2]), Float32(f[3]), seed)
+        _x_csr(c, "precision", n, n, fields)
+        return c.finish()
+    var x = _f32("precision", [n, n])
+    var c = ds_sparse_spd[C](DsAnswer(ds_to(x, n * n)), n, count, q[_I8] != 0, Float32(f[2]), Float32(f[3]), seed)
+    fields.append(x^)
+    return c.finish()
+
+
+def _multilabel[C: DsColumn](q: F5IntPtr, seed: UInt64, mut fields: List[ResultArray]) raises -> Int:
     var n = q[_N]
     var d = q[_D]
     var classes = q[_CLASSES]
     if q[_I6] == 0 and q[_I8] == 0:
         raise Error("ValueError: make_multilabel_classification: allow_unlabeled=False needs n_labels of at least 1 "
                     + "(a count with mean 0 is always 0)")
+    if q[_Y_GIVEN] != 0 and q[_Y_GIVEN + 1] == 0:
+        raise Error("NotImplementedError: make_multilabel_classification: return_indicator=False (a list of label "
+                    + "lists) is not carried; use 'dense' or 'sparse'")
     if q[_I7] > Int(RS_COUNT_MAX):
         raise Error("ValueError: make_multilabel_classification: length must be at most 16777216")
-    var x = _f32("X", _matrix(n, d), True)
-    var y = _i64("Y", _matrix(n, classes), True)
-    var prior = _f32("p_c", [classes])
-    var law = _f32("p_w_c", _matrix(d, classes))
-    ds_multilabel(ds_f(f5_addr(x)), ds_i(f5_addr(y)), ds_f(f5_addr(prior)), ds_f(f5_addr(law)), n, d, classes, q[_I6],
-                  q[_I7], q[_I8] != 0, seed)
-    fields.append(x^)
-    fields.append(y^)
+    var prior = ds_class_prior(classes, seed)
+    var answer = DsAnswer(ds_kept(_product(n, d)))
+    answer.l = ds_kept(_product(n, classes))
+    answer.z = ds_kept(_product(d, classes))
+    if q[_X_SPARSE] == 0:
+        var x = _f32("X", [n, d])
+        answer.x = ds_to(x, n * d)
+        fields.append(x^)
+    if q[_Y_SPARSE] == 0:
+        var y = _i64("Y", [n, classes])
+        answer.l = ds_to(y, n * classes)
+        fields.append(y^)
     if q[_EXTRA] != 0:
-        fields.append(prior^)
+        var weights = _f32("p_c", [classes])
+        var words = DsF(unsafe_from_address=f5_addr(weights))
+        for k in range(classes):  # driver-loop: over the classes
+            words[k] = prior[k]
+        fields.append(weights^)
+        var law = _f32("p_w_c", [d, classes])
+        answer.z = ds_to(law, d * classes)
         fields.append(law^)
+    var c = ds_multilabel[C](answer, prior, n, d, q[_I6], q[_I7], q[_I8] != 0, seed)
+    if q[_X_SPARSE] != 0:
+        _x_csr(c, "X", n, d, fields)
+    if q[_Y_SPARSE] != 0:
+        _l_csr(c, "Y", n, classes, fields)
+    return c.finish()
 
 
-def _biclusters(checkerboard: Bool, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, seed: UInt64,
-                mut fields: List[ResultArray]) raises:
+def _biclusters[C: DsColumn](checkerboard: Bool, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, seed: UInt64,
+                             mut fields: List[ResultArray]) raises -> Int:
     var who = String("make_checkerboard") if checkerboard else String("make_biclusters")
     var shape = _wholes(a[0], 2, who, "shape", 1, "a tuple of two ints of at least 1")
     var row_groups = q[_L1_INT]
@@ -457,68 +566,89 @@ def _biclusters(checkerboard: Bool, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, see
     var x = _f32("X", _matrix(shape[0], shape[1]))
     var rows = f5_field("rows", MEMBER_U8, _matrix(count, shape[0]), False)
     var cols = f5_field("cols", MEMBER_U8, _matrix(count, shape[1]), False)
-    ds_biclusters(ds_f(f5_addr(x)), ds_b(f5_addr(rows)), ds_b(f5_addr(cols)), shape[0], shape[1], row_groups,
-                  col_groups, checkerboard, Float32(f[0]), Float32(f[2]), Float32(f[3]), q[_SHUFFLE] != 0, seed)
+    var c = ds_biclusters[C](DsAnswer(ds_to(x, shape[0] * shape[1])), f5_addr(rows), f5_addr(cols), shape[0], shape[1],
+                             row_groups, col_groups, checkerboard, Float32(f[0]), Float32(f[2]), Float32(f[3]),
+                             q[_SHUFFLE] != 0, seed)
     fields.append(x^)
     fields.append(rows^)
     fields.append(cols^)
+    return c.finish()
 
 
-def _run(operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
+def _generated[C: DsColumn](operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr,
+                            mut fields: List[ResultArray]) raises -> Int:
+    """The generator of `operation` on the column C: its fields, and where its launches ran."""
     var seed = UInt64(q[_SEED])
-    var fields = List[ResultArray]()
     if operation == DATASETS_FN_BLOBS:
-        _blobs(a, q, f, seed, fields)
-    elif operation == DATASETS_FN_CIRCLES or operation == DATASETS_FN_MOONS:
-        _rings(operation == DATASETS_FN_MOONS, a, q, f, seed, fields)
-    elif operation == DATASETS_FN_CLASSIFICATION:
-        _classification(a, q, f, seed, fields)
-    elif operation == DATASETS_FN_REGRESSION:
-        _regression(q, f, seed, fields)
-    elif operation == DATASETS_FN_QUANTILES:
-        _quantiles(a, q, f, seed, fields)
-    elif operation == DATASETS_FN_HASTIE:
-        _formula[DS_HASTIE](q[_N], 10, 0.0, "y", seed, fields)
-    elif operation == DATASETS_FN_FRIEDMAN1:
-        _formula[DS_FRIEDMAN1](q[_N], q[_D], f[0], "y", seed, fields)
-    elif operation == DATASETS_FN_FRIEDMAN2:
-        _formula[DS_FRIEDMAN2](q[_N], 4, f[0], "y", seed, fields)
-    elif operation == DATASETS_FN_FRIEDMAN3:
-        _formula[DS_FRIEDMAN3](q[_N], 4, f[0], "y", seed, fields)
-    elif operation == DATASETS_FN_UNCORRELATED:
+        return _blobs[C](a, q, f, seed, fields)
+    if operation == DATASETS_FN_CIRCLES or operation == DATASETS_FN_MOONS:
+        return _rings[C](operation == DATASETS_FN_MOONS, a, q, f, seed, fields)
+    if operation == DATASETS_FN_CLASSIFICATION:
+        return _classification[C](a, q, f, seed, fields)
+    if operation == DATASETS_FN_REGRESSION:
+        return _regression[C](q, f, seed, fields)
+    if operation == DATASETS_FN_QUANTILES:
+        return _quantiles[C](a, q, f, seed, fields)
+    if operation == DATASETS_FN_HASTIE:
+        return _formula[C, DS_HASTIE](q[_N], 10, 0.0, "y", seed, fields)
+    if operation == DATASETS_FN_FRIEDMAN1:
+        return _formula[C, DS_FRIEDMAN1](q[_N], q[_D], f[0], "y", seed, fields)
+    if operation == DATASETS_FN_FRIEDMAN2:
+        return _formula[C, DS_FRIEDMAN2](q[_N], 4, f[0], "y", seed, fields)
+    if operation == DATASETS_FN_FRIEDMAN3:
+        return _formula[C, DS_FRIEDMAN3](q[_N], 4, f[0], "y", seed, fields)
+    if operation == DATASETS_FN_UNCORRELATED:
         if q[_D] < 4:
             raise Error("ValueError: make_sparse_uncorrelated: n_features must be at least 4 (y reads the first four)")
-        _formula[DS_UNCORRELATED](q[_N], q[_D], 0.0, "y", seed, fields)
-    elif operation == DATASETS_FN_S_CURVE:
-        _formula[DS_S_CURVE](q[_N], 3, f[0], "t", seed, fields)
-    elif operation == DATASETS_FN_SWISS_ROLL:
+        return _formula[C, DS_UNCORRELATED](q[_N], q[_D], 1.0, "y", seed, fields)
+    if operation == DATASETS_FN_S_CURVE:
+        return _formula[C, DS_S_CURVE](q[_N], 3, f[0], "t", seed, fields)
+    if operation == DATASETS_FN_SWISS_ROLL:
         if q[_EXTRA] != 0:
-            _formula[DS_SWISS_HOLE](q[_N], 3, f[0], "t", seed, fields)
-        else:
-            _formula[DS_SWISS_ROLL](q[_N], 3, f[0], "t", seed, fields)
-    elif operation == DATASETS_FN_LOW_RANK:
-        _low_rank(q, f, seed, fields)
-    elif operation == DATASETS_FN_SPARSE_CODED:
-        _sparse_coded(q, seed, fields)
-    elif operation == DATASETS_FN_SPD or operation == DATASETS_FN_SPARSE_SPD:
-        _spd(operation == DATASETS_FN_SPARSE_SPD, q, f, seed, fields)
-    elif operation == DATASETS_FN_MULTILABEL:
-        _multilabel(q, seed, fields)
+            return _formula[C, DS_SWISS_HOLE](q[_N], 3, f[0], "t", seed, fields)
+        return _formula[C, DS_SWISS_ROLL](q[_N], 3, f[0], "t", seed, fields)
+    if operation == DATASETS_FN_LOW_RANK:
+        return _low_rank[C](q, f, seed, fields)
+    if operation == DATASETS_FN_SPARSE_CODED:
+        return _sparse_coded[C](q, seed, fields)
+    if operation == DATASETS_FN_SPD:
+        return _spd[C](q, seed, fields)
+    if operation == DATASETS_FN_SPARSE_SPD:
+        return _sparse_spd[C](q, f, seed, fields)
+    if operation == DATASETS_FN_MULTILABEL:
+        return _multilabel[C](q, seed, fields)
+    return _biclusters[C](operation == DATASETS_FN_CHECKERBOARD, a, q, f, seed, fields)
+
+
+def _run[DEVICE: Bool](operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
+    var fields = List[ResultArray]()
+    var ran: Int
+    comptime if DEVICE:
+        ran = _generated[DsDevice](operation, a, q, f, fields)
     else:
-        _biclusters(operation == DATASETS_FN_CHECKERBOARD, a, q, f, seed, fields)
+        ran = _generated[DsHost](operation, a, q, f, fields)
+    _served[DEVICE](ran)
     f5_mint(fields^, result)
 
 
-def datasets_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int,
-                         context: Int, sink: NativeDescriptorError) abi("C") -> Int:
-    """The entry of "mojolearn.datasets.functions.v1" (module note), one on every column."""
+def _served[DEVICE: Bool](ran: Int) raises:
+    """A generator whose launches ran elsewhere than on the column asked for is refused (AGENTS.md part 2 "a GPU request
+    is never silently served on the CPU"). One compare a call."""
+    if ran != (DS_RAN_DEVICE if DEVICE else DS_RAN_HOST):
+        raise Error(String("RuntimeError: a mojolearn.datasets generator was asked to run on the ")
+                    + ("GPU and ran on the CPU" if DEVICE else "CPU and ran on the GPU") + ": refused")
+
+
+def datasets_fn_entry_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
+                                       result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """The entry of "mojolearn.datasets.functions.v1" on the column DEVICE names (module note)."""
     try:
         if (na != DATASETS_FN_ADDRESSES or np != DATASETS_FN_INTS or nf != DATASETS_FN_FLOATS or not aa or not pp
                 or not ff or not result):
             raise Error("RuntimeError: mojolearn datasets entry: the request layout differs")
         if operation < 0 or operation >= DATASETS_FN_OPERATION_COUNT:
             raise Error("RuntimeError: mojolearn datasets entry: unknown operation " + String(operation))
-        _run(operation, f5_ints(aa), f5_ints(pp), f5_floats(ff), result)
+        _run[DEVICE](operation, f5_ints(aa), f5_ints(pp), f5_floats(ff), result)
         return 0
     except error:
         native_descriptor_report(error, context, sink)

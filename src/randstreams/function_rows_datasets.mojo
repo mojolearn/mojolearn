@@ -4,12 +4,12 @@
 `mojolearn.datasets.functions.v1` (randstreams/datasets_fn_entry.mojo), which answers scikit-learn's
 `sklearn.datasets.make_*` generators (core/schema/functions/datasets.json).
 
-ONE host entry on every column (the answer is a host array drawn from the library's counter-based stream), so the row
-names it on each with no companion. Wired into core/function_route_rows.mojo and the stats unit
-(capi/split/unit_stats.mojo; tools/ops/capi_units.json). No state (a plan holds the row it returns)."""
+THE COLUMN'S OWN INSTANCE (audit w743a): `datasets_fn_entry_v1[False]` on the CPU library, `[True]` on a GPU library,
+whose launches run on that GPU. Wired into core/function_route_rows.mojo and the stats unit (capi/split/unit_stats.mojo;
+tools/ops/capi_units.json). No state (a plan holds the row it returns)."""
 from core.entry_table import EntryRef, entry_ref_word
 from core.function_route_type import FunctionRoute
-from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from randstreams.datasets_fn_entry import datasets_fn_entry_v1, DATASETS_FN_ABI, DATASETS_FN_OPERATION_COUNT
 
 #: the tables this file routes, for the refusal's words (one line)
@@ -26,5 +26,10 @@ def fn_datasets_route(table: String) raises -> FunctionRoute:
     comptime m = MEMBER_ROUTE_MODE
     comptime v = MEMBER_ROUTE_VENDOR
     if table == DATASETS_FN_ABI:
-        return FunctionRoute(EntryRef(datasets_fn_entry_v1, entry_ref_word(m, v, DATASETS_FN_OPERATION_COUNT)))
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            return FunctionRoute(
+                EntryRef(datasets_fn_entry_v1[False], entry_ref_word(m, v, DATASETS_FN_OPERATION_COUNT)))
+        else:
+            return FunctionRoute(
+                EntryRef(datasets_fn_entry_v1[True], entry_ref_word(m, v, DATASETS_FN_OPERATION_COUNT)))
     raise Error("RuntimeError: mojolearn core: no datasets row for table '" + table + "'")
