@@ -2105,6 +2105,10 @@ def _ns_fit_core(
             detector.add_error(t_loss)
             if detector.is_need_stop():
                 stopped_early = True
+                if detector.rule != 0 and iteration > 0:
+                    # lane w707: one loss per kept stage for a scikit-learn
+                    # class (`fit_with_test`'s statement)
+                    losses.append(-Float64(fv) / Float64(n_rows))
                 break
 
         # the learn loss read alongside this iteration's gradients

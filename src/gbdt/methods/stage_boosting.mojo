@@ -51,7 +51,6 @@ from gbdt.methods.doc_parallel_boosting import (
     _test_loss,
     _tree_tag,
     predict,
-    warm_detector,
     warm_test_cursor,
 )
 from gbdt.methods.greedy_subsets_searcher.depthwise_stage_times import StageTimes
@@ -271,6 +270,7 @@ def fit_stage_trees(
     var classes = num_classes if options.class_trees else 1
     var approx_dim = num_classes - 1 if options.class_trees else 1
     var tree_objective = OBJECTIVE_LOGLOSS if options.class_trees else objective
+    var border = Float32(0.5) if options.class_trees else logloss_border  # the class targets are 0 and 1
     var rate = stage_class_rate(learning_rate, classes) if options.class_trees else learning_rate
     var bootstrap_on = bootstrap_type >= 0
     var leaf_cap = 1 << max_depth
@@ -316,7 +316,9 @@ def fit_stage_trees(
     var mags = ctx.enqueue_create_buffer[DType.float32](2)
     var h_mags = ctx.enqueue_create_host_buffer[DType.float32](2)
     var boot_mag_part = ctx.enqueue_create_buffer[DType.float32](2 * bootstrap_grid_blocks(n_rows))
-    var kept_stages = warm.value().stages if warm else 0
+    var kept_stages = 0
+    if warm:
+        kept_stages = warm.value().stages
 
     # ---- the random streams, where the kept stages left them ----
     var boot_seeds: DeviceBuffer[DType.uint64]
@@ -350,7 +352,7 @@ def fit_stage_trees(
         raise Error("od_type is set but there is no held-out set")
     var detector = make_overfitting_detector(od_type, False, od_pvalue, od_wait, has_test)
     if warm:
-        warm_detector(detector, warm.value())
+        detector.replay_kept(warm.value().test_losses)
 
     # ---- the fit's pools ----
     var ws = List[TTreeWorkspace]()
@@ -393,7 +395,7 @@ def fit_stage_trees(
                 tree_targets = class_targets.create_sub_buffer[DType.float32](k * n_rows, n_rows)
             launch_approximate[False](
                 ctx, tree_objective, tree_targets, weights, Int32(n_rows), point,
-                Int32(1) if has_weights else Int32(0), alpha, logloss_border, stats, fv_part, Int32(1),
+                Int32(1) if has_weights else Int32(0), alpha, border, stats, fv_part, Int32(1),
                 mag_part, Int32(0) if bootstrap_on else Int32(1), mse_blocks,
             )
             if not options.class_trees:
@@ -482,7 +484,7 @@ def fit_stage_trees(
             var values = List[Float32]()
             _estimate_and_apply(
                 ctx, n_rows, 1, len(part.sizes), part.sizes, part.offsets, part.row_index, tree_targets, weights,
-                has_weights, point, tree_objective, alpha, estimator_alpha, logloss_border, l2_leaf_reg, sm,
+                has_weights, point, tree_objective, alpha, estimator_alpha, border, l2_leaf_reg, sm,
                 leaf_estimation_method, 0, leaf_estimation_iterations, rate, values, not_pd, trace, stage_times,
                 tag + ".leaves.estimated", est_ws,
             )

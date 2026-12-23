@@ -122,6 +122,7 @@ from gbdt.models.kernel.resident_link import (
 )
 from core.fit_loop_clock import FitLoop
 from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import TSplitConstraints
+from gbdt.options.stage_options import GbdtStageOptions
 
 
 def gbdt_fit_two_level_feature_freq(
@@ -484,6 +485,8 @@ def gbdt_fit(
     # the fit's split constraints (`train`'s `split_constraints`): empty, or
     # the one `TSplitConstraints` the binding entry read from the request
     split_constraints: List[TSplitConstraints] = List[TSplitConstraints](),
+    # the scikit-learn classes' stage options (`train`'s `stage_options`)
+    stage_options: List[GbdtStageOptions] = List[GbdtStageOptions](),
 ) raises -> GbdtFitResult:
     """Fit and return the model as `model_text`, plus both loss curves.
 
@@ -658,6 +661,7 @@ def gbdt_fit(
         target_dim=target_dim,
         device_plan=device_plan,
         split_constraints=split_constraints,
+        stage_options=stage_options,
     )
     host_times.stop_host("gbdt_fit_train", t_phase)
     t_phase = host_times.start()

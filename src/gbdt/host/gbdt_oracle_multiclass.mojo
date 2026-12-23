@@ -1641,6 +1641,10 @@ def gbdt_multi_host_fit(
             if detector.is_need_stop():
                 # their break is BEFORE the learn loss append
                 stopped_early = True
+                if detector.rule != 0 and iteration > 0:
+                    # lane w707: one loss per kept stage for a scikit-learn
+                    # class (`fit_with_test`'s statement)
+                    losses.append(-Float64(fv) / Float64(n_rows))
                 break
 
         if len(losses) < params.n_estimators:

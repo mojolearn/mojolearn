@@ -807,9 +807,9 @@ struct FitResult(Movable):
 struct WarmStart(Movable):
     """The model a warm fit continues (lane w707, scikit-learn's
     `warm_start=True` of the boosting classes): its trees on the fit's own
-    grid (`gbdt/train.mojo` takes the kept model's borders as the grid), the
-    stages they are, the trees a stage holds, and the kept stages' held-out
-    losses the stopping rule has already read (empty: it starts afresh)."""
+    grid (`gbdt/train.mojo` takes the kept model's borders as the grid), how
+    many stages they are, and the held-out losses of those stages the
+    stopping rule has already read (empty: it starts afresh)."""
 
     var kept: TAdditiveModel
     var stages: Int
@@ -826,16 +826,6 @@ def warm_test_cursor(
         warm.kept, ctx, test.n_rows, fold_counts, test.cindex, test.cursor,
         one_hot,
     )
-
-
-def warm_detector(mut detector: OverfittingDetector, warm: WarmStart):
-    """The kept stages' held-out losses into the stopping rule, in stage
-    order (scikit-learn's HistGradientBoosting keeps its scores under
-    warm_start), then the stop it may have reached cleared: the rule decides
-    again after the next stage. Once per warm fit, one step a kept stage."""
-    for i in range(len(warm.test_losses)):  # driver-loop: over the kept stages' losses
-        detector.add_error(warm.test_losses[i])
-    detector.stop = False
 
 
 @fieldwise_init
@@ -4726,7 +4716,7 @@ def fit_with_test(
         od_type, False, od_pvalue, od_wait, has_test
     )
     if warm:
-        warm_detector(detector, warm.value())
+        detector.replay_kept(warm.value().test_losses)
         for _ in range(warm.value().stages):  # driver-loop: over the kept trees' searcher seeds (one serial RNG draw each)
             _ = noise_rand.next_uniform_l()
     if od_type != OD_NONE and not has_test:
@@ -6064,6 +6054,13 @@ def fit_with_test(
             detector.add_error(t_loss)
             if detector.is_need_stop():
                 stopped_early = True
+                if detector.rule != 0 and model.size() > 1:
+                    # lane w707: a scikit-learn class's train_score_ holds
+                    # one loss per kept stage; the break left out the loss
+                    # of the stage before the last (CatBoost's own order)
+                    losses.append(
+                        -Float64(h_fv.unsafe_ptr().unsafe_load(0)) / loss_norm
+                    )
                 break
 
         # the device `functionValue` read alongside this iteration's
