@@ -348,6 +348,24 @@ Standing order (Andrew, 2026-12-22): every lane audits AND fixes; no lane only r
   tools/ops/hand_numbers_slots.tsv records the verify C slot under its V3 names; the code holds V5 (23 entries):
   re-record with tools/ops/check_hand_numbers.py --record-slots HEAD.
 
+## D2. Adapters hold no reusable work (Andrew, 2026-12-22; a release objective of 0.9.2)
+
+Every reusable operation is implemented in Mojo behind the common C interface; an adapter creates and returns its
+language's objects, extracts native pointers and handles, manages its language's lifetimes, registers framework
+interfaces and translates errors. "We should be able to add another programming language without having to
+reimplement any scientific or numerical functionality." At no added copy, allocation, wait or call.
+
+- Lane w711 (Python and R): string offsets by NumPy arithmetic (`adapters/anndata.py`), observation names
+  materialized into lists (`adapters/mudata.py`), nested-array flattening and packing with the float16 conversion,
+  text labels into lists and buffers, the stream synchronization for writable tensors (`_runtime.py`); R's string
+  encoding and separator replacement, the transposition for layout, the one-based to zero-based categorical codes
+  and their missing-value conversion (`single_cell.R`). The Python and R copies of the same transformation become
+  one core entry with the base, the missing code and the layout as parameters.
+- Lane w712 (Julia, MATLAB, Go, Rust, C++, Lean, Mojo's adapter): the same audit on the templates and the
+  hand-written runtimes.
+- State: briefs written 2026-12-22 (`~/mojolearn-evidence/briefs-20261221/w711-*.md`, `w712-*.md`); each lane keeps
+  its table of every adapter line that computes (`~/mojolearn-evidence/w711/adapter_work.tsv`, `w712/`).
+
 ## E. New capabilities (after B; depth first)
 
 `CAPABILITY_AUDIT_2026-12-21.md`: linalg (general `eig`, Schur, Hessenberg, `lu` P/L/U, null space); the other
