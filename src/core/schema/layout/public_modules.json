@@ -46,6 +46,9 @@
     "BernoulliNB": [
       "naive_bayes"
     ],
+    "BernoulliRBM": [
+      "neural_network"
+    ],
     "Binarizer": [
       "preprocessing"
     ],
@@ -299,6 +302,9 @@
       "neighbors"
     ],
     "KNeighborsRegressor": [
+      "neighbors"
+    ],
+    "KNeighborsTransformer": [
       "neighbors"
     ],
     "KalmanFilter": [
@@ -661,6 +667,9 @@
       "neighbors"
     ],
     "RadiusNeighborsRegressor": [
+      "neighbors"
+    ],
+    "RadiusNeighborsTransformer": [
       "neighbors"
     ],
     "RandomForestClassifier": [

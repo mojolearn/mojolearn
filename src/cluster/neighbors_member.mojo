@@ -129,6 +129,7 @@ from core.member_abi import (
     member_publish, member_call_from_spans, member_unsupported,
 )
 from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_GIL_FREE, MEMBER_IGNORES_Y
+from core.member_abi import MEMBER_OP_TRANSFORM, MEMBER_CAN_TRANSFORM  # lane w743: the neighbour transformers
 from core.member_families import MEMBER_FAMILY_NEIGHBORS
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -383,6 +384,12 @@ comptime NB_KIND_ANN_SQ = 8
 comptime NB_KIND_ANN_RABITQ = 9
 comptime NB_KIND_ANN_CAGRA = 10
 comptime NB_ANN_WORDS = 10
+#: THE NEIGHBOUR TRANSFORMERS (lane w743, 2026-12-23): KNeighborsTransformer and RadiusNeighborsTransformer, a state of
+#: NearestNeighbors (kind 2 in the slot: its fit, queries, export and import) whose NEW word [4] is the graph's mode (0
+#: 'connectivity', 1 'distance') and which answers TRANSFORM: the graph query of its class with the constructor's
+#: values (`_member_graph_transform`), in the graph's own RESULT blocks.
+comptime NB_KIND_KNN_TRANSFORMER = 11
+comptime NB_KIND_RADIUS_TRANSFORMER = 12
 #: The scope cache's family prefix of the k-NN folds (on model selection's fold store, the KMeans fold store's
 #: transport entry: core/kmeans_fold_transport.mojo).
 comptime NB_FOLD_PREFIX = "neighbors_fold"
@@ -595,6 +602,9 @@ struct NeighborsMemberSlot(Copyable, Movable, Defaultable):
     var member_form: Bool
     var ann: AnnFitted
     var ann_words: List[Float64]
+    # THE NEIGHBOUR TRANSFORMERS (lane w743): the class's kind (0 for every other state) and its graph's mode
+    var transformer: Int
+    var graph_mode: Int
 
     def __init__(out self):
         self.regressor = False
@@ -666,6 +676,8 @@ struct NeighborsMemberSlot(Copyable, Movable, Defaultable):
         self.member_form = False
         self.ann = AnnFitted()
         self.ann_words = List[Float64]()
+        self.transformer = 0
+        self.graph_mode = 0
 
 
 # THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
@@ -683,7 +695,8 @@ struct NeighborsMemberSlot(Copyable, Movable, Defaultable):
 # reports) and its radius RESULT.
 # V8 (lane lack-b3): the slot's `metric_params` (effective_metric_params_).
 # V11 (lane w709): the slot's `space` and `moved` (metric_params).
-comptime _STORE = MemberStore[NeighborsMemberSlot, "MojolearnNeighborsMemberStoreV11", 11, "k-NN", _CHUNK, _INDEX_SPAN]
+# V12 (lane w743): the slot's `transformer` and `graph_mode`.
+comptime _STORE = MemberStore[NeighborsMemberSlot, "MojolearnNeighborsMemberStoreV12", 12, "k-NN", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[NeighborsMemberSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -762,11 +775,17 @@ def _mint(words: MutPointer[Float64, MutUntrackedOrigin], algorithm: Int, radius
     var state = NeighborsMemberSlot()
     state.regressor = words[0] == 1.0 or words[0] == Float64(NB_KIND_RADIUS_REGRESSOR)
     state.kind = Int(words[0])
-    state.unsupervised = words[0] == 2.0
+    state.weights = Int(words[4])
+    if state.kind == NB_KIND_KNN_TRANSFORMER or state.kind == NB_KIND_RADIUS_TRANSFORMER:
+        # lane w743: a NearestNeighbors state that knows its class; word [4] is the graph's mode, not vote weights
+        state.transformer = state.kind
+        state.graph_mode = state.weights
+        state.weights = 0
+        state.kind = 2
+    state.unsupervised = state.kind == 2
     state.k = Int(words[1])
     state.metric = Int(words[2])
     state.metric_arg = words[3]
-    state.weights = Int(words[4])
     state.query_tile = Int(words[5])
     # THE MEMBER FORM (lane M-NBR): the algorithm of an eight-word NEW (`algorithm`, decoded from word [6] by
     # the dispatcher's NEW), the ball cover's metric code, the default radius (word [7]) and the radius
@@ -917,6 +936,10 @@ def _name(slot: _SlotPtr) -> String:
         # THE DOOR ROUTE: the estimator's own class name (a subclass's too),
         # as its door's refusals read `type(self).__name__`.
         return slot[].name.copy()
+    if slot[].transformer == NB_KIND_KNN_TRANSFORMER:
+        return String("KNeighborsTransformer")
+    if slot[].transformer == NB_KIND_RADIUS_TRANSFORMER:
+        return String("RadiusNeighborsTransformer")
     if slot[].kind == 2:
         return String("NearestNeighbors")
     if slot[].kind == NB_KIND_RADIUS_CLASSIFIER:
@@ -1265,7 +1288,9 @@ def _fit_points(slot: _SlotPtr, call: _CallPtr) raises:
     not read."""
     var estimator = _name(slot)
     _whole(call, estimator)
-    if call[].fit_output != 0:
+    # lane w743: a neighbour transformer's fit_transform (fit(X), then transform(X): each row finds itself too)
+    var transform = slot[].transformer != 0 and call[].fit_output == MEMBER_OP_TRANSFORM
+    if call[].fit_output != 0 and not transform:
         member_unsupported(estimator, call[].fit_output)
     if call[].weights.rows > 0:
         raise Error("TypeError: a " + estimator + " member fits no sample_weight")
@@ -1275,6 +1300,8 @@ def _fit_points(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].targets_addr = 0
         _fp_fit_rows(slot, call, estimator)
         slot[].fitted = True
+        if transform:
+            _member_graph_transform(slot, call)
         return
     _dense(call[].x, MEMBER_F32, "X", estimator)
     var rows = call[].x.rows
@@ -1293,6 +1320,8 @@ def _fit_points(slot: _SlotPtr, call: _CallPtr) raises:
     slot[].features = cols
     _space_fit(slot, call)  # lane w709: metric_params
     slot[].fitted = True
+    if transform:
+        _member_graph_transform(slot, call)
 
 
 def _door_word(call: _CallPtr, count: Int, estimator: String) raises -> Int:
@@ -2943,6 +2972,46 @@ def _member_kneighbors_graph(slot: _SlotPtr, call: _CallPtr) raises:
     call[].value = Float64(total)
 
 
+def _member_graph_transform(slot: _SlotPtr, call: _CallPtr) raises:
+    """KNeighborsTransformer.transform(X) and RadiusNeighborsTransformer.transform(X) (lane w743; scikit-learn's
+    sklearn/neighbors/_graph.py): THE GRAPH QUERY of the class with the constructor's values as its option words.
+    `_member_kneighbors_graph` with n_neighbors, one more when mode is 'distance' (each fitted row is its own first
+    neighbour), or `_member_radius` with the radius, each row's entries sorted by distance. The CSR is the queries'
+    RESULT, in their blocks. X is always the call's (a row equal to a fitted one finds it): never the self query. One
+    list of three words per call."""
+    if not call[].x.given():
+        raise Error("TypeError: " + _name(slot) + ".transform() missing 1 required positional argument: 'X'")
+    if not slot[].fitted:
+        raise Error("NotFittedError: This " + _name(slot) + " instance is not fitted yet. Call 'fit' with appropriate "
+            + "arguments before using this estimator.")
+    var mode = Float64(slot[].graph_mode)
+    var by_count = slot[].transformer == NB_KIND_KNN_TRANSFORMER
+    if by_count and slot[].k < 1:
+        # (the graph query below reads n_neighbors + 1, which would pass its own check for 0)
+        raise Error("InvalidParameterError: The 'n_neighbors' parameter of KNeighborsTransformer must be an int in the "
+            + "range [1, inf) or None. Got " + String(slot[].k) + " instead.")
+    var words: List[Float64] = [Float64(slot[].k + slot[].graph_mode), mode, 0.0]
+    if not by_count:
+        words[0] = -1.0  # the constructor's radius (its range refused as the query refuses it)
+        words[2] = 1.0  # sort_results
+    var saved_params = call[].params
+    var saved_count = call[].param_count
+    var saved_flags = call[].flags
+    call[].params = Int(words.unsafe_ptr())
+    call[].param_count = len(words)
+    call[].flags = saved_flags | MEMBER_FIT_OPTIONS
+    try:
+        if by_count:
+            _member_kneighbors_graph(slot, call)
+        else:
+            _member_radius(slot, call, True)
+    finally:
+        call[].params = saved_params
+        call[].param_count = saved_count
+        call[].flags = saved_flags
+    _ = len(words)  # read through call.params above
+
+
 def _fp_kneighbors(slot: _SlotPtr, call: _CallPtr, estimator: String, k: Int, return_distance: Bool) raises:
     """`_member_kneighbors` of a fingerprint-metric state (lane parity-large-a; the door's `knn_fp_kneighbors` body,
     `_door_kneighbors`' fingerprint branch): the search, its int32 ids widened into the caller's int64 ids; the
@@ -4022,7 +4091,7 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
         # lane doors-data D5: a fingerprint-metric state takes X as fingerprint words (MEMBER_X_FP_WORDS); 0 otherwise
         var fp_words = MEMBER_X_FP_WORDS if _fp_state(kind) else 0
         if kind[].unsupervised:
-            return _POINTS | fp_words
+            return _POINTS | fp_words | (MEMBER_CAN_TRANSFORM if kind[].transformer != 0 else 0)
         if kind[].kind >= NB_KIND_RADIUS_CLASSIFIER:
             # lane M-NBR: the radius estimators' member form reads whole host views (no fold form)
             if kind[].regressor:
@@ -4063,7 +4132,8 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
         # (w520-s2: kind 3, RadiusNeighbors, was merged into kind 2, NearestNeighbors (plan P10): an unknown kind now)
         if words[0] != 0.0 and words[0] != 1.0 and words[0] != 2.0 and words[0] != Float64(
                 NB_KIND_RADIUS_CLASSIFIER) and words[0] != Float64(NB_KIND_RADIUS_REGRESSOR) and words[0] != Float64(
-                NB_KIND_IVF):
+                NB_KIND_IVF) and words[0] != Float64(NB_KIND_KNN_TRANSFORMER) and words[0] != Float64(
+                NB_KIND_RADIUS_TRANSFORMER):
             raise Error("member ABI: unknown k-NN member kind")
         if words[4] != 0.0 and words[4] != 1.0:
             raise Error("member ABI: unknown k-NN weights code")
@@ -4082,8 +4152,9 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
             algorithm = -1 - Int(words[6])
             if algorithm != 0 and algorithm != 1:
                 raise Error("member ABI: unknown k-NN algorithm code " + String(Int(words[6])))
-            if algorithm == 1 and words[0] != 2.0:
-                raise Error("member ABI: only NearestNeighbors (kind 2) searches a random ball cover")
+            if algorithm == 1 and words[0] != 2.0 and words[0] < Float64(NB_KIND_KNN_TRANSFORMER):
+                raise Error("member ABI: only NearestNeighbors (kind 2) and the neighbour transformers search a random "
+                    + "ball cover")
             radius = words[7]
             if words[0] == Float64(NB_KIND_RADIUS_CLASSIFIER) and words[5] != 0.0 and words[5] != 1.0 and (
                     words[5] != 2.0):  # 2: a given label (lane wire-core3, W-OUTLIER)
@@ -4117,8 +4188,8 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
             raise Error("member ABI: a k-NN member takes six parameters (kind, n_neighbors, metric, "
                 + "metric argument, weights, query_tile)")
         var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
-        if words[0] == 2.0:
-            raise Error("member ABI: NearestNeighbors has no predict")
+        if words[0] == 2.0 or words[0] >= Float64(NB_KIND_KNN_TRANSFORMER):
+            raise Error("member ABI: NearestNeighbors and the neighbour transformers have no predict")
         if words[0] >= Float64(NB_KIND_IVF):
             raise Error("member ABI: IVFIndex and the ANN indexes have no predict (their search is a query)")
         # The radius estimators (lane M-NBR): their member form answers as the k-NN kinds' (one column, or the class
@@ -4208,6 +4279,8 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
         _export(slot, call)
     elif operation == MEMBER_OP_IMPORT:
         _import(slot, call)
+    elif operation == MEMBER_OP_TRANSFORM and slot[].transformer != 0:
+        _member_graph_transform(slot, call)  # lane w743
     else:
         member_unsupported(_name(slot), operation)
     return 0

@@ -224,6 +224,119 @@
       ]
     },
     {
+      "name": "KNeighborsTransformer",
+      "sparse": {"rule": "densify"},
+      "kind": 11,
+      "role": "transformer",
+      "doc": "Turns samples into the sparse graph of their nearest fitted samples, for an estimator that takes a neighbor graph. With mode='distance' each row of the graph holds n_neighbors + 1 entries, one more for the sample itself, which is its own nearest neighbor among the training samples.",
+      "signature": ["*", "mode", "n_neighbors", "algorithm", "leaf_size", "metric", "p", "metric_params", "n_jobs", "query_tile", "device"],
+      "words": 8,
+      "fixed": {"0": 11.0},
+      "note": "lane w743: scikit-learn 1.9.1 sklearn/neighbors/_graph.py KNeighborsTransformer.__init__(*, mode='distance', n_neighbors=5, algorithm='auto', leaf_size=30, metric='minkowski', p=2, metric_params=None, n_jobs=None): NearestNeighbors' rows (same_params_as) and its member (cluster/neighbors_member.mojo NB_KIND_KNN_TRANSFORMER: a kind-2 state that knows its class); NEW word [4] is the mode; transform is the query of kneighbors_graph with the constructor's values (`_member_graph_transform`), no second search. metric='precomputed' is no metric of these classes.",
+      "same_params_as": "NearestNeighbors",
+      "same_params_omit": ["radius", "devices", "rows_per_shard", "reference_rows_per_shard"],
+      "same_params_add": [
+        {"name": "mode", "type": "enum", "default": "distance", "pack": {"word": 4}, "spellings": {"connectivity": 0, "distance": 1}, "enum_text": "InvalidParameterError: The 'mode' parameter of {estimator} must be a str among {'connectivity', 'distance'}. Got {repr} instead.", "kind_texts": ["InvalidParameterError: The 'mode' parameter of {estimator} must be a str among {'connectivity', 'distance'}. Got {repr} instead.", "InvalidParameterError: The 'mode' parameter of {estimator} must be a str among {'connectivity', 'distance'}. Got {repr} instead.", "InvalidParameterError: The 'mode' parameter of {estimator} must be a str among {'connectivity', 'distance'}. Got {repr} instead.", "", "InvalidParameterError: The 'mode' parameter of {estimator} must be a str among {'connectivity', 'distance'}. Got None instead."], "stage": "fit", "value": "str", "doc": "'connectivity' stores 1.0 for every neighbor, 'distance' its distance."}
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "doc": "The graph of the nearest fitted samples of each row of `X`, a sparse matrix of shape (n_queries, n_samples_fit_) in CSR form, as `NearestNeighbors.kneighbors_graph` returns it: `indptr` (n_queries + 1 values), `indices` (fitted-row columns, nearest first) and `data`. A row holds n_neighbors entries, or n_neighbors + 1 with mode='distance'. Raises NotFittedError before fit, and ValueError when a row would hold more entries than there are fitted samples.",
+         "outputs": [
+           {"name": "indptr", "kind": "data", "dtype": "I32", "block": "FAMILY+6", "doc": "Row starts of the CSR graph (n_queries + 1 values)."},
+           {"name": "indices", "kind": "data", "dtype": "I32", "block": "FAMILY+7", "doc": "Column (fitted row) indices of the stored entries, nearest first."},
+           {"name": "data", "kind": "data", "dtype": "F32", "block": "FAMILY+8", "doc": "1.0 for every neighbor ('connectivity') or its distance ('distance')."}
+         ]},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "doc": "Fit on `X` and return `transform(X)`, the graph of the training samples, each its own nearest neighbor.",
+         "outputs": [
+           {"name": "indptr", "kind": "data", "dtype": "I32", "block": "FAMILY+6", "doc": "Row starts of the CSR graph (n_samples + 1 values)."},
+           {"name": "indices", "kind": "data", "dtype": "I32", "block": "FAMILY+7", "doc": "Column (training row) indices of the stored entries, nearest first."},
+           {"name": "data", "kind": "data", "dtype": "F32", "block": "FAMILY+8", "doc": "1.0 for every neighbor ('connectivity') or its distance ('distance')."}
+         ]},
+        {"name": "kneighbors", "doc": "The nearest fitted samples of each row of `X`, as `NearestNeighbors.kneighbors`: `(distances, indices)`, each of shape (n_queries, n_neighbors) with the nearest first; with `return_distance=False` only `indices`. `X` None queries the fitted samples, each left out of its own neighbors. Raises before fit and when `n_neighbors` is not between 1 and the number of fitted samples.", "op": "PREDICT", "query": 1, "inputs": ["X:F32[n,d]?"], "python_positional": ["n_neighbors", "return_distance"],
+         "outputs": [
+           {"name": "distances", "dtype": "F32", "shape": "[n,k]", "when": {"param": "return_distance", "truthy": true}, "doc": "Distance to each neighbor, nearest first; not returned when return_distance is False."},
+           {"name": "indices", "dtype": "I64", "shape": "[n,k]", "positions": true, "doc": "Row indices of the neighbors into the fitted samples, nearest first."}
+         ],
+         "params": [
+           {"name": "n_neighbors", "type": "number", "default": null, "none": -1, "pack": {"option": 0}, "kind_texts": ["", "TypeError: n_neighbors must be an int", "", "TypeError: n_neighbors must be an int", ""], "min": {"value": 1, "inclusive": true, "text": "ValueError: n_neighbors must be in [1, reference rows]"}, "stage": "call", "value": "int|None", "doc": "Neighbors per query; None uses the constructor's `n_neighbors`."},
+           {"name": "return_distance", "type": "truthy", "default": true, "pack": {"option": 1}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Return the distances as well as the indices."}
+         ]},
+        {"name": "kneighbors_graph", "doc": "The graph of `NearestNeighbors.kneighbors_graph`: the `n_neighbors` nearest fitted samples of each row of `X` in CSR form, `indptr`, `indices` and `data`, 1.0 for each neighbor with `mode='connectivity'` or its distance with `mode='distance'`. `X` None uses the fitted samples, each left out of its own neighbors.", "op": "PREDICT", "query": 10, "inputs": ["X:F32[n,d]?"], "python_positional": ["n_neighbors", "mode"],
+         "outputs": [
+           {"name": "indptr", "kind": "data", "dtype": "I32", "block": "FAMILY+6", "doc": "Row starts of the CSR graph (n_queries + 1 values)."},
+           {"name": "indices", "kind": "data", "dtype": "I32", "block": "FAMILY+7", "doc": "Column (fitted row) indices of the stored entries, nearest first."},
+           {"name": "data", "kind": "data", "dtype": "F32", "block": "FAMILY+8", "doc": "1.0 for every neighbor ('connectivity') or its distance ('distance')."}
+         ],
+         "params": [
+           {"name": "n_neighbors", "type": "number", "default": null, "none": -1, "pack": {"option": 0}, "kind_texts": ["", "TypeError: n_neighbors must be an int", "", "TypeError: n_neighbors must be an int", ""], "min": {"value": 1, "inclusive": true, "text": "ValueError: n_neighbors must be in [1, reference rows]"}, "stage": "call", "value": "int|None", "doc": "Neighbors per query; None uses the constructor's `n_neighbors`."},
+           {"name": "mode", "type": "enum", "default": "connectivity", "pack": {"option": 1}, "spellings": {"connectivity": 0, "distance": 1}, "enum_text": "ValueError: Unsupported mode, must be one of \"connectivity\", or \"distance\" but got {repr} instead", "kind_texts": ["ValueError: Unsupported mode, must be one of \"connectivity\", or \"distance\" but got {repr} instead", "ValueError: Unsupported mode, must be one of \"connectivity\", or \"distance\" but got {repr} instead", "ValueError: Unsupported mode, must be one of \"connectivity\", or \"distance\" but got {repr} instead", "", "ValueError: Unsupported mode, must be one of \"connectivity\", or \"distance\" but got {repr} instead"], "stage": "call", "value": "str", "doc": "'connectivity' stores 1.0 for every neighbor, 'distance' its distance."}
+         ]},
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "_fit_X", "axis": 0},
+         "doc": "The names of the graph's columns, one per fitted sample: 'kneighborstransformer' followed by the sample's number from 0. input_features is checked against the fitted features and not used. Raises NotFittedError before fit.",
+         "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "items": "text", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]}
+      ],
+      "same_attributes_as": "NearestNeighbors",
+      "attributes": []
+    },
+    {
+      "name": "RadiusNeighborsTransformer",
+      "sparse": {"rule": "densify"},
+      "kind": 12,
+      "role": "transformer",
+      "doc": "Turns samples into the sparse graph of the fitted samples within a radius of each, for an estimator that takes a neighbor graph.",
+      "signature": ["*", "mode", "radius", "algorithm", "leaf_size", "metric", "p", "metric_params", "n_jobs", "query_tile", "device"],
+      "words": 8,
+      "fixed": {"0": 12.0},
+      "note": "lane w743: scikit-learn 1.9.1 sklearn/neighbors/_graph.py RadiusNeighborsTransformer.__init__(*, mode='distance', radius=1.0, algorithm='auto', leaf_size=30, metric='minkowski', p=2, metric_params=None, n_jobs=None): as KNeighborsTransformer's row; transform is the query of radius_neighbors_graph with the constructor's radius and mode, sort_results=True.",
+      "same_params_as": "NearestNeighbors",
+      "same_params_omit": ["n_neighbors", "devices", "rows_per_shard", "reference_rows_per_shard"],
+      "same_params_add": [
+        {"name": "mode", "type": "enum", "default": "distance", "pack": {"word": 4}, "spellings": {"connectivity": 0, "distance": 1}, "enum_text": "InvalidParameterError: The 'mode' parameter of {estimator} must be a str among {'connectivity', 'distance'}. Got {repr} instead.", "kind_texts": ["InvalidParameterError: The 'mode' parameter of {estimator} must be a str among {'connectivity', 'distance'}. Got {repr} instead.", "InvalidParameterError: The 'mode' parameter of {estimator} must be a str among {'connectivity', 'distance'}. Got {repr} instead.", "InvalidParameterError: The 'mode' parameter of {estimator} must be a str among {'connectivity', 'distance'}. Got {repr} instead.", "", "InvalidParameterError: The 'mode' parameter of {estimator} must be a str among {'connectivity', 'distance'}. Got None instead."], "stage": "fit", "value": "str", "doc": "'connectivity' stores 1.0 for every neighbor, 'distance' its distance."}
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "doc": "The graph of the fitted samples within `radius` of each row of `X`, a sparse matrix of shape (n_queries, n_samples_fit_) in CSR form, as `NearestNeighbors.radius_neighbors_graph` returns it with sort_results=True: `indptr` (n_queries + 1 values), `indices` (fitted-row columns, nearest first) and `data`. Raises NotFittedError before fit and ValueError for a radius that is not positive and finite.",
+         "outputs": [
+           {"name": "indptr", "kind": "data", "dtype": "I32", "block": "FAMILY+6", "doc": "Row starts of the CSR graph (n_queries + 1 values)."},
+           {"name": "indices", "kind": "data", "dtype": "I32", "block": "FAMILY+7", "doc": "Column (fitted row) indices of the stored entries, nearest first."},
+           {"name": "data", "kind": "data", "dtype": "F32", "block": "FAMILY+8", "doc": "1.0 for every neighbor ('connectivity') or its distance ('distance')."}
+         ]},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "doc": "Fit on `X` and return `transform(X)`, the graph of the training samples, each within the radius of itself.",
+         "outputs": [
+           {"name": "indptr", "kind": "data", "dtype": "I32", "block": "FAMILY+6", "doc": "Row starts of the CSR graph (n_samples + 1 values)."},
+           {"name": "indices", "kind": "data", "dtype": "I32", "block": "FAMILY+7", "doc": "Column (training row) indices of the stored entries, nearest first."},
+           {"name": "data", "kind": "data", "dtype": "F32", "block": "FAMILY+8", "doc": "1.0 for every neighbor ('connectivity') or its distance ('distance')."}
+         ]},
+        {"name": "radius_neighbors", "doc": "Every fitted sample within `radius` of each row of `X`, as `NearestNeighbors.radius_neighbors`: `indptr`, `indices` and `distances`, where query i's neighbors are entries indptr[i] to indptr[i + 1]; with `return_distance=False` the distances are left out. `X` None queries the fitted samples, each left out of its own neighbors. Raises before fit and for a radius that is not positive and finite.", "op": "PREDICT", "query": 8, "inputs": ["X:F32[n,d]?"], "python_positional": ["radius", "return_distance", "sort_results"],
+         "outputs": [
+           {"name": "indptr", "kind": "data", "dtype": "I32", "block": "FAMILY+6", "doc": "Row starts: query i's neighbors are entries indptr[i] to indptr[i + 1] of indices and distances (n_queries + 1 values)."},
+           {"name": "indices", "kind": "data", "dtype": "I64", "block": "FAMILY+7", "positions": true, "doc": "Row indices into the fitted samples, row after row."},
+           {"name": "distances", "kind": "data", "dtype": "F32", "block": "FAMILY+8", "when": {"param": "return_distance", "truthy": true}, "doc": "The distances, aligned with indices; not returned when return_distance is False."}
+         ],
+         "params": [
+           {"name": "radius", "type": "number", "default": null, "none": -1, "pack": {"option": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "min": {"value": 0, "inclusive": false, "text": "ValueError: radius must be positive and finite"}, "max": {"value": 1.7976931348623157e308, "inclusive": true, "text": "ValueError: radius must be positive and finite"}, "nan_refused": true, "stage": "call", "value": "float|None", "doc": "Search radius; None uses the constructor's `radius`. Must be positive and finite."},
+           {"name": "return_distance", "type": "truthy", "default": true, "pack": {"option": 1}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Return the distances as well as the indices. `sort_results=True` requires it."},
+           {"name": "sort_results", "type": "truthy", "default": false, "pack": {"option": 2}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Sort each row by increasing distance (ties by the lower index)."}
+         ]},
+        {"name": "radius_neighbors_graph", "doc": "The graph of `NearestNeighbors.radius_neighbors_graph`: the fitted samples within `radius` of each row of `X` in CSR form, `indptr`, `indices` and `data`, 1.0 for each neighbor with `mode='connectivity'` or its distance with `mode='distance'`. `X` None uses the fitted samples, each left out of its own neighbors.", "op": "PREDICT", "query": 9, "inputs": ["X:F32[n,d]?"], "python_positional": ["radius", "mode", "sort_results"],
+         "outputs": [
+           {"name": "indptr", "kind": "data", "dtype": "I32", "block": "FAMILY+6", "doc": "Row starts of the CSR graph (n_queries + 1 values)."},
+           {"name": "indices", "kind": "data", "dtype": "I32", "block": "FAMILY+7", "doc": "Column (fitted row) indices of the stored entries."},
+           {"name": "data", "kind": "data", "dtype": "F32", "block": "FAMILY+8", "doc": "1.0 for every neighbor ('connectivity') or its distance ('distance')."}
+         ],
+         "params": [
+           {"name": "radius", "type": "number", "default": null, "none": -1, "pack": {"option": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "min": {"value": 0, "inclusive": false, "text": "ValueError: radius must be positive and finite"}, "max": {"value": 1.7976931348623157e308, "inclusive": true, "text": "ValueError: radius must be positive and finite"}, "nan_refused": true, "stage": "call", "value": "float|None", "doc": "Search radius; None uses the constructor's `radius`."},
+           {"name": "mode", "type": "enum", "default": "connectivity", "pack": {"option": 1}, "spellings": {"connectivity": 0, "distance": 1}, "enum_text": "ValueError: Unsupported mode, must be one of \"connectivity\", or \"distance\" but got {repr} instead", "kind_texts": ["ValueError: Unsupported mode, must be one of \"connectivity\", or \"distance\" but got {repr} instead", "ValueError: Unsupported mode, must be one of \"connectivity\", or \"distance\" but got {repr} instead", "ValueError: Unsupported mode, must be one of \"connectivity\", or \"distance\" but got {repr} instead", "", "ValueError: Unsupported mode, must be one of \"connectivity\", or \"distance\" but got {repr} instead"], "stage": "call", "value": "str", "doc": "'connectivity' stores 1.0 for every neighbor, 'distance' its distance."},
+           {"name": "sort_results", "type": "truthy", "default": false, "pack": {"option": 2}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Store each row's entries by increasing distance."}
+         ]},
+        {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "_fit_X", "axis": 0},
+         "doc": "The names of the graph's columns, one per fitted sample: 'radiusneighborstransformer' followed by the sample's number from 0. input_features is checked against the fitted features and not used. Raises NotFittedError before fit.",
+         "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "items": "text", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]}
+      ],
+      "same_attributes_as": "NearestNeighbors",
+      "attributes": []
+    },
+    {
       "name": "KNeighborsClassifier",
       "sparse": {"rule": "densify"},
       "kind": 0,
