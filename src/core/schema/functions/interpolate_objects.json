@@ -158,6 +158,7 @@
   "objects": [
     {
       "name": "PPoly", "signature": ["c", "x", "extrapolate", "axis", "*", "device"], "fit": "piece_coefficients", "keeps": ["c", "x"],
+      "defaults": [{"param": "extrapolate", "value": true}],
       "doc": "A piecewise polynomial in powers of x - x[i], SciPy's PPoly(c, x, extrapolate, axis): c of shape (k, m, ...), the highest power first, and the m + 1 breakpoints. Called with points it gives the values, or the derivative of order nu.",
       "methods": [
         {"name": "__call__", "function": "ppoly", "signature": ["x", "nu", "extrapolate"], "names": {"x": "xnew"}},
@@ -170,15 +171,17 @@
     },
     {
       "name": "CubicSpline", "makes": "PPoly", "signature": ["x", "y", "axis", "bc_type", "extrapolate", "*", "bc_type_end", "bc_start", "bc_end", "device"], "fit": "cubic_spline", "keeps": ["c", "x"],
-      "defaults": [{"param": "extrapolate", "value": "periodic", "when": {"bc_type": "periodic"}}],
+      "defaults": [{"param": "extrapolate", "value": "periodic", "when": {"bc_type": "periodic"}}, {"param": "extrapolate", "value": true}],
       "doc": "The cubic spline through data, SciPy's CubicSpline(x, y, axis, bc_type, extrapolate): fitted once, then called with points as any PPoly. A periodic spline goes on periodically."
     },
     {
       "name": "CubicHermiteSpline", "makes": "PPoly", "signature": ["x", "y", "dydx", "axis", "extrapolate", "*", "device"], "fit": "cubic_hermite_spline", "keeps": ["c", "x"],
+      "defaults": [{"param": "extrapolate", "value": true}],
       "doc": "The piecewise cubic of given values and first derivatives, SciPy's CubicHermiteSpline(x, y, dydx, axis, extrapolate), called with points as any PPoly."
     },
     {
       "name": "PchipInterpolator", "makes": "PPoly", "signature": ["x", "y", "axis", "extrapolate", "*", "device"], "fit": "pchip_interpolator", "keeps": ["c", "x"],
+      "defaults": [{"param": "extrapolate", "value": true}],
       "doc": "The monotone piecewise cubic through data, SciPy's PchipInterpolator(x, y, axis, extrapolate), called with points as any PPoly."
     },
     {
@@ -188,6 +191,7 @@
     },
     {
       "name": "BPoly", "signature": ["c", "x", "extrapolate", "axis", "*", "device"], "fit": "piece_coefficients", "keeps": ["c", "x"],
+      "defaults": [{"param": "extrapolate", "value": true}],
       "doc": "A piecewise polynomial in the Bernstein basis, SciPy's BPoly(c, x, extrapolate, axis): c of shape (k, m, ...), at most 32 coefficients a piece, and the m + 1 breakpoints.",
       "methods": [
         {"name": "__call__", "function": "bpoly", "signature": ["x", "nu", "extrapolate"], "names": {"x": "xnew"}},

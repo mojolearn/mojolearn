@@ -98,12 +98,18 @@ FILE_KEYS = {"module", "functions", "source", "note",
              # entry carries "frozen" ({"holds", "doc"}); every adapter renders the object over the same function
              # calls (no entry, no body of its own: `frozen_problems`)
              "frozen",
+             # lane w779: the module's OBJECTS that hold a fit (scipy.interpolate's classes): `attach_objects`' note
+             "objects",
              # lane w705b: what the file's functions have in common, written out by tools/ops/function_schema_file.py
              "shared",
              # lane w745: the file is a row of core/schema/function_templates/<template>.json (the same module)
              "template", "row"}
 #: lane w656: a file's "frozen" object's keys
 FROZEN_KEYS = {"holds", "doc", "note"}
+#: lane w779: the keys of a file's "objects" entry, of its methods and of its rules (`attach_objects`)
+OBJECT_KEYS = {"name", "doc", "note", "makes", "signature", "fit", "keeps", "defaults", "methods"}
+OBJECT_METHOD_KEYS = {"name", "function", "signature", "names", "answers", "sets"}
+OBJECT_RULE_KEYS = {"param", "value", "when"}
 FUNCTION_KEYS = {"name", "doc", "signature",
                  # lane legacy-py (2026-12-10): the command line of a function whose public operation is a
                  # `python -m mojolearn` command (COMMAND_RE, cli_problems); was the CLI form of the retired "python"
@@ -706,6 +712,7 @@ def load_functions(gen, estimators, abi):
     if not FUNCTION_DIR.exists():
         return out
     paths = {}
+    objects = []  # lane w779: (file, module, its "objects")
     for path in sorted(FUNCTION_DIR.glob("*.json")):
         doc = gen.parse_json(path)
         where = "functions/" + path.name
@@ -724,6 +731,8 @@ def load_functions(gen, estimators, abi):
             gen.problem(where, "functions is a list")
             continue
         holds = frozen_problems(gen, doc, where)
+        if "objects" in doc:
+            objects.append((where, module, doc["objects"]))
         for f in doc["functions"]:
             if not isinstance(f, dict):
                 gen.problem(where, "a function is an object")
@@ -744,7 +753,161 @@ def load_functions(gen, estimators, abi):
         for f in out:
             gen.seed_param_docs(f.get("params", []), "call")
             f["_manifest"] = manifest_function(gen, f)
+        for where, module, rows in objects:
+            attach_objects(gen, out, module, rows, where)
     return out
+
+
+def _object_rules(gen, rows, names, where):
+    """A "defaults" or "sets" list, checked: {"param": a name, "value": a constant, "when"?: {a name: the text it has}}."""
+    made = []
+    for r in rows or []:
+        if not isinstance(r, dict) or not gen._keys(r, OBJECT_RULE_KEYS, where):
+            continue
+        when = r.get("when") or {}
+        if r.get("param") not in names or not isinstance(when, dict) or len(when) > 1 \
+                or any(k not in names or not isinstance(v, str) for k, v in when.items()) \
+                or not isinstance(r.get("value"), (bool, str)):
+            gen.problem(where, "a rule is {\"param\": one of %s, \"value\": a bool or a text, \"when\"?: {a name: a text}}: "
+                        "%s" % (sorted(names), r))
+            continue
+        made.append({"param": r["param"], "value": r["value"], "when": list(next(iter(when.items()))) if when else None})
+    return made
+
+
+def attach_objects(gen, functions, module, rows, where):
+    """lane w779: a functions file's "objects": scipy.interpolate's classes, an additional form of the module's functions
+    ("The interface hierarchy" point 4), as "frozen" is for a distribution. An object HOLDS what a fit answered and some of
+    its constructor's arguments, and its methods are the module's functions called with them: no entry, no arithmetic. Each
+    row, in the order the languages write them:
+
+      name       the class's name
+      signature  the constructor's arguments, the reference's names and order ("*": the ones after it by name); absent:
+                 the fit's own
+      fit        the function called once at construction with the arguments of its names ("" / absent: none)
+      keeps      the outputs of the fit that the object holds; an output that a method's function takes as a VALUE (a
+                 spline's degree k) is one integer and is held as that value
+      makes      the row whose methods it has (CubicSpline makes a PPoly); absent: itself, and it states "methods"
+      defaults   [{param, value, when?}]: what a held argument is that was not given: the first row whose "when" (a
+                 constructor argument given as that text) holds. The reference's defaults that differ by class
+      methods    [{name, function, signature, names?, answers?, sets?}]: the function called with the method's own
+                 arguments (`signature`; `names` {method's name: the function's} where they differ) and every held name it
+                 takes. An own argument that is also held stands for the held one when it is given. `answers` the object the
+                 outputs make, its other held arguments the same, `sets` rules on them ("when" a held value)
+
+    Checked here (a problem stops the generators), then written whole into the manifest entry of the `__call__`'s function,
+    "objects": every language renders the same record (adapter_templates/plan.py `objects`)."""
+    by_name = {f["name"]: f for f in functions if f.get("_module") == module}
+    if not isinstance(rows, list) or not module:
+        gen.problem(where, "objects is a list of a module's objects")
+        return
+    kinds, made = {}, []
+    for order, row in enumerate(rows):
+        if not isinstance(row, dict) or not gen._keys(row, OBJECT_KEYS, where + " objects"):
+            continue
+        at = "%s object %s" % (where, row.get("name"))
+        fit = by_name.get(row.get("fit")) if row.get("fit") else None
+        if row.get("fit") and fit is None:
+            gen.problem(at, "its fit %s is no function of the module" % row["fit"])
+            continue
+        given = row.get("signature") or (fit or {}).get("signature")
+        if not isinstance(row.get("name"), str) or not row.get("doc") or not isinstance(given, list):
+            gen.problem(at, "an object has a name, a doc and a signature (or a fit)")
+            continue
+        star = given.index("*") if "*" in given else len(given)
+        signature = [{"name": n, "keyword_only": k > star} for k, n in enumerate(given) if n != "*"]
+        names = [s["name"] for s in signature]
+        keeps = list(row.get("keeps") or [])
+        answers = {o.get("name") for o in (fit or {}).get("outputs") or []}
+        if (fit is None) != (not keeps) or any(k not in answers for k in keeps):
+            gen.problem(at, "keeps names outputs of its fit: %s" % keeps)
+            continue
+        if fit is not None:
+            missing = [s for s in required_names(fit) if s not in names]
+            if missing:
+                gen.problem(at, "its fit requires %s, which the constructor does not take" % missing)
+        kind = kinds.get(row["makes"]) if row.get("makes") else None
+        if bool(row.get("makes")) == bool(row.get("methods")) or (row.get("makes") and kind is None):
+            gen.problem(at, "an object states its methods, or makes one stated before it")
+            continue
+        if kind is None:
+            kind = object_kind(gen, by_name, row, set(names) | set(keeps), at)
+            if kind is None:
+                continue
+            kinds[row["name"]] = kind
+        lacking = [h for h in kind["required"] if h not in keeps and h not in names]
+        if lacking:
+            gen.problem(at, "its methods need %s, which it does not hold" % lacking)
+        held = [n for n in names if n in kind["arrays"] + kind["values"] and n not in keeps]
+        used = set(held) | set((fit or {}).get("signature") or [])
+        idle = [n for n in names if n not in used]
+        if idle:
+            gen.problem(at, "its arguments %s go nowhere" % idle)
+        record = {"name": row["name"], "doc": row["doc"], "module": module, "order": order,
+                  "makes": row.get("makes") or row["name"], "signature": signature,
+                  "fit": fit["_path"] if fit else None,
+                  "fit_takes": [n for n in names if fit and n in fit["signature"]],
+                  "keeps": [{"name": k, "value": k in kind["values"]} for k in keeps], "holds": held,
+                  "defaults": _object_rules(gen, row.get("defaults"), set(names) | set(kind["values"]), at)}
+        if row.get("methods"):
+            record.update(arrays=kind["arrays"], values=kind["values"], methods=kind["methods"])
+        made.append((kind["call"], record))
+    for m in [m for k in kinds.values() for m in k["methods"] if m["answers"]]:
+        if m["answers"] not in kinds:
+            gen.problem(where, "the method %s answers %s, which is no object with methods" % (m["name"], m["answers"]))
+    for call, record in made:
+        by_name[call]["_manifest"].setdefault("objects", []).append(record)
+
+
+def required_names(f):
+    """The arguments a function cannot be called without."""
+    return [a["name"] for a in f.get("arrays") or [] if not a.get("optional")] + \
+        [p["name"] for p in f.get("params") or [] if p.get("required")]
+
+
+def object_kind(gen, by_name, row, available, at):
+    """What an object with methods holds, from the functions they call (`attach_objects`): its arrays and values, the ones
+    a method cannot do without, the methods' records and the function of `__call__`."""
+    arrays, values, required, methods, call = [], [], [], [], None
+    for m in row["methods"]:
+        if not isinstance(m, dict) or not gen._keys(m, OBJECT_METHOD_KEYS, at + " method"):
+            return None
+        f = by_name.get(m.get("function"))
+        if f is None or not isinstance(m.get("signature"), list):
+            gen.problem(at, "method %s calls %s, which is no function of the module" % (m.get("name"), m.get("function")))
+            return None
+        takes = [s for s in f["signature"] if s != "*"]
+        own = {n: (m.get("names") or {}).get(n, n) for n in m["signature"]}
+        wrong = [n for n, target in own.items() if target not in takes]
+        if wrong or set(m.get("names") or {}) - set(own):
+            gen.problem(at, "method %s: %s takes no %s" % (m["name"], f["name"], wrong or m.get("names")))
+            return None
+        is_array = {a["name"] for a in f["arrays"]}
+        held = [n for n in takes if n in available and n not in own.values() or own.get(n) == n and n in available]
+        missing = [n for n in required_names(f) if n not in own.values() and n not in held]
+        if missing:
+            gen.problem(at, "method %s: %s requires %s" % (m["name"], f["name"], missing))
+            return None
+        for n in held:
+            into = arrays if n in is_array else values
+            if n in (values if n in is_array else arrays):
+                gen.problem(at, "%s is an array of one method's function and a value of another's" % n)
+            if n not in into:
+                into.append(n)
+            if n in required_names(f) and n not in own and n not in required:
+                required.append(n)
+        methods.append({"name": m["name"], "function": f["_path"],
+                        "own": [{"name": n, "argument": target, "array": target in is_array,
+                                 "required": target in required_names(f), "held": n in held} for n, target in own.items()],
+                        "held": held, "answers": m.get("answers"), "sets": m.get("sets") or []})
+        if m["name"] == "__call__":
+            call = f["name"]
+    if call is None:
+        gen.problem(at, "an object is called: one of its methods is __call__")
+        return None
+    for m in methods:
+        m["sets"] = _object_rules(gen, m["sets"], set(values), at)
+    return {"arrays": arrays, "values": values, "required": required, "methods": methods, "call": call}
 
 
 def frozen_problems(gen, doc, where):

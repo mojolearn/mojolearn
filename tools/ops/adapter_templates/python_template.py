@@ -3567,6 +3567,8 @@ def functions_py(plans):
         # lane w656 (T9): the frozen distributions' base (`frozen_lines`); audit w656a: written only when a module
         # declares a frozen form, so a manifest without one emits what it did before
         out.append("from ._runtime import _Frozen  # noqa: F401")
+    if plan.objects(functions):
+        out.append("from ._runtime import _FittedObject  # noqa: F401")  # lane w779 (`object_lines`)
     out += ["",
             # the names NUMBERS writes for a non-finite default (astro.propagate_orbits has an infinite one)
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
@@ -3623,7 +3625,118 @@ def functions_py(plans):
     out += ["#: every function slot, resolved once at import",
             "_FUNCTIONS = (%s%s)" % (", ".join(slots), "," if len(slots) == 1 else "")]
     out += frozen_lines(functions, def_names)
+    out += object_lines(functions, def_names)
     return "\n".join(out) + "\n"
+
+
+def object_class(o_module, name):
+    """The name of an object's class among the defs of _generated_functions.py (its public name is set back by the
+    package's __init__, which places it in its module)."""
+    return "%s_%s" % (o_module.replace(".", "_"), name)
+
+
+def object_call(f, def_names, given):
+    """The text of a call of function f's def with the arguments `given` {the core's name: an expression}; the ones Python
+    takes as the items of one tuple (splev's tck) are written as that tuple."""
+    tuples, texts, seen = {}, [], set()
+    for a in list(f["arrays"]) + list(f["params"]):
+        if isinstance(a.get("python_tuple"), dict) and a["name"] in given:
+            tuples.setdefault(a["python_tuple"]["param"], []).append((a["python_tuple"]["item"], given[a["name"]]))
+            seen.add(a["name"])
+    order = [s["name"] for s in f["signature"]]
+    texts = ["%s=%s" % (n, given[n]) for n in order if n in given and n not in seen]
+    texts += ["%s=(%s)" % (p, ", ".join(e for _, e in sorted(items))) for p, items in tuples.items()]
+    return "%s(%s)" % (def_names[f["path"]], ", ".join(texts))
+
+
+def object_lines(functions, def_names):
+    """lane w779 (plan.objects): the objects that hold a fit, scipy.interpolate's classes in SciPy's own form:
+    `CubicSpline(x, y, bc_type='natural')(t)`. ONE class per object with methods, over _runtime.py `_FittedObject`: its
+    __init__ takes the constructor's arguments with their defaults, calls the fit's def once and keeps its outputs and the
+    held arguments as attributes of their names (`spline.c`, `spline.extrapolate`); each method is one call of a function's
+    def with them. An object that makes another (CubicSpline a PPoly) is a subclass with its own __init__; a row with its
+    fit's own name (make_interp_spline) is a def that answers the object, which still unpacks into the function's outputs.
+    Nothing is computed here; a rule on a held argument is the schema's ("defaults", "sets"). [] without objects."""
+    rows = plan.objects(functions)
+    if not rows:
+        return []
+    out = ["", "", "# ---- THE OBJECTS THAT HOLD A FIT (lane w779: scipy.interpolate's classes; the manifest's \"objects\")"]
+    table = {}
+
+    def names_of(f):
+        return tuple(o["name"] for o in f["outputs"])
+
+    def rule_text(name, rules, other, scope=""):
+        """`other`, or what the first rule that holds says."""
+        text = other
+        for value, when in reversed(rules):
+            text = repr(value) if when is None else "%r if %s%s == %r else %s" % (value, scope, when[0], when[1], text)
+        return text
+    for o in rows:
+        module, cls = o["module"], object_class(o["module"], o["name"])
+        identifier(cls, "the object's class")
+        texts = {}
+        for f in ([o["fit"]] if o["fit"] else []) + [m["function"] for m in o["kind"]["methods"]]:
+            for a in function_signature(f)[0]:
+                texts.setdefault(a.split("=")[0], a)
+        args, star = [], False
+        for s in o["signature"]:
+            if s["keyword_only"] and not star:
+                args.append("*")
+                star = True
+            args.append(texts[s["name"]])
+        numbers = tuple(k for k, value in o["keeps"] if value)
+        body = []
+        for param, rules in plan.object_rules(o["defaults"]):
+            if param in {s["name"] for s in o["signature"]}:
+                body += ["if %s is %s:" % (param, texts[param].split("=", 1)[1]),
+                         "    %s = %s" % (param, rule_text(param, rules, param))]
+        held = ["%r: %s" % (n, n) for n in o["holds"]]
+        for param, rules in plan.object_rules(o["defaults"]):
+            if param not in {s["name"] for s in o["signature"]}:  # (make_interp_spline's object: not an argument)
+                held.append("%r: %s" % (param, rule_text(param, rules, "None")))
+        fit = object_call(o["fit"], def_names, {n: n for n in o["fit_takes"]}) if o["fit"] else "()"
+        hold = "(%r, %r, %r, %s, {%s})" % (tuple(k for k, _ in o["keeps"]), numbers,
+                                           names_of(o["fit"]) if o["fit"] else (), fit, ", ".join(held))
+        table.setdefault(module, []).append((o["name"], cls))
+        if o["same_name"]:
+            out += (["", "", "def %s(%s):" % (cls, ", ".join(args)), '    """'] + wrap(doc_text(
+                o["doc"] + " It unpacks into the outputs the function answers: %s." % ", ".join(names_of(o["fit"]))), "    ")
+                + ['    """'] + ["    " + line for line in body]
+                + ["    return %s._made%s" % (object_class(module, o["makes"]), hold)])
+            continue
+        base = "_FittedObject" if o["makes"] == o["name"] else object_class(module, o["makes"])
+        out += (["", "", "class %s(%s):" % (cls, base), '    """'] + wrap(doc_text(o["doc"]), "    ") + ['    """', "",
+                "    def __init__(%s):" % ", ".join(["self"] + args)] + ["        " + line for line in body]
+                + ["        self._hold%s" % hold])
+        if o["makes"] != o["name"]:
+            continue
+        for m in o["kind"]["methods"]:
+            f = m["function"]
+            own = {a.split("=")[0]: a for a in function_signature(f)[0]}
+            formals, given = [], {n: "self.%s" % n for n in m["held"]}
+            for a in m["own"]:
+                if a["held"]:  # (None: the held one, as SciPy's)
+                    formals.append("%s=None" % a["name"])
+                    given[a["argument"]] = "self.%s if %s is None else %s" % (a["argument"], a["name"], a["name"])
+                else:
+                    text = own.get(a["argument"], a["argument"])
+                    formals.append(a["name"] + ("=" + text.split("=", 1)[1] if "=" in text else ""))
+                    given[a["argument"]] = a["name"]
+            call = object_call(f, def_names, given)
+            out += ["", "    def %s(%s):" % (m["name"], ", ".join(["self"] + formals)),
+                    '        """mojolearn.%s with what the object holds%s."""' % (
+                        f["path"], ": another %s" % m["answers"] if m["answers"] else "")]
+            if m["answers"]:
+                sets = ["%r: %s" % (p, rule_text(p, rules, "self.%s" % p, "self.")) for p, rules in plan.object_rules(
+                    m["sets"])]
+                out.append("        return self._like(%s, %r, %s, {%s})" % (object_class(module, m["answers"]), names_of(f),
+                                                                           call, ", ".join(sets)))
+            else:
+                out.append("        return %s" % call)
+    out += ["", "", "#: the objects: {module: {name: class}} (python_capi/mojolearn_capi/__init__.py places them)", "OBJECTS = {"]
+    out += ["    %r: {%s}," % (module, ", ".join("%r: %s" % nc for nc in items)) for module, items in table.items()]
+    return out + ["}"]
 
 
 def frozen_lines(functions, def_names):
@@ -4061,6 +4174,17 @@ def identifiers(plans):
         yield "module:_generated_functions", "type", module, cls
         for f in fs:
             yield "class:%s" % cls, "method", f["name"], f["name"]
+    # lane w779: each object's class (a def of _generated_functions.py), its public name, its arguments and methods
+    for o in plan.objects(functions):
+        cls = object_class(o["module"], o["name"])
+        yield "module:_generated_functions", "type", "%s.%s" % (o["module"], o["name"]), cls
+        if not o["same_name"]:
+            yield "%s.%s" % (pkg, o["module"]), "type", "%s.%s" % (o["module"], o["name"]), o["name"]
+        for s in o["signature"]:
+            yield "def:%s" % cls, "param", s["name"], s["name"]
+        for m in o["kind"]["methods"] if o["makes"] == o["name"] else ():
+            if m["name"] != "__call__":
+                yield "class:%s" % cls, "method", m["name"], m["name"]
     for c in constants:
         yield "%s%s" % (pkg, "." + c["module"] if c["module"] else ""), "constant", (
             "%s.%s" % (c["module"], c["name"]) if c["module"] else c["name"]), c["name"]

@@ -1603,6 +1603,63 @@ def frozen_own(f):
     return leading, [s for s in signature[first:] if s["name"] not in holds]
 
 
+def objects(functions):
+    """lane w779: the objects that hold a fit (gen_function_schema.py `attach_objects`: scipy.interpolate's classes), read
+    once for every language, in the schema's order: a list of {"name", "module", "doc", "makes" (the object whose methods
+    it has), "kind" (that object's own record: "arrays" and "values" it holds, "methods"), "signature" [{name,
+    keyword_only}], "fit" (the plan of the function called at construction, or None), "fit_takes" (the constructor's
+    arguments it gets), "keeps" [(output, whether it is held as a value)], "holds" (the constructor's arguments held),
+    "defaults" and a method's "sets" (rules: {param, value, when: [name, text] or None}), "same_name" (the row has the
+    name of its fit: a function that answers the object)}. A method: {"name", "function" (its plan), "own" [{name,
+    argument, array, required, held}], "held" (the held names it is called with), "answers" (an object's name or None),
+    "sets"}. An object with a function that is not among `functions` (a language's offer) is left out with the ones it
+    makes. No entry and no arithmetic is added by any language: a method is one call of a function it already has."""
+    by_path = {f["path"]: f for f in functions}
+    rows = sorted((r for f in functions for r in f.get("objects") or []), key=lambda r: (r["module"], r["order"]))
+    kinds, out = {}, []
+    for r in rows:
+        if r.get("methods") and all(m["function"] in by_path for m in r["methods"]):
+            kinds[(r["module"], r["name"])] = dict(r, methods=[dict(m, function=by_path[m["function"]])
+                                                               for m in r["methods"]])
+    for r in rows:
+        kind = kinds.get((r["module"], r["makes"]))
+        if kind is None or (r["fit"] and r["fit"] not in by_path):
+            continue
+        fit = by_path.get(r["fit"])
+        out.append(dict(r, kind=kind, fit=fit, keeps=[(k["name"], k["value"]) for k in r["keeps"]],
+                        same_name=fit is not None and fit["name"] == r["name"]))
+    return out
+
+
+def object_spec(o, name):
+    """(whether the constructor's argument `name` is an array, its array or param plan) of an object's row: as its fit
+    states it, else as the first method that takes it does."""
+    for f in ([o["fit"]] if o["fit"] else []) + [m["function"] for m in o["kind"]["methods"]]:
+        for a in f["arrays"]:
+            if a["name"] == name:
+                return True, a
+        for p in f["params"]:
+            if p["name"] == name:
+                return False, p
+    raise ValueError("%s.%s takes %s, which none of its functions does" % (o["module"], o["name"], name))
+
+
+def object_calls(m):
+    """The held names of a method's call, as (names of arrays, names of values). A value that is also the method's own
+    argument (its "held" mark) is sent as held only when the method was not given it."""
+    arrays = {a["name"] for a in m["function"]["arrays"]}
+    return [n for n in m["held"] if n in arrays], [n for n in m["held"] if n not in arrays]
+
+
+def object_rules(rules):
+    """An object's rules ("defaults", a method's "sets") by the argument each is about, in order: [(param, [(value, when)])],
+    `when` [name, text] or None; the first that holds counts."""
+    out = {}
+    for r in rules:
+        out.setdefault(r["param"], []).append((r["value"], r["when"]))
+    return list(out.items())
+
+
 def function_plan(f):
     """One public function's plan. Decisions: `public_params` (the values without an out= destination: the output is
     returned), `public_arrays` (the arrays without the C-only parts of another: passed whole), `positional` (Python's

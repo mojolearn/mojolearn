@@ -8589,6 +8589,63 @@ class _FrozenModule(types.ModuleType):
         return self._frozen(*args, **kwds)
 
 
+# ---- the objects that hold a fit (lane w779: scipy.interpolate's classes, the manifest's "objects")
+
+
+class _FittedObject:
+    """The base of the generated objects (_generated_functions.py `interpolate_PPoly` ..): what a fit answered and the
+    constructor's arguments its methods take, held as attributes of their names, as SciPy's objects hold them. Each
+    generated method is one call of a function form with them; nothing is computed or judged here."""
+    _parts = None
+
+    def _hold(self, keeps, numbers, names, answer, held):
+        """`answer` is what the fit's def returned, its outputs called `names` in order: those in `keeps` become
+        attributes (one in `numbers` the integer it is); so do the arguments `held`."""
+        parts = dict(zip(names, answer if len(names) > 1 else (answer,)))
+        for k in keeps:  # small-loop(the outputs kept)
+            setattr(self, k, int(parts[k]) if k in numbers else parts[k])
+        for k, v in held.items():  # small-loop(the arguments held)
+            setattr(self, k, v)
+        self._keeps, self._numbers, self._held = keeps, numbers, tuple(held)
+
+    @classmethod
+    def _made(cls, keeps, numbers, names, answer, held):
+        """The object of a function that answers one (make_interp_spline): it unpacks into the function's outputs too."""
+        made = object.__new__(cls)
+        made._hold(keeps, numbers, names, answer, held)
+        made._parts = answer
+        return made
+
+    def _like(self, cls, names, answer, sets):
+        """Another object of class `cls` from a method's answer, its held arguments this one's or what `sets` says."""
+        made = object.__new__(cls)
+        held = {k: getattr(self, k) for k in self._held}
+        held.update(sets)
+        made._hold(self._keeps, self._numbers, names, answer, held)
+        return made
+
+    def __iter__(self):
+        if self._parts is None:
+            raise TypeError("'%s' object is not iterable" % type(self).__name__)
+        return iter(self._parts)
+
+    def __len__(self):
+        if self._parts is None:
+            raise TypeError("object of type '%s' has no len()" % type(self).__name__)
+        return len(self._parts)
+
+    def __getitem__(self, k):
+        if self._parts is None:
+            raise TypeError("'%s' object is not subscriptable" % type(self).__name__)
+        return self._parts[k]
+
+    def __bool__(self):
+        return True
+
+    def __repr__(self):
+        return "<%s object: %s>" % (type(self).__name__, ", ".join(self._keeps + self._held))
+
+
 # ---- the public functions (ABI 9; generated wrappers in _generated_functions.py)
 
 

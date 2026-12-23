@@ -109,6 +109,17 @@ for _module, _cls in getattr(_functions, "FROZEN", {}).items():
     _m._frozen = _cls
     _cls.dist = _m
 
+# lane w779: the objects that hold a fit (interpolate.CubicSpline), placed in their module under their public names; one
+# that has its function's name (make_interp_spline) answers what SciPy's does and stands for the plain function
+for _module, _names in getattr(_functions, "OBJECTS", {}).items():
+    _m = _modules[_module]
+    for _n, _v in _names.items():
+        _v.__name__ = _v.__qualname__ = _n
+        _v.__module__ = _m.__name__
+        setattr(_m, _n, _v)
+        if _n not in _m.__all__:
+            _m.__all__.append(_n)
+
 # the old package's `mojolearn.exceptions` (its NotFittedError, which is this package's: `from mojolearn.exceptions import
 # NotFittedError` keeps catching what an estimator raises)
 exceptions = _types.ModuleType(__name__ + ".exceptions", "The exceptions of the package.")
