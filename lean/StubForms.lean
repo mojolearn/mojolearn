@@ -451,6 +451,31 @@ def main : IO UInt32 := do
     let rvs ← same "rvs" (Mojolearn.Stats.Norm.rvs (loc := some loc) (scale := some scale) (size := size)
       (randomState := seed)) (d.rvs (size := size) (randomState := seed))
     return cdf && mean && expect && rvs
+  -- lane w779: an interpolator object makes its function's call with the data it holds; a value of the call that is also
+  -- held stands for the held one when it is given, None leaves it
+  case "an interpolator object makes its function's call" do
+    let last : IO String := do return textOf (output (← stub "stub.last") "call")
+    let same (name : String) (plain held : IO Value) : IO Bool := do
+      let _ ← plain
+      let want ← last
+      let _ ← held
+      return want.startsWith s!"function interpolate.{name}\n" && (← last) == want
+    let x := NDArray.vector #[0, 1, 3]
+    let y := NDArray.vector #[0, 10, 30]
+    let t := NDArray.vector #[0.5, 2]
+    let line ← Mojolearn.Interpolate.interp1d.new x y (kind := "nearest")
+    let one ← same "interp1d_values" (Mojolearn.Interpolate.interp1dValues x y t (kind := "nearest")) (line.call t)
+    let ends := NDArray.vector #[0, 1]
+    let corners := NDArray.ofFloatArray ⟨#[1, 2, 3, 4]⟩ #[2, 2]
+    let xi := NDArray.ofFloatArray ⟨#[0.5, 0.5]⟩ #[1, 2]
+    let grid ← Mojolearn.Interpolate.RegularGridInterpolator.new #[ends, ends] corners (method := "nearest")
+    let two ← same "interpn" (Mojolearn.Interpolate.interpn #[ends, ends] corners xi (method := "nearest"))
+      (grid.call xi)
+    let three ← same "interpn" (Mojolearn.Interpolate.interpn #[ends, ends] corners xi (method := "linear"))
+      (grid.call xi (method := "linear"))
+    let four ← same "interpn" (Mojolearn.Interpolate.interpn #[ends, ends] corners xi (method := "nearest"))
+      (grid.call xi (method := Arg.none))
+    return one && two && three && four
   let failed ← failures.get
   IO.println s!"lean stub forms: {failed} failure(s)"
   return if failed == 0 then 0 else 1

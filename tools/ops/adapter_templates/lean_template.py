@@ -1770,6 +1770,139 @@ def frozen_text(functions, parts):
     return "\n".join(out)
 
 
+def objects_text(functions, parts):
+    """lane w779 (plan.objects): the objects that hold a fit (scipy.interpolate's classes) as Lean structures, one file
+    (Generated/Objects.lean) importing the function parts: `let s ← Interpolate.CubicSpline.new x y (bcType := "natural")`
+    calls the fit once and answers a `PPoly`, whose fields are what its functions take besides a method's own
+    arguments; `s.call t`, `s.derivative` are each one call of a function with them (Mojolearn/Objects.lean reads the
+    fit's answer). A row with its fit's own name (make_interp_spline) is Python's: here the function answers t, c and k,
+    which `BSpline.new` takes. "" when the schema has no object."""
+    rows = [o for o in plan.objects(functions) if not o["same_name"]]
+    if not rows:
+        return ""
+    out = ["-- SPDX-License-Identifier: Apache-2.0", HEAD,
+           "-- The objects that hold a fit (scipy.interpolate's classes): a structure of what each holds, whose methods "
+           "call the functions.", REGEN, "import Mojolearn.Objects"]
+    out += ["import Mojolearn.Generated.%s" % p for p in parts] + [""]
+
+    def kinds(o):
+        """The (what, kind) of every name of the object's functions, its fit's first."""
+        found = {}
+        for f in ([o["fit"]] if o["fit"] else []) + [m["function"] for m in o["kind"]["methods"]]:
+            for what, pname, kind, _spec in f["lean_signature"]:
+                found.setdefault(pname, (what, kind))
+        return found
+
+    def typed(what, kind, where):
+        """(the Lean type, its default or "") of an argument."""
+        if what == "param":
+            return "Arg", "" if kind == "required" else " := .unset"
+        if what == "array" and kind in ("required", "list"):
+            return "NDArray" if kind == "required" else "Array NDArray", ""
+        if what == "array" and kind != "named":
+            return "Option NDArray", " := Option.none"
+        raise ValueError("lean_template: %s takes a %s %s, which an object does not hold" % (where, what, kind))
+
+    def binder(name, what, kind, where):
+        return "(%s : %s%s)" % ((ident(camel(name)),) + typed(what, kind, where))
+
+    def value(v):
+        return ".given (.bool %s)" % ("true" if v else "false") if isinstance(v, bool) else \
+            ".given (.text %s)" % lean_string(v)
+
+    def call(f, given):
+        """The call of `f` with each argument by its name."""
+        ns = "Mojolearn" + ("." + f["lean_namespace"] if f["lean_namespace"] else "")
+        return "_root_.%s.%s %s" % (ns, f["lean_name"], " ".join(
+            "(%s := %s)" % (ident(camel(s[1])), given[s[1]]) for s in f["lean_signature"] if s[1] in given))
+
+    def kept(what, keeps):
+        return ["%s := ← Held.%s %s %s answer" % (ident(camel(k)), "number" if number else "array", lean_string(what),
+                                                  lean_string(k)) for k, number in keeps]
+    current = None
+    for o in sorted(rows, key=lambda o: (o["module"], o["makes"] != o["name"])):  # (a class before those that make it)
+        path = "%s.%s" % (o["module"], o["name"])
+        space = o["kind"]["methods"][0]["function"]["lean_namespace"]
+        ns = "Mojolearn" + ("." + space if space else "")
+        if ns != current:
+            out += (["end %s" % current, ""] if current else []) + ["namespace %s" % ns, ""]
+            current = ns
+        cls, made, shapes = ident(o["name"]), ident(o["makes"]), kinds(o)
+        numbers = {k for k, number in o["keeps"] if number}
+        if o["makes"] == o["name"]:
+            fields = list(o["holds"]) + [k for k, _ in o["keeps"] if k not in o["holds"]]
+            out += [doc("%s Make it with `%s.new`; `%s.call` gives its values." % (sentence_end(o["doc"]), cls, cls)),
+                    "structure %s where" % cls]
+            for name in fields:
+                what, kind = shapes[name]
+                if any(name == k and not number for k, number in o["keeps"]):
+                    what, kind = "array", "required"  # (an array the fit always answers)
+                out.append("  " + binder(name, what, kind, path)[1:-1])
+            out.append("")
+        given = {n: ident(camel(n)) for n in o["fit_takes"]}
+        body = []
+        if o["fit"]:
+            body.append("  let answer ← %s" % call(o["fit"], given))
+        rules = {}
+        for r in o["defaults"]:
+            rules.setdefault(r["param"], []).append(r)
+        # (the arguments held as they are given, but for those a rule fills and those the fit answers)
+        fields = []
+        for name in o["holds"]:
+            if name in [k for k, _ in o["keeps"]]:
+                continue
+            shown = ident(camel(name))
+            if name in rules:
+                filled = ".unset"
+                for r in reversed(rules[name]):
+                    filled = "(if Held.says %s %s then %s else %s)" % (
+                        ident(camel(r["when"][0])), lean_string(r["when"][1]), value(r["value"]), filled) \
+                        if r["when"] else "(%s)" % value(r["value"])
+                shown = "Held.over %s %s" % (shown, filled)
+            fields.append("%s := %s" % (ident(camel(name)), shown))
+        out += [doc("%s Python's `%s`." % (sentence_end(o["doc"]), path)),
+                "def %s.new %s : IO %s := do" % (cls, " ".join(
+                    binder(s["name"], *shapes[s["name"]], path) for s in o["signature"]), made)] + body + [
+                "  return { %s }" % ", ".join(fields + kept(path, o["keeps"])), ""]
+        if o["makes"] != o["name"]:
+            continue
+        for m in o["kind"]["methods"]:
+            f = m["function"]
+            shapes_f = {s[1]: (s[0], s[2]) for s in f["lean_signature"]}
+            given = {n: "s.%s" % ident(camel(n)) for n in m["held"]}
+            own = []
+            for a in m["own"]:
+                shown = ident(camel(a["name"]))
+                own.append(" " + binder(a["name"], *shapes_f[a["argument"]], f["path"]))
+                given[a["argument"]] = "Held.over %s s.%s" % (shown, ident(camel(a["argument"]))) if a["held"] else shown
+            given = {n: "(%s)" % v if " " in v else v for n, v in given.items()}
+            name = "call" if m["name"] == "__call__" else ident(camel(m["name"]))
+            out += [doc("`%s` (Python's `%s`) with what the object holds." % (f["lean_name"], f["path"])),
+                    "def %s.%s (s : %s)%s : IO %s :=%s" % (cls, name, cls, "".join(own),
+                                                           ident(m["answers"]) if m["answers"] else "Value",
+                                                           " do" if m["answers"] else "")]
+            if not m["answers"]:
+                out += ["  %s" % call(f, given), ""]
+                continue
+            sets = []
+            for r in m["sets"]:
+                field = ident(camel(r["param"]))
+                sets.append("%s := %s" % (field, "if Held.says s.%s %s then %s else s.%s" % (
+                    ident(camel(r["when"][0])), lean_string(r["when"][1]), value(r["value"]), field)
+                    if r["when"] else value(r["value"])))
+            out += ["  let answer ← %s" % call(f, given),
+                    "  return { s with %s }" % ", ".join(kept(f["path"], o["keeps"]) + sets), ""]
+        if numbers - set(shapes):
+            raise ValueError("lean_template: %s keeps %s, which no function takes" % (path, ", ".join(sorted(numbers))))
+    return "\n".join(out + ["end %s" % current, ""])
+
+
+def sentence_end(text):
+    """`text` as one or more whole sentences."""
+    line = " ".join(text.split())
+    return line if line.endswith(".") else line + "."
+
+
 def function_parts(functions, eparts=()):
     parts = {}
     slot = 0
@@ -2022,6 +2155,19 @@ def identifiers(plans):
             yield "structure:%s.Frozen" % fns, "field", pname, ident(camel(pname))
         for f in fs:
             yield "namespace:%s.Frozen" % fns, "method", f["path"], f["lean_name"]
+    # lane w779: each object that holds a fit, its fields and methods (`objects_text`)
+    for o in plan.objects(functions):
+        if o["same_name"]:
+            continue
+        space = o["kind"]["methods"][0]["function"]["lean_namespace"]
+        fns = "Mojolearn" + ("." + space if space else "")
+        yield "namespace:" + fns, "type", "%s.%s" % (o["module"], o["name"]), ident(o["name"])
+        if o["makes"] == o["name"]:
+            for name in dict.fromkeys(list(o["holds"]) + [k for k, _ in o["keeps"]]):
+                yield "structure:%s.%s" % (fns, ident(o["name"])), "field", name, ident(camel(name))
+            for m in o["kind"]["methods"]:
+                yield "namespace:%s.%s" % (fns, ident(o["name"])), "method", m["name"], (
+                    "call" if m["name"] == "__call__" else ident(camel(m["name"])))
     # the constants (constants_text's offer: a refused one is not written)
     taken = {}
     for f in functions:
@@ -2517,6 +2663,9 @@ def render(manifest, conformance, function_conformance=None):
     frozen = frozen_text(functions, list(fparts))
     if frozen:
         fparts["Frozen"] = frozen  # lane w656 (T9): after every function part, which it imports
+    objects = objects_text(functions, [p for p in fparts if p != "Frozen"])
+    if objects:
+        fparts["Objects"] = objects  # lane w779: the objects that hold a fit
     ctors, ctleft = constructors_text(estimators, list(eparts))
     files = {}
     base = PKG + "/Mojolearn/Generated"
