@@ -28,8 +28,11 @@ THE MATHEMATICS is core/tails_d64.mojo's: no log Gamma, no incomplete beta or ga
 THE METHODS follow scipy.stats.rv_discrete: k' = k - loc; NaN for a NaN argument or parameters outside their domain; the
 mass 0 (its log -inf) off the support or at a k' that is no integer; cdf and sf of floor(k'), 0 / 1 below and 1 / 0 from
 the support's upper end on; ppf(0) the point below the support, ppf(1) its upper end, NaN outside [0, 1].
-DIFFERENCE: SciPy admits an infinite n or mu and answers with whatever its routine returns there; here it is outside the
-domain (NaN).
+AN INFINITE n (binom, nbinom) OR mu (poisson) is in the domain, as SciPy's `_argcheck` has it, and is answered as SciPy
+1.18 answers it (`_disc_unbounded`; the moments by their formulas): off the support and at the ends of q as any other
+parameter; on it NaN for binom and nbinom (Boost's domain), and for poisson the limit, cdf 0, sf 1, quantile inf (the mass
+0 at k = 0, NaN past it, where SciPy's k log mu - mu is inf - inf). An infinite population or bound (hypergeom, randint)
+is outside the domain here: SciPy converts those to 64-bit integers, which has no defined answer.
 
 No state, no allocation, no launch: a body that inlines into the host loop and every kernel.
 """
@@ -84,15 +87,15 @@ def _probability(p: D64) -> Bool:
 def disc_ok[DIST: Int](s1: D64, s2: D64, s3: D64) -> Bool:
     """The parameters are in their domain (SciPy's `_argcheck`; False for NaN)."""
     comptime if DIST == DISC_BINOM:
-        return _whole(s1) and dge(s1, D64_ZERO) and _probability(s2)
+        return (_whole(s1) or deq(s1, D64_INF)) and dge(s1, D64_ZERO) and _probability(s2)
     elif DIST == DISC_BERNOULLI:
         return _probability(s1)
     elif DIST == DISC_POISSON:
-        return dge(s1, D64_ZERO) and not deq(s1, D64_INF)
+        return dge(s1, D64_ZERO)
     elif DIST == DISC_GEOM:
         return dgt(s1, D64_ZERO) and dle(s1, D64_ONE)
     elif DIST == DISC_NBINOM:
-        return dgt(s1, D64_ZERO) and not deq(s1, D64_INF) and dgt(s2, D64_ZERO) and dle(s2, D64_ONE)
+        return dgt(s1, D64_ZERO) and dgt(s2, D64_ZERO) and dle(s2, D64_ONE)
     elif DIST == DISC_HYPERGEOM:
         return (_whole(s1) and dgt(s1, D64_ZERO) and _whole(s2) and dge(s2, D64_ZERO) and dle(s2, s1)
                 and _whole(s3) and dge(s3, D64_ZERO) and dle(s3, s1))
@@ -322,6 +325,8 @@ def disc_mean[DIST: Int](s1: D64, s2: D64, s3: D64) -> D64:
 
 def disc_var[DIST: Int](s1: D64, s2: D64, s3: D64) -> D64:
     comptime if DIST == DISC_BINOM:
+        if deq(s1, D64_INF):
+            return D64_NAN  # SciPy's n p - n p^2 is inf - inf
         return dmul(dmul(s1, s2), dsub(D64_ONE, s2))
     elif DIST == DISC_BERNOULLI:
         return dmul(s1, dsub(D64_ONE, s1))
@@ -344,7 +349,12 @@ def disc_skew[DIST: Int](s1: D64, s2: D64, s3: D64) -> D64:
     """The skewness (SciPy's g1)."""
     comptime if DIST == DISC_BINOM or DIST == DISC_BERNOULLI:
         var p = s2 if DIST == DISC_BINOM else s1
-        return ddiv(dsub(D64_ONE, dmul(D64_TWO, p)), dsqrt(disc_var[DIST](s1, s2, s3)))
+        var npq = dmul(p, dsub(D64_ONE, p))
+        comptime if DIST == DISC_BINOM:
+            npq = dmul(s1, npq)
+        if deq(npq, D64_ZERO):
+            return D64_NAN  # one value only: SciPy's 1 / sd - 2 p / sd has no answer
+        return ddiv(dsub(D64_ONE, dmul(D64_TWO, p)), dsqrt(npq))
     elif DIST == DISC_POISSON:
         return ddiv(D64_ONE, dsqrt(s1)) if dgt(s1, D64_ZERO) else D64_INF
     elif DIST == DISC_GEOM:
@@ -364,7 +374,12 @@ def disc_kurt[DIST: Int](s1: D64, s2: D64, s3: D64) -> D64:
     comptime if DIST == DISC_BINOM or DIST == DISC_BERNOULLI:
         var p = s2 if DIST == DISC_BINOM else s1
         var pq = dmul(p, dsub(D64_ONE, p))
-        return ddiv(dsub(D64_ONE, dmul(dfrom_int(6), pq)), disc_var[DIST](s1, s2, s3))
+        var npq = pq
+        comptime if DIST == DISC_BINOM:
+            if deq(s1, D64_ZERO):
+                return D64_NAN  # no trial: SciPy's 1 / (n p q) - 6 / n has no answer
+            npq = dmul(s1, pq)
+        return ddiv(dsub(D64_ONE, dmul(dfrom_int(6), pq)), npq)
     elif DIST == DISC_POISSON:
         return ddiv(D64_ONE, s1) if dgt(s1, D64_ZERO) else D64_INF
     elif DIST == DISC_GEOM or DIST == DISC_NBINOM:
@@ -451,10 +466,43 @@ def disc_quantile[DIST: Int](q: D64, s1: D64, s2: D64, s3: D64) -> D64:
 # ================================================================ one method, one element
 
 
+@always_inline
+def _disc_unbounded[DIST: Int, METHOD: Int](x: D64, loc: D64) -> D64:
+    """`disc_eval` of binom or nbinom at n = inf and of poisson at mu = inf, x and loc no NaN (AN INFINITE n OR mu in the
+    module note): the support is 0 .. inf."""
+    comptime POISSON = DIST == DISC_POISSON
+    comptime if METHOD == DISC_PPF:
+        if dlt(x, D64_ZERO) or dgt(x, D64_ONE):
+            return D64_NAN
+        if deq(x, D64_ZERO):
+            return dsub(loc, D64_ONE)
+        return dadd(loc, D64_INF) if (POISSON or deq(x, D64_ONE)) else D64_NAN
+    else:
+        var k = dsub(x, loc)
+        if disnan(k):
+            return D64_NAN
+        comptime if METHOD == DISC_CDF or METHOD == DISC_SF:
+            comptime BELOW = D64_ZERO if METHOD == DISC_CDF else D64_ONE
+            comptime ABOVE = D64_ONE if METHOD == DISC_CDF else D64_ZERO
+            if dlt(k, D64_ZERO):
+                return BELOW
+            if deq(k, D64_INF):
+                return ABOVE
+            return BELOW if POISSON else D64_NAN
+        else:
+            comptime NONE = D64_NEG_INF if METHOD == DISC_LOGPMF else D64_ZERO
+            if dlt(k, D64_ZERO) or not _whole(k):
+                return NONE
+            return NONE if (POISSON and deq(k, D64_ZERO)) else D64_NAN
+
+
 def disc_eval[DIST: Int, METHOD: Int](x: D64, s1: D64, s2: D64, s3: D64, loc: D64) -> D64:
     """scipy.stats.<DIST>.<METHOD>(x, shapes, loc) (the module note)."""
     if disnan(x) or disnan(loc) or not disc_ok[DIST](s1, s2, s3):
         return D64_NAN
+    comptime if DIST == DISC_BINOM or DIST == DISC_POISSON or DIST == DISC_NBINOM:
+        if deq(s1, D64_INF):
+            return _disc_unbounded[DIST, METHOD](x, loc)
     comptime if METHOD == DISC_PPF:
         if dlt(x, D64_ZERO) or dgt(x, D64_ONE):
             return D64_NAN

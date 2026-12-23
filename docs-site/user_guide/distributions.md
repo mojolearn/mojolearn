@@ -77,7 +77,8 @@ stats.nbinom(2, 0.5).pmf([0, 1, 2])     # a frozen distribution: 0.25, 0.25, 0.1
 `binom`, `bernoulli`, `poisson`, `geom`, `nbinom`, `hypergeom` and `randint` take SciPy's parameters in SciPy's
 order, then `loc=`. The mass is 0 at a value that is no integer or lies outside the support, `logpmf` keeps its
 digits where the mass underflows, and `ppf` treats two tails that differ by less than rounding as equal, so
-`ppf(cdf(k))` is `k`. An infinite `n` or `mu` gives NaN.
+`ppf(cdf(k))` is `k`. An infinite `n` or `mu` answers as in SciPy: NaN on the support for `binom` and `nbinom`, the
+limit for `poisson`.
 
 ## Summaries, draws and frozen distributions
 
