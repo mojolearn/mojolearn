@@ -42,6 +42,10 @@ from core.fast_radix_sort import fast_radix_sort_pairs_u32, frs_counts_len
 from svm.impl.fast_ws_select import (
     FWS_ANY,
     FWS_LOWER,
+    FWS_NEGATIVE,
+    FWS_NU_STAGES,
+    FWS_POSITIVE,
+    FWS_STAGES,
     FWS_T,
     FWS_UPPER,
     fws_flags_kernel,
@@ -60,7 +64,7 @@ from svm.checks.device_select import (
     range_i32_kernel,
     twiddle_keys_kernel,
 )
-from svm.impl.svm_parameter import C_SVC, EPSILON_SVR
+from svm.impl.svm_parameter import svm_is_nu, svm_is_svr
 from svm.impl.ws_util import (
     WS_TPB,
     set_lower_kernel,
@@ -172,7 +176,7 @@ struct WorkingSet(Movable):
 
     var select: SelectScratch
     var fws_state: DeviceBuffer[DType.int32]
-    """FAST_WS_SELECT's per-stage counts (3 slots)."""
+    """FAST_WS_SELECT's per-stage counts (one slot a stage: 3, NU 5)."""
     var fws_bc: DeviceBuffer[DType.int32]
     """FAST_WS_SELECT's per-chunk candidate counts (one per FWS_T chunk)."""
 
@@ -187,7 +191,7 @@ struct WorkingSet(Movable):
         self.firstcall = True
         self.n_rows = n_rows
         self.svmType = svmType
-        self.n_train = n_rows * 2 if svmType == EPSILON_SVR else n_rows
+        self.n_train = n_rows * 2 if svm_is_svr(svmType) else n_rows
         # SetSize(n_train, n_ws):
         var ws = n_ws
         if ws == 0 or ws > self.n_train:
@@ -218,7 +222,7 @@ struct WorkingSet(Movable):
         self.idx = ctx.enqueue_create_buffer[DType.int32](nw)
         self.ws_idx_save = ctx.enqueue_create_buffer[DType.int32](nw)
         self.select = SelectScratch(ctx, nt)
-        self.fws_state = ctx.enqueue_create_buffer[DType.int32](3)
+        self.fws_state = ctx.enqueue_create_buffer[DType.int32](FWS_NU_STAGES if svm_is_nu(svmType) else FWS_STAGES)
         self.fws_bc = ctx.enqueue_create_buffer[DType.int32]((nt + FWS_T - 1) // FWS_T)
         ctx.synchronize()
         self.initialize(ctx)
@@ -312,6 +316,11 @@ struct WorkingSet(Movable):
         comptime if FAST_WS_SELECT:
             self._fast_select(ctx, alpha, y, C, n_already_selected)
             return
+        if svm_is_nu(self.svmType):
+            # the host-counted gathers below know no sign of y: a nu problem
+            # takes the device-counted ones in every build
+            self._fast_select(ctx, alpha, y, C, n_already_selected)
+            return
         # Select n_ws/2 elements from the upper set with the smallest f value
         ctx.enqueue_function[set_upper_kernel](
             self.available.unsafe_ptr(), Int32(nt), alpha.unsafe_ptr(),
@@ -351,50 +360,57 @@ struct WorkingSet(Movable):
         """The upper / lower / fill gathers of `simple_select` with the
         counts on the device (FAST_WS_SELECT). `available` holds the
         per-sorted-position flags, `available_sorted` the selected map."""
-        var nt = self.n_train
         ctx.enqueue_memset(self.available_sorted, UInt8(0))
         if n_fifo > 0:
             ctx.enqueue_function[fws_mark_kernel](
                 self.available_sorted.unsafe_ptr(), self.idx.unsafe_ptr(),
                 Int32(n_fifo), grid_dim=_grid(n_fifo), block_dim=SEL_TPB,
             )
-        for stage in range(3):
-            var mode = FWS_UPPER if stage == 0 else (
-                FWS_LOWER if stage == 1 else FWS_ANY
-            )
-            ctx.enqueue_function[fws_flags_kernel](
-                self.available.unsafe_ptr(), self.f_idx_sorted.unsafe_ptr(),
-                Int32(nt), alpha.unsafe_ptr(), y.unsafe_ptr(), C.unsafe_ptr(),
-                self.available_sorted.unsafe_ptr(), Int32(mode),
-                grid_dim=_grid(nt), block_dim=SEL_TPB,
-            )
-            # grid, one block per FWS_T chunk (lane/cgr-kernel; was one
-            # block walking the whole sorted list)
-            var nb = (nt + FWS_T - 1) // FWS_T
-            if stage == 1:
-                ctx.enqueue_function[fws_count_kernel[True]](
-                    self.available.unsafe_ptr(), Int32(nt), self.fws_bc.unsafe_ptr(),
-                    grid_dim=nb, block_dim=FWS_T,
-                )
-                ctx.enqueue_function[fws_pick_kernel[True]](
-                    self.available.unsafe_ptr(), self.f_idx_sorted.unsafe_ptr(),
-                    Int32(nt), Int32(nb), self.fws_bc.unsafe_ptr(), self.idx.unsafe_ptr(),
-                    self.available_sorted.unsafe_ptr(), self.fws_state.unsafe_ptr(),
-                    Int32(n_fifo), Int32(self.n_ws), Int32(stage),
-                    grid_dim=nb, block_dim=FWS_T,
-                )
-            else:
-                ctx.enqueue_function[fws_count_kernel[False]](
-                    self.available.unsafe_ptr(), Int32(nt), self.fws_bc.unsafe_ptr(),
-                    grid_dim=nb, block_dim=FWS_T,
-                )
-                ctx.enqueue_function[fws_pick_kernel[False]](
-                    self.available.unsafe_ptr(), self.f_idx_sorted.unsafe_ptr(),
-                    Int32(nt), Int32(nb), self.fws_bc.unsafe_ptr(), self.idx.unsafe_ptr(),
-                    self.available_sorted.unsafe_ptr(), self.fws_state.unsafe_ptr(),
-                    Int32(n_fifo), Int32(self.n_ws), Int32(stage),
-                    grid_dim=nb, block_dim=FWS_T,
-                )
+        if svm_is_nu(self.svmType):
+            # lane w732: a nu pair has one sign of y, so each sign gets its
+            # own upper and lower gather (svm/impl/fast_ws_select.mojo NU)
+            self._fast_stage[False, True](ctx, alpha, y, C, n_fifo, FWS_UPPER + FWS_POSITIVE, 0)
+            self._fast_stage[True, True](ctx, alpha, y, C, n_fifo, FWS_LOWER + FWS_POSITIVE, 1)
+            self._fast_stage[False, True](ctx, alpha, y, C, n_fifo, FWS_UPPER + FWS_NEGATIVE, 2)
+            self._fast_stage[True, True](ctx, alpha, y, C, n_fifo, FWS_LOWER + FWS_NEGATIVE, 3)
+            self._fast_stage[False, True](ctx, alpha, y, C, n_fifo, FWS_ANY, 4)
+            return
+        self._fast_stage[False, False](ctx, alpha, y, C, n_fifo, FWS_UPPER, 0)
+        self._fast_stage[True, False](ctx, alpha, y, C, n_fifo, FWS_LOWER, 1)
+        self._fast_stage[False, False](ctx, alpha, y, C, n_fifo, FWS_ANY, 2)
+
+    def _fast_stage[FROM_END: Bool, NU: Bool](
+        mut self,
+        ctx: DeviceContext,
+        mut alpha: DeviceBuffer[DType.float32],
+        mut y: DeviceBuffer[DType.float32],
+        mut C: DeviceBuffer[DType.float32],
+        n_fifo: Int,
+        mode: Int,
+        stage: Int,
+    ) raises:
+        """One gather of `_fast_select`: the candidate flags, then their
+        counts and the pick, one block per FWS_T chunk (lane/cgr-kernel; was
+        one block walking the whole sorted list)."""
+        var nt = self.n_train
+        ctx.enqueue_function[fws_flags_kernel[NU]](
+            self.available.unsafe_ptr(), self.f_idx_sorted.unsafe_ptr(),
+            Int32(nt), alpha.unsafe_ptr(), y.unsafe_ptr(), C.unsafe_ptr(),
+            self.available_sorted.unsafe_ptr(), Int32(mode),
+            grid_dim=_grid(nt), block_dim=SEL_TPB,
+        )
+        var nb = (nt + FWS_T - 1) // FWS_T
+        ctx.enqueue_function[fws_count_kernel[FROM_END]](
+            self.available.unsafe_ptr(), Int32(nt), self.fws_bc.unsafe_ptr(),
+            grid_dim=nb, block_dim=FWS_T,
+        )
+        ctx.enqueue_function[fws_pick_kernel[FROM_END, NU]](
+            self.available.unsafe_ptr(), self.f_idx_sorted.unsafe_ptr(),
+            Int32(nt), Int32(nb), self.fws_bc.unsafe_ptr(), self.idx.unsafe_ptr(),
+            self.available_sorted.unsafe_ptr(), self.fws_state.unsafe_ptr(),
+            Int32(n_fifo), Int32(self.n_ws), Int32(stage),
+            grid_dim=nb, block_dim=FWS_T,
+        )
 
     def gather_available(
         mut self,

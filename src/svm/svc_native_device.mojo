@@ -25,7 +25,7 @@ def _svc_device_fit(a: Pointer[Int, ImmUntrackedOrigin], p: Pointer[Int, ImmUntr
                     f: Pointer[Float64, ImmUntrackedOrigin]) raises -> Int:
     # a: x, labels, dual, support, vectors, info (8 float64), bounds (0: unweighted)
     # p: n_rows, n_features, kernel, max_iter, nochange_steps, degree, fold base id, fold base rows,
-    #    fold index id, scale_gamma;  f: gamma, C, tol, coef0
+    #    fold index id, scale_gamma;  f: gamma, C, tol, coef0, nu (0: C-SVC)
     var fold = QueryFold(p[6], p[7], p[8])
     var scale_gamma = p[9] != 0
     var x_word = 0 if fold.active() else a[0]
@@ -43,7 +43,7 @@ def _svc_device_fit(a: Pointer[Int, ImmUntrackedOrigin], p: Pointer[Int, ImmUntr
     # DEVIATION 2665: X is not copied into a host List; the fit stages the
     # caller's buffer (or gathers the fold) on the device once.
     var res = svc_fit_host_borrowed(x_word, fold, y, n_rows, n_cols, p[2], f[0], f[1], f[2], p[3],
-                                    p[4], p[5], f[3], c_rows, scale_gamma)
+                                    p[4], p[5], f[3], c_rows, scale_gamma, f[4])
     return svc_fit_store_run(res, dp, sip, smp, ip, n_cols, True)
 
 

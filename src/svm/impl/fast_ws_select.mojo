@@ -24,6 +24,11 @@ threadgroup memory behind a barrier, so no in-kernel device-memory
 ordering is relied on. The selection is the same list in the same order:
 the first `need` candidates in sorted order (the last `need`, kept in
 ascending order, for the lower set).
+
+NU (NU_SVC / NU_SVR, svm/impl/nu_rule.mojo; lane w732): a working pair has
+one sign of y, so the two gathers run once per sign (upper and lower of the
++1 rows, then of the -1 rows, a quarter of the open slots each, the last
+one the rest), then the fill: five stages, and `state` holds five counts.
 """
 
 from std.bit import pop_count
@@ -34,6 +39,7 @@ from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
+from svm.impl.nu_rule import nu_in_class
 from svm.impl.smo_sets import in_lower, in_upper
 
 #: SCHEDULING (the walk's selection is ranked over the whole sorted list, so
@@ -49,6 +55,12 @@ comptime FWS_VOTE = DType.uint64 if WARP_SIZE == 64 else DType.uint32
 comptime FWS_UPPER = 0
 comptime FWS_LOWER = 1
 comptime FWS_ANY = 2
+#: NU only, added to FWS_UPPER / FWS_LOWER: the rows of one sign of y.
+comptime FWS_POSITIVE = 4
+comptime FWS_NEGATIVE = 8
+#: The gather stages of one selection (the slots of `state`): 3, NU 5.
+comptime FWS_STAGES = 3
+comptime FWS_NU_STAGES = 5
 
 
 def fws_mark_kernel(
@@ -62,7 +74,7 @@ def fws_mark_kernel(
         selmap.unsafe_store(Int(idx.unsafe_load(t)), UInt8(1))
 
 
-def fws_flags_kernel(
+def fws_flags_kernel[NU: Bool](
     flags: MutPointer[UInt8, MutAnyOrigin],
     sorted_idx: MutPointer[UInt32, MutAnyOrigin],
     nt_in: Int32,
@@ -70,12 +82,17 @@ def fws_flags_kernel(
     y: MutPointer[Float32, MutAnyOrigin],
     C: MutPointer[Float32, MutAnyOrigin],
     selmap: MutPointer[UInt8, MutAnyOrigin],
-    mode: Int32,
+    mode_in: Int32,
 ):
     var j = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if j < Int(nt_in):
         var e = Int(sorted_idx.unsafe_load(j))
         var ok = selmap.unsafe_load(e) == UInt8(0)
+        var mode = mode_in
+        comptime if NU:
+            mode = mode_in & Int32(3)
+            if ok and mode != Int32(FWS_ANY):
+                ok = nu_in_class(y.unsafe_load(e), (mode_in & Int32(FWS_POSITIVE)) != Int32(0))
         if ok and mode == Int32(FWS_UPPER):
             ok = in_upper(alpha.unsafe_load(e), y.unsafe_load(e), C.unsafe_load(e))
         elif ok and mode == Int32(FWS_LOWER):
@@ -84,11 +101,16 @@ def fws_flags_kernel(
 
 
 @always_inline
-def _fws_need(state: MutPointer[Int32, MutAnyOrigin], n_fifo: Int, n_ws: Int, stage: Int32) -> Tuple[Int, Int]:
+def _fws_need[NU: Bool](state: MutPointer[Int32, MutAnyOrigin], n_fifo: Int, n_ws: Int, stage: Int32) -> Tuple[Int, Int]:
     """(slots already filled, candidates this stage takes). Stage 0: the
     upper half (`(n_ws - n_fifo) // 2`) from the front. Stage 1: the lower
-    set from the back, up to the rest. Stage 2: the fill from the front."""
+    set from the back, up to the rest. Stage 2: the fill from the front.
+    NU: stages 0 to 2 a quarter of the open slots, 3 and 4 (the fill) the rest."""
     var n_already = n_fifo
+    comptime if NU:
+        for s in range(Int(stage)):  # small-loop(the stages before this one, at most four)
+            n_already += Int(state.unsafe_load(s))
+        return (n_already, (n_ws - n_fifo) // 4 if stage < Int32(3) else n_ws - n_already)
     if stage == Int32(0):
         return (n_already, (n_ws - n_already) // 2)
     if stage == Int32(1):
@@ -128,7 +150,7 @@ def fws_count_kernel[
 
 
 def fws_pick_kernel[
-    FROM_END: Bool
+    FROM_END: Bool, NU: Bool
 ](
     flags: MutPointer[UInt8, MutAnyOrigin],
     sorted_idx: MutPointer[UInt32, MutAnyOrigin],
@@ -155,7 +177,7 @@ def fws_pick_kernel[
     var warp = t // WARP_SIZE
     var nt = Int(nt_in)
     var nb = Int(nb_in)
-    var nn = _fws_need(state, Int(n_fifo_in), Int(n_ws_in), stage)
+    var nn = _fws_need[NU](state, Int(n_fifo_in), Int(n_ws_in), stage)
     var n_already = nn[0]
     var need = nn[1]
     if need <= 0:

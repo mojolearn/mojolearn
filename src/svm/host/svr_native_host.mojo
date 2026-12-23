@@ -29,7 +29,7 @@ struct SvrHostKernels(SvrNativeKernels):
             bounds = read_f32(r.bounds, r.rows)
         var count = svr_fit_host(xp, targets, bounds, dp, sip, smp, ip, r.rows,
             r.features, r.kernel, r.gamma, r.c, r.epsilon, r.tolerance,
-            r.max_iter, r.nochange_steps, r.degree, r.coef0)
+            r.max_iter, r.nochange_steps, r.degree, r.coef0, r.nu)
         _ = targets
         _ = bounds
         return count

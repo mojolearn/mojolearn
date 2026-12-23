@@ -746,11 +746,11 @@ def check_refusals(ctx: DeviceContext) raises:
     # whose subject stops refusing does not fail loudly, it stops being a
     # test, and that is the whole reason the four cases below are separate.
     #
-    # 3 is NU_SVR, which is unimplemented UPSTREAM too and still comes out of the
-    # scope check by name.
+    # 3 is NU_SVR, served since lane w732: without its nu it is refused by the
+    # scope check, before any solve.
     var p2 = SvmParameter.default()
     p2.svmType = 3
-    hits += _try_refusal(ctx, fx, p2, KernelParams.linear(), False, "svmType")
+    hits += _try_refusal(ctx, fx, p2, KernelParams.linear(), False, "nu must be in (0, 1]")
     # THE `UNGATED` CLAUSE IS GONE, 2026-08-31, AND ITS ABSENCE IS THE POINT.
     #
     # It read `p2b.svmType = 2` and asserted that `SmoSolver.solve` refuses
@@ -807,7 +807,7 @@ def check_refusals(ctx: DeviceContext) raises:
         raise Error("multiclass was not refused")
     print(
         "  refusals by name: " + String(hits + 1)
-        + " (cache_size, svmType=NU_SVR, epsilon on C_SVC, negative epsilon"
+        + " (cache_size, NU_SVR without nu, epsilon on C_SVC, negative epsilon"
         " on SVR, POLYNOMIAL degree 33, TANH, PRECOMPUTED, sample_weight, multiclass)"
     )
 

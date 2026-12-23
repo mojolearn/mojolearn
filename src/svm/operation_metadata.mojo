@@ -15,10 +15,12 @@ struct SvcOperationSettings(Copyable, Movable):
     var tol: Float64
     var coef0: Float64
     var cache_mib: Float64
+    # above 0: every solve is a nu-SVC one (svm/impl/nu_rule.mojo; `c` is then 1); 0: C-SVC
+    var nu: Float64
 
     def __init__(out self, kernel: Int, degree: Int, max_iter: Int, nochange_steps: Int,
                  features: Int, gamma: Float64, c: Float64, tol: Float64,
-                 coef0: Float64, cache_mib: Float64):
+                 coef0: Float64, cache_mib: Float64, nu: Float64):
         self.kernel = kernel
         self.degree = degree
         self.max_iter = max_iter
@@ -29,6 +31,7 @@ struct SvcOperationSettings(Copyable, Movable):
         self.tol = tol
         self.coef0 = coef0
         self.cache_mib = cache_mib
+        self.nu = nu
 
     def fit_ints(self, rows: Int, cols: Int) -> List[Int]:
         return [rows, cols, self.kernel, self.max_iter, self.nochange_steps, self.degree]

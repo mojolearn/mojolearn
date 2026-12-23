@@ -7,7 +7,7 @@ def svc_binary_spans(op: Int, na: Int, np: Int, nf: Int) raises:
         raise Error("SVC native ABI: unknown operation")
     var expected_a = 7 if op == 0 else (4 if op == 1 or op == 2 else (3 if op == 3 else (1 if op == 4 else 0)))
     var expected_p = 6 if op < 2 else (5 if op == 2 else (1 if op == 3 else (3 if op == 4 else 0)))
-    var expected_f = 4 if op == 0 else (6 if op == 1 else (5 if op == 2 else 0))
+    var expected_f = 5 if op == 0 else (6 if op == 1 else (5 if op == 2 else 0))
     if op == 6:
         if np != 9 and np != 10 and np != 12:
             raise Error("svr_fit: params must contain 9 values (10 with the per-row bounds, 12 with degree and coef0), got " + String(np))

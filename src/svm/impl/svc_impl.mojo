@@ -52,11 +52,13 @@ from svm.impl.distance.kernel_matrices import (
     kernel_workspace_floats,
     row_norms_l2sq,
 )
+from svm.impl.nu_rule import nu_svc_start
 from svm.impl.smosolver import SmoSolver, SmoTrace
 from svm.impl.svm_parameter import (
     KERNEL_LINEAR,
     KERNEL_PRECOMPUTED,
     KERNEL_RBF,
+    NU_SVC,
     KernelParams,
     SvmModel,
     SvmParameter,
@@ -275,7 +277,7 @@ def _svc_label_model(
         )
     card.header(
         "svm.svc_fit n_rows=" + String(n_rows) + " n_cols=" + String(n_cols)
-        + " kernel=" + String(kp.kernel) + " C=" + String(param.C)
+        + " kernel=" + String(kp.kernel) + " C=" + String(param.C) + " nu=" + String(param.nu)
         + " tol=" + String(param.tol)
     )
     return model^
@@ -327,6 +329,8 @@ def _svc_fit_staged(
         block_solve_threads, record_iterations, scratch_pad, scratch_poison,
         c_rows,
     )
+    if param.svmType == NU_SVC:
+        smo.start = nu_svc_start(labels_host, model.unique_labels[1], c_rows, param.nu)
     smo.solve(ctx, x, y, model, card, param.max_iter, param.max_outer_iter)
     model.n_cols = n_cols
     ctx.synchronize()

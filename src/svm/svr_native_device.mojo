@@ -36,7 +36,7 @@ struct SvrDeviceKernels(SvrNativeKernels):
             bounds = read_f32(r.bounds, r.rows)
         var fitted = svr_fit_host_borrowed(source, fold, target, r.rows, r.features,
             r.kernel, r.gamma, r.c, r.epsilon, r.tolerance, r.max_iter,
-            r.nochange_steps, bounds, r.degree, r.coef0, r.scale_gamma)
+            r.nochange_steps, bounds, r.degree, r.coef0, r.scale_gamma, r.nu)
         _ = target
         _ = bounds
         copy_f32(fitted.dual_coefs.unsafe_ptr(), dp, fitted.n_support)

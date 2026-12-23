@@ -56,10 +56,10 @@ from svm.impl.distance.kernel_matrices import (
 )
 from svm.impl.svm_parameter import (
     C_SVC,
-    EPSILON_SVR,
     KERNEL_PRECOMPUTED,
     KERNEL_RBF,
     KernelParams,
+    svm_is_svr,
 )
 
 
@@ -290,7 +290,7 @@ struct KernelCache(Movable):
             Int32(0), Int32(0), Int32(self.n_ws),
             grid_dim=_grid(self.n_ws), block_dim=SEL_TPB,
         )
-        if self.svm_type == EPSILON_SVR:
+        if svm_is_svr(self.svm_type):
             ctx.enqueue_function[svr_vec_indices_kernel](
                 self.ws_idx_mod.unsafe_ptr(), ws_idx.unsafe_ptr(),
                 Int32(self.n_rows), Int32(self.n_ws),

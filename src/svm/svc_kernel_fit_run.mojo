@@ -138,11 +138,12 @@ struct SvcSolveScratch(Movable):
 
 def _solve(drivers: SvcDrivers, settings: SvcOperationSettings, x: Int, rows: Int, cols: Int, labels: Int,
            bounds: Int, scratch: SvcSolveScratch) raises -> Int:
-    """ONE binary C-SVC solve in the short form (host words, a flagged X
+    """ONE binary C-SVC (or, `settings.nu`, nu-SVC) solve in the short form (host words, a flagged X
     refused by the entry). Returns n_support; the model is in `scratch`."""
     return drivers.fit(SvcFitRequest(x, labels, _f32(scratch.dual), _i32(scratch.support), _f32(scratch.vectors),
         _f64(scratch.info), bounds, rows, cols, settings.kernel, settings.max_iter, settings.nochange_steps,
-        settings.degree, -1, 0, -1, False, False, settings.gamma, settings.c, settings.tol, settings.coef0))
+        settings.degree, -1, 0, -1, False, False, settings.gamma, settings.c, settings.tol, settings.coef0,
+        settings.nu))
 
 
 struct SvcPairFit(Copyable, Movable):
@@ -509,7 +510,7 @@ def svc_fit_run(drivers: SvcDrivers, plan: SvcFitPlan, mut result: SvcFitResult)
         _i32(result.solved.support), _f32(result.solved.vectors), _f64(result.solved.info), bounds, plan.rows,
         plan.cols, settings.kernel, settings.max_iter, settings.nochange_steps, settings.degree, plan.base_id,
         plan.base_rows, plan.index_id, plan.scale_gamma, plan.device_form, settings.gamma, settings.c, settings.tol,
-        settings.coef0))
+        settings.coef0, settings.nu))
     if plan.device_form:
         # the gamma the entry solved with (gamma='scale' from its device copy)
         result.gamma = result.solved.info[7]

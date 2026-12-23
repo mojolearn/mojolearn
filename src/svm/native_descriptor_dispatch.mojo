@@ -51,7 +51,7 @@ def svc_binary_operation(op: Int, a: List[Int], p: List[Int], f: List[Float64]) 
         # The descriptor door tests X on the host before this call
         # (bindings/svc_kernel_native.mojo, lane a8a); no fold reaches it.
         var result = svc_fit_host_borrowed(Int(xp), QueryFold.none(), y, n, d,
-            p[2], f[0], f[1], f[2], p[3], p[4], p[5], f[3], bounds, False)
+            p[2], f[0], f[1], f[2], p[3], p[4], p[5], f[3], bounds, False, f[4])
         if result.finite_word != 0:
             raise Error("Input X contains NaN or infinity (SVC).")
         copy_f32(result.dual_coefs.unsafe_ptr(), dp, result.n_support)
@@ -97,7 +97,7 @@ def svc_binary_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
         var p = native_descriptor_words(pp, np)
         var fp = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
         var f = List[Float64]()
-        for i in range(nf):  # small-loop(named operation's four or six scalar words)
+        for i in range(nf):  # small-loop(named operation's five or six scalar words)
             f.append(fp[i])
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = svc_binary_operation(op, a, p, f)
         return 0
