@@ -28,6 +28,9 @@ from neighbors.knn_host_impl import (  # lane untangle-front: was core/core_host
 # lane radius-est-1
 from neighbors.neighbors_entry_table import NB_OP_RADIUS_CLASSIFY, NB_OP_RADIUS_REGRESS
 from neighbors.radius_vote import rn_request_from_words, radius_vote_host
+# lane w709: the rows of a state with metric_params in its metric's space
+from neighbors.neighbors_entry_table import NB_OP_METRIC_SPACE
+from neighbors.metric_space import metric_space_host
 
 #: The query tile the host entries report: the value of
 #: bindings/_mojolearn_core_host.mojo `KNN_HOST_QUERY_TILE` (one query at a time).
@@ -89,6 +92,9 @@ def nb_ops_host_run(operation: Int, a: MutPointer[Int, MutUntrackedOrigin], p: M
         var classify = operation == NB_OP_RADIUS_CLASSIFY
         radius_vote_host(rn_request_from_words(classify, a, p, np), classify)
         return 0
+    if operation == NB_OP_METRIC_SPACE:
+        # lane w709: metric_params' map of the rows, across every core
+        return metric_space_host(a[0], a[1], a[2], a[3], p[0], p[1], p[2])
     raise Error("neighbors ops: operation " + String(operation)
                 + " needs a resident index, which the CPU column does not keep")
 

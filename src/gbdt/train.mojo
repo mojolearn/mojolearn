@@ -165,15 +165,23 @@ from core.soft_f64 import (
 # TOMBSTONE: MOJOLEARN_GBDT_CTR_PERM_PTRS (DROPPED-noise) deleted 2026-10-03 by 4722f0a88; code recoverable at 4722f0a88^.
 # Restore: git apply experiments/removed/MOJOLEARN_GBDT_CTR_PERM_PTRS.patch; record in docs/TOMBSTONES.md.
 from gbdt.methods.doc_parallel_boosting import (
+    FitResult,
     TAdditiveModel,
+    WarmStart,
     fit_with_test,
     make_test_arm,
     model_approx_dim,
     predict,
     predict_capture,
+    PREDICT_CAPTURE_CLASS_STAGES,
     PREDICT_CAPTURE_STAGED,
     PREDICT_CAPTURE_PER_TREE,
 )
+# the scikit-learn classes' stage options (lane w707): pruned stage trees, one tree per class, warm_start
+from gbdt.methods.stage_boosting import fit_stage_trees
+from gbdt.models.model_text import load_model_text
+from gbdt.fit_request import gbdt_string_at
+from gbdt.options.stage_options import GbdtStageOptions, stage_options_admission
 from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import (
     TSplitConstraints,
 )
@@ -1094,6 +1102,13 @@ def train(
     # learner does not carry. An empty list is the unconstrained fit: it
     # costs two length tests per fit here and nothing below.
     split_constraints: List[TSplitConstraints] = List[TSplitConstraints](),
+    # THE SCIKIT-LEARN CLASSES' STAGE OPTIONS (lane w707): empty, or the
+    # fit's one `GbdtStageOptions` (ccp_alpha, the split bound per unit of
+    # a tree's own weight, one tree per class per stage, warm_start's kept
+    # model). A warm fit takes the kept model's borders as its grid and
+    # returns its NEW trees only (the member joins the two texts). An empty
+    # list costs three length tests per fit here and nothing below.
+    stage_options: List[GbdtStageOptions] = List[GbdtStageOptions](),
 ) raises -> TrainedModel:
     """Borders -> device quantization -> fit, one call.
 
@@ -1299,6 +1314,16 @@ def train(
         raise Error(
             "monotone_constraints, interaction_constraints, reg_alpha and"
             " max_delta_step require grow_policy Depthwise or Lossguide"
+        )
+    if len(stage_options) == 1:
+        # lane w707: refused before the Ordered arm, which reads none of them
+        stage_options_admission(
+            stage_options[0], policy == GROW_SYMMETRIC, loss == "MultiClass",
+            len(class_weights), len(cat_features) > 0 or len(one_hot) > 0,
+            len(split_constraints) > 0,
+            boosting_type == "Ordered" or use_pointwise_searcher
+            or random_strength != Float32(0.0),
+            use_best_model != 0 and len(eval_y) > 0,
         )
     if policy == GROW_SYMMETRIC and min_data_in_leaf != 1:
         raise Error(
@@ -2625,24 +2650,56 @@ def train(
             symctr_pre_has[symctr_pre_col[k]] = True
             symctr_pre_b[symctr_pre_col[k]] = symctr_pre_borders[k].copy()
             symctr_pre_f[symctr_pre_col[k]] = symctr_pre_folds[k]
-    var grid = _quantize_training_columns(
-        ctx, columns, column_one_hot, column_ctr_grid,
-        dep_ordinal_of_column, dep_dev_by_perm, ctr_grids, n_rows,
-        border_count, border_build_max_samples, random_seed, nan_mode,
-        column_ptrs=column_ptrs,
-        border_type=border_type_code,
-        ctr_dev_cols=ctr_dev_cols,
-        column_dev_slot=column_dev_slot,
-        dev_cols=qd_cols,
-        pre_has=symctr_pre_has,
-        pre_borders=symctr_pre_b,
-        pre_folds=symctr_pre_f,
-        tree_slot_folds=tree_slot_folds,
-        cols_on_device=x_on_device,
-    )
-    var borders = grid[0].copy()
-    var fold_counts = grid[1].copy()
-    var column_nan_treatment = grid[2].copy()
+    var borders = List[List[Float32]]()
+    var fold_counts = List[Int]()
+    var column_nan_treatment = List[Int]()
+    var warm = Optional[WarmStart]()
+    if len(stage_options) == 1 and stage_options[0].warm():
+        # lane w707: a warm fit's grid is the kept model's own borders, so
+        # the kept trees and the new ones split the same bins (and the kept
+        # model reads this fit's one compressed index)
+        var kept_tm = load_model_text(
+            gbdt_string_at(stage_options[0].kept_text, stage_options[0].kept_bytes)
+        )
+        if len(kept_tm.borders) != n_columns or n_columns != n_features:
+            raise Error(
+                "a warm start needs the kept model's columns: it has "
+                + String(len(kept_tm.borders)) + " and this fit "
+                + String(n_columns)
+            )
+        for f in range(n_columns):  # small-loop(n_columns: column plan entries): option flags that only raise
+            if column_one_hot[f] or column_ctr_grid[f] >= 0:
+                raise Error("a warm start continues a model of numeric columns only")
+        swap(borders, kept_tm.borders)
+        swap(fold_counts, kept_tm.fold_counts)
+        swap(column_nan_treatment, kept_tm.nan_treatment)
+        var kept_model = TAdditiveModel()
+        swap(kept_model, kept_tm.model)
+        warm = Optional(
+            WarmStart(
+                kept_model^, stage_options[0].kept_stages,
+                stage_options[0].kept_test_losses(),
+            )
+        )
+    else:
+        var grid = _quantize_training_columns(
+            ctx, columns, column_one_hot, column_ctr_grid,
+            dep_ordinal_of_column, dep_dev_by_perm, ctr_grids, n_rows,
+            border_count, border_build_max_samples, random_seed, nan_mode,
+            column_ptrs=column_ptrs,
+            border_type=border_type_code,
+            ctr_dev_cols=ctr_dev_cols,
+            column_dev_slot=column_dev_slot,
+            dev_cols=qd_cols,
+            pre_has=symctr_pre_has,
+            pre_borders=symctr_pre_b,
+            pre_folds=symctr_pre_f,
+            tree_slot_folds=tree_slot_folds,
+            cols_on_device=x_on_device,
+        )
+        borders = grid[0].copy()
+        fold_counts = grid[1].copy()
+        column_nan_treatment = grid[2].copy()
     host_times.stop_host("train_quantize_borders", t_phase)
     t_phase = host_times.start()
 
@@ -2880,6 +2937,8 @@ def train(
             "boost_from_average must be -1 (their data-dependent"
             " default), 0 or 1; got " + String(boost_from_average)
         )
+    if warm:
+        bfa = False  # lane w707: the kept model's own starting point stands
 
     # THE CLASS COUNT COMES FROM THE LABEL COLUMN, as their
     # `TClassificationTargetHelper` derives it, and it is derived rather
@@ -3274,7 +3333,31 @@ def train(
             )
         )
     var model = TAdditiveModel()
-    var fit_result = fit_with_test(
+    if warm.__bool__() and warm.value().kept.size() > 0 and model_approx_dim(warm.value().kept) != approx_dim:
+        raise Error(
+            "a warm start needs the kept model's output dimension: it has "
+            + String(model_approx_dim(warm.value().kept)) + " and this fit "
+            + String(approx_dim)
+        )
+    var staged = len(stage_options) == 1 and stage_options[0].staged()
+    var fit_result: FitResult
+    if staged:
+        # lane w707: scikit-learn's stage where it is not the learner's
+        # (`gbdt/methods/stage_boosting.mojo`), decided once per fit
+        fit_result = fit_stage_trees(
+            model, ctx, trace, stage_options[0], n_rows, n_estimators,
+            fold_counts, column_one_hot, cindex, targets, weights,
+            use_class_weights or use_sample_weight, learning_rate,
+            resolved_l2, objective, num_classes, loss_desc.kernel_alpha(),
+            loss_desc.get_alpha(), loss_desc.get_logloss_border(),
+            estimation.method, estimation.iterations, bfa, boot_kind,
+            boot_param, random_seed, score_function, policy, max_depth,
+            max_leaves, min_data_in_leaf, min_split_gain, min_child_hessian,
+            feature_fraction, Optional(test_arm^), od_kind, od_pvalue,
+            od_wait, warm^, device_plan,
+        )
+    else:
+        fit_result = fit_with_test(
         model, ctx, n_rows, fold_counts, max_depth, cindex, targets,
         weights, use_class_weights or use_sample_weight or is_pair_logit,
         # `trace` rides POSITIONALLY (delta from the granted spec's
@@ -3329,7 +3412,8 @@ def train(
         device_plan=device_plan,
         tree_ctr=tree_fit^,
         split_constraints=fit_constraints,
-    )
+        warm=warm^,
+        )
     host_times.stop_host("train_fit_with_test", t_phase)
     t_phase = host_times.start()
     var losses = fit_result.learn_losses.copy()
@@ -4224,8 +4308,13 @@ def predict_capture_linked_into(
         predict_capture[PREDICT_CAPTURE_PER_TREE](
             tm.model, ctx, n_rows, tm.fold_counts, cindex, cursor, stage, n_stages, one_hot=tm.one_hot,
         )
+    elif capture == PREDICT_CAPTURE_CLASS_STAGES:
+        predict_capture[PREDICT_CAPTURE_CLASS_STAGES](
+            tm.model, ctx, n_rows, tm.fold_counts, cindex, cursor, stage, n_stages, one_hot=tm.one_hot,
+        )
     else:
-        raise Error("predict_capture_linked_into: capture " + String(capture) + " is not 0, STAGED or PER_TREE")
+        raise Error("predict_capture_linked_into: capture " + String(capture)
+            + " is not 0, STAGED, PER_TREE or CLASS_STAGES")
     var d_out = ctx.enqueue_create_buffer[DType.float32](virtual_rows * width)
     var link_blocks = min((virtual_rows + LINK_BLOCK - 1) // LINK_BLOCK, 65535)
     if link_mode == LINK_EXP:

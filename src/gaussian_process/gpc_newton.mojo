@@ -36,7 +36,7 @@ from cholesky.logdet_fold import logdet_blocks
 from core.identity_trace import IdentityTrace
 from checks.numerics import ftz, identical_mul
 from core.device_zero import enqueue_fill
-from gaussian_process.gpc_common import gpc_neg_inf32, gpc_stop
+from gaussian_process.gpc_common import gpc_neg_inf32, gpc_newton_cap, gpc_newton_warm, gpc_stop
 from gaussian_process.gpc_items import (
     gpc_a_item,
     gpc_fold_blocks,
@@ -219,8 +219,12 @@ def gpc_newton_host_loop(
     mut dwsr: DeviceBuffer[DType.float32],
     n: Int,
     max_iter_predict: Int,
+    resume: Bool = False,
 ) raises -> GPCNewtonRun:
-    """0.8.66's Laplace Newton loop of one class against a resident K and
+    """`max_iter_predict` is the cap (at least 1); `resume` (lane w706, warm_start) starts from the latent values
+    `scratch.df` holds, the last search's, instead of zero.
+
+    0.8.66's Laplace Newton loop of one class against a resident K and
     resident targets: the same launches in the same order. On return `db`
     holds the last factor, `dpi` and `dwsr` the last pi and W_sr. `ws` holds
     `chol_workspace_floats(n, chol_nb_for(n, CHOL_NB_PINNED))` floats,
@@ -243,7 +247,8 @@ def gpc_newton_host_loop(
     var dlparts = scratch.dlparts.copy()
     var diag = dwork.create_sub_buffer[DType.float32](0, n)
     var scalar = dwork.create_sub_buffer[DType.float32](n, 1)
-    enqueue_fill(ctx, df, Float32(0.0))
+    if not resume:
+        enqueue_fill(ctx, df, Float32(0.0))
     var trace = IdentityTrace()
     var previous = gpc_neg_inf32()
     var n_iter = 0
@@ -350,7 +355,10 @@ def gpc_newton_device_batch(
     if len(dbs) != k or len(dpis) != k or len(dwsrs) != k or k < 1:
         raise Error("gpc_newton_device_batch: one target, factor, pi and W_sr buffer per class")
     var runs = List[GPCNewtonRun](capacity=k)
-    if max_iter_predict < 1:
+    # the iteration word (gpc_common.mojo), read once per batch
+    var cap = gpc_newton_cap(max_iter_predict)
+    var warm_start = gpc_newton_warm(max_iter_predict)
+    if cap < 1:
         # no iteration: the likelihood kept is the start's -inf
         for _c in range(k):  # driver-loop: over the classes (model structure)
             runs.append(GPCNewtonRun(gpc_neg_inf32(), 0, 0))
@@ -372,9 +380,12 @@ def gpc_newton_device_batch(
         var db = dbs[c].copy()
         var dpi = dpis[c].copy()
         var dwsr = dwsrs[c].copy()
-        runs.append(
-            gpc_newton_host_loop(ctx, hscratch, dkh, dy, db, ws, dwork, dgwh, dpi, dwsr, n, max_iter_predict)
-        )
+        var run = gpc_newton_host_loop(ctx, hscratch, dkh, dy, db, ws, dwork, dgwh, dpi, dwsr, n, cap)
+        if warm_start:
+            # the second search from the first's latent values; the likelihood kept is the first's (gpc_common.mojo)
+            var again = gpc_newton_host_loop(ctx, hscratch, dkh, dy, db, ws, dwork, dgwh, dpi, dwsr, n, cap, True)
+            run = GPCNewtonRun(run.lml, run.n_iter + again.n_iter, again.nb)
+        runs.append(run)
     ctx.synchronize()
     _ = ws^
     _ = dwork^

@@ -44,6 +44,7 @@ form.
 """
 
 from std.math import isfinite
+from std.memory import unsafe_memcpy
 from std.sys.compile import is_defined
 
 from checks.fixed_point import choose_scale
@@ -85,8 +86,12 @@ from spectral.impl.sparse.op.coo_ops import (
     sorted_coo_to_csr,
 )
 from spectral.impl.sparse.solver.lanczos_types import (
-    LANCZOS_LA, LANCZOS_SA, LANCZOS_LM_PLUS_ONE, lanczos_low_count,
+    LANCZOS_LA, LANCZOS_SA, LANCZOS_LM_PLUS_ONE, lanczos_low_count, SPECTRAL_SOLVER_LOBPCG, SPECTRAL_SOLVER_RAW,
 )
+# lane w709: eigen_solver='lobpcg' and scikit-learn's signs
+from spectral.lobpcg import LOB_S, lobpcg_direct, lobpcg_largest
+from spectral.host.lobpcg_host import LobpcgHostOps
+from x_decomp.cells import absmax_sign_cell
 from spectral.diffmap_words import diffmap_density_value, diffmap_eigenvalue
 from spectral.diffmap_words import (
     DptPtr, dpt_distance_cell, dpt_max_step, dpt_max_pair, dpt_scale, dpt_weights, DPT_NO_SCALE,
@@ -867,11 +872,59 @@ def oracle_embedding[
     tolerance: Scalar[dt],
     seed: UInt64,
     which: Int = LANCZOS_LA,
+    solver: Int = SPECTRAL_SOLVER_RAW,
 ) raises -> OracleResult[dt]:
     """`transform_graph` on the host: the Laplacian, the Lanczos with cuVS's
     config (`max_iterations = 10n`, `ncv = min(n - k, max(2k + 1, 20))`,
     `LA`), the division by `diag`, the reversed gather."""
-    return oracle_embedding_capped[dt](g, n_components, norm_laplacian, drop_first, tolerance, seed, 0, which)
+    return oracle_embedding_capped[dt](g, n_components, norm_laplacian, drop_first, tolerance, seed, 0, which, solver)
+
+
+def _host_block_eigenpairs[dt: DType](L: HostLaplacian[dt], k: Int, tolerance: Float32, seed: UInt64,
+                                      norm_laplacian: Bool, mut res: OracleResult[dt]) raises:
+    """eigen_solver='lobpcg' (lane w709): spectral/lobpcg.mojo over this host's cores; `res.ritz` / `res.ritz_vectors`
+    (k x n) ascending, as the Lanczos leaves them. The device twin: `lobpcg_eigenpairs_device`. `dt` is float32 (the
+    caller's compile-time branch): the operator's values are read at their address."""
+    var n = L.n
+    var diag = List[Float32](capacity=len(L.diag))
+    for p in range(len(L.diag)):  # native data loop (one copy of n words, once per fit)
+        diag.append(Float32(L.diag[p]))
+    var ops = LobpcgHostOps(n, len(L.vals), Int(L.indptr.unsafe_ptr()), Int(L.cols.unsafe_ptr()),
+        Int(L.vals.unsafe_ptr()), diag, 3 * (k + 1))
+    var values = List[Float32]()
+    var status = lobpcg_largest(ops, n, k, tolerance, seed, norm_laplacian, values)
+    res.converged = status.converged
+    res.ritz = List[Scalar[dt]](capacity=k)
+    for c in range(k):  # small-loop(the k eigenvalues)
+        res.ritz.append(Scalar[dt](values[c]))
+    res.ritz_vectors = List[Scalar[dt]](unsafe_uninit_length=k * n)
+    unsafe_memcpy(dest=F32Ptr(unsafe_from_address=Int(res.ritz_vectors.unsafe_ptr())),
+                  src=F32Ptr(unsafe_from_address=Int(ops.buffers[LOB_S].unsafe_ptr()) + 4 * (2 * k + 3) * n),
+                  count=k * n)
+    _ = ops^
+    _ = len(L.vals)  # the operator, read through its addresses
+    _ = len(L.indptr)
+    _ = len(L.cols)
+
+
+def _host_embedding_signs[dt: DType](mut res: OracleResult[dt], n: Int):
+    """scikit-learn's signs (lane w709; the device's `embedding_sign_kernel`): each embedding column's entry of the
+    largest size is positive, and the Ritz vector it came from takes the same sign. One column a task. `dt` is float32
+    (the caller's compile-time branch)."""
+    var n_out = res.n_out
+    var emb = F32Ptr(unsafe_from_address=Int(res.embedding.unsafe_ptr()))
+    var vecs = F32Ptr(unsafe_from_address=Int(res.ritz_vectors.unsafe_ptr()))
+
+    def column(c: Int) {imm emb, imm vecs, imm n, imm n_out}:
+        if absmax_sign_cell(emb, c, n, n_out, True) < Float32(0):
+            var source = (n_out - 1 - c) * n
+            for p in range(n):  # native data loop (one column)
+                emb.unsafe_store(p * n_out + c, -emb.unsafe_load(p * n_out + c))
+                vecs.unsafe_store(source + p, -vecs.unsafe_load(source + p))
+
+    host_parallelize(column, n_out, n * n_out)
+    _ = len(res.embedding)  # written through the addresses above
+    _ = len(res.ritz_vectors)
 
 
 def oracle_embedding_capped[
@@ -885,6 +938,7 @@ def oracle_embedding_capped[
     seed: UInt64,
     max_restarts: Int,
     which: Int = LANCZOS_LA,
+    solver: Int = SPECTRAL_SOLVER_RAW,
 ) raises -> OracleResult[dt]:
     """`oracle_embedding` with the device's restart bound
     (`compute_eigenpairs_status_device`): `max_restarts > 0` makes
@@ -910,8 +964,14 @@ def oracle_embedding_capped[
     var L = host_laplacian[dt](g, norm_laplacian)
     var res = OracleResult[dt]()
     res.diag = L.diag.copy()
-    if k >= 1 and k == n - 1:
+    var block = solver == SPECTRAL_SOLVER_LOBPCG
+    if k >= 1 and (k == n - 1 or (block and lobpcg_direct(n, k))):
         _direct_embedding_eigenpairs[dt](L, k, res, which)
+    elif block:
+        comptime if dt == DType.float32:
+            _host_block_eigenpairs[dt](L, k, Float32(tolerance), seed, norm_laplacian, res)
+        else:
+            raise Error("oracle: LOBPCG has no float64 reference arm")
     else:
         var v0_32 = lanczos_v0(seed, n)
         var v0 = List[Scalar[dt]]()
@@ -937,6 +997,9 @@ def oracle_embedding_capped[
         for c_out in range(n_out):
             var src = n_out - 1 - c_out
             res.embedding.append(vecs[src * n + p])
+    if solver != SPECTRAL_SOLVER_RAW and n_out > 0:
+        comptime if dt == DType.float32:
+            _host_embedding_signs[dt](res, n)
     return res^
 
 
@@ -1113,6 +1176,7 @@ def host_spectral_fit_predict_graph_keep(
     mut embedding_out: List[Float32],
     mut state: SpectralPredictionState,
     keep: Bool,
+    solver: Int = SPECTRAL_SOLVER_RAW,
 ) raises -> Int:
     """`fit_predict_graph_keep` (module comment above). Returns `n_out`.
     With `keep`, `state` receives copies of the Ritz values, the undivided
@@ -1124,7 +1188,7 @@ def host_spectral_fit_predict_graph_keep(
             + " must satisfy 1 <= n_clusters <= n_samples"
         )
     var res = oracle_embedding[DType.float32](
-        graph, n_components, True, False, eigen_tol, seed
+        graph, n_components, True, False, eigen_tol, seed, solver=solver
     )
     var n_out = res.n_out
     if keep:
@@ -1185,6 +1249,7 @@ def host_spectral_fit_predict_dataset_keep(
     mut embedding_out: List[Float32],
     mut state: SpectralPredictionState,
     keep: Bool,
+    solver: Int = SPECTRAL_SOLVER_RAW,
 ) raises -> Int:
     """`spectral_fit_predict_dataset_host`, `spectral/estimator.mojo`, then
     `fit_predict_dataset` (module comment above). Returns `n_out`."""
@@ -1204,7 +1269,7 @@ def host_spectral_fit_predict_dataset_keep(
     )
     return host_spectral_fit_predict_graph_keep(
         graph, n_clusters, n_components, n_init, eigen_tol, seed, labels,
-        embedding_out, state, keep,
+        embedding_out, state, keep, solver,
     )
 
 
@@ -1266,6 +1331,7 @@ def host_spectral_fit_predict_coo_keep(
     mut embedding_out: List[Float32],
     mut state: SpectralPredictionState,
     keep: Bool,
+    solver: Int = SPECTRAL_SOLVER_RAW,
 ) raises -> Int:
     """`spectral_fit_predict_graph_host`, `spectral/estimator.mojo:189`, then
     `fit_predict_graph` (the spectral-precomputed lane, 2026-09-14): the
@@ -1317,7 +1383,7 @@ def host_spectral_fit_predict_coo_keep(
     var graph = CooGraph(n_samples, r_copy^, c_copy^, v_copy^)
     return host_spectral_fit_predict_graph_keep(
         graph, n_clusters, n_components, n_init, eigen_tol, seed, labels,
-        embedding_out, state, keep,
+        embedding_out, state, keep, solver,
     )
 
 
@@ -1343,10 +1409,11 @@ def _host_embedding_from_graph(
     seed: UInt64,
     mut embedding_out: List[Float32],
     tolerance: Float32 = SPECTRAL_EMBEDDING_TOLERANCE,
+    solver: Int = SPECTRAL_SOLVER_RAW,
 ) raises -> Int:
     var res = oracle_embedding[DType.float32](
         graph, n_components, norm_laplacian, drop_first,
-        tolerance, seed,
+        tolerance, seed, solver=solver,
     )
     var n_out = res.n_out
     embedding_out.clear()
@@ -1370,6 +1437,7 @@ def host_spectral_embedding_dataset(
     seed: UInt64,
     mut embedding_out: List[Float32],
     tolerance: Float32 = SPECTRAL_EMBEDDING_TOLERANCE,
+    solver: Int = SPECTRAL_SOLVER_RAW,
 ) raises -> Int:
     """`spectral_embedding_dataset_host`, `spectral/estimator.mojo`, on the
     host. `n_components` is the Lanczos count (the caller's plus one when
@@ -1382,7 +1450,7 @@ def host_spectral_embedding_dataset(
     )
     return _host_embedding_from_graph(
         graph, n_components, norm_laplacian, drop_first, seed, embedding_out,
-        tolerance,
+        tolerance, solver,
     )
 
 
@@ -1397,6 +1465,7 @@ def host_spectral_embedding_coo(
     seed: UInt64,
     mut embedding_out: List[Float32],
     tolerance: Float32 = SPECTRAL_EMBEDDING_TOLERANCE,
+    solver: Int = SPECTRAL_SOLVER_RAW,
 ) raises -> Int:
     """`spectral_embedding_graph_host`, `spectral/estimator.mojo`, on the
     host: the affinity graph is GIVEN as COO triples, its diagonal entries
@@ -1422,7 +1491,7 @@ def host_spectral_embedding_coo(
     var graph = coo_remove_diagonal(CooGraph(n_samples, r_copy^, c_copy^, v_copy^))
     return _host_embedding_from_graph(
         graph, n_components, norm_laplacian, drop_first, seed, embedding_out,
-        tolerance,
+        tolerance, solver,
     )
 
 

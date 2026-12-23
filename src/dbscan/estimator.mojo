@@ -119,6 +119,7 @@ from dbscan.impl.neighbors.epsilon_neighborhood import (
     DBSCAN_METRIC_PRECOMPUTED,
 )
 from dbscan.cosine_rows import cosine_unit_rows
+from dbscan.minkowski_cells import dbscan_is_minkowski  # lane w709a
 from checks.numerics import (
     GLOBAL_NUMERIC_MODE,
     NUMERIC_IDENTICAL,
@@ -361,10 +362,10 @@ def _dbscan_fit_checks(n_samples: Int, n_features: Int, eps: Float64, min_sample
             "dbscan_fit: eps_nn_method must be EPS_NN_RBC (1) or"
             " EPS_NN_BRUTE_FORCE (0), got " + String(eps_nn_method)
         )
-    if metric < DBSCAN_METRIC_L2 or metric > DBSCAN_METRIC_PRECOMPUTED:
+    if metric < DBSCAN_METRIC_L2 or (metric > DBSCAN_METRIC_PRECOMPUTED and not dbscan_is_minkowski(metric)):
         raise Error(
             "dbscan_fit: metric must be DBSCAN_METRIC_L2 (0), L1 (1),"
-            " COSINE (2) or PRECOMPUTED (3), got " + String(metric)
+            " COSINE (2), PRECOMPUTED (3) or a Minkowski power's word, got " + String(metric)
         )
     if metric == DBSCAN_METRIC_PRECOMPUTED and n_features != n_samples:
         raise Error(

@@ -1,0 +1,558 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""THE STAGE DRIVER (lane w707): scikit-learn's GradientBoosting stages where they do what the learner's ordinary loop
+(gbdt/methods/doc_parallel_boosting.mojo `fit_with_test`) does not. `gbdt/train.mojo` calls it once per fit, in place
+of that loop, for a fit whose `GbdtStageOptions.staged()` is True; no other fit reaches this file.
+
+- `ccp_alpha`: each tree pruned before its leaves are estimated and applied.
+- `bag_gain`: the split bound per unit of the tree's own (bootstrapped) weight.
+- `class_trees`: one tree per class per stage for a MultiClass fit (gbdt/methods/stage_tree_body.mojo, the module
+  note), every class tree of a stage on the stage's one bootstrap draw, as scikit-learn's sample mask.
+
+WHY A LOOP OF ITS OWN: the ordinary loop pays nothing for these options, not a test per tree. Everything a stage
+computes is the learner's: the gradient launches, the bootstrap, `fit_non_symmetric_tree_selected`, the device leaf
+partitioner, `_estimate_and_apply`, the non-symmetric apply, the held-out arm and the detector. Its own launches are the
+class margins and the class targets (one row and class a thread) and the leaf sums the pruning reads. Depthwise and
+Lossguide trees, numeric columns, one permutation. The host twin: gbdt/host/gbdt_oracle_stages.mojo.
+
+THE HOST SIDE OF THE LOOP is model structure: the options, each tree's nodes and leaf values, the pruning of one tree's
+nodes. Every drain beyond the ordinary loop's: one a tree for the tree's weight under `bag_gain`, one a tree for the leaf
+sums under `ccp_alpha`, one a class tree for its add to the class scores."""
+from max.gpu import block_idx, grid_dim, thread_idx
+from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
+from xtrees.common.device_liveness import DEAD_DEVICE_POISON, SAB_2002_DEAD_DEVICE
+from core.device_plan import DevicePlan
+from core.device_zero import enqueue_fill
+from core.fit_loop_clock import fit_loop_start, fit_loop_stop
+from core.identity_trace import IdentityTrace
+from gbdt.data.permutation import TRandom
+from gbdt.device_units import device_multiprocessor_count
+from gbdt.gpu_data.compressed_index_builder import CompressedIndexLayout, build_layout
+from gbdt.gpu_data.feature_sampling import FeatureProjectionWorkspace, sample_tree_folds
+from gbdt.gpu_data.gpu_structures import TTreeNode
+from gbdt.gpu_util.kernel.bootstrap import (
+    BOOTSTRAP_KERNEL_BERNOULLI,
+    bootstrap_grid_blocks,
+    create_bootstrap_seeds,
+    launch_bootstrap,
+    launch_bootstrap_skip,
+)
+from gbdt.gpu_util.kernel.fill import launch_make_sequence
+from gbdt.gpu_util.kernel.partition_stats_gather import compute_partition_stats_gather
+from gbdt.gpu_util.partitions_reduce import partition_stats_chunks
+from gbdt.methods.cursor_rescale import rescaled_leaf
+from gbdt.methods.doc_parallel_boosting import (
+    FitResult,
+    TEstimationWorkspace,
+    TestArm,
+    WarmStart,
+    _apply_last_tree_to_test,
+    _estimate_and_apply,
+    _test_loss,
+    _tree_tag,
+    predict,
+    warm_test_cursor,
+)
+from gbdt.methods.greedy_subsets_searcher.depthwise_stage_times import StageTimes
+from gbdt.methods.greedy_subsets_searcher.greedy_search_helper import TTreeWorkspace
+from gbdt.methods.greedy_subsets_searcher.greedy_search_helper_depthwise import (
+    IDN_NS_SCALE_DEVICE,
+    TDepthwiseWorkspace,
+    fit_non_symmetric_tree_selected,
+)
+from gbdt.methods.greedy_subsets_searcher.kernel.hist_2_one_byte_base import HIST2_SMEM_MODE
+from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import (
+    TSplitConstraints,
+    TTreeStructureSearcherOptions,
+    ns_variant_for,
+)
+from gbdt.methods.leaves_estimation.doc_parallel_leaves_estimator import DeviceLeafPartitioner, LeafPartition
+from gbdt.methods.stage_tree_body import (
+    stage_class_leaves,
+    stage_class_margin,
+    stage_class_rate,
+    stage_class_target,
+    stage_prune,
+    stage_split_bound,
+)
+from gbdt.methods.tree_ctr_search import TreeCtrFit
+from gbdt.metrics.optimal_const_device import optimum_const_approx_device
+from gbdt.models.add_non_symmetric_tree_doc_parallel import (
+    add_non_symmetric_tree_to_cursor,
+    compute_non_symmetric_bins_for_model,
+)
+from gbdt.models.non_symmetric_tree import TNonSymmetricTree
+from gbdt.models.oblivious_model import BIN_SPLIT_TAKE_GREATER, TAdditiveModel
+from gbdt.options.catboost_options import GROW_DEPTHWISE, GROW_LOSSGUIDE
+from gbdt.options.stage_options import GbdtStageOptions
+from gbdt.overfitting_detector.overfitting_detector import OD_NONE, make_overfitting_detector
+from gbdt.targets.kernel.multilogit import launch_multilogit_value_and_der_search, multilogit_blocks
+from gbdt.targets.kernel.pointwise_targets import (
+    MSE_BLOCK_SIZE,
+    OBJECTIVE_LOGLOSS,
+    OBJECTIVE_MULTICLASS,
+    deterministic_sum_lanes_kernel,
+    launch_approximate,
+)
+
+comptime _STAGE_BLOCK = 256
+comptime _STAGE_MAX_BLOCKS = 65535
+
+
+def stage_margins_kernel(
+    raw: MutPointer[Float32, MutAnyOrigin],
+    n_rows_in: Int32,
+    classes_in: Int32,
+    margins: MutPointer[Float32, MutAnyOrigin],
+):
+    """`margins[k * n + r]` = class k's margin of row r (`stage_class_margin`), one (class, row) a thread,
+    grid-stride. The largest index written is classes * n - 1."""
+    var n = Int(n_rows_in)
+    var classes = Int(classes_in)
+    var i = Int(block_idx.x) * _STAGE_BLOCK + Int(thread_idx.x)
+    var stride = Int(grid_dim.x) * _STAGE_BLOCK
+    while i < n * classes:
+        var k = i // n
+        margins.unsafe_store(i, stage_class_margin(raw, n, i - k * n, classes, k))
+        i += stride
+
+
+def stage_targets_kernel(
+    codes: MutPointer[Float32, MutAnyOrigin],
+    n_rows_in: Int32,
+    classes_in: Int32,
+    targets: MutPointer[Float32, MutAnyOrigin],
+):
+    """`targets[k * n + r]` = 1 where row r is of class k, else 0 (`stage_class_target`), one (class, row) a thread,
+    grid-stride. The largest index written is classes * n - 1."""
+    var n = Int(n_rows_in)
+    var classes = Int(classes_in)
+    var i = Int(block_idx.x) * _STAGE_BLOCK + Int(thread_idx.x)
+    var stride = Int(grid_dim.x) * _STAGE_BLOCK
+    while i < n * classes:
+        var k = i // n
+        targets.unsafe_store(i, stage_class_target(codes.unsafe_load(i - k * n), k))
+        i += stride
+
+
+def _stage_blocks(cells: Int) -> Int:
+    return max(1, min((cells + _STAGE_BLOCK - 1) // _STAGE_BLOCK, _STAGE_MAX_BLOCKS))
+
+
+struct _LeafSums(Movable):
+    """The buffers of one tree's leaf sums under ccp_alpha, made once per fit for `leaves` leaves."""
+
+    var plain: DeviceBuffer[DType.float32]  # the bootstrapped planes in row order, 2 n words
+    var ids: DeviceBuffer[DType.uint32]
+    var offsets: DeviceBuffer[DType.uint32]
+    var sizes: DeviceBuffer[DType.uint32]
+    var partials: DeviceBuffer[DType.float32]  # leaves x 2 planes x chunks
+    var sums: DeviceBuffer[DType.float32]  # leaves x 2
+    var h_ids: HostBuffer[DType.uint32]
+    var h_offsets: HostBuffer[DType.uint32]
+    var h_sizes: HostBuffer[DType.uint32]
+    var h_sums: HostBuffer[DType.float32]
+
+    def __init__(out self, ctx: DeviceContext, n_rows: Int, leaves: Int, sm: Int) raises:
+        self.plain = ctx.enqueue_create_buffer[DType.float32](2 * n_rows)
+        self.ids = ctx.enqueue_create_buffer[DType.uint32](leaves)
+        self.offsets = ctx.enqueue_create_buffer[DType.uint32](leaves)
+        self.sizes = ctx.enqueue_create_buffer[DType.uint32](leaves)
+        self.partials = ctx.enqueue_create_buffer[DType.float32](leaves * 2 * partition_stats_chunks(sm, 2))
+        self.sums = ctx.enqueue_create_buffer[DType.float32](leaves * 2)
+        self.h_ids = ctx.enqueue_create_host_buffer[DType.uint32](leaves)
+        self.h_offsets = ctx.enqueue_create_host_buffer[DType.uint32](leaves)
+        self.h_sizes = ctx.enqueue_create_host_buffer[DType.uint32](leaves)
+        self.h_sums = ctx.enqueue_create_host_buffer[DType.float32](leaves * 2)
+        ctx.synchronize()
+
+    def of(mut self, ctx: DeviceContext, n_rows: Int, mut part: LeafPartition, sm: Int) raises -> List[Float32]:
+        """[summed weight, summed weighted gradient] of every leaf of `part` over `plain`; one drain."""
+        var n = len(part.sizes)
+        for i in range(n):  # small-loop(one tree's leaves: their ranges)
+            self.h_ids.unsafe_ptr().unsafe_store(i, UInt32(i))
+            self.h_offsets.unsafe_ptr().unsafe_store(i, UInt32(part.offsets[i]))
+            self.h_sizes.unsafe_ptr().unsafe_store(i, UInt32(part.sizes[i]))
+        ctx.enqueue_copy(dst_buf=self.ids, src_ptr=self.h_ids.unsafe_ptr())
+        ctx.enqueue_copy(dst_buf=self.offsets, src_ptr=self.h_offsets.unsafe_ptr())
+        ctx.enqueue_copy(dst_buf=self.sizes, src_ptr=self.h_sizes.unsafe_ptr())
+        compute_partition_stats_gather(
+            ctx, n, n_rows, 2, n_rows, self.ids, self.offsets, self.sizes, self.plain, part.row_index, self.partials,
+            self.sums, sm_count=sm,
+        )
+        ctx.enqueue_copy(dst_ptr=self.h_sums.unsafe_ptr(), src_buf=self.sums)
+        ctx.synchronize()
+        var sums = List[Float32](capacity=2 * n)
+        for i in range(2 * n):  # small-loop(one tree's leaves: two words each)
+            sums.append(self.h_sums.unsafe_ptr().unsafe_load(i))
+        return sums^
+
+
+def _prune_tree(mut tree: TNonSymmetricTree, sums: List[Float32], alpha: Float64) raises -> Bool:
+    """`stage_prune` over the device tree's node records; True when the tree changed."""
+    var feature = List[Int]()
+    var bin = List[Int]()
+    var left = List[Int]()
+    var right = List[Int]()
+    for i in range(len(tree.model_structure.nodes)):  # small-loop(one tree's nodes)
+        ref node = tree.model_structure.nodes[i]
+        feature.append(Int(node.feature_id))
+        bin.append(Int(node.bin))
+        left.append(Int(node.left_subtree))
+        right.append(Int(node.right_subtree))
+    var weights = tree.leaf_weights.copy()
+    if not stage_prune(feature, bin, left, right, weights, sums, alpha):
+        return False
+    tree.model_structure.nodes.clear()
+    tree.model_structure.split_types.clear()
+    for i in range(len(feature)):  # small-loop(the pruned tree's nodes)
+        tree.model_structure.nodes.append(
+            TTreeNode(UInt16(feature[i]), UInt16(bin[i]), UInt16(left[i]), UInt16(right[i]))
+        )
+        tree.model_structure.split_types.append(Int32(BIN_SPLIT_TAKE_GREATER))
+    tree.leaf_weights = weights^
+    return True
+
+
+def fit_stage_trees(
+    mut model: TAdditiveModel,
+    ctx: DeviceContext,
+    mut trace: IdentityTrace,
+    options: GbdtStageOptions,
+    n_rows: Int,
+    n_estimators: Int,
+    fold_counts: List[Int],
+    one_hot: List[Bool],
+    mut cindex: DeviceBuffer[DType.uint32],
+    mut targets: DeviceBuffer[DType.float32],
+    mut weights: DeviceBuffer[DType.float32],
+    has_weights: Bool,
+    learning_rate: Float32,
+    l2_leaf_reg: Float32,
+    objective: Int,
+    num_classes: Int,
+    alpha: Float32,
+    estimator_alpha: Float32,
+    logloss_border: Float32,
+    leaf_estimation_method: Int,
+    leaf_estimation_iterations: Int,
+    boost_from_average: Bool,
+    bootstrap_type: Int,
+    bootstrap_param: Float32,
+    random_seed: UInt64,
+    score_function: Int,
+    grow_policy: Int,
+    max_depth: Int,
+    max_leaves: Int,
+    min_data_in_leaf: Int,
+    min_split_gain: Float64,
+    min_child_hessian: Float64,
+    feature_fraction: Float64,
+    var test: Optional[TestArm],
+    od_type: Int,
+    od_pvalue: Float64,
+    od_wait: Int,
+    var warm: Optional[WarmStart],
+    device_plan: DevicePlan,
+) raises -> FitResult:
+    """`n_estimators` stages (the module note), their trees appended to `model`: one tree a stage, or `num_classes`
+    with `options.class_trees`. `min_split_gain` is per unit of weight with `options.bag_gain`. The losses are one a
+    stage, as the ordinary loop's."""
+    if grow_policy != GROW_DEPTHWISE and grow_policy != GROW_LOSSGUIDE:
+        raise Error("the stage driver grows Depthwise and Lossguide trees")
+    if options.class_trees != (objective == OBJECTIVE_MULTICLASS):
+        raise Error("one tree per class per stage is the MultiClass loss's")
+    if bootstrap_type >= 0 and bootstrap_type != BOOTSTRAP_KERNEL_BERNOULLI:
+        raise Error("the stage driver draws the Bernoulli bootstrap only")
+    for f in range(len(one_hot)):  # small-loop(one flag per feature): an option check that only raises
+        if one_hot[f]:
+            raise Error("the stage driver reads numeric columns only")
+    var classes = num_classes if options.class_trees else 1
+    var approx_dim = num_classes - 1 if options.class_trees else 1
+    var tree_objective = OBJECTIVE_LOGLOSS if options.class_trees else objective
+    var border = Float32(0.5) if options.class_trees else logloss_border  # the class targets are 0 and 1
+    var rate = stage_class_rate(learning_rate, classes) if options.class_trees else learning_rate
+    var bootstrap_on = bootstrap_type >= 0
+    var leaf_cap = 1 << max_depth
+    if grow_policy == GROW_LOSSGUIDE:
+        leaf_cap = max_leaves if max_leaves >= 0 else 31
+    var ns_variant = ns_variant_for(min_child_hessian, False)
+    var sm = device_multiprocessor_count(ctx)
+    var layout = build_layout(fold_counts, one_hot)
+
+    # ---- the scores and the starting point ----
+    var start = Float64(0.0)
+    if boost_from_average:
+        start = optimum_const_approx_device(
+            ctx, objective, targets, weights, has_weights, n_rows, Float64(estimator_alpha),
+        )
+        model.bias = start
+    var cursor = ctx.enqueue_create_buffer[DType.float32](approx_dim * n_rows)
+    enqueue_fill(ctx, cursor, Float32(start))
+    if warm:
+        model.bias = warm.value().kept.bias
+        predict(warm.value().kept, ctx, n_rows, fold_counts, cindex, cursor, one_hot)
+    var class_cells = classes * n_rows if options.class_trees else 1
+    var margins = ctx.enqueue_create_buffer[DType.float32](class_cells)
+    var class_targets = ctx.enqueue_create_buffer[DType.float32](class_cells)
+    var class_stats = ctx.enqueue_create_buffer[DType.float32](
+        (1 + approx_dim) * n_rows if options.class_trees else 1
+    )
+    if options.class_trees:
+        ctx.enqueue_function[stage_targets_kernel](
+            targets.unsafe_ptr(), Int32(n_rows), Int32(classes), class_targets.unsafe_ptr(),
+            grid_dim=_stage_blocks(class_cells), block_dim=_STAGE_BLOCK,
+        )
+
+    # ---- the planes, the row order and the reductions ----
+    var stats = ctx.enqueue_create_buffer[DType.float32](2 * n_rows)
+    var row_index = ctx.enqueue_create_buffer[DType.uint32](n_rows)
+    var mse_blocks = (n_rows + MSE_BLOCK_SIZE - 1) // MSE_BLOCK_SIZE
+    var value_blocks = max(mse_blocks, multilogit_blocks(n_rows))
+    var fv = ctx.enqueue_create_buffer[DType.float32](1)
+    var h_fv = ctx.enqueue_create_host_buffer[DType.float32](1)
+    var fv_part = ctx.enqueue_create_buffer[DType.float32](value_blocks)
+    var mag_part = ctx.enqueue_create_buffer[DType.float32](2 * value_blocks)
+    var mags = ctx.enqueue_create_buffer[DType.float32](2)
+    var h_mags = ctx.enqueue_create_host_buffer[DType.float32](2)
+    var boot_mag_part = ctx.enqueue_create_buffer[DType.float32](2 * bootstrap_grid_blocks(n_rows))
+    var kept_stages = 0
+    if warm:
+        kept_stages = warm.value().stages
+
+    # ---- the random streams, where the kept stages left them ----
+    var boot_seeds: DeviceBuffer[DType.uint64]
+    if bootstrap_on:
+        boot_seeds = create_bootstrap_seeds(ctx, random_seed)
+        if kept_stages > 0:
+            launch_bootstrap_skip(ctx, boot_seeds, n_rows, kept_stages)
+    else:
+        boot_seeds = ctx.enqueue_create_buffer[DType.uint64](1)
+    # a stage's seeds before its draw: its later class trees take the same draw
+    var stage_seeds = ctx.enqueue_create_buffer[DType.uint64](
+        len(boot_seeds) if bootstrap_on and classes > 1 else 1
+    )
+    var noise_rand = TRandom(random_seed)
+    var feature_random = TRandom(random_seed ^ UInt64(0x4645415455524553))
+    var projection = Optional[FeatureProjectionWorkspace]()
+    if feature_fraction < 1:
+        projection = Optional(FeatureProjectionWorkspace(ctx, n_rows, layout))
+    for _ in range(kept_stages * classes):  # driver-loop: over the kept trees' draws (serial RNG chains)
+        _ = noise_rand.next_uniform_l()
+        if feature_fraction < 1:
+            _ = sample_tree_folds(fold_counts, feature_fraction, feature_random)
+
+    # ---- the held-out arm ----
+    var has_test = test.__bool__() and test.value().n_rows > 0
+    if has_test:
+        enqueue_fill(ctx, test.value().cursor, Float32(start))
+        if warm:
+            warm_test_cursor(ctx, warm.value(), fold_counts, one_hot, test.value())
+    if od_type != OD_NONE and not has_test:
+        raise Error("od_type is set but there is no held-out set")
+    var detector = make_overfitting_detector(od_type, False, od_pvalue, od_wait, has_test)
+    if warm:
+        detector.replay_kept(warm.value().test_losses)
+
+    # ---- the fit's pools ----
+    var ws = List[TTreeWorkspace]()
+    var dws = List[TDepthwiseWorkspace]()
+    var est_ws = List[TEstimationWorkspace]()
+    var parts = List[DeviceLeafPartitioner]()
+    var leaf_sums = List[_LeafSums]()
+    var stage_times = StageTimes()
+    var no_constraints = List[TSplitConstraints]()
+    var no_folds = List[Int]()
+    var not_pd = 0
+    var losses = List[Float64]()
+    var test_losses = List[Float64]()
+    var stopped_early = False
+    ctx.synchronize()  # the queued set-up drained once, before the loop's clock
+    var fit_loop_t0 = fit_loop_start()
+    var stages_run = 0
+    for stage in range(n_estimators):
+        if options.class_trees:
+            # the stage's class scores: their loss (the last stage's), and every class's margin
+            launch_multilogit_value_and_der_search(
+                ctx, num_classes, n_rows, targets, weights, has_weights, cursor, n_rows, row_index, False,
+                fv_part, True, class_stats, n_rows, mag_part, False,
+            )
+            ctx.enqueue_function[deterministic_sum_lanes_kernel[1]](
+                fv_part.unsafe_ptr(), Int32(multilogit_blocks(n_rows)), fv.unsafe_ptr(), grid_dim=1, block_dim=256,
+            )
+            ctx.enqueue_copy(dst_ptr=h_fv.unsafe_ptr(), src_buf=fv)
+            ctx.enqueue_function[stage_margins_kernel](
+                cursor.unsafe_ptr(), Int32(n_rows), Int32(classes), margins.unsafe_ptr(),
+                grid_dim=_stage_blocks(class_cells), block_dim=_STAGE_BLOCK,
+            )
+            if bootstrap_on:
+                ctx.enqueue_copy(dst_buf=stage_seeds, src_buf=boot_seeds)
+        for k in range(classes):  # driver-loop: over the stage's class trees
+            var point = cursor.copy()  # the scores the tree's gradient is taken at (a handle)
+            var tree_targets = targets.copy()
+            if options.class_trees:
+                point = margins.create_sub_buffer[DType.float32](k * n_rows, n_rows)
+                tree_targets = class_targets.create_sub_buffer[DType.float32](k * n_rows, n_rows)
+            launch_approximate[False](
+                ctx, tree_objective, tree_targets, weights, Int32(n_rows), point,
+                Int32(1) if has_weights else Int32(0), alpha, border, stats, fv_part, Int32(1),
+                mag_part, Int32(0) if bootstrap_on else Int32(1), mse_blocks,
+            )
+            if not options.class_trees:
+                ctx.enqueue_function[deterministic_sum_lanes_kernel[1]](
+                    fv_part.unsafe_ptr(), Int32(mse_blocks), fv.unsafe_ptr(), grid_dim=1, block_dim=256,
+                )
+                ctx.enqueue_copy(dst_ptr=h_fv.unsafe_ptr(), src_buf=fv)
+            if bootstrap_on:
+                if k > 0:
+                    ctx.enqueue_copy(dst_buf=boot_seeds, src_buf=stage_seeds)
+                launch_bootstrap(
+                    ctx, bootstrap_type, boot_seeds, stats, n_rows, bootstrap_param, boot_mag_part, True, 2,
+                )
+                ctx.enqueue_function[deterministic_sum_lanes_kernel[2]](
+                    boot_mag_part.unsafe_ptr(), Int32(bootstrap_grid_blocks(n_rows)), mags.unsafe_ptr(),
+                    grid_dim=1, block_dim=256,
+                )
+            else:
+                ctx.enqueue_function[deterministic_sum_lanes_kernel[2]](
+                    mag_part.unsafe_ptr(), Int32(mse_blocks), mags.unsafe_ptr(), grid_dim=1, block_dim=256,
+                )
+            var gain = min_split_gain
+            var w_mag = Float32(0.0)
+            var g_mag = Float32(0.0)
+            if options.bag_gain or not IDN_NS_SCALE_DEVICE:
+                ctx.enqueue_copy(dst_ptr=h_mags.unsafe_ptr(), src_buf=mags)
+                ctx.synchronize()
+                w_mag = h_mags.unsafe_ptr().unsafe_load(0)
+                g_mag = h_mags.unsafe_ptr().unsafe_load(1)
+                if options.bag_gain:
+                    gain = stage_split_bound(min_split_gain, w_mag)
+            if options.ccp_alpha > 0.0:
+                if len(leaf_sums) == 0:
+                    leaf_sums.append(_LeafSums(ctx, n_rows, leaf_cap, sm))
+                # the search permutes and snaps its planes; the leaf sums read these
+                ctx.enqueue_copy(dst_buf=leaf_sums[0].plain, src_buf=stats)
+
+            # ---- the tree's structure ----
+            launch_make_sequence(ctx, UInt32(0), row_index, n_rows)
+            var tree_folds = no_folds.copy()
+            var tree_cindex = cindex.copy()
+            if feature_fraction < 1:
+                tree_folds = sample_tree_folds(fold_counts, feature_fraction, feature_random)
+                var tree_layout = build_layout(tree_folds, one_hot)
+                tree_cindex = projection.value().project(ctx, cindex, layout, tree_layout)
+                if len(ws) > 0 and not ws[0].refresh_sampled_layout(ctx, tree_layout):
+                    ws.clear()
+            var opts = TTreeStructureSearcherOptions()
+            opts.policy = grow_policy
+            opts.max_depth = max_depth
+            opts.max_leaves = leaf_cap
+            opts.l2_reg = l2_leaf_reg
+            opts.score_function = score_function
+            opts.min_leaf_size = Float64(min_data_in_leaf)
+            opts.min_split_gain = gain
+            opts.min_child_hessian = min_child_hessian
+            opts.random_strength = Float32(0.0)
+            var mags_dev = Optional[DeviceBuffer[DType.float32]]()
+            comptime if IDN_NS_SCALE_DEVICE:
+                mags_dev = Optional(mags.copy())
+            var tag = _tree_tag(stage * classes + k)
+            var tree = fit_non_symmetric_tree_selected[HIST2_SMEM_MODE](
+                ns_variant, ctx, n_rows, tree_folds if feature_fraction < 1 else fold_counts, opts,
+                tree_cindex, stats, row_index, w_mag, g_mag, ws, dws, trace,
+                one_hot=one_hot, approx_dim=1, multiclass_optimization=False,
+                random_seed=noise_rand.next_uniform_l(), tag_prefix=tag + ".",
+                mags_dev=mags_dev^, device_plan=device_plan, cons_spec=no_constraints,
+            )
+
+            # ---- its rows by leaf, and the pruning ----
+            var n_bins = tree.bin_count()
+            if len(parts) == 0:
+                parts.append(DeviceLeafPartitioner(ctx, n_rows, max(leaf_cap, n_bins)))
+            compute_non_symmetric_bins_for_model(ctx, layout, tree.model_structure, cindex, n_rows, parts[0].bins)
+            var part = parts[0].partition(ctx, n_rows, n_bins)
+            if options.ccp_alpha > 0.0 and n_bins > 1:
+                var sums = leaf_sums[0].of(ctx, n_rows, part, sm)
+                if _prune_tree(tree, sums, options.ccp_alpha):
+                    n_bins = tree.bin_count()
+                    compute_non_symmetric_bins_for_model(
+                        ctx, layout, tree.model_structure, cindex, n_rows, parts[0].bins,
+                    )
+                    part = parts[0].partition(ctx, n_rows, n_bins)
+
+            # ---- its leaves, and the scores ----
+            var values = List[Float32]()
+            _estimate_and_apply(
+                ctx, n_rows, 1, len(part.sizes), part.sizes, part.offsets, part.row_index, tree_targets, weights,
+                has_weights, point, tree_objective, alpha, estimator_alpha, border, l2_leaf_reg, sm,
+                leaf_estimation_method, 0, leaf_estimation_iterations, rate, values, not_pd, trace, stage_times,
+                tag + ".leaves.estimated", est_ws,
+            )
+            if len(values) != n_bins:
+                raise Error("the estimator returned " + String(len(values)) + " values for a stage tree of "
+                    + String(n_bins) + " leaves")
+            var scaled = List[Float32](capacity=n_bins)
+            for i in range(n_bins):  # driver-loop: over the tree's leaf values
+                scaled.append(rescaled_leaf(values[i], rate))
+            if options.class_trees:
+                tree.leaf_values = stage_class_leaves(scaled, classes, k)
+                tree.dim = approx_dim
+                add_non_symmetric_tree_to_cursor(ctx, layout, tree, cindex, n_rows, cursor)
+            else:
+                tree.leaf_values = scaled^
+                tree.dim = 1
+            model.add_non_symmetric_model(tree^)
+            if has_test:
+                _apply_last_tree_to_test(ctx, model, layout, test.value(), approx_dim, learning_rate)
+            _ = part^  # past the estimation's drain
+            _ = point^
+            _ = tree_targets^
+            _ = tree_cindex^
+        stages_run += 1
+        # the loss read with this stage's gradients is the stage before's (settled: the tree above drained)
+        if stage > 0:
+            losses.append(-Float64(h_fv.unsafe_ptr().unsafe_load(0)) / Float64(n_rows))
+        if has_test:
+            var t_loss = _test_loss(ctx, test.value(), objective, num_classes, alpha, logloss_border, approx_dim)
+            test_losses.append(t_loss)
+            detector.add_error(t_loss)
+            if detector.is_need_stop():
+                stopped_early = True
+                break
+    ctx.synchronize()
+    var fit_loop = fit_loop_stop(fit_loop_t0, stages_run)
+
+    # ---- the last stage's loss, one more pass over the settled scores ----
+    var final_blocks = mse_blocks
+    if options.class_trees:
+        final_blocks = multilogit_blocks(n_rows)
+        launch_multilogit_value_and_der_search(
+            ctx, num_classes, n_rows, targets, weights, has_weights, cursor, n_rows, row_index, False,
+            fv_part, True, class_stats, n_rows, mag_part, False,
+        )
+    else:
+        launch_approximate[False](
+            ctx, objective, targets, weights, Int32(n_rows), cursor, Int32(1) if has_weights else Int32(0),
+            alpha, logloss_border, stats, fv_part, Int32(1), mag_part, Int32(0), mse_blocks,
+        )
+    ctx.enqueue_function[deterministic_sum_lanes_kernel[1]](
+        fv_part.unsafe_ptr(), Int32(final_blocks), fv.unsafe_ptr(), grid_dim=1, block_dim=256,
+    )
+    # the ordinary loop's dead-device word (xtrees/common/device_liveness.mojo): a loss never delivered refuses the fit
+    h_fv.unsafe_ptr().bitcast[UInt32]().unsafe_store(0, DEAD_DEVICE_POISON)
+    comptime if not SAB_2002_DEAD_DEVICE:
+        ctx.enqueue_copy(dst_ptr=h_fv.unsafe_ptr(), src_buf=fv)
+    ctx.synchronize()
+    if h_fv.unsafe_ptr().bitcast[UInt32]().unsafe_load(0) == DEAD_DEVICE_POISON:
+        raise Error("refusing to return this fit -- the final train loss was never delivered by the device; the "
+            + "process's GPU context is not trustworthy, restart the process")
+    losses.append(-Float64(h_fv.unsafe_ptr().unsafe_load(0)) / Float64(n_rows))
+    # past the drain: everything the queued launches above read or write
+    _ = len(cursor) + len(row_index) + len(stats) + len(mag_part) + len(fv_part) + len(fv) + len(mags)
+    _ = len(margins) + len(class_targets) + len(class_stats) + len(boot_seeds) + len(stage_seeds) + len(boot_mag_part)
+    _ = len(leaf_sums) + len(parts) + len(est_ws)
+    _ = h_fv^
+    _ = h_mags^
+    return FitResult(
+        losses^, test_losses^, detector.best_iteration, stopped_early, List[TreeCtrFit](), fit_loop^,
+    )

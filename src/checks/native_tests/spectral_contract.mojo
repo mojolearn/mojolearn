@@ -32,12 +32,12 @@ def shape(affinity: Int) -> SpectralQueryShape:
 
 def fitted(route: Int, keep: Bool) -> SpectralFitRequest:
     return SpectralFitRequest(input(route), 23, 29, state(),
-        SpectralFitOptions(3, 4, 10, 8, 0.10000000000000002, 4294967295, keep))
+        SpectralFitOptions(3, 4, 10, 8, 0.10000000000000002, 4294967295, keep, 2))
 
 
 def embedded(route: Int, normalize: Bool, drop: Bool) -> SpectralEmbeddingRequest:
     return SpectralEmbeddingRequest(input(route), 29,
-        SpectralEmbeddingOptions(4, 3, 8, normalize, drop, 4294967295, 0.10000000000000002))
+        SpectralEmbeddingOptions(4, 3, 8, normalize, drop, 4294967295, 0.10000000000000002, 2))
 
 
 def check_input(value: SpectralInput) raises:
@@ -78,7 +78,7 @@ struct PrescribedSpectral(SpectralNativeKernels):
         require(r.labels == 23 and r.embedding == 29 and r.options.clusters == 3
             and r.options.components == 4 and r.options.initializations == 10
             and r.options.neighbors == 8 and r.options.seed == 4294967295
-            and r.options.tolerance == Float64(0.10000000000000002), "Spectral decoded fit fields")
+            and r.options.tolerance == Float64(0.10000000000000002) and r.options.solver == 2, "Spectral decoded fit fields")
         return WIDE_HANDLE + 2 * r.input.route + Int(r.options.keep_state)
 
     @staticmethod
@@ -86,7 +86,8 @@ struct PrescribedSpectral(SpectralNativeKernels):
         check_input(r.input)
         require(r.embedding == 29 and r.options.lanczos_components == 4
             and r.options.output_components == 3 and r.options.neighbors == 8
-            and r.options.seed == 4294967295 and r.options.tolerance == Float64(0.10000000000000002),
+            and r.options.seed == 4294967295 and r.options.tolerance == Float64(0.10000000000000002)
+            and r.options.solver == 2,
             "Spectral decoded embedding distinct Lanczos/output widths and tolerance")
         return WIDE_HANDLE + 4 * r.input.route + 2 * Int(r.options.normalize_laplacian) + Int(r.options.drop_first)
 
@@ -135,8 +136,10 @@ def wire_entry(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: 
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
             if operation == 2 or operation == 3:
-                require(na == (12 if operation == 2 else 7) and np == 10 and nf == 2
+                # lane w709: the eigensolver is the eleventh integer of both
+                require(na == (12 if operation == 2 else 7) and np == 11 and nf == 2
                     and ff != 0, "Spectral fit/embed fixed envelope")
+                require(p[10] == 2, "Spectral eigensolver word")
                 var f = Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)
                 require(a[0] == 11 and a[1] == 13 and a[2] == 17 and a[3] == 19,
                     "Spectral prescribed source/graph address order")
@@ -219,7 +222,7 @@ def record_error(context: Int, message: Int, size: Int) abi("C"):
 
 def malformed(unit: Int) raises:
     var a: Array[Int, 12] = [11,13,17,19,23,29,31,37,41,43,0,0]
-    var p: Array[Int, 10] = [2,120,2,431,3,4,10,8,4294967295,1]
+    var p: Array[Int, 11] = [2,120,2,431,3,4,10,8,4294967295,1,2]
     var f: Array[Float64, 2] = [0.10000000000000002, 0.0]
     var result = List[Int](length=1, fill=-73)
     var error = List[Int](length=2, fill=0)
@@ -228,7 +231,7 @@ def malformed(unit: Int) raises:
     var pp = Int(p.unsafe_ptr())
     var ff = Int(f.unsafe_ptr())
     var na = 12
-    var np = 10
+    var np = 11
     var nf = 2
     var rp = Int(result.unsafe_ptr())
     if unit == 0:

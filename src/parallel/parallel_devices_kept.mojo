@@ -105,6 +105,10 @@ comptime DEVICES_IVF_SEARCH = 5
 #: the k-NN member's fitted blocks (neighbors member "Fitted-state blocks"): the points, the targets
 comptime _NB_BLOCK_POINTS = MEMBER_BLOCK_FAMILY
 comptime _NB_BLOCK_TARGETS = MEMBER_BLOCK_FAMILY + 1
+#: lane w709 (cluster/neighbors_member.mojo NEIGHBORS_BLOCK_SPACE_POINTS, NB_QUERY_SPACE_ROWS): a state with
+#: metric_params: its rows in the metric's space, and the query that moves other rows there
+comptime _NB_BLOCK_SPACE_POINTS = MEMBER_BLOCK_FAMILY + 25
+comptime _NB_QUERY_SPACE_ROWS = 11
 #: the IVFIndex member form's fitted blocks (cluster/ann_member_form.mojo ANN_BLOCK_*: FAMILY + offset)
 comptime _IVF_BLOCK_CENTERS = MEMBER_BLOCK_FAMILY
 comptime _IVF_BLOCK_OFFSETS = MEMBER_BLOCK_FAMILY + 1
@@ -384,10 +388,24 @@ def _radius(entry: MemberStatePtr, handle: Int, mut call: MemberCall, keys: List
 
 def _block_values(entry: MemberStatePtr, k: Int, mut keys: List[String], mut values: List[SchemaValue]):
     """A reference block's NearestNeighbors construction, the old door's params: n_neighbors k, the estimator's metric,
-    p and query_tile (its effective values: given or default), algorithm 'brute'."""
+    p and query_tile (its effective values: given or default), algorithm 'brute'. With metric_params (lane w709) the
+    block's rows are already in the metric's space (`_reference`), so it is made with the metric that space searches by:
+    'euclidean' for 'seuclidean' and 'mahalanobis', else the metric with the p in force (the estimator's NEW word 3:
+    metric_params' p wins over the parameter)."""
     keys.append(String("n_neighbors"))
     values.append(_int_key(k))
     var names: List[String] = [String("metric"), String("p"), String("query_tile")]
+    if devices_param(entry, "metric_params").kind != SCHEMA_VALUE_NONE:
+        var metric = devices_param(entry, "metric")
+        var name = metric.text.lower() if metric.kind == SCHEMA_VALUE_TEXT else String("minkowski")
+        if name == "seuclidean" or name == "mahalanobis":
+            name = String("euclidean")
+        keys.append(String("metric"))
+        values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, name.copy()))
+        if (name == "minkowski" or name == "lp") and len(entry[].plan.params) > 3:
+            keys.append(String("p"))
+            values.append(SchemaValue(SCHEMA_VALUE_FLOAT, entry[].plan.params[3], String("")))
+        names = [String("query_tile")]
     for i in range(len(names)):  # small-loop(the three carried parameters)
         var v = devices_param(entry, names[i])
         if v.kind != SCHEMA_VALUE_NONE:
@@ -466,6 +484,21 @@ def _reference(entry: MemberStatePtr, handle: Int, operation: Int, query: Bool, 
     var source = handle
     var points_data = points.data
     var x_data = x.data
+    # lane w709: a state with metric_params splits its rows as it searches them, moved into the metric's space by the one
+    # map of its fit, and the queries are moved by the same map once here (a block that made its own map would round
+    # differently). One export asked per call; nothing moved without metric_params
+    var moved = _export_named(entry, _NB_BLOCK_SPACE_POINTS)
+    var moved_x = List[Float32]()
+    if moved.rows > 0:
+        points_data = moved.data
+        moved_x = List[Float32](length=max(rows * d, 1), fill=Float32(0.0))
+        var move = MemberCall(entry[].plan.route, entry[].state)
+        move.x = MemberMatrix(x_data, rows, d, MEMBER_F32)
+        move.dst = MemberMatrix(Int(moved_x.unsafe_ptr()), rows, d, MEMBER_F32)
+        move.flags = MEMBER_FAMILY_QUERY
+        move.block = _NB_QUERY_SPACE_ROWS
+        _ = member_call(entry[].plan.member, MEMBER_OP_PREDICT, move)
+        x_data = Int(moved_x.unsafe_ptr())
 
     def _unit(dev: Int) {imm errors_at, imm ranges_at, imm widths_at, imm cand_d_at, imm cand_i_at, imm devices_at,
                          imm keys_at, imm values_at, imm nn_index, imm source, imm epoch, imm n_dev, imm n_ranges,
@@ -536,6 +569,7 @@ def _reference(entry: MemberStatePtr, handle: Int, operation: Int, query: Bool, 
     _ = len(block_keys)
     _ = len(block_values)
     _ = len(held)  # X's cast, read by the units
+    _ = len(moved_x)  # the moved queries, read by the units
     par_errors_raise(errors)
     # the merged neighbours: float32 distance bits and uint32 global rows, rows x k
     var merged_d = List[UInt32](length=max(rows * k, 1), fill=UInt32(0))

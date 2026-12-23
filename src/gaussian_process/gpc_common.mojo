@@ -95,8 +95,29 @@ def gpc_validate_labels(y: List[Float32], n_train: Int) raises:
         )
 
 
+# THE ITERATION WORD of a binary fit (`max_iter_predict` of every fit entry): m >= 1, the cap of the one Newton search
+# from f = 0; -m (lane w706, warm_start=True): scikit-learn 1.9.1's two searches (_gpc.py
+# `_BinaryGaussianProcessClassifierLaplace.fit` with optimizer=None): `log_marginal_likelihood(theta)` runs
+# `_posterior_mode` from zero and keeps its value, then the fit runs `_posterior_mode` again for pi_, W_sr_ and L_, and
+# with warm_start that second search starts from the first's f (`f_cached`), each capped at m. Every fit makes its own
+# binary estimator, so nothing is kept from an earlier fit. (Without warm_start the second search repeats the first
+# word for word, so one search is run.)
+
+
+@always_inline
+def gpc_newton_cap(max_iter_predict: Int) -> Int:
+    """The iteration cap of one Newton search, from the iteration word (above)."""
+    return -max_iter_predict if max_iter_predict < 0 else max_iter_predict
+
+
+@always_inline
+def gpc_newton_warm(max_iter_predict: Int) -> Bool:
+    """Whether the iteration word asks for the second, warm-started search (above)."""
+    return max_iter_predict < 0
+
+
 def gpc_validate_max_iter(max_iter_predict: Int) raises:
-    if max_iter_predict < 1:
+    if max_iter_predict == 0:
         raise Error(
             "gpc_fit_host: max_iter_predict must be at least 1, got "
             + String(max_iter_predict)

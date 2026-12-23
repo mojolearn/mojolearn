@@ -1,0 +1,12 @@
+diff --git a/x_linear/xlinear_member.mojo b/x_linear/xlinear_member.mojo
+--- a/x_linear/xlinear_member.mojo
++++ b/x_linear/xlinear_member.mojo
+@@ -1502,7 +1502,7 @@
+         n_out = 2 * d + 4 + 1 + cap + cap * d
+         n_fw = 2 * d * d + 8 * d
+         n_iw = 2 * d
+-        if p[5] > 0.0:
++        if False and p[5] > 0.0:  # SABOTAGE w706-lars-jitter: the targets are fitted without their noise
+             # jitter (lane w706): the fit adds the noise to its own targets, a launch on a device and the host's
+             # workers on the CPU (x_linear/lars.mojo `lars_jitter_row`; fp[1] the bound, ip[7] the seed). Three words
+             # more per fit, only when asked

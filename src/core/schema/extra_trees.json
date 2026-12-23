@@ -485,21 +485,25 @@
         },
         {
           "name": "monotonic_cst",
-          "type": "refuse_unless_default",
-          "refuse_if": "not_none",
+          "type": "int_list",
           "default": null,
-          "refuse_text": "NotImplementedError: monotonic_cst is not implemented for ExtraTrees: the random-split builder has no constrained split search yet (RandomForest and DecisionTree with splitter='best' take monotonic_cst); pass monotonic_cst=None.",
-          "note": "lane w652: refused, the one route of the parameter not built (docs/plans/refused_params_2026-12-23.tsv): the ExtraTrees builder selects a node's split by integer gain keys on the device (extratrees/impl/decisiontree/batched_levelalgo/builder.mojo `_score_to_candidate_body` :2235, kernels/builder_kernels_impl.mojo `regression_key` :1218) and grows its trees in a device-resident level loop (builder.mojo `EtDeviceLoop` :6677, `et_bf_expand_kernel` :6582) with a host twin (host_builder.mojo); the constraint needs a constrained candidate kernel and per-node bounds in that loop and its host twin, a second builder's worth of work beside the RF one this lane built",
+          "pack": {
+            "fit_option": 8
+          },
           "kind_texts": [
-            "",
-            "",
+            "ValueError: The 'monotonic_cst' parameter of {estimator} must be an array-like or None. Got {repr} instead.",
+            "ValueError: The 'monotonic_cst' parameter of {estimator} must be an array-like or None. Got {repr} instead.",
+            "ValueError: The 'monotonic_cst' parameter of {estimator} must be an array-like or None. Got {repr} instead.",
+            "ValueError: The 'monotonic_cst' parameter of {estimator} must be an array-like or None. Got {repr} instead.",
             "",
             "",
             ""
           ],
-          "stage": "fit_data",
-          "value": "list|tuple|None",
-          "doc": "Only None is accepted."
+          "element_text": "ValueError: monotonic_cst must be None or an array-like of -1, 0 or 1, but got {repr}",
+          "stage": "construct",
+          "value": "array|list|None",
+          "doc": "The monotonicity constraint to enforce on each feature, one value a feature, applied to every tree: 1 the prediction (a classifier's predicted probability of the positive class) may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. Not supported for multiclass classification (more than two classes), for a fit on several outputs, or together with ccp_alpha > 0. The children's values are compared in float32.",
+          "note": "lane w707: fit option words 8.. as RandomForestClassifier's (the forest member's `_monotonic_words`), read by the ExtraTrees images' constrained builder (extratrees/impl/decisiontree/batched_levelalgo/mono_device.mojo, builder.mojo `train_tree_exact_mono` on the host)"
         },
         {
           "name": "max_leaf_nodes",
@@ -1076,21 +1080,25 @@
         },
         {
           "name": "monotonic_cst",
-          "type": "refuse_unless_default",
-          "refuse_if": "not_none",
+          "type": "int_list",
           "default": null,
-          "refuse_text": "NotImplementedError: monotonic_cst is not implemented for ExtraTrees: the random-split builder has no constrained split search yet (RandomForest and DecisionTree with splitter='best' take monotonic_cst); pass monotonic_cst=None.",
-          "note": "lane w652: refused, the one route of the parameter not built (docs/plans/refused_params_2026-12-23.tsv): the ExtraTrees builder selects a node's split by integer gain keys on the device (extratrees/impl/decisiontree/batched_levelalgo/builder.mojo `_score_to_candidate_body` :2235, kernels/builder_kernels_impl.mojo `regression_key` :1218) and grows its trees in a device-resident level loop (builder.mojo `EtDeviceLoop` :6677, `et_bf_expand_kernel` :6582) with a host twin (host_builder.mojo); the constraint needs a constrained candidate kernel and per-node bounds in that loop and its host twin, a second builder's worth of work beside the RF one this lane built",
+          "pack": {
+            "fit_option": 8
+          },
           "kind_texts": [
-            "",
-            "",
+            "ValueError: The 'monotonic_cst' parameter of {estimator} must be an array-like or None. Got {repr} instead.",
+            "ValueError: The 'monotonic_cst' parameter of {estimator} must be an array-like or None. Got {repr} instead.",
+            "ValueError: The 'monotonic_cst' parameter of {estimator} must be an array-like or None. Got {repr} instead.",
+            "ValueError: The 'monotonic_cst' parameter of {estimator} must be an array-like or None. Got {repr} instead.",
             "",
             "",
             ""
           ],
-          "stage": "fit_data",
-          "value": "list|tuple|None",
-          "doc": "Only None is accepted."
+          "element_text": "ValueError: monotonic_cst must be None or an array-like of -1, 0 or 1, but got {repr}",
+          "stage": "construct",
+          "value": "array|list|None",
+          "doc": "The monotonicity constraint to enforce on each feature, one value a feature, applied to every tree: 1 the prediction (a classifier's predicted probability of the positive class) may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. Not supported for multiclass classification (more than two classes), for a fit on several outputs, or together with ccp_alpha > 0. The children's values are compared in float32.",
+          "note": "lane w707: fit option words 8.. as RandomForestClassifier's (the forest member's `_monotonic_words`), read by the ExtraTrees images' constrained builder (extratrees/impl/decisiontree/batched_levelalgo/mono_device.mojo, builder.mojo `train_tree_exact_mono` on the host)"
         },
         {
           "name": "max_leaf_nodes",
@@ -1234,5 +1242,5 @@
       "attributes": []
     }
   ],
-  "stages": "device: construct (the native constructor's only check). fit_xy: inference_engine, then `_et_derive` (n_jobs, verbose, the criterion), run by the fit's `forest_refresh` after X and y were admitted. fit_data: the classifier's class_weight (read with the labels, after the parameters), then the `_et_config` conversions in its order (max_features first; max_samples; max_leaf_nodes last: `refusal_late`), raised after the finite test of X; monotonic_cst (the member's `refuse_unported`, after them). The member's own range refusals (min_weight_fraction_leaf outside [0, 0.5], oob_score=True, max_samples without bootstrap, ccp_alpha != 0, n_estimators < 1, max_leaf_nodes < 2, a max_features fraction outside (0, 1] or a count above n_features) are reached by the member's fit on every path, in its words: not restated here."
+  "stages": "device: construct (the native constructor's only check). fit_xy: inference_engine, then `_et_derive` (n_jobs, verbose, the criterion), run by the fit's `forest_refresh` after X and y were admitted. fit_data: the classifier's class_weight (read with the labels, after the parameters), then the `_et_config` conversions in its order (max_features first; max_samples; max_leaf_nodes last: `refusal_late`), raised after the finite test of X; monotonic_cst (construct for its form; its count and values by the member's fit, `_monotonic_words`). The member's own range refusals (min_weight_fraction_leaf outside [0, 0.5], oob_score=True, max_samples without bootstrap, ccp_alpha != 0, n_estimators < 1, max_leaf_nodes < 2, a max_features fraction outside (0, 1] or a count above n_features) are reached by the member's fit on every path, in its words: not restated here."
 }

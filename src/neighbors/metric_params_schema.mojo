@@ -1,0 +1,428 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""THE `metric_params` HOOK OF THE NEIGHBOURS ESTIMATORS AND DBSCAN (lane w709; spec C16): the one reader of the dict for
+NearestNeighbors, KNeighborsClassifier, KNeighborsRegressor, RadiusNeighborsClassifier, RadiusNeighborsRegressor
+(core/schema/neighbors.json) and DBSCAN (core/schema/density.json), called by core/member_schema_hooks.mojo
+`schema_hooks_dispatch` at the parameter's value stage with the hook signature `(e, at, finals, mut words, validate)`
+(`validate` False: pack only, never raise).
+
+  the metric                what scikit-learn 1.9.1's DistanceMetric takes (sklearn/metrics/_dist_metrics.pyx.tp)
+  'minkowski' ('lp')        'p', the exponent (it wins over the estimator's own p, sklearn/neighbors/_base.py:533), and
+                            'w', one non-negative weight per feature
+  'seuclidean'              'V', one variance per feature
+  'mahalanobis'             'V', the covariance matrix, or 'VI', its inverse (given both, VI is used)
+  any other                 no keyword: any key is refused
+
+THE FORMS. A dict of the caller's language arrives as a TREE (core/member_param_tree.mojo) whose values are numbers,
+lists of numbers and lists of rows; a language whose dicts hold single numbers names each element: 'w.0', 'w.1', ... and
+'VI.0.0', 'VI.0.1', ..., in order (the dotted form core/member_schema.mojo `_tree_dict` makes of a dict of tuples). None
+as a value is the key left out.
+
+THE WORDS. 'p' goes into the word the estimator's own p packs (3), so `metric_params` stands after `p`, `metric` and
+`algorithm` in both schemas. DBSCAN's minkowski power, the dict's or the estimator's own p, is read here only: it is
+the metric word (3) and settles the algorithm word (4). The rest is the tail neighbors/metric_space.mojo describes. None
+or an empty dict packs no tail: the words, and what the member does with them, are the words of before.
+
+Once per construction and once per stage check, over the metric's own values. Serial: one pass over a parameter.
+"""
+from std.math import isfinite
+from core.member_schema_types import (
+    SchemaValue, SchemaEstimator, SCHEMA_VALUE_DICT, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT,
+    SCHEMA_VALUE_NONE,
+)
+from core.member_schema_text import (
+    schema_param_index, schema_word_put, schema_hook_refuse, schema_repr_text, schema_float_repr, schema_number_of,
+    schema_parse_int,
+)
+from dbscan.minkowski_cells import dbscan_minkowski_metric
+from neighbors.metric_space import (
+    MetricSpace, MSPACE_FORM_NONE, MSPACE_FORM_W, MSPACE_FORM_V, MSPACE_FORM_COV, MSPACE_FORM_VI, MSPACE_TAIL,
+    MSPACE_TAIL_VALUES, MSPACE_TEXT_NO_V, MSPACE_TEXT_NO_VI,
+)
+
+#: core/member_param_tree.mojo SCHEMA_VALUE_TREE, TREE_LIST, TREE_TUPLE, TREE_DICT (restated, as core/member_schema.mojo
+#: restates them: that module imports the host door, which imports the schema and so this one)
+comptime _TREE = 16
+comptime _TREE_LIST = 20
+comptime _TREE_TUPLE = 21
+comptime _TREE_DICT = 22
+#: the words both schemas give: the neighbours' p; DBSCAN's metric (0 L2, 1 L1, else a power's word) and algorithm
+#: (0 brute, 1 ball cover)
+comptime _P_WORD = 3
+comptime _DBSCAN_METRIC_WORD = 3
+comptime _DBSCAN_ALGORITHM_WORD = 4
+#: float32's smallest normal and largest value
+comptime _F32_MIN = 1.1754943508222875e-38
+comptime _F32_MAX = 3.4028234663852886e38
+
+
+struct _Entry(Copyable, Movable):
+    """One key of the dict: its values row by row, `rank` 0 a number, 1 a list, 2 a list of equal rows (`cols`)."""
+    var name: String
+    var rank: Int
+    var cols: Int
+    var values: List[Float64]
+
+    def __init__(out self, var name: String, rank: Int):
+        self.name = name^
+        self.rank = rank
+        self.cols = 0
+        self.values = List[Float64]()
+
+
+def _dotted(given: SchemaValue, mut entries: List[_Entry]) -> String:
+    """The entries of a flat DICT value (module note THE FORMS); "" or the refusal."""
+    if len(given.keys) != len(given.numbers):
+        return String("TypeError: metric_params keywords must be strings")
+    for k in range(len(given.keys)):  # small-loop(the keys of one metric_params dict)
+        if k < len(given.texts) and given.texts[k].byte_length() > 0:
+            return "TypeError: metric_params[" + schema_repr_text(given.keys[k]) + "] takes numbers, not a str"
+        var parts = given.keys[k].split(".")
+        var stem = String(parts[0])
+        var rank = len(parts) - 1
+        var x = given.numbers[k]
+        if rank == 0 and x != x:
+            continue  # None: the key left out
+        if rank > 2:
+            return "ValueError: metric_params[" + schema_repr_text(given.keys[k]) + "] names no element of a matrix"
+        var at = len(entries) - 1
+        if at < 0 or entries[at].name != stem:
+            entries.append(_Entry(stem^, rank))
+            at += 1
+        ref entry = entries[at]
+        var held = len(entry.values)
+        var in_order = entry.rank == rank
+        if rank == 1:
+            var i = schema_parse_int(String(parts[1]))
+            in_order = in_order and i.ok and Int(i.integer) == held
+        elif rank == 2:
+            var i = schema_parse_int(String(parts[1]))
+            var j = schema_parse_int(String(parts[2]))
+            in_order = in_order and i.ok and j.ok
+            if in_order and Int(i.integer) == 0 and Int(j.integer) == held:
+                entry.cols = held + 1  # the first row gives the width
+            else:
+                in_order = in_order and entry.cols > 0 and (
+                    Int(i.integer) * entry.cols + Int(j.integer) == held and Int(j.integer) < entry.cols)
+        elif held > 0:
+            in_order = False
+        if not in_order:
+            return ("ValueError: metric_params[" + schema_repr_text(given.keys[k]) + "] is out of order: a list is "
+                + "'w.0', 'w.1', ..., a matrix 'VI.0.0', 'VI.0.1', ... row by row")
+        entry.values.append(x)
+    for e in range(len(entries)):  # small-loop(the keys: a handful)
+        if entries[e].rank == 2 and len(entries[e].values) % entries[e].cols != 0:
+            return "ValueError: metric_params[" + schema_repr_text(entries[e].name) + "] has rows of unequal length"
+    return String("")
+
+
+def _node(given: SchemaValue, j: Int) -> Int:
+    """The kind of TREE node `j`, -1 past the end."""
+    return Int(given.exact[2 * j]) & 255 if j >= 0 and 2 * j + 1 < len(given.exact) else -1
+
+
+def _number(given: SchemaValue, j: Int, mut values: List[Float64]) -> Bool:
+    """Number node `j` appended; False for a node that is no number (a bool included)."""
+    var kind = _node(given, j)
+    if kind == SCHEMA_VALUE_INT:
+        values.append(Float64(Int(given.exact[2 * j + 1])))
+        return True
+    if kind == SCHEMA_VALUE_FLOAT and j < len(given.numbers):
+        values.append(given.numbers[j])
+        return True
+    return False
+
+
+def _tree(given: SchemaValue, mut entries: List[_Entry]) -> String:
+    """The entries of a dict given as a TREE; "" or the refusal."""
+    if _node(given, 0) != _TREE_DICT:
+        return String("TypeError: metric_params must be a dict or None")
+    var j = 1
+    for _ in range(Int(given.exact[0]) >> 8):  # small-loop(the keys of one metric_params dict)
+        if _node(given, j) != SCHEMA_VALUE_TEXT or j >= len(given.texts):
+            return String("TypeError: metric_params keywords must be strings")
+        var entry = _Entry(given.texts[j].copy(), 0)
+        var wrong = ("TypeError: metric_params[" + schema_repr_text(entry.name)
+            + "] takes a number, a list of numbers or a list of rows of numbers")
+        j += 1
+        var kind = _node(given, j)
+        if kind == SCHEMA_VALUE_NONE:
+            j += 1
+            continue  # None: the key left out
+        if kind != _TREE_LIST and kind != _TREE_TUPLE:
+            if not _number(given, j, entry.values):
+                return wrong
+            j += 1
+            entries.append(entry^)
+            continue
+        var items = Int(given.exact[2 * j]) >> 8
+        j += 1
+        var nested = _node(given, j) == _TREE_LIST or _node(given, j) == _TREE_TUPLE
+        entry.rank = 2 if nested and items > 0 else 1
+        for r in range(items):  # small-loop(the elements or rows of one value)
+            if not nested:
+                if not _number(given, j, entry.values):
+                    return wrong
+                j += 1
+                continue
+            var row = _node(given, j)
+            if row != _TREE_LIST and row != _TREE_TUPLE:
+                return wrong
+            var cols = Int(given.exact[2 * j]) >> 8
+            if r == 0:
+                entry.cols = cols
+            elif cols != entry.cols:
+                return "ValueError: metric_params[" + schema_repr_text(entry.name) + "] has rows of unequal length"
+            j += 1
+            for _ in range(cols):  # small-loop(one row)
+                if not _number(given, j, entry.values):
+                    return wrong
+                j += 1
+        entries.append(entry^)
+    return String("")
+
+
+def _vector_refused(entry: _Entry) -> String:
+    """The refusal of a 'w' or a variance 'V' that is no vector of finite numbers in range; "" when it is one (a single
+    number is the vector of one feature: a language whose one-element vector is a scalar)."""
+    if entry.rank > 1 or len(entry.values) == 0:
+        return "ValueError: metric_params['" + entry.name + "'] must be one number per feature"
+    for k in range(len(entry.values)):  # small-loop(one number a feature)
+        var x = entry.values[k]
+        if not isfinite(x):
+            return "ValueError: Input " + entry.name + " contains NaN or infinity."
+        if entry.name == "w" and x < 0.0:
+            return String("ValueError: w cannot contain negative weights")
+        if entry.name == "V" and not (x > 0.0):
+            return "ValueError: metric 'seuclidean' needs variances above 0, got V=" + schema_float_repr(x)
+    return String("")
+
+
+def _matrix_refused(entry: _Entry) -> String:
+    """The refusal of mahalanobis' matrix; "" when it is square, finite and (V, which is inverted) symmetric."""
+    var d = entry.cols
+    if entry.rank != 2 or d < 1 or len(entry.values) != d * d:
+        return String("ValueError: V/VI must be square")
+    for k in range(d * d):  # small-loop(the metric's own matrix)
+        if not isfinite(entry.values[k]):
+            return "ValueError: Input " + entry.name + " contains NaN or infinity."
+    if entry.name == "V":
+        for i in range(d):  # small-loop(the metric's own matrix)
+            for j in range(i):  # small-loop(one row of it)
+                var a = entry.values[i * d + j]
+                var b = entry.values[j * d + i]
+                if abs(a - b) > 1e-8 * (abs(a) + abs(b)):
+                    return String("ValueError: metric 'mahalanobis' needs a symmetric covariance matrix V")
+    return String("")
+
+
+def _put(mut words: List[Float64], form: Int, size: Int, p: Float64, values: List[Float64]):
+    """The tail (neighbors/metric_space.mojo THE WORDS); `p` the dict's, 0 when it gave none."""
+    schema_word_put(words, MSPACE_TAIL, Float64(form))
+    schema_word_put(words, MSPACE_TAIL + 1, Float64(size))
+    schema_word_put(words, MSPACE_TAIL + 2, p)
+    for k in range(len(values)):  # small-loop(the metric's own values)
+        schema_word_put(words, MSPACE_TAIL_VALUES + k, values[k])
+
+
+def _dbscan_p(e: SchemaEstimator, finals: List[SchemaValue], p: Float64, mut words: List[Float64]) -> String:
+    """DBSCAN's Minkowski power (the dict's, else the estimator's p; `_p_refused` passed it) in its metric and algorithm
+    words: the manhattan and euclidean arms at 1 and 2, else the power's own word (dbscan/minkowski_cells.mojo); "" or
+    the refusal of a power the named algorithm cannot search by."""
+    var at = schema_param_index(e, "algorithm")
+    var cover = True
+    if at >= 0 and at < len(finals) and finals[at].kind == SCHEMA_VALUE_TEXT:
+        cover = finals[at].text != "brute"
+        if finals[at].text == "rbc" and p != 2.0:
+            return ("ValueError: mojolearn DBSCAN: metric='minkowski' with p=" + schema_float_repr(p)
+                + " and algorithm='rbc' is refused: the ball cover serves the euclidean distance only. Pass "
+                + "algorithm='brute', which serves this metric.")
+    schema_word_put(words, _DBSCAN_METRIC_WORD, 1.0 if p == 1.0 else (
+        0.0 if p == 2.0 else Float64(dbscan_minkowski_metric(p))))
+    schema_word_put(words, _DBSCAN_ALGORITHM_WORD, 1.0 if cover and p == 2.0 else 0.0)
+    return String("")
+
+
+def _p_refused(e: SchemaEstimator, p: Float64, given: String) -> String:
+    """The range of a power, `given` as the caller spelled it ("metric_params['p']", or "p" for DBSCAN's own), in the
+    words of the neighbours' own p; "" when it is in range."""
+    var shown = schema_float_repr(p)
+    var cover = e.name == "RadiusNeighborsClassifier" or e.name == "RadiusNeighborsRegressor"
+    var least = "p >= 1" if cover else "p > 0"
+    if not (p > 0.0) or p > _F32_MAX or (cover and p < 1.0):
+        var reason = "ValueError: mojolearn " + e.name + ": metric='minkowski' needs a finite " + String(least) + ", got "
+        reason += given + "=" + shown
+        # DBSCAN has no chebyshev kernel to point at
+        return reason + ("." if e.name == "DBSCAN" else ". p = infinity is metric='chebyshev'.")
+    if p < _F32_MIN:
+        return ("mojolearn " + e.name + ": metric='minkowski' p=" + shown + " is subnormal in float32; the flush policy "
+            + "differs by vendor so this cannot be one arithmetic; pass a larger p")
+    return String("")
+
+
+def _missing(metric: String) -> String:
+    """The refusal of a metric whose matrix or variances were not given; "" for a metric that needs none."""
+    if metric == "seuclidean":
+        return String(MSPACE_TEXT_NO_V)
+    if metric == "mahalanobis":
+        return String(MSPACE_TEXT_NO_VI)
+    return String("")
+
+
+def metric_params_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
+                       validate: Bool) raises:
+    """metric_params of the six classes (module note)."""
+    ref given = finals[at]  # read in place
+    var metric = String("")
+    var metric_at = schema_param_index(e, "metric")
+    if metric_at >= 0 and metric_at < len(finals) and finals[metric_at].kind == SCHEMA_VALUE_TEXT:
+        metric = finals[metric_at].text.lower()
+    var dbscan = e.name == "DBSCAN"
+    var minkowski = metric == "minkowski" or metric == "lp"
+    var entries = List[_Entry]()
+    var refusal = String("")
+    # None (the schema runs this hook on the default too) is the empty dict: it refuses a metric that cannot do without
+    # its matrix, and gives DBSCAN's minkowski the estimator's own p
+    if given.kind == _TREE:
+        refusal = _tree(given, entries)
+    elif given.kind == SCHEMA_VALUE_DICT:
+        refusal = _dotted(given, entries)
+    var p = 0.0
+    var p_given = False
+    var form = MSPACE_FORM_NONE
+    var kept = -1
+    for k in range(len(entries) if refusal.byte_length() == 0 else 0):  # small-loop(the keys: a handful)
+        ref entry = entries[k]
+        if minkowski and entry.name == "p":
+            if entry.rank != 0:
+                refusal = String("TypeError: metric_params['p'] takes one number")
+                break
+            p = entry.values[0]
+            p_given = True
+            refusal = _p_refused(e, p, String("metric_params['p']"))
+        elif minkowski and entry.name == "w":
+            refusal = _vector_refused(entry)
+            form = MSPACE_FORM_W
+            kept = k
+        elif metric == "seuclidean" and entry.name == "V":
+            refusal = _vector_refused(entry)
+            form = MSPACE_FORM_V
+            kept = k
+        elif metric == "mahalanobis" and (entry.name == "V" or entry.name == "VI"):
+            if entry.name == "V" and form == MSPACE_FORM_VI:
+                continue  # VI is given: V is not referenced
+            refusal = _matrix_refused(entry)
+            form = MSPACE_FORM_VI if entry.name == "VI" else MSPACE_FORM_COV
+            kept = k
+        else:
+            refusal = ("TypeError: metric " + schema_repr_text(metric) + " got an unexpected keyword argument "
+                + schema_repr_text(entry.name) + " in metric_params")
+        if refusal.byte_length() > 0:
+            break
+    if refusal.byte_length() == 0 and kept < 0:
+        refusal = _missing(metric)
+    if refusal.byte_length() == 0 and minkowski and dbscan:
+        var power = p
+        if not p_given:
+            var p_at = schema_param_index(e, "p")
+            power = schema_number_of(finals[p_at], 2.0) if p_at >= 0 and p_at < len(finals) else 2.0
+            refusal = _p_refused(e, power, String("p"))
+        if refusal.byte_length() == 0:
+            refusal = _dbscan_p(e, finals, power, words)
+    if refusal.byte_length() > 0:
+        _ = schema_hook_refuse(validate, refusal)
+        return
+    if p_given and not dbscan:
+        schema_word_put(words, _P_WORD, p)
+    if kept >= 0:
+        ref entry = entries[kept]
+        _put(words, form, entry.cols if entry.rank == 2 else len(entry.values), p, entry.values)
+    elif p_given:
+        _put(words, form, 0, p, List[Float64]())
+
+
+def metric_params_packed(space: MetricSpace, p: Float64, minkowski: Bool) -> List[Float64]:
+    """`effective_metric_params_` of a state with metric_params, laid out for the "mapping" container whose keys are
+    'p', 'w', 'V', 'VI' (core/member_container_result.mojo `_packed_mapping`): per entry its key's place, its rank, its
+    rows and columns, then its values. scikit-learn's dict (sklearn/neighbors/_base.py:528-552): the keywords as given,
+    and minkowski's p. `minkowski` False leaves p out (a p of 1 or 2 without weights is the manhattan or euclidean
+    distance, which has none). Once per NEW."""
+    var packed = List[Float64]()
+    if minkowski:
+        packed.append(0.0)
+        packed.append(0.0)
+        packed.append(1.0)
+        packed.append(0.0)
+        packed.append(p)
+    if space.form < MSPACE_FORM_W:
+        return packed^
+    var d = Float64(space.size)
+    var key = 1.0 if space.form == MSPACE_FORM_W else (3.0 if space.form == MSPACE_FORM_VI else 2.0)
+    var matrix = space.form == MSPACE_FORM_COV or space.form == MSPACE_FORM_VI
+    packed.append(key)
+    packed.append(2.0 if matrix else 1.0)
+    packed.append(d)
+    packed.append(d if matrix else 0.0)
+    for k in range(len(space.given)):  # small-loop(the metric's own values, once per construction)
+        packed.append(space.given[k])
+    return packed^
+
+
+# ---- the model file (neighbors/archive_member_neighbors.mojo): metric_params as float64 words and back
+
+
+def metric_params_saved(words: List[Float64]) -> List[Float64]:
+    """The words a k-NN or DBSCAN model file keeps of metric_params, the tail itself: [the form, the size, the dict's p or
+    0], then the values as given; empty when the state was made without any. `words` the state's NEW words. Once per
+    save."""
+    var saved = List[Float64]()
+    if len(words) < MSPACE_TAIL_VALUES:
+        return saved^
+    for k in range(MSPACE_TAIL, len(words)):  # small-loop(the metric's own values)
+        saved.append(words[k])
+    return saved^
+
+
+def metric_params_loaded(saved: List[Float64]) raises -> SchemaValue:
+    """The dict `metric_params_saved` wrote, as the TREE a caller's dict arrives as: {'p': p, 'w': [...]} or a matrix as
+    the list of its rows. The words come from a file: their layout is checked here, their values by the import that makes
+    the map. Once per load."""
+    var malformed = String("ValueError: mojolearn: the model bytes are malformed: metric_params")
+    if len(saved) < 3:
+        raise Error(malformed)
+    var form = saved[0]
+    if not (form == 0.0 or form == 1.0 or form == 2.0 or form == 3.0 or form == 4.0) or not (
+            saved[1] >= 0.0 and saved[1] <= Float64(len(saved))) or not (saved[2] >= 0.0):
+        raise Error(malformed)
+    var matrix = Int(form) == MSPACE_FORM_COV or Int(form) == MSPACE_FORM_VI
+    var d = Int(saved[1])
+    var given_p = saved[2] != 0.0
+    if len(saved) != 3 + (d * d if matrix else d) or (Int(form) == MSPACE_FORM_NONE) != (d == 0) or (
+            form == 0.0 and not given_p):
+        raise Error(malformed)
+    var tree = SchemaValue(_TREE, 0.0, String(""))
+    _node_put(tree, _TREE_DICT, (1 if given_p else 0) + (1 if d > 0 else 0), 0.0, String(""))
+    if given_p:
+        _node_put(tree, SCHEMA_VALUE_TEXT, 0, 0.0, String("p"))
+        _node_put(tree, SCHEMA_VALUE_FLOAT, 0, saved[2], String(""))
+    if d > 0:
+        var key = String("w") if Int(form) == MSPACE_FORM_W else (
+            String("VI") if Int(form) == MSPACE_FORM_VI else String("V"))
+        _node_put(tree, SCHEMA_VALUE_TEXT, 0, 0.0, key^)
+        _node_put(tree, _TREE_LIST, d, 0.0, String(""))
+        for i in range(d):  # small-loop(the metric's own values)
+            if matrix:
+                _node_put(tree, _TREE_LIST, d, 0.0, String(""))
+            for j in range(d if matrix else 1):  # small-loop(one row of a matrix)
+                _node_put(tree, SCHEMA_VALUE_FLOAT, 0, saved[3 + (i * d + j if matrix else i)], String(""))
+    tree.integer = Int64(len(tree.numbers))
+    tree.number = Float64(len(tree.numbers))
+    return tree^
+
+
+def _node_put(mut tree: SchemaValue, kind: Int, count: Int, number: Float64, var text: String):
+    """One node of a TREE value (core/member_param_tree.mojo's layout), after the nodes before it."""
+    tree.exact.append(Int64(kind | (count << 8)))
+    tree.exact.append(0)
+    tree.numbers.append(number)
+    tree.texts.append(text^)

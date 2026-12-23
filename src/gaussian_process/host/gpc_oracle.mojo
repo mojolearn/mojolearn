@@ -36,6 +36,8 @@ from gaussian_process.gpc_common import (
     GPCBinaryFit,
     GPCLatent,
     gpc_neg_inf32,
+    gpc_newton_cap,
+    gpc_newton_warm,
     gpc_stop,
     gpc_validate_labels,
     gpc_validate_max_iter,
@@ -77,9 +79,23 @@ def gpc_host_fit(
     gpc_validate_max_iter(max_iter_predict)
 
     var k = gpr_host_kernel_matrix(x, n_train, x, n_train, n_features, spec, True)
-    var f = List[Float32](capacity=n_train)
-    for _i in range(n_train):
-        f.append(Float32(0.0))
+    var f = List[Float32](length=n_train, fill=Float32(0.0))
+    var fit = _gpc_host_mode(k, f, y, n_train, gpc_newton_cap(max_iter_predict))
+    if gpc_newton_warm(max_iter_predict):
+        # warm_start=True (gpc_common.mojo THE ITERATION WORD): the second search from the first's f; the likelihood
+        # kept is the first search's, the iterations both searches'
+        var warm = _gpc_host_mode(k, f, y, n_train, gpc_newton_cap(max_iter_predict))
+        warm.lml = fit.lml
+        warm.n_iter += fit.n_iter
+        return warm^
+    return fit^
+
+
+def _gpc_host_mode(
+    k: List[Float32], mut f: List[Float32], y: List[Float32], n_train: Int, max_iter_predict: Int
+) raises -> GPCBinaryFit:
+    """`_posterior_mode`: the Newton search from the latent values `f` (left at the mode found), at most
+    `max_iter_predict` iterations (at least 1). Once per binary fit, twice with warm_start."""
     var previous = gpc_neg_inf32()
     var n_iter = 0
     var last_pi = List[Float32]()

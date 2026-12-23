@@ -10,7 +10,9 @@ from core.shared_slot import SharedSlot
 from dbscan.dbscan_native_api import (
     DBSCANNativeKernels, DBSCANProviderAPI, DBSCANFitRequest, DBSCANCoreRequest, DBSCANGatherRequest,
     DBSCANReferenceRequest, DBSCANQueryRequest, DBSCANResidentQuery, DBSCAN_CAP_RESIDENT, DBSCAN_CAP_DEV_STORE, DBSCAN_CAP_FOLD_X,
+    DBSCANSpaceRequest,
 )
+from neighbors.metric_space_device import metric_space_device  # lane w709: metric_params' map of the rows
 from dbscan.estimator import dbscan_fit, dbscan_fit_resident
 from dbscan.core_device_impl import dbscan_core_count, dbscan_core_gather, dbscan_core_gather_resident
 from glm.estimators_store import estimators_store_buffer
@@ -133,6 +135,11 @@ struct DBSCANDeviceKernels(DBSCANNativeKernels):
             r.metric, r.eps, r.has_threshold, dst, Optional(rows))
         _ = rows^
         return 0
+
+    @staticmethod
+    def metric_space(r: DBSCANSpaceRequest) raises -> Int:
+        var ctx = process_ctx[_DEVCTX_SLOT]()
+        return metric_space_device(ctx, r.x, r.centre, r.map_words, r.dst, r.rows, r.features, r.kind)
 
 
 comptime _DBSCAN_DEVICE_NAME = "MojolearnDBSCANDeviceIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnDBSCANDeviceFastV1"

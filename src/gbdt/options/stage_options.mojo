@@ -1,0 +1,115 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""THE SCIKIT-LEARN BOOSTING CLASSES' OPTIONS THE LEARNER HAS NO SLOT FOR (lane w707): `ccp_alpha`,
+`min_impurity_decrease` over a bootstrapped tree's own weight, one tree per class per stage, and `warm_start`'s kept
+model. They travel as the fit request's optional TENTH option string (gbdt/fit_request.mojo `GbdtFitArgs.strs`; the
+nine before it are sent in full, the ninth empty for a fit without split constraints), written once by
+gbdt/gbdt_member.mojo `_fit_body` and read once by each image's fit (gbdt/mojolearn_gbdt_run.mojo,
+gbdt/mojolearn_gbdt_host_run.mojo): eight decimal words with one space between them,
+
+    [ccp_alpha's float64 bits, bag gain, class trees, kept text address, kept text bytes, kept stages,
+     kept held-out losses' address, their count]
+
+The addresses are the caller's, of the same process, alive through the synchronous fit (as the request's other
+addresses are). A fit that sets none of the four sends no tenth string and pays one length test. GPU-free."""
+from std.memory import bitcast
+
+
+struct GbdtStageOptions(Copyable, Movable):
+    #: scikit-learn's ccp_alpha in the learner's gradient units; 0.0 prunes nothing
+    var ccp_alpha: Float64
+    #: min_split_gain is a bound PER UNIT OF WEIGHT: each tree's bound is it times the summed weights of that tree's
+    #: own (bootstrapped) rows, scikit-learn's N of `improvement` under subsample < 1
+    var bag_gain: Bool
+    #: a MultiClass fit grows one tree per class per stage, each on its class's gradient, as scikit-learn does
+    var class_trees: Bool
+    #: warm_start: the kept model's text, its bytes, its stages, and the held-out loss of each kept stage (0 values:
+    #: the stopping rule starts afresh)
+    var kept_text: Int
+    var kept_bytes: Int
+    var kept_stages: Int
+    var kept_test: Int
+    var kept_tests: Int
+
+    def __init__(out self):
+        self.ccp_alpha = 0.0
+        self.bag_gain = False
+        self.class_trees = False
+        self.kept_text = 0
+        self.kept_bytes = 0
+        self.kept_stages = 0
+        self.kept_test = 0
+        self.kept_tests = 0
+
+    def staged(self) -> Bool:
+        """Whether the fit runs the stage driver (gbdt/methods/stage_boosting.mojo, gbdt/host/gbdt_oracle_stages.mojo)
+        in place of the learner's ordinary loop."""
+        return self.ccp_alpha > 0.0 or self.bag_gain or self.class_trees
+
+    def warm(self) -> Bool:
+        """Whether the fit continues a kept model."""
+        return self.kept_stages > 0
+
+    def active(self) -> Bool:
+        return self.staged() or self.warm()
+
+    def kept_test_losses(self) raises -> List[Float64]:
+        """The kept stages' held-out losses, copied once per warm fit."""
+        var losses = List[Float64](capacity=self.kept_tests)
+        if self.kept_tests > 0:
+            var src = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=self.kept_test)
+            for i in range(self.kept_tests):  # small-loop(the kept stages, once per warm fit)
+                losses.append(src[i])
+        return losses^
+
+
+def stage_options_admission(
+    options: GbdtStageOptions, symmetric: Bool, multiclass: Bool, class_weights: Int, categorical: Bool,
+    constrained: Bool, other_learner: Bool, best_model: Bool,
+) raises:
+    """What a fit with stage options is refused, in the same words on every column (gbdt/train.mojo,
+    gbdt/mojolearn_gbdt_host_run.mojo), before any row is read: no arm takes the options and drops them.
+    `other_learner`: Ordered boosting, the pointwise searcher or random_strength; `best_model`: use_best_model could cut
+    trees off."""
+    if categorical or other_learner or best_model:
+        raise Error("ccp_alpha, min_impurity_decrease with subsample, one tree per class and warm_start run in Plain "
+            + "boosting over numeric columns, without random_strength and use_best_model")
+    if constrained and options.staged():
+        raise Error("ccp_alpha, min_impurity_decrease and one tree per class run without split constraints")
+    if options.staged() and symmetric:
+        raise Error("ccp_alpha and min_impurity_decrease require grow_policy Depthwise or Lossguide")
+    if options.staged() and options.class_trees != multiclass:
+        raise Error("one tree per class per stage is the MultiClass loss's")
+    if options.class_trees and class_weights != 0:
+        raise Error("class_weights do not apply to one tree per class per stage; pass sample weights")
+
+
+def stage_options_text(options: GbdtStageOptions) -> String:
+    """The tenth option string (the module note's eight words)."""
+    return (String(Int(bitcast[DType.uint64](options.ccp_alpha))) + " " + String(1 if options.bag_gain else 0) + " "
+        + String(1 if options.class_trees else 0) + " " + String(options.kept_text) + " " + String(options.kept_bytes)
+        + " " + String(options.kept_stages) + " " + String(options.kept_test) + " " + String(options.kept_tests))
+
+
+def stage_options_of_text(text: String) raises -> GbdtStageOptions:
+    """`stage_options_text` read back; anything but eight words in range is refused."""
+    var words = List[Int](capacity=8)
+    for part in text.split(" "):  # small-loop(eight words, once per fit)
+        words.append(Int(String(part)))
+    if len(words) != 8:
+        raise Error("gbdt_fit: the stage options hold eight words, got " + String(len(words)))
+    var o = GbdtStageOptions()
+    o.ccp_alpha = bitcast[DType.float64](UInt64(words[0]))
+    o.bag_gain = words[1] != 0
+    o.class_trees = words[2] != 0
+    o.kept_text = words[3]
+    o.kept_bytes = words[4]
+    o.kept_stages = words[5]
+    o.kept_test = words[6]
+    o.kept_tests = words[7]
+    if not (o.ccp_alpha >= 0.0):
+        raise Error("gbdt_fit: the stage options' ccp_alpha must be nonnegative")
+    if o.kept_stages < 0 or o.kept_bytes < 0 or o.kept_tests < 0 or (
+            o.kept_stages > 0 and (o.kept_text == 0 or o.kept_bytes == 0)) or (o.kept_tests > 0 and o.kept_test == 0):
+        raise Error("gbdt_fit: the stage options name no kept model")
+    return o^

@@ -340,16 +340,32 @@ def gbdt_fit_options(config: GbdtConfig, n_rows: Int) raises -> GbdtOptions:
         strs.append(String(config.fold_block if config.fold_block_set else 0))
     if config.constraints != "":
         # The split constraints are the NINTH string, so the eight before it
-        # are sent in full: the border type, then the Plain fold strings
-        # (the values an image reads when they are absent).
-        if len(strs) == 4:
-            strs.append(config.border)
-        if len(strs) == 5:
-            strs.append(String("Plain"))
-            strs.append(String(bitcast[DType.uint64](Float64(2.0))))
-            strs.append(String(0))
+        # are sent in full.
+        _pad_eight_strings(strs, config.border)
         strs.append(config.constraints)
     return GbdtOptions(boosting^, strs^)
+
+
+def _pad_eight_strings(mut strs: List[String], border: String):
+    """The first eight option strings in full: the border type, then the
+    Plain fold strings (the values an image reads when they are absent)."""
+    if len(strs) == 4:
+        strs.append(border)
+    if len(strs) == 5:
+        strs.append(String("Plain"))
+        strs.append(String(bitcast[DType.uint64](Float64(2.0))))
+        strs.append(String(0))
+
+
+def gbdt_add_stage_options(mut options: GbdtOptions, border: String, var text: String):
+    """The scikit-learn classes' stage options as the TENTH option string
+    (`gbdt/options/stage_options.mojo`), the nine before it sent in full (the
+    ninth empty for a fit without split constraints). Called once per fit,
+    only by a fit that sets one of them (gbdt/gbdt_member.mojo)."""
+    _pad_eight_strings(options.strs, border)
+    if len(options.strs) == 8:
+        options.strs.append(String(""))
+    options.strs.append(text^)
 
 
 def gbdt_apply_constraints(mut config: GbdtConfig, request: SplitConstraintsRequest, newton_code: Int):

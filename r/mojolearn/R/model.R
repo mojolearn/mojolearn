@@ -555,6 +555,13 @@ centers <- function(.model, ...) UseMethod("centers")
       kind <- 22  # MOJOLEARN_TREE_DICT
       count <- length(x)
       exact <- 1
+    } else if (is.atomic(x) && is.matrix(x)) {
+      # lane w709: a matrix inside a nested value (metric_params = list(V = V)) is the LIST of its rows, as Python's
+      # list of lists (it went as one LIST of its elements, column by column, its two extents lost)
+      m <- unname(x)
+      x <- lapply(seq_len(nrow(m)), function(i) as.list(m[i, ]))
+      kind <- 20  # MOJOLEARN_TREE_LIST
+      count <- length(x)
     } else if (is.list(x) || (is.atomic(x) && length(x) != 1L)) {
       kind <- 20  # MOJOLEARN_TREE_LIST
       count <- length(x)

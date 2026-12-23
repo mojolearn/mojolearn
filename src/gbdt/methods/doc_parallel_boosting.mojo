@@ -307,6 +307,7 @@ from gbdt.gpu_util.kernel.bootstrap import (
     BOOTSTRAP_KERNEL_BERNOULLI,
     BOOTSTRAP_KERNEL_POISSON,
     launch_bootstrap,
+    launch_bootstrap_skip,
     tree_op_bootstrap,
     tree_op_seed_snapshot,
 )
@@ -800,6 +801,31 @@ struct FitResult(Movable):
     #: the boosting loop's executed rounds and its time (the estimator's
     #: `fit_loop_`, core/fit_loop_clock.mojo; lane ab-loop-mode)
     var fit_loop: FitLoop
+
+
+@fieldwise_init
+struct WarmStart(Movable):
+    """The model a warm fit continues (lane w707, scikit-learn's
+    `warm_start=True` of the boosting classes): its trees on the fit's own
+    grid (`gbdt/train.mojo` takes the kept model's borders as the grid), how
+    many stages they are, and the held-out losses of those stages the
+    stopping rule has already read (empty: it starts afresh)."""
+
+    var kept: TAdditiveModel
+    var stages: Int
+    var test_losses: List[Float64]
+
+
+def warm_test_cursor(
+    ctx: DeviceContext, warm: WarmStart, fold_counts: List[Int],
+    one_hot: List[Bool], mut test: TestArm,
+) raises:
+    """The held-out cursor of a warm fit: the kept model's raw prediction of
+    the held-out rows. Once per warm fit with a held-out set."""
+    predict(
+        warm.kept, ctx, test.n_rows, fold_counts, test.cindex, test.cursor,
+        one_hot,
+    )
 
 
 @fieldwise_init
@@ -4048,6 +4074,12 @@ def fit_with_test(
     # comes back in `FitResult.tree_ctr` holding what the trees chose.
     var tree_ctr: List[TreeCtrFit] = List[TreeCtrFit](),
     var ranking_layout: Optional[GroupLayout] = None,
+    # WARM START (lane w707): the kept model whose stages this fit continues
+    # (`WarmStart`), on this fit's grid, one permutation. The cursors start at
+    # its raw predictions and every random stream where its stages left it,
+    # so the trees grown here are the ones a single fit to the whole stage
+    # count grows after them. Nothing of it is read inside the loop.
+    var warm: Optional[WarmStart] = None,
 ) raises -> FitResult:
     """Their `Fit` (`doc_parallel_boosting.h:302`), one permutation.
 
@@ -4333,6 +4365,18 @@ def fit_with_test(
     )
     # every plane, not only the first
     enqueue_fill(ctx, cursor, start_value)
+    if warm:
+        # lane w707: the kept model's bias and trees, on the device
+        if len(perm_cindexes) > 1 or len(tree_ctr) > 0 or random_strength != Float32(0.0):
+            raise Error(
+                "a warm start continues a fit of numeric columns at one"
+                " permutation without random_strength"
+            )
+        model.bias = warm.value().kept.bias
+        predict(
+            warm.value().kept, ctx, n_rows, fold_counts, cindex, cursor,
+            one_hot,
+        )
 
     # ---- the permutations -------------------------------------------
     #
@@ -4591,6 +4635,10 @@ def fit_with_test(
     var boot_seeds: DeviceBuffer[DType.uint64]
     if bootstrap_on:
         boot_seeds = create_bootstrap_seeds(ctx, random_seed)
+        if warm:
+            if boot_kind != BOOTSTRAP_KERNEL_BERNOULLI:
+                raise Error("a warm start continues the Bernoulli bootstrap only")
+            launch_bootstrap_skip(ctx, boot_seeds, n_rows, warm.value().stages)
     else:
         boot_seeds = ctx.enqueue_create_buffer[DType.uint64](1)
     var boot_mag_part = ctx.enqueue_create_buffer[DType.float32](
@@ -4662,9 +4710,15 @@ def fit_with_test(
             ctx, t_arm.cursor,
             start_value if boost_from_average else Float32(0.0),
         )
+        if warm:
+            warm_test_cursor(ctx, warm.value(), fold_counts, one_hot, test.value())
     var detector = make_overfitting_detector(
         od_type, False, od_pvalue, od_wait, has_test
     )
+    if warm:
+        detector.replay_kept(warm.value().test_losses)
+        for _ in range(warm.value().stages):  # driver-loop: over the kept trees' searcher seeds (one serial RNG draw each)
+            _ = noise_rand.next_uniform_l()
     if od_type != OD_NONE and not has_test:
         raise Error(
             "od_type is set but there is no held-out set. Stopping on the"
@@ -4756,6 +4810,9 @@ def fit_with_test(
     if feature_fraction < 1:
         feature_random = TRandom(random_seed ^ UInt64(0x4645415455524553))
         feature_projection = FeatureProjectionWorkspace(ctx,n_rows,layout_for_test)
+        if warm:
+            for _ in range(warm.value().stages):  # driver-loop: over the kept trees' feature samples (one serial RNG chain)
+                _ = sample_tree_folds(fold_counts, feature_fraction, feature_random.value())
     # DEVIATION 2552: host stamps over the boosting loop, the sites the
     # DEVIATION 2510 tables left unstamped (MOJOLEARN_STAGE_TIMES=1 only,
     # `stop_host`, NO drain added). Queued device work is charged to the
@@ -5997,6 +6054,13 @@ def fit_with_test(
             detector.add_error(t_loss)
             if detector.is_need_stop():
                 stopped_early = True
+                if detector.rule != 0 and model.size() > 1:
+                    # lane w707: a scikit-learn class's train_score_ holds
+                    # one loss per kept stage; the break left out the loss
+                    # of the stage before the last (CatBoost's own order)
+                    losses.append(
+                        -Float64(h_fv.unsafe_ptr().unsafe_load(0)) / loss_norm
+                    )
                 break
 
         # the device `functionValue` read alongside this iteration's
@@ -6220,6 +6284,9 @@ def model_approx_dim(model: TAdditiveModel) raises -> Int:
 #: PREDICT_CAPTURE_PER_TREE each tree's own value alone (the cursor zeroed before each tree, no bias).
 comptime PREDICT_CAPTURE_STAGED = 1
 comptime PREDICT_CAPTURE_PER_TREE = 2
+#: (lane w707) a model of ONE TREE PER CLASS PER STAGE (gbdt/methods/stage_boosting.mojo): the cursor after each stage's
+#: last tree, `n_stages` stages of model.size() / n_stages non-symmetric trees
+comptime PREDICT_CAPTURE_CLASS_STAGES = 3
 
 
 def predict(
@@ -6254,9 +6321,13 @@ def predict_capture[capture: Int](
     time (the same kernels and the same adds in the same order, so the cursor's bits are the ordinary predict's), one
     capture launch after each. A staged capture of a model of fewer trees than `n_stages` repeats its last stage. Only
     a caller of the staged methods or apply runs it."""
-    comptime assert capture == PREDICT_CAPTURE_STAGED or capture == PREDICT_CAPTURE_PER_TREE, "a capture kind"
+    comptime assert capture == PREDICT_CAPTURE_STAGED or capture == PREDICT_CAPTURE_PER_TREE or (
+        capture == PREDICT_CAPTURE_CLASS_STAGES), "a capture kind"
     if n_stages < 1:
         raise Error("predict_capture: n_stages must be positive, got " + String(n_stages))
+    if capture == PREDICT_CAPTURE_CLASS_STAGES and (model.is_oblivious() or model.size() % n_stages != 0):
+        raise Error("predict_capture: a class-stage capture reads whole stages of non-symmetric trees, got "
+            + String(model.size()) + " trees for " + String(n_stages) + " stages")
     if capture == PREDICT_CAPTURE_PER_TREE and n_stages != model.size():
         raise Error("predict_capture: a per-tree capture holds one stage per tree (" + String(model.size())
             + "), got " + String(n_stages))
@@ -6348,6 +6419,17 @@ def _predict_body[capture: Int](
         # TOMBSTONE: MOJOLEARN_GBDT_NS_PREDICT_BITVEC (DELETE-ARM, opt-in arm, never tested or measured, rule a) deleted 2026-11-15 by lane/expdel2-44-trees; code recoverable at 4cdd684efa.
         # Restore: git apply experiments/removed/MOJOLEARN_GBDT_NS_PREDICT_BITVEC.patch; record in docs/TOMBSTONES.md.
         # (Sweep 2026-11-15: its folded False read and gbdt/models/ns_bitvector_predict.mojo removed.)
+        comptime if capture == PREDICT_CAPTURE_CLASS_STAGES:
+            # (lane w707) one tree per class per stage: the same adds, the cursor captured after each stage's last tree
+            var per_stage = model.size() // n_stages
+            for t in range(model.size()):  # driver-loop: over the trees of the model
+                add_non_symmetric_tree_to_cursor(
+                    ctx, layout, model.non_symmetric_models[t], cindex, n_rows, cursor,
+                )
+                if (t + 1) % per_stage == 0:
+                    _capture_stages(ctx, cursor, stage, n_rows, approx_dim, n_stages, t // per_stage, 1)
+            ctx.synchronize()
+            return
         comptime if capture != 0:
             # a capture (lane w520-s4a): the trees one at a time (the packed form's same kernels and adds, its own
             # comment says so), the cursor captured after each

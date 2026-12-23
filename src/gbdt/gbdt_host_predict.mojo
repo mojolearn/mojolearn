@@ -620,6 +620,16 @@ def _walk_rows(
             for r in range(nb):
                 for d in range(dim):
                     out_p.unsafe_store((row0 + r) * dim + d, up.unsafe_load(d * nb + r))
+        elif capture == GBDT_HOST_CAPTURE_CLASS_STAGES:
+            # (lane w707) one tree per class per stage (`gbdt_host_predict` checked the shape): a stage's trees in one
+            # pass, then the block cursor into that stage
+            var per_stage = n_trees // n_stages
+            for s in range(n_stages):  # driver-loop: over the stages of the model
+                if not _apply_non_symmetric_block(
+                    plan, cp, nb, row0, dim, s * per_stage, (s + 1) * per_stage, leaves_p, up, fail_p,
+                ):
+                    return
+                _capture_block(up, out_p, nb, row0, dim, n_stages, s, 1)
         else:
             # THE CAPTURE (lane w520-s4a; gbdt/models/kernel/stage_capture.mojo's layout, row-major here): the trees
             # one at a time, each block row's cursor written to `out_p` at virtual row (row * n_stages + stage) after
@@ -645,6 +655,8 @@ def _walk_rows(
 #: The capture kinds (gbdt/methods/doc_parallel_boosting.mojo PREDICT_CAPTURE_*; lane w520-s4a).
 comptime GBDT_HOST_CAPTURE_STAGED = 1
 comptime GBDT_HOST_CAPTURE_PER_TREE = 2
+#: (lane w707) one tree per class per stage: the cursor after each stage's last tree (non-symmetric models only)
+comptime GBDT_HOST_CAPTURE_CLASS_STAGES = 3
 
 
 @always_inline
@@ -762,6 +774,9 @@ def gbdt_host_predict(
             capture == GBDT_HOST_CAPTURE_STAGED and n_stages < n_trees)):
         raise Error("gbdt host: a capture holds n_stages >= 1 stages (one per tree for a per-tree capture, at least one "
                     + "per tree for a staged capture)")
+    if capture == GBDT_HOST_CAPTURE_CLASS_STAGES and (not non_symmetric or n_trees % n_stages != 0):
+        raise Error("gbdt host: a class-stage capture reads whole stages of non-symmetric trees, got " + String(n_trees)
+                    + " trees for " + String(n_stages) + " stages")
     if len(output) < n_rows * dim * (n_stages if capture != 0 else 1):
         raise Error("gbdt host: output holds fewer than n_rows * dim values")
     if Int(tree_offsets_p[0]) != 0 or Int(tree_offsets_p[n_trees]) != n_splits:

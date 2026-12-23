@@ -48,7 +48,8 @@ query) and releases it at refit, import or free. Blocks by index: 0
 2 `MEMBER_BLOCK_SCALARS` float64 [rows, features]. An import needs 0 and 2.
 
 DBSCAN MEMBER_OP_NEW parameters (Float64 words, 7 or 8): [0] 1, [1] eps,
-[2] min_samples, [3] metric code (the estimator's `dbscan_metric_code`;
+[2] min_samples, [3] metric code (the estimator's `dbscan_metric_code`, or a
+Minkowski power's word, dbscan/minkowski_cells.mojo;
 'precomputed' reads X as the n x n distance matrix and is refused in the
 door's words when it is not square or holds a negative distance), [4]
 algorithm code (`dbscan_method_code`), [5] max_iterations (0 for None), [6]
@@ -126,6 +127,13 @@ from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import shared_slot_lock, shared_slot_unlock
 from core.member_store import MemberStore
 from checks.numerics import identical_pow64  # w520-s2: the bandwidth rules' power, the same bits on every host
+# lane w709: metric_params, the rows of a fit and of a predict in the metric's space
+from neighbors.metric_space import (
+    MetricSpace, metric_space_take, metric_space_build, metric_space_overflow, MSPACE_TAIL, MSPACE_TAIL_VALUES,
+    MSPACE_FORM_NONE,
+)
+from dbscan.dbscan_native_api import DBSCANSpaceRequest
+from dbscan.minkowski_cells import dbscan_is_minkowski, dbscan_minkowski_power
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -191,6 +199,11 @@ struct DensityMemberSlot(Copyable, Movable, Defaultable):
     var components: List[Float32]
     var core_labels: List[Int32]
     var scalars: List[Float64]
+    # DBSCAN's metric_params (lane w709): the values as given and the last map made from them. A fit moves its rows from
+    # its own first row, a predict its core rows and queries from the first core row (`core_moved`, made at the first
+    # predict of a fit or an import): each search compares rows moved alike
+    var space: MetricSpace
+    var core_moved: List[Float32]
 
     def __init__(out self):
         self.kind = -1
@@ -219,9 +232,12 @@ struct DensityMemberSlot(Copyable, Movable, Defaultable):
         self.components = List[Float32]()
         self.core_labels = List[Int32]()
         self.scalars = List[Float64]()
+        self.space = MetricSpace()
+        self.core_moved = List[Float32]()
 
     def clear(mut self):
         self.fitted = False
+        self.core_moved = List[Float32]()
         self.features = 0
         self.train = 0
         self.weights = 0
@@ -241,7 +257,8 @@ struct DensityMemberSlot(Copyable, Movable, Defaultable):
 # `lock_word()`). V3: the store became MemberStoreTable[DensityMemberSlot] (generation / live moved from the slot to
 # the store's cell); name and version moved together.
 # V4 (w520-s2): the slot's `bandwidth_rule` and `bandwidth_word` (KernelDensity's 'scott' / 'silverman', bandwidth_).
-comptime _STORE = MemberStore[DensityMemberSlot, "MojolearnDensityMemberStoreV4", 4, "DBSCAN", _CHUNK, _INDEX_SPAN]
+# V5 (lane w709): the slot's `space` and `core_moved` (DBSCAN's metric_params).
+comptime _STORE = MemberStore[DensityMemberSlot, "MojolearnDensityMemberStoreV5", 5, "DBSCAN", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[DensityMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _Words = MutPointer[Float64, MutUntrackedOrigin]
@@ -276,6 +293,8 @@ def _mint(words: _Words, count: Int) raises -> Int:
         state.cap = Int(words[5])
         state.budget = Int(words[6])
         state.predicting = count < 8 or words[7] != 0.0
+        if count > MSPACE_TAIL:
+            state.space = metric_space_take(words, count, MSPACE_FORM_NONE)  # lane w709: metric_params
     return _STORE.mint(state^)
 
 
@@ -356,7 +375,39 @@ def _dbscan_store_ok(slot: _Slot, call: _Call) -> Bool:
     form keeps the door's refusal)."""
     return ((call[].route.flags & DBSCAN_CAP_DEV_STORE) != 0 and call[].route.has_second
         and call[].scope != MEMBER_SCOPE_NONE and call[].pin != 0
-        and slot[].metric != DBSCAN_METRIC_PRECOMPUTED)
+        and slot[].metric != DBSCAN_METRIC_PRECOMPUTED
+        # lane w709: with metric_params the rows are moved from the caller's host words
+        and slot[].space.form == MSPACE_FORM_NONE)
+
+
+def _space_rows(slot: _Slot, call: _Call, rows_addr: Int, rows: Int, d: Int) raises -> List[Float32]:
+    """`rows` x `d` float32 rows at `rows_addr` moved by the state's map (neighbors/metric_space.mojo; DBSCAN_METRIC_SPACE
+    of the route's image). Only for a state with metric_params."""
+    var moved = List[Float32](unsafe_uninit_length=max(rows * d, 1))  # every word written by the move
+    metric_space_overflow(_driver(call).metric_space(DBSCANSpaceRequest(rows_addr,
+        Int(slot[].space.centre.unsafe_ptr()), Int(slot[].space.words.unsafe_ptr()), Int(moved.unsafe_ptr()), rows, d,
+        slot[].space.kind)))
+    return moved^
+
+
+def _space_power(slot: _Slot) -> Float64:
+    """The Minkowski power of the kernel the state's metric runs: 1 the manhattan distance, 2 the euclidean, else the
+    power its word carries (lane w709a)."""
+    if dbscan_is_minkowski(slot[].metric):
+        return Float64(dbscan_minkowski_power(slot[].metric))
+    return 1.0 if slot[].metric == 1 else 2.0
+
+
+def _space_core(slot: _Slot, call: _Call) raises:
+    """The end of a fit or an import with metric_params and prediction_data: the core rows moved once, from the first
+    of them, for every later predict; `components_` keeps the rows as given. One compare without metric_params."""
+    slot[].core_moved = List[Float32]()
+    var m = len(slot[].core_labels)
+    if slot[].space.form == MSPACE_FORM_NONE or not slot[].predicting or m == 0:
+        return
+    var first = Int(slot[].components.unsafe_ptr())
+    metric_space_build(slot[].space, _space_power(slot), slot[].features, first)
+    slot[].core_moved = _space_rows(slot, call, first, m, slot[].features)
 
 
 def _dbscan_rows(slot: _Slot, call: _Call, fit: Bool) raises -> MemberScopeRows:
@@ -424,9 +475,18 @@ def _fit_rows(slot: _Slot, call: _Call, x: MemberScopeRows) raises:
     var workspace = DBSCANFitWorkspace(rows)
     var driver = _driver(call)
     var labels_address = Int(slot[].labels.unsafe_ptr())
-    var request = dbscan_fit_request(x.source, labels_address, weights, workspace.address(), rows, d,
+    # lane w709: with metric_params the fit reads the moved rows (host rows: `_dbscan_store_ok`); the core rows below
+    # are gathered from X as given
+    var held = List[Float32]()
+    var searched = x.source
+    if slot[].space.form != MSPACE_FORM_NONE:
+        metric_space_build(slot[].space, _space_power(slot), d, x.source)
+        held = _space_rows(slot, call, x.source, rows, d)
+        searched = Int(held.unsafe_ptr())
+    var request = dbscan_fit_request(searched, labels_address, weights, workspace.address(), rows, d,
         slot[].min_samples, slot[].budget, slot[].cap, slot[].method, slot[].metric, slot[].eps)
     var n_iter = driver.fit_store(request) if x.resident else driver.fit(request)
+    _ = held^  # the moved rows, read by the fit
     _ = weight_rows^
     # The class's own count and gather passes, in its order.
     var m = driver.core_count(dbscan_core_request(x.source, labels_address, workspace.address(), rows, d))
@@ -441,6 +501,7 @@ def _fit_rows(slot: _Slot, call: _Call, x: MemberScopeRows) raises:
     var scalars: List[Float64] = [Float64(n_iter), Float64(d)]
     slot[].scalars = scalars^
     slot[].features = d
+    _space_core(slot, call)  # lane w709
     slot[].fitted = True
     if output == MEMBER_OP_PREDICT:
         unsafe_memcpy(dest=_I32P(unsafe_from_address=call[].dst.data), src=slot[].labels.unsafe_ptr(), count=rows)
@@ -482,22 +543,32 @@ def _predict_rows(slot: _Slot, call: _Call, x: MemberScopeRows) raises:
         dbscan_empty_labels(call[].dst.data, queries)
         return
     var driver = _driver(call)
+    # lane w709: with metric_params the moved core rows and the queries moved alike; one compare otherwise
+    var core = Int(slot[].components.unsafe_ptr())
+    var source = x.source
+    var held = List[Float32]()
+    if slot[].space.form != MSPACE_FORM_NONE:
+        core = Int(slot[].core_moved.unsafe_ptr())
+        held = _space_rows(slot, call, x.source, queries, d)
+        source = Int(held.unsafe_ptr())
     if slot[].handle < 0 and (call[].route.flags & DBSCAN_CAP_RESIDENT) != 0:
-        _resident_keep(slot, call, driver.prepare(DBSCANReferenceRequest(Int(slot[].components.unsafe_ptr()),
+        _resident_keep(slot, call, driver.prepare(DBSCANReferenceRequest(core,
             Int(slot[].indices.unsafe_ptr()), Int(slot[].core_labels.unsafe_ptr()), m, d, slot[].metric)))
     if slot[].handle >= 0:
-        var request = DBSCANResidentQuery(x.source, call[].dst.data, slot[].handle, queries, d, slot[].metric, True,
+        var request = DBSCANResidentQuery(source, call[].dst.data, slot[].handle, queries, d, slot[].metric, True,
             slot[].eps)
         _ = driver.resident_store(request) if x.resident else driver.resident(request)
+        _ = len(held)  # the moved queries, read by the query above
         return
     if x.resident:
         raise Error("RuntimeError: a DBSCAN member's resident query rows need a resident reference set")
     # The class's own scratch for the unused chosen reference (one per query).
     var chosen = List[Int32](length=queries, fill=0)
-    _ = driver.query(DBSCANQueryRequest(Int(slot[].components.unsafe_ptr()), Int(slot[].indices.unsafe_ptr()),
-        Int(slot[].core_labels.unsafe_ptr()), x.source, call[].dst.data, Int(chosen.unsafe_ptr()), m,
+    _ = driver.query(DBSCANQueryRequest(core, Int(slot[].indices.unsafe_ptr()),
+        Int(slot[].core_labels.unsafe_ptr()), source, call[].dst.data, Int(chosen.unsafe_ptr()), m,
         queries, d, slot[].metric, True, slot[].eps))
     _ = chosen^
+    _ = len(held)  # the moved queries, read by the query above
 
 
 # ---------------------------------------------------------------- KernelDensity
@@ -942,6 +1013,7 @@ def _import(slot: _Slot, call: _Call) raises:
             or len(slot[].components) != m * slot[].features):
         raise Error("member ABI: a fitted DBSCAN state needs its core indices, core rows, core labels and"
             + " scalars blocks")
+    _space_core(slot, call)  # lane w709
     slot[].fitted = True
 
 
@@ -994,9 +1066,10 @@ def _density_member(operation: Int, address: Int) raises -> Int:
             if not (words[1] > 0.0 or words[1] == -1.0 or words[1] == -2.0):
                 raise Error("ValueError: bandwidth must be positive, got " + String(words[1]))
         elif kind == _KIND_DBSCAN:
-            if call[].param_count != 7 and call[].param_count != 8:
+            if call[].param_count != 7 and call[].param_count != 8 and call[].param_count < MSPACE_TAIL_VALUES:
                 raise Error("member ABI: a DBSCAN member takes seven or eight parameter words (kind, eps,"
-                    + " min_samples, metric, algorithm, max_iterations, max_mbytes_per_batch[, prediction_data])")
+                    + " min_samples, metric, algorithm, max_iterations, max_mbytes_per_batch[, prediction_data]),"
+                    + " then metric_params' tail when it is given")
         else:
             raise Error("member ABI: density member kind " + String(kind) + " is not published")
         call[].state = _mint(words, call[].param_count)

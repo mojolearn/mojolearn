@@ -28,9 +28,9 @@ from spectral.impl.cluster.detail.spectral import (
     fit_predict_graph_keep,
 )
 from spectral.impl.sparse.coo import CooGraph
+from spectral.impl.sparse.solver.lanczos_types import SPECTRAL_SOLVER_RAW
 
 
-@fieldwise_init
 struct MLSpectralClusteringParams(Copyable, Movable):
     """`ML::SpectralClustering::params` (`spectral_clustering.hpp:19-32`):
     `n_clusters`, `n_components`, `n_init`, `n_neighbors`, `eigen_tol`,
@@ -42,6 +42,18 @@ struct MLSpectralClusteringParams(Copyable, Movable):
     var n_neighbors: Int
     var eigen_tol: Float32
     var seed: UInt64
+    #: SPECTRAL_SOLVER_* of the embedding (lane w709)
+    var solver: Int
+
+    def __init__(out self, *, n_clusters: Int, n_components: Int, n_init: Int, n_neighbors: Int, eigen_tol: Float32,
+                 seed: UInt64, solver: Int = SPECTRAL_SOLVER_RAW):
+        self.n_clusters = n_clusters
+        self.n_components = n_components
+        self.n_init = n_init
+        self.n_neighbors = n_neighbors
+        self.eigen_tol = eigen_tol
+        self.seed = seed
+        self.solver = solver
 
 
 def to_cuvs(config: MLSpectralClusteringParams) -> SpectralClusteringParams:
@@ -54,6 +66,7 @@ def to_cuvs(config: MLSpectralClusteringParams) -> SpectralClusteringParams:
         n_neighbors=config.n_neighbors,
         tolerance=config.eigen_tol,
         seed=config.seed,
+        solver=config.solver,
     )
 
 

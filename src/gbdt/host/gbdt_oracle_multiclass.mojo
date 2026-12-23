@@ -175,7 +175,8 @@ from gbdt.host.gbdt_oracle_eval import (
 )
 from gbdt.lapack.linear_system import solve_linear_system_cholesky
 from gbdt.metrics.sample_quantile import host_weighted_l2
-from gbdt.host.gbdt_oracle import _snap_plane
+from gbdt.host.gbdt_oracle import GBDT_BOOT_BERNOULLI, _snap_plane
+from gbdt.host.gbdt_oracle_warm import GbdtHostWarm, gbdt_host_skip_bootstrap, gbdt_host_skip_trees  # lane w707
 from gbdt.host.gbdt_oracle_ordered import (
     _OrdSplit,
     _PwHelper,
@@ -948,6 +949,51 @@ def _dims_planes(
     _ = len(planes)
 
 
+def gbdt_class_count(y: List[Float32], n_rows: Int) raises -> Int:
+    """The class count of a MultiClass or MultiClassOneVsAll fit's dense class
+    codes, and the refusal of the FIRST row that is not one. One pass, the
+    rows split over the host workers (each keeps its largest code and its
+    first bad row; the ranges ascend, so the first worker with one names it)."""
+    var units = _gbdt_units(n_rows, n_rows)
+    var chunk = host_predict_chunk(n_rows, units)
+    var largest = List[Int](length=units, fill=-1)
+    var bad = List[Int](length=units, fill=-1)
+    var y_p = rebind[HostF32Ptr](y.unsafe_ptr())
+    var largest_p = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(largest.unsafe_ptr()))
+    var bad_p = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(bad.unsafe_ptr()))
+
+    def scan(unit: Int) {imm chunk, imm n_rows, imm y_p, imm largest_p, imm bad_p}:
+        var mx = -1
+        for r in range(unit * chunk, min(n_rows, (unit + 1) * chunk)):
+            var v = y_p[r]
+            var code = Int(v)
+            if v < Float32(0.0) or Float32(code) != v:
+                bad_p[unit] = r
+                break
+            mx = max(mx, code)
+        largest_p[unit] = mx
+
+    host_parallelize(scan, units)
+    var mx = -1
+    for u in range(units):  # small-loop(the workers' answers)
+        if bad[u] >= 0:
+            raise Error(
+                "MultiClass label at row " + String(bad[u])
+                + (" is negative" if y[bad[u]] < Float32(0.0) else " is not an integer")
+                + "; labels are dense class codes 0..k-1"
+            )
+        mx = max(mx, largest[u])
+    _ = len(largest)  # written through their addresses above
+    _ = len(bad)
+    _ = len(y)
+    if mx < 1:
+        raise Error(
+            "the multiclass family needs at least two classes; the labels"
+            " reach only " + String(mx + 1)
+        )
+    return mx + 1
+
+
 def gbdt_multi_host_fit(
     x_colmajor: List[Float32],
     y: List[Float32],
@@ -993,6 +1039,8 @@ def gbdt_multi_host_fit(
     # summed (`_ordered_tree_structure(dim_count=...)`), the device's
     # pointwise arm statement for statement
     use_pointwise_searcher: Bool = False,
+    # lane w707: empty, or the kept model of a warm fit (its grid, its scores)
+    warm: List[GbdtHostWarm] = List[GbdtHostWarm](),
 ) raises -> GbdtHostMultiFit:
     """`train` then `fit_with_test` on the covered configurations.
 
@@ -1054,31 +1102,8 @@ def gbdt_multi_host_fit(
         )
     if is_mrmse and len(class_weights) > 0:
         raise Error("class_weights do not apply to loss='MultiRMSE'")
-    var mx = -1
-    if is_mrmse:
-        # `NumClasses = GetTargetDimension()` (`multiclass_targets.h:155-156`)
-        mx = target_dim - 1
-    for r in range(0 if is_mrmse else n_rows):
-        var v = y[r]
-        if v < Float32(0.0):
-            raise Error(
-                "MultiClass label at row " + String(r)
-                + " is negative; labels are dense class codes 0..k-1"
-            )
-        var iv = Int(v)
-        if Float32(iv) != v:
-            raise Error(
-                "MultiClass label at row " + String(r)
-                + " is not an integer; labels are dense class codes 0..k-1"
-            )
-        if iv > mx:
-            mx = iv
-    var num_classes = mx + 1
-    if num_classes < 2:
-        raise Error(
-            "the multiclass family needs at least two classes; the labels"
-            " reach only " + String(num_classes)
-        )
+    # `NumClasses = GetTargetDimension()` (`multiclass_targets.h:155-156`)
+    var num_classes = target_dim if is_mrmse else gbdt_class_count(y, n_rows)
     var has_class_weights = len(class_weights) > 0
     if has_class_weights and len(class_weights) != num_classes:
         raise Error(
@@ -1161,11 +1186,14 @@ def gbdt_multi_host_fit(
         ctr_column_count = shape.ctr_column_count
         layout = shape.layout.copy()
     else:
-        grid = gbdt_host_grid(
-            x_colmajor, n_rows, n_features, params.border_count,
-            params.border_build_max_samples, params.random_seed, params.nan_mode,
-            params.border_type,
-        )
+        if len(warm) == 1:
+            grid = warm[0].grid()
+        else:
+            grid = gbdt_host_grid(
+                x_colmajor, n_rows, n_features, params.border_count,
+                params.border_build_max_samples, params.random_seed, params.nan_mode,
+                params.border_type,
+            )
         one_hot = List[Bool](length=n_features, fill=False)
         layout = build_layout(grid.fold_counts, one_hot)
         cindexes.append(
@@ -1256,6 +1284,26 @@ def gbdt_multi_host_fit(
     if bootstrap_kind >= 0:
         boot_seeds = gbdt_bootstrap_seeds(params.random_seed)
     var noise_rand = TRandom(params.random_seed)
+    if len(warm) == 1:
+        # lane w707, `fit_with_test`'s warm start: the scores and the random
+        # streams where the kept stages left them
+        if cat_arm or random_strength != Float32(0.0):
+            raise Error(
+                "a warm start continues a fit of numeric columns at one"
+                " permutation without random_strength"
+            )
+        cursors[0] = warm[0].start.copy()
+        if has_test:
+            test_cursor = warm[0].test_start.copy()
+        if bootstrap_kind >= 0:
+            if bootstrap_kind != GBDT_BOOT_BERNOULLI:
+                raise Error("a warm start continues the Bernoulli bootstrap only")
+            gbdt_host_skip_bootstrap(boot_seeds, n_rows, warm[0].stages)
+        gbdt_host_skip_trees(
+            noise_rand, feature_random, grid.fold_counts, feature_fraction,
+            warm[0].stages,
+        )
+        detector.replay_kept(warm[0].test_losses)
 
     # ---- the doc-parallel searcher's state (lane gbdt-pw-multiclass):
     # the dimensions' fold layout (`_dims_fold_shape`, the device's
@@ -1641,6 +1689,10 @@ def gbdt_multi_host_fit(
             if detector.is_need_stop():
                 # their break is BEFORE the learn loss append
                 stopped_early = True
+                if detector.rule != 0 and iteration > 0:
+                    # lane w707: one loss per kept stage for a scikit-learn
+                    # class (`fit_with_test`'s statement)
+                    losses.append(-Float64(fv) / Float64(n_rows))
                 break
 
         if len(losses) < params.n_estimators:

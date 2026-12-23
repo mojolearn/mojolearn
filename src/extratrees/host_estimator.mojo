@@ -190,6 +190,7 @@ def fit_extra_trees_classifier_host_exact(
         rw.q.copy(),
         rw.min_weight_units,
         weight_scale=Float32(rw.scale) if rw.weighted else Float32(0),  # (lane w520-s4a) tree_'s weighted counts
+        mono_addr=config.monotonic,  # lane w707
     )
     var bound = depth_cap_bound(forest, plan)
     return FitResult(forest^, plan, bound)
@@ -319,6 +320,7 @@ def fit_extra_trees_regressor_host_exact(
         rw.q.copy(),
         rw.min_weight_units,
         weight_scale=Float32(rw.scale) if rw.weighted else Float32(0),  # (lane w520-s4a) tree_'s weighted counts
+        mono_addr=config.monotonic,  # lane w707
     )
     var bound = depth_cap_bound(forest, plan)
     return FitResult(forest^, plan, bound)

@@ -26,9 +26,11 @@ query no reference row passes gets `-1`.
                `diff = ftz(q_k - ftz(r_k))`, then on the L2 arm
                `acc = ftz(identical_mul_add(diff, diff, acc))` (a SQUARED
                distance, never rooted) and on the L1 arm
-               `acc = ftz(acc + abs(diff))`.
+               `acc = ftz(acc + abs(diff))`; a Minkowski power p: the sum
+               of `(|q_k - r_k| / eps)^p` (dbscan/minkowski_cells.mojo).
     radius     `acc <= thresh`, `thresh = Float32(eps * eps)` on L2 and
-               `Float32(eps)` on L1 (`dbscan_metric_threshold`).
+               `Float32(eps)` on L1 (`dbscan_metric_threshold`); 1 for a
+               Minkowski power.
     NaN        a reference row whose accumulator is NaN is never chosen.
 
 DBSCAN passes its core samples as the references, each core sample's
@@ -49,6 +51,11 @@ from std.sys.compile import is_defined
 from checks.numerics import ftz, identical_mul_add
 from neighbors.impl.distance.detail.distance_cells import l1_core, l2_unexp_core  # the one distance body (audit w530-t3a)
 from dbscan.cosine_rows import cosine_unit_rows
+from dbscan.minkowski_cells import (  # lane w709a: the Minkowski metric of any power
+    DBSCAN_METRIC_MINKOWSKI, DBSCAN_MINKOWSKI_RADIUS, dbscan_is_minkowski, dbscan_minkowski_core,
+    dbscan_minkowski_per_eps, dbscan_minkowski_power,
+)
+from x_decomp.host_cells import host_cells
 
 
 comptime LABELED_PREDICT_HOST_SABOTAGE = (
@@ -72,6 +79,9 @@ def labeled_reference_threshold(metric: Int, eps: Float64) -> Float32:
         return Float32(eps)
     if metric == LABELED_METRIC_COSINE:
         return Float32(2.0 * eps)
+    if dbscan_is_minkowski(metric):
+        # the factor 1 / eps of every difference (dbscan/minkowski_cells.mojo); its predict always has a radius
+        return dbscan_minkowski_per_eps(eps)
     return Float32(eps * eps)
 
 
@@ -97,10 +107,11 @@ def labeled_reference_validate(
         metric != LABELED_METRIC_L2
         and metric != LABELED_METRIC_L1
         and metric != LABELED_METRIC_COSINE
+        and not dbscan_is_minkowski(metric)
     ):
         raise Error(
-            "labeled_reference_predict: metric must be 0 (L2), 1 (L1) or 2"
-            " (cosine), got " + String(metric)
+            "labeled_reference_predict: metric must be 0 (L2), 1 (L1), 2"
+            " (cosine) or a Minkowski power's word, got " + String(metric)
         )
 
 
@@ -108,6 +119,42 @@ def labeled_reference_validate(
 struct LabeledReferencePrediction(Movable):
     var labels: List[Int32]
     var refs: List[Int32]
+
+
+def _host_nearest[ARM: Int](
+    refs: List[Float32], keys: List[Int32], queries: List[Float32], q: Int, n_refs: Int, d: Int, metric: Int,
+    thresh: Float32, has_thresh: Bool,
+) -> Int:
+    """The chosen reference row of query `q` (module docstring THE RULE), -1 where none passed. `ARM` the
+    accumulator, a compile-time choice made once per query."""
+    var best = -1
+    var best_acc = Float32(0.0)
+    var best_key = Int32(0)
+    var radius = thresh
+    var power = Float32(0.0)
+    comptime if ARM == DBSCAN_METRIC_MINKOWSKI:
+        radius = DBSCAN_MINKOWSKI_RADIUS
+        power = dbscan_minkowski_power(metric)
+    for r in range(n_refs):  # native data loop (this query's reference rows)
+        var acc = Float32(0.0)
+        for k in range(d):  # native data loop (one pair's features)
+            # the one distance body (distance_cells.mojo; audit w530-t3a): the same statements per arm
+            comptime if ARM == LABELED_METRIC_L1:
+                acc = l1_core(acc, queries[q * d + k], ftz(refs[r * d + k]))
+            elif ARM == DBSCAN_METRIC_MINKOWSKI:
+                acc = dbscan_minkowski_core(acc, queries[q * d + k], refs[r * d + k], power, thresh)
+            else:
+                acc = l2_unexp_core(acc, queries[q * d + k], ftz(refs[r * d + k]))
+        if has_thresh and not (acc <= radius):
+            continue
+        var key = keys[r]
+        if (best < 0 and acc == acc) or acc < best_acc or (
+            acc == best_acc and key < best_key
+        ):
+            best = r
+            best_acc = acc
+            best_key = key
+    return best
 
 
 def host_labeled_reference_predict(
@@ -135,8 +182,6 @@ def host_labeled_reference_predict(
             "labeled_reference_predict: a buffer is shorter than its shape;"
             " refused by name"
         )
-    var out_labels = List[Int32](capacity=n_queries)
-    var out_refs = List[Int32](capacity=n_queries)
     var d = n_features
     if metric == LABELED_METRIC_COSINE:
         # DEVIATION 5113: both sides as unit rows, then the L2 arm below.
@@ -146,33 +191,29 @@ def host_labeled_reference_predict(
             ur, n_refs, keys, ref_labels, uq, n_queries, d,
             LABELED_METRIC_L2, thresh, has_thresh,
         )
-    for q in range(n_queries):
-        var best = -1
-        var best_acc = Float32(0.0)
-        var best_key = Int32(0)
-        for r in range(n_refs):
-            var acc = Float32(0.0)
-            for k in range(d):
-                # the one distance body (distance_cells.mojo; audit w530-t3a): the same statements per arm
-                if metric == LABELED_METRIC_L1:
-                    acc = l1_core(acc, queries[q * d + k], ftz(refs[r * d + k]))
-                else:
-                    acc = l2_unexp_core(acc, queries[q * d + k], ftz(refs[r * d + k]))
-            if has_thresh and not (acc <= thresh):
-                continue
-            var key = keys[r]
-            if (best < 0 and acc == acc) or acc < best_acc or (
-                acc == best_acc and key < best_key
-            ):
-                best = r
-                best_acc = acc
-                best_key = key
-        var label = Int32(-1)
-        if best >= 0:
-            label = ref_labels[best]
-            comptime if LABELED_PREDICT_HOST_SABOTAGE:
-                if label >= Int32(0):
-                    label = label ^ Int32(1)
-        out_labels.append(label)
-        out_refs.append(Int32(best))
+    var out_labels = List[Int32](length=n_queries, fill=Int32(-1))
+    var out_refs = List[Int32](length=n_queries, fill=Int32(-1))
+    var lp = out_labels.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var rp = out_refs.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+
+    # every query is independent: the queries are split over the host's cores (lane w709a), each into its own words
+    def _query(q: Int) {imm refs, imm keys, imm ref_labels, imm queries, imm lp, imm rp, imm n_refs, imm d, imm metric,
+                        imm thresh, imm has_thresh}:
+        var best: Int
+        if metric == LABELED_METRIC_L2:
+            best = _host_nearest[LABELED_METRIC_L2](refs, keys, queries, q, n_refs, d, metric, thresh, has_thresh)
+        elif metric == LABELED_METRIC_L1:
+            best = _host_nearest[LABELED_METRIC_L1](refs, keys, queries, q, n_refs, d, metric, thresh, has_thresh)
+        else:
+            best = _host_nearest[DBSCAN_METRIC_MINKOWSKI](refs, keys, queries, q, n_refs, d, metric, thresh, has_thresh)
+        if best < 0:
+            return
+        var label = ref_labels[best]
+        comptime if LABELED_PREDICT_HOST_SABOTAGE:
+            if label >= Int32(0):
+                label = label ^ Int32(1)
+        lp[q] = label
+        rp[q] = Int32(best)
+
+    host_cells(_query, n_queries, 3 * n_refs * d)
     return LabeledReferencePrediction(out_labels^, out_refs^)

@@ -249,6 +249,7 @@ from ensemble.forest_member_flags import FM_BLOCK_IMP_ACC  # (audit w665a) the i
 from checks.numerics import identical_mul64, identical_log64, identical_log2_64
 from ensemble.forest_export_binding_impl import FOREST_NODE_MOMENTS, forest_moment_words
 from ensemble.forest_importance_body import forest_importances_fold  # (lane w665a) the one fold, from a kept accumulator
+from ensemble.ccp_weakest_link import ccp_collapse_links  # (lane w707) the pruning loop, shared with the boosting classes
 # FM_HEAD (13): core/member_admit_words.mojo (lane split-seams-b, moved unchanged), imported back
 from core.member_admit_words import FM_HEAD
 #: the out-of-bag output blocks, exported by name only
@@ -2264,15 +2265,15 @@ def _numpy_unique_ints(words: _F64P, start: Int, n: Int) -> String:
 
 def _monotonic_words(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String,
                      cw_dict: Bool, cols: Int, ccp_alpha: Float64) raises -> List[Int32]:
-    """THE MONOTONIC CONSTRAINTS of one fit (lane w652): the constraint words the RF images read (XF_W_MONOTONIC),
+    """THE MONOTONIC CONSTRAINTS of one fit (lane w652; the ExtraTrees layout since lane w707:
+    extratrees/impl/decisiontree/batched_levelalgo/mono_device.mojo): the constraint words the images read (XF_W_MONOTONIC),
     empty for a fit without them (None packs word 0). scikit-learn's checks in its order and words
     (sklearn/tree/_classes.py:387-424, 1.9.1): several outputs, then the count against X's features (an empty list
     included), then the values (the reader refused a non-integer first; any other integer than -1, 0, 1 is refused
     here, with numpy's print of np.unique of the given values, as theirs), then a classifier's class
     count; a classifier's signs are then flipped, as theirs are (the trees constrain the probability of class 0;
-    ensemble/monotonic_cst.mojo). Refused by this implementation in its own words: the random-split (ExtraTrees)
-    layout, whose builder has no constrained search, and ccp_alpha > 0 together with the constraint (the pruning
-    writes a collapsed node's unclipped mean). One pass over n words, once per fit."""
+    ensemble/monotonic_cst.mojo). Refused by this implementation in its own words: ccp_alpha > 0 together with the
+    constraint (the pruning writes a collapsed node's unclipped mean). One pass over n words, once per fit."""
     var out = List[Int32]()
     var at = FM_OPTION_MONOTONIC
     if call[].param_count <= at:
@@ -2308,10 +2309,6 @@ def _monotonic_words(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOr
         # class* ... all signs must be flipped" (_classes.py:418-424)
         for i in range(n):  # small-loop(the features' constraints, once per fit)
             out[i] = -out[i]
-    if slot[].et:
-        raise Error("NotImplementedError: " + _public_name(slot, estimator) + ": monotonic_cst is not implemented "
-            + "with splitter='random' (the random-split builder has no constrained split search); use "
-            + "splitter='best', the default")
     if ccp_alpha > 0.0:
         raise Error("NotImplementedError: " + _public_name(slot, estimator) + ": ccp_alpha > 0 together with "
             + "monotonic_cst is not served (the pruning gives a collapsed node its unclipped mean)")
@@ -2507,46 +2504,8 @@ def _ccp_prune_tree[MULTI: Bool](
         if total > 0.0:
             r = identical_mul64(w[i], imp) / total
         r_node[i] = r
-    for i in range(nodes - 1, -1, -1):  # small-loop(the tree's nodes, leaves first: each branch's leaves and cost)
-        var l = Int(left[i])
-        if l == -1:
-            r_branch[i] = r_node[i]
-            n_leaves[i] = 1
-        else:
-            r_branch[i] = r_branch[l] + r_branch[l + 1]
-            n_leaves[i] = n_leaves[l] + n_leaves[l + 1]
-    var largest = 1.7976931348623157e308  # numpy.finfo(float64).max, scikit-learn's start
-    while Int(left[0]) != -1 and keep[Int(left[0])] != 0:  # small-loop(the pruning steps: at most the tree's splits)
-        var effective = largest
-        var best = -1
-        for i in range(nodes):  # small-loop(the tree's nodes: the weakest link among the splits still standing)
-            var l = Int(left[i])
-            if keep[i] == 0 or l == -1 or keep[l] == 0:
-                continue
-            var a = (r_node[i] - r_branch[i]) / Float64(n_leaves[i] - 1)
-            if a < effective:
-                effective = a
-                best = i
-        if best < 0 or alpha < effective:
-            break
-        for j in range(best + 1, nodes):  # small-loop(the tree's nodes after it: its branch leaves the tree)
-            var p = Int(parent[j])
-            if p == best or keep[p] == 0:
-                keep[j] = 0
-        var n_pruned = n_leaves[best] - 1
-        n_leaves[best] = 1
-        var r_diff = r_node[best] - r_branch[best]
-        r_branch[best] = r_node[best]
-        var anc = Int(parent[best])  # (audit w643a: its own name, not the loop's `a` above)
-        while anc != -1:  # small-loop(the collapsed split's ancestors)
-            n_leaves[anc] -= n_pruned
-            r_branch[anc] += r_diff
-            anc = Int(parent[anc])
-    var kept = 0
-    for i in range(nodes):  # small-loop(the tree's nodes: the pruned tree's count)
-        if keep[i] != 0:
-            kept += 1
-    return kept
+    # (lane w707) the weakest-link loop, one body with the boosting classes' stage trees (ensemble/ccp_weakest_link.mojo)
+    return ccp_collapse_links(left, parent, r_node, r_branch, n_leaves, keep, nodes, alpha)
 
 
 def _ccp_prune[MULTI: Bool](slot: _SlotPtr, alpha: Float64, estimator: String) raises -> Bool:

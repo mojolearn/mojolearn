@@ -56,7 +56,7 @@ struct SpectralDeviceBackend(SpectralBackend):
             source, r.input.rows, r.input.features, r.options.clusters,
             r.options.components, r.options.initializations, r.options.neighbors,
             Float32(r.options.tolerance), UInt64(r.options.seed), result.labels,
-            result.embedding, result.state, r.options.keep_state,
+            result.embedding, result.state, r.options.keep_state, r.options.solver,
         )
 
     @staticmethod
@@ -66,7 +66,7 @@ struct SpectralDeviceBackend(SpectralBackend):
             rows, columns, values, r.input.rows, r.options.clusters, r.options.components,
             r.options.initializations, r.options.neighbors, Float32(r.options.tolerance),
             UInt64(r.options.seed), result.labels, result.embedding, result.state,
-            r.options.keep_state,
+            r.options.keep_state, r.options.solver,
         )
 
     @staticmethod
@@ -75,7 +75,7 @@ struct SpectralDeviceBackend(SpectralBackend):
             r.input.source, r.input.rows, r.options.clusters, r.options.components,
             r.options.initializations, r.options.neighbors, Float32(r.options.tolerance),
             UInt64(r.options.seed), result.labels, result.embedding, result.state,
-            r.options.keep_state,
+            r.options.keep_state, r.options.solver,
         )
 
     @staticmethod
@@ -86,7 +86,7 @@ struct SpectralDeviceBackend(SpectralBackend):
             data, r.input.rows, r.input.features, r.options.clusters,
             r.options.components, r.options.initializations, r.options.neighbors,
             Float32(r.options.tolerance), UInt64(r.options.seed), result.labels,
-            result.embedding, result.state, r.options.keep_state,
+            result.embedding, result.state, r.options.keep_state, r.options.solver,
         )
         _ = data^
 
@@ -99,7 +99,7 @@ struct SpectralDeviceBackend(SpectralBackend):
                 r.input.source, r.input.rows, r.input.features, r.input.scale, r.input.affinity_out,
                 r.options.clusters, r.options.components, r.options.initializations,
                 r.options.neighbors, Float32(r.options.tolerance), UInt64(r.options.seed),
-                result.labels, result.embedding, result.state, r.options.keep_state,
+                result.labels, result.embedding, result.state, r.options.keep_state, r.options.solver,
             )
         else:
             result.columns = spectral_fit_predict_knn_host(
@@ -107,7 +107,7 @@ struct SpectralDeviceBackend(SpectralBackend):
                 r.input.nonzeros, r.input.rows, r.input.features, r.input.status, r.input.affinity_out,
                 r.options.clusters, r.options.components, r.options.initializations,
                 r.options.neighbors, Float32(r.options.tolerance), UInt64(r.options.seed),
-                result.labels, result.embedding, result.state, r.options.keep_state,
+                result.labels, result.embedding, result.state, r.options.keep_state, r.options.solver,
             )
 
     @staticmethod
@@ -115,7 +115,7 @@ struct SpectralDeviceBackend(SpectralBackend):
         result.columns = spectral_embedding_dataset_host(
             source, r.input.rows, r.input.features, r.options.lanczos_components,
             r.options.neighbors, r.options.normalize_laplacian, r.options.drop_first,
-            UInt64(r.options.seed), result.embedding, Float32(r.options.tolerance),
+            UInt64(r.options.seed), result.embedding, Float32(r.options.tolerance), r.options.solver,
         )
 
     @staticmethod
@@ -125,7 +125,7 @@ struct SpectralDeviceBackend(SpectralBackend):
         result.columns = spectral_embedding_dataset_resident(
             data, r.input.rows, r.input.features, r.options.lanczos_components,
             r.options.neighbors, r.options.normalize_laplacian, r.options.drop_first,
-            UInt64(r.options.seed), result.embedding, Float32(r.options.tolerance),
+            UInt64(r.options.seed), result.embedding, Float32(r.options.tolerance), r.options.solver,
         )
         _ = data^
 
@@ -135,7 +135,7 @@ struct SpectralDeviceBackend(SpectralBackend):
         result.columns = spectral_embedding_graph_host(
             rows, columns, values, r.input.rows, r.options.lanczos_components,
             r.options.normalize_laplacian, r.options.drop_first, UInt64(r.options.seed),
-            result.embedding, Float32(r.options.tolerance),
+            result.embedding, Float32(r.options.tolerance), r.options.solver,
         )
 
     @staticmethod
@@ -159,7 +159,7 @@ struct SpectralDeviceBackend(SpectralBackend):
         result.columns = spectral_embedding_dense_host(
             r.input.source, r.input.rows, r.options.lanczos_components,
             r.options.normalize_laplacian, r.options.drop_first, UInt64(r.options.seed),
-            result.embedding, Float32(r.options.tolerance),
+            result.embedding, Float32(r.options.tolerance), r.options.solver,
         )
 
     @staticmethod
@@ -168,14 +168,14 @@ struct SpectralDeviceBackend(SpectralBackend):
             result.columns = spectral_embedding_rbf_host(
                 r.input.source, r.input.rows, r.input.features, r.input.scale, r.input.affinity_out,
                 r.options.lanczos_components, r.options.normalize_laplacian, r.options.drop_first,
-                UInt64(r.options.seed), result.embedding, Float32(r.options.tolerance),
+                UInt64(r.options.seed), result.embedding, Float32(r.options.tolerance), r.options.solver,
             )
         else:
             result.columns = spectral_embedding_knn_host(
                 r.input.source, r.input.graph_rows, r.input.graph_columns, r.input.graph_values,
                 r.input.nonzeros, r.input.rows, r.input.features, r.input.status, r.input.affinity_out,
                 r.options.lanczos_components, r.options.normalize_laplacian, r.options.drop_first,
-                UInt64(r.options.seed), result.embedding, Float32(r.options.tolerance),
+                UInt64(r.options.seed), result.embedding, Float32(r.options.tolerance), r.options.solver,
             )
 
     @staticmethod

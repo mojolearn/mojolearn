@@ -126,7 +126,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, identical_mul64
 from core.holdout_split import holdout_count, holdout_mask
 from core.entry_table import EntryRef, entry_ref_gil_free, entry_ref_vendor
 from gbdt.gbdt_entry_table import gbdt_vendor_word
-from gbdt.fit_request import GbdtFitArgs, gbdt_string_at
+from gbdt.fit_request import GbdtFitArgs, GbdtFitOutcome, gbdt_string_at
 from gbdt.fit_calls import (
     xg_row_major, xg_model_dim, xg_fit, xg_resident, xg_resident_prepare, xg_resident_predict, xg_predict,
     xg_predict_multi, xg_sigmoid_pair, xg_binary, xg_feature_freq_fit, xg_ordered_fit, xg_importances, xg_slot_x,
@@ -161,6 +161,7 @@ from core.host_helpers_impl import argmax_rows_f64, argmax_rows_f32
 from core.label_words_impl import id_words_coded, group_runs_scan
 from gbdt.gbdt_config_run import (
     GbdtConfig, GBDT_UNSET, gbdt_config_of_words, gbdt_fit_words, gbdt_fit_options, gbdt_pad_tail, gbdt_push_int,
+    gbdt_add_stage_options,
 )
 from xtrees.trees_public_inputs_run import trees_finite_f32
 from core.host_parallel import host_parallelize
@@ -178,8 +179,10 @@ from core.member_abi import (
     member_publish, member_call_from_spans, member_unsupported,
 )
 from gbdt.trees_gbdt_metadata import (
-    gbdt_tree_metadata, gbdt_text_tree_count, gbdt_decision_trees, gbdt_text_leaf_nodes,
+    gbdt_tree_metadata, gbdt_text_tree_count, gbdt_decision_trees, gbdt_text_leaf_nodes, gbdt_text_join,
+    gbdt_text_scaled,
 )
+from gbdt.options.stage_options import GbdtStageOptions, stage_options_text
 from ensemble.forest_member_flags import fm_saved_words
 from ensemble.forest_config_run import forest_features_count, FOREST_FEATURES_SQRT, FOREST_FEATURES_LOG2
 from core.member_families import MEMBER_FAMILY_GBDT
@@ -208,7 +211,9 @@ from std.atomic import Atomic, Ordering
 # V11, version 11 (lane w520-s4, 2026-12-20): the slot gained `base_config`, the four scikit-learn words (`sk_mf_form`,
 # `sk_mf_value`, `sk_iter`, `sk_vfrac`) and `max_features` (GradientBoostingClassifier / Regressor with scikit-learn's
 # parameters); name and version moved together (tools/ops/hand_numbers_slots.tsv is regenerated: RUN OWED).
-comptime _STORE_NAME: StaticString = "MojolearnGbdtMemberStoreV11"
+# V12, version 12 (lane w707, 2026-12-22): the slot gained `class_trees`; name and version moved together
+# (tools/ops/hand_numbers_slots.tsv is regenerated: RUN OWED).
+comptime _STORE_NAME: StaticString = "MojolearnGbdtMemberStoreV12"
 comptime _ESTIMATOR = "GradientBoosting"
 #: the member kinds (the classes' `_mojolearn_member` words)
 comptime _KIND_CLASSIFIER = 0
@@ -269,6 +274,8 @@ comptime _PREDICT_MULTI_LOG_PAIR = 8
 comptime _PREDICT_MULTI_APPLY = 9
 comptime _CAPTURE_STAGED = 1
 comptime _CAPTURE_PER_TREE = 2
+#: (lane w707) the staged capture of a model of one tree per class per stage: a stage closes after its K-th tree
+comptime _CAPTURE_CLASS_STAGES = 3
 #: `max_features_` of the scikit-learn classes (lane w520-s4): float64 1 x 1, the count `_sk_fit_config` resolved, by
 #: name only (never in the index walk: a save's blocks are unchanged); absent (AttributeError) for an imported state.
 comptime GB_BLOCK_MAX_FEATURES = MEMBER_BLOCK_FAMILY + 10
@@ -276,8 +283,8 @@ comptime GB_BLOCK_MAX_FEATURES = MEMBER_BLOCK_FAMILY + 10
 #: `_sk_words`), kept whole in the slot's `sk` at these indices: max_features' form and number, n_iter_no_change (0:
 #: no early stopping), validation_fraction (a fraction in (0, 1); -k: k rows; 0: None, the training rows), early
 #: stopping (0 off, 1 on, 2 'auto': on above 10000 rows), the family (1 GradientBoosting*, 2 HistGradientBoosting*),
-#: min_samples_leaf, min_weight_fraction_leaf.
-comptime _SK_WORDS = 8
+#: min_samples_leaf, min_weight_fraction_leaf, min_impurity_decrease, ccp_alpha, warm_start (0 or 1).
+comptime _SK_WORDS = 11
 comptime _SK_W_MF_FORM = 0
 comptime _SK_W_MF_VALUE = 1
 comptime _SK_W_ITER = 2
@@ -286,6 +293,9 @@ comptime _SK_W_EARLY = 4
 comptime _SK_W_FAMILY = 5
 comptime _SK_W_LEAF = 6
 comptime _SK_W_WFRAC = 7
+comptime _SK_W_MIN_DECREASE = 8
+comptime _SK_W_CCP = 9
+comptime _SK_W_WARM = 10
 comptime _SK_GB = 1
 comptime _SK_HGB = 2
 #: early stopping 'auto' is on above this many rows (scikit-learn's HistGradientBoosting `n_samples > 10000`)
@@ -441,6 +451,9 @@ struct GbdtMemberSlot(Copyable, Movable, Defaultable):
     #: (lane w520-s4a) the GradientBoosting pair's out-of-bag curve of a fit with subsample < 1 (`_sk_oob`: stages + 1 words,
     #: the initial loss then each stage's), empty otherwise; oob_improvement_ / oob_scores_ / oob_score_ read it
     var oob: List[Float64]
+    #: (lane w707) the model holds one tree per class per stage (a fit of more than two classes with
+    #: min_impurity_decrease or ccp_alpha: gbdt/methods/stage_tree_body.mojo), stage after stage, class after class
+    var class_trees: Bool
 
     def __init__(out self):
         self.kind = _KIND_BOOSTER
@@ -466,6 +479,7 @@ struct GbdtMemberSlot(Copyable, Movable, Defaultable):
         self.est_left = List[Int32]()
         self.est_scores = List[Float64]()
         self.oob = List[Float64]()
+        self.class_trees = False
         self.fitted = False
         self.text = String("")
         self.learn = List[Float64]()
@@ -504,13 +518,12 @@ struct GbdtMemberSlot(Copyable, Movable, Defaultable):
 # THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
 # GbdtMemberStore / _slot_address / _lookup and the store half of _mint (same lock, same handle words, same refusals;
 # FREE's `_clear` still runs first, then the state's lists are freed after the store's unlock).
-comptime _STORE = MemberStore[GbdtMemberSlot, _STORE_NAME, 11, "Gbdt", _CHUNK, _INDEX_SPAN]
+comptime _STORE = MemberStore[GbdtMemberSlot, _STORE_NAME, 12, "Gbdt", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[GbdtMemberSlot, MutUntrackedOrigin]
 
 
-def _clear[I: GbdtMemberImage](slot: _SlotPtr):
-    """The fitted state dropped; a resident model back to its image
-    (non-raising)."""
+def _release_resident[I: GbdtMemberImage](slot: _SlotPtr):
+    """The state's resident model back to its image (non-raising); the next predict prepares one from the text."""
     if slot[].resident >= 0:
         var handle = slot[].resident
         slot[].resident = -1
@@ -519,7 +532,14 @@ def _clear[I: GbdtMemberImage](slot: _SlotPtr):
         except:
             pass
     slot[].resident_ready = 0
+
+
+def _clear[I: GbdtMemberImage](slot: _SlotPtr):
+    """The fitted state dropped; a resident model back to its image
+    (non-raising)."""
+    _release_resident[I](slot)
     slot[].fitted = False
+    slot[].class_trees = False
     slot[].text = String("")
     slot[].learn = List[Float64]()
     slot[].oob = List[Float64]()  # (lane w520-s4a)
@@ -742,7 +762,8 @@ def _mint(words: _F64P, count: Int) raises -> Int:
         var early = Int(sk[_SK_W_EARLY])
         if (form < _SK_MF_ALL or form > _SK_MF_LOG2 or sk[_SK_W_ITER] < 0.0 or not (sk[_SK_W_VFRAC] < 1.0)
                 or early < 0 or early > 2 or (family != _SK_GB and family != _SK_HGB) or not (sk[_SK_W_LEAF] >= 1.0)
-                or not (sk[_SK_W_WFRAC] >= 0.0 and sk[_SK_W_WFRAC] <= 0.5)):
+                or not (sk[_SK_W_WFRAC] >= 0.0 and sk[_SK_W_WFRAC] <= 0.5) or not (sk[_SK_W_MIN_DECREASE] >= 0.0)
+                or not (sk[_SK_W_CCP] >= 0.0)):
             raise Error("member ABI: a " + _name(kind) + " member's scikit-learn words are out of range")
         head = at
     var copied = List[Float64](length=head, fill=0.0)
@@ -1711,7 +1732,99 @@ def _sk_set_child_bound(mut config: GbdtConfig, bound: Float64):
     config.tail = t^
 
 
-def _sk_fit_config(slot: _SlotPtr, call: _CallPtr) raises -> Int:
+struct _WarmPlan(Movable):
+    """What a warm fit (warm_start=True on a fitted state, lane w707) keeps of the last fit, copied before the fit so a
+    refused refit leaves the state as it was: the model text (its leaves at this fit's learning rate for the
+    GradientBoosting pair), its stage count, its loss curves and its out-of-bag curve. `stages` 0: a cold fit, which
+    holds nothing."""
+    var stages: Int
+    var text: String
+    var learn: List[Float64]
+    var test: List[Float64]
+    var oob: List[Float64]
+    var class_trees: Bool
+    var scaled: Bool
+
+    def __init__(out self):
+        self.stages = 0
+        self.text = String("")
+        self.learn = List[Float64]()
+        self.test = List[Float64]()
+        self.oob = List[Float64]()
+        self.class_trees = False
+        self.scaled = False
+
+
+def _warm_plan(slot: _SlotPtr, call: _CallPtr) raises -> _WarmPlan:
+    """THE WARM START of the four scikit-learn classes (sklearn/ensemble/_gb.py `fit`,
+    _hist_gradient_boosting/gradient_boosting.py `fit`): a fit on a fitted state with warm_start=True keeps the fitted
+    stages and grows n_estimators (max_iter) minus that many. A smaller count is scikit-learn's ValueError in its
+    words; an equal one grows none (`_fit_body` returns with the state as it was). Data with another number of columns
+    or classes cannot join the kept trees: refused before anything changes. scikit-learn's kept GradientBoosting trees
+    are multiplied by the CURRENT learning_rate at each predict, so the kept leaves are brought to it; the
+    HistGradientBoosting trees hold theirs. The held-out losses of the kept stages go on into the
+    HistGradientBoosting pair's stopping rule (its validation_score_); the GradientBoosting pair's starts afresh. A few
+    compares, once per fit of the four classes."""
+    var plan = _WarmPlan()
+    var family = _sk_family(slot)
+    if family == 0 or not slot[].fitted or slot[].sk[_SK_W_WARM] == 0.0:
+        return plan^
+    var held = _sk_tree_count(slot)
+    var wanted = slot[].base_config.n_estimators
+    if wanted < held:
+        if family == _SK_GB:
+            raise Error("ValueError: n_estimators=" + String(wanted) + " must be larger or equal to "
+                + "estimators_.shape[0]=" + String(held) + " when warm_start==True")
+        raise Error("ValueError: max_iter=" + String(wanted) + " must be larger than or equal to n_iter_="
+            + String(held) + " when warm_start==True")
+    var classes = call[].classes if slot[].kind == _KIND_CLASSIFIER else slot[].classes
+    if call[].x.cols != slot[].features or classes != slot[].classes:
+        raise Error("ValueError: " + _sk_name(slot) + " warm_start=True: the fitted model has "
+            + String(slot[].features) + " features and " + String(slot[].classes) + " classes but this fit has "
+            + String(call[].x.cols) + " and " + String(classes) + "; fit with warm_start=False to fit a new model")
+    plan.stages = held
+    plan.class_trees = slot[].class_trees
+    plan.text = slot[].text.copy()
+    plan.learn = slot[].learn.copy()
+    if slot[].has_test:
+        plan.test = slot[].test.copy()
+    plan.oob = slot[].oob.copy()
+    var rate = slot[].base_config.rate  # the four classes give a number (GBDT_RATE_FIXED)
+    if family == _SK_GB and rate != slot[].rate:
+        if slot[].rate == 0.0:
+            raise Error("NotImplementedError: " + _sk_name(slot) + " warm_start=True: the kept trees were fitted at "
+                + "learning_rate=0.0 and hold no leaf values to bring to " + String(rate) + "; fit with "
+                + "warm_start=False")
+        plan.text = gbdt_text_scaled(plan.text, rate / slot[].rate)
+        plan.scaled = True
+    return plan^
+
+
+def _sk_set_min_gain(mut config: GbdtConfig, decrease: Float64, total: Float64) -> Bool:
+    """min_impurity_decrease (lane w706) as the learner's split bound (min_split_gain, the config's first tail word).
+    scikit-learn 1.9.1 (tree/_tree.pyx) makes a node a leaf when `improvement + EPSILON < min_impurity_decrease`, with
+    improvement = N_t / N (impurity - N_tR / N_t right - N_tL / N_t left) of the squared error of the negative gradients,
+    which is (S_L^2 / W_L + S_R^2 / W_R - S^2 / W_t) / N: the learner's first-order L2 gain over N, the summed weights
+    the tree is fitted on. So a split is kept when gain > (decrease - EPSILON) N. N is `total` when every tree is fitted
+    on every row. With subsample < 1 each tree's N is the summed weight of its own subsample, known when it is drawn:
+    the bound is then left per unit of weight and True answered, and the stage driver multiplies it by each tree's N
+    (gbdt/options/stage_options.mojo `bag_gain`; lane w707: it was the average subsample's). The learner's
+    absolute-error gradient is +-1/2 where scikit-learn's is +-1 (its quantile loss at 0.5): a quarter of the gain.
+    Once per fit."""
+    var bag = config.bootstrap == "Bernoulli"
+    var bound = max(decrease - 2.220446049250313e-16, 0.0)
+    if not bag:
+        bound = identical_mul64(bound, total)
+    if config.loss == "MAE":
+        bound = identical_mul64(bound, 0.25)
+    var hessian = config.tail[1] if len(config.tail) >= 2 else GBDT_UNSET
+    var fraction = config.tail[2] if len(config.tail) >= 3 else 1.0  # the fraction slot's default (`gbdt_pad_tail`)
+    var t: List[Float64] = [bound, hessian, fraction]
+    config.tail = t^
+    return bag
+
+
+def _sk_fit_config(slot: _SlotPtr, call: _CallPtr, warm: _WarmPlan, mut stage: GbdtStageOptions) raises -> Int:
     """The working config of this fit, from the config NEW made (`base_config`), once per fit (a few word writes; one
     pass over the weights only for min_weight_fraction_leaf with sample_weight):
     - more than two classes fit MultiClass, which the kernels grow as symmetric trees only (the learner's R18,
@@ -1722,6 +1835,11 @@ def _sk_fit_config(slot: _SlotPtr, call: _CallPtr) raises -> Int:
       as it is (scikit-learn's factor 1);
     - min_weight_fraction_leaf: the child bound becomes max(min_samples_leaf, fraction * the summed weights), as
       scikit-learn requires both;
+    - min_impurity_decrease: the learner's split bound (`_sk_set_min_gain`); ccp_alpha: the stage driver's pruning, in
+      the learner's gradient units (`stage`, gbdt/options/stage_options.mojo). More than two classes with either grow
+      one Depthwise or Lossguide tree per class per stage, as scikit-learn does, since both ask for each class's own
+      tree; min_samples_split and min_samples_leaf hold there as with two classes;
+    - a warm fit (`warm`): the number of new stages, and the kept model's kind of tree;
     - early stopping off (`_fit` decides 'auto': on above 10000 rows, scikit-learn's rule): the detector cleared;
     - max_features resolved against X's width (scikit-learn's counts: int, int(fraction * n), int(sqrt(n)),
       int(log2(n)), each at least 1) into the learner's per-tree feature fraction. The count it returns is
@@ -1733,7 +1851,8 @@ def _sk_fit_config(slot: _SlotPtr, call: _CallPtr) raises -> Int:
     var leaf = slot[].sk[_SK_W_LEAF]
     var bound = leaf
     var wfrac = slot[].sk[_SK_W_WFRAC]
-    if wfrac > 0.0:
+    var decrease = slot[].sk[_SK_W_MIN_DECREASE]
+    if wfrac > 0.0 or decrease > 0.0:
         var total = Float64(rows)
         if call[].weights.rows > 0:
             _dense(call[].weights, MEMBER_F32, "sample weights")
@@ -1741,8 +1860,30 @@ def _sk_fit_config(slot: _SlotPtr, call: _CallPtr) raises -> Int:
             total = 0.0
             for i in range(call[].weights.rows * call[].weights.cols):  # native data loop (the weights, once per fit)
                 total += Float64(w[i])
-        bound = max(bound, identical_mul64(wfrac, total))
-    if slot[].kind == _KIND_CLASSIFIER and call[].classes > 2:
+        if wfrac > 0.0:
+            bound = max(bound, identical_mul64(wfrac, total))
+        if decrease > 0.0:
+            stage.bag_gain = _sk_set_min_gain(slot[].config, decrease, total)
+    var ccp = slot[].sk[_SK_W_CCP]
+    if ccp > 0.0:
+        # the absolute-error gradient is half scikit-learn's (`_sk_set_min_gain`), so every node's cost is a quarter
+        stage.ccp_alpha = identical_mul64(ccp, 0.25) if slot[].config.loss == "MAE" else ccp
+    if warm.stages > 0:
+        slot[].config.n_estimators -= warm.stages
+    var many = slot[].kind == _KIND_CLASSIFIER and call[].classes > 2
+    if many and (decrease > 0.0 or ccp > 0.0 or warm.class_trees):
+        if warm.stages > 0 and not warm.class_trees:
+            raise Error("NotImplementedError: warm_start=True: the fitted model's stages are one tree with a value per "
+                + "class, and min_impurity_decrease or ccp_alpha above 0 with " + String(call[].classes) + " classes "
+                + "grows one tree per class; fit with warm_start=False to fit a new model")
+        stage.class_trees = True
+        slot[].config.loss = String("MultiClass")
+        slot[].config.boost_from_average = 0
+        if bound > 1.0 and bound != leaf:
+            _sk_set_child_bound(slot[].config, bound)
+        if slot[].config.od == "sklearn_gb_x2":
+            slot[].config.od = String("sklearn_gb")
+    elif many:
         var classes = call[].classes
         if slot[].config.min_data_in_leaf != 1:
             raise Error("NotImplementedError: min_samples_split=" + String(slot[].config.min_data_in_leaf + 1)
@@ -1998,9 +2139,13 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("mojolearn: fit requires at least one row and one feature")
     var kind = slot[].kind
     var sk_features = 0
+    # (lane w707) a warm fit's kept model, and what the learner has no slot for; both empty for every other fit
+    var warm = _WarmPlan()
+    var stage = GbdtStageOptions()
     if kind == _KIND_CLASSIFIER or kind == _KIND_REGRESSOR:
         # the scikit-learn classes' fit-time settings, before the config is read below (lane w520-s4)
-        sk_features = _sk_fit_config(slot, call)
+        warm = _warm_plan(slot, call)
+        sk_features = _sk_fit_config(slot, call, warm, stage)
     if kind == _KIND_CLASSIFIER:
         _dense(call[].y, MEMBER_I32, "y (class codes)")
     else:
@@ -2212,6 +2357,25 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
         gbdt_push_int(words, len(eval_sizes))
     var options = gbdt_fit_options(config, rows)
     var rate = words.rate
+    if warm.stages > 0:
+        if config.n_estimators == 0:
+            # the kept stages are all this fit asks for: scikit-learn grows none, and its GradientBoosting predicts
+            # with the kept trees at the current learning rate
+            if warm.scaled:
+                _release_resident[I](slot)
+                _sk_trees_clear(slot)
+                slot[].x_text = List[Int32]()
+                swap(slot[].text, warm.text)
+                slot[].rate = rate
+            return
+        stage.kept_text = Int(warm.text.unsafe_ptr())
+        stage.kept_bytes = warm.text.byte_length()
+        stage.kept_stages = warm.stages
+        if _sk_family(slot) == _SK_HGB and n_eval > 0:
+            stage.kept_test = Int(warm.test.unsafe_ptr())
+            stage.kept_tests = len(warm.test)
+    if stage.active():
+        gbdt_add_stage_options(options, config.border, stage_options_text(stage))
     # The word lists move into the request by swap: moving the fields would leave
     # `words` and `options` partly destroyed.
     var fit_ints = List[Int]()
@@ -2225,6 +2389,8 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     var args = GbdtFitArgs(x_addr, y_addr, w_addr, Int(flags.unsafe_ptr()), ex_addr, ey_addr,
                            fit_ints^, fit_floats^, fit_bad^, fit_strs^)
     var outcome = xg_fit(entry, row_major, args)
+    if warm.stages > 0:
+        _warm_join(warm, outcome, n_eval > 0)  # the new trees behind the kept ones, the curves with them
     # `feature_importances_` (lane mf-imp6): the door's RUN on the same block
     # the fit read (its layout, the categorical columns as their codes, the
     # fit's weights), on the route's column.
@@ -2271,6 +2437,7 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
         slot[].classes = 2  # the binary classifier's two classes (lane w520-s4: its OUTPUTS and n_classes read them)
     slot[].rate = rate
     slot[].ordered = options.boosting == "Ordered"
+    slot[].class_trees = stage.class_trees
     if outcome.fit_loop.recorded:
         # `fit_loop_` through C (GB_BLOCK_FIT_LOOP_MS, lane lack-a): the fit's own loop clock, as the door's PACK
         # (bindings/trees_public_gbdt_fit_door.mojo:1680-1686) reads it; two words once per fit, nothing in the loop
@@ -2280,7 +2447,32 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
         # (lane w520-s4a) oob_improvement_ / oob_scores_ / oob_score_: the fitted model's staged raw predictions over
         # this fit's rows, then the curve over each stage's subsample regenerated from the fit's seed (`_sk_oob`)
         _sk_oob(slot, call, y_addr, w_addr if n_weights > 0 else 0)
+        if warm.stages > 0 and len(warm.oob) == warm.stages + 1:
+            # the kept stages' values stand as their own fit computed them (scikit-learn extends the two arrays); a
+            # state carried without its curve (set_params) takes them from this fit's rows
+            for i in range(len(warm.oob)):  # small-loop(the kept stages, once per warm fit)
+                slot[].oob[i] = warm.oob[i]
     _ = len(codes)  # the classifier's float32 codes, read by the curve through `y_addr`
+    _ = len(warm.oob)
+
+
+def _warm_join(mut warm: _WarmPlan, mut outcome: GbdtFitOutcome, has_test: Bool) raises:
+    """The model a warm fit leaves, in `outcome`'s place: the kept text with the new trees behind it
+    (gbdt/trees_gbdt_metadata.mojo `gbdt_text_join`), the kept curves before the new values, and the best iteration of
+    the whole held-out curve (its first smallest value, the detector's rule). Once per warm fit."""
+    outcome.text = gbdt_text_join(warm.text, outcome.text)
+    swap(warm.learn, outcome.learn)
+    for i in range(len(warm.learn)):  # small-loop(the new stages' losses)
+        outcome.learn.append(warm.learn[i])
+    if has_test:
+        swap(warm.test, outcome.test)
+        for i in range(len(warm.test)):  # small-loop(the new stages' held-out losses)
+            outcome.test.append(warm.test[i])
+        var best = 0
+        for i in range(1, len(outcome.test)):  # small-loop(the stages)
+            if outcome.test[i] < outcome.test[best]:
+                best = i
+        outcome.best_iteration = best
 
 
 def _fit_feature_freq[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
@@ -2736,7 +2928,8 @@ def _captured(slot: _SlotPtr, call: _CallPtr, link: Int, capture: Int, stages: I
     var cm = _column_major(call[].x.data, rows, call[].x.cols)
     if len(slot[].cat_map) > 0:
         _category_apply(slot, Int(cm.unsafe_ptr()), rows, call[].cat_keys)
-    var mode = link + (capture << 4) + (stages << 8)
+    var kind = _CAPTURE_CLASS_STAGES if capture == _CAPTURE_STAGED and slot[].class_trees else capture
+    var mode = link + (kind << 4) + (stages << 8)
     var width = xg_predict_multi(entry, _text_address(slot), _text_bytes(slot), Int(cm.unsafe_ptr()), rows, dst, mode)
     _ = len(cm)  # read through its address above
     return width
@@ -2831,13 +3024,15 @@ def _sk_trees(slot: _SlotPtr) raises:
 
 def _sk_columns(slot: _SlotPtr) -> Int:
     """K, the trees per stage of estimators_ and apply: the class count of a MultiClass fit (the pinned class's tree
-    a one-leaf zero), else 1."""
+    a one-leaf zero, unless the model holds one tree per class, `class_trees`), else 1."""
     return slot[].classes if (slot[].kind == _KIND_CLASSIFIER and slot[].classes > 2) else 1
 
 
 def _sk_tree_count(slot: _SlotPtr) raises -> Int:
-    """The fitted model's tree count (its text's header record)."""
-    return gbdt_text_tree_count(gbdt_string_at(_text_address(slot), _text_bytes(slot)))
+    """The fitted model's stage count: its text's tree count (the header record), over the class count for a model of
+    one tree per class per stage."""
+    var trees = gbdt_text_tree_count(slot[].text)
+    return trees // slot[].classes if slot[].class_trees else trees
 
 
 def _apply_leaves(slot: _SlotPtr, call: _CallPtr) raises:
@@ -2853,7 +3048,8 @@ def _apply_leaves(slot: _SlotPtr, call: _CallPtr) raises:
     _sk_trees(slot)
     var rows = call[].x.rows
     var trees = len(slot[].tree_offsets) - 1
-    var k_cols = _sk_columns(slot)
+    # one tree per class (lane w707): every tree has its own column, in the answer's (stage, class) order
+    var k_cols = 1 if slot[].class_trees else _sk_columns(slot)
     _dense(call[].dst, MEMBER_F64, "the apply output")
     if call[].dst.rows != rows or call[].dst.cols != trees * k_cols:
         raise Error("ValueError: the apply output holds rows x (n_estimators_ * " + String(k_cols) + ") values")
@@ -2861,7 +3057,7 @@ def _apply_leaves(slot: _SlotPtr, call: _CallPtr) raises:
         return
     var dim = slot[].tree_outputs
     var marked = gbdt_text_leaf_nodes(gbdt_string_at(_text_address(slot), _text_bytes(slot)),
-                                      slot[].tree_leaf_node, slot[].tree_leaf_offsets, dim)
+                                      slot[].tree_leaf_node, slot[].tree_leaf_offsets, dim, slot[].class_trees)
     var entry = entry_ref_gil_free(call[].route.entry)
     var cm = _column_major(call[].x.data, rows, call[].x.cols)
     var mode = _PREDICT_MULTI_APPLY + (_CAPTURE_PER_TREE << 4) + (trees << 8)
@@ -2894,11 +3090,13 @@ def _sk_tree_export(slot: _SlotPtr, call: _CallPtr, base: Int, block: Int) raise
     var k_cols = _sk_columns(slot)
     var u = (block - base) // GB_ESTIMATOR_STEP
     var part = (block - base) % GB_ESTIMATOR_STEP
+    if slot[].class_trees and not init:
+        trees = trees // k_cols  # the stages: one tree per class each (lane w707)
     if (not init and u >= trees * k_cols) or part > 6:
         raise Error("member ABI: a Gbdt member has no fitted block " + String(block))
     # a one-leaf tree: init_ (the starting score) or the pinned class's tree of a MultiClass stage (zero)
-    var constant = init or (k_cols > 1 and u % k_cols == k_cols - 1)
-    var tree = u // k_cols
+    var constant = init or (k_cols > 1 and u % k_cols == k_cols - 1 and not slot[].class_trees)
+    var tree = u if slot[].class_trees else u // k_cols
     var column = u % k_cols
     var lo = 0
     var nodes = 1
@@ -2943,8 +3141,14 @@ def _sk_tree_export(slot: _SlotPtr, call: _CallPtr, base: Int, block: Int) raise
         else:
             # one class's column of a MultiClass tree, copied (the values are node-major, dim wide)
             var col = List[Float32](length=nodes, fill=0.0)
-            for i in range(nodes):  # small-loop(the tree's nodes, once per read)
-                col[i] = slot[].tree_value[(lo + i) * dim + column]
+            if column == dim:
+                # the last class's own tree of a stage (`class_trees`): the model holds its value v as -v in every
+                # other class's column (gbdt/methods/stage_tree_body.mojo `stage_class_leaves`)
+                for i in range(nodes):  # small-loop(the tree's nodes, once per read)
+                    col[i] = -slot[].tree_value[(lo + i) * dim]
+            else:
+                for i in range(nodes):  # small-loop(the tree's nodes, once per read)
+                    col[i] = slot[].tree_value[(lo + i) * dim + column]
             slot[].est_column = col^
             call[].dst = MemberMatrix(Int(slot[].est_column.unsafe_ptr()), nodes, 1, MEMBER_F32)
     return True
@@ -3268,6 +3472,9 @@ def _query_blocks(slot: _SlotPtr, block: Int) raises -> MemberMatrix:
         slot[].x_query = List[UInt64](length=max(n, 1), fill=UInt64(0))
         for t in range(n):  # small-loop(the model's trees, once per export)
             slot[].x_query[t] = UInt64(parsed.counts[t])
+        if slot[].class_trees:
+            # trees per stage x stages (lane w707): the rows are n_trees_per_iteration_, the columns n_estimators_
+            return MemberMatrix(Int(slot[].x_query.unsafe_ptr()), slot[].classes, n // slot[].classes, MEMBER_I64)
         return MemberMatrix(Int(slot[].x_query.unsafe_ptr()), 1, n, MEMBER_I64)
     var m = len(parsed.values)
     slot[].x_query = List[UInt64](length=max(m, 1), fill=UInt64(0))
@@ -3621,8 +3828,16 @@ def _import[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
                 raise Error("member ABI: a GradientBoostingClassifier state of " + String(slot[].classes)
                             + " classes has " + String(slot[].classes - 1) + " model dimensions")
             slot[].config.loss = String("MultiClass")
-            slot[].config.grow_code = _GROW_SYMMETRIC
-            slot[].config.grow_symmetric = True
+            slot[].class_trees = parsed.non_symmetric
+            if slot[].class_trees:
+                # (lane w707) one tree per class per stage, the one MultiClass model whose trees are not symmetric
+                if parsed.metadata["n_trees"] % slot[].classes != 0:
+                    raise Error("ValueError: mojolearn: a Gbdt state of " + String(slot[].classes) + " classes holds "
+                        + String(parsed.metadata["n_trees"]) + " trees, not one per class per stage; the state is "
+                        + "damaged")
+            else:
+                slot[].config.grow_code = _GROW_SYMMETRIC
+                slot[].config.grow_symmetric = True
         elif slot[].dim != 1:
             raise Error("member ABI: a GradientBoostingClassifier state of two classes has one model dimension")
         else:

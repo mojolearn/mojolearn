@@ -214,6 +214,13 @@ from core.member_abi import MEMBER_U8
 from core.member_abi import MEMBER_I8, MEMBER_BOOL, MEMBER_I16, MEMBER_U16, MEMBER_U32, MEMBER_U64, MEMBER_X_FP_WORDS
 from core.member_convert import member_convert
 from cluster.neighbors_ann_query_run import ann_mask_refusal
+# lane w709: metric_params, the rows of a state in its metric's space (`_space_fit`, `_space_rows`)
+from neighbors.metric_space import (
+    MetricSpace, metric_space_take, metric_space_build, metric_space_overflow, MSPACE_TAIL, MSPACE_FORM_NONE,
+    MSPACE_FORM_MISSING_V, MSPACE_FORM_MISSING_VI, MSPACE_FORM_W, MSPACE_FORM_VI,
+)
+from neighbors.metric_params_schema import metric_params_packed
+from neighbors.neighbors_entry_table import nb_metric_space_call
 comptime _ANN_FILTER_DTYPE = MEMBER_U8
 
 comptime _CHUNK = 256
@@ -413,6 +420,22 @@ comptime NEIGHBORS_BLOCK_OUTLIER_GIVEN = MEMBER_BLOCK_FAMILY + 23
 #: output's class count (predict_proba's column count per output, MultiOutputClassifier's attribute of the same name);
 #: MEMBER_NONE (Python's None) for a one-output fit, whose predict_proba is one (n, c) array
 comptime NEIGHBORS_BLOCK_CLASSES_PER_OUTPUT = MEMBER_BLOCK_FAMILY + 24
+#: lane w709 (by name only; a state with metric_params): the fitted rows in the metric's space, float32 rows x features,
+#: which the reference blocks of several devices search (parallel/parallel_devices_kept.mojo `_reference`). A state
+#: without metric_params answers rows 0: its points are the searched rows
+comptime NEIGHBORS_BLOCK_SPACE_POINTS = MEMBER_BLOCK_FAMILY + 25
+#: lane w709: a family query of the member form beside them: `x` moved into the fitted metric's space, into `dst`
+comptime NB_QUERY_SPACE_ROWS = 11
+#: THE METRICS THAT TAKE A MATRIX OR VARIANCES (lane w709), as the schema's spellings pack them: the k-NN kinds' brute
+#: codes 16 'seuclidean' and 17 'mahalanobis' (also their `effective_metric_` text codes); the radius kinds' spellings
+#: 37 and 53, the ball cover's L2 (5) with the variants 2 and 3, whose text codes are 9 and 10. Both search by the
+#: euclidean body, over rows the map of metric_params moved.
+comptime _METRIC_SEUCLIDEAN = 16
+comptime _METRIC_MAHALANOBIS = 17
+comptime _SPELLED_SEUCLIDEAN = 37
+comptime _SPELLED_MAHALANOBIS = 53
+comptime _EFFECTIVE_SEUCLIDEAN = 9
+comptime _EFFECTIVE_MAHALANOBIS = 10
 #: THE RADIUS ESTIMATORS' METRIC SPELLINGS (lane AUDIT-P3-M-NBR): RadiusNeighborsClassifier / Regressor pack NEW word
 #: [2] as the ball cover's code (low four bits: 3 L1, 5 L2, 7 Linf, 9 Lp) plus 16 x the spelling's variant
 #: (euclidean 5, l2 21; cityblock 3, l1 19, manhattan 35, taxicab 51; chebyshev 7, linf 23; minkowski 9, lp 25), so the
@@ -530,8 +553,14 @@ struct NeighborsMemberSlot(Copyable, Movable, Defaultable):
     var notices: List[Float64]
     # `effective_metric_params_` (lane lack-b3; the radius estimators' member form, made at NEW): Python's dict as its
     # values in the schema's key order (core/schema/neighbors.json "dict_keys": ["p"]): [p] for minkowski / lp at any
-    # p but 1 and 2, else empty (the empty dict)
+    # p but 1 and 2, else empty (the empty dict); with metric_params given (lane w709), the entries laid out as
+    # neighbors/metric_params_schema.mojo `metric_params_packed` writes them
     var metric_params: List[Float64]
+    # metric_params (lane w709): the values as given and the map every fit and import makes from them; `moved` the
+    # fitted rows in that space, rows x features, which every search reads in place of `points_addr`
+    # (`_search_points`). Off and empty without metric_params
+    var space: MetricSpace
+    var moved: List[Float32]
     # `outputs_2d_` (lane lack-b3; a supervised state, by name): one float64 word written at its export, 1.0 when the
     # fit's y had more than one column (Python's `len(y.shape) == 2 and y.shape[1] != 1`,
     # bindings/neighbors_knn_native_door.mojo:1232: a C y of one column is Python's (n,) or (n, 1), both False)
@@ -618,6 +647,8 @@ struct NeighborsMemberSlot(Copyable, Movable, Defaultable):
         self.effective = List[Int32](length=1, fill=Int32(-1))
         self.notices = List[Float64]()
         self.metric_params = List[Float64]()
+        self.space = MetricSpace()
+        self.moved = List[Float32]()
         self.outputs_2d = List[Float64](length=1, fill=0.0)
         self.per_output = List[Int64]()
         self.csr_starts = List[Int32]()
@@ -650,7 +681,8 @@ struct NeighborsMemberSlot(Copyable, Movable, Defaultable):
 # V7 (lane M-NBR, pass 3): THE MEMBER FORM's words (algorithm, ball-cover metric, radius, outlier rule, the query
 # reports) and its radius RESULT.
 # V8 (lane lack-b3): the slot's `metric_params` (effective_metric_params_).
-comptime _STORE = MemberStore[NeighborsMemberSlot, "MojolearnNeighborsMemberStoreV10", 10, "k-NN", _CHUNK, _INDEX_SPAN]
+# V11 (lane w709): the slot's `space` and `moved` (metric_params).
+comptime _STORE = MemberStore[NeighborsMemberSlot, "MojolearnNeighborsMemberStoreV11", 11, "k-NN", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[NeighborsMemberSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -723,7 +755,7 @@ def _csr_drop(slot: _SlotPtr):
 
 
 def _mint(words: MutPointer[Float64, MutUntrackedOrigin], algorithm: Int, radius: Float64,
-          member_form: Bool) raises -> Int:
+          member_form: Bool, count: Int = 0) raises -> Int:
     # the state is built here, outside the store's lock (a default state has the reports unset, no radius RESULT,
     # no resident handle and no index), then minted (core/member_store.mojo)
     var state = NeighborsMemberSlot()
@@ -739,6 +771,20 @@ def _mint(words: MutPointer[Float64, MutUntrackedOrigin], algorithm: Int, radius
     # the dispatcher's NEW), the ball cover's metric code, the default radius (word [7]) and the radius
     # classifier's outlier rule [5]; the reports unset
     state.rbc = algorithm == 1
+    # metric_params (lane w709): the words past the eight, and the two metrics that search by the euclidean body over
+    # moved rows; `matrix` 1 'seuclidean', 2 'mahalanobis'. Two compares for a state without either
+    var matrix = 0
+    if member_form and state.kind != NB_KIND_IVF and state.kind < NB_KIND_ANN_PQ:
+        var radius_kind = state.kind >= 3
+        if state.metric == (_SPELLED_SEUCLIDEAN if radius_kind else _METRIC_SEUCLIDEAN):
+            matrix = 1
+        elif state.metric == (_SPELLED_MAHALANOBIS if radius_kind else _METRIC_MAHALANOBIS):
+            matrix = 2
+        if matrix != 0 or count > MSPACE_TAIL:
+            state.space = metric_space_take(words, count, MSPACE_FORM_NONE if matrix == 0 else (
+                MSPACE_FORM_MISSING_V if matrix == 1 else MSPACE_FORM_MISSING_VI))
+            if matrix != 0:
+                state.metric = KNN_DIST_L2_SQRT_UNEXPANDED if radius_kind else KNN_DIST_L2_SQRT_EXPANDED
     # the radius kinds (3, 4, 5) pack the ball cover's own code (their schema's spellings); the k-NN kinds the
     # brute-force code, whose cover row is looked up once here
     if state.kind <= 2:
@@ -747,7 +793,16 @@ def _mint(words: MutPointer[Float64, MutUntrackedOrigin], algorithm: Int, radius
         state.metric = knn_effective_metric_code(state.metric, words[3])
         if state.metric >= 0:
             state.effective[0] = Int32(state.metric)
-            if state.metric == KNN_DIST_LP:
+            if state.space.form != MSPACE_FORM_NONE or state.space.p_given:
+                # lane w709: scikit-learn's names and dict with metric_params ('minkowski' whatever p with weights)
+                var weighted = state.space.form == MSPACE_FORM_W
+                if matrix != 0:
+                    state.effective[0] = Int32(_METRIC_SEUCLIDEAN if matrix == 1 else _METRIC_MAHALANOBIS)
+                elif weighted:
+                    state.effective[0] = Int32(KNN_DIST_LP)
+                state.metric_params = metric_params_packed(state.space, words[3],
+                    weighted or state.metric == KNN_DIST_LP)
+            elif state.metric == KNN_DIST_LP:
                 state.metric_params.append(words[3])  # {'p': p} for minkowski at any p but 1 and 2
     state.rbc_metric = Int(words[2]) if state.kind >= 3 else _rbc_code(state.metric)
     if member_form and (state.kind == NB_KIND_RADIUS_CLASSIFIER or state.kind == NB_KIND_RADIUS_REGRESSOR):
@@ -758,7 +813,15 @@ def _mint(words: MutPointer[Float64, MutUntrackedOrigin], algorithm: Int, radius
             state.rbc_metric = spelled & _COVER_BITS
             state.metric = state.rbc_metric
             state.effective[0] = Int32(_effective_metric_code(spelled, words[3]))
-            if Int(state.effective[0]) == _EFFECTIVE_MINKOWSKI:
+            if state.space.form != MSPACE_FORM_NONE or state.space.p_given:
+                # lane w709: as the k-NN kinds above
+                if matrix != 0:
+                    state.effective[0] = Int32(_EFFECTIVE_SEUCLIDEAN if matrix == 1 else _EFFECTIVE_MAHALANOBIS)
+                elif state.space.form == MSPACE_FORM_W:
+                    state.effective[0] = Int32(_EFFECTIVE_MINKOWSKI)
+                state.metric_params = metric_params_packed(state.space, words[3],
+                    Int(state.effective[0]) == _EFFECTIVE_MINKOWSKI)
+            elif Int(state.effective[0]) == _EFFECTIVE_MINKOWSKI:
                 # lane lack-b3: effective_metric_params_ {'p': p} (the door's `_effective_metric`), once here
                 state.metric_params.append(words[3])
     state.radius = radius
@@ -788,6 +851,64 @@ def _index_stamp_of(previous: Int, points: Int, rows: Int, features: Int) raises
     var slot = _SlotPtr(unsafe_from_address=address)
     return (slot[].door_route and not slot[].fp and slot[].index_scanned and slot[].points_addr == points
             and slot[].rows == rows and slot[].features == features)
+
+
+# ---------------------------------------------------------------- THE METRIC'S SPACE (lane w709: metric_params)
+# neighbors/metric_space.mojo: a state with metric_params holds its fitted rows moved by its metric's map (`moved`), and
+# every query's rows are moved by the same map before the search, so each search below runs unchanged. The rows as given
+# stay the state's points (`_fit_X`, the saved file, the queries of X=None). A state without metric_params pays one
+# compare per call and per search request.
+
+
+@always_inline
+def _search_points(slot: _SlotPtr) -> Int:
+    """The address of the rows a search compares with: the moved rows of a state with metric_params, else its points."""
+    return Int(slot[].moved.unsafe_ptr()) if slot[].space.on() else slot[].points_addr
+
+
+def _space_fit(slot: _SlotPtr, call: _CallPtr) raises:
+    """The end of a fit or an import: the map made from metric_params (its refusals: the sizes against X's columns, a
+    matrix that is not positive definite) and the fitted rows moved by it, on the route's column. One compare without
+    metric_params; with them one launch (or one pass over the host's cores) per fit."""
+    slot[].moved = List[Float32]()
+    if slot[].space.form == MSPACE_FORM_NONE:
+        return
+    metric_space_build(slot[].space, slot[].metric_arg, slot[].features, slot[].points_addr)
+    slot[].moved = _space_rows(slot, call, slot[].points_addr, slot[].rows)
+
+
+def _space_rows(slot: _SlotPtr, call: _CallPtr, rows_addr: Int, rows: Int) raises -> List[Float32]:
+    """`rows` float32 rows of the fitted width at `rows_addr`, moved by the state's map (NB_OP_METRIC_SPACE of the
+    route's image). A value float32 cannot hold is refused."""
+    var moved = List[Float32](unsafe_uninit_length=max(rows * slot[].features, 1))  # every word written by the move
+    metric_space_overflow(nb_metric_space_call(call[].route.entry.call, rows_addr,
+        Int(slot[].space.centre.unsafe_ptr()), Int(slot[].space.words.unsafe_ptr()), Int(moved.unsafe_ptr()), rows,
+        slot[].features, slot[].space.kind))
+    return moved^
+
+
+def _space_query(slot: _SlotPtr, call: _CallPtr, x: MemberMatrix, mut held: List[Float32]) raises -> MemberMatrix:
+    """A query's rows in the metric's space (the caller checked their width): `held` owns them for the call; the fitted
+    rows themselves (X=None) are the state's moved rows. Only for a state with metric_params."""
+    if x.data == slot[].points_addr:
+        return MemberMatrix(Int(slot[].moved.unsafe_ptr()), x.rows, x.cols, MEMBER_F32)
+    held = _space_rows(slot, call, x.data, x.rows)
+    return MemberMatrix(Int(held.unsafe_ptr()), x.rows, x.cols, MEMBER_F32)
+
+
+def _member_space_rows(slot: _SlotPtr, call: _CallPtr) raises:
+    """NB_QUERY_SPACE_ROWS (parallel/parallel_devices_kept.mojo `_reference`): `x` moved into `dst`, both float32 rows x
+    the fitted width."""
+    var estimator = _name(slot)
+    if not slot[].fitted or not slot[].space.on():
+        raise Error("member ABI: a " + estimator + " member without metric_params moves no rows")
+    _dense(call[].x, MEMBER_F32, "X", estimator)
+    neighbor_features_admit(call[].x.cols, slot[].features)
+    if not call[].dst.dense_host(MEMBER_F32) or call[].dst.rows != call[].x.rows or call[].dst.cols != call[].x.cols:
+        raise Error("member ABI: the moved rows' buffer holds X's shape in float32")
+    metric_space_overflow(nb_metric_space_call(call[].route.entry.call, call[].x.data,
+        Int(slot[].space.centre.unsafe_ptr()), Int(slot[].space.words.unsafe_ptr()), call[].dst.data, call[].x.rows,
+        slot[].features, slot[].space.kind))
 
 
 def _name(slot: _SlotPtr) -> String:
@@ -963,6 +1084,8 @@ def _fold_route(slot: _SlotPtr, call: _CallPtr) raises -> Bool:
     the fold's metric status word) run on the device rows."""
     if call[].scope == MEMBER_SCOPE_NONE or call[].pin == 0 or call[].route.vendor == 0:
         return False
+    if slot[].space.form != MSPACE_FORM_NONE:
+        return False  # lane w709: metric_params: the fold's rows are moved into the metric's space, not X's own
     return nb_fold_ready_call(call[].route.entry.call)
 
 
@@ -1167,6 +1290,7 @@ def _fit_points(slot: _SlotPtr, call: _CallPtr) raises:
     slot[].targets_addr = 0
     slot[].rows = rows
     slot[].features = cols
+    _space_fit(slot, call)  # lane w709: metric_params
     slot[].fitted = True
 
 
@@ -1315,6 +1439,8 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
         _present_codes(slot)
     if slot[].kind == NB_KIND_RADIUS_CLASSIFIER:
         _radius_tables(slot, call)
+    if not fp:
+        _space_fit(slot, call)  # lane w709: metric_params (the fingerprint metrics take none)
     slot[].fitted = True
 
 
@@ -1522,7 +1648,7 @@ def _request(slot: _SlotPtr, call: _CallPtr) raises -> KnnQueryRequest:
         raise Error("mojolearn: n_neighbors must be in [1, " + String(slot[].rows) + "], got " + String(slot[].k))
     if not folded:
         knn_check_metric_input(estimator, slot[].metric, call[].x.data, call[].x.rows * call[].x.cols)
-    var request = KnnQueryRequest(slot[].points_addr, 0 if folded else call[].x.data, slot[].rows, call[].x.rows,
+    var request = KnnQueryRequest(_search_points(slot), 0 if folded else call[].x.data, slot[].rows, call[].x.rows,
         slot[].features, slot[].k, slot[].query_tile,
         KnnDistWords(slot[].metric, slot[].metric_arg, slot[].weights))
     if folded:
@@ -1537,7 +1663,7 @@ def _request(slot: _SlotPtr, call: _CallPtr) raises -> KnnQueryRequest:
         # admission scanned X at fit (status address 0, as before).
         request.handle = _resident_handle(slot, route, False)
         # A fold-built index was gathered into the slot by the mint (`_own_points`): read its words from there.
-        request.index = slot[].points_addr
+        request.index = _search_points(slot)
         request.resident = True
     return request^
 
@@ -1551,6 +1677,28 @@ def _fold_outcome(outcome: KnnQueryOutcome, slot: _SlotPtr) raises:
 
 
 def _query(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
+    """PREDICT / PREDICT_PROBA of a member-form state. With metric_params (lane w709) X is moved into the metric's space
+    first, and the caller's view is restored whether the query returns or raises; one compare for every other state."""
+    if not slot[].space.on():
+        _answer(slot, call, operation)
+        return
+    if not slot[].fitted:
+        raise Error("NotFittedError: mojolearn: call fit before predict")
+    var estimator = _name(slot)
+    _whole(call, estimator)
+    var x = call[].x
+    _dense(x, MEMBER_F32, "X", estimator)
+    knn_check_width(x.cols, slot[].features)
+    var held = List[Float32]()
+    call[].x = _space_query(slot, call, x, held)
+    try:
+        _answer(slot, call, operation)
+    finally:
+        call[].x = x
+    _ = len(held)  # the moved queries, read through call.x above
+
+
+def _answer(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     if operation == MEMBER_OP_PREDICT:
         _predict(slot, call)
     else:
@@ -1891,7 +2039,7 @@ def _resident_mint(slot: _SlotPtr, route: DeviceRoute, test: Bool, lock: MutPoin
             if slot[].fold_base != 0:
                 _own_points(slot)
             var status = List[Int32](length=1, fill=Int32(0))
-            handle = nb_index_prepare_call(route.entry.call, slot[].points_addr,
+            handle = nb_index_prepare_call(route.entry.call, _search_points(slot),
                 Int(status.unsafe_ptr()) if test else 0, slot[].rows, slot[].features)
             var word = Int(status[0])
             _ = status^
@@ -2135,7 +2283,7 @@ def _kneighbors_run(slot: _SlotPtr, call: _CallPtr, estimator: String, k: Int, r
     (`_member_kneighbors`). Per query row and neighbour nothing is added: one entry call, as before. `estimator`:
     the caller's class name (built once per call by the caller: lane AUDIT-P3-M-NBR, the door form built it twice)."""
     var x = call[].x
-    var request = KnnQueryRequest(slot[].points_addr, x.data, slot[].rows, x.rows, slot[].features, k,
+    var request = KnnQueryRequest(_search_points(slot), x.data, slot[].rows, x.rows, slot[].features, k,
         0 if rbc else query_tile, dist)
     var entry = call[].route.entry.call
     var outcome = KnnQueryOutcome()
@@ -2149,7 +2297,7 @@ def _kneighbors_run(slot: _SlotPtr, call: _CallPtr, estimator: String, k: Int, r
             # THE SHARED INDEX: the state's one resident copy, minted at its first query.
             request.resident = True
             request.handle = _resident_handle(slot, call[].route, mint_test)
-            request.index = slot[].points_addr  # a fold-built index was gathered by the mint
+            request.index = _search_points(slot)  # a fold-built index was gathered by the mint
             request.device_status = untested
         else:
             request.scan_index = index_scan
@@ -2484,6 +2632,8 @@ def _member_family(slot: _SlotPtr, call: _CallPtr) raises:
         if slot[].kind >= 3:
             raise Error("AttributeError: '" + _name(slot) + "' object has no attribute 'kneighbors_graph'")
         _member_kneighbors_graph(slot, call)
+    elif which == NB_QUERY_SPACE_ROWS:
+        _member_space_rows(slot, call)  # lane w709
     else:
         raise Error("member ABI: a k-NN member's member form has no family query " + String(which))
 
@@ -2699,8 +2849,17 @@ def _member_kneighbors_x(slot: _SlotPtr, call: _CallPtr) raises:
     var ids = List[Int32](length=max(nq * k, 1), fill=Int32(0))
     var dist = KnnDistWords(slot[].rbc_metric, slot[].metric_arg, 0) if rbc else KnnDistWords(
         slot[].metric, slot[].metric_arg, slot[].weights)
-    var used = _kneighbors_run(slot, call, estimator, k, rbc, dist, slot[].query_tile,
-        (call[].flags & MEMBER_X_UNTESTED) != 0, False, False, distances, Int(ids.unsafe_ptr()))
+    # lane w709: with metric_params the search reads the moved queries (the caller's view restored either way)
+    var held = List[Float32]()
+    if slot[].space.on():
+        call[].x = _space_query(slot, call, x, held)
+    var used = 0
+    try:
+        used = _kneighbors_run(slot, call, estimator, k, rbc, dist, slot[].query_tile,
+            (call[].flags & MEMBER_X_UNTESTED) != 0, False, False, distances, Int(ids.unsafe_ptr()))
+    finally:
+        call[].x = x
+    _ = len(held)  # read through call.x above
     if rbc:
         neighbor_filled_admit(_lowest_i32(Int(ids.unsafe_ptr()), nq * k))
         slot[].report_candidates = used
@@ -2868,7 +3027,13 @@ def _radius_csr(slot: _SlotPtr, call: _CallPtr, estimator: String, r: Float64, s
         raise Error("RuntimeError: mojolearn core: sort_results needs the x_neighbors row sort, which this route "
             + "does not hold")
     var nq = len(starts) - 1
-    var request = RadiusRequest(slot[].points_addr, slot[].points_addr if self_query else call[].x.data,
+    # lane w709: a state with metric_params compares the moved rows; the queries are moved once for both passes
+    var points = _search_points(slot)
+    var held = List[Float32]()
+    var queries = points if self_query else call[].x.data
+    if slot[].space.on() and not self_query:
+        queries = _space_query(slot, call, call[].x, held).data
+    var request = RadiusRequest(points, queries,
         Int(starts.unsafe_ptr()), slot[].rows, nq, slot[].features, slot[].rbc_metric, r, slot[].metric_arg, False)
     var count = radius_count_run(call[].route.entry.call, request)
     if count.status != 0:
@@ -2881,6 +3046,7 @@ def _radius_csr(slot: _SlotPtr, call: _CallPtr, estimator: String, r: Float64, s
     var no_dist = not want_dist and not sort and call[].route.vendor != 0
     dist = List[Float32](length=0 if no_dist else max(edges, 1), fill=Float32(0.0))
     _radius_fill_wide(call, request, edges, sort, Int(ids.unsafe_ptr()), 0 if no_dist else Int(dist.unsafe_ptr()))
+    _ = len(held)  # the moved queries, read by both passes through the request
     return edges
 
 
@@ -3287,6 +3453,10 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
             for j in range(outs):  # small-loop(the fit's outputs, once per read)
                 slot[].per_output.append(Int64(slot[].class_off[j + 1] - slot[].class_off[j]))
             call[].dst = MemberMatrix(Int(slot[].per_output.unsafe_ptr()), 1, outs, MEMBER_I64)
+    elif block == NEIGHBORS_BLOCK_SPACE_POINTS:
+        # lane w709: the moved rows of a state with metric_params, a view; rows 0 without
+        call[].dst = MemberMatrix(_search_points(slot), slot[].rows, slot[].features) if slot[].space.on() else (
+            MemberMatrix(0, 0, 0))
     elif block == NEIGHBORS_BLOCK_CSR_STARTS or block == NEIGHBORS_BLOCK_CSR_IDS or block == NEIGHBORS_BLOCK_CSR_DATA:
         # THE MEMBER FORM's radius RESULT (lane M-NBR), each array 1 x its count
         if slot[].csr_rows < 0:
@@ -3367,6 +3537,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         if slot[].rows == 0 or len(slot[].points) != slot[].rows * slot[].features:
             raise Error("member ABI: a fitted " + _name(slot) + " state needs its points")
         slot[].points_addr = Int(slot[].points.unsafe_ptr())
+        _space_fit(slot, call)  # lane w709: metric_params (the file and the blocks hold the rows as given)
         slot[].fitted = True
         return
     var targets = len(slot[].targets) if slot[].regressor else len(slot[].codes)
@@ -3384,6 +3555,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
             # lane M-NBR: the member form's vote tables, as its fit makes them; a given outlier_label from the walk's
             # block (leftovers2), never the fit-only array block
             _radius_tables(slot, call, True)
+    _space_fit(slot, call)  # lane w709: metric_params
     slot[].fitted = True
 
 
@@ -3863,7 +4035,8 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
         var algorithm = 0
         var radius = 1.0
         var member_form = False
-        if call[].param_count == 8 and words[6] < 0.0:
+        if call[].param_count >= 8 and words[6] < 0.0:
+            # (more than eight words: metric_params' tail, neighbors/metric_space.mojo THE WORDS, lane w709)
             # THE MEMBER FORM (lane M-NBR; the design of AUDIT-W1B, C_LIBRARY_PASS3_SPEC.md 9.6 (3)): eight words,
             # [6] the form and the algorithm, NEGATIVE (-1 brute force, -2 the random ball cover: NearestNeighbors'
             # 'rbc'; a negative word is never the door's name byte count, so the two forms never meet), [7] the
@@ -3884,7 +4057,7 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
             if count < 0 or call[].param_count < 7 + (count + 7) // 8:
                 raise Error("member ABI: a k-NN member's name words are short")
             name = member_words_take_text(call[].params, 7, count)
-        call[].state = _mint(words, algorithm, radius, member_form)
+        call[].state = _mint(words, algorithm, radius, member_form, call[].param_count)
         if name.byte_length() > 0:
             _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))[].name = name^
         if member_form and words[0] == Float64(NB_KIND_IVF):
@@ -3993,10 +4166,8 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
         _door_query(slot, call, operation)
     elif (operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_PREDICT_PROBA) and call[].row_index.rows > 0:
         _indexed_query(slot, call, operation)
-    elif operation == MEMBER_OP_PREDICT:
-        _predict(slot, call)
-    elif operation == MEMBER_OP_PREDICT_PROBA:
-        _predict_proba(slot, call)
+    elif operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_PREDICT_PROBA:
+        _query(slot, call, operation)
     elif operation == MEMBER_OP_EXPORT:
         _export(slot, call)
     elif operation == MEMBER_OP_IMPORT:

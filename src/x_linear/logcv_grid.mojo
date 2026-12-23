@@ -583,7 +583,10 @@ def logcv_fit_grid(
     obj.fold = -1
     obj.cnt = n
     c.enqueue_function[lcv_theta_kernel](lp, Int32(p), Int32(-1), grid_dim=bt, block_dim=LCV_TPB)
-    var r = lbfgs_device(c, obj, wit, lw, p, max_iter, tol, "LogisticRegressionCV fit")
+    # ip[8] = 1 (lane w706, refit=False): no final fit (0 iterations, the zero theta; the member averages the kept
+    # paths), read once per fit
+    var last_iter = 0 if len(ip) > 8 and Int(ip[8]) != 0 else max_iter
+    var r = lbfgs_device(c, obj, wit, lw, p, last_iter, tol, "LogisticRegressionCV fit")
     var dres = c.enqueue_create_buffer[DType.float32](max(n_out, 1))
     dres.enqueue_fill(Float32(0))
     var nsc = nf * nc

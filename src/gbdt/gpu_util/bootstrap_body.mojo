@@ -8,7 +8,7 @@
 which restated both statement for statement. GPU-free, so the host bindings
 import it."""
 from checks.numerics import identical_log, identical_pow
-from gbdt.gpu_util.kernel.random_gen import next_poisson_f, next_uniform_f
+from gbdt.gpu_util.kernel.random_gen import advance_seed_k, next_poisson_f, next_uniform_f
 
 comptime BOOTSTRAP_BODY_BAYESIAN = 0
 comptime BOOTSTRAP_BODY_BERNOULLI = 1
@@ -46,3 +46,15 @@ def bootstrap_draw(kind: Int, param: Float32, mut s: UInt64) -> Float32:
     var draw = next_poisson_f(s, param)
     s = draw[1]
     return draw[0]
+
+
+@always_inline
+def bootstrap_skip_bernoulli(s: UInt64, slot: Int, stride: Int, n_rows: Int, trees: Int) -> UInt64:
+    """Seed slot `slot`'s state after `trees` whole BERNOULLI passes over
+    `n_rows` rows (lane w707: a warm fit continues the draws where its kept
+    trees left them): the slot walks rows slot, slot + stride, ... and each
+    row advances the state once (`next_uniform_f`), nothing else of the draw
+    reaching it. Integer steps only."""
+    if slot >= n_rows:
+        return s
+    return advance_seed_k(s, ((n_rows - 1 - slot) // stride + 1) * trees)

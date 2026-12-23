@@ -143,13 +143,13 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   an int in [0, 2**32 - 1]. A fit that
   leaves `selection='cyclic'` runs as before. On the CPU, `dual_gap_` of `Lasso` / `ElasticNet` now holds the fit's
   duality gap (it read 0.0).
-- **`monotonic_cst`** of `DecisionTreeClassifier`, `DecisionTreeRegressor`, `RandomForestClassifier` and
-  `RandomForestRegressor` enforces a monotonic increase (1) or decrease (-1) of the prediction along each feature
+- **`monotonic_cst`** of `DecisionTreeClassifier`, `DecisionTreeRegressor` (either `splitter`),
+  `RandomForestClassifier`, `RandomForestRegressor`, `ExtraTreesClassifier` and `ExtraTreesRegressor` enforces a monotonic increase (1) or decrease (-1) of the prediction along each feature
   (0: free), by scikit-learn's rule: a split whose children go against a constraint or leave the bounds of their
   constrained ancestors is not taken, the children inherit the bounds, and every leaf is clipped into its bounds; for
   a binary classifier the constraint holds over the probability of the positive class. On the CPU and every GPU. It is
   refused, in scikit-learn's words, for multiclass classification and for a fit on several outputs, and by this library
-  with `splitter='random'`, with `ccp_alpha > 0` and on `ExtraTreesClassifier` / `ExtraTreesRegressor`. The
+  with `ccp_alpha > 0`. The
   children's values are compared in float32. `AdaBoost*` and `Bagging*` over such a tree keep its constraint. A fit
   that leaves `monotonic_cst` at None runs as before.
 - **`ccp_alpha`** of `DecisionTreeClassifier`, `DecisionTreeRegressor`, `RandomForestClassifier`,
@@ -186,6 +186,40 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   starts from the fitted `coef_` and `intercept_` (and, for `HuberRegressor`, `scale_`), as scikit-learn does, on
   the CPU and every GPU; before the first fit the start is the usual cold one. A refit on another number of features
   raises `ValueError`.
+- **`Lars` and `LassoLars` take `jitter`** (with `random_state`): uniform noise in [0, jitter) added to `y` before the
+  fit, as in scikit-learn, from Mojolearn's own random stream, the same on the CPU and every GPU.
+- **`LogisticRegressionCV(refit=False)`** averages each fold's coefficients at that fold's best C, as scikit-learn
+  does, and runs no final fit (`C_` is the average of those C values, `n_iter_` is 0). `dual=True` is refused in
+  scikit-learn's words: `solver='lbfgs'` has no dual formulation.
+- **`RidgeCV(alpha_per_target=True)`** is accepted (with one target it changes nothing, as in scikit-learn) and
+  refused together with a `cv`.
+- **`GradientBoostingClassifier` and `GradientBoostingRegressor` take `min_impurity_decrease`**, scikit-learn's
+  weighted impurity decrease (with `subsample` below 1, over the rows each tree was fitted on), **and `ccp_alpha`**,
+  minimal cost-complexity pruning of each stage's tree before its leaves are estimated. A classifier of more than two
+  classes that sets either grows one tree per class each stage, as scikit-learn does (`n_trees_per_iteration_` is then
+  the class count); otherwise its stages are one tree with a value per class, as before.
+- **`GradientBoostingClassifier`, `GradientBoostingRegressor`, `HistGradientBoostingClassifier` and
+  `HistGradientBoostingRegressor` take `warm_start=True`**: a refit with a larger `n_estimators` (`max_iter`) keeps the
+  fitted stages and adds the rest, and on the same data gives the model one fit of that size gives, bit for bit, with
+  `subsample` and `max_features` too. A smaller number raises scikit-learn's `ValueError`; another number of features
+  or classes raises `ValueError`; the features keep the bins of the first fit. A saved model can be grown after a load.
+- **`GaussianProcessClassifier(warm_start=True)`** starts the second of a fit's two mode searches from the first's
+  solution, as scikit-learn does; nothing is kept from an earlier `fit`. A saved model keeps the setting.
+- **`QuantileRegressor` takes `solver_options`** by the names scikit-learn passes to SciPy's HiGHS solvers: 'maxiter'
+  caps the solver's iterations, the three tolerances set its stopping tolerance (the smallest given), 'presolve' and
+  `disp=False` change nothing; 'time_limit', `disp=True` and any other name are refused in words.
+- **`NearestNeighbors`, `KNeighborsClassifier`, `KNeighborsRegressor`, `RadiusNeighborsClassifier`,
+  `RadiusNeighborsRegressor` and `DBSCAN` take `metric_params`**, and the metrics `'seuclidean'` and `'mahalanobis'`:
+  `'minkowski'` reads `p` (it wins over the estimator's `p`) and `w`, one non-negative weight per feature;
+  `'seuclidean'` reads `V`, the variances; `'mahalanobis'` reads `V`, the covariance matrix, or `VI`, its inverse. A
+  key the metric does not have raises scikit-learn's `TypeError`; `effective_metric_params_` holds the values, and a
+  saved model keeps them.
+- **`DBSCAN` and `cluster.dbscan` take any Minkowski power above 0** with `metric='minkowski'` (`p`, or `p` in
+  `DBSCAN`'s `metric_params`); a saved `DBSCAN` keeps its `p`.
+- **`SpectralClustering`, `SpectralEmbedding` and `cluster.spectral_clustering` take `eigen_solver`**: `None` and
+  `'arpack'`, a restarted Lanczos iteration, or `'lobpcg'`, LOBPCG without a preconditioner, the same on the CPU and
+  every GPU. `'amg'` raises `ValueError`: it needs an algebraic multigrid preconditioner. Each embedding vector now has
+  scikit-learn's sign (its entry of the largest size is positive), whatever the solver.
 - **`QNRegressor(warm_start=True)`** starts the quasi-Newton solver from the previous fit's coefficients and
   intercept, as `LogisticRegression(warm_start=True)` does; a refit on another number of features raises
   `ValueError`. **`LogisticRegression(warm_start=True)`** now raises scikit-learn's `ValueError` ("Initialization
@@ -208,8 +242,8 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   from its arrays or loaded from an older model file. The ExtraTrees estimators now also pass their fit warnings to
   the caller, as scikit-learn does: the partial out-of-bag warning ("Some inputs do not have OOB scores ...") was
   recorded and not shown. A fit with `warm_start=False` runs as before, and a fitted forest keeps no per-node split
-  gains after its first `feature_importances_` read, as before. `IsolationForest(warm_start=True)` and the gradient boosting
-  estimators still raise `NotImplementedError`.
+  gains after its first `feature_importances_` read, as before. `IsolationForest(warm_start=True)` still raises
+  `NotImplementedError`.
 - **Parameters that do not change the result are accepted**, as scikit-learn code passes them: `verbose` (the forests,
   extra trees, isolation forest, `RandomTreesEmbedding`, the gradient boosting and histogram boosting estimators,
   `SVC`, `SVR`, the MLPs, the voting, stacking, bagging and one-vs-rest ensembles, `FeatureUnion`,

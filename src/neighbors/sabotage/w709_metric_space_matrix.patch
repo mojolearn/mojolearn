@@ -1,0 +1,14 @@
+diff --git a/neighbors/metric_space.mojo b/neighbors/metric_space.mojo
+--- a/neighbors/metric_space.mojo
++++ b/neighbors/metric_space.mojo
+@@ -274,8 +274,8 @@
+     one pinned multiply-add each."""
+     comptime if not LINEAR:
+         return ftz(identical_mul(ftz(x[row * d + i] - c[i]), m[i]))
+-    var first = 0 if lower else i
+-    var last = i + 1 if lower else d
++    var first = i  # SABOTAGE w709-metric-space-matrix: only the map's diagonal is applied
++    var last = i + 1
+     var total = Float32(0.0)
+     for j in range(first, last):  # driver-loop: over the entries of one row of the map
+         total = ftz(identical_mul_add(ftz(x[row * d + j] - c[j]), m[i * d + j], total))

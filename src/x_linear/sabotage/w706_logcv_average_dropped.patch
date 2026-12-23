@@ -1,0 +1,12 @@
+diff --git a/x_linear/xlinear_member.mojo b/x_linear/xlinear_member.mojo
+--- a/x_linear/xlinear_member.mojo
++++ b/x_linear/xlinear_member.mojo
+@@ -3287,7 +3287,7 @@
+     xl_logcv_fit_run(request, prep, not explicit, folds)
+     _ = parts^
+     _ = class_weight^
+-    var mean_c = 0.0 if refit else _logcv_average(result, p, folds, nc, kp, d)
++    var mean_c = 0.0  # SABOTAGE w706-logcv-average-dropped: refit=False keeps the zero start instead of the folds' mean
+     var record = List[Float32](length=kp * d + kp, fill=0.0)
+     unsafe_memcpy(dest=record.unsafe_ptr(), src=result.unsafe_ptr(), count=kp * d + kp)
+     _keep_classes(slot, record^, kp, d, k)

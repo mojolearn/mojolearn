@@ -1,0 +1,12 @@
+diff --git a/x_linear/quantile_options_schema.mojo b/x_linear/quantile_options_schema.mojo
+--- a/x_linear/quantile_options_schema.mojo
++++ b/x_linear/quantile_options_schema.mojo
+@@ -98,7 +98,7 @@
+             _ = schema_hook_refuse(validate, "ValueError: " + String(_QR_WHERE)
+                                    + "['maxiter'] and max_iter set one thing: give one of them")
+             return
+-        schema_word_put(words, _QR_MAX_ITER_WORD, max_iter)
++        pass  # SABOTAGE w706-quantile-maxiter-ignored: maxiter is read and never reaches the solver
+     if tol > 0.0:
+         if _own_given(e, finals, String("tol")):
+             _ = schema_hook_refuse(validate, "ValueError: " + String(_QR_WHERE)

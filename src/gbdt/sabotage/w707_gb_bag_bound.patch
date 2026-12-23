@@ -1,0 +1,12 @@
+diff --git a/gbdt/methods/stage_tree_body.mojo b/gbdt/methods/stage_tree_body.mojo
+--- a/gbdt/methods/stage_tree_body.mojo
++++ b/gbdt/methods/stage_tree_body.mojo
+@@ -68,7 +68,7 @@
+
+ def stage_split_bound(min_split_gain: Float64, tree_weight: Float32) -> Float64:
+     """The bound on one tree's gains from the bound per unit of weight and the summed weights of its rows."""
+-    return identical_mul64(min_split_gain, Float64(tree_weight))
++    return min_split_gain  # SABOTAGE w707-gb-bag-bound: the bound is never multiplied by the tree's own weight
+
+
+ def stage_class_leaves(values: List[Float32], classes: Int, k: Int) -> List[Float32]:

@@ -262,7 +262,8 @@ def _mapping(record: MemberSchemaRecord, e: SchemaEstimator, which: Int,
     Julia `_dict_attribute`, MATLAB dict_names, R attribute()): element k of the vector read as field "<key k>", a
     rank-0 item typed by `item_types_of` (the named parameter's int-ness), else `item_types` (cycled), else float; the
     root is the undeclared MAPPING of the RESULT's nesting grammar (core/result_store.mojo); a read of no values is an
-    empty mapping (no field). More values than keys: refused in words, never cut. Once per read; a handful of values."""
+    empty mapping (no field). More values than keys: THE PACKED MAPPING (`_packed_mapping`), else refused in words, never
+    cut. Once per read; a handful of values."""
     ref a = e.attributes[which]
     var out = List[ResultArray]()
     if attr.text:
@@ -270,11 +271,14 @@ def _mapping(record: MemberSchemaRecord, e: SchemaEstimator, which: Int,
     var integral = (attr.dtype == MEMBER_I64 or attr.dtype == MEMBER_I32 or attr.dtype == MEMBER_U8
                     or attr.dtype == _DTYPE_BOOL)
     var n = attr.rows * max(attr.cols, 1)
-    if n > len(a.item_keys):
-        raise Error("ValueError: mojolearn core: " + e.name + "." + a.name + " holds " + String(n) + " values for "
-            + String(len(a.item_keys)) + " keys")
     var words = _read_words(attr, integral)
     var int_dtype = container_int_dtype(attr.dtype)
+    if n > len(a.item_keys):
+        if not _packed_mapping(a.item_keys, words, n, integral, out):
+            raise Error("ValueError: mojolearn core: " + e.name + "." + a.name + " holds " + String(n) + " values for "
+                + String(len(a.item_keys)) + " keys")
+        out.append(_scalar(String(CONTAINER_READ_DTYPE_FIELD), MEMBER_I64, UInt64(attr.dtype)))
+        return out^
     for k in range(n):  # small-loop(the mapping's keys: a handful)
         var t = a.item_types[k % len(a.item_types)] if len(a.item_types) > 0 else SCHEMA_ITEM_FLOAT
         if k < len(a.item_types_of) and a.item_types_of[k].byte_length() > 0:
@@ -283,6 +287,41 @@ def _mapping(record: MemberSchemaRecord, e: SchemaEstimator, which: Int,
                          integral, t, int_dtype))
     out.append(_scalar(String(CONTAINER_READ_DTYPE_FIELD), MEMBER_I64, UInt64(attr.dtype)))
     return out^
+
+
+def _packed_mapping(keys: List[String], words: List[UInt64], n: Int, integral: Bool, mut out: List[ResultArray]) -> Bool:
+    """THE PACKED MAPPING (lane w709): a "mapping" whose entries are arrays too, in one float64 read longer than its
+    keys (the neighbours estimators' effective_metric_params_ with metric_params: neighbors/metric_params_schema.mojo
+    `metric_params_packed`). Entry after entry: its key's place in `item_keys`, its rank (0, 1, 2), its rows and columns
+    (0 columns for a vector), then rows x columns values; each entry one float64 field under its key. False (nothing
+    added) for a read that is not laid out so, which the caller refuses. Once per read; a handful of entries."""
+    if integral:
+        return False
+    var made = List[ResultArray]()
+    var at = 0
+    while at < n:  # small-loop(the mapping's entries: a handful)
+        if at + 4 >= n:
+            return False  # a head and at least one value
+        var head = List[Int](capacity=4)
+        for k in range(4):  # small-loop(the four head words)
+            var x = bitcast[DType.float64](words[at + k])
+            if not (x >= 0.0 and x < 2147483648.0) or Float64(Int(x)) != x:
+                return False
+            head.append(Int(x))
+        var count = head[2] * max(head[3], 1)
+        if head[0] >= len(keys) or head[1] > 2 or count < 1 or at + 4 + count > n or (
+                head[1] == 0 and count != 1) or (head[1] == 2) != (head[3] > 0):
+            return False
+        at += 4
+        var bytes = List[UInt8](length=8 * count, fill=UInt8(0))
+        var dst = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr()))
+        for k in range(count):  # small-loop(one entry's values: a parameter's)
+            dst[k] = words[at + k]
+        at += count
+        made.append(ResultArray(keys[head[0]].copy(), MEMBER_F64, head[1], head[2], head[3], bytes^))
+    for k in range(len(made)):  # small-loop(the entries)
+        out.append(made[k].copy())
+    return True
 
 
 def _labels_dict(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: SchemaEstimator, which: Int,

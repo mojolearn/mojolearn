@@ -6,8 +6,8 @@ index 7c72e3a24d..b13d7c8125 100644
          result.columns = host_spectral_embedding_dataset(
              source, r.input.rows, r.input.features, r.options.lanczos_components,
              r.options.neighbors, r.options.normalize_laplacian, r.options.drop_first,
--            UInt64(r.options.seed), result.embedding, Float32(r.options.tolerance),
-+            UInt64(r.options.seed), result.embedding, Float32(r.options.tolerance * 100.0),  # SABOTAGE (coverage-x_decomp-e2e_eigen_tol): the Lanczos tolerance 100x looser, CPU column
+-            UInt64(r.options.seed), result.embedding, Float32(r.options.tolerance), r.options.solver,
++            UInt64(r.options.seed), result.embedding, Float32(r.options.tolerance * 100.0), r.options.solver,  # SABOTAGE (coverage-x_decomp-e2e_eigen_tol): the Lanczos tolerance 100x looser, CPU column
          )
  
      @staticmethod
@@ -15,8 +15,8 @@ index 7c72e3a24d..b13d7c8125 100644
          result.columns = host_spectral_embedding_coo(
              rows, columns, values, r.input.rows, r.options.lanczos_components,
              r.options.normalize_laplacian, r.options.drop_first, UInt64(r.options.seed),
--            result.embedding, Float32(r.options.tolerance),
-+            result.embedding, Float32(r.options.tolerance * 100.0),  # SABOTAGE (coverage-x_decomp-e2e_eigen_tol): the Lanczos tolerance 100x looser, CPU column
+-            result.embedding, Float32(r.options.tolerance), r.options.solver,
++            result.embedding, Float32(r.options.tolerance * 100.0), r.options.solver,  # SABOTAGE (coverage-x_decomp-e2e_eigen_tol): the Lanczos tolerance 100x looser, CPU column
          )
  
      @staticmethod

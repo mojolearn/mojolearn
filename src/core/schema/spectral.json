@@ -11,7 +11,7 @@
       "role": "clusterer",
       "doc": "Spectral clustering on a graph affinity.",
       "signature": ["n_clusters", "*", "eigen_solver", "n_components", "random_state", "n_init", "gamma", "affinity", "n_neighbors", "eigen_tol", "assign_labels", "degree", "coef0", "kernel_params", "n_jobs", "verbose", "prediction_data", "devices"],
-      "words": 12,
+      "words": 13,
       "fixed": {"0": 0.0},
       "params": [
         {"name": "devices", "type": "int_list", "default": null, "element_text": "ValueError: devices must be distinct nonnegative integer indices", "kind_texts": ["TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "", "", ""], "stage": "construct", "value": "list|tuple|None", "doc": "Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it.", "note": "lane w520-d2 (NO_DUPLICATES P1, 2026-12-20): replaces the parallel_* functions; no pack, the state's named value, read once per call by the C library's named call (core/member_devices.mojo); the drivers are parallel/parallel_devices_entry.mojo"},
@@ -67,14 +67,23 @@
         },
         {
           "name": "eigen_solver",
-          "type": "refuse_unless_default",
-          "refuse_if": "not_none",
+          "type": "union",
           "default": null,
-          "refuse_text": "NotImplementedError: mojolearn SpectralClustering: eigen_solver={repr} is refused; there is one solver here, RAFT's thick-restart Lanczos, and it is the one the identity profile pins",
-          "kind_texts": ["", "", "", "", ""],
+          "forms": [
+            {"accept": "none", "words": {"12": 0.0}},
+            {"accept": "spelling", "spellings": {"arpack": 0, "lobpcg": 2}, "enum_text": "ValueError: mojolearn SpectralClustering: eigen_solver={repr} must be None, 'arpack' or 'lobpcg'; scikit-learn's 'amg' preconditions LOBPCG with an algebraic multigrid solver (pyamg's smoothed aggregation), which this library does not have: pass 'lobpcg' for LOBPCG without a preconditioner", "words": {"12": "code"}}
+          ],
+          "kind_texts": [
+            "ValueError: mojolearn SpectralClustering: eigen_solver={repr} must be None, 'arpack' or 'lobpcg'",
+            "ValueError: mojolearn SpectralClustering: eigen_solver={repr} must be None, 'arpack' or 'lobpcg'",
+            "ValueError: mojolearn SpectralClustering: eigen_solver={repr} must be None, 'arpack' or 'lobpcg'",
+            "",
+            ""
+          ],
+          "note": "lane w709: word 12's bit 2 is LOBPCG (spectral/lobpcg.mojo); None and 'arpack' are the thick-restart Lanczos (ARPACK's implicitly restarted Lanczos is the same Krylov method for the same eigenpairs)",
           "stage": "fit",
           "value": "str|None",
-          "doc": "Must be None: the solver is the thick-restart Lanczos."
+          "doc": "The eigensolver of the embedding: None (the default) and 'arpack', a restarted Lanczos iteration, or 'lobpcg', the block conjugate gradient method of the same name without a preconditioner (a graph of fewer than 5 * n_components + 1 rows is solved densely, as in scikit-learn). Both find the same eigenvectors; 'amg' needs a multigrid preconditioner and is refused."
         },
         {
           "name": "gamma",
@@ -163,7 +172,7 @@
           ],
           "stage": "fit",
           "value": "float|str",
-          "doc": "Convergence tolerance of the Lanczos eigensolver: 'auto' (the default, as scikit-learn's) lets the solver choose, which here is 1e-05; a positive float sets it.",
+          "doc": "Convergence tolerance of the eigensolver: 'auto' (the default, as scikit-learn's) lets the solver choose, which here is 1e-05; a positive float sets it.",
           "note": "lane w520-s3 (2026-12-20): scikit-learn's default 'auto', packed as the old default 1e-05 (the same words), as SpectralEmbedding's eigen_tol form"
         },
         {
@@ -296,14 +305,23 @@
         },
         {
           "name": "eigen_solver",
-          "type": "refuse_unless_default",
-          "refuse_if": "not_none",
+          "type": "union",
           "default": null,
-          "refuse_text": "NotImplementedError: mojolearn SpectralEmbedding: eigen_solver={repr} is refused; there is one solver here, RAFT's thick-restart Lanczos. scikit-learn's 'arpack', 'lobpcg' and 'amg' are other algorithms, and running the Lanczos under their names would be a silent substitution. Leave eigen_solver=None",
-          "kind_texts": ["", "", "", "", ""],
+          "forms": [
+            {"accept": "none", "words": {"3": 0.0}},
+            {"accept": "spelling", "spellings": {"arpack": 0, "lobpcg": 1}, "enum_text": "ValueError: mojolearn SpectralEmbedding: eigen_solver={repr} must be None, 'arpack' or 'lobpcg'; scikit-learn's 'amg' preconditions LOBPCG with an algebraic multigrid solver (pyamg's smoothed aggregation), which this library does not have: pass 'lobpcg' for LOBPCG without a preconditioner", "words": {"3": "code"}}
+          ],
+          "kind_texts": [
+            "ValueError: mojolearn SpectralEmbedding: eigen_solver={repr} must be None, 'arpack' or 'lobpcg'",
+            "ValueError: mojolearn SpectralEmbedding: eigen_solver={repr} must be None, 'arpack' or 'lobpcg'",
+            "ValueError: mojolearn SpectralEmbedding: eigen_solver={repr} must be None, 'arpack' or 'lobpcg'",
+            "",
+            ""
+          ],
+          "note": "lane w709: word 3, 1 is LOBPCG; as SpectralClustering's eigen_solver",
           "stage": "fit",
           "value": "str|None",
-          "doc": "Must be None: the solver is the thick-restart Lanczos."
+          "doc": "The eigensolver: None (the default) and 'arpack', a restarted Lanczos iteration, or 'lobpcg', the block conjugate gradient method of the same name without a preconditioner (a graph of fewer than 5 * (n_components + 1) + 1 rows is solved densely, as in scikit-learn). Both find the same eigenvectors, each with its entry of the largest size positive; 'amg' needs a multigrid preconditioner and is refused."
         },
         {
           "name": "eigen_tol",
@@ -323,7 +341,7 @@
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit",
           "value": "float|str|None",
-          "doc": "Convergence tolerance of the Lanczos eigensolver; 'auto' or None uses 1e-5."
+          "doc": "Convergence tolerance of the eigensolver; 'auto' or None uses 1e-5."
         },
         {
           "name": "n_components",

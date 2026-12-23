@@ -33,10 +33,8 @@ the kind's):
     [9] lambda_init (-1: None).
   * kind 5, 9 words: [0] 5, [1] fit_intercept, [2] max_iter, [3] tol,
     [4] alpha_1, [5] alpha_2, [6] lambda_1, [7] lambda_2, [8] threshold_lambda.
-  * kind 6, 4 words: [0] 6, [1] fit_intercept, [2] n_nonzero_coefs,
-    [3] positive (0 / 1).
-  * kind 7, 5 words: [0] 7, [1] fit_intercept, [2] max_iter, [3] positive,
-    [4] alpha.
+  * kinds 6 and 7, 7 words: [0] kind, [1] fit_intercept, [2] n_nonzero_coefs (6) or max_iter (7), [3] positive
+    (0 / 1; 0 for 6), [4] alpha (0 for 6), [5] jitter (0: no noise on y), [6] random_state (lane w706).
   * kind 8, 6 words: [0] 8, [1] fit_intercept, [2] max_iter, [3] quantile,
     [4] alpha, [5] tol.
   * kind 9, 3 words: [0] 9, [1] fit_intercept, [2] alpha; a class_weight
@@ -202,6 +200,7 @@ from core.member_abi import (
     member_publish, member_call_from_spans, member_unsupported,
 )
 from core.member_history import history_asked  # lane w659: the FIT option word read (warm_start)
+from core.member_abi import MEMBER_FIT_OPTIONS  # lane w706: LogisticRegressionCV's refit, on without option words
 from core.member_families import MEMBER_FAMILY_XLINEAR
 from core.device_route import DEVICE_GPU
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
@@ -333,10 +332,8 @@ def xl_member_param_count(kind: Int) -> Int:
         return 11  # [10] compute_score (lane w520-s1a)
     if kind == XL_MEMBER_ARD:
         return 10  # [9] compute_score (lane w520-s1a)
-    if kind == XL_MEMBER_LARS:
-        return 4
-    if kind == XL_MEMBER_LASSO_LARS:
-        return 5
+    if kind == XL_MEMBER_LARS or kind == XL_MEMBER_LASSO_LARS:
+        return 7  # [5] jitter, [6] random_state (lane w706); one layout, Lars' [4] is 0
     if kind == XL_MEMBER_QUANTILE:
         return 6
     if kind == XL_MEMBER_RIDGE_CLASSIFIER:
@@ -1505,6 +1502,14 @@ def _plain_fit(slot: _SlotP, call: _CallP, kind: Int, p: List[Float64], intercep
         n_out = 2 * d + 4 + 1 + cap + cap * d
         n_fw = 2 * d * d + 8 * d
         n_iw = 2 * d
+        if p[5] > 0.0:
+            # jitter (lane w706): the fit adds the noise to its own targets, a launch on a device and the host's
+            # workers on the CPU (x_linear/lars.mojo `lars_jitter_row`; fp[1] the bound, ip[7] the seed). Three words
+            # more per fit, only when asked
+            ip.append(0)
+            ip.append(0)
+            ip.append(Int(p[6]))
+            fp.append(p[5])
     var result = List[Float32](length=n_out, fill=0.0)
     var request = XlFitRequest(call[].route.entry.call, algo, call[].x.data, n * d, n, d, y, y_size, ip^, fp^,
         n_out, n_fw, n_iw, Int(result.unsafe_ptr()), False, 0, 0, 0)
@@ -3129,6 +3134,40 @@ def _rccv_splits(slot: _SlotP, call: _CallP, p: List[Float64], alphas: List[Floa
     slot[].scalars = [alphas[best], best_score]
 
 
+#: LogisticRegressionCV's `refit`: its FIT option word (core/schema/xlinear.json "pack": {"fit_option": 0})
+comptime _FIT_OPTION_REFIT = 0
+
+
+def _logcv_average(mut result: List[Float32], p: List[Float64], folds: Int, nc: Int, kp: Int, d: Int) -> Float64:
+    """refit=False (lane w706; scikit-learn 1.9.1 _logistic.py LogisticRegressionCV.fit's else branch): the
+    coefficients and intercepts are the mean over the folds of each fold's own fit at that fold's best C (its largest
+    held-out score, the first on a tie), written over the fit's [coef | intercept] words; returns C_, the mean of those
+    Cs. `result` is the fit's words (x_linear/logcv_host.mojo: scores folds x Cs, then the kept thetas, class k at
+    k (d + 1), intercept last). The means are float64 sums of float32 words over the folds in order, one division, one
+    rounding: no product, the same on every host. Once per fit that asks for it; the loops are over model structure."""
+    var scores_at = kp * d + kp + 2
+    var thetas_at = scores_at + folds * nc
+    var width = kp * (d + 1)
+    var sums = List[Float64](length=width, fill=0.0)
+    var c_sum = 0.0
+    for f in range(folds):  # driver-loop: over the folds (model structure)
+        var best = 0
+        for ci in range(1, nc):  # small-loop(the C grid)
+            if result[scores_at + f * nc + ci] > result[scores_at + f * nc + best]:
+                best = ci
+        c_sum += p[7 + best]
+        var theta = thetas_at + (f * nc + best) * width
+        for j in range(width):  # small-loop(one fold's coefficients)
+            sums[j] += Float64(result[theta + j])
+    var count = Float64(folds)
+    for k in range(kp):  # driver-loop: over the class rows (model structure)
+        for j in range(d):  # small-loop(one row's coefficients)
+            result[k * d + j] = Float32(sums[k * (d + 1) + j] / count)
+        # without an intercept the fit's last word of a row is 0 (its gradient there is 0), and so is the mean
+        result[kp * d + k] = Float32(sums[k * (d + 1) + d] / count)
+    return c_sum / count
+
+
 def _logcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], n: Int, d: Int, k: Int, kp: Int) raises:
     """LogisticRegressionCV.fit: the request words of
     bindings/x_linear_cv_unpack.mojo `xl_fit_logistic_cv_unpack` over the
@@ -3233,6 +3272,11 @@ def _logcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], n: Int, d: Int, k: 
     # scores (coefs_paths_, lane w520-s1a: a store of the words the CV fit holds, x_linear/logcv_host.mojo)
     ip.append(1 if explicit else 0)
     ip.append(1)
+    # refit (lane w706): the FIT option word 0, 1 by default (a caller that sends no option words refits); refit=False
+    # sends ip[8] = 1, no final fit (x_linear/logcv_host.mojo, logcv_grid.mojo). Read once per fit
+    var refit = (call[].flags & MEMBER_FIT_OPTIONS) == 0 or history_asked(call, _FIT_OPTION_REFIT)
+    if not refit:
+        ip.append(1)
     var fp: List[Float64] = [p[3]]
     for i in range(nc):  # driver-loop: over the Cs grid
         fp.append(p[7 + i])
@@ -3243,12 +3287,16 @@ def _logcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], n: Int, d: Int, k: 
     xl_logcv_fit_run(request, prep, not explicit, folds)
     _ = parts^
     _ = class_weight^
+    var mean_c = 0.0 if refit else _logcv_average(result, p, folds, nc, kp, d)
     var record = List[Float32](length=kp * d + kp, fill=0.0)
     unsafe_memcpy(dest=record.unsafe_ptr(), src=result.unsafe_ptr(), count=kp * d + kp)
     _keep_classes(slot, record^, kp, d, k)
-    # C_: the grid entry nearest the returned best C (the first on a tie)
-    var pick = _nearest(p, 7, nc, Float64(result[kp * d + kp]))
-    slot[].scalars = [p[7 + pick], Float64(Int(result[kp * d + kp + 1]))]
+    if refit:
+        # C_: the grid entry nearest the returned best C (the first on a tie)
+        var pick = _nearest(p, 7, nc, Float64(result[kp * d + kp]))
+        slot[].scalars = [p[7 + pick], Float64(Int(result[kp * d + kp + 1]))]
+    else:
+        slot[].scalars = [mean_c, 0.0]
     slot[].path = List[Float32](length=folds * nc, fill=0.0)
     unsafe_memcpy(dest=slot[].path.unsafe_ptr(), src=result.unsafe_ptr() + kp * d + kp + 2, count=folds * nc)
     # coefs_paths_ (lane w520-s1a): per class table k (K' of them: one for two classes), folds x Cs rows of the n_dof

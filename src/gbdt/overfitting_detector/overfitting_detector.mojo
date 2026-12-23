@@ -249,6 +249,14 @@ struct OverfittingDetector(Copyable, Movable):
         if not improved:
             self.stop = True
 
+    def replay_kept(mut self, kept_losses: List[Float64]):
+        """The held-out losses of the stages a warm fit keeps (lane w707), in stage order, then the stop they may have
+        reached cleared: scikit-learn's HistGradientBoosting keeps its scores under warm_start and asks `_should_stop`
+        again after the next iteration. Once per warm fit; the device's and the host's fits both call it."""
+        for i in range(len(kept_losses)):  # driver-loop: over the kept stages' losses
+            self.add_error(kept_losses[i])
+        self.stop = False
+
     def add_error(mut self, raw_err: Float64):
         """`AddError` (`:127-157`), copied.
 

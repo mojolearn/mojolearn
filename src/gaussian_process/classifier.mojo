@@ -25,8 +25,8 @@ same statements. DEVIATIONS 2830 (the stop rule), 2831 (the pinned float32
 orders) and 2832 (the float64 probability and its erf) are written there.
 
 NO OPTIMIZER. As for the regressor (DEVIATION 1761), the kernel is the
-kernel passed in; `optimizer`, `n_restarts_optimizer` and `warm_start` are
-refused by name in Python before a binding is reached. DEVIATION 1766, the
+kernel passed in; `optimizer` and `n_restarts_optimizer` are refused by
+name before a binding is reached (warm_start: gpc_common.mojo THE ITERATION WORD). DEVIATION 1766, the
 refusal of classification itself, is closed by DEVIATION 2830.
 """
 
@@ -284,8 +284,8 @@ def gpc_fit_binary_host(
 ) raises -> GPCBinaryFit:
     """`_BinaryGaussianProcessClassifierLaplace(kernel, optimizer=None).fit`
     with `y` already encoded to 0 and 1 (`_gpc.py:171-267`): the kernel
-    matrix, then `_posterior_mode` from `f = 0` (`_gpc.py:461`, warm_start
-    refused). Refuses by name: non-finite X, a kernel the constructors
+    matrix, then `_posterior_mode` from `f = 0` (`_gpc.py:461`; a negative
+    `max_iter_predict` is warm_start's word, gpc_common.mojo). Refuses by name: non-finite X, a kernel the constructors
     refuse, a target outside {0, 1} or a single class, max_iter_predict
     below 1, and a factorization of `B` that fails (it cannot for finite
     inputs, `B`'s eigenvalues are at least 1). `x_word` (lane vdf-tail-a):

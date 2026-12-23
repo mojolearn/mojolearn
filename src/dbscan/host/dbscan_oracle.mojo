@@ -144,6 +144,10 @@ from checks.kernel_matrix import (
 )
 from checks.numerics import ftz, identical_mul_add, identical_sqrt
 from dbscan.cosine_rows import cosine_unit_rows
+from dbscan.minkowski_cells import (  # lane w709a: the Minkowski metric of any power
+    DBSCAN_MINKOWSKI_RADIUS, dbscan_is_minkowski, dbscan_minkowski_core, dbscan_minkowski_per_eps,
+    dbscan_minkowski_power,
+)
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_list_ptr
 from std.atomic import Atomic
@@ -423,6 +427,16 @@ def host_brute_eps_row(
             if x[x_base + j] <= thresh:
                 out.append(Int32(j))
         return out^
+    if metric > DBSCAN_METRIC_PRECOMPUTED:
+        # lane w709a: the Minkowski metric of any power, `eps_minkowski_neigh_kernel`'s body (`thresh` is 1 / eps)
+        var p = dbscan_minkowski_power(metric)
+        for j in range(n_rows):  # native data loop (this query's pairs)
+            var acc = Float32(0.0)
+            for k in range(n_cols):  # native data loop (one pair's features)
+                acc = dbscan_minkowski_core(acc, x[x_base + k], x[j * n_cols + k], p, thresh)
+            if acc <= DBSCAN_MINKOWSKI_RADIUS:
+                out.append(Int32(j))
+        return out^
     if len(xt) > 0:
         # Eight rows per vector (`xt` feature-major, flushed, stride
         # `n_rows + EPS_W`): each lane the pair's own chain, in the order
@@ -464,6 +478,8 @@ def host_metric_threshold(metric: Int, eps: Float64) -> Float32:
         return Float32(eps)
     if metric == DBSCAN_METRIC_COSINE:
         return Float32(2.0 * eps)
+    if dbscan_is_minkowski(metric):
+        return dbscan_minkowski_per_eps(eps)
     return Float32(eps * eps)
 
 
@@ -689,10 +705,10 @@ def host_dbscan_fit(
             "dbscan_fit: eps_nn_method must be EPS_NN_RBC (1) or"
             " EPS_NN_BRUTE_FORCE (0), got " + String(eps_nn_method)
         )
-    if metric < DBSCAN_METRIC_L2 or metric > DBSCAN_METRIC_PRECOMPUTED:
+    if metric < DBSCAN_METRIC_L2 or (metric > DBSCAN_METRIC_PRECOMPUTED and not dbscan_is_minkowski(metric)):
         raise Error(
             "dbscan_fit: metric must be DBSCAN_METRIC_L2 (0), L1 (1),"
-            " COSINE (2) or PRECOMPUTED (3), got " + String(metric)
+            " COSINE (2), PRECOMPUTED (3) or a Minkowski power's word, got " + String(metric)
         )
     if metric == DBSCAN_METRIC_PRECOMPUTED and n_features != n_samples:
         raise Error(
@@ -781,7 +797,7 @@ def host_dbscan_fit(
         wght_sum = List[Float32](length=n_rows if has_weights else 0, fill=Float32(0.0))
         var wp = wght_sum.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var xt = List[Float32]()
-        if metric != DBSCAN_METRIC_PRECOMPUTED:
+        if metric < DBSCAN_METRIC_PRECOMPUTED:
             var mp = n_rows + EPS_W
             xt = List[Float32](length=n_features * mp, fill=Float32(0.0))
             for j in range(n_rows):

@@ -1186,6 +1186,14 @@ function _pack_tree!(v::_Named, key::String, value; arrays = nothing, offset::In
             container!(j, x isa Tuple ? _TREE_TUPLE : _TREE_LIST, length(x))
             foreach(node, x)
             return nothing
+        elseif !leaves && arrays === nothing && x isa AbstractMatrix{<:Number}
+            # (lane w709: a matrix inside a nested value, metric_params = Dict("V" => V), is the LIST of its rows, as
+            # Python's list of lists: this call has no array block; was refused here)
+            container!(j, _TREE_LIST, size(x, 1))
+            for r in eachrow(x)
+                node(collect(r))
+            end
+            return nothing
         elseif x isa AbstractArray && (!leaves || eltype(x) <: Number)
             arrays === nothing && throw(ArgumentError("$key: an array inside a nested value is not taken by this call"))
             push!(arrays, x)

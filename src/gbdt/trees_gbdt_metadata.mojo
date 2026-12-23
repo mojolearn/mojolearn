@@ -8,6 +8,7 @@
 # exactly to float64. No Python; the shell (bindings/trees_public_gbdt.mojo)
 # publishes the lists as Arrays.
 from std.memory import bitcast
+from checks.numerics import identical_mul64
 
 
 @fieldwise_init
@@ -390,10 +391,121 @@ def gbdt_decision_trees(text: String, scale: Float32) raises -> GBDTDecisionTree
     return GBDTDecisionTrees(offsets^, colid^, quesval^, left^, value^, leaf_node^, leaf_offsets^, dim)
 
 
-def gbdt_text_leaf_nodes(text: String, leaf_node: List[Int32], leaf_offsets: List[Int32], dim: Int) raises -> String:
+# ---- A WARM FIT'S MODEL (lane w707): a warm fit's trainer returns the trees it grew, on the kept model's grid and bias;
+# the model is the kept text with those trees behind its own. Text to text, so the kept trees' bits are not parsed and
+# written again, and on the same data the joined text is the text of one fit of all the stages, byte for byte.
+
+
+def _word_end(text: String, at: Int, end: Int) -> Int:
+    """The end of the word starting at byte `at`: the next space, or `end`."""
+    var bytes = text.as_bytes()
+    var i = at
+    while i < end and bytes[i] != 32:  # small-loop(one word's bytes)
+        i += 1
+    return i
+
+
+def _shifted(text: String, start: Int, stop: Int, end: Int, shift: Int) raises -> String:
+    """The record text[start:stop] (its words end at `end`) with its first index, the second word, `shift` higher."""
+    var head = _word_end(text, start, end)
+    var last = _word_end(text, head + 1, end)
+    return (String(text[byte=start:head + 1]) + String(_int(String(text[byte=head + 1:last])) + shift)
+        + String(text[byte=last:stop]))
+
+
+def gbdt_text_scaled(text: String, scale: Float64) raises -> String:
+    """The model text with every leaf value multiplied by `scale`: the kept trees of a warm GradientBoosting fit at
+    another learning_rate, which scikit-learn's take at each predict (the new rate over the old). One pass over the
+    text, once per such fit."""
+    var bytes = text.as_bytes()
+    var n = len(bytes)
+    var out = String(capacity_bytes=n)
+    var start = 0
+    while start < n:
+        var end = start
+        while end < n and bytes[end] != 10:
+            end += 1
+        var stop = min(end + 1, n)
+        if String(text[byte=start:_word_end(text, start, end)]) == "leaf":
+            var fields = _fields(String(text[byte=start:end]))
+            var value = Float32(identical_mul64(Float64(_f32_of_token(_field(fields, 3))), scale))
+            out += "leaf " + fields[1] + " " + fields[2] + " " + _f32_token(value) + "\n"
+        else:
+            out += String(text[byte=start:stop])
+        start = stop
+    return out^
+
+
+def gbdt_text_join(kept: String, added: String) raises -> String:
+    """The model of a warm fit: `kept`'s header with the tree and loss counts summed, its trees, `added`'s trees and
+    losses numbered after them, and the loss records last, as the writer puts them (gbdt/models/model_text.mojo). One
+    pass over each text, once per warm fit. Records other than numeric features, trees and losses are refused: the warm
+    trainers take no other model."""
+    var trees = gbdt_text_tree_count(kept)
+    var more = gbdt_text_tree_count(added)
+    var losses = 0
+    var more_losses = 0
+    var tail = String("")
+    var bytes_added = added.as_bytes()
+    var n_added = len(bytes_added)
+    var grown = String(capacity_bytes=n_added)
+    var start = 0
+    while start < n_added:
+        var end = start
+        while end < n_added and bytes_added[end] != 10:
+            end += 1
+        var stop = min(end + 1, n_added)
+        var head = String(added[byte=start:_word_end(added, start, end)])
+        if head == "loss":
+            more_losses += 1  # numbered below, once the kept count is known
+        elif head == "ntree" or head == "node" or head == "tree" or head == "split" or head == "leaf" or head == "weight":
+            grown += _shifted(added, start, stop, end, trees)
+        start = stop
+    var bytes = kept.as_bytes()
+    var n = len(bytes)
+    var out = String(capacity_bytes=n + n_added)
+    start = 0
+    while start < n:
+        var end = start
+        while end < n and bytes[end] != 10:
+            end += 1
+        var stop = min(end + 1, n)
+        var head = String(kept[byte=start:_word_end(kept, start, end)])
+        if head == "loss":
+            losses += 1
+            tail += String(kept[byte=start:stop])
+        elif head == "trees":
+            out += "trees " + String(trees + more) + "\n"
+        elif head == "losses":
+            out += "losses " + String(_int(_field(_fields(String(kept[byte=start:end])), 1)) + more_losses) + "\n"
+        elif (head == "ntree" or head == "node" or head == "tree" or head == "split" or head == "leaf"
+                or head == "weight" or head == "#" or head == "format" or head == "features" or head == "bias"
+                or head == "feature"):
+            out += String(kept[byte=start:stop])
+        else:
+            raise Error("NotImplementedError: a warm start continues a model of numeric columns only; this model holds "
+                + "a '" + head + "' record")
+        start = stop
+    out += grown
+    out += tail
+    start = 0
+    while start < n_added:
+        var end = start
+        while end < n_added and bytes_added[end] != 10:
+            end += 1
+        var stop = min(end + 1, n_added)
+        if String(added[byte=start:_word_end(added, start, end)]) == "loss":
+            out += _shifted(added, start, stop, end, losses)
+        start = stop
+    return out^
+
+
+def gbdt_text_leaf_nodes(text: String, leaf_node: List[Int32], leaf_offsets: List[Int32], dim: Int,
+                         one_column: Bool = False) raises -> String:
     """The model text with every leaf value replaced by its leaf's node in `gbdt_decision_trees`' layout (a float32
     holding the whole number exactly: nodes stay below 2**24) and the bias record dropped: a per-tree capture of this
-    text's predict is `apply` (gbdt/gbdt_member.mojo `_apply_leaves`). One pass over the text."""
+    text's predict is `apply` (gbdt/gbdt_member.mojo `_apply_leaves`). `one_column` (lane w707, a model of one tree per
+    class per stage): the trees' `dim` columns become one, so the capture is one node a tree. One pass over the text."""
     var bytes = text.as_bytes()
     var n = len(bytes)
     var out = String(capacity_bytes=n)
@@ -416,8 +528,16 @@ def gbdt_text_leaf_nodes(text: String, leaf_node: List[Int32], leaf_offsets: Lis
             var at = Int(leaf_offsets[t]) + i // dim
             if at >= Int(leaf_offsets[t + 1]):
                 raise Error("mojolearn: invalid leaf record in model text")
+            if one_column and i % dim != 0:
+                start = stop
+                continue
             var node = Float32(Int(leaf_node[at]))
-            out += "leaf " + fields[1] + " " + fields[2] + " " + _f32_token(node) + String(text[byte=end:stop])
+            var index = String(i // dim) if one_column else fields[2]
+            out += "leaf " + fields[1] + " " + index + " " + _f32_token(node) + String(text[byte=end:stop])
+        elif one_column and len(fields) >= 8 and fields[0] == "ntree":
+            # ntree <t> nodes <n> dim <k> weights <w>
+            out += ("ntree " + fields[1] + " nodes " + fields[3] + " dim 1 weights " + fields[7]
+                + String(text[byte=end:stop]))
         elif len(fields) >= 1 and fields[0] == "bias":
             pass
         else:

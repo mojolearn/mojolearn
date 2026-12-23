@@ -10,4 +10,4 @@ diff --git a/spectral/impl/sparse/solver/lanczos_types.mojo b/spectral/impl/spar
 +    return 0
 
 
- def lanczos_which_name(which: Int) -> String:
+ #: WHICH EIGENSOLVER AN EMBEDDING RUNS, AND ITS SIGNS (lane w709; `solver` of the spectral configs). RAW: the Lanczos,

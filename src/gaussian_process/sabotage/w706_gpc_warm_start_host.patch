@@ -1,0 +1,12 @@
+diff --git a/gaussian_process/host/gpc_oracle.mojo b/gaussian_process/host/gpc_oracle.mojo
+--- a/gaussian_process/host/gpc_oracle.mojo
++++ b/gaussian_process/host/gpc_oracle.mojo
+@@ -81,7 +81,7 @@
+     var k = gpr_host_kernel_matrix(x, n_train, x, n_train, n_features, spec, True)
+     var f = List[Float32](length=n_train, fill=Float32(0.0))
+     var fit = _gpc_host_mode(k, f, y, n_train, gpc_newton_cap(max_iter_predict))
+-    if gpc_newton_warm(max_iter_predict):
++    if False and gpc_newton_warm(max_iter_predict):  # SABOTAGE w706-gpc-warm-start-host: the second search is never run
+         # warm_start=True (gpc_common.mojo THE ITERATION WORD): the second search from the first's f; the likelihood
+         # kept is the first search's, the iterations both searches'
+         var warm = _gpc_host_mode(k, f, y, n_train, gpc_newton_cap(max_iter_predict))

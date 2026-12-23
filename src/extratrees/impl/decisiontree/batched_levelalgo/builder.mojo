@@ -152,6 +152,20 @@ from extratrees.impl.decisiontree.batched_levelalgo.split import (
     split_tie_count_kernel,
     split_tie_salt_for,
 )
+from ensemble.monotonic_cst import mono_child_bounds, mono_clip, mono_highest, mono_lowest  # lane w707
+from extratrees.impl.decisiontree.batched_levelalgo.mono_cell import et_mono_middle, et_mono_ok, et_mono_values
+from extratrees.impl.decisiontree.batched_levelalgo.mono_device import (
+    ET_MONO_TPB,
+    ET_MONO_WORDS,
+    EtMonoDevice,
+    et_mono_expand,
+    et_mono_filter_kernel,
+    et_mono_middle_kernel,
+    et_mono_roots_kernel,
+    et_mono_save_kernel,
+    et_mono_scatter_kernel,
+    et_mono_stage_kernel,
+)
 from ensemble.pcg_body import PCGenerator
 from extratrees.checks.pcg_rng import key_for
 from extratrees.checks.pcg_rng import uniform_int_u32
@@ -1160,7 +1174,96 @@ def rescue_columns_host(
 # ==========================================================================
 
 
-def _exact_candidate(
+def _exact_mono_values(cell: ScoredCandidate, n_acc: Int, is_classification: Bool, inv_scale: Float32) -> SIMD[
+    DType.float32, 4
+]:
+    """`et_mono_values` of one host cell (lane w707; a constrained fit only)."""
+    var acc_left = cell.acc_left.copy()
+    var acc_total = cell.acc_total.copy()
+    var values = et_mono_values(
+        acc_left.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin](),
+        acc_total.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin](),
+        0, len(acc_total), is_classification, cell.n_left, cell.n_total, inv_scale,
+    )
+    _ = len(acc_left)  # read through their addresses above
+    _ = len(acc_total)
+    return values
+
+
+def _exact_middle(
+    dataset: Dataset,
+    labels_q: MutPointer[Int32, MutAnyOrigin],
+    item: NodeWorkItem,
+    split: Split,
+    n_acc: Int,
+    is_classification: Bool,
+    min_samples_leaf: Int32,
+    seed: UInt64,
+    tree_id: Int32,
+    row_w_addr: Int,
+    min_weight_units: Int64,
+    inv_scale: Float32,
+) -> Float32:
+    """The middle value of a node's winning split (`et_mono_middle_kernel` on the host; lane w707): its cell scored
+    again, once per split node of a constrained fit."""
+    var key = key_for(
+        seed, UInt32(Int(tree_id)), UInt32(Int(item.idx)), UInt32(Int(split.colid))
+    )
+    var cell = node_feature_score_host(
+        dataset.data.unsafe_origin_cast[MutAnyOrigin](),
+        dataset.row_ids.unsafe_origin_cast[MutAnyOrigin](),
+        labels_q,
+        Int(dataset.m),
+        Int(item.instances.begin),
+        Int(item.instances.count),
+        Int(split.colid),
+        node_feature_min_max(dataset, item, split.colid),
+        key,
+        n_acc,
+        is_classification,
+        Int(min_samples_leaf),
+        True,
+        row_w_addr,
+        min_weight_units,
+    )
+    return et_mono_middle(_exact_mono_values(cell, n_acc, is_classification, inv_scale))
+
+
+struct EtHostMonoTree(Movable):
+    """One constrained tree's node bounds on the host (lane w707): two words a node, pushed as the queue's nodes are."""
+
+    var cst: MutPointer[Int32, MutUntrackedOrigin]
+    var bounds: List[Float32]
+
+    def __init__(out self, words: Int):
+        """`words`: the address of the fit's constraints, one Int32 a column (XF_W_MONOTONIC)."""
+        self.cst = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=words)
+        self.bounds = [mono_lowest(), mono_highest()]
+
+    def push(mut self, tree: TreeMetaDataNode[DType.float32], node: Int, colid: Int32, middle: Float32):
+        """The children's bounds of `node`, when the queue split it."""
+        var left = Int(tree.sparsetree[node].left_child_id)
+        if left < 0:
+            return
+        var b = mono_child_bounds(self.cst[Int(colid)], self.bounds[2 * node], self.bounds[2 * node + 1], middle)
+        while len(self.bounds) < 2 * (left + 2):  # small-loop(the four new words)
+            self.bounds.append(Float32(0.0))
+        for w in range(4):  # small-loop(two children, two bounds)
+            self.bounds[2 * left + w] = b[w]
+
+    def clip(self, mut tree: TreeMetaDataNode[DType.float32], is_classification: Bool):
+        """`et_mono_clip_kernel` over the finished tree."""
+        var k = Int(tree.num_outputs)
+        for i in range(tree.num_nodes()):  # native data loop (one tree's nodes)
+            if not tree.sparsetree[i].IsLeaf():
+                continue
+            var v = mono_clip(tree.vector_leaf[i * k], self.bounds[2 * i], self.bounds[2 * i + 1])
+            tree.vector_leaf[i * k] = v
+            if is_classification and k > 1:  # a fit of one class has one word a leaf
+                tree.vector_leaf[i * k + 1] = ftz(Float32(1.0) - v)
+
+
+def _exact_candidate[MONO: Bool = False](
     dataset: Dataset,
     labels_q: MutPointer[Int32, MutAnyOrigin],
     item: NodeWorkItem,
@@ -1176,8 +1279,16 @@ def _exact_candidate(
     n_out: Int = 1,
     stride: Int = 0,
     tscales_addr: Int = 0,
+    mono_cst: Int32 = Int32(0),
+    mono_lower: Float32 = Float32(0),
+    mono_upper: Float32 = Float32(0),
+    mono_scale: Float32 = Float32(1),
 ) -> SplitExact:
-    """lane trees-multi2: `n_out` > 1 is a multi-output classifier (`labels_q` rows x `n_out` codes, `n_acc` =
+    """MONO (lane w707): a fit with `monotonic_cst`; a cell the column's constraint `mono_cst` rejects within the
+    node's bounds is the absent candidate (`et_mono_filter_kernel`). `mono_scale` is the leaf scale. The four are read
+    by that instantiation only.
+
+    lane trees-multi2: `n_out` > 1 is a multi-output classifier (`labels_q` rows x `n_out` codes, `n_acc` =
     `n_out * stride`): the cell is `node_feature_score_host`'s MULTI arm and its metric
     `multi_gain_per_split` (`score_to_candidate_multi_kernel`'s policy). `n_out` 1: every statement it ran.
 
@@ -1212,6 +1323,11 @@ def _exact_candidate(
     )
     if cell.status != SCORE_STATUS_SCORED:
         return SplitExact()
+    comptime if MONO:
+        if mono_cst != Int32(0) and not et_mono_ok(
+            mono_cst, mono_lower, mono_upper, _exact_mono_values(cell, n_acc, is_classification, mono_scale)
+        ):
+            return SplitExact()
     if is_classification and n_out > 1:
         # lane trees-multi2: `score_to_candidate_multi_kernel`'s policy on the host
         var m_len = cell.n_total
@@ -1320,7 +1436,7 @@ def _exact_candidate(
     )
 
 
-def _exact_node_split(
+def _exact_node_split[MONO: Bool = False](
     dataset: Dataset,
     labels_q: MutPointer[Int32, MutAnyOrigin],
     item: NodeWorkItem,
@@ -1336,20 +1452,37 @@ def _exact_node_split(
     n_out: Int = 1,
     stride: Int = 0,
     tscales_addr: Int = 0,
+    mono_addr: Int = 0,
+    mono_lower: Float32 = Float32(0),
+    mono_upper: Float32 = Float32(0),
+    mono_scale: Float32 = Float32(1),
 ) -> Split:
-    """The device's per-node winner: the candidates of `colids` reduced by
+    """MONO (lane w707): `mono_addr` the fit's constraints, one Int32 a column, and the node's bounds
+    (`_exact_candidate`).
+
+    The device's per-node winner: the candidates of `colids` reduced by
     `SplitExact.update` under `split_tie_salt_for(tree, node)`, then the
     readback's fix (`search_batch*`: an invalid key or a negative column
     reads `MIN_FINITE`, so `split_not_valid` rejects it)."""
     var tie_salt = split_tie_salt_for(UInt32(Int(tree_id)), UInt32(Int(item.idx)))
     var acc = SplitExact()
     for ci in range(len(colids)):
-        var cand = _exact_candidate(
-            dataset, labels_q, item, colids[ci], n_acc, is_classification,
-            criterion, min_samples_leaf, seed, tree_id, row_w_addr,
-            min_weight_units, n_out, stride, tscales_addr,
-        )
-        _ = acc.update(cand, SPLIT_SAB_NONE, tie_salt)
+        comptime if MONO:
+            var held = _exact_candidate[True](
+                dataset, labels_q, item, colids[ci], n_acc, is_classification,
+                criterion, min_samples_leaf, seed, tree_id, row_w_addr,
+                min_weight_units, n_out, stride, tscales_addr,
+                MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=mono_addr)[Int(colids[ci])],
+                mono_lower, mono_upper, mono_scale,
+            )
+            _ = acc.update(held, SPLIT_SAB_NONE, tie_salt)
+        else:
+            var cand = _exact_candidate(
+                dataset, labels_q, item, colids[ci], n_acc, is_classification,
+                criterion, min_samples_leaf, seed, tree_id, row_w_addr,
+                min_weight_units, n_out, stride, tscales_addr,
+            )
+            _ = acc.update(cand, SPLIT_SAB_NONE, tie_salt)
     var out = acc.split
     if acc.key.valid == 0 or out.colid < 0:
         out.best_metric_val = Float32.MIN_FINITE
@@ -1568,7 +1701,7 @@ def set_leaf_predictions_exact_host(
                     )
 
 
-def train_tree_exact(
+def train_tree_exact[MONO: Bool = False](
     dataset: Dataset,
     labels_q: MutPointer[Int32, MutAnyOrigin],
     params: DecisionTreeParams,
@@ -1582,15 +1715,24 @@ def train_tree_exact(
     n_out: Int = 1,
     stride: Int = 0,
     tscales_addr: Int = 0,
+    mono_addr: Int = 0,
 ) raises -> TreeMetaDataNode[DType.float32]:
     """cpu4-forest: the HOST COLUMN body lives in `train_tree_exact_host` (the checker's
     host-column naming); this name is kept for its callers. `row_w_addr`
     (lane sk-kernels, 0: none) is the classifier's fixed-point row-weight
-    plane, `min_weight_units` its min_weight_leaf (`DeviceDataset`)."""
-    return train_tree_exact_host(
-        dataset, labels_q, params, tree_id, seed, is_classification, n_acc,
-        inv_scale, row_w_addr, min_weight_units, n_out, stride, tscales_addr,
-    )
+    plane, `min_weight_units` its min_weight_leaf (`DeviceDataset`). MONO
+    (lane w707): a fit with `monotonic_cst`, its constraints at `mono_addr`,
+    grown by `train_tree_exact_mono`."""
+    comptime if MONO:
+        return train_tree_exact_mono(
+            dataset, labels_q, params, tree_id, seed, is_classification,
+            n_acc, inv_scale, mono_addr, row_w_addr, min_weight_units,
+        )
+    else:
+        return train_tree_exact_host(
+            dataset, labels_q, params, tree_id, seed, is_classification, n_acc,
+            inv_scale, row_w_addr, min_weight_units, n_out, stride, tscales_addr,
+        )
 
 
 def train_tree_exact_host(
@@ -1692,7 +1834,7 @@ def train_tree_exact_host(
     return tree^
 
 
-def _exact_search_one(
+def _exact_search_one[MONO: Bool = False](
     dataset: Dataset,
     labels_q: MutPointer[Int32, MutAnyOrigin],
     item: NodeWorkItem,
@@ -1707,8 +1849,14 @@ def _exact_search_one(
     n_out: Int = 1,
     stride: Int = 0,
     tscales_addr: Int = 0,
+    mono_addr: Int = 0,
+    mono_lower: Float32 = Float32(0),
+    mono_upper: Float32 = Float32(0),
+    mono_scale: Float32 = Float32(1),
 ) raises -> Split:
-    """One node's search as `search_batch` answers it for member `i` of any
+    """MONO (lane w707): under the fit's constraints (`_exact_node_split`).
+
+    One node's search as `search_batch` answers it for member `i` of any
     batch, on the host: the column sample keyed by (seed, tree, node)
     (`sample_features` over a one-item batch draws the columns the same item
     draws in a wide one), `_exact_node_split`, then DEVIATION 205's rescue
@@ -1718,10 +1866,11 @@ def _exact_search_one(
     var one_item = List[NodeWorkItem]()
     one_item.append(item)
     _ = sample_features(colids, one_item, tree_id, seed, Int(dataset.n), Int(k))
-    var split = _exact_node_split(
+    var split = _exact_node_split[MONO](
         dataset, labels_q, item, colids, n_acc, is_classification,
         params.split_criterion, params.min_samples_leaf, seed, tree_id,
         row_w_addr, min_weight_units, n_out, stride, tscales_addr,
+        mono_addr, mono_lower, mono_upper, mono_scale,
     )
     if item.instances.count > 0 and _exact_all_constant_host(
         dataset, item, colids, is_classification
@@ -1735,12 +1884,121 @@ def _exact_search_one(
             )
             var one = List[Int32]()
             one.append(nonconst[u])
-            split = _exact_node_split(
+            split = _exact_node_split[MONO](
                 dataset, labels_q, item, one, n_acc, is_classification,
                 params.split_criterion, params.min_samples_leaf, seed, tree_id,
                 row_w_addr, min_weight_units, n_out, stride, tscales_addr,
+                mono_addr, mono_lower, mono_upper, mono_scale,
             )
     return split
+
+
+def train_tree_exact_mono(
+    dataset: Dataset,
+    labels_q: MutPointer[Int32, MutAnyOrigin],
+    params: DecisionTreeParams,
+    tree_id: Int32,
+    seed: UInt64,
+    is_classification: Bool,
+    n_acc: Int,
+    inv_scale: Float32,
+    mono_addr: Int,
+    row_w_addr: Int = 0,
+    min_weight_units: Int64 = 0,
+) raises -> TreeMetaDataNode[DType.float32]:
+    """One tree of a fit with scikit-learn's `monotonic_cst` on the host
+    (lane w707), in either growth mode: `train_tree_exact_host`'s and
+    `train_tree_exact_bestfirst`'s loops with each node searched inside its
+    bounds, the winner's middle value kept (`_exact_middle`), the children's
+    bounds pushed with them (`EtHostMonoTree`) and the leaves clipped at the
+    end: what mono_device.mojo does around the device's launches. The draws
+    are keyed by (seed, tree, node, column), so a node searched alone draws
+    what it draws in a batch. One output only; the member refuses the rest."""
+    validity_check(params)
+    if Int(dataset.num_outputs) != n_acc:
+        raise Error(
+            "train_tree_exact_mono: dataset.num_outputs is "
+            + String(dataset.num_outputs) + " but n_acc is " + String(n_acc)
+        )
+    var bestfirst = params.max_leaf_nodes != -1
+    if bestfirst and params.max_batch_size < 2:
+        # The device's refusal, in its words (DEVIATION 469).
+        raise Error(
+            "max_leaf_nodes needs max_batch_size >= 2: a best-first cycle"
+            " searches both children of the node it expands, and a batch of"
+            " one cannot hold them. Got max_batch_size "
+            + String(params.max_batch_size)
+        )
+    var k = n_sampled_cols_for(params, dataset.n)
+    var queue = NodeQueue[DType.float32](
+        params, dataset.n_sampled_rows, Int32(n_acc), tree_id
+    )
+    var mono = EtHostMonoTree(mono_addr)
+    var middles: List[Float32] = [Float32(0.0)]  # a node's winning middle, by node id
+    queue.weighted_key = row_w_addr != 0
+    var items: List[NodeWorkItem]
+    if bestfirst:
+        items = queue.bestfirst_seed()
+    else:
+        items = queue.pop()
+    while True:  # driver-loop: over the tree's batches (one level's nodes, or one expansion's children)
+        while len(middles) < queue.tree.num_nodes():  # small-loop(the nodes made since the last batch)
+            middles.append(Float32(0.0))
+        var splits = List[Split]()
+        for i in range(len(items)):  # driver-loop: over the batch's nodes
+            var item = items[i]
+            var node = Int(item.idx)
+            var split = _exact_search_one[True](
+                dataset, labels_q, item, params, tree_id, seed,
+                is_classification, n_acc, k, row_w_addr, min_weight_units,
+                1, 0, 0, mono_addr, mono.bounds[2 * node],
+                mono.bounds[2 * node + 1], inv_scale,
+            )
+            var valid = not split_not_valid(
+                split,
+                params.min_impurity_decrease,
+                params.min_samples_leaf,
+                item.instances.count,
+            )
+            if valid:
+                middles[node] = _exact_middle(
+                    dataset, labels_q, item, split, n_acc, is_classification,
+                    params.min_samples_leaf, seed, tree_id, row_w_addr,
+                    min_weight_units, inv_scale,
+                )
+            if bestfirst:
+                var units = Int64(0)
+                if row_w_addr != 0:
+                    var row_w = MutPointer[Int32, MutAnyOrigin](unsafe_from_address=row_w_addr)
+                    var b = Int(item.instances.begin)
+                    for j in range(b, b + Int(item.instances.count)):  # native data loop (the node's rows)
+                        units += Int64(Int(row_w[unsafe_offset = Int(dataset.row_ids[unsafe_offset=j])]))
+                _ = queue.bestfirst_admit(item, split, tree_id, units)
+            else:
+                if valid:
+                    partition_samples(dataset, split, item)
+                splits.append(split)
+        if bestfirst:
+            if not queue.bestfirst_can_pop():
+                break
+            var rec = queue.bestfirst_pop()
+            partition_samples(dataset, rec.split, rec.item)
+            items = queue.bestfirst_expand(rec.item, rec.split)
+            mono.push(queue.tree, Int(rec.item.idx), rec.split.colid, middles[Int(rec.item.idx)])
+        else:
+            queue.push(items, splits)
+            for i in range(len(items)):  # driver-loop: over the batch's nodes
+                mono.push(queue.tree, Int(items[i].idx), splits[i].colid, middles[Int(items[i].idx)])
+            if not queue.has_work():
+                break
+            items = queue.pop()
+    var tree = queue.get_tree()
+    set_leaf_predictions_exact_host(
+        dataset, labels_q, tree, queue.node_instances, inv_scale, is_classification,
+        row_w_addr,
+    )
+    mono.clip(tree, is_classification)
+    return tree^
 
 
 def train_tree_exact_bestfirst(
@@ -2934,6 +3192,9 @@ struct DeviceDataset(Movable):
     var target_scales: List[Float32]
     """(lane w702) a multi-output REGRESSOR's label scale per target, on the host (`target_label_scales` of the words
     above, before their upload): its trees' `target_scales`. Empty for every other fit."""
+    var mono: List[EtMonoDevice]
+    """(lane w707) a fit with scikit-learn's `monotonic_cst`: its one constraint state (mono_device.mojo). Empty for
+    every other fit."""
 
     @always_inline
     def bins_active(self) -> Bool:
@@ -3289,6 +3550,7 @@ def upload_dataset(
         d_data^, d_labels^, n_rows, n_cols, n_classes, d_data_rm^, False,
         d_bins_rm^, d_quant^, d_nbins^, False, d_weights^, False, Int64(0),
         Float64(1.0), Int32(1), n_classes, ctx.enqueue_create_buffer[DType.float32](1), List[Float32](),
+        List[EtMonoDevice](),
     )
 
 
@@ -5793,6 +6055,35 @@ def pack_splits_kernel(
     )
 
 
+# ---- scikit-learn's `monotonic_cst` (lane w707; mono_device.mojo has the state, the kernels and the rule). The four
+# launches below are made for a constrained fit only (`len(dataset.mono) == 1`, tested once per batch).
+
+
+def _et_mono_filter(
+    ctx: DeviceContext, mut ws: LevelWorkspace, mut mono: EtMonoDevice, n_cells: Int, k: Int, n_acc: Int32,
+) raises:
+    """The rejected candidates out of the reduction's input."""
+    ctx.enqueue_function[et_mono_filter_kernel](
+        ws.c_q.unsafe_ptr(), ws.c_c.unsafe_ptr(), ws.c_m.unsafe_ptr(), ws.c_l.unsafe_ptr(), ws.c_nu.unsafe_ptr(),
+        ws.c_de.unsafe_ptr(), ws.c_v.unsafe_ptr(), ws.d_accl.unsafe_ptr(), ws.d_acct.unsafe_ptr(),
+        ws.d_nleft.unsafe_ptr(), ws.d_ntotal.unsafe_ptr(), mono.cst.unsafe_ptr(), mono.bounds.unsafe_ptr(),
+        Int32(n_cells), Int32(k), n_acc, Int32(1) if mono.classifier else Int32(0), mono.inv_scale,
+        grid_dim=ceildiv(n_cells, ET_MONO_TPB), block_dim=ET_MONO_TPB,
+    )
+
+
+def _et_mono_middles(
+    ctx: DeviceContext, mut ws: LevelWorkspace, mut mono: EtMonoDevice, n_cells: Int, k: Int, n_acc: Int32,
+) raises:
+    """The winners' middle values, after the reduction."""
+    ctx.enqueue_function[et_mono_middle_kernel](
+        mono.mid.unsafe_ptr(), ws.r_c.unsafe_ptr(), ws.r_v.unsafe_ptr(), ws.c_c.unsafe_ptr(), ws.c_v.unsafe_ptr(),
+        ws.d_accl.unsafe_ptr(), ws.d_acct.unsafe_ptr(), ws.d_nleft.unsafe_ptr(), ws.d_ntotal.unsafe_ptr(),
+        Int32(n_cells), Int32(k), n_acc, Int32(1) if mono.classifier else Int32(0), mono.inv_scale,
+        grid_dim=ceildiv(n_cells, ET_MONO_TPB), block_dim=ET_MONO_TPB,
+    )
+
+
 def search_batch_enqueue(
     ctx: DeviceContext,
     mut ws: LevelWorkspace,
@@ -6155,6 +6446,11 @@ def search_batch_enqueue(
         )
 
 
+    # lane w707: the candidates `monotonic_cst` rejects (one length test per batch without it)
+    var mono_acc = n_classes
+    if len(dataset.mono) == 1:
+        _et_mono_filter(ctx, ws, dataset.mono[0], n_cells, Int(k), mono_acc)
+
     # --- 6. evalBestSplit's reduction ---------------------------------
     # DEVIATION 470: the reduce cells and the `r_mx` mutexes (over full
     # capacity) were seeded by fused half B above.
@@ -6187,6 +6483,8 @@ def search_batch_enqueue(
         grid_dim=(bpn, n_nodes, 1),
         block_dim=(ET_REDUCE_TPB, 1, 1),
     )
+    if len(dataset.mono) == 1:
+        _et_mono_middles(ctx, ws, dataset.mono[0], n_cells, Int(k), mono_acc)
     # DEVIATION 463: the exact-tie counter, only when the build asks for it.
     comptime if is_defined["MOJOLEARN_ET_TIE_STATS"]():
         ctx.enqueue_function[split_tie_count_kernel](
@@ -6637,7 +6935,8 @@ def et_bf_pop_kernel[
         )
 
 
-def et_bf_expand_kernel(
+@always_inline
+def _et_bf_expand_body[MONO: Bool](
     hdr: MutPointer[Int32, MutAnyOrigin],
     slot_stat: MutPointer[Int32, MutAnyOrigin],
     pt_items: MutPointer[NodeWorkItem, MutAnyOrigin],
@@ -6655,8 +6954,14 @@ def et_bf_expand_kernel(
     max_leaves: Int32,
     max_leaf_nodes: Int32,
     bf_sabotage: Int32,
+    arena_bounds: MutPointer[Float32, MutAnyOrigin],
+    mono_cst: MutPointer[Int32, MutAnyOrigin],
 ):
-    """`NodeQueue.bestfirst_expand`, one thread per tree slot `s`: the popped
+    """MONO (lane w707, a constrained fit's instantiation): also the two
+    children's bounds beside their records (`et_mono_expand`); the last two
+    pointers are read by it only.
+
+    `NodeQueue.bestfirst_expand`, one thread per tree slot `s`: the popped
     node becomes a split node, its two children are appended as leaves with
     local ids `n_nodes, n_nodes + 1` (adjacent, left first), the leaf and
     depth counters move, and the expandable children of a tree with budget
@@ -6712,6 +7017,8 @@ def et_bf_expand_kernel(
     g_meta[unsafe_offset = (gl + 1) * ETL_META_INTS + 1] = bn + Int32(1)
     g_meta[unsafe_offset = (gl + 1) * ETL_META_INTS + 2] = begin + nl
     g_meta[unsafe_offset = (gl + 1) * ETL_META_INTS + 3] = nr
+    comptime if MONO:
+        et_mono_expand(arena_bounds, mono_cst, gpos, gl, sp)
     var budget = (
         bf_sabotage == BESTFIRST_SAB_NO_BUDGET or leaves < max_leaf_nodes
     )
@@ -6730,6 +7037,67 @@ def et_bf_expand_kernel(
         )
         b_gpos[unsafe_offset = 2 * s + 1] = Int32(gl + 1)
         _ = Atomic.fetch_add(hdr.unsafe_offset(ETL_H_ROWS), nr)
+
+
+def et_bf_expand_kernel(
+    hdr: MutPointer[Int32, MutAnyOrigin],
+    slot_stat: MutPointer[Int32, MutAnyOrigin],
+    pt_items: MutPointer[NodeWorkItem, MutAnyOrigin],
+    pt_gpos: MutPointer[Int32, MutAnyOrigin],
+    pt_splits: MutPointer[Split, MutAnyOrigin],
+    g_nodes: MutPointer[SparseTreeNode[DType.float32], MutAnyOrigin],
+    g_meta: MutPointer[Int32, MutAnyOrigin],
+    b_items: MutPointer[NodeWorkItem, MutAnyOrigin],
+    b_slot: MutPointer[Int32, MutAnyOrigin],
+    b_gpos: MutPointer[Int32, MutAnyOrigin],
+    g_in: Int32,
+    node_cap: Int32,
+    max_depth: Int32,
+    min_samples_split: Int32,
+    max_leaves: Int32,
+    max_leaf_nodes: Int32,
+    bf_sabotage: Int32,
+):
+    """The expand launch of an unconstrained fit (`_et_bf_expand_body`)."""
+    _et_bf_expand_body[False](
+        hdr, slot_stat, pt_items, pt_gpos, pt_splits, g_nodes, g_meta,
+        b_items, b_slot, b_gpos, g_in, node_cap, max_depth,
+        min_samples_split, max_leaves, max_leaf_nodes, bf_sabotage,
+        # unread without MONO
+        hdr.bitcast[Float32](), hdr,
+    )
+
+
+def et_bf_expand_mono_kernel(
+    hdr: MutPointer[Int32, MutAnyOrigin],
+    slot_stat: MutPointer[Int32, MutAnyOrigin],
+    pt_items: MutPointer[NodeWorkItem, MutAnyOrigin],
+    pt_gpos: MutPointer[Int32, MutAnyOrigin],
+    pt_splits: MutPointer[Split, MutAnyOrigin],
+    g_nodes: MutPointer[SparseTreeNode[DType.float32], MutAnyOrigin],
+    g_meta: MutPointer[Int32, MutAnyOrigin],
+    b_items: MutPointer[NodeWorkItem, MutAnyOrigin],
+    b_slot: MutPointer[Int32, MutAnyOrigin],
+    b_gpos: MutPointer[Int32, MutAnyOrigin],
+    g_in: Int32,
+    node_cap: Int32,
+    max_depth: Int32,
+    min_samples_split: Int32,
+    max_leaves: Int32,
+    max_leaf_nodes: Int32,
+    bf_sabotage: Int32,
+    arena_bounds: MutPointer[Float32, MutAnyOrigin],
+    mono_cst: MutPointer[Int32, MutAnyOrigin],
+):
+    """The expand launch of a fit with `monotonic_cst` (lane w707). The
+    largest bound word written is `ET_MONO_WORDS` (gl + 2) - 1, inside
+    `ET_MONO_WORDS` node_cap by the capacity test."""
+    _et_bf_expand_body[True](
+        hdr, slot_stat, pt_items, pt_gpos, pt_splits, g_nodes, g_meta,
+        b_items, b_slot, b_gpos, g_in, node_cap, max_depth,
+        min_samples_split, max_leaves, max_leaf_nodes, bf_sabotage,
+        arena_bounds, mono_cst,
+    )
 
 
 struct EtDeviceLoop(Movable):
@@ -6793,6 +7161,12 @@ struct EtDeviceLoop(Movable):
     #: them), so a growth enqueues its copies and drains nothing itself
     var retired_u8: List[DeviceBuffer[DType.uint8]]
     var retired_i32: List[DeviceBuffer[DType.int32]]
+    #: lane w707: a constrained fit's node bounds beside the arena
+    #: (`ET_MONO_WORDS` a record, `start_mono`; mono_device.mojo), grown with
+    #: it; one word otherwise
+    var mono: Bool
+    var bounds: DeviceBuffer[DType.float32]
+    var retired_f32: List[DeviceBuffer[DType.float32]]
 
     def __init__(
         out self, ctx: DeviceContext, g: Int, max_batch: Int, f_cap: Int
@@ -6868,6 +7242,76 @@ struct EtDeviceLoop(Movable):
         self.bf_units_sized = False
         self.retired_u8 = List[DeviceBuffer[DType.uint8]]()
         self.retired_i32 = List[DeviceBuffer[DType.int32]]()
+        self.mono = False
+        self.bounds = ctx.enqueue_create_buffer[DType.float32](1)
+        self.retired_f32 = List[DeviceBuffer[DType.float32]]()
+
+    def start_mono(mut self, ctx: DeviceContext) raises:
+        """A constrained fit's bounds beside the arena, the roots unbounded
+        (lane w707): `ET_MONO_WORDS` words a record."""
+        self.mono = True
+        self.bounds = ctx.enqueue_create_buffer[DType.float32](
+            self.node_cap * ET_MONO_WORDS
+        )
+        ctx.enqueue_function[et_mono_roots_kernel](
+            self.bounds.unsafe_ptr(),
+            Int32(self.g),
+            grid_dim=ceildiv(self.g, ET_MONO_TPB),
+            block_dim=ET_MONO_TPB,
+        )
+
+    def enqueue_mono_stage(
+        mut self, ctx: DeviceContext, mut mono: EtMonoDevice, n: Int, sub: Bool
+    ) raises:
+        """The staged batch's bounds from the arena (`sub`: the rescue's
+        sub-batch)."""
+        ctx.enqueue_function[et_mono_stage_kernel](
+            self.hdr.unsafe_ptr(),
+            self.b_gpos.unsafe_ptr(),
+            self.s_idx.unsafe_ptr(),
+            self.bounds.unsafe_ptr(),
+            mono.bounds.unsafe_ptr(),
+            Int32(n),
+            Int32(1) if sub else Int32(0),
+            grid_dim=ceildiv(n, ET_MONO_TPB),
+            block_dim=ET_MONO_TPB,
+        )
+
+    def enqueue_mono_save(
+        mut self, ctx: DeviceContext, mut mono: EtMonoDevice, n: Int, sub: Bool
+    ) raises:
+        """The searched batch's middles beside the arena (`sub`: the rescued
+        nodes')."""
+        ctx.enqueue_function[et_mono_save_kernel](
+            self.hdr.unsafe_ptr(),
+            self.b_gpos.unsafe_ptr(),
+            self.s_idx.unsafe_ptr(),
+            self.d_pick.unsafe_ptr(),
+            mono.mid.unsafe_ptr(),
+            self.bounds.unsafe_ptr(),
+            Int32(n),
+            Int32(1) if sub else Int32(0),
+            grid_dim=ceildiv(n, ET_MONO_TPB),
+            block_dim=ET_MONO_TPB,
+        )
+
+    def mono_node_bounds(
+        mut self, ctx: DeviceContext, total_nodes: Int
+    ) raises -> DeviceBuffer[DType.float32]:
+        """The finished trees' node bounds in `enqueue_scatter`'s order (call
+        after it: `tree_base` is its), two words a node."""
+        var d = ctx.enqueue_create_buffer[DType.float32](max(2 * total_nodes, 1))
+        if total_nodes > 0:
+            ctx.enqueue_function[et_mono_scatter_kernel](
+                self.g_meta.unsafe_ptr(),
+                self.tree_base.unsafe_ptr(),
+                self.bounds.unsafe_ptr(),
+                d.unsafe_ptr(),
+                Int32(total_nodes),
+                grid_dim=ceildiv(total_nodes, ET_MONO_TPB),
+                block_dim=ET_MONO_TPB,
+            )
+        return d^
 
     def word(self, w: Int) -> Int:
         """Header word `w` as of the last drain."""
@@ -6880,6 +7324,7 @@ struct EtDeviceLoop(Movable):
         # past the drain: the buffers an `ensure` growth replaced
         self.retired_u8.clear()
         self.retired_i32.clear()
+        self.retired_f32.clear()
         var ov = self.word(ETL_H_OVERFLOW)
         if ov != 0:
             raise Error(
@@ -6971,6 +7416,23 @@ struct EtDeviceLoop(Movable):
                 self.retired_u8.append(sn^)
                 self.retired_i32.append(dm^)
                 self.retired_i32.append(sm^)
+            if self.mono:
+                # lane w707: the bounds beside the records, copied with them
+                var nb = ctx.enqueue_create_buffer[DType.float32](
+                    cap * ET_MONO_WORDS
+                )
+                if used > 0:
+                    var db = nb.create_sub_buffer[DType.float32](
+                        0, used * ET_MONO_WORDS
+                    )
+                    var sb = self.bounds.create_sub_buffer[DType.float32](
+                        0, used * ET_MONO_WORDS
+                    )
+                    ctx.enqueue_copy(dst_buf=db, src_buf=sb)
+                    self.retired_f32.append(db^)
+                    self.retired_f32.append(sb^)
+                self.retired_f32.append(self.bounds.copy())
+                self.bounds = nb^
             self.retired_u8.append(self.g_nodes.copy())
             self.retired_i32.append(self.g_meta.copy())
             self.g_nodes = nn^
@@ -7199,6 +7661,40 @@ struct EtDeviceLoop(Movable):
             params.max_leaves,
             params.max_leaf_nodes,
             bf_sabotage,
+            grid_dim=ceildiv(self.g, ETL_TPB),
+            block_dim=ETL_TPB,
+        )
+
+    def enqueue_bf_expand_mono(
+        mut self,
+        ctx: DeviceContext,
+        params: DecisionTreeParams,
+        bf_sabotage: Int32,
+        mut mono: EtMonoDevice,
+    ) raises:
+        """`enqueue_bf_expand` of a constrained fit (lane w707)."""
+        ctx.enqueue_function[et_bf_expand_mono_kernel](
+            self.hdr.unsafe_ptr(),
+            self.slot_stat.unsafe_ptr(),
+            self.pt_items.unsafe_ptr().unsafe_bitcast[NodeWorkItem](),
+            self.pt_gpos.unsafe_ptr(),
+            self.pt_splits.unsafe_ptr().unsafe_bitcast[Split](),
+            self.g_nodes.unsafe_ptr().unsafe_bitcast[
+                SparseTreeNode[DType.float32]
+            ](),
+            self.g_meta.unsafe_ptr(),
+            self.b_items.unsafe_ptr().unsafe_bitcast[NodeWorkItem](),
+            self.b_slot.unsafe_ptr(),
+            self.b_gpos.unsafe_ptr(),
+            Int32(self.g),
+            Int32(self.node_cap),
+            params.max_depth,
+            params.min_samples_split,
+            params.max_leaves,
+            params.max_leaf_nodes,
+            bf_sabotage,
+            self.bounds.unsafe_ptr(),
+            mono.cst.unsafe_ptr(),
             grid_dim=ceildiv(self.g, ETL_TPB),
             block_dim=ETL_TPB,
         )
@@ -7475,11 +7971,15 @@ def _et_rescue[
         ctx, ws, ETL_SRC_SUB, ETL_H_NSUB, n_bound, 1, tile_s, tile_p,
         bound_s, scalar_tree,
     )
+    if lp.mono:  # lane w707: the rescued nodes' bounds
+        lp.enqueue_mono_stage(ctx, dataset.mono[0], n_bound, True)
     _et_search[IS_CLF](
         ctx, ws, dataset, d_row_ids, n_bound, bound_s, 1, params, n_classes,
         n_rows, n_cols, seed, False, False, clock,
     )
     lp.enqueue_merge(ctx, ws, n_bound)
+    if lp.mono:  # and their winners' middles
+        lp.enqueue_mono_save(ctx, dataset.mono[0], n_bound, True)
 
 
 def _et_trace_search[
@@ -7571,11 +8071,15 @@ def _et_run_bestfirst[
                 ctx, ws, ETL_SRC_BATCH, ETL_H_CUR, n_s, k, tile_s, tile_p,
                 bound_s, Int32(0),
             )
+            if lp.mono:  # lane w707: the batch's bounds from the arena
+                lp.enqueue_mono_stage(ctx, dataset.mono[0], n_s, False)
             _et_search[IS_CLF](
                 ctx, ws, dataset, d_row_ids, n_s, bound_s, k, params,
                 n_classes, n_rows, n_cols, seed, True, False, clock,
             )
             lp.enqueue_save_splits(ctx, ws, n_s)
+            if lp.mono:  # and its winners' middles into it
+                lp.enqueue_mono_save(ctx, dataset.mono[0], n_s, False)
             if trace.enabled:
                 _et_trace_search[IS_CLF](ctx, lp, ws, trace, tag_pre, k)
             _et_rescue[IS_CLF](
@@ -7602,7 +8106,10 @@ def _et_run_bestfirst[
                 trace.record_device(
                     ctx, tag_pre + "partition.rowids", d_row_ids
                 )
-            lp.enqueue_bf_expand(ctx, params, bf_sabotage)
+            if lp.mono:
+                lp.enqueue_bf_expand_mono(ctx, params, bf_sabotage, dataset.mono[0])
+            else:
+                lp.enqueue_bf_expand(ctx, params, bf_sabotage)
             clock.tick(ctx, PHASE_HOST_PUSH)
             cyc += 1
         lp.drain(ctx)
@@ -7720,6 +8227,13 @@ def _et_run_depthwise_host[
     comptime TPB = DEVICE_TPB
     var g = len(queues)
     var max_batch = Int(params.max_batch_size)
+    # lane w707: scikit-learn's `monotonic_cst` (mono_device.mojo): each
+    # queue's node bounds kept beside it, the batch's sent with it and its
+    # middles read back. One test per batch step for every other fit.
+    var constrained = len(dataset.mono) == 1
+    var middles = List[Float32]()
+    if constrained:
+        dataset.mono[0].open_group(g)
     var cyc = 0
     while True:  # driver-loop: over the group's level cycles
         var work_items = List[NodeWorkItem]()
@@ -7751,12 +8265,22 @@ def _et_run_depthwise_host[
         var n_nodes = len(work_items)
         clock.tick(ctx, PHASE_HOST_QUEUE)
 
+        if constrained:
+            for t in range(len(seg_queue)):  # driver-loop: over the batch's tree slots
+                for j in range(seg_count[t]):  # driver-loop: over one tree's nodes in the batch
+                    dataset.mono[0].set_item(
+                        seg_start[t] + j, seg_queue[t],
+                        Int(work_items[seg_start[t] + j].idx),
+                    )
+            dataset.mono[0].upload_items(ctx)
         var found = _et_search_host[IS_CLF](
             ctx, ws, dataset, d_row_ids, work_items, k, params, n_classes,
             n_rows, n_cols, item_trees, seed, True, False, clock,
         )
         var splits = found[0].copy()
         var any_nonconst = found[1].copy()
+        if constrained:
+            middles = dataset.mono[0].middles(ctx, n_nodes)
         var tag_pre = String("")
         if trace.enabled:
             tag_pre = String("g") + String(gi) + ".c" + String(cyc) + "."
@@ -7812,15 +8336,31 @@ def _et_run_depthwise_host[
             # invariant, made explicit: this drain runs only for a batch
             # that has a node to rescue).
             ctx.synchronize()
+            if constrained:
+                # the sub-batch's bounds: entry j is batch item `retry[j]`
+                var at = 0
+                for t in range(len(seg_queue)):  # driver-loop: over the batch's tree slots
+                    var stop = seg_start[t] + seg_count[t]
+                    while at < n_sub and retry[at] < stop:  # driver-loop: over one tree's nodes to rescue
+                        dataset.mono[0].set_item(
+                            at, seg_queue[t], Int(sub[at].idx)
+                        )
+                        at += 1
+                dataset.mono[0].upload_items(ctx)
             var res2 = _et_search_host[IS_CLF](
                 ctx, ws, dataset, d_row_ids, sub, 1, params, n_classes,
                 n_rows, n_cols, sub_trees, seed, False, False, clock,
             )
             var rescued = res2[0].copy()
+            var rescued_middles = List[Float32]()
+            if constrained:
+                rescued_middles = dataset.mono[0].middles(ctx, n_sub)
             var pick = h_pick.unsafe_ptr()
             for j in range(n_sub):  # driver-loop: over the batch's nodes to rescue
                 if pick[unsafe_offset=j] >= Int32(0):
                     splits[retry[j]] = rescued[j]
+                    if constrained:
+                        middles[retry[j]] = rescued_middles[j]
             _ = d_pick^
             _ = h_pick^
         if trace.enabled:
@@ -7869,6 +8409,18 @@ def _et_run_depthwise_host[
                 items_s.append(work_items[seg_start[t] + j])
                 splits_s.append(splits[seg_start[t] + j])
             queues[seg_queue[t]].push(items_s, splits_s)
+            if constrained:
+                # the pushed children's bounds, in the order the push made them
+                for j in range(seg_count[t]):  # driver-loop: over one tree's nodes in the batch
+                    var node = Int(items_s[j].idx)
+                    var left = Int(
+                        queues[seg_queue[t]].tree.sparsetree[node].left_child_id
+                    )
+                    if left >= 0:
+                        dataset.mono[0].push(
+                            seg_queue[t], node, left, splits_s[j].colid,
+                            middles[seg_start[t] + j],
+                        )
         clock.tick(ctx, PHASE_HOST_PUSH)
 
     var h_mm = ctx.enqueue_create_host_buffer[DType.int32](1)
@@ -7885,6 +8437,30 @@ def _et_run_depthwise_host[
             " disagree on the direction test) -- a builder bug"
         )
     return cyc
+
+
+def _et_mono_finish(
+    ctx: DeviceContext,
+    mut mono: EtMonoDevice,
+    mut lp: EtDeviceLoop,
+    use_lp: Bool,
+    mut d_nodes: DeviceBuffer[DType.uint8],
+    mut d_leaves: DeviceBuffer[DType.float32],
+    total_nodes: Int,
+    k_out: Int,
+) raises:
+    """A constrained group's leaf clip (lane w707), after its leaf launch and
+    before its download: the node bounds in the concatenated trees' order,
+    from the device loop's arena or the host queues, then one launch. The
+    drain keeps the bounds alive past it; a constrained fit's only."""
+    var d_bounds: DeviceBuffer[DType.float32]
+    if use_lp:
+        d_bounds = lp.mono_node_bounds(ctx, total_nodes)
+    else:
+        d_bounds = mono.host_node_bounds(ctx, total_nodes)
+    mono.enqueue_clip(ctx, d_nodes, d_leaves, d_bounds, total_nodes, k_out)
+    ctx.synchronize()
+    _ = d_bounds^
 
 
 def _et_host_total_nodes(queues: List[NodeQueue[DType.float32]]) -> Int:
@@ -8267,6 +8843,8 @@ def train_forest_classification_device_timed(
                 shared_base,
                 et_root_expandable(params, slot_rows),
             )
+            if len(dataset.mono) == 1:  # lane w707
+                lp.start_mono(ctx)
         else:
             for s in range(g):  # driver-loop: over the group's tree slots, one queue each
                 var base = Int32(s) * slot_rows
@@ -8345,6 +8923,11 @@ def train_forest_classification_device_timed(
                 )
             if total_nodes > 0:
                 ctx.enqueue_copy(dst_buf=h_units, src_buf=d_units)
+            if len(dataset.mono) == 1:  # lane w707: the leaves clipped
+                _et_mono_finish(
+                    ctx, dataset.mono[0], lp, use_lp, d_nodes, d_leaves,
+                    total_nodes, k_out,
+                )
             if use_lp:
                 lp.download_trees(
                     ctx, d_nodes, d_leaves, total_nodes, k_out, tree_ids,
@@ -8367,6 +8950,11 @@ def train_forest_classification_device_timed(
                 _enqueue_classification_leaves[32](
                     ctx, d_leaves, d_visit, d_nodes, d_ranges, d_row_ids,
                     dataset, k_out, total_nodes,
+                )
+            if len(dataset.mono) == 1:  # lane w707: the leaves clipped
+                _et_mono_finish(
+                    ctx, dataset.mono[0], lp, use_lp, d_nodes, d_leaves,
+                    total_nodes, k_out,
                 )
             if use_lp:
                 lp.download_trees(
@@ -8941,6 +9529,12 @@ def search_batch_regression_enqueue(
             block_dim=64,
         )
 
+    # lane w707: the candidates `monotonic_cst` rejects (one length test per batch without it); the accumulator
+    # stride is 1, or 2 with row weights (never a multi-output fit: the member refuses the constraint there)
+    var mono_acc = Int32(2) if dataset.weighted else Int32(1)
+    if len(dataset.mono) == 1:
+        _et_mono_filter(ctx, ws, dataset.mono[0], n_cells, Int(k), mono_acc)
+
     # DEVIATION 470: the reduce cells and the `r_mx` mutexes (over full
     # capacity) were seeded by fused half B above.
     var bpn = ceildiv(Int(k), ET_REDUCE_TPB)
@@ -8972,6 +9566,8 @@ def search_batch_regression_enqueue(
         grid_dim=(bpn, n_nodes, 1),
         block_dim=(ET_REDUCE_TPB, 1, 1),
     )
+    if len(dataset.mono) == 1:
+        _et_mono_middles(ctx, ws, dataset.mono[0], n_cells, Int(k), mono_acc)
     # DEVIATION 463: the exact-tie counter, only when the build asks for it.
     comptime if is_defined["MOJOLEARN_ET_TIE_STATS"]():
         ctx.enqueue_function[split_tie_count_kernel](
@@ -9411,6 +10007,8 @@ def train_forest_regression_device_timed(
                 shared_base,
                 et_root_expandable(params, slot_rows),
             )
+            if len(dataset.mono) == 1:  # lane w707
+                lp.start_mono(ctx)
         else:
             for s in range(g):  # driver-loop: over the group's tree slots, one queue each
                 var base = Int32(s) * slot_rows
@@ -9524,6 +10122,11 @@ def train_forest_regression_device_timed(
                 var hm = ctx.enqueue_create_host_buffer[DType.int64](2 * n_alloc * k_out)
                 ctx.enqueue_copy(dst_buf=hm, src_buf=d_moments)
                 h_moments = Optional(hm^)
+            if len(dataset.mono) == 1:  # lane w707: the leaves clipped
+                _et_mono_finish(
+                    ctx, dataset.mono[0], lp, use_lp, d_nodes, d_leaves,
+                    total_nodes, k_out,
+                )
             if use_lp:
                 lp.download_trees(
                     ctx, d_nodes, d_leaves, total_nodes, k_out, tree_ids,
@@ -9582,6 +10185,11 @@ def train_forest_regression_device_timed(
                 var hm = ctx.enqueue_create_host_buffer[DType.int64](2 * n_alloc * k_out)
                 ctx.enqueue_copy(dst_buf=hm, src_buf=d_moments)
                 h_moments = Optional(hm^)
+            if len(dataset.mono) == 1:  # lane w707: the leaves clipped
+                _et_mono_finish(
+                    ctx, dataset.mono[0], lp, use_lp, d_nodes, d_leaves,
+                    total_nodes, k_out,
+                )
             if use_lp:
                 lp.download_trees(
                     ctx, d_nodes, d_leaves, total_nodes, k_out, tree_ids,

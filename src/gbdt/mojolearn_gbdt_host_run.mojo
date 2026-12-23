@@ -77,6 +77,7 @@ from gbdt.host.gbdt_oracle_multiclass import (
     GBDT_OBJ_MULTICLASS,
     GBDT_OBJ_MULTICLASS_OVA,
     GBDT_OBJ_MULTIRMSE,
+    gbdt_class_count,
     gbdt_multi_host_fit,
     gbdt_multi_host_model_text,
     gbdt_multi_host_model_text_ctr,
@@ -100,6 +101,9 @@ from gbdt.host.gbdt_oracle_depthwise import (
 from gbdt.options.data_processing_options import nan_mode_from_name
 from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import TSplitConstraints
 from gbdt.options.split_constraints_text import split_constraints_of_text
+from gbdt.host.gbdt_oracle_stages import gbdt_host_fit_stages  # lane w707
+from gbdt.host.gbdt_oracle_warm import GbdtHostWarm, gbdt_host_warm
+from gbdt.options.stage_options import GbdtStageOptions, stage_options_admission, stage_options_of_text
 from gbdt.options.catboost_options import (
     check_tree_limits,
     pointwise_policy_check,
@@ -1119,6 +1123,45 @@ def _gbdt_host_eval_arm(
     )
 
 
+def _starting_approx(
+    is_rmse: Bool, pw_objective: Int, boost_from_average: Int,
+    y: List[Float32], n_rows: Int, row_weights: List[Float32],
+    estimator_alpha: Float32,
+) raises -> Float64:
+    """The starting constant of a Depthwise or Lossguide fit, and of a
+    pointwise loss's symmetric one, written as the model's bias:
+    `AdjustBoostFromAverageDefaultValue` (`gbdt/train.mojo`), unset True for
+    RMSE, MAE, Quantile and MAPE; a given True adds Logloss (`pw_objective`
+    -1) and CrossEntropy, their log-odds of the weighted mean target. The same
+    host code the device fit calls (`gbdt/metrics/`). Once per fit."""
+    if is_rmse:
+        if boost_from_average != 0:
+            return _rmse_starting_approx(y, n_rows, row_weights)
+        return 0.0
+    if pw_objective == GBDT_OBJ_MAPE and boost_from_average != 0:
+        return Float64(
+            calculate_optimal_const_approx_for_mape(
+                y, row_weights, len(row_weights) > 0
+            )
+        )
+    if (pw_objective == GBDT_OBJ_MAE or pw_objective == GBDT_OBJ_QUANTILE) and boost_from_average != 0:
+        return Float64(
+            calculate_weighted_target_quantile(
+                y, row_weights, len(row_weights) > 0,
+                0.5 if pw_objective == GBDT_OBJ_MAE else Float64(
+                    estimator_alpha
+                ),
+                QUANTILE_CONST_DELTA,
+            )
+        )
+    if boost_from_average == 1 and (pw_objective == -1 or pw_objective == GBDT_OBJ_CROSSENTROPY):
+        return calc_one_dimensional_optimum_const_approx(
+            GBDT_OBJ_LOGLOSS if pw_objective == -1 else GBDT_OBJ_CROSSENTROPY,
+            y, row_weights, len(row_weights) > 0,
+        )
+    return 0.0
+
+
 def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
     """`gbdt_fit_binding` (`bindings/_mojolearn_gbdt.mojo:169-407`): the same
     slot checks in the same words, then the refusals of what the host fit
@@ -1144,13 +1187,14 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             + ") values, got "
             + String(len(params))
         )
-    if len(params.strs) != 4 and len(params.strs) != 5 and len(params.strs) != 8 and len(params.strs) != 9:
+    if len(params.strs) != 4 and len(params.strs) != 5 and len(params.strs) != 8 and len(params.strs) != 9 and len(params.strs) != 10:
         raise Error(
             "gbdt_fit: strs must hold [loss, bootstrap_type, od_type,"
             " nan_mode], optionally feature_border_type, optionally then"
             " boosting_type, the fold_len_multiplier's float64 bits and"
             " fold_permutation_block, optionally then the split"
-            " constraints, got " + String(len(params.strs))
+            " constraints (empty for none), optionally then the stage"
+            " options, got " + String(len(params.strs))
         )
     # `feature_border_type`, the optional fifth string (lane/catboost-parity);
     # the seven types are the device fit's own host functions
@@ -1164,6 +1208,21 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
     # non-symmetric learner only, and Ordered boosting is SymmetricTree's:
     # refused in the device fit's words (`gbdt/train.mojo`) before the
     # Ordered arm, which does not read the string.
+    # The scikit-learn classes' stage options, the optional tenth string
+    # (`gbdt/options/stage_options.mojo`, lane w707): read once per fit, only
+    # by a fit that sends it, and refused where the device fit refuses it
+    # (`gbdt/train.mojo`), before any arm that does not read it.
+    var stage_options = List[GbdtStageOptions]()
+    if len(params.strs) == 10:
+        stage_options.append(stage_options_of_text(params.strs[9]))
+        stage_options_admission(
+            stage_options[0], params.i(31) == 0,
+            params.strs[0] == String("MultiClass"), n_class_weights,
+            params.i(3) != 0, params.strs[8] != String(""),
+            params.strs[5] == String("Ordered") or params.i(26) != 0
+            or Float32(params.f(25)) != Float32(0.0),
+            params.i(23) != 0 and params.i(20) > 0,
+        )
     if len(params.strs) == 9 and params.strs[5] == String("Ordered"):
         raise Error(
             "monotone_constraints, interaction_constraints, reg_alpha and"
@@ -1214,7 +1273,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
     # so no arm drops the constraints silently; the driver's own admission
     # (`_ns_fit_core`) refuses the rest.
     var split_constraints = List[TSplitConstraints]()
-    if len(params.strs) == 9:
+    if len(params.strs) >= 9 and params.strs[8] != String(""):
         split_constraints.append(split_constraints_of_text(params.strs[8], n_features))
         if grow_code == 0:
             raise Error(
@@ -1450,7 +1509,10 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             params, border_type, feature_fraction, min_split_gain,
             min_child_hessian,
         )
-    if is_multi and grow_code != 0:
+    # one Depthwise or Lossguide tree per class per stage (lane w707) is the
+    # stage driver's, whose trees are one-output Logloss trees
+    var class_trees = len(stage_options) == 1 and stage_options[0].class_trees
+    if is_multi and grow_code != 0 and not class_trees:
         raise Error(
             "Error: optimization scheme is not supported for GPU learning"
             " Loss=MultiClass;OptimizationScheme="
@@ -2103,6 +2165,71 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
         boost_start = calc_one_dimensional_optimum_const_approx(
             GBDT_OBJ_LOGLOSS, y, row_weights, len(row_weights) > 0
         )
+    # THE KEPT MODEL of a warm fit (lane w707): its grid, and its scores on
+    # this fit's rows; a cold fit pays the length test
+    var warm = List[GbdtHostWarm]()
+    if len(stage_options) == 1 and stage_options[0].warm():
+        if grow_code == 0 and not is_multi:
+            raise Error(
+                "warm_start continues Depthwise and Lossguide fits, and"
+                " MultiClass; not a SymmetricTree fit of loss='" + loss + "'"
+            )
+        var warm_dim = 1
+        if is_multi:
+            warm_dim = gbdt_class_count(y, n_rows)
+            if loss != String("MultiClassOneVsAll"):
+                warm_dim -= 1
+        warm.append(
+            gbdt_host_warm(
+                stage_options[0], x_address, n_rows, n_features,
+                eval_x_address, n_eval_rows, warm_dim,
+            )
+        )
+    if len(stage_options) == 1 and stage_options[0].staged():
+        # gbdt/host/gbdt_oracle_stages.mojo, the device's
+        # gbdt/methods/stage_boosting.mojo
+        var st_loss = pw_loss if is_pointwise else ns_loss
+        var classes = 1
+        if class_trees:
+            classes = gbdt_class_count(y, n_rows)
+            st_loss = GbdtHostLoss(
+                GBDT_OBJ_LOGLOSS, Float32(0.5), Float32(0.5),
+                multi_leaf_method, multi_iterations, ns_boot, ns_boot_param,
+                Float32(0.5),
+            )
+            p.logloss_border = Float32(0.5)
+            p.leaf_estimation_iterations = multi_iterations
+            p.l2_leaf_reg = host_weighted_l2(p.l2_leaf_reg, row_weights, n_rows)
+        var st_start = Float64(0.0)  # the class trees' start
+        if len(warm) == 1:
+            st_start = warm[0].bias
+        elif not class_trees:
+            st_start = _starting_approx(
+                is_rmse, pw_objective, boost_from_average, y, n_rows,
+                row_weights, pw_loss.estimator_alpha,
+            )
+        var st_ev = _gbdt_host_eval_arm(
+            eval_x_address, eval_y_address, n_eval_rows, n_features,
+            od_kind, od.auto_stop_p_value, od.iterations_wait,
+            use_best_model, best_model_min_trees,
+        )
+        var st = gbdt_host_fit_stages(
+            x, y, n_rows, n_features,
+            GbdtHostTreeParams(
+                p, grow_code, ns_max_leaves, Float64(min_data_in_leaf),
+                score_function, child_hessian, min_split_gain,
+                Float32(0.0), feature_fraction, st_loss,
+            ),
+            stage_options[0], classes, st_ev, st_start, row_weights, warm,
+        )
+        text = gbdt_text_with_bias(
+            gbdt_host_ns_model_text(st, classes - 1 if class_trees else 1),
+            len(st.losses), st_start,
+        )
+        return _fit_outcome(
+            text^, st.best_iteration, st.stopped_early, st.losses.copy(),
+            st.test_losses.copy(), st.fit_loop,
+        )
     if is_multi:
         # gbdt/host/gbdt_oracle_multiclass.mojo
         var multi_objective = GBDT_OBJ_MULTICLASS_OVA
@@ -2126,7 +2253,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             score_function,
             flags, permutation_count, ctr_permutation_id, max_ctr_complexity,
             multi_leaf_method, multi_iterations,
-            use_pointwise_searcher=use_pointwise,
+            use_pointwise_searcher=use_pointwise, warm=warm,
         )
         if len(flags) != 0:
             text = gbdt_multi_host_model_text_ctr(multi_fit)
@@ -2139,33 +2266,13 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
         test_losses = multi_fit.eval.test_losses.copy()
     elif is_pointwise:
         # gbdt/host/gbdt_oracle_losses.mojo
-        # `AdjustBoostFromAverageDefaultValue`: unset is True for MAE,
-        # Quantile and MAPE (`gbdt/train.mojo`); the constant is
-        # `calc_one_dimensional_optimum_const_approx`'s, the same host
-        # code the device fit calls
-        var pw_start = Float64(0.0)
-        if quantile_family and boost_from_average != 0:
-            if pw_objective == GBDT_OBJ_MAPE:
-                pw_start = Float64(
-                    calculate_optimal_const_approx_for_mape(
-                        y, row_weights, len(row_weights) > 0
-                    )
-                )
-            else:
-                pw_start = Float64(
-                    calculate_weighted_target_quantile(
-                        y, row_weights, len(row_weights) > 0,
-                        0.5 if pw_objective == GBDT_OBJ_MAE else Float64(
-                            pw_loss.estimator_alpha
-                        ),
-                        QUANTILE_CONST_DELTA,
-                    )
-                )
-        elif pw_objective == GBDT_OBJ_CROSSENTROPY and boost_from_average == 1:
-            # lane gbdt-cpu-rest-4-ns / -sym (2026-11-23): CrossEntropy's
-            # log-odds start on every policy, the arm Logloss takes
-            pw_start = calc_one_dimensional_optimum_const_approx(
-                GBDT_OBJ_CROSSENTROPY, y, row_weights, len(row_weights) > 0
+        var pw_start: Float64
+        if len(warm) == 1:
+            pw_start = warm[0].bias
+        else:
+            pw_start = _starting_approx(
+                False, pw_objective, boost_from_average, y, n_rows,
+                row_weights, pw_loss.estimator_alpha,
             )
         if grow_code != 0:
             # Depthwise and Lossguide: the non-symmetric driver over the
@@ -2204,7 +2311,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             var pw_ns = gbdt_host_fit_non_symmetric(
                 x, y, n_rows, n_features, pw_tp, pw_ev^, pw_start, row_weights,
                 host_group_sizes, eval_group_sizes, tail.eval_at,
-                split_constraints,
+                split_constraints, warm,
             )
             text = gbdt_text_with_bias(
                 gbdt_host_ns_model_text(pw_ns), len(pw_ns.losses), pw_start
@@ -2359,16 +2466,13 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             score_function, child_hessian, min_split_gain,
             random_strength, feature_fraction, ns_loss,
         )
-        # RMSE's starting constant, unset resolving True
-        # (`gbdt/train.mojo:1597-1600`), written as the model's bias
-        var ns_start = Float64(0.0)
-        if is_rmse and boost_from_average != 0:
-            ns_start = _rmse_starting_approx(y, n_rows, row_weights)
-        elif boost_from_average == 1:
-            # Logloss (lane gbdt-cpu-rest-4-ns, 2026-11-23): the device's
-            # own constant, the log-odds of the weighted mean target
-            ns_start = calc_one_dimensional_optimum_const_approx(
-                GBDT_OBJ_LOGLOSS, y, row_weights, len(row_weights) > 0
+        var ns_start: Float64
+        if len(warm) == 1:
+            ns_start = warm[0].bias
+        else:
+            ns_start = _starting_approx(
+                is_rmse, -1, boost_from_average, y, n_rows, row_weights,
+                Float32(0.5),
             )
         var ev = _gbdt_host_eval_arm(
             eval_x_address, eval_y_address, n_eval_rows, n_features,
@@ -2397,7 +2501,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
         else:
             var ns_model = gbdt_host_fit_non_symmetric(
                 x, y, n_rows, n_features, tp, ev^, ns_start, row_weights,
-                split_constraints=split_constraints,
+                split_constraints=split_constraints, warm=warm,
             )
             text = gbdt_text_with_bias(
                 gbdt_host_ns_model_text(ns_model), len(ns_model.losses), ns_start

@@ -97,7 +97,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 
-from gbdt.gpu_util.bootstrap_body import bootstrap_draw, bootstrap_seed
+from gbdt.gpu_util.bootstrap_body import bootstrap_draw, bootstrap_seed, bootstrap_skip_bernoulli
 
 #: lane/fam2-gbdt F1, made unconditional by cpu2-l6-bindings (2026-10-04):
 #: the 65,536 splitmix64 seeds are written by one device launch on EVERY
@@ -285,6 +285,40 @@ def bootstrap_grid_blocks(n_rows: Int) -> Int:
     if blocks < 1:
         blocks = 1
     return blocks
+
+
+def bootstrap_skip_kernel(
+    seeds: MutPointer[UInt64, MutAnyOrigin], n_rows_in: Int32, trees_in: Int32
+):
+    """Every seed slot the draws of `n_rows` rows use, advanced past `trees`
+    whole Bernoulli passes (`bootstrap_skip_bernoulli`, the host column's
+    body). The grid is the draw kernel's, so slot and stride are its own."""
+    var gid = Int(block_idx.x) * BOOTSTRAP_BLOCK_SIZE + Int(thread_idx.x)
+    var stride = Int(grid_dim.x) * BOOTSTRAP_BLOCK_SIZE
+    seeds.unsafe_store(
+        gid,
+        bootstrap_skip_bernoulli(
+            seeds.unsafe_load(gid), gid, stride, Int(n_rows_in), Int(trees_in)
+        ),
+    )
+
+
+def launch_bootstrap_skip(
+    ctx: DeviceContext,
+    mut seeds: DeviceBuffer[DType.uint64],
+    n_rows: Int,
+    trees: Int,
+) raises:
+    """The fit's seeds as `trees` Bernoulli draws over `n_rows` rows leave
+    them (lane w707: scikit-learn's warm_start keeps the random stream of
+    the stages it continues). One launch, once per warm fit; enqueue only.
+    The largest slot written is below BOOTSTRAP_SEED_COUNT, the buffer's
+    length."""
+    ctx.enqueue_function[bootstrap_skip_kernel](
+        seeds.unsafe_ptr(), Int32(n_rows), Int32(trees),
+        grid_dim=(bootstrap_grid_blocks(n_rows), 1, 1),
+        block_dim=(BOOTSTRAP_BLOCK_SIZE, 1, 1),
+    )
 
 
 def bootstrap_gated_kernel[bootstrap_type: Int](

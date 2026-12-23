@@ -1,0 +1,12 @@
+diff --git a/gbdt/gbdt_member.mojo b/gbdt/gbdt_member.mojo
+--- a/gbdt/gbdt_member.mojo
++++ b/gbdt/gbdt_member.mojo
+@@ -2370,7 +2370,7 @@
+             return
+         stage.kept_text = Int(warm.text.unsafe_ptr())
+         stage.kept_bytes = warm.text.byte_length()
+-        stage.kept_stages = warm.stages
++        stage.kept_stages = 0  # SABOTAGE w707-warm-start-from-scratch: the new stages are fitted as a cold fit's first
+         if _sk_family(slot) == _SK_HGB and n_eval > 0:
+             stage.kept_test = Int(warm.test.unsafe_ptr())
+             stage.kept_tests = len(warm.test)

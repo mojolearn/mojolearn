@@ -29,6 +29,8 @@ from x_decomp.ops import (
     fill, copy,
 )
 from std.sys.info import is_gpu
+from core.philox import philox4x32_10  # lane w706: the jitter's draws
+from core.philox_neural import neural_unit
 from x_linear.team import Team
 from x_linear.tops import t_col_means, t_mean, t_centered_gram, t_centered_xty
 from core.classical_centered import centered_gram_v1_cell, centered_cross_v1_cell, bm_column_mean_cell
@@ -279,6 +281,25 @@ def lars_path_words(d: Int, cap: Int, record_b: Bool) -> Int:
     if cap <= 0:
         return 2 * d + 4
     return 2 * d + 4 + 1 + cap + cap * d + (cap if record_b else 0)
+
+
+#: `jitter` of Lars / LassoLars (lane w706; scikit-learn 1.9.1 _least_angle.py Lars.fit:1195, uniform noise added to
+#: y): a request that asks for it carries fp[1], the bound (> 0), and ip[7], the seed's 32 bits. Every other request
+#: has one float word and no pass over y is made for it.
+comptime LARS_FP_JITTER = 1
+comptime LARS_IP_SEED = 7
+#: the fourth counter word of the jitter draws ("LARJ"): this stream apart from every other Philox stream of a seed
+comptime _JITTER_SALT: UInt32 = 0x4C41524A
+
+
+@always_inline
+def lars_jitter_row(y: FP, i: Int, jitter: Float32, seed: UInt32):
+    """Row i of the noisy targets, in place: y_i + jitter * u_i, u_i uniform in [0, 1) with 24 bits (exact in float32),
+    a pure function of (seed, i). One product and one sum, each rounded once: the device kernel
+    (x_linear/device.mojo `lars_jitter_kernel`) and the host column run this one body."""
+    var ctr = SIMD[DType.uint32, 4](UInt32(i & 0xFFFFFFFF), UInt32(i >> 32), UInt32(0), _JITTER_SALT)
+    var word = philox4x32_10(ctr, SIMD[DType.uint32, 2](seed, UInt32(0)))[0]
+    st(y, i, fa(ld(y, i), fm(jitter, neural_unit(word))))
 
 
 def lars_fit(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw: FP, iw: IP):
