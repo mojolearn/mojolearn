@@ -217,8 +217,9 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   accept `kernel_params`, and `SpectralClustering` accepts `degree`, `coef0` and `kernel_params`: as in scikit-learn
   they change nothing for the named kernels and affinities offered.
 - **`Lasso(precompute=...)` and `ElasticNet(precompute=...)`** take True, False or 'auto'. True runs scikit-learn's
-  Gram-matrix coordinate descent, for any number of features, on the CPU and every GPU; False never forms the Gram matrix, as in scikit-learn; 'auto', the default here (scikit-learn's default
-  is False), leaves the route to the fit's size rule as before. Every choice reaches the same minimizer to rounding.
+  Gram-matrix coordinate descent, for any number of features, on the CPU and every GPU; False never forms the Gram
+  matrix, as in scikit-learn; 'auto', the default here (scikit-learn's default is False), leaves the route to the fit's
+  size rule as before. Every choice reaches the same minimizer to rounding.
 - **`Lasso(positive=True)` and `ElasticNet(positive=True)`** force the coefficients to be positive, by scikit-learn's
   rule (a coordinate whose update would be negative is set to 0, and the duality gap of the stopping rule uses the
   largest signed correlation), on the CPU and every GPU, on every route of the coordinate descent. A fit that leaves
@@ -980,7 +981,8 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   (a callable is refused: the library never calls back), `stats.shapiro`, `stats.normaltest`, `stats.jarque_bera` and
   `stats.anderson` (normal, exponential, logistic, Gumbel and three-parameter Weibull; the interpolated p-value SciPy
   moves to in 1.19, with the critical values beside it; a simulated null distribution is refused). `stats.ks_2samp` and
-  `stats.kstest` with a second sample take `axis` 0, 1 or None, `nan_policy='omit'` and `keepdims`.
+  `stats.kstest` with a second sample take `axis` 0, 1 or None, `nan_policy='omit'` and `keepdims`; a second sample of
+  three or more dimensions is refused.
 - **Exact tests.** `stats.fisher_exact` (a table that is not 2 x 2 by 9999 random tables of a fixed seed, or every table
   with a `PermutationMethod` that reaches all arrangements),
   `stats.barnard_exact`, `stats.boschloo_exact` (their maximum by a fixed grid and a fixed refinement, not SciPy's
