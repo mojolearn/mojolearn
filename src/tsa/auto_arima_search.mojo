@@ -78,6 +78,7 @@ from tsa.ic_min_device import device_ic_running_min
 from core.neural_context import process_ctx
 from core.core_devctx_slot import CORE_DEVCTX_SLOT  # lane untangle3: the shared word, not the Parallel base entry
 from arima.autoarima_search_run import _penalty
+from arima.impl.css_body import ARIMA_METHOD_CSS, ARIMA_METHOD_CSS_ML, ARIMA_METHOD_CSS_RANKED, ARIMA_METHOD_MLE
 from arima.tsa_arima_run import _penalties
 from tsa.forecast_member import forecast_member_v2
 
@@ -132,9 +133,12 @@ struct AutoArimaOptions(Copyable, Movable):
     var ks: List[Int]
     # task T17 (2026-12-22): pmdarima's `trace` keyword: True keeps every candidate's criterion (`AutoArimaSearch.trace`)
     var trace: Bool
+    # lane w782: the ARIMA method code of the candidate fits (arima/impl/css_body.mojo): MLE, CSS_RANKED or CSS_ML
+    var method: Int
 
     def __init__(out self):
         self.trace = False
+        self.method = ARIMA_METHOD_MLE
         self.criterion = String("aicc")
         self.maxiter = AUTOARIMA_SEARCH_MAXITER
         self.period = 0
@@ -173,6 +177,27 @@ def _options(name: String, raw: List[Float64], low: Int, high: Int) raises -> Li
     if len(kept) == 0:
         raise Error("ValueError: AutoARIMA: no valid option for " + name)
     return kept^
+
+
+def autoarima_search_method(word: Int) raises -> Int:
+    """The candidates' ARIMA method code of search's `method` word (core/schema/forecast_x.json: 0 'auto', 1 'ml',
+    2 'css', 3 'css-ml'). 'auto' is 'ml' at every length. 'css' ranks its candidates by the exact likelihood at each
+    conditional optimum (cuML's `information_criterion`): ARIMA_METHOD_CSS_RANKED. Once per search."""
+    if word == 0 or word == 1:
+        return ARIMA_METHOD_MLE
+    if word == 2:
+        return ARIMA_METHOD_CSS_RANKED
+    if word == 3:
+        return ARIMA_METHOD_CSS_ML
+    raise Error("ValueError: AutoARIMA: method must be auto, ml, css or css-ml")
+
+
+def autoarima_fit_method(word: Int) raises -> Int:
+    """The chosen models' ARIMA method code of fit's `method` word (0 'ml', 1 'css', 2 'css-ml'), ARIMA's own codes.
+    Once per fit."""
+    if word != ARIMA_METHOD_MLE and word != ARIMA_METHOD_CSS and word != ARIMA_METHOD_CSS_ML:
+        raise Error("ValueError: AutoARIMA.fit: method must be ml, css or css-ml")
+    return word
 
 
 def autoarima_default_options(which: Int) -> List[Float64]:
@@ -310,7 +335,7 @@ struct _Candidate(Copyable, Movable):
 
 
 def _arima_new(route: DeviceRoute, arima: MemberRef, words: List[Float64]) raises -> Int:
-    """NEW of an ARIMA state: the eleven words [0, p, d, q, P, D, Q, s, k, method 0 (ml), maxiter] (the door's
+    """NEW of an ARIMA state: the eleven words [0, p, d, q, P, D, Q, s, k, method code, maxiter] (the door's
     `_new_arima` fields; the member refuses a negative maxiter in its words, as under Python)."""
     var call = MemberCall(route)
     call.params = Int(words.unsafe_ptr())
@@ -334,11 +359,11 @@ def _arima_free_quiet(route: DeviceRoute, arima: MemberRef, state: Int):
         pass
 
 
-def _arima_words(order: List[Int], maxiter: Int) -> List[Float64]:
-    """The ARIMA NEW words of an order row (p, d, q, P, D, Q, s, k)."""
+def _arima_words(order: List[Int], maxiter: Int, method: Int) -> List[Float64]:
+    """The ARIMA NEW words of an order row (p, d, q, P, D, Q, s, k) and a method code."""
     var words: List[Float64] = [
         0.0, Float64(order[0]), Float64(order[1]), Float64(order[2]), Float64(order[3]), Float64(order[4]),
-        Float64(order[5]), Float64(order[6]), Float64(order[7]), 0.0, Float64(maxiter),
+        Float64(order[5]), Float64(order[6]), Float64(order[7]), Float64(method), Float64(maxiter),
     ]
     return words^
 
@@ -392,13 +417,13 @@ def _candidate_llf(route: DeviceRoute, arima: MemberRef, sub: Int, count: Int, n
         raise error^
 
 
-def _candidate_words(c: _Candidate, d: Int, seasonal_d: Int, maxiter: Int) -> List[Float64]:
+def _candidate_words(c: _Candidate, d: Int, seasonal_d: Int, maxiter: Int, method: Int) -> List[Float64]:
     var order: List[Int] = [c.p, d, c.q, c.seasonal_p, seasonal_d, c.seasonal_q, c.period, c.intercept]
-    return _arima_words(order, maxiter)
+    return _arima_words(order, maxiter, method)
 
 
 def _candidate_llfs(route: DeviceRoute, arima: MemberRef, sub: Int, count: Int, n_obs: Int, d: Int,
-                    seasonal_d: Int, maxiter: Int, grid: List[_Candidate]) raises -> List[List[Float32]]:
+                    seasonal_d: Int, maxiter: Int, method: Int, grid: List[_Candidate]) raises -> List[List[Float32]]:
     """Every candidate's log-likelihoods (module note PARALLEL PLAN): across the host's workers on the host column
     (one task per candidate), one after another on a GPU column. A failed candidate raises its own words; with
     several, the earliest candidate's (the door's loop raised the first it met)."""
@@ -413,10 +438,10 @@ def _candidate_llfs(route: DeviceRoute, arima: MemberRef, sub: Int, count: Int, 
         var grid_at = grid.unsafe_ptr()
 
         def task(t: Int) {imm results_at, imm errors_at, imm failed_at, imm grid_at, imm route, imm arima, imm sub,
-                           imm count, imm n_obs, imm d, imm seasonal_d, imm maxiter}:
+                           imm count, imm n_obs, imm d, imm seasonal_d, imm maxiter, imm method}:
             try:
                 results_at[t] = _candidate_llf(route, arima, sub, count, n_obs,
-                                               _candidate_words(grid_at[t], d, seasonal_d, maxiter))
+                                               _candidate_words(grid_at[t], d, seasonal_d, maxiter, method))
             except error:
                 failed_at[t] = 1
                 errors_at[t] = String(error)
@@ -433,7 +458,7 @@ def _candidate_llfs(route: DeviceRoute, arima: MemberRef, sub: Int, count: Int, 
     else:
         for t in range(trials):  # driver-loop: over candidate orders (each fit batched across the series on the device)
             results[t] = _candidate_llf(route, arima, sub, count, n_obs,
-                                        _candidate_words(grid[t], d, seasonal_d, maxiter))
+                                        _candidate_words(grid[t], d, seasonal_d, maxiter, method))
     _ = len(grid)
     return results^
 
@@ -647,7 +672,10 @@ def autoarima_search_run(route: DeviceRoute, arima: MemberRef, y: Int, batch: In
         var block = AutoArimaBlock()
         var has_block = False
         var chosen = False
-        if n_obs > 2 and (switches & ARIMA_SWITCH_ORDER_BATCH) != 0 and arima_route_searches(route):
+        # the grouped entries evaluate the exact likelihood only (their stacked Kalman filter): 'css' and 'css-ml' take
+        # the per-candidate fits, each batched across the group's series on its column (lane w782)
+        if (opts.method == ARIMA_METHOD_MLE and n_obs > 2 and (switches & ARIMA_SWITCH_ORDER_BATCH) != 0
+                and arima_route_searches(route)):
             if (caps & 1) != 0 and (plain or (caps & 2) != 0):
                 var best32 = List[Int32](length=count, fill=0)
                 var expected = count if device_ic else trials * count
@@ -737,7 +765,7 @@ def autoarima_search_run(route: DeviceRoute, arima: MemberRef, y: Int, batch: In
                 for t in range(trials):  # driver-loop: over the candidates' rows of the grouped likelihoods
                     addresses[t] = Int(grouped.unsafe_ptr()) + t * count * 4
             else:
-                llfs = _candidate_llfs(route, arima, sub_at, count, n_obs, d, seasonal_d, maxiter, grid)
+                llfs = _candidate_llfs(route, arima, sub_at, count, n_obs, d, seasonal_d, maxiter, opts.method, grid)
                 for t in range(trials):  # driver-loop: over the candidates' likelihood rows
                     addresses[t] = Int(llfs[t].unsafe_ptr())
             if device_ic:
@@ -853,16 +881,16 @@ def _adopt(route: DeviceRoute, arima: MemberRef, state: Int, sub: List[Float32],
 
 
 def _fit_model(route: DeviceRoute, arima: MemberRef, y: Int, search: AutoArimaSearch, g: Int,
-               maxiter: Int) raises -> Int:
+               maxiter: Int, method: Int) raises -> Int:
     """One chosen model's ARIMA state (the door's `autoarima_fit` loop body): its series gathered; adopted from the
-    search's fit block when that block exists and the fit's maxiter is the search's, else fitted (the member's own
-    series-major fit) and then holding its own copy of the series."""
+    search's fit block when that block exists (an 'ml' search's only) and the fit is 'ml' at the search's maxiter,
+    else fitted by `method` (the member's own series-major fit) and then holding its own copy of the series."""
     ref group = search.groups[g]
     var count = len(group.ids)
     var sub = _gather_rows(y, group.ids, search.n_obs)
-    var state = _arima_new(route, arima, _arima_words(group.order, maxiter))
+    var state = _arima_new(route, arima, _arima_words(group.order, maxiter, method))
     try:
-        if group.block >= 0 and maxiter == search.maxiter:
+        if group.block >= 0 and maxiter == search.maxiter and method == ARIMA_METHOD_MLE:
             _adopt(route, arima, state, sub, search.n_obs, search.blocks[group.block], group)
         else:
             _arima_fit_major(route, arima, state, Int(sub.unsafe_ptr()), count, search.n_obs)
@@ -875,8 +903,8 @@ def _fit_model(route: DeviceRoute, arima: MemberRef, y: Int, search: AutoArimaSe
 
 
 def autoarima_fit_run(route: DeviceRoute, arima: MemberRef, y: Int, search: AutoArimaSearch,
-                      maxiter: Int) raises -> List[Int]:
-    """`AutoARIMA.fit`: one ARIMA state per chosen model (module note PARALLEL PLAN: across the host's workers on the
+                      maxiter: Int, method: Int) raises -> List[Int]:
+    """`AutoARIMA.fit`: one ARIMA state per chosen model, fitted by the ARIMA method code `method` (module note PARALLEL PLAN: across the host's workers on the
     host column). STAGED: on any refusal every state made here is freed and the earliest model's refusal raised; the
     caller replaces its previous states only with a whole new list."""
     var groups = len(search.groups)
@@ -890,9 +918,9 @@ def autoarima_fit_run(route: DeviceRoute, arima: MemberRef, y: Int, search: Auto
         var search_at = UnsafePointer(to=search)
 
         def task(g: Int) {imm handles_at, imm errors_at, imm failed_at, imm search_at, imm route, imm arima, imm y,
-                           imm maxiter}:
+                           imm maxiter, imm method}:
             try:
-                handles_at[g] = _fit_model(route, arima, y, search_at[], g, maxiter)
+                handles_at[g] = _fit_model(route, arima, y, search_at[], g, maxiter, method)
             except error:
                 failed_at[g] = 1
                 errors_at[g] = String(error)
@@ -905,7 +933,7 @@ def autoarima_fit_run(route: DeviceRoute, arima: MemberRef, y: Int, search: Auto
     else:
         for g in range(groups):  # driver-loop: over chosen models (each fit batched across its series on the device)
             try:
-                handles[g] = _fit_model(route, arima, y, search, g, maxiter)
+                handles[g] = _fit_model(route, arima, y, search, g, maxiter, method)
             except error:
                 failed[g] = 1
                 errors[g] = String(error)
