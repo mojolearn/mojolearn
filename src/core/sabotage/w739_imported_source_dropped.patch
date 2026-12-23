@@ -1,0 +1,12 @@
+diff --git a/core/member_host_door.mojo b/core/member_host_door.mojo
+--- a/core/member_host_door.mojo
++++ b/core/member_host_door.mojo
+@@ -5261,7 +5261,7 @@ def _new_made(index: Int, e: SchemaEstimator, keys: List[String], values: List[SchemaValue], var plan: MemberPlan,
+         record = _made_record(index, e, keys, values, plan, call.state, words, packed)
+     if e.family == MEMBER_FAMILY_EXPLAIN and e.name == "ImportedTreeModel":
+         _imported_labels(plan, call.state, record)  # one compare for every other construction
+-        _imported_source(plan, call.state, record)
++        # SABOTAGE faults-w739-imported-source-dropped: the record keeps the path alone, so a clone reads the path again (both columns)
+     swap(record.aux, aux)  # the lent words (lane R1 READER-3): moved in, no copy
+     swap(record.aux_parts, aux_parts)
+     return MemberNamed(plan^, call.state, record^)
