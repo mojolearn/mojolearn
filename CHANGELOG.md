@@ -18,10 +18,12 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `SAGEConv`, `MoEBlock` and `Embedding` keep their weights; `RandomStream`, `Generator`, `Sobol`, `Halton`,
   `LatinHypercube`, `PoissonDisk` and the laws over them go on with the draw the saved one would make next; a
   learning-rate schedule and its optimizer stay at their epoch; a `BatchSource` at its batch. An estimator given a
-  `RandomStream` as its seed is saved with the stream (a pickle or saved state; a model file keeps the last seed).
+  `RandomStream` as its seed is saved with the stream, in a pickle, a saved state and a model file, so its next fit draws
+  the seed the saved one's would.
 - **An object two estimators share is still one after a load**: a kernel given to two members of an ensemble is saved
-  once, and a parameter set through one member is read through the other. Model files of meta-estimators saved by an
-  earlier version must be saved again.
+  once, and a parameter set through one member is read through the other, also while a clone of the ensemble is alive (the
+  clone's kernels are its own at any depth). Model files of meta-estimators saved by an earlier version must be saved
+  again; the refusal names both versions.
 - **What has a file of its own says so.** A `Program`, a session in use, an imported graph and a `SingleCellData` with
   elements refuse a pickle in words that name the method to use; a pickle of one loaded empty.
 - **A damaged saved state is refused.** It carries a checksum, read once at the load. States saved by an earlier
