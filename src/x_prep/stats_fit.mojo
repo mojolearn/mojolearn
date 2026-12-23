@@ -42,7 +42,7 @@ from std.memory import bitcast
 from core.contin_d64 import _asinh
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, D64_INF, D64_NAN, dadd, dsub, dmul, ddiv, dexp, dlog, dsqrt, dge, dgt, dle,
-    dneg, dabs, deq, disnan, dfrom_int, dto_int,
+    dneg, dabs, disnan, dfrom_int, dto_int,
 )
 from optimize.nelder_mead_cells import NM_EXPAND, NM_REFLECT, nm_asks, nm_point, nm_shrunk, nm_takes
 from core.special_d64 import sd_log1p, sd_logit
