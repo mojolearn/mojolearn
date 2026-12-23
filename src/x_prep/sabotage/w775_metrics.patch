@@ -1,0 +1,48 @@
+diff --git a/x_prep/stats_space.mojo b/x_prep/stats_space.mojo
+--- a/x_prep/stats_space.mojo
++++ b/x_prep/stats_space.mojo
+@@ -260,7 +260,7 @@
+     var s = D64_ZERO
+     for j in range(d):  # the coordinates
+         s = dadd(s, dmul(_get_d(f, x + 2 * j), _get_d(f, y + 2 * j)))
+-    var r = dsub(D64_ONE, s)
++    var r = dadd(D64_ONE, s)  # SABOTAGE w775-metrics: turned round, both columns
+     return D64_NAN if disnan(r) else dmin(dmax(r, D64_ZERO), D64_TWO)
+
+
+@@ -277,7 +277,7 @@
+             s = dadd(s, gap)
+             whole = dadd(whole, dabs(dadd(a, b)))
+         elif not deq(dadd(dabs(a), dabs(b)), D64_ZERO):
+-            s = dadd(s, ddiv(gap, dadd(dabs(a), dabs(b))))
++            s = dadd(s, gap)  # SABOTAGE w775-metrics: not over the sum, both columns
+     if metric != SJM_BRAYCURTIS:
+         return s
+     return D64_NAN if deq(whole, D64_ZERO) else ddiv(s, whole)
+@@ -299,7 +299,7 @@
+             s = dadd(s, dmul(a, dlog(ddiv(a, m))))
+         if dgt(b, D64_ZERO):
+             s = dadd(s, dmul(b, dlog(ddiv(b, m))))
+-    return dsqrt(dmax(dmul(D64_HALF, s), D64_ZERO))  # (rounding leaves a little below 0 for two equal rows)
++    return dmax(dmul(D64_HALF, s), D64_ZERO)  # SABOTAGE w775-metrics: not rooted, both columns
+
+
+ @always_inline
+@@ -339,7 +339,7 @@
+     elif metric == SJM_YULE:
+         part = 2 * tf * ft
+         whole = 1 if part == 0 else tt * (d - tt - odd) + tf * ft
+-    return D64_NAN if whole == 0 else ddiv(dfrom_int(part), dfrom_int(whole))
++    return dfrom_int(part)  # SABOTAGE w775-metrics: not over the whole, both columns
+
+
+ @always_inline
+@@ -396,7 +396,7 @@
+     for r in range(b * p(q, 5), min((b + 1) * p(q, 5), n)):  # one block's rows
+         var row = p(q, 0) + 2 * r * d
+         s = dadd(s, dmul(dsub(_get_d(f, row + 2 * i), one), dsub(_get_d(f, row + 2 * j), other)))
+-    _put_d(f, p(q, 6) + 2 * t, ddiv(s, dfrom_int(n - 1)))
++    _put_d(f, p(q, 6) + 2 * t, s)  # SABOTAGE w775-metrics: not over n - 1, both columns
+
+
+ def sj_stretch_unit(t: Int, f: FP, q: IP):
