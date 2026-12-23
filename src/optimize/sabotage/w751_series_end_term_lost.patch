@@ -1,0 +1,12 @@
+diff --git a/optimize/quad_cells.mojo b/optimize/quad_cells.mojo
+--- a/optimize/quad_cells.mojo
++++ b/optimize/quad_cells.mojo
+@@ -789,7 +789,7 @@
+             ns[NS_STATUS] = UInt64(TSS_VALUE)
+     elif kind == NSK_BOUND:
+         var left = ns[NS_SUM]
+-        var half_k = dmul(ns[NS_FK], D64_HALF)
++        var half_k = D64_ZERO  # SABOTAGE (w751-series-end-term-lost): Euler and Maclaurin's half term is left out
+         var half_b = dmul(ns[NS_FB], D64_HALF)
+         ns[NS_SUM] = dadd(dadd(dadd(left, ddiv(st[TS_S1], ns[NS_STEP])), half_k), half_b)
+         ns[NS_ERR] = dsub(dadd(dadd(dmul(_EPS, dabs(left)), ddiv(st[TS_ERR], ns[NS_STEP])), half_k), half_b)

@@ -1,0 +1,12 @@
+diff --git a/optimize/quad_cells.mojo b/optimize/quad_cells.mojo
+--- a/optimize/quad_cells.mojo
++++ b/optimize/quad_cells.mojo
+@@ -335,7 +335,7 @@
+     var e2 = dexp(u2)
+     var ch = dmul(D64_HALF, dadd(e2, ddiv(D64_ONE, e2)))
+     var weight = ddiv(ddiv(u1, ch), ch)
+-    if k == 0 and u == 0:
++    if k == 0 and u < 0:  # SABOTAGE (w751-middle-counted-twice): the middle abscissa is taken from both sides whole
+         weight = dmul(weight, D64_HALF)
+     w[a.i0 + 2 * u] = ddiv(D64_ONE, dmul(e2, ch))
+     w[a.i0 + 2 * u + 1] = weight

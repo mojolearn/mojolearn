@@ -1,0 +1,12 @@
+diff --git a/optimize/quad_rules.mojo b/optimize/quad_rules.mojo
+--- a/optimize/quad_rules.mojo
++++ b/optimize/quad_rules.mojo
+@@ -262,7 +262,7 @@
+         var row = _cotes_row(n)
+         for i in range(n + 1):  # small-loop(the weights)
+             weights.append(Float64(row[0] * row[4 + min(i, n - i)]) / Float64(row[1]))
+-        return Float64(row[2]) / Float64(row[3])
++        return -Float64(row[2]) / Float64(row[3])  # SABOTAGE (w751-cotes-error-sign): the error's sign is turned
+     if rn[0] != 0.0 or rn[n] != Float64(n):
+         raise Error("ValueError: The sample positions must start at 0 and end at N")
+     var size = n + 1

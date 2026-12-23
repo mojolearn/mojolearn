@@ -1,0 +1,12 @@
+diff --git a/optimize/quad_rules.mojo b/optimize/quad_rules.mojo
+--- a/optimize/quad_rules.mojo
++++ b/optimize/quad_rules.mojo
+@@ -141,7 +141,7 @@
+     for c in range(corners):  # driver-loop: over the rule's corners (its table, once a call)
+         for i in range(d):  # small-loop(the axes)
+             x[j * d + i] = l5 if ((c >> i) & 1) == 0 else -l5
+-        high[j] = 6859.0 / 19683.0
++        high[j] = 6589.0 / 19683.0  # SABOTAGE (w751-genz-malik-corners): two digits of the corners' weight exchanged
+         j += 1
+     var words = List[UInt64](capacity=n * (d + 2))
+     for k in range(n * d):  # driver-loop: over the rule's nodes (its table, once a call)

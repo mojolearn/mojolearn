@@ -1,0 +1,12 @@
+diff --git a/optimize/quad_cells.mojo b/optimize/quad_cells.mojo
+--- a/optimize/quad_cells.mojo
++++ b/optimize/quad_cells.mojo
+@@ -172,7 +172,7 @@
+         for _ in range(a.i2):  # the dimensions, last first
+             var up = rest // a.i7
+             v = dmul(v, own[rest - up * a.i7])
+-            rest = up
++            rest = j  # SABOTAGE (w751-product-digit-stuck): every dimension takes the last one's weight
+         return v
+     if a.i6 == QR_CELL:
+         return w[a.i11 + (3 * c + (2 if lower else 1)) * n + j]

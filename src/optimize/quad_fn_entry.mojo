@@ -1,0 +1,1315 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+# Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""scipy.integrate's quadrature behind the C interface (lane w751): the entry table "mojolearn.integrate.functions.v1"
+(core/schema/functions/integrate_quad.json), one entry on the column its library is of: `integrate_fn_entry_v1[False]`
+the CPU library's, `[True]` a GPU library's, whose launches run on that GPU. A call whose launches ran elsewhere than
+asked is refused (`_served`), never answered.
+
+THE INTEGRAND is a UserObjective (optimize/fn_shared.mojo `opt_objective_plan`), never a Python callable: a program
+whose inputs are the variables of integration in scipy's order, then args' numbers. The limits of dblquad and tplquad,
+and the ranges of nquad, are numbers or such programs.
+
+THE REQUEST (every function's own words):
+  arrays 0 .. 7   ranks at ints 0 .. 7, extents at ints 8 + 8 k; 8, 9 an options dict (optimize/fn_shared.mojo)
+                  0 args (quad, dblquad, tplquad, nquad, quad_vec, cubature, fixed_quad, tanhsinh, nsum);
+                  1 points (quad, quad_vec, cubature) or nquad's ranges; 2 a, 3 b (cubature, tanhsinh, nsum, qmc_quad);
+                  4 step (nsum); 5 quad's wvar; 6 newton_cotes' positions
+  ints 72         the integrand's handle; 73 full_output; 74 limit (max_subdivisions, n, n_points); 75 the enum word
+                  (quad's weight, quad_vec's norm, cubature's rule); 76 quad_vec's quadrature; 77 whether 74 (or
+                  newton_cotes' order) is given; 78, 79, 80, 81 the handles of gfun, hfun, qfun, rfun, or 78 nquad's
+                  ranges, or qmc_quad's qrng; 82, 83 the options' count and keys; 84 equal (newton_cotes), mu
+                  (roots_legendre), minlevel (tanhsinh), n_estimates (qmc_quad); 84, 85, 86 quad's maxp1, limlst and
+                  complex_func; 85, 86 atol and rtol given (tanhsinh), or the
+                  numbers and the columns of nquad's ranges and of newton_cotes' positions (a param's array, at its
+                  address)
+                  (solve_bvp's own words: `_solve_bvp`; interpolate.ppoly's: `_ppoly`)
+  floats 0        a; 1 b; 2 the absolute tolerance; 3 the relative one; 4 .. 7 gfun, hfun, qfun, rfun as numbers
+Python-free, no state. Once per call: one copy of each program's plan."""
+from core.d64_words import D64_NAN, dcanon, dsqrt64, dv, dw
+from core.fn_f5_shared import (
+    F5IntPtr, F5FloatPtr, f5_addr, f5_count, f5_field, f5_floats, f5_ints, f5_mint, f5_rank_shape, f5_shape_text,
+    f5_text_field,
+)
+from core.member_abi import MEMBER_C128, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
+from core.member_state_entry import member_state_find
+from core.native_descriptor_abi import NativeDescriptorError
+from core.native_descriptor_call import native_descriptor_report
+from core.result_array import result_notices_append
+from core.result_store import ResultArray, result_shaped
+from optimize.bvp import BVP_CONVERGED, BVP_ENDS, BVP_LEAST_TOL, BVP_NODES, BVP_SINGULAR, BvpProblem, bvp_run
+from optimize.device_quad import QuadDevice
+from optimize.fn_shared import opt_int, opt_objective_plan, opt_options
+from optimize.host.host_quad import QuadHost
+from optimize.lebedev_table import lebedev_points
+from optimize.quad_adaptive import (
+    LIMIT_ALL, LIMIT_LATER, LIMIT_NUMBER, NORM_2, NORM_MAX, QUAD_VEC_CONVERGED, QUAD_VEC_LIMIT, QUAD_VEC_ROUNDING,
+    QuadLimit, QuadNest, QuadProgram, WeightedRounds, cubature_run, fixed_quad_run, legendre_rule, qmc_estimates,
+    quad_fourier, quad_vec_run, quad_waves, quad_weighted,
+)
+from optimize.quad_column import QUAD_RAN_DEVICE, QUAD_RAN_HOST, QuadColumn
+from optimize.quad_elementwise import ElementAnswer, QuadSource, nsum_run, quad_default_rtol, tanhsinh_run
+from optimize.quad_rules import QUAD_MOST_NODES, newton_cotes_weights
+from optimize.quad_words import QC_PPOLY, QuadArgs
+from optimize.quad_weights import CC_NODES, WEIGHT_CAUCHY, WEIGHT_COS, WEIGHT_NONE, WEIGHT_SIN, QuadWeight
+from optimize.quadpack import QagState, QuadList, qp_mul
+from randstreams.qmc import QMC_HALTON, QmcTable
+from randstreams.stream_member import QMC_W_BITS, qmc_engine_tables
+from usermodel.arith import word_int
+from usermodel.lower import um_plan_header
+from usermodel.words import UH_D, UH_OUTN, UH_OUT_COLS, UH_OUT_ROWS, UH_SLOTS, uh_in_size
+
+comptime INTEGRATE_FN_ABI = "mojolearn.integrate.functions.v1"
+comptime INTEGRATE_FN_ADDRESSES = 10
+comptime INTEGRATE_FN_INTS = 88
+comptime INTEGRATE_FN_FLOATS = 8
+comptime INTEGRATE_FN_QUAD = 0
+comptime INTEGRATE_FN_DBLQUAD = 1
+comptime INTEGRATE_FN_TPLQUAD = 2
+comptime INTEGRATE_FN_NQUAD = 3
+comptime INTEGRATE_FN_QUAD_VEC = 4
+comptime INTEGRATE_FN_CUBATURE = 5
+comptime INTEGRATE_FN_FIXED_QUAD = 6
+comptime INTEGRATE_FN_TANHSINH = 7
+comptime INTEGRATE_FN_NSUM = 8
+comptime INTEGRATE_FN_QMC_QUAD = 9
+comptime INTEGRATE_FN_ROOTS_LEGENDRE = 10
+comptime INTEGRATE_FN_NEWTON_COTES = 11
+comptime INTEGRATE_FN_LEBEDEV = 12
+comptime INTEGRATE_FN_SOLVE_BVP = 13
+comptime INTEGRATE_FN_PPOLY = 14
+comptime INTEGRATE_FN_OPERATION_COUNT = 15
+comptime INTEGRATE_FN_OPERATIONS = "0 quad -;1 dblquad -;2 tplquad -;3 nquad -;4 quad_vec -;5 cubature -;6 fixed_quad -;7 tanhsinh -;8 nsum -;9 qmc_quad -;10 roots_legendre -;11 newton_cotes -;12 lebedev_rule -;13 solve_bvp -;14 ppoly -"
+
+comptime _A_ARGS = 0
+comptime _A_POINTS = 1
+comptime _A_LOW = 2
+comptime _A_HIGH = 3
+comptime _A_STEP = 4
+comptime _A_WVAR = 5
+comptime _A_POSITIONS = 6
+comptime _I_FUN = 72
+comptime _I_FULL = 73
+comptime _I_LIMIT = 74
+comptime _I_WORD = 75
+comptime _I_RULE = 76
+comptime _I_LIMIT_GIVEN = 77
+comptime _I_ENDS = 78
+comptime _I_EXTRA = 84
+comptime _I_ATOL_GIVEN = 85
+comptime _I_RTOL_GIVEN = 86
+comptime _I_COUNT = 85  # nquad's ranges and newton_cotes' positions as an array: its numbers and its columns
+comptime _I_COLS = 86
+comptime _I_MAXP1 = 84  # quad's own three
+comptime _I_LIMLST = 85
+comptime _I_COMPLEX = 86
+
+comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
+comptime _INF = Float64(1.7976931348623157e308)  # above it: infinite
+#: scipy's smallest relative tolerance without an absolute one: 50 eps of float64
+comptime _REL_MIN = Float64(1.1102230246251565e-14)
+#: the most intervals, terms or points a call may ask for
+comptime _MOST = 1073741824
+#: the most places of a list of quad's infodict that maxp1 or limlst may ask for
+comptime _MOST_PLACES = 1000000
+
+
+def _shape(q: F5IntPtr, k: Int) raises -> List[Int]:
+    return f5_rank_shape(q, k, 8 + 8 * k)
+
+
+def _numbers(a: F5IntPtr, q: F5IntPtr, k: Int) raises -> List[Float64]:
+    """Array k's numbers, in order; none when it is absent."""
+    if a[k] == 0:
+        return List[Float64]()
+    return _lent(a[k], f5_count(_shape(q, k)))
+
+
+def _lent(address: Int, count: Int) -> List[Float64]:
+    """`count` numbers the call lends at `address`."""
+    var src = _F64P(unsafe_from_address=address)
+    var values = List[Float64](capacity=count)
+    for i in range(count):  # admission: args, points, limits (one copy a call)
+        values.append(src[i])
+    return values^
+
+
+def _words(values: List[Float64]) -> List[UInt64]:
+    var words = List[UInt64](capacity=len(values))
+    for i in range(len(values)):  # admission: args
+        words.append(dw(values[i]))
+    return words^
+
+
+def _where(name: String) -> String:
+    return "mojolearn.integrate." + name
+
+
+def _program(handle: Int, name: String, where: String, first: Int, rest: Int, one: Bool, what: String,
+             mut plans: List[Float32]) raises -> QuadProgram:
+    """The program of `handle` behind the others in `plans`: its inputs are the variables (`first` words in the first
+    input when > 0) and `rest` more numbers in all."""
+    if handle == 0:
+        raise Error("TypeError: " + where + ": no function: give " + name + ", a mojolearn.optimize.UserObjective over a "
+                    + "saved mojolearn.ops program")
+    var plan = opt_objective_plan(handle, where, name + " must be a mojolearn.optimize.UserObjective")
+    var d = um_plan_header(plan, UH_D)
+    if first > 0 and um_plan_header(plan, uh_in_size(0)) != first:
+        raise Error("ValueError: " + where + ": the first input of the program of " + name + " holds "
+                    + String(um_plan_header(plan, uh_in_size(0))) + " values; it is x, which holds " + String(first))
+    var wanted = max(first, 0) + rest
+    if d != wanted:
+        raise Error("ValueError: " + where + ": the program of " + name + " takes " + String(d) + " numbers; " + what
+                    + " are " + String(wanted))
+    var outputs = um_plan_header(plan, UH_OUTN)
+    if one and outputs != 1:
+        raise Error("ValueError: " + where + ": the program of " + name + " answers " + String(outputs)
+                    + " values; it must answer one")
+    var program = QuadProgram(len(plans), um_plan_header(plan, UH_SLOTS), d, outputs)
+    plans.extend(plan^)
+    return program
+
+
+def _value_shape(plans: List[Float32], program: QuadProgram) -> List[Int]:
+    """The answer's shape: a number for one value, else the program's rows and columns, a vector for one of them."""
+    var shape = List[Int]()
+    if program.outputs == 1:
+        return shape^
+    var rows = word_int(plans[program.at + UH_OUT_ROWS])
+    var cols = word_int(plans[program.at + UH_OUT_COLS])
+    if rows > 1 and cols > 1:
+        shape.append(rows)
+        shape.append(cols)
+    else:
+        shape.append(program.outputs)
+    return shape^
+
+
+def _array(name: String, values: List[Float64], var shape: List[Int]) -> ResultArray:
+    var field = f5_field(name, MEMBER_F64, shape, False)
+    var dst = _F64P(unsafe_from_address=f5_addr(field))
+    for k in range(len(values)):  # PACK: one answer
+        dst[k] = dv(dcanon(dw(values[k])))
+    return field^
+
+
+def _number(name: String, value: Float64) -> ResultArray:
+    return _array(name, List[Float64](length=1, fill=value), List[Int]())
+
+
+def _ints(name: String, dtype: Int, values: List[Int], var shape: List[Int]) -> ResultArray:
+    var field = f5_field(name, dtype, shape, False)
+    var at = f5_addr(field)
+    for k in range(len(values)):  # PACK: one answer
+        if dtype == MEMBER_I64:
+            MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[k] = Int64(values[k])
+        elif dtype == MEMBER_U8:
+            MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=at)[k] = UInt8(values[k])
+        else:
+            MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at)[k] = Int32(values[k])
+    return field^
+
+
+def _integer(name: String, value: Int) -> ResultArray:
+    return _ints(name, MEMBER_I64, List[Int](length=1, fill=value), List[Int]())
+
+
+def _text(name: String, value: String) -> ResultArray:
+    var texts = List[String]()
+    texts.append(value)
+    return f5_text_field(name, texts, 0)
+
+
+def _mint(var fields: List[ResultArray], notices: List[String], result: Int) raises:
+    if len(notices) > 0:
+        result_notices_append(fields, notices, List[Int](length=len(notices), fill=MEMBER_NOTICE_CATEGORY_USER))
+    f5_mint(fields^, result)
+
+
+def _complex(name: String, values: List[Float64]) -> ResultArray:
+    """A complex128 number: its real and its imaginary part."""
+    var field = result_shaped(name, MEMBER_C128, List[Int](), List[UInt8](length=16, fill=UInt8(0)))
+    var dst = _F64P(unsafe_from_address=f5_addr(field))
+    for k in range(2):  # PACK: one answer
+        dst[k] = dv(dcanon(dw(values[k])))
+    return field^
+
+
+def _message(ier: Int, limit: Int, cycles: Bool = False) -> String:
+    """scipy's words of quad's error codes; `cycles`: of an oscillating integrand up to infinity, whose codes 1, 4 and 7
+    are about its cycles."""
+    if cycles and ier == 1:
+        return ("The maximum number of cycles allowed has been achieved., e.e.\n  of subintervals (a+(k-1)c, a+kc) where "
+                + "c = (2*int(abs(omega)+1))\n  *pi/abs(omega), for k = 1, 2, ..., lst.  One can allow more cycles by "
+                + "increasing the value of limlst.  Look at info['ierlst'] with full_output=1.")
+    if cycles and ier == 4:
+        return ("The extrapolation table constructed for convergence acceleration\n  of the series formed by the "
+                + "integral contributions over the cycles, \n  does not converge to within the requested accuracy.  "
+                + "Look at \n  info['ierlst'] with full_output=1.")
+    if cycles and ier == 7:
+        return ("Bad integrand behavior occurs within one or more of the cycles.\n  Location and type of the difficulty "
+                + "involved can be determined from \n  the vector info['ierlist'] obtained with full_output=1.")
+    if ier == 1:
+        return ("The maximum number of subdivisions (" + String(limit) + ") has been achieved.\n  If increasing the limit "
+                + "yields no improvement it is advised to analyze \n  the integrand in order to determine the "
+                + "difficulties.  If the position of a \n  local difficulty can be determined (singularity, "
+                + "discontinuity) one will \n  probably gain from splitting up the interval and calling the integrator "
+                + "\n  on the subranges.  Perhaps a special-purpose integrator should be used.")
+    if ier == 2:
+        return ("The occurrence of roundoff error is detected, which prevents \n  the requested tolerance from being "
+                + "achieved.  The error may be \n  underestimated.")
+    if ier == 3:
+        return "Extremely bad integrand behavior occurs at some points of the\n  integration interval."
+    if ier == 4:
+        return ("The algorithm does not converge.  Roundoff error is detected\n  in the extrapolation table.  It is "
+                + "assumed that the requested tolerance\n  cannot be achieved, and that the returned result (if "
+                + "full_output = 1) is \n  the best which can be obtained.")
+    return "The integral is probably divergent, or slowly convergent."
+
+
+def _tolerances(eps_abs: Float64, eps_rel: Float64, limit: Int) raises:
+    """scipy's refusals of quad's tolerances and limit (QUADPACK's ier 6)."""
+    if eps_abs != eps_abs or eps_rel != eps_rel:
+        raise Error("ValueError: mojolearn.integrate: epsabs and epsrel must be numbers, got NaN")
+    if eps_abs <= 0.0 and eps_rel < _REL_MIN:
+        raise Error("ValueError: If 'epsabs'<=0, 'epsrel' must be greater than both 5e-29 and 50*(machine epsilon).")
+    if limit < 1:
+        raise Error("ValueError: Invalid 'limit' argument. There must be at least one subinterval")
+    if limit > 10000000:
+        raise Error("ValueError: mojolearn.integrate: limit must be at most 10000000, got " + String(limit))
+
+
+def _limit(value: Float64, name: String, where: String) raises -> Float64:
+    if value != value:
+        raise Error("ValueError: " + where + ": " + name + " must be a number, got NaN")
+    return value
+
+
+# ---------------------------------------------------------------- quad, dblquad, tplquad, nquad
+
+
+def _padded(values: List[Float64], limit: Int, rest: Float64) -> List[Float64]:
+    var all = values.copy()
+    all.resize(limit, rest)
+    return all^
+
+
+def _places(name: String, dtype: Int, values: List[Int], limit: Int) -> ResultArray:
+    """`limit` integers, the first of them `values`, the others 0."""
+    var all = values.copy()
+    all.resize(limit, 0)
+    return _ints(name, dtype, all, List[Int](length=1, fill=limit))
+
+
+def _information(infodict: String, own: QuadList, levels: List[Int], raised: List[Int], points: List[Float64], a: Float64,
+                 b: Float64, neval: Int, mut fields: List[ResultArray]) raises:
+    """scipy's infodict under the name `infodict`: its lists hold `limit` places, the first `last` of them used (the ends
+    are NaN beyond them where nothing was integrated, as scipy's are)."""
+    var last = len(own.e)
+    var size = List[Int](length=1, fill=own.limit)
+    var rest = dv(D64_NAN) if last == 0 else 0.0
+    fields.append(_integer(infodict + ".neval", neval))
+    fields.append(_integer(infodict + ".last", last))
+    fields.append(_array(infodict + ".alist", _padded(own.a, own.limit, rest), size.copy()))
+    fields.append(_array(infodict + ".blist", _padded(own.b, own.limit, rest), size.copy()))
+    fields.append(_array(infodict + ".rlist", _padded(own.r, own.limit, 0.0), size.copy()))
+    fields.append(_array(infodict + ".elist", _padded(own.e, own.limit, 0.0), size.copy()))
+    fields.append(_places(infodict + ".iord", MEMBER_I32, own.order, own.limit))
+    if len(points) > 0:
+        var pts: List[Float64] = [a]
+        for k in range(len(points)):  # PACK: the points
+            pts.append(points[k])
+        pts.append(b)
+        fields.append(_places(infodict + ".level", MEMBER_I32, levels, own.limit))
+        fields.append(_places(infodict + ".ndin", MEMBER_I32, raised, len(pts)))
+        fields.append(_array(infodict + ".pts", pts, List[Int](length=1, fill=len(pts))))
+
+
+def _wave_information(infodict: String, state: QagState, rounds: WeightedRounds, width: Float64, most: Int,
+                      mut fields: List[ResultArray]):
+    """What qawo adds: each interval's halvings, and the moments made, a column a halving: T_k's with the cosine for an
+    even k, with the sine for an odd one."""
+    fields.append(_places(infodict + ".nnlog", MEMBER_I32, state.levels, state.list.limit))
+    var made = 0
+    var moments = List[Float64](length=CC_NODES * most, fill=0.0)
+    var turn = qp_mul(rounds.weight.p, qp_mul(0.5, width))
+    for l in range(most):  # small-loop(the halvings asked for)
+        for k in range(len(rounds.waves.turns)):  # small-loop(the widths met)
+            if abs(rounds.waves.turns[k] - turn) <= qp_mul(1e-9, turn):
+                made += 1
+                for e in range(CC_NODES):  # PACK: the 25 moments
+                    moments[e * most + l] = rounds.waves.rows[CC_NODES * k + e]
+                break
+        turn = qp_mul(0.5, turn)
+    var shape: List[Int] = [CC_NODES, most]
+    fields.append(_integer(infodict + ".momcom", made))
+    fields.append(_array(infodict + ".chebmo", moments, shape^))
+
+
+def _cycle_information(infodict: String, neval: Int, values: List[Float64], errors: List[Float64], codes: List[Int],
+                       limlst: Int, mut fields: List[ResultArray]):
+    """scipy's infodict of an oscillating integrand up to infinity: the cycles, limlst places."""
+    var size = List[Int](length=1, fill=limlst)
+    fields.append(_integer(infodict + ".neval", neval))
+    fields.append(_integer(infodict + ".lst", len(values)))
+    fields.append(_array(infodict + ".rslst", _padded(values, limlst, 0.0), size.copy()))
+    fields.append(_array(infodict + ".erlst", _padded(errors, limlst, 0.0), size.copy()))
+    fields.append(_places(infodict + ".ierlst", MEMBER_I32, codes, limlst))
+
+
+def _quad_points(given: List[Float64], a: Float64, b: Float64) -> List[Float64]:
+    """scipy's `np.unique(points)` strictly inside (a, b)."""
+    var points = List[Float64]()
+    for k in range(len(given)):  # small-loop(the points: an insertion sort)
+        var p = given[k]
+        if not (p > a and p < b):
+            continue
+        var at = len(points)
+        points.append(p)
+        while at > 0 and points[at - 1] >= p:
+            points[at] = points[at - 1]
+            at -= 1
+        points[at] = p
+        if at + 1 < len(points) and points[at + 1] == p:  # a repeated point
+            for j in range(at, len(points) - 1):
+                points[j] = points[j + 1]
+            _ = points.pop()
+    return points^
+
+
+def _quad[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises -> Int:
+    """scipy's `quad`."""
+    var where = _where("quad")
+    var plans = List[Float32]()
+    var args = _numbers(a, q, _A_ARGS)
+    var parts = 2 if q[_I_COMPLEX] != 0 else 1
+    var program = _program(q[_I_FUN], "func", where, 1, len(args), parts == 1, "x and args' numbers", plans)
+    if program.outputs != parts:
+        raise Error("ValueError: " + where + ": the program of func answers " + String(program.outputs)
+                    + " values; with complex_func=True it must answer two, the real and the imaginary part")
+    var lo = _limit(f[0], "a", where)
+    var hi = _limit(f[1], "b", where)
+    var full = q[_I_FULL] != 0
+    var limit = q[_I_LIMIT]
+    var weight = q[_I_WORD]
+    var given = _numbers(a, q, _A_POINTS)
+    var notices = List[String]()
+    _tolerances(f[2], f[3], limit)
+    var low = min(lo, hi)
+    var high = max(lo, hi)
+    var endless = low < -_INF or high > _INF
+    var points = List[Float64]()
+    var wvar = List[Float64]()
+    if weight == WEIGHT_NONE:
+        if a[_A_POINTS] != 0 and lo != hi:
+            if endless:
+                raise Error("ValueError: Infinity inputs cannot be used with break points.")
+            points = _quad_points(given, low, high)
+            if len(points) >= limit:
+                raise Error("ValueError: Number of break points (" + String(len(points)) + ") must be less than "
+                            + "subinterval limit (" + String(limit) + ")")
+    else:
+        if a[_A_POINTS] != 0:
+            notices.append("Break points cannot be specified when using weighted integrand.\nContinuing, ignoring "
+                           + "specified points.")
+        wvar = _numbers(a, q, _A_WVAR)
+        _weight_checks(where, weight, wvar, lo, hi, f[2], limit, q[_I_MAXP1], q[_I_LIMLST])
+    # one integral, or a complex integrand's real and imaginary one
+    var m = program.outputs
+    var values = List[Float64](length=m, fill=0.0)
+    var errors = List[Float64](length=m, fill=0.0)
+    var codes = List[Int](length=m, fill=0)
+    var info = List[ResultArray]()
+    var names = List[String]()
+    if m == 1:
+        names.append("infodict")
+    else:
+        names.append("infodict.real")
+        names.append("infodict.imag")
+    var wave = weight == WEIGHT_COS or weight == WEIGHT_SIN
+    var cycles = wave and endless
+    var c = C(plans^)
+    if lo == hi:  # scipy's answer without an evaluation
+        for e in range(m):  # small-loop(the program's one or two answers)
+            if full:
+                _information(names[e], QuadList(limit), List[Int](), List[Int](), List[Float64](), low, high, 0, info)
+    elif weight == WEIGHT_NONE:
+        var ends: List[QuadLimit] = [QuadLimit(LIMIT_NUMBER, lo, program, 0), QuadLimit(LIMIT_NUMBER, hi, program, 0)]
+        var nest = QuadNest(program, ends^, _words(args), f[2], f[3], limit)
+        nest.points = points.copy()
+        values = nest.integrate(c)
+        for e in range(m):  # small-loop(the program's one or two answers)
+            ref last = nest.last[e]
+            errors[e] = last.abserr
+            codes[e] = last.code()
+            if full:
+                _information(names[e], last.list, last.levels, last.raised, points, low, high, nest.neval[e], info)
+    elif not wave:
+        var rounds = WeightedRounds(program, _words(args), QuadWeight(
+            weight, low, high, wvar[0], 0.0 if weight == WEIGHT_CAUCHY else wvar[1]), False)
+        rounds.open(c)
+        var states = quad_weighted(c, rounds, f[2], f[3], limit)
+        for e in range(m):  # small-loop(the program's one or two answers)
+            values[e] = -states[e].result if hi < lo else states[e].result
+            errors[e] = states[e].abserr
+            codes[e] = states[e].code()
+            if full:
+                _information(names[e], states[e].list, List[Int](), List[Int](), List[Float64](), low, high,
+                             rounds.neval[e], info)
+    else:
+        var omega = abs(wvar[0])
+        var mirrored = low < -_INF  # from -inf to b is from -b to inf of f(-x), the sine turned
+        var sign = -1.0 if weight == WEIGHT_SIN and (wvar[0] < 0.0) != mirrored else 1.0
+        var flip = -sign if hi < lo else sign
+        if endless and omega == 0.0:
+            # cos(0) = 1: the plain integral; sin(0) = 0: nothing
+            var state = List[QagState]()
+            var neval = List[Int](length=m, fill=0)
+            if weight == WEIGHT_COS:
+                var ends: List[QuadLimit] = [QuadLimit(LIMIT_NUMBER, low, program, 0),
+                                             QuadLimit(LIMIT_NUMBER, high, program, 0)]
+                var nest = QuadNest(program, ends^, _words(args), f[2], 0.0, limit)
+                values = nest.integrate(c)
+                swap(state, nest.last)
+                neval = nest.neval.copy()
+            for e in range(m):  # small-loop(the program's one or two answers)
+                var own = 0
+                if len(state) > 0:
+                    errors[e] = state[e].abserr
+                    own = state[e].code()
+                codes[e] = own
+                if full:
+                    _cycle_information(names[e], neval[e], List[Float64](length=1, fill=values[e]),
+                                       List[Float64](length=1, fill=errors[e]), List[Int](length=1, fill=own),
+                                       q[_I_LIMLST], info)
+                values[e] = -values[e] if hi < lo else values[e]
+        elif endless:
+            var start = -high if mirrored else low
+            var rounds = WeightedRounds(program, _words(args), QuadWeight(weight, start, start, omega, 0.0), mirrored)
+            rounds.open(c)
+            var sums = quad_fourier(c, rounds, f[2], limit, q[_I_LIMLST])
+            for e in range(m):  # small-loop(the program's one or two answers)
+                values[e] = qp_mul(flip, sums[e].result)
+                errors[e] = sums[e].abserr
+                codes[e] = sums[e].code()
+                if full:
+                    for k in range(len(sums[e].values)):  # PACK: the cycles
+                        sums[e].values[k] = qp_mul(sign, sums[e].values[k])
+                    _cycle_information(names[e], rounds.neval[e], sums[e].values, sums[e].errors, sums[e].codes,
+                                       q[_I_LIMLST], info)
+        else:
+            var rounds = WeightedRounds(program, _words(args), QuadWeight(weight, low, high, omega, 0.0), False)
+            rounds.open(c)
+            var states = List[QagState]()
+            var output = List[Int]()
+            for e in range(m):  # small-loop(the program's one or two answers)
+                var asked: List[Float64] = [low, high]
+                states.append(QagState(asked^, False, f[2], f[3], limit, True, omega))
+                output.append(e)
+            quad_waves(c, rounds, states, output)
+            for e in range(m):  # small-loop(the program's one or two answers)
+                values[e] = qp_mul(flip, states[e].result)
+                errors[e] = states[e].abserr
+                codes[e] = states[e].code()
+                if full:
+                    _information(names[e], states[e].list, List[Int](), List[Int](), List[Float64](), low, high,
+                                 rounds.neval[e], info)
+                    _wave_information(names[e], states[e], rounds, high - low, q[_I_MAXP1], info)
+    var fields = List[ResultArray]()
+    if m == 1:
+        fields.append(_number("y", values[0]))
+        fields.append(_number("abserr", errors[0]))
+    else:
+        fields.append(_complex("y", values))
+        fields.append(_complex("abserr", errors))
+    fields.extend(info^)
+    for e in range(m):  # small-loop(the program's one or two answers)
+        if codes[e] == 0:
+            continue
+        var text = _message(codes[e], limit, cycles)
+        if full:
+            fields.append(_text(String("message") if m == 1 else names[e] + ".message", text))
+        elif e == 0 or codes[0] != codes[e]:  # the same words once
+            notices.append(text)
+    _mint(fields^, notices, result)
+    return c.ran()
+
+
+def _weight_checks(where: String, weight: Int, wvar: List[Float64], lo: Float64, hi: Float64, eps_abs: Float64,
+                   limit: Int, maxp1: Int, limlst: Int) raises:
+    """scipy's refusals of a weight's numbers and range."""
+    var low = min(lo, hi)
+    var high = max(lo, hi)
+    var wave = weight == WEIGHT_COS or weight == WEIGHT_SIN
+    var one = wave or weight == WEIGHT_CAUCHY
+    if len(wvar) != (1 if one else 2):
+        raise Error("ValueError: " + where + ": wvar must be " + ("omega, one number" if wave else (
+                    "the pole c, one number" if one else "(alpha, beta), two numbers")) + ", got " + String(len(wvar)))
+    if lo == hi:  # 0 whatever the weight
+        return
+    if low < -_INF or high > _INF:
+        if not wave:
+            raise Error("ValueError: Cannot integrate with this weight over an infinite interval.")
+        if low < -_INF and high > _INF:
+            raise Error("ValueError: Cannot integrate with this weight from -Inf to +Inf.")
+        if not (eps_abs > 0.0):
+            raise Error("ValueError: Sine or cosine weighted integrals with infinite domain must have 'epsabs'>0.")
+        if limlst < 3 or limlst > _MOST_PLACES:
+            raise Error("ValueError: Cycle limit limlst must be >=3.")
+    if wave:
+        if not (abs(wvar[0]) <= _INF):
+            raise Error("ValueError: " + where + ": wvar, omega, must be a finite number")
+        if maxp1 < 1 or maxp1 > _MOST_PLACES:
+            raise Error("ValueError: Chebyshev moment limit maxp1 must be >=1.")
+    elif weight == WEIGHT_CAUCHY:
+        if wvar[0] == low or wvar[0] == high:
+            raise Error("ValueError: Parameter 'wvar' must not equal integration limits 'a' or 'b'.")
+    else:
+        if not (wvar[0] > -1.0 and wvar[1] > -1.0):
+            raise Error("ValueError: wvar parameters (alpha, beta) must both be >= -1.")
+        if limit < 2:  # the range is halved before the first rule
+            raise Error("ValueError: Invalid 'limit' argument. There must be at least two subintervals with weight 'alg'")
+
+
+def _nested[C: QuadColumn](mut nest: QuadNest, var plans: List[Float32], name: String, full: Bool,
+                           result: Int) raises -> Int:
+    """The answers of dblquad, tplquad and nquad: the integral, the largest error of any of its integrations, and
+    scipy's warnings, each once."""
+    var c = C(plans^)
+    var values = nest.integrate(c)
+    var fields = List[ResultArray]()
+    fields.append(_number(name, values[0]))
+    fields.append(_number("abserr", nest.abserr))
+    if full:
+        fields.append(_integer("out_dict.neval", nest.neval[0]))
+    var notices = List[String]()
+    for code in range(1, 6):  # small-loop(the error codes)
+        if ((nest.codes >> code) & 1) != 0 and not full:
+            notices.append(_message(code, nest.limit))
+    _mint(fields^, notices, result)
+    return c.ran()
+
+
+def _multiple[C: QuadColumn](d: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises -> Int:
+    """scipy's `dblquad` (d = 2) and `tplquad` (d = 3): func(y, x) with y from gfun(x) to hfun(x); func(z, y, x) with z
+    from qfun(x, y) to rfun(x, y)."""
+    var where = _where("dblquad" if d == 2 else "tplquad")
+    var plans = List[Float32]()
+    var args = _numbers(a, q, _A_ARGS)
+    var program = _program(q[_I_FUN], "func", where, 0, d + len(args), True, "the variables and args' numbers", plans)
+    _tolerances(f[2], f[3], 50)
+    var names: List[String] = ["gfun", "hfun", "qfun", "rfun"]
+    var ends = List[QuadLimit]()
+    for level in range(d):  # small-loop(the variables, the innermost first)
+        for side in range(2):  # small-loop(the two ends)
+            if level == d - 1:
+                ends.append(QuadLimit(LIMIT_NUMBER, _limit(f[side], "a" if side == 0 else "b", where), program, 0))
+                continue
+            var k = 2 * (d - 2 - level) + side
+            if q[_I_ENDS + k] == 0:
+                ends.append(QuadLimit(LIMIT_NUMBER, _limit(f[4 + k], names[k], where), program, 0))
+            else:
+                ends.append(QuadLimit(LIMIT_LATER, 0.0, _program(q[_I_ENDS + k], names[k], where, 0, d - 1 - level, True,
+                                                                 "the variables outside it", plans), 0))
+    var nest = QuadNest(program, ends^, _words(args), f[2], f[3], 50)
+    return _nested[C](nest, plans^, "y", False, result)
+
+
+def _nquad[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises -> Int:
+    """scipy's `nquad`: ranges an array (d, 2), or a program of every variable and args that answers the 2 d ends."""
+    var where = _where("nquad")
+    var plans = List[Float32]()
+    var args = _numbers(a, q, _A_ARGS)
+    var eps_abs = Float64(1.49e-8)
+    var eps_rel = Float64(1.49e-8)
+    var limit = 50
+    var options = opt_options(a, q)
+    if options.given:
+        var seen = 0
+        var k = options.find("epsabs", seen)
+        if k >= 0:
+            eps_abs = options.values[k]
+        k = options.find("epsrel", seen)
+        if k >= 0:
+            eps_rel = options.values[k]
+        k = options.find("limit", seen)
+        if k >= 0:
+            limit = opt_int(options.values[k], "opts['limit']", where)
+        if seen != len(options.keys):
+            raise Error("NotImplementedError: " + where + ": opts takes epsabs, epsrel and limit, for every variable, got "
+                        + options.keys_text() + ": break points and weights are quad's")
+    _tolerances(eps_abs, eps_rel, limit)
+    var ends = List[QuadLimit]()
+    var program: QuadProgram
+    if q[_I_ENDS] != 0:
+        # the ranges' program says how many variables there are: two answers each
+        var plan = opt_objective_plan(q[_I_ENDS], where, "ranges must be a mojolearn.optimize.UserObjective")
+        var outputs = um_plan_header(plan, UH_OUTN)
+        if outputs % 2 != 0:
+            raise Error("ValueError: " + where + ": the program of ranges answers " + String(outputs) + " values; it must "
+                        + "answer two ends a variable")
+        var d = outputs // 2
+        var range_program = _program(q[_I_ENDS], "ranges", where, 0, d + len(args), False,
+                                     "the variables and args' numbers", plans)
+        program = _program(q[_I_FUN], "func", where, 0, d + len(args), True, "the variables and args' numbers", plans)
+        for k in range(outputs):  # small-loop(the ends)
+            ends.append(QuadLimit(LIMIT_ALL, 0.0, range_program, k))
+    else:
+        if a[_A_POINTS] == 0:
+            raise Error("TypeError: " + where + ": ranges is required")
+        var count = q[_I_COUNT]
+        if q[_I_COLS] != 2 or count < 2:
+            var shape = List[Int](length=1, fill=count)
+            if q[_I_COLS] > 0:
+                shape = [count // q[_I_COLS], q[_I_COLS]]
+            raise Error("ValueError: " + where + ": ranges must hold two numbers for each variable, (d, 2), got shape "
+                        + f5_shape_text(shape))
+        program = _program(q[_I_FUN], "func", where, 0, count // 2 + len(args), True, "the variables and args' numbers",
+                           plans)
+        var numbers = _lent(a[_A_POINTS], count)
+        for k in range(count):  # small-loop(the ends)
+            ends.append(QuadLimit(LIMIT_NUMBER, _limit(numbers[k], "ranges", where), program, 0))
+    var nest = QuadNest(program, ends^, _words(args), eps_abs, eps_rel, limit)
+    return _nested[C](nest, plans^, "result", q[_I_FULL] != 0, result)
+
+
+# ---------------------------------------------------------------- quad_vec, cubature, fixed_quad
+
+
+def _quad_vec[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises -> Int:
+    var where = _where("quad_vec")
+    var plans = List[Float32]()
+    var args = _numbers(a, q, _A_ARGS)
+    var program = _program(q[_I_FUN], "f", where, 1, len(args), False, "x and args' numbers", plans)
+    if f[0] != f[0] or f[1] != f[1]:
+        raise Error("ValueError: invalid integration bounds a=" + String(f[0]) + ", b=" + String(f[1]))
+    var limit = q[_I_LIMIT]
+    if limit < 1 or limit > _MOST:
+        raise Error("ValueError: " + where + ": limit must be at least 1, got " + String(limit))
+    if f[2] != f[2] or f[3] != f[3]:
+        raise Error("ValueError: " + where + ": epsabs and epsrel must be numbers, got NaN")
+    var rule = q[_I_RULE]  # 0 None, 1 gk21, 2 gk15, 3 trapezoid
+    if rule == 0:
+        rule = 2 if abs(f[0]) > _INF or abs(f[1]) > _INF else 1
+    var shape = _value_shape(plans, program)
+    var c = C(plans^)
+    var r = quad_vec_run(c, program, _words(args), f[0], f[1], f[2], f[3], NORM_MAX if q[_I_WORD] != 0 else NORM_2, limit,
+                         _numbers(a, q, _A_POINTS), rule == 3, 21 if rule == 1 else 15)
+    var fields = List[ResultArray]()
+    fields.append(_array("res", r.value, shape.copy()))
+    fields.append(_number("err", r.error))
+    if q[_I_FULL] != 0:
+        var count = len(r.errors)
+        var ends: List[Int] = [count, 2]
+        var all = List[Int](length=1, fill=count)
+        all.extend(shape^)
+        var text = String("Non-finite values encountered.")
+        if r.status == QUAD_VEC_CONVERGED:
+            text = "Target precision reached."
+        elif r.status == QUAD_VEC_LIMIT:
+            text = "Target precision not reached."
+        elif r.status == QUAD_VEC_ROUNDING:
+            text = "Target precision could not be reached due to rounding error."
+        fields.append(_integer("info.neval", r.neval))
+        fields.append(_ints("info.success", MEMBER_U8, List[Int](length=1, fill=1 if r.status == QUAD_VEC_CONVERGED else 0),
+                            List[Int]()))
+        fields.append(_integer("info.status", r.status))
+        fields.append(_text("info.message", text))
+        fields.append(_array("info.intervals", r.intervals, ends^))
+        fields.append(_array("info.integrals", r.integrals, all^))
+        fields.append(_array("info.errors", r.errors, List[Int](length=1, fill=count)))
+    _mint(fields^, List[String](), result)
+    return c.ran()
+
+
+def _box(a: F5IntPtr, q: F5IntPtr, mut low: List[Float64], mut high: List[Float64], where: String) raises:
+    """a and b of cubature and qmc_quad: vectors that broadcast (a number is every variable's)."""
+    low = _numbers(a, q, _A_LOW)
+    high = _numbers(a, q, _A_HIGH)
+    if a[_A_LOW] == 0 or a[_A_HIGH] == 0:
+        raise Error("TypeError: " + where + ": a and b are required")
+    if len(low) == 0 or len(high) == 0:
+        raise Error("ValueError: `a` and `b` must be nonempty")
+    if len(_shape(q, _A_LOW)) > 1 or len(_shape(q, _A_HIGH)) > 1:
+        raise Error("ValueError: `a` and `b` must be 1D arrays")
+    if len(low) != len(high):
+        if len(low) != 1 and len(high) != 1:
+            raise Error("ValueError: " + where + ": a holds " + String(len(low)) + " limits and b " + String(len(high)))
+        while len(low) < len(high):  # admission: one limit for every variable
+            low.append(low[0])
+        while len(high) < len(low):  # admission: one limit for every variable
+            high.append(high[0])
+    for k in range(len(low)):  # admission: the limits
+        _ = _limit(low[k], "a", where)
+        _ = _limit(high[k], "b", where)
+
+
+def _cubature[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises -> Int:
+    var where = _where("cubature")
+    var low = List[Float64]()
+    var high = List[Float64]()
+    _box(a, q, low, high, where)
+    var d = len(low)
+    if d > 20:
+        raise Error("ValueError: " + where + ": at most 20 variables, got " + String(d))
+    var args = _numbers(a, q, _A_ARGS)
+    var plans = List[Float32]()
+    var program = _program(q[_I_FUN], "f", where, d, len(args), False, "x and args' numbers", plans)
+    if not (f[2] >= 0.0) or not (f[3] >= 0.0):
+        raise Error("ValueError: " + where + ": atol and rtol must be at least 0")
+    var points = _numbers(a, q, _A_POINTS)
+    if len(points) > 0:
+        var shape = _shape(q, _A_POINTS)
+        if shape[len(shape) - 1] != d or len(points) % d != 0:
+            raise Error("ValueError: " + where + ": each of points must hold " + String(d) + " numbers, got shape "
+                        + f5_shape_text(shape))
+    var shape = _value_shape(plans, program)
+    var c = C(plans^)
+    var r = cubature_run(c, program, _words(args), low, high, q[_I_WORD], f[2], f[3],
+                         q[_I_LIMIT] if q[_I_LIMIT_GIVEN] != 0 else -1, points)
+    var count = len(r.low) // d
+    var corners: List[Int] = [count, d]
+    var each = List[Int](length=1, fill=count)
+    each.extend(shape.copy())
+    var fields = List[ResultArray]()
+    fields.append(_array("estimate", r.value, shape.copy()))
+    fields.append(_array("error", r.error, shape.copy()))
+    fields.append(_text("status", "converged" if r.converged else "not_converged"))
+    fields.append(_array("regions.a", r.low, corners.copy()))
+    fields.append(_array("regions.b", r.high, corners.copy()))
+    fields.append(_array("regions.estimate", r.estimates, each.copy()))
+    fields.append(_array("regions.error", r.errors, each.copy()))
+    fields.append(_integer("subdivisions", r.subdivisions))
+    fields.append(_number("atol", f[2]))
+    fields.append(_number("rtol", f[3]))
+    _mint(fields^, List[String](), result)
+    return c.ran()
+
+
+def _nodes(n: Int, name: String, where: String) raises:
+    if n < 1 or n > QUAD_MOST_NODES:
+        raise Error("ValueError: " + where + ": " + name + " must be a positive integer, at most "
+                    + String(QUAD_MOST_NODES) + ", got " + String(n))
+
+
+def _fixed_quad[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises -> Int:
+    var where = _where("fixed_quad")
+    var args = _numbers(a, q, _A_ARGS)
+    var plans = List[Float32]()
+    var program = _program(q[_I_FUN], "func", where, 1, len(args), False, "x and args' numbers", plans)
+    _nodes(q[_I_LIMIT], "n", where)
+    if not (abs(f[0]) <= _INF) or not (abs(f[1]) <= _INF):
+        raise Error("ValueError: Gaussian quadrature is only available for finite limits.")
+    var shape = _value_shape(plans, program)
+    var c = C(plans^)
+    var values = fixed_quad_run(c, program, _words(args), f[0], f[1], q[_I_LIMIT])
+    var fields = List[ResultArray]()
+    fields.append(_array("val", values, shape^))
+    _mint(fields^, List[String](), result)
+    return c.ran()
+
+
+# ---------------------------------------------------------------- tanhsinh, nsum
+
+
+def _broadcast(arrays: List[Int], a: F5IntPtr, q: F5IntPtr, where: String, mut shape: List[Int],
+               mut sources: List[QuadSource]) raises:
+    """The arrays `arrays` (their request places; args, a stack of one array a program input, last) broadcast together:
+    the answer's shape, and each source's strides."""
+    var shapes = List[List[Int]]()
+    for k in range(len(arrays)):  # small-loop(the arrays)
+        var own = _shape(q, arrays[k])
+        if arrays[k] == _A_ARGS:
+            if len(own) == 0:  # one number
+                own.append(1)
+            var rest = List[Int]()
+            for i in range(1, len(own)):  # small-loop(the axes)
+                rest.append(own[i])
+            own = rest^
+        while len(shape) < len(own):  # small-loop(the axes)
+            shape.insert(0, 1)
+        for i in range(len(own)):  # small-loop(the axes, the last first)
+            var here = len(shape) - 1 - i
+            var ext = own[len(own) - 1 - i]
+            if ext != 1 and shape[here] != 1 and ext != shape[here]:
+                raise Error("ValueError: " + where + ": the shapes of the limits and of args do not broadcast together")
+            if shape[here] == 1:
+                shape[here] = ext
+        shapes.append(own^)
+    for k in range(len(arrays)):  # small-loop(the arrays)
+        ref own = shapes[k]
+        var strides = List[Int](length=8, fill=0)
+        var step = 1
+        for i in range(len(own)):  # small-loop(the axes, the last first)
+            var ext = own[len(own) - 1 - i]
+            if ext != 1:
+                strides[len(shape) - 1 - i] = step
+            step *= ext
+        var stack = 1
+        if arrays[k] == _A_ARGS:
+            var whole = _shape(q, _A_ARGS)
+            stack = whole[0] if len(whole) > 0 else 1
+        for s in range(stack):  # small-loop(the program's other inputs)
+            sources.append(QuadSource(a[arrays[k]] + 8 * s * step, step, strides.copy()))
+
+
+def _success(status: List[Int], shape: List[Int]) -> ResultArray:
+    var good = List[Int](capacity=len(status))
+    for k in range(len(status)):  # PACK: one answer an element
+        good.append(1 if status[k] == 0 else 0)
+    return _ints("success", MEMBER_U8, good, shape.copy())
+
+
+def _elementwise[C: QuadColumn](series: Bool, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises -> Int:
+    """scipy's `tanhsinh` and `nsum`."""
+    var where = _where("nsum" if series else "tanhsinh")
+    if a[_A_LOW] == 0 or a[_A_HIGH] == 0:
+        raise Error("TypeError: " + where + ": a and b are required")
+    var arrays: List[Int] = [_A_LOW, _A_HIGH]
+    if series and a[_A_STEP] != 0:
+        arrays.append(_A_STEP)
+    if a[_A_ARGS] != 0:
+        arrays.append(_A_ARGS)
+    var shape = List[Int]()
+    var sources = List[QuadSource]()
+    _broadcast(arrays, a, q, where, shape, sources)
+    if series and a[_A_STEP] == 0:  # scipy's step, 1
+        sources.insert(2, QuadSource(0, 1, List[Int](length=8, fill=0)))
+    var fields_count = 3 if series else 2
+    var plans = List[Float32]()
+    var program = _program(q[_I_FUN], "f", where, 1, len(sources) - fields_count, True, "x and args' numbers", plans)
+    var count = f5_count(shape)
+    if count < 1:
+        raise Error("ValueError: " + where + ": the limits are empty")
+    var atol = Float64(0.0)
+    var rtol = quad_default_rtol(0.5 if series else 0.75)
+    var limit = q[_I_LIMIT]
+    if series:
+        var options = opt_options(a, q)
+        var seen = 0
+        var k = options.find("atol", seen)
+        if k >= 0:
+            atol = options.values[k]
+        k = options.find("rtol", seen)
+        if k >= 0:
+            rtol = options.values[k]
+        if seen != len(options.keys):
+            raise Error("ValueError: " + where + ": tolerances takes atol and rtol, got " + options.keys_text())
+        if not (atol >= 0.0 and atol <= _INF and rtol >= 0.0 and rtol <= _INF):
+            raise Error("ValueError: `atol`, and `rtol` must be non-negative and finite.")
+        if limit < 0 or limit > _MOST:
+            raise Error("ValueError: `maxterms` must be a non-negative integer.")
+    else:
+        if q[_I_ATOL_GIVEN] != 0:
+            atol = f[2]
+        if q[_I_RTOL_GIVEN] != 0:
+            rtol = f[3]
+        if not (atol >= 0.0 and atol <= _INF and rtol >= 0.0 and rtol <= _INF):
+            raise Error("ValueError: `atol` and `rtol` must be non-negative and finite.")
+        if q[_I_LIMIT_GIVEN] == 0:
+            limit = 10
+        if limit < 0 or q[_I_EXTRA] < 0:
+            raise Error("ValueError: `maxfun`, `maxlevel`, and `minlevel` must be non-negative.")
+        if limit > 22:  # 2^26 abscissas an integral
+            raise Error("ValueError: " + where + ": maxlevel must be at most 22, got " + String(limit))
+    var c = C(plans^)
+    var fields = List[ResultArray]()
+    var r: ElementAnswer
+    if series:
+        r = nsum_run(c, program, shape, sources, count, limit, atol, rtol)
+        fields.append(_array("sum", r.value, shape.copy()))
+        fields.append(_array("error", r.error, shape.copy()))
+        fields.append(_ints("status", MEMBER_I32, r.status, shape.copy()))
+        fields.append(_success(r.status, shape))
+        fields.append(_ints("nfev", MEMBER_I32, r.nfev, shape.copy()))
+    else:
+        r = tanhsinh_run(c, program, shape, sources, count, q[_I_EXTRA], limit, atol, rtol)
+        fields.append(_success(r.status, shape))
+        fields.append(_ints("status", MEMBER_I32, r.status, shape.copy()))
+        fields.append(_array("integral", r.value, shape.copy()))
+        fields.append(_array("error", r.error, shape.copy()))
+        fields.append(_ints("maxlevel", MEMBER_I32, r.levels, shape.copy()))
+        fields.append(_ints("nfev", MEMBER_I32, r.nfev, shape.copy()))
+    _mint(fields^, List[String](), result)
+    return c.ran()
+
+
+# ---------------------------------------------------------------- qmc_quad
+
+
+def _qmc_quad[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises -> Int:
+    """scipy's `qmc_quad`: the mean of n_estimates integrals by n_points points each of independently scrambled
+    sequences, and its standard error."""
+    var where = _where("qmc_quad")
+    var low = List[Float64]()
+    var high = List[Float64]()
+    _box(a, q, low, high, where)
+    var d = len(low)
+    var plans = List[Float32]()
+    var program = _program(q[_I_FUN], "func", where, d, 0, True, "x's numbers", plans)
+    var n = q[_I_LIMIT]
+    var estimates = q[_I_EXTRA]
+    if n < 1 or n > _MOST or estimates < 1 or estimates > 1048576 or n * d > _MOST:
+        raise Error("ValueError: " + where + ": n_points and n_estimates must be positive integers (n_points times the "
+                    + "variables at most " + String(_MOST) + ", n_estimates at most 1048576), got " + String(n) + " and "
+                    + String(estimates))
+    var notices = List[String]()
+    var fields = List[ResultArray]()
+    var sign = Float64(1.0)
+    var volume = Float64(1.0)
+    var empty = False
+    for i in range(d):  # small-loop(the variables)
+        if abs(low[i]) > _INF or abs(high[i]) > _INF:
+            raise Error("ValueError: " + where + ": a and b must be finite")
+        empty = empty or low[i] == high[i]
+        if high[i] < low[i]:
+            sign = -sign
+            var held = low[i]
+            low[i] = high[i]
+            high[i] = held
+        volume = qp_mul(volume, high[i] - low[i])
+    var state = 0
+    var bits = 30
+    if q[_I_ENDS] != 0:
+        var entry = member_state_find(q[_I_ENDS])
+        ref record = entry[].record
+        if record.name != "Halton" and record.name != "Sobol":
+            raise Error("TypeError: `qrng` must be an instance of scipy.stats.qmc.QMCEngine.")
+        if Int(record.words[1]) != d:
+            raise Error("ValueError: `qrng` must be initialized with dimensionality equal to the number of variables in "
+                        + "`a`, i.e., `qrng.random().shape[-1]` must equal `a.shape[0]`.")
+        state = entry[].state
+        if record.name == "Sobol":
+            bits = Int(record.words[QMC_W_BITS])
+    var c = C(plans^)
+    if empty:
+        notices.append("A lower limit was equal to an upper limit, so the value of the integral is zero by definition.")
+        fields.append(_number("integral", 0.0))
+        fields.append(_number("standard_error", 0.0))
+        _mint(fields^, notices, result)
+        return c.ran()
+    var tables = List[QmcTable](capacity=estimates)
+    var first = qmc_engine_tables(state, QMC_HALTON, d, bits, n, estimates, tables)
+    var values = qmc_estimates(c, program, low, high, tables, first, n)
+    var mean = Float64(0.0)
+    for k in range(estimates):  # driver-loop: over the estimates
+        values[k] = qp_mul(values[k], volume)
+        mean += values[k]
+    mean = mean / Float64(estimates)
+    var spread = Float64(0.0)
+    for k in range(estimates):  # driver-loop: over the estimates
+        spread += qp_mul(values[k] - mean, values[k] - mean)
+    # (one estimate has no spread: scipy's NaN)
+    var error = dv(D64_NAN)
+    if estimates > 1:
+        error = dsqrt64(spread / Float64(estimates - 1) / Float64(estimates))
+    fields.append(_number("integral", mean * sign))
+    fields.append(_number("standard_error", error))
+    _mint(fields^, notices, result)
+    return c.ran()
+
+
+# ---------------------------------------------------------------- the rules themselves
+
+
+def _roots_legendre[C: QuadColumn](q: F5IntPtr, result: Int) raises -> Int:
+    """scipy.special's `roots_legendre`: the nodes and weights on the column, a node a unit."""
+    var n = q[_I_LIMIT]
+    if n < 1:
+        raise Error("ValueError: n must be a positive integer.")
+    _nodes(n, "n", "mojolearn.special.roots_legendre")
+    var size = List[Int](length=1, fill=n)
+    var x = f5_field("x", MEMBER_F64, size, False)
+    var w = f5_field("w", MEMBER_F64, size, False)
+    var c = C(List[Float32]())
+    legendre_rule(c, n)
+    c.take_array(0, n, f5_addr(x))
+    c.take_array(n, n, f5_addr(w))
+    var fields = List[ResultArray]()
+    fields.append(x^)
+    fields.append(w^)
+    if q[_I_EXTRA] != 0:
+        fields.append(_number("mu", 2.0))
+    _mint(fields^, List[String](), result)
+    return c.ran()
+
+
+def _newton_cotes(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
+    """scipy's `newton_cotes`: an order, or N + 1 positions from 0 to N. A table of a few numbers, made on the host."""
+    var where = _where("newton_cotes")
+    var rn = List[Float64]()
+    var equal = q[_I_EXTRA] != 0
+    if q[_I_LIMIT_GIVEN] != 0:
+        var n = q[_I_LIMIT]
+        if n < 1 or n > 1000:
+            raise Error("ValueError: " + where + ": the order must be in [1, 1000], got " + String(n))
+        for k in range(n + 1):  # small-loop(the positions)
+            rn.append(Float64(k))
+        equal = True
+    else:
+        if a[_A_POSITIONS] == 0:
+            raise Error("TypeError: " + where + ": rn is required")
+        rn = _lent(a[_A_POSITIONS], q[_I_COUNT])
+        if len(rn) < 2 or len(rn) > 1001:
+            raise Error("ValueError: " + where + ": rn must hold 2 to 1001 sample positions, got " + String(len(rn)))
+    var size = List[Int](length=1, fill=len(rn))
+    var weights = List[Float64]()
+    var error = newton_cotes_weights(rn^, equal, weights)
+    var fields = List[ResultArray]()
+    fields.append(_array("an", weights, size^))
+    fields.append(_number("B", error))
+    _mint(fields^, List[String](), result)
+
+
+def _lebedev(q: F5IntPtr, result: Int) raises:
+    """scipy's `lebedev_rule`: x (3, m) and w (m,), a table written out by its symmetries on the host."""
+    var points = lebedev_points(q[_I_LIMIT])
+    var m = len(points) // 4
+    var x = List[Float64](capacity=3 * m)
+    for axis in range(3):  # small-loop(the axes)
+        for k in range(m):  # PACK: the rule's points
+            x.append(points[4 * k + axis])
+    var w = List[Float64](capacity=m)
+    for k in range(m):  # PACK: the rule's weights
+        w.append(points[4 * k + 3])
+    var fields = List[ResultArray]()
+    var shape: List[Int] = [3, m]
+    fields.append(_array("x", x, shape^))
+    fields.append(_array("w", w, List[Int](length=1, fill=m)))
+    _mint(fields^, List[String](), result)
+
+
+# ---------------------------------------------------------------- solve_bvp
+
+
+def _answers(program: QuadProgram, count: Int, name: String, what: String) raises:
+    if program.outputs != count:
+        raise Error("ValueError: " + _where("solve_bvp") + ": the program of " + name + " answers "
+                    + String(program.outputs) + " values; it must answer " + String(count) + ", " + what)
+
+
+def _solve_bvp[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises -> Int:
+    """scipy's `solve_bvp` (optimize/bvp.mojo). The request: arrays 0 p, 1 S, 2 x, 3 y; handles 72 fun, 78 bc,
+    79 fun_jac, 80 bc_jac; 74 max_nodes; floats 2 tol, 3 bc_tol (int 86: given)."""
+    var where = _where("solve_bvp")
+    if a[_A_LOW] == 0 or a[_A_HIGH] == 0:
+        raise Error("TypeError: " + where + ": x and y are required")
+    if len(_shape(q, _A_LOW)) != 1:
+        raise Error("ValueError: `x` must be 1 dimensional.")
+    var x = _numbers(a, q, _A_LOW)
+    for i in range(len(x)):  # admission: the mesh
+        if not (abs(x[i]) <= _INF):
+            raise Error("ValueError: " + where + ": x must be finite")
+        if i > 0 and not (x[i] > x[i - 1]):
+            raise Error("ValueError: `x` must be strictly increasing.")
+    var shape = _shape(q, _A_HIGH)
+    if len(shape) != 2:
+        raise Error("ValueError: `y` must be 2 dimensional.")
+    if shape[1] != len(x):
+        raise Error("ValueError: `y` is expected to have " + String(len(x)) + " columns, but actually has "
+                    + String(shape[1]) + ".")
+    if len(x) < 2 or shape[0] < 1:
+        raise Error("ValueError: " + where + ": the mesh must hold two nodes or more, and y a row or more")
+    var n = shape[0]
+    var p = _numbers(a, q, _A_ARGS)
+    if a[_A_ARGS] != 0 and len(_shape(q, _A_ARGS)) != 1:
+        raise Error("ValueError: `p` must be 1 dimensional.")
+    var k = len(p)
+    var notices = List[String]()
+    var tol = f[2]
+    if not (tol >= BVP_LEAST_TOL):
+        if tol != tol:
+            raise Error("ValueError: " + where + ": tol must be a number, got NaN")
+        tol = BVP_LEAST_TOL
+        notices.append("`tol` is too low, setting to 1.19e-05")
+    if q[_I_LIMIT] < 1 or q[_I_LIMIT] > _MOST:
+        raise Error("ValueError: " + where + ": max_nodes must be at least 1, got " + String(q[_I_LIMIT]))
+    var plans = List[Float32]()
+    var inputs = String("x, y's values and p's")
+    var fun = _program(q[_I_FUN], "fun", where, 1, n + k, False, inputs, plans)
+    _answers(fun, n, "fun", "dy/dx")
+    var both = String("y(a)'s, y(b)'s and p's values")
+    var bc = _program(q[_I_ENDS], "bc", where, 0, 2 * n + k, False, both, plans)
+    _answers(bc, n + k, "bc", "one residual a value of y and of p")
+    var problem = BvpProblem(fun, bc, n, k)
+    if q[_I_ENDS + 1] != 0:
+        problem.jac = _program(q[_I_ENDS + 1], "fun_jac", where, 1, n + k, False, inputs, plans)
+        problem.has_jac = True
+        _answers(problem.jac, n * (n + k), "fun_jac", "a row (df / dy, df / dp) a value of f")
+    if q[_I_ENDS + 2] != 0:
+        problem.bc_jac = _program(q[_I_ENDS + 2], "bc_jac", where, 0, 2 * n + k, False, both, plans)
+        problem.has_bc_jac = True
+        _answers(problem.bc_jac, (n + k) * (2 * n + k), "bc_jac", "a row (d / dy(a), d / dy(b), d / dp) a residual")
+    if a[_A_POINTS] != 0:
+        var own = _shape(q, _A_POINTS)
+        if len(own) != 2 or own[0] != n or own[1] != n:
+            raise Error("ValueError: `S` is expected to have shape (" + String(n) + ", " + String(n)
+                        + "), but actually has " + f5_shape_text(own))
+        problem.s = _numbers(a, q, _A_POINTS)
+        for i in range(len(problem.s)):  # admission: S
+            if not (abs(problem.s[i]) <= _INF):
+                raise Error("ValueError: " + where + ": S must be finite")
+    problem.tol = tol
+    problem.bc_tol = f[3] if q[_I_RTOL_GIVEN] != 0 else tol
+    problem.max_nodes = q[_I_LIMIT]
+    var c = C(plans^)
+    var r = bvp_run(c, problem^, x^, a[_A_HIGH], p)
+    var m = len(r.x)
+    var size: List[Int] = [n, m]
+    var powers: List[Int] = [4, m - 1, n]
+    var y = f5_field("y", MEMBER_F64, size, False)
+    var slopes = f5_field("yp", MEMBER_F64, size, False)
+    var spline = f5_field("sol.c", MEMBER_F64, powers, False)
+    c.take_array(r.y, n * m, f5_addr(y))
+    c.take_array(r.slopes, n * m, f5_addr(slopes))
+    c.take_array(r.spline, 4 * (m - 1) * n, f5_addr(spline))
+    var text = String("The algorithm converged to the desired accuracy.")
+    if r.status == BVP_NODES:
+        text = "The maximum number of mesh nodes is exceeded."
+    elif r.status == BVP_SINGULAR:
+        text = "A singular Jacobian encountered when solving the collocation system."
+    elif r.status == BVP_ENDS:
+        text = "The solver was unable to satisfy boundary conditions tolerance on iteration 10."
+    var fields = List[ResultArray]()
+    fields.append(spline^)
+    fields.append(_array("sol.x", r.x, List[Int](length=1, fill=m)))
+    if k > 0:
+        fields.append(_array("p", r.p, List[Int](length=1, fill=k)))
+    fields.append(_array("x", r.x, List[Int](length=1, fill=m)))
+    fields.append(y^)
+    fields.append(slopes^)
+    fields.append(_array("rms_residuals", r.rms, List[Int](length=1, fill=m - 1)))
+    fields.append(_integer("niter", r.niter))
+    fields.append(_integer("status", r.status))
+    fields.append(_text("message", text))
+    fields.append(_ints("success", MEMBER_U8, List[Int](length=1, fill=1 if r.status == BVP_CONVERGED else 0),
+                        List[Int]()))
+    _mint(fields^, notices, result)
+    return c.ran()
+
+
+# ---------------------------------------------------------------- a piecewise polynomial
+
+
+def _ppoly[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises -> Int:
+    """scipy.interpolate's `PPoly(c, x)(xnew, nu, extrapolate)`, one value a unit. The request: arrays 1 xnew, 2 c, 3 x;
+    74 nu; 75 extrapolate (0 False, 1 True or None, 2 'periodic')."""
+    var where = String("mojolearn.interpolate.ppoly")
+    if a[_A_POINTS] == 0 or a[_A_LOW] == 0 or a[_A_HIGH] == 0:
+        raise Error("TypeError: " + where + ": c, x and xnew are required")
+    var shape = _shape(q, _A_LOW)
+    if len(shape) < 2:
+        raise Error("ValueError: Coefficients array must be at least 2-dimensional.")
+    var breaks = _shape(q, _A_HIGH)
+    if len(breaks) != 1:
+        raise Error("ValueError: x must be 1-dimensional")
+    if breaks[0] < 2:
+        raise Error("ValueError: at least 2 breakpoints are needed")
+    if shape[0] == 0:
+        raise Error("ValueError: polynomial must be at least of order 0")
+    if shape[1] != breaks[0] - 1:
+        raise Error("ValueError: number of coefficients != len(x)-1")
+    var x = _numbers(a, q, _A_HIGH)
+    for k in range(breaks[0]):  # admission: the breakpoints
+        if not (abs(x[k]) <= _INF) or (k > 0 and not (x[k] > x[k - 1])):
+            raise Error("ValueError: " + where + ": x must be finite and strictly increasing")
+    var nu = q[_I_LIMIT]
+    if nu < 0:
+        raise Error("ValueError: Order of derivative cannot be negative")
+    var values = 1
+    for k in range(2, len(shape)):  # small-loop(the axes)
+        values *= shape[k]
+    var asked = _shape(q, _A_POINTS)
+    var count = f5_count(asked)
+    var size = count * values
+    for k in range(2, len(shape)):  # small-loop(the axes)
+        asked.append(shape[k])
+    if len(asked) > 8:
+        raise Error("ValueError: " + where + ": the answer would have " + String(len(asked)) + " axes, at most 8")
+    var held = shape[0] * shape[1] * values
+    var x_at = held
+    var new_at = held + breaks[0]
+    var out_at = new_at + count
+    var y = f5_field("y", MEMBER_F64, asked, False)
+    var c = C(List[Float32]())
+    if size > 0:
+        c.room(0, out_at + size)
+        c.put_array(0, a[_A_LOW], held)
+        c.put_array(x_at, a[_A_HIGH], breaks[0])
+        c.put_array(new_at, a[_A_POINTS], count)
+        c.run[QC_PPOLY](size, 0, 8 * shape[0] + 60, QuadArgs(0, x_at, new_at, out_at, shape[0], shape[1], values,
+                                                             min(nu, shape[0]), q[_I_WORD]))
+        c.take_array(out_at, size, f5_addr(y))
+    var fields = List[ResultArray]()
+    fields.append(y^)
+    _mint(fields^, List[String](), result)
+    return c.ran()
+
+
+# ---------------------------------------------------------------- the entry
+
+
+def _run[C: QuadColumn](operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises -> Int:
+    if operation == INTEGRATE_FN_QUAD:
+        return _quad[C](a, q, f, result)
+    if operation == INTEGRATE_FN_DBLQUAD or operation == INTEGRATE_FN_TPLQUAD:
+        return _multiple[C](2 if operation == INTEGRATE_FN_DBLQUAD else 3, a, q, f, result)
+    if operation == INTEGRATE_FN_NQUAD:
+        return _nquad[C](a, q, f, result)
+    if operation == INTEGRATE_FN_QUAD_VEC:
+        return _quad_vec[C](a, q, f, result)
+    if operation == INTEGRATE_FN_CUBATURE:
+        return _cubature[C](a, q, f, result)
+    if operation == INTEGRATE_FN_FIXED_QUAD:
+        return _fixed_quad[C](a, q, f, result)
+    if operation == INTEGRATE_FN_TANHSINH or operation == INTEGRATE_FN_NSUM:
+        return _elementwise[C](operation == INTEGRATE_FN_NSUM, a, q, f, result)
+    if operation == INTEGRATE_FN_QMC_QUAD:
+        return _qmc_quad[C](a, q, f, result)
+    if operation == INTEGRATE_FN_SOLVE_BVP:
+        return _solve_bvp[C](a, q, f, result)
+    if operation == INTEGRATE_FN_PPOLY:
+        return _ppoly[C](a, q, result)
+    return _roots_legendre[C](q, result)
+
+
+def _served[DEVICE: Bool](ran: Int) raises:
+    """A call whose launches ran elsewhere than on the column asked for is refused (AGENTS.md part 2 "a GPU request is
+    never silently served on the CPU"). One compare a call."""
+    if ran != (QUAD_RAN_DEVICE if DEVICE else QUAD_RAN_HOST):
+        raise Error(String("RuntimeError: a mojolearn.integrate function was asked to run on the ")
+                    + ("GPU and ran on the CPU" if DEVICE else "CPU and ran on the GPU") + ": refused")
+
+
+def integrate_fn_run[DEVICE: Bool](operation: Int, aa: Int, pp: Int, ff: Int, result: Int) raises:
+    """One public function over the request's words; its RESULT handle into `result`."""
+    var a = f5_ints(aa)
+    var q = f5_ints(pp)
+    var f = f5_floats(ff)
+    if operation == INTEGRATE_FN_NEWTON_COTES:  # a rule's numbers: a small table, on the host for every device
+        _newton_cotes(a, q, result)
+        return
+    if operation == INTEGRATE_FN_LEBEDEV:
+        _lebedev(q, result)
+        return
+    comptime if DEVICE:
+        _served[DEVICE](_run[QuadDevice](operation, a, q, f, result))
+    else:
+        _served[DEVICE](_run[QuadHost](operation, a, q, f, result))
+
+
+def integrate_fn_entry_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
+                                        result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """The entry of "mojolearn.integrate.functions.v1" on the column DEVICE names (module note)."""
+    try:
+        if (na != INTEGRATE_FN_ADDRESSES or np != INTEGRATE_FN_INTS or nf != INTEGRATE_FN_FLOATS or not aa or not pp
+                or not ff or not result):
+            raise Error("RuntimeError: mojolearn integrate entry: the request layout differs")
+        if operation < 0 or operation >= INTEGRATE_FN_OPERATION_COUNT:
+            raise Error("RuntimeError: mojolearn integrate entry: unknown operation " + String(operation))
+        integrate_fn_run[DEVICE](operation, aa, pp, ff, result)
+        return 0
+    except error:
+        native_descriptor_report(error, context, sink)
+        return 1

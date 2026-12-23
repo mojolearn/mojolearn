@@ -1,0 +1,12 @@
+diff --git a/optimize/quad_adaptive.mojo b/optimize/quad_adaptive.mojo
+--- a/optimize/quad_adaptive.mojo
++++ b/optimize/quad_adaptive.mojo
+@@ -401,7 +401,7 @@
+                 half.append(qp_mul(0.5, own.ask[2 * k + 1] - own.ask[2 * k]))
+                 var fold = own.change[own.owner[k]] == QT_FOLD
+                 for _ in range(rule.n):  # small-loop(the rule's nodes)
+-                    var v = found[at]
++                    var v = found[0]  # SABOTAGE (w751-inner-values-repeated): every node takes the first inner integral
+                     at += 1
+                     if fold:
+                         v += found[at]

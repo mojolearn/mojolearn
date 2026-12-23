@@ -1,0 +1,12 @@
+diff --git a/optimize/quad_adaptive.mojo b/optimize/quad_adaptive.mojo
+--- a/optimize/quad_adaptive.mojo
++++ b/optimize/quad_adaptive.mojo
+@@ -300,7 +300,7 @@
+             for t in range(count):  # driver-loop: over the integrations of this level
+                 if own.form == LIMIT_LATER:
+                     for k in range(later):  # small-loop(the later variables, outermost first)
+-                        inputs.append(dw(outer[t * later + later - 1 - k]))
++                        inputs.append(dw(outer[t * later + k]))  # SABOTAGE (w751-later-order): rfun(y, x) for rfun(x, y)
+                     continue
+                 for k in range(level + 1):  # small-loop(this variable and those inside it)
+                     inputs.append(dw((0.38196601125 if turn == 0 else 0.7320508075688772) + 0.0625 * Float64(k)))

@@ -1,0 +1,12 @@
+diff --git a/optimize/quad_adaptive.mojo b/optimize/quad_adaptive.mojo
+--- a/optimize/quad_adaptive.mojo
++++ b/optimize/quad_adaptive.mojo
+@@ -314,7 +314,7 @@
+             var v = dv(words[t * width + own.output])
+             if v != v:
+                 raise Error("ValueError: mojolearn.integrate: the range of variable " + String(level) + " is not a number")
+-            if asked == 2 and v != dv(words[(count + t) * width + own.output]):
++            if asked == 3 and v != dv(words[(count + t) * width + own.output]):  # SABOTAGE (w751-own-range-let-through)
+                 raise Error("ValueError: mojolearn.integrate: the range of variable " + String(level)
+                             + " depends on that variable or on one inside it: it may depend on the later ones only")
+             ends.append(v)

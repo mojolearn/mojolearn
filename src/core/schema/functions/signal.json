@@ -803,10 +803,10 @@
     {
       "name": "decimate",
       "doc": "Keep every q-th sample of a signal after a filter against aliasing (scipy.signal.decimate). ftype 'iir' (the default) is a Chebyshev filter of order n (None: 8), 0.05 dB and the edge 0.8 / q, run forward and backward (zero_phase=True) or once; 'fir' is a Hamming design of n + 1 taps (None: 20 q + 1). A system object is not taken as ftype. float32, the same bits on every device. Example: decimate(x, 4) has a quarter of x's samples.",
-      "note": "lane w752b: operation 35 of mojolearn.signal.functions.v1 (signal/fn_entry.mojo _decimate): cheby1's sections and sosfiltfilt / sosfilt, or firwin's taps and resample_poly / upfirdn, each the column's program.",
+      "note": "lane w752b: operation 37 of mojolearn.signal.functions.v1 (signal/fn_entry.mojo _decimate): cheby1's sections and sosfiltfilt / sosfilt, or firwin's taps and resample_poly / upfirdn, each the column's program.",
       "signature": ["x", "q", "n", "ftype", "axis", "zero_phase", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.signal.functions.v1", "operation": 35, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 80, "floats": 14},
+      "entry": {"table": "mojolearn.signal.functions.v1", "operation": 37, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 80, "floats": 14},
       "dims": {}, "entry_result": true,
       "arrays": [
         {"name": "x", "role": "signal", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The signal, any rank."}
@@ -827,10 +827,10 @@
     {
       "name": "coherence",
       "doc": "The magnitude squared coherence of two signals by Welch's method (scipy.signal.coherence): |Pxy|^2 / (Pxx Pyy) at each frequency, between 0 and 1. x and y broadcast as csd's. float32, the same bits on every device. Example: coherence(x, x) is 1 at every frequency where x has power.",
-      "note": "lane w752b: operation 36 of mojolearn.signal.functions.v1 (signal/fn_entry.mojo _coherence): welch of x, welch of y and csd, then one quotient a frequency (signal/more_cells.mojo MC_COHERENCE).",
+      "note": "lane w752b: operation 38 of mojolearn.signal.functions.v1 (signal/fn_entry.mojo _coherence): welch of x, welch of y and csd, then one quotient a frequency (signal/more_cells.mojo MC_COHERENCE).",
       "signature": ["x", "y", "fs", "window", "nperseg", "noverlap", "nfft", "detrend", "axis", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.signal.functions.v1", "operation": 36, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 80, "floats": 14},
+      "entry": {"table": "mojolearn.signal.functions.v1", "operation": 38, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 80, "floats": 14},
       "dims": {}, "entry_result": true,
       "texts": [{"param": "window", "address": 7, "length": {"int": 63}}],
       "aux_counts": [{"address": 8, "count": {"int": 66}}],

@@ -397,7 +397,11 @@ it); the banded and Toeplitz solves and the QR updates complex words in `structu
 words, conjugates in the Cholesky and Givens steps); the special matrices made of the caller's words a 16 byte word); the other
 `minimize` methods, scalar minimization, root finding; `least_squares`, `curve_fit`, `nnls`; distribution functions
 and the discrete distributions; `solve_ivp` on the existing RK45 / BDF (written by lanes w741 and w741a with RK23,
-DOP853 and Radau, not compiled, not run; LSODA, `odeint` and `solve_bvp` are not); sparse Krylov solvers and `eigsh` / `eigs` /
+DOP853 and Radau, not compiled, not run; LSODA is not: `odeint` runs BDF and says so, lane w751a); `solve_bvp` and the
+quadrature of functions and samples by lane w751, audited and completed by lane w751a (`functions/integrate_quad.json`,
+`special.roots_legendre`, `interpolate.ppoly`; not compiled, not run; still to write there: `log=True` of tanhsinh, nsum
+and qmc_quad; nquad's `opts` as one dict a variable, which needs a list of dicts in the C value of a function's
+parameter); sparse Krylov solvers and `eigsh` / `eigs` /
 `svds` (written by lane w740: `functions/sparse_linalg_solvers.json`, one body for both columns in `spectral/krylov.mojo`,
 the spectral family's Lanczos and LOBPCG behind `eigsh` and `svds`, and by its audit w740a, which added `cgs`,
 `bicg`, `qmr`, `tfqmr`, `lgmres`, `gcrotmk`, `M` as a matrix, `sigma` and `eigs`' `M` on the dense eigensolvers; not
@@ -476,7 +480,7 @@ tests, distributions and special functions, image filtering and pairwise distanc
 release-wide CPU and GPU identity verification. Implementation alone cannot establish that guarantee."
 State on 2026-12-23 (written by lanes, NOT yet compiled or run unless a run is named): linalg w729 (in run r25) and
 w746 (running); sparse.linalg w740; optimize w730, w741 (linprog methods: w747); stats w731, w745 (running);
-special w744 (running); integrate: solve_ivp w741, the quadrature family not started; signal, fft additions and
+special w744 (running); integrate: solve_ivp w741, the quadrature family and solve_bvp w751; signal, fft additions and
 ndimage not started. The rest of `scipy.optimize` w750 (root, fsolve, fixed_point, lsq_linear, the global searches, the
 older names, line_search, approx_fprime, check_grad, rosen and its derivatives, quadratic_assignment, constraints that
 are programs for SLSQP).

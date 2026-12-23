@@ -1,0 +1,12 @@
+diff --git a/optimize/bvp_cells.mojo b/optimize/bvp_cells.mojo
+--- a/optimize/bvp_cells.mojo
++++ b/optimize/bvp_cells.mojo
+@@ -410,7 +410,7 @@
+                 best = r
+         swaps[c] = UInt64(best)
+         if not dgt(dabs(m[best * size + c]), _TINY_PIVOT):  # (a NaN too)
+-            flag[0] = UInt64(1)
++            m[best * size + c] = D64_ONE  # SABOTAGE (w751-bvp-singular-let-through): a pivot of 1, and no word of it
+             return
+         if best != c:
+             for j in range(size):  # the row

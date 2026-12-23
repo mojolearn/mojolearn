@@ -1,0 +1,12 @@
+diff --git a/optimize/quad_adaptive.mojo b/optimize/quad_adaptive.mojo
+--- a/optimize/quad_adaptive.mojo
++++ b/optimize/quad_adaptive.mojo
+@@ -156,7 +156,7 @@
+     """The Gauss-Kronrod answers of the intervals `which` of a round, at their places in it. `sums` holds m answers of
+     the program an interval; with two, integration t is of answer t."""
+     for k in range(len(half)):  # driver-loop: over a round's intervals
+-        var at = SUM_WORDS * (k * m + owner[which[k]] % m)
++        var at = SUM_WORDS * (k * m)  # SABOTAGE (w751a-imaginary-part-real): both integrations take the real part
+         parts[which[k]] = qp_gk_part(dv(sums[at]), dv(sums[at + 1]), dv(sums[at + 2]), dv(sums[at + 3]), half[k])
+
+

@@ -1,0 +1,121 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+# Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""THE QUADRATURE FUNCTIONS ON THE DEVICE COLUMN (lane w751): `QuadDevice`, optimize/quad_column.mojo's interface as
+launches on the optimize family's process context. One kernel a launch, chosen at compile time, one thread a unit
+(optimize/quad_cells.mojo `quad_cell`, the host column's function). The programs, the rule and the elements' words are
+put once; a round puts its cells, launches, and takes the cells' answers, never the values. An evaluation's words are a
+slice of one device buffer (at most OPT_WS_WORDS: more units run as consecutive ranges, which change no word).
+
+LIFETIMES: a buffer a queued launch reads is a field; a list a queued copy reads is held until the next wait; `room` and
+`sample` wait before they let a smaller buffer go."""
+from max.gpu.host import DeviceBuffer, DeviceContext
+
+from optimize.device import OPT_TPB, _down64, _gid, _grid, _opt_ctx, _up_f32
+from optimize.linalg_body import PF
+from optimize.quad_cells import PW, quad_cell
+from optimize.quad_column import QUAD_RAN_DEVICE, QuadColumn
+from optimize.quad_words import QuadArgs
+from optimize.words import opt_range
+from randstreams.qmc import QmcF32P, QmcTable, qmc_fill_device
+
+
+def quad_kernel[CELL: Int](plan: PF, w: PW, x: PF, scr: PF, units: Int64, first: Int64, slots: Int64, i0: Int64,
+                           i1: Int64, i2: Int64, i3: Int64, i4: Int64, i5: Int64, i6: Int64, i7: Int64, i8: Int64,
+                           i9: Int64, i10: Int64, i11: Int64, i12: Int64):
+    """Unit first + t of the launch on thread t, its evaluation's words slice t of `scr`."""
+    var t = _gid()
+    if t >= Int(units):
+        return
+    quad_cell[CELL](Int(first) + t, QuadArgs(Int(i0), Int(i1), Int(i2), Int(i3), Int(i4), Int(i5), Int(i6), Int(i7),
+                                             Int(i8), Int(i9), Int(i10), Int(i11), Int(i12)),
+                    plan, w, x, scr + t * Int(slots))
+
+
+struct QuadDevice(QuadColumn):
+    var ctx: DeviceContext
+    var plans: DeviceBuffer[DType.float32]
+    var words: DeviceBuffer[DType.uint64]
+    var points: DeviceBuffer[DType.float32]
+    var scratch: DeviceBuffer[DType.float32]
+    #: the lists queued copies read, held until the next wait
+    var held: List[List[UInt64]]
+
+    def __init__(out self, var plans: List[Float32]) raises:
+        self.ctx = _opt_ctx()
+        if len(plans) == 0:
+            plans.append(Float32(0))  # a rule alone runs no program: one word, never read
+        self.plans = _up_f32(self.ctx, plans)
+        self.words = self.ctx.enqueue_create_buffer[DType.uint64](1)
+        self.points = self.ctx.enqueue_create_buffer[DType.float32](1)
+        self.scratch = self.ctx.enqueue_create_buffer[DType.float32](1)
+        self.held = List[List[UInt64]]()
+
+    def room(mut self, keep: Int, total: Int) raises:
+        if total <= len(self.words):
+            return
+        var wider = self.ctx.enqueue_create_buffer[DType.uint64](total)
+        if keep > 0:
+            var src = self.words.create_sub_buffer[DType.uint64](0, keep)
+            var dst = wider.create_sub_buffer[DType.uint64](0, keep)
+            self.ctx.enqueue_copy(dst_buf=dst, src_buf=src)
+            self.ctx.synchronize()
+            _ = src^
+            _ = dst^
+        else:
+            self.ctx.synchronize()
+        self.held.clear()
+        self.words = wider^
+
+    def put(mut self, at: Int, var values: List[UInt64]) raises:
+        if len(values) == 0:
+            return
+        var part = self.words.create_sub_buffer[DType.uint64](at, len(values))
+        self.ctx.enqueue_copy(dst_buf=part, src_ptr=values.unsafe_ptr())
+        self.held.append(values^)
+
+    def put_array(mut self, at: Int, address: Int, count: Int) raises:
+        if count <= 0:
+            return
+        var part = self.words.create_sub_buffer[DType.uint64](at, count)
+        self.ctx.enqueue_copy(dst_buf=part, src_ptr=MutPointer[UInt64, MutUntrackedOrigin](
+            unsafe_from_address=address))  # the caller's array, alive for the call
+
+    def sample(mut self, table: QmcTable, first: Int, n: Int, at: Int, total: Int) raises:
+        if len(self.points) < total * table.d:
+            self.ctx.synchronize()
+            self.points = self.ctx.enqueue_create_buffer[DType.float32](total * table.d)
+        qmc_fill_device(self.ctx, table, UInt64(first), n, rebind[QmcF32P](self.points.unsafe_ptr() + at * table.d))
+
+    def run[CELL: Int](mut self, units: Int, slots: Int, work: Int, a: QuadArgs) raises:
+        if units <= 0:
+            return
+        var span = opt_range(slots, units) if slots > 0 else units
+        if len(self.scratch) < span * slots:
+            self.ctx.synchronize()
+            self.scratch = self.ctx.enqueue_create_buffer[DType.float32](span * slots)
+        var first = 0
+        while first < units:  # driver-loop: over the launch ranges of one round (one unless it is huge)
+            var count = min(span, units - first)
+            self.ctx.enqueue_function[quad_kernel[CELL]](
+                self.plans.unsafe_ptr(), self.words.unsafe_ptr(), self.points.unsafe_ptr(), self.scratch.unsafe_ptr(),
+                Int64(count), Int64(first), Int64(slots), Int64(a.i0), Int64(a.i1), Int64(a.i2), Int64(a.i3),
+                Int64(a.i4), Int64(a.i5), Int64(a.i6), Int64(a.i7), Int64(a.i8), Int64(a.i9), Int64(a.i10),
+                Int64(a.i11), Int64(a.i12), grid_dim=(_grid(count), 1, 1), block_dim=(OPT_TPB, 1, 1))
+            first += count
+
+    def take(mut self, at: Int, count: Int) raises -> List[UInt64]:
+        var values = List[UInt64](unsafe_uninit_length=max(count, 0))
+        self.take_array(at, count, Int(values.unsafe_ptr()))
+        return values^
+
+    def take_array(mut self, at: Int, count: Int, address: Int) raises:
+        if count > 0:
+            var part = self.words.create_sub_buffer[DType.uint64](at, count)
+            _down64(self.ctx, part, count, address)
+        else:
+            self.ctx.synchronize()
+        self.held.clear()
+
+    def ran(self) -> Int:
+        return QUAD_RAN_DEVICE

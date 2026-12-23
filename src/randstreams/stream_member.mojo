@@ -82,7 +82,7 @@ from core.member_abi import MEMBER_GIL_FREE, MEMBER_STATE_LOCKED
 from std.atomic import Atomic, Ordering
 from std.ffi import c_int, external_call
 from core.seed_stream_words import SEED_STREAM_TAKE, SEED_STREAM_SPAN
-from randstreams.stream import rs_stream, rs_integer_at
+from randstreams.stream import rs_stream, rs_integer_at, rs_u32_at
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F64, MEMBER_I64, MEMBER_F32,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_TRANSFORM, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT,
@@ -96,7 +96,7 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from randstreams.run import RsRequest, RS_RUN_DRAW, RS_RUN_INT, RS_RUN_PERM, RS_RUN_QMC, rs_run_host
 from randstreams.device import rs_run_device
 from randstreams.fill import RS_UNIFORM, RS_NORMAL, RS_EXPONENTIAL, RS_GAMMA
-from randstreams.qmc import sobol_table, halton_table, QMC_SOBOL, QMC_HALTON
+from randstreams.qmc import QmcTable, sobol_table, halton_table, QMC_SOBOL, QMC_HALTON
 from randstreams.stream_admit import (
     RS_TWO_POW_32, rs_draw_who, rs_check_stream_state, rs_draw_params, rs_shape_count, rs_integers_range,
     rs_permutation_count, rs_load_state_check, rs_qmc_take, rs_qmc_base2_count, rs_qmc_forward_check,
@@ -617,6 +617,42 @@ def _qmc_draw(slot: _SlotPtr, n: Int, who: String) raises:
         q.out = Int(slot[].values.unsafe_ptr())
         _rs_run(q)
     slot[].generated = first + n
+
+
+#: The seeds of the engines made from an engine (`qmc_engine_tables`): draws of this stream of its own seed.
+comptime RS_TAG_SPAWN: UInt64 = 0x59A3000000000001
+
+
+def qmc_engine_tables(state: Int, kind_in: Int, d_in: Int, bits: Int, n: Int, count: Int,
+                      mut tables: List[QmcTable]) raises -> Int:
+    """`count` sequences for one estimate each (lane w751: scipy.integrate.qmc_quad): the engine `state` itself from the
+    point it is at, which the call moves on by n points, or for state 0 a new scrambled sequence of the fixed seed
+    (core/seed_none.mojo's samplers); then new engines of its kind and dimension, scrambled, their seeds drawn from the
+    first one's. Answers the first point of the first sequence. Once per call."""
+    var kind = kind_in
+    var d = d_in
+    var first = 0
+    var seed: UInt64
+    if state != 0:
+        var slot = _SlotPtr(unsafe_from_address=_STORE.lookup(state))
+        kind = slot[].kind
+        d = slot[].d
+        seed = slot[].seed
+        first = slot[].generated
+        if kind == RANDSTREAM_KIND_SOBOL and first + n > slot[].limit:
+            raise _sobol_maxn(slot, n)
+        rs_qmc_take(first, n, slot[].limit, _qmc_who(slot, "random"))
+        tables.append(QmcTable(kind, d, slot[].table.copy(), UInt64(slot[].limit)))
+        slot[].generated = first + n
+        slot[].state[3] = Int64(slot[].generated)
+    else:
+        seed = seed_of_none(SEED_NONE_SAMPLER, String("qmc_quad"))
+        tables.append(sobol_table(d, True, seed, bits) if kind == RANDSTREAM_KIND_SOBOL else halton_table(d, True, seed))
+    var spawn = rs_stream(seed, RS_TAG_SPAWN)
+    for k in range(1, count):  # driver-loop: over the engines (one an estimate)
+        var own = (UInt64(rs_u32_at(spawn, UInt64(2 * k + 1))) << 32) | UInt64(rs_u32_at(spawn, UInt64(2 * k)))
+        tables.append(sobol_table(d, True, own, bits) if kind == RANDSTREAM_KIND_SOBOL else halton_table(d, True, own))
+    return first
 
 
 def _sobol_maxn(slot: _SlotPtr, n: Int) -> Error:

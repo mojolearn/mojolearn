@@ -3,7 +3,7 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """integrate.solve_ivp behind the C interface (lane w741; scipy/integrate/_ivp/ivp.py `solve_ivp`): operation 13 of the
 optimize family's function entry, whose program form and family table it uses (the integrations are the table's
-operation 6: optimize/ivp_body.mojo on both columns).
+operation 6: optimize/ivp_body.mojo on both columns); and integrate.odeint, operation 14 (`odeint_run`).
 
 THE FUNCTION f(t, y, *args) and the events are UserObjectives, minimize's own form of a caller's function (a saved
 mojolearn.ops program: optimize/fn_shared.mojo `opt_objective_plan`), never a Python callable: the first input holds t
@@ -24,7 +24,7 @@ THE REQUEST (optimize/optimize_fn_entry.mojo's layout; this function's own words
 Python-free, no state. Once per call: one copy of the programs' plans; the records are taken when a state's is full."""
 from checks.numerics import _nd_inf, _nd_nan
 from core.fn_f5_shared import (
-    F5IntPtr, F5FloatPtr, f5_count, f5_field, f5_text_field, f5_addr, f5_mint, f5_shape_text,
+    F5IntPtr, F5FloatPtr, f5_count, f5_field, f5_floats, f5_ints, f5_text_field, f5_addr, f5_mint, f5_shape_text,
 )
 from core.host_finite_scan import host_all_finite_f32
 from core.host_parallel import host_parallelize
@@ -47,9 +47,13 @@ from pkpd.codes import PK_METHOD_BDF
 from pkpd.ode_bodies import PK_ODE_TOO_SMALL, ode_implicit
 from usermodel.arith import int_word, word_int
 from usermodel.lower import um_plan_header
-from usermodel.words import UH_D, UH_NIN, UH_OUTN, UH_SLOTS, uh_in_size
+from usermodel.words import (
+    UH_D, UH_INST, UH_NIN, UH_NINST, UH_OUT, UH_OUTN, UH_SLOTS, UI_A, UI_B, UI_OP, UI_WORDS, UO_MATMUL, uh_in_size,
+    uh_in_slot, um_is_binary,
+)
 
 comptime OPTIMIZE_FN_SOLVE_IVP = 13
+comptime OPTIMIZE_FN_ODEINT = 15  # scipy's older name for the same integrations (`odeint_run`)
 
 comptime _WHERE = "mojolearn.integrate.solve_ivp"
 comptime _I_FUN = 72
@@ -64,6 +68,10 @@ comptime _I_RTOL_COUNT = 80
 comptime _I_ATOL_COUNT = 81
 comptime _I_JAC_COUNT = 82
 comptime _I_JAC_COLS = 83
+comptime _I_RTOL_NONE = 82  # odeint's own four
+comptime _I_ATOL_NONE = 83
+comptime _I_FULL_OUTPUT = 84
+comptime _I_TFIRST = 85
 comptime _A_RTOL = 8
 comptime _A_ATOL = 9
 comptime _A_JAC = 10
@@ -87,20 +95,51 @@ comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 
 
-def _program(handle: Int, name: String, n: Int, nargs: Int) raises -> List[Float32]:
-    """The plan of f or of the events, its inputs t (1 value), y (n) and args (nargs)."""
-    var plan = opt_objective_plan(handle, _WHERE, name + " must be a mojolearn.optimize.UserObjective")
-    if um_plan_header(plan, UH_NIN) < 2 or um_plan_header(plan, uh_in_size(0)) != 1:
-        raise Error("ValueError: " + String(_WHERE) + ": the program of " + name + " takes t (one value) as its first "
-                    + "input, y as its second and args as the others")
-    if um_plan_header(plan, uh_in_size(1)) != n:
-        raise Error("ValueError: " + String(_WHERE) + ": y0 holds " + String(n) + " values; the second input of the "
-                    + "program of " + name + ", y, holds " + String(um_plan_header(plan, uh_in_size(1))))
+def _program(handle: Int, name: String, n: Int, nargs: Int, where: String, t_last: Bool) raises -> List[Float32]:
+    """The plan of f or of the events, its inputs t (1 value), y (n) and args (nargs); `t_last`: the program takes y
+    before t (odeint's order), and the plan returned t before y."""
+    var plan = opt_objective_plan(handle, where, name + " must be a mojolearn.optimize.UserObjective")
+    var t_at = 1 if t_last else 0
+    if um_plan_header(plan, UH_NIN) < 2 or um_plan_header(plan, uh_in_size(t_at)) != 1:
+        raise Error("ValueError: " + where + ": the program of " + name + " takes " + ("y as its first input, t (one value)"
+                    if t_last else "t (one value) as its first input, y") + " as its second and args as the others")
+    if um_plan_header(plan, uh_in_size(1 - t_at)) != n:
+        raise Error("ValueError: " + where + ": y0 holds " + String(n) + " values; the " + ("first" if t_last
+                    else "second") + " input of the program of " + name + ", y, holds "
+                    + String(um_plan_header(plan, uh_in_size(1 - t_at))))
     var rest = um_plan_header(plan, UH_D) - 1 - n
     if rest != nargs:
-        raise Error("ValueError: " + String(_WHERE) + ": args holds " + String(nargs) + " numbers; the program of " + name
+        raise Error("ValueError: " + where + ": args holds " + String(nargs) + " numbers; the program of " + name
                     + " takes " + String(rest) + " after t and y")
+    if t_last:
+        _time_first(plan, n)
     return plan^
+
+
+def _moved(word: Float32, n: Int) -> Float32:
+    """A reference word of a plan whose first n + 1 scratch words are (y, t), in the plan where they are (t, y)."""
+    var r = word_int(word)
+    if r < 0 or r > n:
+        return word
+    return int_word(0 if r == n else r + 1)
+
+
+def _time_first(mut plan: List[Float32], n: Int):
+    """The plan of a program of (y, t, ..) as one of (t, y, ..): the inputs hold the first scratch words in their order
+    (usermodel/lower.mojo), and a reference is a value's first word, so y's words 0 .. n - 1 become 1 .. n and t's word n
+    becomes 0. Once per call; the steps run the plan as any other."""
+    var at = um_plan_header(plan, UH_INST)
+    for s in range(um_plan_header(plan, UH_NINST)):  # the program's instructions (admission, once per call)
+        var w = at + s * UI_WORDS
+        var op = word_int(plan[w + UI_OP])
+        plan[w + UI_A] = _moved(plan[w + UI_A], n)  # (an instruction never writes an input)
+        if um_is_binary(op) or op == UO_MATMUL:
+            plan[w + UI_B] = _moved(plan[w + UI_B], n)
+    plan[UH_OUT] = _moved(plan[UH_OUT], n)
+    plan[uh_in_size(0)] = int_word(1)
+    plan[uh_in_slot(0)] = int_word(0)
+    plan[uh_in_size(1)] = int_word(n)
+    plan[uh_in_slot(1)] = int_word(1)
 
 
 def _tolerance(a: F5IntPtr, form: Int, address: Int, count: Int, value: Float64, n: Int, wrong: String,
@@ -339,9 +378,18 @@ def _step_fields(rec: _Records, B: Int, n: Int, mut fields: List[ResultArray], m
 
 
 def solve_ivp_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall, result: Int) raises:
-    """scipy's `solve_ivp`, in its order (t_span, t_eval, then the solver's own checks of y0, max_step, the tolerances
-    and first_step), then the programs."""
-    var where = String(_WHERE)
+    """scipy's `solve_ivp`."""
+    var notices = List[String]()
+    var fields = _ivp_fields(a, q, f, table, String(_WHERE), "fun", False, notices)
+    if len(notices) > 0:
+        result_notices_append(fields, notices, List[Int](length=len(notices), fill=MEMBER_NOTICE_CATEGORY_USER))
+    f5_mint(fields^, result)
+
+
+def _ivp_fields(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall, where: String, fun_name: String,
+                t_last: Bool, mut notices: List[String]) raises -> List[ResultArray]:
+    """solve_ivp's answer, in scipy's order of refusals (t_span, t_eval, then the solver's own checks of y0, max_step,
+    the tolerances and first_step), then the programs, which take t before y, or after it with `t_last`."""
     if a[0] == 0 or a[1] == 0:
         raise Error("TypeError: " + where + ": t_span and y0 are required")
     var span_shape = opt_shape(q, 1)
@@ -372,7 +420,6 @@ def solve_ivp_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescript
     var tol = List[Float32](capacity=2 * n)
     _tolerance(a, q[_I_RTOL], _A_RTOL, q[_I_RTOL_COUNT], f[_F_RTOL], n, "ValueError: " + where + ": rtol must be a "
                + "number or hold one for each of the " + String(n) + " components of y0", tol)
-    var notices = List[String]()
     var jac_form = q[_I_JAC_FORM]
     if jac_form != IVJ_EXACT and not ode_implicit(method):  # scipy's `warn_extraneous`
         jac_form = IVJ_EXACT
@@ -412,21 +459,22 @@ def solve_ivp_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescript
     if q[_I_EVENTS] == 0 and (a[4] != 0 or a[5] != 0):
         raise Error("ValueError: " + where + ": terminal and direction describe events, and none are given")
     if q[_I_FUN] == 0:
-        raise Error("TypeError: " + where + ": no function: give fun, a mojolearn.optimize.UserObjective over a saved "
+        raise Error("TypeError: " + where + ": no function: give " + fun_name + ", a mojolearn.optimize.UserObjective over a saved "
                     + "mojolearn.ops program of t and y that answers dy/dt")
     # the programs, after everything a call can be refused for without them
     var nargs = f5_count(opt_shape(q, 3)) if a[3] != 0 else 0
-    var fun = _program(q[_I_FUN], "fun", n, nargs)
+    var fun = _program(q[_I_FUN], fun_name, n, nargs, where, t_last)
     if um_plan_header(fun, UH_OUTN) != n:
-        raise Error("ValueError: " + where + ": the program of fun answers " + String(um_plan_header(fun, UH_OUTN))
+        raise Error("ValueError: " + where + ": the program of " + fun_name + " answers " + String(um_plan_header(fun, UH_OUTN))
                     + " values; dy/dt has the " + String(n) + " of y0")
     var jac = List[Float32]()  # the program's plan, or the matrix's words
     var jac_slots = 0
     if jac_form == IVJ_PROGRAM:
-        jac = _program(q[_I_JAC], "jac", n, nargs)
+        var jac_name = String("Dfun") if fun_name == "func" else String("jac")
+        jac = _program(q[_I_JAC], jac_name, n, nargs, where, t_last)
         jac_slots = um_plan_header(jac, UH_SLOTS)
         if um_plan_header(jac, UH_OUTN) != n * n:
-            raise Error("ValueError: " + where + ": the program of jac answers " + String(um_plan_header(jac, UH_OUTN))
+            raise Error("ValueError: " + where + ": the program of " + jac_name + " answers " + String(um_plan_header(jac, UH_OUTN))
                         + " values; the Jacobian of " + String(n) + " components has " + String(n * n)
                         + ", d f_i / d y_j at [i, j]")
     elif jac_form == IVJ_CONSTANT:
@@ -435,7 +483,7 @@ def solve_ivp_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescript
     var events = List[Float32]()
     var ne = 0
     if q[_I_EVENTS] != 0:
-        events = _program(q[_I_EVENTS], "events", n, nargs)
+        events = _program(q[_I_EVENTS], "events", n, nargs, where, t_last)
         ne = um_plan_header(events, UH_OUTN)
     var limits = _limits(_attribute(a, q, 4, ne, "terminal"))
     var direction = _attribute(a, q, 5, ne, "direction")
@@ -577,7 +625,137 @@ def solve_ivp_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescript
     fields.append(status^)
     fields.append(f5_text_field("message", texts, 1 if is_batch else 0))
     fields.append(success^)
+    return fields^
+
+
+# ---------------------------------------------------------------- odeint
+
+
+def _field_address(fields: List[ResultArray], name: String) raises -> Int:
+    for k in range(len(fields)):  # small-loop(the answer's ten or so fields)
+        if fields[k].name == name:
+            return f5_addr(fields[k])
+    raise Error("RuntimeError: mojolearn.integrate.odeint: solve_ivp answered no " + name)
+
+
+def _count(fields: List[ResultArray], name: String) raises -> Int:
+    """The first number of one of the answer's int32 fields."""
+    return Int(_I32P(unsafe_from_address=_field_address(fields, name))[0])
+
+
+def _count_field(name: String, value: Int) -> ResultArray:
+    var field = f5_field(name, MEMBER_I32, List[Int](), False)
+    _I32P(unsafe_from_address=f5_addr(field))[0] = Int32(value)
+    return field^
+
+
+def odeint_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall, result: Int) raises:
+    """scipy's `odeint`: its signature and form of answer over solve_ivp's variable order BDF method (it names an
+    interface: the LSODA of scipy's is not here). The request is solve_ivp's, but for ints 82 and 83, whether rtol and
+    atol are None, 84 full_output, 85 tfirst, address 2 t, the times, t[0] that of y0, and address 1 none."""
+    var where = String("mojolearn.integrate.odeint")
+    if a[0] == 0 or a[2] == 0:
+        raise Error("TypeError: " + where + ": y0 and t are required")
+    var y_shape = opt_shape(q, 0)
+    if len(y_shape) > 1:
+        raise Error("ValueError: " + where + ": y0 must be 1-dimensional, got shape " + f5_shape_text(y_shape)
+                    + " (solve_ivp takes a batch of initial states)")
+    var t_shape = opt_shape(q, 2)
+    if len(t_shape) != 1 or t_shape[0] < 1:
+        raise Error("ValueError: " + where + ": t must be a 1-dimensional array of one time or more, got shape "
+                    + f5_shape_text(t_shape))
+    var n = f5_count(y_shape)
+    var count = t_shape[0]
+    var t = _F64P(unsafe_from_address=a[2])
+    # the times without repeats, and the one each row is at
+    var times = List[Float64](capacity=count)
+    var row = List[Int](capacity=count)
+    times.append(t[0])
+    row.append(0)
+    for k in range(1, count):  # admission: the times
+        if t[k] != t[k - 1]:
+            if not (abs(t[k]) < Float64(_nd_inf())) or (len(times) > 1
+                                                        and (t[k] > t[k - 1]) != (times[1] > times[0])):
+                raise Error("ValueError: The values in t must be monotonically increasing or monotonically decreasing; "
+                            + "repeated values are allowed.")
+            times.append(t[k])
+        row.append(len(times) - 1)
+    var distinct = len(times)
+    var fields = List[ResultArray]()
+    var notices = List[String]()
+    var shape: List[Int] = [count, n]
+    var y = f5_field("y", MEMBER_F32, shape, False)
+    var dst = f5_addr(y)
+    var nfev = 0
+    var njev = 0
+    var message = String("Nothing was done; the integration time was 0.")
+    if distinct == 1:
+        for k in range(count):  # PACK: y0 at every time
+            for i in range(n):  # PACK: the components
+                _F32P(unsafe_from_address=dst)[k * n + i] = _F32P(unsafe_from_address=a[0])[i]
+    else:
+        var span: List[Float64] = [times[0], times[distinct - 1]]
+        var addresses = List[Int](capacity=15)
+        for k in range(15):  # small-loop(the request's addresses)
+            addresses.append(a[k])
+        addresses[1] = Int(span.unsafe_ptr())
+        addresses[2] = Int(times.unsafe_ptr())
+        var ints = List[Int](capacity=86)
+        for k in range(86):  # small-loop(the request's integers)
+            ints.append(q[k])
+        ints[0] = 2  # a batch of one: a row it does not reach is NaN, not left out
+        ints[8] = 1
+        ints[9] = n
+        ints[1] = 1
+        ints[16] = 2
+        ints[24] = distinct
+        ints[_I_EVENTS] = 0
+        ints[_I_METHOD] = PK_METHOD_BDF
+        ints[_I_JAC_COUNT] = 0
+        ints[_I_JAC_COLS] = 0
+        var floats = List[Float64](capacity=8)
+        for k in range(8):  # small-loop(the request's floats)
+            floats.append(f[k])
+        if q[_I_RTOL_NONE] != 0:
+            ints[_I_RTOL] = 0
+            floats[_F_RTOL] = Float64(_RTOL_MIN)
+        if q[_I_ATOL_NONE] != 0:
+            ints[_I_ATOL] = 0
+            floats[_F_ATOL] = 1.49012e-8  # scipy's
+        if not (f[_F_FIRST] >= 0.0) or not (f[_F_MAX] >= 0.0):
+            raise Error("ValueError: " + where + ": h0 and hmax must be numbers of at least 0")
+        ints[_I_FIRST_GIVEN] = 1 if f[_F_FIRST] > 0.0 else 0
+        floats[_F_FIRST] = min(f[_F_FIRST], abs(span[1] - span[0]))
+        floats[_F_MAX] = f[_F_MAX] if f[_F_MAX] > 0.0 else Float64(_nd_inf())
+        var found = _ivp_fields(f5_ints(Int(addresses.unsafe_ptr())), f5_ints(Int(ints.unsafe_ptr())),
+                                f5_floats(Int(floats.unsafe_ptr())), table, where, "func", q[_I_TFIRST] == 0, notices)
+        _ = len(span)  # (read through their addresses by the integration)
+        _ = len(times)
+        _ = len(addresses)
+        _ = len(ints)
+        _ = len(floats)
+        var src = _field_address(found, "y")  # (1, n, distinct)
+
+        def pack(k: Int) {imm row, imm src, imm dst, imm n, imm distinct}:
+            for i in range(n):  # PACK: one time's components
+                _F32P(unsafe_from_address=dst)[k * n + i] = _F32P(unsafe_from_address=src)[i * distinct + row[k]]
+
+        host_parallelize(pack, count, count * n)
+        nfev = _count(found, "nfev")
+        njev = _count(found, "njev")
+        message = "Integration successful."
+        if _count(found, "status") != 0:
+            message = String("The integration stopped before the last time: its step fell below the spacing of float32 ")
+            message += "numbers, or a value was not finite; the rows it did not reach are NaN."
+            notices.append(message + " Run with full_output = 1 to get quantitative information.")
+        _ = len(found)
+    fields.append(y^)
+    if q[_I_FULL_OUTPUT] != 0:
+        fields.append(_count_field("infodict.nfe", nfev))
+        fields.append(_count_field("infodict.nje", njev))
+        var texts = List[String]()
+        texts.append(message)
+        fields.append(f5_text_field("infodict.message", texts, 0))
     if len(notices) > 0:
-        var categories = List[Int](length=len(notices), fill=MEMBER_NOTICE_CATEGORY_USER)
-        result_notices_append(fields, notices, categories)
+        result_notices_append(fields, notices, List[Int](length=len(notices), fill=MEMBER_NOTICE_CATEGORY_USER))
     f5_mint(fields^, result)

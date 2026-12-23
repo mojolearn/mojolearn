@@ -49,6 +49,51 @@
       "conformance": {"refusal": {"param": "initial", "kind": "float", "value": 1.0, "text": "ValueError: `initial` must be `None` or `0`."}, "verify": {"note": "lane w530-t15: worked by hand: y [1, 2, 3, 5], x [0, 2, 6, 7], initial 0 -> [0, 3, 13, 17] (judged in capi/tests/function_conformance_w530_t15.json)", "values": [{"key": "initial", "kind": "float", "number": 0.0}], "arrays": [{"key": "y", "dtype": "F64", "rows": 4, "cols": 0, "data": [1, 2, 3, 5]}, {"key": "x", "dtype": "F64", "rows": 4, "cols": 0, "data": [0, 2, 6, 7]}]}}
     },
     {
+      "name": "cumulative_simpson",
+      "doc": "Cumulative integral along an axis by Simpson's rule, as SciPy's scipy.integrate.cumulative_simpson: each interval is integrated under the parabola through its two samples and the next one or the one before, and element j is the sum up to sample j + 1 (the axis is one shorter); with initial, that number first and added to every answer (the axis keeps its length). Fewer than three samples are the trapezoid's. x 1-D along the axis or of y's shape, strictly increasing; else dx. y, then only keywords. Returns float64. The running sums are compensated and in one order on every device, so the CPU and every GPU give the same bits. Example: cumulative_simpson([0, 1, 4, 9], initial=0) gives [0, 1/3, 8/3, 9]. Difference from SciPy: dx and initial are single numbers.",
+      "note": "operation 36 of mojolearn.signal.functions.v1 (signal/fn_entry.mojo `_integrate_fn`; lane w751): cumulative_trapezoid's runs and prefixes with the terms of signal/integ_body.mojo INTEG_CUMULATIVE_SIMPSON.",
+      "signature": ["y", "*", "x", "dx", "axis", "initial", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.signal.functions.v1", "operation": 36, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 80, "floats": 14},
+      "dims": {}, "entry_result": true,
+      "arrays": [
+        {"name": "y", "role": "signal", "dtypes": ["F64"], "cast": "F64", "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The values to integrate, any rank (at least one sample along the axis)."},
+        {"name": "x", "role": "signal", "dtypes": ["F64"], "cast": "F64", "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "optional": true, "pack": {"address": 1}, "doc": "The sample points, strictly increasing: 1-D (one per sample along the axis) or of y's shape; None uses dx."}
+      ],
+      "params": [
+        {"name": "dx", "type": "number", "default": 1.0, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: mojolearn.integrate.cumulative_simpson: dx must be a real number, got {repr}", "TypeError: mojolearn.integrate.cumulative_simpson: dx must be a real number, got {repr}"], "stage": "fit_x", "value": "int|float", "doc": "The spacing of the samples when x is None."},
+        {"name": "axis", "type": "number", "default": -1, "pack": {"int": 36}, "kind_texts": ["", "TypeError: mojolearn.integrate.cumulative_simpson: axis must be an integer, got {repr}", "TypeError: mojolearn.integrate.cumulative_simpson: axis must be an integer, not bool", "TypeError: mojolearn.integrate.cumulative_simpson: axis must be an integer, got {repr}", "TypeError: mojolearn.integrate.cumulative_simpson: axis must be an integer, got {repr}"], "stage": "fit_x", "value": "int", "doc": "The axis to integrate along."},
+        {"name": "initial", "type": "union", "default": null, "pack": {"float": 4}, "none": 0, "none_flag_word": 77, "forms": [{"accept": "none"}, {"accept": "number"}, {"accept": "bool"}], "kind_texts": ["", "", "", "TypeError: mojolearn.integrate.cumulative_simpson: initial must be a real number or None, got {repr}", ""], "stage": "fit_x", "value": "int|float|None", "doc": "None, or the number put first and added to every answer."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "res", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The cumulative integral, float64: y's shape with the axis one shorter (the same length with initial)."}
+      ],
+      "conformance": {"refusal": {"param": "initial", "kind": "str", "value": "zero", "text": "TypeError: mojolearn.integrate.cumulative_simpson: initial must be a real number or None, got 'zero'"}, "verify": {"note": "lane w751: y = t^2 at 0, 1, 2, 3 is its own parabola: t^3 / 3 -> [1/3, 8/3, 9] (judged in capi/tests/function_conformance_w751.json)", "values": [], "arrays": [{"key": "y", "dtype": "F64", "rows": 4, "cols": 0, "data": [0, 1, 4, 9]}]}}
+    },
+    {
+      "name": "romb",
+      "doc": "Integrate along an axis by Romberg's rule, as SciPy's scipy.integrate.romb: 2^k + 1 equally spaced samples, the trapezoid sums at k + 1 spacings extrapolated to the last entry of Richardson's table. Returns float64: a scalar for 1-D y, else y's shape without the axis. The table is linear in the samples, so each one is weighted once and the products are summed in one fixed order on every device (a compensated sum in index order): the CPU and every GPU give the same bits. Example: romb([3, 4, 5, 6, 7, 8, 9, 10, 11]) gives 56.0. show takes only False: nothing is printed.",
+      "note": "operation 35 of mojolearn.signal.functions.v1 (signal/fn_entry.mojo `_integrate_fn`; lane w751): trapezoid's runs over signal/integ_body.mojo INTEG_ROMB, the weights signal/fn_entry.mojo `_romb_weights`.",
+      "signature": ["y", "dx", "axis", "show", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.signal.functions.v1", "operation": 35, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 80, "floats": 14},
+      "dims": {}, "entry_result": true,
+      "arrays": [
+        {"name": "y", "role": "signal", "dtypes": ["F64"], "cast": "F64", "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The samples, any rank, 2^k + 1 along the axis."}
+      ],
+      "params": [
+        {"name": "dx", "type": "number", "default": 1.0, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: mojolearn.integrate.romb: dx must be a real number, got {repr}", "TypeError: mojolearn.integrate.romb: dx must be a real number, got {repr}"], "stage": "fit_x", "value": "int|float", "doc": "The spacing of the samples."},
+        {"name": "axis", "type": "number", "default": -1, "pack": {"int": 36}, "kind_texts": ["", "TypeError: mojolearn.integrate.romb: axis must be an integer, got {repr}", "TypeError: mojolearn.integrate.romb: axis must be an integer, not bool", "TypeError: mojolearn.integrate.romb: axis must be an integer, got {repr}", "TypeError: mojolearn.integrate.romb: axis must be an integer, got {repr}"], "stage": "fit_x", "value": "int", "doc": "The axis to integrate along."},
+        {"name": "show", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": false, "refuse_text": "NotImplementedError: mojolearn.integrate.romb: show must be False: Richardson's table is not printed", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Must be False: the table is not printed."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "result", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The integral, float64: a scalar for 1-D y, else y's shape without the axis."}
+      ],
+      "conformance": {"refusal": {"param": "axis", "kind": "bool", "value": true, "text": "TypeError: mojolearn.integrate.romb: axis must be an integer, not bool"}, "verify": {"note": "lane w751: 3 .. 11 one apart is a line: 8 x 7 = 56 (judged in capi/tests/function_conformance_w751.json)", "values": [], "arrays": [{"key": "y", "dtype": "F64", "rows": 9, "cols": 0, "data": [3, 4, 5, 6, 7, 8, 9, 10, 11]}]}}
+    },
+    {
       "name": "simpson",
       "doc": "Integrate along an axis by the composite Simpson's rule, as SciPy's scipy.integrate.simpson: a parabola through each pair of intervals (for unequal spacings, SciPy's weights); for an even number of samples the last interval gets Cartwright's correction, as SciPy does since version 1.11, and two samples are one trapezoid. x 1-D along the axis or of y's shape; else dx (keyword only). Returns float64: a scalar for 1-D y, else y's shape without the axis. The panels are summed in one fixed order on every device (a compensated sum in index order), so the CPU and every GPU give the same bits. Example: simpson(arange(10), x=arange(10)) gives 40.5.",
       "note": "operation 34 of mojolearn.signal.functions.v1 (signal/fn_entry.mojo `_integrate_fn`): the panels of signal/integ_body.mojo integ_term summed by core/trapezoid_body.mojo's float-float sum (the one sum of the integrals and metrics.auc). NEW NUMERICS (no Simpson over samples existed in the library: mcrisk/copula.mojo's Debye integral is Simpson over a function on fixed nodes, a different operation); asked by the task brief (T15: 'trapezoid, cumulative_trapezoid, simpson').",

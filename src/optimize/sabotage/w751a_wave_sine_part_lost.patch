@@ -1,0 +1,12 @@
+diff --git a/optimize/quad_weights.mojo b/optimize/quad_weights.mojo
+--- a/optimize/quad_weights.mojo
++++ b/optimize/quad_weights.mojo
+@@ -227,7 +227,7 @@
+     var c = qp_mul(half, _cosine(qp_mul(weight.p, centre)))
+     var s = qp_mul(half, _sine(qp_mul(weight.p, centre)))
+     var even = c if weight.kind == WEIGHT_COS else s
+-    var odd = -s if weight.kind == WEIGHT_COS else c
++    var odd = Float64(0.0)  # SABOTAGE (w751a-wave-sine-part-lost): the odd moments count for nothing
+     var m = List[Float64](capacity=CC_NODES)
+     for k in range(CC_NODES):  # small-loop(the polynomials)
+         m.append(qp_mul(even if k % 2 == 0 else odd, waves.rows[at + k]))

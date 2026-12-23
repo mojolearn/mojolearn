@@ -1,0 +1,12 @@
+diff --git a/optimize/lebedev_table.mojo b/optimize/lebedev_table.mojo
+--- a/optimize/lebedev_table.mojo
++++ b/optimize/lebedev_table.mojo
+@@ -226,7 +226,7 @@
+         elif kind == 4:
+             var b = dsqrt64(1.0 - identical_mul64(2.0, identical_mul64(a, a)))
+             _signed(a, a, b, weight, [0, 1, 2, 4, 3, 5, 6, 7], points)
+-            _signed(a, b, a, weight, [1, 2, 4, 3, 5, 6, 7, 0], points)
++            _signed(a, b, a, weight, [0, 1, 2, 4, 3, 5, 6, 7], points)  # SABOTAGE (w751a-sphere-order): not SciPy's order
+             _signed(b, a, a, weight, [0, 1, 2, 4, 3, 5, 6, 7], points)
+         elif kind == 5:
+             var b = dsqrt64(1.0 - identical_mul64(a, a))

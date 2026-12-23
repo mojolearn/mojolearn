@@ -1,0 +1,12 @@
+diff --git a/optimize/quad_cells.mojo b/optimize/quad_cells.mojo
+--- a/optimize/quad_cells.mojo
++++ b/optimize/quad_cells.mojo
+@@ -747,7 +747,7 @@
+     if left <= 0:
+         return
+     var total = ns[NS_SUM]
+-    for r in range(min(runs, quad_runs(left))):  # the runs, ascending
++    for r in range(min(1, quad_runs(left))):  # SABOTAGE (w751-series-later-runs-lost): only a block's first run is added
+         total = dadd(total, w[a.i10 + u * runs + r])
+     ns[NS_SUM] = total
+

@@ -50,7 +50,9 @@ THE TABLE: what None means, per caller group
                         (model_selection/split_member.mojo `_rs_seed`), stats.fisher_exact's
                         r x c tables with no method (x_prep/stats_ktests_entry.mojo) and
                         feature_extraction.image's extract_patches_2d and PatchExtractor with
-                        max_patches (image/patches_entry.mojo, image/patches_member.mojo), and
+                        max_patches (image/patches_entry.mojo, image/patches_member.mojo),
+                        integrate.qmc_quad with qrng=None (randstreams/stream_member.mojo
+                        `qmc_engine_tables`), and
                         optimize's differential_evolution, dual_annealing, basinhopping,
                         check_grad(direction='random') and quadratic_assignment with rng=None
                         (optimize/search_request.mojo `seed`)

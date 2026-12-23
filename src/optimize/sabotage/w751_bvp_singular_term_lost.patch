@@ -1,0 +1,12 @@
+diff --git a/optimize/bvp_cells.mojo b/optimize/bvp_cells.mojo
+--- a/optimize/bvp_cells.mojo
++++ b/optimize/bvp_cells.mojo
+@@ -154,7 +154,7 @@
+         return
+     var s = _at(w, BVH_S)
+     for e in range(n):  # the values
+-        f[e] = dadd(f[e], ddiv(_dot_row(s + e * n, w + (a.i2 + u * a.i5), n), dsub(x, start)))
++        f[e] = dadd(f[e], dmul(D64_ZERO, _dot_row(s + e * n, w + (a.i2 + u * a.i5), n)))  # SABOTAGE (w751-bvp-singular-term-lost)
+
+
+ @always_inline

@@ -1,0 +1,12 @@
+diff --git a/signal/integ_body.mojo b/signal/integ_body.mojo
+--- a/signal/integ_body.mojo
++++ b/signal/integ_body.mojo
+@@ -129,7 +129,7 @@
+     """Term t of line `line` (module note: THE TERMS; romb's is `_romb_term`)."""
+     if kind == INTEG_CUMULATIVE_SIMPSON and n >= 3:
+         var forward = t % 2 == 0 and t + 2 < n
+-        var first = t if forward else t + 1
++        var first = t if forward else t  # SABOTAGE (w751-cumulative-simpson-side): a backward interval starts at its own left end
+         var second = t + 1 if forward else t
+         var third = t + 2 if forward else t - 1
+         var ya = y.unsafe_load(integ_at(line, first, n, inner))

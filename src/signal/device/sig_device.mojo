@@ -56,8 +56,8 @@ from signal.sig_body import (
     fftconv_crop_point, conv_point_t, conv_int_store, CONV_OUT_F32, CONV_OUT_I64, CONV_OUT_I32,
 )
 from signal.integ_body import (
-    INTEG_REC, INTEG_TRAPEZOID, INTEG_SIMPSON, integ_runs, integ_run_point, integ_final_point, integ_prefix_point,
-    integ_cumulative_point,
+    INTEG_REC, INTEG_TRAPEZOID, INTEG_SIMPSON, INTEG_CUMULATIVE_SIMPSON, INTEG_ROMB, integ_runs, integ_run_point,
+    integ_final_point, integ_prefix_point, integ_cumulative_point,
 )
 from signal.device.design_device import design_run_device
 from signal.device.ntt_device import ntt_conv_device
@@ -1159,15 +1159,16 @@ def sig_integ_prefix_kernel(rec: _DP, pre: _DP, runs: Int32, lines: Int32):
     integ_prefix_point(rec, pre, line, Int(runs))
 
 
-def sig_integ_cum_kernel(y: _DP, x: _DP, has_x: Int32, dx: UInt64, g: _IP, pre: _DP, dst: _DP, runs: Int32,
-                         units: Int32, n: Int32, inner: Int32, initial: Int32):
-    """cumulative_trapezoid, run u = line runs + c of every line (`integ_cumulative_point`)."""
+def sig_integ_cum_kernel[kind: Int](y: _DP, x: _DP, has_x: Int32, dx: UInt64, g: _IP, pre: _DP, dst: _DP,
+                                    runs: Int32, units: Int32, n: Int32, inner: Int32, initial: Int32):
+    """cumulative_trapezoid or cumulative_simpson, run u = line runs + c of every line (`integ_cumulative_point`); the
+    rule a compile-time parameter."""
     var u = _gid()
     if u >= Int(units):
         return
     var rr = Int(runs)
     var line = u // rr
-    integ_cumulative_point(y, x, has_x != 0, dx, g, pre, dst, line, u - line * rr, rr, Int(n), Int(inner),
+    integ_cumulative_point(kind, y, x, has_x != 0, dx, g, pre, dst, line, u - line * rr, rr, Int(n), Int(inner),
                            initial != 0)
 
 
@@ -1417,12 +1418,23 @@ def _fftconv_device(ctx: DeviceContext, p: SigProgram) raises:
 
 
 def _integrate_device(ctx: DeviceContext, p: SigProgram) raises:
-    """scipy.integrate on the device (`_integrate_host`'s stages): y (and x) up once, the launches in stream order,
-    one download of the float64 answers."""
+    """scipy.integrate on the device: the rule chosen once per program, a compile-time parameter of its kernels."""
+    if p.nc == INTEG_SIMPSON:
+        _integrate_rule[INTEG_SIMPSON](ctx, p)
+    elif p.nc == INTEG_CUMULATIVE_SIMPSON:
+        _integrate_rule[INTEG_CUMULATIVE_SIMPSON](ctx, p)
+    elif p.nc == INTEG_ROMB:
+        _integrate_rule[INTEG_ROMB](ctx, p)
+    else:
+        _integrate_rule[INTEG_TRAPEZOID](ctx, p)
+
+
+def _integrate_rule[kind: Int](ctx: DeviceContext, p: SigProgram) raises:
+    """`_integrate_host`'s stages: y (and x) up once, the launches in stream order, one download of the float64
+    answers."""
     var lines = p.lines()
     var n = p.n
     var cumulative = p.p0 != 0
-    var kind = INTEG_TRAPEZOID if cumulative else p.nc
     var has_x = p.p2 != 0
     var r = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=p.b)[0])
     var x_words = 0
@@ -1434,35 +1446,21 @@ def _integrate_device(ctx: DeviceContext, p: SigProgram) raises:
     var xb = ctx.enqueue_create_buffer[DType.uint64](1)
     if has_x:
         xb = _up64(ctx, p.w22, x_words)
-    var g = _up_i64(ctx, p.b, 3 + 2 * r)
+    var g = _up_i64(ctx, p.b, 3 + 2 * r + p.w20)
     var runs = integ_runs(kind, n)
     var units = lines * runs
     var rec = ctx.enqueue_create_buffer[DType.uint64](INTEG_REC * units)
     var dst = ctx.enqueue_create_buffer[DType.uint64](p.n_out)
     var hx = Int32(1 if has_x else 0)
     var dx = UInt64(p.w19)
-    # the rule chosen once per launch, a compile-time parameter of each kernel (two launch sites, one per rule)
-    if kind == INTEG_SIMPSON:
-        ctx.enqueue_function[sig_integ_run_kernel[INTEG_SIMPSON]](
-            yb.unsafe_ptr(), xb.unsafe_ptr(), hx, dx, g.unsafe_ptr(), rec.unsafe_ptr(), Int32(runs), Int32(units),
-            Int32(n), Int32(p.inner),
-            grid_dim=(_grid(units), 1, 1), block_dim=(SIG_TPB, 1, 1),
-        )
-    else:
-        ctx.enqueue_function[sig_integ_run_kernel[INTEG_TRAPEZOID]](
-            yb.unsafe_ptr(), xb.unsafe_ptr(), hx, dx, g.unsafe_ptr(), rec.unsafe_ptr(), Int32(runs), Int32(units),
-            Int32(n), Int32(p.inner),
-            grid_dim=(_grid(units), 1, 1), block_dim=(SIG_TPB, 1, 1),
-        )
+    ctx.enqueue_function[sig_integ_run_kernel[kind]](
+        yb.unsafe_ptr(), xb.unsafe_ptr(), hx, dx, g.unsafe_ptr(), rec.unsafe_ptr(), Int32(runs), Int32(units),
+        Int32(n), Int32(p.inner),
+        grid_dim=(_grid(units), 1, 1), block_dim=(SIG_TPB, 1, 1),
+    )
     var pre = ctx.enqueue_create_buffer[DType.uint64](INTEG_REC * units if cumulative else 1)
-    if not cumulative and kind == INTEG_SIMPSON:
-        ctx.enqueue_function[sig_integ_final_kernel[INTEG_SIMPSON]](
-            yb.unsafe_ptr(), xb.unsafe_ptr(), hx, dx, g.unsafe_ptr(), rec.unsafe_ptr(), dst.unsafe_ptr(), Int32(runs),
-            Int32(lines), Int32(n), Int32(p.inner),
-            grid_dim=(_grid(lines), 1, 1), block_dim=(SIG_TPB, 1, 1),
-        )
-    elif not cumulative:
-        ctx.enqueue_function[sig_integ_final_kernel[INTEG_TRAPEZOID]](
+    if not cumulative:
+        ctx.enqueue_function[sig_integ_final_kernel[kind]](
             yb.unsafe_ptr(), xb.unsafe_ptr(), hx, dx, g.unsafe_ptr(), rec.unsafe_ptr(), dst.unsafe_ptr(), Int32(runs),
             Int32(lines), Int32(n), Int32(p.inner),
             grid_dim=(_grid(lines), 1, 1), block_dim=(SIG_TPB, 1, 1),
@@ -1472,7 +1470,7 @@ def _integrate_device(ctx: DeviceContext, p: SigProgram) raises:
             rec.unsafe_ptr(), pre.unsafe_ptr(), Int32(runs), Int32(lines),
             grid_dim=(_grid(lines), 1, 1), block_dim=(SIG_TPB, 1, 1),
         )
-        ctx.enqueue_function[sig_integ_cum_kernel](
+        ctx.enqueue_function[sig_integ_cum_kernel[kind]](
             yb.unsafe_ptr(), xb.unsafe_ptr(), hx, dx, g.unsafe_ptr(), pre.unsafe_ptr(), dst.unsafe_ptr(), Int32(runs),
             Int32(units), Int32(n), Int32(p.inner), Int32(1 if p.p1 != 0 else 0),
             grid_dim=(_grid(units), 1, 1), block_dim=(SIG_TPB, 1, 1),

@@ -31,8 +31,8 @@ from signal.sig_body import (
     fftconv_mul_point, fftconv_crop_point, conv_point_t, conv_int_store, CONV_OUT_F32,
 )
 from signal.integ_body import (
-    IntegPtr, IntegGeo, INTEG_REC, INTEG_TRAPEZOID, integ_runs, integ_run_point, integ_final_point,
-    integ_prefix_point, integ_cumulative_point,
+    IntegPtr, IntegGeo, INTEG_REC, INTEG_TRAPEZOID, INTEG_SIMPSON, INTEG_CUMULATIVE_SIMPSON, INTEG_ROMB, integ_runs,
+    integ_run_point, integ_final_point, integ_prefix_point, integ_cumulative_point,
 )
 from signal.host.design_host import design_run_host
 from signal.host.ntt_host import ntt_conv_host
@@ -722,12 +722,23 @@ def _fftconv_host(p: SigProgram) raises:
 
 
 def _integrate_host(p: SigProgram) raises:
-    """scipy.integrate on the host column (signal/integ_body.mojo): the runs (one task unit per run), then the lines'
+    """scipy.integrate on the host column: the rule chosen once per program, a compile-time parameter of its loops."""
+    if p.nc == INTEG_SIMPSON:
+        _integrate_rule[INTEG_SIMPSON](p)
+    elif p.nc == INTEG_CUMULATIVE_SIMPSON:
+        _integrate_rule[INTEG_CUMULATIVE_SIMPSON](p)
+    elif p.nc == INTEG_ROMB:
+        _integrate_rule[INTEG_ROMB](p)
+    else:
+        _integrate_rule[INTEG_TRAPEZOID](p)
+
+
+def _integrate_rule[kind: Int](p: SigProgram) raises:
+    """The rule's stages (signal/integ_body.mojo): the runs (one task unit per run), then the lines'
     answers (one per line), or cumulative_trapezoid's prefixes (one per line) and its outputs (one per run)."""
     var lines = p.lines()
     var n = p.n
     var inner = p.inner
-    var kind = p.nc
     var cumulative = p.p0 != 0
     var initial = p.p1 != 0
     var has_x = p.p2 != 0
@@ -738,25 +749,24 @@ def _integrate_host(p: SigProgram) raises:
     var g = _lptr(p.b)
     var dx = UInt64(p.w19)
     var dst = _uptr(p.y)
-    var runs = integ_runs(INTEG_TRAPEZOID if cumulative else kind, n)
+    var runs = integ_runs(kind, n)
     var rec = List[UInt64](length=INTEG_REC * lines * runs, fill=UInt64(0))
     var rp = _uptr(Int(rec.unsafe_ptr()))
     var units = lines * runs
-    var k = INTEG_TRAPEZOID if cumulative else kind
 
-    def run_task(c: Int) {imm k, imm y, imm x, imm has_x, imm dx, imm g, imm rp, imm runs, imm n, imm inner,
+    def run_task(c: Int) {imm y, imm x, imm has_x, imm dx, imm g, imm rp, imm runs, imm n, imm inner,
                           imm units}:
         for u in range(c * SIG_LINE_CHUNK, min(units, (c + 1) * SIG_LINE_CHUNK)):  # the task's runs
             var line = u // runs
-            integ_run_point(k, y, x, has_x, dx, g, rp, line, u - line * runs, runs, n, inner)
+            integ_run_point(kind, y, x, has_x, dx, g, rp, line, u - line * runs, runs, n, inner)
 
     host_parallelize(run_task, _chunks(units, SIG_LINE_CHUNK))
     if not cumulative:
 
-        def final_task(c: Int) {imm k, imm y, imm x, imm has_x, imm dx, imm g, imm rp, imm dst, imm runs, imm n,
+        def final_task(c: Int) {imm y, imm x, imm has_x, imm dx, imm g, imm rp, imm dst, imm runs, imm n,
                                 imm inner, imm lines}:
             for line in range(c * SIG_LINE_CHUNK, min(lines, (c + 1) * SIG_LINE_CHUNK)):  # the task's lines
-                integ_final_point(k, y, x, has_x, dx, g, rp, dst, line, runs, n, inner)
+                integ_final_point(kind, y, x, has_x, dx, g, rp, dst, line, runs, n, inner)
 
         host_parallelize(final_task, _chunks(lines, SIG_LINE_CHUNK))
     else:
@@ -773,7 +783,8 @@ def _integrate_host(p: SigProgram) raises:
                               imm units, imm initial}:
             for u in range(c * SIG_LINE_CHUNK, min(units, (c + 1) * SIG_LINE_CHUNK)):  # the task's runs
                 var line = u // runs
-                integ_cumulative_point(y, x, has_x, dx, g, pr, dst, line, u - line * runs, runs, n, inner, initial)
+                integ_cumulative_point(kind, y, x, has_x, dx, g, pr, dst, line, u - line * runs, runs, n, inner,
+                                       initial)
 
         host_parallelize(cum_task, _chunks(units, SIG_LINE_CHUNK))
         _ = len(pre)  # read by the tasks above
