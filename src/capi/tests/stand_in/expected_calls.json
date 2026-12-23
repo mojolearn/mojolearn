@@ -1,6 +1,6 @@
 {
  "generated": "tools/ops/gen_expected_calls.py from src/capi/mojolearn_api.json (the schema alone); do not edit",
- "schema_hash": 306655661179737296,
+ "schema_hash": 597479165328490694,
  "rules": {
   "array_order": "any: the core reads each array by its name, so the record's array lines are matched by name and their order is not checked",
   "array_data": "array k of a case: float64 [1, 2, 3] + 10 k (rank 1) or [[1, 2], [3, 4]] + 10 k (rank 2), row-major; its record line carries rank, shape and sum",
@@ -9029,7 +9029,7 @@
     {
      "name": "optimization",
      "kind": "str",
-     "value": "a",
+     "value": "random-cd",
      "required": false
     }
    ],
@@ -9063,7 +9063,7 @@
      "value optimization",
      [
       "kind=TEXT",
-      "text=a"
+      "text=random-cd"
      ]
     ]
    ]
@@ -9095,7 +9095,7 @@
     {
      "name": "optimization",
      "kind": "str",
-     "value": "a",
+     "value": "random-cd",
      "required": false
     }
    ],
@@ -9122,7 +9122,7 @@
      "value optimization",
      [
       "kind=TEXT",
-      "text=a"
+      "text=random-cd"
      ]
     ]
    ]
@@ -9150,6 +9150,79 @@
     ],
     [
      "value p",
+     [
+      "kind=INT",
+      "integer=2"
+     ]
+    ]
+   ]
+  },
+  {
+   "name": "PoissonDisk",
+   "shape": [
+    [
+     "int"
+    ],
+    [
+     "float",
+     "int",
+     "str"
+    ]
+   ],
+   "values": [
+    {
+     "name": "d",
+     "kind": "int",
+     "value": 2,
+     "required": true
+    },
+    {
+     "name": "radius",
+     "kind": "float",
+     "value": 0.5,
+     "required": false
+    },
+    {
+     "name": "hypersphere",
+     "kind": "str",
+     "value": "surface",
+     "required": false
+    },
+    {
+     "name": "ncandidates",
+     "kind": "int",
+     "value": 2,
+     "required": false
+    }
+   ],
+   "expect": [
+    [
+     "construct PoissonDisk",
+     []
+    ],
+    [
+     "value d",
+     [
+      "kind=INT",
+      "integer=2"
+     ]
+    ],
+    [
+     "value radius",
+     [
+      "kind=FLOAT",
+      "number=0.5"
+     ]
+    ],
+    [
+     "value hypersphere",
+     [
+      "kind=TEXT",
+      "text=surface"
+     ]
+    ],
+    [
+     "value ncandidates",
      [
       "kind=INT",
       "integer=2"
@@ -69724,6 +69797,111 @@
    "outputs": [
     {
      "name": "result",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.vonmises_fisher.pdf",
+   "arrays": [
+    {
+     "name": "x",
+     "optional": false
+    },
+    {
+     "name": "mu",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.vonmises_fisher.logpdf",
+   "arrays": [
+    {
+     "name": "x",
+     "optional": false
+    },
+    {
+     "name": "mu",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.vonmises_fisher.rvs",
+   "arrays": [
+    {
+     "name": "mu",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.vonmises_fisher.entropy",
+   "arrays": [
+    {
+     "name": "mu",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "result",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    }
+   ]
+  },
+  {
+   "path": "stats.vonmises_fisher.fit",
+   "arrays": [
+    {
+     "name": "x",
+     "optional": false
+    }
+   ],
+   "outputs": [
+    {
+     "name": "mu",
+     "kind": "data",
+     "dtype": "F64",
+     "rank": 1,
+     "sparse": false
+    },
+    {
+     "name": "kappa",
      "kind": "data",
      "dtype": "F64",
      "rank": 1,

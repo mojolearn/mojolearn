@@ -8,9 +8,9 @@
 #ifndef MOJOLEARN_ESTIMATORS_H
 #define MOJOLEARN_ESTIMATORS_H
 
-#define MOJOLEARN_ESTIMATOR_COUNT 588
+#define MOJOLEARN_ESTIMATOR_COUNT 591
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 306655661179737296LL
+#define MOJOLEARN_SCHEMA_HASH 597479165328490694LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -10667,7 +10667,7 @@
  *   rng                        hook                   construct default null
  *   device                     device                 construct default null
  *   bits                       number                 construct default null
- *   optimization               refuse_unless_default  construct default null
+ *   optimization               enum                   construct default null
  *   seed                       hook                   construct default null
  * Sobol methods:
  *   random             MOJOLEARN_OP_TRANSFORM query 0 (, *, n=1, *, workers=-1) -> (points F32[n,d])
@@ -10689,7 +10689,7 @@
  *   scramble                   truthy                 construct default true
  *   rng                        hook                   construct default null
  *   device                     device                 construct default null
- *   optimization               refuse_unless_default  construct default null
+ *   optimization               enum                   construct default null
  *   seed                       hook                   construct default null
  * Halton methods:
  *   random             MOJOLEARN_OP_TRANSFORM query 0 (, *, n=1, *, workers=-1) -> (points F32[n,d])
@@ -16222,13 +16222,77 @@
  *   strength                   number                 construct default 1
  *   rng                        hook                   construct default null
  *   device                     device                 construct default null
- *   optimization               refuse_unless_default  construct default null
+ *   optimization               enum                   construct default null
  *   seed                       hook                   construct default null
  * LatinHypercube methods:
  *   random             MOJOLEARN_OP_TRANSFORM query 0 (, *, n=1, *, workers=-1) -> (points F32[n,d])
  *   reset              MOJOLEARN_OP_TRANSFORM query 2 () -> (num_generated I64)
  *   fast_forward       MOJOLEARN_OP_TRANSFORM query 3 (, *, n=null) -> (num_generated I64)
  * LatinHypercube attributes:
+ *   num_generated          MOJOLEARN_BLOCK_SCALARS scalar F64
+ */
+
+#define MOJOLEARN_EST_MULTIVARIATENORMALQMC "MultivariateNormalQMC"
+#define MOJOLEARN_EST_MULTIVARIATENORMALQMC_FAMILY MOJOLEARN_FAMILY_RANDSTREAM
+#define MOJOLEARN_EST_MULTIVARIATENORMALQMC_KIND 4
+#define MOJOLEARN_EST_MULTIVARIATENORMALQMC_PARAMS 8
+#define MOJOLEARN_EST_MULTIVARIATENORMALQMC_DEVICES 3
+#define MOJOLEARN_EST_MULTIVARIATENORMALQMC_MODES 3
+/* MultivariateNormalQMC parameters:
+ *   mean                       number_list            construct default null
+ *   cov                        number_list            construct default null
+ *   cov_root                   number_list            construct default null
+ *   inv_transform              truthy                 construct default true
+ *   engine                     estimator              construct default null
+ *   rng                        hook                   construct default null
+ *   device                     device                 construct default null
+ *   seed                       hook                   construct default null
+ * MultivariateNormalQMC methods:
+ *   random             MOJOLEARN_OP_TRANSFORM query 0 (, *, n=1) -> (points F64[n,d])
+ * MultivariateNormalQMC attributes:
+ */
+
+#define MOJOLEARN_EST_MULTINOMIALQMC "MultinomialQMC"
+#define MOJOLEARN_EST_MULTINOMIALQMC_FAMILY MOJOLEARN_FAMILY_RANDSTREAM
+#define MOJOLEARN_EST_MULTINOMIALQMC_KIND 5
+#define MOJOLEARN_EST_MULTINOMIALQMC_PARAMS 6
+#define MOJOLEARN_EST_MULTINOMIALQMC_DEVICES 3
+#define MOJOLEARN_EST_MULTINOMIALQMC_MODES 3
+/* MultinomialQMC parameters:
+ *   pvals                      number_list            construct default null
+ *   n_trials                   number                 construct default null
+ *   engine                     estimator              construct default null
+ *   rng                        hook                   construct default null
+ *   device                     device                 construct default null
+ *   seed                       hook                   construct default null
+ * MultinomialQMC methods:
+ *   random             MOJOLEARN_OP_TRANSFORM query 0 (, *, n=1) -> (points F64[n,d])
+ * MultinomialQMC attributes:
+ */
+
+#define MOJOLEARN_EST_POISSONDISK "PoissonDisk"
+#define MOJOLEARN_EST_POISSONDISK_FAMILY MOJOLEARN_FAMILY_RANDSTREAM
+#define MOJOLEARN_EST_POISSONDISK_KIND 6
+#define MOJOLEARN_EST_POISSONDISK_PARAMS 10
+#define MOJOLEARN_EST_POISSONDISK_DEVICES 3
+#define MOJOLEARN_EST_POISSONDISK_MODES 3
+/* PoissonDisk parameters:
+ *   d                          number                 construct default null
+ *   radius                     number                 construct default 0.05
+ *   hypersphere                enum                   construct default "volume"
+ *   ncandidates                number                 construct default 30
+ *   rng                        hook                   construct default null
+ *   l_bounds                   number_list            construct default null
+ *   u_bounds                   number_list            construct default null
+ *   device                     device                 construct default null
+ *   optimization               enum                   construct default null
+ *   seed                       hook                   construct default null
+ * PoissonDisk methods:
+ *   random             MOJOLEARN_OP_TRANSFORM query 0 (, *, n=1, *, workers=-1) -> (points F64[n,d])
+ *   fill_space         MOJOLEARN_OP_TRANSFORM query 4 () -> (points F64[n,d])
+ *   reset              MOJOLEARN_OP_TRANSFORM query 2 () -> (num_generated I64)
+ *   fast_forward       MOJOLEARN_OP_TRANSFORM query 3 (, *, n=null) -> (num_generated I64)
+ * PoissonDisk attributes:
  *   num_generated          MOJOLEARN_BLOCK_SCALARS scalar F64
  */
 

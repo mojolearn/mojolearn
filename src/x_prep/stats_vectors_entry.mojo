@@ -235,7 +235,7 @@ def _elliptic(d: Int, method: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result
     if method <= _RVS and points == 0:
         _mint(result, fields)
         return
-    if not _elliptic_run(d, method, a, q, df, form, n, points, singular, dst):
+    if not _elliptic_run(d, method, a, q, f, df, form, n, points, singular, dst):
         if singular:
             raise Error("ValueError: The input matrix must be symmetric positive semidefinite.")
         if not tolerant:
@@ -243,12 +243,12 @@ def _elliptic(d: Int, method: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result
         if n > _MAX_SINGULAR:
             raise Error("ValueError: " + who + ": a singular matrix of " + String(n) + " dimensions is not served (at most "
                         + String(_MAX_SINGULAR) + ")")
-        if not _elliptic_run(d, method, a, q, df, form, n, points, True, dst):
+        if not _elliptic_run(d, method, a, q, f, df, form, n, points, True, dst):
             raise Error("ValueError: The input matrix must be symmetric positive semidefinite.")
     _mint(result, fields)
 
 
-def _elliptic_run(d: Int, method: Int, a: FnIntPtr, q: FnIntPtr, df: Float64, form: Int, n: Int, points: Int,
+def _elliptic_run(d: Int, method: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, df: Float64, form: Int, n: Int, points: Int,
                   singular: Bool, dst: Int) raises -> Bool:
     """One program: the matrix taken apart by its factor or (`singular`) by its vectors (for the cdf by a factor that may have
     pivots of 0), and the method's answer at `dst`; False, and nothing written, where the matrix does not allow it."""
