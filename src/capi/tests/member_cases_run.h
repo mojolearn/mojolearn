@@ -1577,7 +1577,7 @@ static int64_t mc_method(mc_case *c, const mc_slot *on, const char *method, int6
             y = a->data;
             yt = a->dtype;
             yr = a->rank > 0 ? a->shape[0] : 1;
-            yc = text || a->rank < 2 ? 1 : rest;
+            yc = a->rank < 2 ? 1 : rest; /* (texts too: rows x cols labels, row by row) */
         } else if (a->to && !strcmp(a->to, "weights")) {
             w = a->data;
             wt = a->dtype;

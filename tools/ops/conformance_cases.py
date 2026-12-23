@@ -1185,8 +1185,11 @@ def _arrays(case, items, method, call, lenient=False, function=None):
             shape = [rows] if cols == 0 else [rows, cols]
         data = a["data"]
         if dtype == "TEXT":
-            if len(shape) != 1 or len(data) != shape[0] or not all(isinstance(s, str) for s in data):
-                case.fail("TEXT array %s is a vector of texts (shape [n], n texts)" % key, call)
+            matrix = to == "y" and len(shape) == 2  # labels of several outputs, or one a step: row by row
+            if not (len(shape) == 1 or matrix) or len(data) != shape[0] * (shape[1] if matrix else 1) or not all(
+                    isinstance(s, str) for s in data):
+                case.fail("TEXT array %s is a vector of texts (shape [n], n texts), or a y of n x k (shape [n, k], "
+                          "n * k texts)" % key, call)
         else:
             count = DTYPE_PARTS.get(dtype, 1)
             for e in shape:

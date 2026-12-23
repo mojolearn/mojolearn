@@ -71,6 +71,21 @@ def test_fit_of_class_codes_takes_the_labels_word():
     assert _records(case)[0]["calls"][0]["classes"] == cc.CLASSES_LABELS
 
 
+def test_a_text_y_is_a_vector_or_a_matrix_of_labels():
+    def fit(array):
+        return _records({"name": "c", "fixture": "f", "estimator": "Clf",
+                         "calls": [{"method": "fit", "arrays": [X, array]}]})[0]["calls"][0]["arrays"][1]
+    y = {"key": "y", "dtype": "TEXT", "shape": [2, 2], "data": ["a", "b", "c", "d"]}
+    assert fit(y)["shape"] == [2, 2] and fit(y)["to"] == "y"
+    for bad in (dict(y, data=["a", "b"]), dict(y, shape=[2, 1, 2])):
+        with pytest.raises(cc.MemberCaseError) as err:
+            fit(bad)
+        assert "n * k texts" in str(err.value)
+    with pytest.raises(cc.MemberCaseError):  # (only a y: a block's texts are one vector)
+        _records({"name": "c", "fixture": "f", "estimator": "Layer",
+                  "calls": [{"method": "forward", "arrays": [dict(y, key="ids")]}]})
+
+
 def test_block_arrays_and_outputs_of_an_admit_method():
     case = {"name": "c", "fixture": "f", "estimator": "Layer",
             "calls": [{"method": "forward", "values": [{"key": "device", "kind": "bool", "integer": 0}],
