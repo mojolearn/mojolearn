@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""B-SPLINES, THE FUNCTIONS (lane w764): bspline and splev, splder, splantider, splint, sproot, spalde, insert,
+"""B-SPLINES, THE FUNCTIONS (lane w764): bspline and splev, spline_coefficients, splder, splantider, splint, sproot, spalde, insert,
 bspline_design_matrix, ppoly_from_spline, make_interp_spline, make_lsq_spline, make_smoothing_spline, splrep and
 univariate_spline. Each checks its request (interpolate/admit.mojo), lays out its words and launches cells of
 interpolate/spline_fit_cells.mojo and interpolate/spline_solve_cells.mojo on its own column (interpolate/run.mojo; the
@@ -9,7 +9,7 @@ fits: interpolate/spline_run.mojo).
 
 A SPLINE is (t, c, k): the knots, the coefficients along c's first axis (more than the knots call for are not read:
 FITPACK pads them with zeros, and the functions of its names answer them so) and the degree. No state."""
-from core.d64_words import ddiv, dexp, dlog, dmul, dsqrt64, dv, dw
+from core.d64_words import dadd, ddiv, dexp, dfloor, dlog, dmul, dsqrt64, dsub, dv, dw
 from core.fn_entry_kit import FN_F64, FN_I64, FnF64Ptr, FnIntPtr, FnResult
 from core.spline_cells import SPLINE_MAX_DEGREE
 from interpolate.admit import (
@@ -271,7 +271,8 @@ def fn_spline_shift[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, back_word: Bool) rai
 
 
 def fn_splint[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
-    """splint(a, b, tck). 0 k; floats: a and b."""
+    """splint(a, b, tck), BSpline.integrate(a, b, extrapolate). 0 k, 1 what lies outside [t[k], t[n]]: 0 nothing, 1 the end
+    pieces, 2 the spline a period away; floats: a and b."""
     var where = String("mojolearn.interpolate.splint")
     var s = _spline(a, q, IP_P, where)
     if s.k + 1 > SPLINE_MAX_DEGREE:
@@ -283,14 +284,26 @@ def fn_splint[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnR
     if s.curves == 0:
         _ = fields.alloc(0, shape)
         return fields^
+    var outside = OUT_EXTEND if q[IP_P + 1] == 1 else OUT_EDGE
+    var turns = dw(0.0)  # the whole periods between a and b
+    if q[IP_P + 1] == 2:  # each end in the first period, then the period's own ends
+        var low = dw(s.t[s.k])
+        var span = dsub(dw(s.t[s.n]), low)
+        for e in range(2):  # small-loop(the two ends)
+            var whole = dfloor(ddiv(dsub(dw(ends[e]), low), span))
+            ends[e] = dv(dsub(dw(ends[e]), dmul(whole, span)))
+            turns = dsub(whole, turns)
+        ends.append(s.t[s.k])
+        ends.append(s.t[s.n])
+    var asked = len(ends)
     var wide: List[Float64] = [s.t[0]]
     wide.extend(s.t.copy())
     wide.append(s.t[len(s.t) - 1])
     var c_at = len(wide)
     var made_at = c_at + s.n * s.curves
     var ends_at = made_at + (s.n + 1) * s.curves
-    var out_at = ends_at + 2
-    var blocks_at = out_at + 2 * s.curves
+    var out_at = ends_at + asked
+    var blocks_at = out_at + asked * s.curves
     var run = InterpRun[DEVICE](blocks_at + (s.n + IP_RUN - 1) // IP_RUN * s.curves)
     run.put(0, wide^)
     run.load(c_at, s.c.address, s.n * s.curves)
@@ -298,11 +311,14 @@ def fn_splint[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnR
     run.put(made_at, List[Float64](length=s.curves, fill=0.0))
     run.run[IC_SPLINE_SHIFT](s.n * s.curves, 4, InterpArgs(1, c_at, made_at + s.curves, 0, s.n, s.k, 1, 0, 0, 0, s.curves))
     _constants(run, made_at + s.curves, blocks_at, s.n, s.curves, False)
-    run.run[IC_BSPLINE](2 * ip_blocks(s.curves), 6 * (s.k + 2) * (s.k + 2) + IP_BLOCK * s.k,
-                        InterpArgs(0, made_at, ends_at, out_at, s.n + 1, s.k + 1, 0, OUT_EDGE, 1, s.curves, 2, 1))
-    var found = run.values(out_at, 2 * s.curves)
+    run.run[IC_BSPLINE](asked * ip_blocks(s.curves), 6 * (s.k + 2) * (s.k + 2) + IP_BLOCK * s.k,
+                        InterpArgs(0, made_at, ends_at, out_at, s.n + 1, s.k + 1, 0, outside, 1, s.curves, asked, 1))
+    var found = run.values(out_at, asked * s.curves)
     for v in range(s.curves):  # PACK: one difference a curve
         found[v] = found[s.curves + v] - found[v]
+        if asked > 2:
+            var period = dsub(dw(found[3 * s.curves + v]), dw(found[2 * s.curves + v]))
+            found[v] = dv(dadd(dw(found[v]), dmul(turns, period)))
     found.resize(s.curves, 0.0)
     ip_write(fields, 0, found, shape)
     return fields^

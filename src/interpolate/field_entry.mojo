@@ -23,11 +23,13 @@ from core.host_ran import HOST_RAN_REPORTS, host_ran_text
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.seed_none import SEED_NONE_SAMPLER, seed_of_none
 from interpolate.admit import (
-    IP_LIST, IP_P, InterpArray, Middle, ORDER_BROKEN, ORDER_RISES, ip_field, ip_fields, ip_finite, ip_line, ip_needed, ip_one, ip_order, ip_outside_at, ip_product, ip_replaced, ip_shape, ip_write,
+    IP_LIST, IP_P, InterpArray, Middle, ORDER_BROKEN, ORDER_RISES, ip_asked_shape, ip_field, ip_fields, ip_finite,
+    ip_line, ip_needed, ip_one, ip_order, ip_outside_at, ip_product, ip_ranges, ip_replaced, ip_shape, ip_write,
 )
 from interpolate.piece_entry import interpolate_1d
 from interpolate.run import InterpRun
 from interpolate.spline_run import not_a_knot, spline_through
+from interpolate.triangle_entry import SLOPE_MOST, SLOPE_TOL, scattered_values
 from interpolate.words import (
     GRID_AXES, IC_BARY, IC_BARY_WEIGHT, IC_GRID, IC_GRID_PCHIP, IC_GRID_SPLINE, IC_NEWTON, IC_NEWTON_AT,
     IC_NEWTON_POWERS, IC_RBF_AT, IC_RBF_FRAME, IC_RBF_ROW, IC_RBF_SIDE, IC_TAKE, IP_BLOCK, InterpArgs, LINE_CUBIC,
@@ -429,24 +431,11 @@ def _nearest(points: InterpArray, n: Int, d: Int, asked: InterpArray, count: Int
              name: String) raises -> List[Int32]:
     """The k nearest of the n points to each point asked for, nearest first. Each coordinate is measured from the points'
     least one, in float64, so that points far from the origin keep their distances in the search's float32."""
-    var shift = List[Float64](length=d, fill=0.0)
-    var scale = List[Float64](length=d, fill=1.0)
-    var points_at = points.address
-    var shift_at = Int(shift.unsafe_ptr())
-    var scale_at = Int(scale.unsafe_ptr())
-
-    def coordinate(e: Int) {imm points_at, imm shift_at, imm scale_at, imm n, imm d, imm rescale}:
-        var p = FnF64Ptr(unsafe_from_address=points_at)
-        var low = p[e]
-        var high = p[e]
-        for i in range(1, n):  # parallel: this task's coordinate
-            low = min(low, p[i * d + e])
-            high = max(high, p[i * d + e])
-        FnF64Ptr(unsafe_from_address=shift_at)[e] = low
-        if rescale and high > low:
-            FnF64Ptr(unsafe_from_address=scale_at)[e] = high - low
-
-    host_parallelize(coordinate, d, 2 * n * d)
+    var shift = List[Float64]()
+    var scale = List[Float64]()
+    ip_ranges(points.address, n, d, shift, scale)
+    for e in range(d):  # small-loop(the axes)
+        scale[e] = scale[e] - shift[e] if rescale and scale[e] > shift[e] else 1.0
     var rows = _narrow(points.address, n, d, shift, scale)
     var wanted = _narrow(asked.address, count, d, shift, scale)
     if not host_all_finite_list(rows) or not host_all_finite_list(wanted):
@@ -501,21 +490,11 @@ def fn_griddata[DEVICE: Bool](nearest: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF64P
     if method == SCATTERED_CUBIC and d > 2:
         raise Error("ValueError: Unknown interpolation method 'cubic' for " + String(d) + " dimensional data")
     if method != SCATTERED_NEAREST:
-        raise Error("NotImplementedError: " + where + ": method='" + ("linear" if method == SCATTERED_LINEAR else "cubic")
-                    + "' in " + String(d) + " dimensions needs a Delaunay triangulation, which this library does not have; "
-                    + "method='nearest', or rbf_interpolator for a smooth surface, serve scattered points in any dimension")
-    # the points asked for: (..., d); a 1-D array is one point of d numbers, or points on a line
-    var rank = len(asked.dims)
+        return scattered_values[DEVICE](points, values, asked, method == SCATTERED_CUBIC, f[0], SLOPE_TOL, SLOPE_MOST,
+                                        q[IP_P + 1] != 0, name)
     var shape = List[Int]()
+    var count = ip_asked_shape(asked, d, shape)
     var total = asked.count()
-    if d == 1 and (rank == 0 or asked.dims[rank - 1] != 1 or rank == 1):
-        shape = asked.dims.copy()
-    else:
-        if rank == 0 or asked.dims[rank - 1] != d:
-            raise Error("ValueError: number of dimensions in xi does not match x")
-        for e in range(rank - 1):  # small-loop(the axes)
-            shape.append(asked.dims[e])
-    var count = total // d
     if total > 0 and not host_all_finite_f64(FnF64Ptr(unsafe_from_address=asked.address), total):
         raise Error("ValueError: " + where + ": xi must be finite")
     var curves = ip_product(values.dims, 1, len(values.dims))

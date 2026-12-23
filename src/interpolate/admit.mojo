@@ -190,6 +190,65 @@ def ip_outside_at(address: Int, count: Int, low: Float64, high: Float64, step: I
     return -1
 
 
+def ip_ranges(address: Int, n: Int, d: Int, mut low: List[Float64], mut high: List[Float64]):
+    """The least and the greatest of each coordinate of n >= 1 points of d finite numbers. One task a coordinate."""
+    low = List[Float64](length=d, fill=0.0)
+    high = List[Float64](length=d, fill=0.0)
+    var low_at = Int(low.unsafe_ptr())
+    var high_at = Int(high.unsafe_ptr())
+
+    def coordinate(e: Int) {imm address, imm low_at, imm high_at, imm n, imm d}:
+        var p = FnF64Ptr(unsafe_from_address=address)
+        var least = p[e]
+        var most = p[e]
+        for i in range(1, n):  # parallel: this task's coordinate
+            least = min(least, p[i * d + e])
+            most = max(most, p[i * d + e])
+        FnF64Ptr(unsafe_from_address=low_at)[e] = least
+        FnF64Ptr(unsafe_from_address=high_at)[e] = most
+
+    host_parallelize(coordinate, d, 2 * n * d)
+
+
+def ip_asked_shape(asked: InterpArray, d: Int, mut shape: List[Int]) raises -> Int:
+    """How many points of d coordinates (..., d) holds, `shape` its extents before the last; a 1-D array is one point of d
+    numbers, or with d 1 as many points on a line."""
+    var rank = len(asked.dims)
+    var total = asked.count()
+    if d == 1 and (rank <= 1 or asked.dims[rank - 1] != 1):
+        shape = asked.dims.copy()
+        return total
+    if rank == 0 or asked.dims[rank - 1] != d:
+        raise Error("ValueError: number of dimensions in xi does not match x")
+    shape = List[Int]()
+    for e in range(rank - 1):  # small-loop(the axes)
+        shape.append(asked.dims[e])
+    return total // d
+
+
+def ip_rows_within(address: Int, count: Int, low: Int, high: Int) -> Bool:
+    """Whether every one of `count` int64 numbers lies in low .. high - 1. One split over the cores."""
+    if count <= 0:
+        return True
+    var tasks = max(host_predict_task_count_work(count, count), 1)
+    var chunk = host_predict_chunk(count, tasks)
+    var found = List[Int](length=tasks, fill=0)
+    var found_at = Int(found.unsafe_ptr())
+
+    def part(t: Int) {imm address, imm count, imm low, imm high, imm chunk, imm found_at}:
+        var x = FnIntPtr(unsafe_from_address=address)
+        for i in range(t * chunk, min((t + 1) * chunk, count)):  # parallel: this task's numbers
+            if x[i] < low or x[i] >= high:
+                FnIntPtr(unsafe_from_address=found_at)[t] = 1
+                return
+
+    host_parallelize(part, tasks, count)
+    for t in range(tasks):  # small-loop(one word a task)
+        if found[t] != 0:
+            return False
+    return True
+
+
 def ip_not_nan(value: Float64, where: String, name: String) raises -> Float64:
     if value != value:
         raise Error("ValueError: " + where + ": " + name + " must be a number, got NaN")
