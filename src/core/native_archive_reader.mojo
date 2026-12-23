@@ -1382,8 +1382,8 @@ def native_archive_gpr_class(members: List[NativeArchiveDecoded], mut plan: Nati
     plan.flags = archive_mode(members, numpy, print_mode)
 
 
-# ---- isolation forest (IsolationForest load `mojolearn-iforest-1` / `-2`) ----
-# ints: the eleven saved ints; reals: the four saved reals; blocks: x, or the five forest members.
+# ---- isolation forest (IsolationForest load, `mojolearn-iforest-2`) ----
+# ints: the eleven saved ints, then fit_rows when held; reals: the four saved reals; blocks: the five forest members.
 # (native_archive_iforest_plan, host_model's reader of an IsolationForest file, had no caller left; deleted
 # 2026-12-17 with host_model, audit post091a.)
 
@@ -1408,48 +1408,39 @@ def native_archive_public_iforest_plan(members: List[NativeArchiveDecoded]) rais
 
 
 def native_archive_public_iforest_tail(members: List[NativeArchiveDecoded], mut plan: NativeArchivePlan, numpy: Bool,
-                                       print_mode: Int, forest: Bool) raises:
+                                       print_mode: Int) raises:
     """IsolationForest.load, second part: the saved mode, then the fitted
-    forest (`forest`, format 2: five flat members whose lengths agree with
-    n_estimators) or the training matrix (format 1)."""
+    forest (five flat members whose lengths agree with n_estimators)."""
     plan.flags = archive_mode(members, numpy, print_mode)
     var trees = plan.ints[0]
     var nf = plan.ints[9]
     var resolved = plan.ints[10]
-    if forest:
-        if nf < 1 or resolved < 1:
-            raise Error(archive_where() + " carries " + String(nf) + " features and max_samples_ " + String(resolved))
-        var names: List[String] = ["tree_offsets", "node_feature", "node_threshold", "node_left", "node_right"]
-        var types: List[String] = ["<i4", "<i4", "<f4", "<i4", "<i4"]
-        var parts = List[Int]()
-        for i in range(5):  # driver-loop: over the five fixed forest members
-            var part = archive_exact(members, names[i], types[i])
-            if archive_rank(members[part]) != 1:
-                raise Error(archive_where() + " " + names[i] + " must be one-dimensional")
-            parts.append(part)
-        var total = members[parts[1]].layout.count
-        if members[parts[0]].layout.count != trees + 1 or total < trees:
-            raise Error(archive_where() + " tree_offsets holds " + String(members[parts[0]].layout.count) + " words for "
-                        + String(trees) + " trees")
-        for i in range(2, 5):  # driver-loop: over the fixed node members
-            if members[parts[i]].layout.count != total:
-                raise Error(archive_where() + " " + names[i] + " holds " + String(members[parts[i]].layout.count)
-                            + " nodes, node_feature " + String(total))
-        plan.blocks = parts^
-        # lane w695b: the fit's row count (optional member fit_rows <i8 [n]; a file written before it holds none),
-        # appended as ints[11] when held and at least 1
-        if native_archive_field_index(members, "fit_rows") >= 0:
-            var rows = archive_i64(members[archive_held(members, "fit_rows", "<i8", 1)], 0)
-            if rows < 1 or rows > 2147483647:  # (estimators_samples_ draws int32 row numbers over them)
-                raise Error(archive_where() + " fit_rows holds " + String(rows) + ", not a row count")
-            plan.ints.append(rows)
-        return
-    var x = archive_exact(members, "x", "<f4")
-    ref xs = members[x].layout.shape
-    if len(xs) != 2 or xs[1] != nf or xs[0] < 1:
-        raise Error(archive_where() + " x has shape " + archive_shape_text(xs) + ", meta says "
-                    + String(nf) + " features")
-    plan.blocks = [x]
+    if nf < 1 or resolved < 1:
+        raise Error(archive_where() + " carries " + String(nf) + " features and max_samples_ " + String(resolved))
+    var names: List[String] = ["tree_offsets", "node_feature", "node_threshold", "node_left", "node_right"]
+    var types: List[String] = ["<i4", "<i4", "<f4", "<i4", "<i4"]
+    var parts = List[Int]()
+    for i in range(5):  # driver-loop: over the five fixed forest members
+        var part = archive_exact(members, names[i], types[i])
+        if archive_rank(members[part]) != 1:
+            raise Error(archive_where() + " " + names[i] + " must be one-dimensional")
+        parts.append(part)
+    var total = members[parts[1]].layout.count
+    if members[parts[0]].layout.count != trees + 1 or total < trees:
+        raise Error(archive_where() + " tree_offsets holds " + String(members[parts[0]].layout.count) + " words for "
+                    + String(trees) + " trees")
+    for i in range(2, 5):  # driver-loop: over the fixed node members
+        if members[parts[i]].layout.count != total:
+            raise Error(archive_where() + " " + names[i] + " holds " + String(members[parts[i]].layout.count)
+                        + " nodes, node_feature " + String(total))
+    plan.blocks = parts^
+    # lane w695b: the fit's row count (optional member fit_rows <i8 [n]: the save of a state that holds none writes
+    # none), appended as ints[11] when held and at least 1
+    if native_archive_field_index(members, "fit_rows") >= 0:
+        var rows = archive_i64(members[archive_held(members, "fit_rows", "<i8", 1)], 0)
+        if rows < 1 or rows > 2147483647:  # (estimators_samples_ draws int32 row numbers over them)
+            raise Error(archive_where() + " fit_rows holds " + String(rows) + ", not a row count")
+        plan.ints.append(rows)
 
 
 def _archive_listed(points: List[UInt32], names: List[String]) -> Bool:
@@ -1591,10 +1582,10 @@ def native_archive_gpc_tail(members: List[NativeArchiveDecoded], mut plan: Nativ
     plan.blocks.append(wsrs)
 
 
-# ---- UMAP load (`mojolearn-umap-2`, which loads `-1` too; lane ARCH2, graph members audit w530-t16a) ----
+# ---- UMAP load (`mojolearn-umap-2`; lane ARCH2, graph members audit w530-t16a) ----
 # blocks: training, embedding. ints: the seven meta words, then the metric code and the config's n_epochs (0 when
-# automatic). reals: the six saved controls (float32 widened), then extras' four words as read (code, p, a, b; the
-# defaults -1, 2, 0, 0 without the member), then the validated p, a, b. flags: the saved mode (ARCHIVE_MODE_*) and
+# automatic). reals: the six saved controls (float32 widened), then extras' four words as read (code, p, a, b),
+# then the validated p, a, b. flags: the saved mode (ARCHIVE_MODE_*) and
 # the ARCHIVE_UMAP_* bits.
 comptime ARCHIVE_UMAP_HAVE_A = 4
 comptime ARCHIVE_UMAP_HAVE_B = 8
@@ -1602,7 +1593,7 @@ comptime ARCHIVE_UMAP_MINKOWSKI_KWDS = 16
 comptime ARCHIVE_UMAP_INIT_ARRAY = 32     # the saved init is 'array', published as 'spectral'
 comptime ARCHIVE_UMAP_TRAINING = 0
 comptime ARCHIVE_UMAP_EMBEDDING = 1
-# audit w530-t16a (`mojolearn-umap-2`): the optional graph members' slots of `blocks` (-1 when absent)
+# audit w530-t16a: the optional graph members' slots of `blocks` (-1 when absent)
 comptime ARCHIVE_UMAP_GRAPH = 2
 comptime ARCHIVE_UMAP_GRAPH_TARGET = 3
 comptime ARCHIVE_UMAP_GRAPH_INDPTR = 4
@@ -1616,14 +1607,13 @@ def _archive_umap_repr(value: Float64) -> String:
 
 def native_archive_umap_plan(members: List[NativeArchiveDecoded], numpy: Bool, print_mode: Int,
                              metric_names: List[String], metric_codes: List[Int],
-                             ancestry: ArchiveClass, version: Int) raises -> NativeArchivePlan:
+                             ancestry: ArchiveClass) raises -> NativeArchivePlan:
     """UMAP.load (the old `host_archive_umap`, in its order and words): the
     vector sizes, the init / extras / metric reads, `int(extras[0])`, the
     constructor's validation of the saved controls (`UMAP._parameters`, then
     `_extras`; the metric names are the connected table, refusal table 0),
     the saving class, the saved mode, the config round trip, then the
-    training and embedding shapes; then (`version` 2, `mojolearn-umap-2`) the
-    optional graph members' shapes."""
+    training and embedding shapes; then the optional graph members' shapes."""
     var plan = NativeArchivePlan()
     var meta = archive_exact(members, "meta", "<i8")
     var controls = archive_exact(members, "controls", "<f4")
@@ -1641,19 +1631,13 @@ def native_archive_umap_plan(members: List[NativeArchiveDecoded], numpy: Bool, p
     for i in range(6):  # small-loop(controls): the six saved float32 controls
         saved.append(archive_f32(members[controls], i))
     var initialization = archive_text_points(members, "init", numpy, print_mode)
-    var extras_code = Float64(-1.0)
-    var power_saved = Float64(2.0)
-    var a_saved = Float64(0.0)
-    var b_saved = Float64(0.0)
-    var extras = native_archive_field_index(members, "extras")
-    if extras >= 0:
-        extras = archive_exact(members, "extras", "<f8")
-        if members[extras].layout.count != 4:
-            raise Error(archive_where() + " holds " + String(members[extras].layout.count) + " extras; 4 are needed")
-        extras_code = archive_f64(members[extras], 0)
-        power_saved = archive_f64(members[extras], 1)
-        a_saved = archive_f64(members[extras], 2)
-        b_saved = archive_f64(members[extras], 3)
+    var extras = archive_exact(members, "extras", "<f8")
+    if members[extras].layout.count != 4:
+        raise Error(archive_where() + " holds " + String(members[extras].layout.count) + " extras; 4 are needed")
+    var extras_code = archive_f64(members[extras], 0)
+    var power_saved = archive_f64(members[extras], 1)
+    var a_saved = archive_f64(members[extras], 2)
+    var b_saved = archive_f64(members[extras], 3)
     var metric = archive_text_points(members, "metric", numpy, print_mode)
     # int(extras[0]), as the loader's constructor arguments evaluated it.
     if extras_code != extras_code:
@@ -1745,14 +1729,14 @@ def native_archive_umap_plan(members: List[NativeArchiveDecoded], numpy: Bool, p
         raise Error(archive_where() + " training " + archive_shape_text(ts) + " and embedding "
                     + archive_shape_text(es) + " do not agree with n_components=" + String(components))
     plan.blocks = [training, embedding]
-    # audit w530-t16a (`mojolearn-umap-2`): blocks 2 .. 6, the optional graph members, -1 when absent (a `-1` file
-    # holds none): `graph` <f8 (5) THE GRAPH RECORD with `graph_target` <f4 (n, dims) when its kind (word 1) is not 0,
+    # audit w530-t16a: blocks 2 .. 6, the optional graph members, -1 when absent (a state that keeps no graph saves
+    # none): `graph` <f8 (5) THE GRAPH RECORD with `graph_target` <f4 (n, dims) when its kind (word 1) is not 0,
     # or a supplied graph's `graph_indptr` <i8 (n + 1), `graph_indices` <i4 and `graph_data` <f4 (indptr[n] each)
     var n_rows = ts[0]
     var graph_names: List[String] = ["graph", "graph_target", "graph_indptr", "graph_indices", "graph_data"]
     var graph_dtypes: List[String] = ["<f8", "<f4", "<i8", "<i4", "<f4"]
     for i in range(len(graph_names)):  # small-loop(five): the optional graph members
-        if version < 2 or not archive_has(members, graph_names[i]):
+        if not archive_has(members, graph_names[i]):
             plan.blocks.append(-1)
         else:
             plan.blocks.append(archive_exact(members, graph_names[i], graph_dtypes[i]))
@@ -2125,9 +2109,7 @@ def native_archive_embedding_plan(members: List[NativeArchiveDecoded], numpy: Bo
 
 # ExponentialSmoothing load (`mojolearn-holtwinters-1`, old `host_archive_holtwinters` :816-880).
 # blocks: components, sse, alpha, beta, gamma, n_iter, criterion; ints: n, ts_num, seasonal_periods,
-# start_periods, rows (n - seasonal_periods), components length, then ARCHIVE_HW_INITIALIZATION when an
-# `initialization_method` member is saved (else 0: the old default 'heuristic'); reals: eps.
-comptime ARCHIVE_HW_INITIALIZATION = 1
+# start_periods, rows (n - seasonal_periods), components length; reals: eps.
 
 
 def native_archive_holtwinters_plan(members: List[NativeArchiveDecoded], numpy: Bool, print_mode: Int,
@@ -2143,16 +2125,13 @@ def native_archive_holtwinters_plan(members: List[NativeArchiveDecoded], numpy: 
     var eps = archive_exact(members, "eps", "<f8")
     if members[eps].layout.count != 1:
         raise Error(archive_where() + " eps holds " + String(members[eps].layout.count) + " values, 1 is needed")
-    var saved_init = archive_has(members, "initialization_method")
-    var initialization = List[UInt32]()
-    if saved_init:
-        initialization = archive_text_points(members, "initialization_method", numpy, print_mode)
+    var initialization = archive_text_points(members, "initialization_method", numpy, print_mode)
     var seasonal = archive_text_points(members, "seasonal", numpy, print_mode)
     if (not archive_text_equal(seasonal, "additive") and not archive_text_equal(seasonal, "add")
             and not archive_text_equal(seasonal, "multiplicative") and not archive_text_equal(seasonal, "mul")):
         raise Error("ValueError: mojolearn ExponentialSmoothing: seasonal=" + archive_repr_text("seasonal")
                     + " is refused; it must be 'additive'/'add' or 'multiplicative'/'mul'")
-    if saved_init and (not archive_text_equal(initialization, "estimated")
+    if (not archive_text_equal(initialization, "estimated")
             and not archive_text_equal(initialization, "heuristic") and not archive_text_equal(initialization, "cuml")):
         raise Error("ValueError: mojolearn ExponentialSmoothing: initialization_method="
                     + archive_repr_text("initialization_method")
@@ -2186,7 +2165,7 @@ def native_archive_holtwinters_plan(members: List[NativeArchiveDecoded], numpy: 
     var n_iter = _archive_series(members, "n_iter", "<i4", archive_dims(batch))
     var criterion = _archive_series(members, "criterion", "<i4", archive_dims(batch))
     plan.blocks = [comps, sse, alpha, beta, gamma, n_iter, criterion]
-    plan.ints = [n, batch, period, start, rows, cl, ARCHIVE_HW_INITIALIZATION if saved_init else 0]
+    plan.ints = [n, batch, period, start, rows, cl]
     plan.reals = [archive_f64(members[eps], 0)]
     plan.flags = mode
     return plan^
@@ -2337,27 +2316,23 @@ def native_archive_ann_plan(members: List[NativeArchiveDecoded], numpy: Bool, pr
     return plan^
 
 
-# HDBSCAN load (`mojolearn-hdbscan-2` / `-3` / `-4`, old `host_archive_hdbscan` :962-1022). blocks: raw_data, then
+# HDBSCAN load (`mojolearn-hdbscan-4`, old `host_archive_hdbscan` :962-1022). blocks: raw_data, then
 # core_distances, labels, parents, lambdas, deaths, selected_clusters, index_into_children, exemplar_idx,
-# exemplar_label_offsets, then (`-3`) centroids and medoids or -1, then (`-4`, audit w530-t16a) minimum_spanning_tree
-# or -1; ints: the 11 saved ints (12 in `-3`, 13 in `-4`); reals: alpha, cluster_selection_epsilon.
+# exemplar_label_offsets, then centroids and medoids or -1, then minimum_spanning_tree or -1; ints: the 13 saved ints;
+# reals: alpha, cluster_selection_epsilon.
 
 def native_archive_hdbscan_plan(members: List[NativeArchiveDecoded], numpy: Bool, print_mode: Int,
-                                ancestry: ArchiveClass, version: Int) raises -> NativeArchivePlan:
-    """ints (11, 12 for `version` 3, 13 for 4) and reals (2), the two texts, the saving class, the mode, raw_data's
-    shape, the nine arrays' sizes (the old loader's words and order), the two optional store_centers arrays and the
-    optional gen_min_span_tree tree."""
+                                ancestry: ArchiveClass) raises -> NativeArchivePlan:
+    """ints (13; the twelfth store_centers: 0 None, 1 centroid, 2 medoid, 3 both; the thirteenth gen_min_span_tree: 0
+    False, 1 True) and reals (2), the two texts, the saving class, the mode, raw_data's shape, the nine arrays' sizes
+    (the old loader's words and order), the two optional store_centers arrays and the optional gen_min_span_tree
+    tree."""
     var plan = NativeArchivePlan()
     var meta = archive_exact(members, "ints", "<i8")
     var reals = archive_exact(members, "reals", "<f8")
-    # lane w520-s3a: `mojolearn-hdbscan-3` adds a twelfth int (store_centers: 0 None, 1 centroid, 2 medoid, 3 both)
-    # and the optional `centroids` / `medoids` members; a `-2` file holds eleven and neither
-    # audit w530-t16a: `mojolearn-hdbscan-4` adds a thirteenth int (gen_min_span_tree: 0 False, 1 True) and the
-    # optional `minimum_spanning_tree` member
-    var n_ints = 13 if version >= 4 else (12 if version >= 3 else 11)
-    if members[meta].layout.count != n_ints or members[reals].layout.count != 2:
+    if members[meta].layout.count != 13 or members[reals].layout.count != 2:
         raise Error(archive_where() + " holds " + String(members[meta].layout.count) + " ints and "
-                    + String(members[reals].layout.count) + " reals, " + String(n_ints) + " and 2 are needed")
+                    + String(members[reals].layout.count) + " reals, 13 and 2 are needed")
     var d = archive_i64(members[meta], 0)
     var selected = archive_i64(members[meta], 1)
     var condensed = archive_i64(members[meta], 4)
@@ -2386,10 +2361,10 @@ def native_archive_hdbscan_plan(members: List[NativeArchiveDecoded], numpy: Bool
                         + " values, " + String(sizes[i]) + " are needed")
         plan.blocks.append(index)
     # lane w520-s3a: blocks 10 and 11, store_centers' centroids / medoids (n_clusters_ x n_features_in_ <f4), -1 when
-    # the file holds none (a `-2` file, or a fit that did not ask it or found no cluster)
+    # the file holds none (a fit that did not ask it or found no cluster)
     var centers: List[String] = ["centroids", "medoids"]
     for i in range(2):  # small-loop(two): the optional store_centers members
-        if version < 3 or not archive_has(members, centers[i]):
+        if not archive_has(members, centers[i]):
             plan.blocks.append(-1)
             continue
         var index = archive_exact(members, centers[i], "<f4")
@@ -2398,16 +2373,16 @@ def native_archive_hdbscan_plan(members: List[NativeArchiveDecoded], numpy: Bool
             raise Error(archive_where() + " " + centers[i] + " has shape " + archive_shape_text(held) + ", ints say "
                         + String(selected) + " clusters of " + String(d) + " features")
         plan.blocks.append(index)
-    # audit w530-t16a: block 12, gen_min_span_tree's tree ((rows - 1) x 3 <f8), -1 when the file holds none (a `-3`
-    # file or older, or a fit that did not ask it); held exactly when the thirteenth int says gen_min_span_tree True
+    # audit w530-t16a: block 12, gen_min_span_tree's tree ((rows - 1) x 3 <f8), -1 when the file holds none (a
+    # fit that did not ask it); held exactly when the thirteenth int says gen_min_span_tree True
     var tree = -1
-    if version >= 4 and archive_has(members, "minimum_spanning_tree"):
+    if archive_has(members, "minimum_spanning_tree"):
         tree = archive_exact(members, "minimum_spanning_tree", "<f8")
         ref held = members[tree].layout.shape
         if len(held) != 2 or held[0] != n - 1 or held[1] != 3:
             raise Error(archive_where() + " minimum_spanning_tree has shape " + archive_shape_text(held) + ", "
                         + String(n - 1) + " x 3 are needed")
-    if version >= 4 and (tree >= 0) != (archive_i64(members[meta], 12) == 1):
+    if (tree >= 0) != (archive_i64(members[meta], 12) == 1):
         raise Error(archive_where() + " holds a minimum_spanning_tree exactly when gen_min_span_tree is True")
     plan.blocks.append(tree)
     plan.ints = _archive_words_i64(members[meta])

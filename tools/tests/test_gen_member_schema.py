@@ -1750,7 +1750,7 @@ def test_w2_model_formats_and_core_first(tmp_path, monkeypatch):
                        '    if tag == "mojolearn-kmeans-1":\n'
                        '        if saved != "KMeans":\n'
                        '            raise _not_held(saved, tag)\n'
-                       '    if tag == "mojolearn-linear-2" or tag == "mojolearn-linear-1":\n'
+                       '    if tag == "mojolearn-linear-2":\n'
                        '        if saved != "LinearRegression" and saved != "Ridge":\n'
                        '            raise _not_held(saved, tag)\n')
     monkeypatch.setattr(gen, "ARCHIVE_ENTRY", archive)

@@ -1515,7 +1515,7 @@ def _graph_build(slot: _SlotPtr, call: _CallPtr, name: StaticString) raises:
     makes through MANIFOLD_GRAPH_OUT (`_graph_out`): the same `umap_fit_graph_call` on the same words, the fit's
     training rows, its target and its neighbor search, into stores sized by `umap_graph_capacity`), kept until the
     next fit, import or free as Python keeps `_umap_graph_cache`. A state without a record (a fold fit, a fit through
-    a door that keeps none, a load of a `mojolearn-umap-1` file) has no `graph_`: Python's AttributeError words, with
+    a door that keeps none) has no `graph_`: Python's AttributeError words, with
     `name`, the attribute read. A state loaded from a `mojolearn-umap-2` file has the record and its target back
     (`_import`), so its first read builds the same graph from the same saved rows. One row: the empty 1 x 1 graph
     (indptr [0, 0]), as `_graph_out`. Nothing per row here: the entry's own parallel work.

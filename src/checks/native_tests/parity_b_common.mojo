@@ -52,7 +52,7 @@ from core.member_host_params import member_host_estimator_value
 from core.member_meta_archive import meta_model_file_bytes, meta_model_load, meta_model_load_as
 from core.member_meta_archive import meta_state_bytes, meta_state_load
 from core.archive_member_common import ARCHIVE_DEVICE_DEFAULT
-from core.device_route import DEVICE_INSTALL, DEVICE_CPU
+from core.device_route import DEVICE_INSTALL
 from core.member_used import member_used
 from core.member_host_params import member_host_set_params, member_host_param_value
 from core.result_store import ResultArray, result_item_bytes
@@ -721,15 +721,6 @@ def pb_fit_ymat(handle: Int, y: List[Float32], rows: Int, cols: Int, kw: Kw) rai
 def pb_partial_fit_kw(handle: Int, kw: Kw) raises:
     """A PARTIAL_FIT with no input array and its keywords (AutoARIMA.search)."""
     _fit_call(handle, List[Float32](), 0, 0, MemberMatrix(), 0, MemberMatrix(), MEMBER_OP_PARTIAL_FIT, kw)
-
-
-def pb_load_on(bytes: List[UInt8], cpu: Bool) raises -> Int:
-    """A model file loaded on the CPU device (`cpu`) or the install's device: the core's form of "the fitted state
-    answering on the other device" (core/member_meta_archive.mojo `meta_model_load` with a device word)."""
-    var made = meta_model_load(Int(bytes.unsafe_ptr()) if len(bytes) > 0 else 0, len(bytes),
-                               DEVICE_CPU if cpu else DEVICE_INSTALL)
-    _ = len(bytes)
-    return member_state_mint_made(made^)
 
 
 def pb_call_y_codes(handle: Int, method: String, codes: List[Int32]) raises -> List[ResultArray]:

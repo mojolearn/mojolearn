@@ -1141,6 +1141,10 @@ checks/native_tests/labels_encode_columns.mojo	core/sabotage/w728a_joined_first_
 # faults-w728a-class-room-dropped: core/member_meta_archive.mojo _save_member writes no byte a class for a member that states
 # more classes than its file has bytes (both columns). Caught by test_more_classes_than_bytes_loads
 checks/native_tests/core_state_check.mojo	core/sabotage/w728a_class_room_dropped.patch
+# faults-w733-replaced-format-words: core/archive_words.mojo archive_pending refuses a file of a replaced format as one of an
+# estimator with no C state, never by its version (both columns). Caught by test_replaced_formats_refused, every case; and
+# by the member cases w733_*_refused (src/capi/tests/member_cases_w733.json)
+checks/native_tests/safe_input_core.mojo	core/sabotage/w733_replaced_format_words.patch
 # ---- core-admission (lane core-admission, 2026-12-07): array admission, digest object rule and feature names in core
 # (docs/plans/NOT_IN_CORE_2026-12-07.md rows 1-3, 10, 32)
 # faults-core-admission-datetime-seconds: core/admission_array.mojo:360 admission_datetime_ns scales seconds as

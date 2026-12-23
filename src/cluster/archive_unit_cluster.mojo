@@ -70,7 +70,7 @@ def archive_load_unit_cluster(members: List[NativeArchiveDecoded], tag: String, 
             raise _not_held(saved, tag)
         return archive_load_dbscan(members, index)
     if tag == "mojolearn-kde-1":
-        if saved != "KernelDensity" and saved != "HostKernelDensity":
+        if saved != "KernelDensity":
             raise _not_held(saved, tag)
         return archive_load_kde(members)
     if tag == "mojolearn-gmm-1":
@@ -102,12 +102,10 @@ def archive_load_unit_cluster(members: List[NativeArchiveDecoded], tag: String, 
         if archive_ann_table(saved).tag != tag:
             raise _not_held(saved, tag)
         return archive_load_ann(members, saved)
-    # lane w520-s3a: -3 keeps store_centers; audit w530-t16a: -4 keeps gen_min_span_tree's tree
-    if tag == "mojolearn-hdbscan-2" or tag == "mojolearn-hdbscan-3" or tag == "mojolearn-hdbscan-4":
+    if tag == "mojolearn-hdbscan-4":
         if saved != "HDBSCAN":
             raise _not_held(saved, tag)
-        var version = 4 if tag == "mojolearn-hdbscan-4" else (3 if tag == "mojolearn-hdbscan-3" else 2)
-        return archive_load_hdbscan(members, saved, version)  # lane lack-a3
+        return archive_load_hdbscan(members, saved)  # lane lack-a3
     raise Error(archive_pending(tag))
 
 

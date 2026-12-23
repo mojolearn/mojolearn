@@ -7,7 +7,7 @@ Formats here:
 
   mojolearn-randomforest-1 (and its -parallel-groves-1 form)   RandomForest*, DecisionTree*
   mojolearn-extratrees-1 (and its -parallel-groves-1 form)     ExtraTrees*
-  mojolearn-iforest-2 (save, load), mojolearn-iforest-1 (load) IsolationForest
+  mojolearn-iforest-2                                          IsolationForest
 
 The three tree families share one member body (core/forest_member_run.mojo `fm_member`): NEW word [9] 1 for the
 parallel_groves engine; blocks FAMILY offsets int32 1 x (trees + 1), + 1 colid int32 1 x nodes, + 2 quesval float32
@@ -419,22 +419,17 @@ def archive_save_iforest(plan: MemberPlan, record: MemberSchemaRecord, state: In
     return native_archive_iforest_members(admitted^, est, archive_is_fast(plan), ints, reals, fit_rows)
 
 
-def archive_load_iforest(members: List[NativeArchiveDecoded], forest: Bool) raises -> ArchiveLoad:
+def archive_load_iforest(members: List[NativeArchiveDecoded]) raises -> ArchiveLoad:
     """IsolationForest.load through C: the knobs as Python's load sets them (n_estimators, max_samples, max_depth,
     max_features, bootstrap, contamination, random_state; the constructor's checks run on them at construction),
-    then the fitted forest (format 2) imported, or (format 1, which holds the training matrix) the state fit on the
-    saved rows with the saved settings and seed, as the Python package's loaded model fits them at its first
-    score."""
+    then the fitted forest imported."""
     var plan = NativeArchivePlan()
     try:
         plan = native_archive_public_iforest_plan(members)
-        native_archive_public_iforest_tail(members, plan, False, 0, forest)
+        native_archive_public_iforest_tail(members, plan, False, 0)
     except error:
         raise Error(archive_c_refusal(String(error), members, _no_tables()))
-    var saved = archive_saved_text(members, String("estimator"))
-    if saved == "HostIsolationForest":
-        saved = String("IsolationForest")  # the historical explicit CPU save's class name (the Python loader's alias)
-    var load = ArchiveLoad(saved^)
+    var load = ArchiveLoad(archive_saved_text(members, String("estimator")))
     load.mode = archive_mode_of_plan(plan.flags)
     ref w = plan.ints
     load.put(String("n_estimators"), archive_value_int(w[0]))
@@ -450,14 +445,6 @@ def archive_load_iforest(members: List[NativeArchiveDecoded], forest: Bool) rais
     load.put(String("contamination"), archive_value_text(String("auto")) if w[8] != 0 else archive_value_float(plan.reals[2]))
     load.put(String("random_state"), archive_value_int(w[7]))
     var nf = w[9]
-    if not forest:
-        ref x = members[plan.blocks[0]]
-        if len(x.layout.shape) != 2:  # UNTRUSTED (lane AUDIT-P3-S1): the rows' rank before its first extent is read
-            raise Error("ValueError: mojolearn: the model bytes hold training rows of rank "
-                + String(len(x.layout.shape)) + "; an IsolationForest file holds a matrix")
-        load.fit_rows.append(archive_block_of(0, x, x.layout.shape[0], nf))
-        load.fitted_shape(nf, 1, 0)
-        return load^
     for i in range(5):  # driver-loop: over the five forest members (tree_offsets, node_feature, threshold, left, right)
         ref part = members[plan.blocks[i]]
         load.block(archive_block_of(MEMBER_BLOCK_FAMILY + _iforest_block(i), part, 1, part.layout.count))
@@ -465,7 +452,7 @@ def archive_load_iforest(members: List[NativeArchiveDecoded], forest: Bool) rais
         # lane w695b: the file holds the fit's row count (its fit_rows member, the reader's ints[11]): imported as the
         # scalars block's fourth word, the loaded state regenerates estimators_samples_ / estimators_features_ from the
         # seed over those rows as the fitted state does (scikit-learn's pickled model answers them), so nothing is
-        # declared not held. A file written before it takes the lines below
+        # declared not held. A state imported with no row count saves none, and its file takes the lines below
         var held: List[Float64] = [plan.reals[3], Float64(w[10]), Float64(nf), Float64(w[0]), Float64(w[11])]
         load.block(archive_block_f64(MEMBER_BLOCK_SCALARS, held))
         load.fitted_shape(nf, 1, 0)

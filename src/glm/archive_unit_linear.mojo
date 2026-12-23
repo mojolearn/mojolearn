@@ -44,7 +44,7 @@ def archive_load_unit_linear(members: List[NativeArchiveDecoded], tag: String, s
         if saved == "MinMaxScaler":
             return archive_load_minmax(members)
         raise _not_held(saved, tag)
-    if tag == "mojolearn-linear-2" or tag == "mojolearn-linear-1":
+    if tag == "mojolearn-linear-2":
         if saved != "LinearRegression" and saved != "Ridge":
             raise _not_held(saved, tag)
         return archive_load_linear(members)

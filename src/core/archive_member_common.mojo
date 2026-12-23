@@ -612,10 +612,6 @@ struct ArchiveLoad(Movable):
     var labels: List[UInt8]
     var shape: List[Int]
     var mode: Int
-    # a format that holds the training rows instead of the fitted state (mojolearn-iforest-1): the state is FIT on
-    # them (the member's own fit, with the saved settings and seed), as the Python package's loaded model fits them
-    # at its first score; empty: the blocks are imported
-    var fit_rows: List[ArchiveBlock]
     # (lane AUDIT-P3-S1) the public attributes the file does NOT hold, which the Python package's loaded model
     # therefore lacks (its load sets none of them): after the load each is refused in Python's words
     # ("AttributeError: '<Class>' object has no attribute '<name>'", core/member_schema_run.mojo through
@@ -658,7 +654,6 @@ struct ArchiveLoad(Movable):
         self.keys = List[String]()
         self.values = List[SchemaValue]()
         self.blocks = List[ArchiveBlock]()
-        self.fit_rows = List[ArchiveBlock]()
         self.absent = List[String]()
         self.after = List[ArchiveBlock]()
         self.done_flags = 0

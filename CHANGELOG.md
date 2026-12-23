@@ -356,6 +356,9 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   fitted on one output of float labels or of int64 labels beyond int32.
 - `NearestNeighbors`, `KNeighborsClassifier` and `KNeighborsRegressor` save the format `mojolearn-knn-2`; a file of
   `mojolearn-knn-1` or of `RadiusNeighbors` (`mojolearn-radius-1`) is refused by its version: fit and save again.
+- Every model file format is read in the version this library writes. A `UMAP` file of `mojolearn-umap-1` and an
+  `HDBSCAN` file of `mojolearn-hdbscan-2`, which 0.9.1 wrote, and the earlier `mojolearn-hdbscan-1` and `-3`,
+  `mojolearn-iforest-1` and `mojolearn-linear-1` are refused in words that name the format found and the one read.
 - `Harmony` reads a batch matrix of several covariates given column by column (R, Julia, MATLAB) by its columns.
 - A damaged saved model whose class count, or count of classes per output, is larger than its file can hold is refused in
   words before memory is taken for it. The model file of a `StandardScaler` that keeps neither a mean nor a scale names
@@ -1319,10 +1322,10 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   built together with `graph_` the first time any of the five is read; a fit that never reads them keeps and
   computes nothing more.
 - **UMAP model files keep what `graph_` is built from** (format `mojolearn-umap-2`): a loaded model answers `graph_`,
-  `_knn_indices`, `_knn_dists`, `_sigmas` and `_rhos` as the fitted one did. Files saved by 0.9.1 still load.
+  `_knn_indices`, `_knn_dists`, `_sigmas` and `_rhos` as the fitted one did.
 - **`HDBSCAN(gen_min_span_tree=True)`** keeps the mutual reachability minimum spanning tree the fit builds, as the
   hdbscan package does: `minimum_spanning_tree_` is its `to_numpy()` table (from, to, distance), on the CPU and every
-  GPU with the same edges. The tree is saved with the model (format `mojolearn-hdbscan-4`; older files still load).
+  GPU with the same edges. The tree is saved with the model (format `mojolearn-hdbscan-4`).
 - **`IncrementalPCA.get_covariance` and `get_precision`**, scikit-learn's, from the same code as PCA's.
 - **`IncrementalPCA.noise_variance_`** follows scikit-learn's rule: 0 when `n_components` equals the last batch's
   number of rows or the number of features, else the mean of the explained variances past the kept components, over

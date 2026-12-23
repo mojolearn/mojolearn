@@ -7,6 +7,7 @@ of core/native_archive_reader.mojo.
 
 A small valid input of each reader still loads; every damaged copy of it (checks/native_tests/damaged_bytes.mojo) is then
 given to the reader, which may answer or refuse; and one hand-made file per gap closed on 2026-12-17 is refused in words.
+The format of an earlier version is refused by its version (core/archive_words.mojo `archive_replaced_by`).
 The readers of a whole state (the mojolearn-meta-1 file and the state blob) are checked by core_state_check.mojo, which
 compiles the member route they need. Host only; the cases run over the host cores.
 """
@@ -20,6 +21,7 @@ from core.archive_member_common import (
     ArchiveLoad, archive_block_of, archive_i64_vector, archive_load_class_codes, archive_load_classes, archive_members_of,
     archive_shape_whole, archive_value_whole, archive_zip_bytes,
 )
+from core.archive_words import archive_pending, archive_tag_family
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_BYTES, SCHEMA_VALUE_DICT, SCHEMA_VALUE_ESTIMATOR_LIST,
 )
@@ -447,6 +449,23 @@ def test_valid_inputs() raises:
 
 def test_gaps_refused() raises:
     check_cases("hand-made hostile inputs", 19, _refuses)
+
+
+def _replaced(which: Int) raises:
+    """A format an earlier version wrote is read by no family and refused with the tag found and the tag read."""
+    var old: List[String] = ["mojolearn-linear-1", "mojolearn-iforest-1", "mojolearn-umap-1", "mojolearn-hdbscan-1",
+                             "mojolearn-hdbscan-2", "mojolearn-hdbscan-3", "mojolearn-knn-1", "mojolearn-radius-1"]
+    var now: List[String] = ["mojolearn-linear-2", "mojolearn-iforest-2", "mojolearn-umap-2", "mojolearn-hdbscan-4",
+                             "mojolearn-hdbscan-4", "mojolearn-hdbscan-4", "mojolearn-knn-2", "mojolearn-knn-2"]
+    require(archive_tag_family(old[which]) == -1, old[which] + " has a reader")
+    require(archive_tag_family(now[which]) >= 0, now[which] + " has no reader")
+    var want = "the model file is " + old[which] + "; this library reads " + now[which] + ":"
+    var words = archive_pending(old[which])
+    require(words.startswith("ValueError") and words.find(want) >= 0, old[which] + ": '" + words + "'")
+
+
+def test_replaced_formats_refused() raises:
+    check_cases("replaced model file formats", 8, _replaced)
 
 
 def main() raises:

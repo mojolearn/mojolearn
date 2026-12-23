@@ -2646,7 +2646,7 @@
        {"method": "fit", "on": "$loaded"},
        {"method": "forecast", "on": "$loaded", "values": [{"key": "h", "kind": "int", "integer": 6}], "expect": [{"same_as": "$f"}]}
      ]},
-    {"name": "lacka3_hdbscan_file", "fixture": "capi/tests/smoke_lacka.h:384-424 smoke_lacka3: HDBSCAN(min_cluster_size 4, min_samples 3, prediction_data True) fitted on the shared X: the file (more than 22 bytes) names 'mojolearn-hdbscan-2'; the loaded state's labels_ and approximate_predict(X) (labels, probabilities) are the same bytes; its probabilities_ is refused (Python's loaded model has none)",
+    {"name": "lacka3_hdbscan_file", "fixture": "capi/tests/smoke_lacka.h:384-424 smoke_lacka3: HDBSCAN(min_cluster_size 4, min_samples 3, prediction_data True) fitted on the shared X: the file (more than 22 bytes) names 'mojolearn-hdbscan-4'; the loaded state's labels_ and approximate_predict(X) (labels, probabilities) are the same bytes; its probabilities_ is refused (Python's loaded model has none)",
      "estimator": "HDBSCAN", "construct": [{"param": "min_cluster_size", "kind": "int", "value": 4}, {"param": "min_samples", "kind": "int", "value": 3}, {"param": "prediction_data", "kind": "bool", "value": true}],
      "calls": [
        {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
