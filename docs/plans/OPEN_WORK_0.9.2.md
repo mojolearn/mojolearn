@@ -352,9 +352,20 @@ the spectral family's Lanczos and LOBPCG behind `eigsh` and `svds`, and by its a
 `bicg`, `qmr`, `tfqmr`, `lgmres`, `gcrotmk`, `M` as a matrix, `sigma` and `eigs`' `M` on the dense eigensolvers; not
 compiled, not run; still to write there: the sparse direct solves (`sigma` above 46340 rows needs one), `qmr`'s `M1` and
 `M2`, a generalized symmetric eigensolver for `eigsh`'s `M`);
-rank, k-sample, KS, normality and exact tests; Bessel functions (`core/special_bessel.mojo`
-of lane w737 holds K of a real order, served as `special.kv`, `kve`, `k0`, `k1` by lane w740; I, J and Y of a real order
-are lane w744's; the six GP kernels and Matern's general nu written by lane w737);
+rank, k-sample, KS, normality and exact tests; scipy.special's elementwise functions (written by lane w744, audited and completed by lane w744a: the gamma family,
+combinatorics with int64 `exact=True`, the error functions, the integrals, and J, Y, I and K of any real order in
+`core/special_bessel_d64.mojo`, all seven names of K on that one body; not compiled, not run; the float32 K of
+`core/special_bessel.mojo` is the general Matern's cell only). Still to write there, the COMPLEX argument of the
+functions whose real form is served (`wofz`, `erfcx`, `erfi`, `dawsn` take one): `gamma`, `rgamma`, `loggamma`, `digamma`
+need Stirling's series and the upward shift in complex words, with a complex logarithm that follows the branch cut;
+`erf`, `erfc`, `log_ndtr`, `ndtr` need only `wofz` (`erfc(z) = exp(-z^2) w(i z)`) and `_odd_series`, but their rows are the
+two-operand table's (`core/special_fn_entry.mojo`), which holds real operands: the rows move to the elementwise table
+first; `expi`, `exp1` need the ascending series and Lentz's fraction of `core/special_elem_d64.mojo` in complex words
+(`_sici_fraction` is that fraction on the imaginary axis) and the sheet of the logarithm; `shichi`, `sici`, `spence` follow
+from them and from a complex dilogarithm; `jv`, `yv`, `iv`, `kv` and the Hankel functions need Temme's series, the two
+fractions, Hankel's and Debye's series in complex words and the rotation formulas between the half planes; `expm1`,
+`log1p`, `xlogy`, `factorial*` with `extend='complex'` of a complex n follow from the first group. The six GP kernels and
+Matern's general nu written by lane w737;
 HiGHS-class linear programming (SciPy's `highs` names are served by the one simplex method since lane w741; a
 faster pricing rule than Bland's and `milp` are not written). scikit-learn's missing computational
 names, all written, not compiled, not run: NuSVC / NuSVR and ExtraTree* by lane w732; GraphicalLasso(CV)

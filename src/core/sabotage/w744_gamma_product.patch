@@ -1,0 +1,13 @@
+diff --git a/core/special_gamma_d64.mojo b/core/special_gamma_d64.mojo
+--- a/core/special_gamma_d64.mojo
++++ b/core/special_gamma_d64.mojo
+@@ -87,3 +87,3 @@
+     if n >= 0:
+-        for j in range(1, n + 1):  # small-loop(the factors 1 + mu .. n + mu of one scalar: at most 171)
++        for j in range(1, n):  # SABOTAGE w744-gamma-product: the last factor of Gamma is left out
+             r = dmul(r, dadd(s[0], dfrom_int(j)))
+@@ -109,3 +109,3 @@
+     var p = D64_ONE
+-    for j in range(1, n + 1):  # small-loop(the factors 1 + mu .. n + mu of one scalar: at most 180)
++    for j in range(1, n):  # SABOTAGE w744-gamma-product: the last factor of 1 / Gamma is left out
+         p = dmul(p, dadd(s[0], dfrom_int(j)))

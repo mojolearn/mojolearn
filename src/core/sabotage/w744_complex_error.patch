@@ -1,0 +1,23 @@
+diff --git a/core/special_erf_d64.mojo b/core/special_erf_d64.mojo
+--- a/core/special_erf_d64.mojo
++++ b/core/special_erf_d64.mojo
+@@ -312,3 +312,3 @@
+     """erfcx(z) = exp(z^2) erfc(z) = w(i z)."""
+-    return sx_wofz(dneg(y), x)
++    return sx_wofz(y, x)  # SABOTAGE w744-complex-error: w(i conj z)
+
+@@ -328,3 +328,3 @@
+     for k in range(1, 24):  # small-loop(the series' terms of one scalar: under twenty at |z| = 1/2)
+-        var by = dfrom_int(2 * k + 1 if dawson else k)
++        var by = dfrom_int(2 * k + 2 if dawson else k + 1)  # SABOTAGE w744-complex-error: both odd series divide by one more
+         var next = ddiv(dsub(dmul(tr, sr), dmul(ti, si)), by)
+@@ -360,3 +360,3 @@
+     return SIMD[DType.uint64, 2](
+-        _signed(dmul(_HALF_SQRT_PI, dsub(w[1], top[1])), below), _signed(dmul(_HALF_SQRT_PI, dsub(top[0], w[0])), below),
++        _signed(dmul(_HALF_SQRT_PI, dsub(w[1], top[1])), below), _signed(dmul(_HALF_SQRT_PI, dadd(top[0], w[0])), below),  # SABOTAGE w744-complex-error: exp(-z^2) + w
+     )
+@@ -382,3 +382,3 @@
+     # i ((re - 1) + i im)
+-    return SIMD[DType.uint64, 2](_signed(dneg(im), above), _signed(dsub(re, D64_ONE), above))
++    return SIMD[DType.uint64, 2](_signed(dneg(im), above), _signed(re, above))  # SABOTAGE w744-complex-error: the 1 left out
+

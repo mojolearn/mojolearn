@@ -70,8 +70,6 @@ comptime SPECIAL_FN_ADDRESSES = 3
 #: 10 words per argument: 10 * (SP_ARITY_MAX + 1), written out because the schema generator reads the literal
 comptime SPECIAL_FN_INTS = 30
 comptime SPECIAL_FN_FLOATS = 0
-#: the operation numbers the Bessel table's four functions have in this file's refusals (lane w740)
-comptime SP_BESSEL_NAMES = 1000
 
 #: the request's slots (module note)
 comptime _A_OUT = SP_ARITY_MAX
@@ -178,10 +176,7 @@ struct _Plan(Movable):
 
 
 def _op_name(op: Int) -> String:
-    """The public name of operation `op` (refusals only); SP_BESSEL_NAMES and on: core/special_bessel_entry.mojo's."""
-    if op >= SP_BESSEL_NAMES:
-        var bessel: List[String] = ["kv", "kve", "k0", "k1"]
-        return bessel[op - SP_BESSEL_NAMES] if op - SP_BESSEL_NAMES < len(bessel) else String("bessel")
+    """The public name of operation `op` (refusals only)."""
     var names: List[String] = [
         "", "erf", "erfc", "ndtr", "ndtri", "gammaln", "digamma", "expit", "logit", "log_expit", "log1p", "expm1",
         "xlogy", "xlog1py", "entr", "rel_entr", "softplus", "i0", "zeta", "polygamma", "zeta",
@@ -209,9 +204,10 @@ def _widen(src: Int, mut held: List[Float64], count: Int) -> Int:
     return dst
 
 
-def _admit(op: Int, arity: Int, a: FnIntPtr, q: FnIntPtr) raises -> _Plan:
-    """The `arity` arguments of operation `op`: dtypes, NumPy's broadcast of their shapes, the result's dtype, each
+def _admit(op: Int, a: FnIntPtr, q: FnIntPtr) raises -> _Plan:
+    """The arguments of operation `op`: dtypes, NumPy's broadcast of their shapes, the result's dtype, each
     argument's index mode and strides; a float32 argument of a float64 call widened once."""
+    var arity = sp_arity(op)
     var plan = _Plan()
     var args = List[FnArray]()
     var rank = 0
@@ -417,7 +413,7 @@ def _out_word(op: Int, plan: _Plan, a: FnIntPtr, q: FnIntPtr) raises -> Int:
 def _call[DEVICE: Bool](op: Int, a: FnIntPtr, q: FnIntPtr) raises -> Int:
     """One call: admission, the destination (the caller's `out` or the RESULT's field), the elements, the RESULT
     (0 with `out`)."""
-    var plan = _admit(op, sp_arity(op), a, q)
+    var plan = _admit(op, a, q)
     var dtype = FN_F64 if plan.f64 else FN_F32
     var dst = a[_A_OUT]
     if dst != 0:

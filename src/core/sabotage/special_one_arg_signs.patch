@@ -7,8 +7,8 @@
 -from core.d64_words import D64, dfrom_f32
 +from core.d64_words import D64, dfrom_f32, dneg, dsub, D64_ONE  # SABOTAGE special-one-arg-signs (lane w654): the words the faults below use
  from core.special_d64 import (
-     sd_erf, sd_erfc, sd_ndtr, sd_ndtri, sd_gammaln, sd_digamma, sd_expit, sd_logit, sd_log_expit, sd_log1p, sd_expm1,
-     sd_xlogy, sd_xlog1py, sd_entr, sd_rel_entr, sd_softplus, sd_i0, sd_round_f32, sd_zeta, sd_polygamma,
+     sd_erf, sd_erfc, sd_ndtr, sd_ndtri, sd_gammaln_pub, sd_digamma_pub, sd_expit, sd_logit, sd_log_expit, sd_log1p,
+     sd_expm1, sd_xlogy, sd_xlog1py, sd_entr, sd_rel_entr, sd_softplus, sd_i0, sd_round_f32, sd_zeta, sd_polygamma,
 @@ -101,30 +101,30 @@
      elif OP == SP_NDTR:
          return sd_ndtr(a)
@@ -16,9 +16,9 @@
 -        return sd_ndtri(a)
 +        return sd_ndtri(dsub(D64_ONE, a))  # SABOTAGE special-one-arg-signs (lane w654): ndtri of the complement (the sign of every quantile but the median flips)
      elif OP == SP_GAMMALN:
-         return sd_gammaln(a)
+         return sd_gammaln_pub(a)
      elif OP == SP_DIGAMMA:
-         return sd_digamma(a)
+         return sd_digamma_pub(a)
      elif OP == SP_EXPIT:
 -        return sd_expit(a)
 +        return sd_expit(dneg(a))  # SABOTAGE special-one-arg-signs (lane w654): expit of -x

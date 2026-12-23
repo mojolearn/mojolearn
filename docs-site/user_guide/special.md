@@ -13,7 +13,7 @@ likelihoods and the Dirichlet bounds, and `special.ndtri` the normal quantile of
 | Logistic and log-sum functions | `expit`, `logit`, `log_expit`, `softplus` |
 | Accurate logarithms and exponentials | `log1p`, `expm1`, `xlogy`, `xlog1py` |
 | Entropy terms | `entr`, `rel_entr` |
-| Bessel | `i0`, `k0`, `k1`, `kv` (any real order), `kve` (`kv` times `exp(z)`) |
+| Bessel | `i0` |
 
 ```python
 import numpy as np
@@ -32,10 +32,41 @@ out = np.empty(7)
 special.expit(x, out=out)                     # written into out, which is returned
 ```
 
+These follow the same rules:
+
+| Use | Names |
+|---|---|
+| Gamma and beta | `gamma`, `loggamma`, `rgamma`, `gammasgn`, `multigammaln`, `beta`, `betaln`, `poch` |
+| Counting | `comb`, `perm`, `binom`, `factorial`, `factorial2`, `factorialk` |
+| Error functions | `erfinv`, `erfcinv`, `erfcx`, `erfi`, `dawsn`, `wofz`, `voigt_profile`, `fresnel` |
+| Divergence and robust losses | `kl_div`, `huber`, `pseudo_huber` |
+| Powers, roots, small differences | `cbrt`, `exp2`, `exp10`, `cosm1`, `powm1`, `exprel`, `sinc`, `agm` |
+| Angles in degrees | `sindg`, `cosdg`, `tandg`, `cotdg`, `radian` |
+| Exponential and trigonometric integrals | `expi`, `exp1`, `expn`, `shichi`, `sici`, `spence` |
+| Bessel functions of any real order | `jv` (also `jn`), `yv`, `iv`, `kv`; scaled `jve`, `yve`, `ive`, `kve` |
+| Bessel functions of a whole order | `j0`, `j1`, `y0`, `y1`, `yn`, `i1`, `k0`, `k1`, `kn`; scaled `i0e`, `i1e`, `k0e`, `k1e` |
+
+```python
+special.gamma([0.5, 5.0])                     # sqrt(pi) and 4! = 24
+special.comb(52, 5)                           # 2598960.0
+special.comb(62, 31, exact=True)              # 465428353255261088, an int64
+special.erfcx(30.0)                           # exp(900) erfc(30), about 1 / (30 sqrt(pi))
+S, C = special.fresnel(np.linspace(0, 2, 5))  # two arrays, as shichi and sici
+special.jv(0.5, [1.0, 2.0])                   # sqrt(2 / (pi z)) sin(z)
+special.wofz(1 + 1j)                          # the Faddeeva function
+```
+
+They are computed in float64, and a float32 call rounds that result once. Each function's reference page states its
+error bound. Whole-number results of `gamma`, `poch`, `comb`, `perm`, `binom` and the factorials are exact while they
+are below 2^53 (`gamma` and `factorial` up to 22!). `exact=True` of `comb`, `perm` and the factorials counts in whole
+numbers and returns int64; a count above 2^63 - 1 is refused, where SciPy's Python integers have no bound. Arguments
+are real; `wofz`, `erfcx`, `erfi` and `dawsn` also take complex ones, and answer a complex64 array for a complex64 one and
+complex128 otherwise. The Bessel functions take any order and any argument, however large; the reference page of `jv`
+states the one range of orders (above 2^31) without an answer.
+
 ## Dtypes
 
-The Bessel functions `kv`, `kve`, `k0` and `k1` always return float32. For the others,
-a float32 array gives a float32 result and a float64 array a float64 result; an integer array is taken as
+A float32 array gives a float32 result and a float64 array a float64 result; an integer array is taken as
 float64, as SciPy takes it. The dtypes of one call combine as NumPy 2 combines them: when the array arguments mix
 float32 and float64, the float32 ones are widened exactly and the result is float64; a Python number does not widen a
 float32 array (`special.xlogy(2.0, np.float32([0.5]))` is float32: the number is cast to float32 first). A NumPy
@@ -57,11 +88,6 @@ gives NaN and `n!` overflows above `n = 170` (34 in float32). `polygamma` takes 
 `zeta` takes `x`, `q` and `out=` (no `where` or `casting`), as SciPy's do: neither is a NumPy ufunc there.
 `zeta(x, q)` for `q < 0` is defined for a whole-number `x` (NaN otherwise, +inf at `q = 0, -1, ...`). `zeta(inf, q)`
 is 0 for every `q > 1`.
-
-`kv`, `kve`, `k0` and `k1` are computed and returned in float32, whatever the input: they are the functions the general
-Matern kernel uses. They are within a few float32 units in the last place for small orders, a few more as the order
-grows; `kve` stays an ordinary number where `kv` underflows. The argument is real and the order at most 10000 in
-magnitude.
 
 The domains and limits are SciPy's: `gammaln` is +inf at its poles, `digamma` is -inf at +0 and NaN at the
 negative integers, `ndtri` is -inf at 0 and +inf at 1, `xlogy(0, 0)` is 0, and so on. NaN gives NaN.

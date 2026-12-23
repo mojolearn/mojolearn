@@ -1,0 +1,30 @@
+diff --git a/core/special_erf_d64.mojo b/core/special_erf_d64.mojo
+--- a/core/special_erf_d64.mojo
++++ b/core/special_erf_d64.mojo
+@@ -101,3 +101,3 @@
+         return ddiv(sd_ndtri_central(q), _SQRT2)
+-    return ddiv(sd_ndtri_tail(dmul(D64_HALF, dsub(D64_ONE, dabs(y))), negative), _SQRT2)
++    return ddiv(sd_ndtri_tail(dsub(D64_ONE, dabs(y)), negative), _SQRT2)  # SABOTAGE w744-erf-family: twice the tail
+
+@@ -115,3 +115,3 @@
+     if sd_ndtri_is_central(q):
+-        return ddiv(sd_ndtri_central(q), _SQRT2)
++        return sd_ndtri_central(q)  # SABOTAGE w744-erf-family: the normal quantile, not divided by sqrt 2
+     var negative = dlt(q, D64_ZERO)
+@@ -129,4 +129,4 @@
+         var half = _exp_half_square(x)
+-        return dmul(dmul(sd_erfc(x), half), half)
+-    return ddiv(dexp(dsub(sd_erf_tail_ratio(x, ix, 0x4006DB6D), _C0P5625)), x)
++        return dmul(sd_erfc(x), half)  # SABOTAGE w744-erf-family: exp(x^2 / 2) for exp(x^2)
++    return ddiv(dexp(sd_erf_tail_ratio(x, ix, 0x4006DB6D)), x)  # SABOTAGE w744-erf-family: the constant 0.5625 left out
+
+@@ -156,3 +156,3 @@
+         term = ddiv(dmul(term, y), dfrom_int(k))
+-        var add = ddiv(term, dfrom_int(2 * k + 1))
++        var add = ddiv(term, dfrom_int(2 * k + 2))  # SABOTAGE w744-erf-family: the series of erfi and Dawson divides by 2k + 2
+         total = dadd(total, add)
+@@ -169,3 +169,3 @@
+     for k in range(1, 60):  # small-loop(the series' terms of one scalar)
+-        var next = dmul(dmul(term, dfrom_int(2 * k - 1)), r)
++        var next = dmul(dmul(term, dfrom_int(2 * k + 1)), r)  # SABOTAGE w744-erf-family: Dawson's far series one factor on
+         if dge(next, term) or dle(next, _TERM_STOP):
