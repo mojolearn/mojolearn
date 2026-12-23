@@ -126,7 +126,9 @@ def sz_const_unit(t: Int, f: FP, q: IP):
     if p(q, 5) != 0:
         var side = dmul(D64_HALF, dadd(dim, D64_ONE))
         if p(q, 0) != 0:
-            r = dadd(dadd(gammas, half), dmul(side, dsub(logdet, _LOG_2)))
+            # (E log det X = log det S - d log 2 - the digammas' sum; SciPy 1.18.1 takes one log 2 whatever d is, which is
+            # right in one dimension only)
+            r = dadd(dadd(gammas, half), dmul(side, dsub(logdet, dmul(dim, _LOG_2))))
             r = dsub(r, dmul(dmul(D64_HALF, dadd(dadd(df, dim), D64_ONE)), psis))
         else:
             r = dadd(dadd(gammas, half), dmul(side, dadd(logdet, dmul(dim, _LOG_2))))
