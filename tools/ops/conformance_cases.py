@@ -3625,7 +3625,12 @@ def _method_call(world, state, m, calls, given=None):
     # (a listed example wins over the verify form's own value: the fifth replay's LearningRateTable.call took the verify
     # call's step 11 of a table made with start_step 10, which the default construction does not keep, "step falls
     # outside its retained schedule")
-    examples = dict(given or {}, **_example_values(world, op))
+    listed_values = _example_values(world, op)
+    examples = dict(given or {}, **listed_values)
+    # (lane w720: a listed example of an OPTIONAL param is the call's value all the same, as an optional array's is: a
+    # param required under one of two names (torch's dim or NumPy's axis), which the schema marks required under
+    # neither. Session.cumprod's listed value was dropped and the call refused "missing the argument dim")
+    required = set(required) | {n for n, x in listed_values.items() if n in params and not _is_default(x, params[n])}
     for b in (world.examples.get(op) or {}).get("before") or []:
         # (2026-12-15: a listed call order the schema does not state, "before": the state's methods called first at
         # their defaults, step_device and param_device after params_to_device ("call params_to_device() first"),
