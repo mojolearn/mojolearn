@@ -12,10 +12,11 @@ code never imports family or stack code. Each origin imports its names back, so 
                                              MselSplitSpec, MselSides
 
 Same statements in the same form: no bit moves. Types and small pure helpers only; the plans, fills and the spec
-store stay in model_selection/."""
+store stay in model_selection/, and so does the counter RNG's draw as a program stage (lane w715: `msel_permute_stage`,
+model_selection/msel_split_run.mojo; as a method here it made every unit that holds a state's record compile the
+metric program plan)."""
 from core.entry_table import EntryRef, entry_ref_unresolved
 from core.native_descriptor_abi import NativeDescriptorCall
-from core.metrics_program_plan import MetricProgramPlan
 
 
 # ---- from model_selection/msel_split_run.mojo
@@ -49,13 +50,6 @@ struct MselCounterRng(ImplicitlyCopyable, Movable):
         var s = msel_split_mix64(self.seed * MSEL_SPLIT_GOLDEN + self.draws + 1)
         self.draws += 1
         return s
-
-    def permute_stage(mut self, mut plan: MetricProgramPlan, n: Int) raises -> Int:
-        """The next draw as a `permute` stage of `plan`; returns its slot."""
-        var s = self.salt()
-        var out = plan.alloc(max(n, 1))
-        plan.stage_op("permute", 1, [n, out, msel_split_signed32(s), msel_split_signed32(s >> 32)])
-        return out
 
 
 # ---- from model_selection/msel_split_plan_run.mojo

@@ -33,6 +33,14 @@ comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
 
 
+def msel_permute_stage(mut rng: MselCounterRng, mut plan: MetricProgramPlan, n: Int) raises -> Int:
+    """The next draw of `rng` as a `permute` stage of `plan`; returns its slot."""
+    var s = rng.salt()
+    var out = plan.alloc(max(n, 1))
+    plan.stage_op("permute", 1, [n, out, msel_split_signed32(s), msel_split_signed32(s >> 32)])
+    return out
+
+
 @fieldwise_init
 struct MselFoldRows(ImplicitlyCopyable, Movable):
     """Where a `fold_rows` stage leaves its table: fold f's test rows (int64)
@@ -77,7 +85,7 @@ def msel_shuffled_fold_rows_plan(mut plan: MetricProgramPlan, n: Int, k: Int,
                                  mut rng: MselCounterRng) raises -> MselFoldRows:
     """`fold_rows(n, k, rng=rng)`: one permutation draw, then the table.
     The caller checks `msel_fold_rows_fits` first."""
-    var order = rng.permute_stage(plan, n)
+    var order = msel_permute_stage(rng, plan, n)
     var code = plan.scratch(n)
     return msel_fold_rows_stage(plan, n, k, code, order)
 
@@ -98,7 +106,7 @@ def msel_stratified_fold_rows_plan(mut plan: MetricProgramPlan, enc_slot: Int, n
     if shuffle:
         var at = 0
         for c in range(m):  # driver-loop: over classes (one permutation stage each)
-            var o = rng.permute_stage(plan, counts[c])
+            var o = msel_permute_stage(rng, plan, counts[c])
             if c == 0:
                 pb = o
             if o != pb + at:

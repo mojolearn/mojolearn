@@ -146,7 +146,7 @@ from core.member_set_run import (
 from xtrees.glue_calls import xt_device_folds, xt_gather_f32
 from std.memory import unsafe_memcpy
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from model_selection.msel_split_run import MselCounterRng, msel_split_signed32
+from model_selection.msel_split_run import MselCounterRng, msel_permute_stage, msel_split_signed32
 from core.arena_cache_run import arena_scope_release
 from model_selection.msel_split_plan_run import MselSplitRoute, MselSeed, MselProg, msel_prog_run
 from model_selection.msel_split_spec_run import (
@@ -2567,7 +2567,7 @@ def _target_rows(route: MselSplitRoute, seed: UInt64, t: Int, n: Int, groups: In
     var out: Int
     if groups == 0:
         var rng = MselCounterRng(seed, UInt64(t))
-        out = rng.permute_stage(prog.plan, n)
+        out = msel_permute_stage(rng, prog.plan, n)
     else:
         var k = prog.put_i32(key, n)
         var ordr = prog.put_i32(order, n)

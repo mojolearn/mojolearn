@@ -71,7 +71,8 @@ from core.transport_abi import XP_DEV_PUT, XP_DEV_FREE
 from core.prep_entry_table import xp_transport_call
 from core.store_entry_table import xp_store_ref
 from model_selection.msel_split_run import (
-    MSEL_SPLIT_NONE, MselFoldRows, msel_fold_rows_fits, msel_shuffled_fold_rows_plan, msel_stratified_fold_rows_plan,
+    MSEL_SPLIT_NONE, MselFoldRows, msel_fold_rows_fits, msel_permute_stage, msel_shuffled_fold_rows_plan,
+    msel_stratified_fold_rows_plan,
 )
 # The size words (MSEL_SIZE_*, MselSizeWord, msel_size_none), msel_seed_refusal, MselSeed, MselSplitRoute and
 # msel_split_route_none moved unchanged to core/msel_split_words.mojo (lane untangle-front, 2026-12-09: they are the
@@ -243,7 +244,7 @@ def msel_draw_rows(route: MselSplitRoute, mut rng: MselCounterRng, sizes: List[I
         return offsets^
     var prog = MselProg()
     for i in range(len(sizes)):  # driver-loop: over the requested draws (one stage each)
-        var o = rng.permute_stage(prog.plan, sizes[i])
+        var o = msel_permute_stage(rng, prog.plan, sizes[i])
         var slot = prog.alloc(2 * sizes[i])
         var w = prog.want(slot, 2 * sizes[i])
         if sizes[i] > 0:
