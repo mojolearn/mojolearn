@@ -903,6 +903,7 @@ def init_scalable_kmeans_plus_plus(
                 block_dim=(PLUS_PLUS_TPB, 1, 1),
             )
             ctx.synchronize()
+            _ = sel_index^  # past the drain: the gather launch reads it (lane w697c)
             cand_buf = grown^
             cand_count += n_selected
 
@@ -1018,6 +1019,7 @@ def init_scalable_kmeans_plus_plus(
             block_dim=(256, 1, 1),
         )
         ctx.synchronize()
+        _ = cand_buf^  # past the drain: the copy launch reads it (lane w697c)
     else:
         # `:778-784`: exactly k candidates ARE the centroids.
         ctx.enqueue_function[copy_f32_kernel](
@@ -1028,6 +1030,7 @@ def init_scalable_kmeans_plus_plus(
             block_dim=(256, 1, 1),
         )
         ctx.synchronize()
+        _ = cand_buf^  # past the drain: the copy launch reads it (lane w697c)
 
 
 def _pad2(v: Int) -> String:

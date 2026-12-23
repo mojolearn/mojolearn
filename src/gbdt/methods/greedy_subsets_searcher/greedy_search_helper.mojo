@@ -895,6 +895,15 @@ def run_one_level(
     var out_score = ctx.enqueue_create_buffer[DType.float32](1)
     var out_bin = ctx.enqueue_create_buffer[DType.uint32](1)
     ctx.synchronize()
+    # past the drain: the zero, histogram and scan launches read all of these (lane w697c)
+    _ = zero_ids^
+    _ = folds^
+    _ = fold_off^
+    _ = grp_off^
+    _ = grp_sz^
+    _ = one_hot^
+    _ = acc_scratch^
+    _ = scan_ids^
     _ = scan_ids_h^  # past the drain (step-33 race class)
     _ = hsk^  # past the drain (step-33 race class)
     _ = hps^  # past the drain: its copy above was still queued while `hsk` was filled
@@ -947,6 +956,12 @@ def run_one_level(
         block_dim=(SCORE_BLOCK_SIZE, 1, 1),
     )
     ctx.synchronize()
+    # past the drain: the score launch reads all of these (lane w697c)
+    _ = skip^
+    _ = bff^
+    _ = ffw^
+    _ = hist^
+    _ = part_stats^
     _ = hfw^  # past the drain (step-33 race class)
     _ = hbf^  # past the drain (step-33 race class)
 
@@ -955,6 +970,8 @@ def run_one_level(
     ctx.enqueue_copy(dst_ptr=hos.unsafe_ptr(), src_buf=out_score)
     ctx.enqueue_copy(dst_ptr=hob.unsafe_ptr(), src_buf=out_bin)
     ctx.synchronize()
+    _ = out_score^  # past the drain: the queued downloads read both (lane w697c)
+    _ = out_bin^
     # the scale buffer must outlive the hist launch's execution
     # ([[mojo-buffer-freed-at-last-use]])
     _ = scale_dev.unsafe_ptr()
@@ -992,6 +1009,7 @@ def run_one_level(
     var flags = ctx.enqueue_create_buffer[DType.uint8](n_rows)
     var seq = ctx.enqueue_create_buffer[DType.uint32](n_rows)
     ctx.synchronize()
+    _ = sp_feats_h^  # past the drain: the queued upload reads it (lane w697c)
     _ = e^  # past the drain (step-33 race class)
 
     ctx.enqueue_function[split_and_make_sequence_kernel](
@@ -1091,6 +1109,14 @@ def run_one_level(
     var osz = ctx.enqueue_create_host_buffer[DType.uint32](n_leaves)
     ctx.enqueue_copy(dst_ptr=osz.unsafe_ptr(), src_buf=p_sz)
     ctx.synchronize()
+    # past the drain: the split, partition update and gather launches read all of these (lane w697c)
+    _ = sp_feats^
+    _ = sp_bin^
+    _ = seq^
+    _ = left^
+    _ = right^
+    _ = hp_off^
+    _ = hp_sz^
     # past the drain (step-33 race class); these two keeps used to sit before
     # the drain, which freed the staging while its upload was still queued.
     _ = hr^

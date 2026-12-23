@@ -4007,6 +4007,7 @@ def _glm_fit_grid(x: FP, n_x: Int, y: FP, n_y: Int, n: Int, d: Int, ip: List[Int
         var hyd = List[Int32](length=4, fill=Int32(0))
         ctx.enqueue_copy(dst_ptr=hyd.unsafe_ptr(), src_buf=dydom)
         ctx.synchronize()
+        _ = dydom^  # past the drain: the queued download reads it (lane w697c)
         var yd_bad = glm_ydom_bad(power, hyd[0] != Int32(0), hyd[1] != Int32(0), hyd[2] != Int32(0))
         _ = hyd^
         if yd_bad:

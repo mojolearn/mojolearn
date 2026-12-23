@@ -165,6 +165,8 @@ def pairwise_distance(
             block_dim=(elem_tpb, 1, 1),
         )
         ctx.synchronize()
+        _ = unused_xn^  # past the drain: both are arguments of the queued launch (lane w697c)
+        _ = unused_yn^
         return
 
     if metric == DIST_COSINE_EXPANDED:

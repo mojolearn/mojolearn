@@ -416,6 +416,8 @@ def device_dense_codes(
     ctx.enqueue_copy(dst_ptr=h_max.unsafe_ptr(), src_buf=d_max)
     ctx.enqueue_copy(dst_ptr=h_flags.unsafe_ptr(), src_buf=d_flags)
     ctx.synchronize()
+    _ = d_max^  # past the drain: the queued downloads read both (lane w697c)
+    _ = d_flags^
     _ = h^  # past the drain (step-33 race class)
     _ = x^
     var maxc = UInt32(0)
@@ -586,6 +588,9 @@ def device_minmax(
     ctx.enqueue_copy(dst_ptr=h_max.unsafe_ptr(), src_buf=d_max)
     ctx.enqueue_copy(dst_ptr=h_has.unsafe_ptr(), src_buf=d_has)
     ctx.synchronize()
+    _ = d_min^  # past the drain: the queued downloads read all three (lane w697c)
+    _ = d_max^
+    _ = d_has^
     var lo = Float32(0.0)
     var hi = Float32(0.0)
     var seen = False

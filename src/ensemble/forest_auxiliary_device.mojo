@@ -70,6 +70,14 @@ def forest_auxiliary_device(forest: List[Int], x: Int, leaf_out: Int, prefix_out
     var hbad = ctx.enqueue_create_host_buffer[DType.int32](1)
     ctx.enqueue_copy(dst_ptr=hbad.unsafe_ptr(), src_buf=bad)
     ctx.synchronize()
+    _ = doff^  # past the drain: the traversal launch and the flag's download read all of these (lane w697c)
+    _ = dcol^
+    _ = dthr^
+    _ = dleft^
+    _ = dleaf^
+    _ = dx^
+    _ = sums^
+    _ = bad^
     if hbad.unsafe_ptr().unsafe_load(0) != 0:
         raise Error("forest auxiliary outputs require valid finite trees and input")
     if leaf_out!=0:
@@ -79,6 +87,9 @@ def forest_auxiliary_device(forest: List[Int], x: Int, leaf_out: Int, prefix_out
     if pred_out!=0:
         ctx.enqueue_copy(dst_ptr=AuxF32(unsafe_from_address=pred_out), src_buf=dpred)
     ctx.synchronize()
+    _ = did^  # past the drain: the queued downloads read them (lane w697c)
+    _ = dpre^
+    _ = dpred^
 
 
 # ---- DECISION PATH ON THE DEVICE (lane w520-s4a; ensemble/forest_auxiliary_units.mojo DECISION PATH): the leaves by

@@ -717,6 +717,8 @@ def eig_and_truncate(
     ctx.enqueue_copy(dst_ptr=h_vec.unsafe_ptr(), src_buf=vec_buf)
     ctx.enqueue_copy(dst_ptr=h_info.unsafe_ptr(), src_buf=info_buf)
     ctx.synchronize()
+    _ = vec_buf^  # past the drain: the queued downloads read both (lane w697c)
+    _ = info_buf^
 
     _eig_info_check(h_info.unsafe_ptr().unsafe_load(0), h_info.unsafe_ptr().unsafe_load(1), n_cols)
 

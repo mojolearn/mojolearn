@@ -472,11 +472,13 @@ def _dbscan_fit_rows(
     comptime if IDN_DBSCAN_DIRECT_OUT:
         ctx.enqueue_copy(dst_ptr=out_labels_ptr, src_buf=labels)
         ctx.synchronize()
+        _ = labels^  # past the drain: the queued download reads it (lane w697c)
     else:
         var hl = ctx.enqueue_create_host_buffer[DType.int32](n_samples)
         ctx.synchronize()
         ctx.enqueue_copy(dst_ptr=hl.unsafe_ptr(), src_buf=labels)
         ctx.synchronize()
+        _ = labels^  # past the drain: the queued download reads it (lane w697c)
 
         for i in range(n_samples):
             out_labels_ptr.unsafe_store(i, hl.unsafe_ptr().unsafe_load(i))
