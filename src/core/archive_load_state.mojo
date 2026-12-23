@@ -25,7 +25,7 @@ from core.member_abi import (
     MemberCall, MemberMatrix, member_call, MEMBER_OP_IMPORT, MEMBER_OP_FREE, MEMBER_IMPORT_DONE,
 )
 from core.member_host_door import (
-    MemberNamed, member_host_new_named, member_host_labels_restore, member_host_labels_table, member_host_fit,
+    MemberNamed, member_host_new_named, member_host_labels_restore, member_host_labels_table,
     member_host_new_words, member_host_nested,
 )
 from core.member_host_surface import member_host_shape_from_fit
@@ -33,7 +33,7 @@ from core.member_labels_types import MEMBER_LABELS_TEXT, MemberLabels
 from core.member_present import MEMBER_TEXT_OBJECTS  # lane w22-core: the label form's mark (as core/member_meta_archive.mojo)
 from core.member_route_rule import member_route_mode_refusal
 from core.member_schema import schema_find
-from core.member_schema_state import MemberSchemaRecord, MemberFitKept
+from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_NONE
 from core.member_schema_types import SCHEMA_VALUE_ESTIMATOR  # lane lack-a2
 from core.member_state_table import member_state_mint, member_state_find, member_state_release  # lane lack-a2
@@ -164,54 +164,38 @@ def archive_load_state(var load: ArchiveLoad, device: Int) raises -> MemberNamed
         load.put(spec_key, value^)
     var made = _named_freeing(index, load.keys, load.values, spec_handle)
     try:
-        if len(load.fit_rows) > 0:
-            # the training rows' fit (the member's own FIT: its admission, the saved settings, its seed)
-            ref rows = load.fit_rows[0]
-            var fit = MemberCall(made.plan.route, made.state)
-            fit.x = MemberMatrix(rows.data, rows.rows, rows.cols, rows.dtype)
-            var kept = MemberFitKept()
-            var failed = String("")
-            try:
-                member_host_fit(made.plan, made.record, fit, List[String](), List[SchemaValue](), kept)
-            except problem:
-                failed = String(problem)
-            made.record.keep_fit(kept)
-            _ = load.fit_rows  # the rows are read by FIT through their address: kept alive past it
-            if failed.byte_length() > 0:
-                raise Error(failed)
-        else:
-            var count = len(load.blocks)
-            # each output's class count and a closing 0: a member reads as many as ITS blocks say it has outputs and
-            # refuses a count below 1, so a file whose blocks say more outputs than it has counts ends there
-            var handed_counts = load.class_counts.copy()
-            handed_counts.append(0)
-            for i in range(count):  # driver-loop: over the format's fitted blocks (a handful), in import order
-                ref item = load.blocks[i]
-                var call = MemberCall(made.plan.route, made.state)
-                call.block = item.block
-                call.flags = (MEMBER_IMPORT_DONE | load.done_flags) if i == count - 1 else 0
-                call.classes = load.classes if i == count - 1 else 0
-                if i == count - 1 and len(load.class_counts) > 0:
-                    call.class_counts = Int(handed_counts.unsafe_ptr())  # several outputs (labels-2d)
-                call.x = MemberMatrix(item.data, item.rows, item.cols, item.dtype)
-                _ = member_call(made.plan.member, MEMBER_OP_IMPORT, call)
-            _ = len(handed_counts)  # read by the completing import through its address
-            for i in range(len(load.after)):  # driver-loop: over the words imported after completion (none or one)
-                ref item = load.after[i]
-                var call = MemberCall(made.plan.route, made.state)
-                call.block = item.block
-                call.x = MemberMatrix(item.data, item.rows, item.cols, item.dtype)
-                _ = member_call(made.plan.member, MEMBER_OP_IMPORT, call)
-            _ = load.blocks  # the owned words are read by IMPORT through their addresses: kept alive past it
-            _ = load.after
-            made.record.forget_fit()
-            # the loaded state holds a fit (its last block carried MEMBER_IMPORT_DONE): a later partial_fit step is
-            # no first step (audit-p3-m-xcl X1, lane W1C-CORE)
-            made.record.fitted = True
-            if load.copied >= 0:
-                made.record.copied = load.copied != 0  # the file's input_copied_ (ARIMA), as the Python loader sets it
-            if len(load.shape) == 3 and member_host_shape_from_fit(made.plan.family):
-                made.record.fitted_shape = load.shape.copy()
+        var count = len(load.blocks)
+        # each output's class count and a closing 0: a member reads as many as ITS blocks say it has outputs and
+        # refuses a count below 1, so a file whose blocks say more outputs than it has counts ends there
+        var handed_counts = load.class_counts.copy()
+        handed_counts.append(0)
+        for i in range(count):  # driver-loop: over the format's fitted blocks (a handful), in import order
+            ref item = load.blocks[i]
+            var call = MemberCall(made.plan.route, made.state)
+            call.block = item.block
+            call.flags = (MEMBER_IMPORT_DONE | load.done_flags) if i == count - 1 else 0
+            call.classes = load.classes if i == count - 1 else 0
+            if i == count - 1 and len(load.class_counts) > 0:
+                call.class_counts = Int(handed_counts.unsafe_ptr())  # several outputs (labels-2d)
+            call.x = MemberMatrix(item.data, item.rows, item.cols, item.dtype)
+            _ = member_call(made.plan.member, MEMBER_OP_IMPORT, call)
+        _ = len(handed_counts)  # read by the completing import through its address
+        for i in range(len(load.after)):  # driver-loop: over the words imported after completion (none or one)
+            ref item = load.after[i]
+            var call = MemberCall(made.plan.route, made.state)
+            call.block = item.block
+            call.x = MemberMatrix(item.data, item.rows, item.cols, item.dtype)
+            _ = member_call(made.plan.member, MEMBER_OP_IMPORT, call)
+        _ = load.blocks  # the owned words are read by IMPORT through their addresses: kept alive past it
+        _ = load.after
+        made.record.forget_fit()
+        # the loaded state holds a fit (its last block carried MEMBER_IMPORT_DONE): a later partial_fit step is
+        # no first step (audit-p3-m-xcl X1, lane W1C-CORE)
+        made.record.fitted = True
+        if load.copied >= 0:
+            made.record.copied = load.copied != 0  # the file's input_copied_ (ARIMA), as the Python loader sets it
+        if len(load.shape) == 3 and member_host_shape_from_fit(made.plan.family):
+            made.record.fitted_shape = load.shape.copy()
         if len(load.class_counts) > 0 and load.labels_dtype >= 0:
             made.record.keep_labels_outputs(_outputs_labels(load))  # several outputs: the fit's y was a matrix
         elif load.labels_dtype >= 0 and load.labels_count > 0:

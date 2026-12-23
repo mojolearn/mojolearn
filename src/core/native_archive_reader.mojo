@@ -1382,8 +1382,8 @@ def native_archive_gpr_class(members: List[NativeArchiveDecoded], mut plan: Nati
     plan.flags = archive_mode(members, numpy, print_mode)
 
 
-# ---- isolation forest (IsolationForest load `mojolearn-iforest-1` / `-2`) ----
-# ints: the eleven saved ints; reals: the four saved reals; blocks: x, or the five forest members.
+# ---- isolation forest (IsolationForest load, `mojolearn-iforest-2`) ----
+# ints: the eleven saved ints, then fit_rows when held; reals: the four saved reals; blocks: the five forest members.
 # (native_archive_iforest_plan, host_model's reader of an IsolationForest file, had no caller left; deleted
 # 2026-12-17 with host_model, audit post091a.)
 
@@ -1408,48 +1408,39 @@ def native_archive_public_iforest_plan(members: List[NativeArchiveDecoded]) rais
 
 
 def native_archive_public_iforest_tail(members: List[NativeArchiveDecoded], mut plan: NativeArchivePlan, numpy: Bool,
-                                       print_mode: Int, forest: Bool) raises:
+                                       print_mode: Int) raises:
     """IsolationForest.load, second part: the saved mode, then the fitted
-    forest (`forest`, format 2: five flat members whose lengths agree with
-    n_estimators) or the training matrix (format 1)."""
+    forest (five flat members whose lengths agree with n_estimators)."""
     plan.flags = archive_mode(members, numpy, print_mode)
     var trees = plan.ints[0]
     var nf = plan.ints[9]
     var resolved = plan.ints[10]
-    if forest:
-        if nf < 1 or resolved < 1:
-            raise Error(archive_where() + " carries " + String(nf) + " features and max_samples_ " + String(resolved))
-        var names: List[String] = ["tree_offsets", "node_feature", "node_threshold", "node_left", "node_right"]
-        var types: List[String] = ["<i4", "<i4", "<f4", "<i4", "<i4"]
-        var parts = List[Int]()
-        for i in range(5):  # driver-loop: over the five fixed forest members
-            var part = archive_exact(members, names[i], types[i])
-            if archive_rank(members[part]) != 1:
-                raise Error(archive_where() + " " + names[i] + " must be one-dimensional")
-            parts.append(part)
-        var total = members[parts[1]].layout.count
-        if members[parts[0]].layout.count != trees + 1 or total < trees:
-            raise Error(archive_where() + " tree_offsets holds " + String(members[parts[0]].layout.count) + " words for "
-                        + String(trees) + " trees")
-        for i in range(2, 5):  # driver-loop: over the fixed node members
-            if members[parts[i]].layout.count != total:
-                raise Error(archive_where() + " " + names[i] + " holds " + String(members[parts[i]].layout.count)
-                            + " nodes, node_feature " + String(total))
-        plan.blocks = parts^
-        # lane w695b: the fit's row count (optional member fit_rows <i8 [n]; a file written before it holds none),
-        # appended as ints[11] when held and at least 1
-        if native_archive_field_index(members, "fit_rows") >= 0:
-            var rows = archive_i64(members[archive_held(members, "fit_rows", "<i8", 1)], 0)
-            if rows < 1 or rows > 2147483647:  # (estimators_samples_ draws int32 row numbers over them)
-                raise Error(archive_where() + " fit_rows holds " + String(rows) + ", not a row count")
-            plan.ints.append(rows)
-        return
-    var x = archive_exact(members, "x", "<f4")
-    ref xs = members[x].layout.shape
-    if len(xs) != 2 or xs[1] != nf or xs[0] < 1:
-        raise Error(archive_where() + " x has shape " + archive_shape_text(xs) + ", meta says "
-                    + String(nf) + " features")
-    plan.blocks = [x]
+    if nf < 1 or resolved < 1:
+        raise Error(archive_where() + " carries " + String(nf) + " features and max_samples_ " + String(resolved))
+    var names: List[String] = ["tree_offsets", "node_feature", "node_threshold", "node_left", "node_right"]
+    var types: List[String] = ["<i4", "<i4", "<f4", "<i4", "<i4"]
+    var parts = List[Int]()
+    for i in range(5):  # driver-loop: over the five fixed forest members
+        var part = archive_exact(members, names[i], types[i])
+        if archive_rank(members[part]) != 1:
+            raise Error(archive_where() + " " + names[i] + " must be one-dimensional")
+        parts.append(part)
+    var total = members[parts[1]].layout.count
+    if members[parts[0]].layout.count != trees + 1 or total < trees:
+        raise Error(archive_where() + " tree_offsets holds " + String(members[parts[0]].layout.count) + " words for "
+                    + String(trees) + " trees")
+    for i in range(2, 5):  # driver-loop: over the fixed node members
+        if members[parts[i]].layout.count != total:
+            raise Error(archive_where() + " " + names[i] + " holds " + String(members[parts[i]].layout.count)
+                        + " nodes, node_feature " + String(total))
+    plan.blocks = parts^
+    # lane w695b: the fit's row count (optional member fit_rows <i8 [n]: the save of a state that holds none writes
+    # none), appended as ints[11] when held and at least 1
+    if native_archive_field_index(members, "fit_rows") >= 0:
+        var rows = archive_i64(members[archive_held(members, "fit_rows", "<i8", 1)], 0)
+        if rows < 1 or rows > 2147483647:  # (estimators_samples_ draws int32 row numbers over them)
+            raise Error(archive_where() + " fit_rows holds " + String(rows) + ", not a row count")
+        plan.ints.append(rows)
 
 
 def _archive_listed(points: List[UInt32], names: List[String]) -> Bool:

@@ -76,7 +76,7 @@ def archive_tag_family(tag: String) -> Int:
         return MEMBER_FAMILY_KERNEL_APPROX
     if tag.startswith("mojolearn-randomforest-1") or tag.startswith("mojolearn-extratrees-1"):
         return MEMBER_FAMILY_FOREST
-    if tag == "mojolearn-iforest-2" or tag == "mojolearn-iforest-1":
+    if tag == "mojolearn-iforest-2":
         return MEMBER_FAMILY_ISOLATION_FOREST
     if tag == "mojolearn-dbscan-1" or tag == "mojolearn-kde-1":
         return MEMBER_FAMILY_DENSITY
