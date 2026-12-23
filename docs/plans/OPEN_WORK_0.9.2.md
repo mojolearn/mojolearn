@@ -367,13 +367,7 @@ fits, a judged verify lane, a fault arm, one library unit.
   the in-place row form (`cd_update_coef_kernel`, six launches per coordinate on NVIDIA / AMD; the three-launch form
   on Apple) because the fused / two-step forms read each coordinate from the epoch's start buffer: a fused variant
   that reads the coordinate's newest word (a draw with replacement can repeat a coordinate inside an epoch) is a
-  measured optimisation for the random path only (an opt-in define and an A/B; the cyclic default is untouched); (2)
-  no deterministic fault arm exists for "the selection word ignored" (the cyclic order also reaches the orthogonal
-  lanes' exact answer); the repeat lanes' cross-column digests cover it only as far as the stream's first epochs differ
-  from 0, 1, ..., so an arm that ignores the word on BOTH columns at once can pass unseen. Audit w689a narrowed (2):
-  the three same_as twins now run the same problem through another route or class (the weighted ElasticNet, ElasticNet
-  with l1_ratio 1 on the Gram kernel, MultiTaskLasso), so a route or a class's schema row that drops the selection or
-  the seed moves its twin (unless the dropped order equals the drawn one in all three epochs).
+  measured optimisation for the random path only (an opt-in define and an A/B; the cyclic default is untouched).
 
 - (lane w665, 2026-12-23) `warm_start=True` is served for `RandomForest*`, `ExtraTrees*` and `RandomTreesEmbedding`.
   Owed, each refused in words until done: (1) `IsolationForest(warm_start=True)`: its member keeps the forest resident
