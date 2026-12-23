@@ -1,0 +1,18 @@
+diff --git a/core/special_gamma_d64.mojo b/core/special_gamma_d64.mojo
+--- a/core/special_gamma_d64.mojo
++++ b/core/special_gamma_d64.mojo
+@@ -263,3 +263,3 @@
+             m = dsub(m, D64_ONE)
+-            r = dmul(r, dadd(a, m))
++            r = dmul(r, dadd(dadd(a, m), D64_ONE))  # SABOTAGE w744-combinatorics: every factor of (a)_m one too large
+         elif dle(m, dneg(D64_ONE)):
+@@ -291,3 +291,3 @@
+         var at = dfrom_int(i)
+-        var f = dadd(base, at)
++        var f = dadd(dadd(base, at), D64_ONE)  # SABOTAGE w744-combinatorics: every factor of C(n, k) one too large
+         var q = dfloor(ddiv(c, at))
+@@ -385,3 +385,3 @@
+         r = dmul(r, at)
+-        at = dsub(at, k)
++        at = dsub(dsub(at, k), D64_ONE)  # SABOTAGE w744-combinatorics: a multifactorial of step k + 1
+     return r

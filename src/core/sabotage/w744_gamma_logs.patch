@@ -1,0 +1,23 @@
+diff --git a/core/special_gamma_d64.mojo b/core/special_gamma_d64.mojo
+--- a/core/special_gamma_d64.mojo
++++ b/core/special_gamma_d64.mojo
+@@ -148,3 +148,3 @@
+         return D64_NAN
+-    return sd_gammaln(x)
++    return sd_gammaln(dadd(x, D64_ONE))  # SABOTAGE w744-gamma-logs: log Gamma(x + 1)
+
+@@ -160,3 +160,3 @@
+         return D64_NAN
+-    return _signed(D64_ONE, _gamma_negative(x))
++    return D64_ONE  # SABOTAGE w744-gamma-logs: the sign of Gamma lost between the poles
+
+@@ -170,3 +170,3 @@
+     var lo = dmin(a, b)
+-    return dsub(sd_gammaln(lo), d_log_gamma_ratio(hi, lo))
++    return dsub(sd_gammaln(lo), dmul(D64_HALF, d_log_gamma_ratio(hi, lo)))  # SABOTAGE w744-gamma-logs: half the ratio
+
+@@ -394,3 +394,3 @@
+         return D64_NAN
+-    var total = dmul(dmul(dmul(d, dsub(d, D64_ONE)), _QUARTER), _LOG_PI)
++    var total = dmul(dmul(dmul(d, dsub(d, D64_ONE)), D64_HALF), _LOG_PI)  # SABOTAGE w744-gamma-logs: d (d - 1) / 2
+     for j in range(dto_int(d)):  # small-loop(the dimension of one matrix)

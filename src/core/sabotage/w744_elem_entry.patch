@@ -1,0 +1,13 @@
+diff --git a/core/special_elem_entry.mojo b/core/special_elem_entry.mojo
+--- a/core/special_elem_entry.mojo
++++ b/core/special_elem_entry.mojo
+@@ -141,3 +141,3 @@
+     var flagged = row.kernel == SX_COMB or row.kernel == SX_FACTORIALK
+-    _constant(call.plan, 2, D64_ONE if flagged and q[_I_FLAG] != 0 else row.word2)
++    _constant(call.plan, 2, D64_ONE if flagged and q[_I_FLAG] > 1 else row.word2)  # SABOTAGE w744-elem-entry: the flag is lost
+     for slot in range(SX_OPERANDS, TAILS_OPERANDS):  # small-loop(the plan's slots this table leaves empty)
+@@ -363,3 +363,3 @@
+         if call.count > 0:
+-            _run[DEVICE](call, a[_A_OUT], 0, given.dtype)
++            pass  # SABOTAGE w744-elem-entry: the caller's out is never written
+         _ = len(call.held)
