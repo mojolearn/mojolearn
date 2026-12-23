@@ -1083,3 +1083,80 @@ lane/w666-judged-answers; read, nothing compiled, generated or run).** All 66 na
 - THE COUNT NOW (1,177 names, the 14th TAB field of the data rows): 1,019 COVERED IN VERIFY, 44 ARMED, NOT JUDGED, 46
   COVERED ONLY BY A NATIVE CHECK, 4 LANE BUT NO ARM, 64 EXEMPT; 1,019 + 44 + 46 + 4 + 64 = 1,177. References of the new
   tests are owed, and no arm of this lane has been run.
+
+### Lane w699d (2026-12-22): the last 44, the 4 with no arm, the 46 a native check alone held
+
+Every expected value below is worked by hand from the published definition (each test's note or case holds the
+arithmetic). Name -> the test that judges it -> the arm that makes it WRONG or REFUSED (rows of
+tools/identity_lanes/coverage_sabotage.tsv). "Own test" is the function's own, its answer stated in
+capi/tests/function_conformance_*.json.
+
+- decomposition: k_means, dict_learning_online, non_negative_factorization, locally_linear_embedding, smacof: own test ->
+  w699d-forms-words; dbscan, ward_tree, linkage_tree, dict_learning: own test -> coverage-decomp-forms-admission-words;
+  affinity_propagation: identity.judged.affinity-propagation-fn -> w699d-forms-words; spectral_clustering:
+  identity.judged.spectral-clustering-fn -> coverage-decomp-forms-admission-words; diffusion_pseudotime:
+  identity.judged.diffusion-pseudotime -> coverage-manifold-dpt-root-next; MDS: identity.judged.mds ->
+  w699d-mds-metric-dropped; ClassicalMDS: identity.judged.classical-mds -> coverage-decomp-mds-seed-cmds-scale;
+  lowbit.Int8Weight: own test -> coverage-lowbit-weight-shape-swapped.
+- meta: ColumnTransformer: identity.column-transformer.passthrough-remainder -> coverage-meta-union-offset-overlap;
+  HalvingGridSearchCV, HalvingRandomSearchCV: identity.judged.halving-grid-search-cv, .halving-random-search-cv ->
+  coverage-msel-halving-top-k-worst; ClassifierChain: identity.judged.classifier-chain -> coverage-meta-chain-copy-short;
+  LearningRateTable: identity.judged.learning-rate-table -> coverage-training-cross-rate-offset; BatchFeed:
+  identity.judged.batch-feed -> w699d-batch-feed-copy-short; Coordinator, Worker (GPU only):
+  identity.judged.coordinator-and-worker -> w699d-worker-loss-divisor.
+- the loaders: from_checkpoint, from_checkpoint_binary: identity.judged.language-model-trainer-restored, -restored-binary ->
+  coverage-lm-restore-first-moment-lost; Sequential.load, .from_checkpoint: identity.judged.sequential-load,
+  .sequential-from-checkpoint -> coverage-nn-checkpoint-put-floats-short; SCVI.load: identity.judged.scvi-load ->
+  coverage-nn-scvi-load-vector-shifted; Embedding.from_pretrained: identity.cover2.embedding.from-pretrained ->
+  w699c-embedding-gather-plus-one-gpu, coverage-nn-embedding-from-pretrained-cpu; importers.onnx.read, GraphIR:
+  identity.cover2.onnx-read.import -> w699d-onnx-initializer-halved; exporters.onnx.write:
+  identity.onnx-ext.forest.write-load -> coverage-core-onnx-ml-nodes-values-shift.
+- metricsfn: PermutationMethod, MonteCarloMethod: identity.judged.permutation-method, .monte-carlo-method ->
+  coverage-stats-resample-count-short; permutation_importance: identity.judged.permutation-importance ->
+  coverage-inspection-mean-and-grid; partial_dependence: identity.judged.partial-dependence-one-column ->
+  w696b-lone-int-exact-dropped; power_transform: own test -> coverage-prep-forms-dispatch.
+- the rest: MultiTaskElasticNetCV: identity.judged.multi-task-elastic-net-cv -> coverage-linear-mt-grid-last-task;
+  HistGradientBoostingRegressor: identity.judged.hist-gb-regressor -> w688-gbdt-predict-bias-dropped; MinMaxKernel:
+  identity.judged.gp-minmax-kernel -> coverage-gp-minmax-last-feature; ModelPlan: identity.judged.model-plan ->
+  coverage-lm-checkpoint-names-last-layer; models.catalog: own test -> coverage-lm-catalog-whole-document;
+  parameter_registry: own test -> coverage-lm-registry-offset; multitaper_jackknife: own test ->
+  coverage-signal-mt-jackknife-mean, -device.
+- the 4 with no arm: Gaussian, Independence: identity.judged.gee-gaussian-independence -> coverage-mixed-gee-naive;
+  Autoregressive: identity.judged.gee-autoregressive -> coverage-mixed-gee-alpha, -ar1-interior; HierarchicalNormalModel:
+  identity.judged.hierarchical-normal-model -> w699d-hier-half-dropped.
+- THE CLASS "COVERED ONLY BY A NATIVE CHECK" WAS STALE: lanes w644, w644a and w654b had given all of its 46 names but
+  manifold.trustworthiness a verify arm after this map was read.
+  - 22 had a stated answer and an arm that moves it: ecg.compare_annotations, calc_rr, calc_mean_hr
+    (identity.fn-ecg-calc-mean-hr-intervals), hrv_time_domain; survival.to_long_format, concordance_index_time_varying;
+    covariance.empirical_covariance, shrunk_covariance, ledoit_wolf, ledoit_wolf_shrinkage, log_likelihood;
+    portfolio.min_cvar, cvar_efficient_return, cvar_efficient_risk, cvar_efficient_frontier; signal.coherence_multitaper,
+    covariances, lombscargle, lombscargle_model, lombscargle_false_alarm_probability; special.stdtrit; and
+    trustworthiness, whose own test (an embedding equal to the data) no rank fault can move:
+    identity.judged.trustworthiness-intruders -> w699d-trust-rank-cpu, -gpu.
+  - 24 only compared digests. Own test now states the answer: ecg.pan_tompkins_detect, correct_peaks ->
+    coverage-ecg-empty-beats-and-up-peaks; survival.add_covariate_to_timeline -> coverage-survival-tv-timeline-stop,
+    -delay-gpu; schoenfeld_residuals -> coverage-survival-tv-schoenfeld-events-gpu, w699d-schoenfeld-events-cpu;
+    proportional_hazard_test -> coverage-survival-ph-finish-numerator-word; survival_along_path ->
+    coverage-survival-tv-path-increment, -last-gpu; cox_elastic_net_path -> coverage-survival-cox-path-threshold,
+    -scale-gpu; signal.csd_array_multitaper -> coverage-signal-mt-csd-real-sign, -cross-csd-device-real;
+    tfr_array_multitaper -> coverage-signal-mt-tfr-conv-shift, -cross-tfr-device-decim; psd_array_multitaper ->
+    coverage-signal-mt-fixed-power-taper, -mt-power-device-kk; multitaper_ftest -> coverage-signal-mt-ftest-dof,
+    -device-kk; models.plan_for -> coverage-lm3-plan-head-dim. The existing test states it:
+    stats.ttest_confidence_interval (identity.cover2.stats-ttest-confidence-interval) -> coverage-stats-t-ppf-dof;
+    adapters.medimage.read_image (identity.cover2.medimage.read-image) -> coverage-medimg-nifti-scl-inter. A new test:
+    EmpiricalCovariance, ShrunkCovariance, LedoitWolf, OAS (identity.judged.empirical-covariance, .shrunk-covariance,
+    .ledoit-wolf, .oas) -> the four coverage-covariance-* rows; CoxTimeVaryingFitter (identity.judged.cox-time-varying) ->
+    coverage-survival-tv-concordance-half, -sum-gpu; ComBat (identity.judged.combat) -> coverage-combat-delta-ddof,
+    -grand-rows-gpu; CSP, SPoC, Xdawn (identity.judged.csp, .spoc, .xdawn) -> coverage-signal-csp-gram-first-sample,
+    -device; CausalLMState (identity.judged.causal-lm-state) -> w699d-causal-state-counter.
+- KRIGING: PyKrige's linear, power and hole-effect models are served now (geostat/items.mojo, "MODELS WITHOUT A COVARIANCE"),
+  so the note of lane w699c above no longer holds; judged by identity.judged.ordinary-kriging.linear-list,
+  .linear-dict-local, .power-dict, .power-list-local, .hole-effect-list and identity.judged.variogram-model.power,
+  .hole-effect, .linear-fit, .power-fit; arms w699d-unbounded-pair-halved, -power-exponent, -hole-effect-range,
+  -linear-fit-free.
+- identity.judged.mixed-glm: its tolerances are one stated bound on the score equations (lme4's documented convergence check),
+  no longer an allowance of steps; identity.judged.mixed-glm-start judges the Laplace likelihood before any search, to 1e-9.
+- THE COUNT NOW (1,177 names, the 14th TAB field of the data rows): 1,113 COVERED IN VERIFY, 0 ARMED, NOT JUDGED, 0 COVERED
+  ONLY BY A NATIVE CHECK, 0 LANE BUT NO ARM, 0 NO LANE, 64 EXEMPT; 1,113 + 64 = 1,177 (1,019 + 44 + 4 + 46 = 1,113).
+  References of the new and changed tests are owed; no arm and no test of this lane has been run. The count columns 5 to 13
+  of a recounted row are still those read at ae17506376: this section and coverage_sabotage.tsv say its tests and arms.

@@ -124,31 +124,18 @@ Plan: `FAULT_COVERAGE_MAP_2026-12-21.md` (1,177 public names).
    conformal estimators and HFConfig / HFConfig.from_json judged by it, so meta 15 of 15 and lmcausal 8 of 8; left in the
    four units: lm_corpus.require_vocabulary, with its exact obstacle; lane w699b, 2026-12-22: unit stats DONE, 52 of 52,
    and of the others nnlayer 23 of 25, nnsession 19 of 38, series 18 of 41; lane w699c, 2026-12-22: the 66 names then left
-   are ALL judged, the four recorded obstacles lifted, lane w699b's tests and kriging fix audited) Judged answers for the
-   remaining names: READY TO START, then an audit-and-fix lane of w699c's tests and these. 44 names are ARMED, NOT JUDGED:
-   none is one of the 66; lane w699c's recount found that later lanes had armed them while the map still said LANE BUT NO
-   ARM. 4 names have neither an arm nor a judged answer (HierarchicalNormalModel, Gaussian, Independence, Autoregressive).
-   Each lane follows the model files
+   are ALL judged, the four recorded obstacles lifted, lane w699b's tests and kriging fix audited; lane w699d the same
+   day: the 44 names left ARMED, NOT JUDGED, the 4 with neither, and the 46 of the class COVERED ONLY BY A NATIVE CHECK are
+   ALL judged and armed in verify: the map reads 1,113 covered and 64 exempt of 1,177) LEFT: an audit-and-fix lane of
+   w699c's and w699d's tests, then the first run of the new tests and arms with their references. Each later test follows the model files
    `src/core/schema/verify_lanes.d/judged_stats.json` (estimator tests: `expect`, `fit_output` with `expect_attributes`),
    `judged_nnlayer.json` (weights given by set_weights or a named load_state_dict), `judged_nnsession.json` (an optimizer
    over a model) and `judged_series.json` (function tests), new tests in `verify_lanes.d/judged_<unit>.json`, arms in a
    `# ---- lane <id>` block of `tools/identity_lanes/coverage_sabotage.tsv`, one row per patch, `git apply --check
    --directory=src`, the unit's map rows updated. THE STANDARD (Andrew, 2026-12-22; replaces "from the product's code"): every
    expected value is INDEPENDENT of this library: the mathematics by hand, a closed form, an exact method, or the pinned
-   reference library's documented result, and the test's note says which; a disagreement is a product defect to fix. The
-   names left (the map's ARMED, NOT JUDGED rows; the cheapest form is an `expect` on the name's own test):
-   - decomposition (15): MDS, ClassicalMDS, cluster.k_means, dbscan, affinity_propagation, spectral_clustering, ward_tree,
-     linkage_tree, decomposition.dict_learning, dict_learning_online, non_negative_factorization, lowbit.Int8Weight,
-     manifold.diffusion_pseudotime, locally_linear_embedding, smacof: the function forms of estimators that are judged.
-   - meta (8): ColumnTransformer, ClassifierChain, HalvingGridSearchCV, HalvingRandomSearchCV, LearningRateTable, and
-     Worker, Coordinator and BatchFeed (one test).
-   - the loaders (9): LanguageModelTrainer.from_checkpoint and from_checkpoint_binary, Sequential.from_checkpoint and load,
-     Embedding.from_pretrained, SCVI.load, importers.onnx.read with GraphIR, exporters.onnx.write: a loaded model with
-     given weights and its answer by hand.
-   - metricsfn (5): PermutationMethod, MonteCarloMethod, inspection.permutation_importance, partial_dependence (judged on
-     lane/w694-smoke-fails), preprocessing.power_transform.
-   - the rest (7): MultiTaskElasticNetCV, HistGradientBoostingRegressor, MinMaxKernel, ModelPlan, models.catalog,
-     LanguageModelTrainer.parameter_registry, signal.multitaper_jackknife.
+   reference library's documented result, and the test's note says which; a disagreement is a product defect to fix. No
+   name of the map is left; which test and arm each has: `FAULT_COVERAGE_MAP_2026-12-21.md`, the sections of the lanes.
    - (lane w692 and its audit w692a, 2026-12-23: units meta (15 of 15), lmcausal (8 of 8) and lmbyte (4 of 4) DONE; lmtok
      6 of 7 with lm_corpus.prepare. The named estimator oracle (tools/ops/gen_member_schema.py lane_expect_oracles,
      tools/ops/gen_verify_table.py oracle_lines: {"name": a RESULT field, "values": the field whole, "atol"}) is in, and
