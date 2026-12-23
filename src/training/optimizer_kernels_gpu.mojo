@@ -5,6 +5,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.neural_context import neural_ctx
 from training.optimizer_kernels import OptKernels
 from training.dev_tensors import IDN_TRAIN_DEV_TENSORS, train_dev_free, train_dev_alloc, train_dev_put, train_dev_get
+from training.optimizer_device_plan import optimizer_device_plan
 from training.optimizer_public_common import PublicStep, PublicStepOut
 from training.optimizer_public import (
     public_step, public_io, public_clip, public_clip_device, public_accumulate, resident_download, resident_upload,
@@ -59,6 +60,11 @@ struct GpuOptKernels(OptKernels):
     @staticmethod
     def step(req: PublicStep) raises -> PublicStepOut:
         var ctx = neural_ctx[_NEURAL_CTX]()
+        comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
+            # amsgrad's own route (a `fast` library only); one Bool test per step, the flag resolved at construction
+            from training.amsgrad_step_fast import amsgrad_public_step
+            if req.amsgrad:
+                return amsgrad_public_step(ctx, optimizer_device_plan(), req)
         return public_step(ctx, req)
 
     @staticmethod
