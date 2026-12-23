@@ -10,7 +10,7 @@ settings), written once; `s` (float32), what its launches read and write (a popu
 and `ws`, one scratch slice per thread (device) or per task (host), made once. A launch (`run`) computes the units 0 ..
 count - 1 of one operation; a call whose scratch would pass optimize/words.mojo OPT_WS_WORDS runs as ranges of units: the
 range decides which thread computes a unit, never what it computes. Nothing is read back between two launches unless the
-caller asks (`read`, which waits).
+caller asks (`words`, which waits).
 
 THE GPU: one thread per unit. A unit is a member of a population, a point of a grid, an entry of a matrix or one whole
 solve (a chain of steps, each reading the last: the independent units of a root finding call are its starts, as minimize's
@@ -48,8 +48,7 @@ struct SearchWords[T: DType, DEVICE: Bool](Movable):
         comptime if Self.DEVICE:
             var ctx = _opt_ctx()
             self.held.append(ctx.enqueue_create_buffer[Self.T](self.count))
-            ctx.enqueue_copy(dst_buf=self.held[0], src_ptr=MutPointer[Scalar[Self.T], MutUntrackedOrigin](
-                unsafe_from_address=Int(self.host.unsafe_ptr())))
+            ctx.enqueue_copy(dst_buf=self.held[0], src_ptr=self.host.unsafe_ptr())
 
     def __init__(out self, count: Int, zeroed: Bool) raises:
         """`count` words the run's launches write; zeros first when `zeroed`."""
@@ -140,38 +139,30 @@ struct SearchRun[DEVICE: Bool](Movable):
             qmc_fill_host(table, UInt64(first), count, MutPointer[Float32, MutUntrackedOrigin](
                 unsafe_from_address=Int(self.s.at()) + 4 * at))
 
-    def read(self, at: Int, count: Int, address: Int) raises:
-        """s[at .. at + count) into the host words at `address`, after every queued launch."""
-        if count < 1:
-            return
-        var dst = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=address)
-        comptime if Self.DEVICE:
-            var ctx = _opt_ctx()
-            var part = self.s.held[0].create_sub_buffer[DType.float32](at, count)
-            ctx.enqueue_copy(dst_ptr=dst, src_buf=part)
-            ctx.synchronize()
-            _ = part^
-        else:
-            unsafe_memcpy(dest=dst, src=MutPointer[Float32, MutUntrackedOrigin](
-                unsafe_from_address=Int(self.s.at()) + 4 * at), count=count)
-
     def write(self, at: Int, words: List[Float32]) raises:
         """The words into s[at ..], between the launches before and after."""
         if len(words) < 1:
             return
-        var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr()))
         comptime if Self.DEVICE:
             var ctx = _opt_ctx()
             var part = self.s.held[0].create_sub_buffer[DType.float32](at, len(words))
-            ctx.enqueue_copy(dst_buf=part, src_ptr=src)
+            ctx.enqueue_copy(dst_buf=part, src_ptr=words.unsafe_ptr())
             ctx.synchronize()  # the caller's list is read until here
             _ = part^
         else:
-            unsafe_memcpy(dest=MutPointer[Float32, MutUntrackedOrigin](
-                unsafe_from_address=Int(self.s.at()) + 4 * at), src=src, count=len(words))
+            unsafe_memcpy(dest=self.s.at() + at, src=words.unsafe_ptr(), count=len(words))
 
     def words(self, at: Int, count: Int) raises -> List[Float32]:
-        """`read` into a new list."""
+        """s[at .. at + count) as a new list, after every queued launch."""
         var l = List[Float32](length=max(count, 1), fill=Float32(0))
-        self.read(at, count, Int(l.unsafe_ptr()))
+        if count < 1:
+            return l^
+        comptime if Self.DEVICE:
+            var ctx = _opt_ctx()
+            var part = self.s.held[0].create_sub_buffer[DType.float32](at, count)
+            ctx.enqueue_copy(dst_ptr=l.unsafe_ptr(), src_buf=part)
+            ctx.synchronize()
+            _ = part^
+        else:
+            unsafe_memcpy(dest=l.unsafe_ptr(), src=self.s.at() + at, count=count)
         return l^
