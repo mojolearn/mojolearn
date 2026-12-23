@@ -211,7 +211,7 @@ from core.member_abi import MEMBER_CAN_MULTI_OUTPUT  # lane w708: RidgeCV's y of
 from core.member_abi import MEMBER_NONE  # lane w708: LogisticRegressionCV's legacy l1_ratio_
 from core.member_history import fit_option  # lane w708: RidgeClassifier's max_iter and tol words
 from core.member_notice_code_ridge_positive import MEMBER_NOTICE_RIDGE_POSITIVE_CUT  # lane w708: a leaf
-from x_linear.ridge_positive import ridge_positive_cap  # RidgeClassifier's positive=True (lane w708)
+from x_linear.ridge_words import ridge_positive_cap  # RidgeClassifier's positive=True (lane w708)
 from glm.linear_boundary_run import linear_r2_targets  # Ridge's R^2 of several targets, the one body
 from x_linear.door_run import xl_ridge_per_target_at, xl_ridge_target_columns
 from core.member_families import MEMBER_FAMILY_XLINEAR
