@@ -24,7 +24,7 @@ from x_prep.stats_multiple import SQ_BASE, SQ_N
 from x_prep.stats_summary import SU_BLOCK
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_TWO, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dsqrt, dexp, dlog,
-    disnan, dlt, dle, dgt, deq, dneg, dabs, dfrom_int, dfrom_f32, dfloor, dto_int, dmin, dmax,
+    disnan, dlt, dle, dgt, deq, dneg, dabs, dfrom_int, dfrom_f32, dfloor, dto_f32, dto_int, dmin, dmax,
 )
 
 comptime SB_BASE = SQ_BASE + SQ_N
@@ -54,19 +54,30 @@ comptime SBS_MAX = 6
 comptime SBS_N = 7
 comptime SB_STEP = SB_CELL + SBS_N
 comptime SB_COPY = SB_STEP + 1
-comptime SB_N = 16 + SBS_N
+comptime SB_WIDTH = SB_STEP + 2
+comptime SB_ROUND = SB_STEP + 3
+comptime SB_N = 18 + SBS_N
+
+
+# THE EDGES ARE COMPARED AT THE VALUES' PRECISION. The values are float32, as the core cast them; an edge, a limit or an
+# argument is a float64 word. 0.3 given both as a value and as an edge must be one number, so the float64 side is rounded to
+# float32 where the two meet (SciPy makes its edges in the sample's type); the edges returned are the ones given.
+@always_inline
+def _as_value(x: D64) -> D64:
+    """x at the precision of the values, a binary64 word (a NaN stays one)."""
+    return D64_NAN if disnan(x) else dfrom_f32(dto_f32(x))
 
 
 # ---------------------------------------------------------------- scoreatpercentile
 
 
 def sb_limit_unit(t: Int, f: FP, q: IP):
-    """q = [X, PAR, OUT]; t = value. The value where PAR[0] <= x <= PAR[1] (binary64), else NaN: left out of the sort."""
+    """q = [X, PAR, OUT]; t = value. The value where PAR[0] <= x <= PAR[1], else NaN: left out of the sort."""
     var v = raw(f, p(q, 0) + t)
     var keep = False
     if not is_nan(v):
         var x = dfrom_f32(v)
-        keep = dle(_get_d(f, p(q, 1)), x) and dle(x, _get_d(f, p(q, 1) + 2))
+        keep = dle(_as_value(_get_d(f, p(q, 1))), x) and dle(x, _as_value(_get_d(f, p(q, 1) + 2)))
     f.unsafe_store(p(q, 2) + t, v if keep else canonical_nan())
 
 
@@ -123,7 +134,8 @@ def _finite_end(f: FP, at: Int, m: Int, last: Bool) -> D64:
 def sb_edges_unit(t: Int, f: FP, q: IP):
     """q = [SORTED, START, PAR, GIVEN, bins, WIDER, OUT]; t = edge of the bins + 1. Evenly spaced edges from the least to the
     greatest finite value, or between the two of PAR (GIVEN). WIDER (the frequencies'): the range is half a step of bins - 1
-    wider at both ends; else (the binned statistics') a range of no width is one of width 1 about it."""
+    wider at both ends (one bin has no such step: its range is the values'); else (the binned statistics') a range of no width
+    is one of width 1 about it."""
     var bins = p(q, 4)
     var low = _get_d(f, p(q, 2))
     var high = _get_d(f, p(q, 2) + 2)
@@ -131,7 +143,7 @@ def sb_edges_unit(t: Int, f: FP, q: IP):
         var m = ldi(f, p(q, 1) + 1)
         low = _finite_end(f, p(q, 0), m, False)
         high = _finite_end(f, p(q, 0), m, True)
-        if p(q, 5) != 0:
+        if p(q, 5) != 0 and bins > 1:
             var s = ddiv(dsub(high, low), dmul(D64_TWO, dfrom_int(bins - 1)))
             low = dsub(low, s)
             high = dadd(high, s)
@@ -146,12 +158,12 @@ def sb_edges_unit(t: Int, f: FP, q: IP):
 
 @always_inline
 def _edges_upto(f: FP, at: Int, count: Int, x: D64) -> Int:
-    """How many of the `count` ascending edges are at most x."""
+    """How many of the `count` ascending edges are at most x, a word of the values' precision."""
     var lo = -1
     var hi = count
     while hi - lo > 1:  # small-loop(a binary search)
         var mid = (lo + hi) // 2
-        if dle(_get_d(f, at + 2 * mid), x):
+        if dle(_as_value(_get_d(f, at + 2 * mid)), x):
             lo = mid
         else:
             hi = mid
@@ -181,9 +193,9 @@ def sb_freq_unit(t: Int, f: FP, q: IP):
     last bin with its upper edge): their number, or (BEFORE >= 0: the weight before each sorted place) their weight; and how
     many they are, an integer."""
     var m = ldi(f, p(q, 1) + 1)
-    var low = _get_d(f, p(q, 2) + 2 * t)
-    var high = _get_d(f, p(q, 2) + 2 * t + 2)
-    var a = _values_below(f, p(q, 0), m, low, False)
+    var low = _as_value(_get_d(f, p(q, 2) + 2 * t))
+    var high = _as_value(_get_d(f, p(q, 2) + 2 * t + 2))
+    var a =_values_below(f, p(q, 0), m, low, False)
     var b = _values_below(f, p(q, 0), m, high, t == p(q, 3) - 1)
     var r = dfrom_int(b - a)
     if p(q, 4) >= 0:
@@ -237,7 +249,7 @@ def sb_evaluate_unit(t: Int, f: FP, q: IP):
     var x = _get_d(f, p(q, 4) + 2 * t)
     var r = D64_NAN
     if not disnan(x):
-        var i = _edges_upto(f, p(q, 0), p(q, 1), x)
+        var i = _edges_upto(f, p(q, 0), p(q, 1), _as_value(x))
         r = dfrom_int(p(q, 3)) if i == 0 else _get_d(f, p(q, 2) + 2 * (i - 1))
     _put_d(f, p(q, 5) + 2 * t, r)
 
@@ -304,33 +316,44 @@ def _rint(x: D64) -> D64:
     return below if deq(dmul(D64_TWO, dfloor(dmul(D64_HALF, below))), below) else up
 
 
+def sb_width_unit(t: Int, f: FP, q: IP):
+    """q = [EDGES, bins, OUT]; t = block of the bins. The least width of the block's bins."""
+    var least = D64_INF
+    for e in range(t * SU_BLOCK, min(p(q, 1), (t + 1) * SU_BLOCK)):  # one block's bins
+        least = dmin(least, dsub(_get_d(f, p(q, 0) + 2 * e + 2), _get_d(f, p(q, 0) + 2 * e)))
+    _put_d(f, p(q, 2) + 2 * t, least)
+
+
+def sb_round_unit(t: Int, f: FP, q: IP):
+    """q = [WIDTHS, nb, OUT]; t = 0. SciPy's precision of the edges, 10^(int(-log10(the least width)) + 6)."""
+    var least = D64_INF
+    for b in range(p(q, 1)):  # the blocks
+        least = dmin(least, _get_d(f, p(q, 0) + 2 * b))
+    var power = dfrom_int(1000000)
+    var ten = dfrom_int(10)
+    if dgt(least, D64_ZERO) and dlt(least, D64_INF):
+        # (int() cuts toward 0: a width above 1 lowers the precision by its whole decades)
+        while dle(dmul(least, ten), D64_ONE) and dlt(power, _dk[1e300]()):  # small-loop(the decades of the width)
+            least = dmul(least, ten)
+            power = dmul(power, ten)
+        while not dlt(least, ten) and dgt(power, _dk[1e-300]()):  # small-loop(the decades of the width)
+            least = ddiv(least, ten)
+            power = ddiv(power, ten)
+    _put_d(f, p(q, 2), power)
+
+
 def sb_digit_unit(t: Int, f: FP, q: IP):
     """q = [X, EDGES, count, ROUND, OUT]; t = point. The bin of the point in one dimension: 0 below the first edge, the edges
     up to it otherwise; a point on the last edge, or that rounds to it at the edges' own precision (ROUND, a power of ten),
-    belongs to the last bin (SciPy's rule). A NaN is past the last edge."""
+    belongs to the last bin (SciPy's rule)."""
     var count = p(q, 2)
-    var v = raw(f, p(q, 0) + t)
-    var i = count
-    if not is_nan(v):
-        var x = dfrom_f32(v)
-        i = _edges_upto(f, p(q, 1), count, x)
-        var last = _get_d(f, p(q, 1) + 2 * (count - 1))
-        if i == count:
-            # 10^(int(-log10(the least width)) + 6)
-            var least = D64_INF
-            for e in range(1, count):  # small-loop(the edges, for a point past them all)
-                least = dmin(least, dsub(_get_d(f, p(q, 1) + 2 * e), _get_d(f, p(q, 1) + 2 * e - 2)))
-            var power = dfrom_int(1000000)
-            var ten = dfrom_int(10)
-            # (int() cuts toward 0: a width above 1 lowers the precision by its whole decades)
-            while dle(dmul(least, ten), D64_ONE) and dlt(power, _dk[1e300]()):  # small-loop(the decades of the width)
-                least = dmul(least, ten)
-                power = dmul(power, ten)
-            while not dlt(least, ten) and dgt(power, _dk[1e-300]()):  # small-loop(the decades of the width)
-                least = ddiv(least, ten)
-                power = ddiv(power, ten)
-            if deq(_rint(dmul(x, power)), _rint(dmul(last, power))):
-                i -= 1
+    var x = dfrom_f32(ld(f, p(q, 0) + t))
+    var i = _edges_upto(f, p(q, 1), count, x)
+    if i == count:
+        var last = _as_value(_get_d(f, p(q, 1) + 2 * (count - 1)))
+        var power = _get_d(f, p(q, 3))
+        if deq(x, last) or deq(_rint(dmul(x, power)), _rint(dmul(last, power))):
+            i -= 1
     st_put64(f, p(q, 4) + 2 * t, i)
 
 
@@ -511,5 +534,9 @@ def run_sb_unit[OP: Int](t: Int, f: FP, q: IP):
         sb_step_unit(t, f, q)
     elif OP == SB_COPY:
         sb_copy_unit(t, f, q)
+    elif OP == SB_WIDTH:
+        sb_width_unit(t, f, q)
+    elif OP == SB_ROUND:
+        sb_round_unit(t, f, q)
     else:
         _cell[OP - SB_CELL](t, f, q)

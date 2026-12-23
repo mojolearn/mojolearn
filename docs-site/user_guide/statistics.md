@@ -29,7 +29,7 @@ the GPU or the CPU (`device=`).
 | A sample against a distribution, or samples against each other | `stats.cramervonmises`, `stats.cramervonmises_2samp`, `stats.anderson_ksamp`, `stats.epps_singleton_2samp`, `stats.goodness_of_fit` |
 | Every pair of groups, or groups against a control | `stats.tukey_hsd`, `stats.dunnett` |
 | Counting and binning | `stats.contingency.crosstab`, `stats.contingency.margins`, `stats.binned_statistic`, `stats.binned_statistic_2d`, `stats.binned_statistic_dd`, `stats.cumfreq`, `stats.relfreq`, `stats.ecdf`, `stats.scoreatpercentile` |
-| Distributions of vectors | `stats.multivariate_normal`, `stats.multivariate_t`, `stats.dirichlet`, `stats.multinomial`, `stats.dirichlet_multinomial`, `stats.multivariate_hypergeom` |
+| Distributions of vectors | `stats.multivariate_normal`, `stats.multivariate_t`, `stats.dirichlet`, `stats.multinomial`, `stats.dirichlet_multinomial`, `stats.multivariate_hypergeom`, `stats.vonmises_fisher` |
 | Distributions of matrices | `stats.matrix_normal`, `stats.wishart`, `stats.invwishart`, `stats.ortho_group`, `stats.special_ortho_group`, `stats.unitary_group`, `stats.random_correlation` |
 | How evenly points fill a cube | `stats.qmc.discrepancy`, `stats.qmc.update_discrepancy`, `stats.qmc.geometric_discrepancy`, `stats.qmc.scale` |
 | Many p-values at once | `stats.false_discovery_control`, `stats.multipletests`, `stats.combine_pvalues` |
@@ -161,8 +161,9 @@ Every method is a function of the parameters, and `stats.multivariate_normal(mea
 `random_state` is an integer; the same one gives the same draws on every device. With none the draws are the same on every
 run; SciPy's change each time. The draws are not NumPy's.
 
-`cdf` integrates over a fixed set of 65,536 points, so its answer is an approximation. The discrete distributions take one
-vector of parameters and one number of trials a call. A singular covariance is served up to 128 dimensions.
+`multivariate_normal.cdf` adds points until its error is within `abseps` or `releps`, or `maxpts` are used, as SciPy's. The
+discrete distributions take one vector of parameters and one number of trials a call. With `allow_singular=True` a singular
+covariance is served up to 128 dimensions, in `cdf` up to 256.
 
 ## Permutation and Monte Carlo p-values
 

@@ -432,9 +432,8 @@ fifth operand in the table's request; the bodies of `core/special_wave_d64.mojo`
 `mathieu_modcem1` to `mathieu_modsem2` (sums of products of two Bessel functions over the same coefficients, DLMF 28.24, one
 more task of `_two_ways`); `pro_rad2`, `obl_rad2` (the sums over y_n lose their digits near x = 1 and x = 0: a joining
 factor, DLMF 30.11(v)); the `*_seq` forms; a complex argument of `lqn`; `log_wright_bessel`;
-`roots_chebyc`, `roots_chebys`, `roots_sh_*`; the parameter inverses `bdtrik` and its kin. `x_prep/stats_ktests.mojo`
-`_kolmogorov_sf` and `x_prep/scorecard.mojo` `_ks_smirnov` are second bodies of `core/special_dist_d64.mojo`'s two laws: to
-call `sx_kolmogorov` and `smirnov_sum[True]` once their files are free. The six GP kernels and
+`roots_chebyc`, `roots_chebys`, `roots_sh_*`; the parameter inverses `bdtrik` and its kin. The second bodies
+of the Kolmogorov and Smirnov laws are gone (lane w769). The six GP kernels and
 Matern's general nu written by lane w737;
 HiGHS-class linear programming (lane w747, written, not compiled, not run: SciPy's `highs-ds` is a dual simplex
 method, `highs-ipm` and `interior-point` an interior-point method, `highs` the dual simplex method, each its own
@@ -478,10 +477,12 @@ dunnett (`stats_multiple.json`); the binned and empirical statistics (`stats_bin
 (`stats_shares.json`, 4,096 pairs of points: linprog's dual simplex body holds the whole dense program, on one thread);
 six distributions of vectors and seven of matrices (a file each, `x_prep/stats_vectors.mojo`, `stats_matrices.mojo`);
 qmc's scale and three discrepancies (`stats_qmc.json`) and `qmc.LatinHypercube` (`randstream.json` kind 3).
-STILL TO WRITE of `scipy.stats`: `qmc.PoissonDisk` (sequential dart throwing with a pool and a grid as state),
-`qmc.MultivariateNormalQMC` and `qmc.MultinomialQMC` (engines that hold arrays and take an engine object), the optimizers
-'random-cd' and 'lloyd' of every engine (refused in words), `vonmises_fisher` (its rvs is a rejection sampler, its fit a
-Bessel ratio's root); geometric_discrepancy's further metrics; cdf's maxpts and tolerances; arrays of parameters for
+Audited by lane w769 (2026-12-23), NOT compiled or run: the bins' words, Tukey's and Dunnett's quadrature, goodness_of_fit's
+scale and invwishart's entropy corrected; the normal integral's tolerances, singular covariances in cdf, 'random-cd' and
+'lloyd' (`randstreams/qmc_improve.mojo`; 'lloyd' in 2 to 4 dimensions), qmc_quad over a Latin hypercube, `vonmises_fisher`
+(`stats_vectors.mojo`), `qmc.MultivariateNormalQMC`, `qmc.MultinomialQMC` (`randstreams/qmc_laws.mojo`) and `qmc.PoissonDisk`
+(`randstreams/qmc_disk.mojo`) written; the transport program runs in the optimizers' library (seam 610).
+STILL TO WRITE of `scipy.stats`: geometric_discrepancy's further metrics; arrays of parameters for
 the discrete distributions of vectors; and, in no brief yet, skewtest, kurtosistest, expectile, lmoment, sigmaclip,
 obrientransform, bws_test, poisson_means_test, bayes_mvs, mvsdist, sobol_indices, matrix_t, random_table,
 uniform_direction, normal_inverse_gamma.

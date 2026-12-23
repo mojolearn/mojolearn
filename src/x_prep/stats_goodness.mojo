@@ -68,7 +68,8 @@ comptime SGD_N = 4
 comptime SGS_N = 4
 comptime SG_FIT_FIN = SG_FIT + SGD_N * SGS_N
 comptime SG_MEDIAN = SG_FIT_FIN + 1
-comptime SG_N = 19 + SGD_N * SGS_N
+comptime SG_ES_FOLD = SG_FIT_FIN + 2
+comptime SG_N = 20 + SGD_N * SGS_N
 
 comptime AK_MIDRANK = 0
 comptime AK_RIGHT = 1
@@ -544,52 +545,74 @@ def _es_wave(x: D64, points: Int, f: FP, scale: D64, j: Int, count: Int) -> D64:
 
 
 def sg_es_mean_unit(t: Int, f: FP, q: IP):
-    """q = [X, n, POINTS, count, SCALE, OUT]; t = c 2 count + j. The sum of component j over line c's values, and how many
-    there are; an infinite value makes it NaN."""
+    """q = [X, n, POINTS, count, SCALE, nb, REC]; t = (c 2 count + j) nb + b. The sum of component j over block b of line c's
+    values, and how many there are; an infinite value makes it NaN."""
     var n = p(q, 1)
     var count = p(q, 3)
-    var c = t // (2 * count)
-    var j = t - 2 * c * count
+    var nb = p(q, 5)
+    var row = t // nb
+    var b = t - row * nb
+    var c = row // (2 * count)
+    var j = row - 2 * c * count
     var scale = _get_d(f, p(q, 4) + 2 * c)
     var s = D64_ZERO
     var m = 0
-    for i in range(n):  # the line's values
+    for i in range(b * SU_BLOCK, min(n, (b + 1) * SU_BLOCK)):  # one block's values
         var v = raw(f, p(q, 0) + c * n + i)
         if is_nan(v):
             continue
         m += 1
         s = dadd(s, _es_wave(dfrom_f32(v), p(q, 2), f, scale, j, count))
-    _put_d(f, p(q, 5) + 4 * t, ddiv(s, dfrom_int(m)))
-    st_put64(f, p(q, 5) + 4 * t + 2, m)
+    _put_d(f, p(q, 6) + 4 * t, s)
+    st_put64(f, p(q, 6) + 4 * t + 2, m)
 
 
 def sg_es_cross_unit(t: Int, f: FP, q: IP):
-    """q = [X, n, POINTS, count, SCALE, MEANS, OUT]; t = (c w + i) w + j, w = 2 count. The covariance, divisor n, of the
-    components i and j over line c's values about their MEANS."""
+    """q = [X, n, POINTS, count, SCALE, nb, REC, MEANS]; t = ((c w + i) w + j) nb + b, w = 2 count. The sum over block b of
+    line c's values of the products of the components i and j about their MEANS, and how many there are."""
     var n = p(q, 1)
     var count = p(q, 3)
+    var nb = p(q, 5)
     var w = 2 * count
-    var j = t % w
-    var row = t // w
+    var cell = t // nb
+    var b = t - cell * nb
+    var j = cell % w
+    var row = cell // w
     var i = row % w
     var c = row // w
     var scale = _get_d(f, p(q, 4) + 2 * c)
-    var mi = _get_d(f, p(q, 5) + 4 * (c * w + i))
-    var mj = _get_d(f, p(q, 5) + 4 * (c * w + j))
+    var mi = _get_d(f, p(q, 7) + 4 * (c * w + i))
+    var mj = _get_d(f, p(q, 7) + 4 * (c * w + j))
     var s = D64_ZERO
-    for u in range(n):  # the line's values
+    var m = 0
+    for u in range(b * SU_BLOCK, min(n, (b + 1) * SU_BLOCK)):  # one block's values
         var v = raw(f, p(q, 0) + c * n + u)
         if is_nan(v):
             continue
+        m += 1
         var x = dfrom_f32(v)
         s = dadd(s, dmul(dsub(_es_wave(x, p(q, 2), f, scale, i, count), mi),
                          dsub(_es_wave(x, p(q, 2), f, scale, j, count), mj)))
-    _put_d(f, p(q, 6) + 2 * t, ddiv(s, dfrom_int(st_get64(f, p(q, 5) + 4 * c * w + 2))))
+    _put_d(f, p(q, 6) + 4 * t, s)
+    st_put64(f, p(q, 6) + 4 * t + 2, m)
+
+
+def sg_es_fold_unit(t: Int, f: FP, q: IP):
+    """q = [REC, nb, OUT]; t = record. The mean over a line of what its blocks summed (their sums over their counts), and
+    the count."""
+    var nb = p(q, 1)
+    var s = D64_ZERO
+    var m = 0
+    for b in range(nb):  # the line's blocks
+        s = dadd(s, _get_d(f, p(q, 0) + 4 * (t * nb + b)))
+        m += st_get64(f, p(q, 0) + 4 * (t * nb + b) + 2)
+    _put_d(f, p(q, 2) + 4 * t, ddiv(s, dfrom_int(m)))
+    st_put64(f, p(q, 2) + 4 * t + 2, m)
 
 
 def sg_es_fin_unit(t: Int, f: FP, q: IP):
     """q = [MEANX, MEANY, COVX, COVY, count, nx, ny, OMIT, WORK, STAT, PV, SHORT]; t = test. Epps and Singleton's W = n g' C+ g,
-    g the difference of the means, C the covariances over their samples' shares, C+ its pseudo-inverse (Jacobi rotations in
+    g the difference of the means, C the covariances (divisor n) over their samples' shares, C+ its pseudo-inverse (Jacobi rotations in
     WORK, two w x w matrices a test; eigenvalues up to 1e-15 of the largest are 0), its small-sample correction, and the
     chi-square tail with C's rank; SHORT, a float32 word: 1 where the rank is short. NaN below five values in either sample."""
     var count = p(q, 4)
@@ -606,7 +629,7 @@ def sg_es_fin_unit(t: Int, f: FP, q: IP):
         var finite = True
         for i in range(w):  # small-loop(the components)
             for j in range(w):  # small-loop(the components)
-                var at = 2 * ((t * w + i) * w + j)
+                var at = 4 * ((t * w + i) * w + j)
                 var x = dadd(dmul(ddiv(both, dfrom_int(m)), _get_d(f, p(q, 2) + at)),
                              dmul(ddiv(both, dfrom_int(n)), _get_d(f, p(q, 3) + at)))
                 if disnan(x):
@@ -766,8 +789,8 @@ def _line_value[DIST: Int](f: FP, at: Int, i: Int, simulated: Bool, loc: D64, sc
 def _fit_line[DIST: Int, WHICH: Int](t: Int, f: FP, q: IP):
     """q = [SORTED, n, KNOWN, PAR, FITTED, OUT, FIRST, MEDIANS]; line t + FIRST of the sorted lines of n at SORTED, line 0 the
     sample (MEDIANS: `sg_median_unit`'s, read for Filliben's statistic).
-    The maximum-likelihood location and scale of the line (KNOWN bit 0 / 1: PAR holds the location / the scale) and the
-    statistic of the line against them. Line 0 writes FITTED, the two values the others are drawn from: it runs in a stage
+    The fitted location and scale of the line (KNOWN bit 0 / 1: PAR holds the location / the scale): maximum likelihood's, but
+    the normal scale's divisor is n - 1 when both are fitted; and the statistic of the line against them. Line 0 writes FITTED, the two values the others are drawn from: it runs in a stage
     of its own (FIRST 0), the others after it (FIRST 1)."""
     var n = p(q, 1)
     var line = t + p(q, 6)
@@ -812,7 +835,11 @@ def _fit_line[DIST: Int, WHICH: Int](t: Int, f: FP, q: IP):
             for i in range(n):  # the line's values
                 var e = dsub(_line_value[DIST](f, at, i, simulated, loc0, scale0), loc)
                 s = dadd(s, dmul(e, e) if DIST == SGD_NORM else dabs(e))
-            scale = dsqrt(ddiv(s, nn)) if DIST == SGD_NORM else ddiv(s, nn)
+            comptime if DIST == SGD_NORM:
+                # (SciPy's `_fit_norm`: about a fitted mean the divisor is n - 1, about a known one n)
+                scale = dsqrt(ddiv(s, dfrom_int(n - 1) if (known & 1) == 0 else nn))
+            else:
+                scale = ddiv(s, nn)
     if not simulated:
         _put_d(f, p(q, 4), loc)
         _put_d(f, p(q, 4) + 2, scale)
@@ -915,5 +942,7 @@ def run_sg_unit[OP: Int](t: Int, f: FP, q: IP):
         sg_fit_fin_unit(t, f, q)
     elif OP == SG_MEDIAN:
         sg_median_unit(t, f, q)
+    elif OP == SG_ES_FOLD:
+        sg_es_fold_unit(t, f, q)
     else:
         _fit_line[(OP - SG_FIT) // SGS_N, (OP - SG_FIT) % SGS_N](t, f, q)

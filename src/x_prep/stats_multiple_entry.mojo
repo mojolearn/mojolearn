@@ -19,7 +19,8 @@ THE REQUEST (descriptor; every word borrowed for the call):
   floats (SQ_FN_FLOATS): 0 confidence_level
 THE RESULT: a RESULT this entry mints, the fields of SciPy's result object, then those its confidence_interval takes back.
 
-NO SEED: SciPy draws for dunnett's integral; here it is a quadrature (x_prep/stats_multiple.mojo THE TWO INTEGRALS).
+NO SEED: SciPy draws for dunnett's integral; here it is a quadrature (x_prep/stats_multiple.mojo THE TWO INTEGRALS), so
+dunnett's `rng` is a seed that changes no answer, as its doc says.
 
 THE GPU PATH. One x_prep program a call on this library's x_prep transport, every loop over the data and every quadrature in
 its units; the host reads the answers, and for an interval compares the degrees of freedom given.
@@ -37,13 +38,14 @@ from x_prep.prep_encode_prog_run import EncProgram, enc_input
 from x_prep.preprocessing_program import prep_program_stage
 from x_prep.stats_ktests_entry import _fill
 from x_prep.stats_measures_entry import (
-    _copy_words, _first_array, _mint, _sample_count, _samples_of, _second_array, _words, _Request,
+    _copy_words, _first_array, _fsum_tree, _mint, _sample_count, _samples_of, _second_array, _w32, _words, _Request,
 )
 from x_prep.stats_multiple import (
     SQ_AGAINST, SQ_BOUNDS, SQ_NODE, SQ_NODES, SQ_PAIRS, SQ_ROUNDS, SQ_START, SQ_STEP, SQ_TAIL, SQK_ONE_SIDED, SQK_RANGE,
     SQK_TWO_SIDED,
 )
 from x_prep.stats_pairs_entry import _fields_of
+from x_prep.stats_space import SJ_SPECIAL
 from x_prep.stats_summary import SU_BASE, SU_FORM, SU_REC, SUF_MEAN, SUF_MOMENT, SUT_CENTRAL, SUT_SUM
 from x_prep.stats_summary_entry import _blocks_of
 
@@ -66,32 +68,47 @@ comptime _Q_FIFTH = 40
 
 #: the most samples of one call (the comparisons are its square)
 comptime _MAX_SAMPLES = 1000
-#: the places of the inner integral: step 1/8 of [-8.5, 8.5], and at most this many
+#: the places of the inner integral: step 1/8 of [-8.5, 8.5], or finer by the root of the largest sample's size over the
+#: control's (`_loads`), which may be this at most
 comptime _PLACES = 137
-comptime _MAX_PLACES = 16385
+comptime _MAX_RATIO = 1000000.0
+#: the problems integrated in one stage: a hundred megabytes of places (a thousand samples have a million pairs)
+comptime _TOGETHER = 16384
 
 
 struct _Spreads(Copyable, Movable):
-    """Where the samples' means, mean squares about them (binary64) and sizes (int words) stand."""
+    """Where the samples' means, mean squares about them (binary64) and sizes (int words) stand, and the host word that counts
+    their infinite values (-1: not counted)."""
     var mean: Int
     var square: Int
     var sizes: Int
+    var infinite: Int
 
-    def __init__(out self, mean: Int, square: Int, sizes: Int):
+    def __init__(out self, mean: Int, square: Int, sizes: Int, infinite: Int):
         self.mean = mean
         self.square = square
         self.sizes = sizes
+        self.infinite = infinite
 
 
-def _spreads(mut prog: EncProgram, sizes: List[Int]) -> _Spreads:
-    """The stages of the summary statistics' means and central sums over the samples (owners 0 .., in order)."""
+def _spreads(mut prog: EncProgram, sizes: List[Int], finite: Bool) -> _Spreads:
+    """The stages of the summary statistics' means and central sums over the samples (owners 0 .., in order); `finite`: their
+    infinite values are counted."""
     var k = len(sizes)
+    var total = 0
+    for j in range(k):  # small-loop(the samples)
+        total += sizes[j]
+    var flags = prog.work(2 * total) if finite else -1
+    var before = 0
     var mean = prog.work(2 * k)
     var second = prog.work(2 * k)
     var none = List[D64](length=7, fill=D64_ZERO)
     var par = _words(prog, none)
     for j in range(k):  # driver-loop: over the samples (two passes each)
         var x = enc_input(prog, sizes[j], j)
+        if finite:
+            prep_program_stage(prog.program, SJ_SPECIAL, sizes[j], x, total, flags + before)
+        before += sizes[j]
         var nb = _blocks_of(sizes[j])
         var sums = prog.work(2 * SU_REC * nb)
         prep_program_stage(prog.program, SU_BASE + SUT_SUM, nb, x, sizes[j], nb, -1, sums, 0, par, 0, 0, 1)
@@ -99,14 +116,16 @@ def _spreads(mut prog: EncProgram, sizes: List[Int]) -> _Spreads:
         var central = prog.work(2 * SU_REC * nb)
         prep_program_stage(prog.program, SU_BASE + SUT_CENTRAL, nb, x, sizes[j], nb, -1, central, 0, par, mean + 2 * j, 0, 1)
         prep_program_stage(prog.program, SU_FORM + SUF_MOMENT, 1, central, nb, 0, par, 0, second + 2 * j)
-    return _Spreads(mean, second, prog.put_ints(sizes))
+    return _Spreads(mean, second, prog.put_ints(sizes), _fsum_tree(prog, flags, total) if finite else -1)
 
 
 def _tails(mut prog: EncProgram, kind: Int, problems: Int, c: Int, df: Int, k: Int, loads: Int, nz: Int, dst: Int):
     """The probabilities beyond the bounds at `c`, one a problem."""
-    var rec = prog.work(4 * SQ_NODES * problems)
-    prep_program_stage(prog.program, SQ_NODE + kind, SQ_NODES * problems, c, df, k, loads, nz, rec)
-    prep_program_stage(prog.program, SQ_TAIL, problems, rec, dst)
+    var rec = prog.work(4 * SQ_NODES * min(problems, _TOGETHER))
+    for first in range(0, problems, _TOGETHER):  # driver-loop: over the groups of problems that share the places' words
+        var some = min(problems - first, _TOGETHER)
+        prep_program_stage(prog.program, SQ_NODE + kind, SQ_NODES * some, c + 2 * first, df + 2 * first, k, loads, nz, rec)
+        prep_program_stage(prog.program, SQ_TAIL, some, rec, dst + 2 * first)
 
 
 def _critical(mut prog: EncProgram, kind: Int, problems: Int, df: Int, k: Int, loads: Int, nz: Int, level: Float64) -> Int:
@@ -123,7 +142,7 @@ def _critical(mut prog: EncProgram, kind: Int, problems: Int, df: Int, k: Int, l
     return c
 
 
-def _loads(mut prog: EncProgram, sizes: List[Float64], control: Float64, mut nz: Int) -> Int:
+def _loads(mut prog: EncProgram, sizes: List[Float64], control: Float64, mut nz: Int) raises -> Int:
     """Dunnett's (l_i, r_i) of the samples' sizes against the control's, binary64 words; `nz` the places of z they need."""
     var pairs = List[D64]()
     var most = 0.0
@@ -132,9 +151,11 @@ def _loads(mut prog: EncProgram, sizes: List[Float64], control: Float64, mut nz:
         pairs.append(dsqrt(ddiv(dw(sizes[i]), dw(both))))
         pairs.append(dsqrt(ddiv(dw(control), dw(both))))
         most = max(most, sizes[i] / control)
-    # the integrand turns over r_i / l_i = sqrt(control / size): four places in that length
-    var fine = dv(dsqrt(dw(most))) / 2.0
-    nz = _PLACES if fine <= 1.0 else min(Int(136.0 * fine) + 2, _MAX_PLACES)
+    if not (most <= _MAX_RATIO):
+        raise Error("ValueError: dunnett: a sample may hold at most 1000000 times as many values as the control")
+    # the integrand turns over r_i / l_i = sqrt(control / size): eight places in that length
+    var fine = dv(dsqrt(dw(most)))
+    nz = _PLACES if fine <= 1.0 else Int(136.0 * fine) + 2
     return _words(prog, pairs)
 
 
@@ -165,7 +186,7 @@ def _tukey(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
                                "ValueError: Input sample size must be greater than one.", owners)
     var equal = q[_Q_EQUAL_VAR] != 0
     var prog = EncProgram(xprep_r3("work"))
-    var s = _spreads(prog, sizes)
+    var s = _spreads(prog, sizes, True)
     var cells = k * k
     var o = prog.alloc(8 * cells)
     var stat = prog.work(2 * cells)
@@ -173,6 +194,8 @@ def _tukey(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
                        o + 6 * cells, stat)
     _tails(prog, SQK_RANGE, cells, stat, o + 6 * cells, k, 0, _PLACES, o + 2 * cells)
     var ran = fn_prog_run(fn_select_plan().route, prog, owners)
+    if _w32(ran.address(), s.infinite) > Float32(0):
+        raise Error("ValueError: Input samples must be finite.")
     var names: List[String] = [String("statistic"), String("pvalue"), String("standard_error"), String("df")]
     var fields = _fields_of(names^)
     var shape: List[Int] = [k, k]
@@ -205,7 +228,7 @@ def _dunnett(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     sizes.append(control.count())
     var alt = q[_Q_ALT]
     var prog = EncProgram(xprep_r3("work"))
-    var s = _spreads(prog, sizes)
+    var s = _spreads(prog, sizes, False)
     var nz = 0
     var loads = _loads(prog, lengths, Float64(control.count()), nz)
     var o = prog.alloc(10 * k)

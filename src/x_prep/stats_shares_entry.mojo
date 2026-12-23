@@ -34,8 +34,9 @@ state: a second binary compiling this file holds nothing.
 """
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.d64_words import D64, D64_INF, D64_ONE, D64_ZERO, dgt, disnan, dlog, dlt, dv, dw
+from core.d64_words import D64, D64_INF, D64_ONE, D64_ZERO, dgt, dlog, dlt, dv, dw
 from core.env_switches import xprep_r3
+from optimize.seam_transport import seam_transport_optimum
 from core.fn_entry_kit import FnArray, FnF64Ptr, FnIntPtr, FnResult, FN_F64, fn_array
 from x_prep.axis_plan import _Plan, _count, _desc
 from x_prep.fn_prog_run import fn_prog_run, fn_select_plan
@@ -55,9 +56,7 @@ from x_prep.stats_shares import (
     SW_SUM, SW_TERM, SW_TIECORRECT, SW_TOTAL, SWE_EBRAHIMI, SWE_VAN_ES, SWE_VASICEK, SWF_CHI2, SWF_ENTROPY, SWF_FISHER,
     SWF_STOUFFER, SWT_CHI2, SWT_ENTROPY, SWT_FISHER, SWT_LOG, SWT_MODLOG, SWT_POWER, SWT_RELATIVE, SWT_STOUFFER,
 )
-from x_prep.stats_space import (
-    SJ_SPECIAL, SJ_TRANSPORT, SJ_TRANSPORT_COST, SJ_TRANSPORT_SHARES, sj_transport_words,
-)
+from x_prep.stats_space import SJ_SPECIAL, SJ_TRANSPORT_COST, SJ_TRANSPORT_SHARES
 from x_prep.stats_summary_entry import _answer_shape, _blocks_of, _one_field, _paired_plan, _raise_nan
 
 comptime SW_FN_ABI = "mojolearn.stats.shares.v1"
@@ -414,11 +413,12 @@ def _distance_nd(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     if va.dims[1] != d:
         raise Error("ValueError: Invalid input values. If two-dimensional, `u_values` and `v_values` must have the same "
                     + "number of columns.")
-    # (the solver holds the whole (m + n) x (m n) program and works on one thread)
+    # (the simplex method holds the dense program, m + n - 1 rows of m n numbers, and its pivots wait for one another)
     if m * n > _MAX_TRANSPORT or m + n > _MAX_TRANSPORT_POINTS:
         raise Error("ValueError: wasserstein_distance_nd: distributions of " + String(m) + " and " + String(n)
                     + " points are not served: at most " + String(_MAX_TRANSPORT) + " pairs of points and "
-                    + String(_MAX_TRANSPORT_POINTS) + " points in all")
+                    + String(_MAX_TRANSPORT_POINTS) + " points in all, since the simplex method that solves the transport "
+                    + "problem holds its dense matrix, a row a point and a column a pair of points")
     var prog = EncProgram(xprep_r3("work"))
     var owners: List[Int] = [a[0], a[1]]
     var u = enc_input(prog, m * d, 0)
@@ -434,7 +434,7 @@ def _distance_nd(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         owners.append(a[_A_FOURTH])
         wv = enc_input(prog, n, len(owners) - 1)
         given += 2
-    var o = prog.alloc(2)
+    var o = prog.alloc(2 * (m * n + m + n))
     var state = prog.alloc(2)
     var counts = List[Int]()  # the infinite and the NaN values of u, then of v
     if d > 0:
@@ -444,10 +444,8 @@ def _distance_nd(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
             prep_program_stage(prog.program, SJ_SPECIAL, size, u if side == 0 else v, size, flags)
             counts.append(_fsum_tree(prog, flags, size))
             counts.append(_fsum_tree(prog, flags + size, size))
-    var region = prog.work(sj_transport_words(m, n))
-    prep_program_stage(prog.program, SJ_TRANSPORT_COST, m * n, region, u, v, m, n, d)
-    prep_program_stage(prog.program, SJ_TRANSPORT_SHARES, 1, region, wu, wv, given, m, n, state)
-    prep_program_stage(prog.program, SJ_TRANSPORT, 1, region, m, n, o)
+    prep_program_stage(prog.program, SJ_TRANSPORT_COST, m * n, o, u, v, n, d)
+    prep_program_stage(prog.program, SJ_TRANSPORT_SHARES, 1, o + 2 * m * n, wu, wv, given, m, n, state)
     var ran = fn_prog_run(fn_select_plan().route, prog, owners)
     var arena = ran.address()
     if _w32(arena, state) != 0.0:
@@ -469,10 +467,19 @@ def _distance_nd(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         _fill(dst, 1, _nan64())
     elif infinite:
         _fill(dst, 1, dv(D64_INF))
-    elif disnan(_read_d(arena, o)):
-        raise Error("RuntimeError: wasserstein_distance_nd: the transport problem was not solved within its limit of pivots")
     else:
-        _copy_words(dst, arena, o, 2)
+        # (the solver reads float64 numbers in place: an arena word may stand at an odd one)
+        var costs = List[Float64](length=m * n, fill=0.0)
+        var shares = List[Float64](length=m + n, fill=0.0)
+        var answer = List[Float64](length=2, fill=0.0)
+        _copy_words(Int(costs.unsafe_ptr()), arena, o, 2 * m * n)
+        _copy_words(Int(shares.unsafe_ptr()), arena, o + 2 * m * n, 2 * (m + n - 1))
+        seam_transport_optimum(Int(costs.unsafe_ptr()), Int(shares.unsafe_ptr()), m, n, Int(answer.unsafe_ptr()))
+        _ = len(costs) + len(shares)  # read through their addresses by the solver
+        if answer[1] == 0.0:
+            raise Error("RuntimeError: wasserstein_distance_nd: the transport problem was not solved within its limit of "
+                        + "pivots")
+        _fill(dst, 1, answer[0])
     _ = ran^  # read above
     _ = len(owners)  # the caller's words, alive past the run
     _mint(result, fields)

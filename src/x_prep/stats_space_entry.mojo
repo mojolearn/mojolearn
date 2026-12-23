@@ -140,9 +140,6 @@ def _discrepancy(update: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: In
     var workers = q[_Q_METRIC]  # (discrepancy's: it has no metric)
     if not update and (workers == 0 or workers < -1):
         raise Error("ValueError: Invalid number of workers: " + String(workers) + ", must be -1 or > 0")
-    if not update and workers != -1:
-        raise Error("ValueError: discrepancy: workers=" + String(workers) + " is not served: the pairs are summed on every "
-                    + "core (or on the GPU) whatever is asked; pass workers=-1 (the default)")
     var na = _second_array(a, q)
     if update:
         if len(na.dims) != 1:

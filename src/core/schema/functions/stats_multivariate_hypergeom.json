@@ -6,7 +6,7 @@
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.stats.vectors.v1", "host": "x_prep/stats_vectors_entry.mojo stats_vectors_fn_v1", "layout": "descriptor", "addresses": 5, "ints": 40, "floats": 1},
+      "entry": {"table": "mojolearn.stats.vectors.v1", "host": "x_prep/stats_vectors_entry.mojo stats_vectors_fn_v1", "layout": "descriptor", "addresses": 5, "ints": 41, "floats": 3},
       "dims": {}, "entry_result": true,
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },

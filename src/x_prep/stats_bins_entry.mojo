@@ -46,7 +46,7 @@ from x_prep.preprocessing_program import prep_program_stage
 from x_prep.sc_prep import SP_GROUP_START, SP_SCATTER
 from x_prep.stats_bins import (
     SB_CELL, SB_CELL_SUM, SB_CODE, SB_COPY, SB_DIGIT, SB_ECDF, SB_EDGES, SB_EVALUATE, SB_FREQ, SB_FREQ_FIN, SB_HAZARD,
-    SB_LIMIT, SB_REACH, SB_RUN_SQUARE, SB_RUN_SUM, SB_SCORE, SB_STEP, SBS_COUNT, SBS_N, SBS_STD,
+    SB_LIMIT, SB_REACH, SB_ROUND, SB_RUN_SQUARE, SB_RUN_SUM, SB_SCORE, SB_STEP, SB_WIDTH, SBS_COUNT, SBS_N, SBS_STD,
 )
 from x_prep.stats_ktests import SK_PLACE
 from x_prep.stats_ktests_entry import _fill, _nan64
@@ -55,7 +55,7 @@ from x_prep.stats_measures_entry import (
     _copy_words, _first_array, _flag_word, _fsum_tree, _laid, _mint, _sample_count, _samples_of, _second_array, _sorted_lines, _w32,
     _words, _Request,
 )
-from x_prep.stats_ranks import SR_HEAD, SR_SCAN, SR_SCAN_SUM, SR_WHOLE
+from x_prep.stats_ranks import SR_HEAD, SR_KEPT, SR_SCAN, SR_SCAN_SUM, SR_WHOLE
 from x_prep.stats_ranks_entry import _int_scan, _int_word
 from x_prep.stats_shares_entry import _sample
 from x_prep.stats_summary_entry import _blocks_of, _one_field
@@ -335,12 +335,13 @@ def _ecdf_ci(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
 
 struct _Binning(Movable):
     """The bins of a call: how many in each dimension, and where the edges given for them stand, `lent` the address of a
-    dimension's float32 edges (0: none) or `numbers` one dimension's (none: evenly spaced ones)."""
+    dimension's float32 edges (0: none) or `numbers` every dimension's (none: evenly spaced ones)."""
     var bins: List[Int]
     var lent: List[Int]
     var numbers: List[Float64]
 
-    def __init__(out self, a: FnIntPtr, q: FnIntPtr, dims: Int) raises:
+    def __init__(out self, a: FnIntPtr, q: FnIntPtr, dims: Int, both: Bool) raises:
+        """`both`: more than two numbers are the edges of both dimensions (binned_statistic_2d's form)."""
         self.bins = List[Int]()
         self.lent = List[Int](length=dims, fill=0)
         self.numbers = List[Float64]()
@@ -349,20 +350,23 @@ struct _Binning(Movable):
             given = fn_numbers(a[_A_BINS], q[_Q_BINS_COUNT])
         var lists = a + _A_EDGES
         var k = _sample_count(lists)
-        if (k > 0 and k != dims) or (k == 0 and dims > 1 and q[_Q_BINS_FORM] != 0 and len(given) != dims):
+        var edged = (dims == 1 and len(given) > 1) or (both and len(given) > 2)
+        if (k > 0 and k != dims) or (k == 0 and not edged and q[_Q_BINS_FORM] != 0 and len(given) != dims):
             raise Error("ValueError: The dimension of bins must be equal to the dimension of the sample x.")
         if k > 0:
             var s = _samples_of(lists, q, k, False)  # (no axis word: each sequence flattened)
             for j in range(k):  # driver-loop: over the dimensions
                 self.lent[j] = s.addrs[j]
                 self.bins.append(_count(s.dims[j]) - 1)
-        elif dims == 1 and len(given) > 1:
-            # SciPy: a sequence of more than one number is the edges, of one number the number of bins
+        elif edged:
+            # SciPy: a sequence of more than one number is the edges, of one number the number of bins; for two coordinates one
+            # of more than two is the edges of both
             for e in range(1, len(given)):  # driver-loop: over the edges
                 if not (given[e] > given[e - 1]):
                     raise Error("ValueError: The smallest edge difference is numerically 0.")
-            self.bins.append(len(given) - 1)
-            self.numbers = given^
+            for _ in range(dims):  # small-loop(the one or two dimensions)
+                self.bins.append(len(given) - 1)
+            self.numbers = given.copy()
         else:
             for j in range(dims):  # driver-loop: over the dimensions
                 var one = given[j] if len(given) > 0 else Float64(q[_Q_BINS])
@@ -396,10 +400,11 @@ def _binned(operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     if word < 0 or word >= SBS_N:
         raise Error("RuntimeError: stats bins entry: statistic word " + String(word))
     var rank = len(va.dims)
-    if rank < 1 or rank > 2 or va.dims[rank - 1] != n:
+    # (a count reads no value: SciPy asks for their number only of the other statistics)
+    if rank < 1 or rank > 2 or (word != SBS_COUNT and va.dims[rank - 1] != n):
         raise Error("AttributeError: The number of `values` elements must match the length of each `sample` dimension.")
     var sets = va.dims[0] if rank == 2 else 1
-    var b = _Binning(a, q, dims)
+    var b = _Binning(a, q, dims, operation == SB_FN_BINNED_2D)
     var cells = 1
     var inner = 1
     var widths = List[Int]()
@@ -430,8 +435,13 @@ def _binned(operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         prep_program_stage(prog.program, SK_PLACE, n, lines, n, both, 1, n, 0, 0)
         prep_program_stage(prog.program, SK_PLACE, n, second, n, both, 1, n, n, 0)
         lines = both
-    owners.append(a[2])
-    var values = enc_input(prog, sets * n, len(owners) - 1)
+    var held_ = prog.work(dims * n)
+    prep_program_stage(prog.program, SR_KEPT, dims * n, lines, held_)
+    var nanw = _flag_word(prog, held_, 1, 1, dims * n, SM_FLAG_INT_BELOW)
+    var values = 0
+    if word != SBS_COUNT:
+        owners.append(a[2])
+        values = enc_input(prog, sets * n, len(owners) - 1)
     # each dimension's edges, and each point's bin in it
     var digits = prog.alloc(2 * dims * n)
     var edges = List[Int]()
@@ -460,7 +470,12 @@ def _binned(operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
             var par: List[D64] = [dw(bounds[2 * j]) if given else D64_ZERO, dw(bounds[2 * j + 1]) if given else D64_ZERO]
             prep_program_stage(prog.program, SB_EDGES, count, seg, start, _words(prog, par), 1 if given else 0, b.bins[j], 0,
                                at)
-        prep_program_stage(prog.program, SB_DIGIT, n, lines + j * n, at, count, digits + 2 * j * n)
+        var wb = _blocks_of(b.bins[j])
+        var least = prog.work(2 * wb)
+        var power = prog.work(2)
+        prep_program_stage(prog.program, SB_WIDTH, wb, at, b.bins[j], least)
+        prep_program_stage(prog.program, SB_ROUND, 1, least, wb, power)
+        prep_program_stage(prog.program, SB_DIGIT, n, lines + j * n, at, count, power, digits + 2 * j * n)
         edges.append(at)
     # the cells, and the values sorted within them
     var widthw = prog.put_ints(widths)
@@ -494,6 +509,9 @@ def _binned(operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
                        widthw, dims, inner, o)
     var ran = fn_prog_run(fn_select_plan().route, prog, owners)
     var arena = ran.address()
+    if _w32(arena, nanw) > Float32(0):
+        raise Error("ValueError: The sample on which `values` is to be binned contains at least one NaN, and the meaning is "
+                    + "ambiguous. Consider removing or replacing with numerical outliers.")
     for u in range(len(steps)):  # driver-loop: over the dimensions whose edges were given
         if _w32(arena, steps[u]) > Float32(0):
             raise Error("ValueError: The smallest edge difference is numerically 0.")

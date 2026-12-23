@@ -448,6 +448,18 @@ degenerate case's vertex and leave the optimum.
   points are float64 (lane w763a). `cubature` answers 'not_converged' at once where only rounding is left (an integral of
   0 with `atol=0`), where SciPy cuts its 10000 times first and answers the same. `odeint` runs
   `solve_ivp`'s BDF, not LSODA.
+- `special.hyp2f1` at a real z above 1 (lane w769): the real part of the function's two conjugate values on either side of
+  its cut. SciPy 1.18.1's docstring of `hyp2f1` is in its compiled module and not in the installed Python sources, which
+  call it Gauss's hypergeometric function (`special/__init__.py:593`) and name no value on the cut; the rule taken is the
+  one `special/_add_newdocs.py` states for `chi` and `ci` on theirs (`:6722`, `:6834`: "for real arguments .. the real
+  part"). Lane w766a's reading that SciPy's real form answers inf there is not confirmed by a run.
+- `stats.qmc.PoissonDisk` (lane w769): SciPy looks for near points two grid cells away (`stats/_qmc.py`, `in_neighborhood`),
+  which is less than the radius from five dimensions on, so its sample may hold two points nearer than the radius; here
+  the search reaches as far as the radius does. `MultivariateNormalQMC` of a semidefinite covariance takes the Cholesky
+  factor with pivots of 0 where SciPy takes the eigenvectors: another factor of the same matrix.
+- `stats.invwishart.entropy` (lane w769): SciPy's term (d + 1) / 2 (log det S - log 2) is right in one dimension only; the
+  definition gives (d + 1) / 2 (log det S - d log 2) in d (log det (S / 2)), and that is what runs here, judged by hand in
+  two dimensions (`capi/tests/function_conformance_stats_matrices.json`).
 - `scipy.interpolate` (lanes w764, w764a), where the rule is this library's own:
   - The knots of a smoothing spline (`splrep` with `s` above 0, `univariate_spline`): every interval whose part of the
     residual is above the mean allowed gets a knot at its middle data site (`interpolate/spline_run.mojo`, THE RULE).

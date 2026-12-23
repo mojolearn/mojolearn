@@ -2,11 +2,11 @@
   "module": "stats.multivariate_t",
   "frozen": {"holds": ["loc", "shape", "df", "device"], "doc": "A frozen multivariate t distribution, as scipy.stats.multivariate_t(loc=None, shape=1, df=1): it holds loc, shape and df (and device), and each method (pdf, logpdf, cdf, rvs, entropy) is the stats.multivariate_t function of that name called with them, so its answer is that function's, bit for bit. Example: stats.multivariate_t([0, 0], [[1, 0], [0, 1]], df=1).pdf([0, 0]) is 1 / (2 pi).", "note": "lane w765b: as stats_norm_summary.json's frozen form."},
   "source": "lane w765b (2026-12-23): scipy.stats.multivariate_t's methods as functions of the parameters, with SciPy 1.18.1's names, argument order and results, on the typed entry x_prep/stats_vectors_entry.mojo (table mojolearn.stats.vectors.v1). Of a singular shape matrix the density is that on the subspace it spans, with its rank in place of the dimension (SciPy keeps the dimension in the constant, which is then no density).",
-  "note": "THE C FORM: x_prep/stats_vectors_entry.mojo THE REQUEST. Every array and every answer is float64. cdf takes no maxpts: its number of points is fixed, and an argument it would not read is not declared.",
+  "note": "THE C FORM: x_prep/stats_vectors_entry.mojo THE REQUEST. Every array and every answer is float64.",
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.stats.vectors.v1", "host": "x_prep/stats_vectors_entry.mojo stats_vectors_fn_v1", "layout": "descriptor", "addresses": 5, "ints": 40, "floats": 1},
+      "entry": {"table": "mojolearn.stats.vectors.v1", "host": "x_prep/stats_vectors_entry.mojo stats_vectors_fn_v1", "layout": "descriptor", "addresses": 5, "ints": 41, "floats": 3},
       "dims": {}, "entry_result": true,
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
@@ -39,11 +39,13 @@
     },
     {
       "name": "cdf",
-      "doc": "Cumulative distribution function of the multivariate t distribution (scipy.stats.multivariate_t.cdf): the probability of the box from lower_limit to each point. The integral is taken by Genz's method over 65,536 points of a randomly shifted lattice, so the answer is an approximation; the shifts come from random_state, and the same bits come out on the CPU and on every GPU. At most 256 dimensions, and a shape matrix that is not singular. Example: stats.multivariate_t.cdf(1.0) is 0.75.",
-      "signature": ["x", "loc", "shape", "df", "allow_singular", "*", "lower_limit", "random_state", "device"],
+      "doc": "Cumulative distribution function of the multivariate t distribution (scipy.stats.multivariate_t.cdf): the probability of the box from lower_limit to each point. The integral is taken by Genz's method over maxpts points of a randomly shifted lattice, so the answer is an approximation; the shifts come from random_state, and the same bits come out on the CPU and on every GPU. With allow_singular the integral is over the shape matrix's support. At most 256 dimensions. Example: stats.multivariate_t.cdf(1.0) is 0.75.",
+      "signature": ["x", "loc", "shape", "df", "allow_singular", "*", "maxpts", "lower_limit", "random_state", "device"],
       "entry": {"operation": 10},
       "arrays": ["x", "loc", "shape", {"name": "lower_limit", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "optional": true, "default_python": "None", "pack": {"address": 4}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "doc": "The box's lower corner, one for all points or one a point; None is minus infinity. A side whose limits stand the wrong way round changes the answer's sign."}],
-      "params": ["df", "allow_singular", "random_state", "device"],
+      "params": ["df", "allow_singular",
+        {"name": "maxpts", "type": "number", "default": null, "none": 0, "truncate": true, "pack": {"int": 40}, "min": {"value": 0, "inclusive": true, "text": "ValueError: mojolearn.stats.multivariate_t.cdf: maxpts must be None or a non-negative int"}, "kind_texts": ["", "TypeError: mojolearn.stats.multivariate_t.cdf: maxpts must be None or an integer", "TypeError: mojolearn.stats.multivariate_t.cdf: maxpts must be None or an integer", "TypeError: mojolearn.stats.multivariate_t.cdf: maxpts must be None or an integer", ""], "stage": "fit", "value": "int|None", "doc": "The points of the integral of one box (64 at least), rounded down to whole lattices; None or 0 is 65,536 (SciPy's is 1,000 times the number of dimensions)."},
+        "random_state", "device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The probability of each box."}]
     },
     {

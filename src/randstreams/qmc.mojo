@@ -365,12 +365,13 @@ def latin_table(d: Int, strength: Int, scramble: Bool, seed: UInt64, call: UInt6
 
 
 @always_inline
-def latin_at(words: QmcWP, j: Int, i: UInt64) -> Float32:
+def latin_at[W: DType = DType.float32](words: QmcWP, j: Int, i: UInt64) -> Scalar[W]:
     """Coordinate j of point i, in its own cell of the column's n: the cell a permutation of the points (strength 1), or
     (strength 2) level p + rank, the level that of an orthogonal array of p^2 rows (its columns a, b, a + b, a + 2 b, ..
     mod p, each relabeled by a permutation), the rank a permutation of the p rows that share it. Every permutation is
     `rs_permutation_at`'s of a stream of its own, so a coordinate needs no other. Within the cell the place is 24 random
-    bits, or the middle; the answer is the multiple of 2^-24 at or below it, never below the cell."""
+    bits, or the middle; the answer is the multiple of 2^-24 at or below it, never below the cell, or (W uint64) the word of
+    the float64 nearest it: one division of two whole numbers below 2^49."""
     var seed = (UInt64(words[1]) << 32) | UInt64(words[0])
     var n = UInt64(words[2])
     var p = UInt64(words[3])
@@ -393,11 +394,14 @@ def latin_at(words: QmcWP, j: Int, i: UInt64) -> Float32:
     var part = UInt64(1) << 23
     if words[4] != 0:
         part = UInt64(rs_u32_at(rs_stream(seed, column | 0xFFFFFFFF), i) >> 8)
-    var q = ((cell << 24) + part) // n
-    var least = ((cell << 24) + n - 1) // n
-    if q < least:
-        q = least
-    return Float32(Int(q)) * bitcast[DType.float32](QMC_TWO_POW_M24_BITS)
+    comptime if W == DType.uint64:
+        return rebind[Scalar[W]](ddiv(dfrom_int(Int((cell << 24) + part)), dfrom_int(Int(n << 24))))
+    else:
+        var q = ((cell << 24) + part) // n
+        var least = ((cell << 24) + n - 1) // n
+        if q < least:
+            q = least
+        return rebind[Scalar[W]](Float32(Int(q)) * bitcast[DType.float32](QMC_TWO_POW_M24_BITS))
 
 
 # ---------------------------------------------------------------- fills
@@ -436,7 +440,12 @@ def qmc_fill_words_host[W: DType = DType.float32](
     kind: Int, d: Int, table: Int, table_words: Int, limit: UInt64, first: UInt64, n: Int,
     dst: MutPointer[Scalar[W], MutUntrackedOrigin]) raises:
     """Points `first .. first + n - 1` into dst (row-major, n x d) on the host cores, from the table words at
-    address `table`. W: the word of a point's number, float32, or uint64 for the bits of a float64."""
+    address `table`. W: the word of a point's number, float32, or uint64 for the bits of a float64. A Latin hypercube's
+    (integrate.qmc_quad's; its words say which) are its n points, from the first."""
+    if kind == QMC_LATIN:
+        qmc_admit(limit, first, n)
+        latin_fill_host[W](d, table, table_words, n, dst)
+        return
     qmc_table_check(kind, d, table_words)
     qmc_admit(limit, first, n)
     var count = n * d
@@ -469,6 +478,10 @@ def qmc_fill_words_device[W: DType = DType.float32](
     dst: MutPointer[Scalar[W], MutAnyOrigin]) raises:
     """The same points into the device words at dst: uploads the table, enqueues, synchronizes (the table buffer
     is the call's own)."""
+    if kind == QMC_LATIN:
+        qmc_admit(limit, first, n)
+        latin_fill_device[W](ctx, d, table, table_words, n, dst)
+        return
     qmc_table_check(kind, d, table_words)
     qmc_admit(limit, first, n)
     var count = n * d
@@ -486,7 +499,8 @@ def qmc_fill_words_device[W: DType = DType.float32](
     _ = dev_table^
 
 
-def latin_fill_host(d: Int, table: Int, table_words: Int, n: Int, dst: MutPointer[Float32, MutUntrackedOrigin]) raises:
+def latin_fill_host[W: DType = DType.float32](d: Int, table: Int, table_words: Int, n: Int,
+                                              dst: MutPointer[Scalar[W], MutUntrackedOrigin]) raises:
     """A Latin hypercube's n x d points on the host cores, from its words at address `table` (`latin_table`)."""
     if table_words != LATIN_WORDS:
         raise Error("RuntimeError: randstreams: a Latin hypercube of " + String(table_words) + " words")
@@ -499,19 +513,20 @@ def latin_fill_host(d: Int, table: Int, table_words: Int, n: Int, dst: MutPointe
 
     def task(u: Int) {imm dst, imm w, imm d, imm count, imm chunk}:
         for e in range(u * chunk, min((u + 1) * chunk, count)):  # this task's elements
-            dst.unsafe_store(e, latin_at(w, e % d, UInt64(e // d)))
+            dst.unsafe_store(e, latin_at[W](w, e % d, UInt64(e // d)))
 
     host_parallelize(task, tasks)
 
 
-def latin_kernel(dst: QmcF32P, words: QmcWP, d: Int32, count: Int64):
+def latin_kernel[W: DType](dst: MutPointer[Scalar[W], MutAnyOrigin], words: QmcWP, d: Int32, count: Int64):
     var e = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if e >= Int(count):
         return
-    dst.unsafe_store(e, latin_at(words, e % Int(d), UInt64(e // Int(d))))
+    dst.unsafe_store(e, latin_at[W](words, e % Int(d), UInt64(e // Int(d))))
 
 
-def latin_fill_device(ctx: DeviceContext, d: Int, table: Int, table_words: Int, n: Int, dst: QmcF32P) raises:
+def latin_fill_device[W: DType = DType.float32](ctx: DeviceContext, d: Int, table: Int, table_words: Int, n: Int,
+                                                dst: MutPointer[Scalar[W], MutAnyOrigin]) raises:
     """The same points into the device words at dst: uploads the words, enqueues, synchronizes."""
     if table_words != LATIN_WORDS:
         raise Error("RuntimeError: randstreams: a Latin hypercube of " + String(table_words) + " words")
@@ -522,7 +537,7 @@ def latin_fill_device(ctx: DeviceContext, d: Int, table: Int, table_words: Int, 
     var src = QmcWP(unsafe_from_address=table)
     ctx.enqueue_copy(dst_buf=dev_table, src_ptr=src)
     var tp = QmcWP(unsafe_from_address=Int(dev_table.unsafe_ptr()))
-    ctx.enqueue_function[latin_kernel](
+    ctx.enqueue_function[latin_kernel[W]](
         dst, tp, Int32(d), Int64(count),
         grid_dim=((count + QMC_TPB - 1) // QMC_TPB, 1, 1), block_dim=(QMC_TPB, 1, 1),
     )

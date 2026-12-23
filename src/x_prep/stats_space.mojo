@@ -12,22 +12,20 @@ does the same work, and the rows are independent; the rows' sums are added by a 
 THE SPANNING TREE is Prim's: a step relaxes every point outside the tree against the point last added, SJ_BLOCK points a
 unit, each naming its nearest, and one unit takes the nearest of those (a tie: the lower point). A distance of 0 is no edge.
 THE TRANSPORT (scipy.stats.wasserstein_distance_nd, staged by x_prep/stats_shares_entry.mojo beside the distance of one
-dimension) is the linear program of the mass moved between every two points; a unit an entry of its cost, one unit its
-solution, whose pivots each wait for the last.
+dimension) is the linear program of the mass moved between every two points: here a unit an entry of its cost and one its
+shares; the optimizers solve it (optimize/seam_transport.mojo).
 
 Every product is pinned (`dmul`), a NaN answer is the one quiet NaN word. No state, no allocation, no launch.
 """
 from x_prep.common import FP, IP, p, raw, st, ldi, sti
 from x_prep.stats_matrices import SZ_BASE, SZ_N
-from x_prep.stats_measures import _dk, _get_d, _put_d
+from x_prep.stats_measures import _get_d, _put_d
 from x_prep.stats_summary import _ipow
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_TWO, D64_INF, dadd, dsub, dmul, ddiv, dsqrt, disnan, dlt, dgt, deq, dneg,
     dabs, dfrom_int, dfrom_f32, dmin, dmax,
 )
-from optimize.dual_simplex_body import opt_dual_simplex_iscratch, opt_dual_simplex_problem, opt_dual_simplex_scratch
-from optimize.words import LI_FUN, LI_LEN, LI_STATUS, LP_SUCCESS, SF_LEN, SF_PRIMAL, SF_TOL
-from optimize.words import SW_BATCH as LP_BATCH, SW_LEN as LP_PLAN, SW_MAX_ITER as LP_MAX_ITER, SW_MEQ as LP_MEQ, SW_N as LP_N
+from core.discrepancy_d64 import cd_own, cd_pair
 
 comptime SJ_BASE = SZ_BASE + SZ_N
 comptime SJ_SCALE = SJ_BASE + 0
@@ -50,8 +48,7 @@ comptime SJ_TAKE = SJ_FOLD + 7
 comptime SJ_SPECIAL = SJ_FOLD + 8
 comptime SJ_TRANSPORT_COST = SJ_FOLD + 9
 comptime SJ_TRANSPORT_SHARES = SJ_FOLD + 10
-comptime SJ_TRANSPORT = SJ_FOLD + 11
-comptime SJ_N = 2 + SJD_N + 12
+comptime SJ_N = 2 + SJD_N + 11
 
 #: THE METRICS of the geometric discrepancy
 comptime SJM_EUCLIDEAN = 0
@@ -101,10 +98,10 @@ def sj_inside_unit(t: Int, f: FP, q: IP):
 @always_inline
 def _single[METHOD: Int](x: D64) -> D64:
     """A point's own factor for one coordinate."""
-    var z = dsub(x, D64_HALF)
     comptime if METHOD == SJD_CENTERED:
-        return dadd(D64_ONE, dmul(D64_HALF, dsub(dabs(z), dmul(z, z))))
+        return cd_own(x)
     elif METHOD == SJD_MIXTURE:
+        var z = dsub(x, D64_HALF)
         return dsub(_over(5, 3), dmul(_over(1, 4), dadd(dabs(z), dmul(z, z))))
     elif METHOD == SJD_STAR:
         return dsub(D64_ONE, dmul(x, x))
@@ -115,15 +112,15 @@ def _single[METHOD: Int](x: D64) -> D64:
 @always_inline
 def _pair[METHOD: Int](x: D64, y: D64) -> D64:
     """A pair's factor for one coordinate."""
-    var gap = dabs(dsub(x, y))
-    var zx = dabs(dsub(x, D64_HALF))
-    var zy = dabs(dsub(y, D64_HALF))
     comptime if METHOD == SJD_CENTERED:
-        return dadd(D64_ONE, dmul(D64_HALF, dsub(dadd(zx, zy), gap)))
+        return cd_pair(x, y)
     elif METHOD == SJD_WRAP:
+        var gap = dabs(dsub(x, y))
         return dsub(_over(3, 2), dmul(gap, dsub(D64_ONE, gap)))
     elif METHOD == SJD_MIXTURE:
-        var r = dsub(_over(15, 8), dmul(_over(1, 4), dadd(zx, zy)))
+        var gap = dabs(dsub(x, y))
+        var sides = dadd(dabs(dsub(x, D64_HALF)), dabs(dsub(y, D64_HALF)))
+        var r = dsub(_over(15, 8), dmul(_over(1, 4), sides))
         return dadd(dsub(r, dmul(_over(3, 4), gap)), dmul(D64_HALF, dmul(gap, gap)))
     else:
         return dsub(D64_ONE, dmax(x, y))
@@ -313,53 +310,26 @@ def sj_special_unit(t: Int, f: FP, q: IP):
     st(f, p(q, 2) + p(q, 1) + t, Float32(1) if disnan(x) else Float32(0))
 
 
-@always_inline
-def _transport_base(q: IP, k: Int) -> Int:
-    """The program's word where the transport problem's binary64 words begin: the region's first even one (they are read
-    through 8-byte pointers)."""
-    return p(q, k) + (p(q, k) & 1)
-
-
-@always_inline
-def sj_transport_words(m: Int, n: Int) -> Int:
-    """The words of the region of an m x n transport problem: its costs, rows, right side, bounds, point, dual and info rows,
-    tolerances and workspace (binary64), then its plan and its integer workspace, and one to begin at an even place."""
-    var size = m * n
-    var rows = m + n - 1
-    var words = 4 * size + size * rows + rows + 2 * rows + 4 * size + LI_LEN + SF_LEN + opt_dual_simplex_scratch(size, 0, rows)
-    return 2 * words + LP_PLAN + opt_dual_simplex_iscratch(size, 0, rows) + 1
-
-
 def sj_transport_cost_unit(t: Int, f: FP, q: IP):
-    """q = [REGION, U, V, m, n, d]; t = i n + j, the mass moved from point i of U to point j of V: its cost, their distance;
-    its place in the rows, row i and row m + j (the last column's row, which the others imply, is left out); its bounds, 0
-    and none."""
-    var m = p(q, 3)
-    var n = p(q, 4)
+    """q = [OUT, U, V, n, d]; t = i n + j, the mass moved from point i of U to point j of V: its cost, their distance."""
+    var n = p(q, 3)
+    var d = p(q, 4)
     var i = t // n
     var j = t - i * n
-    var size = m * n
-    var rows = m + n - 1
     var s = D64_ZERO
-    for k in range(p(q, 5)):  # the coordinates
-        var gap = dsub(dfrom_f32(raw(f, p(q, 1) + i * p(q, 5) + k)), dfrom_f32(raw(f, p(q, 2) + j * p(q, 5) + k)))
+    for k in range(d):  # the coordinates
+        var gap = dsub(dfrom_f32(raw(f, p(q, 1) + i * d + k)), dfrom_f32(raw(f, p(q, 2) + j * d + k)))
         s = dadd(s, dmul(gap, gap))
-    var base = _transport_base(q, 0)
-    _put_d(f, base + 2 * t, dsqrt(s))
-    for r in range(rows):  # the rows
-        _put_d(f, base + 2 * (size + r * size + t), D64_ONE if r == i or r == m + j else D64_ZERO)
-    var bounds = size + size * rows + rows
-    _put_d(f, base + 2 * (bounds + t), D64_ZERO)
-    _put_d(f, base + 2 * (bounds + size + t), D64_INF)
+    _put_d(f, p(q, 0) + 2 * t, dsqrt(s))
 
 
 def sj_transport_shares_unit(t: Int, f: FP, q: IP):
-    """q = [REGION, UW, VW, GIVEN, m, n, STATE]; t = 0. The rows' right side: each point's share of its distribution's weight
-    (GIVEN 1: U's weights are given, 2: V's; else equal). STATE, two float32 words: a negative weight; a total that is not
-    positive and finite."""
+    """q = [OUT, UW, VW, GIVEN, m, n, STATE]; t = 0. The program's right side: the m points' shares of the first distribution's
+    weight, then the shares of all points of the second but the last (GIVEN 1: U's weights are given, 2: V's; else equal).
+    STATE, two float32 words: a negative weight; a total that is not positive and finite."""
     var m = p(q, 4)
     var n = p(q, 5)
-    var at = _transport_base(q, 0) + 2 * (m * n + m * n * (m + n - 1))
+    var at = p(q, 0)
     var negative = False
     var none = False
     for side in range(2):  # small-loop(the two distributions)
@@ -378,38 +348,6 @@ def sj_transport_shares_unit(t: Int, f: FP, q: IP):
             _put_d(f, at + 2 * ((m if side == 1 else 0) + i), ddiv(w, total))
     st(f, p(q, 6), Float32(1) if negative else Float32(0))
     st(f, p(q, 6) + 1, Float32(1) if none else Float32(0))
-
-
-def sj_transport_unit(t: Int, f: FP, q: IP):
-    """q = [REGION, m, n, OUT]; t = 0. The least cost of moving one distribution to the other, by the dual simplex method of
-    linprog (optimize/dual_simplex_body.mojo, called, not copied); NaN where it did not end at an optimum."""
-    var m = p(q, 1)
-    var n = p(q, 2)
-    var size = m * n
-    var rows = m + n - 1
-    var base = _transport_base(q, 0)
-    var c = (f + base).bitcast[UInt64]()
-    var aeq = c + size
-    var beq = aeq + size * rows
-    var lower = beq + rows
-    var upper = lower + size
-    var x = upper + size
-    var dual = x + size
-    var info = dual + 2 * rows + 4 * size
-    var tolerance = info + LI_LEN
-    var room = tolerance + SF_LEN
-    var plan = (room + opt_dual_simplex_scratch(size, 0, rows)).bitcast[Int32]()
-    for k in range(LP_PLAN):  # small-loop(the plan's words)
-        plan[k] = Int32(0)
-    plan[LP_N] = Int32(size)
-    plan[LP_MEQ] = Int32(rows)
-    plan[LP_BATCH] = Int32(1)
-    plan[LP_MAX_ITER] = Int32(50 * (size + rows))  # (linprog's own limit)
-    tolerance[SF_TOL] = _dk[1e-9]()
-    tolerance[SF_PRIMAL] = _dk[1e-9]()
-    opt_dual_simplex_problem(0, c, aeq, beq, aeq, beq, lower, upper, x, dual, info, plan, tolerance, room, plan + LP_PLAN)
-    var solved = deq(info[LI_STATUS], dfrom_int(LP_SUCCESS))
-    _put_d(f, p(q, 3), info[LI_FUN] if solved else D64_NAN)
 
 
 # ---------------------------------------------------------------- the dispatch
@@ -445,5 +383,3 @@ def run_sj_unit[OP: Int](t: Int, f: FP, q: IP):
         sj_transport_cost_unit(t, f, q)
     elif OP == SJ_TRANSPORT_SHARES:
         sj_transport_shares_unit(t, f, q)
-    elif OP == SJ_TRANSPORT:
-        sj_transport_unit(t, f, q)

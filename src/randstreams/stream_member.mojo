@@ -22,6 +22,8 @@ KINDS (NEW word 0) AND NEW WORDS (core/schema/randstream.json "source" gives the
   2 Halton        [1] d, [2] scramble, [3] [4] rng, [5] rng given, [6] [7] seed, [8] seed given
                   (rng and seed both given: SciPy's TypeError; neither and scramble on: the same fixed seed)
   3 LatinHypercube (lane w765b)  as Sobol's, [9] strength (1, 2); neither rng nor seed: the fixed seed, scrambled or not
+  4 MultivariateNormalQMC, 5 MultinomialQMC, 6 PoissonDisk (audit w769): the section at the end of this file gives their
+                  words; their points are float64
 The state holds what the door keeps as the object's attributes: RandomStream's seed, stream and call counter (each
 call k draws from stream id (stream << 32) | k: calls never share a block); Sobol / Halton's table, point limit and
 `num_generated`.
@@ -68,7 +70,7 @@ of its estimators calls THIS library's member entry on this store's state (core/
 take this one word.
 
 SECOND BINARY: compiled into the C library only (it imports the C library's column constant); its state store is a
-process slot by name, `MojolearnRandStreamMemberStoreV6` (core/member_store.mojo): a second C library in the process has its own store and
+process slot by name, `MojolearnRandStreamMemberStoreV7` (core/member_store.mojo): a second C library in the process has its own store and
 handles (a handle of the other library is refused by the generation check of its own store). Nothing here publishes a
 member entry. The bodies it calls are the Python images' too; they keep no state but the device context slot of the
 GPU image (randstreams/device.mojo `_RS_DEVCTX_SLOT`, one per binding name: the C library's GPU column compiles its
@@ -96,10 +98,15 @@ from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from randstreams.run import RsRequest, RS_RUN_DRAW, RS_RUN_INT, RS_RUN_LATIN, RS_RUN_PERM, RS_RUN_QMC, rs_run_host
-from randstreams.device import rs_run_device
+from randstreams.device import disk_run_on_device, law_run_on_device, rs_run_device
+from randstreams.qmc_disk import DiskPlan, DiskState, disk_run_host
+from randstreams.qmc_laws import LawRun, LawU64P, law_run_host
+from core.d64_words import D64, D64_ONE, D64_ZERO, dabs, dadd, ddiv, deq, dfrom_f32, dgt, dle, dmul, dneg, dsqrt, dsub, dto_f32, dv, dw
 from randstreams.fill import RS_UNIFORM, RS_NORMAL, RS_EXPONENTIAL, RS_GAMMA
 from randstreams.qmc import QmcTable, sobol_table, halton_table, QMC_SOBOL, QMC_HALTON
 from randstreams.qmc import latin_table, LATIN_MAX_DIM
+from randstreams.qmc_improve import QMC_AS_DRAWN, qmc_improve_admit
+from randstreams.run import RS_RUN_IMPROVE
 from randstreams.stream_admit import (
     RS_TWO_POW_32, rs_draw_who, rs_check_stream_state, rs_draw_params, rs_shape_count, rs_integers_range,
     rs_permutation_count, rs_load_state_check, rs_qmc_take, rs_qmc_base2_count, rs_qmc_forward_check,
@@ -130,6 +137,9 @@ comptime RANDSTREAM_KIND_STREAM = 0
 comptime RANDSTREAM_KIND_SOBOL = 1   # = QMC_SOBOL
 comptime RANDSTREAM_KIND_HALTON = 2  # = QMC_HALTON
 comptime RANDSTREAM_KIND_LATIN = 3   # LatinHypercube (lane w765b), = QMC_LATIN
+comptime RANDSTREAM_KIND_NORMAL_QMC = 4  # MultivariateNormalQMC (audit w769), a law over an engine's points
+comptime RANDSTREAM_KIND_COUNTS_QMC = 5  # MultinomialQMC (audit w769)
+comptime RANDSTREAM_KIND_DISK = 6        # PoissonDisk (audit w769)
 
 # ---- NEW words
 comptime RS_W_KIND = 0
@@ -147,6 +157,9 @@ comptime QMC_W_BITS = 9     # Sobol: bits (None packed as 30, SciPy's default)
 comptime QMC_WORDS = 9      # Halton's count; Sobol's is QMC_WORDS + 1 (bits)
 comptime QMC_BITS_DEFAULT = 30
 comptime QMC_W_STRENGTH = 9  # LatinHypercube: strength, 1 or 2 (its count is Sobol's)
+#: optimization, randstreams/qmc_improve.mojo's word: the last one of each engine (Halton has no word of its own at 9)
+comptime QMC_W_IMPROVE = 10
+comptime QMC_W_IMPROVE_HALTON = 9
 #: a Latin hypercube engine draws a hypercube a call: its point count has no end of its own
 comptime QMC_LATIN_LIMIT = 9007199254740992
 
@@ -167,6 +180,7 @@ comptime QMC_Q_RANDOM = 0
 comptime QMC_Q_RANDOM_BASE2 = 1
 comptime QMC_Q_RESET = 2
 comptime QMC_Q_FAST_FORWARD = 3
+comptime QMC_Q_FILL_SPACE = 4  # PoissonDisk's (audit w769)
 
 # ---- the option words of each method (core/schema/randstream.json packs them in these places; a size's dimensions
 # are its count word's tail, so its count word is each method's last word)
@@ -221,6 +235,12 @@ def randstream_kind_name(kind: Int) -> String:
         return String("Halton")
     if kind == RANDSTREAM_KIND_LATIN:
         return String("LatinHypercube")
+    if kind == RANDSTREAM_KIND_NORMAL_QMC:
+        return String("MultivariateNormalQMC")
+    if kind == RANDSTREAM_KIND_COUNTS_QMC:
+        return String("MultinomialQMC")
+    if kind == RANDSTREAM_KIND_DISK:
+        return String("PoissonDisk")
     return String("RandomStream")
 
 
@@ -251,12 +271,27 @@ struct RandStreamSlot(Copyable, Movable, Defaultable):
     var notices: List[Float64]
     # lane w560-array-params: the element type choice's last answer of an array a is written in (a's own)
     var choice_dtype: Int
+    # audit w769: what an engine does with a sample after it is drawn (randstreams/qmc_improve.mojo's word)
+    var improve: Int
+    # audit w769, the classes of float64 points (section at the end): the engine a law draws from (its state, and whether
+    # this state made it), the parameters as float64 numbers, the last sample's words by rows, a PoissonDisk's sample
+    var engine: Int
+    var owned: Bool
+    var numbers: List[Float64]
+    var wide: List[UInt64]
+    var disk: DiskState
 
     def __init__(out self):
+        self.engine = 0
+        self.owned = False
+        self.numbers = List[Float64]()
+        self.wide = List[UInt64]()
+        self.disk = DiskState()
         self.turn_lock = List[Int64](length=1, fill=Int64(0))
         self.words64 = List[UInt64]()
         self.choice_words = False
         self.choice_dtype = MEMBER_F64
+        self.improve = QMC_AS_DRAWN
         self.notices = List[Float64]()
         self.kind = 0
         self.seed = 0
@@ -278,8 +313,8 @@ struct RandStreamSlot(Copyable, Movable, Defaultable):
 # FREE's state is freed after the unlock). V3: the store became MemberStoreTable[RandStreamSlot] (generation / live
 # moved from the slot to the store's cell); name and version moved together. V4: the state gained `turn_lock`. V5 (lane
 # w530-t18): the state gained `words64`, `choice_words` and `notices`. V6 (lane w560-array-params): the state gained
-# `choice_dtype`.
-comptime _STORE = MemberStore[RandStreamSlot, "MojolearnRandStreamMemberStoreV6", 6, "RANDSTREAM", _CHUNK, _INDEX_SPAN]
+# `choice_dtype`. V7 (audit w769): the state gained `improve`, `engine`, `owned`, `numbers`, `wide` and `disk`.
+comptime _STORE = MemberStore[RandStreamSlot, "MojolearnRandStreamMemberStoreV7", 7, "RANDSTREAM", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[RandStreamSlot, MutUntrackedOrigin]
 
 
@@ -613,6 +648,7 @@ def _qmc_draw(slot: _SlotPtr, n: Int, who: String) raises:
     if slot[].kind == RANDSTREAM_KIND_SOBOL and n > 0 and first + n > slot[].limit:
         raise _sobol_maxn(slot, n)
     rs_qmc_take(first, n, slot[].limit, who)
+    qmc_improve_admit(slot[].improve, n, slot[].d)
     slot[].values = List[Float32](unsafe_uninit_length=n * slot[].d)
     if n > 0:
         var q = RsRequest(RS_RUN_QMC)
@@ -625,7 +661,23 @@ def _qmc_draw(slot: _SlotPtr, n: Int, who: String) raises:
         q.table_words = len(slot[].table)
         q.out = Int(slot[].values.unsafe_ptr())
         _rs_run(q)
+        _improved(slot, first, n)
     slot[].generated = first + n
+
+
+def _improved(slot: _SlotPtr, first: Int, n: Int) raises:
+    """The n points just drawn, after the engine's `optimization` (one compare for an engine without). Its random choices
+    are the engine's seed's and the place `first`'s, so the same call of the same engine makes the same ones."""
+    if slot[].improve == QMC_AS_DRAWN:
+        return
+    var q = RsRequest(RS_RUN_IMPROVE)
+    q.n = n
+    q.d = slot[].d
+    q.kind = slot[].improve
+    q.seed = slot[].seed
+    q.first = UInt64(first)
+    q.out = Int(slot[].values.unsafe_ptr())
+    _rs_run(q)
 
 
 def _latin_draw(slot: _SlotPtr, n: Int, who: String) raises:
@@ -633,6 +685,7 @@ def _latin_draw(slot: _SlotPtr, n: Int, who: String) raises:
     stands where random(n) would, and reset starts again)."""
     var first = slot[].generated
     rs_qmc_take(first, n, slot[].limit, who)
+    qmc_improve_admit(slot[].improve, n, slot[].d)
     var table = latin_table(slot[].d, Int(slot[].table[0]), slot[].table[1] != 0, slot[].seed, UInt64(first), n)
     slot[].values = List[Float32](unsafe_uninit_length=n * slot[].d)
     if n > 0:
@@ -643,12 +696,35 @@ def _latin_draw(slot: _SlotPtr, n: Int, who: String) raises:
         q.table_words = len(table.words)
         q.out = Int(slot[].values.unsafe_ptr())
         _rs_run(q)
+        _improved(slot, first, n)
     _ = len(table.words)  # read through its address by the run: named past it
     slot[].generated = first + n
 
 
 #: The seeds of the engines made from an engine (`qmc_engine_tables`): draws of this stream of its own seed.
 comptime RS_TAG_SPAWN: UInt64 = 0x59A3000000000001
+
+
+def _spawned(spawn: RandStream, k: Int) -> UInt64:
+    """The seed of the k-th engine made from one."""
+    return (UInt64(rs_u32_at(spawn, UInt64(2 * k + 1))) << 32) | UInt64(rs_u32_at(spawn, UInt64(2 * k)))
+
+
+def _latin_tables(slot: _SlotPtr, n: Int, count: Int, mut tables: List[QmcTable]) raises -> Int:
+    """`qmc_engine_tables` of a LatinHypercube: each estimate a hypercube of n points of its own, the first the one random(n)
+    would draw, the others of new engines of its strength, scrambled (SciPy's). The first point is 0: a table is one
+    hypercube."""
+    var d = slot[].d
+    var strength = Int(slot[].table[0])
+    var first = slot[].generated
+    rs_qmc_take(first, n, slot[].limit, _qmc_who(slot, "random"))
+    tables.append(latin_table(d, strength, slot[].table[1] != 0, slot[].seed, UInt64(first), n))
+    slot[].generated = first + n
+    slot[].state[3] = Int64(slot[].generated)
+    var spawn = rs_stream(slot[].seed, RS_TAG_SPAWN)
+    for k in range(1, count):  # driver-loop: over the engines (one an estimate)
+        tables.append(latin_table(d, strength, True, _spawned(spawn, k), UInt64(0), n))
+    return 0
 
 
 def qmc_engine_tables(state: Int, kind_in: Int, d_in: Int, bits: Int, n: Int, count: Int,
@@ -664,12 +740,16 @@ def qmc_engine_tables(state: Int, kind_in: Int, d_in: Int, bits: Int, n: Int, co
     if state != 0:
         var slot = _SlotPtr(unsafe_from_address=_STORE.lookup(state))
         kind = slot[].kind
-        if kind != RANDSTREAM_KIND_SOBOL and kind != RANDSTREAM_KIND_HALTON:
-            raise Error("NotImplementedError: qmc_quad: a " + randstream_kind_name(kind) + " engine is not served; pass a "
-                        + "Sobol or a Halton engine")
         d = slot[].d
         seed = slot[].seed
         first = slot[].generated
+        if slot[].improve != QMC_AS_DRAWN:
+            raise Error("NotImplementedError: qmc_quad: an engine with optimization is not served, since the points are made "
+                        + "where they are integrated; make it with optimization=None")
+        if kind == RANDSTREAM_KIND_LATIN:
+            return _latin_tables(slot, n, count, tables)
+        if kind != RANDSTREAM_KIND_SOBOL and kind != RANDSTREAM_KIND_HALTON:
+            raise Error("TypeError: `qrng` must be an instance of scipy.stats.qmc.QMCEngine.")
         if kind == RANDSTREAM_KIND_SOBOL and first + n > slot[].limit:
             raise _sobol_maxn(slot, n)
         rs_qmc_take(first, n, slot[].limit, _qmc_who(slot, "random"))
@@ -681,7 +761,7 @@ def qmc_engine_tables(state: Int, kind_in: Int, d_in: Int, bits: Int, n: Int, co
         tables.append(sobol_table(d, True, seed, bits) if kind == RANDSTREAM_KIND_SOBOL else halton_table(d, True, seed))
     var spawn = rs_stream(seed, RS_TAG_SPAWN)
     for k in range(1, count):  # driver-loop: over the engines (one an estimate)
-        var own = (UInt64(rs_u32_at(spawn, UInt64(2 * k + 1))) << 32) | UInt64(rs_u32_at(spawn, UInt64(2 * k)))
+        var own = _spawned(spawn, k)
         tables.append(sobol_table(d, True, own, bits) if kind == RANDSTREAM_KIND_SOBOL else halton_table(d, True, own))
     return first
 
@@ -705,16 +785,12 @@ def _sobol_maxn(slot: _SlotPtr, n: Int) -> Error:
 def _qmc_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
     var o = _options(call)
     if query == QMC_Q_RANDOM:
-        # SciPy's workers (stats/_qmc.py `_validate_workers` :2892-2919): 0 or below -1 in its words. Audit w680a
-        # (never accepted and ignored): the fill always runs on every core (or the GPU), so -1, the schema's default,
-        # is the one count served and a positive count is refused naming it. Two compares per call
+        # SciPy's workers (stats/_qmc.py `_validate_workers` :2892-2919): 0 or below -1 in its words. A valid count
+        # changes no answer: the fill runs on every core (or the GPU), as the parameter's doc says (audit w769). Two
+        # compares per call
         var workers = Int(o.word(QMC_O_WORKERS, -1.0))
         if workers == 0 or workers < -1:
             raise Error("ValueError: Invalid number of workers: " + String(workers) + ", must be -1 or > 0")
-        if workers != -1:
-            raise Error("ValueError: " + _qmc_who(slot, "random") + ": workers=" + String(workers) + " is not served: "
-                        + "the points are computed on every core (or on the GPU) whatever is asked; pass workers=-1 "
-                        + "(the default here) or leave workers out")
         if slot[].kind == RANDSTREAM_KIND_LATIN:
             _latin_draw(slot, Int(o.word(QMC_O_N, 1.0)), _qmc_who(slot, "random"))
         else:
@@ -794,6 +870,7 @@ def _new(call: _CallPtr) raises:
         slot.d = d
         slot.seed = seed
         slot.limit = Int(table.limit)
+        slot.improve = Int(w.word(QMC_W_IMPROVE if kind == RANDSTREAM_KIND_SOBOL else QMC_W_IMPROVE_HALTON, 0.0))
         swap(slot.table, table.words)
         slot.generated = 0
     elif kind == RANDSTREAM_KIND_LATIN:
@@ -806,9 +883,14 @@ def _new(call: _CallPtr) raises:
         # (its permutations are drawn whether the points are scrambled within their cells or not)
         slot.seed = _qmc_seed(w, kind, True)
         slot.limit = QMC_LATIN_LIMIT
+        slot.improve = Int(w.word(QMC_W_IMPROVE, 0.0))
         # what a call builds its table from (randstreams/qmc.mojo `latin_table`): the strength, scramble
         slot.table = [UInt32(Int(w.word(QMC_W_STRENGTH, 1.0))), UInt32(1 if w.word(QMC_W_SCRAMBLE, 1.0) != 0.0 else 0)]
         slot.generated = 0
+    elif kind == RANDSTREAM_KIND_NORMAL_QMC or kind == RANDSTREAM_KIND_COUNTS_QMC:
+        _law_new(slot, w)
+    elif kind == RANDSTREAM_KIND_DISK:
+        _disk_new(slot, w)
     else:
         raise Error("member ABI: unknown RANDSTREAM member kind " + String(kind))
     call[].state = _mint(slot^)
@@ -839,6 +921,9 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     elif block == RS_BLOCK_COUNTER:
         slot[].state[2] = Int64(Int(slot[].counter))
         call[].dst = MemberMatrix(state_at + 16, 1, 1, MEMBER_I64)
+    elif block == RS_BLOCK_POINTS and slot[].kind >= RANDSTREAM_KIND_NORMAL_QMC:
+        var rows = len(slot[].wide) // slot[].d if slot[].d > 0 else 0
+        call[].dst = MemberMatrix(Int(slot[].wide.unsafe_ptr()), rows, slot[].d, MEMBER_F64)
     elif block == RS_BLOCK_POINTS:
         var rows = len(slot[].values) // slot[].d if slot[].d > 0 else 0
         call[].dst = MemberMatrix(Int(slot[].values.unsafe_ptr()), rows, slot[].d, MEMBER_F32)
@@ -874,7 +959,9 @@ def _randstream_member(operation: Int, address: Int) raises -> Int:
         _new(call)
         return 0
     if operation == MEMBER_OP_FREE:
-        _ = _STORE.release(call[].state)  # the state's lists are freed here, after the store's unlock
+        var gone = _STORE.release(call[].state)  # the state's lists are freed here, after the store's unlock
+        if gone.owned:  # the engine a law made for itself goes with it (audit w769; one test a free)
+            _ = _STORE.release(gone.engine)
         call[].state = 0
         return 0
     if operation == MEMBER_OP_OUTPUTS:
@@ -926,6 +1013,10 @@ def _randstream_member(operation: Int, address: Int) raises -> Int:
                 _lognormal(slot, call)
         else:
             member_unsupported(randstream_kind_name(kind), operation)
+    elif kind == RANDSTREAM_KIND_DISK:
+        _disk_call(slot, call, query)
+    elif kind >= RANDSTREAM_KIND_NORMAL_QMC:
+        _law_call(slot, call, query)
     else:
         _qmc_call(slot, call, query)
     return 0
@@ -950,6 +1041,353 @@ def randstream_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
     except error:
         native_descriptor_report(error, context, sink)
         return 1
+
+
+# ---------------------------------------------------------------- MultivariateNormalQMC, MultinomialQMC, PoissonDisk
+# (audit w769) scipy.stats.qmc's laws over an engine's points (randstreams/qmc_laws.mojo) and its dart throwing
+# (randstreams/qmc_disk.mojo): float64 samples by rows, block RS_BLOCK_POINTS.
+# NEW WORDS. All: [0] kind, [3] .. [8] rng and seed as Sobol's.
+#   the two laws: [1] inv_transform, or n_trials; [9] [10] mean's or pvals' count and columns; [11] .. [13] cov given, count,
+#     columns; [14] .. [16] cov_root's; [17] .. [21] the engine's state words (given, member word, handle); the lists' numbers
+#     follow the words in that order. The engine is the caller's own object, held while this state lives and moved on by every
+#     sample; None makes a scrambled Sobol' engine of rng's seed, which belongs to this state.
+#   PoissonDisk: [1] d, [2] hypersphere (0 volume, 1 surface), [9] optimization, [10] ncandidates, [11] radius,
+#     [12] [13] l_bounds given, count; [14] [15] u_bounds'; [16] [17] their columns
+comptime LAW_W_INVERSE = 1
+comptime LAW_W_TRIALS = 1
+comptime LAW_W_LIST = 9
+comptime LAW_W_COV = 11
+comptime LAW_W_ROOT = 14
+comptime LAW_W_ENGINE = 17
+comptime LAW_WORDS = 22
+comptime DISK_W_SURFACE = 2
+comptime DISK_W_IMPROVE = 9
+comptime DISK_W_TRIES = 10
+comptime DISK_W_RADIUS = 11
+comptime DISK_W_LOWER = 12
+comptime DISK_W_UPPER = 14
+comptime DISK_W_LOWER_COLS = 16
+comptime DISK_W_UPPER_COLS = 17
+comptime DISK_WORDS = 18
+#: the largest covariance, dimension of a disk sample and count of its candidates; the largest sample of counts
+comptime LAW_MAX_DIM = 2048
+comptime DISK_MAX_DIM = 1024
+comptime DISK_MAX_TRIES = 65536
+
+
+def _list_of(mut tail: _Tail, n: Int) raises -> List[Float64]:
+    """The next list of the words' tail: a parameter's numbers."""
+    var at = _F64P(unsafe_from_address=tail.take(n))
+    var values = List[Float64](capacity=n)
+    for k in range(n):  # driver-loop: over one parameter's numbers, once per construction
+        values.append(at[k])
+    return values^
+
+
+def _law_factor(cov: List[Float64], d: Int) raises -> List[Float64]:
+    """F by rows with F' F = cov: the transpose of the lower Cholesky factor. A pivot within 1e-10 of its diagonal is 0, and
+    so is its column (a semidefinite covariance, whose factor SciPy takes from the eigenvectors: another factor of the same
+    matrix); SciPy's refusals of one that is not symmetric or has a negative direction. Once per construction."""
+    for i in range(d):  # driver-loop: over the covariance (a parameter), once per construction
+        for j in range(d):  # driver-loop: over the covariance's columns
+            var a = cov[i * d + j]
+            var b = cov[j * d + i]
+            if not (a == b or abs(a - b) <= 1e-08 + 1e-05 * abs(b)):
+                raise Error("ValueError: Covariance matrix is not symmetric.")
+    var f = List[D64](length=d * d, fill=D64_ZERO)  # f[k d + i] = L[i][k]
+    for k in range(d):  # driver-loop: over the factor's columns
+        for i in range(k, d):  # driver-loop: over the rows below
+            var rest = dw(cov[i * d + k])
+            for u in range(k):  # driver-loop: over the columns before
+                rest = dsub(rest, dmul(f[u * d + i], f[u * d + k]))
+            var most = dmul(dw(1e-10), dabs(dw(cov[k * d + k])))
+            if i == k:
+                if dgt(rest, most):
+                    f[k * d + k] = dsqrt(rest)
+                elif not dle(dabs(rest), most):
+                    raise Error("ValueError: Covariance matrix not PSD.")
+            elif not deq(f[k * d + k], D64_ZERO):
+                f[k * d + i] = ddiv(rest, f[k * d + k])
+            elif dgt(dmul(rest, rest), dmul(dw(4.0), dmul(most, dabs(dw(cov[i * d + i]))))):
+                raise Error("ValueError: Covariance matrix not PSD.")
+    var values = List[Float64](capacity=d * d)
+    for e in range(d * d):  # driver-loop: over the factor
+        values.append(dv(f[e]))
+    return values^
+
+
+def _law_new(mut slot: RandStreamSlot, w: _Options) raises:
+    """The state of a MultivariateNormalQMC or MultinomialQMC (section note)."""
+    if w.count < LAW_WORDS:
+        raise Error("member ABI: a law over an engine takes " + String(LAW_WORDS) + " words")
+    var normal = slot.kind == RANDSTREAM_KIND_NORMAL_QMC
+    var counts: List[Int] = [LAW_W_LIST, LAW_W_COV + 1, LAW_W_ROOT + 1]
+    var tail = _Tail(w, counts)
+    var first = _list_of(tail, Int(w.word(LAW_W_LIST, 0.0)))
+    var d = len(first)
+    var engine_d = 1
+    slot.d = d
+    if Int(w.word(LAW_W_LIST + 1, 0.0)) != 0 or d < 1:
+        raise Error("ValueError: " + randstream_kind_name(slot.kind) + ": " + ("mean" if normal else "pvals")
+                    + " must be a vector of at least one number")
+    if normal:
+        if d > LAW_MAX_DIM:
+            raise Error("ValueError: MultivariateNormalQMC: a mean of " + String(d) + " numbers is not served (at most "
+                        + String(LAW_MAX_DIM) + ")")
+        var cov = _list_of(tail, Int(w.word(LAW_W_COV + 1, 0.0)))
+        var root = _list_of(tail, Int(w.word(LAW_W_ROOT + 1, 0.0)))
+        slot.numbers = first^
+        if w.word(LAW_W_COV, 0.0) != 0.0:
+            var cols = Int(w.word(LAW_W_COV + 2, 0.0))
+            if cols == 0:  # (a number, or a vector: one row)
+                cols = len(cov)
+            if len(cov) != d * cols:
+                raise Error("ValueError: Dimension mismatch between mean and covariance.")
+            if cols != d:
+                raise Error("ValueError: Covariance matrix is not symmetric.")
+            slot.numbers.extend(_law_factor(cov, d))
+        elif w.word(LAW_W_ROOT, 0.0) != 0.0:
+            var cols = Int(w.word(LAW_W_ROOT + 2, 0.0))
+            if cols == 0:  # (a number, or a vector: one row)
+                cols = len(root)
+            if len(root) != d * cols:
+                raise Error("ValueError: Dimension mismatch between mean and covariance.")
+            if cols != d:
+                raise Error("ValueError: MultivariateNormalQMC: cov_root must be a square matrix, got " + String(d) + " rows of "
+                            + String(cols))
+            slot.numbers.extend(root^)
+        var inverse = w.word(LAW_W_INVERSE, 1.0) != 0.0
+        slot.table = [UInt32(0 if inverse else 1)]
+        engine_d = d if inverse else 2 * ((d + 1) // 2)
+    else:
+        var total = 0.0
+        for j in range(d):  # driver-loop: over the categories, once per construction
+            if first[j] < 0.0:
+                raise Error("ValueError: Elements of pvals must be non-negative.")
+        for j in range(d):  # driver-loop: over the categories, once per construction
+            total += first[j]
+            slot.numbers.append(total)
+        if not (abs(total - 1.0) <= 1.001e-05):
+            raise Error("ValueError: Elements of pvals must sum to 1.")
+        slot.limit = Int(w.word(LAW_W_TRIALS, 0.0))
+        if slot.limit < 0:
+            raise Error("ValueError: MultinomialQMC: n_trials must be >= 0")
+    if w.word(LAW_W_ENGINE, 0.0) != 0.0:
+        slot.engine = Int(w.word(LAW_W_ENGINE + 1, 0.0)) + Int(w.word(LAW_W_ENGINE + 2, 0.0)) * RS_TWO_POW_32
+        var engine = _SlotPtr(unsafe_from_address=_STORE.lookup(slot.engine))
+        if engine[].d != engine_d:
+            if normal:
+                raise Error("ValueError: Dimension of `engine` must be consistent with dimensions of mean and covariance. If "
+                            + "`inv_transform` is False, it must be an even number.")
+            raise Error("ValueError: Dimension of `engine` must be 1.")
+        return
+    var seed = _qmc_seed(w, slot.kind, True)
+    var table = sobol_table(engine_d, True, seed, QMC_BITS_DEFAULT)
+    var own = RandStreamSlot()
+    own.kind = RANDSTREAM_KIND_SOBOL
+    own.d = engine_d
+    own.seed = seed
+    own.limit = Int(table.limit)
+    swap(own.table, table.words)
+    slot.engine = _mint(own^)
+    slot.owned = True
+
+
+def _law_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
+    """random(n) of a law: the engine's next points, n of them or n n_trials, and one run (randstreams/qmc_laws.mojo)."""
+    if query != QMC_Q_RANDOM:
+        member_unsupported(randstream_kind_name(slot[].kind), MEMBER_OP_TRANSFORM)
+    var n = Int(_options(call).word(QMC_O_N, 1.0))
+    var who = _qmc_who(slot, "random")
+    var counting = slot[].kind == RANDSTREAM_KIND_COUNTS_QMC
+    var d = slot[].d
+    if n < 0:
+        raise Error("ValueError: " + who + ": n must be >= 0")
+    var engine = _SlotPtr(unsafe_from_address=_STORE.lookup(slot[].engine))
+    var r = LawRun()
+    r.n = n
+    r.kind = engine[].kind
+    r.engine_d = engine[].d
+    r.seed = engine[].seed
+    r.improve = engine[].improve
+    var per = n
+    var points = n
+    if counting:
+        r.trials = slot[].limit
+        per = r.trials
+        points = n * r.trials
+        r.cumulative = List[D64](capacity=d)
+        for j in range(d):  # driver-loop: over the categories (a parameter)
+            r.cumulative.append(dw(slot[].numbers[j]))
+    else:
+        r.d = d
+        r.paired = Int(slot[].table[0])
+        r.mean = List[D64](capacity=d)
+        r.root = List[D64](capacity=max(len(slot[].numbers) - d, 0))
+        for j in range(d):  # driver-loop: over the mean (a parameter)
+            r.mean.append(dw(slot[].numbers[j]))
+        for e in range(d, len(slot[].numbers)):  # driver-loop: over the covariance's factor (a parameter)
+            r.root.append(dw(slot[].numbers[e]))
+    qmc_improve_admit(r.improve, per, r.engine_d)
+    # the engine's place is taken under its own lock word: two laws over one engine never read the same points
+    var word = _turn_word(engine)
+    _turn_lock(word)
+    var first = engine[].generated
+    var limit = engine[].limit
+    var fits = first + points <= limit
+    if fits:
+        engine[].generated = first + points
+    _turn_unlock(word)
+    if not fits:
+        if engine[].kind == RANDSTREAM_KIND_SOBOL:
+            raise _sobol_maxn(engine, points)
+        rs_qmc_take(first, points, limit, _qmc_who(engine, "random"))
+    r.first = UInt64(first)
+    r.place = r.first
+    if r.kind == RANDSTREAM_KIND_LATIN:
+        var table = latin_table(r.engine_d, Int(engine[].table[0]), engine[].table[1] != 0, r.seed, r.first, per)
+        r.limit = UInt64(per)
+        swap(r.table, table.words)
+        if not counting:
+            r.first = 0  # (the table is one hypercube, its points from the first)
+    else:
+        r.limit = UInt64(limit)
+        r.table = engine[].table.copy()
+    slot[].wide = List[UInt64](length=n * d, fill=UInt64(0))
+    if n > 0:
+        var dst = LawU64P(unsafe_from_address=Int(slot[].wide.unsafe_ptr()))
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            law_run_host(r, dst)
+        else:
+            law_run_on_device(r, dst)
+    slot[].generated += n
+
+
+def _disk_side(w: _Options, mut tail: _Tail, given: Int, cols: Int, d: Int, default: Float64) raises -> List[Float64]:
+    """l_bounds or u_bounds: d numbers, or one for all."""
+    var values = _list_of(tail, Int(w.word(given + 1, 0.0)))
+    if w.word(given, 0.0) == 0.0:
+        return List[Float64](length=d, fill=default)
+    if Int(w.word(cols, 0.0)) != 0 or (len(values) != d and len(values) != 1):
+        raise Error("ValueError: 'l_bounds' and 'u_bounds' must be broadcastable and respect the sample dimension")
+    if len(values) == 1:
+        return List[Float64](length=d, fill=values[0])
+    return values^
+
+
+def _disk_new(mut slot: RandStreamSlot, w: _Options) raises:
+    """The state of a PoissonDisk (section note): its numbers are the radius, the lower and the upper bounds."""
+    if w.count < DISK_WORDS:
+        raise Error("member ABI: a PoissonDisk state takes " + String(DISK_WORDS) + " words")
+    var d = Int(w.word(QMC_W_D, 0.0))
+    if d < 1 or d > DISK_MAX_DIM:
+        raise Error("ValueError: PoissonDisk: d must be in [1, " + String(DISK_MAX_DIM) + "], got " + String(d))
+    var tries = Int(w.word(DISK_W_TRIES, 30.0))
+    if tries < 1 or tries > DISK_MAX_TRIES:
+        raise Error("ValueError: PoissonDisk: ncandidates must be in [1, " + String(DISK_MAX_TRIES) + "], got " + String(tries))
+    var radius = w.word(DISK_W_RADIUS, 0.05)
+    if not (radius > 0.0 and radius < 1.0e150):
+        raise Error("ValueError: PoissonDisk: radius must be a positive number")
+    var counts: List[Int] = [DISK_W_LOWER + 1, DISK_W_UPPER + 1]
+    var tail = _Tail(w, counts)
+    var lower = _disk_side(w, tail, DISK_W_LOWER, DISK_W_LOWER_COLS, d, 0.0)
+    var upper = _disk_side(w, tail, DISK_W_UPPER, DISK_W_UPPER_COLS, d, 1.0)
+    for j in range(d):  # driver-loop: over the box's axes, once per construction
+        if not (lower[j] < upper[j]) or upper[j] - lower[j] > 1.0e150:
+            raise Error("ValueError: Bounds are not consistent 'l_bounds' < 'u_bounds'")
+    slot.d = d
+    slot.seed = _qmc_seed(w, slot.kind, True)
+    slot.limit = QMC_LATIN_LIMIT
+    slot.improve = Int(w.word(DISK_W_IMPROVE, 0.0))
+    slot.table = [UInt32(1 if w.word(DISK_W_SURFACE, 0.0) != 0.0 else 0), UInt32(tries)]
+    slot.numbers = [radius]
+    slot.numbers.extend(lower^)
+    slot.numbers.extend(upper^)
+
+
+def _disk_draw(slot: _SlotPtr, want: Float64) raises:
+    """Up to `want` points more (infinite: until no more are found), the sample's rows in `wide`."""
+    var d = slot[].d
+    var lower = List[D64](capacity=d)
+    var upper = List[D64](capacity=d)
+    var unit = True
+    for j in range(d):  # driver-loop: over the box's axes
+        lower.append(dw(slot[].numbers[1 + j]))
+        upper.append(dw(slot[].numbers[1 + d + j]))
+        unit = unit and slot[].numbers[1 + j] >= 0.0 and slot[].numbers[1 + d + j] <= 1.0
+    if slot[].improve != QMC_AS_DRAWN:
+        if not unit:
+            raise Error("ValueError: Sample is not in unit hypercube.")
+        qmc_improve_admit(slot[].improve, 2, d)
+    var before = len(slot[].disk.points)
+    if want > 0.0:
+        var plan = DiskPlan(d, dw(slot[].numbers[0]), slot[].table[0] != 0, Int(slot[].table[1]), slot[].seed, lower, upper)
+        plan.choose(before // d, want)
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            disk_run_host(plan, slot[].disk, want)
+        else:
+            disk_run_on_device(plan, slot[].disk, want)
+    var count = len(slot[].disk.points) - before
+    slot[].wide = List[UInt64](unsafe_uninit_length=count)
+    var src = LawU64P(unsafe_from_address=Int(slot[].disk.points.unsafe_ptr()) + 8 * before)
+    var dst = LawU64P(unsafe_from_address=Int(slot[].wide.unsafe_ptr()))
+    var improved = slot[].improve != QMC_AS_DRAWN and count > 0
+    if improved:
+        qmc_improve_admit(slot[].improve, count // d, d)
+        slot[].values = List[Float32](unsafe_uninit_length=count)
+        var narrow = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(slot[].values.unsafe_ptr()))
+        _disk_cast(src, narrow, count, True)
+        _improved(slot, before // d, count // d)
+        _disk_cast(dst, narrow, count, False)
+    else:
+        var tasks = max(host_predict_task_count_work(count, count), 1)
+        var chunk = host_predict_chunk(count, tasks)
+
+        def copy(t: Int) {imm src, imm dst, imm count, imm chunk}:
+            for e in range(t * chunk, min((t + 1) * chunk, count)):  # this task's numbers of the answer
+                dst.unsafe_store(e, src.unsafe_load(e))
+
+        host_parallelize(copy, tasks)
+    slot[].generated += count // d
+
+
+def _disk_cast(wide: LawU64P, narrow: MutPointer[Float32, MutAnyOrigin], count: Int, down: Bool):
+    """The sample as the float32 points an optimization works on (`down`), or those as float64 words."""
+    var tasks = max(host_predict_task_count_work(count, count), 1)
+    var chunk = host_predict_chunk(count, tasks)
+
+    def cast(t: Int) {imm wide, imm narrow, imm count, imm chunk, imm down}:
+        for e in range(t * chunk, min((t + 1) * chunk, count)):  # this task's numbers
+            if down:
+                narrow.unsafe_store(e, dto_f32(wide.unsafe_load(e)))
+            else:
+                wide.unsafe_store(e, dfrom_f32(narrow.unsafe_load(e)))
+
+    host_parallelize(cast, tasks)
+
+
+def _disk_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
+    """random, reset, fast_forward (which draws, as SciPy's) and fill_space of a PoissonDisk."""
+    var o = _options(call)
+    if query == QMC_Q_RANDOM or query == QMC_Q_FAST_FORWARD:
+        if query == QMC_Q_FAST_FORWARD and not o.given():
+            raise _missing("PoissonDisk.fast_forward", "n")
+        if query == QMC_Q_RANDOM:
+            var workers = Int(o.word(QMC_O_WORKERS, -1.0))
+            if workers == 0 or workers < -1:
+                raise Error("ValueError: Invalid number of workers: " + String(workers) + ", must be -1 or > 0")
+        var n = Int(o.word(QMC_O_N, 1.0))
+        if n < 0:
+            raise Error("ValueError: " + _qmc_who(slot, "random") + ": n must be >= 0")
+        _disk_draw(slot, Float64(n))
+    elif query == QMC_Q_RESET:
+        slot[].disk = DiskState()
+        slot[].generated = 0
+    elif query == QMC_Q_FILL_SPACE:
+        _disk_draw(slot, 1.7976931348623157e308)
+    else:
+        member_unsupported(randstream_kind_name(slot[].kind), MEMBER_OP_TRANSFORM)
+    slot[].state[3] = Int64(slot[].generated)
 
 
 # ---------------------------------------------------------------- the parameterised draws (lane w530-t18, task T18)

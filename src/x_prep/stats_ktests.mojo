@@ -17,7 +17,8 @@ ONE BODY EACH (AGENTS.md "One body per operation"; what these units call, or the
   the third and fourth moments   SM_M34 / SM_M34_FIN (describe's)
   the median               x_prep/order_quantile.mojo SP_ORDER_QUANTILE (numpy's)
   the reference CDFs       core/special_tails_eval.mojo `_dist_eval` (stats.norm.cdf ..)
-  the exact Kolmogorov-Smirnov tails   x_prep/scorecard.mojo `sc_kstwo_sf` / `_ks_smirnov` (ks_2samp's)
+  the exact Kolmogorov-Smirnov tails   x_prep/scorecard.mojo `sc_kstwo_sf` / `_ks_smirnov` (ks_2samp's), the limit law
+                           core/special_dist_d64.mojo `sx_kolmogorov` (special.kolmogorov's)
   the chi-square, F and normal tails   core/tails_d64.mojo, core/special_d64.mojo
 What is new here: the rank sums over k samples, the trimmed mean, the normal scores of fligner, the finishing formulas,
 Shapiro and Wilk's weighted sums, the distance between an empirical and a given CDF, the fits and the sum of
@@ -59,6 +60,7 @@ from core.d64_words import (
     disnan, dlt, dle, dgt, dge, deq, dneg, dabs, dfrom_int, dfrom_f32, dfloor, dto_int, dmin, dmax,
 )
 from core.special_d64 import sd_expm1, sd_log1p, sd_log_expit, sd_ndtr, sd_ndtri
+from core.special_dist_d64 import sx_kolmogorov
 from core.contin_d64 import cont_log_shape, cont_logpdf_at
 from core.special_tails_eval import _dist_eval, _dist_ok, _std_logpdf, ST_CDF, ST_DIST_COUNT, ST_MORE
 from core.tails_d64 import _q, d_chdtrc, d_log_ndtr, D_TAIL_LESS, D_TAIL_GREATER
@@ -152,7 +154,6 @@ comptime KS_ASYMP = 2
 
 comptime _PI = UInt64(0x400921FB54442D18)
 comptime _EPS = UInt64(0x3C9CD2B297D889BC)  # 1e-16: a term below it (relative) ends a series
-comptime _SQRT_2PI = bitcast[DType.uint64](Float64(2.5066282746310002))
 comptime _FIVE_EIGHTHS = bitcast[DType.uint64](Float64(0.625))
 #: float32's machine epsilon as a binary64 word (describe's zero test of the spread)
 comptime _EPS32_D = UInt64(0x3E80000000000000)
@@ -881,25 +882,6 @@ def _nll_block[DIST: Int](t: Int, f: FP, q: IP):
         _put_d(f, rec + 2 * k, D64_ZERO)
 
 
-def _kolmogorov_sf(z: D64) -> D64:
-    """The limiting two-sided tail (scipy.stats.kstwobign.sf): 2 sum (-1)^(k-1) e^(-2 k^2 z^2), or for z < 1 one minus
-    sqrt(2 pi) / z sum e^(-(2k-1)^2 pi^2 / (8 z^2)) (the same function by the theta transformation): at most a few
-    terms either way."""
-    if not dgt(z, D64_ZERO):
-        return D64_ONE
-    var z2 = dmul(z, z)
-    var acc = D64_ZERO
-    if dlt(z, D64_ONE):
-        var e = dneg(ddiv(dmul(_PI, _PI), dmul(dfrom_int(8), z2)))
-        for k in range(1, 6):  # small-loop(the series: its fifth term is below e^-90)
-            acc = dadd(acc, dexp(dmul(dfrom_int((2 * k - 1) * (2 * k - 1)), e)))
-        return dmax(D64_ZERO, dsub(D64_ONE, ddiv(dmul(_SQRT_2PI, acc), z)))
-    for k in range(1, 6):  # small-loop(the series: its fifth term is below e^-50)
-        var term = dexp(dmul(dfrom_int(-2 * k * k), z2))
-        acc = dadd(acc, term) if k % 2 == 1 else dsub(acc, term)
-    return dmin(D64_ONE, dmul(D64_TWO, acc))
-
-
 def sk_ks_fin_unit(t: Int, f: FP, q: IP):
     """q = [REC, nb, START, n, OMIT, ALT, METHOD, STAT, PV, LOC, SIGN]; t = line c. The one-sample Kolmogorov-Smirnov
     statistic: D+ ('greater', sign +1), D- ('less', -1) or the larger of the two (two-sided: D- on a tie), where it is
@@ -941,7 +923,7 @@ def sk_ks_fin_unit(t: Int, f: FP, q: IP):
         elif p(q, 6) == KS_APPROX:
             pv = dmul(D64_TWO, _ks_smirnov(m, stat))
         elif p(q, 6) == KS_ASYMP:
-            pv = _kolmogorov_sf(dmul(stat, dsqrt(dfrom_int(m))))
+            pv = sx_kolmogorov(dmul(stat, dsqrt(dfrom_int(m))))
         else:
             pv = sc_kstwo_sf(m, stat)
         pv = dmin(D64_ONE, dmax(D64_ZERO, pv))

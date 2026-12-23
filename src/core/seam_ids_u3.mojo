@@ -69,3 +69,10 @@ comptime SEAM_NEIGHBOR_TREE_KNN_F32 = 609
 #: addresses [the request's addresses (Int words), its ints (Int words), its floats (float64 words), the caller's Int
 #: (assigned the RESULT handle)]; ints after the id [the operation, the three counts]; no answer word.
 comptime SEAM_SPARSE_LINALG = 610
+
+# ---- optimize/seam_transport.mojo: the least cost of a transport problem by linprog's dual simplex run
+# (optimize/transport_lp.mojo `transport_optimum`), asked by scipy.stats.wasserstein_distance_nd (x_prep/stats_shares_entry.mojo)
+# once a call; answered by the stats unit on every column (audit w769).
+#: addresses [the m x n float64 costs, the m + n - 1 float64 shares, two float64 for the answer: the cost, 1 (solved) or 0]
+#: (host); ints after the id [m, n]; no answer word.
+comptime SEAM_TRANSPORT_LP = 611

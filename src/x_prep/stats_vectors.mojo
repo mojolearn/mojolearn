@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE UNITS OF THE DISTRIBUTIONS OF VECTORS (lane w765b, 2026-12-23): scipy.stats `multivariate_normal`, `multivariate_t`,
-`dirichlet`, `multinomial`, `dirichlet_multinomial` and `multivariate_hypergeom` as functions of their parameters, in the prep
+`dirichlet`, `multinomial`, `dirichlet_multinomial`, `multivariate_hypergeom` and `vonmises_fisher` as functions of their parameters, in the prep
 lane's program model (x_prep/common.mojo). x_prep/stats_vectors_entry.mojo stages them. Their op words are further rows of the
 summary statistics' kind of the stage table (x_prep/stats_summary.mojo, x_prep/stage_split.mojo): no kind is added.
 
@@ -18,12 +18,14 @@ THE DRAWS. Draw j of sample s is a uniform of 52 bits at place j of stream (seed
 value the inverse incomplete gamma function of it, a count the binomial or hypergeometric quantile given the counts before it:
 inversion throughout, so a seed gives the same values on every column.
 THE NORMAL INTEGRAL (Genz 1992): conditioned variable by variable, the integral over the unit cube is taken by SH_SHIFTS
-random shifts of a lattice with the roots of the primes as its generators, SH_POINTS points each, and the baker's map; for a
-t distribution one variable more scales the bounds.
+random shifts of a lattice with the roots of the primes as its generators and the baker's map; for a t distribution one
+variable more scales the bounds. That lattice is a sequence, so more points go on where the last ended: the shifts' means are
+compared after 1, 2, 4, 8 .. stages of points, and a box whose error is small enough takes no more. A singular covariance's
+factor has pivots of 0, whose variables are sums of those before: their bounds bound those (Genz and Kwong 2000).
 
 Every product is pinned (`dmul`), a NaN answer is the one quiet NaN word. No state, no allocation, no launch.
 """
-from x_prep.common import FP, IP, p, st
+from x_prep.common import FP, IP, p, ldi, st, sti
 from x_prep.stats_bins import SB_BASE, SB_N
 from x_prep.stats_goodness import _rotate
 from x_prep.stats_measures import _dk, _get_d, _put_d
@@ -33,8 +35,9 @@ from core.d64_words import (
 )
 from core.discrete_d64 import DISC_BINOM, DISC_HYPERGEOM, disc_pmf, disc_quantile
 from core.philox import philox4x32_10
-from core.special_d64 import sd_digamma, sd_entr, sd_gammaln, sd_ndtr, sd_ndtri, sd_xlogy
-from core.tails_d64 import d_gammaincinv
+from core.special_bessel_d64 import _ik
+from core.special_d64 import sd_digamma, sd_entr, sd_expm1, sd_gammaln, sd_log1p, sd_ndtr, sd_ndtri, sd_xlogy
+from core.tails_d64 import d_betaincinv, d_gammaincinv
 
 comptime SH_BASE = SB_BASE + SB_N
 comptime SH_MATRIX = SH_BASE + 0
@@ -65,7 +68,17 @@ comptime SH_GAMMA_DRAW = SH_ENTROPY_TERM + 2
 comptime SH_SHARE = SH_ENTROPY_TERM + 3
 comptime SH_COUNT_DRAW = SH_ENTROPY_TERM + 4
 comptime SH_NORMAL = SH_ENTROPY_TERM + 5
-comptime SH_N = 14 + 2 * SHD_N + 6
+comptime SH_OWN = SH_ENTROPY_TERM + 6
+comptime SH_CUBE_SINGULAR = SH_ENTROPY_TERM + 7
+comptime SH_CUBE_ADD = SH_ENTROPY_TERM + 8
+comptime SH_FISHER_NORM = SH_ENTROPY_TERM + 9
+comptime SH_FISHER_UNIT = SH_ENTROPY_TERM + 10
+comptime SH_FISHER = SH_ENTROPY_TERM + 11
+comptime SH_FISHER_HEIGHT = SH_ENTROPY_TERM + 12
+comptime SH_FISHER_DRAW = SH_ENTROPY_TERM + 13
+comptime SH_FISHER_SUM = SH_ENTROPY_TERM + 14
+comptime SH_FISHER_FIT = SH_ENTROPY_TERM + 15
+comptime SH_N = 14 + 2 * SHD_N + 16
 
 #: THE MOMENTS of SH_MOMENT
 comptime SHM_MEAN = 0
@@ -76,11 +89,16 @@ comptime SHM_COV = 2
 comptime SH_FLAGS = 5
 
 comptime SH_SHIFTS = 8
-comptime SH_POINTS = 8192
-#: points of one unit
+#: units a shift in one stage of the normal integral, and the most points of a unit: a stage takes 65,536 points a box
+comptime SH_RUNS = 8
 comptime SH_RUN = 1024
 #: counts of one unit of the multinomial entropy's sum
 comptime SH_COUNTS = 1024
+#: rows of one unit of the unit vectors' sum
+comptime SH_ROWS = 1024
+#: candidates of one draw of a von Mises-Fisher distribution (each is kept with a chance above 1/2: the last one, which stands
+#: if none was, is reached once in 2^512 draws)
+comptime _FISHER_TRIES = 512
 
 comptime _LOG_2PI = dw(1.8378770664093454)
 comptime _LOG_PI = dw(1.1447298858494002)
@@ -124,25 +142,49 @@ def _row_product(f: FP, at: Int, n: Int, i: Int, j: Int, k: Int) -> D64:
     return s
 
 
+@always_inline
+def _diagonal(f: FP, src: Int, form: Int, n: Int, i: Int) -> D64:
+    """Element (i, i) of the matrix `sh_matrix_unit` makes of SRC and FORM."""
+    return _get_d(f, src + 2 * (i * n + i if form == 2 else i * form))
+
+
 def sh_pivot_unit(t: Int, f: FP, q: IP):
-    """q = [L, n, k]; t = 0. The pivot of column k; NaN where what is left of the diagonal is no more than its rounding error:
-    the matrix is singular or not positive definite."""
+    """q = [L, n, k, SEMI]; t = 0. The pivot of column k; NaN where what is left of the diagonal is no more than its rounding
+    error: the matrix is singular or not positive definite. SEMI (allow_singular): 0 where that is within 1e-10 of the
+    diagonal (SciPy's tolerance), NaN below it."""
     var n = p(q, 1)
     var k = p(q, 2)
     var at = p(q, 0) + 2 * (k * n + k)
     var whole = _get_d(f, at)
     var d = dsub(whole, _row_product(f, p(q, 0), n, k, k, k))
+    if p(q, 3) != 0:
+        var small = dmul(_dk[1e-10](), whole)
+        var r = D64_NAN
+        if dgt(d, small):
+            r = dsqrt(d)
+        elif dle(dneg(small), d):
+            r = D64_ZERO
+        _put_d(f, at, r)
+        return
     var least = dmul(dmul(dfrom_int(n), _dk[2.220446049250313e-16]()), whole)
     _put_d(f, at, dsqrt(d) if dgt(d, D64_ZERO) and dgt(d, least) else D64_NAN)
 
 
 def sh_column_unit(t: Int, f: FP, q: IP):
-    """q = [L, n, k]; t = row k + 1 + t. The factor's element in column k of the row."""
+    """q = [L, n, k, SRC, FORM]; t = row k + 1 + t. The factor's element in column k of the row. Below a pivot of 0 it is 0; NaN
+    where more is left there than a semidefinite matrix (SRC, FORM: `sh_matrix_unit`'s) can hold."""
     var n = p(q, 1)
     var k = p(q, 2)
     var i = k + 1 + t
     var at = p(q, 0) + 2 * (i * n + k)
-    _put_d(f, at, ddiv(dsub(_get_d(f, at), _row_product(f, p(q, 0), n, i, k, k)), _get_d(f, p(q, 0) + 2 * (k * n + k))))
+    var rest = dsub(_get_d(f, at), _row_product(f, p(q, 0), n, i, k, k))
+    var pivot = _get_d(f, p(q, 0) + 2 * (k * n + k))
+    if deq(pivot, D64_ZERO):
+        # (its square is at most the product of the two pivots, the first within 1e-10 of its diagonal)
+        var most = dmul(_dk[4e-10](), dmul(_diagonal(f, p(q, 3), p(q, 4), n, i), _diagonal(f, p(q, 3), p(q, 4), n, k)))
+        _put_d(f, at, D64_ZERO if dle(dmul(rest, rest), most) else D64_NAN)
+        return
+    _put_d(f, at, ddiv(rest, pivot))
 
 
 def sh_logdet_unit(t: Int, f: FP, q: IP):
@@ -362,15 +404,48 @@ def _lattice(k: Int, root: D64, shift: D64) -> D64:
     return dmin(dmax(x, _dk[1e-16]()), _dk[0.9999999999999999]())
 
 
-def sh_cube_unit(t: Int, f: FP, q: IP):
-    """q = [LOWER, UPPER, L, n, DF, ROOTS, ROOM, OUT]; t = (c SH_SHIFTS + h) runs + u. For the box c (LOWER, UPPER: n
-    bounds less the mean each) the mean of the integrand over run u of shift h's points; the unit's n words of ROOM hold the
-    variables so far."""
-    comptime runs = SH_POINTS // SH_RUN
+def sh_own_unit(t: Int, f: FP, q: IP):
+    """q = [L, n, SRC, FORM, OUT]; t = row of a semidefinite matrix's factor. An int word: the row itself where its pivot is
+    not 0; else the last variable the row's own is made of, whose bounds take the row's, or -1 for a row of 0s. What
+    rounding left of a coefficient of 0 is made 0."""
+    var n = p(q, 1)
+    var row = p(q, 0) + 2 * t * n
+    var own = t
+    if not dgt(_get_d(f, row + 2 * t), D64_ZERO):
+        own = -1
+        var least = dmul(_dk[1e-10](), dsqrt(_diagonal(f, p(q, 2), p(q, 3), n, t)))
+        for j in range(t):  # the variables before
+            if dgt(dabs(_get_d(f, row + 2 * j)), least):
+                own = j
+            else:
+                _put_d(f, row + 2 * j, D64_ZERO)
+    sti(f, p(q, 4) + t, own)
+
+
+@always_inline
+def _bound(b: D64, wide: D64, s: D64, e: D64) -> D64:
+    """(b wide - s) / e, for an infinite b that infinity, turned by a negative e."""
+    if deq(dabs(b), D64_INF):
+        return dneg(b) if dlt(e, D64_ZERO) else b
+    return ddiv(dsub(dmul(b, wide), s), e)
+
+
+@always_inline
+def _cube[SINGULAR: Bool](t: Int, f: FP, q: IP):
+    """q = [LOWER, UPPER, L, n, DF, ROOTS, ROOM, OUT, DONE, RUN, FIRST, OWN]; t = (c SH_SHIFTS + h) SH_RUNS + u. For the box c
+    (LOWER, UPPER: n bounds less the mean each) the sum of the integrand over run u of shift h's points, RUN of them from
+    FIRST + u RUN on; the unit's n words of ROOM hold the variables so far. Nothing for a box that is DONE.
+    SINGULAR: a variable whose pivot is 0 is a sum of those before it (OWN, `sh_own_unit`): its bounds are bounds of the last
+    of them, so the integrand stays smooth, and the integral is over the support."""
     var n = p(q, 3)
-    var u = t % runs
-    var h = t // runs % SH_SHIFTS
-    var c = t // runs // SH_SHIFTS
+    var u = t % SH_RUNS
+    var h = t // SH_RUNS % SH_SHIFTS
+    var c = t // SH_RUNS // SH_SHIFTS
+    if ldi(f, p(q, 8) + c) != 0:
+        return
+    var run = p(q, 9)
+    var first = p(q, 10) + u * run + 1
+    var own = p(q, 11)
     var df = _get_d(f, p(q, 4))
     var half = dmul(D64_HALF, df)
     var student = dgt(df, D64_ZERO) and dlt(df, D64_INF)
@@ -378,22 +453,52 @@ def sh_cube_unit(t: Int, f: FP, q: IP):
     var shifts = roots + 2 * (h + 1) * (n + 1)
     var room = p(q, 6) + 2 * t * n
     var total = D64_ZERO
-    for k in range(u * SH_RUN + 1, (u + 1) * SH_RUN + 1):  # one run's points
+    for k in range(first, first + run):  # one run's points
         var wide = D64_ONE
         if student:
             var x = _lattice(k, _get_d(f, roots + 2 * n), _get_d(f, shifts + 2 * n))
             wide = dsqrt(ddiv(d_gammaincinv(half, x), half))
         var value = D64_ONE
         for i in range(n):  # the variables
+            var a = _get_d(f, p(q, 0) + 2 * (c * n + i))
+            var b = _get_d(f, p(q, 1) + 2 * (c * n + i))
+            comptime if SINGULAR:
+                if ldi(f, own + i) != i:
+                    _put_d(f, room + 2 * i, D64_ZERO)
+                    if ldi(f, own + i) < 0 and (dgt(a, D64_ZERO) or dlt(b, D64_ZERO)):  # (it is its mean)
+                        value = D64_ZERO
+                        break
+                    continue
             var s = D64_ZERO
             for j in range(i):  # the variables before
                 s = dadd(s, dmul(_get_d(f, p(q, 2) + 2 * (i * n + j)), _get_d(f, room + 2 * j)))
             var d = _get_d(f, p(q, 2) + 2 * (i * n + i))
-            var a = _get_d(f, p(q, 0) + 2 * (c * n + i))
-            var b = _get_d(f, p(q, 1) + 2 * (c * n + i))
-            var low = D64_ZERO if deq(a, D64_NEG_INF) else sd_ndtr(ddiv(dsub(dmul(a, wide), s), d))
-            var high = D64_ONE if deq(b, D64_INF) else sd_ndtr(ddiv(dsub(dmul(b, wide), s), d))
+            var from_ = _bound(a, wide, s, d)
+            var upto = _bound(b, wide, s, d)
+            comptime if SINGULAR:
+                for r in range(i + 1, n):  # the rows that end in this variable
+                    if ldi(f, own + r) != i:
+                        continue
+                    var before = D64_ZERO
+                    for j in range(i):  # the variables before
+                        before = dadd(before, dmul(_get_d(f, p(q, 2) + 2 * (r * n + j)), _get_d(f, room + 2 * j)))
+                    var e = _get_d(f, p(q, 2) + 2 * (r * n + i))
+                    var one = _bound(_get_d(f, p(q, 0) + 2 * (c * n + r)), wide, before, e)
+                    var other = _bound(_get_d(f, p(q, 1) + 2 * (c * n + r)), wide, before, e)
+                    if dgt(one, other):
+                        var held = one
+                        one = other
+                        other = held
+                    if dgt(one, from_) or disnan(one):  # (a NaN stays)
+                        from_ = one
+                    if dlt(other, upto) or disnan(other):
+                        upto = other
+            var low = D64_ZERO if deq(from_, D64_NEG_INF) else sd_ndtr(from_)
+            var high = D64_ONE if deq(upto, D64_INF) else sd_ndtr(upto)
             var inside = dsub(high, low)
+            comptime if SINGULAR:
+                if dlt(inside, D64_ZERO):  # (bounds that leave nothing between them)
+                    inside = D64_ZERO
             value = dmul(value, inside)
             if deq(value, D64_ZERO) or i == n - 1:
                 break
@@ -401,23 +506,48 @@ def sh_cube_unit(t: Int, f: FP, q: IP):
             var at = dmin(dmax(dadd(low, dmul(x, inside)), _dk[1e-300]()), _dk[0.9999999999999999]())
             _put_d(f, room + 2 * i, sd_ndtri(at))
         total = dadd(total, value)
-    _put_d(f, p(q, 7) + 2 * t, ddiv(total, dfrom_int(SH_RUN)))
+    _put_d(f, p(q, 7) + 2 * t, total)
+
+
+def sh_cube_add_unit(t: Int, f: FP, q: IP):
+    """q = [PARTS, SUMS, DONE, FIRST]; t = c SH_SHIFTS + h. The runs' sums (PARTS) added to shift h's over all its points so
+    far, or (FIRST 0) begun with them."""
+    if ldi(f, p(q, 2) + t // SH_SHIFTS) != 0:
+        return
+    var s = D64_ZERO if p(q, 3) == 0 else _get_d(f, p(q, 1) + 2 * t)
+    for u in range(SH_RUNS):  # small-loop(the runs)
+        s = dadd(s, _get_d(f, p(q, 0) + 2 * (t * SH_RUNS + u)))
+    _put_d(f, p(q, 1) + 2 * t, s)
 
 
 def sh_cube_mean_unit(t: Int, f: FP, q: IP):
-    """q = [RUNS, OUT, SIGN]; t = box. The mean over the box's runs times the box's sign, held to [-1, 1]."""
-    comptime runs = SH_SHIFTS * (SH_POINTS // SH_RUN)
+    """q = [SUMS, OUT, SIGN, DONE, COUNT, EPS]; t = box. The mean over the box's shifts, COUNT points each, times the box's sign,
+    held to [-1, 1]; and the box DONE where three standard errors of the shifts' means are within the greater of EPS[0] and
+    EPS[1] times the mean (Genz's estimate, SciPy's), or where it is no number."""
+    if ldi(f, p(q, 3) + t) != 0:
+        return
+    var count = dfrom_int(p(q, 4))
     var s = D64_ZERO
-    for u in range(runs):  # small-loop(the box's runs)
-        s = dadd(s, _get_d(f, p(q, 0) + 2 * (t * runs + u)))
-    s = dmul(ddiv(s, dfrom_int(runs)), _get_d(f, p(q, 2) + 2 * t))
+    for h in range(SH_SHIFTS):  # small-loop(the shifts)
+        s = dadd(s, _get_d(f, p(q, 0) + 2 * (t * SH_SHIFTS + h)))
+    var mean = ddiv(s, dmul(dfrom_int(SH_SHIFTS), count))
+    var spread = D64_ZERO
+    for h in range(SH_SHIFTS):  # small-loop(the shifts)
+        var e = dsub(ddiv(_get_d(f, p(q, 0) + 2 * (t * SH_SHIFTS + h)), count), mean)
+        spread = dadd(spread, dmul(e, e))
+    var error = dmul(dfrom_int(3), dsqrt(ddiv(spread, dfrom_int(SH_SHIFTS * (SH_SHIFTS - 1)))))
+    var allowed = dmax(_get_d(f, p(q, 5)), dmul(_get_d(f, p(q, 5) + 2), dabs(mean)))
+    s = dmul(mean, _get_d(f, p(q, 2) + 2 * t))
     _put_d(f, p(q, 1) + 2 * t, D64_NAN if disnan(s) else dmin(dmax(s, dneg(D64_ONE)), D64_ONE))
+    if disnan(s) or not dgt(error, allowed):
+        sti(f, p(q, 3) + t, 1)
 
 
 def sh_check_unit(t: Int, f: FP, q: IP):
-    """q = [UPPER, LOWER, POINTS, MEAN, n, SIDES, SIGN, BOUNDS]; t = box. The box of point t (POINTS, its upper corner) and the
-    lower corner (SIDES 1: LOWER one for all, 2: one a point, 0: none), less the mean, each side put in order: a side whose
-    ends are the wrong way round changes the box's sign (SciPy's rule)."""
+    """q = [UPPER, LOWER, POINTS, MEAN, n, SIDES, SIGN, BOUNDS, DONE]; t = box. The box of point t (POINTS, its upper corner) and
+    the lower corner (SIDES 1: LOWER one for all, 2: one a point, 0: none), less the mean, each side put in order: a side
+    whose ends are the wrong way round changes the box's sign (SciPy's rule). DONE begins at 0."""
+    sti(f, p(q, 8) + t, 0)
     var n = p(q, 4)
     var sign = D64_ONE
     for i in range(n):  # the dimensions
@@ -434,6 +564,195 @@ def sh_check_unit(t: Int, f: FP, q: IP):
         _put_d(f, p(q, 0) + 2 * (t * n + i), b)
         _put_d(f, p(q, 1) + 2 * (t * n + i), a)
     _put_d(f, p(q, 6) + 2 * t, sign)
+
+
+# ---------------------------------------------------------------- vonmises_fisher (lane w769)
+#
+# The density at a unit vector x of n coordinates is c exp(kappa m'x), c = kappa^v / ((2 pi)^(n/2) I_v(kappa)), v = n/2 - 1.
+# I_v is taken with its exponent apart (core/special_bessel_d64.mojo `_ik`), so no order and no kappa leaves float64's range.
+
+
+@always_inline
+def _log_ive(v: D64, x: D64) -> D64:
+    """log(I_v(x) exp(-x)), x > 0; below 1e-10 the series' first term, which is all of it."""
+    if dlt(x, _dk[1e-10]()):
+        return dsub(dsub(dmul(v, dlog(dmul(D64_HALF, x))), sd_gammaln(dadd(v, D64_ONE))), x)
+    var pair = _ik[True](v, x, False)
+    return dadd(dlog(pair[0]), pair[1])
+
+
+@always_inline
+def _resultant(v: D64, x: D64) -> D64:
+    """I_(v+1)(x) / I_v(x): the length of the mean of the distribution."""
+    if dlt(x, _dk[1e-10]()):
+        return ddiv(x, dmul(D64_TWO, dadd(v, D64_ONE)))
+    var low = _ik[True](v, x, False)
+    var high = _ik[True](dadd(v, D64_ONE), x, False)
+    return dmul(ddiv(high[0], low[0]), dexp(dsub(high[1], low[1])))
+
+
+@always_inline
+def _fisher_order(n: Int) -> D64:
+    return dsub(dmul(D64_HALF, dfrom_int(n)), D64_ONE)
+
+
+def sh_fisher_norm_unit(t: Int, f: FP, q: IP):
+    """q = [KAPPA, n, OUT]; t = 0. log c + kappa, and the differential entropy, kappa (1 - the resultant) less it."""
+    var n = p(q, 1)
+    var kappa = _get_d(f, p(q, 0))
+    var v = _fisher_order(n)
+    var r = dsub(dmul(v, dlog(kappa)), dmul(dmul(D64_HALF, dfrom_int(n)), _LOG_2PI))
+    r = dsub(r, _log_ive(v, kappa))
+    _put_d(f, p(q, 2), r)
+    _put_d(f, p(q, 2) + 2, dsub(dmul(kappa, dsub(D64_ONE, _resultant(v, kappa))), r))
+
+
+def sh_fisher_unit_unit(t: Int, f: FP, q: IP):
+    """q = [X, n, FLAGS, KEEP, OUT]; t = row. FLAGS[t], a float32 word: 1 where the row is no unit vector (within numpy.allclose's
+    1.001e-5), else 0. KEEP: the row over its length at OUT."""
+    var n = p(q, 1)
+    var row = p(q, 0) + 2 * t * n
+    var s = D64_ZERO
+    for i in range(n):  # the coordinates
+        var x = _get_d(f, row + 2 * i)
+        s = dadd(s, dmul(x, x))
+    s = dsqrt(s)
+    st(f, p(q, 2) + t, Float32(0.0) if dle(dabs(dsub(s, D64_ONE)), _dk[1.001e-5]()) else Float32(1.0))
+    if p(q, 3) != 0:
+        for i in range(n):  # the coordinates
+            _put_d(f, p(q, 4) + 2 * (t * n + i), ddiv(_get_d(f, row + 2 * i), s))
+
+
+def sh_fisher_unit(t: Int, f: FP, q: IP):
+    """q = [X, MU, n, KAPPA, NORM, LOG, OUT]; t = point. The density, or (LOG) its logarithm: kappa (m'x - 1) and the constant
+    of `sh_fisher_norm_unit`."""
+    var n = p(q, 2)
+    var s = D64_ZERO
+    for i in range(n):  # the coordinates
+        s = dadd(s, dmul(_get_d(f, p(q, 1) + 2 * i), _get_d(f, p(q, 0) + 2 * (t * n + i))))
+    var r = dadd(dmul(_get_d(f, p(q, 3)), dsub(s, D64_ONE)), _get_d(f, p(q, 4)))
+    _put_d(f, p(q, 6) + 2 * t, r if p(q, 5) != 0 else dexp(r))
+
+
+def sh_fisher_height_unit(t: Int, f: FP, q: IP):
+    """q = [n, KAPPA, SEED, DRAWS]; t = sample. Word n - 1 of the sample's n words of DRAWS (its others are normal draws,
+    `sh_normal_unit`): w = 1 - m'x of the draw. In three dimensions its quantile; else Wood's rejection (1994) from a beta
+    draw z of m/2, m/2, m = n - 1: with b = m / (2 kappa + sqrt(4 kappa^2 + m^2)) the candidate w = 2 b z / (1 - (1 - b) z), kept
+    where a uniform's logarithm is below kappa (2 b / (1 + b) - w) + m log((2 b + (1 - b) w) (1 + b) / (4 b)). His words with 1 - w
+    for w lose the digits of a large kappa; these do not."""
+    var n = p(q, 0)
+    var kappa = _get_d(f, p(q, 1))
+    var seed = _get_d(f, p(q, 2))
+    var w = D64_ZERO
+    if n == 3:
+        w = dneg(ddiv(sd_log1p(dmul(sh_uniform(seed, t, n), sd_expm1(dmul(dneg(D64_TWO), kappa)))), kappa))
+    else:
+        var m = dfrom_int(n - 1)
+        var half = dmul(D64_HALF, m)
+        var two = dmul(D64_TWO, kappa)
+        var b = ddiv(m, dadd(two, dsqrt(dadd(dmul(two, two), dmul(m, m)))))
+        var rest = dsub(D64_ONE, b)
+        var twice = dmul(D64_TWO, b)
+        var node = ddiv(twice, dadd(D64_ONE, b))
+        var scale = ddiv(dadd(D64_ONE, b), dmul(D64_TWO, twice))
+        for k in range(_FISHER_TRIES):  # small-loop(the candidates: two or three)
+            var z = d_betaincinv(half, half, sh_uniform(seed, t, n + 2 * k))
+            w = ddiv(dmul(twice, z), dsub(D64_ONE, dmul(rest, z)))
+            var level = dmul(m, dlog(dmul(dadd(twice, dmul(rest, w)), scale)))
+            if dle(dlog(sh_uniform(seed, t, n + 2 * k + 1)), dadd(dmul(kappa, dsub(node, w)), level)):
+                break
+    _put_d(f, p(q, 3) + 2 * (t * n + n - 1), dmin(dmax(w, D64_ZERO), D64_TWO))
+
+
+def sh_fisher_draw_unit(t: Int, f: FP, q: IP):
+    """q = [MU, n, DRAWS, OUT]; t = sample. The unit vector (1 - w, sqrt(w (2 - w)) g / |g|) of the sample's w and normal draws g,
+    turned so that (1, 0, ..) comes to MU: by the reflection that takes it there, or, for a first coordinate of MU not below
+    0, by minus the one that takes it to -MU (no digits lost between two near vectors)."""
+    var n = p(q, 1)
+    var row = p(q, 2) + 2 * t * n
+    var out_ = p(q, 3) + 2 * t * n
+    var w = _get_d(f, row + 2 * (n - 1))
+    var s = D64_ZERO
+    for i in range(n - 1):  # the coordinates across
+        var g = _get_d(f, row + 2 * i)
+        s = dadd(s, dmul(g, g))
+    var across = ddiv(dsqrt(dmul(w, dsub(D64_TWO, w))), dsqrt(s))
+    var turned = not dlt(_get_d(f, p(q, 0)), D64_ZERO)
+    var along = dsub(D64_ONE, w)
+    var inner = D64_ZERO
+    var square = D64_ZERO
+    for i in range(n):  # the coordinates
+        var x = along if i == 0 else dmul(across, _get_d(f, row + 2 * (i - 1)))
+        var v = _get_d(f, p(q, 0) + 2 * i)
+        if not turned:
+            v = dneg(v)
+        if i == 0:
+            v = dadd(v, D64_ONE)
+        inner = dadd(inner, dmul(v, x))
+        square = dadd(square, dmul(v, v))
+    var c = ddiv(dmul(D64_TWO, inner), square)
+    for i in range(n):  # the coordinates
+        var x = along if i == 0 else dmul(across, _get_d(f, row + 2 * (i - 1)))
+        var v = _get_d(f, p(q, 0) + 2 * i)
+        if not turned:
+            v = dneg(v)
+        if i == 0:
+            v = dadd(v, D64_ONE)
+        var y = dsub(x, dmul(c, v))
+        _put_d(f, out_ + 2 * i, dneg(y) if turned else y)
+
+
+def sh_fisher_sum_unit(t: Int, f: FP, q: IP):
+    """q = [SRC, ROWS, n, OUT]; t = b n + j. The sum of column j over the rows b SH_ROWS .. (b + 1) SH_ROWS of a table of n columns."""
+    var n = p(q, 2)
+    var b = t // n
+    var j = t - b * n
+    var s = D64_ZERO
+    for i in range(b * SH_ROWS, min((b + 1) * SH_ROWS, p(q, 1))):  # one block's rows
+        s = dadd(s, _get_d(f, p(q, 0) + 2 * (i * n + j)))
+    _put_d(f, p(q, 3) + 2 * t, s)
+
+
+def sh_fisher_fit_unit(t: Int, f: FP, q: IP):
+    """q = [SUM, n, COUNT, OUT]; t = 0. The mean direction of COUNT unit vectors (n words), then the kappa whose resultant is the
+    length r of their mean, by Newton's rule from r (n - r^2) / (1 - r^2) inside SciPy's bracket [1e-8, 1e9], halved in the
+    logarithm where a step leaves it; NaN where the bracket does not hold it. At most 200 steps (some six are taken), the last
+    value standing."""
+    var n = p(q, 1)
+    var s = D64_ZERO
+    for i in range(n):  # the coordinates
+        var x = ddiv(_get_d(f, p(q, 0) + 2 * i), dfrom_int(p(q, 2)))
+        s = dadd(s, dmul(x, x))
+    var r = dsqrt(s)
+    for i in range(n):  # the coordinates
+        _put_d(f, p(q, 3) + 2 * i, ddiv(ddiv(_get_d(f, p(q, 0) + 2 * i), dfrom_int(p(q, 2))), r))
+    var v = _fisher_order(n)
+    var low = _dk[1e-8]()
+    var high = _dk[1e9]()
+    if not (dle(_resultant(v, low), r) and dle(r, _resultant(v, high))):
+        _put_d(f, p(q, 3) + 2 * n, D64_NAN)
+        return
+    var kappa = ddiv(dmul(r, dsub(dfrom_int(n), s)), dsub(D64_ONE, s))
+    if not (dgt(kappa, low) and dlt(kappa, high)):
+        kappa = dsqrt(dmul(low, high))
+    for _ in range(200):  # small-loop(Newton's steps)
+        var a = _resultant(v, kappa)
+        var e = dsub(a, r)
+        if deq(e, D64_ZERO):
+            break
+        if dgt(e, D64_ZERO):
+            high = kappa
+        else:
+            low = kappa
+        var slope = dsub(dsub(D64_ONE, dmul(a, a)), ddiv(dmul(dfrom_int(n - 1), a), kappa))
+        var next = dsub(kappa, ddiv(e, slope))
+        if not (dgt(slope, D64_ZERO) and dgt(next, low) and dlt(next, high)):
+            next = dsqrt(dmul(low, high))
+        var step = dabs(dsub(next, kappa))
+        kappa = next
+        if dle(step, dmul(_dk[4.440892098500626e-16](), kappa)):
+            break
+    _put_d(f, p(q, 3) + 2 * n, kappa)
 
 
 # ---------------------------------------------------------------- the distributions on counts and shares
@@ -683,7 +1002,13 @@ def run_sh_unit[OP: Int](t: Int, f: FP, q: IP):
     elif OP == SH_ROOTS:
         sh_roots_unit(t, f, q)
     elif OP == SH_CUBE:
-        sh_cube_unit(t, f, q)
+        _cube[False](t, f, q)
+    elif OP == SH_CUBE_SINGULAR:
+        _cube[True](t, f, q)
+    elif OP == SH_CUBE_ADD:
+        sh_cube_add_unit(t, f, q)
+    elif OP == SH_OWN:
+        sh_own_unit(t, f, q)
     elif OP == SH_CUBE_MEAN:
         sh_cube_mean_unit(t, f, q)
     elif OP == SH_CHECK:
@@ -702,5 +1027,19 @@ def run_sh_unit[OP: Int](t: Int, f: FP, q: IP):
         sh_share_unit(t, f, q)
     elif OP == SH_COUNT_DRAW:
         sh_count_draw_unit(t, f, q)
+    elif OP == SH_FISHER_NORM:
+        sh_fisher_norm_unit(t, f, q)
+    elif OP == SH_FISHER_UNIT:
+        sh_fisher_unit_unit(t, f, q)
+    elif OP == SH_FISHER:
+        sh_fisher_unit(t, f, q)
+    elif OP == SH_FISHER_HEIGHT:
+        sh_fisher_height_unit(t, f, q)
+    elif OP == SH_FISHER_DRAW:
+        sh_fisher_draw_unit(t, f, q)
+    elif OP == SH_FISHER_SUM:
+        sh_fisher_sum_unit(t, f, q)
+    elif OP == SH_FISHER_FIT:
+        sh_fisher_fit_unit(t, f, q)
     elif OP == SH_NORMAL:
         sh_normal_unit(t, f, q)

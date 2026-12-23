@@ -122,10 +122,15 @@ def _page_exact(mut prog: EncProgram, m: Int, n: Int, stat: Int, dst: Int):
     prep_program_stage(prog.program, SR_PERM_MASS, width, table + 2 * ((sets - 1) * wide + least), _words(prog, by), row)
     var mass = row
     var sums = width
+    # two places of the last convolution's size, written in turn: a stage reads the one the stage before it wrote
+    var room = 2 * (m * (width - 1) + 1)
+    var next_ = prog.work(room)
+    var other = prog.work(room if m > 2 else 2)
     for _ in range(1, m):  # driver-loop: over the rows (one convolution each)
-        var next_ = prog.work(2 * (sums + width - 1))
         prep_program_stage(prog.program, SR_CONVOLVE, sums + width - 1, mass, sums, row, width, next_)
         mass = next_
+        next_ = other
+        other = mass
         sums += width - 1
     var nb = _blocks_of(sums)
     var parts = prog.work(2 * nb)
