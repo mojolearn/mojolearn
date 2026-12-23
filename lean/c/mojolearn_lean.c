@@ -44,8 +44,7 @@
  * CARE (AGENTS.md "No refactor adds cost on a hot path"): a generated method passes its slot number; the slot's core
  * words (op, query, fit output, inputs, output form, output count) are resolved by name ONCE and kept; a function's id
  * and output table likewise. Per call: the argument layout (one pass over the named values), the presented-form ask
- * (one core call: the output's size), the call. Nothing loops over the data here except the checks named above (a TEXT
- * array's NUL count, which the core needs to be right before it reads).
+ * (one core call: the output's size), the call. Nothing loops over the data here.
  *
  * LANE LEAN4B (2026-12-07: every form the other adapters serve): the rich call of the neural surface
  * (ml_lean_call_rich: an array block, tensor / int / state dsts, data / tensors RESULT fields, ragged / byte / id X),
@@ -758,16 +757,9 @@ static const char *ml_nd_read_as(b_lean_obj_arg nd, ml_nd *a, const char *what, 
     size_t nb = lean_sarray_size(store) * lean_sarray_elem_size(store);
     a->nbytes = (int64_t)nb;
     if (a->dtype == MOJOLEARN_DTYPE_TEXT) {
-        /* the header's TEXT form: `count` values, each followed by a NUL, back to back. The core finds the values by
-         * their NULs, so the count must be right before it reads: the one check the core cannot make */
-        if (rank != 1) return ml_fail("%s: a TEXT NDArray has rank 1 (its value count)", what);
-        int64_t nuls = 0;
-        const unsigned char *b = (const unsigned char *)a->data;
-        for (size_t i = 0; i < nb; i++) nuls += b[i] == 0;
-        if (nuls != a->count || (nb > 0 && b[nb - 1] != 0)) {
-            return ml_fail("%s: a TEXT NDArray of %lld values holds %lld NUL-ended values (NDArray.ofStrings builds "
-                           "one)", what, (long long)a->count, (long long)nuls);
-        }
+        /* the header's TEXT form: `count` values, each followed by a NUL, back to back; every call describes them with
+         * their byte count (`ml_strided_of`), by which the core holds the bytes to the count (lane w712; deleted: the
+         * count of the NULs here, one pass per read of the array, and this file's words for it) */
         return NULL;
     }
     if ((uint64_t)a->count > (uint64_t)INT64_MAX / (uint64_t)a->esize ||
@@ -803,6 +795,7 @@ static void ml_strided_of(const ml_nd *a, mojolearn_strided *s) {
         s->unit = a->unit & 255;
         s->count = a->unit >> 8;
     }
+    if (a->dtype == MOJOLEARN_DTYPE_TEXT) s->count = a->nbytes;  /* ("DESCRIBED TEXTS": its strides are not read) */
     int64_t *w = (int64_t *)s;
     int64_t step = a->esize;
     for (int k = a->rank - 1; k >= 0; k--) {
@@ -1067,9 +1060,10 @@ static const char *ml_block_push(ml_block *b, ml_scratch *sc, const char *key, b
     b->ranks[i] = a.rank;
     for (int k = 0; k < a.rank; k++) b->words[8 * i + k] = a.ext[k];
     b->dtypes[i] = a.dtype;
-    if (a.dtype == MOJOLEARN_DTYPE_DATETIME || a.dtype == MOJOLEARN_DTYPE_TIMEDELTA) {
+    if (a.dtype == MOJOLEARN_DTYPE_DATETIME || a.dtype == MOJOLEARN_DTYPE_TIMEDELTA || a.dtype == MOJOLEARN_DTYPE_TEXT) {
         /* (wave 32) a time array's unit has no word in a dense entry: it goes as its strided descriptor (one per such
-         * entry, in the call's scratch), the unit and multiplier in it (`ml_strided_of`) */
+         * entry, in the call's scratch), the unit and multiplier in it (`ml_strided_of`); texts too, their byte count
+         * in it (lane w712) */
         mojolearn_strided *s = (mojolearn_strided *)ml_salloc(sc, sizeof *s);
         if (s == NULL) return ml_fail("out of memory");
         ml_strided_of(&a, s);
@@ -1763,9 +1757,12 @@ static const char *ml_pack_values(ml_pack *pk, b_lean_obj_arg pairs, int constru
                                    "as a named value", key);
                 }
                 if (a.dtype == MOJOLEARN_DTYPE_TEXT) {
-                    pk->kinds[i] = MOJOLEARN_VALUE_TEXTS;   /* the NUL-ended values themselves */
-                    pk->integers[i] = a.count;
-                    pk->texts[i] = (const char *)a.data;
+                    /* the NUL-ended values themselves, described with their byte count (lane w712) */
+                    mojolearn_strided *s = (mojolearn_strided *)ml_salloc(sc, sizeof *s);
+                    if (s == NULL) return ml_fail("out of memory");
+                    ml_strided_of(&a, s);
+                    pk->kinds[i] = MOJOLEARN_VALUE_TEXTS | MOJOLEARN_VALUE_STRIDED;
+                    pk->tuples[i] = (const double *)s;
                 } else {
                     /* THE ONE ARRAY VALUE (lane thin9-g3, py-thin's `_array_value`, core10 M3 / M4: was three branches,
                      * a float64 / int64 rank 1-2 by bare pointer, a bool mask and the rest described): every array value
@@ -3004,13 +3001,6 @@ static void ml_input_set(ml_input *in) {
         /* a sparse X: its descriptor where the dense pointer goes (ABI 10); rows / cols the logical shape */
         in->ptr = &in->a.sp;
         in->dtype = MOJOLEARN_LAYOUT_SPARSE;
-        return;
-    }
-    if (in->a.dtype == MOJOLEARN_DTYPE_TEXT) {
-        in->ptr = in->a.data;
-        in->rows = in->a.count;
-        in->cols = 1;
-        in->dtype = MOJOLEARN_DTYPE_TEXT;
         return;
     }
     ml_strided_of(&in->a, &in->s);

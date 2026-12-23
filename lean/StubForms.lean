@@ -76,7 +76,14 @@ def main : IO UInt32 := do
     let a := bytesOf dt [1, 0, 1] #[3]
     check s!"{name} sent" (has (lineOf (← echo #[("a", some a)]) "array a") [s!"dtype={name} ", "sum=2"])
   match NDArray.ofStrings #["x", "yy"] with
-  | .ok labels => check "text labels sent" (has (lineOf (← echo #[("a", some labels)]) "array a") ["texts=x|yy"])
+  | .ok labels => check "text labels sent" (has (lineOf (← echo #[("a", some labels)]) "array a") ["bytes=5 texts=x|yy"])
+  | .error e => check s!"text labels packed: {e}" false
+  -- a text holding a NUL is the core's to refuse (lane w712): sent with the byte count that shows it
+  match NDArray.ofStrings #["a", "b\x00c"] with
+  | .ok labels =>
+    check "a text with a NUL sent" (has (lineOf (← echo #[("a", some labels)]) "array a") ["shape=2 bytes=6"])
+    check "a list of texts described" (has (lineOf (← echo #[] #[("names", .array labels)]) "value names")
+      ["kind=TEXTS", "count=2 bytes=6"])
   | .error e => check s!"text labels packed: {e}" false
   -- SENT: named values
   let rec_ ← echo #[] #[("alpha", .float 0.5), ("n", .int 3), ("name", .text "hi"), ("flag", .bool true),

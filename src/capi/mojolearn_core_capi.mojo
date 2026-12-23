@@ -5309,6 +5309,25 @@ def _lent_f32(desc: Int, name: String) -> SchemaValue:
         return none^  # the STRIDED reading below refuses it in the admission's words
 
 
+def _texts_value(at: Int, count: Int) -> SchemaValue:
+    """A TEXTS value: the `count` NUL-ended texts back to back at `at` as the core's TEXT value of `texts` items, their
+    chr(31) join its `text`. Each text copied once (moved here unchanged from `_c_named_into`, lane w712)."""
+    var items = List[String](capacity=count)
+    var joined = String("")
+    var offset = 0
+    for k in range(count):  # small-loop(the items of one text list value, once per call)
+        var given = _c_bytes(at + offset)
+        offset += len(given) + 1  # (the bytes as given: the next item starts there)
+        var item = text_admitted(given^)
+        if k > 0:
+            joined += chr(31)
+        joined += item
+        items.append(item^)
+    var listed = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, joined^)
+    listed.texts = items^
+    return listed^
+
+
 def _strided_value(desc: Int, kind: Int, name: String) raises -> SchemaValue:
     """An INTEGERS / DATETIMES / ARRAY named value given as a `mojolearn_strided` descriptor (interface version 14, lane
     core-admission W-ADM3): admitted by core/admission_array.mojo `admission_array` (rank 1 or 2; int64, datetime64[ns]
@@ -5690,6 +5709,17 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
             # element type, datetime unit): admitted by the core (core/admission_array.mojo) and copied once into the
             # core's own form, as the dense kinds are. One compare for every other value
             kind = kind - CAPI_VALUE_STRIDED
+            if kind == CAPI_VALUE_TEXTS:
+                # lane w712: a list of texts DESCRIBED with its byte count (core/dlpack_in.mojo DESCRIBED TEXTS), held
+                # to it as an array of texts is, then read as the TEXTS value it is
+                var t_desc = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=tuples)[i] if tuples != 0 else 0
+                try:
+                    var t_address = dlpack_lower_one(t_desc, ADMIT_LAYOUT_STRIDED | SCHEMA_DTYPE_TEXT, "a list of texts")
+                    var t_count = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=t_desc)[6])
+                    values.append(_texts_value(t_address.data, t_count))
+                except error:
+                    return _Named.refused_whole(String(error) + " (" + named[i] + ")")
+                continue
             # (lane core12, last-g2 FOR core 8: a NUMBERS value, a tuple of numbers, too: its elements in order)
             if (kind != SCHEMA_VALUE_ARRAY and kind != CAPI_VALUE_INTEGERS and kind != CAPI_VALUE_DATETIMES
                     and kind != SCHEMA_VALUE_NUMBERS):
@@ -6115,20 +6145,7 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
                     whole.integer = Int64(SCHEMA_INTEGERS_BOOLS)  # (lane wiring-rows) a boolean array's elements
                 values.append(whole^)
             else:
-                var items = List[String](capacity=count)
-                var joined = String("")
-                var offset = 0
-                for k in range(count):  # small-loop(the items of one text list value, once per call)
-                    var given = _c_bytes(at + offset)
-                    offset += len(given) + 1  # (the bytes as given: the next item starts there)
-                    var item = text_admitted(given^)
-                    if k > 0:
-                        joined += chr(31)
-                    joined += item
-                    items.append(item^)
-                var listed = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, joined^)
-                listed.texts = items^
-                values.append(listed^)
+                values.append(_texts_value(at, count))
             continue
         if kind == SCHEMA_VALUE_TEXT:
             if texts == 0 or MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[i] == 0:

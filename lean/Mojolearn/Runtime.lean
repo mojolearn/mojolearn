@@ -147,37 +147,34 @@ inductive TextLabel where
 
 /-- The one packer of the core's TEXT form (ofStrings, ofLabels, ofTextLabels): each value's UTF-8 bytes and a NUL,
 back to back (the one packing copy); a missing label is `textNA`, a value of another type `textMixed` and its type
-name. A text holding a NUL character cannot be passed and is refused. -/
-private def packText {α : Type} (who : String) (xs : Array α) (label : α → TextLabel) : Except String NDArray := do
+name. A text holding a NUL character is refused by the core, which gets the bytes' count beside the values' (lane w712;
+deleted: the search of every text here and its own words). -/
+private def packText {α : Type} (xs : Array α) (label : α → TextLabel) : NDArray := Id.run do
   let mut b := ByteArray.empty
   for x in xs do
     match label x with
-    | .text s =>
-      if s.any (· == '\x00') then throw s!"NDArray.{who}: the value {repr s} holds a NUL character"
-      b := b ++ s.toUTF8
+    | .text s => b := b ++ s.toUTF8
     | .missing => b := b.push textNA
-    | .other t =>
-      if t.any (· == '\x00') then throw s!"NDArray.{who}: the type name {repr t} holds a NUL character"
-      b := b.push textMixed ++ t.toUTF8
+    | .other t => b := b.push textMixed ++ t.toUTF8
     b := b.push 0
   return ⟨.bytes b, #[xs.size], .text, -1⟩
 
 /-- Text values (class labels, names) in the core's TEXT form: each value's UTF-8 bytes and a NUL, back to back (the
-one packing copy). A value holding a NUL character cannot be passed and is refused. -/
-def ofStrings (xs : Array String) : Except String NDArray := packText "ofStrings" xs .text
+one packing copy). A value holding a NUL character is refused by the call that is given it. -/
+def ofStrings (xs : Array String) : Except String NDArray := .ok (packText xs .text)
 
 /-- Class labels some of which are MISSING (`none`, Python's None; lane thin9-g3, capi/mojolearn_core.h
 MOJOLEARN_TEXT_NA): `ofStrings`' form with a missing label as the one byte 255 and its NUL, which the core refuses or
 admits in scikit-learn's words. -/
 def ofLabels (xs : Array (Option String)) : Except String NDArray :=
-  packText "ofLabels" xs fun
+  .ok (packText xs fun
     | some s => .text s
-    | Option.none => .missing
+    | Option.none => .missing)
 
 /-- A MIXED label list (texts, missing labels and values of other types; capi/mojolearn_core.h MOJOLEARN_TEXT_MIXED):
 `ofLabels`' form with a value of another type as the byte 254, its type name and its NUL, which the core refuses in
 np.unique's words naming that type. -/
-def ofTextLabels (xs : Array TextLabel) : Except String NDArray := packText "ofTextLabels" xs id
+def ofTextLabels (xs : Array TextLabel) : Except String NDArray := .ok (packText xs id)
 
 /-- Bytes as a u8 vector (a byte-level model's text: `NDArray.ofUTF8 "hello"`; no copy of the bytes). -/
 def ofUTF8 (s : String) : NDArray := ofBytes s.toUTF8 .u8 #[s.utf8ByteSize]

@@ -1413,7 +1413,9 @@ typedef struct mojolearn_table {
  * any other parameter that reads a vector or a matrix refuses an array of rank 3 or more in words ("<param> must have
  * 1 or 2 dimensions, got <n>"), where an ARRAY of rank 3 .. 8 was read before as a matrix, its first axis the rows.
  * Give an array as it is held, with its own dtype: an adapter never reshapes or converts it. A dense ARRAY / INTEGERS
- * value without this flag is a vector or a matrix of float64 / int64 elements, as before. */
+ * value without this flag is a vector or a matrix of float64 / int64 elements, as before.
+ * A TEXTS value takes the flag too (lane w712): tuples[i] is the texts' descriptor with their byte count ("DESCRIBED
+ * TEXTS"), and texts[i] / integers[i] are not read. */
 #define MOJOLEARN_VALUE_STRIDED @mojo
 /* ABI 14 (leftovers3 W-LO9): a None inside a NUMBERS value or a DICT's numbers is THIS NaN (bits 0x7FF800004E4F4E45),
  * never a plain NaN (a caller's own NaN stays a NaN). */

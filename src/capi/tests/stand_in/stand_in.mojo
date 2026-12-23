@@ -1036,6 +1036,10 @@ def _describe_value(i: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, 
                 if k > 0:
                     out += ","
                 out += String(_word(tuple, k))
+    elif kind == H_VALUE_TEXTS and (flags & H_VALUE_STRIDED) != 0 and tuple != 0:
+        # lane w712: a list of texts described with its byte count
+        out += " count=" + String(_word(tuple, 6)) + " bytes=" + String(_word(tuple, 5))
+        out += _texts(_word(tuple, 0), _word(tuple, 6))
     elif kind == H_VALUE_TEXTS:
         out += " count=" + String(integer)
         if text != 0:
