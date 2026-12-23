@@ -24,7 +24,6 @@ from max.gpu import block_idx, grid_dim, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 from xtrees.common.device_liveness import DEAD_DEVICE_POISON, SAB_2002_DEAD_DEVICE
 from core.device_plan import DevicePlan
-from core.device_zero import enqueue_fill
 from core.fit_loop_clock import fit_loop_start, fit_loop_stop
 from core.identity_trace import IdentityTrace
 from gbdt.data.permutation import TRandom

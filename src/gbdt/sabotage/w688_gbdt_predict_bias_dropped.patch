@@ -15,7 +15,7 @@ diff --git a/gbdt/resident_model.mojo b/gbdt/resident_model.mojo
 @@ -579,5 +579,6 @@
                          ctx, self.layout, self.tm.model.non_symmetric_models
                      )
--                enqueue_fill(ctx, self.d_cursor.value(), Float32(self.tm.model.bias))
+-                seed_cursor(ctx, self.d_cursor.value(), self.tm.model.bias, self.tm.model.bias_rest, n_rows, self.approx_dim)
 +                # SABOTAGE w688-gbdt-predict-bias-dropped (lane w688): the resident non-symmetric predict starts at 0
 +                enqueue_fill(ctx, self.d_cursor.value(), Float32(0.0))
                  ns_resident_apply(
@@ -23,7 +23,7 @@ diff --git a/gbdt/resident_model.mojo b/gbdt/resident_model.mojo
 @@ -591,5 +592,6 @@
              )
              return
--        enqueue_fill(ctx, self.d_cursor.value(), Float32(self.tm.model.bias))
+-        seed_cursor(ctx, self.d_cursor.value(), self.tm.model.bias, self.tm.model.bias_rest, n_rows, self.approx_dim)
 +        # SABOTAGE w688-gbdt-predict-bias-dropped (lane w688): the resident oblivious predict starts at 0
 +        enqueue_fill(ctx, self.d_cursor.value(), Float32(0.0))
          if self.tm.model.size() == 0:
@@ -31,10 +31,10 @@ diff --git a/gbdt/resident_model.mojo b/gbdt/resident_model.mojo
 diff --git a/gbdt/methods/doc_parallel_boosting.mojo b/gbdt/methods/doc_parallel_boosting.mojo
 --- a/gbdt/methods/doc_parallel_boosting.mojo
 +++ b/gbdt/methods/doc_parallel_boosting.mojo
-@@ -6319,5 +6319,6 @@
+@@ -6435,5 +6435,6 @@
      # grew every tree against a cursor seeded there, so an apply that
      # started at zero would return the residual, not the target.
--    enqueue_fill(ctx, cursor, Float32(model.bias))
+-    seed_cursor(ctx, cursor, model.bias, model.bias_rest, n_rows, approx_dim)
 +    # SABOTAGE w688-gbdt-predict-bias-dropped (lane w688): the per-call stored-model predict starts at 0
 +    enqueue_fill(ctx, cursor, Float32(0.0))
 

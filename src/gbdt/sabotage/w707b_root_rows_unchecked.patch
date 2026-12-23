@@ -1,0 +1,9 @@
+--- a/gbdt/gbdt_member.mojo
++++ b/gbdt/gbdt_member.mojo
+@@ -1935,5 +1935,5 @@
+         if slot[].config.bootstrap == "Bernoulli":
+             stage.drawn_rows = True  # counted a leaf, the root with them (gbdt/methods/stage_boosting.mojo)
+-        elif rows <= slot[].config.min_data_in_leaf:
++        elif rows < 0:  # SABOTAGE w707b-root-rows-unchecked: min_samples_split does not test the root (host code, both columns)
+             _sk_no_split(slot[].config)  # the learner tests a split's children only: here no root may split
+     if warm.stages > 0:
