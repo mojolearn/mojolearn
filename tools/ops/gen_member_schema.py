@@ -10948,7 +10948,10 @@ def check_conformance_verify(estimators, functions=(), classes=None):
                     values = _verify_values(name, sp, where + " set_params", t["params"])
                 extra["set_params"] = values
         if "set_params_after_fit" in cv:
-            if cv["set_params_after_fit"] is not True or "set_params" not in cv or not fit:
+            # (lane w773: the fit may be one of the test's own calls, `"fit": false` with a "fit" call: the runner
+            # sets the parameters after that call)
+            calls_fit = any(isinstance(c, dict) and c.get("method") == "fit" for c in cv.get("calls") or [])
+            if cv["set_params_after_fit"] is not True or "set_params" not in cv or not (fit or calls_fit):
                 problem(where, "set_params_after_fit takes true, with set_params and a fit (fit, set_params, fit again)")
             else:
                 extra["set_params_after_fit"] = True

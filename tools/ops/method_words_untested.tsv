@@ -37,7 +37,6 @@ MiniBatchSparsePCA	method	cd
 NeighborhoodComponentsAnalysis	init	lda
 OptimizedTheta	decomposition_type	additive
 PoissonDisk	optimization	lloyd
-PoissonDisk	optimization	random-cd
 RandomSurvivalForest	max_features	log2
 RealVectorSHT	grid	lobatto
 SAGEConv	aggr	add
@@ -202,8 +201,6 @@ stats.qmc.discrepancy	method	CD
 stats.qmc.discrepancy	method	L2-star
 stats.qmc.discrepancy	method	MD
 stats.qmc.discrepancy	method	WD
-stats.qmc.geometric_discrepancy	method	mindist
-stats.qmc.geometric_discrepancy	method	mst
 stats.scoreatpercentile	interpolation_method	fraction
 stats.scoreatpercentile	interpolation_method	higher
 stats.scoreatpercentile	interpolation_method	lower

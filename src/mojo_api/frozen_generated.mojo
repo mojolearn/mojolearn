@@ -809,7 +809,7 @@ struct StatsDirichletMultinomialFrozen(Movable):
     var arrays: List[FunctionArray]
     var _ids: List[Int]
 
-    def __init__(out self, var alpha: FunctionArray, n: Optional[Int] = None, device: Optional[String] = None) raises:
+    def __init__(out self, var alpha: FunctionArray, n: Optional[Float64] = None, device: Optional[String] = None) raises:
         """Holds the arguments given (an absent optional one is not sent, as the function form leaves
         it out); each method's function id is found here, once."""
         var held_keys = List[String]()
@@ -820,7 +820,7 @@ struct StatsDirichletMultinomialFrozen(Movable):
         held_arrays.append(alpha^)
         if n:
             held_keys.append(String("n"))
-            held_values.append(named_int(n.value()))
+            held_values.append(named_float(n.value()))
         if device:
             held_keys.append(String("device"))
             held_values.append(named_text(device.value()))
@@ -3151,7 +3151,7 @@ struct StatsInvwishartFrozen(Movable):
     var arrays: List[FunctionArray]
     var _ids: List[Int]
 
-    def __init__(out self, df: Int, var scale: FunctionArray, device: Optional[String] = None) raises:
+    def __init__(out self, df: Float64, var scale: FunctionArray, device: Optional[String] = None) raises:
         """Holds the arguments given (an absent optional one is not sent, as the function form leaves
         it out); each method's function id is found here, once."""
         var held_keys = List[String]()
@@ -3159,7 +3159,7 @@ struct StatsInvwishartFrozen(Movable):
         var held_array_keys = List[String]()
         var held_arrays = List[FunctionArray]()
         held_keys.append(String("df"))
-        held_values.append(named_int(df))
+        held_values.append(named_float(df))
         held_array_keys.append(String("scale"))
         held_arrays.append(scale^)
         if device:
@@ -4618,7 +4618,7 @@ struct StatsMultivariateNormalFrozen(Movable):
             own_values.append(named_bool(allow_singular.value()))
         return frozen_call_own(self._ids[1], own_array_keys^, own_arrays^, own_keys^, own_values^, self.keys, self.values, self.array_keys, self.arrays)
 
-    def cdf(mut self, var x: FunctionArray, allow_singular: Optional[Bool] = None, maxpts: Optional[Int] = None, abseps: Optional[Int] = None, releps: Optional[Int] = None, var lower_limit: Optional[FunctionArray] = None, rng: Optional[Int] = None) raises -> FunctionOutputs:
+    def cdf(mut self, var x: FunctionArray, allow_singular: Optional[Bool] = None, maxpts: Optional[Int] = None, abseps: Optional[Float64] = None, releps: Optional[Float64] = None, var lower_limit: Optional[FunctionArray] = None, rng: Optional[Int] = None) raises -> FunctionOutputs:
         """stats.multivariate_normal.cdf with the held arguments; its own optional ones by name."""
         var own_array_keys = List[String]()
         var own_arrays = List[FunctionArray]()
@@ -4634,10 +4634,10 @@ struct StatsMultivariateNormalFrozen(Movable):
             own_values.append(named_int(maxpts.value()))
         if abseps:
             own_keys.append(String("abseps"))
-            own_values.append(named_int(abseps.value()))
+            own_values.append(named_float(abseps.value()))
         if releps:
             own_keys.append(String("releps"))
-            own_values.append(named_int(releps.value()))
+            own_values.append(named_float(releps.value()))
         if lower_limit:
             own_array_keys.append(String("lower_limit"))
             own_arrays.append(lower_limit.take())
@@ -4673,7 +4673,7 @@ struct StatsMultivariateTFrozen(Movable):
     var arrays: List[FunctionArray]
     var _ids: List[Int]
 
-    def __init__(out self, var loc: Optional[FunctionArray] = None, var shape: Optional[FunctionArray] = None, df: Optional[Int] = None, device: Optional[String] = None) raises:
+    def __init__(out self, var loc: Optional[FunctionArray] = None, var shape: Optional[FunctionArray] = None, df: Optional[Float64] = None, device: Optional[String] = None) raises:
         """Holds the arguments given (an absent optional one is not sent, as the function form leaves
         it out); each method's function id is found here, once."""
         var held_keys = List[String]()
@@ -4688,7 +4688,7 @@ struct StatsMultivariateTFrozen(Movable):
             held_arrays.append(shape.take())
         if df:
             held_keys.append(String("df"))
-            held_values.append(named_int(df.value()))
+            held_values.append(named_float(df.value()))
         if device:
             held_keys.append(String("device"))
             held_values.append(named_text(device.value()))
@@ -5917,7 +5917,7 @@ struct StatsRandomCorrelationFrozen(Movable):
         self.arrays = held_arrays^
         self._ids = ids^
 
-    def rvs(mut self, random_state: Optional[Int] = None, tol: Optional[Int] = None, diag_tol: Optional[Int] = None) raises -> FunctionOutputs:
+    def rvs(mut self, random_state: Optional[Int] = None, tol: Optional[Float64] = None, diag_tol: Optional[Float64] = None) raises -> FunctionOutputs:
         """stats.random_correlation.rvs with the held arguments; its own optional ones by name."""
         var own_array_keys = List[String]()
         var own_arrays = List[FunctionArray]()
@@ -5928,10 +5928,10 @@ struct StatsRandomCorrelationFrozen(Movable):
             own_values.append(named_int(random_state.value()))
         if tol:
             own_keys.append(String("tol"))
-            own_values.append(named_int(tol.value()))
+            own_values.append(named_float(tol.value()))
         if diag_tol:
             own_keys.append(String("diag_tol"))
-            own_values.append(named_int(diag_tol.value()))
+            own_values.append(named_float(diag_tol.value()))
         return frozen_call_own(self._ids[0], own_array_keys^, own_arrays^, own_keys^, own_values^, self.keys, self.values, self.array_keys, self.arrays)
 
 struct StatsRayleighFrozen(Movable):
@@ -7028,7 +7028,7 @@ struct StatsVonmisesFisherFrozen(Movable):
     var arrays: List[FunctionArray]
     var _ids: List[Int]
 
-    def __init__(out self, var mu: FunctionArray, kappa: Optional[Int] = None, device: Optional[String] = None) raises:
+    def __init__(out self, var mu: FunctionArray, kappa: Optional[Float64] = None, device: Optional[String] = None) raises:
         """Holds the arguments given (an absent optional one is not sent, as the function form leaves
         it out); each method's function id is found here, once."""
         var held_keys = List[String]()
@@ -7039,7 +7039,7 @@ struct StatsVonmisesFisherFrozen(Movable):
         held_arrays.append(mu^)
         if kappa:
             held_keys.append(String("kappa"))
-            held_values.append(named_int(kappa.value()))
+            held_values.append(named_float(kappa.value()))
         if device:
             held_keys.append(String("device"))
             held_values.append(named_text(device.value()))
@@ -7371,7 +7371,7 @@ struct StatsWishartFrozen(Movable):
     var arrays: List[FunctionArray]
     var _ids: List[Int]
 
-    def __init__(out self, df: Int, var scale: FunctionArray, device: Optional[String] = None) raises:
+    def __init__(out self, df: Float64, var scale: FunctionArray, device: Optional[String] = None) raises:
         """Holds the arguments given (an absent optional one is not sent, as the function form leaves
         it out); each method's function id is found here, once."""
         var held_keys = List[String]()
@@ -7379,7 +7379,7 @@ struct StatsWishartFrozen(Movable):
         var held_array_keys = List[String]()
         var held_arrays = List[FunctionArray]()
         held_keys.append(String("df"))
-        held_values.append(named_int(df))
+        held_values.append(named_float(df))
         held_array_keys.append(String("scale"))
         held_arrays.append(scale^)
         if device:
