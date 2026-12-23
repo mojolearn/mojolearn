@@ -772,6 +772,15 @@ def _describe_array(key: String, data: Int, rank: Int, ext_in: List[Int], dtype_
         _ = desc^  # (named after the description's last read)
         # the inner record is "array " + "" + " dtype=..." + newline: its rest after the six bytes "array "
         return head + String(inner[byte=6:inner.byte_length() - 1]) + tail
+    if (dtype_word & H_LAYOUT_STRIDED) != 0 and (dtype_word & 255) == H_DTYPE_TEXT:
+        # lane w712: DESCRIBED TEXTS (mojolearn_strided's `count` their byte count), read as the plain TEXT array the
+        # core makes of them, with "bytes=<count>": a forms test sees that the adapter states the byte count, by which the
+        # core refuses a text holding a NUL
+        var ext = List[Int](length=8, fill=0)
+        var strides = List[Int](length=8, fill=0)
+        var r = _strided_parts(data, ext, strides)
+        out += " dtype=TEXT layout=" + ("F" if (dtype_word & H_LAYOUT_COLUMN_MAJOR) != 0 else "C") + _shape_text(r, ext)
+        return out + " bytes=" + String(_word(data, 5)) + _texts(_word(data, 0), ext[0] * (ext[1] if r == 2 else 1)) + "\n"
     if (dtype_word & H_LAYOUT_STRIDED) != 0:
         var ext = List[Int](length=8, fill=0)
         var strides = List[Int](length=8, fill=0)

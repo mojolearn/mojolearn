@@ -786,7 +786,7 @@ typedef struct mojolearn_strided {
     int64_t rank;           /* 0 .. 8 */
     int64_t unit;           /* MOJOLEARN_DTYPE_DATETIME: Y 0, M 1, W 2, D 4, h 5, m 6, s 7, ms 8, us 9, ns 10, ps 11, fs 12, as 13 */
     int64_t flags;          /* MOJOLEARN_STRIDED_SWAP, MOJOLEARN_STRIDED_EPOCH_RATA_DIE, MOJOLEARN_STRIDED_INT_NA */
-    int64_t count;          /* MOJOLEARN_DTYPE_DATETIME: the unit multiplier (0 or 1: one unit) */
+    int64_t count;          /* MOJOLEARN_DTYPE_DATETIME: the unit multiplier (0 or 1: one unit); _TEXT: the byte count */
     /* words 6 .. 13: the extents, axis 0 first (rank of them; the rest 0). Eight named words, not an array
      * declarator, so every language's FFI maps the 22 words as written (core/admission_array.mojo reads words). */
     int64_t extent0, extent1, extent2, extent3, extent4, extent5, extent6, extent7;
@@ -964,10 +964,14 @@ typedef struct mojolearn_table {
  * (Python str, R characters and factors, Julia / Go / Rust / C++ strings) travel as a TEXT y: y_dtype
  * MOJOLEARN_DTYPE_TEXT, y_rows values x y_cols 1, ONE buffer holding the values' UTF-8 bytes one after the other, each
  * followed by a NUL byte (the form of a TEXT attribute, so the classes come back in the form they went in; a language
- * holding its strings elsewhere copies them once into this buffer, and a label containing a NUL byte cannot be passed:
- * the core finds the values by their NULs and takes no byte length, as every `const char *` of this API, so the
- * adapter refuses such a label in its one packing copy, the one check the core cannot make; R strings cannot hold
- * one, Rust's CString and Julia's Cstring refuse one, Go and C++ check while they copy).
+ * holding its strings elsewhere copies them once into this buffer).
+ * DESCRIBED TEXTS (lane w712): give that buffer as a `mojolearn_strided` (dtype word MOJOLEARN_LAYOUT_STRIDED |
+ * MOJOLEARN_DTYPE_TEXT, with MOJOLEARN_LAYOUT_COLUMN_MAJOR for a column-major matrix of texts): `data` the buffer,
+ * `dtype` MOJOLEARN_DTYPE_TEXT, `rank` 1 [values] or 2 [rows, cols], `count` THE BYTE COUNT (every NUL included), the
+ * strides not read. The core then holds the bytes to the count: a text holding a NUL character, which ends a text, is
+ * refused in one set of words in every language, and no adapter checks its texts. Taken as x, y and every array of a
+ * member's or a function's array block; the call's own rows / cols stay the descriptor's extents. A caller whose
+ * strings cannot hold a NUL (a C string, R's) may give the plain buffer, which carries no byte count.
  * The core sorts them as Python sorts str (by code point; for UTF-8 that is the byte order) with the Python door's
  * encoder, so classes_ and the fitted bits are the Python fit's. Then:
  *   - classes_ is a TEXT attribute: mojolearn_estimator_attribute answers all of it (rows 1, cols its byte count,

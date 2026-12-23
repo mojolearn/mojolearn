@@ -1853,17 +1853,19 @@ struct _CallArrays(Movable):
     var refusal: String
 
     def __init__(out self, x: Int, x_dtype: Int, y: Int, y_dtype: Int, weights: Int, weights_dtype: Int, n_arrays: Int,
-                 array_keys: Int, arrays: Int, ranks: Int, shapes: Int, array_dtypes: Int):
+                 array_keys: Int, arrays: Int, ranks: Int, shapes: Int, array_dtypes: Int, sizing: Bool = False):
+        # `sizing` (lane w712): the entry only sizes a coming call, so a described TEXT array's bytes are not read here
+        # (the call itself holds them to their count: core/dlpack_in.mojo DESCRIBED TEXTS)
         self.x = DLPackOne(x, x_dtype)
         self.y = DLPackOne(y, y_dtype)
         self.w = DLPackOne(weights, weights_dtype)
         self.block = DLPackLowered(arrays, ranks, shapes, array_dtypes)
         self.refusal = String()
         try:
-            self.x = dlpack_lower_one(x, x_dtype, "X")
-            self.y = dlpack_lower_one(y, y_dtype, "y")
-            self.w = dlpack_lower_one(weights, weights_dtype, "sample_weight")
-            self.block = dlpack_lower_block(n_arrays, array_keys, arrays, ranks, shapes, array_dtypes)
+            self.x = dlpack_lower_one(x, x_dtype, "X", not sizing)
+            self.y = dlpack_lower_one(y, y_dtype, "y", not sizing)
+            self.w = dlpack_lower_one(weights, weights_dtype, "sample_weight", not sizing)
+            self.block = dlpack_lower_block(n_arrays, array_keys, arrays, ranks, shapes, array_dtypes, not sizing)
         except error:
             self.refusal = String(error)
 
@@ -3988,7 +3990,8 @@ comptime _CAPI_FEATURES_VECTOR = -1
 @export
 def mojolearn_member_output_form_x(family: Int, state: Int, op: Int, flags: Int, x: Int, x_dtype: Int, targets: Int,
                                    y_dtype: Int, form: Int) abi("C") -> Int:
-    var given = _CallArrays(x, x_dtype, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)  # lane w687: a DLPack X sized as the call reads it
+    # lane w687: a DLPack X sized as the call reads it
+    var given = _CallArrays(x, x_dtype, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, sizing=True)
     if given.refusal.byte_length() > 0:
         return _refused(given.refusal.copy())
     var lock = ProcessLockHold(0)  # the process lock: taken in the body, given back here
@@ -4142,7 +4145,7 @@ def _member_call_form(family: Int, state: Int, op: Int, flags: Int, x: Int, rows
     """Lane w687 (ABI 17): the sizing ask of a call whose X or y is a DLPack tensor (MOJOLEARN_LAYOUT_DLPACK) sizes it
     as the call will read it: lowered here, as the call's entry lowers it (`_CallArrays`), then `_member_call_form_body`.
     Two compares for any other X and y."""
-    var given = _CallArrays(x, x_dtype, y, y_dtype, 0, 0, 0, 0, 0, 0, 0, 0)
+    var given = _CallArrays(x, x_dtype, y, y_dtype, 0, 0, 0, 0, 0, 0, 0, 0, sizing=True)
     if given.refusal.byte_length() > 0:
         return _refused(given.refusal.copy())
     var rc = _member_call_form_body(family, state, op, flags, given.x.data, rows, cols, given.x.word, x_given,
