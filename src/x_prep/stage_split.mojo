@@ -19,7 +19,9 @@ The second such kind (audit w760) is FunctionTransformer's elementwise special f
 kind fewer the table holds 462 kinds. The third (lane w765) is the summary statistics' terms and forms, SU_BASE + a row
 (x_prep/stats_summary.mojo, then x_prep/stats_pairs.mojo, x_prep/stats_shares.mojo, x_prep/stats_ranks.mojo,
 x_prep/stats_goodness.mojo, x_prep/stats_multiple.mojo, x_prep/stats_bins.mojo, x_prep/stats_vectors.mojo,
-x_prep/stats_matrices.mojo and x_prep/stats_space.mojo; `_launch_summary`, `_host_summary`): one leaf, whose own compares halve its rows. 463 kinds.
+x_prep/stats_matrices.mojo and x_prep/stats_space.mojo; `_launch_summary`, `_host_summary`): one leaf, whose own compares halve its rows. 463 kinds;
+466 with the step of the fits' search and the two of the location's equation (lane w774, x_prep/stats_fit.mojo SF_SEARCH_STEP,
+SF_EDGE, SF_EDGE_STEP).
 
 Evaluated by the compiler only; nothing here runs. A leaf beside the families' unit files (no device import).
 """

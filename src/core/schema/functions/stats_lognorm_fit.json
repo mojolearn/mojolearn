@@ -1,6 +1,6 @@
 {
   "module": "stats.lognorm", "template": "stats_fit",
-  "row": {"name": "lognorm", "title": "log-normal", "code": 14, "shapes": [{"name": "s", "doc": "Shape parameter s > 0."}], "without_loc": "it must be given, since with the location free the likelihood has no maximum (it grows without bound as the location nears the smallest value)", "without_scale": "None estimates it", "moments": "the mean and the variance of data - floc give s and scale",
+  "row": {"name": "lognorm", "title": "log-normal", "code": 14, "shapes": [{"name": "s", "doc": "Shape parameter s > 0."}], "without_loc": "None leaves it free: as in SciPy it is then the root of the likelihood's slope next to the smallest value, or one step below that value where the likelihood is larger there, and the search answers where there is no root", "without_scale": "None estimates it", "moments": "the mean and the variance of data - floc give s and scale",
     "estimate": "scale the exponential of the mean of log(data - floc) and s the deviation of those logarithms from log(scale)"},
   "functions": [{"name": "fit", "example": "stats.lognorm.fit([1.0, 4.0], floc=0) is (log(2), 0.0, 2.0)."}, {"name": "nnlf"}]
 }

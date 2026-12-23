@@ -1,12 +1,12 @@
 diff --git a/x_prep/stats_ktests.mojo b/x_prep/stats_ktests.mojo
 --- a/x_prep/stats_ktests.mojo
 +++ b/x_prep/stats_ktests.mojo
-@@ -832,7 +832,7 @@
-             if disnan(lp) or deq(lp, D64_NEG_INF):
-                 acc = D64_NEG_INF
-                 break
--            acc = dadd(acc, lp)
-+            acc = dadd(acc, dadd(lp, D64_ONE))  # SABOTAGE w745-nnlf-density: each log density one more, both columns
+@@ -883,7 +883,7 @@
+             elif deq(lp, D64_INF):
+                 above += 1
+             else:
+-                acc = dadd(acc, lp)
++                acc = dadd(acc, dadd(lp, D64_ONE))  # SABOTAGE w745-nnlf-density: each log density one more, both columns
      else:
-         acc = D64_NEG_INF
+         outside = D64_ONE
      var rec = p(q, 5) + 2 * SK_AD_REC * t

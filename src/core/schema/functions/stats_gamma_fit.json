@@ -1,6 +1,6 @@
 {
   "module": "stats.gamma", "template": "stats_fit",
-  "row": {"name": "gamma", "title": "gamma", "code": 5, "shapes": [{"name": "a", "doc": "Shape parameter a > 0."}], "without_loc": "it must be given, since with the location free the likelihood has no maximum (for a shape below 1 it grows without bound as the location nears the smallest value)", "without_scale": "None estimates it", "moments": "the mean and the variance of data - floc give a and scale",
+  "row": {"name": "gamma", "title": "gamma", "code": 5, "shapes": [{"name": "a", "doc": "Shape parameter a > 0."}], "without_loc": "None leaves it free, and what is free is then found by the search (for a shape below 1 the likelihood grows without bound as the location nears the smallest value: the search ends at a local maximum or at its limit of evaluations)", "without_scale": "None estimates it", "moments": "the mean and the variance of data - floc give a and scale",
     "estimate": "a the root of log(a) - digamma(a) = log(mean) - mean(log) over data - floc, and scale the mean over a"},
   "functions": [{"name": "fit", "example": "stats.gamma.fit([1.0, 2.0, 3.0], f0=2.0, floc=0) is (2.0, 0.0, 1.0)."}, {"name": "nnlf"}]
 }

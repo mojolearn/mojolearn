@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_fit.mojo b/x_prep/stats_fit.mojo
+--- a/x_prep/stats_fit.mojo
++++ b/x_prep/stats_fit.mojo
+@@ -533,7 +533,7 @@
+             s2 = dadd(s2, _get_d(f, rec + 4))
+             s3 = dadd(s3, _get_d(f, rec + 6))
+         var d = _get_d(f, p(q, 3) + 2 * c)
+-        if sf_side(sf_edge_value(p(q, 5), p(q, 6), n, s0, s1, s2, s3, d, centre, shape, log_scale)) != p(q, 8):
++        if c >= 0:  # SABOTAGE w774-fit-edge-end: the bracket closes on its near end whatever the equation says, both columns
+             hi = d
+             break
+         lo = d

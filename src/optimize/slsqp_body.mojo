@@ -49,6 +49,7 @@ from optimize.objective_body import opt_objective
 from optimize.words import MI_STATUS, MI_ITER, MI_NFEV, MI_FUN, MI_GNORM, MIN_SUCCESS, MIN_MAXITER, MIN_LINE_SEARCH
 from optimize.words import MIN_INFEASIBLE
 from usermodel.eval import um_jacobian_column, um_outputs  # lane w750: constraints that are programs
+from checks.numerics import _nd_inf  # lane w774: a value that is no number promises without end
 
 comptime SQP_C1 = Float32(1.0e-4)
 # (SQP_PAIR_EPS and SQP_LAM_TOL are reasoned, not measured: they change the iterates, the same way on every column)
@@ -310,7 +311,9 @@ def opt_slsqp_ruled[RULES: Bool](x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int,
     while it < maxiter:  # native data loop (the SQP iterations of one problem)
         _direction(H, g, n, C, rk, c, rows, CH, K, hv, lam, u, d)
         var gd = opt_dot(g, d, n)
-        var gain = opt_abs(gd)             # what the quadratic program still promises
+        # what the quadratic program still promises; without end where f is no number: such a point is no solution, before the
+        # search or after its second failure (scipy's `f == f` in both tests)
+        var gain = opt_abs(gd) if f == f else _nd_inf()
         var lmax = Float32(0)
         for i in range(rows):  # native data loop (the multipliers)
             lmax = opt_max(lmax, opt_abs(lam[i]))

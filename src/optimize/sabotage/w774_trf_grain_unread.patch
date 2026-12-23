@@ -1,0 +1,12 @@
+diff --git a/optimize/trf_linear_body.mojo b/optimize/trf_linear_body.mojo
+--- a/optimize/trf_linear_body.mojo
++++ b/optimize/trf_linear_body.mojo
+@@ -348,7 +348,7 @@
+         var grain = Float32(0)
+         for i in range(m):  # native data loop (over the rows)
+             grain = _nd_add(grain, _nd_mul(opt_abs(r[i]), _nd_add(opt_abs(b[i]), opt_abs(_nd_add(b[i], r[i])))))
+-        if fallen < opt_max(_nd_mul(tol, cost), _nd_mul(LSQ_EPS, grain)):
++        if fallen < _nd_mul(tol, cost):  # SABOTAGE w774-trf-grain-unread: float32's resolution of the cost not read, both columns
+             status = 2
+         cost = _nd_mul(Float32(0.5), opt_dot(r, r, m))
+     for k in range(n):  # small-loop(over the variables)

@@ -1,5 +1,6 @@
 {
   "module": "stats.nct", "template": "stats_fit",
-  "row": {"name": "nct", "title": "noncentral Student's t", "code": 43, "shapes": [{"name": "df", "doc": "Degrees of freedom, df > 0."}, {"name": "nc", "doc": "The noncentrality, any finite number."}], "without_loc": "None leaves it free", "without_scale": "None leaves it free", "moments": "it is refused too", "estimate": "refused"},
-  "functions": [{"name": "fit", "doc": "scipy.stats.nct.fit by name: it is refused in words that name the distributions with a fit here, since its likelihood equations have no closed or one-dimensional form and a search's answer depends on where it starts. nnlf is the function to minimise from a start of your own.", "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "It refuses every call in words, so it has no answer to record."}}, {"name": "nnlf"}]
+  "row": {"name": "nct", "title": "noncentral Student's t", "code": 43, "shapes": [{"name": "df", "doc": "Degrees of freedom, df > 0."}, {"name": "nc", "doc": "The noncentrality, any finite number."}], "without_loc": "None leaves it free", "without_scale": "None leaves it free", "moments": "as many raw moments as are free, matched by the search on their squared relative errors (refused where one does not exist, as at the start df 1: give a larger starting guess df)",
+    "estimate": "the parameters that are not held, all by the search described below"},
+  "functions": [{"name": "fit", "example": "stats.nct.fit([-4.0, -1.0, 1.0, 4.0], f0=1.0, f1=0.0, floc=0) is (1.0, 0.0, 0.0, 2.0) to three places."}, {"name": "nnlf"}]
 }

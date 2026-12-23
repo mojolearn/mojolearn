@@ -1,7 +1,7 @@
 diff --git a/x_prep/stats_fit_entry.mojo b/x_prep/stats_fit_entry.mojo
 --- a/x_prep/stats_fit_entry.mojo
 +++ b/x_prep/stats_fit_entry.mojo
-@@ -91,10 +91,10 @@
+@@ -101,10 +101,10 @@
  #: rounds of the roots over the data: Newton doubles the digits a round and a bisection halves the bracket where it leaves
  #: it; the last rounds move nothing (anderson's own counts for the two fits it shares). The Cauchy law's reweighting halves
  #: the error a round
@@ -13,6 +13,6 @@ diff --git a/x_prep/stats_fit_entry.mojo b/x_prep/stats_fit_entry.mojo
 +comptime _LOGISTIC_ROUNDS = 0
 +comptime _HELD_ROUNDS = 0
 +comptime _CAUCHY_ROUNDS = 0
- #: Newton steps of a scalar root
- comptime _SCALAR_STEPS = 60
- comptime _MAX_VALUES = 268435456
+ #: iterations of a search in one program (its data go up once a program; rounds after its end return at once)
+ comptime _SEARCH_ROUNDS = 64
+ #: scipy.optimize.fmin's evaluations a free parameter

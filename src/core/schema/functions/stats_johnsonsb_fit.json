@@ -1,6 +1,6 @@
 {
   "module": "stats.johnsonsb", "template": "stats_fit",
-  "row": {"name": "johnsonsb", "title": "Johnson SB", "code": 48, "shapes": [{"name": "a", "doc": "Shape parameter a, any finite number."}, {"name": "b", "doc": "Shape parameter b > 0."}], "without_loc": "it must be given with fscale, since with the interval free the answer depends on where a search starts", "without_scale": "it must be given with floc", "moments": "it is refused here, since the moments are not closed in a and b",
+  "row": {"name": "johnsonsb", "title": "Johnson SB", "code": 48, "shapes": [{"name": "a", "doc": "Shape parameter a, any finite number."}, {"name": "b", "doc": "Shape parameter b > 0."}], "without_loc": "None leaves it free, and what is free is then found by the search", "without_scale": "None leaves it free, and what is free is then found by the search", "moments": "as many raw moments as are free, matched by the search on their squared relative errors",
     "estimate": "b one over the deviation of w = logit((data - floc) / fscale) and a = -b mean(w)"},
   "functions": [{"name": "fit", "example": "stats.johnsonsb.fit([0.5, 0.75], floc=0, fscale=1) is (-1.0, 2 / log(3), 0.0, 1.0)."}, {"name": "nnlf"}]
 }

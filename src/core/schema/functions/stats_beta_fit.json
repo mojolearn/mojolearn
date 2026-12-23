@@ -1,6 +1,6 @@
 {
   "module": "stats.beta", "template": "stats_fit",
-  "row": {"name": "beta", "title": "beta", "code": 4, "shapes": [{"name": "a", "doc": "Shape parameter a > 0."}, {"name": "b", "doc": "Shape parameter b > 0."}], "without_loc": "it must be given with fscale, since with the interval free the answer depends on where a search starts", "without_scale": "it must be given with floc", "moments": "the mean and the variance of (data - floc) / fscale give a and b",
+  "row": {"name": "beta", "title": "beta", "code": 4, "shapes": [{"name": "a", "doc": "Shape parameter a > 0."}, {"name": "b", "doc": "Shape parameter b > 0."}], "without_loc": "None leaves it free, and what is free is then found by the search", "without_scale": "None leaves it free, and what is free is then found by the search", "moments": "the mean and the variance of (data - floc) / fscale give a and b",
     "estimate": "a and b the roots of digamma(a) - digamma(a + b) = mean(log z) and digamma(b) - digamma(a + b) = mean(log(1 - z)), z = (data - floc) / fscale"},
   "functions": [{"name": "fit", "example": "stats.beta.fit([0.25, 0.75], f0=1.0, floc=0, fscale=1) is (1.0, 1.1948, 0.0, 1.0) to four places."}, {"name": "nnlf"}]
 }

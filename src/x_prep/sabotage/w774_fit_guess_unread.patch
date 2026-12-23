@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_fit_entry.mojo b/x_prep/stats_fit_entry.mojo
+--- a/x_prep/stats_fit_entry.mojo
++++ b/x_prep/stats_fit_entry.mojo
+@@ -161,7 +161,7 @@
+
+     def start(mut self, k: Int, own: D64) -> D64:
+         """Where parameter k starts: the guess given, or `own`."""
+-        if not self.started[k]:
++        if k >= 0:  # SABOTAGE w774-fit-guess-unread: a starting guess is never read, both columns
+             return own
+         self.used[k] = True
+         return self.starts[k]

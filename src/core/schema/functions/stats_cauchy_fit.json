@@ -1,6 +1,6 @@
 {
   "module": "stats.cauchy", "template": "stats_fit",
-  "row": {"name": "cauchy", "title": "Cauchy", "code": 18, "shapes": [], "without_loc": "None estimates it", "without_scale": "None estimates it", "moments": "it is refused here, since the distribution has no moments",
+  "row": {"name": "cauchy", "title": "Cauchy", "code": 18, "shapes": [], "without_loc": "None estimates it", "without_scale": "None estimates it", "moments": "it is refused, since the distribution has no moments",
     "estimate": "the maximum of the likelihood over loc and scale, reached by reweighted means and variances from the median; with fscale given the maximum the median leads to"},
   "functions": [{"name": "fit", "example": "stats.cauchy.fit([-1.0, 1.0], floc=0) is (0.0, 1.0)."}, {"name": "nnlf"}]
 }

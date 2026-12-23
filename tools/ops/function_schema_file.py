@@ -22,7 +22,8 @@ and src/core/schema/function_templates/<template>.json the functions, each once.
 function of its name with its own keys over it; its "example" is appended to its doc. In every text of the template
 <<word>> is the row's word, and a list item "<<word*>>" is replaced by the items of the row's list. Beside the row's own
 words there are, from its "shapes" ([{"name", "doc"}]): <<call>> ("a, b, "), <<over>> ("a, b, loc and scale"),
-<<shapes*>> (their names), <<shape_outputs*>> (one float64 output each) and <<held*>> (f0, f1 ..).
+<<shapes*>> (their names), <<shape_outputs*>> (one float64 output each), <<held*>> (f0, f1 ..) and <<starts*>> (a fit's
+starting guess of each, a whole param).
 A template's function names its "group", {"entry", "base", "stride", "ranks", "extents", "dtypes", "slots", "third"}: its
 "operation" is relative (base + stride * the row's "code" + operation), and an array with a "slot" gets the request words of
 that slot (address slot, rank word ranks + slot, extents from extents + 8 slot, dtype word dtypes + slot); the row's shapes
@@ -59,6 +60,13 @@ def _row_words(row):
     words["shape_outputs"] = [{"name": s["name"], "kind": "data", "dtype": "F64", "shape": "[...]", "entry": True,
                                "doc": "The estimate of the shape parameter %s (f%d where it is given)." % (s["name"], k)}
                               for k, s in enumerate(row.get("shapes") or [])]
+    # (lane w774) a fit's starting guesses of the shapes, by position as SciPy's: the entry's int words 24 .. and floats 5 ..
+    where = "TypeError: mojolearn.stats.%s.fit: %%s must be a number or None, got {repr}" % row.get("name")
+    words["starts"] = [{"name": s, "type": "number", "default": None, "none": 0.0, "none_flag_word": 24 + k,
+                        "pack": {"float": 5 + k}, "kind_texts": ["", "", where % s, where % s, ""],
+                        "stage": "construct", "value": "float|None",
+                        "doc": "Where a search starts from for %s; None takes SciPy's own starting estimate." % s}
+                       for k, s in enumerate(shapes)]
     return words
 
 
