@@ -348,16 +348,21 @@ def _latin_side(d: Int, n: Int) raises -> Int:
     return p
 
 
+def latin_begin(mut words: List[UInt32], seed: UInt64, call: UInt64):
+    """A table's own seed, of the hypercube that starts at point `call` of an engine of `seed`: all that the place changes."""
+    var own = rs_stream(seed, RS_TAG_LATIN)
+    words[0] = rs_u32_at(own, 2 * call)
+    words[1] = rs_u32_at(own, 2 * call + 1)
+
+
 def latin_table(d: Int, strength: Int, scramble: Bool, seed: UInt64, call: UInt64, n: Int) raises -> QmcTable:
     """The words of the hypercube of n points that starts at point `call` of an engine of `seed`. Once per call."""
     if n > LATIN_MAX_POINTS:
         raise Error("ValueError: LatinHypercube.random: n=" + String(n) + " points are not served (at most "
                     + String(LATIN_MAX_POINTS) + " a hypercube)")
     var p = _latin_side(d, n) if strength == 2 and n > 0 else 0
-    var own = rs_stream(seed, RS_TAG_LATIN)
     var words = List[UInt32](length=LATIN_WORDS, fill=UInt32(0))
-    words[0] = rs_u32_at(own, 2 * call)
-    words[1] = rs_u32_at(own, 2 * call + 1)
+    latin_begin(words, seed, call)
     words[2] = UInt32(n)
     words[3] = UInt32(p)
     words[4] = UInt32(1 if scramble else 0)
