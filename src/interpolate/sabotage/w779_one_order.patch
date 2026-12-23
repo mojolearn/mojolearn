@@ -1,0 +1,9 @@
+diff --git a/interpolate/field_entry.mojo b/interpolate/field_entry.mojo
+--- a/interpolate/field_entry.mojo
++++ b/interpolate/field_entry.mojo
+@@ -193,4 +193,4 @@
+     for order in range(der, der + orders):  # driver-loop: over the orders asked for, at most POLY_ORDERS
+         var work = n * (4 + IP_BLOCK * (order + 1) * (order + 2))
+-        var to_at = out_at + (order - der) * count * curves
++        var to_at = out_at + (der + orders - 1 - order) * count * curves  # SABOTAGE (w779-one-order): the orders reversed
+         if newton:

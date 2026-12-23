@@ -1,0 +1,9 @@
+diff --git a/interpolate/facet_cells.mojo b/interpolate/facet_cells.mojo
+--- a/interpolate/facet_cells.mojo
++++ b/interpolate/facet_cells.mojo
+@@ -154,4 +154,4 @@
+     var under = _most_under(plane, box, d)
+-    return dgt(under, most) if kind == 1 else not dlt(under, dneg(_TIE))
++    return dgt(under, most) if kind == 1 else dgt(under, D64_ONE)  # SABOTAGE (w779-box-passed-over): no first point found
+
+

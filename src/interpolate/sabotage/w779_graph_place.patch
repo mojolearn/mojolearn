@@ -1,0 +1,11 @@
+diff --git a/interpolate/triangle_cells.mojo b/interpolate/triangle_cells.mojo
+--- a/interpolate/triangle_cells.mojo
++++ b/interpolate/triangle_cells.mojo
+@@ -99,6 +99,6 @@
+     if u <= a.i4:
+         mp[u] = Int32(_half(w, a.i0, dto_int(w[a.i2 + u])))
+     else:
+-        mp[u] = Int32(Int(w[a.i3 + _half(w, a.i1, u - a.i4 - 1)]))
++        mp[u] = Int32(_half(w, a.i1, u - a.i4 - 1))  # SABOTAGE (w779-graph-place): a neighbour by its place's number
+
+

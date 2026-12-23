@@ -1,0 +1,9 @@
+diff --git a/interpolate/triangle_cells.mojo b/interpolate/triangle_cells.mojo
+--- a/interpolate/triangle_cells.mojo
++++ b/interpolate/triangle_cells.mojo
+@@ -80,4 +80,4 @@
+     if dto_int(w[a.i2 + i + 1]) == k:
+         return
+-    w[a.i3 + k] = UInt64(i)
++    w[a.i3 + k] = UInt64(k)  # SABOTAGE (w779-kept-row): a place's number for its row
+     var x = bitcast[DType.uint32](Float32(Int(w[a.i0 + 2 * i]) - GRID_SHIFT))

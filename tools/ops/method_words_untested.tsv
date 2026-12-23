@@ -63,7 +63,6 @@ interpolate.cubic_spline	bc_type_end	clamped
 interpolate.cubic_spline	bc_type_end	natural
 interpolate.cubic_spline	bc_type_end	not-a-knot
 interpolate.cubic_spline	bc_type_end	periodic
-interpolate.griddata	method	cubic
 interpolate.interpn	method	quintic
 interpolate.interpn	method	slinear
 interpolate.make_interp_spline	bc_type	clamped

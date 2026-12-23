@@ -1,0 +1,8 @@
+diff --git a/interpolate/field_entry.mojo b/interpolate/field_entry.mojo
+--- a/interpolate/field_entry.mojo
++++ b/interpolate/field_entry.mojo
+@@ -187,3 +187,3 @@
+     elif weights.given:
+-        run.load(made_at, weights.address, n)
++        run.load(made_at, y.address, n)  # SABOTAGE (w779-weights-unread): the values for the weights given
+     else:

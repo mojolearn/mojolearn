@@ -387,7 +387,8 @@ NOT_MEASURED = (
                 "lagrange", "pade", "interpn", "griddata", "nearest_nd_interpolator", "rbf_interpolator",
                 # lane w779
                 "bpoly_derivative", "bpoly_antiderivative", "bpoly_integrate", "piece_coefficients", "spline_coefficients",
-                "linear_nd_interpolator", "clough_tocher_2d_interpolator", "linear_nd_fit", "clough_tocher_2d_fit")],
+                "linear_nd_interpolator", "clough_tocher_2d_interpolator", "linear_nd_fit", "clough_tocher_2d_fit",
+                "barycentric_weights", "barycentric_derivatives", "krogh_derivatives")],
     *[("mojolearn." + _name, "a rule's nodes and weights: a table, no dataset") for _name in (
         "integrate.newton_cotes", "integrate.lebedev_rule", "special.roots_legendre")],
     *[("mojolearn.integrate." + _name, "a sampled integral on the trapezoid's sums (signal/integ_body.mojo); no board "
