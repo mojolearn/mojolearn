@@ -141,8 +141,8 @@ def _free(q: Int, p: Int) -> Int:
 def fit_item[models: Int](
     kind: Int, nu: Int, nl: Int, lags: FP, sv: FP, wgiven: FP, wmode: Int, loss: Int, ws: FP, theta_out: FP,
     stat: LP):
-    """Fit (psill, range, nugget) of model `kind` (of the sort `models`, geostat/items.mojo `models_of`) to the semivariances `sv` at lags `lags` (module docstring) into
-    theta_out; stat[0] the status (GEO_FIT_*), stat[1] the iterations, stat[2] 1 when the stopping test held. The
+    """Fit (psill, range, nugget) of model `kind` (of the sort `models`, geostat/items.mojo `models_of`) to the
+    semivariances `sv` at lags `lags` (module docstring) into theta_out; stat[0] the status (GEO_FIT_*), stat[1] the iterations, stat[2] 1 when the stopping test held. The
     pure nugget model fits the nugget alone (psill 0, range 1); 'linear' the slope and the nugget (range 1), 'power'
     the scale, the exponent (in the range's place) and the nugget. `ws` holds fit_words(nl) words."""
     stat.unsafe_store(1, Int64(0))

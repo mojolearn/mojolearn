@@ -117,17 +117,11 @@ Plan: `FAULT_COVERAGE_MAP_2026-12-21.md` (1,177 public names).
    each such arm's note in `tools/identity_lanes/coverage_sabotage.tsv` names its native twin. Then the remaining
    list, `FAULT_COVERAGE_MAP_2026-12-21.md` "Coverage on 2026-12-23": 110 names with a test and no verify arm
    (`fault_coverage_remaining_2026-12-23.tsv`; the one definition of armed is `native_fault_runner.py armed_tests`).
-8. (audit w684a, 2026-12-23; lane w688 the same day: units trees, kernel and prob DONE, 30 names judged, their entries
-   removed below; their audit-and-fix lane w688a done the same day; lane w692 the same day: unit meta DONE, 12 judged and 3
-   recorded with their exact obstacle; unit lmtok DONE, 6 judged with lm_corpus.prepare and 1 recorded; unit lmbyte DONE, 4 judged; unit lmcausal DONE, 6 judged and
-   2 recorded; its audit-and-fix lane w692a the same day: a NAMED estimator oracle added to the generators, the three
-   conformal estimators and HFConfig / HFConfig.from_json judged by it, so meta 15 of 15 and lmcausal 8 of 8; left in the
-   four units: lm_corpus.require_vocabulary, with its exact obstacle; lane w699b, 2026-12-22: unit stats DONE, 52 of 52,
-   and of the others nnlayer 23 of 25, nnsession 19 of 38, series 18 of 41; lane w699c, 2026-12-22: the 66 names then left
-   are ALL judged, the four recorded obstacles lifted, lane w699b's tests and kriging fix audited; lane w699d the same
-   day: the 44 names left ARMED, NOT JUDGED, the 4 with neither, and the 46 of the class COVERED ONLY BY A NATIVE CHECK are
-   ALL judged and armed in verify: the map reads 1,113 covered and 64 exempt of 1,177) LEFT: an audit-and-fix lane of
-   w699c's and w699d's tests, then the first run of the new tests and arms with their references. Each later test follows the model files
+8. JUDGED ANSWERS: every public name has a test that states an answer worked out independently and a fault arm that moves
+   it: 1,113 covered and 64 exempt of 1,177 (2026-12-22). Written by lanes w666 to w699d and audited, the last ones by lane
+   w699e (four tests whose arm could not move them rewritten; hole-effect kriging and DiffusionMap brought to PyKrige's and
+   Scanpy's definitions). LEFT: the first run of the new tests and arms, on the CPU and each GPU vendor, and the
+   references it records (nothing written by these lanes has been compiled or run). Each later test follows the model files
    `src/core/schema/verify_lanes.d/judged_stats.json` (estimator tests: `expect`, `fit_output` with `expect_attributes`),
    `judged_nnlayer.json` (weights given by set_weights or a named load_state_dict), `judged_nnsession.json` (an optimizer
    over a model) and `judged_series.json` (function tests), new tests in `verify_lanes.d/judged_<unit>.json`, arms in a

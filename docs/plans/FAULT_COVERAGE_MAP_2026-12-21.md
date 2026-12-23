@@ -1154,9 +1154,35 @@ capi/tests/function_conformance_*.json.
   .linear-dict-local, .power-dict, .power-list-local, .hole-effect-list and identity.judged.variogram-model.power,
   .hole-effect, .linear-fit, .power-fit; arms w699d-unbounded-pair-halved, -power-exponent, -hole-effect-range,
   -linear-fit-free.
-- identity.judged.mixed-glm: its tolerances are one stated bound on the score equations (lme4's documented convergence check),
-  no longer an allowance of steps; identity.judged.mixed-glm-start judges the Laplace likelihood before any search, to 1e-9.
+- identity.judged.mixed-glm: its tolerances are one stated bound on the score equations (derived by lane w699e from the
+  search's own stopping rule), no longer an allowance of steps; identity.judged.mixed-glm-start judges the Laplace likelihood before any search, to 1e-9.
 - THE COUNT NOW (1,177 names, the 14th TAB field of the data rows): 1,113 COVERED IN VERIFY, 0 ARMED, NOT JUDGED, 0 COVERED
   ONLY BY A NATIVE CHECK, 0 LANE BUT NO ARM, 0 NO LANE, 64 EXEMPT; 1,113 + 64 = 1,177 (1,019 + 44 + 4 + 46 = 1,113).
-  References of the new and changed tests are owed; no arm and no test of this lane has been run. The count columns 5 to 13
-  of a recounted row are still those read at ae17506376: this section and coverage_sabotage.tsv say its tests and arms.
+  References of the new and changed tests are owed; no arm and no test of this lane has been run.
+
+### Lane w699e (2026-12-22): audit of the tests of lanes w699c and w699d
+
+Read and worked by hand; nothing was compiled or run. Ledger: 46 native-only names, the kriging, diffusion map and mixed
+GLM tests, and 35 others across units (~/mojolearn-evidence/w699e/audit.tsv).
+
+- FOUR JUDGED TESTS THEIR ARM COULD NOT MOVE, rewritten: ecg.calc_rr states the intervals; ecg.compare_annotations the two
+  ratios (2/3 each); survival.survival_along_path the last time of the baseline (the device arm moved nothing before);
+  signal.coherence_multitaper is judged by identity.judged.coherence-multitaper on two different channels (the coherence
+  of two equal ones is 1 whatever the CPU arm does).
+- KRIGING WITH THE HOLE-EFFECT MODEL in two and three dimensions, whose covariance matrix is not positive definite, is
+  solved as PyKrige solves it (the bordered system, LU with row pivoting; global and moving window, every column); it was
+  refused. Judged by identity.judged.ordinary-kriging.hole-effect-indefinite, .hole-effect-indefinite-local,
+  identity.judged.universal-kriging.hole-effect-indefinite and identity.judged.simple-kriging.hole-effect; arms
+  w699e-system-multiplier-dropped and w699d-hole-effect-range.
+- DiffusionMap keeps the eigenvalues of largest MAGNITUDE, listed in decreasing order, as Scanpy does (it kept the
+  largest). Judged by identity.judged.diffusion-map.largest-magnitude (Lanczos) and .largest-magnitude-direct (dense); arm
+  w699e-diffmap-largest-value.
+- identity.judged.mixed-glm's bound is derived from the search's stopping rule; identity.judged.variogram-model.power-fit's
+  three lags force its three parameters; the one-taper weight of signal.tfr_array_multitaper is derived in its case.
+- THE COUNT COLUMNS 5 TO 11 of the 100 rows of lane w699d and of VariogramModel, the four krigings, MixedGLM, DiffusionMap
+  and DecisionTreeClassifier are counted again from verify_coverage.tsv, verify_lanes.d, the function cases and
+  coverage_sabotage.tsv, each new arm by name; columns 12 and 13 (native arms) did not change. The rows whose verdict the
+  lanes w600 to w699c changed keep the counts read at ae17506376: their last column and the sections above name their tests
+  and arms.
+- THE COUNT NOW (1,177 names, the 14th TAB field of the data rows, read again): 1,113 COVERED IN VERIFY, 64 EXEMPT, no other
+  verdict; 1,113 + 64 = 1,177. References of the new and changed tests are owed; no arm and no test has been run.
