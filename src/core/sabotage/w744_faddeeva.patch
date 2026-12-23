@@ -1,0 +1,13 @@
+diff --git a/core/special_erf_d64.mojo b/core/special_erf_d64.mojo
+--- a/core/special_erf_d64.mojo
++++ b/core/special_erf_d64.mojo
+@@ -246,3 +246,3 @@
+     var ratio = dexp(_W_E12) if whole else fall
+-    var node = _W_H if whole else dmul(D64_HALF, _W_H)
++    var node = dmul(D64_HALF, _W_H) if whole else _W_H  # SABOTAGE w744-faddeeva: the two sets of nodes exchanged
+     var re = D64_ZERO
+@@ -344,3 +344,3 @@
+         elif turn == 2:
+-            c = dsub(c, term)
++            c = dadd(c, term)  # SABOTAGE w744-faddeeva: the cosine series does not alternate
+         else:

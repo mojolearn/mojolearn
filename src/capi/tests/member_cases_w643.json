@@ -11,12 +11,12 @@
      {"method": "fit", "on": "$t", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}]},
      {"digest": true, "on": "$t", "expect": [{"of": "digest", "same_as": "$d.digest"}]}
    ]},
-  {"name": "w643a_lasso_precompute_true_too_wide",
-   "fixture": "audit w643a: Lasso(precompute=True) on a 2 x 257 X, one column more than the Gram sweeps' one block holds (solver/impl/cd_gram_rule.mojo CD_IDN_GRAM_KERNEL_MAX_COLS), is refused at the fit (x_linear/cd_member.mojo `cd_precompute_refusal`), never sent to the row sweeps silently; precompute='auto' fits the same X",
+  {"name": "w643a_lasso_precompute_true_wide",
+   "fixture": "audit w643a, served since lane w742: Lasso(precompute=True) fits a 2 x 257 X, one column more than the Gram sweeps' block has threads (refused before); precompute='auto' fits the same X. The answer of a wide Gram fit is judged by the verify lane identity.cd-precompute.wide",
    "estimator": "Lasso", "construct": [{"param": "alpha", "kind": "float", "value": 0.1}, {"param": "precompute", "kind": "bool", "value": true}],
    "calls": [
-     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 257], "fill": {"rule": "lcg", "seed": 7, "lo": 0, "hi": 1}}, {"key": "y", "dtype": "F32", "shape": [2], "fill": {"rule": "lcg", "seed": 8, "lo": 0, "hi": 1}}],
-      "refusal": {"contains": "precompute=True runs the Gram-matrix coordinate descent, which holds up to 256 features"}},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 257], "fill": {"rule": "lcg", "seed": 7, "lo": 0, "hi": 1}}, {"key": "y", "dtype": "F32", "shape": [2], "fill": {"rule": "lcg", "seed": 8, "lo": 0, "hi": 1}}]},
+     {"attribute": "n_features_in_", "expect": [{"values": [257]}]},
      {"make": {"estimator": "Lasso", "construct": [{"param": "alpha", "kind": "float", "value": 0.1}, {"param": "precompute", "kind": "str", "value": "auto"}]}, "as": "$a"},
      {"method": "fit", "on": "$a", "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 257], "fill": {"rule": "lcg", "seed": 7, "lo": 0, "hi": 1}}, {"key": "y", "dtype": "F32", "shape": [2], "fill": {"rule": "lcg", "seed": 8, "lo": 0, "hi": 1}}]}
    ]},

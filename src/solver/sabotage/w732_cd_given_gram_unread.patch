@@ -12,7 +12,7 @@
 --- a/solver/host/cd_oracle.mojo
 +++ b/solver/host/cd_oracle.mojo
 @@ -448,7 +448,7 @@
-             out.refusal = cd_gram_element_refusal(d, _col_dot(x, f1, d, x, f2, d, n, True), given_gram.value())
+             out.refusal = cd_gram_refusal(d, _col_dot(x, f1, d, x, f2, d, n, True), given_gram.value())
              if out.refusal.byte_length() > 0:
                  return out^
 -            use_given = use_gram

@@ -75,12 +75,15 @@ from core.member_schema_cache import schema_estimator_ref
 from core.logistic_penalty_rule import logistic_schema_penalty, LOGISTIC_SCHEMA_PENALTY_FROM_RATIO
 from core.member_schema_run import SchemaAttributeRead, schema_attribute_find, schema_attribute_read
 from core.member_state_entry import MemberStatePtr, member_state_find
-from core.result_store import ResultArray
+from core.result_store import ResultArray, result_shaped
 from core.fn_entry_kit import (  # one set of entry helpers (lane W2-CORE folded core/entry_result_fields.mojo)
-    field_bytes, field_f64, field_i64, field_vector, field_matrix, field_text, fields_mint,
+    field_bytes, field_f64, field_i64, field_vector, field_matrix, field_text, fields_mint, fn_array, fn_numbers,
 )
+from core.fn_words import fn_word_int
+from x_prep.axis_plan import _axes_named
 from x_prep.scorecard_table import (
-    SC_OP_BIN_FIT, SC_OP_BIN_APPLY, SC_OP_POINTS, SC_OP_PSI, SC_OP_KS, SC_OP_LOGIT, SC_OP_IV_SELECT, ks_two_sample_plan,
+    SC_OP_BIN_FIT, SC_OP_BIN_APPLY, SC_OP_POINTS, SC_OP_PSI, SC_OP_KS, SC_OP_LOGIT, SC_OP_IV_SELECT, ks_sample,
+    ks_two_sample_plan,
 )
 from x_prep.scorecard import (
     SC_KIND_NUMERIC, SC_KIND_CATEGORICAL, SCO_NBINS, SCO_NSPLITS, SCO_STATUS, SCO_TREND, SCO_NCAT, SCO_NVALID,
@@ -1016,10 +1019,10 @@ def _stability(columns: Bool, a: _IP, q: _IP, f: _FP, table: NativeDescriptorCal
 
 # ---- ks_2samp
 #
-# a  1 data1 (f32 n1 x d), 2 data2 (f32 n2 x d2), 3 alternative (UTF-8, lent)
-# ints 0 n1, 1 d, 2 n2, 3 d2 (each sample's rows and columns, 1 for one axis), 4 the alternative's byte length, 5 method
-#    (SC_KS_*), 6 axis, 7 nan_policy (0 propagate, 1 raise, 2 omit), 8 keepdims, 9 data1's rank, 10 data2's rank
-#    (rank_pack), 11 1 for axis=None
+# a  1 data1, 2 data2 (f32, any rank), 3 alternative (UTF-8, lent), 4 axis's sequence (f64)
+# ints 0 axis's sequence count, 1 axis's form (0 None, 2 an int, 3 a sequence), 4 the alternative's byte length, 5 method
+#    (SC_KS_*), 6 axis, 7 nan_policy (0 propagate, 1 raise, 2 omit), 8 keepdims, 10 data1's rank, 11 .. 18 its extents,
+#    19 data2's rank, 20 .. 27 its extents
 # RESULT (minted): SciPy's KstestResult fields: statistic, pvalue, statistic_location (float64 numbers) and
 #    statistic_sign (int64) for one test; float32 / int32 arrays (a value a test, SciPy's shape) where the answer has
 #    axes (x_prep/scorecard_table.mojo ks_two_sample_plan)
@@ -1039,26 +1042,31 @@ def _alternative(at: Int, length: Int) raises -> Int:
     raise Error("ValueError: ks_2samp: alternative must be 'two-sided', 'less' or 'greater'")
 
 
-def _ks_field(name: String, dtype: Int, shape: List[Int], var data: List[UInt8]) -> ResultArray:
-    """A field of the answer's shape: one axis, or two with keepdims."""
-    if len(shape) == 1:
-        return field_vector(name, dtype, shape[0], data^)
-    return field_matrix(name, dtype, shape[0], shape[1], data^)
-
-
 def _ks_2samp(a: _IP, q: _IP, table: NativeDescriptorCall) raises -> Int:
     var alternative = _alternative(a[3], q[4])
-    if q[0] < 1 or q[1] < 1:
+    var x = fn_array(a, q, 1, 10, -1)
+    var y = fn_array(a, q, 2, 19, -1)
+    if not x.given() or x.count() < 1:
         raise Error("ValueError: ks_2samp: data1 must not be empty")
-    if q[2] < 1 or q[3] < 1:
+    if not y.given() or y.count() < 1:
         raise Error("ValueError: ks_2samp: data2 must not be empty")
-    var plan = ks_two_sample_plan(q[0], q[1], q[2], q[3], q[9], q[10], q[11] != 0, q[6], alternative, q[5], q[7] == 2,
-                                  q[8] != 0, "ks_2samp", "data1 and data2")
+    var form = fn_word_int(q, 1)
+    var axes = List[Int]()
+    if form == 3:
+        axes = _axes_named(fn_numbers(a[4], q[0]))
+    elif form != 0:
+        axes.append(fn_word_int(q, 6))
+    var plan = ks_two_sample_plan(x.dims, y.dims, form == 0, axes, alternative, q[5], q[7] == 2, q[8] != 0, "ks_2samp")
     var d = plan.d
+    var lines = plan.words[7] != 0
+    var first = ks_sample(x, plan.first, lines)
+    var second = ks_sample(y, plan.second, lines)
     var outi = List[Int32](length=d * SC_KS_OI, fill=Int32(0))
     var outf = List[Float32](length=d * SC_KS_OF, fill=Float32(0.0))
-    var addresses: List[Int] = [a[1], a[2], Int(outi.unsafe_ptr()), Int(outf.unsafe_ptr())]
+    var addresses: List[Int] = [first.address, second.address, Int(outi.unsafe_ptr()), Int(outf.unsafe_ptr())]
     _call(table, SC_OP_KS, addresses, plan.words, List[Float64]())
+    _ = len(first.held)  # the samples, alive past the call
+    _ = len(second.held)
     if q[7] == 1:
         for j in range(d):  # small-loop(columns: the NaN words)
             if Int(outi[j * SC_KS_OI + 1]) == -1:
@@ -1087,10 +1095,10 @@ def _ks_2samp(a: _IP, q: _IP, table: NativeDescriptorCall) raises -> Int:
         psg[j] = outi[j * SC_KS_OI]
     _ = len(outi)
     _ = len(outf)
-    fields.append(_ks_field("statistic", MEMBER_F32, plan.shape, f_st^))
-    fields.append(_ks_field("pvalue", MEMBER_F32, plan.shape, f_pv^))
-    fields.append(_ks_field("statistic_location", MEMBER_F32, plan.shape, f_lc^))
-    fields.append(_ks_field("statistic_sign", MEMBER_I32, plan.shape, f_sg^))
+    fields.append(result_shaped(String("statistic"), MEMBER_F32, plan.shape, f_st^))
+    fields.append(result_shaped(String("pvalue"), MEMBER_F32, plan.shape, f_pv^))
+    fields.append(result_shaped(String("statistic_location"), MEMBER_F32, plan.shape, f_lc^))
+    fields.append(result_shaped(String("statistic_sign"), MEMBER_I32, plan.shape, f_sg^))
     return fields_mint(fields^)
 
 

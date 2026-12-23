@@ -1,11 +1,11 @@
 --- a/core/member_schema.mojo
 +++ b/core/member_schema.mojo
-@@ -1710,7 +1710,7 @@
+@@ -1726,7 +1726,7 @@
      those readers take on purpose (a forecaster's (series, n_obs, n_exog) regressors; a network's weight tensors, whose
      member knows their shape). Only on a value of rank 3 or more (the caller's one length compare)."""
      var r = len(value.shape)
 -    if r <= 2 or p.rank_word >= 0:
 +    if r <= 8 or p.rank_word >= 0:  # SABOTAGE w560-rank-default: the default rank rule refuses nothing
          return String("")
-     var listed = (p.pack == SCHEMA_PACK_COUNT_TAIL or p.pack == SCHEMA_PACK_WORDS
-                   or (p.pack == SCHEMA_PACK_WORD and p.reads == SCHEMA_INT_LIST))
+     for i in range(len(p.forms)):  # small-loop(a union's forms, for an array of rank 3 or more only)
+         for k in range(len(p.forms[i].word_what)):  # small-loop(the words one form writes)

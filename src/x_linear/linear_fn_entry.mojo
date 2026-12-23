@@ -382,7 +382,9 @@ def _op_cd_path(lasso: Bool, a: _IntP, q: _IntP, f: _F64P, mut fields: List[Resu
         random_word = 1
     var seed_word = Int(cd_seed_word(fn_word_int(q, _I + 8)))
     var ip: List[Int] = [fn_word_int(q, _I + 6), 0, count, 0, 1, 1 if len(explicit) > 0 else 0,
-                         1 if q[_I + 5] != 0 else 0, 0, 1, 1 if has_init else 0, random_word, seed_word]
+                         1 if q[_I + 5] != 0 else 0, 0, 1, 1 if has_init else 0, random_word, seed_word,
+                         0]  # (ip[12] ECV_IP_GRAM: a path is given no Gram matrix to judge; audit w742a: it was missing,
+                         # and both columns refuse a request that is not ECV_IP_WORDS long)
     var fp: List[Float64] = [f[1], f[2], l1_ratio]
     for k in range(len(explicit)):  # small-loop(the caller's alphas, descending)
         fp.append(explicit[k])

@@ -1,0 +1,20 @@
+diff --git a/core/special_elem_d64.mojo b/core/special_elem_d64.mojo
+--- a/core/special_elem_d64.mojo
++++ b/core/special_elem_d64.mojo
+@@ -95,4 +95,4 @@
+         if dlt(dabs(t), _QUARTER):
+-            return dneg(dmul(x, _d_log1pmx(t)))
+-        return dadd(dsub(dmul(x, dlog(ddiv(x, y))), x), y)
++            return dadd(dsub(dmul(x, dlog(ddiv(x, y))), x), y)  # SABOTAGE w744-losses: the plain formula where it cancels
++        return dmul(x, dlog(ddiv(x, y)))  # SABOTAGE w744-losses: rel_entr for kl_div
+     if deq(x, D64_ZERO) and dge(y, D64_ZERO):
+@@ -111,3 +111,3 @@
+         return dmul(dmul(D64_HALF, r), r)
+-    return dmul(delta, dsub(a, dmul(D64_HALF, delta)))
++    return dmul(delta, dsub(a, delta))  # SABOTAGE w744-losses: the linear part starts half of delta too low
+
+@@ -127,3 +127,3 @@
+         return dmul(delta, dsub(a, delta))
+-    return dmul(a, ddiv(a, dadd(dsqrt(dadd(D64_ONE, dmul(v, v))), D64_ONE)))
++    return dmul(a, ddiv(a, dadd(dsqrt(dadd(D64_ONE, v)), D64_ONE)))  # SABOTAGE w744-losses: r / delta not squared
+

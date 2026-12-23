@@ -144,6 +144,7 @@ from core.result_store import result_notice_at
 from core.member_lent import LENT_MIN_ELEMENTS, lent_view, lent_len, lent_f64_ptr  # lane LENT (decision (q))
 from core.member_lent import lent_view_f32, lent_owned  # lane parity-wiring (PW-4: float32 views)
 from core.member_schema_state import MemberSchemaRecord, MemberFitKept
+from core.member_schema_text import schema_class_named  # lane w754: the class put into a refusal's `{estimator}`
 from core.member_route_resolve import (
     member_route, member_route_refusal, member_route_serves, MEMBER_ROUTE_KIND_ANY,
 )
@@ -2194,7 +2195,7 @@ def _dst_extents_refuse(entry: MemberStatePtr, op: Int, query: Int, steps: Int, 
     return True
 
 
-def _text_y_refusal(op: Int, y_rows: Int, y_cols: Int, y_dtype: Int) -> String:
+def _text_y_refusal(family: Int, op: Int, y_rows: Int, y_cols: Int, y_dtype: Int) -> String:
     """The argument refusal of a TEXT y of a call, "" when it is well formed: y_rows labels x 1 column, given to SCORE
     (the y of a fit on TEXT labels) or TRANSFORM (a label transformer's labels, audit-p3-m-prep SHARED NEED 5; a
     splitter's labels, audit-p3-n-split W1-1: one text, both lanes' cases). The dtype part of the word only (255), as
@@ -2202,10 +2203,13 @@ def _text_y_refusal(op: Int, y_rows: Int, y_cols: Int, y_dtype: Int) -> String:
     if y_rows <= 0 or (y_dtype & 255) != SCHEMA_DTYPE_TEXT:
         return String("")
     # SCORE's y may be rows x cols TEXT labels (a recurrent classifier's one label a step, row- or column-major: the
-    # core reads it by its layout and refuses any other shape in its words, core/member_sequence_steps.mojo)
-    if y_cols < 1 or (y_cols != 1 and op != MEMBER_OP_SCORE) or (op != MEMBER_OP_SCORE and op != MEMBER_OP_TRANSFORM):
+    # core reads it by its layout and refuses any other shape in its words, core/member_sequence_steps.mojo), and so
+    # may a splitter's (lane w754): StratifiedShuffleSplit makes one class of each distinct row, and the splitters that
+    # take one column refuse several in scikit-learn's words (model_selection/split_member.mojo `_split`)
+    var matrix = op == MEMBER_OP_SCORE or (op == MEMBER_OP_TRANSFORM and family == MEMBER_FAMILY_SPLIT)
+    if y_cols < 1 or (y_cols != 1 and not matrix) or (op != MEMBER_OP_SCORE and op != MEMBER_OP_TRANSFORM):
         return ("a TEXT y (MOJOLEARN_DTYPE_TEXT, y_rows labels x 1 column) is SCORE's y of a fit on TEXT labels, or "
-            + "the labels of a TRANSFORM (a label transformer, a splitter's split)")
+            + "the labels of a TRANSFORM (a label transformer, or a splitter's split, which reads several columns too)")
     return String("")
 
 
@@ -3125,7 +3129,7 @@ def _call_named_steps(family: Int, state: Int, var op: Int, x: Int, rows: Int, c
         bad = "weights are SCORE's or a fit's sample_weight; operation " + String(op) + " takes none"
     if bad.byte_length() == 0 and not fitting:
         # (lane behind-c-a, E1: a fit's TEXT y is its labels, checked below as mojolearn_member_fit checks it)
-        bad = _text_y_refusal(op, y_rows, y_cols, y_dtype)
+        bad = _text_y_refusal(family, op, y_rows, y_cols, y_dtype)
     if bad.byte_length() > 0:
         return _arguments("mojolearn_member_call_named: " + bad)
     if not fitting and _sparse_yw(y, y_dtype, weights, weights_dtype):
@@ -4436,6 +4440,17 @@ def _member_list_counts_locked(family: Int, state: Int, op: Int, flags: Int, cou
         return _refused(String(error))
 
 
+@always_inline
+def _block_call(entry: MemberStatePtr, operation: Int, mut call: MemberCall) raises:
+    """One EXPORT or IMPORT of a fitted block, a refusal's `{estimator}` (a member shared by several classes: the
+    forecasters) named by the state's own class (core/member_schema_text.mojo `schema_class_named`; lane w754). The
+    member call the two C functions made before; a call that succeeds does nothing more."""
+    try:
+        _ = member_call(entry[].plan.member, operation, call)
+    except error:
+        raise Error(schema_class_named(String(error), entry[].record.name))
+
+
 def _shape_carried(entry: MemberStatePtr) -> Bool:
     """The state's SAVE walk carries its fitted shape as block MEMBER_BLOCK_FITTED_SHAPE (lane SFIX-CORE): its family
     has no fitted-shape reading of its own (core/member_host_surface.mojo `member_host_shape_from_fit`: the shape its
@@ -4543,7 +4558,7 @@ def _member_export_locked(family: Int, state: Int, block: Int, flags: Int, dst: 
         var call = MemberCall(entry[].plan.route, entry[].state)
         call.block = block - 1 if (carried and by_index) else block
         call.flags = flags
-        _ = member_call(entry[].plan.member, MEMBER_OP_EXPORT, call)
+        _block_call(entry, MEMBER_OP_EXPORT, call)
         var view = call.dst
         _put(rows, view.rows)
         _put(cols, view.cols)
@@ -4620,13 +4635,13 @@ def _member_import_locked(family: Int, state: Int, block: Int, flags: Int, src: 
         # A block of 0 rows (an empty seen row, a 1 x 0 count block) keeps its width: the member reads the shape.
         call.x = MemberMatrix(src, rows, cols, dtype)
         if not (major_done and block == 0):  # a caller's own bare completion (block 0) is the one below
-            _ = member_call(entry[].plan.member, MEMBER_OP_IMPORT, call)
+            _block_call(entry, MEMBER_OP_IMPORT, call)
         if major_done:
             var done = MemberCall(entry[].plan.route, made)
             done.block = 0
             done.flags = MEMBER_IMPORT_DONE | MEMBER_SERIES_MAJOR
             done.classes = classes
-            _ = member_call(entry[].plan.member, MEMBER_OP_IMPORT, done)
+            _block_call(entry, MEMBER_OP_IMPORT, done)
         # the imported blocks replace the fit whose numeric labels, fitted shape and call refusal the record kept:
         # they go (an adapter that saved the labels hands them back with mojolearn_member_labels_restore; lane
         # AUDIT-ADMIT); what the construction kept stays

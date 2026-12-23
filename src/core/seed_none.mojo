@@ -47,8 +47,10 @@ THE TABLE: what None means, per caller group
                         construction: successive draws from one object still advance),
                         inspection.permutation_importance (model_selection/inspection_run.mojo),
                         the statistics tests' PermutationMethod / MonteCarloMethod with rng=None
-                        (model_selection/split_member.mojo `_rs_seed`) and stats.fisher_exact's
-                        r x c tables with no method (x_prep/stats_ktests_entry.mojo)
+                        (model_selection/split_member.mojo `_rs_seed`), stats.fisher_exact's
+                        r x c tables with no method (x_prep/stats_ktests_entry.mojo) and
+                        feature_extraction.image's extract_patches_2d and PatchExtractor with
+                        max_patches (image/patches_entry.mojo, image/patches_member.mojo)
   (a Session)           its random operations with no seed and no counter (lanes w714, w714a:  fixed, one more at
                         OpsSession.draws, autograd/session_op_admit.mojo `draw_words` /       each call: draw n's
                         `draw_key`); no call reads this module: SESSION_DRAW_SEED_HIGH        seed is 2**62 + n

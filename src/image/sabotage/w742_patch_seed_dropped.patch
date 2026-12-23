@@ -1,0 +1,12 @@
+diff --git a/image/patches_body.mojo b/image/patches_body.mojo
+--- a/image/patches_body.mojo
++++ b/image/patches_body.mojo
+@@ -83,7 +83,7 @@ def patch_start_drawn(q: Int, per_image: Int, h: Int, w: Int, c: Int, ph: Int, p
+     var m = q // per_image
+     var words = philox4x32_10(
+         SIMD[DType.uint32, 4](UInt32(q - m * per_image), UInt32(m), UInt32(0), UInt32(0)),
+-        SIMD[DType.uint32, 2](seed_low, seed_high))
++        SIMD[DType.uint32, 2](UInt32(0), seed_high))  # SABOTAGE w742-patch-seed-dropped: the seed's low word is not read
+     var i = _below(words[0], words[1], h - ph + 1)
+     var j = _below(words[2], words[3], w - pw + 1)
+     return ((m * h + i) * w + j) * c

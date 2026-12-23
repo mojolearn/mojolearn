@@ -2936,7 +2936,8 @@ def frozen_formals(module, f, holds):
     formals, lays, optional_seen = [], [], False
     for held in holds:
         if (held in MOJO_RESERVED_METHOD_NAMES or held in ("ids", "self") or held.startswith("held_")
-                or not re.match(r"^[a-z_][a-z0-9_]*$", held)):  # (the constructor's own locals: held_*, ids)
+                or not re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", held)):  # (the constructor's own locals: held_*, ids;
+            # a capital is a name of its own in Mojo: hypergeom's M beside n and N, as SciPy spells them)
             raise ValueError("mojo_template: %s's frozen form holds %r, which Mojo cannot name" % (module, held))
         key = json.dumps(held)
         if held in arrays:

@@ -305,6 +305,11 @@ test_that("covariance.log_likelihood", {
   check(last_record(), list(list("function covariance.log_likelihood", character(0)), list("array emp_cov", c("rank=2", "shape=2x2", "sum=10")), list("array precision", c("rank=2", "shape=2x2", "sum=50"))))
 })
 
+test_that("covariance.graphical_lasso", {
+  mojolearn:::covariance$graphical_lasso(emp_cov = typed_array(2, 0), alpha = 0.5, tol = 0.5, max_iter = 2L, return_costs = TRUE)
+  check(last_record(), list(list("function covariance.graphical_lasso", character(0)), list("array emp_cov", c("rank=2", "shape=2x2", "sum=10")), list("value alpha", c("kind=FLOAT", "number=0.5")), list("value tol", c("kind=FLOAT", "number=0.5")), list("value max_iter", c("kind=INT", "integer=2")), list("value return_costs", c("kind=BOOL", "number=1"))))
+})
+
 test_that("covariance.fast_mcd", {
   mojolearn:::covariance$fast_mcd(X = typed_array(2, 0), support_fraction = 0.5)
   check(last_record(), list(list("function covariance.fast_mcd", character(0)), list("array X", c("rank=2", "shape=2x2", "sum=10")), list("value support_fraction", c("kind=FLOAT", "number=0.5"))))
@@ -343,11 +348,6 @@ test_that("decomposition.dict_learning", {
 test_that("decomposition.dict_learning_online", {
   mojolearn:::decomposition$dict_learning_online(X = typed_array(2, 0), dict_init = typed_array(2, 10), n_components = 3L, alpha = 0.5, return_code = FALSE, method = "cd")
   check(last_record(), list(list("function decomposition.dict_learning_online", character(0)), list("array X", c("rank=2", "shape=2x2", "sum=10")), list("array dict_init", c("rank=2", "shape=2x2", "sum=50")), list("value n_components", c("kind=INT", "integer=3")), list("value alpha", c("kind=FLOAT", "number=0.5")), list("value return_code", c("kind=BOOL", "number=0")), list("value method", c("kind=TEXT", "text=cd"))))
-})
-
-test_that("ensemble.catboost_auto_learning_rate", {
-  mojolearn:::ensemble$catboost_auto_learning_rate(loss = "a", n_rows = 0.5, iterations = 0.5, use_best_model = TRUE, boost_from_average = TRUE)
-  check(last_record(), list(list("function ensemble.catboost_auto_learning_rate", character(0)), list("value loss", c("kind=TEXT", "text=a")), list("value n_rows", c("kind=FLOAT", "number=0.5")), list("value iterations", c("kind=FLOAT", "number=0.5")), list("value use_best_model", c("kind=BOOL", "number=1")), list("value boost_from_average", c("kind=BOOL", "number=1"))))
 })
 
 test_that("IVFPQIndex", {

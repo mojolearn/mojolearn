@@ -1,0 +1,12 @@
+diff --git a/image/patches_body.mojo b/image/patches_body.mojo
+--- a/image/patches_body.mojo
++++ b/image/patches_body.mojo
+@@ -186,7 +186,7 @@ def grid_value(img: ImgF32Ptr, weighted: Bool, v: Int, u: Int) -> Float32:
+     var gap = img_sub(img[v], img[u])
+     if gap != gap:
+         return img_nan()
+-    return abs(gap)
++    return gap  # SABOTAGE w742-graph-gap-signed: the difference without its absolute value
+
+
+ @always_inline

@@ -33,7 +33,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 969390396024480149;
+pub const SCHEMA_HASH: i64 = 371179812738666781;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -1014,7 +1014,7 @@ impl ElasticNetBuilder {
         #[doc = " Overall penalty strength, >= 0. Python default: `1.0`."] alpha(f64) c"alpha" => |value| Value::Float(value);
         #[doc = " The l1 share of the penalty, in [0, 1]; 1.0 is the lasso. Python default: `0.5`."] l1_ratio(f64) c"l1_ratio" => |value| Value::Float(value);
         #[doc = " Whether to fit an (unpenalized) intercept. Python default: `True`."] fit_intercept(bool) c"fit_intercept" => |value| Value::Bool(value);
-        #[doc = " Whether to use a precomputed Gram matrix (X'X) to speed up the fit, or the matrix itself, an array of shape (n_features, n_features). True runs scikit-learn's Gram-matrix coordinate descent, for up to 256 features (a wider X raises `NotImplementedError`); False never forms the Gram matrix (the coordinate descent over the rows, as scikit-learn's False does); 'auto', the default here, lets the fit choose by size: the Gram matrix for a tall X where it is less work, else the rows. scikit-learn's default is False; every choice reaches the same minimizer to rounding. A given matrix is read as scikit-learn reads it: it must be that of the X the fit sees, so with fit_intercept=True give it for centered columns (otherwise the fit warns, puts it aside and goes on as with 'auto'), and with sample_weight for rows scaled by the square root of the weights (rescaled to sum to the number of rows); one element is compared with X's own and a matrix that differs there raises `ValueError`. It is read in float32, for up to 256 features. In `fast` mode the fit chooses its own route for True and for a given matrix, which it checks. Python default: `'auto'`."] precompute(impl Into<Value>) c"precompute" => |value| value.into();
+        #[doc = " Whether to use a precomputed Gram matrix (X'X) to speed up the fit, or the matrix itself, an array of shape (n_features, n_features). True runs scikit-learn's Gram-matrix coordinate descent; False never forms the Gram matrix (the coordinate descent over the rows, as scikit-learn's False does); 'auto', the default here, lets the fit choose by size: the Gram matrix for a tall X where it is less work, else the rows. scikit-learn's default is False; every choice reaches the same minimizer to rounding. A given matrix is read as scikit-learn reads it: it must be that of the X the fit sees, so with fit_intercept=True give it for centered columns (otherwise the fit warns, puts it aside and goes on as with 'auto'), and with sample_weight for rows scaled by the square root of the weights (rescaled to sum to the number of rows); one element is compared with X's own and a matrix that differs there raises `ValueError`. It is read in float32. Inside another estimator (a pipeline, a search, bagging) every fit compares the matrix with the rows that fit is given, in the same way. In `fast` mode the fit chooses its own route for True and for a given matrix, which it checks. Python default: `'auto'`."] precompute(impl Into<Value>) c"precompute" => |value| value.into();
         #[doc = " Maximum number of coordinate-descent epochs. Python default: `1000`."] max_iter(i64) c"max_iter" => |value| Value::Int(value);
         #[doc = " Accepted for scikit-learn compatibility; it does not change the result. The fit reads `X` into its own float32 copy and never writes the caller's array, so True and False fit the same model (scikit-learn's False allows, but does not require, overwriting). Python default: `True`."] copy_x(bool) c"copy_X" => |value| Value::Bool(value);
         #[doc = " The tolerance of the stopping rule: after a sweep in which the largest coefficient change is at most tol times the largest coefficient (or the last sweep), the duality gap is computed and the fit stops when it is below tol times the squared norm of the (centered) y. Python default: `0.0001`."] tol(f64) c"tol" => |value| Value::Float(value);
@@ -7315,7 +7315,7 @@ crate::runtime::estimator_type! {
 
 impl GaussianProcessRegressorBuilder {
     crate::runtime::setters! {
-        #[doc = " A combination of RBF, Matern, ConstantKernel, WhiteKernel, TanimotoKernel and MinMaxKernel with + and *; None means ConstantKernel(1.0, 'fixed') * RBF(1.0, 'fixed'). Python default: `None`."] kernel(impl Into<Value>) c"kernel" => |value| value.into();
+        #[doc = " A combination of RBF, Matern, RationalQuadratic, ExpSineSquared, DotProduct, PairwiseKernel, ConstantKernel, WhiteKernel, TanimotoKernel and MinMaxKernel with +, * and **; None means ConstantKernel(1.0, 'fixed') * RBF(1.0, 'fixed'). Python default: `None`."] kernel(impl Into<Value>) c"kernel" => |value| value.into();
         #[doc = " Value added to the diagonal of the training kernel matrix (a ridge); NaN, negative and infinite values are refused at fit time. The default is 2**-20 (about 9.5e-7) where scikit-learn's is 1e-10: the kernel matrix is factored in float32, in which 1e-10 added to a diagonal near 1 is lost. Python default: `9.5367431640625e-07`."] alpha(f64) c"alpha" => |value| Value::Float(value);
         #[doc = " 'fmin_l_bfgs_b' (the default) maximizes the log marginal likelihood over the kernel's free hyperparameters (the default kernel has none, so it is used as passed); None fits the kernel as passed. Python default: `'fmin_l_bfgs_b'`."] optimizer(Option<&str>) c"optimizer" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Number of extra optimizer runs from log-uniform random starting points within the bounds. Python default: `0`."] n_restarts_optimizer(i64) c"n_restarts_optimizer" => |value| Value::Int(value);
@@ -7381,19 +7381,18 @@ crate::runtime::estimator_type! {
     /// The X of `fit`, `predict`, `predict_proba`, `latent_mean_and_variance`, `score` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     GaussianProcessClassifier,
     /// The builder of [`GaussianProcessClassifier`]: one setter per parameter of the Python class `GaussianProcessClassifier`.
-    ///
-    /// Parameters whose only value is their default (None) have no setter: `optimizer`.
     GaussianProcessClassifierBuilder, c"GaussianProcessClassifier", plain
 }
 
 impl GaussianProcessClassifierBuilder {
     crate::runtime::setters! {
-        #[doc = " A combination of RBF, Matern, ConstantKernel, WhiteKernel, TanimotoKernel and MinMaxKernel with + and *; None means ConstantKernel(1.0) * RBF(1.0). Python default: `None`."] kernel(impl Into<Value>) c"kernel" => |value| value.into();
-        #[doc = " Only 0 is accepted. Python default: `0`."] n_restarts_optimizer(i64) c"n_restarts_optimizer" => |value| Value::Int(value);
+        #[doc = " A combination of RBF, Matern, RationalQuadratic, ExpSineSquared, DotProduct, PairwiseKernel, ConstantKernel, WhiteKernel, TanimotoKernel and MinMaxKernel with +, * and **; None means ConstantKernel(1.0) * RBF(1.0). Python default: `None`."] kernel(impl Into<Value>) c"kernel" => |value| value.into();
+        #[doc = " 'fmin_l_bfgs_b' (the default) maximizes the log marginal likelihood of the Laplace approximation over the kernel's free hyperparameters (the default kernel has none, so it is used as passed); with more than two classes each one-vs-rest problem has its own. None fits the kernel as passed. A function is not taken. Python default: `'fmin_l_bfgs_b'`."] optimizer(Option<&str>) c"optimizer" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Number of extra optimizer runs from log-uniform random starting points within the bounds; the run of the greatest likelihood is kept. Python default: `0`."] n_restarts_optimizer(i64) c"n_restarts_optimizer" => |value| Value::Int(value);
         #[doc = " Maximum number of Newton iterations per binary fit. Python default: `100`."] max_iter_predict(i64) c"max_iter_predict" => |value| Value::Int(value);
-        #[doc = " When True, each search for the mode of the Laplace approximation within a fit starts from the last one's solution. A fit makes two: one for the log marginal likelihood, one for the quantities predictions use, so with True the second continues the first (it matters when max_iter_predict stops the search early); after it, each log_marginal_likelihood(theta) continues from the last one's. Nothing is kept from an earlier call of fit. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
+        #[doc = " When True, each search for the mode of the Laplace approximation within a fit starts from the last one's solution. A fit makes two: one for the log marginal likelihood, one for the quantities predictions use, so with True the second continues the first (it matters when max_iter_predict stops the search early); the optimizer makes one for every kernel it tries, each continuing the last; after the fit, each log_marginal_likelihood(theta) continues from the last one's. Nothing is kept from an earlier call of fit. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
         #[doc = " Accepted for scikit-learn compatibility; it does not change the result. The fitted model always keeps its own float32 copy of the training rows (scikit-learn's True behaviour); False saves no memory. Python default: `True`."] copy_x_train(bool) c"copy_X_train" => |value| Value::Bool(value);
-        #[doc = " Accepted for compatibility; nothing in the fit is random. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Python default: `None`."] random_state(impl Into<Value>) c"random_state" => |value| value.into();
+        #[doc = " Seed for the optimizer's restart points, an int in [0, 2**64); every one-vs-rest problem draws the same points. None uses a fixed seed (0), so an unseeded fit gives the same result every run (scikit-learn's None draws from the global generator). Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Python default: `None`."] random_state(impl Into<Value>) c"random_state" => |value| value.into();
         #[doc = " Only 'one_vs_rest' runs; 'one_vs_one' is refused. Python default: `'one_vs_rest'`."] multi_class(&str) c"multi_class" => |value| Value::Text(value.to_owned());
         #[doc = " Accepted for scikit-learn compatibility; it does not change the result. The one-vs-rest binary fits run one after another on the device whatever its value. Python default: `None`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " The numeric mode for this estimator; None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
@@ -7418,7 +7417,7 @@ impl GaussianProcessClassifier {
         #[doc = " [`Self::predict_proba`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_proba_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_GAUSSIANPROCESSCLASSIFIER__PREDICT_PROBA.get()?, x.into(), dst, None);
         #[doc = " The mean and variance of the latent function f at the rows of `X` under the Laplace approximation: returns (mean, var), each float32 of length n_samples; a positive mean favours the second class. Only a binary model has them: with more than two classes it raises ValueError. Raises an error before fit.\n\n Its outputs:\n - `mean`: The latent function's mean at X.\n - `var`: The latent function's variance at X.\n\n `latent_mean_and_variance` of the Python class: `X` -> `F32[n]`."] ro latent_mean_and_variance['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_GAUSSIANPROCESSCLASSIFIER__LATENT_MEAN_AND_VARIANCE.get()?, x.into(), None, None);
         #[doc = " The log marginal likelihood of the Laplace approximation, a float64 value: the binary problem's, or with more than two classes the mean over the one-vs-rest problems. With theta None it is the value computed during fit (log_marginal_likelihood_value_); with theta, the log of the kernel's free hyperparameters, it is evaluated at those hyperparameters: one theta for every class, or with more than two classes n_classes thetas after one another, each class at its own. Each evaluation searches for the mode for at most max_iter_predict iterations: from zero, or with warm_start=True from the mode the fit or the last evaluation found, so there the value also depends on the calls before it. With eval_gradient=True, for two classes, its gradient with respect to theta comes with it (returned as the pair (value, gradient)). kernel_ keeps the hyperparameters of the fit unless clone_kernel is False. Raises an error before fit, for eval_gradient=True without theta, and NotImplementedError for eval_gradient=True with more than two classes, as in scikit-learn.\n\n Its outputs:\n - `log_likelihood`: The log marginal likelihood.\n - `gradient`: Its gradient with respect to theta, one entry per entry of theta; only with eval_gradient=True.\n\n `log_marginal_likelihood` of the Python class: no input -> its named outputs ([`Outputs`]: `log_likelihood`, `gradient`). `theta`, `eval_gradient`, `clone_kernel` by name in [`Options`]."] ro log_marginal_likelihood() -> Outputs = call_result(M_GAUSSIANPROCESSCLASSIFIER__LOG_MARGINAL_LIKELIHOOD.get()?, View::none(), None, None);
-        #[doc = " [`Self::log_marginal_likelihood`] with [`Options`]: the method's keywords, `theta` by name, `eval_gradient` by name, `clone_kernel` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `theta` (list|float|int|None, default `None`): None returns the value computed during fit; otherwise the log of kernel_'s free hyperparameters (one entry per kernel_.n_dims, or n_classes times as many with more than two classes), at which the likelihood is evaluated.\n - `eval_gradient` (bool, default `False`): Also return the gradient with respect to theta; requires a theta and two classes.\n - `clone_kernel` (bool, default `True`): True evaluates a copy of kernel_. False moves kernel_ itself to theta, as in scikit-learn: predict, predict_proba and latent_mean_and_variance then use kernel_ at theta with the L_, pi_ and W_sr_ of the fit. With more than two classes and one theta per class each class keeps its own kernel: read estimators_\\[i\\].kernel_ (kernel_ then raises ValueError). The value is the same."] ro log_marginal_likelihood_with['a](options: &Options<'a>) -> Outputs = call_result(M_GAUSSIANPROCESSCLASSIFIER__LOG_MARGINAL_LIKELIHOOD.get()?, View::none(), None, Some(options));
+        #[doc = " [`Self::log_marginal_likelihood`] with [`Options`]: the method's keywords, `theta` by name, `eval_gradient` by name, `clone_kernel` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `theta` (list|float|int|None, default `None`): None returns the value computed during fit; otherwise the log of kernel_'s free hyperparameters (one entry per kernel_.n_dims, or n_classes times as many with more than two classes), at which the likelihood is evaluated.\n - `eval_gradient` (bool, default `False`): Also return the gradient with respect to theta; requires a theta and two classes.\n - `clone_kernel` (bool, default `True`): True evaluates a copy of kernel_. False moves kernel_ itself to theta, as in scikit-learn: predict, predict_proba and latent_mean_and_variance then use kernel_ at theta with the L_, pi_ and W_sr_ of the fit. With more than two classes and one theta per class each class keeps its own kernel: kernel_ is the CompoundKernel of them. The value is the same."] ro log_marginal_likelihood_with['a](options: &Options<'a>) -> Outputs = call_result(M_GAUSSIANPROCESSCLASSIFIER__LOG_MARGINAL_LIKELIHOOD.get()?, View::none(), None, Some(options));
         #[doc = " `score` of the Python class: `X`, `y` -> one number."] ro score['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> f64 = call_scalar(M_GAUSSIANPROCESSCLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), None);
         #[doc = " The class labels, in sorted order (`[k]`, labels)."] ro classes_() -> Labels = attribute_labels(c"classes_");
         #[doc = " Number of classes (`scalar`, I64)."] ro n_classes_() -> i64 = attribute_i64(c"n_classes_");
@@ -7444,6 +7443,8 @@ impl GaussianProcessClassifier {
 
 crate::runtime::estimator_type! {
     /// Constant kernel: k(x, y) = constant_value for every pair of points.
+    ///
+    /// The X of `__call__`, `diag` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     ConstantKernel,
     /// The builder of [`ConstantKernel`]: one setter per parameter of the Python class `ConstantKernel`.
     ConstantKernelBuilder, c"ConstantKernel", plain
@@ -7457,11 +7458,24 @@ impl ConstantKernelBuilder {
 
 }
 
+static M_CONSTANTKERNEL____CALL__: MethodCell = MethodCell::new(c"ConstantKernel", c"__call__");
+static M_CONSTANTKERNEL__DIAG: MethodCell = MethodCell::new(c"ConstantKernel", c"diag");
+static M_CONSTANTKERNEL__IS_STATIONARY: MethodCell = MethodCell::new(c"ConstantKernel", c"is_stationary");
+static M_CONSTANTKERNEL__CLONE_WITH_THETA: MethodCell = MethodCell::new(c"ConstantKernel", c"clone_with_theta");
+
 impl ConstantKernel {
     crate::runtime::members! {
+        #[doc = " The kernel matrix k(X, Y): a float32 array of shape (n_samples_X, n_samples_Y), one value per pair of rows. With Y None it is k(X, X), and a WhiteKernel adds its noise to the diagonal; with a Y it adds nothing, also where Y holds the same rows. eval_gradient=True returns the pair (K, K_gradient): K_gradient, of shape (n_samples_X, n_samples_X, n_dims), is the derivative of every value of K with respect to the log of each free hyperparameter, in theta's order. A CompoundKernel gives one matrix per kernel on a last axis. Raises ValueError for eval_gradient=True with a Y, for a Y of another number of columns, and for a hyperparameter value the kernel cannot be evaluated at.\n\n Its outputs:\n - `K`: The kernel matrix, (n_samples_X, n_samples_Y); a CompoundKernel's (n_samples_X, n_samples_Y, n_kernels).\n - `K_gradient`: Its gradient, (n_samples_X, n_samples_X, n_dims); a CompoundKernel's (n_samples_X, n_samples_X, n_dims of each kernel, n_kernels). Only with eval_gradient=True.\n\n `__call__` of the Python class: `X` -> its named outputs ([`Outputs`]: `K`, `K_gradient`). `Y`, `eval_gradient` by name in [`Options`]."] ro call['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_CONSTANTKERNEL____CALL__.get()?, x.into(), None, None);
+        #[doc = " [`Self::call`] with [`Options`]: the method's keywords, `Y` by name, `eval_gradient` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `Y` (array|None, default `None`): The second argument of the kernel, of shape (n_samples_Y, n_features); None evaluates k(X, X).\n - `eval_gradient` (bool, default `False`): Also return the gradient with respect to the log of the free hyperparameters; only with Y None."] ro call_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Outputs = call_result(M_CONSTANTKERNEL____CALL__.get()?, x.into(), None, Some(options));
+        #[doc = " The diagonal of k(X, X), k(x, x) for every row of X, without the rest of the matrix: a float32 array of shape (n_samples_X,). A CompoundKernel gives shape (n_samples_X, n_kernels).\n\n Its outputs:\n - `K_diag`: k(x, x) of every row of X.\n\n `diag` of the Python class: `X` -> its named outputs ([`Outputs`]: `K_diag`)."] ro diag['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_CONSTANTKERNEL__DIAG.get()?, x.into(), None, None);
+        #[doc = " Whether the kernel is stationary: whether k(x, y) depends on x - y alone. False for a DotProduct, a TanimotoKernel, a MinMaxKernel and a PairwiseKernel of a metric other than 'rbf', and for any kernel built from one of them.\n\n Its outputs:\n - `stationary`: True or False.\n\n `is_stationary` of the Python class: no input -> its named outputs ([`Outputs`]: `stationary`)."] ro is_stationary() -> Outputs = call_result(M_CONSTANTKERNEL__IS_STATIONARY.get()?, View::none(), None, None);
+        #[doc = " A new kernel like this one with its free hyperparameters at the exponential of theta: theta holds one value per free hyperparameter (n_dims of them), in the order of the theta attribute. The bounds and the fixed hyperparameters are kept, and this kernel is not changed. Raises ValueError when theta has another number of entries.\n\n Its outputs:\n - `kernel`: The new kernel, of this kernel's class.\n\n `clone_with_theta` of the Python class: no input -> its named outputs ([`Outputs`]: `kernel`). `theta` by name in [`Options`]."] ro clone_with_theta() -> Outputs = call_result(M_CONSTANTKERNEL__CLONE_WITH_THETA.get()?, View::none(), None, None);
+        #[doc = " [`Self::clone_with_theta`] with [`Options`]: the method's keywords, `theta` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `theta` (list|float|int, default `None`): The natural log of each free hyperparameter."] ro clone_with_theta_with['a](options: &Options<'a>) -> Outputs = call_result(M_CONSTANTKERNEL__CLONE_WITH_THETA.get()?, View::none(), None, Some(options));
         #[doc = " Number of free hyperparameters (the length of theta) (`scalar`, I64)."] ro n_dims() -> i64 = attribute_i64(c"n_dims");
         #[doc = " Natural log of the free hyperparameters (`[t]`, F64)."] ro theta() -> Matrix<f64> = attribute_matrix(c"theta");
         #[doc = " Natural log of each free hyperparameter's (low, high) bounds (`[t,2]`, F64)."] ro bounds() -> Matrix<f64> = attribute_matrix(c"bounds");
+        #[doc = " Every hyperparameter, the fixed ones too: a list of records with name, value_type ('numeric'), bounds (a list of (low, high) pairs, one per element, or 'fixed'), n_elements and fixed. The names inside a Sum or a Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel (`scalar`, text).\n\n A (the core's text). JSON document's text"] ro hyperparameters() -> String = present_text(c"hyperparameters");
+        #[doc = " False for a kernel that reads no feature (ConstantKernel, WhiteKernel and what is built of them alone), else True (`scalar`, BOOL)."] ro requires_vector_input() -> bool = attribute_bool(c"requires_vector_input");
     }
 
     crate::runtime::estimator_members!("ConstantKernel", ["cpu", "gpu"], ["identical", "fast"]);
@@ -7471,6 +7485,8 @@ impl ConstantKernel {
 
 crate::runtime::estimator_type! {
     /// White noise kernel: adds noise_level to the training diagonal.
+    ///
+    /// The X of `__call__`, `diag` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     WhiteKernel,
     /// The builder of [`WhiteKernel`]: one setter per parameter of the Python class `WhiteKernel`.
     WhiteKernelBuilder, c"WhiteKernel", plain
@@ -7484,11 +7500,24 @@ impl WhiteKernelBuilder {
 
 }
 
+static M_WHITEKERNEL____CALL__: MethodCell = MethodCell::new(c"WhiteKernel", c"__call__");
+static M_WHITEKERNEL__DIAG: MethodCell = MethodCell::new(c"WhiteKernel", c"diag");
+static M_WHITEKERNEL__IS_STATIONARY: MethodCell = MethodCell::new(c"WhiteKernel", c"is_stationary");
+static M_WHITEKERNEL__CLONE_WITH_THETA: MethodCell = MethodCell::new(c"WhiteKernel", c"clone_with_theta");
+
 impl WhiteKernel {
     crate::runtime::members! {
+        #[doc = " The kernel matrix k(X, Y): a float32 array of shape (n_samples_X, n_samples_Y), one value per pair of rows. With Y None it is k(X, X), and a WhiteKernel adds its noise to the diagonal; with a Y it adds nothing, also where Y holds the same rows. eval_gradient=True returns the pair (K, K_gradient): K_gradient, of shape (n_samples_X, n_samples_X, n_dims), is the derivative of every value of K with respect to the log of each free hyperparameter, in theta's order. A CompoundKernel gives one matrix per kernel on a last axis. Raises ValueError for eval_gradient=True with a Y, for a Y of another number of columns, and for a hyperparameter value the kernel cannot be evaluated at.\n\n Its outputs:\n - `K`: The kernel matrix, (n_samples_X, n_samples_Y); a CompoundKernel's (n_samples_X, n_samples_Y, n_kernels).\n - `K_gradient`: Its gradient, (n_samples_X, n_samples_X, n_dims); a CompoundKernel's (n_samples_X, n_samples_X, n_dims of each kernel, n_kernels). Only with eval_gradient=True.\n\n `__call__` of the Python class: `X` -> its named outputs ([`Outputs`]: `K`, `K_gradient`). `Y`, `eval_gradient` by name in [`Options`]."] ro call['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_WHITEKERNEL____CALL__.get()?, x.into(), None, None);
+        #[doc = " [`Self::call`] with [`Options`]: the method's keywords, `Y` by name, `eval_gradient` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `Y` (array|None, default `None`): The second argument of the kernel, of shape (n_samples_Y, n_features); None evaluates k(X, X).\n - `eval_gradient` (bool, default `False`): Also return the gradient with respect to the log of the free hyperparameters; only with Y None."] ro call_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Outputs = call_result(M_WHITEKERNEL____CALL__.get()?, x.into(), None, Some(options));
+        #[doc = " The diagonal of k(X, X), k(x, x) for every row of X, without the rest of the matrix: a float32 array of shape (n_samples_X,). A CompoundKernel gives shape (n_samples_X, n_kernels).\n\n Its outputs:\n - `K_diag`: k(x, x) of every row of X.\n\n `diag` of the Python class: `X` -> its named outputs ([`Outputs`]: `K_diag`)."] ro diag['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_WHITEKERNEL__DIAG.get()?, x.into(), None, None);
+        #[doc = " Whether the kernel is stationary: whether k(x, y) depends on x - y alone. False for a DotProduct, a TanimotoKernel, a MinMaxKernel and a PairwiseKernel of a metric other than 'rbf', and for any kernel built from one of them.\n\n Its outputs:\n - `stationary`: True or False.\n\n `is_stationary` of the Python class: no input -> its named outputs ([`Outputs`]: `stationary`)."] ro is_stationary() -> Outputs = call_result(M_WHITEKERNEL__IS_STATIONARY.get()?, View::none(), None, None);
+        #[doc = " A new kernel like this one with its free hyperparameters at the exponential of theta: theta holds one value per free hyperparameter (n_dims of them), in the order of the theta attribute. The bounds and the fixed hyperparameters are kept, and this kernel is not changed. Raises ValueError when theta has another number of entries.\n\n Its outputs:\n - `kernel`: The new kernel, of this kernel's class.\n\n `clone_with_theta` of the Python class: no input -> its named outputs ([`Outputs`]: `kernel`). `theta` by name in [`Options`]."] ro clone_with_theta() -> Outputs = call_result(M_WHITEKERNEL__CLONE_WITH_THETA.get()?, View::none(), None, None);
+        #[doc = " [`Self::clone_with_theta`] with [`Options`]: the method's keywords, `theta` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `theta` (list|float|int, default `None`): The natural log of each free hyperparameter."] ro clone_with_theta_with['a](options: &Options<'a>) -> Outputs = call_result(M_WHITEKERNEL__CLONE_WITH_THETA.get()?, View::none(), None, Some(options));
         #[doc = " Number of free hyperparameters (the length of theta) (`scalar`, I64)."] ro n_dims() -> i64 = attribute_i64(c"n_dims");
         #[doc = " Natural log of the free hyperparameters (`[t]`, F64)."] ro theta() -> Matrix<f64> = attribute_matrix(c"theta");
         #[doc = " Natural log of each free hyperparameter's (low, high) bounds (`[t,2]`, F64)."] ro bounds() -> Matrix<f64> = attribute_matrix(c"bounds");
+        #[doc = " Every hyperparameter, the fixed ones too: a list of records with name, value_type ('numeric'), bounds (a list of (low, high) pairs, one per element, or 'fixed'), n_elements and fixed. The names inside a Sum or a Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel (`scalar`, text).\n\n A (the core's text). JSON document's text"] ro hyperparameters() -> String = present_text(c"hyperparameters");
+        #[doc = " False for a kernel that reads no feature (ConstantKernel, WhiteKernel and what is built of them alone), else True (`scalar`, BOOL)."] ro requires_vector_input() -> bool = attribute_bool(c"requires_vector_input");
     }
 
     crate::runtime::estimator_members!("WhiteKernel", ["cpu", "gpu"], ["identical", "fast"]);
@@ -7498,6 +7527,8 @@ impl WhiteKernel {
 
 crate::runtime::estimator_type! {
     /// Radial basis function (squared exponential) kernel.
+    ///
+    /// The X of `__call__`, `diag` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     RBF,
     /// The builder of [`RBF`]: one setter per parameter of the Python class `RBF`.
     RBFBuilder, c"RBF", plain
@@ -7511,11 +7542,24 @@ impl RBFBuilder {
 
 }
 
+static M_RBF____CALL__: MethodCell = MethodCell::new(c"RBF", c"__call__");
+static M_RBF__DIAG: MethodCell = MethodCell::new(c"RBF", c"diag");
+static M_RBF__IS_STATIONARY: MethodCell = MethodCell::new(c"RBF", c"is_stationary");
+static M_RBF__CLONE_WITH_THETA: MethodCell = MethodCell::new(c"RBF", c"clone_with_theta");
+
 impl RBF {
     crate::runtime::members! {
+        #[doc = " The kernel matrix k(X, Y): a float32 array of shape (n_samples_X, n_samples_Y), one value per pair of rows. With Y None it is k(X, X), and a WhiteKernel adds its noise to the diagonal; with a Y it adds nothing, also where Y holds the same rows. eval_gradient=True returns the pair (K, K_gradient): K_gradient, of shape (n_samples_X, n_samples_X, n_dims), is the derivative of every value of K with respect to the log of each free hyperparameter, in theta's order. A CompoundKernel gives one matrix per kernel on a last axis. Raises ValueError for eval_gradient=True with a Y, for a Y of another number of columns, and for a hyperparameter value the kernel cannot be evaluated at.\n\n Its outputs:\n - `K`: The kernel matrix, (n_samples_X, n_samples_Y); a CompoundKernel's (n_samples_X, n_samples_Y, n_kernels).\n - `K_gradient`: Its gradient, (n_samples_X, n_samples_X, n_dims); a CompoundKernel's (n_samples_X, n_samples_X, n_dims of each kernel, n_kernels). Only with eval_gradient=True.\n\n `__call__` of the Python class: `X` -> its named outputs ([`Outputs`]: `K`, `K_gradient`). `Y`, `eval_gradient` by name in [`Options`]."] ro call['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_RBF____CALL__.get()?, x.into(), None, None);
+        #[doc = " [`Self::call`] with [`Options`]: the method's keywords, `Y` by name, `eval_gradient` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `Y` (array|None, default `None`): The second argument of the kernel, of shape (n_samples_Y, n_features); None evaluates k(X, X).\n - `eval_gradient` (bool, default `False`): Also return the gradient with respect to the log of the free hyperparameters; only with Y None."] ro call_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Outputs = call_result(M_RBF____CALL__.get()?, x.into(), None, Some(options));
+        #[doc = " The diagonal of k(X, X), k(x, x) for every row of X, without the rest of the matrix: a float32 array of shape (n_samples_X,). A CompoundKernel gives shape (n_samples_X, n_kernels).\n\n Its outputs:\n - `K_diag`: k(x, x) of every row of X.\n\n `diag` of the Python class: `X` -> its named outputs ([`Outputs`]: `K_diag`)."] ro diag['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_RBF__DIAG.get()?, x.into(), None, None);
+        #[doc = " Whether the kernel is stationary: whether k(x, y) depends on x - y alone. False for a DotProduct, a TanimotoKernel, a MinMaxKernel and a PairwiseKernel of a metric other than 'rbf', and for any kernel built from one of them.\n\n Its outputs:\n - `stationary`: True or False.\n\n `is_stationary` of the Python class: no input -> its named outputs ([`Outputs`]: `stationary`)."] ro is_stationary() -> Outputs = call_result(M_RBF__IS_STATIONARY.get()?, View::none(), None, None);
+        #[doc = " A new kernel like this one with its free hyperparameters at the exponential of theta: theta holds one value per free hyperparameter (n_dims of them), in the order of the theta attribute. The bounds and the fixed hyperparameters are kept, and this kernel is not changed. Raises ValueError when theta has another number of entries.\n\n Its outputs:\n - `kernel`: The new kernel, of this kernel's class.\n\n `clone_with_theta` of the Python class: no input -> its named outputs ([`Outputs`]: `kernel`). `theta` by name in [`Options`]."] ro clone_with_theta() -> Outputs = call_result(M_RBF__CLONE_WITH_THETA.get()?, View::none(), None, None);
+        #[doc = " [`Self::clone_with_theta`] with [`Options`]: the method's keywords, `theta` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `theta` (list|float|int, default `None`): The natural log of each free hyperparameter."] ro clone_with_theta_with['a](options: &Options<'a>) -> Outputs = call_result(M_RBF__CLONE_WITH_THETA.get()?, View::none(), None, Some(options));
         #[doc = " Number of free hyperparameters (the length of theta) (`scalar`, I64)."] ro n_dims() -> i64 = attribute_i64(c"n_dims");
         #[doc = " Natural log of the free hyperparameters (`[t]`, F64)."] ro theta() -> Matrix<f64> = attribute_matrix(c"theta");
         #[doc = " Natural log of each free hyperparameter's (low, high) bounds (`[t,2]`, F64)."] ro bounds() -> Matrix<f64> = attribute_matrix(c"bounds");
+        #[doc = " Every hyperparameter, the fixed ones too: a list of records with name, value_type ('numeric'), bounds (a list of (low, high) pairs, one per element, or 'fixed'), n_elements and fixed. The names inside a Sum or a Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel (`scalar`, text).\n\n A (the core's text). JSON document's text"] ro hyperparameters() -> String = present_text(c"hyperparameters");
+        #[doc = " False for a kernel that reads no feature (ConstantKernel, WhiteKernel and what is built of them alone), else True (`scalar`, BOOL)."] ro requires_vector_input() -> bool = attribute_bool(c"requires_vector_input");
     }
 
     crate::runtime::estimator_members!("RBF", ["cpu", "gpu"], ["identical", "fast"]);
@@ -7524,7 +7568,9 @@ impl RBF {
 }
 
 crate::runtime::estimator_type! {
-    /// Matern kernel with nu in {0.5, 1.5, 2.5}.
+    /// Matern kernel of smoothness nu. nu 0.5 is the absolute exponential kernel, 1.5 and 2.5 are once and twice differentiable functions and have closed forms; every other positive nu up to 1000 is evaluated through the modified Bessel function of the second kind, and infinity is the RBF kernel.
+    ///
+    /// The X of `__call__`, `diag` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     Matern,
     /// The builder of [`Matern`]: one setter per parameter of the Python class `Matern`.
     MaternBuilder, c"Matern", plain
@@ -7534,16 +7580,29 @@ impl MaternBuilder {
     crate::runtime::setters! {
         #[doc = " A scalar gives an isotropic kernel; a sequence of n_features values one length scale per feature. Python default: `1.0`."] length_scale(impl Into<Value>) c"length_scale" => |value| value.into();
         #[doc = " One pair for every length scale, one pair per length scale (rows x 2), or \"fixed\". Python default: `(1e-05, 100000.0)`."] length_scale_bounds(impl Into<Value>) c"length_scale_bounds" => |value| value.into();
-        #[doc = " Smoothness: 0.5, 1.5 or 2.5. Python default: `1.5`."] nu(f64) c"nu" => |value| Value::Float(value);
+        #[doc = " Smoothness: a positive number up to 1000, or infinity for the RBF kernel. It is not a free hyperparameter: the optimizer keeps it. Python default: `1.5`."] nu(f64) c"nu" => |value| Value::Float(value);
     }
 
 }
 
+static M_MATERN____CALL__: MethodCell = MethodCell::new(c"Matern", c"__call__");
+static M_MATERN__DIAG: MethodCell = MethodCell::new(c"Matern", c"diag");
+static M_MATERN__IS_STATIONARY: MethodCell = MethodCell::new(c"Matern", c"is_stationary");
+static M_MATERN__CLONE_WITH_THETA: MethodCell = MethodCell::new(c"Matern", c"clone_with_theta");
+
 impl Matern {
     crate::runtime::members! {
+        #[doc = " The kernel matrix k(X, Y): a float32 array of shape (n_samples_X, n_samples_Y), one value per pair of rows. With Y None it is k(X, X), and a WhiteKernel adds its noise to the diagonal; with a Y it adds nothing, also where Y holds the same rows. eval_gradient=True returns the pair (K, K_gradient): K_gradient, of shape (n_samples_X, n_samples_X, n_dims), is the derivative of every value of K with respect to the log of each free hyperparameter, in theta's order. A CompoundKernel gives one matrix per kernel on a last axis. Raises ValueError for eval_gradient=True with a Y, for a Y of another number of columns, and for a hyperparameter value the kernel cannot be evaluated at.\n\n Its outputs:\n - `K`: The kernel matrix, (n_samples_X, n_samples_Y); a CompoundKernel's (n_samples_X, n_samples_Y, n_kernels).\n - `K_gradient`: Its gradient, (n_samples_X, n_samples_X, n_dims); a CompoundKernel's (n_samples_X, n_samples_X, n_dims of each kernel, n_kernels). Only with eval_gradient=True.\n\n `__call__` of the Python class: `X` -> its named outputs ([`Outputs`]: `K`, `K_gradient`). `Y`, `eval_gradient` by name in [`Options`]."] ro call['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_MATERN____CALL__.get()?, x.into(), None, None);
+        #[doc = " [`Self::call`] with [`Options`]: the method's keywords, `Y` by name, `eval_gradient` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `Y` (array|None, default `None`): The second argument of the kernel, of shape (n_samples_Y, n_features); None evaluates k(X, X).\n - `eval_gradient` (bool, default `False`): Also return the gradient with respect to the log of the free hyperparameters; only with Y None."] ro call_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Outputs = call_result(M_MATERN____CALL__.get()?, x.into(), None, Some(options));
+        #[doc = " The diagonal of k(X, X), k(x, x) for every row of X, without the rest of the matrix: a float32 array of shape (n_samples_X,). A CompoundKernel gives shape (n_samples_X, n_kernels).\n\n Its outputs:\n - `K_diag`: k(x, x) of every row of X.\n\n `diag` of the Python class: `X` -> its named outputs ([`Outputs`]: `K_diag`)."] ro diag['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_MATERN__DIAG.get()?, x.into(), None, None);
+        #[doc = " Whether the kernel is stationary: whether k(x, y) depends on x - y alone. False for a DotProduct, a TanimotoKernel, a MinMaxKernel and a PairwiseKernel of a metric other than 'rbf', and for any kernel built from one of them.\n\n Its outputs:\n - `stationary`: True or False.\n\n `is_stationary` of the Python class: no input -> its named outputs ([`Outputs`]: `stationary`)."] ro is_stationary() -> Outputs = call_result(M_MATERN__IS_STATIONARY.get()?, View::none(), None, None);
+        #[doc = " A new kernel like this one with its free hyperparameters at the exponential of theta: theta holds one value per free hyperparameter (n_dims of them), in the order of the theta attribute. The bounds and the fixed hyperparameters are kept, and this kernel is not changed. Raises ValueError when theta has another number of entries.\n\n Its outputs:\n - `kernel`: The new kernel, of this kernel's class.\n\n `clone_with_theta` of the Python class: no input -> its named outputs ([`Outputs`]: `kernel`). `theta` by name in [`Options`]."] ro clone_with_theta() -> Outputs = call_result(M_MATERN__CLONE_WITH_THETA.get()?, View::none(), None, None);
+        #[doc = " [`Self::clone_with_theta`] with [`Options`]: the method's keywords, `theta` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `theta` (list|float|int, default `None`): The natural log of each free hyperparameter."] ro clone_with_theta_with['a](options: &Options<'a>) -> Outputs = call_result(M_MATERN__CLONE_WITH_THETA.get()?, View::none(), None, Some(options));
         #[doc = " Number of free hyperparameters (the length of theta) (`scalar`, I64)."] ro n_dims() -> i64 = attribute_i64(c"n_dims");
         #[doc = " Natural log of the free hyperparameters (`[t]`, F64)."] ro theta() -> Matrix<f64> = attribute_matrix(c"theta");
         #[doc = " Natural log of each free hyperparameter's (low, high) bounds (`[t,2]`, F64)."] ro bounds() -> Matrix<f64> = attribute_matrix(c"bounds");
+        #[doc = " Every hyperparameter, the fixed ones too: a list of records with name, value_type ('numeric'), bounds (a list of (low, high) pairs, one per element, or 'fixed'), n_elements and fixed. The names inside a Sum or a Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel (`scalar`, text).\n\n A (the core's text). JSON document's text"] ro hyperparameters() -> String = present_text(c"hyperparameters");
+        #[doc = " False for a kernel that reads no feature (ConstantKernel, WhiteKernel and what is built of them alone), else True (`scalar`, BOOL)."] ro requires_vector_input() -> bool = attribute_bool(c"requires_vector_input");
     }
 
     crate::runtime::estimator_members!("Matern", ["cpu", "gpu"], ["identical", "fast"]);
@@ -7553,6 +7612,8 @@ impl Matern {
 
 crate::runtime::estimator_type! {
     /// Tanimoto (Jaccard) kernel for molecular fingerprints, scaled by variance.
+    ///
+    /// The X of `__call__`, `diag` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     TanimotoKernel,
     /// The builder of [`TanimotoKernel`]: one setter per parameter of the Python class `TanimotoKernel`.
     TanimotoKernelBuilder, c"TanimotoKernel", plain
@@ -7566,11 +7627,24 @@ impl TanimotoKernelBuilder {
 
 }
 
+static M_TANIMOTOKERNEL____CALL__: MethodCell = MethodCell::new(c"TanimotoKernel", c"__call__");
+static M_TANIMOTOKERNEL__DIAG: MethodCell = MethodCell::new(c"TanimotoKernel", c"diag");
+static M_TANIMOTOKERNEL__IS_STATIONARY: MethodCell = MethodCell::new(c"TanimotoKernel", c"is_stationary");
+static M_TANIMOTOKERNEL__CLONE_WITH_THETA: MethodCell = MethodCell::new(c"TanimotoKernel", c"clone_with_theta");
+
 impl TanimotoKernel {
     crate::runtime::members! {
+        #[doc = " The kernel matrix k(X, Y): a float32 array of shape (n_samples_X, n_samples_Y), one value per pair of rows. With Y None it is k(X, X), and a WhiteKernel adds its noise to the diagonal; with a Y it adds nothing, also where Y holds the same rows. eval_gradient=True returns the pair (K, K_gradient): K_gradient, of shape (n_samples_X, n_samples_X, n_dims), is the derivative of every value of K with respect to the log of each free hyperparameter, in theta's order. A CompoundKernel gives one matrix per kernel on a last axis. Raises ValueError for eval_gradient=True with a Y, for a Y of another number of columns, and for a hyperparameter value the kernel cannot be evaluated at.\n\n Its outputs:\n - `K`: The kernel matrix, (n_samples_X, n_samples_Y); a CompoundKernel's (n_samples_X, n_samples_Y, n_kernels).\n - `K_gradient`: Its gradient, (n_samples_X, n_samples_X, n_dims); a CompoundKernel's (n_samples_X, n_samples_X, n_dims of each kernel, n_kernels). Only with eval_gradient=True.\n\n `__call__` of the Python class: `X` -> its named outputs ([`Outputs`]: `K`, `K_gradient`). `Y`, `eval_gradient` by name in [`Options`]."] ro call['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_TANIMOTOKERNEL____CALL__.get()?, x.into(), None, None);
+        #[doc = " [`Self::call`] with [`Options`]: the method's keywords, `Y` by name, `eval_gradient` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `Y` (array|None, default `None`): The second argument of the kernel, of shape (n_samples_Y, n_features); None evaluates k(X, X).\n - `eval_gradient` (bool, default `False`): Also return the gradient with respect to the log of the free hyperparameters; only with Y None."] ro call_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Outputs = call_result(M_TANIMOTOKERNEL____CALL__.get()?, x.into(), None, Some(options));
+        #[doc = " The diagonal of k(X, X), k(x, x) for every row of X, without the rest of the matrix: a float32 array of shape (n_samples_X,). A CompoundKernel gives shape (n_samples_X, n_kernels).\n\n Its outputs:\n - `K_diag`: k(x, x) of every row of X.\n\n `diag` of the Python class: `X` -> its named outputs ([`Outputs`]: `K_diag`)."] ro diag['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_TANIMOTOKERNEL__DIAG.get()?, x.into(), None, None);
+        #[doc = " Whether the kernel is stationary: whether k(x, y) depends on x - y alone. False for a DotProduct, a TanimotoKernel, a MinMaxKernel and a PairwiseKernel of a metric other than 'rbf', and for any kernel built from one of them.\n\n Its outputs:\n - `stationary`: True or False.\n\n `is_stationary` of the Python class: no input -> its named outputs ([`Outputs`]: `stationary`)."] ro is_stationary() -> Outputs = call_result(M_TANIMOTOKERNEL__IS_STATIONARY.get()?, View::none(), None, None);
+        #[doc = " A new kernel like this one with its free hyperparameters at the exponential of theta: theta holds one value per free hyperparameter (n_dims of them), in the order of the theta attribute. The bounds and the fixed hyperparameters are kept, and this kernel is not changed. Raises ValueError when theta has another number of entries.\n\n Its outputs:\n - `kernel`: The new kernel, of this kernel's class.\n\n `clone_with_theta` of the Python class: no input -> its named outputs ([`Outputs`]: `kernel`). `theta` by name in [`Options`]."] ro clone_with_theta() -> Outputs = call_result(M_TANIMOTOKERNEL__CLONE_WITH_THETA.get()?, View::none(), None, None);
+        #[doc = " [`Self::clone_with_theta`] with [`Options`]: the method's keywords, `theta` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `theta` (list|float|int, default `None`): The natural log of each free hyperparameter."] ro clone_with_theta_with['a](options: &Options<'a>) -> Outputs = call_result(M_TANIMOTOKERNEL__CLONE_WITH_THETA.get()?, View::none(), None, Some(options));
         #[doc = " Number of free hyperparameters (the length of theta) (`scalar`, I64)."] ro n_dims() -> i64 = attribute_i64(c"n_dims");
         #[doc = " Natural log of the free hyperparameters (`[t]`, F64)."] ro theta() -> Matrix<f64> = attribute_matrix(c"theta");
         #[doc = " Natural log of each free hyperparameter's (low, high) bounds (`[t,2]`, F64)."] ro bounds() -> Matrix<f64> = attribute_matrix(c"bounds");
+        #[doc = " Every hyperparameter, the fixed ones too: a list of records with name, value_type ('numeric'), bounds (a list of (low, high) pairs, one per element, or 'fixed'), n_elements and fixed. The names inside a Sum or a Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel (`scalar`, text).\n\n A (the core's text). JSON document's text"] ro hyperparameters() -> String = present_text(c"hyperparameters");
+        #[doc = " False for a kernel that reads no feature (ConstantKernel, WhiteKernel and what is built of them alone), else True (`scalar`, BOOL)."] ro requires_vector_input() -> bool = attribute_bool(c"requires_vector_input");
     }
 
     crate::runtime::estimator_members!("TanimotoKernel", ["cpu", "gpu"], ["identical", "fast"]);
@@ -7580,6 +7654,8 @@ impl TanimotoKernel {
 
 crate::runtime::estimator_type! {
     /// MinMax kernel for count fingerprints, scaled by variance.
+    ///
+    /// The X of `__call__`, `diag` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     MinMaxKernel,
     /// The builder of [`MinMaxKernel`]: one setter per parameter of the Python class `MinMaxKernel`.
     MinMaxKernelBuilder, c"MinMaxKernel", plain
@@ -7593,11 +7669,24 @@ impl MinMaxKernelBuilder {
 
 }
 
+static M_MINMAXKERNEL____CALL__: MethodCell = MethodCell::new(c"MinMaxKernel", c"__call__");
+static M_MINMAXKERNEL__DIAG: MethodCell = MethodCell::new(c"MinMaxKernel", c"diag");
+static M_MINMAXKERNEL__IS_STATIONARY: MethodCell = MethodCell::new(c"MinMaxKernel", c"is_stationary");
+static M_MINMAXKERNEL__CLONE_WITH_THETA: MethodCell = MethodCell::new(c"MinMaxKernel", c"clone_with_theta");
+
 impl MinMaxKernel {
     crate::runtime::members! {
+        #[doc = " The kernel matrix k(X, Y): a float32 array of shape (n_samples_X, n_samples_Y), one value per pair of rows. With Y None it is k(X, X), and a WhiteKernel adds its noise to the diagonal; with a Y it adds nothing, also where Y holds the same rows. eval_gradient=True returns the pair (K, K_gradient): K_gradient, of shape (n_samples_X, n_samples_X, n_dims), is the derivative of every value of K with respect to the log of each free hyperparameter, in theta's order. A CompoundKernel gives one matrix per kernel on a last axis. Raises ValueError for eval_gradient=True with a Y, for a Y of another number of columns, and for a hyperparameter value the kernel cannot be evaluated at.\n\n Its outputs:\n - `K`: The kernel matrix, (n_samples_X, n_samples_Y); a CompoundKernel's (n_samples_X, n_samples_Y, n_kernels).\n - `K_gradient`: Its gradient, (n_samples_X, n_samples_X, n_dims); a CompoundKernel's (n_samples_X, n_samples_X, n_dims of each kernel, n_kernels). Only with eval_gradient=True.\n\n `__call__` of the Python class: `X` -> its named outputs ([`Outputs`]: `K`, `K_gradient`). `Y`, `eval_gradient` by name in [`Options`]."] ro call['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_MINMAXKERNEL____CALL__.get()?, x.into(), None, None);
+        #[doc = " [`Self::call`] with [`Options`]: the method's keywords, `Y` by name, `eval_gradient` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `Y` (array|None, default `None`): The second argument of the kernel, of shape (n_samples_Y, n_features); None evaluates k(X, X).\n - `eval_gradient` (bool, default `False`): Also return the gradient with respect to the log of the free hyperparameters; only with Y None."] ro call_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Outputs = call_result(M_MINMAXKERNEL____CALL__.get()?, x.into(), None, Some(options));
+        #[doc = " The diagonal of k(X, X), k(x, x) for every row of X, without the rest of the matrix: a float32 array of shape (n_samples_X,). A CompoundKernel gives shape (n_samples_X, n_kernels).\n\n Its outputs:\n - `K_diag`: k(x, x) of every row of X.\n\n `diag` of the Python class: `X` -> its named outputs ([`Outputs`]: `K_diag`)."] ro diag['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_MINMAXKERNEL__DIAG.get()?, x.into(), None, None);
+        #[doc = " Whether the kernel is stationary: whether k(x, y) depends on x - y alone. False for a DotProduct, a TanimotoKernel, a MinMaxKernel and a PairwiseKernel of a metric other than 'rbf', and for any kernel built from one of them.\n\n Its outputs:\n - `stationary`: True or False.\n\n `is_stationary` of the Python class: no input -> its named outputs ([`Outputs`]: `stationary`)."] ro is_stationary() -> Outputs = call_result(M_MINMAXKERNEL__IS_STATIONARY.get()?, View::none(), None, None);
+        #[doc = " A new kernel like this one with its free hyperparameters at the exponential of theta: theta holds one value per free hyperparameter (n_dims of them), in the order of the theta attribute. The bounds and the fixed hyperparameters are kept, and this kernel is not changed. Raises ValueError when theta has another number of entries.\n\n Its outputs:\n - `kernel`: The new kernel, of this kernel's class.\n\n `clone_with_theta` of the Python class: no input -> its named outputs ([`Outputs`]: `kernel`). `theta` by name in [`Options`]."] ro clone_with_theta() -> Outputs = call_result(M_MINMAXKERNEL__CLONE_WITH_THETA.get()?, View::none(), None, None);
+        #[doc = " [`Self::clone_with_theta`] with [`Options`]: the method's keywords, `theta` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `theta` (list|float|int, default `None`): The natural log of each free hyperparameter."] ro clone_with_theta_with['a](options: &Options<'a>) -> Outputs = call_result(M_MINMAXKERNEL__CLONE_WITH_THETA.get()?, View::none(), None, Some(options));
         #[doc = " Number of free hyperparameters (the length of theta) (`scalar`, I64)."] ro n_dims() -> i64 = attribute_i64(c"n_dims");
         #[doc = " Natural log of the free hyperparameters (`[t]`, F64)."] ro theta() -> Matrix<f64> = attribute_matrix(c"theta");
         #[doc = " Natural log of each free hyperparameter's (low, high) bounds (`[t,2]`, F64)."] ro bounds() -> Matrix<f64> = attribute_matrix(c"bounds");
+        #[doc = " Every hyperparameter, the fixed ones too: a list of records with name, value_type ('numeric'), bounds (a list of (low, high) pairs, one per element, or 'fixed'), n_elements and fixed. The names inside a Sum or a Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel (`scalar`, text).\n\n A (the core's text). JSON document's text"] ro hyperparameters() -> String = present_text(c"hyperparameters");
+        #[doc = " False for a kernel that reads no feature (ConstantKernel, WhiteKernel and what is built of them alone), else True (`scalar`, BOOL)."] ro requires_vector_input() -> bool = attribute_bool(c"requires_vector_input");
     }
 
     crate::runtime::estimator_members!("MinMaxKernel", ["cpu", "gpu"], ["identical", "fast"]);
@@ -7607,6 +7696,8 @@ impl MinMaxKernel {
 
 crate::runtime::estimator_type! {
     /// The sum k1 + k2 of two kernels (Python's `k1 + k2`).
+    ///
+    /// The X of `__call__`, `diag` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     Sum,
     /// The builder of [`Sum`]: one setter per parameter of the Python class `Sum`.
     SumBuilder, c"Sum", plain
@@ -7620,11 +7711,24 @@ impl SumBuilder {
 
 }
 
+static M_SUM____CALL__: MethodCell = MethodCell::new(c"Sum", c"__call__");
+static M_SUM__DIAG: MethodCell = MethodCell::new(c"Sum", c"diag");
+static M_SUM__IS_STATIONARY: MethodCell = MethodCell::new(c"Sum", c"is_stationary");
+static M_SUM__CLONE_WITH_THETA: MethodCell = MethodCell::new(c"Sum", c"clone_with_theta");
+
 impl Sum {
     crate::runtime::members! {
+        #[doc = " The kernel matrix k(X, Y): a float32 array of shape (n_samples_X, n_samples_Y), one value per pair of rows. With Y None it is k(X, X), and a WhiteKernel adds its noise to the diagonal; with a Y it adds nothing, also where Y holds the same rows. eval_gradient=True returns the pair (K, K_gradient): K_gradient, of shape (n_samples_X, n_samples_X, n_dims), is the derivative of every value of K with respect to the log of each free hyperparameter, in theta's order. A CompoundKernel gives one matrix per kernel on a last axis. Raises ValueError for eval_gradient=True with a Y, for a Y of another number of columns, and for a hyperparameter value the kernel cannot be evaluated at.\n\n Its outputs:\n - `K`: The kernel matrix, (n_samples_X, n_samples_Y); a CompoundKernel's (n_samples_X, n_samples_Y, n_kernels).\n - `K_gradient`: Its gradient, (n_samples_X, n_samples_X, n_dims); a CompoundKernel's (n_samples_X, n_samples_X, n_dims of each kernel, n_kernels). Only with eval_gradient=True.\n\n `__call__` of the Python class: `X` -> its named outputs ([`Outputs`]: `K`, `K_gradient`). `Y`, `eval_gradient` by name in [`Options`]."] ro call['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_SUM____CALL__.get()?, x.into(), None, None);
+        #[doc = " [`Self::call`] with [`Options`]: the method's keywords, `Y` by name, `eval_gradient` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `Y` (array|None, default `None`): The second argument of the kernel, of shape (n_samples_Y, n_features); None evaluates k(X, X).\n - `eval_gradient` (bool, default `False`): Also return the gradient with respect to the log of the free hyperparameters; only with Y None."] ro call_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Outputs = call_result(M_SUM____CALL__.get()?, x.into(), None, Some(options));
+        #[doc = " The diagonal of k(X, X), k(x, x) for every row of X, without the rest of the matrix: a float32 array of shape (n_samples_X,). A CompoundKernel gives shape (n_samples_X, n_kernels).\n\n Its outputs:\n - `K_diag`: k(x, x) of every row of X.\n\n `diag` of the Python class: `X` -> its named outputs ([`Outputs`]: `K_diag`)."] ro diag['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_SUM__DIAG.get()?, x.into(), None, None);
+        #[doc = " Whether the kernel is stationary: whether k(x, y) depends on x - y alone. False for a DotProduct, a TanimotoKernel, a MinMaxKernel and a PairwiseKernel of a metric other than 'rbf', and for any kernel built from one of them.\n\n Its outputs:\n - `stationary`: True or False.\n\n `is_stationary` of the Python class: no input -> its named outputs ([`Outputs`]: `stationary`)."] ro is_stationary() -> Outputs = call_result(M_SUM__IS_STATIONARY.get()?, View::none(), None, None);
+        #[doc = " A new kernel like this one with its free hyperparameters at the exponential of theta: theta holds one value per free hyperparameter (n_dims of them), in the order of the theta attribute. The bounds and the fixed hyperparameters are kept, and this kernel is not changed. Raises ValueError when theta has another number of entries.\n\n Its outputs:\n - `kernel`: The new kernel, of this kernel's class.\n\n `clone_with_theta` of the Python class: no input -> its named outputs ([`Outputs`]: `kernel`). `theta` by name in [`Options`]."] ro clone_with_theta() -> Outputs = call_result(M_SUM__CLONE_WITH_THETA.get()?, View::none(), None, None);
+        #[doc = " [`Self::clone_with_theta`] with [`Options`]: the method's keywords, `theta` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `theta` (list|float|int, default `None`): The natural log of each free hyperparameter."] ro clone_with_theta_with['a](options: &Options<'a>) -> Outputs = call_result(M_SUM__CLONE_WITH_THETA.get()?, View::none(), None, Some(options));
         #[doc = " Number of free hyperparameters (the length of theta) (`scalar`, I64)."] ro n_dims() -> i64 = attribute_i64(c"n_dims");
         #[doc = " Natural log of the free hyperparameters, k1's then k2's (`[t]`, F64)."] ro theta() -> Matrix<f64> = attribute_matrix(c"theta");
         #[doc = " Natural log of each free hyperparameter's (low, high) bounds (`[t,2]`, F64)."] ro bounds() -> Matrix<f64> = attribute_matrix(c"bounds");
+        #[doc = " Every hyperparameter, the fixed ones too: a list of records with name, value_type ('numeric'), bounds (a list of (low, high) pairs, one per element, or 'fixed'), n_elements and fixed. The names inside a Sum or a Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel (`scalar`, text).\n\n A (the core's text). JSON document's text"] ro hyperparameters() -> String = present_text(c"hyperparameters");
+        #[doc = " False for a kernel that reads no feature (ConstantKernel, WhiteKernel and what is built of them alone), else True (`scalar`, BOOL)."] ro requires_vector_input() -> bool = attribute_bool(c"requires_vector_input");
     }
 
     crate::runtime::estimator_members!("Sum", ["cpu", "gpu"], ["identical", "fast"]);
@@ -7634,6 +7738,8 @@ impl Sum {
 
 crate::runtime::estimator_type! {
     /// The product k1 * k2 of two kernels (Python's `k1 * k2`).
+    ///
+    /// The X of `__call__`, `diag` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     Product,
     /// The builder of [`Product`]: one setter per parameter of the Python class `Product`.
     ProductBuilder, c"Product", plain
@@ -7647,11 +7753,24 @@ impl ProductBuilder {
 
 }
 
+static M_PRODUCT____CALL__: MethodCell = MethodCell::new(c"Product", c"__call__");
+static M_PRODUCT__DIAG: MethodCell = MethodCell::new(c"Product", c"diag");
+static M_PRODUCT__IS_STATIONARY: MethodCell = MethodCell::new(c"Product", c"is_stationary");
+static M_PRODUCT__CLONE_WITH_THETA: MethodCell = MethodCell::new(c"Product", c"clone_with_theta");
+
 impl Product {
     crate::runtime::members! {
+        #[doc = " The kernel matrix k(X, Y): a float32 array of shape (n_samples_X, n_samples_Y), one value per pair of rows. With Y None it is k(X, X), and a WhiteKernel adds its noise to the diagonal; with a Y it adds nothing, also where Y holds the same rows. eval_gradient=True returns the pair (K, K_gradient): K_gradient, of shape (n_samples_X, n_samples_X, n_dims), is the derivative of every value of K with respect to the log of each free hyperparameter, in theta's order. A CompoundKernel gives one matrix per kernel on a last axis. Raises ValueError for eval_gradient=True with a Y, for a Y of another number of columns, and for a hyperparameter value the kernel cannot be evaluated at.\n\n Its outputs:\n - `K`: The kernel matrix, (n_samples_X, n_samples_Y); a CompoundKernel's (n_samples_X, n_samples_Y, n_kernels).\n - `K_gradient`: Its gradient, (n_samples_X, n_samples_X, n_dims); a CompoundKernel's (n_samples_X, n_samples_X, n_dims of each kernel, n_kernels). Only with eval_gradient=True.\n\n `__call__` of the Python class: `X` -> its named outputs ([`Outputs`]: `K`, `K_gradient`). `Y`, `eval_gradient` by name in [`Options`]."] ro call['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_PRODUCT____CALL__.get()?, x.into(), None, None);
+        #[doc = " [`Self::call`] with [`Options`]: the method's keywords, `Y` by name, `eval_gradient` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `Y` (array|None, default `None`): The second argument of the kernel, of shape (n_samples_Y, n_features); None evaluates k(X, X).\n - `eval_gradient` (bool, default `False`): Also return the gradient with respect to the log of the free hyperparameters; only with Y None."] ro call_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Outputs = call_result(M_PRODUCT____CALL__.get()?, x.into(), None, Some(options));
+        #[doc = " The diagonal of k(X, X), k(x, x) for every row of X, without the rest of the matrix: a float32 array of shape (n_samples_X,). A CompoundKernel gives shape (n_samples_X, n_kernels).\n\n Its outputs:\n - `K_diag`: k(x, x) of every row of X.\n\n `diag` of the Python class: `X` -> its named outputs ([`Outputs`]: `K_diag`)."] ro diag['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_PRODUCT__DIAG.get()?, x.into(), None, None);
+        #[doc = " Whether the kernel is stationary: whether k(x, y) depends on x - y alone. False for a DotProduct, a TanimotoKernel, a MinMaxKernel and a PairwiseKernel of a metric other than 'rbf', and for any kernel built from one of them.\n\n Its outputs:\n - `stationary`: True or False.\n\n `is_stationary` of the Python class: no input -> its named outputs ([`Outputs`]: `stationary`)."] ro is_stationary() -> Outputs = call_result(M_PRODUCT__IS_STATIONARY.get()?, View::none(), None, None);
+        #[doc = " A new kernel like this one with its free hyperparameters at the exponential of theta: theta holds one value per free hyperparameter (n_dims of them), in the order of the theta attribute. The bounds and the fixed hyperparameters are kept, and this kernel is not changed. Raises ValueError when theta has another number of entries.\n\n Its outputs:\n - `kernel`: The new kernel, of this kernel's class.\n\n `clone_with_theta` of the Python class: no input -> its named outputs ([`Outputs`]: `kernel`). `theta` by name in [`Options`]."] ro clone_with_theta() -> Outputs = call_result(M_PRODUCT__CLONE_WITH_THETA.get()?, View::none(), None, None);
+        #[doc = " [`Self::clone_with_theta`] with [`Options`]: the method's keywords, `theta` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `theta` (list|float|int, default `None`): The natural log of each free hyperparameter."] ro clone_with_theta_with['a](options: &Options<'a>) -> Outputs = call_result(M_PRODUCT__CLONE_WITH_THETA.get()?, View::none(), None, Some(options));
         #[doc = " Number of free hyperparameters (the length of theta) (`scalar`, I64)."] ro n_dims() -> i64 = attribute_i64(c"n_dims");
         #[doc = " Natural log of the free hyperparameters, k1's then k2's (`[t]`, F64)."] ro theta() -> Matrix<f64> = attribute_matrix(c"theta");
         #[doc = " Natural log of each free hyperparameter's (low, high) bounds (`[t,2]`, F64)."] ro bounds() -> Matrix<f64> = attribute_matrix(c"bounds");
+        #[doc = " Every hyperparameter, the fixed ones too: a list of records with name, value_type ('numeric'), bounds (a list of (low, high) pairs, one per element, or 'fixed'), n_elements and fixed. The names inside a Sum or a Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel (`scalar`, text).\n\n A (the core's text). JSON document's text"] ro hyperparameters() -> String = present_text(c"hyperparameters");
+        #[doc = " False for a kernel that reads no feature (ConstantKernel, WhiteKernel and what is built of them alone), else True (`scalar`, BOOL)."] ro requires_vector_input() -> bool = attribute_bool(c"requires_vector_input");
     }
 
     crate::runtime::estimator_members!("Product", ["cpu", "gpu"], ["identical", "fast"]);
@@ -7970,7 +8089,7 @@ impl AgglomerativeClusteringBuilder {
         #[doc = " None or the path of a cache directory, accepted for scikit-learn compatibility; it does not change the result. scikit-learn caches the tree there to save recomputing it; here every fit builds the tree and nothing is written to the cache location. A `joblib.Memory` object is not taken: pass its location or None. Python default: `None`."] memory(Option<&str>) c"memory" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " 'pairwise' and None both mean no constraint; a connectivity matrix constrains the merges. Python default: `None`."] connectivity(impl Into<Value>) c"connectivity" => |value| value.into();
         #[doc = " With a connectivity matrix, whether to build the full tree or stop at n_clusters. Python default: `'auto'`."] compute_full_tree(impl Into<Value>) c"compute_full_tree" => |value| value.into();
-        #[doc = " Merge criterion. Only 'single' can predict. Python default: `'ward'`."] linkage(&str) c"linkage" => |value| Value::Text(value.to_owned());
+        #[doc = " Merge criterion: 'ward' (the euclidean metric only), 'complete', 'average' or 'single'. Python default: `'ward'`."] linkage(&str) c"linkage" => |value| Value::Text(value.to_owned());
         #[doc = " Merge distance at or above which clusters are no longer merged. Python default: `None`."] distance_threshold(Option<f64>) c"distance_threshold" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
         #[doc = " Store the merge distances in `distances_` even without `distance_threshold`. Python default: `False`."] compute_distances(bool) c"compute_distances" => |value| Value::Bool(value);
         #[doc = " Keep a copy of the training rows so that `predict` and `save` work. Only with linkage='single' and the 'euclidean' or 'l2' metric; any other setting with prediction_data=True is refused at fit. Python default: `False`."] prediction_data(bool) c"prediction_data" => |value| Value::Bool(value);
@@ -26666,7 +26785,7 @@ impl OrthogonalMatchingPursuitCV {
 }
 
 crate::runtime::estimator_type! {
-    /// An objective you write yourself, as a captured mojolearn.ops program, for optimize.minimize (a specification).
+    /// A function you write yourself, as a captured mojolearn.ops program, for the optimize functions (a specification): the objective of minimize, the function of one variable of minimize_scalar, root_scalar, brentq, bisect and newton, the residuals of least_squares or the model of curve_fit.
     UserObjective,
     /// The builder of [`UserObjective`]: one setter per parameter of the Python class `UserObjective`.
     UserObjectiveBuilder, c"UserObjective", plain
@@ -26674,7 +26793,7 @@ crate::runtime::estimator_type! {
 
 impl UserObjectiveBuilder {
     crate::runtime::setters! {
-        #[doc = " The path a captured program was saved to (mojolearn.ops Program.save). Its inputs (one to four) are the variables, in order and flattened (x0 holds their words concatenated); its output is the objective. Python default: `None`; required."] program(impl Into<Value>) c"program" => |value| value.into();
+        #[doc = " The path a captured program was saved to (mojolearn.ops Program.save). Its inputs (one or more) are the variables, in order and flattened (x0 holds their words concatenated); its output is the objective, one value. For least_squares the output is the vector of residuals; for curve_fit the first input is the data, the others the parameters, and the output the model at every point. For integrate.solve_ivp the first input is the time, the second the state, the others args' numbers, and the output the state's derivative, or one value for each event. Python default: `None`; required."] program(impl Into<Value>) c"program" => |value| value.into();
     }
 
 }
@@ -33129,7 +33248,7 @@ impl NMFBuilder {
         #[doc = " Number of components; None or 'auto' uses `n_features` (or the shape of a custom `H`). Python default: `'auto'`."] n_components(impl Into<Value>) c"n_components" => |value| value.into();
         #[doc = " Initialization: None picks 'nndsvda' when n_components <= min(n_samples, n_features), else 'random'. Python default: `None`."] init(Option<&str>) c"init" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " 'cd' (coordinate descent) or 'mu' (multiplicative update). Python default: `'cd'`."] solver(&str) c"solver" => |value| Value::Text(value.to_owned());
-        #[doc = " The beta divergence: 'frobenius' (2), 'kullback-leibler' (1), 'itakura-saito' (0), or that number. Python default: `'frobenius'`."] beta_loss(impl Into<Value>) c"beta_loss" => |value| value.into();
+        #[doc = " The beta divergence minimized between X and W @ H: 'frobenius' (2), 'kullback-leibler' (1), 'itakura-saito' (0), or any finite number. X must not contain zeros when it is 0 or below. Python default: `'frobenius'`."] beta_loss(impl Into<Value>) c"beta_loss" => |value| value.into();
         #[doc = " Tolerance of the stopping condition. Python default: `0.0001`."] tol(f64) c"tol" => |value| Value::Float(value);
         #[doc = " Maximum number of iterations. Python default: `200`."] max_iter(i64) c"max_iter" => |value| Value::Int(value);
         #[doc = " Seed for the random initialization and the coordinate shuffle. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Python default: `None`."] random_state(impl Into<Value>) c"random_state" => |value| value.into();
@@ -34724,7 +34843,7 @@ impl LassoCVBuilder {
         #[doc = " The length of the path: alpha_min / alpha_max. Python default: `0.001`."] eps(f64) c"eps" => |value| Value::Float(value);
         #[doc = " The number of alphas on the path, or the alphas themselves. Python default: `100`."] alphas(impl Into<Value>) c"alphas" => |value| value.into();
         #[doc = " Whether to fit an intercept. Python default: `True`."] fit_intercept(bool) c"fit_intercept" => |value| Value::Bool(value);
-        #[doc = " True, False and 'auto' reach the same minimizer; the fit chooses its own route. A Gram matrix given as an array is refused: it is not that of a fold's rows. Python default: `'auto'`."] precompute(impl Into<Value>) c"precompute" => |value| value.into();
+        #[doc = " True, False and 'auto' reach the same minimizer; the fit chooses its own route. A Gram matrix, an array of shape (n_features, n_features), is read as scikit-learn reads it: every fold, then the final fit, compares it with its own rows. With fit_intercept=True and columns whose mean is not 0 it is put aside with a warning; otherwise one element is compared, and a matrix that differs there from the Gram matrix of a fold's training rows raises `ValueError` (a matrix of all rows does, unless that element is the same in every fold). Each fold is always fitted on the Gram matrix of its own rows, so a given matrix saves no work here. Python default: `'auto'`."] precompute(impl Into<Value>) c"precompute" => |value| value.into();
         #[doc = " Maximum number of coordinate-descent epochs per alpha. Python default: `1000`."] max_iter(i64) c"max_iter" => |value| Value::Int(value);
         #[doc = " The stopping tolerance. Python default: `0.0001`."] tol(f64) c"tol" => |value| Value::Float(value);
         #[doc = " Accepted for scikit-learn compatibility; X is never modified. Python default: `True`."] copy_x(bool) c"copy_X" => |value| Value::Bool(value);
@@ -34782,7 +34901,7 @@ impl ElasticNetCVBuilder {
         #[doc = " The length of the path: alpha_min / alpha_max. Python default: `0.001`."] eps(f64) c"eps" => |value| Value::Float(value);
         #[doc = " The number of alphas on the path, or the alphas themselves. Python default: `100`."] alphas(impl Into<Value>) c"alphas" => |value| value.into();
         #[doc = " Whether to fit an intercept. Python default: `True`."] fit_intercept(bool) c"fit_intercept" => |value| Value::Bool(value);
-        #[doc = " True, False and 'auto' reach the same minimizer; the fit chooses its own route. A Gram matrix given as an array is refused: it is not that of a fold's rows. Python default: `'auto'`."] precompute(impl Into<Value>) c"precompute" => |value| value.into();
+        #[doc = " True, False and 'auto' reach the same minimizer; the fit chooses its own route. A Gram matrix, an array of shape (n_features, n_features), is read as scikit-learn reads it: every fold, then the final fit, compares it with its own rows. With fit_intercept=True and columns whose mean is not 0 it is put aside with a warning; otherwise one element is compared, and a matrix that differs there from the Gram matrix of a fold's training rows raises `ValueError` (a matrix of all rows does, unless that element is the same in every fold). Each fold is always fitted on the Gram matrix of its own rows, so a given matrix saves no work here. Python default: `'auto'`."] precompute(impl Into<Value>) c"precompute" => |value| value.into();
         #[doc = " Maximum number of coordinate-descent epochs per alpha. Python default: `1000`."] max_iter(i64) c"max_iter" => |value| Value::Int(value);
         #[doc = " The stopping tolerance. Python default: `0.0001`."] tol(f64) c"tol" => |value| Value::Float(value);
         #[doc = " None: 5 folds; an int: that many contiguous folds; also one of mojolearn's splitters or a list of (train, test) index pairs. Python default: `None`."] cv(impl Into<Value>) c"cv" => |value| value.into();
@@ -37371,6 +37490,8 @@ impl MultiplicativeLR {
 
 crate::runtime::estimator_type! {
     /// Several kernels held side by side: `kernel_` of a GaussianProcessClassifier of more than two classes, one kernel per one-vs-rest fit. An estimator does not take it as its `kernel`.
+    ///
+    /// The X of `__call__`, `diag` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     CompoundKernel,
     /// The builder of [`CompoundKernel`]: one setter per parameter of the Python class `CompoundKernel`.
     CompoundKernelBuilder, c"CompoundKernel", plain
@@ -37383,11 +37504,24 @@ impl CompoundKernelBuilder {
 
 }
 
+static M_COMPOUNDKERNEL____CALL__: MethodCell = MethodCell::new(c"CompoundKernel", c"__call__");
+static M_COMPOUNDKERNEL__DIAG: MethodCell = MethodCell::new(c"CompoundKernel", c"diag");
+static M_COMPOUNDKERNEL__IS_STATIONARY: MethodCell = MethodCell::new(c"CompoundKernel", c"is_stationary");
+static M_COMPOUNDKERNEL__CLONE_WITH_THETA: MethodCell = MethodCell::new(c"CompoundKernel", c"clone_with_theta");
+
 impl CompoundKernel {
     crate::runtime::members! {
+        #[doc = " The kernel matrix k(X, Y): a float32 array of shape (n_samples_X, n_samples_Y), one value per pair of rows. With Y None it is k(X, X), and a WhiteKernel adds its noise to the diagonal; with a Y it adds nothing, also where Y holds the same rows. eval_gradient=True returns the pair (K, K_gradient): K_gradient, of shape (n_samples_X, n_samples_X, n_dims), is the derivative of every value of K with respect to the log of each free hyperparameter, in theta's order. A CompoundKernel gives one matrix per kernel on a last axis. Raises ValueError for eval_gradient=True with a Y, for a Y of another number of columns, and for a hyperparameter value the kernel cannot be evaluated at.\n\n Its outputs:\n - `K`: The kernel matrix, (n_samples_X, n_samples_Y); a CompoundKernel's (n_samples_X, n_samples_Y, n_kernels).\n - `K_gradient`: Its gradient, (n_samples_X, n_samples_X, n_dims); a CompoundKernel's (n_samples_X, n_samples_X, n_dims of each kernel, n_kernels). Only with eval_gradient=True.\n\n `__call__` of the Python class: `X` -> its named outputs ([`Outputs`]: `K`, `K_gradient`). `Y`, `eval_gradient` by name in [`Options`]."] ro call['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_COMPOUNDKERNEL____CALL__.get()?, x.into(), None, None);
+        #[doc = " [`Self::call`] with [`Options`]: the method's keywords, `Y` by name, `eval_gradient` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `Y` (array|None, default `None`): The second argument of the kernel, of shape (n_samples_Y, n_features); None evaluates k(X, X).\n - `eval_gradient` (bool, default `False`): Also return the gradient with respect to the log of the free hyperparameters; only with Y None."] ro call_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Outputs = call_result(M_COMPOUNDKERNEL____CALL__.get()?, x.into(), None, Some(options));
+        #[doc = " The diagonal of k(X, X), k(x, x) for every row of X, without the rest of the matrix: a float32 array of shape (n_samples_X,). A CompoundKernel gives shape (n_samples_X, n_kernels).\n\n Its outputs:\n - `K_diag`: k(x, x) of every row of X.\n\n `diag` of the Python class: `X` -> its named outputs ([`Outputs`]: `K_diag`)."] ro diag['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_COMPOUNDKERNEL__DIAG.get()?, x.into(), None, None);
+        #[doc = " Whether the kernel is stationary: whether k(x, y) depends on x - y alone. False for a DotProduct, a TanimotoKernel, a MinMaxKernel and a PairwiseKernel of a metric other than 'rbf', and for any kernel built from one of them.\n\n Its outputs:\n - `stationary`: True or False.\n\n `is_stationary` of the Python class: no input -> its named outputs ([`Outputs`]: `stationary`)."] ro is_stationary() -> Outputs = call_result(M_COMPOUNDKERNEL__IS_STATIONARY.get()?, View::none(), None, None);
+        #[doc = " A new kernel like this one with its free hyperparameters at the exponential of theta: theta holds one value per free hyperparameter (n_dims of them), in the order of the theta attribute. The bounds and the fixed hyperparameters are kept, and this kernel is not changed. Raises ValueError when theta has another number of entries.\n\n Its outputs:\n - `kernel`: The new kernel, of this kernel's class.\n\n `clone_with_theta` of the Python class: no input -> its named outputs ([`Outputs`]: `kernel`). `theta` by name in [`Options`]."] ro clone_with_theta() -> Outputs = call_result(M_COMPOUNDKERNEL__CLONE_WITH_THETA.get()?, View::none(), None, None);
+        #[doc = " [`Self::clone_with_theta`] with [`Options`]: the method's keywords, `theta` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `theta` (list|float|int, default `None`): The natural log of each free hyperparameter."] ro clone_with_theta_with['a](options: &Options<'a>) -> Outputs = call_result(M_COMPOUNDKERNEL__CLONE_WITH_THETA.get()?, View::none(), None, Some(options));
         #[doc = " Number of free hyperparameters of all the kernels (the length of theta) (`scalar`, I64)."] ro n_dims() -> i64 = attribute_i64(c"n_dims");
         #[doc = " Natural log of the free hyperparameters, one kernel's after another's (`[t]`, F64)."] ro theta() -> Matrix<f64> = attribute_matrix(c"theta");
         #[doc = " Natural log of each free hyperparameter's (low, high) bounds (`[t,2]`, F64)."] ro bounds() -> Matrix<f64> = attribute_matrix(c"bounds");
+        #[doc = " Every hyperparameter, the fixed ones too: a list of records with name, value_type ('numeric'), bounds (a list of (low, high) pairs, one per element, or 'fixed'), n_elements and fixed. The names inside a Sum or a Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel (`scalar`, text).\n\n A (the core's text). JSON document's text"] ro hyperparameters() -> String = present_text(c"hyperparameters");
+        #[doc = " False for a kernel that reads no feature (ConstantKernel, WhiteKernel and what is built of them alone), else True (`scalar`, BOOL)."] ro requires_vector_input() -> bool = attribute_bool(c"requires_vector_input");
         #[doc = " The kernels, in order (`scalar`, I64)."] ro kernels() -> Vec<Estimator> = attr_estimators(c"kernels");
     }
 
@@ -37702,6 +37836,897 @@ impl NuSVR {
     #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
     #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
     crate::runtime::model_file_members!("NuSVR", c"NuSVR");
+}
+
+crate::runtime::estimator_type! {
+    /// Rational quadratic kernel: k(x, y) = (1 + d(x, y)**2 / (2 * alpha * length_scale**2)) ** -alpha, a mixture of RBF kernels of many length scales. alpha is the mixture's spread; as it grows the kernel approaches the RBF kernel.
+    ///
+    /// The X of `__call__`, `diag` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    RationalQuadratic,
+    /// The builder of [`RationalQuadratic`]: one setter per parameter of the Python class `RationalQuadratic`.
+    RationalQuadraticBuilder, c"RationalQuadratic", plain
+}
+
+impl RationalQuadraticBuilder {
+    crate::runtime::setters! {
+        #[doc = " The length scale, one positive number for every feature. Python default: `1.0`."] length_scale(f64) c"length_scale" => |value| Value::Float(value);
+        #[doc = " The scale mixture parameter, a positive number. Python default: `1.0`."] alpha(f64) c"alpha" => |value| Value::Float(value);
+        #[doc = " Bounds of length_scale for the optimizer, or \"fixed\" to keep it; both bounds finite and positive with low <= high. Python default: `(1e-05, 100000.0)`."] length_scale_bounds(impl Into<Value>) c"length_scale_bounds" => |value| value.into();
+        #[doc = " Bounds of alpha for the optimizer, or \"fixed\" to keep it; both bounds finite and positive with low <= high. Python default: `(1e-05, 100000.0)`."] alpha_bounds(impl Into<Value>) c"alpha_bounds" => |value| value.into();
+    }
+
+}
+
+static M_RATIONALQUADRATIC____CALL__: MethodCell = MethodCell::new(c"RationalQuadratic", c"__call__");
+static M_RATIONALQUADRATIC__DIAG: MethodCell = MethodCell::new(c"RationalQuadratic", c"diag");
+static M_RATIONALQUADRATIC__IS_STATIONARY: MethodCell = MethodCell::new(c"RationalQuadratic", c"is_stationary");
+static M_RATIONALQUADRATIC__CLONE_WITH_THETA: MethodCell = MethodCell::new(c"RationalQuadratic", c"clone_with_theta");
+
+impl RationalQuadratic {
+    crate::runtime::members! {
+        #[doc = " The kernel matrix k(X, Y): a float32 array of shape (n_samples_X, n_samples_Y), one value per pair of rows. With Y None it is k(X, X), and a WhiteKernel adds its noise to the diagonal; with a Y it adds nothing, also where Y holds the same rows. eval_gradient=True returns the pair (K, K_gradient): K_gradient, of shape (n_samples_X, n_samples_X, n_dims), is the derivative of every value of K with respect to the log of each free hyperparameter, in theta's order. A CompoundKernel gives one matrix per kernel on a last axis. Raises ValueError for eval_gradient=True with a Y, for a Y of another number of columns, and for a hyperparameter value the kernel cannot be evaluated at.\n\n Its outputs:\n - `K`: The kernel matrix, (n_samples_X, n_samples_Y); a CompoundKernel's (n_samples_X, n_samples_Y, n_kernels).\n - `K_gradient`: Its gradient, (n_samples_X, n_samples_X, n_dims); a CompoundKernel's (n_samples_X, n_samples_X, n_dims of each kernel, n_kernels). Only with eval_gradient=True.\n\n `__call__` of the Python class: `X` -> its named outputs ([`Outputs`]: `K`, `K_gradient`). `Y`, `eval_gradient` by name in [`Options`]."] ro call['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_RATIONALQUADRATIC____CALL__.get()?, x.into(), None, None);
+        #[doc = " [`Self::call`] with [`Options`]: the method's keywords, `Y` by name, `eval_gradient` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `Y` (array|None, default `None`): The second argument of the kernel, of shape (n_samples_Y, n_features); None evaluates k(X, X).\n - `eval_gradient` (bool, default `False`): Also return the gradient with respect to the log of the free hyperparameters; only with Y None."] ro call_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Outputs = call_result(M_RATIONALQUADRATIC____CALL__.get()?, x.into(), None, Some(options));
+        #[doc = " The diagonal of k(X, X), k(x, x) for every row of X, without the rest of the matrix: a float32 array of shape (n_samples_X,). A CompoundKernel gives shape (n_samples_X, n_kernels).\n\n Its outputs:\n - `K_diag`: k(x, x) of every row of X.\n\n `diag` of the Python class: `X` -> its named outputs ([`Outputs`]: `K_diag`)."] ro diag['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_RATIONALQUADRATIC__DIAG.get()?, x.into(), None, None);
+        #[doc = " Whether the kernel is stationary: whether k(x, y) depends on x - y alone. False for a DotProduct, a TanimotoKernel, a MinMaxKernel and a PairwiseKernel of a metric other than 'rbf', and for any kernel built from one of them.\n\n Its outputs:\n - `stationary`: True or False.\n\n `is_stationary` of the Python class: no input -> its named outputs ([`Outputs`]: `stationary`)."] ro is_stationary() -> Outputs = call_result(M_RATIONALQUADRATIC__IS_STATIONARY.get()?, View::none(), None, None);
+        #[doc = " A new kernel like this one with its free hyperparameters at the exponential of theta: theta holds one value per free hyperparameter (n_dims of them), in the order of the theta attribute. The bounds and the fixed hyperparameters are kept, and this kernel is not changed. Raises ValueError when theta has another number of entries.\n\n Its outputs:\n - `kernel`: The new kernel, of this kernel's class.\n\n `clone_with_theta` of the Python class: no input -> its named outputs ([`Outputs`]: `kernel`). `theta` by name in [`Options`]."] ro clone_with_theta() -> Outputs = call_result(M_RATIONALQUADRATIC__CLONE_WITH_THETA.get()?, View::none(), None, None);
+        #[doc = " [`Self::clone_with_theta`] with [`Options`]: the method's keywords, `theta` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `theta` (list|float|int, default `None`): The natural log of each free hyperparameter."] ro clone_with_theta_with['a](options: &Options<'a>) -> Outputs = call_result(M_RATIONALQUADRATIC__CLONE_WITH_THETA.get()?, View::none(), None, Some(options));
+        #[doc = " Number of free hyperparameters (the length of theta) (`scalar`, I64)."] ro n_dims() -> i64 = attribute_i64(c"n_dims");
+        #[doc = " Natural log of the free hyperparameters (`[t]`, F64)."] ro theta() -> Matrix<f64> = attribute_matrix(c"theta");
+        #[doc = " Natural log of each free hyperparameter's (low, high) bounds (`[t,2]`, F64)."] ro bounds() -> Matrix<f64> = attribute_matrix(c"bounds");
+        #[doc = " Every hyperparameter, the fixed ones too: a list of records with name, value_type ('numeric'), bounds (a list of (low, high) pairs, one per element, or 'fixed'), n_elements and fixed. The names inside a Sum or a Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel (`scalar`, text).\n\n A (the core's text). JSON document's text"] ro hyperparameters() -> String = present_text(c"hyperparameters");
+        #[doc = " False for a kernel that reads no feature (ConstantKernel, WhiteKernel and what is built of them alone), else True (`scalar`, BOOL)."] ro requires_vector_input() -> bool = attribute_bool(c"requires_vector_input");
+    }
+
+    crate::runtime::estimator_members!("RationalQuadratic", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// Periodic kernel: k(x, y) = exp(-2 * (sin(pi * d(x, y) / periodicity) / length_scale) ** 2), for functions that repeat themselves at the distance periodicity.
+    ///
+    /// The X of `__call__`, `diag` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    ExpSineSquared,
+    /// The builder of [`ExpSineSquared`]: one setter per parameter of the Python class `ExpSineSquared`.
+    ExpSineSquaredBuilder, c"ExpSineSquared", plain
+}
+
+impl ExpSineSquaredBuilder {
+    crate::runtime::setters! {
+        #[doc = " The length scale, one positive number. Python default: `1.0`."] length_scale(f64) c"length_scale" => |value| Value::Float(value);
+        #[doc = " The distance after which the kernel repeats, a positive number. Python default: `1.0`."] periodicity(f64) c"periodicity" => |value| Value::Float(value);
+        #[doc = " Bounds of length_scale for the optimizer, or \"fixed\" to keep it; both bounds finite and positive with low <= high. Python default: `(1e-05, 100000.0)`."] length_scale_bounds(impl Into<Value>) c"length_scale_bounds" => |value| value.into();
+        #[doc = " Bounds of periodicity for the optimizer, or \"fixed\" to keep it; both bounds finite and positive with low <= high. Python default: `(1e-05, 100000.0)`."] periodicity_bounds(impl Into<Value>) c"periodicity_bounds" => |value| value.into();
+    }
+
+}
+
+static M_EXPSINESQUARED____CALL__: MethodCell = MethodCell::new(c"ExpSineSquared", c"__call__");
+static M_EXPSINESQUARED__DIAG: MethodCell = MethodCell::new(c"ExpSineSquared", c"diag");
+static M_EXPSINESQUARED__IS_STATIONARY: MethodCell = MethodCell::new(c"ExpSineSquared", c"is_stationary");
+static M_EXPSINESQUARED__CLONE_WITH_THETA: MethodCell = MethodCell::new(c"ExpSineSquared", c"clone_with_theta");
+
+impl ExpSineSquared {
+    crate::runtime::members! {
+        #[doc = " The kernel matrix k(X, Y): a float32 array of shape (n_samples_X, n_samples_Y), one value per pair of rows. With Y None it is k(X, X), and a WhiteKernel adds its noise to the diagonal; with a Y it adds nothing, also where Y holds the same rows. eval_gradient=True returns the pair (K, K_gradient): K_gradient, of shape (n_samples_X, n_samples_X, n_dims), is the derivative of every value of K with respect to the log of each free hyperparameter, in theta's order. A CompoundKernel gives one matrix per kernel on a last axis. Raises ValueError for eval_gradient=True with a Y, for a Y of another number of columns, and for a hyperparameter value the kernel cannot be evaluated at.\n\n Its outputs:\n - `K`: The kernel matrix, (n_samples_X, n_samples_Y); a CompoundKernel's (n_samples_X, n_samples_Y, n_kernels).\n - `K_gradient`: Its gradient, (n_samples_X, n_samples_X, n_dims); a CompoundKernel's (n_samples_X, n_samples_X, n_dims of each kernel, n_kernels). Only with eval_gradient=True.\n\n `__call__` of the Python class: `X` -> its named outputs ([`Outputs`]: `K`, `K_gradient`). `Y`, `eval_gradient` by name in [`Options`]."] ro call['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_EXPSINESQUARED____CALL__.get()?, x.into(), None, None);
+        #[doc = " [`Self::call`] with [`Options`]: the method's keywords, `Y` by name, `eval_gradient` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `Y` (array|None, default `None`): The second argument of the kernel, of shape (n_samples_Y, n_features); None evaluates k(X, X).\n - `eval_gradient` (bool, default `False`): Also return the gradient with respect to the log of the free hyperparameters; only with Y None."] ro call_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Outputs = call_result(M_EXPSINESQUARED____CALL__.get()?, x.into(), None, Some(options));
+        #[doc = " The diagonal of k(X, X), k(x, x) for every row of X, without the rest of the matrix: a float32 array of shape (n_samples_X,). A CompoundKernel gives shape (n_samples_X, n_kernels).\n\n Its outputs:\n - `K_diag`: k(x, x) of every row of X.\n\n `diag` of the Python class: `X` -> its named outputs ([`Outputs`]: `K_diag`)."] ro diag['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_EXPSINESQUARED__DIAG.get()?, x.into(), None, None);
+        #[doc = " Whether the kernel is stationary: whether k(x, y) depends on x - y alone. False for a DotProduct, a TanimotoKernel, a MinMaxKernel and a PairwiseKernel of a metric other than 'rbf', and for any kernel built from one of them.\n\n Its outputs:\n - `stationary`: True or False.\n\n `is_stationary` of the Python class: no input -> its named outputs ([`Outputs`]: `stationary`)."] ro is_stationary() -> Outputs = call_result(M_EXPSINESQUARED__IS_STATIONARY.get()?, View::none(), None, None);
+        #[doc = " A new kernel like this one with its free hyperparameters at the exponential of theta: theta holds one value per free hyperparameter (n_dims of them), in the order of the theta attribute. The bounds and the fixed hyperparameters are kept, and this kernel is not changed. Raises ValueError when theta has another number of entries.\n\n Its outputs:\n - `kernel`: The new kernel, of this kernel's class.\n\n `clone_with_theta` of the Python class: no input -> its named outputs ([`Outputs`]: `kernel`). `theta` by name in [`Options`]."] ro clone_with_theta() -> Outputs = call_result(M_EXPSINESQUARED__CLONE_WITH_THETA.get()?, View::none(), None, None);
+        #[doc = " [`Self::clone_with_theta`] with [`Options`]: the method's keywords, `theta` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `theta` (list|float|int, default `None`): The natural log of each free hyperparameter."] ro clone_with_theta_with['a](options: &Options<'a>) -> Outputs = call_result(M_EXPSINESQUARED__CLONE_WITH_THETA.get()?, View::none(), None, Some(options));
+        #[doc = " Number of free hyperparameters (the length of theta) (`scalar`, I64)."] ro n_dims() -> i64 = attribute_i64(c"n_dims");
+        #[doc = " Natural log of the free hyperparameters (`[t]`, F64)."] ro theta() -> Matrix<f64> = attribute_matrix(c"theta");
+        #[doc = " Natural log of each free hyperparameter's (low, high) bounds (`[t,2]`, F64)."] ro bounds() -> Matrix<f64> = attribute_matrix(c"bounds");
+        #[doc = " Every hyperparameter, the fixed ones too: a list of records with name, value_type ('numeric'), bounds (a list of (low, high) pairs, one per element, or 'fixed'), n_elements and fixed. The names inside a Sum or a Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel (`scalar`, text).\n\n A (the core's text). JSON document's text"] ro hyperparameters() -> String = present_text(c"hyperparameters");
+        #[doc = " False for a kernel that reads no feature (ConstantKernel, WhiteKernel and what is built of them alone), else True (`scalar`, BOOL)."] ro requires_vector_input() -> bool = attribute_bool(c"requires_vector_input");
+    }
+
+    crate::runtime::estimator_members!("ExpSineSquared", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// Dot product kernel: k(x, y) = sigma_0**2 + x . y, the kernel of Bayesian linear regression. It is not stationary: it depends on where the points are, not only on their difference.
+    ///
+    /// The X of `__call__`, `diag` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    DotProduct,
+    /// The builder of [`DotProduct`]: one setter per parameter of the Python class `DotProduct`.
+    DotProductBuilder, c"DotProduct", plain
+}
+
+impl DotProductBuilder {
+    crate::runtime::setters! {
+        #[doc = " The inhomogeneity: 0 gives a homogeneous kernel (keep it with sigma_0_bounds=\"fixed\": theta holds its logarithm). Python default: `1.0`."] sigma_0(f64) c"sigma_0" => |value| Value::Float(value);
+        #[doc = " Bounds of sigma_0 for the optimizer, or \"fixed\" to keep it; both bounds finite and positive with low <= high. Python default: `(1e-05, 100000.0)`."] sigma_0_bounds(impl Into<Value>) c"sigma_0_bounds" => |value| value.into();
+    }
+
+}
+
+static M_DOTPRODUCT____CALL__: MethodCell = MethodCell::new(c"DotProduct", c"__call__");
+static M_DOTPRODUCT__DIAG: MethodCell = MethodCell::new(c"DotProduct", c"diag");
+static M_DOTPRODUCT__IS_STATIONARY: MethodCell = MethodCell::new(c"DotProduct", c"is_stationary");
+static M_DOTPRODUCT__CLONE_WITH_THETA: MethodCell = MethodCell::new(c"DotProduct", c"clone_with_theta");
+
+impl DotProduct {
+    crate::runtime::members! {
+        #[doc = " The kernel matrix k(X, Y): a float32 array of shape (n_samples_X, n_samples_Y), one value per pair of rows. With Y None it is k(X, X), and a WhiteKernel adds its noise to the diagonal; with a Y it adds nothing, also where Y holds the same rows. eval_gradient=True returns the pair (K, K_gradient): K_gradient, of shape (n_samples_X, n_samples_X, n_dims), is the derivative of every value of K with respect to the log of each free hyperparameter, in theta's order. A CompoundKernel gives one matrix per kernel on a last axis. Raises ValueError for eval_gradient=True with a Y, for a Y of another number of columns, and for a hyperparameter value the kernel cannot be evaluated at.\n\n Its outputs:\n - `K`: The kernel matrix, (n_samples_X, n_samples_Y); a CompoundKernel's (n_samples_X, n_samples_Y, n_kernels).\n - `K_gradient`: Its gradient, (n_samples_X, n_samples_X, n_dims); a CompoundKernel's (n_samples_X, n_samples_X, n_dims of each kernel, n_kernels). Only with eval_gradient=True.\n\n `__call__` of the Python class: `X` -> its named outputs ([`Outputs`]: `K`, `K_gradient`). `Y`, `eval_gradient` by name in [`Options`]."] ro call['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_DOTPRODUCT____CALL__.get()?, x.into(), None, None);
+        #[doc = " [`Self::call`] with [`Options`]: the method's keywords, `Y` by name, `eval_gradient` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `Y` (array|None, default `None`): The second argument of the kernel, of shape (n_samples_Y, n_features); None evaluates k(X, X).\n - `eval_gradient` (bool, default `False`): Also return the gradient with respect to the log of the free hyperparameters; only with Y None."] ro call_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Outputs = call_result(M_DOTPRODUCT____CALL__.get()?, x.into(), None, Some(options));
+        #[doc = " The diagonal of k(X, X), k(x, x) for every row of X, without the rest of the matrix: a float32 array of shape (n_samples_X,). A CompoundKernel gives shape (n_samples_X, n_kernels).\n\n Its outputs:\n - `K_diag`: k(x, x) of every row of X.\n\n `diag` of the Python class: `X` -> its named outputs ([`Outputs`]: `K_diag`)."] ro diag['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_DOTPRODUCT__DIAG.get()?, x.into(), None, None);
+        #[doc = " Whether the kernel is stationary: whether k(x, y) depends on x - y alone. False for a DotProduct, a TanimotoKernel, a MinMaxKernel and a PairwiseKernel of a metric other than 'rbf', and for any kernel built from one of them.\n\n Its outputs:\n - `stationary`: True or False.\n\n `is_stationary` of the Python class: no input -> its named outputs ([`Outputs`]: `stationary`)."] ro is_stationary() -> Outputs = call_result(M_DOTPRODUCT__IS_STATIONARY.get()?, View::none(), None, None);
+        #[doc = " A new kernel like this one with its free hyperparameters at the exponential of theta: theta holds one value per free hyperparameter (n_dims of them), in the order of the theta attribute. The bounds and the fixed hyperparameters are kept, and this kernel is not changed. Raises ValueError when theta has another number of entries.\n\n Its outputs:\n - `kernel`: The new kernel, of this kernel's class.\n\n `clone_with_theta` of the Python class: no input -> its named outputs ([`Outputs`]: `kernel`). `theta` by name in [`Options`]."] ro clone_with_theta() -> Outputs = call_result(M_DOTPRODUCT__CLONE_WITH_THETA.get()?, View::none(), None, None);
+        #[doc = " [`Self::clone_with_theta`] with [`Options`]: the method's keywords, `theta` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `theta` (list|float|int, default `None`): The natural log of each free hyperparameter."] ro clone_with_theta_with['a](options: &Options<'a>) -> Outputs = call_result(M_DOTPRODUCT__CLONE_WITH_THETA.get()?, View::none(), None, Some(options));
+        #[doc = " Number of free hyperparameters (the length of theta) (`scalar`, I64)."] ro n_dims() -> i64 = attribute_i64(c"n_dims");
+        #[doc = " Natural log of the free hyperparameters (`[t]`, F64)."] ro theta() -> Matrix<f64> = attribute_matrix(c"theta");
+        #[doc = " Natural log of each free hyperparameter's (low, high) bounds (`[t,2]`, F64)."] ro bounds() -> Matrix<f64> = attribute_matrix(c"bounds");
+        #[doc = " Every hyperparameter, the fixed ones too: a list of records with name, value_type ('numeric'), bounds (a list of (low, high) pairs, one per element, or 'fixed'), n_elements and fixed. The names inside a Sum or a Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel (`scalar`, text).\n\n A (the core's text). JSON document's text"] ro hyperparameters() -> String = present_text(c"hyperparameters");
+        #[doc = " False for a kernel that reads no feature (ConstantKernel, WhiteKernel and what is built of them alone), else True (`scalar`, BOOL)."] ro requires_vector_input() -> bool = attribute_bool(c"requires_vector_input");
+    }
+
+    crate::runtime::estimator_members!("DotProduct", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// The kernels of metrics.pairwise as Gaussian process kernels: k(x, y) is the kernel named by metric at gamma. Its only hyperparameter is gamma. Unlike scikit-learn, whose gradient with respect to gamma is a finite difference, the gradient is exact.
+    ///
+    /// The X of `__call__`, `diag` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    PairwiseKernel,
+    /// The builder of [`PairwiseKernel`]: one setter per parameter of the Python class `PairwiseKernel`.
+    PairwiseKernelBuilder, c"PairwiseKernel", plain
+}
+
+impl PairwiseKernelBuilder {
+    crate::runtime::setters! {
+        #[doc = " The gamma of the pairwise kernel; 'linear', 'cosine' and 'additive_chi2' do not read it. Python default: `1.0`."] gamma(f64) c"gamma" => |value| Value::Float(value);
+        #[doc = " Bounds of gamma for the optimizer, or \"fixed\" to keep it; both bounds finite and positive with low <= high. Python default: `(1e-05, 100000.0)`."] gamma_bounds(impl Into<Value>) c"gamma_bounds" => |value| value.into();
+        #[doc = " The pairwise kernel: 'additive_chi2', 'chi2', 'cosine', 'laplacian', 'linear', 'poly' (or 'polynomial'), 'rbf' or 'sigmoid', as in metrics.pairwise_kernels. A function is not taken. The two chi2 kernels need inputs that are not negative. Python default: `'linear'`."] metric(&str) c"metric" => |value| Value::Text(value.to_owned());
+        #[doc = " The pairwise kernel's other settings: 'coef0' (the constant of 'polynomial' and 'sigmoid', 1 when not given) and 'degree' (of 'polynomial', at least 1, 3 when not given). A metric that does not read one ignores it, as in scikit-learn. Python default: `None`."] pairwise_kernels_kwargs(impl Into<Value>) c"pairwise_kernels_kwargs" => |value| value.into();
+    }
+
+}
+
+static M_PAIRWISEKERNEL____CALL__: MethodCell = MethodCell::new(c"PairwiseKernel", c"__call__");
+static M_PAIRWISEKERNEL__DIAG: MethodCell = MethodCell::new(c"PairwiseKernel", c"diag");
+static M_PAIRWISEKERNEL__IS_STATIONARY: MethodCell = MethodCell::new(c"PairwiseKernel", c"is_stationary");
+static M_PAIRWISEKERNEL__CLONE_WITH_THETA: MethodCell = MethodCell::new(c"PairwiseKernel", c"clone_with_theta");
+
+impl PairwiseKernel {
+    crate::runtime::members! {
+        #[doc = " The kernel matrix k(X, Y): a float32 array of shape (n_samples_X, n_samples_Y), one value per pair of rows. With Y None it is k(X, X), and a WhiteKernel adds its noise to the diagonal; with a Y it adds nothing, also where Y holds the same rows. eval_gradient=True returns the pair (K, K_gradient): K_gradient, of shape (n_samples_X, n_samples_X, n_dims), is the derivative of every value of K with respect to the log of each free hyperparameter, in theta's order. A CompoundKernel gives one matrix per kernel on a last axis. Raises ValueError for eval_gradient=True with a Y, for a Y of another number of columns, and for a hyperparameter value the kernel cannot be evaluated at.\n\n Its outputs:\n - `K`: The kernel matrix, (n_samples_X, n_samples_Y); a CompoundKernel's (n_samples_X, n_samples_Y, n_kernels).\n - `K_gradient`: Its gradient, (n_samples_X, n_samples_X, n_dims); a CompoundKernel's (n_samples_X, n_samples_X, n_dims of each kernel, n_kernels). Only with eval_gradient=True.\n\n `__call__` of the Python class: `X` -> its named outputs ([`Outputs`]: `K`, `K_gradient`). `Y`, `eval_gradient` by name in [`Options`]."] ro call['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_PAIRWISEKERNEL____CALL__.get()?, x.into(), None, None);
+        #[doc = " [`Self::call`] with [`Options`]: the method's keywords, `Y` by name, `eval_gradient` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `Y` (array|None, default `None`): The second argument of the kernel, of shape (n_samples_Y, n_features); None evaluates k(X, X).\n - `eval_gradient` (bool, default `False`): Also return the gradient with respect to the log of the free hyperparameters; only with Y None."] ro call_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Outputs = call_result(M_PAIRWISEKERNEL____CALL__.get()?, x.into(), None, Some(options));
+        #[doc = " The diagonal of k(X, X), k(x, x) for every row of X, without the rest of the matrix: a float32 array of shape (n_samples_X,). A CompoundKernel gives shape (n_samples_X, n_kernels).\n\n Its outputs:\n - `K_diag`: k(x, x) of every row of X.\n\n `diag` of the Python class: `X` -> its named outputs ([`Outputs`]: `K_diag`)."] ro diag['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_PAIRWISEKERNEL__DIAG.get()?, x.into(), None, None);
+        #[doc = " Whether the kernel is stationary: whether k(x, y) depends on x - y alone. False for a DotProduct, a TanimotoKernel, a MinMaxKernel and a PairwiseKernel of a metric other than 'rbf', and for any kernel built from one of them.\n\n Its outputs:\n - `stationary`: True or False.\n\n `is_stationary` of the Python class: no input -> its named outputs ([`Outputs`]: `stationary`)."] ro is_stationary() -> Outputs = call_result(M_PAIRWISEKERNEL__IS_STATIONARY.get()?, View::none(), None, None);
+        #[doc = " A new kernel like this one with its free hyperparameters at the exponential of theta: theta holds one value per free hyperparameter (n_dims of them), in the order of the theta attribute. The bounds and the fixed hyperparameters are kept, and this kernel is not changed. Raises ValueError when theta has another number of entries.\n\n Its outputs:\n - `kernel`: The new kernel, of this kernel's class.\n\n `clone_with_theta` of the Python class: no input -> its named outputs ([`Outputs`]: `kernel`). `theta` by name in [`Options`]."] ro clone_with_theta() -> Outputs = call_result(M_PAIRWISEKERNEL__CLONE_WITH_THETA.get()?, View::none(), None, None);
+        #[doc = " [`Self::clone_with_theta`] with [`Options`]: the method's keywords, `theta` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `theta` (list|float|int, default `None`): The natural log of each free hyperparameter."] ro clone_with_theta_with['a](options: &Options<'a>) -> Outputs = call_result(M_PAIRWISEKERNEL__CLONE_WITH_THETA.get()?, View::none(), None, Some(options));
+        #[doc = " Number of free hyperparameters (the length of theta) (`scalar`, I64)."] ro n_dims() -> i64 = attribute_i64(c"n_dims");
+        #[doc = " Natural log of the free hyperparameters (`[t]`, F64)."] ro theta() -> Matrix<f64> = attribute_matrix(c"theta");
+        #[doc = " Natural log of each free hyperparameter's (low, high) bounds (`[t,2]`, F64)."] ro bounds() -> Matrix<f64> = attribute_matrix(c"bounds");
+        #[doc = " Every hyperparameter, the fixed ones too: a list of records with name, value_type ('numeric'), bounds (a list of (low, high) pairs, one per element, or 'fixed'), n_elements and fixed. The names inside a Sum or a Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel (`scalar`, text).\n\n A (the core's text). JSON document's text"] ro hyperparameters() -> String = present_text(c"hyperparameters");
+        #[doc = " False for a kernel that reads no feature (ConstantKernel, WhiteKernel and what is built of them alone), else True (`scalar`, BOOL)."] ro requires_vector_input() -> bool = attribute_bool(c"requires_vector_input");
+    }
+
+    crate::runtime::estimator_members!("PairwiseKernel", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// A kernel raised to a power: k(x, y) = kernel(x, y) ** exponent (Python's `kernel ** exponent`). Its hyperparameters are the kernel's; the exponent is kept by the optimizer.
+    ///
+    /// The X of `__call__`, `diag` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    Exponentiation,
+    /// The builder of [`Exponentiation`]: one setter per parameter of the Python class `Exponentiation`.
+    ExponentiationBuilder, c"Exponentiation", plain
+}
+
+impl ExponentiationBuilder {
+    crate::runtime::setters! {
+        #[doc = " The base kernel (a kernel specification's handle). Python default: `None`; required."] kernel(impl Into<Value>) c"kernel" => |value| value.into();
+        #[doc = " The power, any finite number; a negative kernel value to a power that is not whole is NaN, as in NumPy. Python default: `None`; required."] exponent(f64) c"exponent" => |value| Value::Float(value);
+    }
+
+}
+
+static M_EXPONENTIATION____CALL__: MethodCell = MethodCell::new(c"Exponentiation", c"__call__");
+static M_EXPONENTIATION__DIAG: MethodCell = MethodCell::new(c"Exponentiation", c"diag");
+static M_EXPONENTIATION__IS_STATIONARY: MethodCell = MethodCell::new(c"Exponentiation", c"is_stationary");
+static M_EXPONENTIATION__CLONE_WITH_THETA: MethodCell = MethodCell::new(c"Exponentiation", c"clone_with_theta");
+
+impl Exponentiation {
+    crate::runtime::members! {
+        #[doc = " The kernel matrix k(X, Y): a float32 array of shape (n_samples_X, n_samples_Y), one value per pair of rows. With Y None it is k(X, X), and a WhiteKernel adds its noise to the diagonal; with a Y it adds nothing, also where Y holds the same rows. eval_gradient=True returns the pair (K, K_gradient): K_gradient, of shape (n_samples_X, n_samples_X, n_dims), is the derivative of every value of K with respect to the log of each free hyperparameter, in theta's order. A CompoundKernel gives one matrix per kernel on a last axis. Raises ValueError for eval_gradient=True with a Y, for a Y of another number of columns, and for a hyperparameter value the kernel cannot be evaluated at.\n\n Its outputs:\n - `K`: The kernel matrix, (n_samples_X, n_samples_Y); a CompoundKernel's (n_samples_X, n_samples_Y, n_kernels).\n - `K_gradient`: Its gradient, (n_samples_X, n_samples_X, n_dims); a CompoundKernel's (n_samples_X, n_samples_X, n_dims of each kernel, n_kernels). Only with eval_gradient=True.\n\n `__call__` of the Python class: `X` -> its named outputs ([`Outputs`]: `K`, `K_gradient`). `Y`, `eval_gradient` by name in [`Options`]."] ro call['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_EXPONENTIATION____CALL__.get()?, x.into(), None, None);
+        #[doc = " [`Self::call`] with [`Options`]: the method's keywords, `Y` by name, `eval_gradient` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `Y` (array|None, default `None`): The second argument of the kernel, of shape (n_samples_Y, n_features); None evaluates k(X, X).\n - `eval_gradient` (bool, default `False`): Also return the gradient with respect to the log of the free hyperparameters; only with Y None."] ro call_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Outputs = call_result(M_EXPONENTIATION____CALL__.get()?, x.into(), None, Some(options));
+        #[doc = " The diagonal of k(X, X), k(x, x) for every row of X, without the rest of the matrix: a float32 array of shape (n_samples_X,). A CompoundKernel gives shape (n_samples_X, n_kernels).\n\n Its outputs:\n - `K_diag`: k(x, x) of every row of X.\n\n `diag` of the Python class: `X` -> its named outputs ([`Outputs`]: `K_diag`)."] ro diag['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_EXPONENTIATION__DIAG.get()?, x.into(), None, None);
+        #[doc = " Whether the kernel is stationary: whether k(x, y) depends on x - y alone. False for a DotProduct, a TanimotoKernel, a MinMaxKernel and a PairwiseKernel of a metric other than 'rbf', and for any kernel built from one of them.\n\n Its outputs:\n - `stationary`: True or False.\n\n `is_stationary` of the Python class: no input -> its named outputs ([`Outputs`]: `stationary`)."] ro is_stationary() -> Outputs = call_result(M_EXPONENTIATION__IS_STATIONARY.get()?, View::none(), None, None);
+        #[doc = " A new kernel like this one with its free hyperparameters at the exponential of theta: theta holds one value per free hyperparameter (n_dims of them), in the order of the theta attribute. The bounds and the fixed hyperparameters are kept, and this kernel is not changed. Raises ValueError when theta has another number of entries.\n\n Its outputs:\n - `kernel`: The new kernel, of this kernel's class.\n\n `clone_with_theta` of the Python class: no input -> its named outputs ([`Outputs`]: `kernel`). `theta` by name in [`Options`]."] ro clone_with_theta() -> Outputs = call_result(M_EXPONENTIATION__CLONE_WITH_THETA.get()?, View::none(), None, None);
+        #[doc = " [`Self::clone_with_theta`] with [`Options`]: the method's keywords, `theta` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `theta` (list|float|int, default `None`): The natural log of each free hyperparameter."] ro clone_with_theta_with['a](options: &Options<'a>) -> Outputs = call_result(M_EXPONENTIATION__CLONE_WITH_THETA.get()?, View::none(), None, Some(options));
+        #[doc = " Number of free hyperparameters (the length of theta) (`scalar`, I64)."] ro n_dims() -> i64 = attribute_i64(c"n_dims");
+        #[doc = " Natural log of the free hyperparameters (`[t]`, F64)."] ro theta() -> Matrix<f64> = attribute_matrix(c"theta");
+        #[doc = " Natural log of each free hyperparameter's (low, high) bounds (`[t,2]`, F64)."] ro bounds() -> Matrix<f64> = attribute_matrix(c"bounds");
+        #[doc = " Every hyperparameter, the fixed ones too: a list of records with name, value_type ('numeric'), bounds (a list of (low, high) pairs, one per element, or 'fixed'), n_elements and fixed. The names inside a Sum or a Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel (`scalar`, text).\n\n A (the core's text). JSON document's text"] ro hyperparameters() -> String = present_text(c"hyperparameters");
+        #[doc = " False for a kernel that reads no feature (ConstantKernel, WhiteKernel and what is built of them alone), else True (`scalar`, BOOL)."] ro requires_vector_input() -> bool = attribute_bool(c"requires_vector_input");
+    }
+
+    crate::runtime::estimator_members!("Exponentiation", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// Sparse inverse covariance estimation with an l1-penalized estimator (the graphical lasso): precision_ minimizes sum(S * P) - log det(P) + alpha times the sum of |P_ij| off the diagonal, S the empirical covariance.
+    ///
+    /// The X of `fit`, `score`, `mahalanobis`, `error_norm` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    GraphicalLasso,
+    /// The builder of [`GraphicalLasso`]: one setter per parameter of the Python class `GraphicalLasso`.
+    GraphicalLassoBuilder, c"GraphicalLasso", plain
+}
+
+impl GraphicalLassoBuilder {
+    crate::runtime::setters! {
+        #[doc = " The strength of the penalty: a larger alpha gives a sparser precision_. 0 inverts the covariance. Python default: `0.01`."] alpha(f64) c"alpha" => |value| Value::Float(value);
+        #[doc = " The solver of each column's Lasso: 'cd', coordinate descent, or 'lars', the least-angle path (for very sparse graphs with more features than samples). Python default: `'cd'`."] mode(&str) c"mode" => |value| Value::Text(value.to_owned());
+        #[doc = " 'precomputed': `fit` takes the covariance matrix itself, n_features x n_features, and location_ is zero. None: the empirical covariance of the rows given. Python default: `None`."] covariance(Option<&str>) c"covariance" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " The fit stops when the dual gap is below it in magnitude. Python default: `0.0001`."] tol(f64) c"tol" => |value| Value::Float(value);
+        #[doc = " The tolerance of each column's coordinate descent (mode='cd' only). Python default: `0.0001`."] enet_tol(f64) c"enet_tol" => |value| Value::Float(value);
+        #[doc = " The most sweeps over the features. A fit it cuts keeps its last sweep and warns. Python default: `100`."] max_iter(i64) c"max_iter" => |value| Value::Int(value);
+        #[doc = " Accepted for scikit-learn compatibility; nothing is printed and it does not change the result: costs_ holds the numbers scikit-learn prints. Python default: `False`."] verbose(impl Into<Value>) c"verbose" => |value| value.into();
+        #[doc = " The regularization of the divisions that start each column's coordinate descent; with mode='lars', the least diagonal word of the path's Cholesky factor. Increase it for a very ill-conditioned system. Python default: `2.220446049250313e-16`."] eps(f64) c"eps" => |value| Value::Float(value);
+        #[doc = " True: the data are taken as centred (`location_` is zero and the covariance is X'X / n). Python default: `False`."] assume_centered(bool) c"assume_centered" => |value| Value::Bool(value);
+        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and queried: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+    }
+
+}
+
+static M_GRAPHICALLASSO__FIT: MethodCell = MethodCell::new(c"GraphicalLasso", c"fit");
+static M_GRAPHICALLASSO__SCORE: MethodCell = MethodCell::new(c"GraphicalLasso", c"score");
+static M_GRAPHICALLASSO__MAHALANOBIS: MethodCell = MethodCell::new(c"GraphicalLasso", c"mahalanobis");
+static M_GRAPHICALLASSO__ERROR_NORM: MethodCell = MethodCell::new(c"GraphicalLasso", c"error_norm");
+static M_GRAPHICALLASSO__GET_PRECISION: MethodCell = MethodCell::new(c"GraphicalLasso", c"get_precision");
+
+impl GraphicalLasso {
+    crate::runtime::members! {
+        #[doc = " Fit the graphical lasso to X: at least two rows and two features, or the covariance matrix with covariance='precomputed'. Raises FloatingPointError when the system is too ill-conditioned; a larger alpha helps.\n `fit` of the Python class: `X` -> the estimator, fitted in place."] rw fit['a](x: impl Into<View<'a>>) -> () = fit_spec(M_GRAPHICALLASSO__FIT.get()?, x.into(), None, None);
+        #[doc = " The mean Gaussian log-likelihood of the rows of X under location_ and precision_ (scikit-learn's score(X_test, y=None); y is ignored). X has the fit's n_features columns. Returns a float. Raises NotFittedError before fit.\n `score` of the Python class: `X` -> one number."] ro score['a](x: impl Into<View<'a>>) -> f64 = call_scalar(M_GRAPHICALLASSO__SCORE.get()?, x.into(), None, None);
+        #[doc = " The squared Mahalanobis distance of each row of X to location_: (x - location_) P (x - location_), P precision_. X has the fit's n_features columns. Returns a float32 vector of n_samples values. Raises NotFittedError before fit.\n `mahalanobis` of the Python class: `X` -> `F32[n]`."] ro mahalanobis['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_GRAPHICALLASSO__MAHALANOBIS.get()?, x.into(), None);
+        #[doc = " [`Self::mahalanobis`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro mahalanobis_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_GRAPHICALLASSO__MAHALANOBIS.get()?, x.into(), dst, None);
+        #[doc = " The norm of the difference between a given covariance and the fitted one: error_norm(comp_cov, norm='frobenius', scaling=True, squared=True). comp_cov is an (n_features, n_features) matrix; the error is comp_cov - covariance_, measured by the Frobenius or spectral (largest singular value) norm, squared, divided by n_features when scaling is True, and its square root when squared is False. Returns a float. Raises NotFittedError before fit and NotImplementedError for another norm.\n `error_norm` of the Python class: `X` -> one number."] ro error_norm['a](x: impl Into<View<'a>>) -> f64 = call_scalar(M_GRAPHICALLASSO__ERROR_NORM.get()?, x.into(), None, None);
+        #[doc = " [`Self::error_norm`] with [`Options`]: the method's keywords.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `norm` (str, default `'frobenius'`): 'frobenius' or 'spectral'.\n - `scaling` (bool, default `True`): Divide the squared norm by the number of features.\n - `squared` (bool, default `True`): Return the squared norm (else its square root)."] ro error_norm_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> f64 = call_scalar(M_GRAPHICALLASSO__ERROR_NORM.get()?, x.into(), None, Some(options));
+        #[doc = " precision_. Returns a float32 array of shape (n_features, n_features). Raises NotFittedError before fit.\n `get_precision` of the Python class: no input -> `F32[d,d]`."] ro get_precision() -> Outputs = call_result(M_GRAPHICALLASSO__GET_PRECISION.get()?, View::none(), None, None);
+        #[doc = " The estimated location (zero with assume_centered or covariance='precomputed') (`[d]`, F32)."] ro location_() -> Matrix<f32> = attribute_matrix(c"location_");
+        #[doc = " The estimated covariance (`[d,d]`, F32)."] ro covariance_() -> Matrix<f32> = attribute_matrix(c"covariance_");
+        #[doc = " The estimated sparse inverse covariance (`[d,d]`, F32)."] ro precision_() -> Matrix<f32> = attribute_matrix(c"precision_");
+        #[doc = " The eigenvalues of precision_, which score's log-determinant uses (`[d]`, F32)."] ro precision_eigenvalues_() -> Matrix<f32> = attribute_matrix(c"precision_eigenvalues_");
+        #[doc = " The objective and the dual gap after each sweep, one row a sweep (one row with alpha=0; none with max_iter=0) (`[i,2]`, F32)."] ro costs_() -> Matrix<f32> = attribute_matrix(c"costs_");
+        #[doc = " The number of sweeps run (0 with alpha=0) (`scalar`, I64)."] ro n_iter_() -> i64 = attribute_i64(c"n_iter_");
+        #[doc = " Number of features seen during `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
+    }
+
+    crate::runtime::estimator_members!("GraphicalLasso", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("GraphicalLasso", c"GraphicalLasso");
+}
+
+crate::runtime::estimator_type! {
+    /// The graphical lasso with alpha chosen by cross-validation, on a grid refined around its best point; the best alpha is fitted on all rows.
+    ///
+    /// The X of `fit`, `score`, `mahalanobis`, `error_norm` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    GraphicalLassoCV,
+    /// The builder of [`GraphicalLassoCV`]: one setter per parameter of the Python class `GraphicalLassoCV`.
+    GraphicalLassoCVBuilder, c"GraphicalLassoCV", plain
+}
+
+impl GraphicalLassoCVBuilder {
+    crate::runtime::setters! {
+        #[doc = " An int: the points of each grid, the first between 0.01 and 1 times the largest off-diagonal covariance. A list: the alphas to try, each above 0. Python default: `4`."] alphas(impl Into<Value>) c"alphas" => |value| value.into();
+        #[doc = " How many grids are tried, each finer around the best alpha so far. Not used with a list of alphas. Python default: `4`."] n_refinements(i64) c"n_refinements" => |value| Value::Int(value);
+        #[doc = " The splits: None, five folds of consecutive rows; an int, that many; a splitter of the rows (KFold, ShuffleSplit, ...) or a list of (train, test) index pairs, whose rows are taken as named, repeats included. Python default: `None`."] cv(impl Into<Value>) c"cv" => |value| value.into();
+        #[doc = " As on `GraphicalLasso`. Python default: `0.0001`."] tol(f64) c"tol" => |value| Value::Float(value);
+        #[doc = " As on `GraphicalLasso`. Python default: `0.0001`."] enet_tol(f64) c"enet_tol" => |value| Value::Float(value);
+        #[doc = " The most sweeps of the final fit; each fit of the cross-validation runs at most a tenth of them. Python default: `100`."] max_iter(i64) c"max_iter" => |value| Value::Int(value);
+        #[doc = " As on `GraphicalLasso`. Python default: `'cd'`."] mode(&str) c"mode" => |value| Value::Text(value.to_owned());
+        #[doc = " Accepted for scikit-learn compatibility; it does not change the result: every split always runs at the same time. Python default: `None`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
+        #[doc = " Accepted for scikit-learn compatibility; nothing is printed and it does not change the result: costs_ and cv_results_ hold the numbers scikit-learn prints. Python default: `False`."] verbose(impl Into<Value>) c"verbose" => |value| value.into();
+        #[doc = " As on `GraphicalLasso`. Python default: `2.220446049250313e-16`."] eps(f64) c"eps" => |value| Value::Float(value);
+        #[doc = " True: the final fit takes the data as centred (`location_` is zero). The splits' covariances are always centred, as scikit-learn's are. Python default: `False`."] assume_centered(bool) c"assume_centered" => |value| Value::Bool(value);
+        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and queried: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+    }
+
+}
+
+static M_GRAPHICALLASSOCV__FIT: MethodCell = MethodCell::new(c"GraphicalLassoCV", c"fit");
+static M_GRAPHICALLASSOCV__SCORE: MethodCell = MethodCell::new(c"GraphicalLassoCV", c"score");
+static M_GRAPHICALLASSOCV__MAHALANOBIS: MethodCell = MethodCell::new(c"GraphicalLassoCV", c"mahalanobis");
+static M_GRAPHICALLASSOCV__ERROR_NORM: MethodCell = MethodCell::new(c"GraphicalLassoCV", c"error_norm");
+static M_GRAPHICALLASSOCV__GET_PRECISION: MethodCell = MethodCell::new(c"GraphicalLassoCV", c"get_precision");
+
+impl GraphicalLassoCV {
+    crate::runtime::members! {
+        #[doc = " Choose alpha on X's splits, then fit the graphical lasso to X with it. X has at least two features. Raises FloatingPointError when the final system is too ill-conditioned.\n `fit` of the Python class: `X` -> the estimator, fitted in place."] rw fit['a](x: impl Into<View<'a>>) -> () = fit_spec(M_GRAPHICALLASSOCV__FIT.get()?, x.into(), None, None);
+        #[doc = " The mean Gaussian log-likelihood of the rows of X under location_ and precision_ (scikit-learn's score(X_test, y=None); y is ignored). X has the fit's n_features columns. Returns a float. Raises NotFittedError before fit.\n `score` of the Python class: `X` -> one number."] ro score['a](x: impl Into<View<'a>>) -> f64 = call_scalar(M_GRAPHICALLASSOCV__SCORE.get()?, x.into(), None, None);
+        #[doc = " The squared Mahalanobis distance of each row of X to location_: (x - location_) P (x - location_), P precision_. X has the fit's n_features columns. Returns a float32 vector of n_samples values. Raises NotFittedError before fit.\n `mahalanobis` of the Python class: `X` -> `F32[n]`."] ro mahalanobis['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_GRAPHICALLASSOCV__MAHALANOBIS.get()?, x.into(), None);
+        #[doc = " [`Self::mahalanobis`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro mahalanobis_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_GRAPHICALLASSOCV__MAHALANOBIS.get()?, x.into(), dst, None);
+        #[doc = " The norm of the difference between a given covariance and the fitted one: error_norm(comp_cov, norm='frobenius', scaling=True, squared=True). comp_cov is an (n_features, n_features) matrix; the error is comp_cov - covariance_, measured by the Frobenius or spectral (largest singular value) norm, squared, divided by n_features when scaling is True, and its square root when squared is False. Returns a float. Raises NotFittedError before fit and NotImplementedError for another norm.\n `error_norm` of the Python class: `X` -> one number."] ro error_norm['a](x: impl Into<View<'a>>) -> f64 = call_scalar(M_GRAPHICALLASSOCV__ERROR_NORM.get()?, x.into(), None, None);
+        #[doc = " [`Self::error_norm`] with [`Options`]: the method's keywords.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `norm` (str, default `'frobenius'`): 'frobenius' or 'spectral'.\n - `scaling` (bool, default `True`): Divide the squared norm by the number of features.\n - `squared` (bool, default `True`): Return the squared norm (else its square root)."] ro error_norm_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> f64 = call_scalar(M_GRAPHICALLASSOCV__ERROR_NORM.get()?, x.into(), None, Some(options));
+        #[doc = " precision_. Returns a float32 array of shape (n_features, n_features). Raises NotFittedError before fit.\n `get_precision` of the Python class: no input -> `F32[d,d]`."] ro get_precision() -> Outputs = call_result(M_GRAPHICALLASSOCV__GET_PRECISION.get()?, View::none(), None, None);
+        #[doc = " The estimated location (zero with assume_centered) (`[d]`, F32)."] ro location_() -> Matrix<f32> = attribute_matrix(c"location_");
+        #[doc = " The estimated covariance (`[d,d]`, F32)."] ro covariance_() -> Matrix<f32> = attribute_matrix(c"covariance_");
+        #[doc = " The estimated sparse inverse covariance (`[d,d]`, F32)."] ro precision_() -> Matrix<f32> = attribute_matrix(c"precision_");
+        #[doc = " The eigenvalues of precision_, which score's log-determinant uses (`[d]`, F32)."] ro precision_eigenvalues_() -> Matrix<f32> = attribute_matrix(c"precision_eigenvalues_");
+        #[doc = " The objective and the dual gap after each sweep of the final fit, one row a sweep (`[i,2]`, F32)."] ro costs_() -> Matrix<f32> = attribute_matrix(c"costs_");
+        #[doc = " The alpha the cross-validation chose (`scalar`, F64)."] ro alpha_() -> f64 = attribute_f64(c"alpha_");
+        #[doc = " The search, one array of n_alphas values for each key: 'alphas', every alpha tried, descending, then 0 (the empirical covariance); 'split0_test_score', 'split1_test_score', ..., the mean log-likelihood of each split's held-out rows; 'mean_test_score' and 'std_test_score' over the splits (`[a]`, F64).\n\n Python's named as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro cv_results_() -> FunctionOutput = attribute_nested(c"cv_results_");
+        #[doc = " The number of sweeps of the final fit (`scalar`, I64)."] ro n_iter_() -> i64 = attribute_i64(c"n_iter_");
+        #[doc = " Number of features seen during `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
+    }
+
+    crate::runtime::estimator_members!("GraphicalLassoCV", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("GraphicalLassoCV", c"GraphicalLassoCV");
+}
+
+crate::runtime::estimator_type! {
+    /// Hierarchical clustering of the features of X, whose clusters are pooled into one column each.
+    ///
+    /// The X of `fit`, `fit_transform`, `transform`, `inverse_transform` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    FeatureAgglomeration,
+    /// The builder of [`FeatureAgglomeration`]: one setter per parameter of the Python class `FeatureAgglomeration`.
+    FeatureAgglomerationBuilder, c"FeatureAgglomeration", plain
+}
+
+impl FeatureAgglomerationBuilder {
+    crate::runtime::setters! {
+        #[doc = " Number of feature clusters, between 1 and the number of features; None with `distance_threshold`. Python default: `2`."] n_clusters(Option<i64>) c"n_clusters" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
+        #[doc = " One of 'euclidean', 'l2', 'l1', 'manhattan', 'cityblock', 'cosine' or 'precomputed'. Python default: `'euclidean'`."] metric(&str) c"metric" => |value| Value::Text(value.to_owned());
+        #[doc = " None or the path of a cache directory, accepted for scikit-learn compatibility; it does not change the result. scikit-learn caches the tree there to save recomputing it; here every fit builds the tree and nothing is written to the cache location. A `joblib.Memory` object is not taken: pass its location or None. Python default: `None`."] memory(Option<&str>) c"memory" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " 'pairwise' and None both mean no constraint; a connectivity matrix constrains the merges. Python default: `None`."] connectivity(impl Into<Value>) c"connectivity" => |value| value.into();
+        #[doc = " With a connectivity matrix, whether to build the full tree or stop at n_clusters. Python default: `'auto'`."] compute_full_tree(impl Into<Value>) c"compute_full_tree" => |value| value.into();
+        #[doc = " Merge criterion: 'ward' (the euclidean metric only), 'complete', 'average' or 'single'. Python default: `'ward'`."] linkage(&str) c"linkage" => |value| Value::Text(value.to_owned());
+        #[doc = " How `transform` combines the features of a cluster into one value: 'mean', 'median', 'max' or 'min'. scikit-learn takes a function here (`numpy.mean` by default); Mojolearn takes its name. Python default: `'mean'`."] pooling_func(&str) c"pooling_func" => |value| Value::Text(value.to_owned());
+        #[doc = " Merge distance at or above which clusters are no longer merged. Python default: `None`."] distance_threshold(Option<f64>) c"distance_threshold" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
+        #[doc = " Store the merge distances in `distances_` even without `distance_threshold`. Python default: `False`."] compute_distances(bool) c"compute_distances" => |value| Value::Bool(value);
+    }
+
+}
+
+static M_FEATUREAGGLOMERATION__FIT: MethodCell = MethodCell::new(c"FeatureAgglomeration", c"fit");
+static M_FEATUREAGGLOMERATION__FIT_TRANSFORM: MethodCell = MethodCell::new(c"FeatureAgglomeration", c"fit_transform");
+static M_FEATUREAGGLOMERATION__TRANSFORM: MethodCell = MethodCell::new(c"FeatureAgglomeration", c"transform");
+static M_FEATUREAGGLOMERATION__INVERSE_TRANSFORM: MethodCell = MethodCell::new(c"FeatureAgglomeration", c"inverse_transform");
+
+impl FeatureAgglomeration {
+    crate::runtime::members! {
+        #[doc = " Build the merge tree of the features of `X` (n_samples x n_features) with the constructor's linkage and metric, each feature a point of n_samples values, and cut it into n_clusters clusters or at distance_threshold. A connectivity matrix (n_features x n_features) limits the merges to connected features. The result goes to labels_, children_, n_clusters_ and, with distance_threshold or compute_distances, distances_. Returns the estimator.\n\n Its arrays (through [`Options::array`]):\n - `connectivity`: The constructor's sparse connectivity matrix, shape (n_features, n_features): only connected clusters merge.\n `fit` of the Python class: `X` -> the estimator, fitted in place. Its arrays `connectivity` by name through [`Options::array`]."] rw fit['a](x: impl Into<View<'a>>) -> () = fit_spec(M_FEATUREAGGLOMERATION__FIT.get()?, x.into(), None, None);
+        #[doc = " [`Self::fit`] with [`Options`]: its arrays by name."] rw fit_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> () = fit_spec(M_FEATUREAGGLOMERATION__FIT.get()?, x.into(), None, Some(options));
+        #[doc = " Fit to `X`, then return `transform(X)`: one column per feature cluster.\n\n Its arrays (through [`Options::array`]):\n - `connectivity`: The constructor's sparse connectivity matrix, shape (n_features, n_features): only connected clusters merge.\n `fit_transform` of the Python class: `X` -> `F32[n,k]`. Its arrays `connectivity` by name through [`Options::array`]."] rw fit_transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = fit_rows(M_FEATUREAGGLOMERATION__FIT_TRANSFORM.get()?, x.into(), None, None);
+        #[doc = " [`Self::fit_transform`] with [`Options`]: its arrays by name."] rw fit_transform_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Matrix<f32> = fit_rows(M_FEATUREAGGLOMERATION__FIT_TRANSFORM.get()?, x.into(), None, Some(options));
+        #[doc = " Pool the features of each cluster: column c of the answer (n_samples x n_clusters_) is `pooling_func` over the columns of `X` whose label is c.\n `transform` of the Python class: `X` -> `F32[n,k]`."] ro transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_FEATUREAGGLOMERATION__TRANSFORM.get()?, x.into(), None);
+        #[doc = " [`Self::transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_FEATUREAGGLOMERATION__TRANSFORM.get()?, x.into(), dst, None);
+        #[doc = " Give every feature its cluster's value: column j of the answer (n_samples x n_features_in_) is column labels_\\[j\\] of `X` (n_samples x n_clusters_).\n `inverse_transform` of the Python class: `X` -> `F32[n,d]`."] ro inverse_transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_FEATUREAGGLOMERATION__INVERSE_TRANSFORM.get()?, x.into(), None);
+        #[doc = " [`Self::inverse_transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro inverse_transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_FEATUREAGGLOMERATION__INVERSE_TRANSFORM.get()?, x.into(), dst, None);
+        #[doc = " The names of the columns `transform` returns: the estimator's lowercased class name followed by the cluster number, as an array of str. `input_features`, when given, must match the fitted features. Raises before fit.\n `get_feature_names_out(input_features)` of the Python class: the output feature names (the core answers them)."] ro get_feature_names_out(input_features: Option<&[&str]>) -> Vec<String> = get_feature_names_out(input_features);
+        #[doc = " Cluster of each feature (`[d]`, I32)."] ro labels_() -> Matrix<i32> = attribute_matrix(c"labels_");
+        #[doc = " The merges, one per row: the two nodes joined, a value below n_features_in_ a feature, n_features_in_ + i the cluster merge i made (`[m,2]`, I32)."] ro children_() -> Matrix<i32> = attribute_matrix(c"children_");
+        #[doc = " Merge distances (with `distance_threshold` or `compute_distances`) (`[m]`, F32)."] ro distances_() -> Matrix<f32> = attribute_matrix(c"distances_");
+        #[doc = " Added by Mojolearn (scikit-learn has no such attribute): the merge tree of the features as SciPy's linkage matrix, (n_merges, 4), built from children_ and distances_ when first read (with `distance_threshold` or `compute_distances`). Pass it to scipy.cluster.hierarchy.dendrogram or to cluster.hierarchy.fcluster (`[m,4]`, F64)."] ro linkage_matrix_() -> Matrix<f64> = attribute_matrix(c"linkage_matrix_");
+        #[doc = " Number of feature clusters found (`scalar`, I64)."] ro n_clusters_() -> i64 = attribute_i64(c"n_clusters_");
+        #[doc = " Connected components of the connectivity graph (`scalar`, I64)."] ro n_connected_components_() -> i64 = attribute_i64(c"n_connected_components_");
+        #[doc = " Number of leaves of the merge tree (the features) (`scalar`, I64)."] ro n_leaves_() -> i64 = attribute_i64(c"n_leaves_");
+        #[doc = " Number of features seen in `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
+    }
+
+    crate::runtime::estimator_members!("FeatureAgglomeration", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("FeatureAgglomeration", c"FeatureAgglomeration");
+}
+
+crate::runtime::estimator_type! {
+    /// BIRCH clustering: rows gathered into subclusters by a clustering feature tree, the subclusters then grouped.
+    ///
+    /// The X of `fit`, `partial_fit`, `fit_predict`, `fit_transform`, `predict`, `transform` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    Birch,
+    /// The builder of [`Birch`]: one setter per parameter of the Python class `Birch`.
+    BirchBuilder, c"Birch", plain
+}
+
+impl BirchBuilder {
+    crate::runtime::setters! {
+        #[doc = " The largest radius of a subcluster: a row joins its closest subcluster if the subcluster's radius with it stays within the threshold, else it starts a new one. A lower value gives more subclusters. Python default: `0.5`."] threshold(f64) c"threshold" => |value| Value::Float(value);
+        #[doc = " The most subclusters a node of the tree holds: a node with more is split in two. Python default: `50`."] branching_factor(i64) c"branching_factor" => |value| Value::Int(value);
+        #[doc = " How the subclusters are grouped: an int groups them with AgglomerativeClustering(n_clusters); a clusterer (AgglomerativeClustering, KMeans, DBSCAN, a mixture and every other with a fit_predict of rows) is copied and its fit_predict of `subcluster_centers_` is `subcluster_labels_`; None leaves each subcluster a cluster. With fewer subclusters than the int, each is a cluster and a warning says so. Python default: `3`."] n_clusters(impl Into<Value>) c"n_clusters" => |value| value.into();
+        #[doc = " Whether a fit labels its own rows (`labels_`). Python default: `True`."] compute_labels(bool) c"compute_labels" => |value| Value::Bool(value);
+    }
+
+}
+
+static M_BIRCH__FIT: MethodCell = MethodCell::new(c"Birch", c"fit");
+static M_BIRCH__PARTIAL_FIT: MethodCell = MethodCell::new(c"Birch", c"partial_fit");
+static M_BIRCH__FIT_PREDICT: MethodCell = MethodCell::new(c"Birch", c"fit_predict");
+static M_BIRCH__FIT_TRANSFORM: MethodCell = MethodCell::new(c"Birch", c"fit_transform");
+static M_BIRCH__PREDICT: MethodCell = MethodCell::new(c"Birch", c"predict");
+static M_BIRCH__TRANSFORM: MethodCell = MethodCell::new(c"Birch", c"transform");
+
+impl Birch {
+    crate::runtime::members! {
+        #[doc = " Put the rows of `X` into a new tree in their order, take the leaves' centroids as subcluster_centers_, group them by n_clusters into subcluster_labels_ and, with compute_labels, label the rows (labels_). The tree is built on the CPU, row by row, whatever the device: where a row goes depends on every row before it. Returns the estimator.\n `fit` of the Python class: `X` -> the estimator, fitted in place."] rw fit['a](x: impl Into<View<'a>>) -> () = fit_spec(M_BIRCH__FIT.get()?, x.into(), None, None);
+        #[doc = " Put more rows into the fitted tree (the first call starts one), then group the subclusters again; labels_ are these rows'. The tree keeps the threshold and branching_factor it was started with; a later value is read by the next `fit`. Without `X` only the grouping is done again, for instance after set_params(n_clusters=...). Returns the estimator.\n `partial_fit` of the Python class: `X` (optional) -> the estimator, fitted in place."] rw partial_fit['a](x: Option<View<'a>>) -> () = fit_spec(M_BIRCH__PARTIAL_FIT.get()?, x.unwrap_or_else(View::none), None, None);
+        #[doc = " Fit to `X` and return the cluster of each row, an int32 array. Needs compute_labels=True.\n `fit_predict` of the Python class: `X` -> `I32[n]` (cluster numbers from 0)."] rw fit_predict['a](x: impl Into<View<'a>>) -> Matrix<i32> = fit_rows(M_BIRCH__FIT_PREDICT.get()?, x.into(), None, None);
+        #[doc = " Fit to `X`, then return `transform(X)`: the distance of each row to every subcluster center.\n `fit_transform` of the Python class: `X` -> `F32[n,k]`."] rw fit_transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = fit_rows(M_BIRCH__FIT_TRANSFORM.get()?, x.into(), None, None);
+        #[doc = " The cluster of each row of `X`: the label of its nearest subcluster center by euclidean distance (the first center on a tie), an int32 array.\n `predict` of the Python class: `X` -> `I32[n]` (cluster numbers from 0)."] ro predict['a](x: impl Into<View<'a>>) -> Matrix<i32> = call_rows(M_BIRCH__PREDICT.get()?, x.into(), None);
+        #[doc = " [`Self::predict`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_BIRCH__PREDICT.get()?, x.into(), dst, None);
+        #[doc = " The euclidean distance of each row of `X` to every subcluster center, shape (n_samples, n_subclusters).\n `transform` of the Python class: `X` -> `F32[n,k]`."] ro transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_BIRCH__TRANSFORM.get()?, x.into(), None);
+        #[doc = " [`Self::transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_BIRCH__TRANSFORM.get()?, x.into(), dst, None);
+        #[doc = " The names of the columns `transform` returns: the estimator's lowercased class name followed by the subcluster number, as an array of str. `input_features`, when given, must match the fitted features. Raises before fit.\n `get_feature_names_out(input_features)` of the Python class: the output feature names (the core answers them)."] ro get_feature_names_out(input_features: Option<&[&str]>) -> Vec<String> = get_feature_names_out(input_features);
+        #[doc = " The centroid of each subcluster, read from the leaves of the tree in order (`[k,d]`, F32)."] ro subcluster_centers_() -> Matrix<f32> = attribute_matrix(c"subcluster_centers_");
+        #[doc = " The cluster of each subcluster (`[k]`, I32)."] ro subcluster_labels_() -> Matrix<i32> = attribute_matrix(c"subcluster_labels_");
+        #[doc = " The cluster of each row of the last `fit` or `partial_fit` (with `compute_labels`) (`[n]`, I32)."] ro labels_() -> Matrix<i32> = attribute_matrix(c"labels_");
+        #[doc = " Number of features seen in `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
+    }
+
+    crate::runtime::estimator_members!("Birch", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("Birch", c"Birch");
+}
+
+crate::runtime::estimator_type! {
+    /// Non-negative matrix factorization ``X ~ W @ H`` learned from mini-batches of rows.
+    ///
+    /// The X of `fit`, `partial_fit`, `fit_transform`, `transform`, `inverse_transform` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    MiniBatchNMF,
+    /// The builder of [`MiniBatchNMF`]: one setter per parameter of the Python class `MiniBatchNMF`.
+    MiniBatchNMFBuilder, c"MiniBatchNMF", plain
+}
+
+impl MiniBatchNMFBuilder {
+    crate::runtime::setters! {
+        #[doc = " Number of components; None or 'auto' uses `n_features` (or the shape of a custom `H`). Python default: `'auto'`."] n_components(impl Into<Value>) c"n_components" => |value| value.into();
+        #[doc = " Initialization: None picks 'nndsvda' when n_components <= min(n_samples, n_features), else 'random'. Python default: `None`."] init(Option<&str>) c"init" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Rows per mini-batch, at most the rows of X. The mini-batches are the rows in their order, visited round and round. Python default: `1024`."] batch_size(i64) c"batch_size" => |value| Value::Int(value);
+        #[doc = " The beta divergence minimized between X and W @ H: 'frobenius' (2), 'kullback-leibler' (1), 'itakura-saito' (0), or any finite number. X must not contain zeros when it is 0 or below. Python default: `'frobenius'`."] beta_loss(impl Into<Value>) c"beta_loss" => |value| value.into();
+        #[doc = " The fit stops when a mini-batch changes H by at most this share of its norm, and a solve of W (in `transform`, `partial_fit` and with `fresh_restarts`) when an update changes W by at most this share; 0 turns both tests off. Python default: `0.0001`."] tol(f64) c"tol" => |value| Value::Float(value);
+        #[doc = " Stop after this many mini-batches in a row that do not lower the smoothed cost; None turns the test off. Python default: `10`."] max_no_improvement(Option<i64>) c"max_no_improvement" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
+        #[doc = " Maximum number of passes over the data. Python default: `200`."] max_iter(i64) c"max_iter" => |value| Value::Int(value);
+        #[doc = " Regularization of W, scaled by `n_features`. Python default: `0.0`."] alpha_w(f64) c"alpha_W" => |value| Value::Float(value);
+        #[doc = " Regularization of H, scaled by the rows of each mini-batch; 'same' uses `alpha_W`. Python default: `'same'`."] alpha_h(impl Into<Value>) c"alpha_H" => |value| value.into();
+        #[doc = " The L1 share of the regularization, between 0 and 1. Python default: `0.0`."] l1_ratio(f64) c"l1_ratio" => |value| Value::Float(value);
+        #[doc = " What a whole pass keeps of the earlier mini-batches' weight, between 0 and 1: each mini-batch keeps `forget_factor ** (batch_size / n_samples)` of it. 1 forgets nothing. Python default: `0.7`."] forget_factor(f64) c"forget_factor" => |value| Value::Float(value);
+        #[doc = " Solve for W anew at each mini-batch instead of updating it once: often a better factorization for the same number of passes, and a slower one. Python default: `False`."] fresh_restarts(bool) c"fresh_restarts" => |value| Value::Bool(value);
+        #[doc = " Maximum updates of W at each mini-batch with `fresh_restarts`, and at each `partial_fit`. Python default: `30`."] fresh_restarts_max_iter(i64) c"fresh_restarts_max_iter" => |value| Value::Int(value);
+        #[doc = " Maximum updates of W in `transform`; None uses `max_iter`. Python default: `None`."] transform_max_iter(Option<i64>) c"transform_max_iter" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
+        #[doc = " Seed of the 'random' and 'nndsvdar' initializations; nothing else is random. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Python default: `None`."] random_state(impl Into<Value>) c"random_state" => |value| value.into();
+        #[doc = " Accepted for scikit-learn compatibility; ignored. Python default: `0`."] verbose(i64) c"verbose" => |value| Value::Int(value);
+        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+    }
+
+}
+
+static M_MINIBATCHNMF__FIT: MethodCell = MethodCell::new(c"MiniBatchNMF", c"fit");
+static M_MINIBATCHNMF__PARTIAL_FIT: MethodCell = MethodCell::new(c"MiniBatchNMF", c"partial_fit");
+static M_MINIBATCHNMF__FIT_TRANSFORM: MethodCell = MethodCell::new(c"MiniBatchNMF", c"fit_transform");
+static M_MINIBATCHNMF__TRANSFORM: MethodCell = MethodCell::new(c"MiniBatchNMF", c"transform");
+static M_MINIBATCHNMF__INVERSE_TRANSFORM: MethodCell = MethodCell::new(c"MiniBatchNMF", c"inverse_transform");
+
+impl MiniBatchNMF {
+    crate::runtime::members! {
+        #[doc = " `fit` of the Python class: `X` -> the estimator, fitted in place."] rw fit['a](x: impl Into<View<'a>>) -> () = fit_spec(M_MINIBATCHNMF__FIT.get()?, x.into(), None, None);
+        #[doc = " [`Self::fit`] with [`Options`]: the method's keywords.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `W` (array|None, default `None`): Starting W, of shape (n_samples, n_components); read with init='custom' only.\n - `H` (array|None, default `None`): Starting H, of shape (n_components, n_features); read with init='custom' only."] rw fit_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> () = fit_spec(M_MINIBATCHNMF__FIT.get()?, x.into(), None, Some(options));
+        #[doc = " Update the factorization with X as one mini-batch: W is solved for the rows of X against the current components_, then components_ takes the mini-batch in. The first call starts as `fit` does and fixes the weight later calls keep of the earlier ones, `forget_factor ** (batch_size / n_samples)` with `batch_size` at most the rows of that first X; each later call, on this estimator or a loaded one, goes on from the last `fit` or `partial_fit`. `n_steps_` grows by one; `n_iter_` and `reconstruction_err_` stay the last fit's. Returns self.\n `partial_fit` of the Python class: `X` -> the estimator, fitted in place. `W`, `H` by name in [`Options`]."] rw partial_fit['a](x: impl Into<View<'a>>) -> () = fit_spec(M_MINIBATCHNMF__PARTIAL_FIT.get()?, x.into(), None, None);
+        #[doc = " [`Self::partial_fit`] with [`Options`]: the method's keywords, `W` by name, `H` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `W` (array|None, default `None`): Given with `H` for init='custom', of shape (n_samples, n_components); checked by the first call, whose own W is solved from `H`.\n - `H` (array|None, default `None`): Starting H, of shape (n_components, n_features); read by the first call with init='custom' only."] rw partial_fit_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> () = fit_spec(M_MINIBATCHNMF__PARTIAL_FIT.get()?, x.into(), None, Some(options));
+        #[doc = " `fit_transform` of the Python class: `X` -> `F32[n,c]`. `W`, `H` by name in [`Options`]."] rw fit_transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = fit_rows(M_MINIBATCHNMF__FIT_TRANSFORM.get()?, x.into(), None, None);
+        #[doc = " [`Self::fit_transform`] with [`Options`]: the method's keywords, `W` by name, `H` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `W` (array|None, default `None`): Starting W, of shape (n_samples, n_components); read with init='custom' only.\n - `H` (array|None, default `None`): Starting H, of shape (n_components, n_features); read with init='custom' only."] rw fit_transform_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Matrix<f32> = fit_rows(M_MINIBATCHNMF__FIT_TRANSFORM.get()?, x.into(), None, Some(options));
+        #[doc = " `transform` of the Python class: `X` -> `F32[n,c]`."] ro transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_MINIBATCHNMF__TRANSFORM.get()?, x.into(), None);
+        #[doc = " [`Self::transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_MINIBATCHNMF__TRANSFORM.get()?, x.into(), dst, None);
+        #[doc = " `inverse_transform` of the Python class: `X` -> `F32[n,d]`."] ro inverse_transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_MINIBATCHNMF__INVERSE_TRANSFORM.get()?, x.into(), None);
+        #[doc = " [`Self::inverse_transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro inverse_transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_MINIBATCHNMF__INVERSE_TRANSFORM.get()?, x.into(), dst, None);
+        #[doc = " The names of the columns `transform` returns, as an array of str: the estimator's lowercased class name followed by the column number (`minibatchnmf0`, `minibatchnmf1`, ...), as scikit-learn names them. `input_features`, when given, must match the fitted features. Raises before fit.\n `get_feature_names_out(input_features)` of the Python class: the output feature names (the core answers them)."] ro get_feature_names_out(input_features: Option<&[&str]>) -> Vec<String> = get_feature_names_out(input_features);
+        #[doc = " The factorization matrix H (`[c,d]`, F32)."] ro components_() -> Matrix<f32> = attribute_matrix(c"components_");
+        #[doc = " The weighted sum of the mini-batches' numerators (scikit-learn's private _components_numerator), which `partial_fit` goes on from (`[c,d]`, F32)."] ro _components_numerator() -> Matrix<f32> = attribute_matrix(c"_components_numerator");
+        #[doc = " The weighted sum of the mini-batches' denominators (scikit-learn's private _components_denominator), which `partial_fit` goes on from (`[c,d]`, F32)."] ro _components_denominator() -> Matrix<f32> = attribute_matrix(c"_components_denominator");
+        #[doc = " Number of components (`scalar`, I64)."] ro n_components_() -> i64 = attribute_i64(c"n_components_");
+        #[doc = " Number of passes over the data the last `fit` started. Set by `fit` only (`scalar`, I64)."] ro n_iter_() -> i64 = attribute_i64(c"n_iter_");
+        #[doc = " The beta divergence between the last fit's X and W @ H. Set by `fit` only (`scalar`, F64)."] ro reconstruction_err_() -> f64 = attribute_f64(c"reconstruction_err_");
+        #[doc = " Number of mini-batches processed (`scalar`, I64)."] ro n_steps_() -> i64 = attribute_i64(c"n_steps_");
+        #[doc = " Number of features seen during `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
+    }
+
+    crate::runtime::estimator_members!("MiniBatchNMF", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("MiniBatchNMF", c"MiniBatchNMF");
+}
+
+crate::runtime::estimator_type! {
+    /// Partial least squares by one singular value decomposition of the cross-covariance matrix of X and y.
+    ///
+    /// The X of `fit`, `transform`, `fit_transform` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    PLSSVD,
+    /// The builder of [`PLSSVD`]: one setter per parameter of the Python class `PLSSVD`.
+    PLSSVDBuilder, c"PLSSVD", plain
+}
+
+impl PLSSVDBuilder {
+    crate::runtime::setters! {
+        #[doc = " Number of components to keep, between 1 and `min(n_samples, n_features, n_targets)`. Python default: `2`."] n_components(i64) c"n_components" => |value| Value::Int(value);
+        #[doc = " Scale X and Y to unit variance. Python default: `True`."] scale(bool) c"scale" => |value| Value::Bool(value);
+        #[doc = " Accepted for scikit-learn compatibility; inputs are never modified. Python default: `True`."] copy(bool) c"copy" => |value| Value::Bool(value);
+        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+    }
+
+}
+
+static M_PLSSVD__FIT: MethodCell = MethodCell::new(c"PLSSVD", c"fit");
+static M_PLSSVD__TRANSFORM: MethodCell = MethodCell::new(c"PLSSVD", c"transform");
+static M_PLSSVD__FIT_TRANSFORM: MethodCell = MethodCell::new(c"PLSSVD", c"fit_transform");
+
+impl PLSSVD {
+    crate::runtime::members! {
+        #[doc = " Fit the model on the paired blocks X (n_samples, n_features) and `y` (n_samples, n_targets; a vector is one target): both are centred (and scaled to unit variance with `scale`), and the singular vectors of X'y become `x_weights_` and `y_weights_`. Returns the estimator.\n `fit` of the Python class: `X`, `y` -> the estimator, fitted in place. `X`, `y` by name in [`Options`]."] rw fit['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> () = fit_spec(M_PLSSVD__FIT.get()?, x.into(), Some(y.into()), None);
+        #[doc = " [`Self::fit`] with [`Options`]: `X` by name, `y` by name."] rw fit_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_PLSSVD__FIT.get()?, x.into(), Some(y.into()), Some(options));
+        #[doc = " Project X, and y when it is given, onto the weights: float32 scores of shape (n_samples, n_components), one array for X alone, a pair for X and y. Raises NotFittedError before fit.\n\n Its outputs:\n - `x_scores`: The X scores.\n - `y_scores`: The y scores (only when y is given).\n\n `transform` of the Python class: `X`, `y` (optional) -> `F32[n,c]`. `X`, `y` by name in [`Options`]."] ro transform['a](x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Outputs = call_result(M_PLSSVD__TRANSFORM.get()?, x.into(), y, None);
+        #[doc = " [`Self::transform`] with [`Options`]: `X` by name, `y` by name."] ro transform_with['a](x: impl Into<View<'a>>, y: Option<Target<'a>>, options: &Options<'a>) -> Outputs = call_result(M_PLSSVD__TRANSFORM.get()?, x.into(), y, Some(options));
+        #[doc = "\n Its outputs:\n - `x_scores`: The X scores of the fit's own X.\n - `y_scores`: The y scores of the fit's own y.\n\n `fit_transform` of the Python class: `X`, `y` (optional) -> `F32[n,c]`."] rw fit_transform['a](x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Outputs = fit_result(M_PLSSVD__FIT_TRANSFORM.get()?, x.into(), y, None);
+        #[doc = " The names of the columns `transform` returns for X, as an array of str: the estimator's lowercased class name followed by the component number, as scikit-learn names them. `input_features`, when given, must match the fitted features. Raises before fit.\n `get_feature_names_out(input_features)` of the Python class: the output feature names (the core answers them)."] ro get_feature_names_out(input_features: Option<&[&str]>) -> Vec<String> = get_feature_names_out(input_features);
+        #[doc = " The left singular vectors of the cross-covariance matrix, which project X (`[d,c]`, F32)."] ro x_weights_() -> Matrix<f32> = attribute_matrix(c"x_weights_");
+        #[doc = " The right singular vectors of the cross-covariance matrix, which project y (`[t,c]`, F32)."] ro y_weights_() -> Matrix<f32> = attribute_matrix(c"y_weights_");
+        #[doc = " The column means of the training X (scikit-learn's private _x_mean) (`[d]`, F32)."] ro _x_mean() -> Matrix<f32> = attribute_matrix(c"_x_mean");
+        #[doc = " The column scales of the training X (scikit-learn's private _x_std) (`[d]`, F32)."] ro _x_std() -> Matrix<f32> = attribute_matrix(c"_x_std");
+        #[doc = " The column means of the training y (scikit-learn's private _y_mean) (`[t]`, F32)."] ro _y_mean() -> Matrix<f32> = attribute_matrix(c"_y_mean");
+        #[doc = " The column scales of the training y (scikit-learn's private _y_std) (`[t]`, F32)."] ro _y_std() -> Matrix<f32> = attribute_matrix(c"_y_std");
+        #[doc = " Number of features seen during `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
+    }
+
+    crate::runtime::estimator_members!("PLSSVD", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("PLSSVD", c"PLSSVD");
+}
+
+crate::runtime::estimator_type! {
+    /// Neighborhood components analysis: learns a linear map of the features, from class labels, under which a sample's nearest neighbors tend to share its class. Use it before a nearest-neighbor classifier, or with few components to look at labelled data.
+    ///
+    /// The X of `fit`, `transform`, `fit_transform` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    NeighborhoodComponentsAnalysis,
+    /// The builder of [`NeighborhoodComponentsAnalysis`]: one setter per parameter of the Python class `NeighborhoodComponentsAnalysis`.
+    ///
+    /// Parameters whose only value is their default (None) have no setter: `callback`.
+    NeighborhoodComponentsAnalysisBuilder, c"NeighborhoodComponentsAnalysis", plain
+}
+
+impl NeighborhoodComponentsAnalysisBuilder {
+    crate::runtime::setters! {
+        #[doc = " The number of features `transform` returns, at most the number of features of X; None keeps them all. Python default: `None`."] n_components(Option<i64>) c"n_components" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
+        #[doc = " Where the fit starts. 'pca' starts from the first n_components principal components, 'lda' from linear discriminant analysis (at most min(n_features, n_classes - 1) components), 'identity' from the identity matrix cut to n_components rows, 'random' from standard normal draws, and an array of shape (n_components, n_features) from the given map. 'auto' chooses 'lda' when n_components allows it, else 'pca' when n_components is below min(n_features, n_samples), else 'identity'. Python default: `'auto'`."] init(impl Into<Value>) c"init" => |value| value.into();
+        #[doc = " When True, a refit starts from the fitted `components_` instead of `init`. Data with another number of features then raises `ValueError`. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
+        #[doc = " The largest number of L-BFGS iterations. Python default: `50`."] max_iter(i64) c"max_iter" => |value| Value::Int(value);
+        #[doc = " The fit stops when no element of the gradient is larger than this, or when an iteration improves the objective by no more than this times the larger of 1 and the objective. Python default: `1e-05`."] tol(f64) c"tol" => |value| Value::Float(value);
+        #[doc = " Accepted for scikit-learn compatibility; nothing is printed, and the convergence warning scikit-learn gives only with verbose is not raised: a fit that max_iter ended has `n_iter_ == max_iter + 1`. Python default: `0`."] verbose(i64) c"verbose" => |value| Value::Int(value);
+        #[doc = " Seed of init='random', the only random start. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Python default: `None`."] random_state(impl Into<Value>) c"random_state" => |value| value.into();
+        #[doc = " Numeric mode for this estimator ('identical' or 'fast'); None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and applied: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+    }
+
+}
+
+static M_NEIGHBORHOODCOMPONENTSANALYSIS__FIT: MethodCell = MethodCell::new(c"NeighborhoodComponentsAnalysis", c"fit");
+static M_NEIGHBORHOODCOMPONENTSANALYSIS__TRANSFORM: MethodCell = MethodCell::new(c"NeighborhoodComponentsAnalysis", c"transform");
+static M_NEIGHBORHOODCOMPONENTSANALYSIS__FIT_TRANSFORM: MethodCell = MethodCell::new(c"NeighborhoodComponentsAnalysis", c"fit_transform");
+
+impl NeighborhoodComponentsAnalysis {
+    crate::runtime::members! {
+        #[doc = " Learn the map from X, shape (n_samples, n_features) with at least two samples, and the class label of each sample. Returns the estimator. Raises ValueError for an n_components above the number of features, an init array of another shape, or X holding NaN or infinity.\n `fit` of the Python class: `X`, `y` -> the estimator, fitted in place."] rw fit['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> () = fit_spec(M_NEIGHBORHOODCOMPONENTSANALYSIS__FIT.get()?, x.into(), Some(y.into()), None);
+        #[doc = " Apply the learned map to X: `X @ components_.T`, shape (n_samples, n_components). Raises NotFittedError before fit and ValueError for another number of features.\n `transform` of the Python class: `X` -> `F32[n,k]`."] ro transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_NEIGHBORHOODCOMPONENTSANALYSIS__TRANSFORM.get()?, x.into(), None);
+        #[doc = " [`Self::transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_NEIGHBORHOODCOMPONENTSANALYSIS__TRANSFORM.get()?, x.into(), dst, None);
+        #[doc = " Fit as fit does and return transform of the training samples from the same call.\n `fit_transform` of the Python class: `X`, `y` -> `F32[n,k]`."] rw fit_transform['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Matrix<f32> = fit_rows(M_NEIGHBORHOODCOMPONENTSANALYSIS__FIT_TRANSFORM.get()?, x.into(), Some(y.into()), None);
+        #[doc = " The names of the output columns of transform: 'neighborhoodcomponentsanalysis' followed by the column number from 0, one per row of components_. input_features is checked against the fitted features and not used. Raises NotFittedError before fit.\n `get_feature_names_out(input_features)` of the Python class: the output feature names (the core answers them)."] ro get_feature_names_out(input_features: Option<&[&str]>) -> Vec<String> = get_feature_names_out(input_features);
+        #[doc = " The learned map, one row per output feature (`[k,d]`, F32)."] ro components_() -> Matrix<f32> = attribute_matrix(c"components_");
+        #[doc = " The number of iterations, counted as scikit-learn does: the first evaluation of the objective is 1 and each step of the optimizer adds one (`scalar`, I64)."] ro n_iter_() -> i64 = attribute_i64(c"n_iter_");
+        #[doc = " The number of features seen in `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
+    }
+
+    crate::runtime::estimator_members!("NeighborhoodComponentsAnalysis", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("NeighborhoodComponentsAnalysis", c"NeighborhoodComponentsAnalysis");
+}
+
+crate::runtime::estimator_type! {
+    /// A k-d tree over the rows of a matrix, for exact nearest-neighbor, radius, pair-count and kernel-density queries in few dimensions. The tree is built and searched on the CPU's cores in every installation: a tree walk does not suit a GPU, whose exact searches are NearestNeighbors' brute force and random ball cover. Neighbors and distances are exactly those of the brute-force search, ties broken by the lower row index.
+    ///
+    /// The X of `fit`, `query`, `query_radius`, `two_point_correlation`, `kernel_density` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    KDTree,
+    /// The builder of [`KDTree`]: one setter per parameter of the Python class `KDTree`.
+    KDTreeBuilder, c"KDTree", custom
+}
+
+impl KDTreeBuilder {
+    crate::runtime::setters! {
+        #[doc = " Rows per leaf: a node splits until it holds at most about twice this many. It changes speed and memory, never an answer (kernel_density's within its atol and rtol). Python default: `40`."] leaf_size(i64) c"leaf_size" => |value| Value::Int(value);
+        #[doc = " The distance, one of `valid_metrics`: 'euclidean' ('l2'), 'minkowski' ('p') with the exponent p, 'manhattan' ('cityblock', 'l1') or 'chebyshev' ('infinity'). The default is minkowski with p=2, the euclidean distance. Python default: `'minkowski'`."] metric(&str) c"metric" => |value| Value::Text(value.to_owned());
+        #[doc = " One non-negative weight per row of the data, read by `kernel_density` only: each row counts that many times. None weighs every row 1. Python default: `None`."] sample_weight(impl Into<Value>) c"sample_weight" => |value| value.into();
+        #[doc = " The exponent of metric='minkowski': 1 is the manhattan distance, 2 the euclidean, infinity the chebyshev. Python default: `2`."] p(f64) c"p" => |value| Value::Float(value);
+        #[doc = " Keyword arguments of the metric: 'minkowski' takes 'p', which wins over the parameter p, and 'w', one non-negative weight per feature. No other metric of this tree takes one. Python default: `None`."] metric_params(impl Into<Value>) c"metric_params" => |value| value.into();
+        #[doc = " The library that answers: None this installation's, 'cpu' its CPU library, 'gpu' requires a GPU installation. The tree is built and searched on the CPU in each, with the same answers. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+    }
+
+    /// Makes the estimator and fits it on its data (Python's `KDTree(data, ...)`: the constructor takes the
+    /// data and fits); the constructor checks run first, in Python's words. The values given are lent to
+    /// the core (no copy) and kept by the estimator.
+    pub fn build<'a>(self, data: impl Into<View<'a>>) -> Result<KDTree> {
+        let inner = Estimator::make_block_static(c"KDTree", self.params, &[], Some(data.into()))?;
+        Ok(KDTree { inner })
+    }
+}
+
+static M_KDTREE__QUERY: MethodCell = MethodCell::new(c"KDTree", c"query");
+static M_KDTREE__QUERY_RADIUS: MethodCell = MethodCell::new(c"KDTree", c"query_radius");
+static M_KDTREE__TWO_POINT_CORRELATION: MethodCell = MethodCell::new(c"KDTree", c"two_point_correlation");
+static M_KDTREE__KERNEL_DENSITY: MethodCell = MethodCell::new(c"KDTree", c"kernel_density");
+
+impl KDTree {
+    crate::runtime::members! {
+        #[doc = " The k nearest rows of the tree to each row of X. Returns `(distances, indices)`, each of shape (n_queries, k) with the nearest first and ties by the lower row index; with `return_distance=False` only `indices`. Raises ValueError when k is larger than the number of rows in the tree or X has another number of features.\n\n Its outputs:\n - `distances`: Distance to each neighbor, nearest first; not returned when return_distance is False.\n - `indices`: Row indices of the neighbors in the tree's data, nearest first.\n\n `query` of the Python class: `X` -> its named outputs ([`Outputs`]: `distances`, `indices`). `k`, `return_distance`, `dualtree`, `breadth_first`, `sort_results` by name in [`Options`]."] ro query['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_KDTREE__QUERY.get()?, x.into(), None, None);
+        #[doc = " [`Self::query`] with [`Options`]: the method's keywords, `k` by name, `return_distance` by name, `dualtree` by name, `breadth_first` by name, `sort_results` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `k` (int, default `1`): Neighbors per query, at most the number of rows in the tree.\n - `return_distance` (bool, default `True`): Return the distances as well as the indices.\n - `dualtree` (bool, default `False`): Accepted for scikit-learn compatibility: another order of the same search, whose answer is the same.\n - `breadth_first` (bool, default `False`): Walk the tree level by level instead of depth first; the answer is the same.\n - `sort_results` (bool, default `True`): Accepted for scikit-learn compatibility: each row is always sorted by distance."] ro query_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Outputs = call_result(M_KDTREE__QUERY.get()?, x.into(), None, Some(options));
+        #[doc = " Every row of the tree within distance r of each row of X. The answer is compressed by rows: `indptr` (n_queries + 1 values) and `indices`, where query i's rows are entries indptr\\[i\\] to indptr\\[i + 1\\], with `distances` aligned to them when `return_distance=True`; with `count_only=True` only `counts`, the number of rows per query. Entries are in index order unless `sort_results=True` sorts them by distance. Raises ValueError for count_only with return_distance, and for sort_results without it.\n\n Its outputs:\n - `indptr`: Row starts: query i's rows are entries indptr\\[i\\] to indptr\\[i + 1\\] of indices and distances.\n - `indices`: Row indices in the tree's data, query after query.\n - `distances`: The distances, aligned with indices; returned with return_distance=True.\n - `counts`: The number of rows within r of each query; returned with count_only=True.\n\n `query_radius` of the Python class: `X` -> its named outputs ([`Outputs`]: `indptr`, `indices`, `distances`, `counts`). `r`, `return_distance`, `count_only`, `sort_results` by name in [`Options`]."] ro query_radius['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_KDTREE__QUERY_RADIUS.get()?, x.into(), None, None);
+        #[doc = " [`Self::query_radius`] with [`Options`]: the method's keywords, `r` by name, `return_distance` by name, `count_only` by name, `sort_results` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `r` (float|array, default `None`): The radius: one number, or one per row of X. A row at exactly r is within it.\n - `return_distance` (bool, default `False`): Return the distances as well.\n - `count_only` (bool, default `False`): Return only the number of rows per query.\n - `sort_results` (bool, default `False`): Sort each query's rows by distance, ties by the lower index; needs return_distance=True."] ro query_radius_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Outputs = call_result(M_KDTREE__QUERY_RADIUS.get()?, x.into(), None, Some(options));
+        #[doc = " For each distance in r, the number of pairs of a row of X and a row of the tree that are at most that far apart: int64, one count per element of r.\n\n Its outputs:\n - `counts`: The number of pairs within each distance of r.\n\n `two_point_correlation` of the Python class: `X` -> its named outputs ([`Outputs`]: `counts`). `r`, `dualtree` by name in [`Options`]."] ro two_point_correlation['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_KDTREE__TWO_POINT_CORRELATION.get()?, x.into(), None, None);
+        #[doc = " [`Self::two_point_correlation`] with [`Options`]: the method's keywords, `r` by name, `dualtree` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `r` (float|array, default `None`): The distances to count pairs within, a one-dimensional array or one number, in any order.\n - `dualtree` (bool, default `False`): Accepted for scikit-learn compatibility: another order of the same counts."] ro two_point_correlation_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Outputs = call_result(M_KDTREE__TWO_POINT_CORRELATION.get()?, x.into(), None, Some(options));
+        #[doc = " The kernel density at each row of X: the sum over the tree's rows of the normalized kernel of bandwidth h, each row times its sample_weight, not divided by the number of rows. float32 of shape (n_queries,), or its logarithm with `return_log=True`. The answer is within atol + rtol times the true sum.\n\n Its outputs:\n - `density`: The density, or its logarithm, at each query.\n\n `kernel_density` of the Python class: `X` -> its named outputs ([`Outputs`]: `density`). `h`, `kernel`, `atol`, `rtol`, `breadth_first`, `return_log` by name in [`Options`]."] ro kernel_density['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_KDTREE__KERNEL_DENSITY.get()?, x.into(), None, None);
+        #[doc = " [`Self::kernel_density`] with [`Options`]: the method's keywords, `h` by name, `kernel` by name, `atol` by name, `rtol` by name, `breadth_first` by name, `return_log` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `h` (float, default `None`): The bandwidth of the kernel.\n - `kernel` (str, default `'gaussian'`): 'gaussian', 'tophat', 'epanechnikov', 'exponential', 'linear' or 'cosine'.\n - `atol` (float, default `0`): The absolute error allowed in the density; a larger value reads fewer rows.\n - `rtol` (float, default `1e-08`): The relative error allowed in the density; a larger value reads fewer rows.\n - `breadth_first` (bool, default `True`): Walk the tree level by level instead of depth first; the answer is the same.\n - `return_log` (bool, default `False`): Return the logarithm of the density."] ro kernel_density_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Outputs = call_result(M_KDTREE__KERNEL_DENSITY.get()?, x.into(), None, Some(options));
+        #[doc = " The rows the tree was built on, in their given order (`[n,d]`, F32)."] ro data() -> Matrix<f32> = attribute_matrix(c"data");
+        #[doc = " The rows in the tree's order: each node of the tree holds a run of consecutive entries (`[n]`, I32)."] ro idx_array() -> Matrix<i32> = attribute_matrix(c"idx_array");
+        #[doc = " The names `metric` takes (`[m]`, text)."] ro valid_metrics() -> Vec<String> = attribute_text(c"valid_metrics");
+    }
+
+    crate::runtime::estimator_members!("KDTree", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("KDTree", c"KDTree");
+}
+
+crate::runtime::estimator_type! {
+    /// A ball tree over the rows of a matrix, for exact nearest-neighbor, radius, pair-count and kernel-density queries under any of its metrics. The tree is built and searched on the CPU's cores in every installation: a tree walk does not suit a GPU, whose exact searches are NearestNeighbors' brute force and random ball cover. Neighbors and distances are exactly those of the brute-force search, ties broken by the lower row index.
+    ///
+    /// The X of `fit`, `query`, `query_radius`, `two_point_correlation`, `kernel_density` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    BallTree,
+    /// The builder of [`BallTree`]: one setter per parameter of the Python class `BallTree`.
+    BallTreeBuilder, c"BallTree", custom
+}
+
+impl BallTreeBuilder {
+    crate::runtime::setters! {
+        #[doc = " Rows per leaf: a node splits until it holds at most about twice this many. It changes speed and memory, never an answer (kernel_density's within its atol and rtol). Python default: `40`."] leaf_size(i64) c"leaf_size" => |value| Value::Int(value);
+        #[doc = " The distance, one of `valid_metrics`: KDTree's, 'seuclidean' and 'mahalanobis' (which need metric_params), 'canberra', 'braycurtis', 'hamming', the boolean 'jaccard', 'dice', 'rogerstanimoto', 'russellrao', 'sokalmichener' and 'sokalsneath' (a nonzero value is True), and 'haversine' between (latitude, longitude) rows in radians. The default is minkowski with p=2, the euclidean distance. Python default: `'minkowski'`."] metric(&str) c"metric" => |value| Value::Text(value.to_owned());
+        #[doc = " One non-negative weight per row of the data, read by `kernel_density` only: each row counts that many times. None weighs every row 1. Python default: `None`."] sample_weight(impl Into<Value>) c"sample_weight" => |value| value.into();
+        #[doc = " The exponent of metric='minkowski': 1 is the manhattan distance, 2 the euclidean, infinity the chebyshev. Python default: `2`."] p(f64) c"p" => |value| Value::Float(value);
+        #[doc = " Keyword arguments of the metric: 'minkowski' takes 'p', which wins over the parameter p, and 'w', one non-negative weight per feature; 'seuclidean' needs 'V', one variance per feature; 'mahalanobis' needs 'V', the covariance matrix, or 'VI', its inverse. No other metric takes one. Python default: `None`."] metric_params(impl Into<Value>) c"metric_params" => |value| value.into();
+        #[doc = " The library that answers: None this installation's, 'cpu' its CPU library, 'gpu' requires a GPU installation. The tree is built and searched on the CPU in each, with the same answers. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+    }
+
+    /// Makes the estimator and fits it on its data (Python's `BallTree(data, ...)`: the constructor takes the
+    /// data and fits); the constructor checks run first, in Python's words. The values given are lent to
+    /// the core (no copy) and kept by the estimator.
+    pub fn build<'a>(self, data: impl Into<View<'a>>) -> Result<BallTree> {
+        let inner = Estimator::make_block_static(c"BallTree", self.params, &[], Some(data.into()))?;
+        Ok(BallTree { inner })
+    }
+}
+
+static M_BALLTREE__QUERY: MethodCell = MethodCell::new(c"BallTree", c"query");
+static M_BALLTREE__QUERY_RADIUS: MethodCell = MethodCell::new(c"BallTree", c"query_radius");
+static M_BALLTREE__TWO_POINT_CORRELATION: MethodCell = MethodCell::new(c"BallTree", c"two_point_correlation");
+static M_BALLTREE__KERNEL_DENSITY: MethodCell = MethodCell::new(c"BallTree", c"kernel_density");
+
+impl BallTree {
+    crate::runtime::members! {
+        #[doc = " The k nearest rows of the tree to each row of X. Returns `(distances, indices)`, each of shape (n_queries, k) with the nearest first and ties by the lower row index; with `return_distance=False` only `indices`. Raises ValueError when k is larger than the number of rows in the tree or X has another number of features.\n\n Its outputs:\n - `distances`: Distance to each neighbor, nearest first; not returned when return_distance is False.\n - `indices`: Row indices of the neighbors in the tree's data, nearest first.\n\n `query` of the Python class: `X` -> its named outputs ([`Outputs`]: `distances`, `indices`). `k`, `return_distance`, `dualtree`, `breadth_first`, `sort_results` by name in [`Options`]."] ro query['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_BALLTREE__QUERY.get()?, x.into(), None, None);
+        #[doc = " [`Self::query`] with [`Options`]: the method's keywords, `k` by name, `return_distance` by name, `dualtree` by name, `breadth_first` by name, `sort_results` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `k` (int, default `1`): Neighbors per query, at most the number of rows in the tree.\n - `return_distance` (bool, default `True`): Return the distances as well as the indices.\n - `dualtree` (bool, default `False`): Accepted for scikit-learn compatibility: another order of the same search, whose answer is the same.\n - `breadth_first` (bool, default `False`): Walk the tree level by level instead of depth first; the answer is the same.\n - `sort_results` (bool, default `True`): Accepted for scikit-learn compatibility: each row is always sorted by distance."] ro query_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Outputs = call_result(M_BALLTREE__QUERY.get()?, x.into(), None, Some(options));
+        #[doc = " Every row of the tree within distance r of each row of X. The answer is compressed by rows: `indptr` (n_queries + 1 values) and `indices`, where query i's rows are entries indptr\\[i\\] to indptr\\[i + 1\\], with `distances` aligned to them when `return_distance=True`; with `count_only=True` only `counts`, the number of rows per query. Entries are in index order unless `sort_results=True` sorts them by distance. Raises ValueError for count_only with return_distance, and for sort_results without it.\n\n Its outputs:\n - `indptr`: Row starts: query i's rows are entries indptr\\[i\\] to indptr\\[i + 1\\] of indices and distances.\n - `indices`: Row indices in the tree's data, query after query.\n - `distances`: The distances, aligned with indices; returned with return_distance=True.\n - `counts`: The number of rows within r of each query; returned with count_only=True.\n\n `query_radius` of the Python class: `X` -> its named outputs ([`Outputs`]: `indptr`, `indices`, `distances`, `counts`). `r`, `return_distance`, `count_only`, `sort_results` by name in [`Options`]."] ro query_radius['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_BALLTREE__QUERY_RADIUS.get()?, x.into(), None, None);
+        #[doc = " [`Self::query_radius`] with [`Options`]: the method's keywords, `r` by name, `return_distance` by name, `count_only` by name, `sort_results` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `r` (float|array, default `None`): The radius: one number, or one per row of X. A row at exactly r is within it.\n - `return_distance` (bool, default `False`): Return the distances as well.\n - `count_only` (bool, default `False`): Return only the number of rows per query.\n - `sort_results` (bool, default `False`): Sort each query's rows by distance, ties by the lower index; needs return_distance=True."] ro query_radius_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Outputs = call_result(M_BALLTREE__QUERY_RADIUS.get()?, x.into(), None, Some(options));
+        #[doc = " For each distance in r, the number of pairs of a row of X and a row of the tree that are at most that far apart: int64, one count per element of r.\n\n Its outputs:\n - `counts`: The number of pairs within each distance of r.\n\n `two_point_correlation` of the Python class: `X` -> its named outputs ([`Outputs`]: `counts`). `r`, `dualtree` by name in [`Options`]."] ro two_point_correlation['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_BALLTREE__TWO_POINT_CORRELATION.get()?, x.into(), None, None);
+        #[doc = " [`Self::two_point_correlation`] with [`Options`]: the method's keywords, `r` by name, `dualtree` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `r` (float|array, default `None`): The distances to count pairs within, a one-dimensional array or one number, in any order.\n - `dualtree` (bool, default `False`): Accepted for scikit-learn compatibility: another order of the same counts."] ro two_point_correlation_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Outputs = call_result(M_BALLTREE__TWO_POINT_CORRELATION.get()?, x.into(), None, Some(options));
+        #[doc = " The kernel density at each row of X: the sum over the tree's rows of the normalized kernel of bandwidth h, each row times its sample_weight, not divided by the number of rows. float32 of shape (n_queries,), or its logarithm with `return_log=True`. The answer is within atol + rtol times the true sum.\n\n Its outputs:\n - `density`: The density, or its logarithm, at each query.\n\n `kernel_density` of the Python class: `X` -> its named outputs ([`Outputs`]: `density`). `h`, `kernel`, `atol`, `rtol`, `breadth_first`, `return_log` by name in [`Options`]."] ro kernel_density['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_BALLTREE__KERNEL_DENSITY.get()?, x.into(), None, None);
+        #[doc = " [`Self::kernel_density`] with [`Options`]: the method's keywords, `h` by name, `kernel` by name, `atol` by name, `rtol` by name, `breadth_first` by name, `return_log` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `h` (float, default `None`): The bandwidth of the kernel.\n - `kernel` (str, default `'gaussian'`): 'gaussian', 'tophat', 'epanechnikov', 'exponential', 'linear' or 'cosine'.\n - `atol` (float, default `0`): The absolute error allowed in the density; a larger value reads fewer rows.\n - `rtol` (float, default `1e-08`): The relative error allowed in the density; a larger value reads fewer rows.\n - `breadth_first` (bool, default `True`): Walk the tree level by level instead of depth first; the answer is the same.\n - `return_log` (bool, default `False`): Return the logarithm of the density."] ro kernel_density_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Outputs = call_result(M_BALLTREE__KERNEL_DENSITY.get()?, x.into(), None, Some(options));
+        #[doc = " The rows the tree was built on, in their given order (`[n,d]`, F32)."] ro data() -> Matrix<f32> = attribute_matrix(c"data");
+        #[doc = " The rows in the tree's order: each node of the tree holds a run of consecutive entries (`[n]`, I32)."] ro idx_array() -> Matrix<i32> = attribute_matrix(c"idx_array");
+        #[doc = " The names `metric` takes (`[m]`, text)."] ro valid_metrics() -> Vec<String> = attribute_text(c"valid_metrics");
+    }
+
+    crate::runtime::estimator_members!("BallTree", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("BallTree", c"BallTree");
+}
+
+crate::runtime::estimator_type! {
+    /// Spectral co-clustering (Dhillon): clusters the rows and the columns of a nonnegative matrix together, such as documents and words, so that each row and each column belongs to one bicluster and the reordered matrix is block-diagonal.
+    ///
+    /// The X of `fit`, `get_submatrix` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    SpectralCoclustering,
+    /// The builder of [`SpectralCoclustering`]: one setter per parameter of the Python class `SpectralCoclustering`.
+    SpectralCoclusteringBuilder, c"SpectralCoclustering", plain
+}
+
+impl SpectralCoclusteringBuilder {
+    crate::runtime::setters! {
+        #[doc = " The number of biclusters, at most the number of rows. Python default: `3`."] n_clusters(i64) c"n_clusters" => |value| Value::Int(value);
+        #[doc = " How the singular vectors are found: 'randomized' by a randomized SVD, faster for a large matrix, or 'arpack' by a Lanczos iteration, more accurate. Both methods use the same singular vectors. Python default: `'randomized'`."] svd_method(&str) c"svd_method" => |value| Value::Text(value.to_owned());
+        #[doc = " Extra vectors that make the decomposition more accurate: the oversampling of 'randomized', the size of the Lanczos basis of 'arpack'. None uses each method's default. Python default: `None`."] n_svd_vecs(Option<i64>) c"n_svd_vecs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
+        #[doc = " Use MiniBatchKMeans instead of KMeans: faster, and usually a little less exact. Python default: `False`."] mini_batch(bool) c"mini_batch" => |value| Value::Bool(value);
+        #[doc = " How each k-means starts: 'k-means++', 'random', or an array of starting centers, one a row, of the clustered vectors' width. Python default: `'k-means++'`."] init(impl Into<Value>) c"init" => |value| value.into();
+        #[doc = " How many times each k-means runs from another start; the best run is kept. Starting centers given as an array run once. Python default: `10`."] n_init(i64) c"n_init" => |value| Value::Int(value);
+        #[doc = " Seed of the singular value decomposition and of k-means. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Python default: `None`."] random_state(impl Into<Value>) c"random_state" => |value| value.into();
+        #[doc = " Numeric mode for this estimator ('identical' or 'fast'); None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+    }
+
+}
+
+static M_SPECTRALCOCLUSTERING__FIT: MethodCell = MethodCell::new(c"SpectralCoclustering", c"fit");
+static M_SPECTRALCOCLUSTERING__GET_INDICES: MethodCell = MethodCell::new(c"SpectralCoclustering", c"get_indices");
+static M_SPECTRALCOCLUSTERING__GET_SHAPE: MethodCell = MethodCell::new(c"SpectralCoclustering", c"get_shape");
+static M_SPECTRALCOCLUSTERING__GET_SUBMATRIX: MethodCell = MethodCell::new(c"SpectralCoclustering", c"get_submatrix");
+
+impl SpectralCoclustering {
+    crate::runtime::members! {
+        #[doc = " Find the biclusters of X, shape (n_rows, n_columns), dense or sparse (a sparse X is made dense). Returns the estimator. Raises ValueError for more clusters than rows, or X holding NaN or infinity.\n `fit` of the Python class: `X` -> the estimator, fitted in place."] rw fit['a](x: impl Into<View<'a>>) -> () = fit_spec(M_SPECTRALCOCLUSTERING__FIT.get()?, x.into(), None, None);
+        #[doc = " The rows and the columns of bicluster i, as two int64 arrays of positions in increasing order. Raises NotFittedError before fit and IndexError when there is no bicluster i.\n\n Its outputs:\n - `row_ind`: The bicluster's rows.\n - `col_ind`: The bicluster's columns.\n\n `get_indices` of the Python class: no input -> its named outputs ([`Outputs`]: `row_ind`, `col_ind`). `i` by name in [`Options`]."] ro get_indices() -> Outputs = call_result(M_SPECTRALCOCLUSTERING__GET_INDICES.get()?, View::none(), None, None);
+        #[doc = " [`Self::get_indices`] with [`Options`]: the method's keywords, `i` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `i` (int, default `None`): The bicluster's number, from 0; a negative number counts from the last."] ro get_indices_with['a](options: &Options<'a>) -> Outputs = call_result(M_SPECTRALCOCLUSTERING__GET_INDICES.get()?, View::none(), None, Some(options));
+        #[doc = " The number of rows and the number of columns of bicluster i. Raises NotFittedError before fit and IndexError when there is no bicluster i.\n\n Its outputs:\n - `n_rows`: The number of rows.\n - `n_cols`: The number of columns.\n\n `get_shape` of the Python class: no input -> its named outputs ([`Outputs`]: `n_rows`, `n_cols`). `i` by name in [`Options`]."] ro get_shape() -> Outputs = call_result(M_SPECTRALCOCLUSTERING__GET_SHAPE.get()?, View::none(), None, None);
+        #[doc = " [`Self::get_shape`] with [`Options`]: the method's keywords, `i` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `i` (int, default `None`): The bicluster's number, from 0; a negative number counts from the last."] ro get_shape_with['a](options: &Options<'a>) -> Outputs = call_result(M_SPECTRALCOCLUSTERING__GET_SHAPE.get()?, View::none(), None, Some(options));
+        #[doc = " The part of `data` that lies in bicluster i: its rows and columns, in increasing order. `data` is usually the matrix the estimator was fitted on. Raises NotFittedError before fit and IndexError when there is no bicluster i or `data` is too small.\n\n Its outputs:\n - `submatrix`: The submatrix, shape (rows of the bicluster, columns of the bicluster).\n\n `get_submatrix` of the Python class: `X` -> its named outputs ([`Outputs`]: `submatrix`). `i`, `X` by name in [`Options`]."] ro get_submatrix['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_SPECTRALCOCLUSTERING__GET_SUBMATRIX.get()?, x.into(), None, None);
+        #[doc = " [`Self::get_submatrix`] with [`Options`]: the method's keywords, `i` by name, `X` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `i` (int, default `None`): The bicluster's number, from 0; a negative number counts from the last."] ro get_submatrix_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Outputs = call_result(M_SPECTRALCOCLUSTERING__GET_SUBMATRIX.get()?, x.into(), None, Some(options));
+        #[doc = " One row per bicluster: which rows of X are in it (`[b,n]`, BOOL)."] ro rows_() -> Matrix<i64> = attribute_matrix(c"rows_");
+        #[doc = " One row per bicluster: which columns of X are in it (`[b,d]`, BOOL)."] ro columns_() -> Matrix<i64> = attribute_matrix(c"columns_");
+        #[doc = " `rows_` and `columns_` together (`[b,q]`, BOOL).\n\n Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro biclusters_() -> FunctionOutput = attribute_nested(c"biclusters_");
+        #[doc = " The cluster of each row of X (`[n]`, I32)."] ro row_labels_() -> Matrix<i32> = attribute_matrix(c"row_labels_");
+        #[doc = " The cluster of each column of X (`[d]`, I32)."] ro column_labels_() -> Matrix<i32> = attribute_matrix(c"column_labels_");
+        #[doc = " The number of columns seen in `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
+    }
+
+    crate::runtime::estimator_members!("SpectralCoclustering", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("SpectralCoclustering", c"SpectralCoclustering");
+}
+
+crate::runtime::estimator_type! {
+    /// Spectral biclustering (Kluger): clusters the rows and the columns of a matrix, such as genes and conditions, assuming a checkerboard: every row cluster crosses every column cluster in one bicluster of nearly constant value.
+    ///
+    /// The X of `fit`, `get_submatrix` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    SpectralBiclustering,
+    /// The builder of [`SpectralBiclustering`]: one setter per parameter of the Python class `SpectralBiclustering`.
+    SpectralBiclusteringBuilder, c"SpectralBiclustering", plain
+}
+
+impl SpectralBiclusteringBuilder {
+    crate::runtime::setters! {
+        #[doc = " The number of row clusters and of column clusters: one int for both, or a pair (n_row_clusters, n_column_clusters). Python default: `3`."] n_clusters(impl Into<Value>) c"n_clusters" => |value| value.into();
+        #[doc = " How the matrix is normalized before its singular vectors are taken: 'bistochastic' scales rows and columns in turn until both sums are constant, 'scale' scales each once, 'log' takes logarithms and removes the row and column means. Python default: `'bistochastic'`."] method(&str) c"method" => |value| Value::Text(value.to_owned());
+        #[doc = " The number of singular vectors to consider. Python default: `6`."] n_components(i64) c"n_components" => |value| Value::Int(value);
+        #[doc = " The number of those vectors, the closest to piecewise constant ones, to project the data on; at most n_components. Python default: `3`."] n_best(i64) c"n_best" => |value| Value::Int(value);
+        #[doc = " How the singular vectors are found: 'randomized' by a randomized SVD, faster for a large matrix, or 'arpack' by a Lanczos iteration, more accurate. Both methods use the same singular vectors. Python default: `'randomized'`."] svd_method(&str) c"svd_method" => |value| Value::Text(value.to_owned());
+        #[doc = " Extra vectors that make the decomposition more accurate: the oversampling of 'randomized', the size of the Lanczos basis of 'arpack'. None uses each method's default. Python default: `None`."] n_svd_vecs(Option<i64>) c"n_svd_vecs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
+        #[doc = " Use MiniBatchKMeans instead of KMeans: faster, and usually a little less exact. Python default: `False`."] mini_batch(bool) c"mini_batch" => |value| Value::Bool(value);
+        #[doc = " How each k-means starts: 'k-means++', 'random', or an array of starting centers, one a row, of the clustered vectors' width. Python default: `'k-means++'`."] init(impl Into<Value>) c"init" => |value| value.into();
+        #[doc = " How many times each k-means runs from another start; the best run is kept. Starting centers given as an array run once. Python default: `10`."] n_init(i64) c"n_init" => |value| Value::Int(value);
+        #[doc = " Seed of the singular value decomposition and of k-means. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Python default: `None`."] random_state(impl Into<Value>) c"random_state" => |value| value.into();
+        #[doc = " Numeric mode for this estimator ('identical' or 'fast'); None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+    }
+
+}
+
+static M_SPECTRALBICLUSTERING__FIT: MethodCell = MethodCell::new(c"SpectralBiclustering", c"fit");
+static M_SPECTRALBICLUSTERING__GET_INDICES: MethodCell = MethodCell::new(c"SpectralBiclustering", c"get_indices");
+static M_SPECTRALBICLUSTERING__GET_SHAPE: MethodCell = MethodCell::new(c"SpectralBiclustering", c"get_shape");
+static M_SPECTRALBICLUSTERING__GET_SUBMATRIX: MethodCell = MethodCell::new(c"SpectralBiclustering", c"get_submatrix");
+
+impl SpectralBiclustering {
+    crate::runtime::members! {
+        #[doc = " Find the biclusters of X, shape (n_rows, n_columns), dense or sparse (a sparse X is made dense). Returns the estimator. Raises ValueError for more clusters than rows, or X holding NaN or infinity.\n `fit` of the Python class: `X` -> the estimator, fitted in place."] rw fit['a](x: impl Into<View<'a>>) -> () = fit_spec(M_SPECTRALBICLUSTERING__FIT.get()?, x.into(), None, None);
+        #[doc = " The rows and the columns of bicluster i, as two int64 arrays of positions in increasing order. Raises NotFittedError before fit and IndexError when there is no bicluster i.\n\n Its outputs:\n - `row_ind`: The bicluster's rows.\n - `col_ind`: The bicluster's columns.\n\n `get_indices` of the Python class: no input -> its named outputs ([`Outputs`]: `row_ind`, `col_ind`). `i` by name in [`Options`]."] ro get_indices() -> Outputs = call_result(M_SPECTRALBICLUSTERING__GET_INDICES.get()?, View::none(), None, None);
+        #[doc = " [`Self::get_indices`] with [`Options`]: the method's keywords, `i` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `i` (int, default `None`): The bicluster's number, from 0; a negative number counts from the last."] ro get_indices_with['a](options: &Options<'a>) -> Outputs = call_result(M_SPECTRALBICLUSTERING__GET_INDICES.get()?, View::none(), None, Some(options));
+        #[doc = " The number of rows and the number of columns of bicluster i. Raises NotFittedError before fit and IndexError when there is no bicluster i.\n\n Its outputs:\n - `n_rows`: The number of rows.\n - `n_cols`: The number of columns.\n\n `get_shape` of the Python class: no input -> its named outputs ([`Outputs`]: `n_rows`, `n_cols`). `i` by name in [`Options`]."] ro get_shape() -> Outputs = call_result(M_SPECTRALBICLUSTERING__GET_SHAPE.get()?, View::none(), None, None);
+        #[doc = " [`Self::get_shape`] with [`Options`]: the method's keywords, `i` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `i` (int, default `None`): The bicluster's number, from 0; a negative number counts from the last."] ro get_shape_with['a](options: &Options<'a>) -> Outputs = call_result(M_SPECTRALBICLUSTERING__GET_SHAPE.get()?, View::none(), None, Some(options));
+        #[doc = " The part of `data` that lies in bicluster i: its rows and columns, in increasing order. `data` is usually the matrix the estimator was fitted on. Raises NotFittedError before fit and IndexError when there is no bicluster i or `data` is too small.\n\n Its outputs:\n - `submatrix`: The submatrix, shape (rows of the bicluster, columns of the bicluster).\n\n `get_submatrix` of the Python class: `X` -> its named outputs ([`Outputs`]: `submatrix`). `i`, `X` by name in [`Options`]."] ro get_submatrix['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_SPECTRALBICLUSTERING__GET_SUBMATRIX.get()?, x.into(), None, None);
+        #[doc = " [`Self::get_submatrix`] with [`Options`]: the method's keywords, `i` by name, `X` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `i` (int, default `None`): The bicluster's number, from 0; a negative number counts from the last."] ro get_submatrix_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Outputs = call_result(M_SPECTRALBICLUSTERING__GET_SUBMATRIX.get()?, x.into(), None, Some(options));
+        #[doc = " One row per bicluster: which rows of X are in it. Bicluster r * n_column_clusters + c is row cluster r crossed with column cluster c (`[b,n]`, BOOL)."] ro rows_() -> Matrix<i64> = attribute_matrix(c"rows_");
+        #[doc = " One row per bicluster: which columns of X are in it (`[b,d]`, BOOL)."] ro columns_() -> Matrix<i64> = attribute_matrix(c"columns_");
+        #[doc = " `rows_` and `columns_` together (`[b,q]`, BOOL).\n\n Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro biclusters_() -> FunctionOutput = attribute_nested(c"biclusters_");
+        #[doc = " The cluster of each row of X (`[n]`, I32)."] ro row_labels_() -> Matrix<i32> = attribute_matrix(c"row_labels_");
+        #[doc = " The cluster of each column of X (`[d]`, I32)."] ro column_labels_() -> Matrix<i32> = attribute_matrix(c"column_labels_");
+        #[doc = " The number of columns seen in `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
+    }
+
+    crate::runtime::estimator_members!("SpectralBiclustering", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("SpectralBiclustering", c"SpectralBiclustering");
+}
+
+crate::runtime::estimator_type! {
+    /// Extract patches from a collection of images. The patches are float32 copies of the images' values (scikit-learn returns float64). With max_patches they are drawn at random with replacement by Mojolearn's own counter-based generator, so they are not the ones scikit-learn draws for the same seed; every device draws the same ones.
+    PatchExtractor,
+    /// The builder of [`PatchExtractor`]: one setter per parameter of the Python class `PatchExtractor`.
+    PatchExtractorBuilder, c"PatchExtractor", plain
+}
+
+impl PatchExtractorBuilder {
+    crate::runtime::setters! {
+        #[doc = " (patch_height, patch_width). None takes a tenth of the images' height and width, rounded down. Python default: `None`."] patch_size(impl Into<Value>) c"patch_size" => |value| value.into();
+        #[doc = " The patches drawn from each image: a count, a share of them all (a float in (0, 1)), or None for every patch in order. Python default: `None`."] max_patches(impl Into<Value>) c"max_patches" => |value| value.into();
+        #[doc = " The seed of the patches drawn when max_patches is given. None uses a fixed seed, so an unseeded extraction is the same on every run (scikit-learn draws new patches). Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Python default: `None`."] random_state(impl Into<Value>) c"random_state" => |value| value.into();
+        #[doc = " Where the patches are extracted; every device gives the same bits. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+    }
+
+}
+
+static M_PATCHEXTRACTOR__FIT: MethodCell = MethodCell::new(c"PatchExtractor", c"fit");
+static M_PATCHEXTRACTOR__TRANSFORM: MethodCell = MethodCell::new(c"PatchExtractor", c"transform");
+static M_PATCHEXTRACTOR__FIT_TRANSFORM: MethodCell = MethodCell::new(c"PatchExtractor", c"fit_transform");
+
+impl PatchExtractor {
+    /// Only checks the parameters: the estimator is stateless, and transform works without a fit. Returns the estimator.
+    ///
+    /// Its arrays (through [`Options::array`]):
+    /// - `X`: The images; not read.
+    ///
+    /// Its outputs:
+    /// - `self`: The estimator itself.
+    ///
+    /// `fit` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn fit(&self, x: ArrayRef<'_>, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 1] = [Some(x)];
+        self.inner.call_admit(M_PATCHEXTRACTOR__FIT.get()?, &arrays_, None, &["self"], Some(options))?;
+        Ok(())
+    }
+
+    /// The patches of every image of X, image after image: all of them in row order, or max_patches drawn from each. Returns a float32 array of shape (n_patches, patch_height, patch_width), or (n_patches, patch_height, patch_width, n_channels) for more than one channel. Raises ValueError for a patch larger than the images and for a value that is not finite.
+    ///
+    /// Its arrays (through [`Options::array`]):
+    /// - `X`: The images, shape (n_samples, image_height, image_width) or (n_samples, image_height, image_width, n_channels), every value finite.
+    ///
+    /// Its outputs:
+    /// - `patches`: (n_patches, patch_height, patch_width), with a last axis n_channels for more than one channel, float32.
+    ///
+    /// `transform` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn transform(&self, x: ArrayRef<'_>, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 1] = [Some(x)];
+        Ok(self.inner.call_admit(M_PATCHEXTRACTOR__TRANSFORM.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// fit, then transform.
+    ///
+    /// Its arrays (through [`Options::array`]):
+    /// - `X`: The images, as for transform.
+    ///
+    /// Its outputs:
+    /// - `patches`: The patches, as transform returns them.
+    ///
+    /// `fit_transform` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn fit_transform(&self, x: ArrayRef<'_>, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 1] = [Some(x)];
+        Ok(self.inner.call_admit(M_PATCHEXTRACTOR__FIT_TRANSFORM.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    crate::runtime::estimator_members!("PatchExtractor", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
 }
 
 crate::runtime::estimator_type! {

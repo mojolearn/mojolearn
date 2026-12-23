@@ -65,6 +65,10 @@ pub(crate) static WRITTEN_ARRAYS: &[(&str, &[&str])] = &[
     ("special.softplus", &["out"]),
     ("special.i0", &["out"]),
     ("special.zeta", &["out"]),
+    ("special.kv", &["out"]),
+    ("special.kve", &["out"]),
+    ("special.k0", &["out"]),
+    ("special.k1", &["out"]),
     ("special.betainc", &["out"]),
     ("special.betaincc", &["out"]),
     ("special.betaincinv", &["out"]),
@@ -89,6 +93,9 @@ pub(crate) static WRITTEN_ARRAYS: &[(&str, &[&str])] = &[
 /// Python's `OverlapResult`: the outputs of `causal.overlap_diagnostics` by name.
 pub type OverlapResult = crate::Outputs;
 
+/// Python's `OdeResult`: the outputs of `integrate.solve_ivp` by name.
+pub type OdeResult = crate::Outputs;
+
 /// Python's `MedicalImage`: the outputs of `adapters.medimage.read_image` by name.
 pub type MedicalImage = crate::Outputs;
 
@@ -97,6 +104,9 @@ pub type QPResult = crate::Outputs;
 
 /// Python's `OptimizeResult`: the outputs of `optimize.linprog` by name; its parts (ineqlin, eqlin, lower, upper) are `nested(part, field)`.
 pub type OptimizeResult = crate::Outputs;
+
+/// Python's `RootResults`: the outputs of `optimize.root_scalar` by name.
+pub type RootResults = crate::Outputs;
 
 /// Python's `PortfolioResult`: the outputs of `portfolio.min_variance` by name.
 pub type PortfolioResult = crate::Outputs;
@@ -11461,6 +11471,100 @@ pub mod covariance {
 
     static F_LOG_LIKELIHOOD: FunctionCell = FunctionCell::new(c"covariance.log_likelihood");
 
+    /// The graphical lasso of an empirical covariance (scikit-learn's graphical_lasso): the covariance and the sparse precision that minimize sum(emp_cov * P) - log det(P) + alpha times the sum of |P_ij| off the diagonal. Returns covariance and precision, then costs with return_costs, then n_iter with return_n_iter. The body of GraphicalLasso(covariance='precomputed').fit(emp_cov).
+    ///
+    /// Its outputs: `covariance` (data), `precision` (data), `costs` (data), `n_iter` (data). Optional arguments through [`GraphicalLasso`].
+    pub fn graphical_lasso<'a>(emp_cov: impl Into<ArrayRef<'a>>, alpha: f64) -> GraphicalLasso<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"emp_cov", emp_cov.into());
+        call.value(c"alpha", Value::Float(alpha));
+        GraphicalLasso { call }
+    }
+
+    /// The call of [`graphical_lasso`]: its optional arguments, then [`GraphicalLasso::call`].
+    #[must_use]
+    pub struct GraphicalLasso<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> GraphicalLasso<'a> {
+        /// The solver of each column's Lasso: 'cd', coordinate descent, or 'lars', the least-angle path (default `'cd'`).
+        pub fn mode(mut self, mode: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"mode", Value::Text(mode.to_owned()));
+            self
+        }
+
+        /// The iterations stop when the dual gap is below it in magnitude (default `0.0001`).
+        pub fn tol(mut self, tol: f64) -> Self {
+            let call = &mut self.call;
+            call.value(c"tol", Value::Float(tol));
+            self
+        }
+
+        /// The tolerance of each column's coordinate descent (mode='cd' only) (default `0.0001`).
+        pub fn enet_tol(mut self, enet_tol: f64) -> Self {
+            let call = &mut self.call;
+            call.value(c"enet_tol", Value::Float(enet_tol));
+            self
+        }
+
+        /// The most sweeps over the features; a call it cuts returns its last sweep and warns (default `100`).
+        pub fn max_iter(mut self, max_iter: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"max_iter", Value::Int(max_iter));
+            self
+        }
+
+        /// Accepted for scikit-learn compatibility; nothing is printed and it does not change the result: return_costs gives the numbers scikit-learn prints (default `False`).
+        pub fn verbose(mut self, verbose: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"verbose", verbose.into());
+            self
+        }
+
+        /// Also return the objective and the dual gap of each sweep (default `False`).
+        pub fn return_costs(mut self, return_costs: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"return_costs", Value::Bool(return_costs));
+            self
+        }
+
+        /// The regularization of the divisions that start each column's coordinate descent; with mode='lars', the least diagonal word of the path's Cholesky factor. Increase it for a very ill-conditioned system (default `2.220446049250313e-16`).
+        pub fn eps(mut self, eps: f64) -> Self {
+            let call = &mut self.call;
+            call.value(c"eps", Value::Float(eps));
+            self
+        }
+
+        /// Also return the number of sweeps (default `False`).
+        pub fn return_n_iter(mut self, return_n_iter: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"return_n_iter", Value::Bool(return_n_iter));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_GRAPHICAL_LASSO)
+        }
+    }
+
+    static F_GRAPHICAL_LASSO: FunctionCell = FunctionCell::new(c"covariance.graphical_lasso");
+
     /// The raw Minimum Covariance Determinant estimate (scikit-learn's fast_mcd, the first step of MinCovDet.fit): the location, the covariance and the support (a mask of the rows kept) of the subset of rows with the smallest covariance determinant, and the squared Mahalanobis distances of every row under them. random_state None is the fixed seed 0.
     ///
     /// Its outputs: `location` (data), `covariance` (data), `support` (data), `dist` (data). Optional arguments through [`FastMcd`].
@@ -12115,6 +12219,1373 @@ pub mod sparse {
 
         static F_EXPM_MULTIPLY: FunctionCell = FunctionCell::new(c"sparse.linalg.expm_multiply");
 
+        /// Solve A x = b for a symmetric positive definite A with the conjugate gradient method (scipy.sparse.linalg.cg). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else the number of iterations made. A is a CSR, CSC or COO matrix or a dense array, square; float64 input is converted to float32 once. Every sum is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback is refused, the residual norm may equal its bound, and an iteration that leaves float32's range (an A that is not positive definite) raises ValueError. The tolerance is checked on the true residual at the end: an rtol that float32 cannot reach (much below 1e-6, less for an ill-conditioned A) gives info > 0. Example: cg([[4, 1], [1, 3]], [1, 2]) is ([1/11, 7/11], 0).
+        ///
+        /// Its outputs: `x` (data), `info` (data). Optional arguments through [`Cg`].
+        pub fn cg<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>) -> Cg<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"A", a.into());
+            call.array(c"b", b.into());
+            Cg { call }
+        }
+
+        /// The call of [`cg`]: its optional arguments, then [`Cg::call`].
+        #[must_use]
+        pub struct Cg<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Cg<'a> {
+            /// the array `x0` (F32).
+            pub fn x0(mut self, x0: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"x0", x0.into());
+                self
+            }
+
+            /// Relative tolerance of the stopping test (default `1e-05`).
+            pub fn rtol(mut self, rtol: f64) -> Self {
+                let call = &mut self.call;
+                call.value(c"rtol", Value::Float(rtol));
+                self
+            }
+
+            /// Absolute tolerance: the solve ends when norm(b - A @ x) is at most max(rtol * norm(b), atol) (default `0.0`).
+            pub fn atol(mut self, atol: f64) -> Self {
+                let call = &mut self.call;
+                call.value(c"atol", Value::Float(atol));
+                self
+            }
+
+            /// The most iterations. None: 10 N for cg, bicgstab, bicg, cgs, qmr, gmres (restart cycles), eigsh and eigs (restarts of the basis), min(10000, 10 N) half steps for tfqmr, 5 N for minres, min(M, N) for lsmr; for svds 10 min(M, N) restarts, or 2000 iterations with solver='lobpcg' (default `None`).
+            pub fn maxiter(mut self, maxiter: Option<i64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"maxiter", match maxiter { Some(v) => Value::Int(v), None => Value::None });
+                self
+            }
+
+            /// the array `M` (F32).
+            pub fn m(mut self, m: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"M", m.into());
+                self
+            }
+
+            /// A preconditioner by name, in place of M: None (or 'none') for none, 'jacobi' for the inverse of A's diagonal. This library's own keyword; SciPy takes M alone (default `None`).
+            pub fn preconditioner(mut self, preconditioner: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"preconditioner", match preconditioner { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_CG)
+            }
+        }
+
+        static F_CG: FunctionCell = FunctionCell::new(c"sparse.linalg.cg");
+
+        /// Solve A x = b for a general square A with the stabilized biconjugate gradient method (scipy.sparse.linalg.bicgstab). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -10 or -11 when the method broke down (rho or omega vanished), with the last x. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback is refused, the breakdown tests are relative to the vectors' sizes, and the tolerance is checked on the true residual at the end. Example: bicgstab([[4, 2], [1, 3]], [10, 10]) is ([1, 3], 0).
+        ///
+        /// Its outputs: `x` (data), `info` (data). Optional arguments through [`Bicgstab`].
+        pub fn bicgstab<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>) -> Bicgstab<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"A", a.into());
+            call.array(c"b", b.into());
+            Bicgstab { call }
+        }
+
+        /// The call of [`bicgstab`]: its optional arguments, then [`Bicgstab::call`].
+        #[must_use]
+        pub struct Bicgstab<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Bicgstab<'a> {
+            /// the array `x0` (F32).
+            pub fn x0(mut self, x0: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"x0", x0.into());
+                self
+            }
+
+            /// Relative tolerance of the stopping test (default `1e-05`).
+            pub fn rtol(mut self, rtol: f64) -> Self {
+                let call = &mut self.call;
+                call.value(c"rtol", Value::Float(rtol));
+                self
+            }
+
+            /// Absolute tolerance: the solve ends when norm(b - A @ x) is at most max(rtol * norm(b), atol) (default `0.0`).
+            pub fn atol(mut self, atol: f64) -> Self {
+                let call = &mut self.call;
+                call.value(c"atol", Value::Float(atol));
+                self
+            }
+
+            /// The most iterations. None: 10 N for cg, bicgstab, bicg, cgs, qmr, gmres (restart cycles), eigsh and eigs (restarts of the basis), min(10000, 10 N) half steps for tfqmr, 5 N for minres, min(M, N) for lsmr; for svds 10 min(M, N) restarts, or 2000 iterations with solver='lobpcg' (default `None`).
+            pub fn maxiter(mut self, maxiter: Option<i64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"maxiter", match maxiter { Some(v) => Value::Int(v), None => Value::None });
+                self
+            }
+
+            /// the array `M` (F32).
+            pub fn m(mut self, m: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"M", m.into());
+                self
+            }
+
+            /// A preconditioner by name, in place of M: None (or 'none') for none, 'jacobi' for the inverse of A's diagonal. This library's own keyword; SciPy takes M alone (default `None`).
+            pub fn preconditioner(mut self, preconditioner: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"preconditioner", match preconditioner { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_BICGSTAB)
+            }
+        }
+
+        static F_BICGSTAB: FunctionCell = FunctionCell::new(c"sparse.linalg.bicgstab");
+
+        /// Solve A x = b for a general square A with the restarted generalized minimal residual method (scipy.sparse.linalg.gmres). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else maxiter. maxiter counts restart cycles, each of at most restart steps. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback is refused, the basis is orthogonalized by the classical Gram-Schmidt method made twice, and a solve that three cycles in a row do not advance ends there. Example: gmres([[0, 1], [1, 0]], [1, 2]) is ([2, 1], 0).
+        ///
+        /// Its outputs: `x` (data), `info` (data). Optional arguments through [`Gmres`].
+        pub fn gmres<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>) -> Gmres<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"A", a.into());
+            call.array(c"b", b.into());
+            Gmres { call }
+        }
+
+        /// The call of [`gmres`]: its optional arguments, then [`Gmres::call`].
+        #[must_use]
+        pub struct Gmres<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Gmres<'a> {
+            /// the array `x0` (F32).
+            pub fn x0(mut self, x0: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"x0", x0.into());
+                self
+            }
+
+            /// Relative tolerance of the stopping test (default `1e-05`).
+            pub fn rtol(mut self, rtol: f64) -> Self {
+                let call = &mut self.call;
+                call.value(c"rtol", Value::Float(rtol));
+                self
+            }
+
+            /// Absolute tolerance: the solve ends when norm(b - A @ x) is at most max(rtol * norm(b), atol) (default `0.0`).
+            pub fn atol(mut self, atol: f64) -> Self {
+                let call = &mut self.call;
+                call.value(c"atol", Value::Float(atol));
+                self
+            }
+
+            /// The steps of a cycle, and the vectors kept, at most N; None is min(20, N) (default `None`).
+            pub fn restart(mut self, restart: Option<i64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"restart", match restart { Some(v) => Value::Int(v), None => Value::None });
+                self
+            }
+
+            /// The most iterations. None: 10 N for cg, bicgstab, bicg, cgs, qmr, gmres (restart cycles), eigsh and eigs (restarts of the basis), min(10000, 10 N) half steps for tfqmr, 5 N for minres, min(M, N) for lsmr; for svds 10 min(M, N) restarts, or 2000 iterations with solver='lobpcg' (default `None`).
+            pub fn maxiter(mut self, maxiter: Option<i64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"maxiter", match maxiter { Some(v) => Value::Int(v), None => Value::None });
+                self
+            }
+
+            /// the array `M` (F32).
+            pub fn m(mut self, m: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"M", m.into());
+                self
+            }
+
+            /// A preconditioner by name, in place of M: None (or 'none') for none, 'jacobi' for the inverse of A's diagonal. This library's own keyword; SciPy takes M alone (default `None`).
+            pub fn preconditioner(mut self, preconditioner: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"preconditioner", match preconditioner { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_GMRES)
+            }
+        }
+
+        static F_GMRES: FunctionCell = FunctionCell::new(c"sparse.linalg.gmres");
+
+        /// Solve (A - shift I) x = b for a symmetric A, indefinite or singular ones included, with the minimum residual method (scipy.sparse.linalg.minres). Returns (x, info): x (N,) in float32; info 0 when a test of the method ended the solve (the residual, or the residual times A, small beside the estimated norms; or an accuracy that float32 cannot better), else maxiter. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M (positive definite) is a matrix and preconditioner='jacobi' names one, which needs a positive diagonal; callback and show are refused; with both x0 and shift the start's residual takes the shift; and the estimate of A's norm leaves the norm of b out, so a b much larger than A does not end the solve early. Example: minres([[1, 0], [0, -1]], [2, 3]) is ([2, -3], 0).
+        ///
+        /// Its outputs: `x` (data), `info` (data). Optional arguments through [`Minres`].
+        pub fn minres<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>) -> Minres<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"A", a.into());
+            call.array(c"b", b.into());
+            Minres { call }
+        }
+
+        /// The call of [`minres`]: its optional arguments, then [`Minres::call`].
+        #[must_use]
+        pub struct Minres<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Minres<'a> {
+            /// the array `x0` (F32).
+            pub fn x0(mut self, x0: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"x0", x0.into());
+                self
+            }
+
+            /// Relative tolerance of the stopping test (default `1e-05`).
+            pub fn rtol(mut self, rtol: f64) -> Self {
+                let call = &mut self.call;
+                call.value(c"rtol", Value::Float(rtol));
+                self
+            }
+
+            /// The multiple of the identity taken off A (default `0.0`).
+            pub fn shift(mut self, shift: f64) -> Self {
+                let call = &mut self.call;
+                call.value(c"shift", Value::Float(shift));
+                self
+            }
+
+            /// The most iterations. None: 10 N for cg, bicgstab, bicg, cgs, qmr, gmres (restart cycles), eigsh and eigs (restarts of the basis), min(10000, 10 N) half steps for tfqmr, 5 N for minres, min(M, N) for lsmr; for svds 10 min(M, N) restarts, or 2000 iterations with solver='lobpcg' (default `None`).
+            pub fn maxiter(mut self, maxiter: Option<i64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"maxiter", match maxiter { Some(v) => Value::Int(v), None => Value::None });
+                self
+            }
+
+            /// the array `M` (F32).
+            pub fn m(mut self, m: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"M", m.into());
+                self
+            }
+
+            /// Must be False (default `False`).
+            pub fn show(mut self, show: bool) -> Self {
+                let call = &mut self.call;
+                call.value(c"show", Value::Bool(show));
+                self
+            }
+
+            /// Test A, and a given M, for symmetry first (two more products with A, one with M) and raise ValueError when it is not symmetric (default `False`).
+            pub fn check(mut self, check: bool) -> Self {
+                let call = &mut self.call;
+                call.value(c"check", Value::Bool(check));
+                self
+            }
+
+            /// A preconditioner by name, in place of M: None (or 'none') for none, 'jacobi' for the inverse of A's diagonal. This library's own keyword; SciPy takes M alone (default `None`).
+            pub fn preconditioner(mut self, preconditioner: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"preconditioner", match preconditioner { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_MINRES)
+            }
+        }
+
+        static F_MINRES: FunctionCell = FunctionCell::new(c"sparse.linalg.minres");
+
+        /// Find the least-squares solution of A x = b, min norm(b - A x)^2 + damp^2 norm(x - x0)^2, for an A of any shape and rank, by Golub-Kahan bidiagonalization (scipy.sparse.linalg.lsqr). Returns SciPy's tuple (x, istop, itn, r1norm, r2norm, anorm, acond, arnorm, xnorm, var): the solution; why the solve ended (0 x = x0 is exact, 1 the residual is small enough, 2 it is a least-squares solution, 3 cond(A) passed conlim, 4 to 6 the same three at float32's own precision, 7 iter_lim); the iterations; the norms of b - A x and of the damped residual; the estimates of norm(A), cond(A), norm(A' r) and norm(x); and with calc_var the diagonal of (A'A + damp^2 I)^-1, else zeros. Results are float32 (float64 input is converted once), and the same bits come out on the CPU and on every GPU. Differences from SciPy: show is refused; the stopping tests at machine precision are float32's. Example: lsqr([[1, 0], [1, 1], [0, 1]], [1, 0, -1])[0] is [1, -1].
+        ///
+        /// Its outputs: `x` (data), `istop` (data), `itn` (data), `r1norm` (data), `r2norm` (data), `anorm` (data), `acond` (data), `arnorm` (data), `xnorm` (data), `var` (data). Optional arguments through [`Lsqr`].
+        pub fn lsqr<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>) -> Lsqr<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"A", a.into());
+            call.array(c"b", b.into());
+            Lsqr { call }
+        }
+
+        /// The call of [`lsqr`]: its optional arguments, then [`Lsqr::call`].
+        #[must_use]
+        pub struct Lsqr<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Lsqr<'a> {
+            /// The damping d of the problem min norm(b - A x)^2 + d^2 norm(x - x0)^2; 0 is the plain least-squares problem (default `0.0`).
+            pub fn damp(mut self, damp: f64) -> Self {
+                let call = &mut self.call;
+                call.value(c"damp", Value::Float(damp));
+                self
+            }
+
+            /// Stopping tolerance, the relative error of A's entries: the solve ends when norm(r) <= atol norm(A) norm(x) + btol norm(b), or norm(A' r) <= atol norm(A) norm(r) (default `1e-06`).
+            pub fn atol(mut self, atol: f64) -> Self {
+                let call = &mut self.call;
+                call.value(c"atol", Value::Float(atol));
+                self
+            }
+
+            /// Stopping tolerance, the relative error of b's entries (default `1e-06`).
+            pub fn btol(mut self, btol: f64) -> Self {
+                let call = &mut self.call;
+                call.value(c"btol", Value::Float(btol));
+                self
+            }
+
+            /// The solve ends (istop 3) when the estimate of cond(A) passes conlim; 0 turns the test off. In float32 the estimate itself ends the solve near 1.7e7 (istop 6) (default `100000000.0`).
+            pub fn conlim(mut self, conlim: f64) -> Self {
+                let call = &mut self.call;
+                call.value(c"conlim", Value::Float(conlim));
+                self
+            }
+
+            /// The most iterations; None is 2 N (default `None`).
+            pub fn iter_lim(mut self, iter_lim: Option<i64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"iter_lim", match iter_lim { Some(v) => Value::Int(v), None => Value::None });
+                self
+            }
+
+            /// Must be False (default `False`).
+            pub fn show(mut self, show: bool) -> Self {
+                let call = &mut self.call;
+                call.value(c"show", Value::Bool(show));
+                self
+            }
+
+            /// Estimate the diagonal of (A'A + damp^2 I)^-1 in var (default `False`).
+            pub fn calc_var(mut self, calc_var: bool) -> Self {
+                let call = &mut self.call;
+                call.value(c"calc_var", Value::Bool(calc_var));
+                self
+            }
+
+            /// the array `x0` (F32).
+            pub fn x0(mut self, x0: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"x0", x0.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_LSQR)
+            }
+        }
+
+        static F_LSQR: FunctionCell = FunctionCell::new(c"sparse.linalg.lsqr");
+
+        /// Find the least-squares solution of A x = b, min norm(b - A x)^2 + damp^2 norm(x - x0)^2, for an A of any shape, by the LSMR method (scipy.sparse.linalg.lsmr), whose norm(A' r) falls at every iteration. Returns SciPy's tuple (x, istop, itn, normr, normar, norma, conda, normx): the solution; why the solve ended (0 x = x0 is exact, 1 the residual is small enough, 2 it is a least-squares solution, 3 cond(A) passed conlim, 4 to 6 the same three at float32's own precision, 7 maxiter); the iterations; norm(b - A x), norm(A' (b - A x)), the estimates of norm(A) and cond(A), and norm(x). Results are float32 (float64 input is converted once), and the same bits come out on the CPU and on every GPU. Differences from SciPy: show is refused; the stopping tests at machine precision are float32's. Example: lsmr([[1, 0], [1, 1], [0, 1]], [1, 0, -1])[0] is [1, -1].
+        ///
+        /// Its outputs: `x` (data), `istop` (data), `itn` (data), `normr` (data), `normar` (data), `norma` (data), `conda` (data), `normx` (data). Optional arguments through [`Lsmr`].
+        pub fn lsmr<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>) -> Lsmr<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"A", a.into());
+            call.array(c"b", b.into());
+            Lsmr { call }
+        }
+
+        /// The call of [`lsmr`]: its optional arguments, then [`Lsmr::call`].
+        #[must_use]
+        pub struct Lsmr<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Lsmr<'a> {
+            /// The damping d of the problem min norm(b - A x)^2 + d^2 norm(x - x0)^2; 0 is the plain least-squares problem (default `0.0`).
+            pub fn damp(mut self, damp: f64) -> Self {
+                let call = &mut self.call;
+                call.value(c"damp", Value::Float(damp));
+                self
+            }
+
+            /// Stopping tolerance, the relative error of A's entries: the solve ends when norm(r) <= atol norm(A) norm(x) + btol norm(b), or norm(A' r) <= atol norm(A) norm(r) (default `1e-06`).
+            pub fn atol(mut self, atol: f64) -> Self {
+                let call = &mut self.call;
+                call.value(c"atol", Value::Float(atol));
+                self
+            }
+
+            /// Stopping tolerance, the relative error of b's entries (default `1e-06`).
+            pub fn btol(mut self, btol: f64) -> Self {
+                let call = &mut self.call;
+                call.value(c"btol", Value::Float(btol));
+                self
+            }
+
+            /// The solve ends (istop 3) when the estimate of cond(A) passes conlim; 0 turns the test off. In float32 the estimate itself ends the solve near 1.7e7 (istop 6) (default `100000000.0`).
+            pub fn conlim(mut self, conlim: f64) -> Self {
+                let call = &mut self.call;
+                call.value(c"conlim", Value::Float(conlim));
+                self
+            }
+
+            /// The most iterations. None: 10 N for cg, bicgstab, bicg, cgs, qmr, gmres (restart cycles), eigsh and eigs (restarts of the basis), min(10000, 10 N) half steps for tfqmr, 5 N for minres, min(M, N) for lsmr; for svds 10 min(M, N) restarts, or 2000 iterations with solver='lobpcg' (default `None`).
+            pub fn maxiter(mut self, maxiter: Option<i64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"maxiter", match maxiter { Some(v) => Value::Int(v), None => Value::None });
+                self
+            }
+
+            /// Must be False (default `False`).
+            pub fn show(mut self, show: bool) -> Self {
+                let call = &mut self.call;
+                call.value(c"show", Value::Bool(show));
+                self
+            }
+
+            /// the array `x0` (F32).
+            pub fn x0(mut self, x0: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"x0", x0.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_LSMR)
+            }
+        }
+
+        static F_LSMR: FunctionCell = FunctionCell::new(c"sparse.linalg.lsmr");
+
+        /// Solve A x = b for a general square A with the biconjugate gradient method (scipy.sparse.linalg.bicg), which multiplies by A and by its transpose at every iteration. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -10 or -11 when the method broke down, with the last x. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback is refused, the breakdown tests are relative to the vectors' sizes, and the tolerance is checked on the true residual at the end. Example: bicg([[4, 1], [2, 3]], [1, 2]) is ([0.1, 0.6], 0).
+        ///
+        /// Its outputs: `x` (data), `info` (data). Optional arguments through [`Bicg`].
+        pub fn bicg<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>) -> Bicg<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"A", a.into());
+            call.array(c"b", b.into());
+            Bicg { call }
+        }
+
+        /// The call of [`bicg`]: its optional arguments, then [`Bicg::call`].
+        #[must_use]
+        pub struct Bicg<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Bicg<'a> {
+            /// the array `x0` (F32).
+            pub fn x0(mut self, x0: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"x0", x0.into());
+                self
+            }
+
+            /// Relative tolerance of the stopping test (default `1e-05`).
+            pub fn rtol(mut self, rtol: f64) -> Self {
+                let call = &mut self.call;
+                call.value(c"rtol", Value::Float(rtol));
+                self
+            }
+
+            /// Absolute tolerance: the solve ends when norm(b - A @ x) is at most max(rtol * norm(b), atol) (default `0.0`).
+            pub fn atol(mut self, atol: f64) -> Self {
+                let call = &mut self.call;
+                call.value(c"atol", Value::Float(atol));
+                self
+            }
+
+            /// The most iterations. None: 10 N for cg, bicgstab, bicg, cgs, qmr, gmres (restart cycles), eigsh and eigs (restarts of the basis), min(10000, 10 N) half steps for tfqmr, 5 N for minres, min(M, N) for lsmr; for svds 10 min(M, N) restarts, or 2000 iterations with solver='lobpcg' (default `None`).
+            pub fn maxiter(mut self, maxiter: Option<i64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"maxiter", match maxiter { Some(v) => Value::Int(v), None => Value::None });
+                self
+            }
+
+            /// the array `M` (F32).
+            pub fn m(mut self, m: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"M", m.into());
+                self
+            }
+
+            /// A preconditioner by name, in place of M: None (or 'none') for none, 'jacobi' for the inverse of A's diagonal. This library's own keyword; SciPy takes M alone (default `None`).
+            pub fn preconditioner(mut self, preconditioner: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"preconditioner", match preconditioner { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_BICG)
+            }
+        }
+
+        static F_BICG: FunctionCell = FunctionCell::new(c"sparse.linalg.bicg");
+
+        /// Solve A x = b for a general square A with the conjugate gradient squared method (scipy.sparse.linalg.cgs). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -10 or -11 when the method broke down, with the last x. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback is refused, and the breakdown tests are relative to the vectors' sizes. Example: cgs([[4, 1], [2, 3]], [1, 2]) is ([0.1, 0.6], 0).
+        ///
+        /// Its outputs: `x` (data), `info` (data). Optional arguments through [`Cgs`].
+        pub fn cgs<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>) -> Cgs<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"A", a.into());
+            call.array(c"b", b.into());
+            Cgs { call }
+        }
+
+        /// The call of [`cgs`]: its optional arguments, then [`Cgs::call`].
+        #[must_use]
+        pub struct Cgs<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Cgs<'a> {
+            /// the array `x0` (F32).
+            pub fn x0(mut self, x0: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"x0", x0.into());
+                self
+            }
+
+            /// Relative tolerance of the stopping test (default `1e-05`).
+            pub fn rtol(mut self, rtol: f64) -> Self {
+                let call = &mut self.call;
+                call.value(c"rtol", Value::Float(rtol));
+                self
+            }
+
+            /// Absolute tolerance: the solve ends when norm(b - A @ x) is at most max(rtol * norm(b), atol) (default `0.0`).
+            pub fn atol(mut self, atol: f64) -> Self {
+                let call = &mut self.call;
+                call.value(c"atol", Value::Float(atol));
+                self
+            }
+
+            /// The most iterations. None: 10 N for cg, bicgstab, bicg, cgs, qmr, gmres (restart cycles), eigsh and eigs (restarts of the basis), min(10000, 10 N) half steps for tfqmr, 5 N for minres, min(M, N) for lsmr; for svds 10 min(M, N) restarts, or 2000 iterations with solver='lobpcg' (default `None`).
+            pub fn maxiter(mut self, maxiter: Option<i64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"maxiter", match maxiter { Some(v) => Value::Int(v), None => Value::None });
+                self
+            }
+
+            /// the array `M` (F32).
+            pub fn m(mut self, m: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"M", m.into());
+                self
+            }
+
+            /// A preconditioner by name, in place of M: None (or 'none') for none, 'jacobi' for the inverse of A's diagonal. This library's own keyword; SciPy takes M alone (default `None`).
+            pub fn preconditioner(mut self, preconditioner: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"preconditioner", match preconditioner { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_CGS)
+            }
+        }
+
+        static F_CGS: FunctionCell = FunctionCell::new(c"sparse.linalg.cgs");
+
+        /// Solve A x = b for a general square A with the transpose-free quasi-minimal residual method (scipy.sparse.linalg.tfqmr). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -1 when the method broke down, with the last x. maxiter counts half steps, of one product with A each. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, and either is applied on the right, so the answer solves A x = b for every M (SciPy's own mix of both sides does so only for an M that commutes with A); rtol is relative to norm(b) with an x0 too; callback and show are refused; the tolerance is checked on the true residual at the end. Example: tfqmr([[4, 1], [2, 3]], [1, 2]) is ([0.1, 0.6], 0).
+        ///
+        /// Its outputs: `x` (data), `info` (data). Optional arguments through [`Tfqmr`].
+        pub fn tfqmr<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>) -> Tfqmr<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"A", a.into());
+            call.array(c"b", b.into());
+            Tfqmr { call }
+        }
+
+        /// The call of [`tfqmr`]: its optional arguments, then [`Tfqmr::call`].
+        #[must_use]
+        pub struct Tfqmr<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Tfqmr<'a> {
+            /// the array `x0` (F32).
+            pub fn x0(mut self, x0: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"x0", x0.into());
+                self
+            }
+
+            /// Relative tolerance of the stopping test (default `1e-05`).
+            pub fn rtol(mut self, rtol: f64) -> Self {
+                let call = &mut self.call;
+                call.value(c"rtol", Value::Float(rtol));
+                self
+            }
+
+            /// Absolute tolerance: the solve ends when norm(b - A @ x) is at most max(rtol * norm(b), atol) (default `0.0`).
+            pub fn atol(mut self, atol: f64) -> Self {
+                let call = &mut self.call;
+                call.value(c"atol", Value::Float(atol));
+                self
+            }
+
+            /// The most iterations. None: 10 N for cg, bicgstab, bicg, cgs, qmr, gmres (restart cycles), eigsh and eigs (restarts of the basis), min(10000, 10 N) half steps for tfqmr, 5 N for minres, min(M, N) for lsmr; for svds 10 min(M, N) restarts, or 2000 iterations with solver='lobpcg' (default `None`).
+            pub fn maxiter(mut self, maxiter: Option<i64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"maxiter", match maxiter { Some(v) => Value::Int(v), None => Value::None });
+                self
+            }
+
+            /// the array `M` (F32).
+            pub fn m(mut self, m: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"M", m.into());
+                self
+            }
+
+            /// Must be False (default `False`).
+            pub fn show(mut self, show: bool) -> Self {
+                let call = &mut self.call;
+                call.value(c"show", Value::Bool(show));
+                self
+            }
+
+            /// A preconditioner by name, in place of M: None (or 'none') for none, 'jacobi' for the inverse of A's diagonal. This library's own keyword; SciPy takes M alone (default `None`).
+            pub fn preconditioner(mut self, preconditioner: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"preconditioner", match preconditioner { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_TFQMR)
+            }
+        }
+
+        static F_TFQMR: FunctionCell = FunctionCell::new(c"sparse.linalg.tfqmr");
+
+        /// Solve A x = b for a general square A with the quasi-minimal residual method (scipy.sparse.linalg.qmr), which multiplies by A and by its transpose at every iteration. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -10 to -15 when the method broke down, with the last x. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M1, M2 and callback are refused, and the tolerance is checked on the true residual at the end. Example: qmr([[4, 1], [2, 3]], [1, 2]) is ([0.1, 0.6], 0).
+        ///
+        /// Its outputs: `x` (data), `info` (data). Optional arguments through [`Qmr`].
+        pub fn qmr<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>) -> Qmr<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"A", a.into());
+            call.array(c"b", b.into());
+            Qmr { call }
+        }
+
+        /// The call of [`qmr`]: its optional arguments, then [`Qmr::call`].
+        #[must_use]
+        pub struct Qmr<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Qmr<'a> {
+            /// the array `x0` (F32).
+            pub fn x0(mut self, x0: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"x0", x0.into());
+                self
+            }
+
+            /// Relative tolerance of the stopping test (default `1e-05`).
+            pub fn rtol(mut self, rtol: f64) -> Self {
+                let call = &mut self.call;
+                call.value(c"rtol", Value::Float(rtol));
+                self
+            }
+
+            /// Absolute tolerance: the solve ends when norm(b - A @ x) is at most max(rtol * norm(b), atol) (default `0.0`).
+            pub fn atol(mut self, atol: f64) -> Self {
+                let call = &mut self.call;
+                call.value(c"atol", Value::Float(atol));
+                self
+            }
+
+            /// The most iterations. None: 10 N for cg, bicgstab, bicg, cgs, qmr, gmres (restart cycles), eigsh and eigs (restarts of the basis), min(10000, 10 N) half steps for tfqmr, 5 N for minres, min(M, N) for lsmr; for svds 10 min(M, N) restarts, or 2000 iterations with solver='lobpcg' (default `None`).
+            pub fn maxiter(mut self, maxiter: Option<i64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"maxiter", match maxiter { Some(v) => Value::Int(v), None => Value::None });
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_QMR)
+            }
+        }
+
+        static F_QMR: FunctionCell = FunctionCell::new(c"sparse.linalg.qmr");
+
+        /// Solve A x = b for a general square A with the LGMRES method (scipy.sparse.linalg.lgmres): restarted GMRES whose cycles of inner_m steps also search the last outer_k corrections of x. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else maxiter, which counts the cycles. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback and outer_v are refused, and a solve that three cycles in a row do not advance ends there. Example: lgmres([[0, 1], [1, 0]], [1, 2]) is ([2, 1], 0).
+        ///
+        /// Its outputs: `x` (data), `info` (data). Optional arguments through [`Lgmres`].
+        pub fn lgmres<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>) -> Lgmres<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"A", a.into());
+            call.array(c"b", b.into());
+            Lgmres { call }
+        }
+
+        /// The call of [`lgmres`]: its optional arguments, then [`Lgmres::call`].
+        #[must_use]
+        pub struct Lgmres<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Lgmres<'a> {
+            /// the array `x0` (F32).
+            pub fn x0(mut self, x0: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"x0", x0.into());
+                self
+            }
+
+            /// Relative tolerance of the stopping test (default `1e-05`).
+            pub fn rtol(mut self, rtol: f64) -> Self {
+                let call = &mut self.call;
+                call.value(c"rtol", Value::Float(rtol));
+                self
+            }
+
+            /// Absolute tolerance: the solve ends when norm(b - A @ x) is at most max(rtol * norm(b), atol) (default `0.0`).
+            pub fn atol(mut self, atol: f64) -> Self {
+                let call = &mut self.call;
+                call.value(c"atol", Value::Float(atol));
+                self
+            }
+
+            /// The most cycles (default `1000`).
+            pub fn maxiter(mut self, maxiter: i64) -> Self {
+                let call = &mut self.call;
+                call.value(c"maxiter", Value::Int(maxiter));
+                self
+            }
+
+            /// the array `M` (F32).
+            pub fn m(mut self, m: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"M", m.into());
+                self
+            }
+
+            /// The steps of a cycle (default `30`).
+            pub fn inner_m(mut self, inner_m: i64) -> Self {
+                let call = &mut self.call;
+                call.value(c"inner_m", Value::Int(inner_m));
+                self
+            }
+
+            /// The corrections kept from one cycle to the next; 0 is restarted GMRES (default `3`).
+            pub fn outer_k(mut self, outer_k: i64) -> Self {
+                let call = &mut self.call;
+                call.value(c"outer_k", Value::Int(outer_k));
+                self
+            }
+
+            /// Keep A times each kept correction (True) or multiply again in every cycle (False: outer_k vectors less memory) (default `True`).
+            pub fn store_outer_av(mut self, store_outer_av: bool) -> Self {
+                let call = &mut self.call;
+                call.value(c"store_outer_Av", Value::Bool(store_outer_av));
+                self
+            }
+
+            /// Search the kept corrections before the Krylov vectors of a cycle (default `False`).
+            pub fn prepend_outer_v(mut self, prepend_outer_v: bool) -> Self {
+                let call = &mut self.call;
+                call.value(c"prepend_outer_v", Value::Bool(prepend_outer_v));
+                self
+            }
+
+            /// A preconditioner by name, in place of M: None (or 'none') for none, 'jacobi' for the inverse of A's diagonal. This library's own keyword; SciPy takes M alone (default `None`).
+            pub fn preconditioner(mut self, preconditioner: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"preconditioner", match preconditioner { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_LGMRES)
+            }
+        }
+
+        static F_LGMRES: FunctionCell = FunctionCell::new(c"sparse.linalg.lgmres");
+
+        /// Solve A x = b for a general square A with the flexible GCROT(m, k) method (scipy.sparse.linalg.gcrotmk): cycles of m preconditioned steps, each kept orthogonal to the images of k vectors of the cycles before. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else the number of cycles. maxiter counts the cycles. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback, CU and discard_C are refused, and a solve that three cycles in a row do not advance ends there. Example: gcrotmk([[0, 1], [1, 0]], [1, 2]) is ([2, 1], 0).
+        ///
+        /// Its outputs: `x` (data), `info` (data). Optional arguments through [`Gcrotmk`].
+        pub fn gcrotmk<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>) -> Gcrotmk<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"A", a.into());
+            call.array(c"b", b.into());
+            Gcrotmk { call }
+        }
+
+        /// The call of [`gcrotmk`]: its optional arguments, then [`Gcrotmk::call`].
+        #[must_use]
+        pub struct Gcrotmk<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Gcrotmk<'a> {
+            /// the array `x0` (F32).
+            pub fn x0(mut self, x0: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"x0", x0.into());
+                self
+            }
+
+            /// Relative tolerance of the stopping test (default `1e-05`).
+            pub fn rtol(mut self, rtol: f64) -> Self {
+                let call = &mut self.call;
+                call.value(c"rtol", Value::Float(rtol));
+                self
+            }
+
+            /// Absolute tolerance: the solve ends when norm(b - A @ x) is at most max(rtol * norm(b), atol) (default `0.0`).
+            pub fn atol(mut self, atol: f64) -> Self {
+                let call = &mut self.call;
+                call.value(c"atol", Value::Float(atol));
+                self
+            }
+
+            /// The most cycles (default `1000`).
+            pub fn maxiter(mut self, maxiter: i64) -> Self {
+                let call = &mut self.call;
+                call.value(c"maxiter", Value::Int(maxiter));
+                self
+            }
+
+            /// the array `M` (F32).
+            ///
+            /// Its core name is `M`.
+            pub fn m_upper(mut self, m_upper: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"M", m_upper.into());
+                self
+            }
+
+            /// The steps of a cycle (and k less the vectors held so far in the first ones) (default `20`).
+            pub fn m(mut self, m: i64) -> Self {
+                let call = &mut self.call;
+                call.value(c"m", Value::Int(m));
+                self
+            }
+
+            /// The vectors kept from one cycle to the next; None is m (default `None`).
+            pub fn k(mut self, k: Option<i64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"k", match k { Some(v) => Value::Int(v), None => Value::None });
+                self
+            }
+
+            /// Must be False (default `False`).
+            pub fn discard_c(mut self, discard_c: bool) -> Self {
+                let call = &mut self.call;
+                call.value(c"discard_C", Value::Bool(discard_c));
+                self
+            }
+
+            /// Which vector goes when k are held: the 'oldest', or the direction of the 'smallest' singular value (default `'oldest'`).
+            pub fn truncate(mut self, truncate: &str) -> Self {
+                let call = &mut self.call;
+                call.value(c"truncate", Value::Text(truncate.to_owned()));
+                self
+            }
+
+            /// A preconditioner by name, in place of M: None (or 'none') for none, 'jacobi' for the inverse of A's diagonal. This library's own keyword; SciPy takes M alone (default `None`).
+            pub fn preconditioner(mut self, preconditioner: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"preconditioner", match preconditioner { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_GCROTMK)
+            }
+        }
+
+        static F_GCROTMK: FunctionCell = FunctionCell::new(c"sparse.linalg.gcrotmk");
+
+        /// Find k eigenvalues and eigenvectors of a real symmetric matrix (scipy.sparse.linalg.eigsh). Returns (w, v), or w alone with return_eigenvectors=False: the eigenvalues ascending, (k,), and their unit eigenvectors in the columns of v, (N, k), each with its entry of largest magnitude positive. which chooses them: 'LM' the largest in magnitude, 'SM' the smallest in magnitude, 'LA' the largest, 'SA' the smallest, 'BE' half from each end (one more from the high end for an odd k). The method is the restarted Lanczos iteration, or the dense eigensolver when the basis is as large as the matrix. A is a CSR, CSC or COO matrix or a dense array and is taken to be symmetric. Results are float32 (float64 input is converted once), and the same bits come out on the CPU and on every GPU. With sigma, which refers to the shifted eigenvalues: 1 / (w - sigma), w / (w - sigma) with mode='buckling' or (w + sigma) / (w - sigma) with mode='cayley'; so which='LM' finds the eigenvalues nearest sigma, by the dense eigensolver. Differences from SciPy: the start vector is fixed when v0 is None; M, Minv and OPinv are refused; k = N is refused for a dense A too; no convergence raises RuntimeError without the pairs that did converge. As with ARPACK, a repeated eigenvalue may be answered fewer times than it occurs; a larger ncv, or linalg.eigh, answers it in full. Example: eigsh([[2, -1, 0], [-1, 2, -1], [0, -1, 2]], k=1)[0] is [2 + sqrt(2)].
+        ///
+        /// Its outputs: `w` (data), `v` (data). Optional arguments through [`Eigsh`].
+        pub fn eigsh<'a>(a: impl Into<ArrayRef<'a>>) -> Eigsh<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"A", a.into());
+            Eigsh { call }
+        }
+
+        /// The call of [`eigsh`]: its optional arguments, then [`Eigsh::call`].
+        #[must_use]
+        pub struct Eigsh<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Eigsh<'a> {
+            /// How many are wanted (default `6`).
+            pub fn k(mut self, k: i64) -> Self {
+                let call = &mut self.call;
+                call.value(c"k", Value::Int(k));
+                self
+            }
+
+            /// Find eigenvalues near sigma, a real number: which then refers to the shifted eigenvalues 1 / (w - sigma), so 'LM' gives the ones nearest sigma. Solved by a dense eigendecomposition, which holds an A of at most 46340 rows (default `None`).
+            pub fn sigma(mut self, sigma: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"sigma", match sigma { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// 'LM', 'SM', 'LA', 'SA' or 'BE' (default `'LM'`).
+            pub fn which(mut self, which: &str) -> Self {
+                let call = &mut self.call;
+                call.value(c"which", Value::Text(which.to_owned()));
+                self
+            }
+
+            /// the array `v0` (F32).
+            pub fn v0(mut self, v0: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"v0", v0.into());
+                self
+            }
+
+            /// The vectors of the iteration's basis, more than k; None is min(N, max(2 k + 1, 20)) (for svds with min(M, N) for N). A basis as large as the matrix is replaced by the dense factorization (default `None`).
+            pub fn ncv(mut self, ncv: Option<i64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"ncv", match ncv { Some(v) => Value::Int(v), None => Value::None });
+                self
+            }
+
+            /// The most iterations. None: 10 N for cg, bicgstab, bicg, cgs, qmr, gmres (restart cycles), eigsh and eigs (restarts of the basis), min(10000, 10 N) half steps for tfqmr, 5 N for minres, min(M, N) for lsmr; for svds 10 min(M, N) restarts, or 2000 iterations with solver='lobpcg' (default `None`).
+            pub fn maxiter(mut self, maxiter: Option<i64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"maxiter", match maxiter { Some(v) => Value::Int(v), None => Value::None });
+                self
+            }
+
+            /// The largest residual norm, relative to A's largest row sum of magnitudes; 0 is what float32 rounding leaves (default `0`).
+            pub fn tol(mut self, tol: f64) -> Self {
+                let call = &mut self.call;
+                call.value(c"tol", Value::Float(tol));
+                self
+            }
+
+            /// Return the eigenvectors too (default `True`).
+            pub fn return_eigenvectors(mut self, return_eigenvectors: bool) -> Self {
+                let call = &mut self.call;
+                call.value(c"return_eigenvectors", Value::Bool(return_eigenvectors));
+                self
+            }
+
+            /// Which shifted eigenvalues `which` refers to with sigma: 'normal', 'buckling' or 'cayley'; the last two need a sigma other than 0 (default `'normal'`).
+            pub fn mode(mut self, mode: &str) -> Self {
+                let call = &mut self.call;
+                call.value(c"mode", Value::Text(mode.to_owned()));
+                self
+            }
+
+            /// Which fixed start vector is taken when v0 is None: None is number 0, so a call gives the same bits every time; another int is another start. SciPy also takes a numpy Generator. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+            pub fn rng(mut self, rng: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"rng", rng.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_EIGSH)
+            }
+        }
+
+        static F_EIGSH: FunctionCell = FunctionCell::new(c"sparse.linalg.eigsh");
+
+        /// Find k eigenvalues and eigenvectors of a real square matrix (scipy.sparse.linalg.eigs). Returns (w, v), or w alone with return_eigenvectors=False: the eigenvalues, (k,), and their unit eigenvectors in the columns of v, (N, k), both complex64, each vector with its entry of largest magnitude real and positive. which chooses them and their order: 'LM' the largest in magnitude, 'SM' the smallest in magnitude, 'LR' and 'SR' the largest and the smallest real part, 'LI' and 'SI' the largest and the smallest magnitude of the imaginary part, the first one the furthest out; the two of a complex pair stand together, the positive imaginary part first (an odd k may keep one of them). The method is the Arnoldi iteration with Krylov-Schur restarts. A is a CSR, CSC or COO matrix or a dense array. Results are complex64 (float64 input is converted to float32 once), and the same bits come out on the CPU and on every GPU. With sigma, which refers to the shifted eigenvalues 1 / (w - sigma), so 'LM' finds the ones nearest sigma; with M the generalized problem A x = w M x is solved. Both take the dense eigensolver. Differences from SciPy: the start vector is fixed when v0 is None; sigma is real; M need not be symmetric; Minv, OPinv and OPpart are refused; k must be below N - 1 for a dense A too; no convergence raises RuntimeError without the pairs that did converge. Example: eigs of the 4 by 4 shift matrix [[0, 0, 0, 1], [1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0]] with k=1, which='LR' is w = [1].
+        ///
+        /// Its outputs: `w` (data), `v` (data). Optional arguments through [`Eigs`].
+        pub fn eigs<'a>(a: impl Into<ArrayRef<'a>>) -> Eigs<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"A", a.into());
+            Eigs { call }
+        }
+
+        /// The call of [`eigs`]: its optional arguments, then [`Eigs::call`].
+        #[must_use]
+        pub struct Eigs<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Eigs<'a> {
+            /// How many are wanted (default `6`).
+            pub fn k(mut self, k: i64) -> Self {
+                let call = &mut self.call;
+                call.value(c"k", Value::Int(k));
+                self
+            }
+
+            /// the array `M` (F32).
+            pub fn m(mut self, m: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"M", m.into());
+                self
+            }
+
+            /// Find eigenvalues near sigma, a real number: which then refers to the shifted eigenvalues 1 / (w - sigma), so 'LM' gives the ones nearest sigma. Solved by a dense eigendecomposition, which holds an A of at most 46340 rows (default `None`).
+            pub fn sigma(mut self, sigma: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"sigma", match sigma { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// 'LM', 'SM', 'LR', 'SR', 'LI' or 'SI' (default `'LM'`).
+            pub fn which(mut self, which: &str) -> Self {
+                let call = &mut self.call;
+                call.value(c"which", Value::Text(which.to_owned()));
+                self
+            }
+
+            /// the array `v0` (F32).
+            pub fn v0(mut self, v0: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"v0", v0.into());
+                self
+            }
+
+            /// The vectors of the iteration's basis, more than k; None is min(N, max(2 k + 1, 20)) (for svds with min(M, N) for N). A basis as large as the matrix is replaced by the dense factorization (default `None`).
+            pub fn ncv(mut self, ncv: Option<i64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"ncv", match ncv { Some(v) => Value::Int(v), None => Value::None });
+                self
+            }
+
+            /// The most iterations. None: 10 N for cg, bicgstab, bicg, cgs, qmr, gmres (restart cycles), eigsh and eigs (restarts of the basis), min(10000, 10 N) half steps for tfqmr, 5 N for minres, min(M, N) for lsmr; for svds 10 min(M, N) restarts, or 2000 iterations with solver='lobpcg' (default `None`).
+            pub fn maxiter(mut self, maxiter: Option<i64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"maxiter", match maxiter { Some(v) => Value::Int(v), None => Value::None });
+                self
+            }
+
+            /// The largest residual norm, relative to A's largest row sum of magnitudes; 0 is what float32 rounding leaves (default `0`).
+            pub fn tol(mut self, tol: f64) -> Self {
+                let call = &mut self.call;
+                call.value(c"tol", Value::Float(tol));
+                self
+            }
+
+            /// Return the eigenvectors too (default `True`).
+            pub fn return_eigenvectors(mut self, return_eigenvectors: bool) -> Self {
+                let call = &mut self.call;
+                call.value(c"return_eigenvectors", Value::Bool(return_eigenvectors));
+                self
+            }
+
+            /// Which fixed start vector is taken when v0 is None: None is number 0, so a call gives the same bits every time; another int is another start. SciPy also takes a numpy Generator. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+            pub fn rng(mut self, rng: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"rng", rng.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_EIGS)
+            }
+        }
+
+        static F_EIGS: FunctionCell = FunctionCell::new(c"sparse.linalg.eigs");
+
+        /// Find k singular values and vectors of a matrix (scipy.sparse.linalg.svds). Returns (u, s, vh), or s alone with return_singular_vectors=False, or one side with 'u' (u, s) or 'vh' (s, vh), where SciPy puts None in the other's place: the left singular vectors (M, k), the singular values ascending (k,) and the right singular vectors (k, N), each column of u with its entry of largest magnitude positive. which='LM' finds the largest singular values, 'SM' the smallest. The largest come from the restarted Lanczos iteration (solver='arpack', or 'propack', which is the same bidiagonalization with its start on the left side) or from the block iteration LOBPCG (solver='lobpcg'), both on [[0, A], [A', 0]], so that a small singular value is not squared away; then a QR factorization and the SVD of A times that basis, as SciPy finishes. The smallest come from the dense SVD, whatever the solver. A is a CSR, CSC or COO matrix or a dense array. Results are float32 (float64 input is converted once), and the same bits come out on the CPU and on every GPU. Differences from SciPy: the start is fixed when v0 is None; ncv with 'lobpcg' or 'propack' and v0 with 'lobpcg' are refused where SciPy ignores them; options is refused; no convergence raises RuntimeError. Example: svds(diag(3, 2, 1), k=2)[1] is [2, 3].
+        ///
+        /// Its outputs: `u` (data), `s` (data), `vh` (data). Optional arguments through [`Svds`].
+        pub fn svds<'a>(a: impl Into<ArrayRef<'a>>) -> Svds<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"A", a.into());
+            Svds { call }
+        }
+
+        /// The call of [`svds`]: its optional arguments, then [`Svds::call`].
+        #[must_use]
+        pub struct Svds<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Svds<'a> {
+            /// How many are wanted (default `6`).
+            pub fn k(mut self, k: i64) -> Self {
+                let call = &mut self.call;
+                call.value(c"k", Value::Int(k));
+                self
+            }
+
+            /// The vectors of the iteration's basis, more than k; None is min(N, max(2 k + 1, 20)) (for svds with min(M, N) for N). A basis as large as the matrix is replaced by the dense factorization (default `None`).
+            pub fn ncv(mut self, ncv: Option<i64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"ncv", match ncv { Some(v) => Value::Int(v), None => Value::None });
+                self
+            }
+
+            /// The largest residual norm, relative to A's largest row sum of magnitudes; 0 is what float32 rounding leaves (default `0`).
+            pub fn tol(mut self, tol: f64) -> Self {
+                let call = &mut self.call;
+                call.value(c"tol", Value::Float(tol));
+                self
+            }
+
+            /// 'LM' (the largest singular values) or 'SM' (the smallest) (default `'LM'`).
+            pub fn which(mut self, which: &str) -> Self {
+                let call = &mut self.call;
+                call.value(c"which", Value::Text(which.to_owned()));
+                self
+            }
+
+            /// the array `v0` (F32).
+            pub fn v0(mut self, v0: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"v0", v0.into());
+                self
+            }
+
+            /// The most iterations. None: 10 N for cg, bicgstab, bicg, cgs, qmr, gmres (restart cycles), eigsh and eigs (restarts of the basis), min(10000, 10 N) half steps for tfqmr, 5 N for minres, min(M, N) for lsmr; for svds 10 min(M, N) restarts, or 2000 iterations with solver='lobpcg' (default `None`).
+            pub fn maxiter(mut self, maxiter: Option<i64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"maxiter", match maxiter { Some(v) => Value::Int(v), None => Value::None });
+                self
+            }
+
+            /// Return the singular vectors of both sides (True), of the left one ('u') or the right one ('vh'), or the singular values alone (False) (default `True`).
+            pub fn return_singular_vectors(mut self, return_singular_vectors: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"return_singular_vectors", return_singular_vectors.into());
+                self
+            }
+
+            /// 'arpack' (k below min(M, N)), 'lobpcg' (k below min(M, N)) or 'propack' (k up to min(M, N)) (default `'arpack'`).
+            pub fn solver(mut self, solver: &str) -> Self {
+                let call = &mut self.call;
+                call.value(c"solver", Value::Text(solver.to_owned()));
+                self
+            }
+
+            /// Which fixed start vector is taken when v0 is None: None is number 0, so a call gives the same bits every time; another int is another start. SciPy also takes a numpy Generator. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+            pub fn rng(mut self, rng: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"rng", rng.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_SVDS)
+            }
+        }
+
+        static F_SVDS: FunctionCell = FunctionCell::new(c"sparse.linalg.svds");
+
     }
 
 }
@@ -12674,10 +14145,10 @@ pub mod decomposition {
             self
         }
 
-        /// The divergence minimized (default `'frobenius'`).
-        pub fn beta_loss(mut self, beta_loss: &str) -> Self {
+        /// The beta divergence minimized: 'frobenius' (2), 'kullback-leibler' (1), 'itakura-saito' (0), or any finite number (default `'frobenius'`).
+        pub fn beta_loss(mut self, beta_loss: impl Into<Value>) -> Self {
             let call = &mut self.call;
-            call.value(c"beta_loss", Value::Text(beta_loss.to_owned()));
+            call.value(c"beta_loss", beta_loss.into());
             self
         }
 
@@ -13040,6 +14511,231 @@ pub mod ensemble {
 
 /// The public module `feature_extraction`.
 pub mod feature_extraction {
+    /// The public module `image`.
+    pub mod image {
+        #[allow(unused_imports)]
+        use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+        #[allow(unused_imports)]
+        use crate::runtime::TreeArg;
+        #[allow(unused_imports)]
+        use crate::runtime::{record_part, OutputForm};
+
+        /// Reshape a 2D image into a collection of patches: every patch in row order, or max_patches of them drawn at random with replacement. The draws come from Mojolearn's own counter-based generator, so they are not the ones scikit-learn draws for the same seed; every device draws the same ones.
+        ///
+        /// Its outputs: `patches` (data). Optional arguments through [`ExtractPatches2d`].
+        pub fn extract_patches_2d<'a>(image: impl Into<ArrayRef<'a>>, patch_size: impl Into<Value>) -> ExtractPatches2d<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"image", image.into());
+            call.value(c"patch_size", patch_size.into());
+            ExtractPatches2d { call }
+        }
+
+        /// The call of [`extract_patches_2d`]: its optional arguments, then [`ExtractPatches2d::call`].
+        #[must_use]
+        pub struct ExtractPatches2d<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> ExtractPatches2d<'a> {
+            /// The patches drawn: a count (at most the number of patches there are), a share of them all (a float in (0, 1)), or None for every patch in order (default `None`).
+            pub fn max_patches(mut self, max_patches: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"max_patches", max_patches.into());
+                self
+            }
+
+            /// The seed of the patches drawn when max_patches is given. None uses a fixed seed, so an unseeded call returns the same patches on every run (scikit-learn draws new ones). Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+            pub fn random_state(mut self, random_state: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"random_state", random_state.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's column (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_EXTRACT_PATCHES_2D)
+            }
+        }
+
+        static F_EXTRACT_PATCHES_2D: FunctionCell = FunctionCell::new(c"feature_extraction.image.extract_patches_2d");
+
+        /// Reconstruct the image from all of its patches: each pixel is the average of the patches that cover it, the patches filled in from left to right, top to bottom. The sums run in float32 in that fixed order, so every device returns the same bits.
+        ///
+        /// Its outputs: `image` (data). Optional arguments through [`ReconstructFromPatches2d`].
+        pub fn reconstruct_from_patches_2d<'a>(patches: impl Into<ArrayRef<'a>>, image_size: impl Into<Value>) -> ReconstructFromPatches2d<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"patches", patches.into());
+            call.value(c"image_size", image_size.into());
+            ReconstructFromPatches2d { call }
+        }
+
+        /// The call of [`reconstruct_from_patches_2d`]: its optional arguments, then [`ReconstructFromPatches2d::call`].
+        #[must_use]
+        pub struct ReconstructFromPatches2d<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> ReconstructFromPatches2d<'a> {
+            /// Where the computation runs: None uses this library's column (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_RECONSTRUCT_FROM_PATCHES_2D)
+            }
+        }
+
+        static F_RECONSTRUCT_FROM_PATCHES_2D: FunctionCell = FunctionCell::new(c"feature_extraction.image.reconstruct_from_patches_2d");
+
+        /// Graph of the pixel-to-pixel gradient connections: a symmetric matrix over the pixels in C order whose entry (i, j) for two neighbours along an axis is the absolute difference of their values, and whose diagonal holds the values themselves. Computed in float32.
+        ///
+        /// Its outputs: `graph` (data). Optional arguments through [`ImgToGraph`].
+        pub fn img_to_graph<'a>(img: impl Into<ArrayRef<'a>>) -> ImgToGraph<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"img", img.into());
+            ImgToGraph { call }
+        }
+
+        /// The call of [`img_to_graph`]: its optional arguments, then [`ImgToGraph::call`].
+        #[must_use]
+        pub struct ImgToGraph<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> ImgToGraph<'a> {
+            /// the array `mask` (F32).
+            pub fn mask(mut self, mask: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"mask", mask.into());
+                self
+            }
+
+            /// The form of the graph: 'csr' (the default; scikit-learn's is COO, the same entries) or 'array', the dense matrix. In Python numpy.ndarray and scipy.sparse's CSR classes are taken too (default `'csr'`).
+            pub fn return_as(mut self, return_as: &str) -> Self {
+                let call = &mut self.call;
+                call.value(c"return_as", Value::Text(return_as.to_owned()));
+                self
+            }
+
+            /// None or 'float32': the graph's dtype, always float32 (scikit-learn's default is the image's) (default `None`).
+            pub fn dtype(mut self, dtype: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Where the computation runs: None uses this library's column (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_IMG_TO_GRAPH)
+            }
+        }
+
+        static F_IMG_TO_GRAPH: FunctionCell = FunctionCell::new(c"feature_extraction.image.img_to_graph");
+
+        /// Graph of the pixel-to-pixel connections of an n_x x n_y x n_z grid: a symmetric matrix over the pixels in C order with a 1 for two neighbours along an axis and on the diagonal. It is a connectivity matrix FeatureAgglomeration and AgglomerativeClustering take, so that only neighbouring pixels merge.
+        ///
+        /// Its outputs: `graph` (data). Optional arguments through [`GridToGraph`].
+        pub fn grid_to_graph<'a>(n_x: i64, n_y: i64) -> GridToGraph<'a> {
+            let mut call = FunctionCall::new();
+            call.value(c"n_x", Value::Int(n_x));
+            call.value(c"n_y", Value::Int(n_y));
+            GridToGraph { call }
+        }
+
+        /// The call of [`grid_to_graph`]: its optional arguments, then [`GridToGraph::call`].
+        #[must_use]
+        pub struct GridToGraph<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> GridToGraph<'a> {
+            /// The grid's length in z (default `1`).
+            pub fn n_z(mut self, n_z: i64) -> Self {
+                let call = &mut self.call;
+                call.value(c"n_z", Value::Int(n_z));
+                self
+            }
+
+            /// the array `mask` (F32).
+            pub fn mask(mut self, mask: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"mask", mask.into());
+                self
+            }
+
+            /// The form of the graph: 'csr' (the default; scikit-learn's is COO, the same entries) or 'array', the dense matrix. In Python numpy.ndarray and scipy.sparse's CSR classes are taken too (default `'csr'`).
+            pub fn return_as(mut self, return_as: &str) -> Self {
+                let call = &mut self.call;
+                call.value(c"return_as", Value::Text(return_as.to_owned()));
+                self
+            }
+
+            /// None or 'float32': the graph's dtype, always float32 (scikit-learn's default is int) (default `None`).
+            pub fn dtype(mut self, dtype: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Where the computation runs: None uses this library's column (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_GRID_TO_GRAPH)
+            }
+        }
+
+        static F_GRID_TO_GRAPH: FunctionCell = FunctionCell::new(c"feature_extraction.image.grid_to_graph");
+
+    }
+
     /// The public module `text`.
     pub mod text {
         #[allow(unused_imports)]
@@ -16372,6 +18068,149 @@ pub mod integrate {
     }
 
     static F_SIMPSON: FunctionCell = FunctionCell::new(c"integrate.simpson");
+
+    /// Solve an initial value problem dy/dt = f(t, y), y(t0) = y0 (SciPy's solve_ivp), float32. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is t (one value), whose second is y (n values) and whose others are args' numbers, and which answers dy/dt (n values). method 'RK45' (Dormand and Prince's 5(4) pair, the default), 'RK23' (Bogacki and Shampine's 3(2)), 'DOP853' (Hairer, Norsett and Wanner's order 8) and, for stiff problems, 'Radau' (the implicit Runge-Kutta method Radau IIA of order 5) or 'BDF' (variable order 1 to 5). Each has SciPy's step control and interpolant, and takes the same steps on every device. The Jacobian of 'Radau' and 'BDF' is the program of fun differentiated exactly, or jac. Returns SciPy's result: t, y (one row a component), t_events, y_events, nfev, njev, nlu, status (0 the end of t_span was reached, 1 a terminal event, -1 the step fell below the spacing of numbers), message, success. y0 of shape (B, n) integrates B initial states at once, on the GPU one thread each: with t_eval, y is (B, n, len(t_eval)), NaN where a state did not come; without it every state is answered at its own steps, t and y being lists of B arrays, (m,) and (n, m). The counts, status and success hold one value a state. events is one more program of t, y and args, answering one value an event: each event is found where its value crosses zero, by Brent's method on the step's interpolant. SciPy's attributes of an event function are the arguments terminal and direction, one value for every event or a list with one each; terminal may be a count, as in SciPy. t_events and y_events hold one array an event, in the order of the program's values. Example: y' = -0.5 y from 2 over (0, 10) with t_eval [0, 2] gives y near [[2, 0.7358]]. Differences from SciPy: t and t_events are float64 and y is float32, so rtol is at least 1.2e-5 (a smaller one is raised with SciPy's warning); with 'Radau' and 'BDF', nfev does not count the evaluations SciPy spends on a finite-difference Jacobian; 'LSODA' is refused; the continuous solution is given at the times of t_eval, and dense_output=True, an object of functions, is refused. Raises ValueError, in SciPy's words, for a t_eval outside t_span or not sorted, a y0 that is not finite, and steps or tolerances out of range.
+    ///
+    /// Its outputs: `t` (data), `y` (data), `t_events` (data), `y_events` (data), `nfev` (data), `njev` (data), `nlu` (data), `status` (data), `message` (data), `success` (data). Optional arguments through [`SolveIvp`].
+    pub fn solve_ivp<'a>(t_span: impl Into<ArrayRef<'a>>, y0: impl Into<ArrayRef<'a>>) -> SolveIvp<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"t_span", t_span.into());
+        call.array(c"y0", y0.into());
+        SolveIvp { call }
+    }
+
+    /// The call of [`solve_ivp`]: its optional arguments, then [`SolveIvp::call`].
+    #[must_use]
+    pub struct SolveIvp<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> SolveIvp<'a> {
+        /// The right-hand side: a UserObjective whose program takes t, y and args' numbers and answers dy/dt (default `None`).
+        pub fn fun(mut self, fun: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"fun", fun.into());
+            self
+        }
+
+        /// 'RK45', 'RK23', 'DOP853', 'Radau' or 'BDF' (default `'RK45'`).
+        pub fn method(mut self, method: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"method", Value::Text(method.to_owned()));
+            self
+        }
+
+        /// the array `t_eval` (F64).
+        pub fn t_eval(mut self, t_eval: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"t_eval", t_eval.into());
+            self
+        }
+
+        /// Must be False: t_eval gives the interpolant's values at any times (default `False`).
+        pub fn dense_output(mut self, dense_output: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"dense_output", Value::Bool(dense_output));
+            self
+        }
+
+        /// The events: a UserObjective whose program takes what fun's takes and answers one value an event (default `None`).
+        pub fn events(mut self, events: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"events", events.into());
+            self
+        }
+
+        /// In SciPy, that fun may be called with many states at once, which speeds a finite-difference Jacobian: the value does not change the result (the program takes one state, and its Jacobian is exact). For many initial states give y0 of shape (B, n) (default `False`).
+        pub fn vectorized(mut self, vectorized: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"vectorized", Value::Bool(vectorized));
+            self
+        }
+
+        /// the array `args` (F32).
+        pub fn args(mut self, args: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"args", args.into());
+            self
+        }
+
+        /// The first step's size, positive and at most the length of t_span; None lets the solver choose (default `None`).
+        pub fn first_step(mut self, first_step: Option<f64>) -> Self {
+            let call = &mut self.call;
+            call.value(c"first_step", match first_step { Some(v) => Value::Float(v), None => Value::None });
+            self
+        }
+
+        /// The longest step taken, positive; infinite by default (default `inf`).
+        pub fn max_step(mut self, max_step: f64) -> Self {
+            let call = &mut self.call;
+            call.value(c"max_step", Value::Float(max_step));
+            self
+        }
+
+        /// The relative tolerance: a step's error is kept under atol + rtol |y|. One number, or one a component ('Radau' and 'BDF' take one number) (default `0.001`).
+        pub fn rtol(mut self, rtol: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"rtol", rtol.into());
+            self
+        }
+
+        /// The absolute tolerance, one number or one a component, not negative (default `1e-06`).
+        pub fn atol(mut self, atol: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"atol", atol.into());
+            self
+        }
+
+        /// The Jacobian of fun in y for 'Radau' and 'BDF', d f_i / d y_j at [i, j]: None for the exact one of fun's own program; a UserObjective whose program takes what fun's takes and answers the n * n values, a row a component of fun; or an (n, n) array where it is constant. The other methods read none, and say so in SciPy's warning (default `None`).
+        pub fn jac(mut self, jac: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"jac", jac.into());
+            self
+        }
+
+        /// the array `terminal` (F64).
+        pub fn terminal(mut self, terminal: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"terminal", terminal.into());
+            self
+        }
+
+        /// the array `direction` (F64).
+        pub fn direction(mut self, direction: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"direction", direction.into());
+            self
+        }
+
+        /// Numeric mode of this call: None or this library's own (default `None`).
+        pub fn numeric_mode(mut self, numeric_mode: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_SOLVE_IVP)
+        }
+    }
+
+    static F_SOLVE_IVP: FunctionCell = FunctionCell::formed(c"integrate.solve_ivp", &[OutputForm { name: "t", nested: true, ..OutputForm::BASE }, OutputForm { name: "y", nested: true, ..OutputForm::BASE }, OutputForm { name: "t_events", nested: true, ..OutputForm::BASE }, OutputForm { name: "y_events", nested: true, ..OutputForm::BASE }]);
 
 }
 
@@ -34010,7 +35849,7 @@ pub mod optimize {
 
     static F_SOLVE_QP: FunctionCell = FunctionCell::new(c"optimize.solve_qp");
 
-    /// The linear program minimize c @ x subject to A_ub x <= b_ub, A_eq x == b_eq and the bounds (scipy's linprog; the revised simplex method with Bland's rule, the default, or PDLP). The result is scipy's OptimizeResult: x, fun, slack, con, status, success, message, nit, ineqlin and eqlin (residual, marginals) and, with 'simplex', lower and upper (residual, marginals: the sensitivity of fun to each bound, from the reduced costs of the optimal basis, as scipy's HiGHS result gives them). Differences from scipy: the default method is 'simplex' (scipy's 'highs' and its 'highs-ds' / 'highs-ipm' are not built yet and are refused, naming 'simplex' and 'pdlp'); 'pdlp' answers no lower / upper. Raises ValueError for an infinity or NaN in c, A_ub, b_ub, A_eq or b_eq, in scipy's words.
+    /// The linear program minimize c @ x subject to A_ub x <= b_ub, A_eq x == b_eq and the bounds (scipy's linprog). scipy's method names 'highs' (the default), 'highs-ds', 'highs-ipm', 'simplex' and 'revised simplex' all run one method, this library's float64 two-phase revised simplex with Bland's pivoting rule, which gives the same vertex on every device; 'pdlp' runs the first-order method for large problems, in float32. The result is scipy's OptimizeResult: x, fun, slack, con, status, success, message, nit, ineqlin and eqlin (residual, marginals) and, but for 'pdlp', lower and upper (residual, marginals: the sensitivity of fun to each bound, from the reduced costs of the optimal basis). status 2 is an infeasible problem, 3 an unbounded one, 1 the iteration limit: x is then the last point, and the marginals are NaN. Differences from scipy: HiGHS itself is not run, so where several points are optimal another one of them may be answered, and nit counts this method's pivots; integrality is refused. Raises ValueError for an infinity or NaN in c, A_ub, b_ub, A_eq or b_eq, in scipy's words.
     ///
     /// Its outputs: `x` (data), `fun` (data), `status` (data), `success` (data), `message` (data), `nit` (data), `slack` (data), `con` (data), `ineqlin_marginals` (data), `eqlin_marginals` (data), `lower_residual` (data), `lower_marginals` (data), `upper_residual` (data), `upper_marginals` (data), `digest_` (data), `training_digest_` (data). Optional arguments through [`Linprog`].
     pub fn linprog<'a>(c: impl Into<ArrayRef<'a>>) -> Linprog<'a> {
@@ -34061,14 +35900,14 @@ pub mod optimize {
             self
         }
 
-        /// 'simplex' (also 'revised simplex') or 'pdlp'; scipy's 'highs*' and 'interior-point' are refused by name (default `'simplex'`).
+        /// 'highs', 'highs-ds', 'highs-ipm', 'simplex' and 'revised simplex' run the one simplex method; 'pdlp' the first-order one; scipy's old 'interior-point' is refused by name (default `'highs'`).
         pub fn method(mut self, method: &str) -> Self {
             let call = &mut self.call;
             call.value(c"method", Value::Text(method.to_owned()));
             self
         }
 
-        /// scipy's options (simplex: maxiter, tol, disp, presolve, bland; pdlp: OR-tools' names): numbers, their keys lent by text (S-DICT) (default `None`).
+        /// scipy's options: maxiter (None: 5000, or 50 for each variable and constraint where that is more), primal_feasibility_tolerance and dual_feasibility_tolerance (1e-9 each), or tol for both, presolve (either value: it does not change the answer, and the problem is solved as given), disp and bland (False and True are what is run; another value is refused); for 'pdlp', OR-tools' names. time_limit is refused: it would make the answer depend on the machine (default `None`).
         pub fn options(mut self, options: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"options", options.into());
@@ -34110,9 +35949,9 @@ pub mod optimize {
 
     static F_LINPROG: FunctionCell = FunctionCell::new(c"optimize.linprog");
 
-    /// Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by L-BFGS-B, Nelder-Mead or SLSQP (scipy's minimize, its arguments in its order: fun, x0, args, method, jac, hess, hessp, bounds, constraints, tol, callback, options). bounds hold for every method: L-BFGS-B's projected method (the generalized Cauchy point and the subspace step of Byrd, Lu, Nocedal and Zhu), Nelder-Mead's clip of every trial point into the box and SLSQP's rows; x0 is clipped into the bounds, and Nelder-Mead warns (OptimizeWarning) when it was outside. method=None is scipy's rule ('SLSQP' with constraints, else 'L-BFGS-B'; scipy's 'BFGS' without bounds is answered by 'L-BFGS-B'). options take scipy's keys for each method (L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive (scipy's dimension-adapted coefficients), return_all=False, disp=False; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp=False; scipy's L-BFGS-B has no disp, so there it is an unknown key; initial_simplex is refused); eps, finite_diff_rel_step and workers set scipy's finite differences, which an objective with its analytic gradient never takes, so they change nothing; an unknown key is scipy's OptimizeWarning 'Unknown solver options: ...'. hess, hessp and callback are taken as None only. Differences from scipy: the result holds no hess_inv (scipy's L-BFGS-B gives a LinearOperator of its memory).
+    /// Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by BFGS, L-BFGS-B, CG, Newton-CG, TNC, Powell, Nelder-Mead, SLSQP, trust-constr, dogleg, trust-ncg, trust-krylov or trust-exact (scipy's minimize, its arguments in its order: fun, x0, args, method, jac, hess, hessp, bounds, constraints, tol, callback, options). bounds hold for every method that takes them: L-BFGS-B's projected method (the generalized Cauchy point and the subspace step of Byrd, Lu, Nocedal and Zhu), TNC's truncated Newton steps inside the box, Powell's bounded line searches, Nelder-Mead's clip of every trial point into the box, and SLSQP's and trust-constr's rows; x0 is clipped into the bounds (Powell and trust-constr, as scipy's, start where it is given), and Nelder-Mead and Powell warn (OptimizeWarning) when it was outside. BFGS, CG, Newton-CG, dogleg, trust-ncg, trust-krylov and trust-exact refuse bounds (scipy warns and solves without them). Linear constraints hold for SLSQP and trust-constr. The five trust-region methods use the objective's exact Hessian, which every objective here has (a program is differentiated twice): nothing is given for it. method=None is scipy's rule ('SLSQP' with constraints, else 'L-BFGS-B' with bounds, else 'BFGS'). scipy's 'COBYLA' and 'COBYQA' are refused: they do without a gradient, which every objective here has ('SLSQP' and 'trust-constr' take the same constraints). options take scipy's keys for each method (BFGS: gtol, norm, maxiter, xrtol, c1, c2, eps, finite_diff_rel_step, workers; CG: the same without xrtol; Newton-CG: xtol, eps, maxiter, c1, c2, workers; Powell: xtol, ftol, maxiter, maxfev; TNC: maxfun, maxCGit, eta, stepmx, accuracy, minfev, ftol, gtol, xtol, rescale, eps, finite_diff_rel_step, workers; dogleg, trust-ncg, trust-krylov and trust-exact: initial_trust_radius, max_trust_radius, eta, gtol, maxiter, inexact (read by trust-krylov), subproblem_maxiter (read by trust-exact), workers; trust-constr: gtol, xtol, barrier_tol, maxiter, initial_constr_penalty, initial_tr_radius, initial_barrier_parameter, initial_barrier_tolerance, finite_diff_rel_step, workers, verbose=0; each with disp=False, and return_all=False but for TNC and trust-constr; scipy's options that are arrays are arguments of minimize: hess_inv0 (BFGS), direc (Powell), scale and offset (TNC); L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive (scipy's dimension-adapted coefficients), return_all=False, disp=False; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp=False; scipy's L-BFGS-B has no disp, so there it is an unknown key; initial_simplex is refused); eps, finite_diff_rel_step and workers set scipy's finite differences, which an objective with its analytic gradient never takes, so they change nothing (but Newton-CG's eps, the step of its Hessian products); an unknown key is scipy's OptimizeWarning 'Unknown solver options: ...'. hess, hessp and callback are taken as None only. Differences from scipy: everything is computed in float32, so a tolerance finer than float32 resolves ends the solve there: a gradient norm at about 1e-6 of the largest one of the solve, a step at about 2.4e-7 of x, a constraint violation at about 1e-6 of the constraints' size, a barrier parameter at 1e-7; trust-constr answers grad, the gradient, and not the constraints' matrices, values and multipliers scipy lists; L-BFGS-B's result holds no hess_inv (scipy gives a LinearOperator of its memory; BFGS's hess_inv is the matrix); TNC runs without scipy's preconditioner.
     ///
-    /// Its outputs: `x` (data), `jac` (data), `fun` (data), `status` (data), `success` (data), `message` (data), `nit` (data), `nfev` (data), `njev` (data), `digest_` (data), `training_digest_` (data). Optional arguments through [`Minimize`].
+    /// Its outputs: `x` (data), `jac` (data), `grad` (data), `fun` (data), `status` (data), `success` (data), `message` (data), `nit` (data), `nfev` (data), `njev` (data), `hess_inv` (data), `direc` (data), `nhev` (data), `hess` (data), `cg_niter` (data), `optimality` (data), `constr_violation` (data), `tr_radius` (data), `constr_penalty` (data), `barrier_parameter` (data), `digest_` (data), `training_digest_` (data). Optional arguments through [`Minimize`].
     pub fn minimize<'a>(x0: impl Into<ArrayRef<'a>>) -> Minimize<'a> {
         let mut call = FunctionCall::new();
         call.array(c"x0", x0.into());
@@ -34154,7 +35993,7 @@ pub mod optimize {
             self
         }
 
-        /// 'L-BFGS-B', 'Nelder-Mead', 'SLSQP' or None. None is SciPy's rule: 'SLSQP' when constraints are given, else 'L-BFGS-B' when bounds are given, else SciPy's 'BFGS', which this library answers with 'L-BFGS-B' without bounds (the same minimizer up to the limited memory; BFGS itself is not built yet) (default `None`).
+        /// 'BFGS', 'L-BFGS-B', 'CG', 'Newton-CG', 'TNC', 'Powell', 'Nelder-Mead', 'SLSQP', 'trust-constr', 'dogleg', 'trust-ncg', 'trust-krylov', 'trust-exact' or None. None is SciPy's rule: 'SLSQP' when constraints are given, else 'L-BFGS-B' when bounds are given, else 'BFGS' (default `None`).
         pub fn method(mut self, method: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"method", match method { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -34182,17 +36021,45 @@ pub mod optimize {
             self
         }
 
-        /// Sets ftol and gtol (L-BFGS-B) or xatol and fatol (Nelder-Mead), nonnegative (default `None`).
+        /// Sets the method's tolerances as scipy does, nonnegative: gtol (BFGS, CG, dogleg, trust-ncg, trust-krylov, trust-exact), xtol, gtol and barrier_tol (trust-constr), ftol and gtol (L-BFGS-B), xtol (Newton-CG), xtol and ftol (Powell), xtol, ftol and gtol (TNC), ftol (SLSQP), xatol and fatol (Nelder-Mead). An option of the same name wins (default `None`).
         pub fn tol(mut self, tol: Option<f64>) -> Self {
             let call = &mut self.call;
             call.value(c"tol", match tol { Some(v) => Value::Float(v), None => Value::None });
             self
         }
 
-        /// scipy's options for the method (L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive, return_all, disp; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp); another key is scipy's OptimizeWarning (default `None`).
+        /// scipy's options for the method, listed by method in the function's description (L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive, return_all, disp; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp); another key is scipy's OptimizeWarning (default `None`).
         pub fn options(mut self, options: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"options", options.into());
+            self
+        }
+
+        /// the array `hess_inv0` (F32).
+        pub fn hess_inv0(mut self, hess_inv0: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"hess_inv0", hess_inv0.into());
+            self
+        }
+
+        /// the array `direc` (F32).
+        pub fn direc(mut self, direc: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"direc", direc.into());
+            self
+        }
+
+        /// the array `scale` (F32).
+        pub fn scale(mut self, scale: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"scale", scale.into());
+            self
+        }
+
+        /// the array `offset` (F32).
+        pub fn offset(mut self, offset: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"offset", offset.into());
             self
         }
 
@@ -34353,6 +36220,843 @@ pub mod optimize {
     }
 
     static F_LINEAR_SUM_ASSIGNMENT: FunctionCell = FunctionCell::new(c"optimize.linear_sum_assignment");
+
+    /// Solve a nonlinear least-squares problem with bounds on the variables (SciPy's least_squares), float32: minimize 1/2 sum(rho(r_i(x)^2)) over lb <= x <= ub. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables (one input or more, x0 holding their values one after another) and answers the vector of residuals. method 'trf' (the Trust Region Reflective method, the default, with bounds and the robust losses), 'dogbox' (the dogleg method in a rectangular trust region, with bounds and the robust losses) or 'lm' (MINPACK's Levenberg-Marquardt, without bounds, at least as many residuals as variables). The Jacobian is always exact: the program is differentiated. Returns SciPy's OptimizeResult: x, cost, fun (the residuals), jac, grad, optimality, active_mask, nfev, njev, status, message, success. Example: residuals (x_1 - 1, 2 (x_2 - 3)) from (0, 0) give x = (1, 3), cost 0. Differences from SciPy: values are float32, so a tolerance below 1.2e-7 is taken as that (None, or one below 2.2e-16, turns its test off), and a solve whose trust region has shrunk to nothing ends with status 3; jac takes None only; tr_solver 'lsmr', jac_sparsity and callables are refused. It runs on the CPU for every device: each step depends on the last (the Jacobian's columns use every core). Raises ValueError, in SciPy's words, for a start outside the bounds, bounds that are not ascending, tolerances that are all off, bounds or a robust loss with 'lm', and residuals that are not finite at the start.
+    ///
+    /// Its outputs: `x` (data), `cost` (data), `fun` (data), `jac` (data), `grad` (data), `optimality` (data), `active_mask` (data), `nfev` (data), `njev` (data), `status` (data), `message` (data), `success` (data). Optional arguments through [`LeastSquares`].
+    pub fn least_squares<'a>(x0: impl Into<ArrayRef<'a>>) -> LeastSquares<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"x0", x0.into());
+        LeastSquares { call }
+    }
+
+    /// The call of [`least_squares`]: its optional arguments, then [`LeastSquares::call`].
+    #[must_use]
+    pub struct LeastSquares<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> LeastSquares<'a> {
+        /// The residuals: a UserObjective whose program answers a vector (default `None`).
+        pub fn fun(mut self, fun: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"fun", fun.into());
+            self
+        }
+
+        /// the array `bounds_lower` (F32).
+        pub fn bounds_lower(mut self, bounds_lower: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"bounds_lower", bounds_lower.into());
+            self
+        }
+
+        /// the array `bounds_upper` (F32).
+        pub fn bounds_upper(mut self, bounds_upper: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"bounds_upper", bounds_upper.into());
+            self
+        }
+
+        /// 'trf', 'dogbox' or 'lm' (default `'trf'`).
+        pub fn method(mut self, method: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"method", Value::Text(method.to_owned()));
+            self
+        }
+
+        /// Stop when a step lowers the cost by less than ftol of it; None turns the test off (default `1e-08`).
+        pub fn ftol(mut self, ftol: Option<f64>) -> Self {
+            let call = &mut self.call;
+            call.value(c"ftol", match ftol { Some(v) => Value::Float(v), None => Value::None });
+            self
+        }
+
+        /// Stop when a step is shorter than xtol of x; None turns the test off (default `1e-08`).
+        pub fn xtol(mut self, xtol: Option<f64>) -> Self {
+            let call = &mut self.call;
+            call.value(c"xtol", match xtol { Some(v) => Value::Float(v), None => Value::None });
+            self
+        }
+
+        /// Stop when the gradient's largest entry ('trf': scaled for the bounds) is below gtol, or for 'lm' the largest cosine between the residuals and a column of the Jacobian; None turns the test off (default `1e-08`).
+        pub fn gtol(mut self, gtol: Option<f64>) -> Self {
+            let call = &mut self.call;
+            call.value(c"gtol", match gtol { Some(v) => Value::Float(v), None => Value::None });
+            self
+        }
+
+        /// Each variable's scale: a number, one a variable, or 'jac' (the inverse norms of the Jacobian's columns, updated); None is 1 for 'trf' and 'jac' for 'lm' (default `None`).
+        pub fn x_scale(mut self, x_scale: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"x_scale", x_scale.into());
+            self
+        }
+
+        /// The loss of a squared residual: 'linear', 'soft_l1', 'huber', 'cauchy' or 'arctan' ('trf') (default `'linear'`).
+        pub fn loss(mut self, loss: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"loss", Value::Text(loss.to_owned()));
+            self
+        }
+
+        /// The residual at which a robust loss turns from quadratic, positive ('linear' does not depend on it) (default `1.0`).
+        pub fn f_scale(mut self, f_scale: f64) -> Self {
+            let call = &mut self.call;
+            call.value(c"f_scale", Value::Float(f_scale));
+            self
+        }
+
+        /// The trust-region subproblem's solver: 'exact', or None for it (default `None`).
+        pub fn tr_solver(mut self, tr_solver: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"tr_solver", match tr_solver { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// The most evaluations of the residuals; None is 100 n (default `None`).
+        pub fn max_nfev(mut self, max_nfev: Option<i64>) -> Self {
+            let call = &mut self.call;
+            call.value(c"max_nfev", match max_nfev { Some(v) => Value::Int(v), None => Value::None });
+            self
+        }
+
+        /// Must be 0 (default `0`).
+        pub fn verbose(mut self, verbose: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"verbose", Value::Int(verbose));
+            self
+        }
+
+        /// Numeric mode of this call: None or this library's own (the answer is the same in both) (default `None`).
+        pub fn numeric_mode(mut self, numeric_mode: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Accepted for every function of this library; the solve runs on the CPU for every device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_LEAST_SQUARES)
+        }
+    }
+
+    static F_LEAST_SQUARES: FunctionCell = FunctionCell::new(c"optimize.least_squares");
+
+    /// Fit a model to data by nonlinear least squares (SciPy's curve_fit), float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is the data (captured with xdata's shape) and whose other inputs, any number of them, are the parameters, each a value or a vector of them; it answers the model at every point, as many values as ydata. p0 holds the parameters' values one after another; None starts each at 1, or inside its bounds. sigma: None, the errors of ydata (one, or one a point), or its covariance matrix. method None is SciPy's rule: 'lm' without bounds, 'trf' with them. Returns popt, the parameters, and pcov, their approximate covariance, (n, n), scaled by the residuals' variance unless absolute_sigma. Example: the model a x + b on x = (0, 1, 2), y = (1, 3, 5) gives popt (2, 1). SciPy's keywords ftol, xtol, gtol, maxfev, loss, f_scale and x_scale are taken. Differences from SciPy: values are float32; the Jacobian is always exact, so jac takes None only; full_output=True is refused (least_squares on the residuals' program answers all of it). It runs on the CPU for every device. Raises RuntimeError when the fit does not converge, and ValueError or TypeError, in SciPy's words, for data that is not finite, a sigma that is not positive definite or has another shape, and more parameters than points with 'lm'.
+    ///
+    /// Its outputs: `popt` (data), `pcov` (data). Optional arguments through [`CurveFit`].
+    pub fn curve_fit<'a>(xdata: impl Into<ArrayRef<'a>>, ydata: impl Into<ArrayRef<'a>>) -> CurveFit<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"xdata", xdata.into());
+        call.array(c"ydata", ydata.into());
+        CurveFit { call }
+    }
+
+    /// The call of [`curve_fit`]: its optional arguments, then [`CurveFit::call`].
+    #[must_use]
+    pub struct CurveFit<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> CurveFit<'a> {
+        /// The model: a UserObjective whose program takes the data and the parameters and answers a vector (default `None`).
+        pub fn f(mut self, f: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"f", f.into());
+            self
+        }
+
+        /// the array `p0` (F32).
+        pub fn p0(mut self, p0: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"p0", p0.into());
+            self
+        }
+
+        /// the array `sigma` (F32).
+        pub fn sigma(mut self, sigma: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"sigma", sigma.into());
+            self
+        }
+
+        /// sigma holds the errors themselves, not only their ratios: pcov is not scaled by the residuals' variance (default `False`).
+        pub fn absolute_sigma(mut self, absolute_sigma: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"absolute_sigma", Value::Bool(absolute_sigma));
+            self
+        }
+
+        /// Refuse data that is not finite; None is True unless nan_policy is given (default `None`).
+        pub fn check_finite(mut self, check_finite: Option<bool>) -> Self {
+            let call = &mut self.call;
+            call.value(c"check_finite", match check_finite { Some(v) => Value::Bool(v), None => Value::None });
+            self
+        }
+
+        /// the array `bounds_lower` (F32).
+        pub fn bounds_lower(mut self, bounds_lower: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"bounds_lower", bounds_lower.into());
+            self
+        }
+
+        /// the array `bounds_upper` (F32).
+        pub fn bounds_upper(mut self, bounds_upper: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"bounds_upper", bounds_upper.into());
+            self
+        }
+
+        /// 'lm', 'trf', 'dogbox' or None: 'lm' without bounds, 'trf' with them (default `None`).
+        pub fn method(mut self, method: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"method", match method { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Must be False: least_squares returns the solve's details (default `False`).
+        pub fn full_output(mut self, full_output: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"full_output", Value::Bool(full_output));
+            self
+        }
+
+        /// With check_finite None or False: 'raise' refuses a NaN in the data; 'omit' leaves out every point whose ydata or xdata holds one (the program keeps its length: such a point gets the first kept point's data and the weight 0, so the model's value at one point must not depend on the others). None leaves NaN to check_finite (default `None`).
+        pub fn nan_policy(mut self, nan_policy: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"nan_policy", match nan_policy { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// The tolerance on the cost; None is SciPy's 1.49e-8 ('lm') or 1e-8 ('trf') (default `None`).
+        pub fn ftol(mut self, ftol: Option<f64>) -> Self {
+            let call = &mut self.call;
+            call.value(c"ftol", match ftol { Some(v) => Value::Float(v), None => Value::None });
+            self
+        }
+
+        /// The tolerance on the parameters; None is SciPy's 1.49e-8 ('lm') or 1e-8 ('trf') (default `None`).
+        pub fn xtol(mut self, xtol: Option<f64>) -> Self {
+            let call = &mut self.call;
+            call.value(c"xtol", match xtol { Some(v) => Value::Float(v), None => Value::None });
+            self
+        }
+
+        /// The tolerance on the gradient; None is SciPy's 0 ('lm') or 1e-8 ('trf') (default `None`).
+        pub fn gtol(mut self, gtol: Option<f64>) -> Self {
+            let call = &mut self.call;
+            call.value(c"gtol", match gtol { Some(v) => Value::Float(v), None => Value::None });
+            self
+        }
+
+        /// The most evaluations of the model; None is SciPy's 200 (n + 1) ('lm') or 100 n ('trf') (default `None`).
+        pub fn maxfev(mut self, maxfev: Option<i64>) -> Self {
+            let call = &mut self.call;
+            call.value(c"maxfev", match maxfev { Some(v) => Value::Int(v), None => Value::None });
+            self
+        }
+
+        /// Each parameter's scale: a number, one a parameter, or 'jac'; None is 1 for 'trf' and 'jac' for 'lm' (default `None`).
+        pub fn x_scale(mut self, x_scale: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"x_scale", x_scale.into());
+            self
+        }
+
+        /// least_squares' loss ('trf') (default `'linear'`).
+        pub fn loss(mut self, loss: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"loss", Value::Text(loss.to_owned()));
+            self
+        }
+
+        /// The residual at which a robust loss turns from quadratic, positive (default `1.0`).
+        pub fn f_scale(mut self, f_scale: f64) -> Self {
+            let call = &mut self.call;
+            call.value(c"f_scale", Value::Float(f_scale));
+            self
+        }
+
+        /// Numeric mode of this call: None or this library's own (the answer is the same in both) (default `None`).
+        pub fn numeric_mode(mut self, numeric_mode: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Accepted for every function of this library; the solve runs on the CPU for every device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_CURVE_FIT)
+        }
+    }
+
+    static F_CURVE_FIT: FunctionCell = FunctionCell::new(c"optimize.curve_fit");
+
+    /// Solve argmin |A x - b|_2 over x >= 0 (SciPy's nnls), float32, by Lawson and Hanson's active-set method. Returns x, (n,), and rnorm, the 2-norm of the residual. Example: nnls([[1, 0], [1, 0], [0, 1]], [2, 1, 1]) gives x = (1.5, 1), rnorm = 0.7071068. Differences from SciPy: values are float32 (SciPy answers float64), so a column enters only when it lowers the residual by more than float32's rounding. It runs on the CPU for every device (each step depends on the last; the products with A use every core). Raises ValueError, in SciPy's words, for an A that is not a matrix, a b of another length and values that are not finite, and RuntimeError when maxiter steps are not enough.
+    ///
+    /// Its outputs: `x` (data), `rnorm` (data). Optional arguments through [`Nnls`].
+    pub fn nnls<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>) -> Nnls<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"A", a.into());
+        call.array(c"b", b.into());
+        Nnls { call }
+    }
+
+    /// The call of [`nnls`]: its optional arguments, then [`Nnls::call`].
+    #[must_use]
+    pub struct Nnls<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Nnls<'a> {
+        /// The most steps; None (or 0, as in SciPy) is 3 n (default `None`).
+        pub fn maxiter(mut self, maxiter: Option<i64>) -> Self {
+            let call = &mut self.call;
+            call.value(c"maxiter", match maxiter { Some(v) => Value::Int(v), None => Value::None });
+            self
+        }
+
+        /// Numeric mode of this call: None or this library's own (the answer is the same in both) (default `None`).
+        pub fn numeric_mode(mut self, numeric_mode: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Accepted for every function of this library; the solve runs on the CPU for every device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_NNLS)
+        }
+    }
+
+    static F_NNLS: FunctionCell = FunctionCell::new(c"optimize.nnls");
+
+    /// Local minimization of a function of one variable (SciPy's minimize_scalar), float32. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one. method 'brent' (the default without bounds: inverse parabolic interpolation inside a bracket found downhill from bracket, or from 0 and 1), 'golden' (golden section search in the same bracket) or 'bounded' (the default with bounds: Brent's method on a finite interval). Returns SciPy's OptimizeResult: x, fun, nit, nfev, success, message, and status for 'bounded'. options takes SciPy's keys: xtol and maxiter ('brent', 'golden'), xatol and maxiter ('bounded'), disp=0. Example: the program of (x - 2)^2 gives x = 2, fun = 0. Differences from SciPy: x and fun are float32, so a relative tolerance below 2.4e-7 is taken as that, and near a minimum whose value is not 0 x is settled to about the square root of float32's epsilon, as SciPy's is to float64's. It runs on the CPU for every device: each evaluation chooses the next, so the work cannot be split. Raises ValueError, in SciPy's words, for bounds with 'brent' or 'golden', a 'bounded' call without bounds, bounds that are not two finite ascending numbers and a three-point bracket that does not bracket a minimum.
+    ///
+    /// Its outputs: `fun` (data), `x` (data), `nit` (data), `nfev` (data), `success` (data), `message` (data), `status` (data). Optional arguments through [`MinimizeScalar`].
+    pub fn minimize_scalar<'a>() -> MinimizeScalar<'a> {
+        let call = FunctionCall::new();
+        MinimizeScalar { call }
+    }
+
+    /// The call of [`minimize_scalar`]: its optional arguments, then [`MinimizeScalar::call`].
+    #[must_use]
+    pub struct MinimizeScalar<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> MinimizeScalar<'a> {
+        /// The function: a UserObjective whose program takes one value and answers one (default `None`).
+        pub fn fun(mut self, fun: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"fun", fun.into());
+            self
+        }
+
+        /// the array `bracket` (F32).
+        pub fn bracket(mut self, bracket: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"bracket", bracket.into());
+            self
+        }
+
+        /// the array `bounds` (F32).
+        pub fn bounds(mut self, bounds: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"bounds", bounds.into());
+            self
+        }
+
+        /// 'brent', 'bounded', 'golden' or None: 'bounded' with bounds, else 'brent' (default `None`).
+        pub fn method(mut self, method: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"method", match method { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// The tolerance on x: relative for 'brent' and 'golden' (their xtol), absolute for 'bounded' (its xatol, with SciPy's RuntimeWarning). An option of the same name wins (default `None`).
+        pub fn tol(mut self, tol: Option<f64>) -> Self {
+            let call = &mut self.call;
+            call.value(c"tol", match tol { Some(v) => Value::Float(v), None => Value::None });
+            self
+        }
+
+        /// SciPy's options: xtol (default 1.48e-8, 'golden' 1.49e-8) or xatol ('bounded', 1e-5), maxiter (500, 'golden' 5000), disp; another key is SciPy's OptimizeWarning (default `None`).
+        pub fn options(mut self, options: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"options", options.into());
+            self
+        }
+
+        /// Numeric mode of this call: None or this library's own (the answer is the same in both) (default `None`).
+        pub fn numeric_mode(mut self, numeric_mode: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Accepted for every function of this library; the solve runs on the CPU for every device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_MINIMIZE_SCALAR)
+        }
+    }
+
+    static F_MINIMIZE_SCALAR: FunctionCell = FunctionCell::new(c"optimize.minimize_scalar");
+
+    /// Find a root of a function of one variable (SciPy's root_scalar), float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one. Methods with a bracket, whose two ends must give f different signs: 'brentq' (the default with bracket), 'brenth', 'bisect', 'ridder', 'toms748' (the bracket then ascending); methods from a start x0: 'newton' (the default without x1), 'halley' (with fprime and fprime2) and 'secant' (with x1). The derivative of 'newton' is f's own, exact, unless fprime is a second program; fprime2 is a third one, or True for the derivative of fprime's program. Returns SciPy's RootResults: root, iterations, function_calls, converged, flag, method. options may hold xtol, rtol and maxiter. Example: the program of x^2 - 2 with bracket (0, 2) gives root 1.4142135. Differences from SciPy: values are float32, so a relative tolerance below 4.8e-7 is taken as that; 'newton' without fprime uses the exact derivative where SciPy takes a finite difference; arguments a method does not read give a warning naming them. It runs on the CPU for every device: each evaluation chooses the next. Raises ValueError, in SciPy's words, for ends whose values have the same sign, a missing bracket or x0, and tolerances that are not positive.
+    ///
+    /// Its outputs: `root` (data), `iterations` (data), `function_calls` (data), `converged` (data), `flag` (data), `method` (data). Optional arguments through [`RootScalar`].
+    pub fn root_scalar<'a>() -> RootScalar<'a> {
+        let call = FunctionCall::new();
+        RootScalar { call }
+    }
+
+    /// The call of [`root_scalar`]: its optional arguments, then [`RootScalar::call`].
+    #[must_use]
+    pub struct RootScalar<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> RootScalar<'a> {
+        /// The function: a UserObjective whose program takes one value and answers one (default `None`).
+        pub fn f(mut self, f: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"f", f.into());
+            self
+        }
+
+        /// 'brentq', 'brenth', 'bisect', 'ridder', 'toms748', 'newton', 'secant', 'halley' or None: 'brentq' with bracket, else 'halley' with both derivatives, 'newton' with fprime or without x1, 'secant' with x1 (default `None`).
+        pub fn method(mut self, method: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"method", match method { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// the array `bracket` (F32).
+        pub fn bracket(mut self, bracket: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"bracket", bracket.into());
+            self
+        }
+
+        /// The derivative: True for f's own (its program differentiated), or a UserObjective of its own (default `None`).
+        pub fn fprime(mut self, fprime: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"fprime", fprime.into());
+            self
+        }
+
+        /// The second derivative ('halley'): a UserObjective, or True for the derivative of fprime's program (fprime then a UserObjective) (default `None`).
+        pub fn fprime2(mut self, fprime2: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"fprime2", fprime2.into());
+            self
+        }
+
+        /// The start of 'newton', 'halley' and 'secant' (default `None`).
+        pub fn x0(mut self, x0: Option<f64>) -> Self {
+            let call = &mut self.call;
+            call.value(c"x0", match x0 { Some(v) => Value::Float(v), None => Value::None });
+            self
+        }
+
+        /// The secant method's second start (SciPy's x0 (1 + 1e-4) + 1e-4 when 'secant' is asked for without it) (default `None`).
+        pub fn x1(mut self, x1: Option<f64>) -> Self {
+            let call = &mut self.call;
+            call.value(c"x1", match x1 { Some(v) => Value::Float(v), None => Value::None });
+            self
+        }
+
+        /// The absolute tolerance on the root; None is SciPy's 2e-12 with a bracket, 1.48e-8 without (default `None`).
+        pub fn xtol(mut self, xtol: Option<f64>) -> Self {
+            let call = &mut self.call;
+            call.value(c"xtol", match xtol { Some(v) => Value::Float(v), None => Value::None });
+            self
+        }
+
+        /// The relative tolerance on the root; None is SciPy's 8.9e-16 with a bracket, 0 without. At most float32's resolution is met (default `None`).
+        pub fn rtol(mut self, rtol: Option<f64>) -> Self {
+            let call = &mut self.call;
+            call.value(c"rtol", match rtol { Some(v) => Value::Float(v), None => Value::None });
+            self
+        }
+
+        /// The most iterations; None is SciPy's 100 with a bracket, 50 without (default `None`).
+        pub fn maxiter(mut self, maxiter: Option<i64>) -> Self {
+            let call = &mut self.call;
+            call.value(c"maxiter", match maxiter { Some(v) => Value::Int(v), None => Value::None });
+            self
+        }
+
+        /// xtol, rtol and maxiter given as a dict (each wins over the argument, as in SciPy); another key is refused (default `None`).
+        pub fn options(mut self, options: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"options", options.into());
+            self
+        }
+
+        /// Numeric mode of this call: None or this library's own (the answer is the same in both) (default `None`).
+        pub fn numeric_mode(mut self, numeric_mode: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Accepted for every function of this library; the solve runs on the CPU for every device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_ROOT_SCALAR)
+        }
+    }
+
+    static F_ROOT_SCALAR: FunctionCell = FunctionCell::new(c"optimize.root_scalar");
+
+    /// Find a root of f in the interval [a, b] by Brent's method with inverse quadratic extrapolation (SciPy's brentq), float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; f(a) and f(b) must have different signs. Returns the root. Example: the program of x^2 - 1 on [0, 2] gives 1. Differences from SciPy: values are float32, so an rtol below 4.8e-7 is taken as that; full_output=True returns the values of SciPy's RootResults one by one after the root, where SciPy returns them as one object (root_scalar's). It runs on the CPU for every device: each evaluation chooses the next. Raises ValueError, in SciPy's words, for ends whose values have the same sign, a NaN value and an xtol or rtol that is too small, and RuntimeError when maxiter iterations do not converge (disp=False returns the last estimate).
+    ///
+    /// Its outputs: `root` (data), `iterations` (data), `function_calls` (data), `converged` (data), `flag` (data), `method` (data). Optional arguments through [`Brentq`].
+    pub fn brentq<'a>(a: f64, b: f64) -> Brentq<'a> {
+        let mut call = FunctionCall::new();
+        call.value(c"a", Value::Float(a));
+        call.value(c"b", Value::Float(b));
+        Brentq { call }
+    }
+
+    /// The call of [`brentq`]: its optional arguments, then [`Brentq::call`].
+    #[must_use]
+    pub struct Brentq<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Brentq<'a> {
+        /// The function: a UserObjective whose program takes one value and answers one (default `None`).
+        pub fn f(mut self, f: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"f", f.into());
+            self
+        }
+
+        /// The absolute tolerance on the root, positive (default `2e-12`).
+        pub fn xtol(mut self, xtol: f64) -> Self {
+            let call = &mut self.call;
+            call.value(c"xtol", Value::Float(xtol));
+            self
+        }
+
+        /// The relative tolerance on the root, at least SciPy's 8.9e-16; at most float32's resolution is met (default `8.881784197001252e-16`).
+        pub fn rtol(mut self, rtol: f64) -> Self {
+            let call = &mut self.call;
+            call.value(c"rtol", Value::Float(rtol));
+            self
+        }
+
+        /// The most iterations, at least 0 (default `100`).
+        pub fn maxiter(mut self, maxiter: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"maxiter", Value::Int(maxiter));
+            self
+        }
+
+        /// True returns, after the root, the values of SciPy's RootResults: iterations, function_calls, converged, flag, method (default `False`).
+        pub fn full_output(mut self, full_output: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"full_output", Value::Bool(full_output));
+            self
+        }
+
+        /// Raise when maxiter iterations do not converge; False returns the last estimate (default `True`).
+        pub fn disp(mut self, disp: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"disp", Value::Bool(disp));
+            self
+        }
+
+        /// Numeric mode of this call: None or this library's own (the answer is the same in both) (default `None`).
+        pub fn numeric_mode(mut self, numeric_mode: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Accepted for every function of this library; the solve runs on the CPU for every device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_BRENTQ)
+        }
+    }
+
+    static F_BRENTQ: FunctionCell = FunctionCell::new(c"optimize.brentq");
+
+    /// Find a root of f in the interval [a, b] by bisection (SciPy's bisect), float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; f(a) and f(b) must have different signs. Returns the root. Example: the program of x^2 - 1 on [0, 2] gives 1. Differences from SciPy: values are float32, so an rtol below 4.8e-7 is taken as that; full_output=True returns the values of SciPy's RootResults one by one after the root, where SciPy returns them as one object (root_scalar's). It runs on the CPU for every device: each evaluation chooses the next. Raises ValueError, in SciPy's words, for ends whose values have the same sign, a NaN value and an xtol or rtol that is too small, and RuntimeError when maxiter iterations do not converge (disp=False returns the last estimate).
+    ///
+    /// Its outputs: `root` (data), `iterations` (data), `function_calls` (data), `converged` (data), `flag` (data), `method` (data). Optional arguments through [`Bisect`].
+    pub fn bisect<'a>(a: f64, b: f64) -> Bisect<'a> {
+        let mut call = FunctionCall::new();
+        call.value(c"a", Value::Float(a));
+        call.value(c"b", Value::Float(b));
+        Bisect { call }
+    }
+
+    /// The call of [`bisect`]: its optional arguments, then [`Bisect::call`].
+    #[must_use]
+    pub struct Bisect<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Bisect<'a> {
+        /// The function: a UserObjective whose program takes one value and answers one (default `None`).
+        pub fn f(mut self, f: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"f", f.into());
+            self
+        }
+
+        /// The absolute tolerance on the root, positive (default `2e-12`).
+        pub fn xtol(mut self, xtol: f64) -> Self {
+            let call = &mut self.call;
+            call.value(c"xtol", Value::Float(xtol));
+            self
+        }
+
+        /// The relative tolerance on the root, at least SciPy's 8.9e-16; at most float32's resolution is met (default `8.881784197001252e-16`).
+        pub fn rtol(mut self, rtol: f64) -> Self {
+            let call = &mut self.call;
+            call.value(c"rtol", Value::Float(rtol));
+            self
+        }
+
+        /// The most iterations, at least 0 (default `100`).
+        pub fn maxiter(mut self, maxiter: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"maxiter", Value::Int(maxiter));
+            self
+        }
+
+        /// True returns, after the root, the values of SciPy's RootResults: iterations, function_calls, converged, flag, method (default `False`).
+        pub fn full_output(mut self, full_output: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"full_output", Value::Bool(full_output));
+            self
+        }
+
+        /// Raise when maxiter iterations do not converge; False returns the last estimate (default `True`).
+        pub fn disp(mut self, disp: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"disp", Value::Bool(disp));
+            self
+        }
+
+        /// Numeric mode of this call: None or this library's own (the answer is the same in both) (default `None`).
+        pub fn numeric_mode(mut self, numeric_mode: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Accepted for every function of this library; the solve runs on the CPU for every device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_BISECT)
+        }
+    }
+
+    static F_BISECT: FunctionCell = FunctionCell::new(c"optimize.bisect");
+
+    /// Find a root of func near x0 (SciPy's newton), float32: the Newton-Raphson method with fprime, Halley's with fprime2 too, else the secant method from x0 and x1. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; fprime=True takes its exact derivative, or fprime is a program of its own, and fprime2 a third one (or True for the derivative of fprime's program). An array x0 solves from each of its starts, on every core, and returns an array of its shape. Example: the program of x^3 - 1 from 1.5 gives 1. Differences from SciPy: values are float32, so tolerances below 4.8e-7 of the root are taken as that; each start of an array stops when it has converged (SciPy iterates the array until every one has); fprime=True is this library's (SciPy takes a callable); full_output=True returns the values of SciPy's RootResults one by one after the root, where SciPy returns them as one object (root_scalar's). It runs on the CPU for every device. Raises RuntimeError, in SciPy's words, when no start converges in maxiter iterations (disp=False returns the last estimate of a single start), and warns when only some of an array do.
+    ///
+    /// Its outputs: `root` (data), `iterations` (data), `function_calls` (data), `converged` (data), `zero_der` (data), `flag` (data), `method` (data). Optional arguments through [`Newton`].
+    pub fn newton<'a>(x0: impl Into<ArrayRef<'a>>) -> Newton<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"x0", x0.into());
+        Newton { call }
+    }
+
+    /// The call of [`newton`]: its optional arguments, then [`Newton::call`].
+    #[must_use]
+    pub struct Newton<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Newton<'a> {
+        /// The function: a UserObjective whose program takes one value and answers one (default `None`).
+        pub fn func(mut self, func: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"func", func.into());
+            self
+        }
+
+        /// The derivative: True for func's own (its program differentiated), a UserObjective of its own, or None for the secant method (default `None`).
+        pub fn fprime(mut self, fprime: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"fprime", fprime.into());
+            self
+        }
+
+        /// The absolute change of the root at which a solve has converged, positive (default `1.48e-08`).
+        pub fn tol(mut self, tol: f64) -> Self {
+            let call = &mut self.call;
+            call.value(c"tol", Value::Float(tol));
+            self
+        }
+
+        /// The most iterations, at least 1 (default `50`).
+        pub fn maxiter(mut self, maxiter: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"maxiter", Value::Int(maxiter));
+            self
+        }
+
+        /// The second derivative, for Halley's method: a UserObjective, or True for the derivative of fprime's program (fprime then a UserObjective) (default `None`).
+        pub fn fprime2(mut self, fprime2: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"fprime2", fprime2.into());
+            self
+        }
+
+        /// The secant method's second start, different from x0 (default `None`).
+        pub fn x1(mut self, x1: Option<f64>) -> Self {
+            let call = &mut self.call;
+            call.value(c"x1", match x1 { Some(v) => Value::Float(v), None => Value::None });
+            self
+        }
+
+        /// The relative change of the root at which a solve has converged, nonnegative (default `0.0`).
+        pub fn rtol(mut self, rtol: f64) -> Self {
+            let call = &mut self.call;
+            call.value(c"rtol", Value::Float(rtol));
+            self
+        }
+
+        /// True returns, after the root, the values of SciPy's RootResults (iterations, function_calls, converged, flag, method), or for an array x0 SciPy's two arrays: converged and zero_der (default `False`).
+        pub fn full_output(mut self, full_output: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"full_output", Value::Bool(full_output));
+            self
+        }
+
+        /// Raise when a single start does not converge; False warns and returns the last estimate (default `True`).
+        pub fn disp(mut self, disp: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"disp", Value::Bool(disp));
+            self
+        }
+
+        /// Numeric mode of this call: None or this library's own (the answer is the same in both) (default `None`).
+        pub fn numeric_mode(mut self, numeric_mode: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Accepted for every function of this library; the solve runs on the CPU for every device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_NEWTON)
+        }
+    }
+
+    static F_NEWTON: FunctionCell = FunctionCell::new(c"optimize.newton");
 
 }
 
@@ -42008,6 +44712,248 @@ pub mod special {
 
     static F_POLYGAMMA: FunctionCell = FunctionCell::new(c"special.polygamma");
 
+    /// The modified Bessel function of the second kind at a real order, K_v(z), element by element over the broadcast arguments (scipy.special.kv); K_-v = K_v. inf at z = 0, 0 at z = inf and where it underflows, NaN for a negative z and for NaN. Computed in float32 (float64 input is converted once) by Temme's series below z = 1 and his continued fraction above it, then upward in the order: a few float32 units in the last place near the orders below 2, growing slowly with the order. The same bits come out on the CPU and on every GPU. Differences from SciPy: z is real, the result is float32, and an order above 10000 in magnitude is refused. Example: kv(0.5, 1.0) is sqrt(pi / 2) / e = 0.46106850.
+    ///
+    /// Its outputs: `result` (data). Optional arguments through [`Kv`].
+    pub fn kv<'a>(v: impl Into<ArrayRef<'a>>, z: impl Into<ArrayRef<'a>>) -> Kv<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"v", v.into());
+        call.array(c"z", z.into());
+        Kv { call }
+    }
+
+    /// The call of [`kv`]: its optional arguments, then [`Kv::call`].
+    #[must_use]
+    pub struct Kv<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Kv<'a> {
+        /// the array `out` (F32) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array_mut(c"out", out.into());
+            self
+        }
+
+        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        ///
+        /// Its core name is `where`.
+        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"where", where_.into());
+            self
+        }
+
+        /// NumPy's ufunc casting rule: only 'same_kind' is supported (default `'same_kind'`).
+        pub fn casting(mut self, casting: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"casting", Value::Text(casting.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_KV)
+        }
+    }
+
+    static F_KV: FunctionCell = FunctionCell::new(c"special.kv");
+
+    /// The exponentially scaled modified Bessel function of the second kind, K_v(z) exp(z), element by element over the broadcast arguments (scipy.special.kve): kv without its decay, so it stays an ordinary number for a large z. inf at z = 0, 0 at z = inf, NaN for a negative z and for NaN. Float32, as kv. Example: kve(0.5, 2.0) is sqrt(pi) / 2 = 0.88622693.
+    ///
+    /// Its outputs: `result` (data). Optional arguments through [`Kve`].
+    pub fn kve<'a>(v: impl Into<ArrayRef<'a>>, z: impl Into<ArrayRef<'a>>) -> Kve<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"v", v.into());
+        call.array(c"z", z.into());
+        Kve { call }
+    }
+
+    /// The call of [`kve`]: its optional arguments, then [`Kve::call`].
+    #[must_use]
+    pub struct Kve<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Kve<'a> {
+        /// the array `out` (F32) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array_mut(c"out", out.into());
+            self
+        }
+
+        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        ///
+        /// Its core name is `where`.
+        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"where", where_.into());
+            self
+        }
+
+        /// NumPy's ufunc casting rule: only 'same_kind' is supported (default `'same_kind'`).
+        pub fn casting(mut self, casting: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"casting", Value::Text(casting.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_KVE)
+        }
+    }
+
+    static F_KVE: FunctionCell = FunctionCell::new(c"special.kve");
+
+    /// The modified Bessel function of the second kind of order 0, K_0(x), element by element (scipy.special.k0): kv(0, x). inf at 0, 0 at inf, NaN below 0. Float32, as kv. Example: k0(1.0) is 0.42102444.
+    ///
+    /// Its outputs: `result` (data). Optional arguments through [`K0`].
+    pub fn k0<'a>(x: impl Into<ArrayRef<'a>>) -> K0<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"x", x.into());
+        K0 { call }
+    }
+
+    /// The call of [`k0`]: its optional arguments, then [`K0::call`].
+    #[must_use]
+    pub struct K0<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> K0<'a> {
+        /// the array `out` (F32) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array_mut(c"out", out.into());
+            self
+        }
+
+        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        ///
+        /// Its core name is `where`.
+        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"where", where_.into());
+            self
+        }
+
+        /// NumPy's ufunc casting rule: only 'same_kind' is supported (default `'same_kind'`).
+        pub fn casting(mut self, casting: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"casting", Value::Text(casting.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_K0)
+        }
+    }
+
+    static F_K0: FunctionCell = FunctionCell::new(c"special.k0");
+
+    /// The modified Bessel function of the second kind of order 1, K_1(x), element by element (scipy.special.k1): kv(1, x). inf at 0, 0 at inf, NaN below 0. Float32, as kv. Example: k1(1.0) is 0.60190723.
+    ///
+    /// Its outputs: `result` (data). Optional arguments through [`K1`].
+    pub fn k1<'a>(x: impl Into<ArrayRef<'a>>) -> K1<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"x", x.into());
+        K1 { call }
+    }
+
+    /// The call of [`k1`]: its optional arguments, then [`K1::call`].
+    #[must_use]
+    pub struct K1<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> K1<'a> {
+        /// the array `out` (F32) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array_mut(c"out", out.into());
+            self
+        }
+
+        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        ///
+        /// Its core name is `where`.
+        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"where", where_.into());
+            self
+        }
+
+        /// NumPy's ufunc casting rule: only 'same_kind' is supported (default `'same_kind'`).
+        pub fn casting(mut self, casting: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"casting", Value::Text(casting.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_K1)
+        }
+    }
+
+    static F_K1: FunctionCell = FunctionCell::new(c"special.k1");
+
     /// Compute the log of the sum of exponentials of input elements, log(sum(b * exp(a))), in a numerically stable way: the maximum along the reduced axes is subtracted before the exponentials and added back after the logarithm, so large or very negative inputs neither overflow nor underflow (scipy.special.logsumexp). The computation and the result are float32 (SciPy computes in the input's floating dtype), and the sums are taken in one fixed order, so the same bits come out on the CPU and on every GPU. Example: logsumexp([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]) is 9.4586297 (float32); logsumexp([1, 2], b=[1, -1], return_sign=True) is (1.5413249, -1.0).
     ///
     /// Its outputs: `res` (data), `sgn` (data). Optional arguments through [`Logsumexp`].
@@ -44024,7 +46970,7 @@ pub mod stats {
 
     static F_RANKDATA: FunctionCell = FunctionCell::new(c"stats.rankdata");
 
-    /// Two-sample Kolmogorov-Smirnov test of goodness of fit (scipy.stats.ks_2samp), column by column for 2-D samples. The samples are taken as float32 (SciPy keeps their dtype): float64 values closer than float32 can tell apart become ties; the statistic and p-value are finished in float64.
+    /// Two-sample Kolmogorov-Smirnov test of goodness of fit (scipy.stats.ks_2samp), slice by slice along axis for samples of more than one axis, which broadcast against each other apart from axis. The samples are taken as float32 (SciPy keeps their dtype): float64 values closer than float32 can tell apart become ties; the statistic and p-value are finished in float64.
     ///
     /// Its outputs: `statistic` (data), `pvalue` (data), `statistic_location` (data), `statistic_sign` (data). Optional arguments through [`Ks2samp`].
     pub fn ks_2samp<'a>(data1: impl Into<ArrayRef<'a>>, data2: impl Into<ArrayRef<'a>>) -> Ks2samp<'a> {
@@ -44055,21 +47001,21 @@ pub mod stats {
             self
         }
 
-        /// Only 0 (the samples along the rows) is supported (default `0`).
-        pub fn axis(mut self, axis: i64) -> Self {
+        /// The axis or axes along which the samples run: 0 (the default) tests 2-D samples column by column, 1 row by row, a tuple of ints all the values along those axes together; None tests all the values of each input as one sample (default `0`).
+        pub fn axis(mut self, axis: impl Into<Value>) -> Self {
             let call = &mut self.call;
-            call.value(c"axis", Value::Int(axis));
+            call.value(c"axis", axis.into());
             self
         }
 
-        /// A NaN gives NaN results, or raises ValueError (default `'propagate'`).
+        /// 'propagate' gives NaN for a test whose samples hold a NaN, 'omit' leaves NaNs out, 'raise' refuses (default `'propagate'`).
         pub fn nan_policy(mut self, nan_policy: &str) -> Self {
             let call = &mut self.call;
             call.value(c"nan_policy", Value::Text(nan_policy.to_owned()));
             self
         }
 
-        /// Only False is supported (default `False`).
+        /// Keep the reduced axis with length one (default `False`).
         pub fn keepdims(mut self, keepdims: bool) -> Self {
             let call = &mut self.call;
             call.value(c"keepdims", Value::Bool(keepdims));
@@ -45000,6 +47946,1559 @@ pub mod stats {
     }
 
     static F_PERMUTATION_TEST: FunctionCell = FunctionCell::new(c"stats.permutation_test");
+
+    /// Kruskal-Wallis H test for independent samples (scipy.stats.kruskal): whether the population medians of two or more samples are equal. The samples are ranked together (ties share their average rank), H compares the rank sums with their expectation, corrected for ties, and the p-value is the chi-square tail with (samples - 1) degrees of freedom. The ranks and their sums are exact integers, so the same bits come out on the CPU and on every GPU. The samples are taken as float32: float64 values closer than float32 can tell apart tie. All values equal gives NaN, as SciPy does. Example: kruskal([1, 3, 5, 7, 9], [2, 4, 6, 8, 10]) has statistic 0.2727 and pvalue 0.6015.
+    ///
+    /// Its outputs: `statistic` (data), `pvalue` (data). Optional arguments through [`Kruskal`].
+    pub fn kruskal<'a>(samples: impl IntoIterator<Item = ArrayRef<'a>>) -> Kruskal<'a> {
+        let mut call = FunctionCall::new();
+        for array in samples { call.array(c"samples", array); }
+        Kruskal { call }
+    }
+
+    /// The call of [`kruskal`]: its optional arguments, then [`Kruskal::call`].
+    #[must_use]
+    pub struct Kruskal<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Kruskal<'a> {
+        /// 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses (default `'propagate'`).
+        pub fn nan_policy(mut self, nan_policy: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"nan_policy", Value::Text(nan_policy.to_owned()));
+            self
+        }
+
+        /// The axis or axes along which the observations run (an int, a tuple of ints, or None, which flattens each sample) (default `0`).
+        pub fn axis(mut self, axis: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"axis", axis.into());
+            self
+        }
+
+        /// Keep the reduced axis with length one (default `False`).
+        pub fn keepdims(mut self, keepdims: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"keepdims", Value::Bool(keepdims));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_KRUSKAL)
+        }
+    }
+
+    static F_KRUSKAL: FunctionCell = FunctionCell::new(c"stats.kruskal");
+
+    /// Friedman test for repeated samples (scipy.stats.friedmanchisquare): whether three or more measurements of the same subjects have the same distribution. Each subject's values are ranked across the samples (ties share their average rank); the statistic compares the samples' rank sums, corrected for ties, and the p-value is the chi-square tail with (samples - 1) degrees of freedom. The rank sums are exact integers, so the same bits come out on the CPU and on every GPU. Example: friedmanchisquare([1, 2, 3, 4], [2, 3, 4, 5], [3, 4, 5, 6]) has statistic 8.0 and pvalue exp(-4) = 0.0183.
+    ///
+    /// Its outputs: `statistic` (data), `pvalue` (data). Optional arguments through [`Friedmanchisquare`].
+    pub fn friedmanchisquare<'a>(samples: impl IntoIterator<Item = ArrayRef<'a>>) -> Friedmanchisquare<'a> {
+        let mut call = FunctionCall::new();
+        for array in samples { call.array(c"samples", array); }
+        Friedmanchisquare { call }
+    }
+
+    /// The call of [`friedmanchisquare`]: its optional arguments, then [`Friedmanchisquare::call`].
+    #[must_use]
+    pub struct Friedmanchisquare<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Friedmanchisquare<'a> {
+        /// The axis or axes along which the observations run (an int, a tuple of ints, or None, which flattens each sample) (default `0`).
+        pub fn axis(mut self, axis: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"axis", axis.into());
+            self
+        }
+
+        /// 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses (default `'propagate'`).
+        pub fn nan_policy(mut self, nan_policy: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"nan_policy", Value::Text(nan_policy.to_owned()));
+            self
+        }
+
+        /// Keep the reduced axis with length one (default `False`).
+        pub fn keepdims(mut self, keepdims: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"keepdims", Value::Bool(keepdims));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_FRIEDMANCHISQUARE)
+        }
+    }
+
+    static F_FRIEDMANCHISQUARE: FunctionCell = FunctionCell::new(c"stats.friedmanchisquare");
+
+    /// Alexander-Govern test (scipy.stats.alexandergovern): whether two or more groups have the same mean, without assuming equal variances. Each group's t statistic against the variance-weighted common mean is normalized, and the sum of the squares has a chi-square tail with (groups - 1) degrees of freedom. Each group's mean and sum of squares are float32 folds in one fixed order (SciPy uses float64), so the same bits come out on the CPU and on every GPU; the rest is float64. A constant group or one of a single value gives NaN. Example: alexandergovern([1, 2, 3], [3, 2, 1]) has statistic 0.0 and pvalue 1.0.
+    ///
+    /// Its outputs: `statistic` (data), `pvalue` (data). Optional arguments through [`Alexandergovern`].
+    pub fn alexandergovern<'a>(samples: impl IntoIterator<Item = ArrayRef<'a>>) -> Alexandergovern<'a> {
+        let mut call = FunctionCall::new();
+        for array in samples { call.array(c"samples", array); }
+        Alexandergovern { call }
+    }
+
+    /// The call of [`alexandergovern`]: its optional arguments, then [`Alexandergovern::call`].
+    #[must_use]
+    pub struct Alexandergovern<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Alexandergovern<'a> {
+        /// 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses (default `'propagate'`).
+        pub fn nan_policy(mut self, nan_policy: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"nan_policy", Value::Text(nan_policy.to_owned()));
+            self
+        }
+
+        /// The axis or axes along which the observations run (an int, a tuple of ints, or None, which flattens each sample) (default `0`).
+        pub fn axis(mut self, axis: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"axis", axis.into());
+            self
+        }
+
+        /// Keep the reduced axis with length one (default `False`).
+        pub fn keepdims(mut self, keepdims: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"keepdims", Value::Bool(keepdims));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_ALEXANDERGOVERN)
+        }
+    }
+
+    static F_ALEXANDERGOVERN: FunctionCell = FunctionCell::new(c"stats.alexandergovern");
+
+    /// Levene test for equal variances (scipy.stats.levene): the one-way analysis of variance of the distances of each sample's values from its centre (its median by default: the Brown-Forsythe form, robust to skewed data). The sums are float32 folds in one fixed order (SciPy uses float64), so the same bits come out on the CPU and on every GPU; the p-value is the F distribution's tail in float64. Example: levene([1, 2, 3], [2, 4, 6]) has statistic 0.8 and pvalue 0.4216.
+    ///
+    /// Its outputs: `statistic` (data), `pvalue` (data). Optional arguments through [`Levene`].
+    pub fn levene<'a>(samples: impl IntoIterator<Item = ArrayRef<'a>>) -> Levene<'a> {
+        let mut call = FunctionCall::new();
+        for array in samples { call.array(c"samples", array); }
+        Levene { call }
+    }
+
+    /// The call of [`levene`]: its optional arguments, then [`Levene::call`].
+    #[must_use]
+    pub struct Levene<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Levene<'a> {
+        /// What each sample's distances are taken from: its 'median', its 'mean' or its 'trimmed' mean (default `'median'`).
+        pub fn center(mut self, center: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"center", Value::Text(center.to_owned()));
+            self
+        }
+
+        /// With center='trimmed', the proportion of a sample cut from each end (scipy.stats.trim_mean); read only then (default `0.05`).
+        pub fn proportiontocut(mut self, proportiontocut: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"proportiontocut", proportiontocut.into());
+            self
+        }
+
+        /// The axis or axes along which the observations run (an int, a tuple of ints, or None, which flattens each sample) (default `0`).
+        pub fn axis(mut self, axis: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"axis", axis.into());
+            self
+        }
+
+        /// 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses (default `'propagate'`).
+        pub fn nan_policy(mut self, nan_policy: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"nan_policy", Value::Text(nan_policy.to_owned()));
+            self
+        }
+
+        /// Keep the reduced axis with length one (default `False`).
+        pub fn keepdims(mut self, keepdims: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"keepdims", Value::Bool(keepdims));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_LEVENE)
+        }
+    }
+
+    static F_LEVENE: FunctionCell = FunctionCell::new(c"stats.levene");
+
+    /// Bartlett's test for equal variances of two or more normal samples (scipy.stats.bartlett): the pooled log variance against the samples' own, scaled to a chi-square statistic with (samples - 1) degrees of freedom. Each sample's sum of squares is a float32 fold in one fixed order (SciPy uses float64), so the same bits come out on the CPU and on every GPU; the rest is float64. Example: bartlett([1, 2, 3], [2, 4, 6]) has statistic 0.7141 and pvalue 0.3981.
+    ///
+    /// Its outputs: `statistic` (data), `pvalue` (data). Optional arguments through [`Bartlett`].
+    pub fn bartlett<'a>(samples: impl IntoIterator<Item = ArrayRef<'a>>) -> Bartlett<'a> {
+        let mut call = FunctionCall::new();
+        for array in samples { call.array(c"samples", array); }
+        Bartlett { call }
+    }
+
+    /// The call of [`bartlett`]: its optional arguments, then [`Bartlett::call`].
+    #[must_use]
+    pub struct Bartlett<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Bartlett<'a> {
+        /// The axis or axes along which the observations run (an int, a tuple of ints, or None, which flattens each sample) (default `0`).
+        pub fn axis(mut self, axis: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"axis", axis.into());
+            self
+        }
+
+        /// 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses (default `'propagate'`).
+        pub fn nan_policy(mut self, nan_policy: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"nan_policy", Value::Text(nan_policy.to_owned()));
+            self
+        }
+
+        /// Keep the reduced axis with length one (default `False`).
+        pub fn keepdims(mut self, keepdims: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"keepdims", Value::Bool(keepdims));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_BARTLETT)
+        }
+    }
+
+    static F_BARTLETT: FunctionCell = FunctionCell::new(c"stats.bartlett");
+
+    /// Fligner-Killeen test for equal variances (scipy.stats.fligner), distribution free when the populations are identical: the distances of the values from their sample's centre are ranked together, turned into half-normal scores, and the samples' mean scores compared; the p-value is the chi-square tail with (samples - 1) degrees of freedom. The distances are float32, the ranks exact, the scores float64, each in one fixed order, so the same bits come out on the CPU and on every GPU. Example: fligner([-1, 0, 1], [-2, 0, 2]) has statistic 1.1296 and pvalue 0.2879.
+    ///
+    /// Its outputs: `statistic` (data), `pvalue` (data). Optional arguments through [`Fligner`].
+    pub fn fligner<'a>(samples: impl IntoIterator<Item = ArrayRef<'a>>) -> Fligner<'a> {
+        let mut call = FunctionCall::new();
+        for array in samples { call.array(c"samples", array); }
+        Fligner { call }
+    }
+
+    /// The call of [`fligner`]: its optional arguments, then [`Fligner::call`].
+    #[must_use]
+    pub struct Fligner<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Fligner<'a> {
+        /// What each sample's distances are taken from: its 'median', its 'mean' or its 'trimmed' mean (default `'median'`).
+        pub fn center(mut self, center: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"center", Value::Text(center.to_owned()));
+            self
+        }
+
+        /// With center='trimmed', the proportion of a sample cut from each end (scipy.stats.trim_mean); read only then (default `0.05`).
+        pub fn proportiontocut(mut self, proportiontocut: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"proportiontocut", proportiontocut.into());
+            self
+        }
+
+        /// The axis or axes along which the observations run (an int, a tuple of ints, or None, which flattens each sample) (default `0`).
+        pub fn axis(mut self, axis: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"axis", axis.into());
+            self
+        }
+
+        /// 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses (default `'propagate'`).
+        pub fn nan_policy(mut self, nan_policy: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"nan_policy", Value::Text(nan_policy.to_owned()));
+            self
+        }
+
+        /// Keep the reduced axis with length one (default `False`).
+        pub fn keepdims(mut self, keepdims: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"keepdims", Value::Bool(keepdims));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_FLIGNER)
+        }
+    }
+
+    static F_FLIGNER: FunctionCell = FunctionCell::new(c"stats.fligner");
+
+    /// One-sample Kolmogorov-Smirnov test (scipy.stats.ks_1samp): whether a sample comes from a given continuous distribution. The statistic is the largest distance between the sample's empirical distribution function and cdf: D+ for alternative='greater', D- for 'less', the larger for 'two-sided'. cdf is the name of a distribution of this module ('norm', 't', 'chi2', 'f', 'beta', 'gamma') where SciPy takes a callable: the library computes the distribution function itself and calls no function of yours; args are its parameters. The p-value is exact unless method says otherwise. The sample is taken as float32 (SciPy keeps its dtype), the distances are float64. Example: ks_1samp([0.25, 0.5, 0.75], 'beta', args=(1, 1)) has statistic 0.25 and pvalue 35 / 36 = 0.9722222222222222.
+    ///
+    /// Its outputs: `statistic` (data), `pvalue` (data), `statistic_location` (data), `statistic_sign` (data). Optional arguments through [`Ks1samp`].
+    pub fn ks_1samp<'a>(x: impl Into<ArrayRef<'a>>, cdf: &str) -> Ks1samp<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"x", x.into());
+        call.value(c"cdf", Value::Text(cdf.to_owned()));
+        Ks1samp { call }
+    }
+
+    /// The call of [`ks_1samp`]: its optional arguments, then [`Ks1samp::call`].
+    #[must_use]
+    pub struct Ks1samp<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Ks1samp<'a> {
+        /// The reference distribution's parameters, in SciPy's order: its shape parameters, then optionally loc and scale (default `()`).
+        pub fn args(mut self, args: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"args", args.into());
+            self
+        }
+
+        /// 'two-sided', 'less' (the sample's distribution function lies below cdf somewhere) or 'greater' (above) (default `'two-sided'`).
+        pub fn alternative(mut self, alternative: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"alternative", Value::Text(alternative.to_owned()));
+            self
+        }
+
+        /// The two-sided p-value: 'exact' ('auto' takes it), 'approx' (twice the one-sided tail) or 'asymp' (the limit law). A one-sided p-value is always exact (default `'auto'`).
+        pub fn method(mut self, method: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"method", Value::Text(method.to_owned()));
+            self
+        }
+
+        /// The axis or axes along which the observations run (an int, a tuple of ints, or None, which flattens each sample) (default `0`).
+        pub fn axis(mut self, axis: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"axis", axis.into());
+            self
+        }
+
+        /// 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses (default `'propagate'`).
+        pub fn nan_policy(mut self, nan_policy: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"nan_policy", Value::Text(nan_policy.to_owned()));
+            self
+        }
+
+        /// Keep the reduced axis with length one (default `False`).
+        pub fn keepdims(mut self, keepdims: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"keepdims", Value::Bool(keepdims));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_KS_1SAMP)
+        }
+    }
+
+    static F_KS_1SAMP: FunctionCell = FunctionCell::new(c"stats.ks_1samp");
+
+    /// Kolmogorov-Smirnov test of one or two samples (scipy.stats.kstest): with cdf the name of a distribution ('norm', 't', 'chi2', 'f', 'beta', 'gamma') the one-sample test, the same answer as ks_1samp; with cdf a second sample the two-sample test, the same answer as ks_2samp. rvs is a sample: a distribution name or a callable that SciPy would draw one from is refused (draw it with stats.<distribution>.rvs or a RandomStream). Example: kstest([0.25, 0.5, 0.75], 'beta', args=(1, 1)) has statistic 0.25 and pvalue 35 / 36 = 0.9722222222222222.
+    ///
+    /// Its outputs: `statistic` (data), `pvalue` (data), `statistic_location` (data), `statistic_sign` (data). Optional arguments through [`Kstest`].
+    pub fn kstest<'a>(rvs: impl Into<ArrayRef<'a>>, cdf: impl Into<Value>) -> Kstest<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"rvs", rvs.into());
+        call.value(c"cdf", cdf.into());
+        Kstest { call }
+    }
+
+    /// The call of [`kstest`]: its optional arguments, then [`Kstest::call`].
+    #[must_use]
+    pub struct Kstest<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Kstest<'a> {
+        /// The reference distribution's parameters, in SciPy's order: its shape parameters, then optionally loc and scale (default `()`).
+        pub fn args(mut self, args: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"args", args.into());
+            self
+        }
+
+        /// SciPy's size of a sample it draws when rvs is a name or a callable; rvs is always a sample here, so only the default is taken (default `20`).
+        pub fn n(mut self, n: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"N", Value::Int(n));
+            self
+        }
+
+        /// 'two-sided', 'less' (the sample's distribution function lies below the other's somewhere) or 'greater' (above) (default `'two-sided'`).
+        pub fn alternative(mut self, alternative: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"alternative", Value::Text(alternative.to_owned()));
+            self
+        }
+
+        /// How the p-value is computed: 'auto', 'exact', 'approx' (one sample only) or 'asymp', as ks_1samp and ks_2samp read it (default `'auto'`).
+        pub fn method(mut self, method: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"method", Value::Text(method.to_owned()));
+            self
+        }
+
+        /// The axis or axes along which the observations run (an int, a tuple of ints, or None, which flattens each sample) (default `0`).
+        pub fn axis(mut self, axis: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"axis", axis.into());
+            self
+        }
+
+        /// 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses (default `'propagate'`).
+        pub fn nan_policy(mut self, nan_policy: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"nan_policy", Value::Text(nan_policy.to_owned()));
+            self
+        }
+
+        /// Keep the reduced axis with length one (default `False`).
+        pub fn keepdims(mut self, keepdims: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"keepdims", Value::Bool(keepdims));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_KSTEST)
+        }
+    }
+
+    static F_KSTEST: FunctionCell = FunctionCell::new(c"stats.kstest");
+
+    /// Shapiro-Wilk test for normality (scipy.stats.shapiro): W compares the sorted sample with the expected normal order statistics (Royston's weights, Algorithm AS R94, as SciPy); a small W speaks against normality. The p-value is Royston's approximation, exact for three values, and may be inaccurate above 5000 values (a warning says so). The sample is taken as float32 and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Fewer than three values or a constant sample give NaN. Example: shapiro([0, 1, 5]) has statistic 0.8928571428571429 and pvalue 0.3631.
+    ///
+    /// Its outputs: `statistic` (data), `pvalue` (data). Optional arguments through [`Shapiro`].
+    pub fn shapiro<'a>(x: impl Into<ArrayRef<'a>>) -> Shapiro<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"x", x.into());
+        Shapiro { call }
+    }
+
+    /// The call of [`shapiro`]: its optional arguments, then [`Shapiro::call`].
+    #[must_use]
+    pub struct Shapiro<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Shapiro<'a> {
+        /// The axis or axes along which the observations run (an int, a tuple of ints, or None, the default, which flattens x) (default `None`).
+        pub fn axis(mut self, axis: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"axis", axis.into());
+            self
+        }
+
+        /// 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses (default `'propagate'`).
+        pub fn nan_policy(mut self, nan_policy: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"nan_policy", Value::Text(nan_policy.to_owned()));
+            self
+        }
+
+        /// Keep the reduced axis with length one (default `False`).
+        pub fn keepdims(mut self, keepdims: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"keepdims", Value::Bool(keepdims));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_SHAPIRO)
+        }
+    }
+
+    static F_SHAPIRO: FunctionCell = FunctionCell::new(c"stats.shapiro");
+
+    /// D'Agostino and Pearson's test for normality (scipy.stats.normaltest): the squared z-scores of the sample's skewness and kurtosis, summed, against the chi-square distribution with two degrees of freedom. The moments are float32 folds in one fixed order (SciPy uses float64), so the same bits come out on the CPU and on every GPU; the transformations are float64. Fewer than 8 values give NaN. Example: normaltest([-1, -1, -1, -1, 1, 1, 1, 1]) has statistic 9.677 and pvalue 0.0079.
+    ///
+    /// Its outputs: `statistic` (data), `pvalue` (data). Optional arguments through [`Normaltest`].
+    pub fn normaltest<'a>(a: impl Into<ArrayRef<'a>>) -> Normaltest<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"a", a.into());
+        Normaltest { call }
+    }
+
+    /// The call of [`normaltest`]: its optional arguments, then [`Normaltest::call`].
+    #[must_use]
+    pub struct Normaltest<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Normaltest<'a> {
+        /// The axis or axes along which the observations run (an int, a tuple of ints, or None, which flattens each sample) (default `0`).
+        pub fn axis(mut self, axis: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"axis", axis.into());
+            self
+        }
+
+        /// 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses (default `'propagate'`).
+        pub fn nan_policy(mut self, nan_policy: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"nan_policy", Value::Text(nan_policy.to_owned()));
+            self
+        }
+
+        /// Keep the reduced axis with length one (default `False`).
+        pub fn keepdims(mut self, keepdims: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"keepdims", Value::Bool(keepdims));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_NORMALTEST)
+        }
+    }
+
+    static F_NORMALTEST: FunctionCell = FunctionCell::new(c"stats.normaltest");
+
+    /// Jarque-Bera test for normality (scipy.stats.jarque_bera): n / 6 (skewness^2 + excess kurtosis^2 / 4) against the chi-square distribution with two degrees of freedom, meant for samples of more than 2000 values. The moments are float32 folds in one fixed order (SciPy uses float64), so the same bits come out on the CPU and on every GPU. Example: jarque_bera([-1, -1, 1, 1]) has statistic 0.6666666666666666 and pvalue exp(-1/3) = 0.7165.
+    ///
+    /// Its outputs: `statistic` (data), `pvalue` (data). Optional arguments through [`JarqueBera`].
+    pub fn jarque_bera<'a>(x: impl Into<ArrayRef<'a>>) -> JarqueBera<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"x", x.into());
+        JarqueBera { call }
+    }
+
+    /// The call of [`jarque_bera`]: its optional arguments, then [`JarqueBera::call`].
+    #[must_use]
+    pub struct JarqueBera<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> JarqueBera<'a> {
+        /// The axis or axes along which the observations run (an int, a tuple of ints, or None, the default, which flattens x) (default `None`).
+        pub fn axis(mut self, axis: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"axis", axis.into());
+            self
+        }
+
+        /// 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses (default `'propagate'`).
+        pub fn nan_policy(mut self, nan_policy: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"nan_policy", Value::Text(nan_policy.to_owned()));
+            self
+        }
+
+        /// Keep the reduced axis with length one (default `False`).
+        pub fn keepdims(mut self, keepdims: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"keepdims", Value::Bool(keepdims));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_JARQUE_BERA)
+        }
+    }
+
+    static F_JARQUE_BERA: FunctionCell = FunctionCell::new(c"stats.jarque_bera");
+
+    /// Anderson-Darling test that a sample comes from a normal, exponential, logistic, Gumbel or three-parameter Weibull distribution whose parameters are fitted to it by maximum likelihood (scipy.stats.anderson). The p-value is interpolated in the published table of critical values, so it lies between the table's smallest and largest significance level. This is SciPy's method='interpolate', here also what method=None gives (SciPy 1.18 warns without a method and leaves the p-value out); critical_values and significance_level (in percent) are given beside it. 'weibull_min' refuses a sample whose likelihood has no maximum with the location below the smallest value and a shape of at least 1, which the published table does not cover. The sample is taken as float32 and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: anderson([-1, 0, 1]) has statistic 0.1895 and critical_values (0.374, 0.421, 0.501, 0.582, 0.69); a statistic above the third rejects normality at the 5 percent level.
+    ///
+    /// Its outputs: `statistic` (data), `pvalue` (data), `critical_values` (data), `significance_level` (data). Optional arguments through [`Anderson`].
+    pub fn anderson<'a>(x: impl Into<ArrayRef<'a>>) -> Anderson<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"x", x.into());
+        Anderson { call }
+    }
+
+    /// The call of [`anderson`]: its optional arguments, then [`Anderson::call`].
+    #[must_use]
+    pub struct Anderson<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Anderson<'a> {
+        /// The family: 'norm', 'expon', 'logistic', 'gumbel_r', 'gumbel_l' (also 'gumbel' and 'extreme1') or 'weibull_min', the three-parameter Weibull (default `'norm'`).
+        pub fn dist(mut self, dist: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"dist", Value::Text(dist.to_owned()));
+            self
+        }
+
+        /// How the p-value is computed: 'interpolate' (also None) (default `'interpolate'`).
+        pub fn method(mut self, method: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"method", match method { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_ANDERSON)
+        }
+    }
+
+    static F_ANDERSON: FunctionCell = FunctionCell::new(c"stats.anderson");
+
+    /// Fisher's exact test on a contingency table (scipy.stats.fisher_exact). For a 2 x 2 table the statistic is the sample odds ratio and the p-value the probability, with the margins fixed, of a table at least as extreme. For another shape, or when method is given, the statistic is the table's probability under fixed margins and the p-value the share of random tables with those margins that are at most as probable, among 9999 (or method's n_resamples); without a method, or a method with no rng, they are drawn from a fixed seed, so a call always answers the same (SciPy draws new ones each time), and the same on the CPU and on every GPU. A PermutationMethod whose n_resamples is at least N!, N the table's total (or infinite), draws nothing: every table with these margins is counted by its probability, SciPy's exact test. Example: fisher_exact([[8, 2], [1, 5]]) has statistic 20.0 and pvalue 400 / 11440 = 0.034965034965034965.
+    ///
+    /// Its outputs: `statistic` (data), `pvalue` (data). Optional arguments through [`FisherExact`].
+    pub fn fisher_exact<'a>(table: impl Into<ArrayRef<'a>>) -> FisherExact<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"table", table.into());
+        FisherExact { call }
+    }
+
+    /// The call of [`fisher_exact`]: its optional arguments, then [`FisherExact::call`].
+    #[must_use]
+    pub struct FisherExact<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> FisherExact<'a> {
+        /// For a 2 x 2 table without a method: 'two-sided' (the default), 'less' or 'greater'; None for any other table (default `None`).
+        pub fn alternative(mut self, alternative: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"alternative", match alternative { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// None, or a MonteCarloMethod or PermutationMethod whose n_resamples and rng the random tables take (both draw tables with the observed margins; a PermutationMethod with n_resamples of at least the factorial of the table's total counts them all) (default `None`).
+        pub fn method(mut self, method: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"method", method.into());
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_FISHER_EXACT)
+        }
+    }
+
+    static F_FISHER_EXACT: FunctionCell = FunctionCell::new(c"stats.fisher_exact");
+
+    /// Barnard's exact test on a 2 x 2 contingency table (scipy.stats.barnard_exact), the column totals fixed: the statistic is the Wald statistic of the two columns' proportions, and the p-value the largest probability, over the unknown common proportion, of a table at least as extreme. That maximum is sought from n evenly spaced proportions (SciPy's own points, the start of a Sobol sequence, sorted) and refined around each local one, in one fixed order in float64, so the same bits come out on the CPU and on every GPU. Example: barnard_exact([[2, 0], [0, 2]]) has statistic 2.0 and pvalue 0.125.
+    ///
+    /// Its outputs: `statistic` (data), `pvalue` (data). Optional arguments through [`BarnardExact`].
+    pub fn barnard_exact<'a>(table: impl Into<ArrayRef<'a>>) -> BarnardExact<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"table", table.into());
+        BarnardExact { call }
+    }
+
+    /// The call of [`barnard_exact`]: its optional arguments, then [`BarnardExact::call`].
+    #[must_use]
+    pub struct BarnardExact<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> BarnardExact<'a> {
+        /// The alternative hypothesis: 'two-sided', 'less' or 'greater' (default `'two-sided'`).
+        pub fn alternative(mut self, alternative: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"alternative", Value::Text(alternative.to_owned()));
+            self
+        }
+
+        /// Whether the Wald statistic pools the two columns' variance (default `True`).
+        pub fn pooled(mut self, pooled: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"pooled", Value::Bool(pooled));
+            self
+        }
+
+        /// The number of proportions the search starts from, rounded up to a power of two (default `32`).
+        pub fn n(mut self, n: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"n", Value::Int(n));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_BARNARD_EXACT)
+        }
+    }
+
+    static F_BARNARD_EXACT: FunctionCell = FunctionCell::new(c"stats.barnard_exact");
+
+    /// Boschloo's exact test on a 2 x 2 contingency table (scipy.stats.boschloo_exact), the column totals fixed: Fisher's one-sided exact p-value is the statistic, and the p-value the largest probability, over the unknown common proportion, of a table whose Fisher p-value is at most as large; 'two-sided' doubles the smaller one-sided p-value. The maximum is sought as barnard_exact's, so the same bits come out on the CPU and on every GPU. Example: boschloo_exact([[2, 0], [0, 2]], alternative='greater') has statistic 1 / 6 = 0.16666666666666666 and pvalue 0.0625.
+    ///
+    /// Its outputs: `statistic` (data), `pvalue` (data). Optional arguments through [`BoschlooExact`].
+    pub fn boschloo_exact<'a>(table: impl Into<ArrayRef<'a>>) -> BoschlooExact<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"table", table.into());
+        BoschlooExact { call }
+    }
+
+    /// The call of [`boschloo_exact`]: its optional arguments, then [`BoschlooExact::call`].
+    #[must_use]
+    pub struct BoschlooExact<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> BoschlooExact<'a> {
+        /// The alternative hypothesis: 'two-sided', 'less' or 'greater' (default `'two-sided'`).
+        pub fn alternative(mut self, alternative: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"alternative", Value::Text(alternative.to_owned()));
+            self
+        }
+
+        /// The number of proportions the search starts from, rounded up to a power of two (default `32`).
+        pub fn n(mut self, n: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"n", Value::Int(n));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_BOSCHLOO_EXACT)
+        }
+    }
+
+    static F_BOSCHLOO_EXACT: FunctionCell = FunctionCell::new(c"stats.boschloo_exact");
+
+    /// Exact test that the probability of success is p, given k successes in n trials (scipy.stats.binomtest). The statistic is k / n; the p-value is the binomial tail on the alternative's side, or for 'two-sided' the probability of all counts no more likely than k (within SciPy's relative 1e-7). k, n and p are numbers or arrays broadcast against each other, a test an element; values that are no counts with 0 <= k <= n, n >= 1, or a p outside [0, 1], give NaN, as SciPy 1.18 does. The result's proportion_ci(confidence_level, method) is the confidence interval of the proportion. Example: binomtest(3, 15, 0.1, alternative='greater') has statistic 0.2 and pvalue 0.1840610691063912.
+    ///
+    /// Its outputs: `statistic` (data), `pvalue` (data), `k` (data), `n` (data). Optional arguments through [`Binomtest`].
+    pub fn binomtest<'a>(k: impl Into<ArrayRef<'a>>, n: impl Into<ArrayRef<'a>>) -> Binomtest<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"k", k.into());
+        call.array(c"n", n.into());
+        Binomtest { call }
+    }
+
+    /// The call of [`binomtest`]: its optional arguments, then [`Binomtest::call`].
+    #[must_use]
+    pub struct Binomtest<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Binomtest<'a> {
+        /// the array `p` (F64).
+        pub fn p(mut self, p: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"p", p.into());
+            self
+        }
+
+        /// The alternative hypothesis: 'two-sided', 'less' or 'greater' (default `'two-sided'`).
+        pub fn alternative(mut self, alternative: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"alternative", Value::Text(alternative.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_BINOMTEST)
+        }
+    }
+
+    static F_BINOMTEST: FunctionCell = FunctionCell::new(c"stats.binomtest");
+
+    /// Confidence interval of the success probability after k successes in n trials (BinomTestResult.proportion_ci): 'exact' (Clopper-Pearson), 'wilson', or 'wilsoncc' (Wilson's with continuity correction); one-sided for alternative 'less' (from 0) or 'greater' (to 1). Example: binomtest_proportion_ci(0, 10, method='exact', alternative='less') is (0.0, 1 - 0.05^(1/10)) = (0.0, 0.2589).
+    ///
+    /// Its outputs: `low` (data), `high` (data). Optional arguments through [`BinomtestProportionCi`].
+    pub fn binomtest_proportion_ci<'a>(k: impl Into<ArrayRef<'a>>, n: impl Into<ArrayRef<'a>>) -> BinomtestProportionCi<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"k", k.into());
+        call.array(c"n", n.into());
+        BinomtestProportionCi { call }
+    }
+
+    /// The call of [`binomtest_proportion_ci`]: its optional arguments, then [`BinomtestProportionCi::call`].
+    #[must_use]
+    pub struct BinomtestProportionCi<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> BinomtestProportionCi<'a> {
+        /// The confidence level, in [0, 1] (default `0.95`).
+        pub fn confidence_level(mut self, confidence_level: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"confidence_level", confidence_level.into());
+            self
+        }
+
+        /// The interval's method: 'exact', 'wilson' or 'wilsoncc' (default `'exact'`).
+        pub fn method(mut self, method: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"method", Value::Text(method.to_owned()));
+            self
+        }
+
+        /// The alternative hypothesis: 'two-sided', 'less' or 'greater' (default `'two-sided'`).
+        pub fn alternative(mut self, alternative: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"alternative", Value::Text(alternative.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_BINOMTEST_PROPORTION_CI)
+        }
+    }
+
+    static F_BINOMTEST_PROPORTION_CI: FunctionCell = FunctionCell::new(c"stats.binomtest_proportion_ci");
+
+    /// The public module `bernoulli`.
+    pub mod bernoulli {
+        #[allow(unused_imports)]
+        use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+        #[allow(unused_imports)]
+        use crate::runtime::TreeArg;
+        #[allow(unused_imports)]
+        use crate::runtime::{record_part, OutputForm};
+
+        /// Probability mass function of the Bernoulli distribution, as scipy.stats.bernoulli.pmf(k, p, loc=0): p at k = 1, 1 - p at k = 0, 0 elsewhere, elementwise over the broadcast of the arguments, float64. The same bits on every device. Example: stats.bernoulli.pmf(1, 0.25) is 0.25.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Pmf`].
+        pub fn pmf<'a>(k: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>) -> Pmf<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"k", k.into());
+            call.array(c"p", p.into());
+            Pmf { call }
+        }
+
+        /// The call of [`pmf`]: its optional arguments, then [`Pmf::call`].
+        #[must_use]
+        pub struct Pmf<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Pmf<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_PMF)
+            }
+        }
+
+        static F_PMF: FunctionCell = FunctionCell::new(c"stats.bernoulli.pmf");
+
+        /// Logarithm of the probability mass function of the Bernoulli distribution, as scipy.stats.bernoulli.logpmf(k, p, loc=0): log(p) at k = 1, log1p(-p) at k = 0, -inf elsewhere. Example: stats.bernoulli.logpmf(1, 0.5) is -log(2) = -0.6931471805599453.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Logpmf`].
+        pub fn logpmf<'a>(k: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>) -> Logpmf<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"k", k.into());
+            call.array(c"p", p.into());
+            Logpmf { call }
+        }
+
+        /// The call of [`logpmf`]: its optional arguments, then [`Logpmf::call`].
+        #[must_use]
+        pub struct Logpmf<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Logpmf<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_LOGPMF)
+            }
+        }
+
+        static F_LOGPMF: FunctionCell = FunctionCell::new(c"stats.bernoulli.logpmf");
+
+        /// Cumulative distribution function of the Bernoulli distribution, as scipy.stats.bernoulli.cdf(k, p, loc=0): 0 below 0, 1 - p from 0, 1 from 1. Example: stats.bernoulli.cdf(0, 0.25) is 0.75.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Cdf`].
+        pub fn cdf<'a>(k: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>) -> Cdf<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"k", k.into());
+            call.array(c"p", p.into());
+            Cdf { call }
+        }
+
+        /// The call of [`cdf`]: its optional arguments, then [`Cdf::call`].
+        #[must_use]
+        pub struct Cdf<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Cdf<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_CDF)
+            }
+        }
+
+        static F_CDF: FunctionCell = FunctionCell::new(c"stats.bernoulli.cdf");
+
+        /// Survival function (1 - cdf) of the Bernoulli distribution, as scipy.stats.bernoulli.sf(k, p, loc=0): 1 below 0, p from 0, 0 from 1. Example: stats.bernoulli.sf(0, 0.25) is 0.25.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Sf`].
+        pub fn sf<'a>(k: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>) -> Sf<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"k", k.into());
+            call.array(c"p", p.into());
+            Sf { call }
+        }
+
+        /// The call of [`sf`]: its optional arguments, then [`Sf::call`].
+        #[must_use]
+        pub struct Sf<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Sf<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_SF)
+            }
+        }
+
+        static F_SF: FunctionCell = FunctionCell::new(c"stats.bernoulli.sf");
+
+        /// Percent point function (inverse of cdf) of the Bernoulli distribution, as scipy.stats.bernoulli.ppf(q, p, loc=0): the smallest k with cdf(k) >= q (a cdf within a relative 1e-13 of q counts as equal to it); loc - 1 at q = 0, loc + 1 at q = 1. Example: stats.bernoulli.ppf(0.8, 0.25) is 1.0.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Ppf`].
+        pub fn ppf<'a>(q: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>) -> Ppf<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"q", q.into());
+            call.array(c"p", p.into());
+            Ppf { call }
+        }
+
+        /// The call of [`ppf`]: its optional arguments, then [`Ppf::call`].
+        #[must_use]
+        pub struct Ppf<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Ppf<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_PPF)
+            }
+        }
+
+        static F_PPF: FunctionCell = FunctionCell::new(c"stats.bernoulli.ppf");
+
+        /// Mean of the Bernoulli distribution, as scipy.stats.bernoulli.mean(p, loc=0): loc + p, elementwise over the broadcast of the arguments, float64. The same bits on every device. Example: stats.bernoulli.mean(0.25) is 0.25.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Mean`].
+        pub fn mean<'a>(p: impl Into<ArrayRef<'a>>) -> Mean<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"p", p.into());
+            Mean { call }
+        }
+
+        /// The call of [`mean`]: its optional arguments, then [`Mean::call`].
+        #[must_use]
+        pub struct Mean<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Mean<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_MEAN)
+            }
+        }
+
+        static F_MEAN: FunctionCell = FunctionCell::new(c"stats.bernoulli.mean");
+
+        /// Variance of the Bernoulli distribution, as scipy.stats.bernoulli.var(p, loc=0): p (1 - p). Example: stats.bernoulli.var(0.25) is 0.1875.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Var`].
+        pub fn var<'a>(p: impl Into<ArrayRef<'a>>) -> Var<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"p", p.into());
+            Var { call }
+        }
+
+        /// The call of [`var`]: its optional arguments, then [`Var::call`].
+        #[must_use]
+        pub struct Var<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Var<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_VAR)
+            }
+        }
+
+        static F_VAR: FunctionCell = FunctionCell::new(c"stats.bernoulli.var");
+
+        /// Standard deviation of the Bernoulli distribution, as scipy.stats.bernoulli.std(p, loc=0): the square root of var. Example: stats.bernoulli.std(0.5) is 0.5.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Std`].
+        pub fn std<'a>(p: impl Into<ArrayRef<'a>>) -> Std<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"p", p.into());
+            Std { call }
+        }
+
+        /// The call of [`std`]: its optional arguments, then [`Std::call`].
+        #[must_use]
+        pub struct Std<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Std<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_STD)
+            }
+        }
+
+        static F_STD: FunctionCell = FunctionCell::new(c"stats.bernoulli.std");
+
+        /// Moments of the Bernoulli distribution by letter, as scipy.stats.bernoulli.stats(p, loc=0, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array). Example: stats.bernoulli.stats(0.25) is (0.25, 0.1875).
+        ///
+        /// Its outputs: `mean` (data), `variance` (data), `skewness` (data), `kurtosis` (data). Optional arguments through [`Stats`].
+        pub fn stats<'a>(p: impl Into<ArrayRef<'a>>) -> Stats<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"p", p.into());
+            Stats { call }
+        }
+
+        /// The call of [`stats`]: its optional arguments, then [`Stats::call`].
+        #[must_use]
+        pub struct Stats<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Stats<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// The letters of the moments to answer: any of 'm' (mean), 'v' (variance), 's' (skewness), 'k' (excess kurtosis) (default `'mv'`).
+            pub fn moments(mut self, moments: &str) -> Self {
+                let call = &mut self.call;
+                call.value(c"moments", Value::Text(moments.to_owned()));
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_STATS)
+            }
+        }
+
+        static F_STATS: FunctionCell = FunctionCell::new(c"stats.bernoulli.stats");
+
+        #[allow(unused_imports)]
+        use crate::runtime::Held;
+
+        /// The frozen form of `stats.bernoulli` (scipy.stats' frozen distribution): it holds the arguments [`frozen`] takes and its setters give, and each method is the function of that name with them (the same call, so the same answer, bit for bit).
+        #[derive(Clone, Debug)]
+        pub struct Frozen<'a> {
+            p: ArrayRef<'a>,
+            held: Held<'a>,
+        }
+
+        /// Freezes `stats.bernoulli`: the required arguments here, the optional ones through the setters of [`Frozen`].
+        pub fn frozen<'a>(p: impl Into<ArrayRef<'a>>) -> Frozen<'a> {
+            Frozen { p: p.into(), held: Held::default() }
+        }
+
+        impl<'a> Frozen<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.held;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.held;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// [`pmf`] (`stats.bernoulli.pmf`) with the held arguments: run it with `.call()`.
+            pub fn pmf(&self, k: impl Into<ArrayRef<'a>>) -> Pmf<'a> {
+                let mut builder = pmf(k, self.p);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`logpmf`] (`stats.bernoulli.logpmf`) with the held arguments: run it with `.call()`.
+            pub fn logpmf(&self, k: impl Into<ArrayRef<'a>>) -> Logpmf<'a> {
+                let mut builder = logpmf(k, self.p);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`cdf`] (`stats.bernoulli.cdf`) with the held arguments: run it with `.call()`.
+            pub fn cdf(&self, k: impl Into<ArrayRef<'a>>) -> Cdf<'a> {
+                let mut builder = cdf(k, self.p);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`sf`] (`stats.bernoulli.sf`) with the held arguments: run it with `.call()`.
+            pub fn sf(&self, k: impl Into<ArrayRef<'a>>) -> Sf<'a> {
+                let mut builder = sf(k, self.p);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`ppf`] (`stats.bernoulli.ppf`) with the held arguments: run it with `.call()`.
+            pub fn ppf(&self, q: impl Into<ArrayRef<'a>>) -> Ppf<'a> {
+                let mut builder = ppf(q, self.p);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`mean`] (`stats.bernoulli.mean`) with the held arguments: run it with `.call()`.
+            pub fn mean(&self) -> Mean<'a> {
+                let mut builder = mean(self.p);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`var`] (`stats.bernoulli.var`) with the held arguments: run it with `.call()`.
+            pub fn var(&self) -> Var<'a> {
+                let mut builder = var(self.p);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`std`] (`stats.bernoulli.std`) with the held arguments: run it with `.call()`.
+            pub fn std(&self) -> Std<'a> {
+                let mut builder = std(self.p);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`stats`] (`stats.bernoulli.stats`) with the held arguments: run it with `.call()`.
+            pub fn stats(&self) -> Stats<'a> {
+                let mut builder = stats(self.p);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+        }
+
+    }
 
     /// The public module `beta`.
     pub mod beta {
@@ -46217,6 +50716,530 @@ pub mod stats {
             /// [`rvs`] (`stats.beta.rvs`) with the held arguments: run it with `.call()`.
             pub fn rvs(&self) -> Rvs<'a> {
                 let mut builder = rvs(self.a, self.b);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+        }
+
+    }
+
+    /// The public module `binom`.
+    pub mod binom {
+        #[allow(unused_imports)]
+        use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+        #[allow(unused_imports)]
+        use crate::runtime::TreeArg;
+        #[allow(unused_imports)]
+        use crate::runtime::{record_part, OutputForm};
+
+        /// Probability mass function of the binomial distribution, as scipy.stats.binom.pmf(k, n, p, loc=0): the probability of k successes in n independent trials of success probability p, elementwise over the broadcast of the arguments, float64; 0 where k - loc is no integer or outside 0 .. n. The same bits on every device. Example: stats.binom.pmf(2, 5, 0.5) is 10 / 32 = 0.3125.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Pmf`].
+        pub fn pmf<'a>(k: impl Into<ArrayRef<'a>>, n: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>) -> Pmf<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"k", k.into());
+            call.array(c"n", n.into());
+            call.array(c"p", p.into());
+            Pmf { call }
+        }
+
+        /// The call of [`pmf`]: its optional arguments, then [`Pmf::call`].
+        #[must_use]
+        pub struct Pmf<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Pmf<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_PMF)
+            }
+        }
+
+        static F_PMF: FunctionCell = FunctionCell::new(c"stats.binom.pmf");
+
+        /// Logarithm of the probability mass function of the binomial distribution, as scipy.stats.binom.logpmf(k, n, p, loc=0), formed without the mass itself, so a far tail keeps its digits; -inf where the mass is 0. Example: stats.binom.logpmf(2, 5, 0.5) is log(0.3125) = -1.16315080980568.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Logpmf`].
+        pub fn logpmf<'a>(k: impl Into<ArrayRef<'a>>, n: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>) -> Logpmf<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"k", k.into());
+            call.array(c"n", n.into());
+            call.array(c"p", p.into());
+            Logpmf { call }
+        }
+
+        /// The call of [`logpmf`]: its optional arguments, then [`Logpmf::call`].
+        #[must_use]
+        pub struct Logpmf<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Logpmf<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_LOGPMF)
+            }
+        }
+
+        static F_LOGPMF: FunctionCell = FunctionCell::new(c"stats.binom.logpmf");
+
+        /// Cumulative distribution function of the binomial distribution, as scipy.stats.binom.cdf(k, n, p, loc=0): the probability of at most k successes (k rounded down to an integer). Example: stats.binom.cdf(2, 5, 0.5) is 0.5.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Cdf`].
+        pub fn cdf<'a>(k: impl Into<ArrayRef<'a>>, n: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>) -> Cdf<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"k", k.into());
+            call.array(c"n", n.into());
+            call.array(c"p", p.into());
+            Cdf { call }
+        }
+
+        /// The call of [`cdf`]: its optional arguments, then [`Cdf::call`].
+        #[must_use]
+        pub struct Cdf<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Cdf<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_CDF)
+            }
+        }
+
+        static F_CDF: FunctionCell = FunctionCell::new(c"stats.binom.cdf");
+
+        /// Survival function (1 - cdf) of the binomial distribution, as scipy.stats.binom.sf(k, n, p, loc=0): the probability of more than k successes, computed directly, so a small upper tail keeps its digits. Example: stats.binom.sf(3, 5, 0.5) is 6 / 32 = 0.1875.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Sf`].
+        pub fn sf<'a>(k: impl Into<ArrayRef<'a>>, n: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>) -> Sf<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"k", k.into());
+            call.array(c"n", n.into());
+            call.array(c"p", p.into());
+            Sf { call }
+        }
+
+        /// The call of [`sf`]: its optional arguments, then [`Sf::call`].
+        #[must_use]
+        pub struct Sf<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Sf<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_SF)
+            }
+        }
+
+        static F_SF: FunctionCell = FunctionCell::new(c"stats.binom.sf");
+
+        /// Percent point function (inverse of cdf) of the binomial distribution, as scipy.stats.binom.ppf(q, n, p, loc=0): the smallest k with cdf(k) >= q (a cdf within a relative 1e-13 of q counts as equal to it); loc - 1 at q = 0, loc + n at q = 1. Example: stats.binom.ppf(0.6, 5, 0.5) is 3.0.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Ppf`].
+        pub fn ppf<'a>(q: impl Into<ArrayRef<'a>>, n: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>) -> Ppf<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"q", q.into());
+            call.array(c"n", n.into());
+            call.array(c"p", p.into());
+            Ppf { call }
+        }
+
+        /// The call of [`ppf`]: its optional arguments, then [`Ppf::call`].
+        #[must_use]
+        pub struct Ppf<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Ppf<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_PPF)
+            }
+        }
+
+        static F_PPF: FunctionCell = FunctionCell::new(c"stats.binom.ppf");
+
+        /// Mean of the binomial distribution, as scipy.stats.binom.mean(n, p, loc=0): loc + n p, elementwise over the broadcast of the arguments, float64. The same bits on every device. Example: stats.binom.mean(8, 0.25) is 2.0.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Mean`].
+        pub fn mean<'a>(n: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>) -> Mean<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"n", n.into());
+            call.array(c"p", p.into());
+            Mean { call }
+        }
+
+        /// The call of [`mean`]: its optional arguments, then [`Mean::call`].
+        #[must_use]
+        pub struct Mean<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Mean<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_MEAN)
+            }
+        }
+
+        static F_MEAN: FunctionCell = FunctionCell::new(c"stats.binom.mean");
+
+        /// Variance of the binomial distribution, as scipy.stats.binom.var(n, p, loc=0): n p (1 - p). Example: stats.binom.var(8, 0.25) is 1.5.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Var`].
+        pub fn var<'a>(n: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>) -> Var<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"n", n.into());
+            call.array(c"p", p.into());
+            Var { call }
+        }
+
+        /// The call of [`var`]: its optional arguments, then [`Var::call`].
+        #[must_use]
+        pub struct Var<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Var<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_VAR)
+            }
+        }
+
+        static F_VAR: FunctionCell = FunctionCell::new(c"stats.binom.var");
+
+        /// Standard deviation of the binomial distribution, as scipy.stats.binom.std(n, p, loc=0): the square root of var. Example: stats.binom.std(16, 0.5) is 2.0.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Std`].
+        pub fn std<'a>(n: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>) -> Std<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"n", n.into());
+            call.array(c"p", p.into());
+            Std { call }
+        }
+
+        /// The call of [`std`]: its optional arguments, then [`Std::call`].
+        #[must_use]
+        pub struct Std<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Std<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_STD)
+            }
+        }
+
+        static F_STD: FunctionCell = FunctionCell::new(c"stats.binom.std");
+
+        /// Moments of the binomial distribution by letter, as scipy.stats.binom.stats(n, p, loc=0, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array). Example: stats.binom.stats(16, 0.5) is (8.0, 4.0).
+        ///
+        /// Its outputs: `mean` (data), `variance` (data), `skewness` (data), `kurtosis` (data). Optional arguments through [`Stats`].
+        pub fn stats<'a>(n: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>) -> Stats<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"n", n.into());
+            call.array(c"p", p.into());
+            Stats { call }
+        }
+
+        /// The call of [`stats`]: its optional arguments, then [`Stats::call`].
+        #[must_use]
+        pub struct Stats<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Stats<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// The letters of the moments to answer: any of 'm' (mean), 'v' (variance), 's' (skewness), 'k' (excess kurtosis) (default `'mv'`).
+            pub fn moments(mut self, moments: &str) -> Self {
+                let call = &mut self.call;
+                call.value(c"moments", Value::Text(moments.to_owned()));
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_STATS)
+            }
+        }
+
+        static F_STATS: FunctionCell = FunctionCell::new(c"stats.binom.stats");
+
+        #[allow(unused_imports)]
+        use crate::runtime::Held;
+
+        /// The frozen form of `stats.binom` (scipy.stats' frozen distribution): it holds the arguments [`frozen`] takes and its setters give, and each method is the function of that name with them (the same call, so the same answer, bit for bit).
+        #[derive(Clone, Debug)]
+        pub struct Frozen<'a> {
+            n: ArrayRef<'a>,
+            p: ArrayRef<'a>,
+            held: Held<'a>,
+        }
+
+        /// Freezes `stats.binom`: the required arguments here, the optional ones through the setters of [`Frozen`].
+        pub fn frozen<'a>(n: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>) -> Frozen<'a> {
+            Frozen { n: n.into(), p: p.into(), held: Held::default() }
+        }
+
+        impl<'a> Frozen<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.held;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.held;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// [`pmf`] (`stats.binom.pmf`) with the held arguments: run it with `.call()`.
+            pub fn pmf(&self, k: impl Into<ArrayRef<'a>>) -> Pmf<'a> {
+                let mut builder = pmf(k, self.n, self.p);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`logpmf`] (`stats.binom.logpmf`) with the held arguments: run it with `.call()`.
+            pub fn logpmf(&self, k: impl Into<ArrayRef<'a>>) -> Logpmf<'a> {
+                let mut builder = logpmf(k, self.n, self.p);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`cdf`] (`stats.binom.cdf`) with the held arguments: run it with `.call()`.
+            pub fn cdf(&self, k: impl Into<ArrayRef<'a>>) -> Cdf<'a> {
+                let mut builder = cdf(k, self.n, self.p);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`sf`] (`stats.binom.sf`) with the held arguments: run it with `.call()`.
+            pub fn sf(&self, k: impl Into<ArrayRef<'a>>) -> Sf<'a> {
+                let mut builder = sf(k, self.n, self.p);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`ppf`] (`stats.binom.ppf`) with the held arguments: run it with `.call()`.
+            pub fn ppf(&self, q: impl Into<ArrayRef<'a>>) -> Ppf<'a> {
+                let mut builder = ppf(q, self.n, self.p);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`mean`] (`stats.binom.mean`) with the held arguments: run it with `.call()`.
+            pub fn mean(&self) -> Mean<'a> {
+                let mut builder = mean(self.n, self.p);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`var`] (`stats.binom.var`) with the held arguments: run it with `.call()`.
+            pub fn var(&self) -> Var<'a> {
+                let mut builder = var(self.n, self.p);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`std`] (`stats.binom.std`) with the held arguments: run it with `.call()`.
+            pub fn std(&self) -> Std<'a> {
+                let mut builder = std(self.n, self.p);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`stats`] (`stats.binom.stats`) with the held arguments: run it with `.call()`.
+            pub fn stats(&self) -> Stats<'a> {
+                let mut builder = stats(self.n, self.p);
                 self.held.apply(&mut builder.call);
                 builder
             }
@@ -49857,6 +54880,1587 @@ pub mod stats {
 
     }
 
+    /// The public module `geom`.
+    pub mod geom {
+        #[allow(unused_imports)]
+        use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+        #[allow(unused_imports)]
+        use crate::runtime::TreeArg;
+        #[allow(unused_imports)]
+        use crate::runtime::{record_part, OutputForm};
+
+        /// Probability mass function of the geometric distribution, as scipy.stats.geom.pmf(k, p, loc=0): (1 - p)^(k - 1) p, the probability that the first success is trial k = 1, 2, ..., elementwise over the broadcast of the arguments, float64; 0 elsewhere. The same bits on every device. Example: stats.geom.pmf(1, 0.25) is 0.25.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Pmf`].
+        pub fn pmf<'a>(k: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>) -> Pmf<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"k", k.into());
+            call.array(c"p", p.into());
+            Pmf { call }
+        }
+
+        /// The call of [`pmf`]: its optional arguments, then [`Pmf::call`].
+        #[must_use]
+        pub struct Pmf<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Pmf<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_PMF)
+            }
+        }
+
+        static F_PMF: FunctionCell = FunctionCell::new(c"stats.geom.pmf");
+
+        /// Logarithm of the probability mass function of the geometric distribution, as scipy.stats.geom.logpmf(k, p, loc=0): (k - 1) log1p(-p) + log(p); -inf where the mass is 0. Example: stats.geom.logpmf(1, 0.5) is -log(2) = -0.6931471805599453.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Logpmf`].
+        pub fn logpmf<'a>(k: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>) -> Logpmf<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"k", k.into());
+            call.array(c"p", p.into());
+            Logpmf { call }
+        }
+
+        /// The call of [`logpmf`]: its optional arguments, then [`Logpmf::call`].
+        #[must_use]
+        pub struct Logpmf<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Logpmf<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_LOGPMF)
+            }
+        }
+
+        static F_LOGPMF: FunctionCell = FunctionCell::new(c"stats.geom.logpmf");
+
+        /// Cumulative distribution function of the geometric distribution, as scipy.stats.geom.cdf(k, p, loc=0): 1 - (1 - p)^k (k rounded down to an integer), formed through expm1, so a small p keeps its digits. Example: stats.geom.cdf(2, 0.5) is 0.75.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Cdf`].
+        pub fn cdf<'a>(k: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>) -> Cdf<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"k", k.into());
+            call.array(c"p", p.into());
+            Cdf { call }
+        }
+
+        /// The call of [`cdf`]: its optional arguments, then [`Cdf::call`].
+        #[must_use]
+        pub struct Cdf<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Cdf<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_CDF)
+            }
+        }
+
+        static F_CDF: FunctionCell = FunctionCell::new(c"stats.geom.cdf");
+
+        /// Survival function (1 - cdf) of the geometric distribution, as scipy.stats.geom.sf(k, p, loc=0): (1 - p)^k, computed directly. Example: stats.geom.sf(2, 0.5) is 0.25.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Sf`].
+        pub fn sf<'a>(k: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>) -> Sf<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"k", k.into());
+            call.array(c"p", p.into());
+            Sf { call }
+        }
+
+        /// The call of [`sf`]: its optional arguments, then [`Sf::call`].
+        #[must_use]
+        pub struct Sf<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Sf<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_SF)
+            }
+        }
+
+        static F_SF: FunctionCell = FunctionCell::new(c"stats.geom.sf");
+
+        /// Percent point function (inverse of cdf) of the geometric distribution, as scipy.stats.geom.ppf(q, p, loc=0): the smallest k with cdf(k) >= q (a cdf within a relative 1e-13 of q counts as equal to it); loc at q = 0, +inf at q = 1. Example: stats.geom.ppf(0.8, 0.5) is 3.0.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Ppf`].
+        pub fn ppf<'a>(q: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>) -> Ppf<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"q", q.into());
+            call.array(c"p", p.into());
+            Ppf { call }
+        }
+
+        /// The call of [`ppf`]: its optional arguments, then [`Ppf::call`].
+        #[must_use]
+        pub struct Ppf<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Ppf<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_PPF)
+            }
+        }
+
+        static F_PPF: FunctionCell = FunctionCell::new(c"stats.geom.ppf");
+
+        /// Mean of the geometric distribution, as scipy.stats.geom.mean(p, loc=0): loc + 1 / p, elementwise over the broadcast of the arguments, float64. The same bits on every device. Example: stats.geom.mean(0.25) is 4.0.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Mean`].
+        pub fn mean<'a>(p: impl Into<ArrayRef<'a>>) -> Mean<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"p", p.into());
+            Mean { call }
+        }
+
+        /// The call of [`mean`]: its optional arguments, then [`Mean::call`].
+        #[must_use]
+        pub struct Mean<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Mean<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_MEAN)
+            }
+        }
+
+        static F_MEAN: FunctionCell = FunctionCell::new(c"stats.geom.mean");
+
+        /// Variance of the geometric distribution, as scipy.stats.geom.var(p, loc=0): (1 - p) / p^2. Example: stats.geom.var(0.25) is 12.0.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Var`].
+        pub fn var<'a>(p: impl Into<ArrayRef<'a>>) -> Var<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"p", p.into());
+            Var { call }
+        }
+
+        /// The call of [`var`]: its optional arguments, then [`Var::call`].
+        #[must_use]
+        pub struct Var<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Var<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_VAR)
+            }
+        }
+
+        static F_VAR: FunctionCell = FunctionCell::new(c"stats.geom.var");
+
+        /// Standard deviation of the geometric distribution, as scipy.stats.geom.std(p, loc=0): the square root of var. Example: stats.geom.std(0.5) is sqrt(2) = 1.4142135623730951.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Std`].
+        pub fn std<'a>(p: impl Into<ArrayRef<'a>>) -> Std<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"p", p.into());
+            Std { call }
+        }
+
+        /// The call of [`std`]: its optional arguments, then [`Std::call`].
+        #[must_use]
+        pub struct Std<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Std<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_STD)
+            }
+        }
+
+        static F_STD: FunctionCell = FunctionCell::new(c"stats.geom.std");
+
+        /// Moments of the geometric distribution by letter, as scipy.stats.geom.stats(p, loc=0, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array). Example: stats.geom.stats(0.25) is (4.0, 12.0).
+        ///
+        /// Its outputs: `mean` (data), `variance` (data), `skewness` (data), `kurtosis` (data). Optional arguments through [`Stats`].
+        pub fn stats<'a>(p: impl Into<ArrayRef<'a>>) -> Stats<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"p", p.into());
+            Stats { call }
+        }
+
+        /// The call of [`stats`]: its optional arguments, then [`Stats::call`].
+        #[must_use]
+        pub struct Stats<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Stats<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// The letters of the moments to answer: any of 'm' (mean), 'v' (variance), 's' (skewness), 'k' (excess kurtosis) (default `'mv'`).
+            pub fn moments(mut self, moments: &str) -> Self {
+                let call = &mut self.call;
+                call.value(c"moments", Value::Text(moments.to_owned()));
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_STATS)
+            }
+        }
+
+        static F_STATS: FunctionCell = FunctionCell::new(c"stats.geom.stats");
+
+        #[allow(unused_imports)]
+        use crate::runtime::Held;
+
+        /// The frozen form of `stats.geom` (scipy.stats' frozen distribution): it holds the arguments [`frozen`] takes and its setters give, and each method is the function of that name with them (the same call, so the same answer, bit for bit).
+        #[derive(Clone, Debug)]
+        pub struct Frozen<'a> {
+            p: ArrayRef<'a>,
+            held: Held<'a>,
+        }
+
+        /// Freezes `stats.geom`: the required arguments here, the optional ones through the setters of [`Frozen`].
+        pub fn frozen<'a>(p: impl Into<ArrayRef<'a>>) -> Frozen<'a> {
+            Frozen { p: p.into(), held: Held::default() }
+        }
+
+        impl<'a> Frozen<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.held;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.held;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// [`pmf`] (`stats.geom.pmf`) with the held arguments: run it with `.call()`.
+            pub fn pmf(&self, k: impl Into<ArrayRef<'a>>) -> Pmf<'a> {
+                let mut builder = pmf(k, self.p);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`logpmf`] (`stats.geom.logpmf`) with the held arguments: run it with `.call()`.
+            pub fn logpmf(&self, k: impl Into<ArrayRef<'a>>) -> Logpmf<'a> {
+                let mut builder = logpmf(k, self.p);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`cdf`] (`stats.geom.cdf`) with the held arguments: run it with `.call()`.
+            pub fn cdf(&self, k: impl Into<ArrayRef<'a>>) -> Cdf<'a> {
+                let mut builder = cdf(k, self.p);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`sf`] (`stats.geom.sf`) with the held arguments: run it with `.call()`.
+            pub fn sf(&self, k: impl Into<ArrayRef<'a>>) -> Sf<'a> {
+                let mut builder = sf(k, self.p);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`ppf`] (`stats.geom.ppf`) with the held arguments: run it with `.call()`.
+            pub fn ppf(&self, q: impl Into<ArrayRef<'a>>) -> Ppf<'a> {
+                let mut builder = ppf(q, self.p);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`mean`] (`stats.geom.mean`) with the held arguments: run it with `.call()`.
+            pub fn mean(&self) -> Mean<'a> {
+                let mut builder = mean(self.p);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`var`] (`stats.geom.var`) with the held arguments: run it with `.call()`.
+            pub fn var(&self) -> Var<'a> {
+                let mut builder = var(self.p);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`std`] (`stats.geom.std`) with the held arguments: run it with `.call()`.
+            pub fn std(&self) -> Std<'a> {
+                let mut builder = std(self.p);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`stats`] (`stats.geom.stats`) with the held arguments: run it with `.call()`.
+            pub fn stats(&self) -> Stats<'a> {
+                let mut builder = stats(self.p);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+        }
+
+    }
+
+    /// The public module `hypergeom`.
+    pub mod hypergeom {
+        #[allow(unused_imports)]
+        use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+        #[allow(unused_imports)]
+        use crate::runtime::TreeArg;
+        #[allow(unused_imports)]
+        use crate::runtime::{record_part, OutputForm};
+
+        /// Probability mass function of the hypergeometric distribution, as scipy.stats.hypergeom.pmf(k, M, n, N, loc=0): C(n, k) C(M - n, N - k) / C(M, N), the probability of k Type I objects among N drawn without replacement from M of which n are Type I, elementwise over the broadcast of the arguments, float64; 0 off the support. The same bits on every device. Example: stats.hypergeom.pmf(1, 4, 2, 2) is 4 / 6 = 0.6666666666666666.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Pmf`].
+        /// Argument `n_upper`: Its core name is `N`.
+        pub fn pmf<'a>(k: impl Into<ArrayRef<'a>>, m: impl Into<ArrayRef<'a>>, n: impl Into<ArrayRef<'a>>, n_upper: impl Into<ArrayRef<'a>>) -> Pmf<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"k", k.into());
+            call.array(c"M", m.into());
+            call.array(c"n", n.into());
+            call.array(c"N", n_upper.into());
+            Pmf { call }
+        }
+
+        /// The call of [`pmf`]: its optional arguments, then [`Pmf::call`].
+        #[must_use]
+        pub struct Pmf<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Pmf<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_PMF)
+            }
+        }
+
+        static F_PMF: FunctionCell = FunctionCell::new(c"stats.hypergeom.pmf");
+
+        /// Logarithm of the probability mass function of the hypergeometric distribution, as scipy.stats.hypergeom.logpmf(k, M, n, N, loc=0), formed without the mass itself, so a far tail keeps its digits; -inf where the mass is 0. Example: stats.hypergeom.logpmf(0, 4, 2, 2) is -log(6) = -1.791759469228055.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Logpmf`].
+        /// Argument `n_upper`: Its core name is `N`.
+        pub fn logpmf<'a>(k: impl Into<ArrayRef<'a>>, m: impl Into<ArrayRef<'a>>, n: impl Into<ArrayRef<'a>>, n_upper: impl Into<ArrayRef<'a>>) -> Logpmf<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"k", k.into());
+            call.array(c"M", m.into());
+            call.array(c"n", n.into());
+            call.array(c"N", n_upper.into());
+            Logpmf { call }
+        }
+
+        /// The call of [`logpmf`]: its optional arguments, then [`Logpmf::call`].
+        #[must_use]
+        pub struct Logpmf<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Logpmf<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_LOGPMF)
+            }
+        }
+
+        static F_LOGPMF: FunctionCell = FunctionCell::new(c"stats.hypergeom.logpmf");
+
+        /// Cumulative distribution function of the hypergeometric distribution, as scipy.stats.hypergeom.cdf(k, M, n, N, loc=0): the probability of at most k Type I objects (k rounded down to an integer), summed over the tail that does not hold the mean. Example: stats.hypergeom.cdf(0, 4, 2, 2) is 1 / 6 = 0.16666666666666666.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Cdf`].
+        /// Argument `n_upper`: Its core name is `N`.
+        pub fn cdf<'a>(k: impl Into<ArrayRef<'a>>, m: impl Into<ArrayRef<'a>>, n: impl Into<ArrayRef<'a>>, n_upper: impl Into<ArrayRef<'a>>) -> Cdf<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"k", k.into());
+            call.array(c"M", m.into());
+            call.array(c"n", n.into());
+            call.array(c"N", n_upper.into());
+            Cdf { call }
+        }
+
+        /// The call of [`cdf`]: its optional arguments, then [`Cdf::call`].
+        #[must_use]
+        pub struct Cdf<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Cdf<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_CDF)
+            }
+        }
+
+        static F_CDF: FunctionCell = FunctionCell::new(c"stats.hypergeom.cdf");
+
+        /// Survival function (1 - cdf) of the hypergeometric distribution, as scipy.stats.hypergeom.sf(k, M, n, N, loc=0): the probability of more than k Type I objects, computed directly, so a small upper tail keeps its digits. Example: stats.hypergeom.sf(1, 4, 2, 2) is 1 / 6 = 0.16666666666666666.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Sf`].
+        /// Argument `n_upper`: Its core name is `N`.
+        pub fn sf<'a>(k: impl Into<ArrayRef<'a>>, m: impl Into<ArrayRef<'a>>, n: impl Into<ArrayRef<'a>>, n_upper: impl Into<ArrayRef<'a>>) -> Sf<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"k", k.into());
+            call.array(c"M", m.into());
+            call.array(c"n", n.into());
+            call.array(c"N", n_upper.into());
+            Sf { call }
+        }
+
+        /// The call of [`sf`]: its optional arguments, then [`Sf::call`].
+        #[must_use]
+        pub struct Sf<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Sf<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_SF)
+            }
+        }
+
+        static F_SF: FunctionCell = FunctionCell::new(c"stats.hypergeom.sf");
+
+        /// Percent point function (inverse of cdf) of the hypergeometric distribution, as scipy.stats.hypergeom.ppf(q, M, n, N, loc=0): the smallest k with cdf(k) >= q (a cdf within a relative 1e-13 of q counts as equal to it); one below the support's lower end at q = 0, its upper end at q = 1. Example: stats.hypergeom.ppf(0.5, 4, 2, 2) is 1.0.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Ppf`].
+        /// Argument `n_upper`: Its core name is `N`.
+        pub fn ppf<'a>(q: impl Into<ArrayRef<'a>>, m: impl Into<ArrayRef<'a>>, n: impl Into<ArrayRef<'a>>, n_upper: impl Into<ArrayRef<'a>>) -> Ppf<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"q", q.into());
+            call.array(c"M", m.into());
+            call.array(c"n", n.into());
+            call.array(c"N", n_upper.into());
+            Ppf { call }
+        }
+
+        /// The call of [`ppf`]: its optional arguments, then [`Ppf::call`].
+        #[must_use]
+        pub struct Ppf<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Ppf<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_PPF)
+            }
+        }
+
+        static F_PPF: FunctionCell = FunctionCell::new(c"stats.hypergeom.ppf");
+
+        /// Mean of the hypergeometric distribution, as scipy.stats.hypergeom.mean(M, n, N, loc=0): loc + N n / M, elementwise over the broadcast of the arguments, float64. The same bits on every device. Example: stats.hypergeom.mean(10, 4, 5) is 2.0.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Mean`].
+        /// Argument `n_upper`: Its core name is `N`.
+        pub fn mean<'a>(m: impl Into<ArrayRef<'a>>, n: impl Into<ArrayRef<'a>>, n_upper: impl Into<ArrayRef<'a>>) -> Mean<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"M", m.into());
+            call.array(c"n", n.into());
+            call.array(c"N", n_upper.into());
+            Mean { call }
+        }
+
+        /// The call of [`mean`]: its optional arguments, then [`Mean::call`].
+        #[must_use]
+        pub struct Mean<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Mean<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_MEAN)
+            }
+        }
+
+        static F_MEAN: FunctionCell = FunctionCell::new(c"stats.hypergeom.mean");
+
+        /// Variance of the hypergeometric distribution, as scipy.stats.hypergeom.var(M, n, N, loc=0): N (n / M) (1 - n / M) (M - N) / (M - 1). Example: stats.hypergeom.var(10, 4, 5) is 0.6666666666666666.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Var`].
+        /// Argument `n_upper`: Its core name is `N`.
+        pub fn var<'a>(m: impl Into<ArrayRef<'a>>, n: impl Into<ArrayRef<'a>>, n_upper: impl Into<ArrayRef<'a>>) -> Var<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"M", m.into());
+            call.array(c"n", n.into());
+            call.array(c"N", n_upper.into());
+            Var { call }
+        }
+
+        /// The call of [`var`]: its optional arguments, then [`Var::call`].
+        #[must_use]
+        pub struct Var<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Var<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_VAR)
+            }
+        }
+
+        static F_VAR: FunctionCell = FunctionCell::new(c"stats.hypergeom.var");
+
+        /// Standard deviation of the hypergeometric distribution, as scipy.stats.hypergeom.std(M, n, N, loc=0): the square root of var. Example: stats.hypergeom.std(5, 1, 1) is 0.4.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Std`].
+        /// Argument `n_upper`: Its core name is `N`.
+        pub fn std<'a>(m: impl Into<ArrayRef<'a>>, n: impl Into<ArrayRef<'a>>, n_upper: impl Into<ArrayRef<'a>>) -> Std<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"M", m.into());
+            call.array(c"n", n.into());
+            call.array(c"N", n_upper.into());
+            Std { call }
+        }
+
+        /// The call of [`std`]: its optional arguments, then [`Std::call`].
+        #[must_use]
+        pub struct Std<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Std<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_STD)
+            }
+        }
+
+        static F_STD: FunctionCell = FunctionCell::new(c"stats.hypergeom.std");
+
+        /// Moments of the hypergeometric distribution by letter, as scipy.stats.hypergeom.stats(M, n, N, loc=0, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array). Example: stats.hypergeom.stats(10, 4, 5) is (2.0, 0.6666666666666666).
+        ///
+        /// Its outputs: `mean` (data), `variance` (data), `skewness` (data), `kurtosis` (data). Optional arguments through [`Stats`].
+        /// Argument `n_upper`: Its core name is `N`.
+        pub fn stats<'a>(m: impl Into<ArrayRef<'a>>, n: impl Into<ArrayRef<'a>>, n_upper: impl Into<ArrayRef<'a>>) -> Stats<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"M", m.into());
+            call.array(c"n", n.into());
+            call.array(c"N", n_upper.into());
+            Stats { call }
+        }
+
+        /// The call of [`stats`]: its optional arguments, then [`Stats::call`].
+        #[must_use]
+        pub struct Stats<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Stats<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// The letters of the moments to answer: any of 'm' (mean), 'v' (variance), 's' (skewness), 'k' (excess kurtosis) (default `'mv'`).
+            pub fn moments(mut self, moments: &str) -> Self {
+                let call = &mut self.call;
+                call.value(c"moments", Value::Text(moments.to_owned()));
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_STATS)
+            }
+        }
+
+        static F_STATS: FunctionCell = FunctionCell::new(c"stats.hypergeom.stats");
+
+        #[allow(unused_imports)]
+        use crate::runtime::Held;
+
+        /// The frozen form of `stats.hypergeom` (scipy.stats' frozen distribution): it holds the arguments [`frozen`] takes and its setters give, and each method is the function of that name with them (the same call, so the same answer, bit for bit).
+        #[derive(Clone, Debug)]
+        pub struct Frozen<'a> {
+            m: ArrayRef<'a>,
+            n: ArrayRef<'a>,
+            n_upper: ArrayRef<'a>,
+            held: Held<'a>,
+        }
+
+        /// Freezes `stats.hypergeom`: the required arguments here, the optional ones through the setters of [`Frozen`].
+        pub fn frozen<'a>(m: impl Into<ArrayRef<'a>>, n: impl Into<ArrayRef<'a>>, n_upper: impl Into<ArrayRef<'a>>) -> Frozen<'a> {
+            Frozen { m: m.into(), n: n.into(), n_upper: n_upper.into(), held: Held::default() }
+        }
+
+        impl<'a> Frozen<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.held;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.held;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// [`pmf`] (`stats.hypergeom.pmf`) with the held arguments: run it with `.call()`.
+            pub fn pmf(&self, k: impl Into<ArrayRef<'a>>) -> Pmf<'a> {
+                let mut builder = pmf(k, self.m, self.n, self.n_upper);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`logpmf`] (`stats.hypergeom.logpmf`) with the held arguments: run it with `.call()`.
+            pub fn logpmf(&self, k: impl Into<ArrayRef<'a>>) -> Logpmf<'a> {
+                let mut builder = logpmf(k, self.m, self.n, self.n_upper);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`cdf`] (`stats.hypergeom.cdf`) with the held arguments: run it with `.call()`.
+            pub fn cdf(&self, k: impl Into<ArrayRef<'a>>) -> Cdf<'a> {
+                let mut builder = cdf(k, self.m, self.n, self.n_upper);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`sf`] (`stats.hypergeom.sf`) with the held arguments: run it with `.call()`.
+            pub fn sf(&self, k: impl Into<ArrayRef<'a>>) -> Sf<'a> {
+                let mut builder = sf(k, self.m, self.n, self.n_upper);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`ppf`] (`stats.hypergeom.ppf`) with the held arguments: run it with `.call()`.
+            pub fn ppf(&self, q: impl Into<ArrayRef<'a>>) -> Ppf<'a> {
+                let mut builder = ppf(q, self.m, self.n, self.n_upper);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`mean`] (`stats.hypergeom.mean`) with the held arguments: run it with `.call()`.
+            pub fn mean(&self) -> Mean<'a> {
+                let mut builder = mean(self.m, self.n, self.n_upper);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`var`] (`stats.hypergeom.var`) with the held arguments: run it with `.call()`.
+            pub fn var(&self) -> Var<'a> {
+                let mut builder = var(self.m, self.n, self.n_upper);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`std`] (`stats.hypergeom.std`) with the held arguments: run it with `.call()`.
+            pub fn std(&self) -> Std<'a> {
+                let mut builder = std(self.m, self.n, self.n_upper);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`stats`] (`stats.hypergeom.stats`) with the held arguments: run it with `.call()`.
+            pub fn stats(&self) -> Stats<'a> {
+                let mut builder = stats(self.m, self.n, self.n_upper);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+        }
+
+    }
+
+    /// The public module `nbinom`.
+    pub mod nbinom {
+        #[allow(unused_imports)]
+        use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+        #[allow(unused_imports)]
+        use crate::runtime::TreeArg;
+        #[allow(unused_imports)]
+        use crate::runtime::{record_part, OutputForm};
+
+        /// Probability mass function of the negative binomial distribution, as scipy.stats.nbinom.pmf(k, n, p, loc=0): C(k + n - 1, n - 1) p^n (1 - p)^k, the probability of k failures before the n-th success, elementwise over the broadcast of the arguments, float64; 0 where k - loc is no non-negative integer. The same bits on every device. Example: stats.nbinom.pmf(1, 2, 0.5) is 2 / 8 = 0.25.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Pmf`].
+        pub fn pmf<'a>(k: impl Into<ArrayRef<'a>>, n: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>) -> Pmf<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"k", k.into());
+            call.array(c"n", n.into());
+            call.array(c"p", p.into());
+            Pmf { call }
+        }
+
+        /// The call of [`pmf`]: its optional arguments, then [`Pmf::call`].
+        #[must_use]
+        pub struct Pmf<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Pmf<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_PMF)
+            }
+        }
+
+        static F_PMF: FunctionCell = FunctionCell::new(c"stats.nbinom.pmf");
+
+        /// Logarithm of the probability mass function of the negative binomial distribution, as scipy.stats.nbinom.logpmf(k, n, p, loc=0), formed without the mass itself, so a far tail keeps its digits; -inf where the mass is 0. Example: stats.nbinom.logpmf(0, 1, 0.5) is -log(2) = -0.6931471805599453.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Logpmf`].
+        pub fn logpmf<'a>(k: impl Into<ArrayRef<'a>>, n: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>) -> Logpmf<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"k", k.into());
+            call.array(c"n", n.into());
+            call.array(c"p", p.into());
+            Logpmf { call }
+        }
+
+        /// The call of [`logpmf`]: its optional arguments, then [`Logpmf::call`].
+        #[must_use]
+        pub struct Logpmf<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Logpmf<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_LOGPMF)
+            }
+        }
+
+        static F_LOGPMF: FunctionCell = FunctionCell::new(c"stats.nbinom.logpmf");
+
+        /// Cumulative distribution function of the negative binomial distribution, as scipy.stats.nbinom.cdf(k, n, p, loc=0): the probability of at most k failures before the n-th success (k rounded down to an integer). Example: stats.nbinom.cdf(1, 2, 0.5) is 0.5.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Cdf`].
+        pub fn cdf<'a>(k: impl Into<ArrayRef<'a>>, n: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>) -> Cdf<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"k", k.into());
+            call.array(c"n", n.into());
+            call.array(c"p", p.into());
+            Cdf { call }
+        }
+
+        /// The call of [`cdf`]: its optional arguments, then [`Cdf::call`].
+        #[must_use]
+        pub struct Cdf<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Cdf<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_CDF)
+            }
+        }
+
+        static F_CDF: FunctionCell = FunctionCell::new(c"stats.nbinom.cdf");
+
+        /// Survival function (1 - cdf) of the negative binomial distribution, as scipy.stats.nbinom.sf(k, n, p, loc=0), computed directly, so a small upper tail keeps its digits. Example: stats.nbinom.sf(0, 2, 0.5) is 0.75.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Sf`].
+        pub fn sf<'a>(k: impl Into<ArrayRef<'a>>, n: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>) -> Sf<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"k", k.into());
+            call.array(c"n", n.into());
+            call.array(c"p", p.into());
+            Sf { call }
+        }
+
+        /// The call of [`sf`]: its optional arguments, then [`Sf::call`].
+        #[must_use]
+        pub struct Sf<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Sf<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_SF)
+            }
+        }
+
+        static F_SF: FunctionCell = FunctionCell::new(c"stats.nbinom.sf");
+
+        /// Percent point function (inverse of cdf) of the negative binomial distribution, as scipy.stats.nbinom.ppf(q, n, p, loc=0): the smallest k with cdf(k) >= q (a cdf within a relative 1e-13 of q counts as equal to it); loc - 1 at q = 0, +inf at q = 1. Example: stats.nbinom.ppf(0.6, 2, 0.5) is 2.0.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Ppf`].
+        pub fn ppf<'a>(q: impl Into<ArrayRef<'a>>, n: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>) -> Ppf<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"q", q.into());
+            call.array(c"n", n.into());
+            call.array(c"p", p.into());
+            Ppf { call }
+        }
+
+        /// The call of [`ppf`]: its optional arguments, then [`Ppf::call`].
+        #[must_use]
+        pub struct Ppf<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Ppf<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_PPF)
+            }
+        }
+
+        static F_PPF: FunctionCell = FunctionCell::new(c"stats.nbinom.ppf");
+
+        /// Mean of the negative binomial distribution, as scipy.stats.nbinom.mean(n, p, loc=0): loc + n (1 - p) / p, elementwise over the broadcast of the arguments, float64. The same bits on every device. Example: stats.nbinom.mean(2, 0.25) is 6.0.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Mean`].
+        pub fn mean<'a>(n: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>) -> Mean<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"n", n.into());
+            call.array(c"p", p.into());
+            Mean { call }
+        }
+
+        /// The call of [`mean`]: its optional arguments, then [`Mean::call`].
+        #[must_use]
+        pub struct Mean<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Mean<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_MEAN)
+            }
+        }
+
+        static F_MEAN: FunctionCell = FunctionCell::new(c"stats.nbinom.mean");
+
+        /// Variance of the negative binomial distribution, as scipy.stats.nbinom.var(n, p, loc=0): n (1 - p) / p^2. Example: stats.nbinom.var(2, 0.25) is 24.0.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Var`].
+        pub fn var<'a>(n: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>) -> Var<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"n", n.into());
+            call.array(c"p", p.into());
+            Var { call }
+        }
+
+        /// The call of [`var`]: its optional arguments, then [`Var::call`].
+        #[must_use]
+        pub struct Var<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Var<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_VAR)
+            }
+        }
+
+        static F_VAR: FunctionCell = FunctionCell::new(c"stats.nbinom.var");
+
+        /// Standard deviation of the negative binomial distribution, as scipy.stats.nbinom.std(n, p, loc=0): the square root of var. Example: stats.nbinom.std(2, 0.5) is 2.0.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Std`].
+        pub fn std<'a>(n: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>) -> Std<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"n", n.into());
+            call.array(c"p", p.into());
+            Std { call }
+        }
+
+        /// The call of [`std`]: its optional arguments, then [`Std::call`].
+        #[must_use]
+        pub struct Std<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Std<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_STD)
+            }
+        }
+
+        static F_STD: FunctionCell = FunctionCell::new(c"stats.nbinom.std");
+
+        /// Moments of the negative binomial distribution by letter, as scipy.stats.nbinom.stats(n, p, loc=0, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array). Example: stats.nbinom.stats(2, 0.5) is (2.0, 4.0).
+        ///
+        /// Its outputs: `mean` (data), `variance` (data), `skewness` (data), `kurtosis` (data). Optional arguments through [`Stats`].
+        pub fn stats<'a>(n: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>) -> Stats<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"n", n.into());
+            call.array(c"p", p.into());
+            Stats { call }
+        }
+
+        /// The call of [`stats`]: its optional arguments, then [`Stats::call`].
+        #[must_use]
+        pub struct Stats<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Stats<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// The letters of the moments to answer: any of 'm' (mean), 'v' (variance), 's' (skewness), 'k' (excess kurtosis) (default `'mv'`).
+            pub fn moments(mut self, moments: &str) -> Self {
+                let call = &mut self.call;
+                call.value(c"moments", Value::Text(moments.to_owned()));
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_STATS)
+            }
+        }
+
+        static F_STATS: FunctionCell = FunctionCell::new(c"stats.nbinom.stats");
+
+        #[allow(unused_imports)]
+        use crate::runtime::Held;
+
+        /// The frozen form of `stats.nbinom` (scipy.stats' frozen distribution): it holds the arguments [`frozen`] takes and its setters give, and each method is the function of that name with them (the same call, so the same answer, bit for bit).
+        #[derive(Clone, Debug)]
+        pub struct Frozen<'a> {
+            n: ArrayRef<'a>,
+            p: ArrayRef<'a>,
+            held: Held<'a>,
+        }
+
+        /// Freezes `stats.nbinom`: the required arguments here, the optional ones through the setters of [`Frozen`].
+        pub fn frozen<'a>(n: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>) -> Frozen<'a> {
+            Frozen { n: n.into(), p: p.into(), held: Held::default() }
+        }
+
+        impl<'a> Frozen<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.held;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.held;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// [`pmf`] (`stats.nbinom.pmf`) with the held arguments: run it with `.call()`.
+            pub fn pmf(&self, k: impl Into<ArrayRef<'a>>) -> Pmf<'a> {
+                let mut builder = pmf(k, self.n, self.p);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`logpmf`] (`stats.nbinom.logpmf`) with the held arguments: run it with `.call()`.
+            pub fn logpmf(&self, k: impl Into<ArrayRef<'a>>) -> Logpmf<'a> {
+                let mut builder = logpmf(k, self.n, self.p);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`cdf`] (`stats.nbinom.cdf`) with the held arguments: run it with `.call()`.
+            pub fn cdf(&self, k: impl Into<ArrayRef<'a>>) -> Cdf<'a> {
+                let mut builder = cdf(k, self.n, self.p);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`sf`] (`stats.nbinom.sf`) with the held arguments: run it with `.call()`.
+            pub fn sf(&self, k: impl Into<ArrayRef<'a>>) -> Sf<'a> {
+                let mut builder = sf(k, self.n, self.p);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`ppf`] (`stats.nbinom.ppf`) with the held arguments: run it with `.call()`.
+            pub fn ppf(&self, q: impl Into<ArrayRef<'a>>) -> Ppf<'a> {
+                let mut builder = ppf(q, self.n, self.p);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`mean`] (`stats.nbinom.mean`) with the held arguments: run it with `.call()`.
+            pub fn mean(&self) -> Mean<'a> {
+                let mut builder = mean(self.n, self.p);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`var`] (`stats.nbinom.var`) with the held arguments: run it with `.call()`.
+            pub fn var(&self) -> Var<'a> {
+                let mut builder = var(self.n, self.p);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`std`] (`stats.nbinom.std`) with the held arguments: run it with `.call()`.
+            pub fn std(&self) -> Std<'a> {
+                let mut builder = std(self.n, self.p);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`stats`] (`stats.nbinom.stats`) with the held arguments: run it with `.call()`.
+            pub fn stats(&self) -> Stats<'a> {
+                let mut builder = stats(self.n, self.p);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+        }
+
+    }
+
     /// The public module `norm`.
     pub mod norm {
         #[allow(unused_imports)]
@@ -51033,6 +57637,1044 @@ pub mod stats {
             /// [`rvs`] (`stats.norm.rvs`) with the held arguments: run it with `.call()`.
             pub fn rvs(&self) -> Rvs<'a> {
                 let mut builder = rvs();
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+        }
+
+    }
+
+    /// The public module `poisson`.
+    pub mod poisson {
+        #[allow(unused_imports)]
+        use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+        #[allow(unused_imports)]
+        use crate::runtime::TreeArg;
+        #[allow(unused_imports)]
+        use crate::runtime::{record_part, OutputForm};
+
+        /// Probability mass function of the Poisson distribution, as scipy.stats.poisson.pmf(k, mu, loc=0): exp(-mu) mu^k / k!, elementwise over the broadcast of the arguments, float64; 0 where k - loc is no non-negative integer. The same bits on every device. Example: stats.poisson.pmf(0, 1.0) is exp(-1) = 0.36787944117144233.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Pmf`].
+        pub fn pmf<'a>(k: impl Into<ArrayRef<'a>>, mu: impl Into<ArrayRef<'a>>) -> Pmf<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"k", k.into());
+            call.array(c"mu", mu.into());
+            Pmf { call }
+        }
+
+        /// The call of [`pmf`]: its optional arguments, then [`Pmf::call`].
+        #[must_use]
+        pub struct Pmf<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Pmf<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_PMF)
+            }
+        }
+
+        static F_PMF: FunctionCell = FunctionCell::new(c"stats.poisson.pmf");
+
+        /// Logarithm of the probability mass function of the Poisson distribution, as scipy.stats.poisson.logpmf(k, mu, loc=0), formed without the mass itself, so a far tail keeps its digits; -inf where the mass is 0. Example: stats.poisson.logpmf(1, 1.0) is -1.0.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Logpmf`].
+        pub fn logpmf<'a>(k: impl Into<ArrayRef<'a>>, mu: impl Into<ArrayRef<'a>>) -> Logpmf<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"k", k.into());
+            call.array(c"mu", mu.into());
+            Logpmf { call }
+        }
+
+        /// The call of [`logpmf`]: its optional arguments, then [`Logpmf::call`].
+        #[must_use]
+        pub struct Logpmf<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Logpmf<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_LOGPMF)
+            }
+        }
+
+        static F_LOGPMF: FunctionCell = FunctionCell::new(c"stats.poisson.logpmf");
+
+        /// Cumulative distribution function of the Poisson distribution, as scipy.stats.poisson.cdf(k, mu, loc=0): the probability of at most k events (k rounded down to an integer). Example: stats.poisson.cdf(1, 1.0) is 2 exp(-1) = 0.7357588823428847.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Cdf`].
+        pub fn cdf<'a>(k: impl Into<ArrayRef<'a>>, mu: impl Into<ArrayRef<'a>>) -> Cdf<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"k", k.into());
+            call.array(c"mu", mu.into());
+            Cdf { call }
+        }
+
+        /// The call of [`cdf`]: its optional arguments, then [`Cdf::call`].
+        #[must_use]
+        pub struct Cdf<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Cdf<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_CDF)
+            }
+        }
+
+        static F_CDF: FunctionCell = FunctionCell::new(c"stats.poisson.cdf");
+
+        /// Survival function (1 - cdf) of the Poisson distribution, as scipy.stats.poisson.sf(k, mu, loc=0): the probability of more than k events, computed directly, so a small upper tail keeps its digits. Example: stats.poisson.sf(0, 1.0) is 1 - exp(-1) = 0.6321205588285577.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Sf`].
+        pub fn sf<'a>(k: impl Into<ArrayRef<'a>>, mu: impl Into<ArrayRef<'a>>) -> Sf<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"k", k.into());
+            call.array(c"mu", mu.into());
+            Sf { call }
+        }
+
+        /// The call of [`sf`]: its optional arguments, then [`Sf::call`].
+        #[must_use]
+        pub struct Sf<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Sf<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_SF)
+            }
+        }
+
+        static F_SF: FunctionCell = FunctionCell::new(c"stats.poisson.sf");
+
+        /// Percent point function (inverse of cdf) of the Poisson distribution, as scipy.stats.poisson.ppf(q, mu, loc=0): the smallest k with cdf(k) >= q (a cdf within a relative 1e-13 of q counts as equal to it); loc - 1 at q = 0, +inf at q = 1. Example: stats.poisson.ppf(0.5, 1.0) is 1.0.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Ppf`].
+        pub fn ppf<'a>(q: impl Into<ArrayRef<'a>>, mu: impl Into<ArrayRef<'a>>) -> Ppf<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"q", q.into());
+            call.array(c"mu", mu.into());
+            Ppf { call }
+        }
+
+        /// The call of [`ppf`]: its optional arguments, then [`Ppf::call`].
+        #[must_use]
+        pub struct Ppf<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Ppf<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_PPF)
+            }
+        }
+
+        static F_PPF: FunctionCell = FunctionCell::new(c"stats.poisson.ppf");
+
+        /// Mean of the Poisson distribution, as scipy.stats.poisson.mean(mu, loc=0): loc + mu, elementwise over the broadcast of the arguments, float64. The same bits on every device. Example: stats.poisson.mean(4.0) is 4.0.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Mean`].
+        pub fn mean<'a>(mu: impl Into<ArrayRef<'a>>) -> Mean<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"mu", mu.into());
+            Mean { call }
+        }
+
+        /// The call of [`mean`]: its optional arguments, then [`Mean::call`].
+        #[must_use]
+        pub struct Mean<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Mean<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_MEAN)
+            }
+        }
+
+        static F_MEAN: FunctionCell = FunctionCell::new(c"stats.poisson.mean");
+
+        /// Variance of the Poisson distribution, as scipy.stats.poisson.var(mu, loc=0): mu. Example: stats.poisson.var(4.0) is 4.0.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Var`].
+        pub fn var<'a>(mu: impl Into<ArrayRef<'a>>) -> Var<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"mu", mu.into());
+            Var { call }
+        }
+
+        /// The call of [`var`]: its optional arguments, then [`Var::call`].
+        #[must_use]
+        pub struct Var<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Var<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_VAR)
+            }
+        }
+
+        static F_VAR: FunctionCell = FunctionCell::new(c"stats.poisson.var");
+
+        /// Standard deviation of the Poisson distribution, as scipy.stats.poisson.std(mu, loc=0): the square root of mu. Example: stats.poisson.std(4.0) is 2.0.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Std`].
+        pub fn std<'a>(mu: impl Into<ArrayRef<'a>>) -> Std<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"mu", mu.into());
+            Std { call }
+        }
+
+        /// The call of [`std`]: its optional arguments, then [`Std::call`].
+        #[must_use]
+        pub struct Std<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Std<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_STD)
+            }
+        }
+
+        static F_STD: FunctionCell = FunctionCell::new(c"stats.poisson.std");
+
+        /// Moments of the Poisson distribution by letter, as scipy.stats.poisson.stats(mu, loc=0, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array). Example: stats.poisson.stats(4.0) is (4.0, 4.0).
+        ///
+        /// Its outputs: `mean` (data), `variance` (data), `skewness` (data), `kurtosis` (data). Optional arguments through [`Stats`].
+        pub fn stats<'a>(mu: impl Into<ArrayRef<'a>>) -> Stats<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"mu", mu.into());
+            Stats { call }
+        }
+
+        /// The call of [`stats`]: its optional arguments, then [`Stats::call`].
+        #[must_use]
+        pub struct Stats<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Stats<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// The letters of the moments to answer: any of 'm' (mean), 'v' (variance), 's' (skewness), 'k' (excess kurtosis) (default `'mv'`).
+            pub fn moments(mut self, moments: &str) -> Self {
+                let call = &mut self.call;
+                call.value(c"moments", Value::Text(moments.to_owned()));
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_STATS)
+            }
+        }
+
+        static F_STATS: FunctionCell = FunctionCell::new(c"stats.poisson.stats");
+
+        #[allow(unused_imports)]
+        use crate::runtime::Held;
+
+        /// The frozen form of `stats.poisson` (scipy.stats' frozen distribution): it holds the arguments [`frozen`] takes and its setters give, and each method is the function of that name with them (the same call, so the same answer, bit for bit).
+        #[derive(Clone, Debug)]
+        pub struct Frozen<'a> {
+            mu: ArrayRef<'a>,
+            held: Held<'a>,
+        }
+
+        /// Freezes `stats.poisson`: the required arguments here, the optional ones through the setters of [`Frozen`].
+        pub fn frozen<'a>(mu: impl Into<ArrayRef<'a>>) -> Frozen<'a> {
+            Frozen { mu: mu.into(), held: Held::default() }
+        }
+
+        impl<'a> Frozen<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.held;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.held;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// [`pmf`] (`stats.poisson.pmf`) with the held arguments: run it with `.call()`.
+            pub fn pmf(&self, k: impl Into<ArrayRef<'a>>) -> Pmf<'a> {
+                let mut builder = pmf(k, self.mu);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`logpmf`] (`stats.poisson.logpmf`) with the held arguments: run it with `.call()`.
+            pub fn logpmf(&self, k: impl Into<ArrayRef<'a>>) -> Logpmf<'a> {
+                let mut builder = logpmf(k, self.mu);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`cdf`] (`stats.poisson.cdf`) with the held arguments: run it with `.call()`.
+            pub fn cdf(&self, k: impl Into<ArrayRef<'a>>) -> Cdf<'a> {
+                let mut builder = cdf(k, self.mu);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`sf`] (`stats.poisson.sf`) with the held arguments: run it with `.call()`.
+            pub fn sf(&self, k: impl Into<ArrayRef<'a>>) -> Sf<'a> {
+                let mut builder = sf(k, self.mu);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`ppf`] (`stats.poisson.ppf`) with the held arguments: run it with `.call()`.
+            pub fn ppf(&self, q: impl Into<ArrayRef<'a>>) -> Ppf<'a> {
+                let mut builder = ppf(q, self.mu);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`mean`] (`stats.poisson.mean`) with the held arguments: run it with `.call()`.
+            pub fn mean(&self) -> Mean<'a> {
+                let mut builder = mean(self.mu);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`var`] (`stats.poisson.var`) with the held arguments: run it with `.call()`.
+            pub fn var(&self) -> Var<'a> {
+                let mut builder = var(self.mu);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`std`] (`stats.poisson.std`) with the held arguments: run it with `.call()`.
+            pub fn std(&self) -> Std<'a> {
+                let mut builder = std(self.mu);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`stats`] (`stats.poisson.stats`) with the held arguments: run it with `.call()`.
+            pub fn stats(&self) -> Stats<'a> {
+                let mut builder = stats(self.mu);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+        }
+
+    }
+
+    /// The public module `randint`.
+    pub mod randint {
+        #[allow(unused_imports)]
+        use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+        #[allow(unused_imports)]
+        use crate::runtime::TreeArg;
+        #[allow(unused_imports)]
+        use crate::runtime::{record_part, OutputForm};
+
+        /// Probability mass function of the discrete uniform distribution, as scipy.stats.randint.pmf(k, low, high, loc=0): 1 / (high - low) at the integers low .. high - 1, 0 elsewhere, elementwise over the broadcast of the arguments, float64. The same bits on every device. Example: stats.randint.pmf(3, 0, 4) is 0.25.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Pmf`].
+        pub fn pmf<'a>(k: impl Into<ArrayRef<'a>>, low: impl Into<ArrayRef<'a>>, high: impl Into<ArrayRef<'a>>) -> Pmf<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"k", k.into());
+            call.array(c"low", low.into());
+            call.array(c"high", high.into());
+            Pmf { call }
+        }
+
+        /// The call of [`pmf`]: its optional arguments, then [`Pmf::call`].
+        #[must_use]
+        pub struct Pmf<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Pmf<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_PMF)
+            }
+        }
+
+        static F_PMF: FunctionCell = FunctionCell::new(c"stats.randint.pmf");
+
+        /// Logarithm of the probability mass function of the discrete uniform distribution, as scipy.stats.randint.logpmf(k, low, high, loc=0): -log(high - low) on the support, -inf elsewhere. Example: stats.randint.logpmf(1, 0, 2) is -log(2) = -0.6931471805599453.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Logpmf`].
+        pub fn logpmf<'a>(k: impl Into<ArrayRef<'a>>, low: impl Into<ArrayRef<'a>>, high: impl Into<ArrayRef<'a>>) -> Logpmf<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"k", k.into());
+            call.array(c"low", low.into());
+            call.array(c"high", high.into());
+            Logpmf { call }
+        }
+
+        /// The call of [`logpmf`]: its optional arguments, then [`Logpmf::call`].
+        #[must_use]
+        pub struct Logpmf<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Logpmf<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_LOGPMF)
+            }
+        }
+
+        static F_LOGPMF: FunctionCell = FunctionCell::new(c"stats.randint.logpmf");
+
+        /// Cumulative distribution function of the discrete uniform distribution, as scipy.stats.randint.cdf(k, low, high, loc=0): (k - low + 1) / (high - low) (k rounded down to an integer). Example: stats.randint.cdf(2, 0, 4) is 0.75.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Cdf`].
+        pub fn cdf<'a>(k: impl Into<ArrayRef<'a>>, low: impl Into<ArrayRef<'a>>, high: impl Into<ArrayRef<'a>>) -> Cdf<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"k", k.into());
+            call.array(c"low", low.into());
+            call.array(c"high", high.into());
+            Cdf { call }
+        }
+
+        /// The call of [`cdf`]: its optional arguments, then [`Cdf::call`].
+        #[must_use]
+        pub struct Cdf<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Cdf<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_CDF)
+            }
+        }
+
+        static F_CDF: FunctionCell = FunctionCell::new(c"stats.randint.cdf");
+
+        /// Survival function (1 - cdf) of the discrete uniform distribution, as scipy.stats.randint.sf(k, low, high, loc=0): (high - 1 - k) / (high - low), computed directly. Example: stats.randint.sf(2, 0, 4) is 0.25.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Sf`].
+        pub fn sf<'a>(k: impl Into<ArrayRef<'a>>, low: impl Into<ArrayRef<'a>>, high: impl Into<ArrayRef<'a>>) -> Sf<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"k", k.into());
+            call.array(c"low", low.into());
+            call.array(c"high", high.into());
+            Sf { call }
+        }
+
+        /// The call of [`sf`]: its optional arguments, then [`Sf::call`].
+        #[must_use]
+        pub struct Sf<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Sf<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_SF)
+            }
+        }
+
+        static F_SF: FunctionCell = FunctionCell::new(c"stats.randint.sf");
+
+        /// Percent point function (inverse of cdf) of the discrete uniform distribution, as scipy.stats.randint.ppf(q, low, high, loc=0): the smallest k with cdf(k) >= q (a cdf within a relative 1e-13 of q counts as equal to it); loc + low - 1 at q = 0, loc + high - 1 at q = 1. Example: stats.randint.ppf(0.5, 0, 4) is 1.0.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Ppf`].
+        pub fn ppf<'a>(q: impl Into<ArrayRef<'a>>, low: impl Into<ArrayRef<'a>>, high: impl Into<ArrayRef<'a>>) -> Ppf<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"q", q.into());
+            call.array(c"low", low.into());
+            call.array(c"high", high.into());
+            Ppf { call }
+        }
+
+        /// The call of [`ppf`]: its optional arguments, then [`Ppf::call`].
+        #[must_use]
+        pub struct Ppf<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Ppf<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_PPF)
+            }
+        }
+
+        static F_PPF: FunctionCell = FunctionCell::new(c"stats.randint.ppf");
+
+        /// Mean of the discrete uniform distribution, as scipy.stats.randint.mean(low, high, loc=0): loc + (low + high - 1) / 2, elementwise over the broadcast of the arguments, float64. The same bits on every device. Example: stats.randint.mean(1, 7) is 3.5.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Mean`].
+        pub fn mean<'a>(low: impl Into<ArrayRef<'a>>, high: impl Into<ArrayRef<'a>>) -> Mean<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"low", low.into());
+            call.array(c"high", high.into());
+            Mean { call }
+        }
+
+        /// The call of [`mean`]: its optional arguments, then [`Mean::call`].
+        #[must_use]
+        pub struct Mean<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Mean<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_MEAN)
+            }
+        }
+
+        static F_MEAN: FunctionCell = FunctionCell::new(c"stats.randint.mean");
+
+        /// Variance of the discrete uniform distribution, as scipy.stats.randint.var(low, high, loc=0): ((high - low)^2 - 1) / 12. Example: stats.randint.var(0, 5) is 2.0.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Var`].
+        pub fn var<'a>(low: impl Into<ArrayRef<'a>>, high: impl Into<ArrayRef<'a>>) -> Var<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"low", low.into());
+            call.array(c"high", high.into());
+            Var { call }
+        }
+
+        /// The call of [`var`]: its optional arguments, then [`Var::call`].
+        #[must_use]
+        pub struct Var<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Var<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_VAR)
+            }
+        }
+
+        static F_VAR: FunctionCell = FunctionCell::new(c"stats.randint.var");
+
+        /// Standard deviation of the discrete uniform distribution, as scipy.stats.randint.std(low, high, loc=0): the square root of var. Example: stats.randint.std(0, 7) is 2.0.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Std`].
+        pub fn std<'a>(low: impl Into<ArrayRef<'a>>, high: impl Into<ArrayRef<'a>>) -> Std<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"low", low.into());
+            call.array(c"high", high.into());
+            Std { call }
+        }
+
+        /// The call of [`std`]: its optional arguments, then [`Std::call`].
+        #[must_use]
+        pub struct Std<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Std<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_STD)
+            }
+        }
+
+        static F_STD: FunctionCell = FunctionCell::new(c"stats.randint.std");
+
+        /// Moments of the discrete uniform distribution by letter, as scipy.stats.randint.stats(low, high, loc=0, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array). Example: stats.randint.stats(0, 5) is (2.0, 2.0).
+        ///
+        /// Its outputs: `mean` (data), `variance` (data), `skewness` (data), `kurtosis` (data). Optional arguments through [`Stats`].
+        pub fn stats<'a>(low: impl Into<ArrayRef<'a>>, high: impl Into<ArrayRef<'a>>) -> Stats<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"low", low.into());
+            call.array(c"high", high.into());
+            Stats { call }
+        }
+
+        /// The call of [`stats`]: its optional arguments, then [`Stats::call`].
+        #[must_use]
+        pub struct Stats<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Stats<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// The letters of the moments to answer: any of 'm' (mean), 'v' (variance), 's' (skewness), 'k' (excess kurtosis) (default `'mv'`).
+            pub fn moments(mut self, moments: &str) -> Self {
+                let call = &mut self.call;
+                call.value(c"moments", Value::Text(moments.to_owned()));
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_STATS)
+            }
+        }
+
+        static F_STATS: FunctionCell = FunctionCell::new(c"stats.randint.stats");
+
+        #[allow(unused_imports)]
+        use crate::runtime::Held;
+
+        /// The frozen form of `stats.randint` (scipy.stats' frozen distribution): it holds the arguments [`frozen`] takes and its setters give, and each method is the function of that name with them (the same call, so the same answer, bit for bit).
+        #[derive(Clone, Debug)]
+        pub struct Frozen<'a> {
+            low: ArrayRef<'a>,
+            high: ArrayRef<'a>,
+            held: Held<'a>,
+        }
+
+        /// Freezes `stats.randint`: the required arguments here, the optional ones through the setters of [`Frozen`].
+        pub fn frozen<'a>(low: impl Into<ArrayRef<'a>>, high: impl Into<ArrayRef<'a>>) -> Frozen<'a> {
+            Frozen { low: low.into(), high: high.into(), held: Held::default() }
+        }
+
+        impl<'a> Frozen<'a> {
+            /// the array `loc` (F64/F32).
+            pub fn loc(mut self, loc: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.held;
+                call.array(c"loc", loc.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.held;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// [`pmf`] (`stats.randint.pmf`) with the held arguments: run it with `.call()`.
+            pub fn pmf(&self, k: impl Into<ArrayRef<'a>>) -> Pmf<'a> {
+                let mut builder = pmf(k, self.low, self.high);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`logpmf`] (`stats.randint.logpmf`) with the held arguments: run it with `.call()`.
+            pub fn logpmf(&self, k: impl Into<ArrayRef<'a>>) -> Logpmf<'a> {
+                let mut builder = logpmf(k, self.low, self.high);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`cdf`] (`stats.randint.cdf`) with the held arguments: run it with `.call()`.
+            pub fn cdf(&self, k: impl Into<ArrayRef<'a>>) -> Cdf<'a> {
+                let mut builder = cdf(k, self.low, self.high);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`sf`] (`stats.randint.sf`) with the held arguments: run it with `.call()`.
+            pub fn sf(&self, k: impl Into<ArrayRef<'a>>) -> Sf<'a> {
+                let mut builder = sf(k, self.low, self.high);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`ppf`] (`stats.randint.ppf`) with the held arguments: run it with `.call()`.
+            pub fn ppf(&self, q: impl Into<ArrayRef<'a>>) -> Ppf<'a> {
+                let mut builder = ppf(q, self.low, self.high);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`mean`] (`stats.randint.mean`) with the held arguments: run it with `.call()`.
+            pub fn mean(&self) -> Mean<'a> {
+                let mut builder = mean(self.low, self.high);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`var`] (`stats.randint.var`) with the held arguments: run it with `.call()`.
+            pub fn var(&self) -> Var<'a> {
+                let mut builder = var(self.low, self.high);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`std`] (`stats.randint.std`) with the held arguments: run it with `.call()`.
+            pub fn std(&self) -> Std<'a> {
+                let mut builder = std(self.low, self.high);
+                self.held.apply(&mut builder.call);
+                builder
+            }
+
+            /// [`stats`] (`stats.randint.stats`) with the held arguments: run it with `.call()`.
+            pub fn stats(&self) -> Stats<'a> {
+                let mut builder = stats(self.low, self.high);
                 self.held.apply(&mut builder.call);
                 builder
             }

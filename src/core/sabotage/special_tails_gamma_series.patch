@@ -1,7 +1,7 @@
 diff --git a/core/tails_d64.mojo b/core/tails_d64.mojo
 --- a/core/tails_d64.mojo
 +++ b/core/tails_d64.mojo
-@@ -171,7 +171,7 @@
+@@ -189,7 +189,7 @@
      var ap = a
      for _ in range(_TERMS):  # small-loop(series terms of one scalar)
          ap = dadd(ap, D64_ONE)
@@ -10,3 +10,8 @@ diff --git a/core/tails_d64.mojo b/core/tails_d64.mojo
          total = dadd(total, term)
          if dlt(dabs(term), dmul(dabs(total), _EPS)):
              break
+@@ -228,3 +228,3 @@
+         fact = dmul(fact, ddiv(dneg(x), at))
+-        var term = ddiv(fact, dadd(a, at))
++        var term = ddiv(fact, dadd(dadd(a, at), D64_ONE))  # SABOTAGE special-tails-gamma-series: Q's own series, the same, both columns
+         total = dadd(total, term)

@@ -8,9 +8,9 @@
 #ifndef MOJOLEARN_ESTIMATORS_H
 #define MOJOLEARN_ESTIMATORS_H
 
-#define MOJOLEARN_ESTIMATOR_COUNT 565
+#define MOJOLEARN_ESTIMATOR_COUNT 582
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 969390396024480149LL
+#define MOJOLEARN_SCHEMA_HASH 371179812738666781LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -47,8 +47,13 @@
 #define MOJOLEARN_NOTICE_FUNC_INVERSE 29
 #define MOJOLEARN_NOTICE_SELF_NO_UNLABELED 30
 #define MOJOLEARN_NOTICE_SELF_K_BEST 31
+#define MOJOLEARN_NOTICE_AGGLO_COMPONENTS 38
+#define MOJOLEARN_NOTICE_BIRCH_SUBCLUSTERS 40
 #define MOJOLEARN_NOTICE_CV_SCORE_FAILED 35
+#define MOJOLEARN_NOTICE_GLASSO_CUT 39
 #define MOJOLEARN_NOTICE_GRAM_RECOMPUTED 36
+#define MOJOLEARN_NOTICE_MAX_ITER_REACHED 41
+#define MOJOLEARN_NOTICE_NMF_NNDSVD_ZEROS 42
 #define MOJOLEARN_NOTICE_RIDGE_POSITIVE_CUT 34
 #define MOJOLEARN_NOTICE_WARM_BALANCED 33
 #define MOJOLEARN_NOTICE_WARM_NO_TREES 32
@@ -4230,14 +4235,14 @@
  *   device                     device                 construct default null
  *   numeric_mode               mode                   fit       default null
  *   kernel                     estimator              fit       default null
- *   optimizer                  union                  fit       default null
+ *   optimizer                  union                  fit       default "fmin_l_bfgs_b"
  *   n_restarts_optimizer       number                 fit       default 0
  *   max_iter_predict           number                 fit       default 100
  *   warm_start                 truthy                 fit       default false
  *   copy_X_train               ignored                fit       default true
  *   multi_class                enum                   fit       default "one_vs_rest"
  *   n_jobs                     ignored                fit       default null
- *   random_state               ignored                fit       default null
+ *   random_state               number                 fit       default null
  *   devices                    int_list               construct default null
  * GaussianProcessClassifier methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:labels[n]) -> self
@@ -4273,10 +4278,16 @@
  *   constant_value             number                 construct default 1.0
  *   constant_value_bounds      hook                   construct default [1e-05, 100000.0]
  * ConstantKernel methods:
+ *   __call__           MOJOLEARN_OP_PREDICT query 10 (X:F32[n,d], *, Y=null, *, eval_gradient=false) -> (K F32member, K_gradient F32member)
+ *   diag               MOJOLEARN_OP_PREDICT query 11 (X:F32[n,d]) -> (K_diag F32member)
+ *   is_stationary      MOJOLEARN_OP_PREDICT query 12 () -> (stationary U8)
+ *   clone_with_theta   MOJOLEARN_OP_PREDICT query 13 (, *, theta=null) -> (kernel state)
  * ConstantKernel attributes:
  *   n_dims                 MOJOLEARN_BLOCK_SCALARS scalar F64
  *   theta                  MOJOLEARN_BLOCK_FAMILY+20 [t] F64
  *   bounds                 MOJOLEARN_BLOCK_FAMILY+21 [t,2] F64
+ *   hyperparameters        MOJOLEARN_BLOCK_FAMILY+31 scalar text
+ *   requires_vector_input  MOJOLEARN_BLOCK_SCALARS scalar F64
  */
 
 #define MOJOLEARN_EST_WHITEKERNEL "WhiteKernel"
@@ -4289,10 +4300,16 @@
  *   noise_level                number                 construct default 1.0
  *   noise_level_bounds         hook                   construct default [1e-05, 100000.0]
  * WhiteKernel methods:
+ *   __call__           MOJOLEARN_OP_PREDICT query 10 (X:F32[n,d], *, Y=null, *, eval_gradient=false) -> (K F32member, K_gradient F32member)
+ *   diag               MOJOLEARN_OP_PREDICT query 11 (X:F32[n,d]) -> (K_diag F32member)
+ *   is_stationary      MOJOLEARN_OP_PREDICT query 12 () -> (stationary U8)
+ *   clone_with_theta   MOJOLEARN_OP_PREDICT query 13 (, *, theta=null) -> (kernel state)
  * WhiteKernel attributes:
  *   n_dims                 MOJOLEARN_BLOCK_SCALARS scalar F64
  *   theta                  MOJOLEARN_BLOCK_FAMILY+20 [t] F64
  *   bounds                 MOJOLEARN_BLOCK_FAMILY+21 [t,2] F64
+ *   hyperparameters        MOJOLEARN_BLOCK_FAMILY+31 scalar text
+ *   requires_vector_input  MOJOLEARN_BLOCK_SCALARS scalar F64
  */
 
 #define MOJOLEARN_EST_RBF "RBF"
@@ -4305,10 +4322,16 @@
  *   length_scale               number_list            construct default 1.0
  *   length_scale_bounds        hook                   construct default [1e-05, 100000.0]
  * RBF methods:
+ *   __call__           MOJOLEARN_OP_PREDICT query 10 (X:F32[n,d], *, Y=null, *, eval_gradient=false) -> (K F32member, K_gradient F32member)
+ *   diag               MOJOLEARN_OP_PREDICT query 11 (X:F32[n,d]) -> (K_diag F32member)
+ *   is_stationary      MOJOLEARN_OP_PREDICT query 12 () -> (stationary U8)
+ *   clone_with_theta   MOJOLEARN_OP_PREDICT query 13 (, *, theta=null) -> (kernel state)
  * RBF attributes:
  *   n_dims                 MOJOLEARN_BLOCK_SCALARS scalar F64
  *   theta                  MOJOLEARN_BLOCK_FAMILY+20 [t] F64
  *   bounds                 MOJOLEARN_BLOCK_FAMILY+21 [t,2] F64
+ *   hyperparameters        MOJOLEARN_BLOCK_FAMILY+31 scalar text
+ *   requires_vector_input  MOJOLEARN_BLOCK_SCALARS scalar F64
  */
 
 #define MOJOLEARN_EST_MATERN "Matern"
@@ -4322,10 +4345,16 @@
  *   nu                         number                 construct default 1.5
  *   length_scale_bounds        hook                   construct default [1e-05, 100000.0]
  * Matern methods:
+ *   __call__           MOJOLEARN_OP_PREDICT query 10 (X:F32[n,d], *, Y=null, *, eval_gradient=false) -> (K F32member, K_gradient F32member)
+ *   diag               MOJOLEARN_OP_PREDICT query 11 (X:F32[n,d]) -> (K_diag F32member)
+ *   is_stationary      MOJOLEARN_OP_PREDICT query 12 () -> (stationary U8)
+ *   clone_with_theta   MOJOLEARN_OP_PREDICT query 13 (, *, theta=null) -> (kernel state)
  * Matern attributes:
  *   n_dims                 MOJOLEARN_BLOCK_SCALARS scalar F64
  *   theta                  MOJOLEARN_BLOCK_FAMILY+20 [t] F64
  *   bounds                 MOJOLEARN_BLOCK_FAMILY+21 [t,2] F64
+ *   hyperparameters        MOJOLEARN_BLOCK_FAMILY+31 scalar text
+ *   requires_vector_input  MOJOLEARN_BLOCK_SCALARS scalar F64
  */
 
 #define MOJOLEARN_EST_TANIMOTOKERNEL "TanimotoKernel"
@@ -4338,10 +4367,16 @@
  *   variance                   number                 construct default 1.0
  *   variance_bounds            hook                   construct default [1e-05, 100000.0]
  * TanimotoKernel methods:
+ *   __call__           MOJOLEARN_OP_PREDICT query 10 (X:F32[n,d], *, Y=null, *, eval_gradient=false) -> (K F32member, K_gradient F32member)
+ *   diag               MOJOLEARN_OP_PREDICT query 11 (X:F32[n,d]) -> (K_diag F32member)
+ *   is_stationary      MOJOLEARN_OP_PREDICT query 12 () -> (stationary U8)
+ *   clone_with_theta   MOJOLEARN_OP_PREDICT query 13 (, *, theta=null) -> (kernel state)
  * TanimotoKernel attributes:
  *   n_dims                 MOJOLEARN_BLOCK_SCALARS scalar F64
  *   theta                  MOJOLEARN_BLOCK_FAMILY+20 [t] F64
  *   bounds                 MOJOLEARN_BLOCK_FAMILY+21 [t,2] F64
+ *   hyperparameters        MOJOLEARN_BLOCK_FAMILY+31 scalar text
+ *   requires_vector_input  MOJOLEARN_BLOCK_SCALARS scalar F64
  */
 
 #define MOJOLEARN_EST_MINMAXKERNEL "MinMaxKernel"
@@ -4354,10 +4389,16 @@
  *   variance                   number                 construct default 1.0
  *   variance_bounds            hook                   construct default [1e-05, 100000.0]
  * MinMaxKernel methods:
+ *   __call__           MOJOLEARN_OP_PREDICT query 10 (X:F32[n,d], *, Y=null, *, eval_gradient=false) -> (K F32member, K_gradient F32member)
+ *   diag               MOJOLEARN_OP_PREDICT query 11 (X:F32[n,d]) -> (K_diag F32member)
+ *   is_stationary      MOJOLEARN_OP_PREDICT query 12 () -> (stationary U8)
+ *   clone_with_theta   MOJOLEARN_OP_PREDICT query 13 (, *, theta=null) -> (kernel state)
  * MinMaxKernel attributes:
  *   n_dims                 MOJOLEARN_BLOCK_SCALARS scalar F64
  *   theta                  MOJOLEARN_BLOCK_FAMILY+20 [t] F64
  *   bounds                 MOJOLEARN_BLOCK_FAMILY+21 [t,2] F64
+ *   hyperparameters        MOJOLEARN_BLOCK_FAMILY+31 scalar text
+ *   requires_vector_input  MOJOLEARN_BLOCK_SCALARS scalar F64
  */
 
 #define MOJOLEARN_EST_SUM "Sum"
@@ -4370,10 +4411,16 @@
  *   k1                         estimator              construct default null
  *   k2                         estimator              construct default null
  * Sum methods:
+ *   __call__           MOJOLEARN_OP_PREDICT query 10 (X:F32[n,d], *, Y=null, *, eval_gradient=false) -> (K F32member, K_gradient F32member)
+ *   diag               MOJOLEARN_OP_PREDICT query 11 (X:F32[n,d]) -> (K_diag F32member)
+ *   is_stationary      MOJOLEARN_OP_PREDICT query 12 () -> (stationary U8)
+ *   clone_with_theta   MOJOLEARN_OP_PREDICT query 13 (, *, theta=null) -> (kernel state)
  * Sum attributes:
  *   n_dims                 MOJOLEARN_BLOCK_SCALARS scalar F64
  *   theta                  MOJOLEARN_BLOCK_FAMILY+20 [t] F64
  *   bounds                 MOJOLEARN_BLOCK_FAMILY+21 [t,2] F64
+ *   hyperparameters        MOJOLEARN_BLOCK_FAMILY+31 scalar text
+ *   requires_vector_input  MOJOLEARN_BLOCK_SCALARS scalar F64
  */
 
 #define MOJOLEARN_EST_PRODUCT "Product"
@@ -4386,10 +4433,16 @@
  *   k1                         estimator              construct default null
  *   k2                         estimator              construct default null
  * Product methods:
+ *   __call__           MOJOLEARN_OP_PREDICT query 10 (X:F32[n,d], *, Y=null, *, eval_gradient=false) -> (K F32member, K_gradient F32member)
+ *   diag               MOJOLEARN_OP_PREDICT query 11 (X:F32[n,d]) -> (K_diag F32member)
+ *   is_stationary      MOJOLEARN_OP_PREDICT query 12 () -> (stationary U8)
+ *   clone_with_theta   MOJOLEARN_OP_PREDICT query 13 (, *, theta=null) -> (kernel state)
  * Product attributes:
  *   n_dims                 MOJOLEARN_BLOCK_SCALARS scalar F64
  *   theta                  MOJOLEARN_BLOCK_FAMILY+20 [t] F64
  *   bounds                 MOJOLEARN_BLOCK_FAMILY+21 [t,2] F64
+ *   hyperparameters        MOJOLEARN_BLOCK_FAMILY+31 scalar text
+ *   requires_vector_input  MOJOLEARN_BLOCK_SCALARS scalar F64
  */
 
 #define MOJOLEARN_EST_PAGERANK "PageRank"
@@ -14295,7 +14348,7 @@
  *   eps                        number                 fit_data  default 0.001
  *   tol                        number                 fit_data  default 0.0001
  *   positive                   truthy                 fit_data  default false
- *   precompute                 ignored                fit       default "auto"
+ *   precompute                 union                  fit       default "auto"
  *   copy_X                     ignored                fit       default true
  *   verbose                    ignored                fit       default false
  *   n_jobs                     ignored                fit       default null
@@ -14333,7 +14386,7 @@
  *   eps                        number                 fit_data  default 0.001
  *   tol                        number                 fit_data  default 0.0001
  *   positive                   truthy                 fit_data  default false
- *   precompute                 ignored                fit       default "auto"
+ *   precompute                 union                  fit       default "auto"
  *   copy_X                     ignored                fit       default true
  *   verbose                    ignored                fit       default 0
  *   n_jobs                     ignored                fit       default null
@@ -15312,10 +15365,16 @@
 /* CompoundKernel parameters:
  *   kernels                    estimator_list         construct default null
  * CompoundKernel methods:
+ *   __call__           MOJOLEARN_OP_PREDICT query 10 (X:F32[n,d], *, Y=null, *, eval_gradient=false) -> (K F32member, K_gradient F32member)
+ *   diag               MOJOLEARN_OP_PREDICT query 11 (X:F32[n,d]) -> (K_diag F32member)
+ *   is_stationary      MOJOLEARN_OP_PREDICT query 12 () -> (stationary U8)
+ *   clone_with_theta   MOJOLEARN_OP_PREDICT query 13 (, *, theta=null) -> (kernel state)
  * CompoundKernel attributes:
  *   n_dims                 MOJOLEARN_BLOCK_SCALARS scalar F64
  *   theta                  MOJOLEARN_BLOCK_FAMILY+20 [t] F64
  *   bounds                 MOJOLEARN_BLOCK_FAMILY+21 [t,2] F64
+ *   hyperparameters        MOJOLEARN_BLOCK_FAMILY+31 scalar text
+ *   requires_vector_input  MOJOLEARN_BLOCK_SCALARS scalar F64
  *   kernels                MOJOLEARN_BLOCK_FAMILY+40 scalar I64
  */
 
@@ -15512,6 +15571,482 @@
  *   fit_status_            MOJOLEARN_BLOCK_FAMILY+10 scalar I64
  *   shape_fit_             MOJOLEARN_BLOCK_FAMILY+8 [2] I64
  *   n_features_in_         mojolearn_member_shape features scalar I64
+ */
+
+#define MOJOLEARN_EST_RATIONALQUADRATIC "RationalQuadratic"
+#define MOJOLEARN_EST_RATIONALQUADRATIC_FAMILY MOJOLEARN_FAMILY_GP
+#define MOJOLEARN_EST_RATIONALQUADRATIC_KIND 11
+#define MOJOLEARN_EST_RATIONALQUADRATIC_PARAMS 4
+#define MOJOLEARN_EST_RATIONALQUADRATIC_DEVICES 3
+#define MOJOLEARN_EST_RATIONALQUADRATIC_MODES 3
+/* RationalQuadratic parameters:
+ *   length_scale               number                 construct default 1.0
+ *   alpha                      number                 construct default 1.0
+ *   length_scale_bounds        hook                   construct default [1e-05, 100000.0]
+ *   alpha_bounds               hook                   construct default [1e-05, 100000.0]
+ * RationalQuadratic methods:
+ *   __call__           MOJOLEARN_OP_PREDICT query 10 (X:F32[n,d], *, Y=null, *, eval_gradient=false) -> (K F32member, K_gradient F32member)
+ *   diag               MOJOLEARN_OP_PREDICT query 11 (X:F32[n,d]) -> (K_diag F32member)
+ *   is_stationary      MOJOLEARN_OP_PREDICT query 12 () -> (stationary U8)
+ *   clone_with_theta   MOJOLEARN_OP_PREDICT query 13 (, *, theta=null) -> (kernel state)
+ * RationalQuadratic attributes:
+ *   n_dims                 MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   theta                  MOJOLEARN_BLOCK_FAMILY+20 [t] F64
+ *   bounds                 MOJOLEARN_BLOCK_FAMILY+21 [t,2] F64
+ *   hyperparameters        MOJOLEARN_BLOCK_FAMILY+31 scalar text
+ *   requires_vector_input  MOJOLEARN_BLOCK_SCALARS scalar F64
+ */
+
+#define MOJOLEARN_EST_EXPSINESQUARED "ExpSineSquared"
+#define MOJOLEARN_EST_EXPSINESQUARED_FAMILY MOJOLEARN_FAMILY_GP
+#define MOJOLEARN_EST_EXPSINESQUARED_KIND 12
+#define MOJOLEARN_EST_EXPSINESQUARED_PARAMS 4
+#define MOJOLEARN_EST_EXPSINESQUARED_DEVICES 3
+#define MOJOLEARN_EST_EXPSINESQUARED_MODES 3
+/* ExpSineSquared parameters:
+ *   length_scale               number                 construct default 1.0
+ *   periodicity                number                 construct default 1.0
+ *   length_scale_bounds        hook                   construct default [1e-05, 100000.0]
+ *   periodicity_bounds         hook                   construct default [1e-05, 100000.0]
+ * ExpSineSquared methods:
+ *   __call__           MOJOLEARN_OP_PREDICT query 10 (X:F32[n,d], *, Y=null, *, eval_gradient=false) -> (K F32member, K_gradient F32member)
+ *   diag               MOJOLEARN_OP_PREDICT query 11 (X:F32[n,d]) -> (K_diag F32member)
+ *   is_stationary      MOJOLEARN_OP_PREDICT query 12 () -> (stationary U8)
+ *   clone_with_theta   MOJOLEARN_OP_PREDICT query 13 (, *, theta=null) -> (kernel state)
+ * ExpSineSquared attributes:
+ *   n_dims                 MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   theta                  MOJOLEARN_BLOCK_FAMILY+20 [t] F64
+ *   bounds                 MOJOLEARN_BLOCK_FAMILY+21 [t,2] F64
+ *   hyperparameters        MOJOLEARN_BLOCK_FAMILY+31 scalar text
+ *   requires_vector_input  MOJOLEARN_BLOCK_SCALARS scalar F64
+ */
+
+#define MOJOLEARN_EST_DOTPRODUCT "DotProduct"
+#define MOJOLEARN_EST_DOTPRODUCT_FAMILY MOJOLEARN_FAMILY_GP
+#define MOJOLEARN_EST_DOTPRODUCT_KIND 13
+#define MOJOLEARN_EST_DOTPRODUCT_PARAMS 2
+#define MOJOLEARN_EST_DOTPRODUCT_DEVICES 3
+#define MOJOLEARN_EST_DOTPRODUCT_MODES 3
+/* DotProduct parameters:
+ *   sigma_0                    number                 construct default 1.0
+ *   sigma_0_bounds             hook                   construct default [1e-05, 100000.0]
+ * DotProduct methods:
+ *   __call__           MOJOLEARN_OP_PREDICT query 10 (X:F32[n,d], *, Y=null, *, eval_gradient=false) -> (K F32member, K_gradient F32member)
+ *   diag               MOJOLEARN_OP_PREDICT query 11 (X:F32[n,d]) -> (K_diag F32member)
+ *   is_stationary      MOJOLEARN_OP_PREDICT query 12 () -> (stationary U8)
+ *   clone_with_theta   MOJOLEARN_OP_PREDICT query 13 (, *, theta=null) -> (kernel state)
+ * DotProduct attributes:
+ *   n_dims                 MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   theta                  MOJOLEARN_BLOCK_FAMILY+20 [t] F64
+ *   bounds                 MOJOLEARN_BLOCK_FAMILY+21 [t,2] F64
+ *   hyperparameters        MOJOLEARN_BLOCK_FAMILY+31 scalar text
+ *   requires_vector_input  MOJOLEARN_BLOCK_SCALARS scalar F64
+ */
+
+#define MOJOLEARN_EST_PAIRWISEKERNEL "PairwiseKernel"
+#define MOJOLEARN_EST_PAIRWISEKERNEL_FAMILY MOJOLEARN_FAMILY_GP
+#define MOJOLEARN_EST_PAIRWISEKERNEL_KIND 14
+#define MOJOLEARN_EST_PAIRWISEKERNEL_PARAMS 4
+#define MOJOLEARN_EST_PAIRWISEKERNEL_DEVICES 3
+#define MOJOLEARN_EST_PAIRWISEKERNEL_MODES 3
+/* PairwiseKernel parameters:
+ *   gamma                      number                 construct default 1.0
+ *   gamma_bounds               hook                   construct default [1e-05, 100000.0]
+ *   metric                     enum                   construct default "linear"
+ *   pairwise_kernels_kwargs    hook                   construct default null
+ * PairwiseKernel methods:
+ *   __call__           MOJOLEARN_OP_PREDICT query 10 (X:F32[n,d], *, Y=null, *, eval_gradient=false) -> (K F32member, K_gradient F32member)
+ *   diag               MOJOLEARN_OP_PREDICT query 11 (X:F32[n,d]) -> (K_diag F32member)
+ *   is_stationary      MOJOLEARN_OP_PREDICT query 12 () -> (stationary U8)
+ *   clone_with_theta   MOJOLEARN_OP_PREDICT query 13 (, *, theta=null) -> (kernel state)
+ * PairwiseKernel attributes:
+ *   n_dims                 MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   theta                  MOJOLEARN_BLOCK_FAMILY+20 [t] F64
+ *   bounds                 MOJOLEARN_BLOCK_FAMILY+21 [t,2] F64
+ *   hyperparameters        MOJOLEARN_BLOCK_FAMILY+31 scalar text
+ *   requires_vector_input  MOJOLEARN_BLOCK_SCALARS scalar F64
+ */
+
+#define MOJOLEARN_EST_EXPONENTIATION "Exponentiation"
+#define MOJOLEARN_EST_EXPONENTIATION_FAMILY MOJOLEARN_FAMILY_GP
+#define MOJOLEARN_EST_EXPONENTIATION_KIND 15
+#define MOJOLEARN_EST_EXPONENTIATION_PARAMS 2
+#define MOJOLEARN_EST_EXPONENTIATION_DEVICES 3
+#define MOJOLEARN_EST_EXPONENTIATION_MODES 3
+/* Exponentiation parameters:
+ *   kernel                     estimator              construct default null
+ *   exponent                   number                 construct default null
+ * Exponentiation methods:
+ *   __call__           MOJOLEARN_OP_PREDICT query 10 (X:F32[n,d], *, Y=null, *, eval_gradient=false) -> (K F32member, K_gradient F32member)
+ *   diag               MOJOLEARN_OP_PREDICT query 11 (X:F32[n,d]) -> (K_diag F32member)
+ *   is_stationary      MOJOLEARN_OP_PREDICT query 12 () -> (stationary U8)
+ *   clone_with_theta   MOJOLEARN_OP_PREDICT query 13 (, *, theta=null) -> (kernel state)
+ * Exponentiation attributes:
+ *   n_dims                 MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   theta                  MOJOLEARN_BLOCK_FAMILY+20 [t] F64
+ *   bounds                 MOJOLEARN_BLOCK_FAMILY+21 [t,2] F64
+ *   hyperparameters        MOJOLEARN_BLOCK_FAMILY+31 scalar text
+ *   requires_vector_input  MOJOLEARN_BLOCK_SCALARS scalar F64
+ */
+
+#define MOJOLEARN_EST_GRAPHICALLASSO "GraphicalLasso"
+#define MOJOLEARN_EST_GRAPHICALLASSO_FAMILY MOJOLEARN_FAMILY_COVARIANCE
+#define MOJOLEARN_EST_GRAPHICALLASSO_KIND 4
+#define MOJOLEARN_EST_GRAPHICALLASSO_PARAMS 11
+#define MOJOLEARN_EST_GRAPHICALLASSO_DEVICES 3
+#define MOJOLEARN_EST_GRAPHICALLASSO_MODES 3
+/* GraphicalLasso parameters:
+ *   alpha                      number                 fit       default 0.01
+ *   mode                       enum                   fit       default "cd"
+ *   covariance                 enum                   fit       default null
+ *   tol                        number                 fit       default 0.0001
+ *   enet_tol                   number                 fit       default 0.0001
+ *   max_iter                   number                 fit       default 100
+ *   verbose                    ignored                fit       default false
+ *   eps                        number                 fit       default 2.220446049250313e-16
+ *   assume_centered            truthy                 fit       default false
+ *   numeric_mode               mode                   fit       default null
+ *   device                     device                 construct default null
+ * GraphicalLasso methods:
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]) -> self
+ *   score              MOJOLEARN_OP_SCORE (X:F32[n,d]) -> F64
+ *   mahalanobis        MOJOLEARN_OP_SCORE_SAMPLES (X:F32[n,d]) -> F32[n]
+ *   error_norm         MOJOLEARN_OP_SCORE query 1 (X:F32[d,d], *, norm="frobenius", *, scaling=true, *, squared=true) -> F64
+ *   get_precision      MOJOLEARN_OP_PREDICT query 2 () -> F32[d,d]
+ * GraphicalLasso attributes:
+ *   location_              MOJOLEARN_BLOCK_FAMILY [d] F32
+ *   covariance_            MOJOLEARN_BLOCK_FAMILY+1 [d,d] F32
+ *   precision_             MOJOLEARN_BLOCK_FAMILY+2 [d,d] F32
+ *   precision_eigenvalues_ MOJOLEARN_BLOCK_FAMILY+3 [d] F32
+ *   costs_                 MOJOLEARN_BLOCK_FAMILY+5 [i,2] F32
+ *   n_iter_                MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   n_features_in_         mojolearn_member_shape features scalar I64
+ */
+
+#define MOJOLEARN_EST_GRAPHICALLASSOCV "GraphicalLassoCV"
+#define MOJOLEARN_EST_GRAPHICALLASSOCV_FAMILY MOJOLEARN_FAMILY_COVARIANCE
+#define MOJOLEARN_EST_GRAPHICALLASSOCV_KIND 5
+#define MOJOLEARN_EST_GRAPHICALLASSOCV_PARAMS 13
+#define MOJOLEARN_EST_GRAPHICALLASSOCV_DEVICES 3
+#define MOJOLEARN_EST_GRAPHICALLASSOCV_MODES 3
+/* GraphicalLassoCV parameters:
+ *   alphas                     union                  fit       default 4
+ *   n_refinements              number                 fit       default 4
+ *   cv                         cv                     fit_xy    default null
+ *   tol                        number                 fit       default 0.0001
+ *   enet_tol                   number                 fit       default 0.0001
+ *   max_iter                   number                 fit       default 100
+ *   mode                       enum                   fit       default "cd"
+ *   n_jobs                     ignored                fit       default null
+ *   verbose                    ignored                fit       default false
+ *   eps                        number                 fit       default 2.220446049250313e-16
+ *   assume_centered            truthy                 fit       default false
+ *   numeric_mode               mode                   fit       default null
+ *   device                     device                 construct default null
+ * GraphicalLassoCV methods:
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]) -> self
+ *   score              MOJOLEARN_OP_SCORE (X:F32[n,d]) -> F64
+ *   mahalanobis        MOJOLEARN_OP_SCORE_SAMPLES (X:F32[n,d]) -> F32[n]
+ *   error_norm         MOJOLEARN_OP_SCORE query 1 (X:F32[d,d], *, norm="frobenius", *, scaling=true, *, squared=true) -> F64
+ *   get_precision      MOJOLEARN_OP_PREDICT query 2 () -> F32[d,d]
+ * GraphicalLassoCV attributes:
+ *   location_              MOJOLEARN_BLOCK_FAMILY [d] F32
+ *   covariance_            MOJOLEARN_BLOCK_FAMILY+1 [d,d] F32
+ *   precision_             MOJOLEARN_BLOCK_FAMILY+2 [d,d] F32
+ *   precision_eigenvalues_ MOJOLEARN_BLOCK_FAMILY+3 [d] F32
+ *   costs_                 MOJOLEARN_BLOCK_FAMILY+5 [i,2] F32
+ *   alpha_                 MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   cv_results_            MOJOLEARN_BLOCK_FAMILY+16 [a] F64
+ *   n_iter_                MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   n_features_in_         mojolearn_member_shape features scalar I64
+ */
+
+#define MOJOLEARN_EST_FEATUREAGGLOMERATION "FeatureAgglomeration"
+#define MOJOLEARN_EST_FEATUREAGGLOMERATION_FAMILY MOJOLEARN_FAMILY_HIERARCHY
+#define MOJOLEARN_EST_FEATUREAGGLOMERATION_KIND 1
+#define MOJOLEARN_EST_FEATUREAGGLOMERATION_PARAMS 9
+#define MOJOLEARN_EST_FEATUREAGGLOMERATION_DEVICES 3
+#define MOJOLEARN_EST_FEATUREAGGLOMERATION_MODES 3
+/* FeatureAgglomeration parameters:
+ *   linkage                    enum                   fit_xy    default "ward"
+ *   connectivity               union                  fit_xy    default null
+ *   metric                     enum                   fit_xy    default "euclidean"
+ *   memory                     ignored                fit_xy    default null
+ *   compute_full_tree          union                  fit_xy    default "auto"
+ *   distance_threshold         number                 fit_xy    default null
+ *   compute_distances          truthy                 fit_xy    default false
+ *   n_clusters                 number                 fit_data  default 2
+ *   pooling_func               enum                   fit_xy    default "mean"
+ * FeatureAgglomeration methods:
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], connectivity[]) -> self
+ *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d], connectivity[]) -> F32[n,k]
+ *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F32[n,k]
+ *   inverse_transform  MOJOLEARN_OP_INVERSE_TRANSFORM (X:F32[n,k]) -> F32[n,d]
+ *   get_feature_names_out names of n_clusters_ axis 0 (*, input_features=null) -> RESULT text "names"
+ * FeatureAgglomeration attributes:
+ *   labels_                MOJOLEARN_BLOCK_FAMILY [d] I32
+ *   children_              MOJOLEARN_BLOCK_FAMILY+1 [m,2] I32
+ *   distances_             MOJOLEARN_BLOCK_FAMILY+3 [m] F32
+ *   linkage_matrix_        MOJOLEARN_BLOCK_FAMILY+4 [m,4] F64
+ *   n_clusters_            MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   n_connected_components_ MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   n_leaves_              MOJOLEARN_BLOCK_FAMILY scalar I64
+ *   n_features_in_         mojolearn_member_shape features scalar I64
+ */
+
+#define MOJOLEARN_EST_BIRCH "Birch"
+#define MOJOLEARN_EST_BIRCH_FAMILY MOJOLEARN_FAMILY_HIERARCHY
+#define MOJOLEARN_EST_BIRCH_KIND 2
+#define MOJOLEARN_EST_BIRCH_PARAMS 4
+#define MOJOLEARN_EST_BIRCH_DEVICES 3
+#define MOJOLEARN_EST_BIRCH_MODES 3
+/* Birch parameters:
+ *   threshold                  number                 fit       default 0.5
+ *   branching_factor           number                 fit       default 50
+ *   n_clusters                 hook                   fit       default 3
+ *   compute_labels             truthy                 fit       default true
+ * Birch methods:
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]) -> self
+ *   partial_fit        MOJOLEARN_OP_PARTIAL_FIT (X:F32[n,d]?) -> self
+ *   fit_predict        MOJOLEARN_OP_FIT fit_output PREDICT (X:F32[n,d]) -> I32[n]
+ *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d]) -> F32[n,k]
+ *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> I32[n]
+ *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F32[n,k]
+ *   get_feature_names_out names of subcluster_centers_ axis 0 (*, input_features=null) -> RESULT text "names"
+ * Birch attributes:
+ *   subcluster_centers_    MOJOLEARN_BLOCK_FAMILY+5 [k,d] F32
+ *   subcluster_labels_     MOJOLEARN_BLOCK_FAMILY+6 [k] I32
+ *   labels_                MOJOLEARN_BLOCK_FAMILY [n] I32
+ *   n_features_in_         mojolearn_member_shape features scalar I64
+ */
+
+#define MOJOLEARN_EST_MINIBATCHNMF "MiniBatchNMF"
+#define MOJOLEARN_EST_MINIBATCHNMF_FAMILY MOJOLEARN_FAMILY_XDECOMP
+#define MOJOLEARN_EST_MINIBATCHNMF_KIND 21
+#define MOJOLEARN_EST_MINIBATCHNMF_PARAMS 18
+#define MOJOLEARN_EST_MINIBATCHNMF_DEVICES 3
+#define MOJOLEARN_EST_MINIBATCHNMF_MODES 3
+/* MiniBatchNMF parameters:
+ *   beta_loss                  union                  fit_xy    default "frobenius"
+ *   init                       enum                   fit_xy    default null
+ *   numeric_mode               mode                   fit_xy    default null
+ *   verbose                    ignored                fit       default 0
+ *   device                     device                 construct default null
+ *   n_components               union                  fit_xy    default "auto"
+ *   random_state               number                 fit_xy    default null
+ *   alpha_W                    number                 fit_xy    default 0.0
+ *   alpha_H                    union                  fit_xy    default "same"
+ *   l1_ratio                   number                 fit_xy    default 0.0
+ *   max_iter                   number                 fit_xy    default 200
+ *   tol                        number                 fit_xy    default 0.0001
+ *   batch_size                 number                 fit_xy    default 1024
+ *   max_no_improvement         number                 fit_xy    default 10
+ *   forget_factor              number                 fit_xy    default 0.7
+ *   fresh_restarts             truthy                 fit_xy    default false
+ *   fresh_restarts_max_iter    number                 fit_xy    default 30
+ *   transform_max_iter         number                 fit_xy    default null
+ * MiniBatchNMF methods:
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], *, W=null, *, H=null) -> self
+ *   partial_fit        MOJOLEARN_OP_PARTIAL_FIT (X:F32[n,d], *, W=null, *, H=null) -> self
+ *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d], *, W=null, *, H=null) -> F32[n,c]
+ *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F32[n,c]
+ *   inverse_transform  MOJOLEARN_OP_INVERSE_TRANSFORM (X:F32[n,c]) -> F32[n,d]
+ *   get_feature_names_out names of components_ axis 0 (*, input_features=null) -> RESULT text "names"
+ * MiniBatchNMF attributes:
+ *   components_            MOJOLEARN_BLOCK_FAMILY [c,d] F32
+ *   _components_numerator  MOJOLEARN_BLOCK_FAMILY+1 [c,d] F32
+ *   _components_denominator MOJOLEARN_BLOCK_FAMILY+2 [c,d] F32
+ *   n_components_          MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   n_iter_                MOJOLEARN_BLOCK_FAMILY+4101 scalar F64
+ *   reconstruction_err_    MOJOLEARN_BLOCK_FAMILY+4102 scalar F64
+ *   n_steps_               MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   n_features_in_         mojolearn_member_shape features scalar I64
+ */
+
+#define MOJOLEARN_EST_PLSSVD "PLSSVD"
+#define MOJOLEARN_EST_PLSSVD_FAMILY MOJOLEARN_FAMILY_PLS
+#define MOJOLEARN_EST_PLSSVD_KIND 3
+#define MOJOLEARN_EST_PLSSVD_PARAMS 5
+#define MOJOLEARN_EST_PLSSVD_DEVICES 3
+#define MOJOLEARN_EST_PLSSVD_MODES 3
+/* PLSSVD parameters:
+ *   numeric_mode               mode                   fit       default null
+ *   scale                      truthy                 fit_xy    default true
+ *   copy                       ignored                fit       default true
+ *   device                     device                 construct default null
+ *   n_components               number                 fit_xy    default 2
+ * PLSSVD methods:
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n,t]) -> self
+ *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d], y:F32[n,t]?) -> (x_scores F32[n,c], y_scores F32[n,c])
+ *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d], y:F32[n,t]?) -> (x_scores F32[n,c], y_scores F32[n,c])
+ *   get_feature_names_out names of x_weights_ axis 1 (*, input_features=null) -> RESULT text "names"
+ * PLSSVD attributes:
+ *   x_weights_             MOJOLEARN_BLOCK_FAMILY+3 [d,c] F32
+ *   y_weights_             MOJOLEARN_BLOCK_FAMILY+4 [t,c] F32
+ *   _x_mean                MOJOLEARN_BLOCK_FAMILY [d] F32
+ *   _x_std                 MOJOLEARN_BLOCK_FAMILY+1 [d] F32
+ *   _y_mean                MOJOLEARN_BLOCK_INTERCEPT [t] F32
+ *   _y_std                 MOJOLEARN_BLOCK_FAMILY+2 [t] F32
+ *   n_features_in_         mojolearn_member_shape features scalar I64
+ */
+
+#define MOJOLEARN_EST_NEIGHBORHOODCOMPONENTSANALYSIS "NeighborhoodComponentsAnalysis"
+#define MOJOLEARN_EST_NEIGHBORHOODCOMPONENTSANALYSIS_FAMILY MOJOLEARN_FAMILY_CLUSTER_EXT
+#define MOJOLEARN_EST_NEIGHBORHOODCOMPONENTSANALYSIS_KIND 0
+#define MOJOLEARN_EST_NEIGHBORHOODCOMPONENTSANALYSIS_PARAMS 10
+#define MOJOLEARN_EST_NEIGHBORHOODCOMPONENTSANALYSIS_DEVICES 3
+#define MOJOLEARN_EST_NEIGHBORHOODCOMPONENTSANALYSIS_MODES 3
+/* NeighborhoodComponentsAnalysis parameters:
+ *   n_components               number                 fit       default null
+ *   init                       union                  fit       default "auto"
+ *   warm_start                 truthy                 fit       default false
+ *   max_iter                   number                 fit       default 50
+ *   tol                        number                 fit       default 1e-05
+ *   callback                   refuse_unless_default  fit       default null
+ *   verbose                    ignored                fit       default 0
+ *   random_state               number                 fit       default null
+ *   numeric_mode               mode                   fit       default null
+ *   device                     device                 construct default null
+ * NeighborhoodComponentsAnalysis methods:
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:labels[n]) -> self
+ *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F32[n,k]
+ *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d], y:labels[n]) -> F32[n,k]
+ *   get_feature_names_out names of components_ axis 0 (*, input_features=null) -> RESULT text "names"
+ * NeighborhoodComponentsAnalysis attributes:
+ *   components_            MOJOLEARN_BLOCK_FAMILY [k,d] F32
+ *   n_iter_                MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   n_features_in_         mojolearn_member_shape features scalar I64
+ */
+
+#define MOJOLEARN_EST_KDTREE "KDTree"
+#define MOJOLEARN_EST_KDTREE_FAMILY MOJOLEARN_FAMILY_CLUSTER_EXT
+#define MOJOLEARN_EST_KDTREE_KIND 1
+#define MOJOLEARN_EST_KDTREE_PARAMS 6
+#define MOJOLEARN_EST_KDTREE_DEVICES 3
+#define MOJOLEARN_EST_KDTREE_MODES 3
+/* KDTree parameters:
+ *   leaf_size                  number                 construct default 40
+ *   metric                     enum                   construct default "minkowski"
+ *   p                          number                 construct default 2
+ *   metric_params              hook                   construct default null
+ *   sample_weight              array                  construct default null
+ *   device                     device                 construct default null
+ * KDTree methods:
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]) -> self
+ *   query              MOJOLEARN_OP_PREDICT query 1 (X:F32[n,d], *, k=1, *, return_distance=true, *, dualtree=false, *, breadth_first=false, *, sort_results=true) -> (distances F32[n,k], indices I64[n,k])
+ *   query_radius       MOJOLEARN_OP_PREDICT query 2 (X:F32[n,d], *, r=null, *, return_distance=false, *, count_only=false, *, sort_results=false) -> (indptr I32, indices I64, distances F32, counts I64)
+ *   two_point_correlation MOJOLEARN_OP_PREDICT query 3 (X:F32[n,d], *, r=null, *, dualtree=false) -> (counts I64)
+ *   kernel_density     MOJOLEARN_OP_PREDICT query 4 (X:F32[n,d], *, h=null, *, kernel="gaussian", *, atol=0, *, rtol=1e-08, *, breadth_first=true, *, return_log=false) -> (density F32)
+ * KDTree attributes:
+ *   data                   MOJOLEARN_BLOCK_FAMILY [n,d] F32
+ *   idx_array              MOJOLEARN_BLOCK_FAMILY+5 [n] I32
+ *   valid_metrics          MOJOLEARN_BLOCK_FAMILY+4 [m] text
+ */
+
+#define MOJOLEARN_EST_BALLTREE "BallTree"
+#define MOJOLEARN_EST_BALLTREE_FAMILY MOJOLEARN_FAMILY_CLUSTER_EXT
+#define MOJOLEARN_EST_BALLTREE_KIND 2
+#define MOJOLEARN_EST_BALLTREE_PARAMS 6
+#define MOJOLEARN_EST_BALLTREE_DEVICES 3
+#define MOJOLEARN_EST_BALLTREE_MODES 3
+/* BallTree parameters:
+ *   leaf_size                  number                 construct default 40
+ *   metric                     enum                   construct default "minkowski"
+ *   p                          number                 construct default 2
+ *   metric_params              hook                   construct default null
+ *   sample_weight              array                  construct default null
+ *   device                     device                 construct default null
+ * BallTree methods:
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]) -> self
+ *   query              MOJOLEARN_OP_PREDICT query 1 (X:F32[n,d], *, k=1, *, return_distance=true, *, dualtree=false, *, breadth_first=false, *, sort_results=true) -> (distances F32[n,k], indices I64[n,k])
+ *   query_radius       MOJOLEARN_OP_PREDICT query 2 (X:F32[n,d], *, r=null, *, return_distance=false, *, count_only=false, *, sort_results=false) -> (indptr I32, indices I64, distances F32, counts I64)
+ *   two_point_correlation MOJOLEARN_OP_PREDICT query 3 (X:F32[n,d], *, r=null, *, dualtree=false) -> (counts I64)
+ *   kernel_density     MOJOLEARN_OP_PREDICT query 4 (X:F32[n,d], *, h=null, *, kernel="gaussian", *, atol=0, *, rtol=1e-08, *, breadth_first=true, *, return_log=false) -> (density F32)
+ * BallTree attributes:
+ *   data                   MOJOLEARN_BLOCK_FAMILY [n,d] F32
+ *   idx_array              MOJOLEARN_BLOCK_FAMILY+5 [n] I32
+ *   valid_metrics          MOJOLEARN_BLOCK_FAMILY+4 [m] text
+ */
+
+#define MOJOLEARN_EST_SPECTRALCOCLUSTERING "SpectralCoclustering"
+#define MOJOLEARN_EST_SPECTRALCOCLUSTERING_FAMILY MOJOLEARN_FAMILY_CLUSTER_EXT
+#define MOJOLEARN_EST_SPECTRALCOCLUSTERING_KIND 3
+#define MOJOLEARN_EST_SPECTRALCOCLUSTERING_PARAMS 9
+#define MOJOLEARN_EST_SPECTRALCOCLUSTERING_DEVICES 3
+#define MOJOLEARN_EST_SPECTRALCOCLUSTERING_MODES 3
+/* SpectralCoclustering parameters:
+ *   n_clusters                 number                 fit       default 3
+ *   svd_method                 enum                   fit       default "randomized"
+ *   n_svd_vecs                 number                 fit       default null
+ *   mini_batch                 truthy                 fit       default false
+ *   init                       union                  fit       default "k-means++"
+ *   n_init                     number                 fit       default 10
+ *   random_state               number                 fit       default null
+ *   numeric_mode               mode                   fit       default null
+ *   device                     device                 construct default null
+ * SpectralCoclustering methods:
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]) -> self
+ *   get_indices        MOJOLEARN_OP_PREDICT query 5 (, *, i=null) -> (row_ind I64, col_ind I64)
+ *   get_shape          MOJOLEARN_OP_PREDICT query 6 (, *, i=null) -> (n_rows I64, n_cols I64)
+ *   get_submatrix      MOJOLEARN_OP_PREDICT query 7 (X:F32[n,d], *, i=null) -> (submatrix F32[r,c])
+ * SpectralCoclustering attributes:
+ *   rows_                  MOJOLEARN_BLOCK_FAMILY+2 [b,n] F32
+ *   columns_               MOJOLEARN_BLOCK_FAMILY+3 [b,d] F32
+ *   biclusters_            MOJOLEARN_BLOCK_FAMILY+2 [b,q] F32
+ *   row_labels_            MOJOLEARN_BLOCK_FAMILY [n] I32
+ *   column_labels_         MOJOLEARN_BLOCK_FAMILY+1 [d] I32
+ *   n_features_in_         mojolearn_member_shape features scalar I64
+ */
+
+#define MOJOLEARN_EST_SPECTRALBICLUSTERING "SpectralBiclustering"
+#define MOJOLEARN_EST_SPECTRALBICLUSTERING_FAMILY MOJOLEARN_FAMILY_CLUSTER_EXT
+#define MOJOLEARN_EST_SPECTRALBICLUSTERING_KIND 4
+#define MOJOLEARN_EST_SPECTRALBICLUSTERING_PARAMS 12
+#define MOJOLEARN_EST_SPECTRALBICLUSTERING_DEVICES 3
+#define MOJOLEARN_EST_SPECTRALBICLUSTERING_MODES 3
+/* SpectralBiclustering parameters:
+ *   svd_method                 enum                   fit       default "randomized"
+ *   n_svd_vecs                 number                 fit       default null
+ *   mini_batch                 truthy                 fit       default false
+ *   init                       union                  fit       default "k-means++"
+ *   n_init                     number                 fit       default 10
+ *   random_state               number                 fit       default null
+ *   numeric_mode               mode                   fit       default null
+ *   device                     device                 construct default null
+ *   n_clusters                 hook                   fit       default 3
+ *   method                     enum                   fit       default "bistochastic"
+ *   n_components               number                 fit       default 6
+ *   n_best                     number                 fit       default 3
+ * SpectralBiclustering methods:
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]) -> self
+ *   get_indices        MOJOLEARN_OP_PREDICT query 5 (, *, i=null) -> (row_ind I64, col_ind I64)
+ *   get_shape          MOJOLEARN_OP_PREDICT query 6 (, *, i=null) -> (n_rows I64, n_cols I64)
+ *   get_submatrix      MOJOLEARN_OP_PREDICT query 7 (X:F32[n,d], *, i=null) -> (submatrix F32[r,c])
+ * SpectralBiclustering attributes:
+ *   rows_                  MOJOLEARN_BLOCK_FAMILY+2 [b,n] F32
+ *   columns_               MOJOLEARN_BLOCK_FAMILY+3 [b,d] F32
+ *   biclusters_            MOJOLEARN_BLOCK_FAMILY+2 [b,q] F32
+ *   row_labels_            MOJOLEARN_BLOCK_FAMILY [n] I32
+ *   column_labels_         MOJOLEARN_BLOCK_FAMILY+1 [d] I32
+ *   n_features_in_         mojolearn_member_shape features scalar I64
+ */
+
+#define MOJOLEARN_EST_PATCHEXTRACTOR "PatchExtractor"
+#define MOJOLEARN_EST_PATCHEXTRACTOR_FAMILY MOJOLEARN_FAMILY_IMAGE_FEATURES
+#define MOJOLEARN_EST_PATCHEXTRACTOR_KIND 0
+#define MOJOLEARN_EST_PATCHEXTRACTOR_PARAMS 4
+#define MOJOLEARN_EST_PATCHEXTRACTOR_DEVICES 3
+#define MOJOLEARN_EST_PATCHEXTRACTOR_MODES 3
+/* PatchExtractor parameters:
+ *   patch_size                 numbers                call      default null
+ *   max_patches                union                  call      default null
+ *   random_state               number                 call      default null
+ *   device                     device                 construct default null
+ * PatchExtractor methods:
+ *   fit                MOJOLEARN_OP_TRANSFORM query 1 admit (X[], *, y=null) -> (self self)
+ *   transform          MOJOLEARN_OP_TRANSFORM query 2 admit (X[]) -> (patches F32)
+ *   fit_transform      MOJOLEARN_OP_TRANSFORM query 3 admit (X[], *, y=null) -> (patches F32)
+ * PatchExtractor attributes:
  */
 
 #define MOJOLEARN_EST_LINEAR "Linear"

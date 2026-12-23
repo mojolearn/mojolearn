@@ -286,7 +286,7 @@ from core.device_route import DEVICE_INSTALL
 # lane LOOP-SPINE: every per-call, per-fit and per-step read of a schema estimator reads the one built per binary
 from core.member_schema_cache import schema_estimator_ref, schema_method_view_ref, SchemaEstimatorPtr, schema_kind_ref
 from core.member_abi import MEMBER_OP_PREDICT_STD
-from core.member_schema_text import schema_repr_text
+from core.member_schema_text import schema_repr_text, schema_class_named
 from core.member_route_resolve import member_route, member_route_words
 from core.member_route_rule import MEMBER_ROUTE_MODE_DEFAULT, MEMBER_ROUTE_COLUMN_HOST, member_route_device_refusal
 # lane lack-b2 W6 (lane wire-core2): a leaf of the door (it imports no door, resolver or member module)
@@ -2328,7 +2328,9 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             member_host_entry_refuse(error, est, plan.family)  # the deferred test's refusal in the door's words
         if meta_proof:
             _meta_nonfinite_refuse(error, record)
-        raise error^
+        # a member that does not know the caller's class names it `{estimator}` in its FIT refusals too (the
+        # forecasters: lane w754; only `_apply` put the name in)
+        raise Error(schema_class_named(String(error), est))
     if offered:
         resident_withdraw(call)  # the call names no scope past this fit (a reused call is offered afresh)
     _ = len(if_devices)  # read by the member through `call.devices` during FIT (D9): alive past it
@@ -2888,12 +2890,9 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
             resident_withdraw(call)
         if deferred:
             member_host_entry_refuse(error, est, plan.family)  # the deferred test's refusal in the door's words
-        var words = String(error)
-        if words.find("{estimator}") >= 0:
-            # a member that does not know the caller's class names it `{estimator}` (Python's type(model).__name__:
-            # the forecasters' NotFittedError; audit-p3-m-fcst SN A); the raise edge only
-            raise Error(words.replace("{estimator}", est))
-        raise error^
+        # a member that does not know the caller's class names it `{estimator}` (Python's type(model).__name__: the
+        # forecasters' NotFittedError; audit-p3-m-fcst SN A); the raise edge only
+        raise Error(schema_class_named(String(error), est))
     if offered:
         resident_withdraw(call)  # the call names no scope past this call (a reused call is offered afresh)
     # StandardScaler(copy=False) (core/schema/scaler.json FILE FIX "in_place"): a caller may pass its X as the
@@ -3301,10 +3300,7 @@ def member_host_admit_call(plan: MemberPlan, record: MemberSchemaRecord, operati
     try:
         _ = member_call(plan.member, operation, call)
     except error:
-        var words = String(error)
-        if words.find("{estimator}") >= 0:
-            raise Error(words.replace("{estimator}", e.name))
-        raise error^
+        raise Error(schema_class_named(String(error), e.name))
     member_publish_dst_block(call)  # lane w451a-audit: the dsts the member wrote itself, the one NaN word
     _ = len(read.finals)  # read by the member through call.values: alive past the call
     call.values = 0
@@ -5619,7 +5615,9 @@ def _made_record(index: Int, e: SchemaEstimator, keys: List[String], values: Lis
             # a method that exists only under a setting (C_LIBRARY_PASS3_SPEC.md 2.2 `available_when`: Local-
             # OutlierFactor's predict / decision_function only with novelty=True, its fit_predict only without; lane
             # R1 READER-3), decided ONCE here from the named values and refused by a call of it in Python's words
-            unavailable = method.available_text.copy()
+            # (lane w754: the class's name put in here: SVC's row, which NuSVC shares, writes `{estimator}`, and the
+            # refusal read "This '{estimator}' has no attribute 'predict_proba'")
+            unavailable = schema_class_named(method.available_text, e.name)
             if unavailable.byte_length() == 0:
                 unavailable = ("AttributeError: '" + e.name + "' object has no attribute '" + method.name + "'")
         if unavailable.byte_length() > 0:

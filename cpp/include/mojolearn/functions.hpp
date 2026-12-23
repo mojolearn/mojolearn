@@ -17,18 +17,22 @@
 #include "mojolearn.hpp"
 #include "estimators.hpp"
 
-static_assert(969390396024480149LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(371179812738666781LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
 /// Python's OverlapResult: the outputs of causal.overlap_diagnostics by name.
 using OverlapResult = Outputs;
+/// Python's OdeResult: the outputs of integrate.solve_ivp by name.
+using OdeResult = Outputs;
 /// Python's MedicalImage: the outputs of adapters.medimage.read_image by name.
 using MedicalImage = Outputs;
 /// Python's QPResult: the outputs of optimize.solve_qp by name.
 using QPResult = Outputs;
 /// Python's OptimizeResult: the outputs of optimize.linprog by name.
 using OptimizeResult = Outputs;
+/// Python's RootResults: the outputs of optimize.root_scalar by name.
+using RootResults = Outputs;
 /// Python's PortfolioResult: the outputs of portfolio.min_variance by name.
 using PortfolioResult = Outputs;
 /// Python's MonteCarloResult: the outputs of resample.monte_carlo_integrate by name.
@@ -2700,6 +2704,37 @@ inline double log_likelihood(const Input &emp_cov, const Input &precision, const
 
 namespace covariance {
 
+/// The parameters of graphical_lasso (Python's names); a field left unset is not sent: the core's default applies.
+struct graphical_lasso_params {
+    std::optional<Value> alpha;  ///< float, required: The strength of the penalty: a larger alpha gives a sparser precision. 0 inverts the covariance.
+    std::optional<Value> mode;  ///< str, default 'cd': The solver of each column's Lasso: 'cd', coordinate descent, or 'lars', the least-angle path.
+    std::optional<Value> tol;  ///< float, default 0.0001: The iterations stop when the dual gap is below it in magnitude.
+    std::optional<Value> enet_tol;  ///< float, default 0.0001: The tolerance of each column's coordinate descent (mode='cd' only).
+    std::optional<Value> max_iter;  ///< int, default 100: The most sweeps over the features; a call it cuts returns its last sweep and warns.
+    std::optional<Value> verbose;  ///< bool or int, default False: Accepted for scikit-learn compatibility; nothing is printed and it does not change the result: return_costs gives the numbers scikit-learn prints.
+    std::optional<Value> return_costs;  ///< bool, default False: Also return the objective and the dual gap of each sweep.
+    std::optional<Value> eps;  ///< float, default 2.220446049250313e-16: The regularization of the divisions that start each column's coordinate descent; with mode='lars', the least diagonal word of the path's Cholesky factor. Increase it for a very ill-conditioned system.
+    std::optional<Value> return_n_iter;  ///< bool, default False: Also return the number of sweeps.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<graphical_lasso_params>(*this, false, {{"alpha", &graphical_lasso_params::alpha}, {"mode", &graphical_lasso_params::mode}, {"tol", &graphical_lasso_params::tol}, {"enet_tol", &graphical_lasso_params::enet_tol}, {"max_iter", &graphical_lasso_params::max_iter}, {"verbose", &graphical_lasso_params::verbose}, {"return_costs", &graphical_lasso_params::return_costs}, {"eps", &graphical_lasso_params::eps}, {"return_n_iter", &graphical_lasso_params::return_n_iter}, {"device", &graphical_lasso_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The graphical lasso of an empirical covariance (scikit-learn's graphical_lasso): the covariance and the sparse precision that minimize sum(emp_cov * P) - log det(P) + alpha times the sum of |P_ij| off the diagonal. Returns covariance and precision, then costs with return_costs, then n_iter with return_n_iter. The body of GraphicalLasso(covariance='precomputed').fit(emp_cov).
+/// Python: graphical_lasso(emp_cov, alpha, *, mode='cd', tol=0.0001, enet_tol=0.0001, max_iter=100, verbose=False, return_costs=False, eps=2.220446049250313e-16, return_n_iter=False, device=None). Returns the outputs by name: covariance (data), precision (data), costs (data, when given), n_iter (data, when given).
+inline Outputs graphical_lasso(const Input &emp_cov, const graphical_lasso_params &params = graphical_lasso_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("covariance.graphical_lasso");  // found once per process
+    static const char *const names[] = {"emp_cov"};
+    const Input arrays[] = {emp_cov};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace covariance
+
+namespace covariance {
+
 /// The parameters of fast_mcd (Python's names); a field left unset is not sent: the core's default applies.
 struct fast_mcd_params {
     std::optional<Value> support_fraction;  ///< float or None, default None: The share of rows in the support; None: (n_samples + n_features + 1) / 2 rows.
@@ -3081,7 +3116,7 @@ struct non_negative_factorization_params {
     std::optional<Value> init;  ///< str or None, default None: How W and H start (NMF's init); None: NMF's own rule.
     std::optional<Value> update_H;  ///< bool, default True: True only: W and H are both fitted. W for a fixed H is NMF's transform.
     std::optional<Value> solver;  ///< str, default 'cd': The numerical solver.
-    std::optional<Value> beta_loss;  ///< str, default 'frobenius': The divergence minimized.
+    std::optional<Value> beta_loss;  ///< str or float, default 'frobenius': The beta divergence minimized: 'frobenius' (2), 'kullback-leibler' (1), 'itakura-saito' (0), or any finite number.
     std::optional<Value> tol;  ///< float, default 0.0001: Tolerance of the stopping condition.
     std::optional<Value> max_iter;  ///< int, default 200: Most iterations.
     std::optional<Value> alpha_W;  ///< float, default 0.0: The regularization of W.
@@ -3208,6 +3243,113 @@ inline Outputs catboost_auto_learning_rate(const catboost_auto_learning_rate_par
 }
 
 } // namespace ensemble
+
+namespace feature_extraction {
+namespace image {
+
+/// The parameters of extract_patches_2d (Python's names); a field left unset is not sent: the core's default applies.
+struct extract_patches_2d_params {
+    std::optional<Value> patch_size;  ///< tuple of numbers or list of numbers, required: (patch_height, patch_width).
+    std::optional<Value> max_patches;  ///< int or float or None, default None: The patches drawn: a count (at most the number of patches there are), a share of them all (a float in (0, 1)), or None for every patch in order.
+    std::optional<Value> random_state;  ///< int or None or estimator, default None: The seed of the patches drawn when max_patches is given. None uses a fixed seed, so an unseeded call returns the same patches on every run (scikit-learn draws new ones). Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<extract_patches_2d_params>(*this, false, {{"patch_size", &extract_patches_2d_params::patch_size}, {"max_patches", &extract_patches_2d_params::max_patches}, {"random_state", &extract_patches_2d_params::random_state}, {"device", &extract_patches_2d_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Reshape a 2D image into a collection of patches: every patch in row order, or max_patches of them drawn at random with replacement. The draws come from Mojolearn's own counter-based generator, so they are not the ones scikit-learn draws for the same seed; every device draws the same ones.
+/// Python: extract_patches_2d(image, patch_size, *, max_patches=None, random_state=None, device=None). Returns the array patches (F32 [...]).
+inline AnyArray extract_patches_2d(const Input &image, const extract_patches_2d_params &params = extract_patches_2d_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("feature_extraction.image.extract_patches_2d");  // found once per process
+    static const char *const names[] = {"image"};
+    const Input arrays[] = {image};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace image
+} // namespace feature_extraction
+
+namespace feature_extraction {
+namespace image {
+
+/// The parameters of reconstruct_from_patches_2d (Python's names); a field left unset is not sent: the core's default applies.
+struct reconstruct_from_patches_2d_params {
+    std::optional<Value> image_size;  ///< tuple of numbers or list of numbers, required: (image_height, image_width), or (image_height, image_width, n_channels) for patches with a channel axis.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<reconstruct_from_patches_2d_params>(*this, false, {{"image_size", &reconstruct_from_patches_2d_params::image_size}, {"device", &reconstruct_from_patches_2d_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Reconstruct the image from all of its patches: each pixel is the average of the patches that cover it, the patches filled in from left to right, top to bottom. The sums run in float32 in that fixed order, so every device returns the same bits.
+/// Python: reconstruct_from_patches_2d(patches, image_size, *, device=None). Returns the array image (F32 [...]).
+inline AnyArray reconstruct_from_patches_2d(const Input &patches, const reconstruct_from_patches_2d_params &params = reconstruct_from_patches_2d_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("feature_extraction.image.reconstruct_from_patches_2d");  // found once per process
+    static const char *const names[] = {"patches"};
+    const Input arrays[] = {patches};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace image
+} // namespace feature_extraction
+
+namespace feature_extraction {
+namespace image {
+
+/// The parameters of img_to_graph (Python's names); a field left unset is not sent: the core's default applies.
+struct img_to_graph_params {
+    std::optional<Value> return_as;  ///< str, default 'csr': The form of the graph: 'csr' (the default; scikit-learn's is COO, the same entries) or 'array', the dense matrix. In Python numpy.ndarray and scipy.sparse's CSR classes are taken too.
+    std::optional<Value> dtype;  ///< str or None, default None: None or 'float32': the graph's dtype, always float32 (scikit-learn's default is the image's).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<img_to_graph_params>(*this, false, {{"return_as", &img_to_graph_params::return_as}, {"dtype", &img_to_graph_params::dtype}, {"device", &img_to_graph_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Graph of the pixel-to-pixel gradient connections: a symmetric matrix over the pixels in C order whose entry (i, j) for two neighbours along an axis is the absolute difference of their values, and whose diagonal holds the values themselves. Computed in float32.
+/// Python: img_to_graph(img, *, mask=None, return_as='csr', dtype=None, device=None). Returns the outputs by name: graph (data).
+inline Outputs img_to_graph(const Input &img, const Input &mask = Input(), const img_to_graph_params &params = img_to_graph_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("feature_extraction.image.img_to_graph");  // found once per process
+    static const char *const names[] = {"img", "mask"};
+    const Input arrays[] = {img, mask};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer;
+}
+
+} // namespace image
+} // namespace feature_extraction
+
+namespace feature_extraction {
+namespace image {
+
+/// The parameters of grid_to_graph (Python's names); a field left unset is not sent: the core's default applies.
+struct grid_to_graph_params {
+    std::optional<Value> n_x;  ///< int, required: The grid's length in x (rows).
+    std::optional<Value> n_y;  ///< int, required: The grid's length in y (columns).
+    std::optional<Value> n_z;  ///< int, default 1: The grid's length in z.
+    std::optional<Value> return_as;  ///< str, default 'csr': The form of the graph: 'csr' (the default; scikit-learn's is COO, the same entries) or 'array', the dense matrix. In Python numpy.ndarray and scipy.sparse's CSR classes are taken too.
+    std::optional<Value> dtype;  ///< str or None, default None: None or 'float32': the graph's dtype, always float32 (scikit-learn's default is int).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<grid_to_graph_params>(*this, false, {{"n_x", &grid_to_graph_params::n_x}, {"n_y", &grid_to_graph_params::n_y}, {"n_z", &grid_to_graph_params::n_z}, {"return_as", &grid_to_graph_params::return_as}, {"dtype", &grid_to_graph_params::dtype}, {"device", &grid_to_graph_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Graph of the pixel-to-pixel connections of an n_x x n_y x n_z grid: a symmetric matrix over the pixels in C order with a 1 for two neighbours along an axis and on the diagonal. It is a connectivity matrix FeatureAgglomeration and AgglomerativeClustering take, so that only neighbouring pixels merge.
+/// Python: grid_to_graph(n_x, n_y, n_z=1, *, mask=None, return_as='csr', dtype=None, device=None). Returns the outputs by name: graph (data).
+inline Outputs grid_to_graph(const Input &mask = Input(), const grid_to_graph_params &params = grid_to_graph_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("feature_extraction.image.grid_to_graph");  // found once per process
+    static const char *const names[] = {"mask"};
+    const Input arrays[] = {mask};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace image
+} // namespace feature_extraction
 
 namespace feature_extraction {
 namespace text {
@@ -4667,6 +4809,43 @@ inline AnyArray simpson(const Input &y, const Input &x = Input(), const simpson_
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 2, values);
     return answer.take(0);
+}
+
+} // namespace integrate
+
+namespace integrate {
+
+/// The parameters of solve_ivp (Python's names); a field left unset is not sent: the core's default applies.
+struct solve_ivp_params {
+    std::optional<Value> fun;  ///< estimator or None, default None: The right-hand side: a UserObjective whose program takes t, y and args' numbers and answers dy/dt.
+    std::optional<Value> method;  ///< str, default 'RK45': 'RK45', 'RK23', 'DOP853', 'Radau' or 'BDF'.
+    std::optional<Value> dense_output;  ///< bool, default False: Must be False: t_eval gives the interpolant's values at any times.
+    std::optional<Value> events;  ///< estimator or None, default None: The events: a UserObjective whose program takes what fun's takes and answers one value an event.
+    std::optional<Value> vectorized;  ///< bool, default False: In SciPy, that fun may be called with many states at once, which speeds a finite-difference Jacobian: the value does not change the result (the program takes one state, and its Jacobian is exact). For many initial states give y0 of shape (B, n).
+    std::optional<Value> first_step;  ///< float or None, default None: The first step's size, positive and at most the length of t_span; None lets the solver choose.
+    std::optional<Value> max_step;  ///< float, default inf: The longest step taken, positive; infinite by default.
+    std::optional<Value> rtol;  ///< float or array or list of numbers, default 0.001: The relative tolerance: a step's error is kept under atol + rtol |y|. One number, or one a component ('Radau' and 'BDF' take one number).
+    std::optional<Value> atol;  ///< float or array or list of numbers, default 1e-06: The absolute tolerance, one number or one a component, not negative.
+    std::optional<Value> jac;  ///< estimator or array or None, default None: The Jacobian of fun in y for 'Radau' and 'BDF', d f_i / d y_j at [i, j]: None for the exact one of fun's own program; a UserObjective whose program takes what fun's takes and answers the n * n values, a row a component of fun; or an (n, n) array where it is constant. The other methods read none, and say so in SciPy's warning.
+    std::optional<Value> jac_sparsity;  ///< None, default None: SciPy's sparsity structure of a finite-difference Jacobian: only None is taken.
+    std::optional<Value> lband;  ///< None, default None: An option of SciPy's 'LSODA': only None is taken.
+    std::optional<Value> uband;  ///< None, default None: An option of SciPy's 'LSODA': only None is taken.
+    std::optional<Value> min_step;  ///< None, default None: An option of SciPy's 'LSODA': only None is taken.
+    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<solve_ivp_params>(*this, false, {{"fun", &solve_ivp_params::fun}, {"method", &solve_ivp_params::method}, {"dense_output", &solve_ivp_params::dense_output}, {"events", &solve_ivp_params::events}, {"vectorized", &solve_ivp_params::vectorized}, {"first_step", &solve_ivp_params::first_step}, {"max_step", &solve_ivp_params::max_step}, {"rtol", &solve_ivp_params::rtol}, {"atol", &solve_ivp_params::atol}, {"jac", &solve_ivp_params::jac}, {"jac_sparsity", &solve_ivp_params::jac_sparsity}, {"lband", &solve_ivp_params::lband}, {"uband", &solve_ivp_params::uband}, {"min_step", &solve_ivp_params::min_step}, {"numeric_mode", &solve_ivp_params::numeric_mode}, {"device", &solve_ivp_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Solve an initial value problem dy/dt = f(t, y), y(t0) = y0 (SciPy's solve_ivp), float32. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is t (one value), whose second is y (n values) and whose others are args' numbers, and which answers dy/dt (n values). method 'RK45' (Dormand and Prince's 5(4) pair, the default), 'RK23' (Bogacki and Shampine's 3(2)), 'DOP853' (Hairer, Norsett and Wanner's order 8) and, for stiff problems, 'Radau' (the implicit Runge-Kutta method Radau IIA of order 5) or 'BDF' (variable order 1 to 5). Each has SciPy's step control and interpolant, and takes the same steps on every device. The Jacobian of 'Radau' and 'BDF' is the program of fun differentiated exactly, or jac. Returns SciPy's result: t, y (one row a component), t_events, y_events, nfev, njev, nlu, status (0 the end of t_span was reached, 1 a terminal event, -1 the step fell below the spacing of numbers), message, success. y0 of shape (B, n) integrates B initial states at once, on the GPU one thread each: with t_eval, y is (B, n, len(t_eval)), NaN where a state did not come; without it every state is answered at its own steps, t and y being lists of B arrays, (m,) and (n, m). The counts, status and success hold one value a state. events is one more program of t, y and args, answering one value an event: each event is found where its value crosses zero, by Brent's method on the step's interpolant. SciPy's attributes of an event function are the arguments terminal and direction, one value for every event or a list with one each; terminal may be a count, as in SciPy. t_events and y_events hold one array an event, in the order of the program's values. Example: y' = -0.5 y from 2 over (0, 10) with t_eval [0, 2] gives y near [[2, 0.7358]]. Differences from SciPy: t and t_events are float64 and y is float32, so rtol is at least 1.2e-5 (a smaller one is raised with SciPy's warning); with 'Radau' and 'BDF', nfev does not count the evaluations SciPy spends on a finite-difference Jacobian; 'LSODA' is refused; the continuous solution is given at the times of t_eval, and dense_output=True, an object of functions, is refused. Raises ValueError, in SciPy's words, for a t_eval outside t_span or not sorted, a y0 that is not finite, and steps or tolerances out of range.
+/// Python: solve_ivp(fun=None, t_span, y0, method='RK45', t_eval=None, dense_output=False, events=None, vectorized=False, args=None, *, first_step=None, max_step=None, rtol=0.001, atol=1e-06, jac=None, jac_sparsity=None, lband=None, uband=None, min_step=None, terminal=None, direction=None, numeric_mode=None, device=None). Returns the outputs by name: t (data, nested: Outputs::nested), y (data, nested: Outputs::nested), t_events (data, when given, nested: Outputs::nested), y_events (data, when given, nested: Outputs::nested), nfev (data), njev (data), nlu (data), status (data), message (data), success (data).
+inline Outputs solve_ivp(const Input &t_span, const Input &y0, const Input &t_eval = Input(), const Input &args = Input(), const Input &terminal = Input(), const Input &direction = Input(), const solve_ivp_params &params = solve_ivp_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("integrate.solve_ivp", {{"t", false, false, 0, "", true, false}, {"y", false, false, 0, "", true, false}, {"t_events", false, false, 0, "", true, false}, {"y_events", false, false, 0, "", true, false}});  // found once per process
+    static const char *const names[] = {"t_span", "y0", "t_eval", "args", "terminal", "direction"};
+    const Input arrays[] = {t_span, y0, t_eval, args, terminal, direction};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 6, values);
+    return answer;
 }
 
 } // namespace integrate
@@ -12200,9 +12379,9 @@ namespace optimize {
 
 /// The parameters of linprog (Python's names); a field left unset is not sent: the core's default applies.
 struct linprog_params {
-    std::optional<Value> method;  ///< str, default 'simplex': 'simplex' (also 'revised simplex') or 'pdlp'; scipy's 'highs*' and 'interior-point' are refused by name.
+    std::optional<Value> method;  ///< str, default 'highs': 'highs', 'highs-ds', 'highs-ipm', 'simplex' and 'revised simplex' run the one simplex method; 'pdlp' the first-order one; scipy's old 'interior-point' is refused by name.
     std::optional<Value> callback;  ///< None, default None: Must be None (a C caller has no callback to give).
-    std::optional<Value> options;  ///< dict or None, default None: scipy's options (simplex: maxiter, tol, disp, presolve, bland; pdlp: OR-tools' names): numbers, their keys lent by text (S-DICT).
+    std::optional<Value> options;  ///< dict or None, default None: scipy's options: maxiter (None: 5000, or 50 for each variable and constraint where that is more), primal_feasibility_tolerance and dual_feasibility_tolerance (1e-9 each), or tol for both, presolve (either value: it does not change the answer, and the problem is solved as given), disp and bland (False and True are what is run; another value is refused); for 'pdlp', OR-tools' names. time_limit is refused: it would make the answer depend on the machine.
     std::optional<Value> x0;  ///< None, default None: Must be None.
     std::optional<Value> integrality;  ///< int or None, default None: None or 0; any other value is refused.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
@@ -12210,8 +12389,8 @@ struct linprog_params {
     detail::Pack pack() const { return detail::pack_fields<linprog_params>(*this, false, {{"method", &linprog_params::method}, {"callback", &linprog_params::callback}, {"options", &linprog_params::options}, {"x0", &linprog_params::x0}, {"integrality", &linprog_params::integrality}, {"numeric_mode", &linprog_params::numeric_mode}, {"device", &linprog_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// The linear program minimize c @ x subject to A_ub x <= b_ub, A_eq x == b_eq and the bounds (scipy's linprog; the revised simplex method with Bland's rule, the default, or PDLP). The result is scipy's OptimizeResult: x, fun, slack, con, status, success, message, nit, ineqlin and eqlin (residual, marginals) and, with 'simplex', lower and upper (residual, marginals: the sensitivity of fun to each bound, from the reduced costs of the optimal basis, as scipy's HiGHS result gives them). Differences from scipy: the default method is 'simplex' (scipy's 'highs' and its 'highs-ds' / 'highs-ipm' are not built yet and are refused, naming 'simplex' and 'pdlp'); 'pdlp' answers no lower / upper. Raises ValueError for an infinity or NaN in c, A_ub, b_ub, A_eq or b_eq, in scipy's words.
-/// Python: linprog(c, A_ub=None, b_ub=None, A_eq=None, b_eq=None, bounds=None, method='simplex', callback=None, options=None, x0=None, integrality=None, *, numeric_mode=None, device=None). Returns the outputs by name: x (data), fun (data), status (data), success (data), message (data), nit (data), slack (data), con (data), ineqlin_marginals (data), eqlin_marginals (data), lower_residual (data, when given), lower_marginals (data, when given), upper_residual (data, when given), upper_marginals (data, when given), digest_ (data), training_digest_ (data).
+/// The linear program minimize c @ x subject to A_ub x <= b_ub, A_eq x == b_eq and the bounds (scipy's linprog). scipy's method names 'highs' (the default), 'highs-ds', 'highs-ipm', 'simplex' and 'revised simplex' all run one method, this library's float64 two-phase revised simplex with Bland's pivoting rule, which gives the same vertex on every device; 'pdlp' runs the first-order method for large problems, in float32. The result is scipy's OptimizeResult: x, fun, slack, con, status, success, message, nit, ineqlin and eqlin (residual, marginals) and, but for 'pdlp', lower and upper (residual, marginals: the sensitivity of fun to each bound, from the reduced costs of the optimal basis). status 2 is an infeasible problem, 3 an unbounded one, 1 the iteration limit: x is then the last point, and the marginals are NaN. Differences from scipy: HiGHS itself is not run, so where several points are optimal another one of them may be answered, and nit counts this method's pivots; integrality is refused. Raises ValueError for an infinity or NaN in c, A_ub, b_ub, A_eq or b_eq, in scipy's words.
+/// Python: linprog(c, A_ub=None, b_ub=None, A_eq=None, b_eq=None, bounds=None, method='highs', callback=None, options=None, x0=None, integrality=None, *, numeric_mode=None, device=None). Returns the outputs by name: x (data), fun (data), status (data), success (data), message (data), nit (data), slack (data), con (data), ineqlin_marginals (data), eqlin_marginals (data), lower_residual (data, when given), lower_marginals (data, when given), upper_residual (data, when given), upper_marginals (data, when given), digest_ (data), training_digest_ (data).
 inline Outputs linprog(const Input &c, const Input &A_ub = Input(), const Input &b_ub = Input(), const Input &A_eq = Input(), const Input &b_eq = Input(), const Input &bounds = Input(), const linprog_params &params = linprog_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("optimize.linprog");  // found once per process
     static const char *const names[] = {"c", "A_ub", "b_ub", "A_eq", "b_eq", "bounds"};
@@ -12230,28 +12409,28 @@ namespace optimize {
 struct minimize_params {
     std::optional<Value> fun;  ///< str or estimator or None, default None: The objective: a built-in objective's name (any other text is refused in its unknown-objective words) or a UserObjective (a state handle of this library), as Python's minimize(fun, x0) takes either; None with user_objective or the user_objective_* record arrays. No objective, or two, is refused in the library's words.
     std::optional<Value> args_2;  ///< float or None, default None: The third of args: logistic's alpha.
-    std::optional<Value> method;  ///< str or None, default None: 'L-BFGS-B', 'Nelder-Mead', 'SLSQP' or None. None is SciPy's rule: 'SLSQP' when constraints are given, else 'L-BFGS-B' when bounds are given, else SciPy's 'BFGS', which this library answers with 'L-BFGS-B' without bounds (the same minimizer up to the limited memory; BFGS itself is not built yet).
+    std::optional<Value> method;  ///< str or None, default None: 'BFGS', 'L-BFGS-B', 'CG', 'Newton-CG', 'TNC', 'Powell', 'Nelder-Mead', 'SLSQP', 'trust-constr', 'dogleg', 'trust-ncg', 'trust-krylov', 'trust-exact' or None. None is SciPy's rule: 'SLSQP' when constraints are given, else 'L-BFGS-B' when bounds are given, else 'BFGS'.
     std::optional<Value> jac;  ///< bool or None, default None: None or True (the analytic gradient).
-    std::optional<Value> hess;  ///< None, default None: SciPy's Hessian of the objective, for methods that take one: none here does, so only None is taken.
-    std::optional<Value> hessp;  ///< None, default None: SciPy's Hessian-vector product, for methods that take one: none here does, so only None is taken.
-    std::optional<Value> tol;  ///< float or None, default None: Sets ftol and gtol (L-BFGS-B) or xatol and fatol (Nelder-Mead), nonnegative.
+    std::optional<Value> hess;  ///< None, default None: SciPy's Hessian of the objective: the trust-region methods form it from the objective itself, exactly, so only None is taken.
+    std::optional<Value> hessp;  ///< None, default None: SciPy's Hessian-vector product: the methods form it from the objective itself, so only None is taken.
+    std::optional<Value> tol;  ///< float or None, default None: Sets the method's tolerances as scipy does, nonnegative: gtol (BFGS, CG, dogleg, trust-ncg, trust-krylov, trust-exact), xtol, gtol and barrier_tol (trust-constr), ftol and gtol (L-BFGS-B), xtol (Newton-CG), xtol and ftol (Powell), xtol, ftol and gtol (TNC), ftol (SLSQP), xatol and fatol (Nelder-Mead). An option of the same name wins.
     std::optional<Value> callback;  ///< None, default None: SciPy's per-iteration callback: the solve never calls back, so only None is taken.
-    std::optional<Value> options;  ///< dict or None, default None: scipy's options for the method (L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive, return_all, disp; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp); another key is scipy's OptimizeWarning.
+    std::optional<Value> options;  ///< dict or None, default None: scipy's options for the method, listed by method in the function's description (L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive, return_all, disp; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp); another key is scipy's OptimizeWarning.
     std::optional<Value> user_objective;  ///< estimator or None, default None: A UserObjective: the objective as a saved program, prepared once when the UserObjective is made. Give fun=None with it, or give the UserObjective as fun itself.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<minimize_params>(*this, false, {{"fun", &minimize_params::fun}, {"args_2", &minimize_params::args_2}, {"method", &minimize_params::method}, {"jac", &minimize_params::jac}, {"hess", &minimize_params::hess}, {"hessp", &minimize_params::hessp}, {"tol", &minimize_params::tol}, {"callback", &minimize_params::callback}, {"options", &minimize_params::options}, {"user_objective", &minimize_params::user_objective}, {"numeric_mode", &minimize_params::numeric_mode}, {"device", &minimize_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by L-BFGS-B, Nelder-Mead or SLSQP (scipy's minimize, its arguments in its order: fun, x0, args, method, jac, hess, hessp, bounds, constraints, tol, callback, options). bounds hold for every method: L-BFGS-B's projected method (the generalized Cauchy point and the subspace step of Byrd, Lu, Nocedal and Zhu), Nelder-Mead's clip of every trial point into the box and SLSQP's rows; x0 is clipped into the bounds, and Nelder-Mead warns (OptimizeWarning) when it was outside. method=None is scipy's rule ('SLSQP' with constraints, else 'L-BFGS-B'; scipy's 'BFGS' without bounds is answered by 'L-BFGS-B'). options take scipy's keys for each method (L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive (scipy's dimension-adapted coefficients), return_all=False, disp=False; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp=False; scipy's L-BFGS-B has no disp, so there it is an unknown key; initial_simplex is refused); eps, finite_diff_rel_step and workers set scipy's finite differences, which an objective with its analytic gradient never takes, so they change nothing; an unknown key is scipy's OptimizeWarning 'Unknown solver options: ...'. hess, hessp and callback are taken as None only. Differences from scipy: the result holds no hess_inv (scipy's L-BFGS-B gives a LinearOperator of its memory).
-/// Python: minimize(fun=None, x0, args_0=None, args_1=None, args_2=None, method=None, jac=None, hess=None, hessp=None, bounds=None, constraints=None, tol=None, callback=None, options=None, *, user_objective=None, user_objective_int_words=None, user_objective_float_words=None, user_objective_parameters=None, numeric_mode=None, device=None). Returns the outputs by name: x (data), jac (data, when given), fun (data), status (data), success (data), message (data), nit (data), nfev (data), njev (data, when given), digest_ (data), training_digest_ (data).
-inline Outputs minimize(const Input &x0, const Input &args_0 = Input(), const Input &args_1 = Input(), const Input &bounds = Input(), const Input &constraints = Input(), const Input &user_objective_int_words = Input(), const Input &user_objective_float_words = Input(), const Input &user_objective_parameters = Input(), const minimize_params &params = minimize_params(), const Keywords &keywords = Keywords()) {
+/// Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by BFGS, L-BFGS-B, CG, Newton-CG, TNC, Powell, Nelder-Mead, SLSQP, trust-constr, dogleg, trust-ncg, trust-krylov or trust-exact (scipy's minimize, its arguments in its order: fun, x0, args, method, jac, hess, hessp, bounds, constraints, tol, callback, options). bounds hold for every method that takes them: L-BFGS-B's projected method (the generalized Cauchy point and the subspace step of Byrd, Lu, Nocedal and Zhu), TNC's truncated Newton steps inside the box, Powell's bounded line searches, Nelder-Mead's clip of every trial point into the box, and SLSQP's and trust-constr's rows; x0 is clipped into the bounds (Powell and trust-constr, as scipy's, start where it is given), and Nelder-Mead and Powell warn (OptimizeWarning) when it was outside. BFGS, CG, Newton-CG, dogleg, trust-ncg, trust-krylov and trust-exact refuse bounds (scipy warns and solves without them). Linear constraints hold for SLSQP and trust-constr. The five trust-region methods use the objective's exact Hessian, which every objective here has (a program is differentiated twice): nothing is given for it. method=None is scipy's rule ('SLSQP' with constraints, else 'L-BFGS-B' with bounds, else 'BFGS'). scipy's 'COBYLA' and 'COBYQA' are refused: they do without a gradient, which every objective here has ('SLSQP' and 'trust-constr' take the same constraints). options take scipy's keys for each method (BFGS: gtol, norm, maxiter, xrtol, c1, c2, eps, finite_diff_rel_step, workers; CG: the same without xrtol; Newton-CG: xtol, eps, maxiter, c1, c2, workers; Powell: xtol, ftol, maxiter, maxfev; TNC: maxfun, maxCGit, eta, stepmx, accuracy, minfev, ftol, gtol, xtol, rescale, eps, finite_diff_rel_step, workers; dogleg, trust-ncg, trust-krylov and trust-exact: initial_trust_radius, max_trust_radius, eta, gtol, maxiter, inexact (read by trust-krylov), subproblem_maxiter (read by trust-exact), workers; trust-constr: gtol, xtol, barrier_tol, maxiter, initial_constr_penalty, initial_tr_radius, initial_barrier_parameter, initial_barrier_tolerance, finite_diff_rel_step, workers, verbose=0; each with disp=False, and return_all=False but for TNC and trust-constr; scipy's options that are arrays are arguments of minimize: hess_inv0 (BFGS), direc (Powell), scale and offset (TNC); L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive (scipy's dimension-adapted coefficients), return_all=False, disp=False; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp=False; scipy's L-BFGS-B has no disp, so there it is an unknown key; initial_simplex is refused); eps, finite_diff_rel_step and workers set scipy's finite differences, which an objective with its analytic gradient never takes, so they change nothing (but Newton-CG's eps, the step of its Hessian products); an unknown key is scipy's OptimizeWarning 'Unknown solver options: ...'. hess, hessp and callback are taken as None only. Differences from scipy: everything is computed in float32, so a tolerance finer than float32 resolves ends the solve there: a gradient norm at about 1e-6 of the largest one of the solve, a step at about 2.4e-7 of x, a constraint violation at about 1e-6 of the constraints' size, a barrier parameter at 1e-7; trust-constr answers grad, the gradient, and not the constraints' matrices, values and multipliers scipy lists; L-BFGS-B's result holds no hess_inv (scipy gives a LinearOperator of its memory; BFGS's hess_inv is the matrix); TNC runs without scipy's preconditioner.
+/// Python: minimize(fun=None, x0, args_0=None, args_1=None, args_2=None, method=None, jac=None, hess=None, hessp=None, bounds=None, constraints=None, tol=None, callback=None, options=None, *, hess_inv0=None, direc=None, scale=None, offset=None, user_objective=None, user_objective_int_words=None, user_objective_float_words=None, user_objective_parameters=None, numeric_mode=None, device=None). Returns the outputs by name: x (data), jac (data, when given), grad (data, when given), fun (data), status (data), success (data), message (data), nit (data), nfev (data), njev (data, when given), hess_inv (data, when given), direc (data, when given), nhev (data, when given), hess (data, when given), cg_niter (data, when given), optimality (data, when given), constr_violation (data, when given), tr_radius (data, when given), constr_penalty (data, when given), barrier_parameter (data, when given), digest_ (data), training_digest_ (data).
+inline Outputs minimize(const Input &x0, const Input &args_0 = Input(), const Input &args_1 = Input(), const Input &bounds = Input(), const Input &constraints = Input(), const Input &hess_inv0 = Input(), const Input &direc = Input(), const Input &scale = Input(), const Input &offset = Input(), const Input &user_objective_int_words = Input(), const Input &user_objective_float_words = Input(), const Input &user_objective_parameters = Input(), const minimize_params &params = minimize_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("optimize.minimize");  // found once per process
-    static const char *const names[] = {"x0", "args_0", "args_1", "bounds", "constraints", "user_objective_int_words", "user_objective_float_words", "user_objective_parameters"};
-    const Input arrays[] = {x0, args_0, args_1, bounds, constraints, user_objective_int_words, user_objective_float_words, user_objective_parameters};
+    static const char *const names[] = {"x0", "args_0", "args_1", "bounds", "constraints", "hess_inv0", "direc", "scale", "offset", "user_objective_int_words", "user_objective_float_words", "user_objective_parameters"};
+    const Input arrays[] = {x0, args_0, args_1, bounds, constraints, hess_inv0, direc, scale, offset, user_objective_int_words, user_objective_float_words, user_objective_parameters};
     detail::Pack values = params.pack();
     values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 8, values);
+    Outputs answer = table.call(names, arrays, 12, values);
     return answer;
 }
 
@@ -12296,6 +12475,264 @@ inline Outputs linear_sum_assignment(const Input &cost_matrix, const linear_sum_
     static const detail::FunctionTable table("optimize.linear_sum_assignment");  // found once per process
     static const char *const names[] = {"cost_matrix"};
     const Input arrays[] = {cost_matrix};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace optimize
+
+namespace optimize {
+
+/// The parameters of least_squares (Python's names); a field left unset is not sent: the core's default applies.
+struct least_squares_params {
+    std::optional<Value> fun;  ///< estimator or None, default None: The residuals: a UserObjective whose program answers a vector.
+    std::optional<Value> jac;  ///< None, default None: SciPy's Jacobian (a callable, or a finite-difference scheme): the exact one of the program is always used, so only None is taken.
+    std::optional<Value> method;  ///< str, default 'trf': 'trf', 'dogbox' or 'lm'.
+    std::optional<Value> ftol;  ///< float or None, default 1e-08: Stop when a step lowers the cost by less than ftol of it; None turns the test off.
+    std::optional<Value> xtol;  ///< float or None, default 1e-08: Stop when a step is shorter than xtol of x; None turns the test off.
+    std::optional<Value> gtol;  ///< float or None, default 1e-08: Stop when the gradient's largest entry ('trf': scaled for the bounds) is below gtol, or for 'lm' the largest cosine between the residuals and a column of the Jacobian; None turns the test off.
+    std::optional<Value> x_scale;  ///< float or str or array or list of numbers or None, default None: Each variable's scale: a number, one a variable, or 'jac' (the inverse norms of the Jacobian's columns, updated); None is 1 for 'trf' and 'jac' for 'lm'.
+    std::optional<Value> loss;  ///< str, default 'linear': The loss of a squared residual: 'linear', 'soft_l1', 'huber', 'cauchy' or 'arctan' ('trf').
+    std::optional<Value> f_scale;  ///< float, default 1.0: The residual at which a robust loss turns from quadratic, positive ('linear' does not depend on it).
+    std::optional<Value> diff_step;  ///< None, default None: SciPy's finite-difference step: only None is taken.
+    std::optional<Value> tr_solver;  ///< str or None, default None: The trust-region subproblem's solver: 'exact', or None for it.
+    std::optional<Value> tr_options;  ///< None, default None: SciPy's options of the 'lsmr' solver: only None is taken.
+    std::optional<Value> jac_sparsity;  ///< None, default None: SciPy's sparsity structure of a finite-difference Jacobian: only None is taken.
+    std::optional<Value> max_nfev;  ///< int or None, default None: The most evaluations of the residuals; None is 100 n.
+    std::optional<Value> verbose;  ///< int, default 0: Must be 0.
+    std::optional<Value> args;  ///< None, default None: SciPy's extra arguments of fun: a program holds its own data, so only None is taken.
+    std::optional<Value> kwargs;  ///< None, default None: SciPy's keyword arguments of fun: only None is taken.
+    std::optional<Value> callback;  ///< None, default None: SciPy's per-iteration callback: only None is taken.
+    std::optional<Value> workers;  ///< None, default None: SciPy's map for its finite differences: only None is taken.
+    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own (the answer is the same in both). Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Accepted for every function of this library; the solve runs on the CPU for every device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<least_squares_params>(*this, false, {{"fun", &least_squares_params::fun}, {"jac", &least_squares_params::jac}, {"method", &least_squares_params::method}, {"ftol", &least_squares_params::ftol}, {"xtol", &least_squares_params::xtol}, {"gtol", &least_squares_params::gtol}, {"x_scale", &least_squares_params::x_scale}, {"loss", &least_squares_params::loss}, {"f_scale", &least_squares_params::f_scale}, {"diff_step", &least_squares_params::diff_step}, {"tr_solver", &least_squares_params::tr_solver}, {"tr_options", &least_squares_params::tr_options}, {"jac_sparsity", &least_squares_params::jac_sparsity}, {"max_nfev", &least_squares_params::max_nfev}, {"verbose", &least_squares_params::verbose}, {"args", &least_squares_params::args}, {"kwargs", &least_squares_params::kwargs}, {"callback", &least_squares_params::callback}, {"workers", &least_squares_params::workers}, {"numeric_mode", &least_squares_params::numeric_mode}, {"device", &least_squares_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Solve a nonlinear least-squares problem with bounds on the variables (SciPy's least_squares), float32: minimize 1/2 sum(rho(r_i(x)^2)) over lb <= x <= ub. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables (one input or more, x0 holding their values one after another) and answers the vector of residuals. method 'trf' (the Trust Region Reflective method, the default, with bounds and the robust losses), 'dogbox' (the dogleg method in a rectangular trust region, with bounds and the robust losses) or 'lm' (MINPACK's Levenberg-Marquardt, without bounds, at least as many residuals as variables). The Jacobian is always exact: the program is differentiated. Returns SciPy's OptimizeResult: x, cost, fun (the residuals), jac, grad, optimality, active_mask, nfev, njev, status, message, success. Example: residuals (x_1 - 1, 2 (x_2 - 3)) from (0, 0) give x = (1, 3), cost 0. Differences from SciPy: values are float32, so a tolerance below 1.2e-7 is taken as that (None, or one below 2.2e-16, turns its test off), and a solve whose trust region has shrunk to nothing ends with status 3; jac takes None only; tr_solver 'lsmr', jac_sparsity and callables are refused. It runs on the CPU for every device: each step depends on the last (the Jacobian's columns use every core). Raises ValueError, in SciPy's words, for a start outside the bounds, bounds that are not ascending, tolerances that are all off, bounds or a robust loss with 'lm', and residuals that are not finite at the start.
+/// Python: least_squares(fun=None, x0, jac=None, bounds_lower=None, bounds_upper=None, method='trf', ftol=1e-08, xtol=1e-08, gtol=1e-08, x_scale=None, loss='linear', f_scale=1.0, diff_step=None, tr_solver=None, tr_options=None, jac_sparsity=None, max_nfev=None, verbose=0, args=None, kwargs=None, callback=None, workers=None, *, numeric_mode=None, device=None). Returns the outputs by name: x (data), cost (data), fun (data), jac (data), grad (data), optimality (data), active_mask (data), nfev (data), njev (data), status (data), message (data), success (data).
+inline Outputs least_squares(const Input &x0, const Input &bounds_lower = Input(), const Input &bounds_upper = Input(), const least_squares_params &params = least_squares_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("optimize.least_squares");  // found once per process
+    static const char *const names[] = {"x0", "bounds_lower", "bounds_upper"};
+    const Input arrays[] = {x0, bounds_lower, bounds_upper};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer;
+}
+
+} // namespace optimize
+
+namespace optimize {
+
+/// The parameters of curve_fit (Python's names); a field left unset is not sent: the core's default applies.
+struct curve_fit_params {
+    std::optional<Value> f;  ///< estimator or None, default None: The model: a UserObjective whose program takes the data and the parameters and answers a vector.
+    std::optional<Value> absolute_sigma;  ///< bool, default False: sigma holds the errors themselves, not only their ratios: pcov is not scaled by the residuals' variance.
+    std::optional<Value> check_finite;  ///< bool or None, default None: Refuse data that is not finite; None is True unless nan_policy is given.
+    std::optional<Value> method;  ///< str or None, default None: 'lm', 'trf', 'dogbox' or None: 'lm' without bounds, 'trf' with them.
+    std::optional<Value> jac;  ///< None, default None: SciPy's Jacobian of the model: the exact one of the program is always used, so only None is taken.
+    std::optional<Value> full_output;  ///< bool, default False: Must be False: least_squares returns the solve's details.
+    std::optional<Value> nan_policy;  ///< str or None, default None: With check_finite None or False: 'raise' refuses a NaN in the data; 'omit' leaves out every point whose ydata or xdata holds one (the program keeps its length: such a point gets the first kept point's data and the weight 0, so the model's value at one point must not depend on the others). None leaves NaN to check_finite.
+    std::optional<Value> ftol;  ///< float or None, default None: The tolerance on the cost; None is SciPy's 1.49e-8 ('lm') or 1e-8 ('trf').
+    std::optional<Value> xtol;  ///< float or None, default None: The tolerance on the parameters; None is SciPy's 1.49e-8 ('lm') or 1e-8 ('trf').
+    std::optional<Value> gtol;  ///< float or None, default None: The tolerance on the gradient; None is SciPy's 0 ('lm') or 1e-8 ('trf').
+    std::optional<Value> maxfev;  ///< int or None, default None: The most evaluations of the model; None is SciPy's 200 (n + 1) ('lm') or 100 n ('trf').
+    std::optional<Value> x_scale;  ///< float or str or array or list of numbers or None, default None: Each parameter's scale: a number, one a parameter, or 'jac'; None is 1 for 'trf' and 'jac' for 'lm'.
+    std::optional<Value> loss;  ///< str, default 'linear': least_squares' loss ('trf').
+    std::optional<Value> f_scale;  ///< float, default 1.0: The residual at which a robust loss turns from quadratic, positive.
+    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own (the answer is the same in both). Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Accepted for every function of this library; the solve runs on the CPU for every device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<curve_fit_params>(*this, false, {{"f", &curve_fit_params::f}, {"absolute_sigma", &curve_fit_params::absolute_sigma}, {"check_finite", &curve_fit_params::check_finite}, {"method", &curve_fit_params::method}, {"jac", &curve_fit_params::jac}, {"full_output", &curve_fit_params::full_output}, {"nan_policy", &curve_fit_params::nan_policy}, {"ftol", &curve_fit_params::ftol}, {"xtol", &curve_fit_params::xtol}, {"gtol", &curve_fit_params::gtol}, {"maxfev", &curve_fit_params::maxfev}, {"x_scale", &curve_fit_params::x_scale}, {"loss", &curve_fit_params::loss}, {"f_scale", &curve_fit_params::f_scale}, {"numeric_mode", &curve_fit_params::numeric_mode}, {"device", &curve_fit_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Fit a model to data by nonlinear least squares (SciPy's curve_fit), float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is the data (captured with xdata's shape) and whose other inputs, any number of them, are the parameters, each a value or a vector of them; it answers the model at every point, as many values as ydata. p0 holds the parameters' values one after another; None starts each at 1, or inside its bounds. sigma: None, the errors of ydata (one, or one a point), or its covariance matrix. method None is SciPy's rule: 'lm' without bounds, 'trf' with them. Returns popt, the parameters, and pcov, their approximate covariance, (n, n), scaled by the residuals' variance unless absolute_sigma. Example: the model a x + b on x = (0, 1, 2), y = (1, 3, 5) gives popt (2, 1). SciPy's keywords ftol, xtol, gtol, maxfev, loss, f_scale and x_scale are taken. Differences from SciPy: values are float32; the Jacobian is always exact, so jac takes None only; full_output=True is refused (least_squares on the residuals' program answers all of it). It runs on the CPU for every device. Raises RuntimeError when the fit does not converge, and ValueError or TypeError, in SciPy's words, for data that is not finite, a sigma that is not positive definite or has another shape, and more parameters than points with 'lm'.
+/// Python: curve_fit(f=None, xdata, ydata, p0=None, sigma=None, absolute_sigma=False, check_finite=None, bounds_lower=None, bounds_upper=None, method=None, jac=None, *, full_output=False, nan_policy=None, ftol=None, xtol=None, gtol=None, maxfev=None, x_scale=None, loss='linear', f_scale=1.0, numeric_mode=None, device=None). Returns the outputs by name: popt (data), pcov (data).
+inline Outputs curve_fit(const Input &xdata, const Input &ydata, const Input &p0 = Input(), const Input &sigma = Input(), const Input &bounds_lower = Input(), const Input &bounds_upper = Input(), const curve_fit_params &params = curve_fit_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("optimize.curve_fit");  // found once per process
+    static const char *const names[] = {"xdata", "ydata", "p0", "sigma", "bounds_lower", "bounds_upper"};
+    const Input arrays[] = {xdata, ydata, p0, sigma, bounds_lower, bounds_upper};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 6, values);
+    return answer;
+}
+
+} // namespace optimize
+
+namespace optimize {
+
+/// The parameters of nnls (Python's names); a field left unset is not sent: the core's default applies.
+struct nnls_params {
+    std::optional<Value> maxiter;  ///< int or None, default None: The most steps; None (or 0, as in SciPy) is 3 n.
+    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own (the answer is the same in both). Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Accepted for every function of this library; the solve runs on the CPU for every device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<nnls_params>(*this, false, {{"maxiter", &nnls_params::maxiter}, {"numeric_mode", &nnls_params::numeric_mode}, {"device", &nnls_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Solve argmin |A x - b|_2 over x >= 0 (SciPy's nnls), float32, by Lawson and Hanson's active-set method. Returns x, (n,), and rnorm, the 2-norm of the residual. Example: nnls([[1, 0], [1, 0], [0, 1]], [2, 1, 1]) gives x = (1.5, 1), rnorm = 0.7071068. Differences from SciPy: values are float32 (SciPy answers float64), so a column enters only when it lowers the residual by more than float32's rounding. It runs on the CPU for every device (each step depends on the last; the products with A use every core). Raises ValueError, in SciPy's words, for an A that is not a matrix, a b of another length and values that are not finite, and RuntimeError when maxiter steps are not enough.
+/// Python: nnls(A, b, *, maxiter=None, numeric_mode=None, device=None). Returns the outputs by name: x (data), rnorm (data).
+inline Outputs nnls(const Input &A, const Input &b, const nnls_params &params = nnls_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("optimize.nnls");  // found once per process
+    static const char *const names[] = {"A", "b"};
+    const Input arrays[] = {A, b};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer;
+}
+
+} // namespace optimize
+
+namespace optimize {
+
+/// The parameters of minimize_scalar (Python's names); a field left unset is not sent: the core's default applies.
+struct minimize_scalar_params {
+    std::optional<Value> fun;  ///< estimator or None, default None: The function: a UserObjective whose program takes one value and answers one.
+    std::optional<Value> args;  ///< None, default None: SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
+    std::optional<Value> method;  ///< str or None, default None: 'brent', 'bounded', 'golden' or None: 'bounded' with bounds, else 'brent'.
+    std::optional<Value> tol;  ///< float or None, default None: The tolerance on x: relative for 'brent' and 'golden' (their xtol), absolute for 'bounded' (its xatol, with SciPy's RuntimeWarning). An option of the same name wins.
+    std::optional<Value> options;  ///< dict or None, default None: SciPy's options: xtol (default 1.48e-8, 'golden' 1.49e-8) or xatol ('bounded', 1e-5), maxiter (500, 'golden' 5000), disp; another key is SciPy's OptimizeWarning.
+    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own (the answer is the same in both). Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Accepted for every function of this library; the solve runs on the CPU for every device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<minimize_scalar_params>(*this, false, {{"fun", &minimize_scalar_params::fun}, {"args", &minimize_scalar_params::args}, {"method", &minimize_scalar_params::method}, {"tol", &minimize_scalar_params::tol}, {"options", &minimize_scalar_params::options}, {"numeric_mode", &minimize_scalar_params::numeric_mode}, {"device", &minimize_scalar_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Local minimization of a function of one variable (SciPy's minimize_scalar), float32. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one. method 'brent' (the default without bounds: inverse parabolic interpolation inside a bracket found downhill from bracket, or from 0 and 1), 'golden' (golden section search in the same bracket) or 'bounded' (the default with bounds: Brent's method on a finite interval). Returns SciPy's OptimizeResult: x, fun, nit, nfev, success, message, and status for 'bounded'. options takes SciPy's keys: xtol and maxiter ('brent', 'golden'), xatol and maxiter ('bounded'), disp=0. Example: the program of (x - 2)^2 gives x = 2, fun = 0. Differences from SciPy: x and fun are float32, so a relative tolerance below 2.4e-7 is taken as that, and near a minimum whose value is not 0 x is settled to about the square root of float32's epsilon, as SciPy's is to float64's. It runs on the CPU for every device: each evaluation chooses the next, so the work cannot be split. Raises ValueError, in SciPy's words, for bounds with 'brent' or 'golden', a 'bounded' call without bounds, bounds that are not two finite ascending numbers and a three-point bracket that does not bracket a minimum.
+/// Python: minimize_scalar(fun=None, bracket=None, bounds=None, args=None, method=None, tol=None, options=None, *, numeric_mode=None, device=None). Returns the outputs by name: fun (data), x (data), nit (data), nfev (data), success (data), message (data), status (data, when given).
+inline Outputs minimize_scalar(const Input &bracket = Input(), const Input &bounds = Input(), const minimize_scalar_params &params = minimize_scalar_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("optimize.minimize_scalar");  // found once per process
+    static const char *const names[] = {"bracket", "bounds"};
+    const Input arrays[] = {bracket, bounds};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer;
+}
+
+} // namespace optimize
+
+namespace optimize {
+
+/// The parameters of root_scalar (Python's names); a field left unset is not sent: the core's default applies.
+struct root_scalar_params {
+    std::optional<Value> f;  ///< estimator or None, default None: The function: a UserObjective whose program takes one value and answers one.
+    std::optional<Value> args;  ///< None, default None: SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
+    std::optional<Value> method;  ///< str or None, default None: 'brentq', 'brenth', 'bisect', 'ridder', 'toms748', 'newton', 'secant', 'halley' or None: 'brentq' with bracket, else 'halley' with both derivatives, 'newton' with fprime or without x1, 'secant' with x1.
+    std::optional<Value> fprime;  ///< bool or estimator or None, default None: The derivative: True for f's own (its program differentiated), or a UserObjective of its own.
+    std::optional<Value> fprime2;  ///< bool or estimator or None, default None: The second derivative ('halley'): a UserObjective, or True for the derivative of fprime's program (fprime then a UserObjective).
+    std::optional<Value> x0;  ///< float or None, default None: The start of 'newton', 'halley' and 'secant'.
+    std::optional<Value> x1;  ///< float or None, default None: The secant method's second start (SciPy's x0 (1 + 1e-4) + 1e-4 when 'secant' is asked for without it).
+    std::optional<Value> xtol;  ///< float or None, default None: The absolute tolerance on the root; None is SciPy's 2e-12 with a bracket, 1.48e-8 without.
+    std::optional<Value> rtol;  ///< float or None, default None: The relative tolerance on the root; None is SciPy's 8.9e-16 with a bracket, 0 without. At most float32's resolution is met.
+    std::optional<Value> maxiter;  ///< int or None, default None: The most iterations; None is SciPy's 100 with a bracket, 50 without.
+    std::optional<Value> options;  ///< dict or None, default None: xtol, rtol and maxiter given as a dict (each wins over the argument, as in SciPy); another key is refused.
+    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own (the answer is the same in both). Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Accepted for every function of this library; the solve runs on the CPU for every device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<root_scalar_params>(*this, false, {{"f", &root_scalar_params::f}, {"args", &root_scalar_params::args}, {"method", &root_scalar_params::method}, {"fprime", &root_scalar_params::fprime}, {"fprime2", &root_scalar_params::fprime2}, {"x0", &root_scalar_params::x0}, {"x1", &root_scalar_params::x1}, {"xtol", &root_scalar_params::xtol}, {"rtol", &root_scalar_params::rtol}, {"maxiter", &root_scalar_params::maxiter}, {"options", &root_scalar_params::options}, {"numeric_mode", &root_scalar_params::numeric_mode}, {"device", &root_scalar_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Find a root of a function of one variable (SciPy's root_scalar), float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one. Methods with a bracket, whose two ends must give f different signs: 'brentq' (the default with bracket), 'brenth', 'bisect', 'ridder', 'toms748' (the bracket then ascending); methods from a start x0: 'newton' (the default without x1), 'halley' (with fprime and fprime2) and 'secant' (with x1). The derivative of 'newton' is f's own, exact, unless fprime is a second program; fprime2 is a third one, or True for the derivative of fprime's program. Returns SciPy's RootResults: root, iterations, function_calls, converged, flag, method. options may hold xtol, rtol and maxiter. Example: the program of x^2 - 2 with bracket (0, 2) gives root 1.4142135. Differences from SciPy: values are float32, so a relative tolerance below 4.8e-7 is taken as that; 'newton' without fprime uses the exact derivative where SciPy takes a finite difference; arguments a method does not read give a warning naming them. It runs on the CPU for every device: each evaluation chooses the next. Raises ValueError, in SciPy's words, for ends whose values have the same sign, a missing bracket or x0, and tolerances that are not positive.
+/// Python: root_scalar(f=None, args=None, method=None, bracket=None, fprime=None, fprime2=None, x0=None, x1=None, xtol=None, rtol=None, maxiter=None, options=None, *, numeric_mode=None, device=None). Returns the outputs by name: root (data), iterations (data), function_calls (data), converged (data), flag (data), method (data).
+inline Outputs root_scalar(const Input &bracket = Input(), const root_scalar_params &params = root_scalar_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("optimize.root_scalar");  // found once per process
+    static const char *const names[] = {"bracket"};
+    const Input arrays[] = {bracket};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace optimize
+
+namespace optimize {
+
+/// The parameters of brentq (Python's names); a field left unset is not sent: the core's default applies.
+struct brentq_params {
+    std::optional<Value> f;  ///< estimator or None, default None: The function: a UserObjective whose program takes one value and answers one.
+    std::optional<Value> a;  ///< float, required: One end of the interval.
+    std::optional<Value> b;  ///< float, required: The other end.
+    std::optional<Value> args;  ///< None, default None: SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
+    std::optional<Value> xtol;  ///< float, default 2e-12: The absolute tolerance on the root, positive.
+    std::optional<Value> rtol;  ///< float, default 8.881784197001252e-16: The relative tolerance on the root, at least SciPy's 8.9e-16; at most float32's resolution is met.
+    std::optional<Value> maxiter;  ///< int, default 100: The most iterations, at least 0.
+    std::optional<Value> full_output;  ///< bool, default False: True returns, after the root, the values of SciPy's RootResults: iterations, function_calls, converged, flag, method.
+    std::optional<Value> disp;  ///< bool, default True: Raise when maxiter iterations do not converge; False returns the last estimate.
+    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own (the answer is the same in both). Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Accepted for every function of this library; the solve runs on the CPU for every device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<brentq_params>(*this, false, {{"f", &brentq_params::f}, {"a", &brentq_params::a}, {"b", &brentq_params::b}, {"args", &brentq_params::args}, {"xtol", &brentq_params::xtol}, {"rtol", &brentq_params::rtol}, {"maxiter", &brentq_params::maxiter}, {"full_output", &brentq_params::full_output}, {"disp", &brentq_params::disp}, {"numeric_mode", &brentq_params::numeric_mode}, {"device", &brentq_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Find a root of f in the interval [a, b] by Brent's method with inverse quadratic extrapolation (SciPy's brentq), float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; f(a) and f(b) must have different signs. Returns the root. Example: the program of x^2 - 1 on [0, 2] gives 1. Differences from SciPy: values are float32, so an rtol below 4.8e-7 is taken as that; full_output=True returns the values of SciPy's RootResults one by one after the root, where SciPy returns them as one object (root_scalar's). It runs on the CPU for every device: each evaluation chooses the next. Raises ValueError, in SciPy's words, for ends whose values have the same sign, a NaN value and an xtol or rtol that is too small, and RuntimeError when maxiter iterations do not converge (disp=False returns the last estimate).
+/// Python: brentq(f=None, a, b, args=None, xtol=2e-12, rtol=8.881784197001252e-16, maxiter=100, full_output=False, disp=True, *, numeric_mode=None, device=None). Returns the outputs by name: root (data), iterations (data, when given), function_calls (data, when given), converged (data, when given), flag (data, when given), method (data, when given).
+inline Outputs brentq(const brentq_params &params = brentq_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("optimize.brentq");  // found once per process
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(nullptr, nullptr, 0, values);
+    return answer;
+}
+
+} // namespace optimize
+
+namespace optimize {
+
+/// The parameters of bisect (Python's names); a field left unset is not sent: the core's default applies.
+struct bisect_params {
+    std::optional<Value> f;  ///< estimator or None, default None: The function: a UserObjective whose program takes one value and answers one.
+    std::optional<Value> a;  ///< float, required: One end of the interval.
+    std::optional<Value> b;  ///< float, required: The other end.
+    std::optional<Value> args;  ///< None, default None: SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
+    std::optional<Value> xtol;  ///< float, default 2e-12: The absolute tolerance on the root, positive.
+    std::optional<Value> rtol;  ///< float, default 8.881784197001252e-16: The relative tolerance on the root, at least SciPy's 8.9e-16; at most float32's resolution is met.
+    std::optional<Value> maxiter;  ///< int, default 100: The most iterations, at least 0.
+    std::optional<Value> full_output;  ///< bool, default False: True returns, after the root, the values of SciPy's RootResults: iterations, function_calls, converged, flag, method.
+    std::optional<Value> disp;  ///< bool, default True: Raise when maxiter iterations do not converge; False returns the last estimate.
+    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own (the answer is the same in both). Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Accepted for every function of this library; the solve runs on the CPU for every device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<bisect_params>(*this, false, {{"f", &bisect_params::f}, {"a", &bisect_params::a}, {"b", &bisect_params::b}, {"args", &bisect_params::args}, {"xtol", &bisect_params::xtol}, {"rtol", &bisect_params::rtol}, {"maxiter", &bisect_params::maxiter}, {"full_output", &bisect_params::full_output}, {"disp", &bisect_params::disp}, {"numeric_mode", &bisect_params::numeric_mode}, {"device", &bisect_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Find a root of f in the interval [a, b] by bisection (SciPy's bisect), float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; f(a) and f(b) must have different signs. Returns the root. Example: the program of x^2 - 1 on [0, 2] gives 1. Differences from SciPy: values are float32, so an rtol below 4.8e-7 is taken as that; full_output=True returns the values of SciPy's RootResults one by one after the root, where SciPy returns them as one object (root_scalar's). It runs on the CPU for every device: each evaluation chooses the next. Raises ValueError, in SciPy's words, for ends whose values have the same sign, a NaN value and an xtol or rtol that is too small, and RuntimeError when maxiter iterations do not converge (disp=False returns the last estimate).
+/// Python: bisect(f=None, a, b, args=None, xtol=2e-12, rtol=8.881784197001252e-16, maxiter=100, full_output=False, disp=True, *, numeric_mode=None, device=None). Returns the outputs by name: root (data), iterations (data, when given), function_calls (data, when given), converged (data, when given), flag (data, when given), method (data, when given).
+inline Outputs bisect(const bisect_params &params = bisect_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("optimize.bisect");  // found once per process
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(nullptr, nullptr, 0, values);
+    return answer;
+}
+
+} // namespace optimize
+
+namespace optimize {
+
+/// The parameters of newton (Python's names); a field left unset is not sent: the core's default applies.
+struct newton_params {
+    std::optional<Value> func;  ///< estimator or None, default None: The function: a UserObjective whose program takes one value and answers one.
+    std::optional<Value> fprime;  ///< bool or estimator or None, default None: The derivative: True for func's own (its program differentiated), a UserObjective of its own, or None for the secant method.
+    std::optional<Value> args;  ///< None, default None: SciPy's extra arguments of the function: a program holds its own data, so only None is taken.
+    std::optional<Value> tol;  ///< float, default 1.48e-08: The absolute change of the root at which a solve has converged, positive.
+    std::optional<Value> maxiter;  ///< int, default 50: The most iterations, at least 1.
+    std::optional<Value> fprime2;  ///< bool or estimator or None, default None: The second derivative, for Halley's method: a UserObjective, or True for the derivative of fprime's program (fprime then a UserObjective).
+    std::optional<Value> x1;  ///< float or None, default None: The secant method's second start, different from x0.
+    std::optional<Value> rtol;  ///< float, default 0.0: The relative change of the root at which a solve has converged, nonnegative.
+    std::optional<Value> full_output;  ///< bool, default False: True returns, after the root, the values of SciPy's RootResults (iterations, function_calls, converged, flag, method), or for an array x0 SciPy's two arrays: converged and zero_der.
+    std::optional<Value> disp;  ///< bool, default True: Raise when a single start does not converge; False warns and returns the last estimate.
+    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own (the answer is the same in both). Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Accepted for every function of this library; the solve runs on the CPU for every device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<newton_params>(*this, false, {{"func", &newton_params::func}, {"fprime", &newton_params::fprime}, {"args", &newton_params::args}, {"tol", &newton_params::tol}, {"maxiter", &newton_params::maxiter}, {"fprime2", &newton_params::fprime2}, {"x1", &newton_params::x1}, {"rtol", &newton_params::rtol}, {"full_output", &newton_params::full_output}, {"disp", &newton_params::disp}, {"numeric_mode", &newton_params::numeric_mode}, {"device", &newton_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Find a root of func near x0 (SciPy's newton), float32: the Newton-Raphson method with fprime, Halley's with fprime2 too, else the secant method from x0 and x1. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; fprime=True takes its exact derivative, or fprime is a program of its own, and fprime2 a third one (or True for the derivative of fprime's program). An array x0 solves from each of its starts, on every core, and returns an array of its shape. Example: the program of x^3 - 1 from 1.5 gives 1. Differences from SciPy: values are float32, so tolerances below 4.8e-7 of the root are taken as that; each start of an array stops when it has converged (SciPy iterates the array until every one has); fprime=True is this library's (SciPy takes a callable); full_output=True returns the values of SciPy's RootResults one by one after the root, where SciPy returns them as one object (root_scalar's). It runs on the CPU for every device. Raises RuntimeError, in SciPy's words, when no start converges in maxiter iterations (disp=False returns the last estimate of a single start), and warns when only some of an array do.
+/// Python: newton(func=None, x0, fprime=None, args=None, tol=1.48e-08, maxiter=50, fprime2=None, x1=None, rtol=0.0, full_output=False, disp=True, *, numeric_mode=None, device=None). Returns the outputs by name: root (data), iterations (data, when given), function_calls (data, when given), converged (data, when given), zero_der (data, when given), flag (data, when given), method (data, when given).
+inline Outputs newton(const Input &x0, const newton_params &params = newton_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("optimize.newton");  // found once per process
+    static const char *const names[] = {"x0"};
+    const Input arrays[] = {x0};
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 1, values);
@@ -15355,6 +15792,477 @@ inline AnyArray expm_multiply(const Input &A, const Input &B, const Input &u = I
 } // namespace linalg
 } // namespace sparse
 
+namespace sparse {
+namespace linalg {
+
+/// The parameters of cg (Python's names); a field left unset is not sent: the core's default applies.
+struct cg_params {
+    std::optional<Value> rtol;  ///< float, default 1e-05: Relative tolerance of the stopping test.
+    std::optional<Value> atol;  ///< float, default 0.0: Absolute tolerance: the solve ends when norm(b - A @ x) is at most max(rtol * norm(b), atol).
+    std::optional<Value> maxiter;  ///< int or None, default None: The most iterations. None: 10 N for cg, bicgstab, bicg, cgs, qmr, gmres (restart cycles), eigsh and eigs (restarts of the basis), min(10000, 10 N) half steps for tfqmr, 5 N for minres, min(M, N) for lsmr; for svds 10 min(M, N) restarts, or 2000 iterations with solver='lobpcg'.
+    std::optional<Value> callback;  ///< None, default None: SciPy's per-iteration callback: only None is taken.
+    std::optional<Value> preconditioner;  ///< str or None, default None: A preconditioner by name, in place of M: None (or 'none') for none, 'jacobi' for the inverse of A's diagonal. This library's own keyword; SciPy takes M alone.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<cg_params>(*this, false, {{"rtol", &cg_params::rtol}, {"atol", &cg_params::atol}, {"maxiter", &cg_params::maxiter}, {"callback", &cg_params::callback}, {"preconditioner", &cg_params::preconditioner}, {"device", &cg_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Solve A x = b for a symmetric positive definite A with the conjugate gradient method (scipy.sparse.linalg.cg). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else the number of iterations made. A is a CSR, CSC or COO matrix or a dense array, square; float64 input is converted to float32 once. Every sum is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback is refused, the residual norm may equal its bound, and an iteration that leaves float32's range (an A that is not positive definite) raises ValueError. The tolerance is checked on the true residual at the end: an rtol that float32 cannot reach (much below 1e-6, less for an ill-conditioned A) gives info > 0. Example: cg([[4, 1], [1, 3]], [1, 2]) is ([1/11, 7/11], 0).
+/// Python: cg(A, b, x0=None, *, rtol=1e-05, atol=0.0, maxiter=None, M=None, callback=None, preconditioner=None, device=None). Returns the outputs by name: x (data), info (data).
+inline Outputs cg(const Input &A, const Input &b, const Input &x0 = Input(), const Input &M = Input(), const cg_params &params = cg_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("sparse.linalg.cg");  // found once per process
+    static const char *const names[] = {"A", "b", "x0", "M"};
+    const Input arrays[] = {A, b, x0, M};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 4, values);
+    return answer;
+}
+
+} // namespace linalg
+} // namespace sparse
+
+namespace sparse {
+namespace linalg {
+
+/// The parameters of bicgstab (Python's names); a field left unset is not sent: the core's default applies.
+struct bicgstab_params {
+    std::optional<Value> rtol;  ///< float, default 1e-05: Relative tolerance of the stopping test.
+    std::optional<Value> atol;  ///< float, default 0.0: Absolute tolerance: the solve ends when norm(b - A @ x) is at most max(rtol * norm(b), atol).
+    std::optional<Value> maxiter;  ///< int or None, default None: The most iterations. None: 10 N for cg, bicgstab, bicg, cgs, qmr, gmres (restart cycles), eigsh and eigs (restarts of the basis), min(10000, 10 N) half steps for tfqmr, 5 N for minres, min(M, N) for lsmr; for svds 10 min(M, N) restarts, or 2000 iterations with solver='lobpcg'.
+    std::optional<Value> callback;  ///< None, default None: SciPy's per-iteration callback: only None is taken.
+    std::optional<Value> preconditioner;  ///< str or None, default None: A preconditioner by name, in place of M: None (or 'none') for none, 'jacobi' for the inverse of A's diagonal. This library's own keyword; SciPy takes M alone.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<bicgstab_params>(*this, false, {{"rtol", &bicgstab_params::rtol}, {"atol", &bicgstab_params::atol}, {"maxiter", &bicgstab_params::maxiter}, {"callback", &bicgstab_params::callback}, {"preconditioner", &bicgstab_params::preconditioner}, {"device", &bicgstab_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Solve A x = b for a general square A with the stabilized biconjugate gradient method (scipy.sparse.linalg.bicgstab). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -10 or -11 when the method broke down (rho or omega vanished), with the last x. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback is refused, the breakdown tests are relative to the vectors' sizes, and the tolerance is checked on the true residual at the end. Example: bicgstab([[4, 2], [1, 3]], [10, 10]) is ([1, 3], 0).
+/// Python: bicgstab(A, b, x0=None, *, rtol=1e-05, atol=0.0, maxiter=None, M=None, callback=None, preconditioner=None, device=None). Returns the outputs by name: x (data), info (data).
+inline Outputs bicgstab(const Input &A, const Input &b, const Input &x0 = Input(), const Input &M = Input(), const bicgstab_params &params = bicgstab_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("sparse.linalg.bicgstab");  // found once per process
+    static const char *const names[] = {"A", "b", "x0", "M"};
+    const Input arrays[] = {A, b, x0, M};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 4, values);
+    return answer;
+}
+
+} // namespace linalg
+} // namespace sparse
+
+namespace sparse {
+namespace linalg {
+
+/// The parameters of gmres (Python's names); a field left unset is not sent: the core's default applies.
+struct gmres_params {
+    std::optional<Value> rtol;  ///< float, default 1e-05: Relative tolerance of the stopping test.
+    std::optional<Value> atol;  ///< float, default 0.0: Absolute tolerance: the solve ends when norm(b - A @ x) is at most max(rtol * norm(b), atol).
+    std::optional<Value> restart;  ///< int or None, default None: The steps of a cycle, and the vectors kept, at most N; None is min(20, N).
+    std::optional<Value> maxiter;  ///< int or None, default None: The most iterations. None: 10 N for cg, bicgstab, bicg, cgs, qmr, gmres (restart cycles), eigsh and eigs (restarts of the basis), min(10000, 10 N) half steps for tfqmr, 5 N for minres, min(M, N) for lsmr; for svds 10 min(M, N) restarts, or 2000 iterations with solver='lobpcg'.
+    std::optional<Value> callback;  ///< None, default None: SciPy's per-iteration callback: only None is taken.
+    std::optional<Value> callback_type;  ///< None, default None: SciPy's kind of callback: only None is taken.
+    std::optional<Value> preconditioner;  ///< str or None, default None: A preconditioner by name, in place of M: None (or 'none') for none, 'jacobi' for the inverse of A's diagonal. This library's own keyword; SciPy takes M alone.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<gmres_params>(*this, false, {{"rtol", &gmres_params::rtol}, {"atol", &gmres_params::atol}, {"restart", &gmres_params::restart}, {"maxiter", &gmres_params::maxiter}, {"callback", &gmres_params::callback}, {"callback_type", &gmres_params::callback_type}, {"preconditioner", &gmres_params::preconditioner}, {"device", &gmres_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Solve A x = b for a general square A with the restarted generalized minimal residual method (scipy.sparse.linalg.gmres). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else maxiter. maxiter counts restart cycles, each of at most restart steps. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback is refused, the basis is orthogonalized by the classical Gram-Schmidt method made twice, and a solve that three cycles in a row do not advance ends there. Example: gmres([[0, 1], [1, 0]], [1, 2]) is ([2, 1], 0).
+/// Python: gmres(A, b, x0=None, *, rtol=1e-05, atol=0.0, restart=None, maxiter=None, M=None, callback=None, callback_type=None, preconditioner=None, device=None). Returns the outputs by name: x (data), info (data).
+inline Outputs gmres(const Input &A, const Input &b, const Input &x0 = Input(), const Input &M = Input(), const gmres_params &params = gmres_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("sparse.linalg.gmres");  // found once per process
+    static const char *const names[] = {"A", "b", "x0", "M"};
+    const Input arrays[] = {A, b, x0, M};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 4, values);
+    return answer;
+}
+
+} // namespace linalg
+} // namespace sparse
+
+namespace sparse {
+namespace linalg {
+
+/// The parameters of minres (Python's names); a field left unset is not sent: the core's default applies.
+struct minres_params {
+    std::optional<Value> rtol;  ///< float, default 1e-05: Relative tolerance of the stopping test.
+    std::optional<Value> shift;  ///< float, default 0.0: The multiple of the identity taken off A.
+    std::optional<Value> maxiter;  ///< int or None, default None: The most iterations. None: 10 N for cg, bicgstab, bicg, cgs, qmr, gmres (restart cycles), eigsh and eigs (restarts of the basis), min(10000, 10 N) half steps for tfqmr, 5 N for minres, min(M, N) for lsmr; for svds 10 min(M, N) restarts, or 2000 iterations with solver='lobpcg'.
+    std::optional<Value> callback;  ///< None, default None: SciPy's per-iteration callback: only None is taken.
+    std::optional<Value> show;  ///< bool, default False: Must be False.
+    std::optional<Value> check;  ///< bool, default False: Test A, and a given M, for symmetry first (two more products with A, one with M) and raise ValueError when it is not symmetric.
+    std::optional<Value> preconditioner;  ///< str or None, default None: A preconditioner by name, in place of M: None (or 'none') for none, 'jacobi' for the inverse of A's diagonal. This library's own keyword; SciPy takes M alone.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<minres_params>(*this, false, {{"rtol", &minres_params::rtol}, {"shift", &minres_params::shift}, {"maxiter", &minres_params::maxiter}, {"callback", &minres_params::callback}, {"show", &minres_params::show}, {"check", &minres_params::check}, {"preconditioner", &minres_params::preconditioner}, {"device", &minres_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Solve (A - shift I) x = b for a symmetric A, indefinite or singular ones included, with the minimum residual method (scipy.sparse.linalg.minres). Returns (x, info): x (N,) in float32; info 0 when a test of the method ended the solve (the residual, or the residual times A, small beside the estimated norms; or an accuracy that float32 cannot better), else maxiter. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M (positive definite) is a matrix and preconditioner='jacobi' names one, which needs a positive diagonal; callback and show are refused; with both x0 and shift the start's residual takes the shift; and the estimate of A's norm leaves the norm of b out, so a b much larger than A does not end the solve early. Example: minres([[1, 0], [0, -1]], [2, 3]) is ([2, -3], 0).
+/// Python: minres(A, b, x0=None, *, rtol=1e-05, shift=0.0, maxiter=None, M=None, callback=None, show=False, check=False, preconditioner=None, device=None). Returns the outputs by name: x (data), info (data).
+inline Outputs minres(const Input &A, const Input &b, const Input &x0 = Input(), const Input &M = Input(), const minres_params &params = minres_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("sparse.linalg.minres");  // found once per process
+    static const char *const names[] = {"A", "b", "x0", "M"};
+    const Input arrays[] = {A, b, x0, M};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 4, values);
+    return answer;
+}
+
+} // namespace linalg
+} // namespace sparse
+
+namespace sparse {
+namespace linalg {
+
+/// The parameters of lsqr (Python's names); a field left unset is not sent: the core's default applies.
+struct lsqr_params {
+    std::optional<Value> damp;  ///< float, default 0.0: The damping d of the problem min norm(b - A x)^2 + d^2 norm(x - x0)^2; 0 is the plain least-squares problem.
+    std::optional<Value> atol;  ///< float, default 1e-06: Stopping tolerance, the relative error of A's entries: the solve ends when norm(r) <= atol norm(A) norm(x) + btol norm(b), or norm(A' r) <= atol norm(A) norm(r).
+    std::optional<Value> btol;  ///< float, default 1e-06: Stopping tolerance, the relative error of b's entries.
+    std::optional<Value> conlim;  ///< float, default 100000000.0: The solve ends (istop 3) when the estimate of cond(A) passes conlim; 0 turns the test off. In float32 the estimate itself ends the solve near 1.7e7 (istop 6).
+    std::optional<Value> iter_lim;  ///< int or None, default None: The most iterations; None is 2 N.
+    std::optional<Value> show;  ///< bool, default False: Must be False.
+    std::optional<Value> calc_var;  ///< bool, default False: Estimate the diagonal of (A'A + damp^2 I)^-1 in var.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<lsqr_params>(*this, false, {{"damp", &lsqr_params::damp}, {"atol", &lsqr_params::atol}, {"btol", &lsqr_params::btol}, {"conlim", &lsqr_params::conlim}, {"iter_lim", &lsqr_params::iter_lim}, {"show", &lsqr_params::show}, {"calc_var", &lsqr_params::calc_var}, {"device", &lsqr_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Find the least-squares solution of A x = b, min norm(b - A x)^2 + damp^2 norm(x - x0)^2, for an A of any shape and rank, by Golub-Kahan bidiagonalization (scipy.sparse.linalg.lsqr). Returns SciPy's tuple (x, istop, itn, r1norm, r2norm, anorm, acond, arnorm, xnorm, var): the solution; why the solve ended (0 x = x0 is exact, 1 the residual is small enough, 2 it is a least-squares solution, 3 cond(A) passed conlim, 4 to 6 the same three at float32's own precision, 7 iter_lim); the iterations; the norms of b - A x and of the damped residual; the estimates of norm(A), cond(A), norm(A' r) and norm(x); and with calc_var the diagonal of (A'A + damp^2 I)^-1, else zeros. Results are float32 (float64 input is converted once), and the same bits come out on the CPU and on every GPU. Differences from SciPy: show is refused; the stopping tests at machine precision are float32's. Example: lsqr([[1, 0], [1, 1], [0, 1]], [1, 0, -1])[0] is [1, -1].
+/// Python: lsqr(A, b, damp=0.0, atol=1e-06, btol=1e-06, conlim=100000000.0, iter_lim=None, show=False, calc_var=False, x0=None, *, device=None). Returns the outputs by name: x (data), istop (data), itn (data), r1norm (data), r2norm (data), anorm (data), acond (data), arnorm (data), xnorm (data), var (data).
+inline Outputs lsqr(const Input &A, const Input &b, const Input &x0 = Input(), const lsqr_params &params = lsqr_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("sparse.linalg.lsqr");  // found once per process
+    static const char *const names[] = {"A", "b", "x0"};
+    const Input arrays[] = {A, b, x0};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer;
+}
+
+} // namespace linalg
+} // namespace sparse
+
+namespace sparse {
+namespace linalg {
+
+/// The parameters of lsmr (Python's names); a field left unset is not sent: the core's default applies.
+struct lsmr_params {
+    std::optional<Value> damp;  ///< float, default 0.0: The damping d of the problem min norm(b - A x)^2 + d^2 norm(x - x0)^2; 0 is the plain least-squares problem.
+    std::optional<Value> atol;  ///< float, default 1e-06: Stopping tolerance, the relative error of A's entries: the solve ends when norm(r) <= atol norm(A) norm(x) + btol norm(b), or norm(A' r) <= atol norm(A) norm(r).
+    std::optional<Value> btol;  ///< float, default 1e-06: Stopping tolerance, the relative error of b's entries.
+    std::optional<Value> conlim;  ///< float, default 100000000.0: The solve ends (istop 3) when the estimate of cond(A) passes conlim; 0 turns the test off. In float32 the estimate itself ends the solve near 1.7e7 (istop 6).
+    std::optional<Value> maxiter;  ///< int or None, default None: The most iterations. None: 10 N for cg, bicgstab, bicg, cgs, qmr, gmres (restart cycles), eigsh and eigs (restarts of the basis), min(10000, 10 N) half steps for tfqmr, 5 N for minres, min(M, N) for lsmr; for svds 10 min(M, N) restarts, or 2000 iterations with solver='lobpcg'.
+    std::optional<Value> show;  ///< bool, default False: Must be False.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<lsmr_params>(*this, false, {{"damp", &lsmr_params::damp}, {"atol", &lsmr_params::atol}, {"btol", &lsmr_params::btol}, {"conlim", &lsmr_params::conlim}, {"maxiter", &lsmr_params::maxiter}, {"show", &lsmr_params::show}, {"device", &lsmr_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Find the least-squares solution of A x = b, min norm(b - A x)^2 + damp^2 norm(x - x0)^2, for an A of any shape, by the LSMR method (scipy.sparse.linalg.lsmr), whose norm(A' r) falls at every iteration. Returns SciPy's tuple (x, istop, itn, normr, normar, norma, conda, normx): the solution; why the solve ended (0 x = x0 is exact, 1 the residual is small enough, 2 it is a least-squares solution, 3 cond(A) passed conlim, 4 to 6 the same three at float32's own precision, 7 maxiter); the iterations; norm(b - A x), norm(A' (b - A x)), the estimates of norm(A) and cond(A), and norm(x). Results are float32 (float64 input is converted once), and the same bits come out on the CPU and on every GPU. Differences from SciPy: show is refused; the stopping tests at machine precision are float32's. Example: lsmr([[1, 0], [1, 1], [0, 1]], [1, 0, -1])[0] is [1, -1].
+/// Python: lsmr(A, b, damp=0.0, atol=1e-06, btol=1e-06, conlim=100000000.0, maxiter=None, show=False, x0=None, *, device=None). Returns the outputs by name: x (data), istop (data), itn (data), normr (data), normar (data), norma (data), conda (data), normx (data).
+inline Outputs lsmr(const Input &A, const Input &b, const Input &x0 = Input(), const lsmr_params &params = lsmr_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("sparse.linalg.lsmr");  // found once per process
+    static const char *const names[] = {"A", "b", "x0"};
+    const Input arrays[] = {A, b, x0};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer;
+}
+
+} // namespace linalg
+} // namespace sparse
+
+namespace sparse {
+namespace linalg {
+
+/// The parameters of bicg (Python's names); a field left unset is not sent: the core's default applies.
+struct bicg_params {
+    std::optional<Value> rtol;  ///< float, default 1e-05: Relative tolerance of the stopping test.
+    std::optional<Value> atol;  ///< float, default 0.0: Absolute tolerance: the solve ends when norm(b - A @ x) is at most max(rtol * norm(b), atol).
+    std::optional<Value> maxiter;  ///< int or None, default None: The most iterations. None: 10 N for cg, bicgstab, bicg, cgs, qmr, gmres (restart cycles), eigsh and eigs (restarts of the basis), min(10000, 10 N) half steps for tfqmr, 5 N for minres, min(M, N) for lsmr; for svds 10 min(M, N) restarts, or 2000 iterations with solver='lobpcg'.
+    std::optional<Value> callback;  ///< None, default None: SciPy's per-iteration callback: only None is taken.
+    std::optional<Value> preconditioner;  ///< str or None, default None: A preconditioner by name, in place of M: None (or 'none') for none, 'jacobi' for the inverse of A's diagonal. This library's own keyword; SciPy takes M alone.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<bicg_params>(*this, false, {{"rtol", &bicg_params::rtol}, {"atol", &bicg_params::atol}, {"maxiter", &bicg_params::maxiter}, {"callback", &bicg_params::callback}, {"preconditioner", &bicg_params::preconditioner}, {"device", &bicg_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Solve A x = b for a general square A with the biconjugate gradient method (scipy.sparse.linalg.bicg), which multiplies by A and by its transpose at every iteration. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -10 or -11 when the method broke down, with the last x. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback is refused, the breakdown tests are relative to the vectors' sizes, and the tolerance is checked on the true residual at the end. Example: bicg([[4, 1], [2, 3]], [1, 2]) is ([0.1, 0.6], 0).
+/// Python: bicg(A, b, x0=None, *, rtol=1e-05, atol=0.0, maxiter=None, M=None, callback=None, preconditioner=None, device=None). Returns the outputs by name: x (data), info (data).
+inline Outputs bicg(const Input &A, const Input &b, const Input &x0 = Input(), const Input &M = Input(), const bicg_params &params = bicg_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("sparse.linalg.bicg");  // found once per process
+    static const char *const names[] = {"A", "b", "x0", "M"};
+    const Input arrays[] = {A, b, x0, M};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 4, values);
+    return answer;
+}
+
+} // namespace linalg
+} // namespace sparse
+
+namespace sparse {
+namespace linalg {
+
+/// The parameters of cgs (Python's names); a field left unset is not sent: the core's default applies.
+struct cgs_params {
+    std::optional<Value> rtol;  ///< float, default 1e-05: Relative tolerance of the stopping test.
+    std::optional<Value> atol;  ///< float, default 0.0: Absolute tolerance: the solve ends when norm(b - A @ x) is at most max(rtol * norm(b), atol).
+    std::optional<Value> maxiter;  ///< int or None, default None: The most iterations. None: 10 N for cg, bicgstab, bicg, cgs, qmr, gmres (restart cycles), eigsh and eigs (restarts of the basis), min(10000, 10 N) half steps for tfqmr, 5 N for minres, min(M, N) for lsmr; for svds 10 min(M, N) restarts, or 2000 iterations with solver='lobpcg'.
+    std::optional<Value> callback;  ///< None, default None: SciPy's per-iteration callback: only None is taken.
+    std::optional<Value> preconditioner;  ///< str or None, default None: A preconditioner by name, in place of M: None (or 'none') for none, 'jacobi' for the inverse of A's diagonal. This library's own keyword; SciPy takes M alone.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<cgs_params>(*this, false, {{"rtol", &cgs_params::rtol}, {"atol", &cgs_params::atol}, {"maxiter", &cgs_params::maxiter}, {"callback", &cgs_params::callback}, {"preconditioner", &cgs_params::preconditioner}, {"device", &cgs_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Solve A x = b for a general square A with the conjugate gradient squared method (scipy.sparse.linalg.cgs). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -10 or -11 when the method broke down, with the last x. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback is refused, and the breakdown tests are relative to the vectors' sizes. Example: cgs([[4, 1], [2, 3]], [1, 2]) is ([0.1, 0.6], 0).
+/// Python: cgs(A, b, x0=None, *, rtol=1e-05, atol=0.0, maxiter=None, M=None, callback=None, preconditioner=None, device=None). Returns the outputs by name: x (data), info (data).
+inline Outputs cgs(const Input &A, const Input &b, const Input &x0 = Input(), const Input &M = Input(), const cgs_params &params = cgs_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("sparse.linalg.cgs");  // found once per process
+    static const char *const names[] = {"A", "b", "x0", "M"};
+    const Input arrays[] = {A, b, x0, M};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 4, values);
+    return answer;
+}
+
+} // namespace linalg
+} // namespace sparse
+
+namespace sparse {
+namespace linalg {
+
+/// The parameters of tfqmr (Python's names); a field left unset is not sent: the core's default applies.
+struct tfqmr_params {
+    std::optional<Value> rtol;  ///< float, default 1e-05: Relative tolerance of the stopping test.
+    std::optional<Value> atol;  ///< float, default 0.0: Absolute tolerance: the solve ends when norm(b - A @ x) is at most max(rtol * norm(b), atol).
+    std::optional<Value> maxiter;  ///< int or None, default None: The most iterations. None: 10 N for cg, bicgstab, bicg, cgs, qmr, gmres (restart cycles), eigsh and eigs (restarts of the basis), min(10000, 10 N) half steps for tfqmr, 5 N for minres, min(M, N) for lsmr; for svds 10 min(M, N) restarts, or 2000 iterations with solver='lobpcg'.
+    std::optional<Value> callback;  ///< None, default None: SciPy's per-iteration callback: only None is taken.
+    std::optional<Value> show;  ///< bool, default False: Must be False.
+    std::optional<Value> preconditioner;  ///< str or None, default None: A preconditioner by name, in place of M: None (or 'none') for none, 'jacobi' for the inverse of A's diagonal. This library's own keyword; SciPy takes M alone.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<tfqmr_params>(*this, false, {{"rtol", &tfqmr_params::rtol}, {"atol", &tfqmr_params::atol}, {"maxiter", &tfqmr_params::maxiter}, {"callback", &tfqmr_params::callback}, {"show", &tfqmr_params::show}, {"preconditioner", &tfqmr_params::preconditioner}, {"device", &tfqmr_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Solve A x = b for a general square A with the transpose-free quasi-minimal residual method (scipy.sparse.linalg.tfqmr). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -1 when the method broke down, with the last x. maxiter counts half steps, of one product with A each. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, and either is applied on the right, so the answer solves A x = b for every M (SciPy's own mix of both sides does so only for an M that commutes with A); rtol is relative to norm(b) with an x0 too; callback and show are refused; the tolerance is checked on the true residual at the end. Example: tfqmr([[4, 1], [2, 3]], [1, 2]) is ([0.1, 0.6], 0).
+/// Python: tfqmr(A, b, x0=None, *, rtol=1e-05, atol=0.0, maxiter=None, M=None, callback=None, show=False, preconditioner=None, device=None). Returns the outputs by name: x (data), info (data).
+inline Outputs tfqmr(const Input &A, const Input &b, const Input &x0 = Input(), const Input &M = Input(), const tfqmr_params &params = tfqmr_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("sparse.linalg.tfqmr");  // found once per process
+    static const char *const names[] = {"A", "b", "x0", "M"};
+    const Input arrays[] = {A, b, x0, M};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 4, values);
+    return answer;
+}
+
+} // namespace linalg
+} // namespace sparse
+
+namespace sparse {
+namespace linalg {
+
+/// The parameters of qmr (Python's names); a field left unset is not sent: the core's default applies.
+struct qmr_params {
+    std::optional<Value> rtol;  ///< float, default 1e-05: Relative tolerance of the stopping test.
+    std::optional<Value> atol;  ///< float, default 0.0: Absolute tolerance: the solve ends when norm(b - A @ x) is at most max(rtol * norm(b), atol).
+    std::optional<Value> maxiter;  ///< int or None, default None: The most iterations. None: 10 N for cg, bicgstab, bicg, cgs, qmr, gmres (restart cycles), eigsh and eigs (restarts of the basis), min(10000, 10 N) half steps for tfqmr, 5 N for minres, min(M, N) for lsmr; for svds 10 min(M, N) restarts, or 2000 iterations with solver='lobpcg'.
+    std::optional<Value> M1;  ///< None, default None: SciPy's left preconditioner: only None is taken.
+    std::optional<Value> M2;  ///< None, default None: SciPy's right preconditioner: only None is taken.
+    std::optional<Value> callback;  ///< None, default None: SciPy's per-iteration callback: only None is taken.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<qmr_params>(*this, false, {{"rtol", &qmr_params::rtol}, {"atol", &qmr_params::atol}, {"maxiter", &qmr_params::maxiter}, {"M1", &qmr_params::M1}, {"M2", &qmr_params::M2}, {"callback", &qmr_params::callback}, {"device", &qmr_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Solve A x = b for a general square A with the quasi-minimal residual method (scipy.sparse.linalg.qmr), which multiplies by A and by its transpose at every iteration. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -10 to -15 when the method broke down, with the last x. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M1, M2 and callback are refused, and the tolerance is checked on the true residual at the end. Example: qmr([[4, 1], [2, 3]], [1, 2]) is ([0.1, 0.6], 0).
+/// Python: qmr(A, b, x0=None, *, rtol=1e-05, atol=0.0, maxiter=None, M1=None, M2=None, callback=None, device=None). Returns the outputs by name: x (data), info (data).
+inline Outputs qmr(const Input &A, const Input &b, const Input &x0 = Input(), const qmr_params &params = qmr_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("sparse.linalg.qmr");  // found once per process
+    static const char *const names[] = {"A", "b", "x0"};
+    const Input arrays[] = {A, b, x0};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer;
+}
+
+} // namespace linalg
+} // namespace sparse
+
+namespace sparse {
+namespace linalg {
+
+/// The parameters of lgmres (Python's names); a field left unset is not sent: the core's default applies.
+struct lgmres_params {
+    std::optional<Value> rtol;  ///< float, default 1e-05: Relative tolerance of the stopping test.
+    std::optional<Value> atol;  ///< float, default 0.0: Absolute tolerance: the solve ends when norm(b - A @ x) is at most max(rtol * norm(b), atol).
+    std::optional<Value> maxiter;  ///< int, default 1000: The most cycles.
+    std::optional<Value> callback;  ///< None, default None: SciPy's per-iteration callback: only None is taken.
+    std::optional<Value> inner_m;  ///< int, default 30: The steps of a cycle.
+    std::optional<Value> outer_k;  ///< int, default 3: The corrections kept from one cycle to the next; 0 is restarted GMRES.
+    std::optional<Value> outer_v;  ///< None, default None: SciPy's list of vectors carried between calls: only None is taken.
+    std::optional<Value> store_outer_Av;  ///< bool, default True: Keep A times each kept correction (True) or multiply again in every cycle (False: outer_k vectors less memory).
+    std::optional<Value> prepend_outer_v;  ///< bool, default False: Search the kept corrections before the Krylov vectors of a cycle.
+    std::optional<Value> preconditioner;  ///< str or None, default None: A preconditioner by name, in place of M: None (or 'none') for none, 'jacobi' for the inverse of A's diagonal. This library's own keyword; SciPy takes M alone.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<lgmres_params>(*this, false, {{"rtol", &lgmres_params::rtol}, {"atol", &lgmres_params::atol}, {"maxiter", &lgmres_params::maxiter}, {"callback", &lgmres_params::callback}, {"inner_m", &lgmres_params::inner_m}, {"outer_k", &lgmres_params::outer_k}, {"outer_v", &lgmres_params::outer_v}, {"store_outer_Av", &lgmres_params::store_outer_Av}, {"prepend_outer_v", &lgmres_params::prepend_outer_v}, {"preconditioner", &lgmres_params::preconditioner}, {"device", &lgmres_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Solve A x = b for a general square A with the LGMRES method (scipy.sparse.linalg.lgmres): restarted GMRES whose cycles of inner_m steps also search the last outer_k corrections of x. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else maxiter, which counts the cycles. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback and outer_v are refused, and a solve that three cycles in a row do not advance ends there. Example: lgmres([[0, 1], [1, 0]], [1, 2]) is ([2, 1], 0).
+/// Python: lgmres(A, b, x0=None, *, rtol=1e-05, atol=0.0, maxiter=1000, M=None, callback=None, inner_m=30, outer_k=3, outer_v=None, store_outer_Av=True, prepend_outer_v=False, preconditioner=None, device=None). Returns the outputs by name: x (data), info (data).
+inline Outputs lgmres(const Input &A, const Input &b, const Input &x0 = Input(), const Input &M = Input(), const lgmres_params &params = lgmres_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("sparse.linalg.lgmres");  // found once per process
+    static const char *const names[] = {"A", "b", "x0", "M"};
+    const Input arrays[] = {A, b, x0, M};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 4, values);
+    return answer;
+}
+
+} // namespace linalg
+} // namespace sparse
+
+namespace sparse {
+namespace linalg {
+
+/// The parameters of gcrotmk (Python's names); a field left unset is not sent: the core's default applies.
+struct gcrotmk_params {
+    std::optional<Value> rtol;  ///< float, default 1e-05: Relative tolerance of the stopping test.
+    std::optional<Value> atol;  ///< float, default 0.0: Absolute tolerance: the solve ends when norm(b - A @ x) is at most max(rtol * norm(b), atol).
+    std::optional<Value> maxiter;  ///< int, default 1000: The most cycles.
+    std::optional<Value> callback;  ///< None, default None: SciPy's per-iteration callback: only None is taken.
+    std::optional<Value> m;  ///< int, default 20: The steps of a cycle (and k less the vectors held so far in the first ones).
+    std::optional<Value> k;  ///< int or None, default None: The vectors kept from one cycle to the next; None is m.
+    std::optional<Value> CU;  ///< None, default None: SciPy's list of vectors carried between calls: only None is taken.
+    std::optional<Value> discard_C;  ///< bool, default False: Must be False.
+    std::optional<Value> truncate;  ///< str, default 'oldest': Which vector goes when k are held: the 'oldest', or the direction of the 'smallest' singular value.
+    std::optional<Value> preconditioner;  ///< str or None, default None: A preconditioner by name, in place of M: None (or 'none') for none, 'jacobi' for the inverse of A's diagonal. This library's own keyword; SciPy takes M alone.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<gcrotmk_params>(*this, false, {{"rtol", &gcrotmk_params::rtol}, {"atol", &gcrotmk_params::atol}, {"maxiter", &gcrotmk_params::maxiter}, {"callback", &gcrotmk_params::callback}, {"m", &gcrotmk_params::m}, {"k", &gcrotmk_params::k}, {"CU", &gcrotmk_params::CU}, {"discard_C", &gcrotmk_params::discard_C}, {"truncate", &gcrotmk_params::truncate}, {"preconditioner", &gcrotmk_params::preconditioner}, {"device", &gcrotmk_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Solve A x = b for a general square A with the flexible GCROT(m, k) method (scipy.sparse.linalg.gcrotmk): cycles of m preconditioned steps, each kept orthogonal to the images of k vectors of the cycles before. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else the number of cycles. maxiter counts the cycles. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback, CU and discard_C are refused, and a solve that three cycles in a row do not advance ends there. Example: gcrotmk([[0, 1], [1, 0]], [1, 2]) is ([2, 1], 0).
+/// Python: gcrotmk(A, b, x0=None, *, rtol=1e-05, atol=0.0, maxiter=1000, M=None, callback=None, m=20, k=None, CU=None, discard_C=False, truncate='oldest', preconditioner=None, device=None). Returns the outputs by name: x (data), info (data).
+inline Outputs gcrotmk(const Input &A, const Input &b, const Input &x0 = Input(), const Input &M = Input(), const gcrotmk_params &params = gcrotmk_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("sparse.linalg.gcrotmk");  // found once per process
+    static const char *const names[] = {"A", "b", "x0", "M"};
+    const Input arrays[] = {A, b, x0, M};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 4, values);
+    return answer;
+}
+
+} // namespace linalg
+} // namespace sparse
+
+namespace sparse {
+namespace linalg {
+
+/// The parameters of eigsh (Python's names); a field left unset is not sent: the core's default applies.
+struct eigsh_params {
+    std::optional<Value> k;  ///< int, default 6: How many are wanted.
+    std::optional<Value> M;  ///< None, default None: SciPy's matrix of the generalized problem: only None is taken.
+    std::optional<Value> sigma;  ///< float or None, default None: Find eigenvalues near sigma, a real number: which then refers to the shifted eigenvalues 1 / (w - sigma), so 'LM' gives the ones nearest sigma. Solved by a dense eigendecomposition, which holds an A of at most 46340 rows.
+    std::optional<Value> which;  ///< str, default 'LM': 'LM', 'SM', 'LA', 'SA' or 'BE'.
+    std::optional<Value> ncv;  ///< int or None, default None: The vectors of the iteration's basis, more than k; None is min(N, max(2 k + 1, 20)) (for svds with min(M, N) for N). A basis as large as the matrix is replaced by the dense factorization.
+    std::optional<Value> maxiter;  ///< int or None, default None: The most iterations. None: 10 N for cg, bicgstab, bicg, cgs, qmr, gmres (restart cycles), eigsh and eigs (restarts of the basis), min(10000, 10 N) half steps for tfqmr, 5 N for minres, min(M, N) for lsmr; for svds 10 min(M, N) restarts, or 2000 iterations with solver='lobpcg'.
+    std::optional<Value> tol;  ///< float, default 0: The largest residual norm, relative to A's largest row sum of magnitudes; 0 is what float32 rounding leaves.
+    std::optional<Value> return_eigenvectors;  ///< bool, default True: Return the eigenvectors too.
+    std::optional<Value> Minv;  ///< None, default None: SciPy's inverse of the generalized problem's M: only None is taken.
+    std::optional<Value> OPinv;  ///< None, default None: SciPy's operator of the shift-invert mode: only None is taken.
+    std::optional<Value> mode;  ///< str, default 'normal': Which shifted eigenvalues `which` refers to with sigma: 'normal', 'buckling' or 'cayley'; the last two need a sigma other than 0.
+    std::optional<Value> rng;  ///< int or None or estimator, default None: Which fixed start vector is taken when v0 is None: None is number 0, so a call gives the same bits every time; another int is another start. SciPy also takes a numpy Generator. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<eigsh_params>(*this, false, {{"k", &eigsh_params::k}, {"M", &eigsh_params::M}, {"sigma", &eigsh_params::sigma}, {"which", &eigsh_params::which}, {"ncv", &eigsh_params::ncv}, {"maxiter", &eigsh_params::maxiter}, {"tol", &eigsh_params::tol}, {"return_eigenvectors", &eigsh_params::return_eigenvectors}, {"Minv", &eigsh_params::Minv}, {"OPinv", &eigsh_params::OPinv}, {"mode", &eigsh_params::mode}, {"rng", &eigsh_params::rng}, {"device", &eigsh_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Find k eigenvalues and eigenvectors of a real symmetric matrix (scipy.sparse.linalg.eigsh). Returns (w, v), or w alone with return_eigenvectors=False: the eigenvalues ascending, (k,), and their unit eigenvectors in the columns of v, (N, k), each with its entry of largest magnitude positive. which chooses them: 'LM' the largest in magnitude, 'SM' the smallest in magnitude, 'LA' the largest, 'SA' the smallest, 'BE' half from each end (one more from the high end for an odd k). The method is the restarted Lanczos iteration, or the dense eigensolver when the basis is as large as the matrix. A is a CSR, CSC or COO matrix or a dense array and is taken to be symmetric. Results are float32 (float64 input is converted once), and the same bits come out on the CPU and on every GPU. With sigma, which refers to the shifted eigenvalues: 1 / (w - sigma), w / (w - sigma) with mode='buckling' or (w + sigma) / (w - sigma) with mode='cayley'; so which='LM' finds the eigenvalues nearest sigma, by the dense eigensolver. Differences from SciPy: the start vector is fixed when v0 is None; M, Minv and OPinv are refused; k = N is refused for a dense A too; no convergence raises RuntimeError without the pairs that did converge. As with ARPACK, a repeated eigenvalue may be answered fewer times than it occurs; a larger ncv, or linalg.eigh, answers it in full. Example: eigsh([[2, -1, 0], [-1, 2, -1], [0, -1, 2]], k=1)[0] is [2 + sqrt(2)].
+/// Python: eigsh(A, k=6, M=None, sigma=None, which='LM', v0=None, ncv=None, maxiter=None, tol=0, return_eigenvectors=True, Minv=None, OPinv=None, mode='normal', rng=None, *, device=None). Returns the outputs by name: w (data), v (data, when given).
+inline Outputs eigsh(const Input &A, const Input &v0 = Input(), const eigsh_params &params = eigsh_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("sparse.linalg.eigsh");  // found once per process
+    static const char *const names[] = {"A", "v0"};
+    const Input arrays[] = {A, v0};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer;
+}
+
+} // namespace linalg
+} // namespace sparse
+
+namespace sparse {
+namespace linalg {
+
+/// The parameters of eigs (Python's names); a field left unset is not sent: the core's default applies.
+struct eigs_params {
+    std::optional<Value> k;  ///< int, default 6: How many are wanted.
+    std::optional<Value> sigma;  ///< float or None, default None: Find eigenvalues near sigma, a real number: which then refers to the shifted eigenvalues 1 / (w - sigma), so 'LM' gives the ones nearest sigma. Solved by a dense eigendecomposition, which holds an A of at most 46340 rows.
+    std::optional<Value> which;  ///< str, default 'LM': 'LM', 'SM', 'LR', 'SR', 'LI' or 'SI'.
+    std::optional<Value> ncv;  ///< int or None, default None: The vectors of the iteration's basis, more than k; None is min(N, max(2 k + 1, 20)) (for svds with min(M, N) for N). A basis as large as the matrix is replaced by the dense factorization.
+    std::optional<Value> maxiter;  ///< int or None, default None: The most iterations. None: 10 N for cg, bicgstab, bicg, cgs, qmr, gmres (restart cycles), eigsh and eigs (restarts of the basis), min(10000, 10 N) half steps for tfqmr, 5 N for minres, min(M, N) for lsmr; for svds 10 min(M, N) restarts, or 2000 iterations with solver='lobpcg'.
+    std::optional<Value> tol;  ///< float, default 0: The largest residual norm, relative to A's largest row sum of magnitudes; 0 is what float32 rounding leaves.
+    std::optional<Value> return_eigenvectors;  ///< bool, default True: Return the eigenvectors too.
+    std::optional<Value> Minv;  ///< None, default None: SciPy's inverse of the generalized problem's M: only None is taken.
+    std::optional<Value> OPinv;  ///< None, default None: SciPy's operator of the shift-invert mode: only None is taken.
+    std::optional<Value> OPpart;  ///< None, default None: SciPy's part of the shift-invert operator: only None is taken.
+    std::optional<Value> rng;  ///< int or None or estimator, default None: Which fixed start vector is taken when v0 is None: None is number 0, so a call gives the same bits every time; another int is another start. SciPy also takes a numpy Generator. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<eigs_params>(*this, false, {{"k", &eigs_params::k}, {"sigma", &eigs_params::sigma}, {"which", &eigs_params::which}, {"ncv", &eigs_params::ncv}, {"maxiter", &eigs_params::maxiter}, {"tol", &eigs_params::tol}, {"return_eigenvectors", &eigs_params::return_eigenvectors}, {"Minv", &eigs_params::Minv}, {"OPinv", &eigs_params::OPinv}, {"OPpart", &eigs_params::OPpart}, {"rng", &eigs_params::rng}, {"device", &eigs_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Find k eigenvalues and eigenvectors of a real square matrix (scipy.sparse.linalg.eigs). Returns (w, v), or w alone with return_eigenvectors=False: the eigenvalues, (k,), and their unit eigenvectors in the columns of v, (N, k), both complex64, each vector with its entry of largest magnitude real and positive. which chooses them and their order: 'LM' the largest in magnitude, 'SM' the smallest in magnitude, 'LR' and 'SR' the largest and the smallest real part, 'LI' and 'SI' the largest and the smallest magnitude of the imaginary part, the first one the furthest out; the two of a complex pair stand together, the positive imaginary part first (an odd k may keep one of them). The method is the Arnoldi iteration with Krylov-Schur restarts. A is a CSR, CSC or COO matrix or a dense array. Results are complex64 (float64 input is converted to float32 once), and the same bits come out on the CPU and on every GPU. With sigma, which refers to the shifted eigenvalues 1 / (w - sigma), so 'LM' finds the ones nearest sigma; with M the generalized problem A x = w M x is solved. Both take the dense eigensolver. Differences from SciPy: the start vector is fixed when v0 is None; sigma is real; M need not be symmetric; Minv, OPinv and OPpart are refused; k must be below N - 1 for a dense A too; no convergence raises RuntimeError without the pairs that did converge. Example: eigs of the 4 by 4 shift matrix [[0, 0, 0, 1], [1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0]] with k=1, which='LR' is w = [1].
+/// Python: eigs(A, k=6, M=None, sigma=None, which='LM', v0=None, ncv=None, maxiter=None, tol=0, return_eigenvectors=True, Minv=None, OPinv=None, OPpart=None, rng=None, *, device=None). Returns the outputs by name: w (data), v (data, when given).
+inline Outputs eigs(const Input &A, const Input &M = Input(), const Input &v0 = Input(), const eigs_params &params = eigs_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("sparse.linalg.eigs");  // found once per process
+    static const char *const names[] = {"A", "M", "v0"};
+    const Input arrays[] = {A, M, v0};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer;
+}
+
+} // namespace linalg
+} // namespace sparse
+
+namespace sparse {
+namespace linalg {
+
+/// The parameters of svds (Python's names); a field left unset is not sent: the core's default applies.
+struct svds_params {
+    std::optional<Value> k;  ///< int, default 6: How many are wanted.
+    std::optional<Value> ncv;  ///< int or None, default None: The vectors of the iteration's basis, more than k; None is min(N, max(2 k + 1, 20)) (for svds with min(M, N) for N). A basis as large as the matrix is replaced by the dense factorization.
+    std::optional<Value> tol;  ///< float, default 0: The largest residual norm, relative to A's largest row sum of magnitudes; 0 is what float32 rounding leaves.
+    std::optional<Value> which;  ///< str, default 'LM': 'LM' (the largest singular values) or 'SM' (the smallest).
+    std::optional<Value> maxiter;  ///< int or None, default None: The most iterations. None: 10 N for cg, bicgstab, bicg, cgs, qmr, gmres (restart cycles), eigsh and eigs (restarts of the basis), min(10000, 10 N) half steps for tfqmr, 5 N for minres, min(M, N) for lsmr; for svds 10 min(M, N) restarts, or 2000 iterations with solver='lobpcg'.
+    std::optional<Value> return_singular_vectors;  ///< bool or str, default True: Return the singular vectors of both sides (True), of the left one ('u') or the right one ('vh'), or the singular values alone (False).
+    std::optional<Value> solver;  ///< str, default 'arpack': 'arpack' (k below min(M, N)), 'lobpcg' (k below min(M, N)) or 'propack' (k up to min(M, N)).
+    std::optional<Value> rng;  ///< int or None or estimator, default None: Which fixed start vector is taken when v0 is None: None is number 0, so a call gives the same bits every time; another int is another start. SciPy also takes a numpy Generator. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+    std::optional<Value> options;  ///< None, default None: SciPy's dictionary of solver options: only None is taken.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<svds_params>(*this, false, {{"k", &svds_params::k}, {"ncv", &svds_params::ncv}, {"tol", &svds_params::tol}, {"which", &svds_params::which}, {"maxiter", &svds_params::maxiter}, {"return_singular_vectors", &svds_params::return_singular_vectors}, {"solver", &svds_params::solver}, {"rng", &svds_params::rng}, {"options", &svds_params::options}, {"device", &svds_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Find k singular values and vectors of a matrix (scipy.sparse.linalg.svds). Returns (u, s, vh), or s alone with return_singular_vectors=False, or one side with 'u' (u, s) or 'vh' (s, vh), where SciPy puts None in the other's place: the left singular vectors (M, k), the singular values ascending (k,) and the right singular vectors (k, N), each column of u with its entry of largest magnitude positive. which='LM' finds the largest singular values, 'SM' the smallest. The largest come from the restarted Lanczos iteration (solver='arpack', or 'propack', which is the same bidiagonalization with its start on the left side) or from the block iteration LOBPCG (solver='lobpcg'), both on [[0, A], [A', 0]], so that a small singular value is not squared away; then a QR factorization and the SVD of A times that basis, as SciPy finishes. The smallest come from the dense SVD, whatever the solver. A is a CSR, CSC or COO matrix or a dense array. Results are float32 (float64 input is converted once), and the same bits come out on the CPU and on every GPU. Differences from SciPy: the start is fixed when v0 is None; ncv with 'lobpcg' or 'propack' and v0 with 'lobpcg' are refused where SciPy ignores them; options is refused; no convergence raises RuntimeError. Example: svds(diag(3, 2, 1), k=2)[1] is [2, 3].
+/// Python: svds(A, k=6, ncv=None, tol=0, which='LM', v0=None, maxiter=None, return_singular_vectors=True, solver='arpack', rng=None, options=None, *, device=None). Returns the outputs by name: u (data, when given), s (data), vh (data, when given).
+inline Outputs svds(const Input &A, const Input &v0 = Input(), const svds_params &params = svds_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("sparse.linalg.svds");  // found once per process
+    static const char *const names[] = {"A", "v0"};
+    const Input arrays[] = {A, v0};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer;
+}
+
+} // namespace linalg
+} // namespace sparse
+
 namespace spatial {
 namespace distance {
 
@@ -15904,6 +16812,102 @@ inline AnyArray polygamma(const Input &n, const Input &x, const polygamma_params
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 2, values);
+    return answer.take(0);
+}
+
+} // namespace special
+
+namespace special {
+
+/// The parameters of kv (Python's names); a field left unset is not sent: the core's default applies.
+struct kv_params {
+    std::optional<Value> where;  ///< bool or array, default True: NumPy's ufunc mask: only True (every element) is supported.
+    std::optional<Value> casting;  ///< str, default 'same_kind': NumPy's ufunc casting rule: only 'same_kind' is supported.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<kv_params>(*this, false, {{"where", &kv_params::where}, {"casting", &kv_params::casting}, {"device", &kv_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The modified Bessel function of the second kind at a real order, K_v(z), element by element over the broadcast arguments (scipy.special.kv); K_-v = K_v. inf at z = 0, 0 at z = inf and where it underflows, NaN for a negative z and for NaN. Computed in float32 (float64 input is converted once) by Temme's series below z = 1 and his continued fraction above it, then upward in the order: a few float32 units in the last place near the orders below 2, growing slowly with the order. The same bits come out on the CPU and on every GPU. Differences from SciPy: z is real, the result is float32, and an order above 10000 in magnitude is refused. Example: kv(0.5, 1.0) is sqrt(pi / 2) / e = 0.46106850.
+/// Python: kv(v, z, out=None, *, where=True, casting='same_kind', device=None). Returns the array result (F32 [...]).
+inline AnyArray kv(const Input &v, const Input &z, const kv_params &params = kv_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("special.kv");  // found once per process
+    static const char *const names[] = {"v", "z"};
+    const Input arrays[] = {v, z};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer.take(0);
+}
+
+} // namespace special
+
+namespace special {
+
+/// The parameters of kve (Python's names); a field left unset is not sent: the core's default applies.
+struct kve_params {
+    std::optional<Value> where;  ///< bool or array, default True: NumPy's ufunc mask: only True (every element) is supported.
+    std::optional<Value> casting;  ///< str, default 'same_kind': NumPy's ufunc casting rule: only 'same_kind' is supported.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<kve_params>(*this, false, {{"where", &kve_params::where}, {"casting", &kve_params::casting}, {"device", &kve_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The exponentially scaled modified Bessel function of the second kind, K_v(z) exp(z), element by element over the broadcast arguments (scipy.special.kve): kv without its decay, so it stays an ordinary number for a large z. inf at z = 0, 0 at z = inf, NaN for a negative z and for NaN. Float32, as kv. Example: kve(0.5, 2.0) is sqrt(pi) / 2 = 0.88622693.
+/// Python: kve(v, z, out=None, *, where=True, casting='same_kind', device=None). Returns the array result (F32 [...]).
+inline AnyArray kve(const Input &v, const Input &z, const kve_params &params = kve_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("special.kve");  // found once per process
+    static const char *const names[] = {"v", "z"};
+    const Input arrays[] = {v, z};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer.take(0);
+}
+
+} // namespace special
+
+namespace special {
+
+/// The parameters of k0 (Python's names); a field left unset is not sent: the core's default applies.
+struct k0_params {
+    std::optional<Value> where;  ///< bool or array, default True: NumPy's ufunc mask: only True (every element) is supported.
+    std::optional<Value> casting;  ///< str, default 'same_kind': NumPy's ufunc casting rule: only 'same_kind' is supported.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<k0_params>(*this, false, {{"where", &k0_params::where}, {"casting", &k0_params::casting}, {"device", &k0_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The modified Bessel function of the second kind of order 0, K_0(x), element by element (scipy.special.k0): kv(0, x). inf at 0, 0 at inf, NaN below 0. Float32, as kv. Example: k0(1.0) is 0.42102444.
+/// Python: k0(x, out=None, *, where=True, casting='same_kind', device=None). Returns the array result (F32 [...]).
+inline AnyArray k0(const Input &x, const k0_params &params = k0_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("special.k0");  // found once per process
+    static const char *const names[] = {"x"};
+    const Input arrays[] = {x};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace special
+
+namespace special {
+
+/// The parameters of k1 (Python's names); a field left unset is not sent: the core's default applies.
+struct k1_params {
+    std::optional<Value> where;  ///< bool or array, default True: NumPy's ufunc mask: only True (every element) is supported.
+    std::optional<Value> casting;  ///< str, default 'same_kind': NumPy's ufunc casting rule: only 'same_kind' is supported.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<k1_params>(*this, false, {{"where", &k1_params::where}, {"casting", &k1_params::casting}, {"device", &k1_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The modified Bessel function of the second kind of order 1, K_1(x), element by element (scipy.special.k1): kv(1, x). inf at 0, 0 at inf, NaN below 0. Float32, as kv. Example: k1(1.0) is 0.60190723.
+/// Python: k1(x, out=None, *, where=True, casting='same_kind', device=None). Returns the array result (F32 [...]).
+inline AnyArray k1(const Input &x, const k1_params &params = k1_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("special.k1");  // found once per process
+    static const char *const names[] = {"x"};
+    const Input arrays[] = {x};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
     return answer.take(0);
 }
 
@@ -16705,14 +17709,14 @@ namespace stats {
 struct ks_2samp_params {
     std::optional<Value> alternative;  ///< str, default 'two-sided': 'two-sided', 'less' or 'greater' (SciPy's rule: the first letter, any case).
     std::optional<Value> method;  ///< str, default 'auto': How the p-value is computed: exact, asymptotic, or exact up to 10000 values.
-    std::optional<Value> axis;  ///< int, default 0: Only 0 (the samples along the rows) is supported.
-    std::optional<Value> nan_policy;  ///< str, default 'propagate': A NaN gives NaN results, or raises ValueError.
-    std::optional<Value> keepdims;  ///< bool, default False: Only False is supported.
+    std::optional<Value> axis;  ///< int or bool or tuple of numbers or list of numbers or None, default 0: The axis or axes along which the samples run: 0 (the default) tests 2-D samples column by column, 1 row by row, a tuple of ints all the values along those axes together; None tests all the values of each input as one sample.
+    std::optional<Value> nan_policy;  ///< str, default 'propagate': 'propagate' gives NaN for a test whose samples hold a NaN, 'omit' leaves NaNs out, 'raise' refuses.
+    std::optional<Value> keepdims;  ///< bool, default False: Keep the reduced axis with length one.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<ks_2samp_params>(*this, false, {{"alternative", &ks_2samp_params::alternative}, {"method", &ks_2samp_params::method}, {"axis", &ks_2samp_params::axis}, {"nan_policy", &ks_2samp_params::nan_policy}, {"keepdims", &ks_2samp_params::keepdims}, {"device", &ks_2samp_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Two-sample Kolmogorov-Smirnov test of goodness of fit (scipy.stats.ks_2samp), column by column for 2-D samples. The samples are taken as float32 (SciPy keeps their dtype): float64 values closer than float32 can tell apart become ties; the statistic and p-value are finished in float64.
+/// Two-sample Kolmogorov-Smirnov test of goodness of fit (scipy.stats.ks_2samp), slice by slice along axis for samples of more than one axis, which broadcast against each other apart from axis. The samples are taken as float32 (SciPy keeps their dtype): float64 values closer than float32 can tell apart become ties; the statistic and p-value are finished in float64.
 /// Python: ks_2samp(data1, data2, alternative='two-sided', method='auto', *, axis=0, nan_policy='propagate', keepdims=False, device=None). Returns the outputs by name: statistic (data), pvalue (data), statistic_location (data), statistic_sign (data).
 inline Outputs ks_2samp(const Input &data1, const Input &data2, const ks_2samp_params &params = ks_2samp_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.ks_2samp");  // found once per process
@@ -16991,6 +17995,223 @@ inline AnyArray zscore(const Input &a, const zscore_params &params = zscore_para
     return answer.take(0);
 }
 
+} // namespace stats
+
+namespace stats {
+namespace bernoulli {
+
+/// The parameters of pmf (Python's names); a field left unset is not sent: the core's default applies.
+struct pmf_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<pmf_params>(*this, false, {{"device", &pmf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Probability mass function of the Bernoulli distribution, as scipy.stats.bernoulli.pmf(k, p, loc=0): p at k = 1, 1 - p at k = 0, 0 elsewhere, elementwise over the broadcast of the arguments, float64. The same bits on every device. Example: stats.bernoulli.pmf(1, 0.25) is 0.25.
+/// Python: pmf(k, p, loc=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray pmf(const Input &k, const Input &p, const Input &loc = Input(), const pmf_params &params = pmf_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.bernoulli.pmf");  // found once per process
+    static const char *const names[] = {"k", "p", "loc"};
+    const Input arrays[] = {k, p, loc};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer.take(0);
+}
+
+} // namespace bernoulli
+} // namespace stats
+
+namespace stats {
+namespace bernoulli {
+
+/// The parameters of logpmf (Python's names); a field left unset is not sent: the core's default applies.
+struct logpmf_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<logpmf_params>(*this, false, {{"device", &logpmf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Logarithm of the probability mass function of the Bernoulli distribution, as scipy.stats.bernoulli.logpmf(k, p, loc=0): log(p) at k = 1, log1p(-p) at k = 0, -inf elsewhere. Example: stats.bernoulli.logpmf(1, 0.5) is -log(2) = -0.6931471805599453.
+/// Python: logpmf(k, p, loc=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray logpmf(const Input &k, const Input &p, const Input &loc = Input(), const logpmf_params &params = logpmf_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.bernoulli.logpmf");  // found once per process
+    static const char *const names[] = {"k", "p", "loc"};
+    const Input arrays[] = {k, p, loc};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer.take(0);
+}
+
+} // namespace bernoulli
+} // namespace stats
+
+namespace stats {
+namespace bernoulli {
+
+/// The parameters of cdf (Python's names); a field left unset is not sent: the core's default applies.
+struct cdf_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<cdf_params>(*this, false, {{"device", &cdf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Cumulative distribution function of the Bernoulli distribution, as scipy.stats.bernoulli.cdf(k, p, loc=0): 0 below 0, 1 - p from 0, 1 from 1. Example: stats.bernoulli.cdf(0, 0.25) is 0.75.
+/// Python: cdf(k, p, loc=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray cdf(const Input &k, const Input &p, const Input &loc = Input(), const cdf_params &params = cdf_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.bernoulli.cdf");  // found once per process
+    static const char *const names[] = {"k", "p", "loc"};
+    const Input arrays[] = {k, p, loc};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer.take(0);
+}
+
+} // namespace bernoulli
+} // namespace stats
+
+namespace stats {
+namespace bernoulli {
+
+/// The parameters of sf (Python's names); a field left unset is not sent: the core's default applies.
+struct sf_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<sf_params>(*this, false, {{"device", &sf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Survival function (1 - cdf) of the Bernoulli distribution, as scipy.stats.bernoulli.sf(k, p, loc=0): 1 below 0, p from 0, 0 from 1. Example: stats.bernoulli.sf(0, 0.25) is 0.25.
+/// Python: sf(k, p, loc=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray sf(const Input &k, const Input &p, const Input &loc = Input(), const sf_params &params = sf_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.bernoulli.sf");  // found once per process
+    static const char *const names[] = {"k", "p", "loc"};
+    const Input arrays[] = {k, p, loc};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer.take(0);
+}
+
+} // namespace bernoulli
+} // namespace stats
+
+namespace stats {
+namespace bernoulli {
+
+/// The parameters of ppf (Python's names); a field left unset is not sent: the core's default applies.
+struct ppf_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<ppf_params>(*this, false, {{"device", &ppf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Percent point function (inverse of cdf) of the Bernoulli distribution, as scipy.stats.bernoulli.ppf(q, p, loc=0): the smallest k with cdf(k) >= q (a cdf within a relative 1e-13 of q counts as equal to it); loc - 1 at q = 0, loc + 1 at q = 1. Example: stats.bernoulli.ppf(0.8, 0.25) is 1.0.
+/// Python: ppf(q, p, loc=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray ppf(const Input &q, const Input &p, const Input &loc = Input(), const ppf_params &params = ppf_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.bernoulli.ppf");  // found once per process
+    static const char *const names[] = {"q", "p", "loc"};
+    const Input arrays[] = {q, p, loc};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer.take(0);
+}
+
+} // namespace bernoulli
+} // namespace stats
+
+namespace stats {
+namespace bernoulli {
+
+/// The parameters of mean (Python's names); a field left unset is not sent: the core's default applies.
+struct mean_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<mean_params>(*this, false, {{"device", &mean_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Mean of the Bernoulli distribution, as scipy.stats.bernoulli.mean(p, loc=0): loc + p, elementwise over the broadcast of the arguments, float64. The same bits on every device. Example: stats.bernoulli.mean(0.25) is 0.25.
+/// Python: mean(p, loc=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray mean(const Input &p, const Input &loc = Input(), const mean_params &params = mean_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.bernoulli.mean");  // found once per process
+    static const char *const names[] = {"p", "loc"};
+    const Input arrays[] = {p, loc};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer.take(0);
+}
+
+} // namespace bernoulli
+} // namespace stats
+
+namespace stats {
+namespace bernoulli {
+
+/// The parameters of var (Python's names); a field left unset is not sent: the core's default applies.
+struct var_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<var_params>(*this, false, {{"device", &var_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Variance of the Bernoulli distribution, as scipy.stats.bernoulli.var(p, loc=0): p (1 - p). Example: stats.bernoulli.var(0.25) is 0.1875.
+/// Python: var(p, loc=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray var(const Input &p, const Input &loc = Input(), const var_params &params = var_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.bernoulli.var");  // found once per process
+    static const char *const names[] = {"p", "loc"};
+    const Input arrays[] = {p, loc};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer.take(0);
+}
+
+} // namespace bernoulli
+} // namespace stats
+
+namespace stats {
+namespace bernoulli {
+
+/// The parameters of std (Python's names); a field left unset is not sent: the core's default applies.
+struct std_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<std_params>(*this, false, {{"device", &std_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Standard deviation of the Bernoulli distribution, as scipy.stats.bernoulli.std(p, loc=0): the square root of var. Example: stats.bernoulli.std(0.5) is 0.5.
+/// Python: std(p, loc=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray std(const Input &p, const Input &loc = Input(), const std_params &params = std_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.bernoulli.std");  // found once per process
+    static const char *const names[] = {"p", "loc"};
+    const Input arrays[] = {p, loc};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer.take(0);
+}
+
+} // namespace bernoulli
+} // namespace stats
+
+namespace stats {
+namespace bernoulli {
+
+/// The parameters of stats (Python's names); a field left unset is not sent: the core's default applies.
+struct stats_params {
+    std::optional<Value> moments;  ///< str, default 'mv': The letters of the moments to answer: any of 'm' (mean), 'v' (variance), 's' (skewness), 'k' (excess kurtosis).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<stats_params>(*this, false, {{"moments", &stats_params::moments}, {"device", &stats_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Moments of the Bernoulli distribution by letter, as scipy.stats.bernoulli.stats(p, loc=0, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array). Example: stats.bernoulli.stats(0.25) is (0.25, 0.1875).
+/// Python: stats(p, loc=None, moments='mv', *, device=None). Returns the outputs by name: mean (data, when given), variance (data, when given), skewness (data, when given), kurtosis (data, when given).
+inline Outputs stats(const Input &p, const Input &loc = Input(), const stats_params &params = stats_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.bernoulli.stats");  // found once per process
+    static const char *const names[] = {"p", "loc"};
+    const Input arrays[] = {p, loc};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer;
+}
+
+} // namespace bernoulli
 } // namespace stats
 
 namespace stats {
@@ -17452,6 +18673,223 @@ inline AnyArray rvs(const Input &a, const Input &b, const Input &loc = Input(), 
 }
 
 } // namespace beta
+} // namespace stats
+
+namespace stats {
+namespace binom {
+
+/// The parameters of pmf (Python's names); a field left unset is not sent: the core's default applies.
+struct pmf_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<pmf_params>(*this, false, {{"device", &pmf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Probability mass function of the binomial distribution, as scipy.stats.binom.pmf(k, n, p, loc=0): the probability of k successes in n independent trials of success probability p, elementwise over the broadcast of the arguments, float64; 0 where k - loc is no integer or outside 0 .. n. The same bits on every device. Example: stats.binom.pmf(2, 5, 0.5) is 10 / 32 = 0.3125.
+/// Python: pmf(k, n, p, loc=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray pmf(const Input &k, const Input &n, const Input &p, const Input &loc = Input(), const pmf_params &params = pmf_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.binom.pmf");  // found once per process
+    static const char *const names[] = {"k", "n", "p", "loc"};
+    const Input arrays[] = {k, n, p, loc};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 4, values);
+    return answer.take(0);
+}
+
+} // namespace binom
+} // namespace stats
+
+namespace stats {
+namespace binom {
+
+/// The parameters of logpmf (Python's names); a field left unset is not sent: the core's default applies.
+struct logpmf_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<logpmf_params>(*this, false, {{"device", &logpmf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Logarithm of the probability mass function of the binomial distribution, as scipy.stats.binom.logpmf(k, n, p, loc=0), formed without the mass itself, so a far tail keeps its digits; -inf where the mass is 0. Example: stats.binom.logpmf(2, 5, 0.5) is log(0.3125) = -1.16315080980568.
+/// Python: logpmf(k, n, p, loc=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray logpmf(const Input &k, const Input &n, const Input &p, const Input &loc = Input(), const logpmf_params &params = logpmf_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.binom.logpmf");  // found once per process
+    static const char *const names[] = {"k", "n", "p", "loc"};
+    const Input arrays[] = {k, n, p, loc};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 4, values);
+    return answer.take(0);
+}
+
+} // namespace binom
+} // namespace stats
+
+namespace stats {
+namespace binom {
+
+/// The parameters of cdf (Python's names); a field left unset is not sent: the core's default applies.
+struct cdf_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<cdf_params>(*this, false, {{"device", &cdf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Cumulative distribution function of the binomial distribution, as scipy.stats.binom.cdf(k, n, p, loc=0): the probability of at most k successes (k rounded down to an integer). Example: stats.binom.cdf(2, 5, 0.5) is 0.5.
+/// Python: cdf(k, n, p, loc=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray cdf(const Input &k, const Input &n, const Input &p, const Input &loc = Input(), const cdf_params &params = cdf_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.binom.cdf");  // found once per process
+    static const char *const names[] = {"k", "n", "p", "loc"};
+    const Input arrays[] = {k, n, p, loc};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 4, values);
+    return answer.take(0);
+}
+
+} // namespace binom
+} // namespace stats
+
+namespace stats {
+namespace binom {
+
+/// The parameters of sf (Python's names); a field left unset is not sent: the core's default applies.
+struct sf_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<sf_params>(*this, false, {{"device", &sf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Survival function (1 - cdf) of the binomial distribution, as scipy.stats.binom.sf(k, n, p, loc=0): the probability of more than k successes, computed directly, so a small upper tail keeps its digits. Example: stats.binom.sf(3, 5, 0.5) is 6 / 32 = 0.1875.
+/// Python: sf(k, n, p, loc=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray sf(const Input &k, const Input &n, const Input &p, const Input &loc = Input(), const sf_params &params = sf_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.binom.sf");  // found once per process
+    static const char *const names[] = {"k", "n", "p", "loc"};
+    const Input arrays[] = {k, n, p, loc};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 4, values);
+    return answer.take(0);
+}
+
+} // namespace binom
+} // namespace stats
+
+namespace stats {
+namespace binom {
+
+/// The parameters of ppf (Python's names); a field left unset is not sent: the core's default applies.
+struct ppf_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<ppf_params>(*this, false, {{"device", &ppf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Percent point function (inverse of cdf) of the binomial distribution, as scipy.stats.binom.ppf(q, n, p, loc=0): the smallest k with cdf(k) >= q (a cdf within a relative 1e-13 of q counts as equal to it); loc - 1 at q = 0, loc + n at q = 1. Example: stats.binom.ppf(0.6, 5, 0.5) is 3.0.
+/// Python: ppf(q, n, p, loc=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray ppf(const Input &q, const Input &n, const Input &p, const Input &loc = Input(), const ppf_params &params = ppf_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.binom.ppf");  // found once per process
+    static const char *const names[] = {"q", "n", "p", "loc"};
+    const Input arrays[] = {q, n, p, loc};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 4, values);
+    return answer.take(0);
+}
+
+} // namespace binom
+} // namespace stats
+
+namespace stats {
+namespace binom {
+
+/// The parameters of mean (Python's names); a field left unset is not sent: the core's default applies.
+struct mean_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<mean_params>(*this, false, {{"device", &mean_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Mean of the binomial distribution, as scipy.stats.binom.mean(n, p, loc=0): loc + n p, elementwise over the broadcast of the arguments, float64. The same bits on every device. Example: stats.binom.mean(8, 0.25) is 2.0.
+/// Python: mean(n, p, loc=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray mean(const Input &n, const Input &p, const Input &loc = Input(), const mean_params &params = mean_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.binom.mean");  // found once per process
+    static const char *const names[] = {"n", "p", "loc"};
+    const Input arrays[] = {n, p, loc};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer.take(0);
+}
+
+} // namespace binom
+} // namespace stats
+
+namespace stats {
+namespace binom {
+
+/// The parameters of var (Python's names); a field left unset is not sent: the core's default applies.
+struct var_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<var_params>(*this, false, {{"device", &var_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Variance of the binomial distribution, as scipy.stats.binom.var(n, p, loc=0): n p (1 - p). Example: stats.binom.var(8, 0.25) is 1.5.
+/// Python: var(n, p, loc=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray var(const Input &n, const Input &p, const Input &loc = Input(), const var_params &params = var_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.binom.var");  // found once per process
+    static const char *const names[] = {"n", "p", "loc"};
+    const Input arrays[] = {n, p, loc};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer.take(0);
+}
+
+} // namespace binom
+} // namespace stats
+
+namespace stats {
+namespace binom {
+
+/// The parameters of std (Python's names); a field left unset is not sent: the core's default applies.
+struct std_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<std_params>(*this, false, {{"device", &std_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Standard deviation of the binomial distribution, as scipy.stats.binom.std(n, p, loc=0): the square root of var. Example: stats.binom.std(16, 0.5) is 2.0.
+/// Python: std(n, p, loc=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray std(const Input &n, const Input &p, const Input &loc = Input(), const std_params &params = std_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.binom.std");  // found once per process
+    static const char *const names[] = {"n", "p", "loc"};
+    const Input arrays[] = {n, p, loc};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer.take(0);
+}
+
+} // namespace binom
+} // namespace stats
+
+namespace stats {
+namespace binom {
+
+/// The parameters of stats (Python's names); a field left unset is not sent: the core's default applies.
+struct stats_params {
+    std::optional<Value> moments;  ///< str, default 'mv': The letters of the moments to answer: any of 'm' (mean), 'v' (variance), 's' (skewness), 'k' (excess kurtosis).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<stats_params>(*this, false, {{"moments", &stats_params::moments}, {"device", &stats_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Moments of the binomial distribution by letter, as scipy.stats.binom.stats(n, p, loc=0, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array). Example: stats.binom.stats(16, 0.5) is (8.0, 4.0).
+/// Python: stats(n, p, loc=None, moments='mv', *, device=None). Returns the outputs by name: mean (data, when given), variance (data, when given), skewness (data, when given), kurtosis (data, when given).
+inline Outputs stats(const Input &n, const Input &p, const Input &loc = Input(), const stats_params &params = stats_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.binom.stats");  // found once per process
+    static const char *const names[] = {"n", "p", "loc"};
+    const Input arrays[] = {n, p, loc};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer;
+}
+
+} // namespace binom
 } // namespace stats
 
 namespace stats {
@@ -18838,6 +20276,657 @@ inline AnyArray rvs(const Input &a, const Input &loc = Input(), const Input &sca
 } // namespace stats
 
 namespace stats {
+namespace geom {
+
+/// The parameters of pmf (Python's names); a field left unset is not sent: the core's default applies.
+struct pmf_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<pmf_params>(*this, false, {{"device", &pmf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Probability mass function of the geometric distribution, as scipy.stats.geom.pmf(k, p, loc=0): (1 - p)^(k - 1) p, the probability that the first success is trial k = 1, 2, ..., elementwise over the broadcast of the arguments, float64; 0 elsewhere. The same bits on every device. Example: stats.geom.pmf(1, 0.25) is 0.25.
+/// Python: pmf(k, p, loc=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray pmf(const Input &k, const Input &p, const Input &loc = Input(), const pmf_params &params = pmf_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.geom.pmf");  // found once per process
+    static const char *const names[] = {"k", "p", "loc"};
+    const Input arrays[] = {k, p, loc};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer.take(0);
+}
+
+} // namespace geom
+} // namespace stats
+
+namespace stats {
+namespace geom {
+
+/// The parameters of logpmf (Python's names); a field left unset is not sent: the core's default applies.
+struct logpmf_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<logpmf_params>(*this, false, {{"device", &logpmf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Logarithm of the probability mass function of the geometric distribution, as scipy.stats.geom.logpmf(k, p, loc=0): (k - 1) log1p(-p) + log(p); -inf where the mass is 0. Example: stats.geom.logpmf(1, 0.5) is -log(2) = -0.6931471805599453.
+/// Python: logpmf(k, p, loc=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray logpmf(const Input &k, const Input &p, const Input &loc = Input(), const logpmf_params &params = logpmf_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.geom.logpmf");  // found once per process
+    static const char *const names[] = {"k", "p", "loc"};
+    const Input arrays[] = {k, p, loc};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer.take(0);
+}
+
+} // namespace geom
+} // namespace stats
+
+namespace stats {
+namespace geom {
+
+/// The parameters of cdf (Python's names); a field left unset is not sent: the core's default applies.
+struct cdf_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<cdf_params>(*this, false, {{"device", &cdf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Cumulative distribution function of the geometric distribution, as scipy.stats.geom.cdf(k, p, loc=0): 1 - (1 - p)^k (k rounded down to an integer), formed through expm1, so a small p keeps its digits. Example: stats.geom.cdf(2, 0.5) is 0.75.
+/// Python: cdf(k, p, loc=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray cdf(const Input &k, const Input &p, const Input &loc = Input(), const cdf_params &params = cdf_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.geom.cdf");  // found once per process
+    static const char *const names[] = {"k", "p", "loc"};
+    const Input arrays[] = {k, p, loc};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer.take(0);
+}
+
+} // namespace geom
+} // namespace stats
+
+namespace stats {
+namespace geom {
+
+/// The parameters of sf (Python's names); a field left unset is not sent: the core's default applies.
+struct sf_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<sf_params>(*this, false, {{"device", &sf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Survival function (1 - cdf) of the geometric distribution, as scipy.stats.geom.sf(k, p, loc=0): (1 - p)^k, computed directly. Example: stats.geom.sf(2, 0.5) is 0.25.
+/// Python: sf(k, p, loc=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray sf(const Input &k, const Input &p, const Input &loc = Input(), const sf_params &params = sf_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.geom.sf");  // found once per process
+    static const char *const names[] = {"k", "p", "loc"};
+    const Input arrays[] = {k, p, loc};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer.take(0);
+}
+
+} // namespace geom
+} // namespace stats
+
+namespace stats {
+namespace geom {
+
+/// The parameters of ppf (Python's names); a field left unset is not sent: the core's default applies.
+struct ppf_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<ppf_params>(*this, false, {{"device", &ppf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Percent point function (inverse of cdf) of the geometric distribution, as scipy.stats.geom.ppf(q, p, loc=0): the smallest k with cdf(k) >= q (a cdf within a relative 1e-13 of q counts as equal to it); loc at q = 0, +inf at q = 1. Example: stats.geom.ppf(0.8, 0.5) is 3.0.
+/// Python: ppf(q, p, loc=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray ppf(const Input &q, const Input &p, const Input &loc = Input(), const ppf_params &params = ppf_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.geom.ppf");  // found once per process
+    static const char *const names[] = {"q", "p", "loc"};
+    const Input arrays[] = {q, p, loc};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer.take(0);
+}
+
+} // namespace geom
+} // namespace stats
+
+namespace stats {
+namespace geom {
+
+/// The parameters of mean (Python's names); a field left unset is not sent: the core's default applies.
+struct mean_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<mean_params>(*this, false, {{"device", &mean_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Mean of the geometric distribution, as scipy.stats.geom.mean(p, loc=0): loc + 1 / p, elementwise over the broadcast of the arguments, float64. The same bits on every device. Example: stats.geom.mean(0.25) is 4.0.
+/// Python: mean(p, loc=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray mean(const Input &p, const Input &loc = Input(), const mean_params &params = mean_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.geom.mean");  // found once per process
+    static const char *const names[] = {"p", "loc"};
+    const Input arrays[] = {p, loc};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer.take(0);
+}
+
+} // namespace geom
+} // namespace stats
+
+namespace stats {
+namespace geom {
+
+/// The parameters of var (Python's names); a field left unset is not sent: the core's default applies.
+struct var_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<var_params>(*this, false, {{"device", &var_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Variance of the geometric distribution, as scipy.stats.geom.var(p, loc=0): (1 - p) / p^2. Example: stats.geom.var(0.25) is 12.0.
+/// Python: var(p, loc=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray var(const Input &p, const Input &loc = Input(), const var_params &params = var_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.geom.var");  // found once per process
+    static const char *const names[] = {"p", "loc"};
+    const Input arrays[] = {p, loc};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer.take(0);
+}
+
+} // namespace geom
+} // namespace stats
+
+namespace stats {
+namespace geom {
+
+/// The parameters of std (Python's names); a field left unset is not sent: the core's default applies.
+struct std_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<std_params>(*this, false, {{"device", &std_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Standard deviation of the geometric distribution, as scipy.stats.geom.std(p, loc=0): the square root of var. Example: stats.geom.std(0.5) is sqrt(2) = 1.4142135623730951.
+/// Python: std(p, loc=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray std(const Input &p, const Input &loc = Input(), const std_params &params = std_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.geom.std");  // found once per process
+    static const char *const names[] = {"p", "loc"};
+    const Input arrays[] = {p, loc};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer.take(0);
+}
+
+} // namespace geom
+} // namespace stats
+
+namespace stats {
+namespace geom {
+
+/// The parameters of stats (Python's names); a field left unset is not sent: the core's default applies.
+struct stats_params {
+    std::optional<Value> moments;  ///< str, default 'mv': The letters of the moments to answer: any of 'm' (mean), 'v' (variance), 's' (skewness), 'k' (excess kurtosis).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<stats_params>(*this, false, {{"moments", &stats_params::moments}, {"device", &stats_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Moments of the geometric distribution by letter, as scipy.stats.geom.stats(p, loc=0, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array). Example: stats.geom.stats(0.25) is (4.0, 12.0).
+/// Python: stats(p, loc=None, moments='mv', *, device=None). Returns the outputs by name: mean (data, when given), variance (data, when given), skewness (data, when given), kurtosis (data, when given).
+inline Outputs stats(const Input &p, const Input &loc = Input(), const stats_params &params = stats_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.geom.stats");  // found once per process
+    static const char *const names[] = {"p", "loc"};
+    const Input arrays[] = {p, loc};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer;
+}
+
+} // namespace geom
+} // namespace stats
+
+namespace stats {
+namespace hypergeom {
+
+/// The parameters of pmf (Python's names); a field left unset is not sent: the core's default applies.
+struct pmf_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<pmf_params>(*this, false, {{"device", &pmf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Probability mass function of the hypergeometric distribution, as scipy.stats.hypergeom.pmf(k, M, n, N, loc=0): C(n, k) C(M - n, N - k) / C(M, N), the probability of k Type I objects among N drawn without replacement from M of which n are Type I, elementwise over the broadcast of the arguments, float64; 0 off the support. The same bits on every device. Example: stats.hypergeom.pmf(1, 4, 2, 2) is 4 / 6 = 0.6666666666666666.
+/// Python: pmf(k, M, n, N, loc=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray pmf(const Input &k, const Input &M, const Input &n, const Input &N, const Input &loc = Input(), const pmf_params &params = pmf_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.hypergeom.pmf");  // found once per process
+    static const char *const names[] = {"k", "M", "n", "N", "loc"};
+    const Input arrays[] = {k, M, n, N, loc};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 5, values);
+    return answer.take(0);
+}
+
+} // namespace hypergeom
+} // namespace stats
+
+namespace stats {
+namespace hypergeom {
+
+/// The parameters of logpmf (Python's names); a field left unset is not sent: the core's default applies.
+struct logpmf_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<logpmf_params>(*this, false, {{"device", &logpmf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Logarithm of the probability mass function of the hypergeometric distribution, as scipy.stats.hypergeom.logpmf(k, M, n, N, loc=0), formed without the mass itself, so a far tail keeps its digits; -inf where the mass is 0. Example: stats.hypergeom.logpmf(0, 4, 2, 2) is -log(6) = -1.791759469228055.
+/// Python: logpmf(k, M, n, N, loc=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray logpmf(const Input &k, const Input &M, const Input &n, const Input &N, const Input &loc = Input(), const logpmf_params &params = logpmf_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.hypergeom.logpmf");  // found once per process
+    static const char *const names[] = {"k", "M", "n", "N", "loc"};
+    const Input arrays[] = {k, M, n, N, loc};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 5, values);
+    return answer.take(0);
+}
+
+} // namespace hypergeom
+} // namespace stats
+
+namespace stats {
+namespace hypergeom {
+
+/// The parameters of cdf (Python's names); a field left unset is not sent: the core's default applies.
+struct cdf_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<cdf_params>(*this, false, {{"device", &cdf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Cumulative distribution function of the hypergeometric distribution, as scipy.stats.hypergeom.cdf(k, M, n, N, loc=0): the probability of at most k Type I objects (k rounded down to an integer), summed over the tail that does not hold the mean. Example: stats.hypergeom.cdf(0, 4, 2, 2) is 1 / 6 = 0.16666666666666666.
+/// Python: cdf(k, M, n, N, loc=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray cdf(const Input &k, const Input &M, const Input &n, const Input &N, const Input &loc = Input(), const cdf_params &params = cdf_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.hypergeom.cdf");  // found once per process
+    static const char *const names[] = {"k", "M", "n", "N", "loc"};
+    const Input arrays[] = {k, M, n, N, loc};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 5, values);
+    return answer.take(0);
+}
+
+} // namespace hypergeom
+} // namespace stats
+
+namespace stats {
+namespace hypergeom {
+
+/// The parameters of sf (Python's names); a field left unset is not sent: the core's default applies.
+struct sf_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<sf_params>(*this, false, {{"device", &sf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Survival function (1 - cdf) of the hypergeometric distribution, as scipy.stats.hypergeom.sf(k, M, n, N, loc=0): the probability of more than k Type I objects, computed directly, so a small upper tail keeps its digits. Example: stats.hypergeom.sf(1, 4, 2, 2) is 1 / 6 = 0.16666666666666666.
+/// Python: sf(k, M, n, N, loc=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray sf(const Input &k, const Input &M, const Input &n, const Input &N, const Input &loc = Input(), const sf_params &params = sf_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.hypergeom.sf");  // found once per process
+    static const char *const names[] = {"k", "M", "n", "N", "loc"};
+    const Input arrays[] = {k, M, n, N, loc};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 5, values);
+    return answer.take(0);
+}
+
+} // namespace hypergeom
+} // namespace stats
+
+namespace stats {
+namespace hypergeom {
+
+/// The parameters of ppf (Python's names); a field left unset is not sent: the core's default applies.
+struct ppf_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<ppf_params>(*this, false, {{"device", &ppf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Percent point function (inverse of cdf) of the hypergeometric distribution, as scipy.stats.hypergeom.ppf(q, M, n, N, loc=0): the smallest k with cdf(k) >= q (a cdf within a relative 1e-13 of q counts as equal to it); one below the support's lower end at q = 0, its upper end at q = 1. Example: stats.hypergeom.ppf(0.5, 4, 2, 2) is 1.0.
+/// Python: ppf(q, M, n, N, loc=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray ppf(const Input &q, const Input &M, const Input &n, const Input &N, const Input &loc = Input(), const ppf_params &params = ppf_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.hypergeom.ppf");  // found once per process
+    static const char *const names[] = {"q", "M", "n", "N", "loc"};
+    const Input arrays[] = {q, M, n, N, loc};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 5, values);
+    return answer.take(0);
+}
+
+} // namespace hypergeom
+} // namespace stats
+
+namespace stats {
+namespace hypergeom {
+
+/// The parameters of mean (Python's names); a field left unset is not sent: the core's default applies.
+struct mean_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<mean_params>(*this, false, {{"device", &mean_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Mean of the hypergeometric distribution, as scipy.stats.hypergeom.mean(M, n, N, loc=0): loc + N n / M, elementwise over the broadcast of the arguments, float64. The same bits on every device. Example: stats.hypergeom.mean(10, 4, 5) is 2.0.
+/// Python: mean(M, n, N, loc=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray mean(const Input &M, const Input &n, const Input &N, const Input &loc = Input(), const mean_params &params = mean_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.hypergeom.mean");  // found once per process
+    static const char *const names[] = {"M", "n", "N", "loc"};
+    const Input arrays[] = {M, n, N, loc};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 4, values);
+    return answer.take(0);
+}
+
+} // namespace hypergeom
+} // namespace stats
+
+namespace stats {
+namespace hypergeom {
+
+/// The parameters of var (Python's names); a field left unset is not sent: the core's default applies.
+struct var_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<var_params>(*this, false, {{"device", &var_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Variance of the hypergeometric distribution, as scipy.stats.hypergeom.var(M, n, N, loc=0): N (n / M) (1 - n / M) (M - N) / (M - 1). Example: stats.hypergeom.var(10, 4, 5) is 0.6666666666666666.
+/// Python: var(M, n, N, loc=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray var(const Input &M, const Input &n, const Input &N, const Input &loc = Input(), const var_params &params = var_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.hypergeom.var");  // found once per process
+    static const char *const names[] = {"M", "n", "N", "loc"};
+    const Input arrays[] = {M, n, N, loc};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 4, values);
+    return answer.take(0);
+}
+
+} // namespace hypergeom
+} // namespace stats
+
+namespace stats {
+namespace hypergeom {
+
+/// The parameters of std (Python's names); a field left unset is not sent: the core's default applies.
+struct std_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<std_params>(*this, false, {{"device", &std_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Standard deviation of the hypergeometric distribution, as scipy.stats.hypergeom.std(M, n, N, loc=0): the square root of var. Example: stats.hypergeom.std(5, 1, 1) is 0.4.
+/// Python: std(M, n, N, loc=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray std(const Input &M, const Input &n, const Input &N, const Input &loc = Input(), const std_params &params = std_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.hypergeom.std");  // found once per process
+    static const char *const names[] = {"M", "n", "N", "loc"};
+    const Input arrays[] = {M, n, N, loc};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 4, values);
+    return answer.take(0);
+}
+
+} // namespace hypergeom
+} // namespace stats
+
+namespace stats {
+namespace hypergeom {
+
+/// The parameters of stats (Python's names); a field left unset is not sent: the core's default applies.
+struct stats_params {
+    std::optional<Value> moments;  ///< str, default 'mv': The letters of the moments to answer: any of 'm' (mean), 'v' (variance), 's' (skewness), 'k' (excess kurtosis).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<stats_params>(*this, false, {{"moments", &stats_params::moments}, {"device", &stats_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Moments of the hypergeometric distribution by letter, as scipy.stats.hypergeom.stats(M, n, N, loc=0, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array). Example: stats.hypergeom.stats(10, 4, 5) is (2.0, 0.6666666666666666).
+/// Python: stats(M, n, N, loc=None, moments='mv', *, device=None). Returns the outputs by name: mean (data, when given), variance (data, when given), skewness (data, when given), kurtosis (data, when given).
+inline Outputs stats(const Input &M, const Input &n, const Input &N, const Input &loc = Input(), const stats_params &params = stats_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.hypergeom.stats");  // found once per process
+    static const char *const names[] = {"M", "n", "N", "loc"};
+    const Input arrays[] = {M, n, N, loc};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 4, values);
+    return answer;
+}
+
+} // namespace hypergeom
+} // namespace stats
+
+namespace stats {
+namespace nbinom {
+
+/// The parameters of pmf (Python's names); a field left unset is not sent: the core's default applies.
+struct pmf_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<pmf_params>(*this, false, {{"device", &pmf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Probability mass function of the negative binomial distribution, as scipy.stats.nbinom.pmf(k, n, p, loc=0): C(k + n - 1, n - 1) p^n (1 - p)^k, the probability of k failures before the n-th success, elementwise over the broadcast of the arguments, float64; 0 where k - loc is no non-negative integer. The same bits on every device. Example: stats.nbinom.pmf(1, 2, 0.5) is 2 / 8 = 0.25.
+/// Python: pmf(k, n, p, loc=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray pmf(const Input &k, const Input &n, const Input &p, const Input &loc = Input(), const pmf_params &params = pmf_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.nbinom.pmf");  // found once per process
+    static const char *const names[] = {"k", "n", "p", "loc"};
+    const Input arrays[] = {k, n, p, loc};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 4, values);
+    return answer.take(0);
+}
+
+} // namespace nbinom
+} // namespace stats
+
+namespace stats {
+namespace nbinom {
+
+/// The parameters of logpmf (Python's names); a field left unset is not sent: the core's default applies.
+struct logpmf_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<logpmf_params>(*this, false, {{"device", &logpmf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Logarithm of the probability mass function of the negative binomial distribution, as scipy.stats.nbinom.logpmf(k, n, p, loc=0), formed without the mass itself, so a far tail keeps its digits; -inf where the mass is 0. Example: stats.nbinom.logpmf(0, 1, 0.5) is -log(2) = -0.6931471805599453.
+/// Python: logpmf(k, n, p, loc=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray logpmf(const Input &k, const Input &n, const Input &p, const Input &loc = Input(), const logpmf_params &params = logpmf_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.nbinom.logpmf");  // found once per process
+    static const char *const names[] = {"k", "n", "p", "loc"};
+    const Input arrays[] = {k, n, p, loc};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 4, values);
+    return answer.take(0);
+}
+
+} // namespace nbinom
+} // namespace stats
+
+namespace stats {
+namespace nbinom {
+
+/// The parameters of cdf (Python's names); a field left unset is not sent: the core's default applies.
+struct cdf_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<cdf_params>(*this, false, {{"device", &cdf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Cumulative distribution function of the negative binomial distribution, as scipy.stats.nbinom.cdf(k, n, p, loc=0): the probability of at most k failures before the n-th success (k rounded down to an integer). Example: stats.nbinom.cdf(1, 2, 0.5) is 0.5.
+/// Python: cdf(k, n, p, loc=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray cdf(const Input &k, const Input &n, const Input &p, const Input &loc = Input(), const cdf_params &params = cdf_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.nbinom.cdf");  // found once per process
+    static const char *const names[] = {"k", "n", "p", "loc"};
+    const Input arrays[] = {k, n, p, loc};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 4, values);
+    return answer.take(0);
+}
+
+} // namespace nbinom
+} // namespace stats
+
+namespace stats {
+namespace nbinom {
+
+/// The parameters of sf (Python's names); a field left unset is not sent: the core's default applies.
+struct sf_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<sf_params>(*this, false, {{"device", &sf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Survival function (1 - cdf) of the negative binomial distribution, as scipy.stats.nbinom.sf(k, n, p, loc=0), computed directly, so a small upper tail keeps its digits. Example: stats.nbinom.sf(0, 2, 0.5) is 0.75.
+/// Python: sf(k, n, p, loc=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray sf(const Input &k, const Input &n, const Input &p, const Input &loc = Input(), const sf_params &params = sf_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.nbinom.sf");  // found once per process
+    static const char *const names[] = {"k", "n", "p", "loc"};
+    const Input arrays[] = {k, n, p, loc};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 4, values);
+    return answer.take(0);
+}
+
+} // namespace nbinom
+} // namespace stats
+
+namespace stats {
+namespace nbinom {
+
+/// The parameters of ppf (Python's names); a field left unset is not sent: the core's default applies.
+struct ppf_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<ppf_params>(*this, false, {{"device", &ppf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Percent point function (inverse of cdf) of the negative binomial distribution, as scipy.stats.nbinom.ppf(q, n, p, loc=0): the smallest k with cdf(k) >= q (a cdf within a relative 1e-13 of q counts as equal to it); loc - 1 at q = 0, +inf at q = 1. Example: stats.nbinom.ppf(0.6, 2, 0.5) is 2.0.
+/// Python: ppf(q, n, p, loc=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray ppf(const Input &q, const Input &n, const Input &p, const Input &loc = Input(), const ppf_params &params = ppf_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.nbinom.ppf");  // found once per process
+    static const char *const names[] = {"q", "n", "p", "loc"};
+    const Input arrays[] = {q, n, p, loc};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 4, values);
+    return answer.take(0);
+}
+
+} // namespace nbinom
+} // namespace stats
+
+namespace stats {
+namespace nbinom {
+
+/// The parameters of mean (Python's names); a field left unset is not sent: the core's default applies.
+struct mean_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<mean_params>(*this, false, {{"device", &mean_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Mean of the negative binomial distribution, as scipy.stats.nbinom.mean(n, p, loc=0): loc + n (1 - p) / p, elementwise over the broadcast of the arguments, float64. The same bits on every device. Example: stats.nbinom.mean(2, 0.25) is 6.0.
+/// Python: mean(n, p, loc=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray mean(const Input &n, const Input &p, const Input &loc = Input(), const mean_params &params = mean_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.nbinom.mean");  // found once per process
+    static const char *const names[] = {"n", "p", "loc"};
+    const Input arrays[] = {n, p, loc};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer.take(0);
+}
+
+} // namespace nbinom
+} // namespace stats
+
+namespace stats {
+namespace nbinom {
+
+/// The parameters of var (Python's names); a field left unset is not sent: the core's default applies.
+struct var_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<var_params>(*this, false, {{"device", &var_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Variance of the negative binomial distribution, as scipy.stats.nbinom.var(n, p, loc=0): n (1 - p) / p^2. Example: stats.nbinom.var(2, 0.25) is 24.0.
+/// Python: var(n, p, loc=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray var(const Input &n, const Input &p, const Input &loc = Input(), const var_params &params = var_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.nbinom.var");  // found once per process
+    static const char *const names[] = {"n", "p", "loc"};
+    const Input arrays[] = {n, p, loc};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer.take(0);
+}
+
+} // namespace nbinom
+} // namespace stats
+
+namespace stats {
+namespace nbinom {
+
+/// The parameters of std (Python's names); a field left unset is not sent: the core's default applies.
+struct std_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<std_params>(*this, false, {{"device", &std_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Standard deviation of the negative binomial distribution, as scipy.stats.nbinom.std(n, p, loc=0): the square root of var. Example: stats.nbinom.std(2, 0.5) is 2.0.
+/// Python: std(n, p, loc=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray std(const Input &n, const Input &p, const Input &loc = Input(), const std_params &params = std_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.nbinom.std");  // found once per process
+    static const char *const names[] = {"n", "p", "loc"};
+    const Input arrays[] = {n, p, loc};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer.take(0);
+}
+
+} // namespace nbinom
+} // namespace stats
+
+namespace stats {
+namespace nbinom {
+
+/// The parameters of stats (Python's names); a field left unset is not sent: the core's default applies.
+struct stats_params {
+    std::optional<Value> moments;  ///< str, default 'mv': The letters of the moments to answer: any of 'm' (mean), 'v' (variance), 's' (skewness), 'k' (excess kurtosis).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<stats_params>(*this, false, {{"moments", &stats_params::moments}, {"device", &stats_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Moments of the negative binomial distribution by letter, as scipy.stats.nbinom.stats(n, p, loc=0, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array). Example: stats.nbinom.stats(2, 0.5) is (2.0, 4.0).
+/// Python: stats(n, p, loc=None, moments='mv', *, device=None). Returns the outputs by name: mean (data, when given), variance (data, when given), skewness (data, when given), kurtosis (data, when given).
+inline Outputs stats(const Input &n, const Input &p, const Input &loc = Input(), const stats_params &params = stats_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.nbinom.stats");  // found once per process
+    static const char *const names[] = {"n", "p", "loc"};
+    const Input arrays[] = {n, p, loc};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer;
+}
+
+} // namespace nbinom
+} // namespace stats
+
+namespace stats {
 namespace norm {
 
 /// The parameters of cdf (Python's names); a field left unset is not sent: the core's default applies.
@@ -19296,6 +21385,440 @@ inline AnyArray rvs(const Input &loc = Input(), const Input &scale = Input(), co
 }
 
 } // namespace norm
+} // namespace stats
+
+namespace stats {
+namespace poisson {
+
+/// The parameters of pmf (Python's names); a field left unset is not sent: the core's default applies.
+struct pmf_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<pmf_params>(*this, false, {{"device", &pmf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Probability mass function of the Poisson distribution, as scipy.stats.poisson.pmf(k, mu, loc=0): exp(-mu) mu^k / k!, elementwise over the broadcast of the arguments, float64; 0 where k - loc is no non-negative integer. The same bits on every device. Example: stats.poisson.pmf(0, 1.0) is exp(-1) = 0.36787944117144233.
+/// Python: pmf(k, mu, loc=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray pmf(const Input &k, const Input &mu, const Input &loc = Input(), const pmf_params &params = pmf_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.poisson.pmf");  // found once per process
+    static const char *const names[] = {"k", "mu", "loc"};
+    const Input arrays[] = {k, mu, loc};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer.take(0);
+}
+
+} // namespace poisson
+} // namespace stats
+
+namespace stats {
+namespace poisson {
+
+/// The parameters of logpmf (Python's names); a field left unset is not sent: the core's default applies.
+struct logpmf_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<logpmf_params>(*this, false, {{"device", &logpmf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Logarithm of the probability mass function of the Poisson distribution, as scipy.stats.poisson.logpmf(k, mu, loc=0), formed without the mass itself, so a far tail keeps its digits; -inf where the mass is 0. Example: stats.poisson.logpmf(1, 1.0) is -1.0.
+/// Python: logpmf(k, mu, loc=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray logpmf(const Input &k, const Input &mu, const Input &loc = Input(), const logpmf_params &params = logpmf_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.poisson.logpmf");  // found once per process
+    static const char *const names[] = {"k", "mu", "loc"};
+    const Input arrays[] = {k, mu, loc};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer.take(0);
+}
+
+} // namespace poisson
+} // namespace stats
+
+namespace stats {
+namespace poisson {
+
+/// The parameters of cdf (Python's names); a field left unset is not sent: the core's default applies.
+struct cdf_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<cdf_params>(*this, false, {{"device", &cdf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Cumulative distribution function of the Poisson distribution, as scipy.stats.poisson.cdf(k, mu, loc=0): the probability of at most k events (k rounded down to an integer). Example: stats.poisson.cdf(1, 1.0) is 2 exp(-1) = 0.7357588823428847.
+/// Python: cdf(k, mu, loc=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray cdf(const Input &k, const Input &mu, const Input &loc = Input(), const cdf_params &params = cdf_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.poisson.cdf");  // found once per process
+    static const char *const names[] = {"k", "mu", "loc"};
+    const Input arrays[] = {k, mu, loc};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer.take(0);
+}
+
+} // namespace poisson
+} // namespace stats
+
+namespace stats {
+namespace poisson {
+
+/// The parameters of sf (Python's names); a field left unset is not sent: the core's default applies.
+struct sf_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<sf_params>(*this, false, {{"device", &sf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Survival function (1 - cdf) of the Poisson distribution, as scipy.stats.poisson.sf(k, mu, loc=0): the probability of more than k events, computed directly, so a small upper tail keeps its digits. Example: stats.poisson.sf(0, 1.0) is 1 - exp(-1) = 0.6321205588285577.
+/// Python: sf(k, mu, loc=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray sf(const Input &k, const Input &mu, const Input &loc = Input(), const sf_params &params = sf_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.poisson.sf");  // found once per process
+    static const char *const names[] = {"k", "mu", "loc"};
+    const Input arrays[] = {k, mu, loc};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer.take(0);
+}
+
+} // namespace poisson
+} // namespace stats
+
+namespace stats {
+namespace poisson {
+
+/// The parameters of ppf (Python's names); a field left unset is not sent: the core's default applies.
+struct ppf_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<ppf_params>(*this, false, {{"device", &ppf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Percent point function (inverse of cdf) of the Poisson distribution, as scipy.stats.poisson.ppf(q, mu, loc=0): the smallest k with cdf(k) >= q (a cdf within a relative 1e-13 of q counts as equal to it); loc - 1 at q = 0, +inf at q = 1. Example: stats.poisson.ppf(0.5, 1.0) is 1.0.
+/// Python: ppf(q, mu, loc=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray ppf(const Input &q, const Input &mu, const Input &loc = Input(), const ppf_params &params = ppf_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.poisson.ppf");  // found once per process
+    static const char *const names[] = {"q", "mu", "loc"};
+    const Input arrays[] = {q, mu, loc};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer.take(0);
+}
+
+} // namespace poisson
+} // namespace stats
+
+namespace stats {
+namespace poisson {
+
+/// The parameters of mean (Python's names); a field left unset is not sent: the core's default applies.
+struct mean_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<mean_params>(*this, false, {{"device", &mean_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Mean of the Poisson distribution, as scipy.stats.poisson.mean(mu, loc=0): loc + mu, elementwise over the broadcast of the arguments, float64. The same bits on every device. Example: stats.poisson.mean(4.0) is 4.0.
+/// Python: mean(mu, loc=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray mean(const Input &mu, const Input &loc = Input(), const mean_params &params = mean_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.poisson.mean");  // found once per process
+    static const char *const names[] = {"mu", "loc"};
+    const Input arrays[] = {mu, loc};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer.take(0);
+}
+
+} // namespace poisson
+} // namespace stats
+
+namespace stats {
+namespace poisson {
+
+/// The parameters of var (Python's names); a field left unset is not sent: the core's default applies.
+struct var_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<var_params>(*this, false, {{"device", &var_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Variance of the Poisson distribution, as scipy.stats.poisson.var(mu, loc=0): mu. Example: stats.poisson.var(4.0) is 4.0.
+/// Python: var(mu, loc=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray var(const Input &mu, const Input &loc = Input(), const var_params &params = var_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.poisson.var");  // found once per process
+    static const char *const names[] = {"mu", "loc"};
+    const Input arrays[] = {mu, loc};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer.take(0);
+}
+
+} // namespace poisson
+} // namespace stats
+
+namespace stats {
+namespace poisson {
+
+/// The parameters of std (Python's names); a field left unset is not sent: the core's default applies.
+struct std_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<std_params>(*this, false, {{"device", &std_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Standard deviation of the Poisson distribution, as scipy.stats.poisson.std(mu, loc=0): the square root of mu. Example: stats.poisson.std(4.0) is 2.0.
+/// Python: std(mu, loc=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray std(const Input &mu, const Input &loc = Input(), const std_params &params = std_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.poisson.std");  // found once per process
+    static const char *const names[] = {"mu", "loc"};
+    const Input arrays[] = {mu, loc};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer.take(0);
+}
+
+} // namespace poisson
+} // namespace stats
+
+namespace stats {
+namespace poisson {
+
+/// The parameters of stats (Python's names); a field left unset is not sent: the core's default applies.
+struct stats_params {
+    std::optional<Value> moments;  ///< str, default 'mv': The letters of the moments to answer: any of 'm' (mean), 'v' (variance), 's' (skewness), 'k' (excess kurtosis).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<stats_params>(*this, false, {{"moments", &stats_params::moments}, {"device", &stats_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Moments of the Poisson distribution by letter, as scipy.stats.poisson.stats(mu, loc=0, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array). Example: stats.poisson.stats(4.0) is (4.0, 4.0).
+/// Python: stats(mu, loc=None, moments='mv', *, device=None). Returns the outputs by name: mean (data, when given), variance (data, when given), skewness (data, when given), kurtosis (data, when given).
+inline Outputs stats(const Input &mu, const Input &loc = Input(), const stats_params &params = stats_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.poisson.stats");  // found once per process
+    static const char *const names[] = {"mu", "loc"};
+    const Input arrays[] = {mu, loc};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer;
+}
+
+} // namespace poisson
+} // namespace stats
+
+namespace stats {
+namespace randint {
+
+/// The parameters of pmf (Python's names); a field left unset is not sent: the core's default applies.
+struct pmf_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<pmf_params>(*this, false, {{"device", &pmf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Probability mass function of the discrete uniform distribution, as scipy.stats.randint.pmf(k, low, high, loc=0): 1 / (high - low) at the integers low .. high - 1, 0 elsewhere, elementwise over the broadcast of the arguments, float64. The same bits on every device. Example: stats.randint.pmf(3, 0, 4) is 0.25.
+/// Python: pmf(k, low, high, loc=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray pmf(const Input &k, const Input &low, const Input &high, const Input &loc = Input(), const pmf_params &params = pmf_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.randint.pmf");  // found once per process
+    static const char *const names[] = {"k", "low", "high", "loc"};
+    const Input arrays[] = {k, low, high, loc};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 4, values);
+    return answer.take(0);
+}
+
+} // namespace randint
+} // namespace stats
+
+namespace stats {
+namespace randint {
+
+/// The parameters of logpmf (Python's names); a field left unset is not sent: the core's default applies.
+struct logpmf_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<logpmf_params>(*this, false, {{"device", &logpmf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Logarithm of the probability mass function of the discrete uniform distribution, as scipy.stats.randint.logpmf(k, low, high, loc=0): -log(high - low) on the support, -inf elsewhere. Example: stats.randint.logpmf(1, 0, 2) is -log(2) = -0.6931471805599453.
+/// Python: logpmf(k, low, high, loc=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray logpmf(const Input &k, const Input &low, const Input &high, const Input &loc = Input(), const logpmf_params &params = logpmf_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.randint.logpmf");  // found once per process
+    static const char *const names[] = {"k", "low", "high", "loc"};
+    const Input arrays[] = {k, low, high, loc};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 4, values);
+    return answer.take(0);
+}
+
+} // namespace randint
+} // namespace stats
+
+namespace stats {
+namespace randint {
+
+/// The parameters of cdf (Python's names); a field left unset is not sent: the core's default applies.
+struct cdf_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<cdf_params>(*this, false, {{"device", &cdf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Cumulative distribution function of the discrete uniform distribution, as scipy.stats.randint.cdf(k, low, high, loc=0): (k - low + 1) / (high - low) (k rounded down to an integer). Example: stats.randint.cdf(2, 0, 4) is 0.75.
+/// Python: cdf(k, low, high, loc=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray cdf(const Input &k, const Input &low, const Input &high, const Input &loc = Input(), const cdf_params &params = cdf_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.randint.cdf");  // found once per process
+    static const char *const names[] = {"k", "low", "high", "loc"};
+    const Input arrays[] = {k, low, high, loc};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 4, values);
+    return answer.take(0);
+}
+
+} // namespace randint
+} // namespace stats
+
+namespace stats {
+namespace randint {
+
+/// The parameters of sf (Python's names); a field left unset is not sent: the core's default applies.
+struct sf_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<sf_params>(*this, false, {{"device", &sf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Survival function (1 - cdf) of the discrete uniform distribution, as scipy.stats.randint.sf(k, low, high, loc=0): (high - 1 - k) / (high - low), computed directly. Example: stats.randint.sf(2, 0, 4) is 0.25.
+/// Python: sf(k, low, high, loc=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray sf(const Input &k, const Input &low, const Input &high, const Input &loc = Input(), const sf_params &params = sf_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.randint.sf");  // found once per process
+    static const char *const names[] = {"k", "low", "high", "loc"};
+    const Input arrays[] = {k, low, high, loc};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 4, values);
+    return answer.take(0);
+}
+
+} // namespace randint
+} // namespace stats
+
+namespace stats {
+namespace randint {
+
+/// The parameters of ppf (Python's names); a field left unset is not sent: the core's default applies.
+struct ppf_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<ppf_params>(*this, false, {{"device", &ppf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Percent point function (inverse of cdf) of the discrete uniform distribution, as scipy.stats.randint.ppf(q, low, high, loc=0): the smallest k with cdf(k) >= q (a cdf within a relative 1e-13 of q counts as equal to it); loc + low - 1 at q = 0, loc + high - 1 at q = 1. Example: stats.randint.ppf(0.5, 0, 4) is 1.0.
+/// Python: ppf(q, low, high, loc=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray ppf(const Input &q, const Input &low, const Input &high, const Input &loc = Input(), const ppf_params &params = ppf_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.randint.ppf");  // found once per process
+    static const char *const names[] = {"q", "low", "high", "loc"};
+    const Input arrays[] = {q, low, high, loc};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 4, values);
+    return answer.take(0);
+}
+
+} // namespace randint
+} // namespace stats
+
+namespace stats {
+namespace randint {
+
+/// The parameters of mean (Python's names); a field left unset is not sent: the core's default applies.
+struct mean_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<mean_params>(*this, false, {{"device", &mean_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Mean of the discrete uniform distribution, as scipy.stats.randint.mean(low, high, loc=0): loc + (low + high - 1) / 2, elementwise over the broadcast of the arguments, float64. The same bits on every device. Example: stats.randint.mean(1, 7) is 3.5.
+/// Python: mean(low, high, loc=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray mean(const Input &low, const Input &high, const Input &loc = Input(), const mean_params &params = mean_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.randint.mean");  // found once per process
+    static const char *const names[] = {"low", "high", "loc"};
+    const Input arrays[] = {low, high, loc};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer.take(0);
+}
+
+} // namespace randint
+} // namespace stats
+
+namespace stats {
+namespace randint {
+
+/// The parameters of var (Python's names); a field left unset is not sent: the core's default applies.
+struct var_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<var_params>(*this, false, {{"device", &var_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Variance of the discrete uniform distribution, as scipy.stats.randint.var(low, high, loc=0): ((high - low)^2 - 1) / 12. Example: stats.randint.var(0, 5) is 2.0.
+/// Python: var(low, high, loc=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray var(const Input &low, const Input &high, const Input &loc = Input(), const var_params &params = var_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.randint.var");  // found once per process
+    static const char *const names[] = {"low", "high", "loc"};
+    const Input arrays[] = {low, high, loc};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer.take(0);
+}
+
+} // namespace randint
+} // namespace stats
+
+namespace stats {
+namespace randint {
+
+/// The parameters of std (Python's names); a field left unset is not sent: the core's default applies.
+struct std_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<std_params>(*this, false, {{"device", &std_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Standard deviation of the discrete uniform distribution, as scipy.stats.randint.std(low, high, loc=0): the square root of var. Example: stats.randint.std(0, 7) is 2.0.
+/// Python: std(low, high, loc=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray std(const Input &low, const Input &high, const Input &loc = Input(), const std_params &params = std_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.randint.std");  // found once per process
+    static const char *const names[] = {"low", "high", "loc"};
+    const Input arrays[] = {low, high, loc};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer.take(0);
+}
+
+} // namespace randint
+} // namespace stats
+
+namespace stats {
+namespace randint {
+
+/// The parameters of stats (Python's names); a field left unset is not sent: the core's default applies.
+struct stats_params {
+    std::optional<Value> moments;  ///< str, default 'mv': The letters of the moments to answer: any of 'm' (mean), 'v' (variance), 's' (skewness), 'k' (excess kurtosis).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<stats_params>(*this, false, {{"moments", &stats_params::moments}, {"device", &stats_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Moments of the discrete uniform distribution by letter, as scipy.stats.randint.stats(low, high, loc=0, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array). Example: stats.randint.stats(0, 5) is (2.0, 2.0).
+/// Python: stats(low, high, loc=None, moments='mv', *, device=None). Returns the outputs by name: mean (data, when given), variance (data, when given), skewness (data, when given), kurtosis (data, when given).
+inline Outputs stats(const Input &low, const Input &high, const Input &loc = Input(), const stats_params &params = stats_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.randint.stats");  // found once per process
+    static const char *const names[] = {"low", "high", "loc"};
+    const Input arrays[] = {low, high, loc};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer;
+}
+
+} // namespace randint
 } // namespace stats
 
 namespace stats {
@@ -19848,6 +22371,493 @@ inline AnyArray rvs(const Input &df, const Input &loc = Input(), const Input &sc
 }
 
 } // namespace t
+} // namespace stats
+
+namespace stats {
+
+/// The parameters of kruskal (Python's names); a field left unset is not sent: the core's default applies.
+struct kruskal_params {
+    std::optional<Value> nan_policy;  ///< str, default 'propagate': 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses.
+    std::optional<Value> axis;  ///< int or bool or tuple of numbers or list of numbers or None, default 0: The axis or axes along which the observations run (an int, a tuple of ints, or None, which flattens each sample).
+    std::optional<Value> keepdims;  ///< bool, default False: Keep the reduced axis with length one.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<kruskal_params>(*this, false, {{"nan_policy", &kruskal_params::nan_policy}, {"axis", &kruskal_params::axis}, {"keepdims", &kruskal_params::keepdims}, {"device", &kruskal_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Kruskal-Wallis H test for independent samples (scipy.stats.kruskal): whether the population medians of two or more samples are equal. The samples are ranked together (ties share their average rank), H compares the rank sums with their expectation, corrected for ties, and the p-value is the chi-square tail with (samples - 1) degrees of freedom. The ranks and their sums are exact integers, so the same bits come out on the CPU and on every GPU. The samples are taken as float32: float64 values closer than float32 can tell apart tie. All values equal gives NaN, as SciPy does. Example: kruskal([1, 3, 5, 7, 9], [2, 4, 6, 8, 10]) has statistic 0.2727 and pvalue 0.6015.
+/// Python: kruskal(samples, *, nan_policy='propagate', axis=0, keepdims=False, device=None). Returns the outputs by name: statistic (data), pvalue (data).
+inline Outputs kruskal(const std::vector<Input> &samples, const kruskal_params &params = kruskal_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.kruskal");  // found once per process
+    std::vector<const char *> names;
+    std::vector<Input> arrays;
+    std::vector<std::string> keys;
+    const std::size_t count = samples.size();
+    names.reserve(count);
+    arrays.reserve(count);
+    keys.reserve(count);  // no reallocation: each key's c_str stays put
+    for (const Input &item : samples) {
+        names.push_back("samples");
+        arrays.push_back(item.present() ? item : Input::none_item());
+    }
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names.data(), arrays.data(), arrays.size(), values);
+    return answer;
+}
+
+} // namespace stats
+
+namespace stats {
+
+/// The parameters of friedmanchisquare (Python's names); a field left unset is not sent: the core's default applies.
+struct friedmanchisquare_params {
+    std::optional<Value> axis;  ///< int or bool or tuple of numbers or list of numbers or None, default 0: The axis or axes along which the observations run (an int, a tuple of ints, or None, which flattens each sample).
+    std::optional<Value> nan_policy;  ///< str, default 'propagate': 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses.
+    std::optional<Value> keepdims;  ///< bool, default False: Keep the reduced axis with length one.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<friedmanchisquare_params>(*this, false, {{"axis", &friedmanchisquare_params::axis}, {"nan_policy", &friedmanchisquare_params::nan_policy}, {"keepdims", &friedmanchisquare_params::keepdims}, {"device", &friedmanchisquare_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Friedman test for repeated samples (scipy.stats.friedmanchisquare): whether three or more measurements of the same subjects have the same distribution. Each subject's values are ranked across the samples (ties share their average rank); the statistic compares the samples' rank sums, corrected for ties, and the p-value is the chi-square tail with (samples - 1) degrees of freedom. The rank sums are exact integers, so the same bits come out on the CPU and on every GPU. Example: friedmanchisquare([1, 2, 3, 4], [2, 3, 4, 5], [3, 4, 5, 6]) has statistic 8.0 and pvalue exp(-4) = 0.0183.
+/// Python: friedmanchisquare(samples, *, axis=0, nan_policy='propagate', keepdims=False, device=None). Returns the outputs by name: statistic (data), pvalue (data).
+inline Outputs friedmanchisquare(const std::vector<Input> &samples, const friedmanchisquare_params &params = friedmanchisquare_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.friedmanchisquare");  // found once per process
+    std::vector<const char *> names;
+    std::vector<Input> arrays;
+    std::vector<std::string> keys;
+    const std::size_t count = samples.size();
+    names.reserve(count);
+    arrays.reserve(count);
+    keys.reserve(count);  // no reallocation: each key's c_str stays put
+    for (const Input &item : samples) {
+        names.push_back("samples");
+        arrays.push_back(item.present() ? item : Input::none_item());
+    }
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names.data(), arrays.data(), arrays.size(), values);
+    return answer;
+}
+
+} // namespace stats
+
+namespace stats {
+
+/// The parameters of alexandergovern (Python's names); a field left unset is not sent: the core's default applies.
+struct alexandergovern_params {
+    std::optional<Value> nan_policy;  ///< str, default 'propagate': 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses.
+    std::optional<Value> axis;  ///< int or bool or tuple of numbers or list of numbers or None, default 0: The axis or axes along which the observations run (an int, a tuple of ints, or None, which flattens each sample).
+    std::optional<Value> keepdims;  ///< bool, default False: Keep the reduced axis with length one.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<alexandergovern_params>(*this, false, {{"nan_policy", &alexandergovern_params::nan_policy}, {"axis", &alexandergovern_params::axis}, {"keepdims", &alexandergovern_params::keepdims}, {"device", &alexandergovern_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Alexander-Govern test (scipy.stats.alexandergovern): whether two or more groups have the same mean, without assuming equal variances. Each group's t statistic against the variance-weighted common mean is normalized, and the sum of the squares has a chi-square tail with (groups - 1) degrees of freedom. Each group's mean and sum of squares are float32 folds in one fixed order (SciPy uses float64), so the same bits come out on the CPU and on every GPU; the rest is float64. A constant group or one of a single value gives NaN. Example: alexandergovern([1, 2, 3], [3, 2, 1]) has statistic 0.0 and pvalue 1.0.
+/// Python: alexandergovern(samples, *, nan_policy='propagate', axis=0, keepdims=False, device=None). Returns the outputs by name: statistic (data), pvalue (data).
+inline Outputs alexandergovern(const std::vector<Input> &samples, const alexandergovern_params &params = alexandergovern_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.alexandergovern");  // found once per process
+    std::vector<const char *> names;
+    std::vector<Input> arrays;
+    std::vector<std::string> keys;
+    const std::size_t count = samples.size();
+    names.reserve(count);
+    arrays.reserve(count);
+    keys.reserve(count);  // no reallocation: each key's c_str stays put
+    for (const Input &item : samples) {
+        names.push_back("samples");
+        arrays.push_back(item.present() ? item : Input::none_item());
+    }
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names.data(), arrays.data(), arrays.size(), values);
+    return answer;
+}
+
+} // namespace stats
+
+namespace stats {
+
+/// The parameters of levene (Python's names); a field left unset is not sent: the core's default applies.
+struct levene_params {
+    std::optional<Value> center;  ///< str, default 'median': What each sample's distances are taken from: its 'median', its 'mean' or its 'trimmed' mean.
+    std::optional<Value> proportiontocut;  ///< int or float, default 0.05: With center='trimmed', the proportion of a sample cut from each end (scipy.stats.trim_mean); read only then.
+    std::optional<Value> axis;  ///< int or bool or tuple of numbers or list of numbers or None, default 0: The axis or axes along which the observations run (an int, a tuple of ints, or None, which flattens each sample).
+    std::optional<Value> nan_policy;  ///< str, default 'propagate': 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses.
+    std::optional<Value> keepdims;  ///< bool, default False: Keep the reduced axis with length one.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<levene_params>(*this, false, {{"center", &levene_params::center}, {"proportiontocut", &levene_params::proportiontocut}, {"axis", &levene_params::axis}, {"nan_policy", &levene_params::nan_policy}, {"keepdims", &levene_params::keepdims}, {"device", &levene_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Levene test for equal variances (scipy.stats.levene): the one-way analysis of variance of the distances of each sample's values from its centre (its median by default: the Brown-Forsythe form, robust to skewed data). The sums are float32 folds in one fixed order (SciPy uses float64), so the same bits come out on the CPU and on every GPU; the p-value is the F distribution's tail in float64. Example: levene([1, 2, 3], [2, 4, 6]) has statistic 0.8 and pvalue 0.4216.
+/// Python: levene(samples, *, center='median', proportiontocut=0.05, axis=0, nan_policy='propagate', keepdims=False, device=None). Returns the outputs by name: statistic (data), pvalue (data).
+inline Outputs levene(const std::vector<Input> &samples, const levene_params &params = levene_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.levene");  // found once per process
+    std::vector<const char *> names;
+    std::vector<Input> arrays;
+    std::vector<std::string> keys;
+    const std::size_t count = samples.size();
+    names.reserve(count);
+    arrays.reserve(count);
+    keys.reserve(count);  // no reallocation: each key's c_str stays put
+    for (const Input &item : samples) {
+        names.push_back("samples");
+        arrays.push_back(item.present() ? item : Input::none_item());
+    }
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names.data(), arrays.data(), arrays.size(), values);
+    return answer;
+}
+
+} // namespace stats
+
+namespace stats {
+
+/// The parameters of bartlett (Python's names); a field left unset is not sent: the core's default applies.
+struct bartlett_params {
+    std::optional<Value> axis;  ///< int or bool or tuple of numbers or list of numbers or None, default 0: The axis or axes along which the observations run (an int, a tuple of ints, or None, which flattens each sample).
+    std::optional<Value> nan_policy;  ///< str, default 'propagate': 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses.
+    std::optional<Value> keepdims;  ///< bool, default False: Keep the reduced axis with length one.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<bartlett_params>(*this, false, {{"axis", &bartlett_params::axis}, {"nan_policy", &bartlett_params::nan_policy}, {"keepdims", &bartlett_params::keepdims}, {"device", &bartlett_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Bartlett's test for equal variances of two or more normal samples (scipy.stats.bartlett): the pooled log variance against the samples' own, scaled to a chi-square statistic with (samples - 1) degrees of freedom. Each sample's sum of squares is a float32 fold in one fixed order (SciPy uses float64), so the same bits come out on the CPU and on every GPU; the rest is float64. Example: bartlett([1, 2, 3], [2, 4, 6]) has statistic 0.7141 and pvalue 0.3981.
+/// Python: bartlett(samples, *, axis=0, nan_policy='propagate', keepdims=False, device=None). Returns the outputs by name: statistic (data), pvalue (data).
+inline Outputs bartlett(const std::vector<Input> &samples, const bartlett_params &params = bartlett_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.bartlett");  // found once per process
+    std::vector<const char *> names;
+    std::vector<Input> arrays;
+    std::vector<std::string> keys;
+    const std::size_t count = samples.size();
+    names.reserve(count);
+    arrays.reserve(count);
+    keys.reserve(count);  // no reallocation: each key's c_str stays put
+    for (const Input &item : samples) {
+        names.push_back("samples");
+        arrays.push_back(item.present() ? item : Input::none_item());
+    }
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names.data(), arrays.data(), arrays.size(), values);
+    return answer;
+}
+
+} // namespace stats
+
+namespace stats {
+
+/// The parameters of fligner (Python's names); a field left unset is not sent: the core's default applies.
+struct fligner_params {
+    std::optional<Value> center;  ///< str, default 'median': What each sample's distances are taken from: its 'median', its 'mean' or its 'trimmed' mean.
+    std::optional<Value> proportiontocut;  ///< int or float, default 0.05: With center='trimmed', the proportion of a sample cut from each end (scipy.stats.trim_mean); read only then.
+    std::optional<Value> axis;  ///< int or bool or tuple of numbers or list of numbers or None, default 0: The axis or axes along which the observations run (an int, a tuple of ints, or None, which flattens each sample).
+    std::optional<Value> nan_policy;  ///< str, default 'propagate': 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses.
+    std::optional<Value> keepdims;  ///< bool, default False: Keep the reduced axis with length one.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<fligner_params>(*this, false, {{"center", &fligner_params::center}, {"proportiontocut", &fligner_params::proportiontocut}, {"axis", &fligner_params::axis}, {"nan_policy", &fligner_params::nan_policy}, {"keepdims", &fligner_params::keepdims}, {"device", &fligner_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Fligner-Killeen test for equal variances (scipy.stats.fligner), distribution free when the populations are identical: the distances of the values from their sample's centre are ranked together, turned into half-normal scores, and the samples' mean scores compared; the p-value is the chi-square tail with (samples - 1) degrees of freedom. The distances are float32, the ranks exact, the scores float64, each in one fixed order, so the same bits come out on the CPU and on every GPU. Example: fligner([-1, 0, 1], [-2, 0, 2]) has statistic 1.1296 and pvalue 0.2879.
+/// Python: fligner(samples, *, center='median', proportiontocut=0.05, axis=0, nan_policy='propagate', keepdims=False, device=None). Returns the outputs by name: statistic (data), pvalue (data).
+inline Outputs fligner(const std::vector<Input> &samples, const fligner_params &params = fligner_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.fligner");  // found once per process
+    std::vector<const char *> names;
+    std::vector<Input> arrays;
+    std::vector<std::string> keys;
+    const std::size_t count = samples.size();
+    names.reserve(count);
+    arrays.reserve(count);
+    keys.reserve(count);  // no reallocation: each key's c_str stays put
+    for (const Input &item : samples) {
+        names.push_back("samples");
+        arrays.push_back(item.present() ? item : Input::none_item());
+    }
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names.data(), arrays.data(), arrays.size(), values);
+    return answer;
+}
+
+} // namespace stats
+
+namespace stats {
+
+/// The parameters of ks_1samp (Python's names); a field left unset is not sent: the core's default applies.
+struct ks_1samp_params {
+    std::optional<Value> cdf;  ///< str, required: The reference distribution, by its name in this module.
+    std::optional<Value> args;  ///< tuple of numbers or list of numbers or array, default (): The reference distribution's parameters, in SciPy's order: its shape parameters, then optionally loc and scale.
+    std::optional<Value> alternative;  ///< str, default 'two-sided': 'two-sided', 'less' (the sample's distribution function lies below cdf somewhere) or 'greater' (above).
+    std::optional<Value> method;  ///< str, default 'auto': The two-sided p-value: 'exact' ('auto' takes it), 'approx' (twice the one-sided tail) or 'asymp' (the limit law). A one-sided p-value is always exact.
+    std::optional<Value> axis;  ///< int or bool or tuple of numbers or list of numbers or None, default 0: The axis or axes along which the observations run (an int, a tuple of ints, or None, which flattens each sample).
+    std::optional<Value> nan_policy;  ///< str, default 'propagate': 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses.
+    std::optional<Value> keepdims;  ///< bool, default False: Keep the reduced axis with length one.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<ks_1samp_params>(*this, false, {{"cdf", &ks_1samp_params::cdf}, {"args", &ks_1samp_params::args}, {"alternative", &ks_1samp_params::alternative}, {"method", &ks_1samp_params::method}, {"axis", &ks_1samp_params::axis}, {"nan_policy", &ks_1samp_params::nan_policy}, {"keepdims", &ks_1samp_params::keepdims}, {"device", &ks_1samp_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// One-sample Kolmogorov-Smirnov test (scipy.stats.ks_1samp): whether a sample comes from a given continuous distribution. The statistic is the largest distance between the sample's empirical distribution function and cdf: D+ for alternative='greater', D- for 'less', the larger for 'two-sided'. cdf is the name of a distribution of this module ('norm', 't', 'chi2', 'f', 'beta', 'gamma') where SciPy takes a callable: the library computes the distribution function itself and calls no function of yours; args are its parameters. The p-value is exact unless method says otherwise. The sample is taken as float32 (SciPy keeps its dtype), the distances are float64. Example: ks_1samp([0.25, 0.5, 0.75], 'beta', args=(1, 1)) has statistic 0.25 and pvalue 35 / 36 = 0.9722222222222222.
+/// Python: ks_1samp(x, cdf, args=(), alternative='two-sided', method='auto', *, axis=0, nan_policy='propagate', keepdims=False, device=None). Returns the outputs by name: statistic (data), pvalue (data), statistic_location (data), statistic_sign (data).
+inline Outputs ks_1samp(const Input &x, const ks_1samp_params &params = ks_1samp_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.ks_1samp");  // found once per process
+    static const char *const names[] = {"x"};
+    const Input arrays[] = {x};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace stats
+
+namespace stats {
+
+/// The parameters of kstest (Python's names); a field left unset is not sent: the core's default applies.
+struct kstest_params {
+    std::optional<Value> cdf;  ///< str or list of numbers or tuple of numbers or array, required: The reference distribution by its name in this module, or a second sample of any rank, broadcastable with rvs apart from axis, along which the two may have different lengths.
+    std::optional<Value> args;  ///< tuple of numbers or list of numbers or array, default (): The reference distribution's parameters, in SciPy's order: its shape parameters, then optionally loc and scale.
+    std::optional<Value> N;  ///< int, default 20: SciPy's size of a sample it draws when rvs is a name or a callable; rvs is always a sample here, so only the default is taken.
+    std::optional<Value> alternative;  ///< str, default 'two-sided': 'two-sided', 'less' (the sample's distribution function lies below the other's somewhere) or 'greater' (above).
+    std::optional<Value> method;  ///< str, default 'auto': How the p-value is computed: 'auto', 'exact', 'approx' (one sample only) or 'asymp', as ks_1samp and ks_2samp read it.
+    std::optional<Value> axis;  ///< int or bool or tuple of numbers or list of numbers or None, default 0: The axis or axes along which the observations run (an int, a tuple of ints, or None, which flattens each sample).
+    std::optional<Value> nan_policy;  ///< str, default 'propagate': 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses.
+    std::optional<Value> keepdims;  ///< bool, default False: Keep the reduced axis with length one.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<kstest_params>(*this, false, {{"cdf", &kstest_params::cdf}, {"args", &kstest_params::args}, {"N", &kstest_params::N}, {"alternative", &kstest_params::alternative}, {"method", &kstest_params::method}, {"axis", &kstest_params::axis}, {"nan_policy", &kstest_params::nan_policy}, {"keepdims", &kstest_params::keepdims}, {"device", &kstest_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Kolmogorov-Smirnov test of one or two samples (scipy.stats.kstest): with cdf the name of a distribution ('norm', 't', 'chi2', 'f', 'beta', 'gamma') the one-sample test, the same answer as ks_1samp; with cdf a second sample the two-sample test, the same answer as ks_2samp. rvs is a sample: a distribution name or a callable that SciPy would draw one from is refused (draw it with stats.<distribution>.rvs or a RandomStream). Example: kstest([0.25, 0.5, 0.75], 'beta', args=(1, 1)) has statistic 0.25 and pvalue 35 / 36 = 0.9722222222222222.
+/// Python: kstest(rvs, cdf, args=(), N=20, alternative='two-sided', method='auto', *, axis=0, nan_policy='propagate', keepdims=False, device=None). Returns the outputs by name: statistic (data), pvalue (data), statistic_location (data), statistic_sign (data).
+inline Outputs kstest(const Input &rvs, const kstest_params &params = kstest_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.kstest");  // found once per process
+    static const char *const names[] = {"rvs"};
+    const Input arrays[] = {rvs};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace stats
+
+namespace stats {
+
+/// The parameters of shapiro (Python's names); a field left unset is not sent: the core's default applies.
+struct shapiro_params {
+    std::optional<Value> axis;  ///< int or bool or tuple of numbers or list of numbers or None, default None: The axis or axes along which the observations run (an int, a tuple of ints, or None, the default, which flattens x).
+    std::optional<Value> nan_policy;  ///< str, default 'propagate': 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses.
+    std::optional<Value> keepdims;  ///< bool, default False: Keep the reduced axis with length one.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<shapiro_params>(*this, false, {{"axis", &shapiro_params::axis}, {"nan_policy", &shapiro_params::nan_policy}, {"keepdims", &shapiro_params::keepdims}, {"device", &shapiro_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Shapiro-Wilk test for normality (scipy.stats.shapiro): W compares the sorted sample with the expected normal order statistics (Royston's weights, Algorithm AS R94, as SciPy); a small W speaks against normality. The p-value is Royston's approximation, exact for three values, and may be inaccurate above 5000 values (a warning says so). The sample is taken as float32 and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Fewer than three values or a constant sample give NaN. Example: shapiro([0, 1, 5]) has statistic 0.8928571428571429 and pvalue 0.3631.
+/// Python: shapiro(x, *, axis=None, nan_policy='propagate', keepdims=False, device=None). Returns the outputs by name: statistic (data), pvalue (data).
+inline Outputs shapiro(const Input &x, const shapiro_params &params = shapiro_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.shapiro");  // found once per process
+    static const char *const names[] = {"x"};
+    const Input arrays[] = {x};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace stats
+
+namespace stats {
+
+/// The parameters of normaltest (Python's names); a field left unset is not sent: the core's default applies.
+struct normaltest_params {
+    std::optional<Value> axis;  ///< int or bool or tuple of numbers or list of numbers or None, default 0: The axis or axes along which the observations run (an int, a tuple of ints, or None, which flattens each sample).
+    std::optional<Value> nan_policy;  ///< str, default 'propagate': 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses.
+    std::optional<Value> keepdims;  ///< bool, default False: Keep the reduced axis with length one.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<normaltest_params>(*this, false, {{"axis", &normaltest_params::axis}, {"nan_policy", &normaltest_params::nan_policy}, {"keepdims", &normaltest_params::keepdims}, {"device", &normaltest_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// D'Agostino and Pearson's test for normality (scipy.stats.normaltest): the squared z-scores of the sample's skewness and kurtosis, summed, against the chi-square distribution with two degrees of freedom. The moments are float32 folds in one fixed order (SciPy uses float64), so the same bits come out on the CPU and on every GPU; the transformations are float64. Fewer than 8 values give NaN. Example: normaltest([-1, -1, -1, -1, 1, 1, 1, 1]) has statistic 9.677 and pvalue 0.0079.
+/// Python: normaltest(a, axis=0, nan_policy='propagate', *, keepdims=False, device=None). Returns the outputs by name: statistic (data), pvalue (data).
+inline Outputs normaltest(const Input &a, const normaltest_params &params = normaltest_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.normaltest");  // found once per process
+    static const char *const names[] = {"a"};
+    const Input arrays[] = {a};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace stats
+
+namespace stats {
+
+/// The parameters of jarque_bera (Python's names); a field left unset is not sent: the core's default applies.
+struct jarque_bera_params {
+    std::optional<Value> axis;  ///< int or bool or tuple of numbers or list of numbers or None, default None: The axis or axes along which the observations run (an int, a tuple of ints, or None, the default, which flattens x).
+    std::optional<Value> nan_policy;  ///< str, default 'propagate': 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses.
+    std::optional<Value> keepdims;  ///< bool, default False: Keep the reduced axis with length one.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<jarque_bera_params>(*this, false, {{"axis", &jarque_bera_params::axis}, {"nan_policy", &jarque_bera_params::nan_policy}, {"keepdims", &jarque_bera_params::keepdims}, {"device", &jarque_bera_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Jarque-Bera test for normality (scipy.stats.jarque_bera): n / 6 (skewness^2 + excess kurtosis^2 / 4) against the chi-square distribution with two degrees of freedom, meant for samples of more than 2000 values. The moments are float32 folds in one fixed order (SciPy uses float64), so the same bits come out on the CPU and on every GPU. Example: jarque_bera([-1, -1, 1, 1]) has statistic 0.6666666666666666 and pvalue exp(-1/3) = 0.7165.
+/// Python: jarque_bera(x, *, axis=None, nan_policy='propagate', keepdims=False, device=None). Returns the outputs by name: statistic (data), pvalue (data).
+inline Outputs jarque_bera(const Input &x, const jarque_bera_params &params = jarque_bera_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.jarque_bera");  // found once per process
+    static const char *const names[] = {"x"};
+    const Input arrays[] = {x};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace stats
+
+namespace stats {
+
+/// The parameters of anderson (Python's names); a field left unset is not sent: the core's default applies.
+struct anderson_params {
+    std::optional<Value> dist;  ///< str, default 'norm': The family: 'norm', 'expon', 'logistic', 'gumbel_r', 'gumbel_l' (also 'gumbel' and 'extreme1') or 'weibull_min', the three-parameter Weibull.
+    std::optional<Value> method;  ///< str or None, default 'interpolate': How the p-value is computed: 'interpolate' (also None).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<anderson_params>(*this, false, {{"dist", &anderson_params::dist}, {"method", &anderson_params::method}, {"device", &anderson_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Anderson-Darling test that a sample comes from a normal, exponential, logistic, Gumbel or three-parameter Weibull distribution whose parameters are fitted to it by maximum likelihood (scipy.stats.anderson). The p-value is interpolated in the published table of critical values, so it lies between the table's smallest and largest significance level. This is SciPy's method='interpolate', here also what method=None gives (SciPy 1.18 warns without a method and leaves the p-value out); critical_values and significance_level (in percent) are given beside it. 'weibull_min' refuses a sample whose likelihood has no maximum with the location below the smallest value and a shape of at least 1, which the published table does not cover. The sample is taken as float32 and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: anderson([-1, 0, 1]) has statistic 0.1895 and critical_values (0.374, 0.421, 0.501, 0.582, 0.69); a statistic above the third rejects normality at the 5 percent level.
+/// Python: anderson(x, dist='norm', *, method='interpolate', device=None). Returns the outputs by name: statistic (data), pvalue (data), critical_values (data), significance_level (data).
+inline Outputs anderson(const Input &x, const anderson_params &params = anderson_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.anderson");  // found once per process
+    static const char *const names[] = {"x"};
+    const Input arrays[] = {x};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace stats
+
+namespace stats {
+
+/// The parameters of fisher_exact (Python's names); a field left unset is not sent: the core's default applies.
+struct fisher_exact_params {
+    std::optional<Value> alternative;  ///< str or None, default None: For a 2 x 2 table without a method: 'two-sided' (the default), 'less' or 'greater'; None for any other table.
+    std::optional<Value> method;  ///< estimator or None, default None: None, or a MonteCarloMethod or PermutationMethod whose n_resamples and rng the random tables take (both draw tables with the observed margins; a PermutationMethod with n_resamples of at least the factorial of the table's total counts them all).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<fisher_exact_params>(*this, false, {{"alternative", &fisher_exact_params::alternative}, {"method", &fisher_exact_params::method}, {"device", &fisher_exact_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Fisher's exact test on a contingency table (scipy.stats.fisher_exact). For a 2 x 2 table the statistic is the sample odds ratio and the p-value the probability, with the margins fixed, of a table at least as extreme. For another shape, or when method is given, the statistic is the table's probability under fixed margins and the p-value the share of random tables with those margins that are at most as probable, among 9999 (or method's n_resamples); without a method, or a method with no rng, they are drawn from a fixed seed, so a call always answers the same (SciPy draws new ones each time), and the same on the CPU and on every GPU. A PermutationMethod whose n_resamples is at least N!, N the table's total (or infinite), draws nothing: every table with these margins is counted by its probability, SciPy's exact test. Example: fisher_exact([[8, 2], [1, 5]]) has statistic 20.0 and pvalue 400 / 11440 = 0.034965034965034965.
+/// Python: fisher_exact(table, alternative=None, *, method=None, device=None). Returns the outputs by name: statistic (data), pvalue (data).
+inline Outputs fisher_exact(const Input &table_, const fisher_exact_params &params = fisher_exact_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.fisher_exact");  // found once per process
+    static const char *const names[] = {"table"};
+    const Input arrays[] = {table_};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace stats
+
+namespace stats {
+
+/// The parameters of barnard_exact (Python's names); a field left unset is not sent: the core's default applies.
+struct barnard_exact_params {
+    std::optional<Value> alternative;  ///< str, default 'two-sided': The alternative hypothesis: 'two-sided', 'less' or 'greater'.
+    std::optional<Value> pooled;  ///< bool, default True: Whether the Wald statistic pools the two columns' variance.
+    std::optional<Value> n;  ///< int, default 32: The number of proportions the search starts from, rounded up to a power of two.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<barnard_exact_params>(*this, false, {{"alternative", &barnard_exact_params::alternative}, {"pooled", &barnard_exact_params::pooled}, {"n", &barnard_exact_params::n}, {"device", &barnard_exact_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Barnard's exact test on a 2 x 2 contingency table (scipy.stats.barnard_exact), the column totals fixed: the statistic is the Wald statistic of the two columns' proportions, and the p-value the largest probability, over the unknown common proportion, of a table at least as extreme. That maximum is sought from n evenly spaced proportions (SciPy's own points, the start of a Sobol sequence, sorted) and refined around each local one, in one fixed order in float64, so the same bits come out on the CPU and on every GPU. Example: barnard_exact([[2, 0], [0, 2]]) has statistic 2.0 and pvalue 0.125.
+/// Python: barnard_exact(table, alternative='two-sided', pooled=True, n=32, *, device=None). Returns the outputs by name: statistic (data), pvalue (data).
+inline Outputs barnard_exact(const Input &table_, const barnard_exact_params &params = barnard_exact_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.barnard_exact");  // found once per process
+    static const char *const names[] = {"table"};
+    const Input arrays[] = {table_};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace stats
+
+namespace stats {
+
+/// The parameters of boschloo_exact (Python's names); a field left unset is not sent: the core's default applies.
+struct boschloo_exact_params {
+    std::optional<Value> alternative;  ///< str, default 'two-sided': The alternative hypothesis: 'two-sided', 'less' or 'greater'.
+    std::optional<Value> n;  ///< int, default 32: The number of proportions the search starts from, rounded up to a power of two.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<boschloo_exact_params>(*this, false, {{"alternative", &boschloo_exact_params::alternative}, {"n", &boschloo_exact_params::n}, {"device", &boschloo_exact_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Boschloo's exact test on a 2 x 2 contingency table (scipy.stats.boschloo_exact), the column totals fixed: Fisher's one-sided exact p-value is the statistic, and the p-value the largest probability, over the unknown common proportion, of a table whose Fisher p-value is at most as large; 'two-sided' doubles the smaller one-sided p-value. The maximum is sought as barnard_exact's, so the same bits come out on the CPU and on every GPU. Example: boschloo_exact([[2, 0], [0, 2]], alternative='greater') has statistic 1 / 6 = 0.16666666666666666 and pvalue 0.0625.
+/// Python: boschloo_exact(table, alternative='two-sided', n=32, *, device=None). Returns the outputs by name: statistic (data), pvalue (data).
+inline Outputs boschloo_exact(const Input &table_, const boschloo_exact_params &params = boschloo_exact_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.boschloo_exact");  // found once per process
+    static const char *const names[] = {"table"};
+    const Input arrays[] = {table_};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace stats
+
+namespace stats {
+
+/// The parameters of binomtest (Python's names); a field left unset is not sent: the core's default applies.
+struct binomtest_params {
+    std::optional<Value> alternative;  ///< str, default 'two-sided': The alternative hypothesis: 'two-sided', 'less' or 'greater'.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<binomtest_params>(*this, false, {{"alternative", &binomtest_params::alternative}, {"device", &binomtest_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Exact test that the probability of success is p, given k successes in n trials (scipy.stats.binomtest). The statistic is k / n; the p-value is the binomial tail on the alternative's side, or for 'two-sided' the probability of all counts no more likely than k (within SciPy's relative 1e-7). k, n and p are numbers or arrays broadcast against each other, a test an element; values that are no counts with 0 <= k <= n, n >= 1, or a p outside [0, 1], give NaN, as SciPy 1.18 does. The result's proportion_ci(confidence_level, method) is the confidence interval of the proportion. Example: binomtest(3, 15, 0.1, alternative='greater') has statistic 0.2 and pvalue 0.1840610691063912.
+/// Python: binomtest(k, n, p=None, alternative='two-sided', *, device=None). Returns the outputs by name: statistic (data), pvalue (data), k (data), n (data).
+inline Outputs binomtest(const Input &k, const Input &n, const Input &p = Input(), const binomtest_params &params = binomtest_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.binomtest");  // found once per process
+    static const char *const names[] = {"k", "n", "p"};
+    const Input arrays[] = {k, n, p};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer;
+}
+
+} // namespace stats
+
+namespace stats {
+
+/// The parameters of binomtest_proportion_ci (Python's names); a field left unset is not sent: the core's default applies.
+struct binomtest_proportion_ci_params {
+    std::optional<Value> confidence_level;  ///< int or float, default 0.95: The confidence level, in [0, 1].
+    std::optional<Value> method;  ///< str, default 'exact': The interval's method: 'exact', 'wilson' or 'wilsoncc'.
+    std::optional<Value> alternative;  ///< str, default 'two-sided': The alternative hypothesis: 'two-sided', 'less' or 'greater'.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<binomtest_proportion_ci_params>(*this, false, {{"confidence_level", &binomtest_proportion_ci_params::confidence_level}, {"method", &binomtest_proportion_ci_params::method}, {"alternative", &binomtest_proportion_ci_params::alternative}, {"device", &binomtest_proportion_ci_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Confidence interval of the success probability after k successes in n trials (BinomTestResult.proportion_ci): 'exact' (Clopper-Pearson), 'wilson', or 'wilsoncc' (Wilson's with continuity correction); one-sided for alternative 'less' (from 0) or 'greater' (to 1). Example: binomtest_proportion_ci(0, 10, method='exact', alternative='less') is (0.0, 1 - 0.05^(1/10)) = (0.0, 0.2589).
+/// Python: binomtest_proportion_ci(k, n, confidence_level=0.95, method='exact', *, alternative='two-sided', device=None). Returns the outputs by name: low (data), high (data).
+inline Outputs binomtest_proportion_ci(const Input &k, const Input &n, const binomtest_proportion_ci_params &params = binomtest_proportion_ci_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.binomtest_proportion_ci");  // found once per process
+    static const char *const names[] = {"k", "n"};
+    const Input arrays[] = {k, n};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer;
+}
+
 } // namespace stats
 
 
@@ -20508,6 +23518,72 @@ inline std::string show_paths(const show_paths_params &params = show_paths_param
 } // namespace verification
 
 namespace stats {
+namespace bernoulli {
+
+/// The frozen form of stats.bernoulli (scipy.stats' frozen distribution): it holds the arrays p, loc and the named values (a pmf_params), and each method is the function of that name called with them (the same call, so the same answer, bit for bit). The arrays are held as views, as every Input is (never copied): they must outlive the object.
+struct frozen {
+    Input p_;  ///< the held array p
+    Input loc_;  ///< the held array loc
+    pmf_params params_;  ///< the held named values (every method's params struct has these fields)
+    /// Freezes stats.bernoulli: the arrays as the functions take them after their first, then the named values.
+    explicit frozen(const Input &p, const Input &loc = Input(), const pmf_params &params = pmf_params()) : p_(p), loc_(loc), params_(params) {}
+    /// stats.bernoulli.pmf with the held arguments: its own are the array k.
+    AnyArray pmf(const Input &k) const {
+        return ::mojolearn::stats::bernoulli::pmf(k, p_, loc_, params_);
+    }
+    /// stats.bernoulli.logpmf with the held arguments: its own are the array k.
+    AnyArray logpmf(const Input &k) const {
+        logpmf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::bernoulli::logpmf(k, p_, loc_, params);
+    }
+    /// stats.bernoulli.cdf with the held arguments: its own are the array k.
+    AnyArray cdf(const Input &k) const {
+        cdf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::bernoulli::cdf(k, p_, loc_, params);
+    }
+    /// stats.bernoulli.sf with the held arguments: its own are the array k.
+    AnyArray sf(const Input &k) const {
+        sf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::bernoulli::sf(k, p_, loc_, params);
+    }
+    /// stats.bernoulli.ppf with the held arguments: its own are the array q.
+    AnyArray ppf(const Input &q) const {
+        ppf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::bernoulli::ppf(q, p_, loc_, params);
+    }
+    /// stats.bernoulli.mean with the held arguments.
+    AnyArray mean() const {
+        mean_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::bernoulli::mean(p_, loc_, params);
+    }
+    /// stats.bernoulli.var with the held arguments.
+    AnyArray var() const {
+        var_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::bernoulli::var(p_, loc_, params);
+    }
+    /// stats.bernoulli.std with the held arguments.
+    AnyArray std() const {
+        std_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::bernoulli::std(p_, loc_, params);
+    }
+    /// stats.bernoulli.stats with the held arguments: its own are the array (none) and the fields moments of its params struct.
+    Outputs stats(stats_params params = stats_params()) const {
+        params.device = params_.device;
+        return ::mojolearn::stats::bernoulli::stats(p_, loc_, params);
+    }
+};
+
+} // namespace bernoulli
+} // namespace stats
+
+namespace stats {
 namespace beta {
 
 /// The frozen form of stats.beta (scipy.stats' frozen distribution): it holds the arrays a, b, loc, scale and the named values (a cdf_params), and each method is the function of that name called with them (the same call, so the same answer, bit for bit). The arrays are held as views, as every Input is (never copied): they must outlive the object.
@@ -20631,6 +23707,73 @@ struct frozen {
 };
 
 } // namespace beta
+} // namespace stats
+
+namespace stats {
+namespace binom {
+
+/// The frozen form of stats.binom (scipy.stats' frozen distribution): it holds the arrays n, p, loc and the named values (a pmf_params), and each method is the function of that name called with them (the same call, so the same answer, bit for bit). The arrays are held as views, as every Input is (never copied): they must outlive the object.
+struct frozen {
+    Input n_;  ///< the held array n
+    Input p_;  ///< the held array p
+    Input loc_;  ///< the held array loc
+    pmf_params params_;  ///< the held named values (every method's params struct has these fields)
+    /// Freezes stats.binom: the arrays as the functions take them after their first, then the named values.
+    explicit frozen(const Input &n, const Input &p, const Input &loc = Input(), const pmf_params &params = pmf_params()) : n_(n), p_(p), loc_(loc), params_(params) {}
+    /// stats.binom.pmf with the held arguments: its own are the array k.
+    AnyArray pmf(const Input &k) const {
+        return ::mojolearn::stats::binom::pmf(k, n_, p_, loc_, params_);
+    }
+    /// stats.binom.logpmf with the held arguments: its own are the array k.
+    AnyArray logpmf(const Input &k) const {
+        logpmf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::binom::logpmf(k, n_, p_, loc_, params);
+    }
+    /// stats.binom.cdf with the held arguments: its own are the array k.
+    AnyArray cdf(const Input &k) const {
+        cdf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::binom::cdf(k, n_, p_, loc_, params);
+    }
+    /// stats.binom.sf with the held arguments: its own are the array k.
+    AnyArray sf(const Input &k) const {
+        sf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::binom::sf(k, n_, p_, loc_, params);
+    }
+    /// stats.binom.ppf with the held arguments: its own are the array q.
+    AnyArray ppf(const Input &q) const {
+        ppf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::binom::ppf(q, n_, p_, loc_, params);
+    }
+    /// stats.binom.mean with the held arguments.
+    AnyArray mean() const {
+        mean_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::binom::mean(n_, p_, loc_, params);
+    }
+    /// stats.binom.var with the held arguments.
+    AnyArray var() const {
+        var_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::binom::var(n_, p_, loc_, params);
+    }
+    /// stats.binom.std with the held arguments.
+    AnyArray std() const {
+        std_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::binom::std(n_, p_, loc_, params);
+    }
+    /// stats.binom.stats with the held arguments: its own are the array (none) and the fields moments of its params struct.
+    Outputs stats(stats_params params = stats_params()) const {
+        params.device = params_.device;
+        return ::mojolearn::stats::binom::stats(n_, p_, loc_, params);
+    }
+};
+
+} // namespace binom
 } // namespace stats
 
 namespace stats {
@@ -21010,6 +24153,207 @@ struct frozen {
 } // namespace stats
 
 namespace stats {
+namespace geom {
+
+/// The frozen form of stats.geom (scipy.stats' frozen distribution): it holds the arrays p, loc and the named values (a pmf_params), and each method is the function of that name called with them (the same call, so the same answer, bit for bit). The arrays are held as views, as every Input is (never copied): they must outlive the object.
+struct frozen {
+    Input p_;  ///< the held array p
+    Input loc_;  ///< the held array loc
+    pmf_params params_;  ///< the held named values (every method's params struct has these fields)
+    /// Freezes stats.geom: the arrays as the functions take them after their first, then the named values.
+    explicit frozen(const Input &p, const Input &loc = Input(), const pmf_params &params = pmf_params()) : p_(p), loc_(loc), params_(params) {}
+    /// stats.geom.pmf with the held arguments: its own are the array k.
+    AnyArray pmf(const Input &k) const {
+        return ::mojolearn::stats::geom::pmf(k, p_, loc_, params_);
+    }
+    /// stats.geom.logpmf with the held arguments: its own are the array k.
+    AnyArray logpmf(const Input &k) const {
+        logpmf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::geom::logpmf(k, p_, loc_, params);
+    }
+    /// stats.geom.cdf with the held arguments: its own are the array k.
+    AnyArray cdf(const Input &k) const {
+        cdf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::geom::cdf(k, p_, loc_, params);
+    }
+    /// stats.geom.sf with the held arguments: its own are the array k.
+    AnyArray sf(const Input &k) const {
+        sf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::geom::sf(k, p_, loc_, params);
+    }
+    /// stats.geom.ppf with the held arguments: its own are the array q.
+    AnyArray ppf(const Input &q) const {
+        ppf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::geom::ppf(q, p_, loc_, params);
+    }
+    /// stats.geom.mean with the held arguments.
+    AnyArray mean() const {
+        mean_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::geom::mean(p_, loc_, params);
+    }
+    /// stats.geom.var with the held arguments.
+    AnyArray var() const {
+        var_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::geom::var(p_, loc_, params);
+    }
+    /// stats.geom.std with the held arguments.
+    AnyArray std() const {
+        std_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::geom::std(p_, loc_, params);
+    }
+    /// stats.geom.stats with the held arguments: its own are the array (none) and the fields moments of its params struct.
+    Outputs stats(stats_params params = stats_params()) const {
+        params.device = params_.device;
+        return ::mojolearn::stats::geom::stats(p_, loc_, params);
+    }
+};
+
+} // namespace geom
+} // namespace stats
+
+namespace stats {
+namespace hypergeom {
+
+/// The frozen form of stats.hypergeom (scipy.stats' frozen distribution): it holds the arrays M, n, N, loc and the named values (a pmf_params), and each method is the function of that name called with them (the same call, so the same answer, bit for bit). The arrays are held as views, as every Input is (never copied): they must outlive the object.
+struct frozen {
+    Input M_;  ///< the held array M
+    Input n_;  ///< the held array n
+    Input N_;  ///< the held array N
+    Input loc_;  ///< the held array loc
+    pmf_params params_;  ///< the held named values (every method's params struct has these fields)
+    /// Freezes stats.hypergeom: the arrays as the functions take them after their first, then the named values.
+    explicit frozen(const Input &M, const Input &n, const Input &N, const Input &loc = Input(), const pmf_params &params = pmf_params()) : M_(M), n_(n), N_(N), loc_(loc), params_(params) {}
+    /// stats.hypergeom.pmf with the held arguments: its own are the array k.
+    AnyArray pmf(const Input &k) const {
+        return ::mojolearn::stats::hypergeom::pmf(k, M_, n_, N_, loc_, params_);
+    }
+    /// stats.hypergeom.logpmf with the held arguments: its own are the array k.
+    AnyArray logpmf(const Input &k) const {
+        logpmf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::hypergeom::logpmf(k, M_, n_, N_, loc_, params);
+    }
+    /// stats.hypergeom.cdf with the held arguments: its own are the array k.
+    AnyArray cdf(const Input &k) const {
+        cdf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::hypergeom::cdf(k, M_, n_, N_, loc_, params);
+    }
+    /// stats.hypergeom.sf with the held arguments: its own are the array k.
+    AnyArray sf(const Input &k) const {
+        sf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::hypergeom::sf(k, M_, n_, N_, loc_, params);
+    }
+    /// stats.hypergeom.ppf with the held arguments: its own are the array q.
+    AnyArray ppf(const Input &q) const {
+        ppf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::hypergeom::ppf(q, M_, n_, N_, loc_, params);
+    }
+    /// stats.hypergeom.mean with the held arguments.
+    AnyArray mean() const {
+        mean_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::hypergeom::mean(M_, n_, N_, loc_, params);
+    }
+    /// stats.hypergeom.var with the held arguments.
+    AnyArray var() const {
+        var_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::hypergeom::var(M_, n_, N_, loc_, params);
+    }
+    /// stats.hypergeom.std with the held arguments.
+    AnyArray std() const {
+        std_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::hypergeom::std(M_, n_, N_, loc_, params);
+    }
+    /// stats.hypergeom.stats with the held arguments: its own are the array (none) and the fields moments of its params struct.
+    Outputs stats(stats_params params = stats_params()) const {
+        params.device = params_.device;
+        return ::mojolearn::stats::hypergeom::stats(M_, n_, N_, loc_, params);
+    }
+};
+
+} // namespace hypergeom
+} // namespace stats
+
+namespace stats {
+namespace nbinom {
+
+/// The frozen form of stats.nbinom (scipy.stats' frozen distribution): it holds the arrays n, p, loc and the named values (a pmf_params), and each method is the function of that name called with them (the same call, so the same answer, bit for bit). The arrays are held as views, as every Input is (never copied): they must outlive the object.
+struct frozen {
+    Input n_;  ///< the held array n
+    Input p_;  ///< the held array p
+    Input loc_;  ///< the held array loc
+    pmf_params params_;  ///< the held named values (every method's params struct has these fields)
+    /// Freezes stats.nbinom: the arrays as the functions take them after their first, then the named values.
+    explicit frozen(const Input &n, const Input &p, const Input &loc = Input(), const pmf_params &params = pmf_params()) : n_(n), p_(p), loc_(loc), params_(params) {}
+    /// stats.nbinom.pmf with the held arguments: its own are the array k.
+    AnyArray pmf(const Input &k) const {
+        return ::mojolearn::stats::nbinom::pmf(k, n_, p_, loc_, params_);
+    }
+    /// stats.nbinom.logpmf with the held arguments: its own are the array k.
+    AnyArray logpmf(const Input &k) const {
+        logpmf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::nbinom::logpmf(k, n_, p_, loc_, params);
+    }
+    /// stats.nbinom.cdf with the held arguments: its own are the array k.
+    AnyArray cdf(const Input &k) const {
+        cdf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::nbinom::cdf(k, n_, p_, loc_, params);
+    }
+    /// stats.nbinom.sf with the held arguments: its own are the array k.
+    AnyArray sf(const Input &k) const {
+        sf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::nbinom::sf(k, n_, p_, loc_, params);
+    }
+    /// stats.nbinom.ppf with the held arguments: its own are the array q.
+    AnyArray ppf(const Input &q) const {
+        ppf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::nbinom::ppf(q, n_, p_, loc_, params);
+    }
+    /// stats.nbinom.mean with the held arguments.
+    AnyArray mean() const {
+        mean_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::nbinom::mean(n_, p_, loc_, params);
+    }
+    /// stats.nbinom.var with the held arguments.
+    AnyArray var() const {
+        var_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::nbinom::var(n_, p_, loc_, params);
+    }
+    /// stats.nbinom.std with the held arguments.
+    AnyArray std() const {
+        std_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::nbinom::std(n_, p_, loc_, params);
+    }
+    /// stats.nbinom.stats with the held arguments: its own are the array (none) and the fields moments of its params struct.
+    Outputs stats(stats_params params = stats_params()) const {
+        params.device = params_.device;
+        return ::mojolearn::stats::nbinom::stats(n_, p_, loc_, params);
+    }
+};
+
+} // namespace nbinom
+} // namespace stats
+
+namespace stats {
 namespace norm {
 
 /// The frozen form of stats.norm (scipy.stats' frozen distribution): it holds the arrays loc, scale and the named values (a cdf_params), and each method is the function of that name called with them (the same call, so the same answer, bit for bit). The arrays are held as views, as every Input is (never copied): they must outlive the object.
@@ -21131,6 +24475,139 @@ struct frozen {
 };
 
 } // namespace norm
+} // namespace stats
+
+namespace stats {
+namespace poisson {
+
+/// The frozen form of stats.poisson (scipy.stats' frozen distribution): it holds the arrays mu, loc and the named values (a pmf_params), and each method is the function of that name called with them (the same call, so the same answer, bit for bit). The arrays are held as views, as every Input is (never copied): they must outlive the object.
+struct frozen {
+    Input mu_;  ///< the held array mu
+    Input loc_;  ///< the held array loc
+    pmf_params params_;  ///< the held named values (every method's params struct has these fields)
+    /// Freezes stats.poisson: the arrays as the functions take them after their first, then the named values.
+    explicit frozen(const Input &mu, const Input &loc = Input(), const pmf_params &params = pmf_params()) : mu_(mu), loc_(loc), params_(params) {}
+    /// stats.poisson.pmf with the held arguments: its own are the array k.
+    AnyArray pmf(const Input &k) const {
+        return ::mojolearn::stats::poisson::pmf(k, mu_, loc_, params_);
+    }
+    /// stats.poisson.logpmf with the held arguments: its own are the array k.
+    AnyArray logpmf(const Input &k) const {
+        logpmf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::poisson::logpmf(k, mu_, loc_, params);
+    }
+    /// stats.poisson.cdf with the held arguments: its own are the array k.
+    AnyArray cdf(const Input &k) const {
+        cdf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::poisson::cdf(k, mu_, loc_, params);
+    }
+    /// stats.poisson.sf with the held arguments: its own are the array k.
+    AnyArray sf(const Input &k) const {
+        sf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::poisson::sf(k, mu_, loc_, params);
+    }
+    /// stats.poisson.ppf with the held arguments: its own are the array q.
+    AnyArray ppf(const Input &q) const {
+        ppf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::poisson::ppf(q, mu_, loc_, params);
+    }
+    /// stats.poisson.mean with the held arguments.
+    AnyArray mean() const {
+        mean_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::poisson::mean(mu_, loc_, params);
+    }
+    /// stats.poisson.var with the held arguments.
+    AnyArray var() const {
+        var_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::poisson::var(mu_, loc_, params);
+    }
+    /// stats.poisson.std with the held arguments.
+    AnyArray std() const {
+        std_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::poisson::std(mu_, loc_, params);
+    }
+    /// stats.poisson.stats with the held arguments: its own are the array (none) and the fields moments of its params struct.
+    Outputs stats(stats_params params = stats_params()) const {
+        params.device = params_.device;
+        return ::mojolearn::stats::poisson::stats(mu_, loc_, params);
+    }
+};
+
+} // namespace poisson
+} // namespace stats
+
+namespace stats {
+namespace randint {
+
+/// The frozen form of stats.randint (scipy.stats' frozen distribution): it holds the arrays low, high, loc and the named values (a pmf_params), and each method is the function of that name called with them (the same call, so the same answer, bit for bit). The arrays are held as views, as every Input is (never copied): they must outlive the object.
+struct frozen {
+    Input low_;  ///< the held array low
+    Input high_;  ///< the held array high
+    Input loc_;  ///< the held array loc
+    pmf_params params_;  ///< the held named values (every method's params struct has these fields)
+    /// Freezes stats.randint: the arrays as the functions take them after their first, then the named values.
+    explicit frozen(const Input &low, const Input &high, const Input &loc = Input(), const pmf_params &params = pmf_params()) : low_(low), high_(high), loc_(loc), params_(params) {}
+    /// stats.randint.pmf with the held arguments: its own are the array k.
+    AnyArray pmf(const Input &k) const {
+        return ::mojolearn::stats::randint::pmf(k, low_, high_, loc_, params_);
+    }
+    /// stats.randint.logpmf with the held arguments: its own are the array k.
+    AnyArray logpmf(const Input &k) const {
+        logpmf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::randint::logpmf(k, low_, high_, loc_, params);
+    }
+    /// stats.randint.cdf with the held arguments: its own are the array k.
+    AnyArray cdf(const Input &k) const {
+        cdf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::randint::cdf(k, low_, high_, loc_, params);
+    }
+    /// stats.randint.sf with the held arguments: its own are the array k.
+    AnyArray sf(const Input &k) const {
+        sf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::randint::sf(k, low_, high_, loc_, params);
+    }
+    /// stats.randint.ppf with the held arguments: its own are the array q.
+    AnyArray ppf(const Input &q) const {
+        ppf_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::randint::ppf(q, low_, high_, loc_, params);
+    }
+    /// stats.randint.mean with the held arguments.
+    AnyArray mean() const {
+        mean_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::randint::mean(low_, high_, loc_, params);
+    }
+    /// stats.randint.var with the held arguments.
+    AnyArray var() const {
+        var_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::randint::var(low_, high_, loc_, params);
+    }
+    /// stats.randint.std with the held arguments.
+    AnyArray std() const {
+        std_params params;
+        params.device = params_.device;
+        return ::mojolearn::stats::randint::std(low_, high_, loc_, params);
+    }
+    /// stats.randint.stats with the held arguments: its own are the array (none) and the fields moments of its params struct.
+    Outputs stats(stats_params params = stats_params()) const {
+        params.device = params_.device;
+        return ::mojolearn::stats::randint::stats(low_, high_, loc_, params);
+    }
+};
+
+} // namespace randint
 } // namespace stats
 
 namespace stats {

@@ -402,6 +402,14 @@ int main() {
     run("covariance.log_likelihood", [&]() {
         (void)mojolearn::covariance::log_likelihood(array_of(2, 0), array_of(2, 1));
     }, {{"function covariance.log_likelihood", {}}, {"array emp_cov", {"rank=2", "shape=2x2", "sum=10"}}, {"array precision", {"rank=2", "shape=2x2", "sum=50"}}});
+    run("covariance.graphical_lasso", [&]() {
+        mojolearn::covariance::graphical_lasso_params p;
+        p.alpha = Value(0.5);
+        p.tol = Value(0.5);
+        p.max_iter = Value(std::int64_t{2});
+        p.return_costs = Value(true);
+        (void)mojolearn::covariance::graphical_lasso(array_of(2, 0), p);
+    }, {{"function covariance.graphical_lasso", {}}, {"array emp_cov", {"rank=2", "shape=2x2", "sum=10"}}, {"value alpha", {"kind=FLOAT", "number=0.5"}}, {"value tol", {"kind=FLOAT", "number=0.5"}}, {"value max_iter", {"kind=INT", "integer=2"}}, {"value return_costs", {"kind=BOOL", "number=1"}}});
     run("covariance.fast_mcd", [&]() {
         mojolearn::covariance::fast_mcd_params p;
         p.support_fraction = Value(0.5);
@@ -454,15 +462,6 @@ int main() {
         p.method = Value(std::string("cd"));
         (void)mojolearn::decomposition::dict_learning_online(array_of(2, 0), array_of(2, 1), p);
     }, {{"function decomposition.dict_learning_online", {}}, {"array X", {"rank=2", "shape=2x2", "sum=10"}}, {"array dict_init", {"rank=2", "shape=2x2", "sum=50"}}, {"value n_components", {"kind=INT", "integer=3"}}, {"value alpha", {"kind=FLOAT", "number=0.5"}}, {"value return_code", {"kind=BOOL", "number=0"}}, {"value method", {"kind=TEXT", "text=cd"}}});
-    run("ensemble.catboost_auto_learning_rate", [&]() {
-        mojolearn::ensemble::catboost_auto_learning_rate_params p;
-        p.loss = Value(std::string("a"));
-        p.n_rows = Value(0.5);
-        p.iterations = Value(0.5);
-        p.use_best_model = Value(true);
-        p.boost_from_average = Value(true);
-        (void)mojolearn::ensemble::catboost_auto_learning_rate(p);
-    }, {{"function ensemble.catboost_auto_learning_rate", {}}, {"value loss", {"kind=TEXT", "text=a"}}, {"value n_rows", {"kind=FLOAT", "number=0.5"}}, {"value iterations", {"kind=FLOAT", "number=0.5"}}, {"value use_best_model", {"kind=BOOL", "number=1"}}, {"value boost_from_average", {"kind=BOOL", "number=1"}}});
     run("IVFPQIndex", [&]() {
         mojolearn::IVFPQIndex::Params p;
         p.n_lists = Value(std::int64_t{2});

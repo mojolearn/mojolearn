@@ -1,14 +1,14 @@
 function varargout = ks_2samp(varargin)
-%KS_2SAMP  Two-sample Kolmogorov-Smirnov test of goodness of fit (scipy.stats.ks_2samp), column by column for 2-D samples. The samples are taken as float32 (SciPy keeps their dtype): float64 values closer than float32 can tell apart become ties; the statistic and p-value are finished in float64.
+%KS_2SAMP  Two-sample Kolmogorov-Smirnov test of goodness of fit (scipy.stats.ks_2samp), slice by slice along axis for samples of more than one axis, which broadcast against each other apart from axis. The samples are taken as float32 (SciPy keeps their dtype): float64 values closer than float32 can tell apart become ties; the statistic and p-value are finished in float64.
 %   [statistic, pvalue, statistic_location, statistic_sign] = mojolearn.stats.ks_2samp(data1, data2, alternative, method, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     data1: an array (F32).
 %     data2: an array (F32).
 %     alternative: 'two-sided', 'less' or 'greater' (SciPy's rule: the first letter, any case) (str, default "two-sided").
 %     method: How the p-value is computed: exact, asymptotic, or exact up to 10000 values (str, default "auto").
-%     axis: Only 0 (the samples along the rows) is supported (int, default 0).
-%     nan_policy: A NaN gives NaN results, or raises ValueError (str, default "propagate").
-%     keepdims: Only False is supported (bool, default false).
+%     axis: The axis or axes along which the samples run: 0 (the default) tests 2-D samples column by column, 1 row by row, a tuple of ints all the values along those axes together; None tests all the values of each input as one sample (int|bool|tuple|list|None, default 0).
+%     nan_policy: 'propagate' gives NaN for a test whose samples hold a NaN, 'omit' leaves NaNs out, 'raise' refuses (str, default "propagate").
+%     keepdims: Keep the reduced axis with length one (bool, default false).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: statistic, pvalue, statistic_location, statistic_sign
 %
