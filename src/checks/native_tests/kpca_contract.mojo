@@ -14,7 +14,7 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_call, native_descriptor_error
 from x_decomp.kpca_native_api import (
     KPCAEigenRequest, KPCASolverRequest, KPCANativeKernels, KPCANativeDriver, kpca_native_v1,
-    KPCA_NATIVE_COUNT, KPCA_MODE, KPCA_VENDOR, KPCA_CAPABILITIES, KPCA_EIGEN,
+    KPCA_NATIVE_COUNT, KPCA_MODE, KPCA_VENDOR, KPCA_CAPABILITIES, KPCA_EIGEN, KPCA_EIGEN_SOLVER,
 )
 from x_decomp.kpca_native_info import KPCANeighborInfo
 
@@ -69,8 +69,8 @@ def missing_result(mut output: NativeCallOutput) raises:
 
 
 def fixture(unit: Int) raises:
-    comptime assert KPCA_NATIVE_COUNT == 4 and KPCA_MODE == 0 and KPCA_VENDOR == 1
-    comptime assert KPCA_CAPABILITIES == 2 and KPCA_EIGEN == 3
+    comptime assert KPCA_NATIVE_COUNT == 5 and KPCA_MODE == 0 and KPCA_VENDOR == 1
+    comptime assert KPCA_CAPABILITIES == 2 and KPCA_EIGEN == 3 and KPCA_EIGEN_SOLVER == 4
     var driver = KPCANativeDriver(kpca_native_v1[KPCAWireOracle])
     if unit == 0:
         require(driver.metadata(0) == 1 and driver.metadata(1) == 3 and driver.metadata(2) == 1,
