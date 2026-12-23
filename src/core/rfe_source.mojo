@@ -10,7 +10,7 @@ codes, the named-array table and the source rule are pure functions of their arg
 or per RFE fit; nothing here loops over rows or rounds. No state.
 """
 from core.member_abi import (
-    MemberPlan, MEMBER_CAN_COEF, MEMBER_CAN_IMPORTANCES, MEMBER_CAN_CLASSIFIER, MEMBER_BLOCK_COEF,
+    MemberPlan, MEMBER_CAN_COEF, MEMBER_CAN_IMPORTANCES, MEMBER_BLOCK_COEF,
     MEMBER_BLOCK_FEATURE_IMPORTANCES, MEMBER_BLOCK_FAMILY,
 )
 from core.member_families import (
@@ -90,8 +90,7 @@ def rfe_member_source(family: Int, mask: Int, getter: String, estimator: String)
     if getter != "coef_" and (mask & MEMBER_CAN_IMPORTANCES) != 0:
         return RfeSource(MEMBER_BLOCK_FEATURE_IMPORTANCES, not auto, String(""))
     if family == MEMBER_FAMILY_KERNEL_SVM and getter != "feature_importances_":
-        var svm = String("SVC") if (mask & MEMBER_CAN_CLASSIFIER) != 0 else String("SVR")
-        return RfeSource(0, False, "AttributeError: mojolearn " + svm + ": coef_ is only available for kernel='linear'")
+        return RfeSource(0, False, "AttributeError: mojolearn " + estimator + ": coef_ is only available for kernel='linear'")
     if auto:
         return RfeSource(0, False, String(RFE_NO_IMPORTANCES))
     return RfeSource(0, False, "AttributeError: '" + estimator + "' object has no attribute '" + getter + "'")

@@ -2,10 +2,10 @@ diff --git a/svm/impl/smosolver.mojo b/svm/impl/smosolver.mojo
 index d56c741047..2ad9b783ef 100644
 --- a/svm/impl/smosolver.mojo
 +++ b/svm/impl/smosolver.mojo
-@@ -718,9 +718,10 @@ struct SmoSolver(Movable):
-             self.alpha.unsafe_ptr(), Float32(0.0), Int32(nt),
-             grid_dim=_grid(nt), block_dim=SEL_TPB,
-         )
+@@ -785,9 +785,10 @@ struct SmoSolver(Movable):
+                 self.alpha.unsafe_ptr(), Float32(0.0), Int32(nt),
+                 grid_dim=_grid(nt), block_dim=SEL_TPB,
+             )
 -        if len(self.c_rows) == 0:
 +        if len(self.c_rows) >= 0:  # SABOTAGE: the device fills C_vec with C, the sample weights dropped
              ctx.enqueue_function[fill_f32_kernel](

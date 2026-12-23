@@ -25,7 +25,10 @@ caller's view once per call and its finite and range words come back with
 the decisions. A host route keeps the host-words query. No copy of X: fit
 and predict borrow the caller's view.
 
-KINDS: 0 SVC (a classifier: MEMBER_CAN_CLASSIFIER), 1 SVR.
+KINDS: 0 SVC (a classifier: MEMBER_CAN_CLASSIFIER), 1 SVR; 2 NuSVC and
+3 NuSVR (lane w732): kinds 0 and 1 with libsvm's nu dual, the same entries,
+state and queries. Their word [8] is nu in (0, 1]; NuSVC's word [6] is 1
+(its bounds are the sample weights alone) and it takes no class_weight tail.
 
 MEMBER_OP_NEW parameters (17 Float64 words): [0] kind; [1] kernel code
 (svm/operation_metadata.mojo codes; 'precomputed', code 4, since lane
@@ -37,7 +40,7 @@ counts, whose Gram matrix the fit makes and solves as the precomputed rows;
 NEW stores code 4 in the word and the metric in the slot, and the state
 OWNS its fitted rows, one copy per fit or import, KSVM_KERNEL_*);
 [2] degree; [3] coef0; [4] gamma kind (0 a value, 1 'auto', 2 'scale');
-[5] gamma (kind 0); [6] C; [7] tol; [8] epsilon (SVR); [9] max_iter;
+[5] gamma (kind 0); [6] C; [7] tol; [8] epsilon (SVR) or nu (kinds 2, 3); [9] max_iter;
 [10] nochange_steps; [11] cache_size (MiB); [12] probability (0 / 1, SVC);
 [13] decision_function_shape (0 'ovr', 1 'ovo'); [14] break_ties (0 / 1);
 [15] random_state's low 32 bits, [16] its high 32 bits (0, 0 for None).
@@ -206,6 +209,9 @@ comptime _INDEX_SPAN = 16777216
 comptime _PARAMS = 17
 comptime _KIND_SVC = 0
 comptime _KIND_SVR = 1
+# The nu problems (lane w732; svm/impl/nu_rule.mojo): SVC's and SVR's operations over the same solver, NEW word 8 the nu.
+comptime _KIND_NU_SVC = 2
+comptime _KIND_NU_SVR = 3
 # The kernel word [1]'s linear code (bindings/mojolearn/_svm_impl.py `_KERNEL_LINEAR`, the family's kernel table).
 comptime _KERNEL_LINEAR = 0
 # `svc_pair_epilogue`'s per-row modes (svm/impl/svc_rows.mojo; the same
@@ -443,18 +449,36 @@ comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 
 
 def _svc(slot: _Slot) -> Bool:
-    return Int(slot[].params[0]) == _KIND_SVC
+    return _classifies(slot[].params[0])
+
+
+def _nu(slot: _Slot) -> Bool:
+    return slot[].params[0] >= Float64(_KIND_NU_SVC)
+
+
+def _classifies(kind: Float64) -> Bool:
+    """The classifier kinds: SVC and NuSVC (NEW word 0)."""
+    return kind == Float64(_KIND_SVC) or kind == Float64(_KIND_NU_SVC)
+
+
+def _kind_name(kind: Float64) -> String:
+    if kind == Float64(_KIND_NU_SVC):
+        return String("NuSVC")
+    if kind == Float64(_KIND_NU_SVR):
+        return String("NuSVR")
+    return String("SVC") if kind == Float64(_KIND_SVC) else String("SVR")
 
 
 def _name(slot: _Slot) -> String:
-    return String("SVC") if _svc(slot) else String("SVR")
+    return _kind_name(slot[].params[0])
 
 
 def _settings(slot: _Slot, features: Int, gamma: Float64) -> SvcOperationSettings:
     # Read in place (w7 round 1 cost audit): every query builds its settings here, and a copy of the
     # 17 parameter words was one heap List per query that nothing writes.
     ref p = slot[].params
-    return SvcOperationSettings(Int(p[1]), Int(p[2]), Int(p[9]), Int(p[10]), features, gamma, p[6], p[7], p[3], p[11])
+    return SvcOperationSettings(Int(p[1]), Int(p[2]), Int(p[9]), Int(p[10]), features, gamma, p[6], p[7], p[3], p[11],
+                                p[8] if _nu(slot) else 0.0)
 
 
 def _drivers(call: _Call) -> SvcDrivers:
@@ -739,21 +763,22 @@ def _fit_svc(slot: _Slot, call: _Call, src: _Rows, words: Int, fp: Bool) raises:
     var rows = src.rows
     var cols = src.cols
     var classes = call[].classes
-    _dense(call[].y, MEMBER_I32, "y (the class codes)", "SVC")
+    var estimator = _name(slot)
+    _dense(call[].y, MEMBER_I32, "y (the class codes)", estimator)
     if call[].y.rows != rows or call[].y.cols != 1:
         raise Error("ValueError: X and y have different numbers of rows")
     if classes < 2:
-        raise Error("ValueError: mojolearn SVC: y has " + String(classes) + " class; at least two are needed")
+        raise Error("ValueError: mojolearn " + estimator + ": y has " + String(classes) + " class; at least two are needed")
     var drivers = _drivers(call)
     var p = slot[].params.copy()
     var probability = p[12] != 0.0
     var gamma_kind = Int(p[4])
     var precomputed = Int(p[1]) == SVC_KERNEL_PRECOMPUTED
     if precomputed and cols != rows:
-        raise Error("mojolearn SVC: kernel='precomputed' needs the square n x n "
+        raise Error("mojolearn " + estimator + ": kernel='precomputed' needs the square n x n "
                     + "kernel matrix as X, got " + String(rows) + " x " + String(cols))
     var held = List[Float64]()
-    var sample_weights = _weights(call, rows, "SVC", held)
+    var sample_weights = _weights(call, rows, estimator, held)
     # class_weight (lane mf-adm3): the door's float64 class weights, from
     # this fit's own codes ('balanced') or the table read at UNPACK.
     var class_table = List[Float64]()
@@ -791,7 +816,7 @@ def _fit_svc(slot: _Slot, call: _Call, src: _Rows, words: Int, fp: Bool) raises:
     # precomputed X is gathered by rows and columns on the host: the door's rule).
     var device_x = drivers.has_device and classes == 2 and not probability and not precomputed
     if src.fold() and not device_x:
-        raise Error("TypeError: an SVC member reads a DeviceRows fold only on its device-X fit (two classes, "
+        raise Error("TypeError: an " + estimator + " member reads a DeviceRows fold only on its device-X fit (two classes, "
                     + "probability=False, a computed kernel, a GPU route); the caller gathers host rows for any other")
     var plan = SvcFitPlan(_settings(slot, cols, 1.0))
     if device_x:
@@ -840,11 +865,11 @@ def _fit_svc(slot: _Slot, call: _Call, src: _Rows, words: Int, fp: Bool) raises:
                 var codes = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].dst.data)
                 codes[0] = Float64(result.bad_i)
                 codes[1] = Float64(result.bad_j)
-            raise Error("RuntimeError: mojolearn SVC: the solver's label pair for class codes (" + String(result.bad_i)
+            raise Error("RuntimeError: mojolearn " + estimator + ": the solver's label pair for class codes (" + String(result.bad_i)
                 + ", " + String(result.bad_j) + ") is not (0.0, 1.0); the class mapping cannot be trusted")
     else:
         if device_x:
-            _refuse_status(Int(result.solved.info[5]), Int(result.solved.info[6]), src, "SVC")
+            _refuse_status(Int(result.solved.info[5]), Int(result.solved.info[6]), src, estimator)
         var label0 = _round_f32(result.solved.info[3])
         var label1 = _round_f32(result.solved.info[4])
         if paired:
@@ -855,11 +880,11 @@ def _fit_svc(slot: _Slot, call: _Call, src: _Rows, words: Int, fp: Bool) raises:
                 var solved = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].dst.data)
                 solved[0] = label0
                 solved[1] = label1
-                raise Error("RuntimeError: mojolearn SVC: the solver's label pair (" + String(label0) + ", "
+                raise Error("RuntimeError: mojolearn " + estimator + ": the solver's label pair (" + String(label0) + ", "
                     + String(label1) + ") does not match the host's sorted unique (" + String(p0) + ", " + String(p1)
                     + "); the class mapping cannot be trusted")
         elif label0 != 0.0 or label1 != 1.0:
-            raise Error("RuntimeError: mojolearn SVC: the solver's label pair is not the codes (0, 1); "
+            raise Error("RuntimeError: mojolearn " + estimator + ": the solver's label pair is not the codes (0, 1); "
                 + "the class mapping cannot be trusted")
     slot[].clear()
     var total = result.total if classes > 2 else result.supports
@@ -957,7 +982,8 @@ def _fit_svr(slot: _Slot, call: _Call, src: _Rows, fp: Bool) raises:
     """`src` the X the solve reads (the Gram matrix of a fingerprint fit, `fp`)."""
     var rows = src.rows
     var cols = src.cols
-    _dense(call[].y, MEMBER_F32, "y", "SVR")
+    var estimator = _name(slot)
+    _dense(call[].y, MEMBER_F32, "y", estimator)
     if call[].y.rows != rows or call[].y.cols != 1:
         raise Error("ValueError: X and y have different numbers of rows")
     var drivers = _drivers(call)
@@ -967,14 +993,14 @@ def _fit_svr(slot: _Slot, call: _Call, src: _Rows, fp: Bool) raises:
     var p = slot[].params.copy()
     var gamma_kind = Int(p[4])
     var held = List[Float64]()
-    var sample_weights = _weights(call, rows, "SVR", held)
+    var sample_weights = _weights(call, rows, estimator, held)
     var precomputed = Int(p[1]) == SVC_KERNEL_PRECOMPUTED
     if precomputed and cols != rows:
-        raise Error("mojolearn SVR: kernel='precomputed' needs the square n x n "
+        raise Error("mojolearn " + estimator + ": kernel='precomputed' needs the square n x n "
                     + "kernel matrix as X, got " + String(rows) + " x " + String(cols))
     var device_x = drivers.has_device and not precomputed
     if src.fold() and not device_x:
-        raise Error("TypeError: an SVR member reads a DeviceRows fold only on its device-X fit (a computed kernel, "
+        raise Error("TypeError: an " + estimator + " member reads a DeviceRows fold only on its device-X fit (a computed kernel, "
                     + "a GPU route); the caller gathers host rows for any other")
     var gamma = p[5]
     var scale_gamma = False
@@ -994,7 +1020,7 @@ def _fit_svr(slot: _Slot, call: _Call, src: _Rows, fp: Bool) raises:
     var request = SvrFitRequest(src.x, call[].y.data, Int(plan.dual.unsafe_ptr()),
         Int(plan.support.unsafe_ptr()), Int(plan.vectors.unsafe_ptr()), Int(plan.info.unsafe_ptr()), _f32(bounds),
         rows, cols, Int(p[1]), Int(p[9]), Int(p[10]), Int(p[2]), src.base_id, src.base_rows, src.index_id,
-        device_form, scale_gamma, gamma, p[6], p[8], p[7], p[3])
+        device_form, scale_gamma, gamma, p[6], 0.0 if _nu(slot) else p[8], p[7], p[3], p[8] if _nu(slot) else 0.0)
     if not device_x:
         request.gamma = svc_gamma_run(drivers, gamma_kind, p[5], src.x, rows * cols, cols)
     if sample_weights != 0:
@@ -1002,7 +1028,7 @@ def _fit_svr(slot: _Slot, call: _Call, src: _Rows, fp: Bool) raises:
     var count = SvrNativeDriver(route.third.call).fit(request)
     gamma = request.gamma
     if device_form:
-        _refuse_status(Int(plan.info[3]), Int(plan.info[4]), src, "SVR")
+        _refuse_status(Int(plan.info[3]), Int(plan.info[4]), src, estimator)
         gamma = plan.info[5]
     slot[].clear()
     var dual = List[Float32](length=count, fill=Float32(0))
@@ -1262,7 +1288,7 @@ def _query_svc(slot: _Slot, call: _Call, operation: Int, dst: Int, src: _Rows, o
     var k = slot[].classes
     var binary = k <= 2
     if operation == MEMBER_OP_PREDICT_PROBA and not slot[].probability:
-        raise Error("AttributeError: mojolearn SVC: predict_proba is not available when probability=False "
+        raise Error("AttributeError: mojolearn " + _name(slot) + ": predict_proba is not available when probability=False "
             + "(scikit-learn's rule); fit with probability=True")
     var status = List[Int32](length=2, fill=Int32(0))
     var codes = List[Int32]()
@@ -1317,9 +1343,9 @@ def _query_svc(slot: _Slot, call: _Call, operation: Int, dst: Int, src: _Rows, o
         if src.door:
             # The door's order: its refusal of the flagged words, else its RuntimeError
             # (bindings/svc_kernel_native_door.mojo `_svc_query`).
-            _refuse_status(Int(status[0]), Int(status[1]), src, "SVC")
-            raise Error("RuntimeError: mojolearn SVC: the device entry flagged the query")
-        raise Error("ValueError: Input X contains NaN or infinity (SVC).")
+            _refuse_status(Int(status[0]), Int(status[1]), src, _name(slot))
+            raise Error("RuntimeError: mojolearn " + _name(slot) + ": the device entry flagged the query")
+        raise Error("ValueError: Input X contains NaN or infinity (" + _name(slot) + ").")
     if operation == MEMBER_OP_PREDICT:
         if argmax and wide_dst:
             _argmax_rows_wide(_f64(scores), rows, k, dst)
@@ -1383,7 +1409,7 @@ def _predict(slot: _Slot, call: _Call, operation: Int) raises:
         # Python's words before its output is made (bindings/kernel_svm_member_public_door.mojo:995-998; lane M-SVM:
         # a C caller's float64 dst of a state without probability met the output view's dtype refusal first). The
         # same check `_query_svc` makes, one compare earlier.
-        raise Error("AttributeError: mojolearn SVC: predict_proba is not available when probability=False "
+        raise Error("AttributeError: mojolearn " + _name(slot) + ": predict_proba is not available when probability=False "
             + "(scikit-learn's rule); fit with probability=True")
     # The caller's per-call words (module docstring), else the NEW words (a family query's block is its query).
     var caller = not log_query and call[].block <= KSVM_QUERY_WORDS
@@ -1443,23 +1469,23 @@ def _predict(slot: _Slot, call: _Call, operation: Int) raises:
     if src.door:
         # The door refused only what its resident entry flagged (`svr_query_refused`).
         if resident:
-            _refuse_status(Int(status[0]), Int(status[1]), src, "SVR")
+            _refuse_status(Int(status[0]), Int(status[1]), src, estimator)
     else:
-        _flagged(Float64(status[0]), Float64(status[1]), "SVR")
+        _flagged(Float64(status[0]), Float64(status[1]), estimator)
 
 
 def _score(slot: _Slot, call: _Call) raises:
     """SVC accuracy: the matched codes over the rows (an exact count; the
     row tasks' partial counts sum to the same integer in any order)."""
     if not _svc(slot):
-        member_unsupported("SVR", MEMBER_OP_SCORE)
+        member_unsupported(_name(slot), MEMBER_OP_SCORE)
     # A fingerprint state (lane M-SVM): its query rows are fingerprints, read as its predict reads them (their
     # view and width, then the cross-kernel K(Q, X_fit)); Python's score is the accuracy of that predict. Every
     # other state: `_fitted`'s checks of the float32 X, as before (one compare more).
     var fp = slot[].fp_metric >= 0
     var src = _Rows(call[].x.data, call[].x.rows, call[].x.cols, -1, 0, -1, False)
     if fp:
-        src = _query_src(slot, call, "SVC")  # the fitted test, whole host rows, their view and width
+        src = _query_src(slot, call, _name(slot))  # the fitted test, whole host rows, their view and width
         src.door = False
     else:
         _fitted(slot, call)
@@ -1472,7 +1498,7 @@ def _score(slot: _Slot, call: _Call) raises:
             + "the caller predicts and runs its own weighted metric")
     var cross = List[Float32]()
     if fp:
-        src = _fp_cross(slot, call, src, "SVC", cross)
+        src = _fp_cross(slot, call, src, _name(slot), cross)
     var predicted = List[Int32](length=max(1, rows), fill=Int32(0))
     _query_svc(slot, call, MEMBER_OP_PREDICT, _i32(predicted), src,
                slot[].params[13] != 0.0, slot[].params[14] != 0.0, False, False)
@@ -2041,7 +2067,7 @@ def _kernel_svm_member_whole(operation: Int, address: Int) raises -> Int:
                     # fingerprint WORDS (MEMBER_X_FP_WORDS), by pointer, as the k-NN and GP fingerprint states do; a
                     # described uint8 X was converted to float32 by the C entry's admission and refused by `_fp_view`
                     common |= MEMBER_X_FP_WORDS
-                if named[0] != 0.0:
+                if not _classifies(named[0]):
                     return common
                 return common | svc if named[12] != 0.0 else (common | svc) & ~MEMBER_CAN_PREDICT_PROBA
             return common | svc | MEMBER_CAN_COEF
@@ -2065,12 +2091,19 @@ def _kernel_svm_member_whole(operation: Int, address: Int) raises -> Int:
         var words = List[Float64](length=count, fill=0.0)
         for i in range(count):  # small-loop(the member's parameter words)
             words[i] = source[i]
-        if words[0] != 0.0 and words[0] != 1.0:
+        var kind = words[0]
+        if kind != Float64(_KIND_SVC) and kind != Float64(_KIND_SVR) and kind != Float64(_KIND_NU_SVC) and (
+                kind != Float64(_KIND_NU_SVR)):
             raise Error("member ABI: unknown kernel SVM member kind")
-        if count != _PARAMS and words[0] != 0.0:
-            raise Error("member ABI: an SVR member takes " + String(_PARAMS) + " parameters")
+        if count != _PARAMS and kind != Float64(_KIND_SVC):
+            raise Error("member ABI: a " + _kind_name(kind) + " member takes " + String(_PARAMS) + " parameters")
         if words[6] <= 0.0:
             raise Error("ValueError: C must be positive, got " + String(words[6]))
+        if kind >= Float64(_KIND_NU_SVC) and not (words[8] > 0.0 and words[8] <= 1.0):
+            # libsvm check_parameter's test; a NaN fails it too
+            raise Error("ValueError: nu must be in the range (0.0, 1.0], got " + String(words[8]))
+        if kind == Float64(_KIND_NU_SVC) and words[6] != 1.0:
+            raise Error("member ABI: NuSVC has no C; its word 6 is 1")
         # The fingerprint kernel codes (KSVM_KERNEL_*; lane M-SVM): the state owns its fitted rows and the solver
         # reads their Gram matrix as the precomputed kernel. Once per construction.
         var fp_kernel = -1
@@ -2089,26 +2122,27 @@ def _kernel_svm_member_whole(operation: Int, address: Int) raises -> Int:
     if operation == MEMBER_OP_OUTPUTS:
         # With a state the state answers; without one the NEW words (kind,
         # probability, decision_function_shape) and `call.classes` do.
-        var svc_kind: Bool
+        var kind: Float64
         var k: Int
         var ovo: Bool
         var probable: Bool
         if call[].state != 0:
             var held = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
-            svc_kind = _svc(held)
+            kind = held[].params[0]
             k = held[].classes if held[].fitted else call[].classes
             ovo = held[].params[13] != 0.0
             probable = held[].probability if held[].fitted else held[].params[12] != 0.0
         elif call[].param_count >= _PARAMS and call[].params:
             var named = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
-            svc_kind = named[0] == 0.0
+            kind = named[0]
             k = call[].classes
             ovo = named[13] != 0.0
             probable = named[12] != 0.0
         else:
             raise Error("member ABI: a kernel SVM member's OUTPUTS without a state needs its NEW words")
+        var svc_kind = _classifies(kind)
         if not _served(svc_kind, probable, call[].flags):
-            member_unsupported(String("SVC") if svc_kind else String("SVR"), call[].flags)
+            member_unsupported(_kind_name(kind), call[].flags)
         call[].out_cols = _outputs_of(svc_kind, k, ovo, call[].flags)
         call[].out_dtype = _dtype_of(svc_kind, k, ovo, call[].flags)
         call[].classes = k if svc_kind else 0

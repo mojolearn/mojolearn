@@ -20,7 +20,7 @@ its ordinary call, on one device):
   cooperative: the device list bound to the calling thread (core/device_plan.mojo `device_plan_enter`) around the
     estimator's own fit or call, released whatever happens; the families split their rows, histograms or trees over
     the plan themselves. Fits: LogisticRegression, LinearRegression, Ridge, PCA, TruncatedSVD, Lasso, ElasticNet,
-    KMeans, SVC, SVR, GaussianProcessRegressor, DBSCAN, GaussianMixture, HDBSCAN, Cholesky, KernelRidge, Nystroem,
+    KMeans, SVC, SVR, NuSVC, NuSVR, GaussianProcessRegressor, DBSCAN, GaussianMixture, HDBSCAN, Cholesky, KernelRidge, Nystroem,
     GradientBoosting(+Classifier, +Regressor), OrderedRMSE, ExperimentalTwoLevelFeatureFreq, IsolationForest,
     AgglomerativeClustering, SpectralClustering, UMAP (and ARIMA / ExponentialSmoothing of one series). Methods: SVC /
     SVR predict and decision_function, the regressor's predict (and its std), the mixture's predict, predict_proba and
@@ -84,6 +84,7 @@ from core.device_plan import (
     device_plan_enter, device_plan_exit, device_plan_ranks_take, device_plan_log_take, DEVICE_PLAN_WORKER,
     DEVICE_PLAN_CHOLESKY,
 )
+from core.kernel_admit_words import kernel_svm_classifier_class, kernel_svm_regressor_class
 from core.mode_answer import MODE_FAMILY_LINALG, MODE_FAMILY_KERNEL, MODE_FAMILY_TSA
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from core.device_route import VENDOR_METAL
@@ -397,7 +398,7 @@ def _fit(entry: MemberStatePtr, r: _ReqP, devices: List[Int]) raises:
                             + "multi-device kernel; pass one device, or load the identical library to shard the fit "
                             + "over several")
         _coop_fit(entry, r, devices, _COOPERATIVE, False)
-    elif name == "SVC" or name == "SVR":
+    elif kernel_svm_classifier_class(name) or kernel_svm_regressor_class(name):
         _identical_word(entry, "parallel fit_svm requires IDENTICAL numeric mode")
         _coop_fit(entry, r, devices, _COOPERATIVE, False)
     elif name == "GaussianProcessRegressor":
@@ -495,8 +496,8 @@ def _call(entry: MemberStatePtr, r: _ReqP, devices: List[Int]) raises:
         if devices_ivf_search(entry, handle, call, r[].second, devices):
             return
     if query < 0:
-        if (name == "SVC" or name == "SVR") and (op == MEMBER_OP_PREDICT or (op == MEMBER_OP_DECISION
-                                                                           and name == "SVC")):
+        if (op == MEMBER_OP_PREDICT and (kernel_svm_classifier_class(name) or kernel_svm_regressor_class(name))) or (
+                op == MEMBER_OP_DECISION and kernel_svm_classifier_class(name)):
             _identical_word(entry, "parallel predict_svm requires IDENTICAL numeric mode")
             _coop_call(entry, r, devices, _COOPERATIVE, False)
             return

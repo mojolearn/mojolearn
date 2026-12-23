@@ -14,6 +14,7 @@ from core.member_abi import MemberPlan
 from core.member_schema_state import MemberSchemaRecord
 from core.archive_member_common import ArchiveLoad
 from core.archive_words import archive_pending, _not_held
+from core.kernel_admit_words import kernel_svm_classifier_class, kernel_svm_regressor_class
 from core.seam_words import seam_word
 from core.seam_ids_b import SEAM_ARCHIVE_SAVE, SEAM_ARCHIVE_LOAD
 from x_decomp.archive_member_decomp import (
@@ -29,9 +30,9 @@ def archive_save_unit_kernel(plan: MemberPlan, record: MemberSchemaRecord, state
         return archive_save_kernel_ridge(plan, record, state)
     if name == "Nystroem" or name == "RBFSampler":
         return archive_save_kernel_approx(plan, record, state, name == "Nystroem")
-    if name == "SVC":
+    if kernel_svm_classifier_class(name):
         return archive_save_svc(plan, record, state)
-    if name == "SVR":
+    if kernel_svm_regressor_class(name):
         return archive_save_svr(plan, record, state)
     raise Error("AttributeError: '" + name + "' object has no attribute 'save'")
 
@@ -49,11 +50,11 @@ def archive_load_unit_kernel(members: List[NativeArchiveDecoded], tag: String, s
             raise _not_held(saved, tag)
         return archive_load_kernel_approx(members, index, nystroem)
     if tag == "mojolearn-svc-1":
-        if saved != "SVC":
+        if not kernel_svm_classifier_class(saved):
             raise _not_held(saved, tag)
         return archive_load_svm(members, index, True)
     if tag == "mojolearn-svr-1":
-        if saved != "SVR":
+        if not kernel_svm_regressor_class(saved):
             raise _not_held(saved, tag)
         return archive_load_svm(members, index, False)
     raise Error(archive_pending(tag))

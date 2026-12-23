@@ -69,6 +69,7 @@ from core.seam_language import (
 
 comptime _BYTE_LM_FORMAT = "mojolearn.small-byte-lm-json-checkpoint.v1"
 from core.forest_class_names import randomforest_file_class, extratrees_file_class
+from core.kernel_admit_words import kernel_svm_classifier_class, kernel_svm_regressor_class
 from core.member_schema import schema_find
 from core.member_schema_state import MemberSchemaRecord
 from core.archive_member_common import (
@@ -195,9 +196,9 @@ def archive_class_format(name: String) -> String:
         return String("mojolearn-ivf-sq-1")  # lane lack-b2
     if name == "IVFRaBitQIndex":
         return String("mojolearn-ivf-rabitq-1")  # lane lack-b2
-    if name == "SVC":
+    if kernel_svm_classifier_class(name):
         return String("mojolearn-svc-1")
-    if name == "SVR":
+    if kernel_svm_regressor_class(name):
         return String("mojolearn-svr-1")
     if name == "UMAP":
         return String("mojolearn-umap-2")  # audit w530-t16a: -1 and the graph members (an older -1 file still loads)

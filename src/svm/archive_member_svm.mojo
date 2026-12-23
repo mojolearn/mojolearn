@@ -38,6 +38,8 @@ from core.native_archive_reader import (
 )
 from core.native_archive_reader import archive_has, archive_member  # w520-s2: the optional fit words
 from core.native_archive_writer import native_archive_svc_members, native_archive_svr_members
+from core.native_archive_reader import archive_exact, archive_f64  # lane w732: NuSVC's nu
+from core.native_archive_writer import archive_f64_words
 from core.native_archive_writer import archive_add_named  # w520-s2: the optional fit words, in name order
 from core.native_archive_write import NativeArchiveMember, archive_string, archive_owned, archive_uint
 from core.host_archive_impl import host_archive_svc_gather
@@ -64,6 +66,10 @@ comptime _B_N_ITER = MEMBER_BLOCK_FAMILY + 4
 comptime _B_MACHINES = MEMBER_BLOCK_FAMILY + 5
 comptime _B_PROB = MEMBER_BLOCK_FAMILY + 6
 comptime _B_MACHINE0 = MEMBER_BLOCK_FAMILY + 16
+
+#: The nu classes (member kinds 2 and 3; lane w732): SVC's and SVR's formats with nu for C (SVC) or epsilon (SVR).
+comptime _NU_SVC = "NuSVC"
+comptime _NU_SVR = "NuSVR"
 
 #: The kernel codes of NEW word 1 (core/schema/kernel_svm.json `kernel` spellings: 5 'tanimoto', 6 'minmax', served on
 #: the C path since lane M-SVM pass 3; lane fix-classical: they were missing here, so a state made by code had no name).
@@ -229,6 +235,10 @@ def archive_save_svc(plan: MemberPlan, record: MemberSchemaRecord, state: Int) r
     var coef0 = List[Float64]()
     if _poly(kernel):
         coef0.append(archive_word(record, 3))
+    if est == _NU_SVC:
+        # lane w732: NuSVC's nu, an optional member of the format (its C, hyper[0], is the solver's 1)
+        var nu: List[Float64] = [archive_word(record, 8)]
+        archive_add_named(admitted, archive_f64_words("nu", nu))
     _ = k
     _fit_words_members(admitted, plan, state, est, True)
     return native_archive_svc_members(admitted^, est, archive_is_fast(plan), labels, hyper, meta, coef0, break_ties)
@@ -236,7 +246,7 @@ def archive_save_svc(plan: MemberPlan, record: MemberSchemaRecord, state: Int) r
 
 def archive_save_svr(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises -> List[NativeArchiveMember]:
     """SVR.save's members from a fitted C state (`_typed_save_svr`): dual_coef, gamma, intercept, kernel, support,
-    support_vectors; hyper [C, epsilon, tol, cache_size, _gamma], meta [n_features_in_, n_support_, n_iter_,
+    support_vectors; hyper [C, epsilon (NuSVR: nu, its NEW word 8), tol, cache_size, _gamma], meta [n_features_in_, n_support_, n_iter_,
     max_iter, nochange_steps], kernel_params [degree, coef0] (poly / sigmoid)."""
     archive_fitted(plan, state, String("RuntimeError: this estimator is not fitted yet"))
     var est = record.name.copy()
@@ -302,6 +312,18 @@ def _fit_words_after(mut load: ArchiveLoad, members: List[NativeArchiveDecoded])
 
 # ---- LOAD ----
 
+def _saved_nu(members: List[NativeArchiveDecoded]) raises -> Float64:
+    """NuSVC's nu (the optional member "nu", one float64). The constructor by name checks its range."""
+    var at = 0
+    try:
+        at = archive_exact(members, "nu", "<f8")
+    except error:
+        raise Error(archive_c_refusal(String(error), members, _no_tables()))
+    if members[at].layout.count != 1:
+        raise Error("ValueError: this model file's nu must hold one float64")
+    return archive_f64(members[at], 0)
+
+
 def _python_float(text: String) raises -> Float64:
     """`float(text)` of a saved gamma text (core/member_schema_text.mojo `schema_parse_float`: the core's one body of
     Python's float() of a str), refused in Python's words when it is not a number."""
@@ -366,13 +388,16 @@ def archive_load_svm(members: List[NativeArchiveDecoded], index: Int, classifier
     load.put(String("gamma"), gamma_given^)
     load.put(String("coef0"), archive_value_float(coef0))
     if classifier:
-        load.put(String("C"), archive_value_float(plan.reals[0]))
+        if saved == _NU_SVC:
+            load.put(String("nu"), archive_value_float(_saved_nu(members)))  # it has no C
+        else:
+            load.put(String("C"), archive_value_float(plan.reals[0]))
         load.put(String("tol"), archive_value_float(plan.reals[1]))
         load.put(String("cache_size"), archive_value_float(plan.reals[2]))
     else:
         load.put(String("tol"), archive_value_float(plan.reals[2]))
         load.put(String("C"), archive_value_float(plan.reals[0]))
-        load.put(String("epsilon"), archive_value_float(plan.reals[1]))
+        load.put(String("nu") if saved == _NU_SVR else String("epsilon"), archive_value_float(plan.reals[1]))
         load.put(String("cache_size"), archive_value_float(plan.reals[3]))
     load.put(String("max_iter"), archive_value_int(plan.ints[3]))
     load.put(String("nochange_steps"), archive_value_int(plan.ints[4]))
@@ -393,13 +418,17 @@ def archive_load_svm(members: List[NativeArchiveDecoded], index: Int, classifier
             prob_words.append(plan.reals[at_prob + i])
         load.put(String("probability"), archive_value_bool(True))
     var gamma = plan.reals[3] if classifier else plan.reals[4]
+    # the member kind of the scalars block (svm/kernel_svm_member.mojo KINDS)
+    var kind = 0.0 if classifier else 1.0
+    if saved == _NU_SVC or saved == _NU_SVR:
+        kind += 2.0
     if ovo:
         var ovr = (plan.flags & ARCHIVE_SVM_OVR) != 0
         load.put(String("decision_function_shape"), archive_value_text(String("ovr") if ovr else String("ovo")))
         load.put(String("break_ties"), archive_value_bool((plan.flags & ARCHIVE_SVM_BREAK_TIES) != 0 and ovr))
-        _load_ovo(load, members, plan, nf, gamma, prob_words)
+        _load_ovo(load, members, plan, kind, nf, gamma, prob_words)
     else:
-        _load_binary(load, members, plan, classifier, nf, n, gamma, prob_words)
+        _load_binary(load, members, plan, classifier, kind, nf, n, gamma, prob_words)
     if classifier:
         archive_load_classes(load, members[plan.blocks[ARCHIVE_SVM_CLASSES]])
         load.classes = load.labels_count
@@ -411,7 +440,7 @@ def archive_load_svm(members: List[NativeArchiveDecoded], index: Int, classifier
 
 
 def _load_binary(mut load: ArchiveLoad, members: List[NativeArchiveDecoded], plan: NativeArchivePlan,
-                 classifier: Bool, nf: Int, n: Int, gamma: Float64, prob_words: List[Float64]) raises:
+                 classifier: Bool, kind: Float64, nf: Int, n: Int, gamma: Float64, prob_words: List[Float64]) raises:
     """A binary SVC or an SVR: one machine (kernel_svm_member_state, `pairs is None`, :460-464, :541-550)."""
     var label0 = 0.0
     var label1 = 0.0
@@ -421,7 +450,7 @@ def _load_binary(mut load: ArchiveLoad, members: List[NativeArchiveDecoded], pla
         label1 = plan.reals[at + 1]
     var classes = 2 if classifier else 0
     var probability = len(prob_words) > 0
-    var scalars: List[Float64] = [0.0 if classifier else 1.0, Float64(classes), gamma, 1.0, Float64(n), Float64(nf),
+    var scalars: List[Float64] = [kind, Float64(classes), gamma, 1.0, Float64(n), Float64(nf),
                                   label0, label1, 1.0 if probability else 0.0]
     load.block(archive_block_f64(MEMBER_BLOCK_SCALARS, scalars))
     # the machine table: [0, 1 (a classifier's pair) / 0, intercept_[0] as the bias, its supports]
@@ -448,8 +477,8 @@ def _f64_block(block: Int, words: List[Float64], rows: Int, cols: Int) -> Archiv
     return ArchiveBlock(block, rows, cols, MEMBER_F64, bytes^)
 
 
-def _load_ovo(mut load: ArchiveLoad, members: List[NativeArchiveDecoded], plan: NativeArchivePlan, nf: Int,
-              gamma: Float64, prob_words: List[Float64]) raises:
+def _load_ovo(mut load: ArchiveLoad, members: List[NativeArchiveDecoded], plan: NativeArchivePlan, kind: Float64,
+              nf: Int, gamma: Float64, prob_words: List[Float64]) raises:
     """A one-vs-one SVC: the pair machines and `_set_ovo`'s public layout the reader computed
     (host_archive_svm_ovo :1699-1797, then kernel_svm_member_state's multiclass import :565-601)."""
     var k = plan.blocks[ARCHIVE_SVM_K]
@@ -459,7 +488,7 @@ def _load_ovo(mut load: ArchiveLoad, members: List[NativeArchiveDecoded], plan: 
     var at_pairs = plan.blocks[ARCHIVE_SVM_AT_PAIRS]
     var at_bias = plan.blocks[ARCHIVE_SVM_AT_BIAS]
     var probability = len(prob_words) > 0
-    var scalars: List[Float64] = [0.0, Float64(k), gamma, Float64(pairs), Float64(n_sv), Float64(nf), 0.0, 1.0,
+    var scalars: List[Float64] = [kind, Float64(k), gamma, Float64(pairs), Float64(n_sv), Float64(nf), 0.0, 1.0,
                                   1.0 if probability else 0.0]
     load.block(archive_block_f64(MEMBER_BLOCK_SCALARS, scalars))
     var table = List[Float64](length=4 * pairs, fill=0.0)

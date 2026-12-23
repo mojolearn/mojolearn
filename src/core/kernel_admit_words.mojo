@@ -25,6 +25,17 @@ comptime KERNEL_SVM_FP_TANIMOTO_CODE = 5
 comptime KERNEL_SVM_FP_MINMAX_CODE = 6
 
 
+def kernel_svm_classifier_class(name: String) -> Bool:
+    """The classifier classes of KernelSvm (kinds 0 and 2 of svm/kernel_svm_member.mojo): the one list the model file's
+    tag, its unit and the several-devices door read."""
+    return name == "SVC" or name == "NuSVC"
+
+
+def kernel_svm_regressor_class(name: String) -> Bool:
+    """The regressor classes of KernelSvm (kinds 1 and 3)."""
+    return name == "SVR" or name == "NuSVR"
+
+
 def kernel_family_fit_flags(family: Int) -> Int:
     """The family-local FIT flags the C door ORs into the FIT call after `kernel_family_host_admit` ran for that
     fit (core/member_host_door.mojo `_fit_steps`, the wiring lane's one line): KernelRidge's KERNEL_RIDGE_Y_TESTED
