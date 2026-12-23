@@ -33,7 +33,7 @@ from decomposition.eig_general_run import GeRun
 from decomposition.factor_fn_run import (
     CosSin, fx_cossin, fx_pinvh, fx_qr_multiply, fx_rq, fx_sizes, fx_subspace_angles,
 )
-from decomposition.ldl_run import SketchTable, ld_factor, sk_apply
+from decomposition.ldl_run import LdI64Ptr, SketchTable, ld_run, sk_apply
 from decomposition.mateq_run import (
     RiccatiInput, me_is_singular, me_is_symmetric, me_lyapunov_bilinear, me_lyapunov_direct, me_riccati, me_sylvester,
 )
@@ -935,65 +935,17 @@ def _ldl[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr) raises:
         raise Error("ValueError: The input array \"a\" should be square.")
     if q[1] == 0:
         _finite_or_refuse(a, 0, linalg_fn_count(given))
-    var cells = n * n
-    var lower = q[0] != 0
-    var lus = List[Planar]()
-    var ds = List[Planar]()
-    var perms = List[UInt8](length=max(items * n * 8, 8), fill=UInt8(0))
-    var pp = _I64P(unsafe_from_address=Int(perms.unsafe_ptr()))
-    for item in range(items if n > 0 else 0):  # driver-loop: over the stack's matrices
-        var w = List[Float32](length=cells, fill=Float32(0.0))
-        var pi = List[Int32](length=n, fill=Int32(0))
-        var size = List[Int32](length=n, fill=Int32(0))
-        for i in range(n):  # small-loop(the identity order)
-            pi[i] = Int32(i)
-        var src = MxF32Ptr(unsafe_from_address=a[LINALG_FN_IN0] + item * cells * 4)
-        var wp = mx_at(w)
-
-        def triangle(i: Int) {imm src, imm wp, imm n, imm lower}:
-            for j in range(i + 1):  # parallel: this task's row of the lower triangle, the upper one reversed
-                var at = i * n + j if lower else (n - 1 - i) * n + n - 1 - j
-                wp.unsafe_store(i * n + j, src.unsafe_load(at))
-
-        host_parallelize(triangle, n, cells)
-        ld_factor[DEVICE](n, w, pi, size)
-        var lu = Planar(n, n, False)
-        var d = Planar(n, n, False)
-        var lp = mx_at(lu.re)
-        var dp = mx_at(d.re)
-        var wq = mx_at(w)
-        var row_of = _I32P(unsafe_from_address=Int(pi.unsafe_ptr()))
-        var size_of = _I32P(unsafe_from_address=Int(size.unsafe_ptr()))
-
-        def unpack(i: Int) {imm wq, imm lp, imm dp, imm row_of, imm size_of, imm n, imm lower, imm pp, imm item}:
-            # position i of the factorization is row pi[i] of A; the upper form is the lower one read backwards
-            var own = Int(row_of.unsafe_load(i))
-            var to = own if lower else n - 1 - own
-            var place = i if lower else n - 1 - i
-            pp[item * n + place] = Int64(to)
-            var second = i > 0 and size_of.unsafe_load(i - 1) == Int32(2)
-            for j in range(i + 1):  # parallel: this task's row
-                var v = wq.unsafe_load(i * n + j)
-                var in_block = second and j == i - 1
-                var at = j if lower else n - 1 - j
-                if j == i:
-                    lp.unsafe_store(to * n + at, Float32(1.0))
-                    dp.unsafe_store(place * n + place, v)
-                elif in_block:
-                    dp.unsafe_store(place * n + at, v)
-                    dp.unsafe_store(at * n + place, v)
-                else:
-                    lp.unsafe_store(to * n + at, v)
-
-        host_parallelize(unpack, n, cells)
-        _ = len(w)  # read through their pointers by the tasks above
-        _ = len(pi)
-        _ = len(size)
-        lus.append(lu^)
-        ds.append(d^)
-    mx_field(a, String("lu"), batch, n, n, lus)
-    mx_field(a, String("d"), batch, n, n, ds)
-    linalg_fn_field(a, String("perm"), FN_I64, _joined(batch, [n]), perms^)
+    # the answers' own words, which the run writes (the whole stack in one)
+    var lu = List[UInt8](length=max(items * n * n * 4, 8), fill=UInt8(0))
+    var d = List[UInt8](length=max(items * n * n * 4, 8), fill=UInt8(0))
+    var perm = List[UInt8](length=max(items * n * 8, 8), fill=UInt8(0))
+    if items * n > 0:
+        ld_run[DEVICE](a[LINALG_FN_IN0], items, n, q[0] != 0, F32Ptr(unsafe_from_address=Int(lu.unsafe_ptr())),
+                       F32Ptr(unsafe_from_address=Int(d.unsafe_ptr())), LdI64Ptr(unsafe_from_address=Int(perm.unsafe_ptr())))
+    var square = _joined(batch, [n, n])
+    linalg_fn_field(a, String("lu"), FN_F32, square, lu^)
+    linalg_fn_field(a, String("d"), FN_F32, square, d^)
+    linalg_fn_field(a, String("perm"), FN_I64, _joined(batch, [n]), perm^)
 
 
 def _sketch[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr) raises:
@@ -1016,9 +968,8 @@ def _sketch[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr) raises:
     var words = List[Float32](length=max(items * size * cols, 1), fill=Float32(0.0))
     if count * cols > 0:
         var table = SketchTable(size, count, UInt32((seed ^ (seed >> 32)) & UInt64(0xFFFFFFFF)))
-        for k in range(items):  # driver-loop: over the stack's matrices (one table for all, as SciPy)
-            sk_apply[DEVICE](table, a[LINALG_FN_IN0] + k * count * cols * 4, count, cols,
-                             F32Ptr(unsafe_from_address=Int(words.unsafe_ptr()) + k * size * cols * 4), size)
+        sk_apply[DEVICE](table, a[LINALG_FN_IN0], items, count, cols,
+                         F32Ptr(unsafe_from_address=Int(words.unsafe_ptr())), size)
     _f32_field(a, String("sketch"), _joined(batch, [size, cols]), words)
 
 

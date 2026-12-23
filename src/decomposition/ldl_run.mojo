@@ -14,8 +14,9 @@ THE SKETCH S A: row j of A is added, with the sign s_j, to row h_j of the answer
 (x_neighbors/kfeat_rng.mojo `kfeat_pcs_draw_item`, PolynomialCountSketch's: a function of the seed and j alone). The rows
 of A that meet in one row of the answer are listed ascending first, so every entry is one sum in one order.
 
-THE GPU. LDL: two launches per step and no host read (a matrix takes at most n steps; the ones after its last return at
-once). The sketch: one launch, one thread per entry. No state."""
+THE GPU. LDL: the matrices go up as they are given; one launch reverses an upper triangle, two launches per step take the
+whole stack (a matrix takes at most n steps; the ones after its last return at once; no host read), one launch lays the
+factors out as the answers, which come down. The sketch: one launch over the stack, one thread per entry. No state."""
 from core.host_parallel import host_parallelize
 from core.neural_context import process_ctx
 from decomposition.eig_general_run import GE_TPB, _dfp, _dip, _fp, _gid, _grid, _ip
@@ -23,6 +24,8 @@ from decomposition.tridiag_fn_run import TD_CTX_SLOT
 from x_decomp.cells import F32Ptr, I32Ptr
 from x_decomp.eigh_tridiag_cells import tf_add, tf_sub, tf_mul, tf_fma, tf_div
 from x_neighbors.kfeat_rng import kfeat_pcs_draw_item
+
+comptime LdI64Ptr = MutPointer[Int64, MutAnyOrigin]
 
 #: (1 + sqrt 17) / 8: the growth of the two kinds of step is then the same
 comptime LD_ALPHA = Float32(0.6403882032022076)
@@ -127,73 +130,212 @@ def ld_row(w: F32Ptr, n: Int, i: Int, st: I32Ptr, c: F32Ptr):
     if step == 0 or i < first:
         return
     var l0 = c.unsafe_load(2 * n + i)
+    if step == 1:
+        for j in range(first, i + 1):
+            w.unsafe_store(i * n + j, tf_fma(-l0, c.unsafe_load(j), w.unsafe_load(i * n + j)))
+        return
     var l1 = c.unsafe_load(3 * n + i)
     for j in range(first, i + 1):
         var x = tf_fma(-l0, c.unsafe_load(j), w.unsafe_load(i * n + j))
-        if step == 2:
-            x = tf_fma(-l1, c.unsafe_load(n + j), x)
-        w.unsafe_store(i * n + j, x)
+        w.unsafe_store(i * n + j, tf_fma(-l1, c.unsafe_load(n + j), x))
 
 
-def ldk_lead_kernel(w: F32Ptr, pi: I32Ptr, size: I32Ptr, st: I32Ptr, c: F32Ptr, n: Int64):
-    if _gid() == 0:
-        ld_lead(w, Int(n), pi, size, st, c)
+@always_inline
+def ld_from(t: Int, cells: Int, lower: Bool) -> Int:
+    """The word of A that word t of the working matrix's lower triangle is: t itself, or (the upper triangle, its order
+    reversed) the same word counted from the end."""
+    return t if lower else cells - 1 - t
 
 
-def ldk_rows_kernel(w: F32Ptr, st: I32Ptr, c: F32Ptr, n: Int64):
-    var i = _gid()
-    if i < Int(n):
-        ld_row(w, Int(n), i, st, c)
+@always_inline
+def ld_place(i: Int, n: Int, lower: Bool, pi: I32Ptr, size: I32Ptr) -> SIMD[DType.int64, 4]:
+    """Where position i of the factorization is answered: its row of A, its place on D's diagonal (the upper form is the
+    lower one read backwards), and 1 when it is the second row of a block of order 2."""
+    var own = Int(pi.unsafe_load(i))
+    var second = i > 0 and size.unsafe_load(i - 1) == Int32(2)
+    return SIMD[DType.int64, 4](Int64(own if lower else n - 1 - own), Int64(i if lower else n - 1 - i),
+                                Int64(1 if second else 0), Int64(0))
 
 
-def ld_factor[DEVICE: Bool](n: Int, mut w: List[Float32], mut pi: List[Int32], mut size: List[Int32]) raises:
-    """The factorization of the lower triangle in w (n x n, changed in place); pi the identity order before."""
-    var st = List[Int32](length=LD_STATE, fill=Int32(0))
+@always_inline
+def ld_out_unit(i: Int, j: Int, n: Int, lower: Bool, to: Int, place: Int, second: Bool, w: F32Ptr, lu: F32Ptr, d: F32Ptr):
+    """Word (i, j), j <= i, of the factored matrix to the word of lu or of d it is in the answer (both zeros before; no
+    two words go to one place). to, place, second: `ld_place` of i."""
+    var v = w.unsafe_load(i * n + j)
+    var at = j if lower else n - 1 - j
+    if j == i:
+        lu.unsafe_store(to * n + at, Float32(1.0))
+        d.unsafe_store(place * n + place, v)
+    elif second and j == i - 1:
+        d.unsafe_store(place * n + at, v)
+        d.unsafe_store(at * n + place, v)
+    else:
+        lu.unsafe_store(to * n + at, v)
+
+
+def ldk_start_kernel(w: F32Ptr, pi: I32Ptr, n: Int64, lower: Int32, rows: Int64, total: Int64):
+    """Unit t: one exchange of the reversal of an upper triangle's matrix (none for a lower one), and one word of the
+    identity order."""
+    var t = _gid()
+    if t < Int(rows):
+        pi.unsafe_store(t, Int32(t % Int(n)))
+    if lower == Int32(0) and t < Int(total):
+        var cells = Int(n) * Int(n)
+        var half = cells // 2
+        var b = t // half
+        var one = b * cells + t - b * half
+        var two = b * cells + ld_from(t - b * half, cells, False)
+        var held = w.unsafe_load(one)
+        w.unsafe_store(one, w.unsafe_load(two))
+        w.unsafe_store(two, held)
+
+
+def ldk_lead_kernel(w: F32Ptr, pi: I32Ptr, size: I32Ptr, st: I32Ptr, c: F32Ptr, n: Int64, items: Int64):
+    """One thread per matrix of the stack."""
+    var b = _gid()
+    if b < Int(items):
+        var at = b * Int(n)
+        ld_lead(w + at * Int(n), Int(n), pi + at, size + at, st + b * LD_STATE, c + 4 * at)
+
+
+def ldk_rows_kernel(w: F32Ptr, st: I32Ptr, c: F32Ptr, n: Int64, start: Int64, total: Int64):
+    """Unit t: a row of its matrix from row `start` on (the trailing triangle never starts above it)."""
+    var t = _gid()
+    if t < Int(total):
+        var each = Int(n) - Int(start)
+        var b = t // each
+        ld_row(w + b * Int(n) * Int(n), Int(n), Int(start) + t - b * each, st + b * LD_STATE, c + 4 * b * Int(n))
+
+
+def ldk_out_kernel(w: F32Ptr, pi: I32Ptr, size: I32Ptr, lu: F32Ptr, d: F32Ptr, perm: LdI64Ptr, n_in: Int64, lower: Int32,
+                   total: Int64):
+    """Unit t: word t of the factored stack (`ld_out_unit`); a diagonal word's thread writes its place of perm too."""
+    var t = _gid()
+    if t < Int(total):
+        var n = Int(n_in)
+        var r = t // n
+        var b = r // n
+        var i = r - b * n
+        var j = t - r * n
+        if j > i:
+            return
+        var at = b * n * n
+        var to = ld_place(i, n, lower != Int32(0), pi + b * n, size + b * n)
+        if i == j:
+            perm.unsafe_store(b * n + Int(to[1]), to[0])
+        ld_out_unit(i, j, n, lower != Int32(0), Int(to[0]), Int(to[1]), to[2] != Int64(0), w + at, lu + at, d + at)
+
+
+def _host_one(src: F32Ptr, w: F32Ptr, n: Int, lower: Bool, pi: I32Ptr, size: I32Ptr, st: I32Ptr, c: F32Ptr, lu: F32Ptr,
+              d: F32Ptr, perm: LdI64Ptr):
+    """One matrix on the host: its triangle taken, factored and laid out, the rows of each split over the cores."""
+    var cells = n * n
+
+    def triangle(i: Int) {imm src, imm w, imm n, imm lower, imm cells, imm pi}:
+        pi.unsafe_store(i, Int32(i))
+        for t in range(i * n, i * n + i + 1):  # parallel: this task's row of the lower triangle
+            w.unsafe_store(t, src.unsafe_load(ld_from(t, cells, lower)))
+
+    host_parallelize(triangle, n, cells)
+    while Int(st.unsafe_load(LD_NEXT)) < n:  # driver-loop: over the factorization's steps
+        ld_lead(w, n, pi, size, st, c)
+        var next = Int(st.unsafe_load(LD_NEXT))
+        var left = n - next
+
+        def row(k: Int) {imm w, imm n, imm st, imm c, imm next}:
+            ld_row(w, n, next + k, st, c)
+
+        host_parallelize(row, left, 2 * left * left)
+
+    def unpack(i: Int) {imm w, imm n, imm lower, imm pi, imm size, imm lu, imm d, imm perm}:
+        var to = ld_place(i, n, lower, pi, size)
+        perm.unsafe_store(Int(to[1]), to[0])
+        for j in range(i + 1):  # parallel: this task's row
+            ld_out_unit(i, j, n, lower, Int(to[0]), Int(to[1]), to[2] != Int64(0), w, lu, d)
+
+    host_parallelize(unpack, n, cells)
+
+
+def ld_run[DEVICE: Bool](src: Int, items: Int, n: Int, lower: Bool, lu: F32Ptr, d: F32Ptr, perm: LdI64Ptr) raises:
+    """linalg.ldl of the `items` n x n matrices at `src`: lu and d (items n^2 words each, zeros before) and perm (items n
+    words). The triangle's layout, the factorization and the answers' layout are the column's own: on the GPU one upload,
+    two launches per step for the whole stack, one download of the three answers."""
+    var a = F32Ptr(unsafe_from_address=src)
+    var rows = items * n
+    var total = rows * n
     comptime if DEVICE:
         var ctx = process_ctx[TD_CTX_SLOT]()
-        var wb = ctx.enqueue_create_buffer[DType.float32](n * n)
-        var pib = ctx.enqueue_create_buffer[DType.int32](n)
-        var szb = ctx.enqueue_create_buffer[DType.int32](n)
-        var stb = ctx.enqueue_create_buffer[DType.int32](LD_STATE)
-        var cb = ctx.enqueue_create_buffer[DType.float32](4 * n)
-        ctx.enqueue_copy(dst_buf=wb, src_ptr=_fp(w))
-        ctx.enqueue_copy(dst_buf=pib, src_ptr=_ip(pi))
+        var wb = ctx.enqueue_create_buffer[DType.float32](total)
+        var pib = ctx.enqueue_create_buffer[DType.int32](rows)
+        var szb = ctx.enqueue_create_buffer[DType.int32](rows)
+        var stb = ctx.enqueue_create_buffer[DType.int32](items * LD_STATE)
+        var cb = ctx.enqueue_create_buffer[DType.float32](4 * rows)
+        var lub = ctx.enqueue_create_buffer[DType.float32](total)
+        var ddb = ctx.enqueue_create_buffer[DType.float32](total)
+        var pmb = ctx.enqueue_create_buffer[DType.int64](rows)
+        ctx.enqueue_copy(dst_buf=wb, src_ptr=a)
         stb.enqueue_fill(Int32(0))
-        szb.enqueue_fill(Int32(0))
-        cb.enqueue_fill(Float32(0.0))
-        for _ in range(n):  # driver-loop: over the factorization's steps
-            ctx.enqueue_function[ldk_lead_kernel](_dfp(wb), _dip(pib), _dip(szb), _dip(stb), _dfp(cb), Int64(n),
-                                                  grid_dim=1, block_dim=GE_TPB)
-            ctx.enqueue_function[ldk_rows_kernel](_dfp(wb), _dip(stb), _dfp(cb), Int64(n), grid_dim=_grid(n),
+        lub.enqueue_fill(Float32(0.0))
+        ddb.enqueue_fill(Float32(0.0))
+        var w = _dfp(wb)
+        var pi = _dip(pib)
+        var size = _dip(szb)
+        var st = _dip(stb)
+        var c = _dfp(cb)
+        var pm = pmb.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
+        var turned = 0 if lower else items * (n * n // 2)
+        ctx.enqueue_function[ldk_start_kernel](w, pi, Int64(n), Int32(1 if lower else 0), Int64(rows), Int64(turned),
+                                               grid_dim=_grid(max(rows, turned)), block_dim=GE_TPB)
+        for s in range(n):  # driver-loop: over the factorization's steps (step s starts at column s or later)
+            ctx.enqueue_function[ldk_lead_kernel](w, pi, size, st, c, Int64(n), Int64(items), grid_dim=_grid(items),
                                                   block_dim=GE_TPB)
-        ctx.enqueue_copy(dst_ptr=_fp(w), src_buf=wb)
-        ctx.enqueue_copy(dst_ptr=_ip(pi), src_buf=pib)
-        ctx.enqueue_copy(dst_ptr=_ip(size), src_buf=szb)
+            var owed = items * (n - s - 1)
+            if owed > 0:
+                ctx.enqueue_function[ldk_rows_kernel](w, st, c, Int64(n), Int64(s + 1), Int64(owed), grid_dim=_grid(owed),
+                                                      block_dim=GE_TPB)
+        ctx.enqueue_function[ldk_out_kernel](w, pi, size, _dfp(lub), _dfp(ddb), pm, Int64(n), Int32(1 if lower else 0),
+                                             Int64(total), grid_dim=_grid(total), block_dim=GE_TPB)
+        ctx.enqueue_copy(dst_ptr=lu, src_buf=lub)
+        ctx.enqueue_copy(dst_ptr=d, src_buf=ddb)
+        ctx.enqueue_copy(dst_ptr=perm, src_buf=pmb)
         ctx.synchronize()
         _ = wb^  # read by the queued launches and copies above: named past the drain
         _ = pib^
         _ = szb^
         _ = stb^
         _ = cb^
+        _ = lub^
+        _ = ddb^
+        _ = pmb^
     else:
-        var cl = List[Float32](length=4 * n, fill=Float32(0.0))
-        var wp = _fp(w)
-        var sp = _ip(st)
+        var wl = List[Float32](unsafe_uninit_length=total)
+        var pil = List[Int32](length=rows, fill=Int32(0))
+        var szl = List[Int32](length=rows, fill=Int32(0))
+        var stl = List[Int32](length=items * LD_STATE, fill=Int32(0))
+        var cl = List[Float32](length=4 * rows, fill=Float32(0.0))
+        var w = _fp(wl)
+        var pi = _ip(pil)
+        var size = _ip(szl)
+        var st = _ip(stl)
         var c = _fp(cl)
-        while Int(sp.unsafe_load(LD_NEXT)) < n:  # driver-loop: over the factorization's steps
-            ld_lead(wp, n, _ip(pi), _ip(size), sp, c)
 
-            def row(i: Int) {imm wp, imm n, imm sp, imm c}:
-                ld_row(wp, n, i, sp, c)
+        def matrix(b: Int) {imm a, imm w, imm n, imm lower, imm pi, imm size, imm st, imm c, imm lu, imm d, imm perm}:
+            var at = b * n
+            _host_one(a + at * n, w + at * n, n, lower, pi + at, size + at, st + b * LD_STATE, c + 4 * at, lu + at * n,
+                      d + at * n, perm + at)
 
-            var left = n - Int(sp.unsafe_load(LD_NEXT))
-            host_parallelize(row, n, 2 * left * left)
-        _ = len(cl)  # read through its pointer above
-    _ = len(st)
-    _ = len(w)
+        host_parallelize(matrix, items, total * n)
+        _ = len(wl)  # read through their pointers by the tasks above
+        _ = len(pil)
+        _ = len(szl)
+        _ = len(stl)
+        _ = len(cl)
 
 
 # ---------------------------------------------------------------- the sketch
+
+#: what every sum of the sketch starts from
+comptime SK_START = Float32(0.0)
 
 
 @always_inline
@@ -201,7 +343,7 @@ def sk_unit(t: Int, cols: Int, src: F32Ptr, first: I32Ptr, rows: I32Ptr, sign: I
     """Entry t of S A: the signed sum of its column over the rows of A listed for its row, ascending."""
     var i = t // cols
     var c = t - i * cols
-    var s = Float32(0.0)
+    var s = SK_START
     for at in range(Int(first.unsafe_load(i)), Int(first.unsafe_load(i + 1))):
         var j = Int(rows.unsafe_load(at))
         var x = src.unsafe_load(j * cols + c)
@@ -209,10 +351,30 @@ def sk_unit(t: Int, cols: Int, src: F32Ptr, first: I32Ptr, rows: I32Ptr, sign: I
     dst.unsafe_store(t, s)
 
 
-def skk_kernel(src: F32Ptr, first: I32Ptr, rows: I32Ptr, sign: I32Ptr, dst: F32Ptr, cols: Int64, total: Int64):
+@always_inline
+def sk_row(i: Int, cols: Int, src: F32Ptr, first: I32Ptr, rows: I32Ptr, sign: I32Ptr, dst: F32Ptr):
+    """`sk_unit` of row i's entries together, one row of A at a time (the host's form): the same operations on every word
+    in the same order, a listed row's number and sign read once and A read along its rows. dst: row i's `cols` words."""
+    for c in range(cols):
+        dst.unsafe_store(c, SK_START)
+    for at in range(Int(first.unsafe_load(i)), Int(first.unsafe_load(i + 1))):
+        var j = Int(rows.unsafe_load(at))
+        var line = src + j * cols
+        if sign.unsafe_load(j) > Int32(0):
+            for c in range(cols):
+                dst.unsafe_store(c, tf_add(dst.unsafe_load(c), line.unsafe_load(c)))
+        else:
+            for c in range(cols):
+                dst.unsafe_store(c, tf_sub(dst.unsafe_load(c), line.unsafe_load(c)))
+
+
+def skk_kernel(src: F32Ptr, first: I32Ptr, rows: I32Ptr, sign: I32Ptr, dst: F32Ptr, cols: Int64, count: Int64,
+               cells: Int64, total: Int64):
+    """Unit t: an entry of its matrix's sketch (`cells` entries a matrix)."""
     var t = _gid()
     if t < Int(total):
-        sk_unit(t, Int(cols), src, first, rows, sign, dst)
+        var b = t // Int(cells)
+        sk_unit(t - b * Int(cells), Int(cols), src + b * Int(count) * Int(cols), first, rows, sign, dst + b * Int(cells))
 
 
 struct SketchTable(Movable):
@@ -245,13 +407,15 @@ struct SketchTable(Movable):
             place[i] += Int32(1)
 
 
-def sk_apply[DEVICE: Bool](table: SketchTable, src: Int, count: Int, cols: Int, dst: F32Ptr, size: Int) raises:
-    """S A of the count x cols matrix at `src` into the size x cols words at dst."""
+def sk_apply[DEVICE: Bool](table: SketchTable, src: Int, items: Int, count: Int, cols: Int, dst: F32Ptr,
+                           size: Int) raises:
+    """S A of each of the `items` count x cols matrices at `src` into the size x cols words of its own at dst: one table
+    for all (as SciPy), taken up once."""
     var a = F32Ptr(unsafe_from_address=src)
-    var total = size * cols
+    var total = items * size * cols
     comptime if DEVICE:
         var ctx = process_ctx[TD_CTX_SLOT]()
-        var ab = ctx.enqueue_create_buffer[DType.float32](count * cols)
+        var ab = ctx.enqueue_create_buffer[DType.float32](items * count * cols)
         var fb = ctx.enqueue_create_buffer[DType.int32](size + 1)
         var rb = ctx.enqueue_create_buffer[DType.int32](count)
         var sb = ctx.enqueue_create_buffer[DType.int32](count)
@@ -260,8 +424,8 @@ def sk_apply[DEVICE: Bool](table: SketchTable, src: Int, count: Int, cols: Int, 
         ctx.enqueue_copy(dst_buf=fb, src_ptr=_ip(table.first))
         ctx.enqueue_copy(dst_buf=rb, src_ptr=_ip(table.rows))
         ctx.enqueue_copy(dst_buf=sb, src_ptr=_ip(table.sign))
-        ctx.enqueue_function[skk_kernel](_dfp(ab), _dip(fb), _dip(rb), _dip(sb), _dfp(db), Int64(cols), Int64(total),
-                                         grid_dim=_grid(total), block_dim=GE_TPB)
+        ctx.enqueue_function[skk_kernel](_dfp(ab), _dip(fb), _dip(rb), _dip(sb), _dfp(db), Int64(cols), Int64(count),
+                                         Int64(size * cols), Int64(total), grid_dim=_grid(total), block_dim=GE_TPB)
         ctx.enqueue_copy(dst_ptr=dst, src_buf=db)
         ctx.synchronize()
         _ = ab^  # read by the queued launch and copies above: named past the drain
@@ -274,8 +438,8 @@ def sk_apply[DEVICE: Bool](table: SketchTable, src: Int, count: Int, cols: Int, 
         var rows = _ip(table.rows)
         var sign = _ip(table.sign)
 
-        def row(i: Int) {imm a, imm first, imm rows, imm sign, imm dst, imm cols}:
-            for t in range(i * cols, (i + 1) * cols):  # parallel: this task's row of the sketch
-                sk_unit(t, cols, a, first, rows, sign, dst)
+        def row(r: Int) {imm a, imm first, imm rows, imm sign, imm dst, imm cols, imm count, imm size}:
+            var b = r // size
+            sk_row(r - b * size, cols, a + b * count * cols, first, rows, sign, dst + r * cols)
 
-        host_parallelize(row, size, 2 * count * cols)
+        host_parallelize(row, items * size, 2 * items * count * cols)
