@@ -319,9 +319,11 @@ from neighbors.lof_run import (
 )
 # audit w749a: LocalOutlierFactor's algorithm='kd_tree' / 'ball_tree' through the ONE shared neighbour-search entry
 from cluster.neighbor_search import (
-    NeighborSearch, NEIGHBOR_ALGORITHM_BALL_TREE, NEIGHBOR_ALGORITHM_BRUTE, NEIGHBOR_ALGORITHM_KD_TREE,
-    NEIGHBOR_CODE_EUCLIDEAN, neighbor_search_drop, neighbor_tree_build, neighbor_tree_knn, neighbor_tree_knn_others,
+    NeighborSearch, neighbor_search_drop, neighbor_tree_build, neighbor_tree_knn, neighbor_tree_knn_others,
     neighbor_leaf_export, neighbor_leaf_import,
+)
+from cluster.neighbor_words import (
+    NEIGHBOR_ALGORITHM_BALL_TREE, NEIGHBOR_ALGORITHM_BRUTE, NEIGHBOR_ALGORITHM_KD_TREE, NEIGHBOR_CODE_EUCLIDEAN,
 )
 from core.host_finite_scan import host_all_finite_f32
 from core.shared_slot import shared_slot_lock, shared_slot_unlock

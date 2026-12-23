@@ -53,3 +53,12 @@ comptime SEAM_META_ITERIMP_ADOPT = 607
 #: per IterativeImputer NEW whose word 1 names one: addresses [the caller's MemberPlan (assigned the plan), the caller's
 #: Int (assigned the foreign state H, 0: none)]; ints after the id [the entry handle]; no answer word.
 comptime SEAM_META_ITERIMP_WRAPPED = 608
+
+# ---- cluster/seam_neighbor_tree.mojo: the k nearest rows from a KD or ball tree built, asked once and dropped
+# (cluster/neighbor_search.mojo `neighbor_tree_knn_once`, the row numbers as float32 words), asked by Isomap and
+# LocallyLinearEmbedding (decomposition/xdecomp_member.mojo) once per fit or transform with a tree word; answered by the
+# cluster unit on every column (lane w767).
+#: addresses [the n x d float32 rows, the nq x d float32 queries (the rows themselves with `others`), the nq x k float32
+#: distances, the nq x k float32 row numbers] (host); ints after the id [1 LocallyLinearEmbedding / 0 Isomap (the name in a
+#: refusal), kind, leaf_size, n, d, code, the bits of the float64 power, nq, k, others (1/0)]; no answer word.
+comptime SEAM_NEIGHBOR_TREE_KNN_F32 = 609

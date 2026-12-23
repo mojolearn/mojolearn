@@ -90,7 +90,8 @@ from hdbscan.hdbscan_admit import (
 )
 from hdbscan.hdbscan_fit_api import hdbscan_centers_call  # lane w520-s3a: store_centers
 # lane w749b: algorithm='kd_tree' / 'ball_tree' through the one neighbour-search entry
-from cluster.neighbor_search import NEIGHBOR_ALGORITHM_KD_TREE, NEIGHBOR_CODE_EUCLIDEAN, neighbor_tree_knn_once
+from cluster.neighbor_search import neighbor_tree_knn_once
+from cluster.neighbor_words import NEIGHBOR_ALGORITHM_KD_TREE, NEIGHBOR_CODE_EUCLIDEAN
 from core.admitted_refusals import admitted_finite_refuse
 from core.host_finite_scan import host_all_finite_f32
 from hdbscan.hdbscan_fit_api import (

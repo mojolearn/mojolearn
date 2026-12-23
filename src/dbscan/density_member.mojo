@@ -136,9 +136,12 @@ from dbscan.dbscan_native_api import DBSCANSpaceRequest
 from neighbors.minkowski_cells import dbscan_is_minkowski, dbscan_minkowski_power
 # lane w749b: algorithm='kd_tree' / 'ball_tree' of KernelDensity and DBSCAN through the one neighbour-search entry
 from cluster.neighbor_search import (
-    NeighborSearch, NEIGHBOR_ALGORITHM_BALL_TREE, NEIGHBOR_ALGORITHM_BRUTE, NEIGHBOR_ALGORITHM_KD_TREE,
-    neighbor_algorithm_refuse, neighbor_density_walks, neighbor_search_drop, neighbor_tree_build,
-    neighbor_tree_density, neighbor_tree_radius, neighbor_tree_serves,
+    NeighborSearch, neighbor_density_walks, neighbor_search_drop, neighbor_tree_build, neighbor_tree_density,
+    neighbor_tree_radius,
+)
+from cluster.neighbor_words import (
+    NEIGHBOR_ALGORITHM_BALL_TREE, NEIGHBOR_ALGORITHM_BRUTE, NEIGHBOR_ALGORITHM_KD_TREE, neighbor_algorithm_refuse,
+    neighbor_tree_serves,
 )
 from core.member_history import fit_option
 from core.shared_slot import shared_slot_wait_lock

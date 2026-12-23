@@ -1683,7 +1683,7 @@ def _nnls_passive_host(a_at: Int, b_at: Int, passive: List[Int32], m: Int, n: In
         return tri^
     else:
         raise Error("RuntimeError: mojolearn optimize.nnls: the host factorization of a passive set was asked of a "
-                    + "GPU library (optimize/nnls_device.mojo is its column)")
+                    + "GPU library, which factors it on the device")
 
 
 def _nnls_values(x: PF, passive: List[Int32]) -> List[Float32]:

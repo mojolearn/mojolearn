@@ -20,6 +20,8 @@ kind fewer the table holds 462 kinds.
 
 Evaluated by the compiler only; nothing here runs. A leaf beside the families' unit files (no device import).
 """
+from x_prep.func_special_words import SE_FIRST_WORD, se_code_known
+from x_prep.func_special import se_served
 from x_prep.units import N_OPS
 from x_prep.py2mojo import P2M_BASE, P2M_N
 from x_prep.fam2 import F2_BASE, F2_N
@@ -81,9 +83,21 @@ def stage_middle[LO: Int, HI: Int]() -> Int:
     return a
 
 
+def _function_words_agree() -> Bool:
+    """x_prep/func_special_words.mojo names the functions the runners serve (x_prep/func_special.mojo `se_served`)."""
+    for c in range(STAGE_FUNCTION_COUNT + 1):  # small-loop(the table's public codes)
+        if se_code_known(c) != se_served(c):
+            return False
+    return True
+
+
 @always_inline
 def check_stage_kinds():
-    """The assertion of the module note, made by each runner (no code at run time)."""
+    """The assertions of the module note and of x_prep/func_special_words.mojo, made by each runner (no code at run time)."""
+    comptime assert SE_FIRST_WORD == STAGE_FUNCTIONS, (
+        "x_prep: the special functions' op words moved: set SE_FIRST_WORD of x_prep/func_special_words.mojo to SE_BASE")
+    comptime assert _function_words_agree(), (
+        "x_prep: x_prep/func_special_words.mojo se_code_known names other functions than x_prep/func_special.mojo serves")
     comptime assert stage_kinds_in[0, STAGE_WORDS]() <= STAGE_KINDS_MAX, (
         "x_prep: the stage table is full: more than 512 kinds cost every stage of every program a tenth compare;"
         " make a new kind a variant of an existing one (a word of its q), or split the table by library unit")
