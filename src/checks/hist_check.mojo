@@ -211,6 +211,9 @@ def check_binary_histogram() raises:
     var out = ctx.enqueue_create_host_buffer[DType.float32](n_features)
     download_host_into[DType.float32](ctx, sums, out)
     ctx.synchronize()
+    # read by the launches drained above
+    _ = len(acc_scratch) + len(cindex) + len(bins) + len(p_off) + len(p_sz) + len(p_ids) + len(stats)
+    _ = len(folds) + len(fold_off) + len(grp_off) + len(grp_sz)
 
     print("  32 features, 64 rows, stat 1.0, one partition")
     print("  expected zero-side count per feature: 32.0")
@@ -367,6 +370,9 @@ def check_two_partitions() raises:
     var out = ctx.enqueue_create_host_buffer[DType.float32](2 * n_features)
     download_host_into[DType.float32](ctx, sums, out)
     ctx.synchronize()
+    # read by the launches drained above
+    _ = len(acc_scratch) + len(cindex) + len(bins) + len(p_off) + len(p_sz) + len(p_ids) + len(stats)
+    _ = len(folds) + len(fold_off) + len(grp_off) + len(grp_sz)
 
     print("  two leaves in ONE launch: rows [0,24) and [24,64)")
     print("  expected zero-side counts: leaf 0 -> 12.0, leaf 1 -> 20.0")
@@ -519,6 +525,9 @@ def check_half_byte_histogram() raises:
     var out = ctx.enqueue_create_host_buffer[DType.float32](group_size)
     download_host_into[DType.float32](ctx, sums, out)
     ctx.synchronize()
+    # read by the launches drained above
+    _ = len(cindex) + len(bins) + len(p_off) + len(p_sz) + len(p_ids) + len(stats)
+    _ = len(fold_off) + len(grp_off) + len(grp_sz) + len(hb_acc)
 
     print("  8 features x 4 folds, 64 rows, stat 1.0")
     print("  expected every (feature, fold) cell: 16.0")
@@ -607,6 +616,7 @@ def check_subtraction() raises:
     var out = ctx.enqueue_create_host_buffer[DType.float32](n_leaves * n_bf)
     download_host_into[DType.float32](ctx, hist, out)
     ctx.synchronize()
+    _ = len(from_ids) + len(what_ids)  # read by the launch drained above
 
     print("  parent 100+b, smaller child 30+b, bin 3 child=1000 (clamp case)")
     var wrong = 0
@@ -695,6 +705,8 @@ def check_scan() raises:
     var out = ctx.enqueue_create_host_buffer[DType.float32](n_bf)
     download_host_into[DType.float32](ctx, hist, out)
     ctx.synchronize()
+    # read by the launch drained above
+    _ = len(first_bin) + len(folds_b) + len(scan_ids) + len(scan_onehot)
 
     print("  feature 0 folds 1,2,3,4 -> expect 1,3,6,10")
     print("  feature 1 folds 10,20,30,40 -> expect 10,30,60,100")
@@ -860,6 +872,8 @@ def check_scores() raises:
     download_host_into[DType.float32](ctx, out_score, hos)
     download_host_into[DType.uint32](ctx, out_bin, hob)
     ctx.synchronize()
+    # read by the launch drained above
+    _ = len(hist) + len(part_stats) + len(skip) + len(part_ids) + len(sc_bff) + len(sc_ffw)
 
     # The same sum the kernel forms, on the host, in Float64.
     var best_bf = -1
@@ -1031,6 +1045,9 @@ def check_split_points() raises:
     download_host_into[DType.uint8](ctx, flags, of)
     download_host_into[DType.uint32](ctx, seq, os)
     ctx.synchronize()
+    # read by the launches drained above
+    _ = len(cindex) + len(bins) + len(bins2) + len(load_idx) + len(p_off) + len(p_sz)
+    _ = len(leaf_ids) + len(sp_bin) + len(sp_feats)
 
     var wrong_flag = 0
     var wrong_seq = 0
@@ -1137,6 +1154,8 @@ def check_partition_update() raises:
     download_host_into[DType.uint32](ctx, p_off, oo)
     download_host_into[DType.uint32](ctx, p_sz, os)
     ctx.synchronize()
+    # read by the launch drained above
+    _ = len(flags) + len(hh_off) + len(hh_sz) + len(left) + len(right)
 
     var want_off = List[Int]()
     var want_sz = List[Int]()
@@ -1249,6 +1268,7 @@ def check_zero_and_copy() raises:
     var o2 = ctx.enqueue_create_host_buffer[DType.float32](total)
     download_host_into[DType.float32](ctx, hist, o2)
     ctx.synchronize()
+    _ = len(ids) + len(left) + len(right)  # read by the launches drained above
 
     var wrong2 = 0
     for b in range(n_bf):
@@ -1522,6 +1542,9 @@ def check_one_byte_bits[bits: Int](n_stats: Int = 1, rows_per_fold: Int = 10, sc
     )
     download_host_into[DType.float32](ctx, sums, out)
     ctx.synchronize()
+    # read by the launches drained above
+    _ = len(cindex) + len(bins) + len(p_off) + len(p_sz) + len(p_ids)
+    _ = len(fold_off) + len(grp_off) + len(grp_sz) + len(acc_unused)
 
     print(
         "  4 features x",
