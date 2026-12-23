@@ -313,10 +313,10 @@ def _draw(mut s: OpsSession[HostExec], k: Int, seed: SchemaValue, counter: Schem
 
 def test_unseeded_draws_advance() raises:
     """Lane w714 (autograd/session_op_admit.mojo `draw_words`, `draw_key`; arm autograd/sabotage/
-    w714_session_draws_stand_still.patch): with no seed and no counter, successive draws take seeds e220a8397b1dcdaf and
-    6e789e6aa1b965f4 shifted right by one bit (SplitMix64's published first outputs from seed 0) at counter 0, a scan's
-    key the third (06c45d188009454f) shifted right by thirteen; a seed alone has counter 0, a counter alone seed 0, and
-    neither moves the count; a second session starts the same sequence again."""
+    w714_session_draws_stand_still.patch): with no seed and no counter, successive draws take seeds 2**62 and 2**62 + 1
+    (halves 0 and 1 over 0x40000000) at counter 0, a scan's key for the third draw is 3 * 2**32; draw 2**32 + 5 carries
+    into the high half; a seed alone has counter 0, a counter alone seed 0, and neither moves the count; a second
+    session starts the same sequence again."""
     var none = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     var seven = SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(7), String(""))
     for _ in range(2):  # small-loop(two sessions: the same draws)
@@ -332,15 +332,20 @@ def test_unseeded_draws_advance() raises:
             var a = SessionArgs(Int(finals.unsafe_ptr()), 1)
             var key = a.draw_key(0, s[].draws)
             _ = len(finals)
-            var one: List[Int] = [3180259031, 1896895516, 0]  # 7110541c bd8ee6d7, its halves low first
-            var two: List[Int] = [1356641018, 926699317, 0]  # 373c4f35 50dcb2fa
+            var one: List[Int] = [0, 1073741824, 0]  # 2**62, its halves low first
+            var two: List[Int] = [1, 1073741824, 0]  # 2**62 + 1
             for k in range(3):  # small-loop(the seed's two halves and the counter)
                 assert_true(first[k] == one[k], "the first unseeded draw's word " + String(k) + " is " + String(first[k]))
                 assert_true(second[k] == two[k], "the second's word " + String(k) + " is " + String(second[k]))
             assert_true(seeded[0] == 7 and seeded[1] == 0 and seeded[2] == 0, "a seed alone is not at counter 0")
             assert_true(counted[0] == 0 and counted[1] == 0 and counted[2] == 7, "a counter alone is not seed 0's")
-            assert_true(key == 59523561947210, "the third draw's scan key is " + String(key))
+            assert_true(key == 12884901888, "the third draw's scan key is " + String(key))
             assert_true(s[].draws == 3, "three unseeded draws counted " + String(s[].draws))
+            s[].draws = 4294967301  # 2**32 + 5
+            var far = _draw(s[], 1, none, none)
+            assert_true(far[0] == 5 and far[1] == 1073741825 and far[2] == 0, "draw 2**32 + 5 is not seed 2**62 + 2**32 + 5")
+            s[].reset()
+            assert_true(s[].draws == 4294967302, "reset moved the session's count of draws")
         except error:
             ops_session_close[HostExec, OPS_HOST](sid)
             raise error^

@@ -26,7 +26,7 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
 from checks.native_tests.oracle_fixture import OracleCase, oracle_read, oracle_index, oracle_check_out, widen
 from checks.native_tests.cnn_cases import cnn_entry, addr
-from core.default_stream import DefaultStream, default_stream_get, default_stream_put
+from core.default_stream import default_stream_get, default_stream_put
 from x_cnn.host.entry_runs_host import publish_x_cnn_host_entries
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
@@ -428,12 +428,12 @@ def test_unseeded_layers_draw_in_turn() raises:
     twice with random_state None takes the first two seeds of the default sequence, SplitMix64's published first outputs
     from seed 0 (e220a8397b1dcdaf, 6e789e6aa1b965f4) shifted right by one bit, so the two weights differ and a new
     sequence makes the same two; a layer with a seed and a layer a model file fills take none; Dropout2d takes the
-    third; a layer without a seed made on another thread than the sequence's is refused and takes none."""
+    third."""
     var callers = default_stream_get()
     var want_a = nn_cnn_slot_new(_conv_words(_seed_value(8147104208329303767)))
     var want_b = nn_cnn_slot_new(_conv_words(_seed_value(3980143261097177850)))
     for _ in range(2):  # small-loop(two programs: the same layers)
-        default_stream_put(DefaultStream())
+        default_stream_put(0)
         var a = nn_cnn_slot_new(_conv_words(_none()))
         _ = nn_cnn_slot_new(_conv_words(_int(5)))
         _ = nn_cnn_slot_new(_conv_words(_none()), loaded=True)
@@ -444,25 +444,14 @@ def test_unseeded_layers_draw_in_turn() raises:
             require(b.conv.weight[k] == want_b.conv.weight[k], "the second unseeded Conv2d is not the second seed's")
             differ = differ or a.conv.weight[k] != b.conv.weight[k]
         require(differ, "two unseeded Conv2d of one shape start with equal weights")
-        require(default_stream_get().next == 2, "a layer with a seed, or a loaded one, took a draw")
+        require(default_stream_get() == 2, "a layer with a seed, or a loaded one, took a draw")
     var finals = List[SchemaValue]()
     finals.append(_float(0.5))
     finals.append(_none())
     finals.append(_none())
     var drop = nn_cnn_slot_new(nn_cnn_construct_words(8, finals, 0))
-    require(drop.drop.seed == UInt64(243808509735772839), "the unseeded Dropout2d is not the sequence's third seed's")
-    var others = default_stream_get()
-    others.owner = 1  # (no thread's word)
-    default_stream_put(others)
-    var refused = False
-    try:
-        _ = nn_cnn_slot_new(_conv_words(_none()))
-    except e:
-        refused = "mojolearn.nn.Conv2d: random_state=None" in String(e) and "another thread already uses" in String(e)
-    var after = default_stream_get().next
     default_stream_put(callers)
-    require(refused, "a second thread's layer without a seed is not refused")
-    require(after == others.next, "a refused layer took a draw")
+    require(drop.drop.seed == UInt64(243808509735772839), "the unseeded Dropout2d is not the sequence's third seed's")
 
 
 def main() raises:

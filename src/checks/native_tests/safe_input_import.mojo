@@ -507,7 +507,7 @@ def _hand(index: Int) raises:
         ck.section_kind = CKPT_SECTION_SESSION
         ck.names.append(String("p0"))
         ck.offsets = [0, 0]
-        var xi: List[Int64] = [Int64(SESSION_RECORD_VERSION), 1, 4294967296, 4294967296, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        var xi: List[Int64] = [Int64(SESSION_RECORD_VERSION), 1, 4294967296, 4294967296, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
         ck.ext_ints = xi^
         ck.ext_floats = [0.0, 0.0, 0.0]
         try:
