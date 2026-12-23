@@ -80,16 +80,16 @@ def gpc_host_likelihood(
             unsafe_memcpy(dest=f32_ptr(modes) + m * n, src=f.unsafe_ptr(), count=n)
         lml.append(fit.lml)
         if n_free > 0:
-            grad = _gradient(k, dk, target, fit, a, n, n_free, gpr_host_kernel_diag(spec),
-                             gpr_host_kernel_diag_varies(spec))
+            grad = gpc_host_gradient(k, dk, target, fit, a, n, n_free, gpr_host_kernel_diag(spec),
+                                     gpr_host_kernel_diag_varies(spec))
     return GPCLikelihood(lml^, grad^)
 
 
-def _gradient(
+def gpc_host_gradient(
     k: List[Float32], dk: List[Float32], y: List[Float32], fit: GPCBinaryFit, a: List[Float32], n: Int, n_free: Int,
     kss: Float32, varies: Bool,
 ) raises -> List[Float32]:
-    """`gpc_likelihood.mojo::_gradient`."""
+    """`gpc_likelihood.mojo::gpc_gradient_launch`."""
     var cells = n * n
     var c = gpc_scale_rows(k, fit.wsr, n, n)
     chol_host_trsm_lower(fit.l, c, n, n)
