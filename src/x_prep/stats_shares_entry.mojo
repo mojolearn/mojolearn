@@ -12,7 +12,7 @@ entropy of a labeling (a vector of class codes) and metrics.kl_divergence one of
 tests a table against its margins; feature_selection.chi2 scores features; none takes frequencies along an axis.
 
 THE OPERATIONS: 0 chisquare, 1 power_divergence, 2 combine_pvalues, 3 entropy, 4 differential_entropy,
-5 wasserstein_distance, 6 energy_distance, 7 percentileofscore, 8 tiecorrect.
+5 wasserstein_distance, 6 energy_distance, 7 percentileofscore, 8 tiecorrect, 9 wasserstein_distance_nd (lane w765b).
 THE REQUEST (descriptor; every word borrowed for the call; the words named "as the measures'" are read by
 x_prep/stats_measures_entry.mojo's functions at the same places):
   addresses (SW_FN_ADDRESSES): 0 the first array, 1 the second (0: not given), 2 the first sample's weights, 3 axis's
@@ -34,7 +34,7 @@ state: a second binary compiling this file holds nothing.
 """
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.d64_words import D64, D64_INF, D64_ONE, D64_ZERO, dgt, dlog, dlt, dw
+from core.d64_words import D64, D64_INF, D64_ONE, D64_ZERO, dgt, disnan, dlog, dlt, dv, dw
 from core.env_switches import xprep_r3
 from core.fn_entry_kit import FnArray, FnF64Ptr, FnIntPtr, FnResult, FN_F64, fn_array
 from x_prep.axis_plan import _Plan, _count, _desc
@@ -55,6 +55,9 @@ from x_prep.stats_shares import (
     SW_SUM, SW_TERM, SW_TIECORRECT, SW_TOTAL, SWE_EBRAHIMI, SWE_VAN_ES, SWE_VASICEK, SWF_CHI2, SWF_ENTROPY, SWF_FISHER,
     SWF_STOUFFER, SWT_CHI2, SWT_ENTROPY, SWT_FISHER, SWT_LOG, SWT_MODLOG, SWT_POWER, SWT_RELATIVE, SWT_STOUFFER,
 )
+from x_prep.stats_space import (
+    SJ_SPECIAL, SJ_TRANSPORT, SJ_TRANSPORT_COST, SJ_TRANSPORT_SHARES, sj_transport_words,
+)
 from x_prep.stats_summary_entry import _answer_shape, _blocks_of, _one_field, _paired_plan, _raise_nan
 
 comptime SW_FN_ABI = "mojolearn.stats.shares.v1"
@@ -67,8 +70,9 @@ comptime SW_FN_WASSERSTEIN = 5
 comptime SW_FN_ENERGY = 6
 comptime SW_FN_PERCENTILEOFSCORE = 7
 comptime SW_FN_TIECORRECT = 8
-comptime SW_FN_OPERATION_COUNT = 9
-comptime SW_FN_OPERATIONS = "0 chisquare ddof;1 power_divergence lambda_;2 combine_pvalues -;3 entropy base;4 differential_entropy base;5 wasserstein_distance -;6 energy_distance -;7 percentileofscore -;8 tiecorrect -"
+comptime SW_FN_WASSERSTEIN_ND = 9
+comptime SW_FN_OPERATION_COUNT = 10
+comptime SW_FN_OPERATIONS = "0 chisquare ddof;1 power_divergence lambda_;2 combine_pvalues -;3 entropy base;4 differential_entropy base;5 wasserstein_distance -;6 energy_distance -;7 percentileofscore -;8 tiecorrect -;9 wasserstein_distance_nd -"
 comptime SW_FN_ADDRESSES = 4
 comptime SW_FN_INTS = 52
 comptime SW_FN_FLOATS = 3
@@ -86,6 +90,9 @@ comptime _F_DDOF = 1
 comptime _F_BASE = 2
 
 comptime _DE_AUTO = 4
+#: the most pairs of points, and points, of a transport problem
+comptime _MAX_TRANSPORT = 4096
+comptime _MAX_TRANSPORT_POINTS = 512
 #: past any line's length (an int32 stage word)
 comptime _NO_MOST = 2147483647
 
@@ -382,6 +389,95 @@ def _distance(operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     _mint(result, fields)
 
 
+def _distance_nd(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+    """scipy.stats.wasserstein_distance_nd(u_values, v_values, u_weights=None, v_weights=None): the least cost of moving one
+    distribution to the other, a point a row; vectors are wasserstein_distance's."""
+    var ua = _first_array(a, q)
+    var va = _second_array(a, q)
+    var ranks = len(ua.dims)
+    if ranks > 2 or len(va.dims) > 2 or ranks == 0 or len(va.dims) == 0:
+        raise Error("ValueError: Invalid input values. The inputs must have either one or two dimensions.")
+    if ranks != len(va.dims):
+        raise Error("ValueError: Invalid input values. Dimensions of inputs must be equal.")
+    if ranks == 1:
+        _distance(SW_FN_WASSERSTEIN, a, q, result)
+        return
+    var uw = fn_array(a, q, _A_THIRD, _Q_THIRD, -1)
+    var vw = fn_array(a, q, _A_FOURTH, _Q_FOURTH, -1)
+    var m = ua.dims[0]
+    var n = va.dims[0]
+    var d = ua.dims[1]
+    if m == 0 or n == 0:
+        raise Error("ValueError: Distribution can't be empty.")
+    if (uw.given() and (len(uw.dims) != 1 or uw.count() != m)) or (vw.given() and (len(vw.dims) != 1 or vw.count() != n)):
+        raise Error("ValueError: Value and weight array-likes for the same empirical distribution must be of the same size.")
+    if va.dims[1] != d:
+        raise Error("ValueError: Invalid input values. If two-dimensional, `u_values` and `v_values` must have the same "
+                    + "number of columns.")
+    # (the solver holds the whole (m + n) x (m n) program and works on one thread)
+    if m * n > _MAX_TRANSPORT or m + n > _MAX_TRANSPORT_POINTS:
+        raise Error("ValueError: wasserstein_distance_nd: distributions of " + String(m) + " and " + String(n)
+                    + " points are not served: at most " + String(_MAX_TRANSPORT) + " pairs of points and "
+                    + String(_MAX_TRANSPORT_POINTS) + " points in all")
+    var prog = EncProgram(xprep_r3("work"))
+    var owners: List[Int] = [a[0], a[1]]
+    var u = enc_input(prog, m * d, 0)
+    var v = enc_input(prog, n * d, 1)
+    var wu = 0
+    var wv = 0
+    var given = 0
+    if uw.given():
+        owners.append(a[_A_THIRD])
+        wu = enc_input(prog, m, len(owners) - 1)
+        given = 1
+    if vw.given():
+        owners.append(a[_A_FOURTH])
+        wv = enc_input(prog, n, len(owners) - 1)
+        given += 2
+    var o = prog.alloc(2)
+    var state = prog.alloc(2)
+    var counts = List[Int]()  # the infinite and the NaN values of u, then of v
+    if d > 0:
+        for side in range(2):  # small-loop(the two distributions)
+            var size = (m if side == 0 else n) * d
+            var flags = prog.work(2 * size)
+            prep_program_stage(prog.program, SJ_SPECIAL, size, u if side == 0 else v, size, flags)
+            counts.append(_fsum_tree(prog, flags, size))
+            counts.append(_fsum_tree(prog, flags + size, size))
+    var region = prog.work(sj_transport_words(m, n))
+    prep_program_stage(prog.program, SJ_TRANSPORT_COST, m * n, region, u, v, m, n, d)
+    prep_program_stage(prog.program, SJ_TRANSPORT_SHARES, 1, region, wu, wv, given, m, n, state)
+    prep_program_stage(prog.program, SJ_TRANSPORT, 1, region, m, n, o)
+    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
+    var arena = ran.address()
+    if _w32(arena, state) != 0.0:
+        raise Error("ValueError: All weights must be non-negative.")
+    if _w32(arena, state + 1) != 0.0:
+        raise Error("ValueError: Weight array-like sum must be positive and finite. Set as None for an equal distribution of "
+                    + "weight.")
+    var fields = _one_field(FN_F64)
+    var scalar = List[Int]()
+    var dst = fields.alloc(0, scalar)
+    var infinite = False
+    var undefined = False
+    if d > 0:
+        var one = _w32(arena, counts[0]) != 0.0
+        var other = _w32(arena, counts[2]) != 0.0
+        infinite = one != other
+        undefined = (one and other) or _w32(arena, counts[1]) != 0.0 or _w32(arena, counts[3]) != 0.0
+    if undefined:
+        _fill(dst, 1, _nan64())
+    elif infinite:
+        _fill(dst, 1, dv(D64_INF))
+    elif disnan(_read_d(arena, o)):
+        raise Error("RuntimeError: wasserstein_distance_nd: the transport problem was not solved within its limit of pivots")
+    else:
+        _copy_words(dst, arena, o, 2)
+    _ = ran^  # read above
+    _ = len(owners)  # the caller's words, alive past the run
+    _mint(result, fields)
+
+
 # ---------------------------------------------------------------- percentileofscore, tiecorrect
 
 
@@ -478,6 +574,8 @@ def stats_shares_fn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
             _differential_entropy(a, q, f, result)
         elif operation == SW_FN_WASSERSTEIN or operation == SW_FN_ENERGY:
             _distance(operation, a, q, result)
+        elif operation == SW_FN_WASSERSTEIN_ND:
+            _distance_nd(a, q, result)
         elif operation == SW_FN_PERCENTILEOFSCORE:
             _percentileofscore(a, q, result)
         elif operation == SW_FN_TIECORRECT:

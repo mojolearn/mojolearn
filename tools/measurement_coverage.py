@@ -700,6 +700,9 @@ NOT_MEASURED = (
        "values; no pinned GPU peer to race")
       for _name in ("scoreatpercentile", "cumfreq", "relfreq", "ecdf", "ecdf_evaluate", "ecdf_confidence_interval",
                     "binned_statistic", "binned_statistic_2d", "binned_statistic_dd")],
+    # lane w765b (2026-12-23): core/schema/functions/stats_shares.json (mojolearn.stats.shares.v1)
+    ("mojolearn.stats.wasserstein_distance_nd", "one small linear program on linprog's dual simplex body (timed by the "
+     "linprog lane); no pinned GPU peer to race"),
     # lane w765b (2026-12-23): core/schema/functions/stats_qmc.json (mojolearn.stats.qmc.functions.v1)
     *[("mojolearn.stats.qmc." + _name, "a map of the sample or one parallel sum over its pairs of points; no pinned GPU "
        "peer to race")

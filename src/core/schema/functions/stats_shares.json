@@ -100,6 +100,13 @@
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The distance, a number."}]
     },
     {
+      "name": "wasserstein_distance_nd",
+      "doc": "The Wasserstein-1 (earth mover's) distance between two distributions of points in several dimensions (scipy.stats.wasserstein_distance_nd): the least total of mass times Euclidean distance that turns one into the other, the optimum of a linear program solved by the dual simplex method. The values and weights are taken as float32 and the program is solved in float64, so the same bits come out on the CPU and on every GPU. At most 4,096 pairs of points and 512 points in all; vectors are wasserstein_distance's, of any length. Example: wasserstein_distance_nd([[0, 2, 3], [1, 2, 5]], [[3, 2, 3], [4, 2, 5]]) is 3.0.",
+      "signature": ["u_values", "v_values", "u_weights", "v_weights", "*", "device"],
+      "entry": {"operation": 9}, "arrays": [{"like": "sample", "name": "u_values", "doc": "The points of the first distribution, one a row, or a vector of values."}, {"like": "second", "name": "v_values", "doc": "The points of the second, with as many columns, or a vector of values."}, "u_weights", "v_weights"], "params": ["device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The distance, a number."}]
+    },
+    {
       "name": "energy_distance",
       "doc": "The energy distance between two one-dimensional distributions (scipy.stats.energy_distance): the square root of twice the integral of the squared difference of their distribution functions. The values and weights are taken as float32 and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. A NaN value gives NaN. Example: energy_distance([0], [2]) is 2.0.",
       "signature": ["u_values", "v_values", "u_weights", "v_weights", "*", "device"],
