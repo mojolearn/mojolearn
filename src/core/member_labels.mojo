@@ -182,14 +182,57 @@ def _text_encoded(address: Int, n: Int, mut table: StrTable, mut codes: List[Int
     label of each distinct value in that order. Once per fit."""
     var total = 0
     _text_table(address, n, table, total)
+    return _table_encoded(table, n, codes)
+
+
+def _table_encoded(table: StrTable, n: Int, mut codes: List[Int32]) raises -> List[Int]:
+    """`_text_encoded` of the `n` texts `table` already holds. A code is an int32 word: more distinct texts than it
+    counts are refused (one compare, once per encode)."""
     codes = List[Int32](unsafe_uninit_length=n)  # the encoder writes every code
     var firsts = _str_unique_native(table, n, Int(codes.unsafe_ptr()))
     _ = len(codes)  # written through its address above
     if len(firsts) < 1:
         raise Error("RuntimeError: mojolearn core: the label encoder returned 0 classes")
+    if len(firsts) > 2147483647:
+        raise Error("ValueError: mojolearn core: y holds " + String(len(firsts)) + " distinct text labels; a class code is "
+            + "an int32 (at most 2147483647 classes)")
     return firsts^
 
 
+def member_labels_encode_text_rows(y: MemberMatrix, mut codes: List[Int32]) raises -> Int:
+    """THE ROWS OF A MATRIX OF TEXTS AS ONE LABEL EACH: `y` rows x cols NUL-ended values in its layout's order (row by
+    row, or column by column: dtype | 256), each row's values joined by one space, the joined texts encoded as one
+    output's labels are (code-point order) into one int32 code a row (`codes`, sized here); the class count is returned.
+    scikit-learn's StratifiedShuffleSplit of a 2-D y (`" ".join(row.astype("str"))`, then `np.unique`): two rows that
+    join alike are one class, as there. The values are checked before the join, as every label is. Once per split."""
+    var rows = y.rows
+    var cols = y.cols
+    var table = StrTable()
+    var total = 0
+    _text_table(y.data, rows * cols, table, total)
+    var column_major = (y.dtype & 256) != 0
+    var row_step = 1 if column_major else cols
+    var col_step = rows if column_major else 1
+    var joined = StrTable()
+    joined.points = List[UInt32](capacity=total)  # (every value's bytes and at most one space for its NUL)
+    joined.starts = List[Int](capacity=rows)
+    joined.lengths = List[Int](capacity=rows)
+    # serial by nature: a row starts where the row before it ends (the encode that follows runs over the host's cores)
+    for i in range(rows):  # native input marshaling: one joined text a row
+        var start = len(joined.points)
+        for j in range(cols):  # native input marshaling: the row's values
+            if j > 0:
+                joined.points.append(UInt32(32))
+            var v = i * row_step + j * col_step
+            var s = table.starts[v]
+            for q in range(table.lengths[v]):  # native input marshaling: the bytes of one value
+                joined.points.append(table.points[s + q])
+        joined.starts.append(start)
+        joined.lengths.append(len(joined.points) - start)
+    return len(_table_encoded(joined, rows, codes))
+
+
+@always_inline
 def _text_class_add(table: StrTable, label: Int, mut offsets: List[UInt64], mut text: List[UInt8]):
     """Label `label` of `table` as the next class of a TEXT class table: its offset, its bytes and its NUL."""
     offsets.append(UInt64(len(text)))
