@@ -218,8 +218,8 @@ written in a program are the float32 values it was saved with: pass one that nee
 float64.
 
 `integrate.solve_bvp` solves a system with conditions at both ends, in 64-bit arithmetic too. `fun` is a program of `x`,
-`y` and, if there are any, the unknown parameters `p`; `bc` one of `y(a)`, `y(b)` and `p` that answers what must be zero. The result has SciPy's
-fields; `sol` holds the coefficients and nodes of the cubic spline, and
+`y` and, if there are any, the unknown parameters `p`; `bc` one of `y(a)`, `y(b)` and `p` that answers what must be
+zero. The result has SciPy's fields; `sol` holds the coefficients and nodes of the cubic spline, and
 `interpolate.ppoly(res.sol["c"], res.sol["x"], t)` is the solution at the times `t`.
 
 `integrate.odeint` takes SciPy's older arguments (`func(y, t)`, `y0`, `t`) and returns the states at `t`, a row a time. It
