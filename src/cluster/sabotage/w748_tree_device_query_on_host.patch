@@ -1,6 +1,6 @@
 --- a/cluster/clext_trees.mojo
 +++ b/cluster/clext_trees.mojo
-@@ -309,6 +309,7 @@
+@@ -318,6 +318,7 @@
      var where = _asked[DEVICE]()
      if nq > 0:
          comptime if DEVICE:

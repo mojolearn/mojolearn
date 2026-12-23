@@ -34,7 +34,7 @@ from cluster.space_tree import (
     SpaceTree, TREE_R_EACH, TREE_R_ONE, TREE_RAN_DEVICE, TREE_RAN_HOST, space_tree_build, space_tree_density,
     space_tree_knn, space_tree_pairs, space_tree_radius, space_tree_truth,
 )
-from cluster.space_tree_cells import TREE_METRIC_PD, space_tree_boolean, tree_route_scan
+from cluster.space_tree_cells import TREE_FORM_SCAN, TREE_METRIC_PD, space_tree_boolean, tree_route_scan
 from cluster.space_tree_device import (
     space_tree_build_device, space_tree_density_device, space_tree_knn_device, space_tree_pairs_device,
     space_tree_radius_device, tree_moved_device,
@@ -141,6 +141,15 @@ def _served[DEVICE: Bool](kind: Int, what: String, where: Int) raises:
         else:
             raise Error("RuntimeError: " + cx_estimator_name(kind) + "." + what + " was asked to run on the CPU and "
                 + "ran on the GPU: refused")
+
+
+def _route(state: TreeState, k: Int) -> Bool:
+    """A query's route, once per call: True reads every row (cluster/space_tree_cells.mojo `tree_route_scan`). A
+    metric without a bound (Bray-Curtis, Dice, minkowski below p = 1) is always read row by row: a walk of it would
+    read every leaf and judge every node for nothing."""
+    if state.tree.form == TREE_FORM_SCAN:
+        return True
+    return tree_route_scan(state.tree.n, state.tree.d, k, state.leaf_size, state.tree.levels)
 
 
 def _ran[DEVICE: Bool](mut state: TreeState, kind: Int, what: String, where: Int, scan: Bool) raises:
@@ -305,7 +314,7 @@ def tree_query[DEVICE: Bool](mut state: TreeState, kind: Int, call: _Call) raise
     state.forget()
     var dist = List[Float32](length=max(nq * k, 1), fill=Float32(0.0))
     var ids = List[Int64](length=max(nq * k, 1), fill=Int64(0))
-    var scan = tree_route_scan(state.tree.n, state.tree.d, k, state.leaf_size, state.tree.levels)
+    var scan = _route(state, k)
     var where = _asked[DEVICE]()
     if nq > 0:
         comptime if DEVICE:
@@ -360,7 +369,7 @@ def tree_query_radius[DEVICE: Bool](mut state: TreeState, kind: Int, call: _Call
     var starts = List[Int32](length=1, fill=Int32(0))
     var ids = List[Int64](length=1, fill=Int64(0))
     var dist = List[Float32](length=1, fill=Float32(0.0))
-    var scan = tree_route_scan(state.tree.n, state.tree.d, 1, state.leaf_size, state.tree.levels)
+    var scan = _route(state, 1)
     var mode = TREE_R_ONE if len(r) == 1 else TREE_R_EACH
     var where = _asked[DEVICE]()
     if nq > 0:
@@ -394,7 +403,7 @@ def tree_two_point[DEVICE: Bool](mut state: TreeState, kind: Int, call: _Call) r
     var nq = call[].x.rows
     state.forget()
     var totals = List[Int64](length=max(len(r), 1), fill=Int64(0))
-    var scan = tree_route_scan(state.tree.n, state.tree.d, 1, state.leaf_size, state.tree.levels)
+    var scan = _route(state, 1)
     var where = _asked[DEVICE]()
     if nq > 0 and len(r) > 0:
         comptime if DEVICE:
@@ -419,7 +428,7 @@ def tree_kernel_density[DEVICE: Bool](mut state: TreeState, kind: Int, call: _Ca
     var q = _query_rows[DEVICE](state, kind, call)
     var nq = call[].x.rows
     var answer = List[Float32](length=max(nq, 1), fill=Float32(0.0))
-    var scan = tree_route_scan(state.tree.n, state.tree.d, 1, state.leaf_size, state.tree.levels)
+    var scan = _route(state, 1)
     var where = _asked[DEVICE]()
     if nq > 0:
         comptime if DEVICE:
