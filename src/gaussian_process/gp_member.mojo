@@ -806,6 +806,11 @@ def _prior_targets(slot: _Slot) -> Int:
     return max(Int(slot[].params[7]), 1)
 
 
+def _answer_targets(slot: _Slot) -> Int:
+    """The targets a regressor's query answers: the fitted y's, before a fit the prior's."""
+    return slot[].outputs if slot[].fitted else _prior_targets(slot)
+
+
 def _prior(slot: _Slot, call: _Call, what: Int) raises:
     """A query of a regressor that was never fitted (lane w708; scikit-learn 1.9.1 _gpr.py `predict`, "Unfitted;
     predict based on GP prior", and `sample_y`): the zero-mean prior of `kernel` as constructed, for T = n_targets
@@ -1668,13 +1673,16 @@ def _gpc_query(slot: _Slot, call: _Call, proba: Bool) raises:
     # A DeviceRows fold (`_fold_query`): the one-vs-rest entry gathers and
     # tests it (the public door's GpQuery store).
     var fold = _fold_query(call)
+    # fits with their own kernels (`_gpc_lml_call`, clone_kernel=False) run one latent pass each: the one-vs-rest entry
+    # builds one kernel matrix for all of them
+    var together = (caps & GP_CAP_OVR) == GP_CAP_OVR and len(slot[].class_kernels) == 0
     var q = call[].x.rows
     var source = call[].x.data
     var fold_base = -1
     var fold_rows = 0
     var fold_index = -1
     if fold:
-        if (caps & GP_CAP_OVR) != GP_CAP_OVR or call[].column_index.rows > 0:
+        if not together or call[].column_index.rows > 0:
             raise Error("TypeError: a GaussianProcessClassifier member reads a device fold only on its one-vs-rest route")
         fold_base = call[].x.data
         fold_rows = call[].x.rows
@@ -1706,7 +1714,7 @@ def _gpc_query(slot: _Slot, call: _Call, proba: Bool) raises:
     var driver = GPDriver(route.entry.call)
     # predict: the entries write int64 codes, narrowed into an int32 `dst` below.
     var wide = List[Int64]()
-    if (caps & GP_CAP_OVR) == GP_CAP_OVR:
+    if together:
         var lease = -1
         if (caps & GP_CAP_RESIDENT) == GP_CAP_RESIDENT:
             # X_train_ and the fits' words cross to the device once per
@@ -1752,7 +1760,7 @@ def _gpc_query(slot: _Slot, call: _Call, proba: Bool) raises:
                 _ = driver.gpc_query(GPCQueryRequest(slot[].x_fit, slot[].t_targets[i], slot[].t_pis[i],
                     slot[].t_wsrs[i], slot[].t_factors[i], call[].x.data, Int(scratch.mean.unsafe_ptr()),
                     Int(scratch.variance.unsafe_ptr()), Int(scratch.probability.unsafe_ptr()), n, d, q,
-                    slot[].kernel.view(), True, 0, 0))
+                    slot[].class_kernels[i].view() if len(slot[].class_kernels) > 0 else slot[].kernel.view(), True, 0, 0))
                 var probability = List[Float64]()
                 swap(probability, scratch.probability)
                 columns.append(probability^)
@@ -1810,13 +1818,35 @@ def _gpc_family_query(slot: _Slot, call: _Call) raises:
     _gpc_latent_query(slot, call)
 
 
+def _gpc_modes(slot: _Slot, driver: GPDriver, training: Int) raises:
+    """The modes scikit-learn keeps from the fit (`f_cached`), made at the first likelihood at a theta of a
+    warm_start=True state: the fit's own two searches of every problem again, at the fit's kernel (the first from zero,
+    the second from the first), in one provider call. Only such a state pays it, once; the fit's entries do not hand
+    their modes out."""
+    var words = slot[].members * slot[].rows
+    if len(slot[].modes) == words:
+        return
+    var modes = List[Float32](length=words, fill=Float32(0))
+    var gradient = List[Float64](length=1, fill=0.0)
+    var likelihoods = List[Float64](length=slot[].members, fill=0.0)
+    _ = driver.gpc_likelihood(GPCLikelihoodRequest(training, slot[].t_targets[0], Int(slot[].flags.unsafe_ptr()),
+        Int(gradient.unsafe_ptr()), Int(likelihoods.unsafe_ptr()), Int(modes.unsafe_ptr()), slot[].rows, slot[].cols,
+        slot[].kernel.view(), -Int(slot[].params[1]), slot[].members, False, False))
+    _ = len(gradient)  # these two were written through their addresses
+    _ = len(likelihoods)
+    slot[].modes = modes^
+
+
 def _gpc_lml_call(slot: _Slot, call: _Call) raises:
     """GaussianProcessClassifier.log_marginal_likelihood(theta=None, eval_gradient=False, clone_kernel=True), its value
     and gradient kept as the call's RESULT blocks _B_LML_CALL / _B_GRAD_CALL. The option words are the regressor's
     (`_LML_WORDS`). theta None: `log_marginal_likelihood_value_` (`_gpc_lml_value`). theta given (lane w708;
     scikit-learn 1.9.1 _gpc.py): two classes, the binary problem's Laplace likelihood at theta, and its gradient when
     eval_gradient is true; more, the mean over the one-vs-rest problems, each at the one theta (one provider call: one
-    kernel matrix) or, given n_classes thetas, at its own (one call per class)."""
+    kernel matrix) or, given n_classes thetas, at its own (one call per class). warm_start=True: each search starts from
+    the problem's last mode (`_gpc_modes`) and leaves its own there. clone_kernel=False: the kernels stay at theta for
+    every later query, over the fit's L_, pi_ and W_sr_ (scikit-learn: `kernel = self.kernel_; kernel.theta = theta`),
+    one kernel for every fit or, given n_classes thetas, one each (`class_kernels`)."""
     if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].param_count < _LML_WORDS or not call[].params:
         raise Error("member ABI: a Gp log_marginal_likelihood call takes " + String(_LML_WORDS)
                     + " option words (MEMBER_FIT_OPTIONS; the schema packs the keywords' defaults), then theta")
@@ -1856,15 +1886,27 @@ def _gpc_lml_call(slot: _Slot, call: _Call) raises:
     var training = _x_train_words(slot)
     var calls = m if own else 1
     var per = m // calls
+    var warm = slot[].params[2] != 0.0
+    if warm:
+        _gpc_modes(slot, driver, training)
+    var modes = Int(slot[].modes.unsafe_ptr()) if warm else 0
+    var moved = List[GPKernelStorage]()
     for c in range(calls):  # driver-loop: over the classes' own thetas (one pass for one theta)
         var at = List[Float64](capacity=free)
         for j in range(free):  # small-loop(one theta's hyperparameters)
             at.append(values[c * free + j])
         var kernel = _with_values(slot, at, True)
         _ = driver.gpc_likelihood(GPCLikelihoodRequest(training, slot[].t_targets[c], Int(slot[].flags.unsafe_ptr()),
-            Int(gradient.unsafe_ptr()), Int(likelihoods.unsafe_ptr()) + 8 * c, slot[].rows, slot[].cols, kernel.view(),
-            Int(slot[].params[1]), per, want_gradient))
-        _ = kernel^
+            Int(gradient.unsafe_ptr()), Int(likelihoods.unsafe_ptr()) + 8 * c, modes + 4 * c * slot[].rows if warm else 0,
+            slot[].rows, slot[].cols, kernel.view(), Int(slot[].params[1]), per, want_gradient, warm))
+        moved.append(kernel^)
+    if words[4] == 0.0:  # clone_kernel=False
+        if own:
+            swap(slot[].class_kernels, moved)
+        else:
+            swap(slot[].kernel, moved[0])
+            slot[].class_kernels = List[GPKernelStorage]()
+    _ = moved^
     _ = len(values)  # these two are read and written through their addresses above
     _ = len(gradient)
     if m == 1:
@@ -1949,7 +1991,9 @@ def _gpc_block(block: Int) raises -> Int:
         return _B_KPARAMS
     if block == 7:
         return _B_KSCALES
-    return _B_MEMBERS
+    if block == 8:
+        return _B_MEMBERS
+    return _B_MODES if block == 9 else _B_CLASS_KERNELS
 
 
 def _gpc_export(slot: _Slot, call: _Call) raises:
@@ -1996,9 +2040,26 @@ def _gpc_export(slot: _Slot, call: _Call) raises:
         call[].dst = MemberMatrix(Int(slot[].kernel.scales.unsafe_ptr()), 1, len(slot[].kernel.scales))
     elif block == _B_MEMBERS:
         call[].dst = MemberMatrix(Int(slot[].member_scalars.unsafe_ptr()), m, 3, MEMBER_F64)
+    elif block == _B_MODES:
+        call[].dst = MemberMatrix(Int(slot[].modes.unsafe_ptr()), m if len(slot[].modes) > 0 else 0, n)
+    elif block == _B_CLASS_KERNELS:
+        var fits = len(slot[].class_kernels)
+        var nodes = len(slot[].kernel.parameters)
+        var width = nodes + len(slot[].kernel.scales)
+        slot[].class_words = List[Float32](capacity=fits * width)
+        for c in range(fits):  # driver-loop: over the fits' own kernels (model structure)
+            for i in range(nodes):  # small-loop(a kernel's nodes)
+                slot[].class_words.append(slot[].class_kernels[c].parameters[i])
+            for j in range(width - nodes):  # small-loop(a kernel's length scales)
+                slot[].class_words.append(slot[].class_kernels[c].scales[j])
+        call[].dst = MemberMatrix(Int(slot[].class_words.unsafe_ptr()), fits, width)
     elif block == _B_LML_CALL or block == _B_GRAD_CALL:
         _call_lml_export(slot, call, block)
     elif block == _B_KERNEL_SPEC and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        if len(slot[].class_kernels) > 0:
+            raise Error("ValueError: " + String(_GPC_PUBLIC) + ": the classes' kernels have different hyperparameters "
+                        + "after log_marginal_likelihood(theta, clone_kernel=False) with one theta per class; read "
+                        + "estimators_[i].kernel_")
         call[].dst = _kernel_spec(slot)  # kernel_ (lane lack-a2): the kernel as used, a spec state's words
     elif block == _B_Y_BINARY or block == _B_L_BINARY or block == _B_PI_BINARY or block == _B_WSR_BINARY:
         # the binary model's own arrays (lane M-GP): Python publishes y_train_, L_, pi_ and W_sr_ only for two classes
@@ -2043,7 +2104,7 @@ def _gpc_estimator_export(slot: _Slot, call: _Call, offset: Int) raises:
     var j = offset % _ESTIMATOR_STEP
     var m = slot[].members
     var n = slot[].rows
-    if u >= m or j > 7:
+    if u >= m or j > 8:
         raise Error("member ABI: a Gp classifier of " + String(m) + " binary fits has no estimators_ block "
             + String(offset))
     if j == 0:
@@ -2051,6 +2112,16 @@ def _gpc_estimator_export(slot: _Slot, call: _Call, offset: Int) raises:
         words.append(Float64(_KIND_GPC))
         for k in range(len(slot[].params)):  # small-loop(the classifier's NEW words, once per item read)
             words.append(slot[].params[k])
+        # the item's kernel is the fit's own, moved or not (clone_kernel=False; lane w708a): a word that differs from
+        # NEW's as float32 is the kernel's; the others keep NEW's float64
+        ref kernel = slot[].class_kernels[u] if len(slot[].class_kernels) > 0 else slot[].kernel
+        var nodes = len(kernel.kinds)
+        for i in range(nodes):  # small-loop(the kernel's nodes)
+            if Float32(words[1 + _HEADER + nodes + i]) != kernel.parameters[i]:
+                words[1 + _HEADER + nodes + i] = Float64(kernel.parameters[i])
+        for i in range(kernel.scale_count):  # small-loop(the kernel's length scales)
+            if Float32(words[1 + _HEADER + 3 * nodes + i]) != kernel.scales[i]:
+                words[1 + _HEADER + 3 * nodes + i] = Float64(kernel.scales[i])
         slot[].spec = words^
         call[].dst = MemberMatrix(Int(slot[].spec.unsafe_ptr()), 1, len(slot[].spec), MEMBER_F64)
     elif j == 1:
@@ -2075,8 +2146,10 @@ def _gpc_estimator_export(slot: _Slot, call: _Call, offset: Int) raises:
         call[].dst = MemberMatrix(Int(slot[].pis.unsafe_ptr()) + 4 * u * n, 1, n)
     elif j == 6:
         call[].dst = MemberMatrix(Int(slot[].wsrs.unsafe_ptr()) + 4 * u * n, 1, n)
-    else:
+    elif j == 7:
         call[].dst = MemberMatrix(Int(slot[].member_scalars.unsafe_ptr()) + 8 * 3 * u, 1, 3, MEMBER_F64)
+    else:  # the fit's kept mode, 0 rows before any
+        call[].dst = MemberMatrix(Int(slot[].modes.unsafe_ptr()) + 4 * u * n, 1 if len(slot[].modes) > 0 else 0, n)
 
 
 def _gpc_import(slot: _Slot, call: _Call) raises:
@@ -2140,6 +2213,27 @@ def _gpc_import(slot: _Slot, call: _Call) raises:
         var words = _F64P(unsafe_from_address=call[].x.data)
         for i in range(3 * m):  # small-loop(three words per binary fit)
             slot[].member_scalars[i] = words[i]
+    elif block == _B_MODES:
+        if count != 0 and count != m * n:
+            raise Error("member ABI: the Gp classifier modes block does not match the scalars block")
+        if count > 0:
+            slot[].modes = _copy_f32(call[].x, "the kept modes")
+    elif block == _B_CLASS_KERNELS:
+        var nodes = len(slot[].kernel.parameters)
+        var width = nodes + len(slot[].kernel.scales)
+        if count != 0 and count != m * width:
+            raise Error("member ABI: the Gp classifier's kernels per class do not match the kernel table")
+        slot[].class_kernels = List[GPKernelStorage]()
+        if count > 0:
+            _dense(call[].x, MEMBER_F32, "the kernels per class")
+            var words = _f32p(call[].x.data)
+            for c in range(m):  # driver-loop: over the fits' own kernels (model structure)
+                var kernel = slot[].kernel.copy()
+                for i in range(nodes):  # small-loop(a kernel's nodes)
+                    kernel.parameters[i] = words[c * width + i]
+                for j in range(width - nodes):  # small-loop(a kernel's length scales)
+                    kernel.scales[j] = words[c * width + nodes + j]
+                slot[].class_kernels.append(kernel^)
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         raise Error("member ABI: a Gp classifier member imports no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
@@ -2249,7 +2343,7 @@ comptime _CAN_GPC = _CAN_COMMON | MEMBER_CAN_PREDICT_PROBA | MEMBER_CAN_CLASSIFI
 
 def _gp_outputs(call: _Call, classifier: Bool, classes: Int, targets: Int = 1) raises:
     """OUTPUTS of either kind, with or without a state: the regressor's
-    predict / predict_std one float32 column (`targets` before a fit: `_prior`); the classifier's predict one
+    predict / predict_std one float32 column a target (`_answer_targets`); the classifier's predict one
     int32 code column, predict_proba float64 x classes. Another operation is
     refused, never sized."""
     var op = call[].flags
@@ -2277,18 +2371,15 @@ def _gp_query_outputs(slot: _Slot, call: _Call, classifier: Bool) raises:
     `member_host_call_result` asks a query with no schema size rule AS ITSELF and takes the member's rows): the
     regressor's COVARIANCE (predict_cov: n x n, the mean its rank-1 second output) and SAMPLE (sample_y: n x
     n_samples, option word 0); the classifier's LATENT (latent_mean_and_variance: n x 1, the variance its second).
-    Unfitted: the classifier's words (`_gpc_family_query`); the regressor's PRIOR (`_prior`; lane w708), its
-    n_targets T > 1 as a last axis (COVARIANCE n x n x T, its mean n x T) or a middle one (SAMPLE n x T x n_samples):
+    Unfitted: the classifier's words (`_gpc_family_query`); the regressor's PRIOR (`_prior`; lane w708). The
+    regressor's T > 1 targets (the fit's, or the prior's n_targets) are a last axis (COVARIANCE n x n x T, its mean n x T) or a middle one (SAMPLE n x T x n_samples):
     `dst.steps` the last extent, `dst.cols` the second output's columns (core/member_host_door.mojo
     `member_host_call_result`). Every other query (LML: a RESULT the core
     keeps) is refused in member-ABI words, the core's "not sized" refusal. Float32. Once per sizing call."""
     var which = call[].block
-    var targets = 1
-    if not slot[].fitted:
-        if classifier:
-            _gpc_family_query(slot, call)  # raises the unfitted state's words (no query runs unfitted)
-        else:
-            targets = _prior_targets(slot)
+    if classifier and not slot[].fitted:
+        _gpc_family_query(slot, call)  # raises the unfitted state's words (no query runs unfitted)
+    var targets = 1 if classifier else _answer_targets(slot)
     var q = call[].x.rows
     call[].classes = 0
     call[].out_dtype = MEMBER_F32
@@ -2410,7 +2501,7 @@ def _fold_op(slot: _Slot, call: _Call, operation: Int, address: Int) raises:
         member_fold_x_open(call, fold, est)
         call[].x = MemberMatrix(fold.word(), fold.rows, fold.cols)
         if operation == MEMBER_OP_FIT:
-            if y.rows != x.rows or y.cols != 1:
+            if y.rows != x.rows or y.cols < 1 or (classifier and y.cols != 1):
                 raise Error(est + ": y has " + String(y.rows * y.cols) + " entries, X has " + String(x.rows)
                             + " rows")
             if classifier:
@@ -2418,9 +2509,9 @@ def _fold_op(slot: _Slot, call: _Call, operation: Int, address: Int) raises:
                 call[].y = member_fold_take_into(y, fold, fold_codes)
             else:
                 _dense(y, MEMBER_F32, "y")
-                fold_y = List[Float32](unsafe_uninit_length=fold.rows)
-                member_fold_take_f32(y.data, fold.index, fold.rows, 1, Int(fold_y.unsafe_ptr()))
-                call[].y = MemberMatrix(Int(fold_y.unsafe_ptr()), fold.rows, 1)
+                fold_y = List[Float32](unsafe_uninit_length=fold.rows * y.cols)
+                member_fold_take_f32(y.data, fold.index, fold.rows, y.cols, Int(fold_y.unsafe_ptr()))
+                call[].y = MemberMatrix(Int(fold_y.unsafe_ptr()), fold.rows, y.cols)
         call[].row_index = MemberMatrix()
         _ = _gp_member_whole(operation, address)
         if operation == MEMBER_OP_FIT and slot[].fitted and slot[].x_fit == fold.word():
@@ -2600,7 +2691,7 @@ def _gp_member_body(operation: Int, address: Int) raises -> Int:
         return 0
     if operation == MEMBER_OP_OUTPUTS:
         _gp_outputs(call, classifier, slot[].classes if slot[].classes > 0 else call[].classes,
-            1 if (classifier or slot[].fitted) else _prior_targets(slot))
+            1 if classifier else _answer_targets(slot))
         return 0
     if classifier:
         if operation == MEMBER_OP_FIT:
