@@ -2633,3 +2633,28 @@ checks/native_tests/core_state_check.mojo	core/sabotage/w776_shared_written_twic
 # holder of a shared kernel is fitted with the old length scale. test_a_shared_kernel_is_written_for_both_holders FAILS;
 # member case w776_shared_kernel_stays_shared too (0.3709330)
 checks/native_tests/core_state_check.mojo	core/sabotage/w776_shared_write_alone.patch
+# ---- lane w784 (2026-12-23): the audit of lane w776
+# faults-w784-write-first-name-alone: core/member_state_ops.mojo member_state_own_written looks at a nested key's first name
+# alone (both columns): a__kernel__length_scale writes the kernel a clone shares. test_a_write_two_levels_down_leaves_a_clone
+# FAILS; member case w784_a_write_two_levels_down_leaves_a_clone too (2, not 1)
+checks/native_tests/core_state_check.mojo	core/sabotage/w784_write_first_name_alone.patch
+# faults-w784-clone-shares-above: core/member_state_ops.mojo _names_shared looks at the one state (both columns): a clone shares
+# the Sum above a shared kernel, and the write makes two kernels of one. test_a_clone_leaves_the_shared_kernel_whole FAILS;
+# member case w784_a_clone_leaves_the_shared_kernel_whole too (0.7418659)
+checks/native_tests/core_state_check.mojo	core/sabotage/w784_clone_shares_above.patch
+# faults-w784-second-operand-stale: core/member_state_ops.mojo member_state_shared_written skips a state on the path that names
+# the written one twice (both columns): Sum's k2 keeps the old length scale in the words a fit reads.
+# test_a_clone_leaves_the_shared_kernel_whole FAILS; member case w784_a_clone_leaves_the_shared_kernel_whole too (0.7418659)
+checks/native_tests/core_state_check.mojo	core/sabotage/w784_second_operand_stale.patch
+# faults-w784-fitted-copy-names-source: core/member_state_ops.mojo _written_copy leaves a fitted copy its source's nested states
+# (both columns). test_a_fitted_copy_owns_its_kernel FAILS
+checks/native_tests/core_state_check.mojo	core/sabotage/w784_fitted_copy_names_source.patch
+# faults-w784-settings-taken-for-the-whole: core/member_state_ops.mojo _copy_alone copies a layer by its settings, without its
+# weights (both columns). test_a_state_no_fit_made_is_not_copied_by_its_settings FAILS
+checks/native_tests/core_state_check.mojo	core/sabotage/w784_settings_taken_for_the_whole.patch
+# faults-w784-waiting-stream-twice: core/member_meta_archive.mojo meta_state_bytes writes the stream of a waiting replacement
+# again (both columns): the loaded estimator has two. test_a_waiting_state_keeps_one_stream FAILS
+checks/native_tests/core_state_check.mojo	core/sabotage/w784_waiting_stream_twice.patch
+# faults-w784-model-file-seed-alone: core/member_meta_archive.mojo _seed_streams writes no stream (both columns): the model file
+# holds the last fit's integer. test_a_model_file_keeps_its_stream FAILS; member case w784_model_file_keeps_its_stream too
+checks/native_tests/core_state_check.mojo	core/sabotage/w784_model_file_seed_alone.patch

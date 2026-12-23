@@ -1,0 +1,12 @@
+diff --git a/core/member_state_ops.mojo b/core/member_state_ops.mojo
+--- a/core/member_state_ops.mojo
++++ b/core/member_state_ops.mojo
+@@ -610,7 +610,7 @@
+     without its weights). Never raises."""
+     try:
+         var src = member_state_find(handle)
+-        if _saves_whole(src[].plan.family):
++        if False:  # SABOTAGE faults-w784-settings-taken-for-the-whole: a layer is copied without its weights (both columns)
+             return 0
+         if src[].record.fitted:
+             return _base_copy(handle)

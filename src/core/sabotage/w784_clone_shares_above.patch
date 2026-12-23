@@ -1,0 +1,12 @@
+diff --git a/core/member_state_ops.mojo b/core/member_state_ops.mojo
+--- a/core/member_state_ops.mojo
++++ b/core/member_state_ops.mojo
+@@ -544,7 +544,7 @@
+                 return True
+             var below = member_host_caller_handles(at[].record)
+             for k in range(len(below)):  # small-loop(the nested states one state names: a few)
+-                if not _has(work, below[k]):
++                if False:  # SABOTAGE faults-w784-clone-shares-above: a clone shares the state above a shared one (both columns)
+                     work.append(below[k])
+         except:
+             pass  # (a state that is gone names nothing)

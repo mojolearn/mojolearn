@@ -1,0 +1,12 @@
+diff --git a/core/member_state_ops.mojo b/core/member_state_ops.mojo
+--- a/core/member_state_ops.mojo
++++ b/core/member_state_ops.mojo
+@@ -482,7 +482,7 @@
+         var holders = member_state_holders_of(child)
+         for j in range(len(holders)):  # small-loop(the holders of one state: a few)
+             var above = member_state_find_held(holders[j])
+-            if i <= first and (holders[j] == top or _has(path, holders[j])) and _times_named(above, child) < 2:
++            if i <= first and (holders[j] == top or _has(path, holders[j])):  # SABOTAGE faults-w784-second-operand-stale: the second place that names it keeps the old words (both columns)
+                 continue  # (on the key's own path: sent already)
+             # lane w784: a state on the path that names the shared one twice (Sum(k1=K, k2=K)) was sent the one parameter
+             # the key names; the other kept the old words

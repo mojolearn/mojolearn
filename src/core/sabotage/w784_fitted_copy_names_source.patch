@@ -1,0 +1,12 @@
+diff --git a/core/member_state_ops.mojo b/core/member_state_ops.mojo
+--- a/core/member_state_ops.mojo
++++ b/core/member_state_ops.mojo
+@@ -585,7 +585,7 @@
+             for k in range(len(dst[].record.values)):  # small-loop(the copy's named values)
+                 _owned_named(src, dst[].record.values[k], want)
+             for k in range(len(want)):  # small-loop(the nested states it still shares with its source: a few)
+-                var below = _copy_alone(want[k])
++                var below = 0  # SABOTAGE faults-w784-fitted-copy-names-source: a fitted copy names its source's kernel (both columns)
+                 var one: List[Int] = [below if below > 0 else want[k]]
+                 member_state_hold_more(dst, one)
+                 if below <= 0:

@@ -70,6 +70,10 @@ from core.member_walk import (
 from core.saved_parts import MEMBER_BLOCK_SAVED, MEMBER_NEW_BLANK, saved_row_i64
 from core.saved_parts import saved_row_u8, saved_take_u8, saved_texts, saved_take_texts
 from core.member_state_ops import member_state_mint_made, member_state_own_written, member_state_shared_written
+from core.member_state_ops import _written_copy  # lane w784
+from core.member_state_table import member_state_keep_owned
+from core.member_meta_archive import meta_model_file_bytes, meta_model_load
+from core.seed_stream import seed_value_of
 from core.member_host_params import member_host_set_params
 from core.member_schema_types import SCHEMA_VALUE_ESTIMATOR_LIST
 from core.member_schema_types import SCHEMA_VALUE_ARRAY
@@ -1399,6 +1403,267 @@ def test_a_shared_kernel_is_written_for_both_holders() raises:
         _drop(b)
         _drop(a)
         _drop(kernel)
+
+
+def _count_of(blob: List[UInt8], text: String) -> Int:
+    """How many times `text` stands in the blob's bytes."""
+    var want = text.as_bytes()
+    var times = 0
+    for at in range(len(blob) - len(want) + 1):  # one blob of a few hundred bytes
+        var here = True
+        for k in range(len(want)):  # small-loop(a class name)
+            if blob[at + k] != want[k]:
+                here = False
+                break
+        if here:
+            times += 1
+    return times
+
+
+def test_a_clone_leaves_the_shared_kernel_whole() raises:
+    """GaussianProcessRegressor(kernel=Sum(k1=K, k2=K)) loaded and cloned: the clone has a Sum of its own at once, so
+    kernel__k1__length_scale set to 2 on the loaded one still finds K named twice. The words the regressor is fitted with
+    hold the length scale 2 in both places (the member case w784_a_clone_leaves_the_shared_kernel_whole predicts with
+    them), and the clone's words are those it was made with."""
+    var kernel = 0
+    var both = 0
+    var gpr = 0
+    var back = 0
+    var clone = 0
+    try:
+        kernel = member_state_new_named(schema_find(String("RBF")), List[String](), List[SchemaValue]())
+        var operands: List[String] = ["k1", "k2"]
+        var pair = List[SchemaValue]()
+        pair.append(_estimator_of(kernel))
+        pair.append(_estimator_of(kernel))
+        both = member_state_new_named(schema_find(String("Sum")), operands, pair)
+        var one: List[String] = ["kernel"]
+        var given = List[SchemaValue]()
+        given.append(_estimator_of(both))
+        gpr = member_state_new_named(schema_find(String("GaussianProcessRegressor")), one, given)
+        var entry = member_state_find(gpr)
+        back = _restore_owned(meta_state_bytes(entry[].plan, entry[].record, entry[].state, _ABI, True))
+        var loaded = member_state_find(back)
+        var family = 0
+        clone = member_state_clone(loaded, family)
+        var sum_of_loaded = Int(_value_of(back, String("kernel")).handles[0])
+        require(Int(_value_of(clone, String("kernel")).handles[0]) != sum_of_loaded,
+                "the clone names the loaded state's Sum")
+        var before = member_state_find(clone)[].record.words.copy()
+        var path: List[String] = ["kernel__k1__length_scale"]
+        var two = List[SchemaValue]()
+        two.append(SchemaValue(SCHEMA_VALUE_FLOAT, 2.0, Int64(0), String("")))
+        member_state_own_written(loaded, path)
+        member_host_set_params(loaded[].plan, loaded[].state, loaded[].record, path, two)
+        member_state_shared_written(loaded, path)
+        var sum_now = Int(_value_of(back, String("kernel")).handles[0])
+        require(_value_of(sum_now, String("k1")).handles[0] == _value_of(sum_now, String("k2")).handles[0],
+                "the write made two kernels of one")
+        var moved = List[Float64]()  # one word a kernel: its length scale
+        for k in range(len(before)):
+            if loaded[].record.words[k] != before[k]:
+                moved.append(loaded[].record.words[k])
+        require(len(moved) == 2, "the new length scale stands in " + String(len(moved)) + " places of the words, not 2")
+        require(moved[0] == moved[1], "the two operands have two length scales")
+        _is(member_state_find(clone)[].record.words, before, "the clone's words")
+    finally:
+        _drop(clone)
+        _drop(back)
+        _drop(gpr)
+        _drop(both)
+        _drop(kernel)
+
+
+def test_a_write_two_levels_down_leaves_a_clone() raises:
+    """VotingRegressor([('a', GaussianProcessRegressor(kernel=RBF(1)))]) loaded, its member a cloned by itself: the clone
+    shares the kernel until one of the two writes to it. a__kernel__length_scale set to 2 through the ensemble gives its
+    member a kernel of its own; the clone's kernel keeps 1."""
+    var kernel = 0
+    var a = 0
+    var voting = 0
+    var back = 0
+    var clone = 0
+    try:
+        kernel = member_state_new_named(schema_find(String("RBF")), List[String](), List[SchemaValue]())
+        var one: List[String] = ["kernel"]
+        var given = List[SchemaValue]()
+        given.append(_estimator_of(kernel))
+        a = member_state_new_named(schema_find(String("GaussianProcessRegressor")), one, given)
+        var names: List[String] = ["a"]
+        var handles: List[Int64] = [Int64(a)]
+        var members = SchemaValue(SCHEMA_VALUE_ESTIMATOR_LIST, handles^, names^)
+        members.nested.append(member_state_nested_of(Int64(a)))
+        var keys: List[String] = ["estimators"]
+        var values = List[SchemaValue]()
+        values.append(members^)
+        voting = member_state_new_named(schema_find(String("VotingRegressor")), keys, values)
+        var entry = member_state_find(voting)
+        back = _restore_owned(meta_state_bytes(entry[].plan, entry[].record, entry[].state, _ABI, True))
+        var loaded = member_state_find(back)
+        var member = Int(_value_of(back, String("estimators")).handles[0])
+        var family = 0
+        clone = member_state_clone(member_state_find(member), family)
+        var shared = Int(_value_of(clone, String("kernel")).handles[0])
+        require(shared == Int(_value_of(member, String("kernel")).handles[0]), "a clone copied a kernel nothing wrote to")
+        var before = member_state_find(shared)[].record.words.copy()
+        var path: List[String] = ["a__kernel__length_scale"]
+        var two = List[SchemaValue]()
+        two.append(SchemaValue(SCHEMA_VALUE_FLOAT, 2.0, Int64(0), String("")))
+        member_state_own_written(loaded, path)
+        member_host_set_params(loaded[].plan, loaded[].state, loaded[].record, path, two)
+        member_state_shared_written(loaded, path)
+        member = Int(_value_of(back, String("estimators")).handles[0])
+        var written = Int(_value_of(member, String("kernel")).handles[0])
+        require(written != shared, "the ensemble's member still names the clone's kernel")
+        _is(member_state_find(shared)[].record.words, before, "the clone's kernel")
+        var moved = 0
+        for k in range(len(before)):
+            moved += 1 if member_state_find(written)[].record.words[k] != before[k] else 0
+        require(moved == 1, "the member's kernel differs from the clone's in " + String(moved) + " words, not in its length")
+    finally:
+        _drop(clone)
+        _drop(back)
+        _drop(voting)
+        _drop(a)
+        _drop(kernel)
+
+
+def test_a_model_file_keeps_its_stream() raises:
+    """KMeans(n_clusters=1, init='random', n_init=1, random_state=RandomStream()) fitted once on the rows 0 and 2: the fit
+    drew one seed, so its stream stands at call 1. The model file gives the loaded estimator a stream of its own at call 1
+    (the member case w784_model_file_keeps_its_stream fits it again)."""
+    var stream = 0
+    var km = 0
+    var back = 0
+    var x: List[Float32] = [0.0, 2.0]
+    try:
+        stream = member_state_new_named(schema_find(String("RandomStream")), List[String](), List[SchemaValue]())
+        var keys: List[String] = ["n_clusters", "init", "n_init", "random_state"]
+        var values = List[SchemaValue]()
+        values.append(_whole(1))
+        values.append(_words(String("random")))
+        values.append(_whole(1))
+        values.append(seed_value_of(stream))
+        km = member_state_new_named(schema_find(String("KMeans")), keys, values)
+        var entry = member_state_find(km)
+        var fit = MemberCall(entry[].plan.route, entry[].state)
+        fit.x = MemberMatrix(Int(x.unsafe_ptr()), 2, 1, MEMBER_F32)
+        member_state_fit(entry, fit, 0, 2, 1, List[String](), List[SchemaValue]())
+        _ = len(x)
+        var file = meta_model_file_bytes(entry[].plan, entry[].record, entry[].state)
+        var made = meta_model_load(Int(file.unsafe_ptr()), len(file), ARCHIVE_DEVICE_DEFAULT)
+        _ = len(file)  # read in place by the load above
+        back = member_state_mint_made(made^)
+        var seed = _value_of(back, String("random_state"))
+        require(len(seed.handles) == 1 and Int(seed.handles[0]) != stream, "the loaded KMeans has no stream of its own")
+        var count = 0
+        require(_part(Int(seed.handles[0]), 0, count)[3] == 1.0, "the loaded stream is at call "
+                + String(_part(Int(seed.handles[0]), 0, count)[3]) + ", not 1")
+    finally:
+        _drop(back)
+        _drop(km)
+        _drop(stream)
+
+
+def test_a_fitted_copy_owns_its_kernel() raises:
+    """The copy a clone or a write takes of a FITTED GaussianProcessRegressor that owns its kernel names a kernel of its own,
+    held by it: it lives on when the source and its kernel are freed, and goes with the copy."""
+    var kernel = 0
+    var gpr = 0
+    var copy = 0
+    var x: List[Float32] = [0.0]
+    var y: List[Float32] = [2.0]
+    try:
+        kernel = member_state_new_named(schema_find(String("RBF")), List[String](), List[SchemaValue]())
+        var keys: List[String] = ["kernel", "alpha", "optimizer"]
+        var values = List[SchemaValue]()
+        values.append(_estimator_of(kernel))
+        values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, Int64(0), String("")))
+        values.append(_words(String("none")))
+        gpr = member_state_new_named(schema_find(String("GaussianProcessRegressor")), keys, values)
+        member_state_keep_owned(gpr, kernel)
+        var entry = member_state_find(gpr)
+        var fit = MemberCall(entry[].plan.route, entry[].state)
+        fit.x = MemberMatrix(Int(x.unsafe_ptr()), 1, 1, MEMBER_F32)
+        fit.y = MemberMatrix(Int(y.unsafe_ptr()), 1, 1, MEMBER_F32)
+        member_state_fit(entry, fit, 0, 1, 1, List[String](), List[SchemaValue]())
+        _ = len(x)
+        _ = len(y)
+        copy = _written_copy(gpr)
+        require(copy > 0 and member_state_find(copy)[].record.fitted, "the fitted regressor was not copied with its fit")
+        var own = Int(_value_of(copy, String("kernel")).handles[0])
+        require(own != kernel, "the copy names its source's kernel")
+        _drop(gpr)
+        gpr = 0
+        kernel = 0  # (owned: freed with the regressor)
+        require(member_state_find(own)[].holders == 1, "the copy does not hold its kernel")
+        _drop(copy)
+        copy = 0
+        var live = True
+        try:
+            _ = member_state_find(own)
+        except:
+            live = False
+        require(not live, "the kernel outlives the copy that owned it")
+    finally:
+        _drop(copy)
+        _drop(gpr)
+        _drop(kernel)
+
+
+def test_a_state_no_fit_made_is_not_copied_by_its_settings() raises:
+    """A Conv2d's settings are not the whole of it (its weights): no copy is made of one, so a clone goes on naming it."""
+    var conv = 0
+    try:
+        var keys: List[String] = ["in_channels", "out_channels", "kernel_size"]
+        var values = List[SchemaValue]()
+        for _ in range(3):
+            values.append(_whole(1))
+        conv = member_state_new_named(schema_find(String("Conv2d")), keys, values)
+        require(_written_copy(conv) == 0, "a Conv2d was copied by its settings")
+    finally:
+        _drop(conv)
+
+
+def test_a_waiting_state_keeps_one_stream() raises:
+    """A ShuffleSplit given a RandomStream, and a replacement waiting on it that names the same stream: the blob holds the
+    stream as often as the splitter's alone does, and the loaded splitter has the replacement's n_splits and one stream,
+    freed with it."""
+    var stream = 0
+    var splitter = 0
+    var back = 0
+    try:
+        stream = member_state_new_named(schema_find(String("RandomStream")), List[String](), List[SchemaValue]())
+        var keys: List[String] = ["n_splits", "random_state"]
+        var values = List[SchemaValue]()
+        values.append(_whole(2))
+        values.append(seed_value_of(stream))
+        splitter = member_state_new_named(schema_find(String("ShuffleSplit")), keys, values)
+        var entry = member_state_find(splitter)
+        var alone = _count_of(meta_state_bytes(entry[].plan, entry[].record, entry[].state, _ABI, True),
+                              String("RandomStream"))
+        require(alone > 0, "the splitter's blob holds no stream")
+        values[0] = _whole(3)
+        entry[].record.pending = member_state_new_named(schema_find(String("ShuffleSplit")), keys, values)
+        var blob = meta_state_bytes(entry[].plan, entry[].record, entry[].state, _ABI, True)
+        var times = _count_of(blob, String("RandomStream"))
+        require(times == alone, "the stream stands " + String(times) + " times in the blob, not " + String(alone))
+        back = _restore_owned(blob)
+        require(_value_of(back, String("n_splits")).integer == 3, "the waiting n_splits is lost")
+        var seed = _value_of(back, String("random_state"))
+        require(len(seed.handles) == 1 and Int(seed.handles[0]) != stream, "the loaded splitter has no stream of its own")
+        _drop(back)
+        back = 0
+        var live = True
+        try:
+            _ = member_state_find(Int(seed.handles[0]))
+        except:
+            live = False
+        require(not live, "the loaded stream outlives the splitter that owned it")
+    finally:
+        _drop(back)
+        _drop(splitter)
+        _drop(stream)
 
 
 # (lane w40-heavy-import, 2026-12-12: test_nesting_fields_list_each_path_once is core_state_nesting_check.mojo, which
