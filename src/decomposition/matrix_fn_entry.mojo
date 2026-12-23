@@ -107,7 +107,6 @@ comptime FM_TANH = 7
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
-comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
 
 
 # ---------------------------------------------------------------- small helpers

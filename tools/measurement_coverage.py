@@ -156,6 +156,13 @@ INDIRECT = {
                             "words laid out as P, L and U"),
     "mojolearn.linalg.null_space": ("algos/svd", "linalg.svd's factor, then a column move and a sign pass"),
     "mojolearn.linalg.orth": ("algos/svd", "linalg.svd's thin factor, then a column move and a sign pass"),
+    # lane w746: scipy.linalg's composed factorizations (the matrix functions and equations, qz, ldl, rq, qr_multiply, the
+    # Toeplitz and circulant systems have no lane: add-recipe)
+    "mojolearn.linalg.cossin": ("algos/svd", "two of linalg.svd's factors and two QR factors of the blocks"),
+    "mojolearn.linalg.subspace_angles": ("algos/svd", "two of linalg.svd's thin factors, two GEMMs and one or two "
+                                         "svdvals"),
+    "mojolearn.linalg.expm_cond": ("algos/svd", "svdvals of the (N^2, N^2) matrix of the derivative (this lane's "
+                                   "factor) after a stack of exponentials"),
     "mojolearn.linalg.pinv": ("algos/svd", "linalg.svd's thin factor (the lane's clock), then two elementwise "
                               "passes and one GEMM"),
     "mojolearn.linalg.polar": ("algos/svd", "linalg.svd's thin factor, then two GEMMs"),
@@ -344,6 +351,20 @@ NOT_MEASURED = (
     # audit w530-t8a (2026-12-20): scipy.linalg.eigvalsh, eigh's second name on its one body
     ("mojolearn.linalg.eigvalsh", "eigh with eigvals_only=True (SciPy's second name, one body: the kit's Jacobi), "
      "timed by the algos eigh lane"),
+    # lane w746 (2026-12-23): scipy.linalg's second names on one body, and its host-only constructors, tests and updates
+    ("mojolearn.linalg.funm", "the named functions of linalg.expm, logm, sqrtm, sinm, cosm, sinhm, coshm and tanhm "
+     "(one body each), timed under their own names"),
+    ("mojolearn.linalg.pinvh", "linalg.eigh's factor (the kit's Jacobi), then one elementwise pass and one GEMM, timed "
+     "by the algos eigh lane"),
+    ("mojolearn.linalg.eig_banded", "linalg.eigh's body on the band laid out as a full matrix, timed by the algos eigh "
+     "lane"),
+    ("mojolearn.linalg.eigvals_banded", "eig_banded with eigvals_only=True (SciPy's second name, one body), timed by "
+     "the algos eigh lane"),
+) + tuple(("mojolearn.linalg." + name, "one pass of copies or of a formula per entry into the caller's memory (a "
+           "constructor or a test of a matrix, host code); no fit") for name in (
+    "diagsvd", "block_diag", "circulant", "companion", "convolution_matrix", "dft", "fiedler", "fiedler_companion",
+    "hadamard", "hankel", "helmert", "hilbert", "invhilbert", "leslie", "pascal", "invpascal", "toeplitz", "tri",
+    "khatri_rao", "bandwidth", "issymmetric", "ishermitian", "cdf2rdf")) + (
     # lane w530-t9 (2026-12-20): SciPy's scipy.cluster.hierarchy on the agglomerative body
     ("mojolearn.cluster.hierarchy.linkage", "SciPy's linkage: AgglomerativeClustering's merge loop (one body, "
      "x_cluster/agglo.mojo agglo_tree), timed by the agglomerative lanes"),

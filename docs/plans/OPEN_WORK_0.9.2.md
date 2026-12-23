@@ -343,7 +343,11 @@ reimplement any scientific or numerical functionality." At no added copy, alloca
 
 `CAPABILITY_AUDIT_2026-12-21.md`: linalg (general `eig`, Schur, Hessenberg, `lu` P/L/U, null space: written by lane
 w729 and its audit w729a, with the generalized problem on QZ, `schur`'s sort and complex form, their verify tests and
-fault arms, not compiled, not run); the other
+fault arms, not compiled, not run; the rest of `scipy.linalg` by lane w746: matrix functions, Sylvester, Lyapunov and
+Riccati equations, `qz` / `ordqz`, `ldl`, `rq`, `cossin`, QR updates, banded, Toeplitz and circulant systems, special
+matrices, 63 functions in `functions/linalg_matrix.json` and `linalg_structured.json`, with their verify tests and
+fault arms, not compiled, not run; refused in words: `funm` of a Python function and `disp=False`, `expm_frechet`'s
+`'SPS'`, `qr_multiply`'s pivoting, `cossin` of four blocks, integer matrices past int64); the other
 `minimize` methods, scalar minimization, root finding; `least_squares`, `curve_fit`, `nnls`; distribution functions
 and the discrete distributions; `solve_ivp` on the existing RK45 / BDF (written by lanes w741 and w741a with RK23,
 DOP853 and Radau, not compiled, not run; LSODA, `odeint` and `solve_bvp` are not); sparse Krylov solvers and `eigsh` / `eigs` /

@@ -1090,6 +1090,22 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **`linalg.lu`, `linalg.null_space` and `linalg.orth`.** `lu` answers SciPy's `(p, l, u)` (`permute_l`, `p_indices`),
   for square and rectangular matrices; `null_space` and `orth` answer orthonormal bases from `linalg.svd`'s factor, with
   SciPy's `rcond`.
+- **Functions of a matrix.** `linalg.sqrtm`, `logm`, `signm`, `fractional_matrix_power`, `cosm`, `sinm`, `tanm`,
+  `coshm`, `sinhm`, `tanhm`, `expm_frechet` and `expm_cond` take SciPy's arguments and stacks of matrices; `funm` takes
+  the function's name (`'exp'`, `'log'`, `'sqrt'`, `'sin'`, `'cos'`, `'sinh'`, `'cosh'` or `'tanh'`). The results are
+  float32, and complex64 where a negative eigenvalue makes a root, a logarithm or a power complex.
+- **Matrix equations.** `linalg.solve_sylvester`, `solve_continuous_lyapunov`, `solve_discrete_lyapunov`,
+  `solve_continuous_are` and `solve_discrete_are`, with SciPy's methods and arguments.
+- **The generalized Schur form.** `linalg.qz` and `ordqz` (real and complex forms, the four named orders), `rsf2csf`
+  and `cdf2rdf`.
+- **More factorizations of `scipy.linalg`.** `linalg.ldl`, `rq`, `qr_multiply`, `cossin`, `pinvh`, `subspace_angles`,
+  `clarkson_woodruff_transform`, and `qr_update`, `qr_insert` and `qr_delete`.
+- **Banded, Toeplitz and circulant systems.** `linalg.solve_banded`, `solveh_banded`, `cholesky_banded`,
+  `cho_solve_banded`, `eig_banded`, `eigvals_banded`, `solve_toeplitz`, `matmul_toeplitz` and `solve_circulant`.
+- **Special matrices.** `linalg.toeplitz`, `circulant`, `hankel`, `companion`, `convolution_matrix`, `block_diag`,
+  `diagsvd`, `dft`, `fiedler`, `fiedler_companion`, `hadamard`, `helmert`, `hilbert`, `invhilbert`, `leslie`, `pascal`,
+  `invpascal`, `tri` and `khatri_rao`, and the tests `bandwidth`, `issymmetric` and `ishermitian`. All of these
+  functions give the same bits on the CPU and on every GPU.
 - **SciPy's triangular solve and Cholesky functions.** `linalg.solve_triangular`, `linalg.cholesky`,
   `linalg.cho_factor` and `linalg.cho_solve` take SciPy's arguments and give the same bits on the CPU and on every
   GPU; they run the `Cholesky` estimator's own factorization and solve.
