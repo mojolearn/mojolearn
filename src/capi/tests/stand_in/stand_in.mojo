@@ -1973,6 +1973,10 @@ def mojolearn_estimator_get_param(state: Int, key: Int, kind: Int, number: Int, 
             return _dead_state(state)
         if at < 0:
             return _fail(CAPI_REFUSED, _words("not_a_parameter").replace("{key}", name).replace("{class}", cls))
+        var held = _canned_matrix(found_kind)
+        if held[0] > 0:
+            found_number = Float64(held[1])
+            found_integer = held[0] * held[1]
         if kind != 0:
             _put(kind, found_kind)
         if number != 0:
@@ -1984,6 +1988,76 @@ def mojolearn_estimator_get_param(state: Int, key: Int, kind: Int, number: Int, 
         return _text_out("mojolearn_estimator_get_param", found_text, text_buf, text_cap, text_length)
     except error:
         return _fail(CAPI_REFUSED, String(error))
+
+
+# A MATRIX VALUE READ BACK (lane w712a): a state keeps no elements, so a parameter given as an array is answered as the
+# 2 x 3 doubles 1, 2, .. 6 (row-major) and one given as date-times as the 2 x 2 ticks 1, 2, 3, 4, each written in the
+# order the call's flags ask: what a language makes of a matrix the core writes column by column is this test's to read.
+
+
+def _canned_matrix(kind: Int) -> List[Int]:
+    """[rows, columns] of the canned matrix a value of `kind` is read back as; [0, 0] for any other kind."""
+    var extents = List[Int](length=2, fill=0)
+    if kind == H_VALUE_ARRAY or kind == H_VALUE_DATETIMES:
+        extents[0] = 2
+        extents[1] = 3 if kind == H_VALUE_ARRAY else 2
+    return extents^
+
+
+def _matrix_param(state: Int, key: Int, entry: String) raises -> List[Int]:
+    """`_canned_matrix` of parameter `key` of a live state, refused by the entry's name for a value of another kind."""
+    var kind = List[Int64](length=1, fill=Int64(-1))
+    var rc = mojolearn_estimator_get_param(state, key, Int(kind.unsafe_ptr()), 0, 0, 0, 0, 0, 0)
+    var held = _canned_matrix(Int(kind[0]) if rc == CAPI_OK else -1)
+    if held[0] == 0:
+        raise Error(_words("unanswered").replace("{name}", entry))
+    return held^
+
+
+def _raising_mojolearn_estimator_get_param_shape(state: Int, key: Int, rank: Int, extents: Int,
+                                                 container: Int) raises -> Int:
+    var held = _matrix_param(state, key, "mojolearn_estimator_get_param_shape")
+    _put_if(rank, 2)
+    if extents != 0:
+        _put(extents, held[0])
+        _put(extents + 8, held[1])
+    _put_if(container, 0)
+    return CAPI_OK
+
+
+def _raising_mojolearn_estimator_get_param_sizes(state: Int, key: Int, n_numbers: Int, n_integers: Int,
+                                                 texts_length: Int) raises -> Int:
+    var held = _matrix_param(state, key, "mojolearn_estimator_get_param_sizes")
+    _put_if(n_numbers, held[0] * held[1])
+    _put_if(n_integers, 0)
+    _put_if(texts_length, 0)
+    return CAPI_OK
+
+
+def _raising_mojolearn_estimator_get_param_items(state: Int, key: Int, flags: Int, numbers: Int, numbers_cap: Int,
+                                                 integers: Int, integers_cap: Int, texts_buf: Int, texts_cap: Int,
+                                                 count: Int, texts_length: Int) raises -> Int:
+    var held = _matrix_param(state, key, "mojolearn_estimator_get_param_items")
+    var n = held[0] * held[1]
+    if numbers != 0:
+        if numbers_cap < n:
+            return _fail(CAPI_ARGUMENTS, "mojolearn_estimator_get_param_items: numbers holds too few elements")
+        _write_counting(numbers, H_DTYPE_F64, held[0], held[1], flags == H_LAYOUT_COLUMN_MAJOR)
+    _put_if(count, n)
+    _put_if(texts_length, 0)
+    return CAPI_OK
+
+
+def _raising_mojolearn_estimator_get_param_times(state: Int, key: Int, unit: Int, unit_count: Int, flags: Int,
+                                                 ticks: Int, ticks_cap: Int, count: Int) raises -> Int:
+    var held = _matrix_param(state, key, "mojolearn_estimator_get_param_times")
+    var n = held[0] * held[1]
+    if ticks != 0:
+        if ticks_cap < n:
+            return _fail(CAPI_ARGUMENTS, "mojolearn_estimator_get_param_times: ticks holds too few elements")
+        _write_counting(ticks, H_DTYPE_I64, held[0], held[1], (flags & H_LAYOUT_COLUMN_MAJOR) != 0)
+    _put_if(count, n)
+    return CAPI_OK
 
 
 @export

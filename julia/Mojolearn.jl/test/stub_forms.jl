@@ -103,7 +103,9 @@ end
         @test d.f16 == Float16[1.5, -2.0]
         @test d.i8 == Int8[-128, 127] && d.i16 == Int16[-32768, 32767]
         @test d.u16 == UInt16[0, 65535] && d.u32 == UInt32[0, 4294967295] && d.u64 == UInt64[0, typemax(UInt64)]
-        @test d.bool == [true, false]
+        # (lane w712: the core's bytes are Julia's Bools as they are; indexed and broadcast as any AbstractArray{Bool})
+        @test d.bool isa Array{Bool} && d.bool == [true, false]
+        @test [3, 4][d.bool] == [3] && (.!d.bool) == [false, true]
         @test d.c64 == ComplexF32[1 + 2im, 3 - 4im] && d.c128 == ComplexF64[1 + 2im, 3 - 4im]
         @test d.text == ["a", "bc", ""]
         @test d.datetime !== nothing && d.timedelta !== nothing
@@ -244,6 +246,23 @@ end
         rec = last_call()
         @test occursin("rank=1 shape=2", line(rec, "array genes")) && occursin("sum=4", line(rec, "array genes"))
         @test occursin("integer=1", line(rec, "value __index_base__"))
+    end
+
+    @testset "a matrix value is read back column by column, ids go as they are held" begin
+        # (lane w712a: the stand-in reads an array value back as 1 .. 6 in two rows, date-times as the ticks 1 .. 4 in
+        # two rows, in the order the call's flags ask; Julia permutes nothing)
+        m = ML.KMeans(init = [0.5 1.5 2.5; 3.5 4.5 5.5])
+        @test ML.get_params(m, :init) == [1.0 2.0 3.0; 4.0 5.0 6.0]
+        close(m)
+        p = ML.ProphetForecaster(changepoints = [DateTime(2020), DateTime(2021)])
+        @test Dates.value.(ML.get_params(p, :changepoints)) == [1 2; 3 4]
+        close(p)
+        # a matrix of ids: described as Julia holds it, its first row 1, 2 (the core reads the rows in order)
+        t = ML.BpeTokenizer()
+        ML.decode_bytes(t, [1 2; 3 4])
+        @test occursin("rank=2 shape=2x2", line(stubcall("stub.last"), "array X"))
+        @test occursin("row0=1,2", line(stubcall("stub.last"), "array X"))
+        close(t)
     end
 
     @testset "keyed states are a Dict by the numbers the core states" begin

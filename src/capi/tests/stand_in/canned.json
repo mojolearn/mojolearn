@@ -169,7 +169,10 @@
     {"doc": "RandomStream.permutation(x = 5): positions under the generic output name 'values', marked positions by the schema; canned as the core answers a state of index base 1 (R, Julia): a permutation of 1 .. 5",
      "name": "permutation", "class": "RandomStream", "op": "MOJOLEARN_OP_TRANSFORM", "query": 3028,
      "output": "MOJOLEARN_OUTPUT_RESULT", "call_form": "MOJOLEARN_CALL_FORM_RESULT", "answer": "canned",
-     "group": "randstream_permutation"}
+     "group": "randstream_permutation"},
+    {"doc": "BpeTokenizer.decode_bytes: a method whose X is ids (int64): what the forms tests read is the record of the ids given, a matrix of them as its own rows",
+     "name": "decode_bytes", "class": "BpeTokenizer", "op": "MOJOLEARN_OP_TRANSFORM", "query": 3029, "inputs": ["MOJOLEARN_INPUT_X"],
+     "output": "MOJOLEARN_OUTPUT_RESULT", "call_form": "MOJOLEARN_CALL_FORM_RESULT", "answer": "canned", "group": "tokenizer_bytes"}
   ],
   "functions": [
     {"path": "stub.echo", "arrays": [{"name": "a", "optional": true}, {"name": "b", "optional": true}],
@@ -451,6 +454,9 @@
       {"name": "a%2Eb", "dtype": "NONE", "shape": []},
       {"name": "%snotices", "dtype": "NONE", "shape": []},
       {"name": "@form", "dtype": "I64", "shape": [], "values": ["MOJOLEARN_RESULT_FORM_SHARED_TABLE"]}
+    ],
+    "tokenizer_bytes": [
+      {"name": "bytes", "dtype": "U8", "shape": [2], "values": [104, 105]}
     ],
     "attribute:fitters_": [
       {"name": "fitters_", "dtype": "I64", "shape": [2], "values": [0, 0]},
