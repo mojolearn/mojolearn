@@ -210,14 +210,13 @@ def _fixed(kind: Int) -> Int:
     return NN_CNN_BLOCK_FIXED
 
 
-def _layer_seed(words: List[Float64], low: Int, kind: Int, loaded: Bool) raises -> UInt64:
+def _layer_seed(words: List[Float64], low: Int, loaded: Bool) raises -> UInt64:
     """The seed of a layer that draws: random_state's two halves (words low, low + 1), or, when the None flag (word
     low + 2) is set, the next of the process's default sequence (core/default_stream.mojo), so two layers of one shape
     differ and every run makes the same ones; a layer a model file fills (`loaded`) takes none of it (seed 0, its
     draws replaced by the file's blocks). Once per construction."""
     if words[low + 2] != 0.0 and not loaded:
-        var prefix = String("mojolearn.") if kind == NN_CNN_BASIC_BLOCK else String("mojolearn.nn.")
-        return default_stream_layer_seed(prefix + nn_cnn_class_name(kind))
+        return default_stream_layer_seed()
     return nn_cnn_seed_of(words[low], words[low + 1])
 
 
@@ -236,17 +235,17 @@ def nn_cnn_slot_new(words: List[Float64], loaded: Bool = False) raises -> NnCnnS
     var slot = NnCnnSlot()
     slot.kind = kind
     if kind == NN_CNN_CONV2D or kind == NN_CNN_CONV1D:
-        slot.conv = nn_cnn_conv_new(kind, words, 1, _layer_seed(words, 16, kind, loaded))
+        slot.conv = nn_cnn_conv_new(kind, words, 1, _layer_seed(words, 16, loaded))
     elif kind >= NN_CNN_MAXPOOL2D and kind <= NN_CNN_AVGPOOL1D:
         slot.pool = nn_cnn_pool_new(kind, words)
     elif kind == NN_CNN_BATCHNORM2D or kind == NN_CNN_BATCHNORM1D:
         slot.bn = nn_cnn_bn_new(kind, words)
     elif kind == NN_CNN_DROPOUT2D:
-        slot.drop = nn_cnn_dropout_new(words, _layer_seed(words, 2, kind, loaded))
+        slot.drop = nn_cnn_dropout_new(words, _layer_seed(words, 2, loaded))
     elif kind == NN_CNN_ADAPTIVE_AVG or kind == NN_CNN_ADAPTIVE_MAX:
         slot.adaptive = nn_cnn_adaptive_new(kind, words)
     else:
-        slot.block = nn_cnn_block_new(words, _layer_seed(words, 5, kind, loaded))
+        slot.block = nn_cnn_block_new(words, _layer_seed(words, 5, loaded))
     return slot^
 
 

@@ -38,8 +38,7 @@ from core.member_schema_types import (
 )
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_BF16, MEMBER_DTYPE_MASK
 from core.seed_u64 import seed_u64_parse, SEED_TEXT_OK
-from core.default_stream import default_draw_seed  # lane w714: a draw with no seed and no counter
-from core.seed_none import SEED_NONE_SAMPLER
+from core.seed_none import SESSION_DRAW_SEED_HIGH, SESSION_DRAW_KEY_SHIFT  # w714a: a draw with no seed and no counter
 from core.device_array_rule import device_array_check  # lane forms-c: device arrays
 from core.result_store import ResultArray
 from core.cast_in import CastIn, CAST_KIND_FLOAT, CAST_KIND_SIGNED, CAST_KIND_UNSIGNED, CAST_KIND_BFLOAT
@@ -442,46 +441,51 @@ struct SessionArgs(ImplicitlyCopyable, Movable):
     def draw_words(self, k: Int, what: String, mut draws: Int, mut words: List[Int]) raises:
         """The three words of a random operation's draw appended: the seed's two halves (argument k) and its counter
         (argument k + 1, named `what`). With neither given the draw is the Session's next (`draws`,
-        autograd/ops_api.mojo `OpsSession.draws`): the seed is the one draw `draws` of the sequence has
-        (core/default_stream.mojo `default_draw_seed`), the counter 0, and the Session moves on, so successive calls
-        draw afresh and every run draws the same. The draw is in the SEED: a captured node's last integer stays 0,
-        which a training replay advances (autograd/program_replay_metadata.mojo). One given alone takes 0 for the
-        other. Two kind reads and one hash per call, on the host; the kernels' arguments are the same three words."""
-        if self.nil(k) and self.nil(k + 1):
-            var seed = default_draw_seed(SEED_NONE_SAMPLER, draws)
+        autograd/ops_api.mojo `OpsSession.draws`): the seed is 2**62 + `draws` (core/seed_none.mojo
+        SESSION_DRAW_SEED_HIGH), the counter 0, and the Session moves on by one add, so successive calls draw afresh
+        and every run draws the same. The two seed words are the kernel's Philox key: the kernel mixes the count, the
+        host hashes nothing. The draw is in the SEED: a captured node's last integer stays 0, which a training replay
+        advances (autograd/program_replay_metadata.mojo). One given alone takes 0 for the other. A call with both
+        reads each argument's kind and value as often as before the unseeded form existed (three kind reads)."""
+        var kind = self.kind(k)
+        var counted = not self.nil(k + 1)
+        if kind == SCHEMA_VALUE_NONE and not counted:
+            words.append(draws & 0xffffffff)
+            words.append(SESSION_DRAW_SEED_HIGH + (draws >> 32))
+            words.append(0)
             draws += 1
-            words.append(Int(seed & UInt64(0xffffffff)))
-            words.append(Int(seed >> UInt64(32)))
-            words.append(0)
             return
-        if self.nil(k):
-            words.append(0)
-            words.append(0)
-        else:
-            self.seed_words(k, words)
-        words.append(0 if self.nil(k + 1) else self.integer(k + 1, what, 0))
+        var seed = UInt64(0)
+        if kind != SCHEMA_VALUE_NONE:
+            seed = self.seed64_of(kind, k, String("seed"))
+        words.append(Int(seed & UInt64(0xffffffff)))
+        words.append(Int(seed >> UInt64(32)))
+        words.append(self.integer(k + 1, what, 0) if counted else 0)
 
     def draw_key(self, k: Int, mut draws: Int) raises -> Int:
         """The random key of a captured cell or segment's run (Session.scan, checkpoint): `counter` (argument k), or
-        with None the Session's next draw (`draw_words`' sequence). The key is a hash, not the draw's number, so a
-        training replay, which adds its step and node to the captured key, meets no other run's key; 51 bits, so the
-        sum stays exact in an Int and in a file's double. One kind read and one hash per call."""
+        with None the Session's next draw (`draw_words`' count) in the high bits (core/seed_none.mojo
+        SESSION_DRAW_KEY_SHIFT), so a training replay, which adds its step and node to the captured key, meets no other
+        call's key. One compare, one add and one shift per call; the scan's own per-step mix takes the key as it is."""
         if not self.nil(k):
             return self.integer(k, "counter", 0)
-        var key = Int(default_draw_seed(SEED_NONE_SAMPLER, draws) >> UInt64(12))
         draws += 1
-        return key
+        return draws << SESSION_DRAW_KEY_SHIFT
 
     def seed64(self, k: Int, name: String) raises -> UInt64:
         """`uint64_input(args[k], name)`: an INT in [0, 2**63), or a seed of 2**63 or more as its decimal TEXT (the one
         C form of an unsigned 64-bit seed, core/seed_u64.mojo)."""
-        if self.kind(k) == SCHEMA_VALUE_TEXT:
+        return self.seed64_of(self.kind(k), k, name)
+
+    def seed64_of(self, kind: Int, k: Int, name: String) raises -> UInt64:
+        """`seed64` of argument k whose kind the caller has read (`kind`)."""
+        if kind == SCHEMA_VALUE_TEXT:
             var code = SEED_TEXT_OK
             var value = seed_u64_parse(_VP(unsafe_from_address=self.at)[k].text, code)
             if code != SEED_TEXT_OK:
                 raise Error("ValueError: " + name + " must be in [0, 2**64)")
             return value
-        if not self.is_int(k):
+        if kind != SCHEMA_VALUE_INT:
             raise Error("TypeError: " + name + " must be an integer")
         var seed = Int(_VP(unsafe_from_address=self.at)[k].integer)
         if seed < 0:

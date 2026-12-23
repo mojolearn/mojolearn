@@ -37,7 +37,7 @@ its own uniform / normal calls would; sparse_ two, its values and its zero rows)
 the process's default generator (core/default_stream.mojo; lane w710a): the model group's fixed seed of
 core/seed_none.mojo and a stream number that moves on by the call's draws, as torch's default generator moves on, so
 two layers of one shape differ and a program draws the same on every run (Andrew, 2026-12-22: defaults are
-deterministic). Its order is one thread's call order; another thread's call without a Generator is refused. The
+deterministic). Its order is the order of the calls, whatever thread each is on. The
 VALUES are this library's Philox stream's
 (core/philox_neural.mojo), not torch's bits; the distributions, bounds, fans and gains are torch's, the
 same bits on every column for one Generator.
@@ -144,8 +144,7 @@ struct NnInitStream(Copyable, Movable):
             # generator=None: the process's default sequence (core/default_stream.mojo), consumed as a caller's
             # Generator(0) is, so two layers of one shape differ and every run draws the same
             self.seed = seed_of_none(SEED_NONE_MODEL, String("mojolearn.nn.init"))
-            self.first = default_stream_take(count, String("mojolearn.nn.init"), String("generator=None"),
-                                             String("generator=Generator(seed), one per thread"))
+            self.first = default_stream_take(count)
             _ = generator_stream_next(self.first + count - 1)  # (the call's last stream exists, or it is refused)
             return
         var seed = UInt64(0)

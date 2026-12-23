@@ -184,7 +184,7 @@ from core.member_digest import result_digest_hex, member_settings_digest_hex
 # lane verify-parts: `_roundtrip_check`'s compare (INTERNAL: no public function answers a model file's digest)
 from core.member_digest import member_file_digest, MemberFileDigest
 from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_DEVICE
-from core.default_stream import DefaultStream, default_stream_get, default_stream_put  # lane w710a: `_lane_digest_run`
+from core.default_stream import default_stream_get, default_stream_put  # lane w710a: `_lane_digest_run`
 from core.device_route import DEVICE_CPU
 from core.function_route import function_find, function_plan_at
 from core.function_call import FUNCTION_OUTPUT_SCALAR
@@ -5593,7 +5593,7 @@ def _lane_digest_run(lane: VerifyLane, tamper: Bool, made: Int, roundtrip: Int, 
     if lane.kind != VERIFY_KIND_FUNCTION and not lane.builds() and not _makes_layer(lane):
         return _lane_digest_body(lane, tamper, made, roundtrip, kept, judged, riders)
     var callers = default_stream_get()
-    default_stream_put(DefaultStream())
+    default_stream_put(0)
     try:
         var digest = _lane_digest_body(lane, tamper, made, roundtrip, kept, judged, riders)
         default_stream_put(callers)
@@ -6038,8 +6038,8 @@ def _pool_outcome(lane: VerifyLane, which: Int, tamper: Bool, mut deferred: Bool
             return VerifyOutcome()
         var family = schema_estimator_ref(index)[].family
         if family == MEMBER_FAMILY_NN_LAYER:
-            # lane w714: a layer made with no seed draws from the process's one default sequence, which belongs to one
-            # thread (core/default_stream.mojo): its lane is made and run on the verify's own thread, never made here
+            # lane w714: a layer made with no seed draws from the process's one default sequence, in the order of the
+            # calls (core/default_stream.mojo): its lane is made and run on the verify's own thread, never made here
             return VerifyOutcome()
         if lane.call_method.byte_length() > 0:
             # lane w110-verify-c-interface: a call that MAKES A STATE (BpeVocabularyTrainer.train) is digested and

@@ -1,12 +1,12 @@
 diff --git a/core/default_stream.mojo b/core/default_stream.mojo
 --- a/core/default_stream.mojo
 +++ b/core/default_stream.mojo
-@@ -92,7 +92,7 @@
-     var mine = owner == 0 or owner == me
-     if mine:
-         slot[].state.owner = me
--        slot[].state.next = first + count
-+        slot[].state.next = first  # SABOTAGE w710a-default-stream-stands-still (lanes w710a, w714): every nn.init draw without a Generator and every layer made without a seed takes stream 0 (every column)
+@@ -75,7 +75,7 @@
+     var slot = _SLOT.get_or_create_ptr()
+     var hold = RegistryHold(slot[].lock.at())
+     var first = slot[].next
+-    slot[].next = first + count
++    slot[].next = first  # SABOTAGE w710a-default-stream-stands-still (lanes w710a, w714): every nn.init draw without a Generator and every layer made without a seed takes stream 0 (every column)
      hold.give()
-     if not mine:
-         raise Error("RuntimeError: " + who + ": " + missing + " draws from one sequence per process, which another "
+     return first
+

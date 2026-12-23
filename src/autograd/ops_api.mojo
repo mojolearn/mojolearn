@@ -571,10 +571,12 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
     var code_pend_float: List[Bool]
     var code_pend_name: List[String]
     #: THE SESSION'S DRAWS (lane w714, 2026-12-22): how many random operations (dropout, randn_like, randperm, ...) were
-    #: called with no seed and no counter. The next one's seed is draw `draws` of the fixed sequence
-    #: (core/default_stream.mojo `default_draw_seed`; autograd/session_op_admit.mojo `SessionArgs.draw_words`), so
-    #: successive calls draw afresh, two Sessions used the same way draw the same, and nothing another object draws
-    #: moves it. Kept across reset: a training loop resets the graph every step and must not repeat its masks.
+    #: called with no seed and no counter. The next one's seed is 2**62 + `draws` (core/seed_none.mojo
+    #: SESSION_DRAW_SEED_HIGH; autograd/session_op_admit.mojo `SessionArgs.draw_words`), so successive calls draw
+    #: afresh, two Sessions used the same way draw the same, and nothing another object draws moves it. Kept across
+    #: reset: a training loop resets the graph every step and must not repeat its masks; a new Session starts at 0.
+    #: Written by save_state and set by load_state (autograd/model_checkpoint.mojo), so a resumed loop goes on with the
+    #: draws the interrupted one would have made.
     var draws: Int
 
     def __init__(out self, var ex: Self.E, record: Bool):

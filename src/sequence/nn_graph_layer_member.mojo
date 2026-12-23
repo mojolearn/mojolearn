@@ -712,13 +712,13 @@ def nn_kept_f32(address: Int, count: Int, copied: Bool, mut kept: List[Float32])
 # seeds
 
 
-def _seed(w: _F64P, low: Int, who: String, loaded: Bool) raises -> UInt64:
+def _seed(w: _F64P, low: Int, loaded: Bool) raises -> UInt64:
     """random_state's 64-bit word from its two split32 halves (words low, low + 1), or, when the None flag (word
-    low + 2) is set, the next of the process's default sequence (core/default_stream.mojo; `who` its layer's name), so
-    two layers of one shape differ and every run makes the same ones. A layer a model file fills (`loaded`,
-    MEMBER_NEW_LOADED) takes none of it: seed 0, its draws replaced by the file's arrays. Once per construction."""
+    low + 2) is set, the next of the process's default sequence (core/default_stream.mojo), so two layers of one shape
+    differ and every run makes the same ones. A layer a model file fills (`loaded`, MEMBER_NEW_LOADED) takes none of
+    it: seed 0, its draws replaced by the file's arrays. Once per construction."""
     if w[low + 2] != 0.0 and not loaded:
-        return default_stream_layer_seed(who)
+        return default_stream_layer_seed()
     return (UInt64(Int(w[low + 1])) << 32) | UInt64(Int(w[low]))
 
 
@@ -745,8 +745,7 @@ def nn_graph_new(w: _F64P, count: Int, sage: Bool, loaded: Bool = False) raises 
     graph_run_check_channels(d, f)
     slot.d = d
     slot.f = f
-    var seed = _seed(w, 8 if sage else 7, String("mojolearn.SAGEConv") if sage else String("mojolearn.GCNConv"),
-                     loaded)
+    var seed = _seed(w, 8 if sage else 7, loaded)
     if not sage:
         slot.improved = w[3] != 0.0
         slot.add_self_loops = w[4] != 0.0
@@ -1497,7 +1496,7 @@ def nn_moe_new(w: _F64P, count: Int, loaded: Bool = False) raises -> NnGraphSlot
     slot.m_e = dims[2]
     slot.m_k = dims[3]
     slot.m_norm = 1 if w[5] != 0.0 else 0
-    var seed = _seed(w, 7, String("mojolearn.MoEBlock"), loaded)
+    var seed = _seed(w, 7, loaded)
     var offset = UInt64(0)
     for i in range(3):  # driver-loop: over the three initialized weight tensors
         var shape = _moe_shape(slot, i)
@@ -1870,8 +1869,7 @@ def nn_embedding_new(w: _F64P, count: Int, loaded: Bool = False) raises -> NnGra
         # torch also zeroes the padding_idx row of its default table (`_fill_padding_idx_with_zero`).
         var seed = UInt64(0)
         if not loaded:
-            seed = default_stream_layer_seed(String("mojolearn.nn.Embedding"), String("weight=None"),
-                                             String("weight=a table"))
+            seed = default_stream_layer_seed()
         var table = List[Float32](length=v * d, fill=0)
         _ = normal_init_f32(Int(table.unsafe_ptr()), v * d, 0.0, 1.0, seed, UInt64(0))
         if pad != EMB_NO_PADDING_IDX:

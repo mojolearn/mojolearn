@@ -42,10 +42,10 @@ THE TABLE: what None means, per caller group
                         stats.qmc.Sobol / Halton(rng=None) with scramble on
                         (randstreams/stream_member.mojo `_new` / `_qmc_seed`, once per
                         construction: successive draws from one object still advance),
-                        inspection.permutation_importance (model_selection/inspection_run.mojo);
-                        a Session's random operations with no seed and no counter, which start
-                        from it and move on by each call (lane w714: OpsSession.draws,
-                        autograd/session_op_admit.mojo `draw_words` / `draw_key`)
+                        inspection.permutation_importance (model_selection/inspection_run.mojo)
+  (a Session)           its random operations with no seed and no counter (lanes w714, w714a:  fixed, one more at
+                        OpsSession.draws, autograd/session_op_admit.mojo `draw_words` /       each call: draw n's
+                        `draw_key`); no call reads this module: SESSION_DRAW_SEED_HIGH        seed is 2**62 + n
 A fixed group returns SEED_NONE_FIXED_SEED (0, the value the schema-resolved None defaults already pack), a pure
 constant: repeated calls in one process give the same seed. Every call site and its group is listed in
 ~/mojolearn-evidence/briefs-20261208/seeds-RESULT.md. OS entropy is read only for SEED_NONE_SPLITTER and the
@@ -73,6 +73,16 @@ comptime SEED_NONE_FIXED_GROUPS = (
 )
 comptime SEED_NONE_FIXED_SEED: UInt64 = 0
 comptime _ENTROPY_READ_MAX = 256  # getentropy's largest single read (POSIX / glibc / macOS)
+
+# A SESSION'S UNSEEDED DRAWS (lane w714a). Draw n of a Session has the seed 2**62 + n: this high word and n below it.
+# The two words are the Philox key itself (core/philox_neural.mojo: key = (seed low, seed high)), and Philox gives
+# every key its own stream, consecutive keys included, so the kernel mixes the count and the host hashes nothing. The
+# high word keeps these seeds away from the small ones callers write.
+comptime SESSION_DRAW_SEED_HIGH = 0x40000000
+# The key of a Session's scan or checkpoint with no counter is (n + 1) << SESSION_DRAW_KEY_SHIFT: a training replay adds
+# its step and node to a captured key (autograd/program_runtime.mojo), which stay below one shift, so no replay meets
+# another call's key or a caller's small counter; autograd/nn_scan.mojo `scan_dropout_seed` mixes the key.
+comptime SESSION_DRAW_KEY_SHIFT = 32
 
 
 def os_entropy_bytes(n: Int, refusal: String) raises -> List[UInt8]:
