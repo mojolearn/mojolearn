@@ -9,6 +9,8 @@ the groups you expect.
 | Groups of any shape, with noise points left out | `DBSCAN`, `HDBSCAN`, `OPTICS` |
 | Soft assignments and a density model | `GaussianMixture`, `BayesianGaussianMixture` |
 | A tree of merges | `AgglomerativeClustering` |
+| Many rows arriving in batches, summarised as they come | `Birch` |
+| Groups of columns instead of rows | `FeatureAgglomeration` |
 | Groups found from a similarity graph | `SpectralClustering`, `AffinityPropagation`, `MeanShift` |
 | Communities in a graph you already have | `Leiden`, `Louvain` |
 
@@ -72,6 +74,37 @@ print(agg.linkage_matrix_.shape)  # (499, 4), ready for a dendrogram
 
 The methods are `single`, `complete`, `average`, `weighted`, `centroid`, `median` and `ward`. The distances are
 float32, so a merge height can differ from SciPy's float64 one in its last digits.
+
+`FeatureAgglomeration` builds the same tree over the columns of `X`. `transform` then gives one column per group,
+the mean, median, max or min of the group's columns, and `inverse_transform` gives every column its group's value
+back. `pooling_func` is the name of the statistic (`"mean"`, `"median"`, `"max"`, `"min"`); scikit-learn takes a
+function there.
+
+```python
+groups = mojolearn.FeatureAgglomeration(n_clusters=3, pooling_func="median").fit(X)
+print(groups.labels_)                # the group of each column
+reduced = groups.transform(X)        # (n_rows, 3)
+restored = groups.inverse_transform(reduced)
+```
+
+## Birch
+
+`Birch` reads the rows once and keeps a tree of small subclusters: a row joins its closest subcluster while the
+subcluster's radius stays within `threshold`, else it starts a new one. The subclusters are then grouped into
+`n_clusters` clusters by `AgglomerativeClustering`. `partial_fit` adds rows to the tree of an earlier fit.
+
+```python
+brc = mojolearn.Birch(threshold=0.3, n_clusters=4)
+for batch in np.array_split(X, 10):
+    brc.partial_fit(batch)
+labels = brc.predict(X)
+print(brc.subcluster_centers_.shape)
+```
+
+`n_clusters=None` leaves each subcluster a cluster, and an `AgglomerativeClustering` given there groups them with its
+own linkage and metric. The tree is built on the CPU, one row after another, because where a row goes depends on every
+row before it; the grouping, the labels, `predict` and `transform` run on the chosen device. The tree's sums are
+float64 and `subcluster_centers_` is float32.
 
 ## Communities in a graph
 

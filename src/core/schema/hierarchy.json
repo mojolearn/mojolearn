@@ -31,7 +31,7 @@
           "stage": "fit_xy",
           "value": "str",
           "note": "Default 'ward', scikit-learn's (Andrew, 2026-12-06; it was 'single', cuML's): a default fit takes the x_cluster tree route; only 'single' with a euclidean metric and no connectivity matrix, threshold or merge distances takes the Boruvka solver route, and only 'single' with a euclidean metric predicts.",
-          "doc": "Merge criterion. Only 'single' can predict."
+          "doc": "Merge criterion: 'ward' (the euclidean metric only), 'complete', 'average' or 'single'."
         },
         {
           "name": "connectivity",
@@ -43,7 +43,7 @@
             {"accept": "none", "words": {"5": 0}},
             {"accept": "spelling", "spellings": {"pairwise": 0}, "enum_text": "'connectivity' can only be one of {'knn', 'pairwise'}, a connectivity matrix or a callable", "words": {"5": 0}},
             {"accept": "array", "words": {"5": 1}},
-            {"accept": "spelling", "spellings": {"knn": 1}, "text": "NotImplementedError: mojolearn AgglomerativeClustering: connectivity='knn' is REFUSED BY NAME. The k-NN graph connectivity and the cross-component fix-up its forest needs are NOT IMPLEMENTED, and cuML's version picks a random vertex per component from an unseeded generator. Use connectivity='pairwise' (cuML's C++ default and scikit-learn's dense tree), or pass the k-NN graph itself as a connectivity matrix (scikit-learn's kneighbors_graph)."}
+            {"accept": "spelling", "spellings": {"knn": 1}, "text": "NotImplementedError: mojolearn {estimator}: connectivity='knn' is REFUSED BY NAME. The k-NN graph connectivity and the cross-component fix-up its forest needs are NOT IMPLEMENTED, and cuML's version picks a random vertex per component from an unseeded generator. Use connectivity='pairwise' (cuML's C++ default and scikit-learn's dense tree), or pass the k-NN graph itself as a connectivity matrix (scikit-learn's kneighbors_graph)."}
           ],
           "enum_text": "'connectivity' can only be one of {'knn', 'pairwise'}, a connectivity matrix or a callable",
           "kind_texts": ["", "", "", "", ""],
@@ -57,14 +57,14 @@
           "default": "euclidean",
           "pack": {"word": 4},
           "spellings": {"euclidean": -1, "l2": -1, "l1": 1, "manhattan": 1, "cityblock": 1, "cosine": 4, "precomputed": 5},
-          "enum_text": "NotImplementedError: mojolearn AgglomerativeClustering: metric={repr} is refused by name; one of ['cityblock', 'cosine', 'euclidean', 'l1', 'l2', 'manhattan', 'precomputed']. A callable metric is not supported; compute the dissimilarities first and pass them with metric='precomputed'",
+          "enum_text": "NotImplementedError: mojolearn {estimator}: metric={repr} is refused by name; one of ['cityblock', 'cosine', 'euclidean', 'l1', 'l2', 'manhattan', 'precomputed']. A callable metric is not supported; compute the dissimilarities first and pass them with metric='precomputed'",
           "refuse_when": [{"if": {"all": [{"param": "linkage", "in": ["ward"]}, {"param": "@self", "not_in": ["euclidean", "l2"]}]}, "text": "{str} was provided as metric. Ward can only work with euclidean distances (i.e. 'euclidean' and 'l2')."}],
           "kind_texts": [
-            "NotImplementedError: mojolearn AgglomerativeClustering: metric={repr} is refused by name; one of ['cityblock', 'cosine', 'euclidean', 'l1', 'l2', 'manhattan', 'precomputed']. A callable metric is not supported; compute the dissimilarities first and pass them with metric='precomputed'",
-            "NotImplementedError: mojolearn AgglomerativeClustering: metric={repr} is refused by name; one of ['cityblock', 'cosine', 'euclidean', 'l1', 'l2', 'manhattan', 'precomputed']. A callable metric is not supported; compute the dissimilarities first and pass them with metric='precomputed'",
-            "NotImplementedError: mojolearn AgglomerativeClustering: metric={repr} is refused by name; one of ['cityblock', 'cosine', 'euclidean', 'l1', 'l2', 'manhattan', 'precomputed']. A callable metric is not supported; compute the dissimilarities first and pass them with metric='precomputed'",
+            "NotImplementedError: mojolearn {estimator}: metric={repr} is refused by name; one of ['cityblock', 'cosine', 'euclidean', 'l1', 'l2', 'manhattan', 'precomputed']. A callable metric is not supported; compute the dissimilarities first and pass them with metric='precomputed'",
+            "NotImplementedError: mojolearn {estimator}: metric={repr} is refused by name; one of ['cityblock', 'cosine', 'euclidean', 'l1', 'l2', 'manhattan', 'precomputed']. A callable metric is not supported; compute the dissimilarities first and pass them with metric='precomputed'",
+            "NotImplementedError: mojolearn {estimator}: metric={repr} is refused by name; one of ['cityblock', 'cosine', 'euclidean', 'l1', 'l2', 'manhattan', 'precomputed']. A callable metric is not supported; compute the dissimilarities first and pass them with metric='precomputed'",
             "",
-            "NotImplementedError: mojolearn AgglomerativeClustering: metric={repr} is refused by name; one of ['cityblock', 'cosine', 'euclidean', 'l1', 'l2', 'manhattan', 'precomputed']. A callable metric is not supported; compute the dissimilarities first and pass them with metric='precomputed'"
+            "NotImplementedError: mojolearn {estimator}: metric={repr} is refused by name; one of ['cityblock', 'cosine', 'euclidean', 'l1', 'l2', 'manhattan', 'precomputed']. A callable metric is not supported; compute the dissimilarities first and pass them with metric='precomputed'"
           ],
           "stage": "fit_xy",
           "value": "str",
@@ -180,6 +180,128 @@
         {"name": "n_boruvka_rounds_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of Boruvka rounds of the minimum spanning tree."},
         {"name": "n_connected_components_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Connected components of the connectivity graph."},
         {"name": "n_leaves_", "block": "FAMILY", "block_dim": "cols", "shape": "scalar", "dtype": "I64", "note": "lane M-XCL (pass 3): the training rows, which the door publishes as n_leaves_ on both routes (old door member_hierarchy_boundary_door, :395); the labels block is 1 x n_samples (hierarchy/hierarchy_member.mojo:69, :698)", "doc": "Number of leaves of the merge tree (the training rows)."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in `fit`."}
+      ]
+    },
+    {
+      "name": "FeatureAgglomeration",
+      "kind": 1,
+      "role": "clusterer",
+      "doc": "Hierarchical clustering of the features of X, whose clusters are pooled into one column each.",
+      "note": "lane w735 (2026-12-23): scikit-learn 1.9.1 sklearn/cluster/_agglomerative.py FeatureAgglomeration: AgglomerativeClustering's rows here (same_params_as) over X's columns, the same member and tree route (hierarchy/hierarchy_member.mojo kind 1, `_features_fit`), no second linkage. pooling_func is a named word: a callable cannot cross the C interface. Search made: no pooled-column operation existed; x_neighbors/pool_items.mojo is the one body of the four statistics, inverse_transform is the x_neighbors take_cols operation. No fit_predict (scikit-learn's raises AttributeError), no predict, no prediction_data, no devices.",
+      "signature": ["n_clusters", "*", "metric", "memory", "connectivity", "compute_full_tree", "linkage", "pooling_func", "distance_threshold", "compute_distances"],
+      "words": 18,
+      "fixed": {"0": 1.0},
+      "same_params_as": "AgglomerativeClustering",
+      "same_params_omit": ["devices", "prediction_data", "n_clusters"],
+      "same_params_add": [
+        {
+          "name": "n_clusters",
+          "type": "number",
+          "truncate": true,
+          "default": 2,
+          "pack": {"word": 1},
+          "none_flag_word": 11,
+          "refuse_when": [{"if": {"any": [{"all": [{"param": "@self", "none": true}, {"param": "distance_threshold", "none": true}]}, {"all": [{"param": "@self", "none": false}, {"param": "distance_threshold", "none": false}]}]}, "text": "Exactly one of n_clusters and distance_threshold has to be set, and the other needs to be None."}],
+          "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""],
+          "min": {"value": 1, "inclusive": true, "text": "ValueError: The 'n_clusters' parameter of {estimator} must be an int in the range [1, inf) or None. Got {repr} instead."},
+          "note": "as AgglomerativeClustering's, whose rows_text counts samples: more clusters than features is the member's refusal (cluster/cfb_agglo_run.mojo agglo_check_requested_clusters, scikit-learn's words)",
+          "stage": "fit_data",
+          "value": "int|None",
+          "doc": "Number of feature clusters, between 1 and the number of features; None with `distance_threshold`."
+        },
+        {
+          "name": "pooling_func", "type": "enum", "default": "mean", "pack": {"word": 17},
+          "spellings": {"mean": 0, "median": 1, "max": 2, "min": 3},
+          "enum_text": "TypeError: mojolearn {estimator}: pooling_func={repr} is not taken; it is the name of the statistic: 'mean', 'median', 'max' or 'min' (NumPy's mean, median, max and min over the features of a cluster). A function cannot be passed",
+          "kind_texts": ["TypeError: mojolearn {estimator}: pooling_func={repr} is not taken; it is the name of the statistic: 'mean', 'median', 'max' or 'min' (NumPy's mean, median, max and min over the features of a cluster). A function cannot be passed", "TypeError: mojolearn {estimator}: pooling_func={repr} is not taken; it is the name of the statistic: 'mean', 'median', 'max' or 'min' (NumPy's mean, median, max and min over the features of a cluster). A function cannot be passed", "TypeError: mojolearn {estimator}: pooling_func={repr} is not taken; it is the name of the statistic: 'mean', 'median', 'max' or 'min' (NumPy's mean, median, max and min over the features of a cluster). A function cannot be passed", "", "TypeError: mojolearn {estimator}: pooling_func={repr} is not taken; it is the name of the statistic: 'mean', 'median', 'max' or 'min' (NumPy's mean, median, max and min over the features of a cluster). A function cannot be passed"],
+          "stage": "fit_xy", "value": "str",
+          "note": "scikit-learn takes a callable (np.mean by default) and calls it on each cluster's columns with axis=1; the four names are the NumPy functions its users pass (x_neighbors/pool_items.mojo POOL_*)",
+          "doc": "How `transform` combines the features of a cluster into one value: 'mean', 'median', 'max' or 'min'. scikit-learn takes a function here (`numpy.mean` by default); Mojolearn takes its name."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "doc": "Build the merge tree of the features of `X` (n_samples x n_features) with the constructor's linkage and metric, each feature a point of n_samples values, and cut it into n_clusters clusters or at distance_threshold. A connectivity matrix (n_features x n_features) limits the merges to connected features. The result goes to labels_, children_, n_clusters_ and, with distance_threshold or compute_distances, distances_. Returns the estimator.", "inputs": ["X:F32[n,d]"], "output": "self",
+         "arrays": [
+           {"name": "connectivity", "role": "input", "dtypes": ["SPARSE"], "rank": 2, "optional": true, "note": "as AgglomerativeClustering.fit's: the constructor's sparse connectivity matrix, handed at fit", "doc": "The constructor's sparse connectivity matrix, shape (n_features, n_features): only connected clusters merge."}
+         ]},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "doc": "Fit to `X`, then return `transform(X)`: one column per feature cluster.", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]",
+         "arrays": [
+           {"name": "connectivity", "role": "input", "dtypes": ["SPARSE"], "rank": 2, "optional": true, "note": "as fit's", "doc": "The constructor's sparse connectivity matrix, shape (n_features, n_features): only connected clusters merge."}
+         ]},
+        {"name": "transform", "op": "TRANSFORM", "doc": "Pool the features of each cluster: column c of the answer (n_samples x n_clusters_) is `pooling_func` over the columns of `X` whose label is c.", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
+        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "doc": "Give every feature its cluster's value: column j of the answer (n_samples x n_features_in_) is column labels_[j] of `X` (n_samples x n_clusters_).", "inputs": ["X:F32[n,k]"], "output": "F32[n,d]"},
+        {"name": "get_feature_names_out", "doc": "The names of the columns `transform` returns: the estimator's lowercased class name followed by the cluster number, as an array of str. `input_features`, when given, must match the fitted features. Raises before fit.", "op": "NAMES", "inputs": [], "names": {"attribute": "n_clusters_", "axis": 0},
+         "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "items": "text", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]}
+      ],
+      "attributes": [
+        {"name": "labels_", "block": "FAMILY", "shape": "[d]", "dtype": "I32", "doc": "Cluster of each feature."},
+        {"name": "children_", "block": "FAMILY+1", "shape": "[m,2]", "dtype": "I32", "positions": true, "doc": "The merges, one per row: the two nodes joined, a value below n_features_in_ a feature, n_features_in_ + i the cluster merge i made."},
+        {"name": "distances_", "block": "FAMILY+3", "shape": "[m]", "dtype": "F32", "doc": "Merge distances (with `distance_threshold` or `compute_distances`)."},
+        {"name": "linkage_matrix_", "block": "FAMILY+4", "shape": "[m,4]", "dtype": "F64", "note": "as AgglomerativeClustering's (lane w530-t9): built at the read, never saved", "doc": "Added by Mojolearn (scikit-learn has no such attribute): the merge tree of the features as SciPy's linkage matrix, (n_merges, 4), built from children_ and distances_ when first read (with `distance_threshold` or `compute_distances`). Pass it to scipy.cluster.hierarchy.dendrogram or to cluster.hierarchy.fcluster."},
+        {"name": "n_clusters_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of feature clusters found."},
+        {"name": "n_connected_components_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Connected components of the connectivity graph."},
+        {"name": "n_leaves_", "block": "FAMILY", "block_dim": "cols", "shape": "scalar", "dtype": "I64", "doc": "Number of leaves of the merge tree (the features)."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in `fit`."}
+      ]
+    },
+    {
+      "name": "Birch", "sklearn_tags": {"input_tags.sparse": true},
+      "sparse": {"rule": "densify"},
+      "kind": 2,
+      "role": "clusterer",
+      "doc": "BIRCH clustering: rows gathered into subclusters by a clustering feature tree, the subclusters then grouped.",
+      "note": "lane w735 (2026-12-23): scikit-learn 1.9.1 sklearn/cluster/_birch.py. The tree is host structure by nature on every column (hierarchy/cf_tree.mojo says why); the grouping is AgglomerativeClustering's own body (hierarchy/hierarchy_member.mojo `_birch_group`), labels, predict and transform are the x_cluster entry's nearest center and distances. NEW words: [1 .. 16] the grouping clusterer's (birch_clusters_hook), [17] threshold, [18] branching_factor, [19] compute_labels, [20] the grouping. root_ and dummy_leaf_ are not offered: scikit-learn's are its Python node objects; subcluster_centers_ is what the leaves hold. partial_fit goes on from the state's tree, a loaded or restored one included.",
+      "signature": ["*", "threshold", "branching_factor", "n_clusters", "compute_labels"],
+      "words": 21,
+      "fixed": {"0": 2.0},
+      "params": [
+        {
+          "name": "threshold", "type": "number", "default": 0.5, "pack": {"word": 17},
+          "min": {"value": 0.0, "inclusive": false, "text": "ValueError: The 'threshold' parameter of {estimator} must be a float in the range (0.0, inf). Got {repr} instead."},
+          "nan_refused": true,
+          "text_read": "float",
+          "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
+          "stage": "fit", "value": "float",
+          "doc": "The largest radius of a subcluster: a row joins its closest subcluster if the subcluster's radius with it stays within the threshold, else it starts a new one. A lower value gives more subclusters."
+        },
+        {
+          "name": "branching_factor", "type": "number", "default": 50, "pack": {"word": 18},
+          "integral_only": true,
+          "min": {"value": 1, "inclusive": false, "text": "ValueError: The 'branching_factor' parameter of {estimator} must be an int in the range (1, inf). Got {repr} instead."},
+          "kind_texts": ["", "ValueError: The 'branching_factor' parameter of {estimator} must be an int in the range (1, inf). Got {repr} instead.", "ValueError: The 'branching_factor' parameter of {estimator} must be an int in the range (1, inf). Got {repr} instead.", "ValueError: The 'branching_factor' parameter of {estimator} must be an int in the range (1, inf). Got {repr} instead.", "ValueError: The 'branching_factor' parameter of {estimator} must be an int in the range (1, inf). Got {repr} instead."],
+          "stage": "fit", "value": "int",
+          "doc": "The most subclusters a node of the tree holds: a node with more is split in two."
+        },
+        {
+          "name": "n_clusters", "type": "hook", "hook": "hierarchy/birch_schema.mojo birch_clusters_hook", "roles": ["clusterer"], "default": 3, "pack": {"word": 20},
+          "kind_texts": ["", "TypeError: The 'n_clusters' parameter of {estimator} must be an int in the range [1, inf), an AgglomerativeClustering or None. Got {repr} instead.", "TypeError: The 'n_clusters' parameter of {estimator} must be an int in the range [1, inf), an AgglomerativeClustering or None. Got {repr} instead.", "", "", "TypeError: The 'n_clusters' parameter of {estimator} must be an int in the range [1, inf), an AgglomerativeClustering or None. Got {repr} instead.", "TypeError: The 'n_clusters' parameter of {estimator} must be an int in the range [1, inf), an AgglomerativeClustering or None. Got {repr} instead.", "TypeError: The 'n_clusters' parameter of {estimator} must be an int in the range [1, inf), an AgglomerativeClustering or None. Got {repr} instead."],
+          "stage": "fit", "value": "int|None|estimator",
+          "note": "the hook packs the grouping (word 20) and the grouping clusterer's words [1 .. 16], its connectivity values after the words; scikit-learn takes any clusterer of its own: another one is refused in words that say to fit it on subcluster_centers_",
+          "doc": "How the subclusters are grouped: an int groups them with AgglomerativeClustering(n_clusters); an AgglomerativeClustering groups them with its settings; None leaves each subcluster a cluster. Another clusterer is refused: fit it on `subcluster_centers_`. With fewer subclusters than the int, each is a cluster and a warning says so."
+        },
+        {
+          "name": "compute_labels", "type": "truthy", "default": true, "pack": {"word": 19},
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "bool",
+          "doc": "Whether a fit labels its own rows (`labels_`)."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "doc": "Put the rows of `X` into a new tree in their order, take the leaves' centroids as subcluster_centers_, group them by n_clusters into subcluster_labels_ and, with compute_labels, label the rows (labels_). The tree is built on the CPU, row by row, whatever the device: where a row goes depends on every row before it. Returns the estimator.", "inputs": ["X:F32[n,d]"], "output": "self"},
+        {"name": "partial_fit", "op": "PARTIAL_FIT", "doc": "Put more rows into the fitted tree (the first call starts one), then group the subclusters again; labels_ are these rows'. Without `X` only the grouping is done again, for instance after set_params(n_clusters=...). Returns the estimator.", "inputs": ["X:F32[n,d]?"], "output": "self",
+         "note": "X optional: scikit-learn's partial_fit(X=None) (`_global_clustering` alone); hierarchy/hierarchy_member.mojo `_birch_partial`"},
+        {"name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "doc": "Fit to `X` and return the cluster of each row, an int32 array. Needs compute_labels=True.", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "cluster_labels"},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "doc": "Fit to `X`, then return `transform(X)`: the distance of each row to every subcluster center.", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
+        {"name": "predict", "op": "PREDICT", "doc": "The cluster of each row of `X`: the label of its nearest subcluster center by euclidean distance (the first center on a tie), an int32 array.", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "cluster_labels"},
+        {"name": "transform", "op": "TRANSFORM", "doc": "The euclidean distance of each row of `X` to every subcluster center, shape (n_samples, n_subclusters).", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
+        {"name": "get_feature_names_out", "doc": "The names of the columns `transform` returns: the estimator's lowercased class name followed by the subcluster number, as an array of str. `input_features`, when given, must match the fitted features. Raises before fit.", "op": "NAMES", "inputs": [], "names": {"attribute": "subcluster_centers_", "axis": 0},
+         "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "items": "text", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]}
+      ],
+      "attributes": [
+        {"name": "subcluster_centers_", "block": "FAMILY+5", "shape": "[k,d]", "dtype": "F32", "doc": "The centroid of each subcluster, read from the leaves of the tree in order."},
+        {"name": "subcluster_labels_", "block": "FAMILY+6", "shape": "[k]", "dtype": "I32", "doc": "The cluster of each subcluster."},
+        {"name": "labels_", "block": "FAMILY", "shape": "[n]", "dtype": "I32", "doc": "The cluster of each row of the last `fit` or `partial_fit` (with `compute_labels`)."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in `fit`."}
       ]
     }

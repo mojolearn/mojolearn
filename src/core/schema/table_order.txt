@@ -31,3 +31,5 @@ ExtraTreeClassifier
 ExtraTreeRegressor
 NuSVC
 NuSVR
+FeatureAgglomeration
+Birch
