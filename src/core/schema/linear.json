@@ -225,8 +225,12 @@
           "type": "enum",
           "default": "auto",
           "spellings": {
-            "auto": 0
+            "auto": 0,
+            "lbfgs": 0
           },
+          "refuse_when": [
+            {"if": {"all": [{"param": "@self", "in": ["lbfgs"]}, {"param": "positive", "truthy": false}]}, "text": "ValueError: 'lbfgs' solver can be used only when positive=True. Please use another solver."}
+          ],
           "refused": {
             "svd": "NotImplementedError: mojolearn Ridge: solver='svd' is not implemented; pass solver='auto' (the default: the closed-form eigen solve)",
             "cholesky": "NotImplementedError: mojolearn Ridge: solver='cholesky' is not implemented; pass solver='auto' (the default: the closed-form eigen solve)",
@@ -234,7 +238,6 @@
             "sparse_cg": "NotImplementedError: mojolearn Ridge: solver='sparse_cg' is not implemented; pass solver='auto' (the default: the closed-form eigen solve)",
             "sag": "NotImplementedError: mojolearn Ridge: solver='sag' is not implemented; pass solver='auto' (the default: the closed-form eigen solve)",
             "saga": "NotImplementedError: mojolearn Ridge: solver='saga' is not implemented; pass solver='auto' (the default: the closed-form eigen solve)",
-            "lbfgs": "NotImplementedError: mojolearn Ridge: solver='lbfgs' is not implemented; pass solver='auto' (the default: the closed-form eigen solve)",
             "cd": "NotImplementedError: mojolearn Ridge: solver='cd' is not implemented; pass solver='auto' (the default: the closed-form eigen solve)"
           },
           "enum_text": "TypeError: solver {repr} is not supported",
@@ -247,7 +250,7 @@
           ],
           "stage": "fit_xy",
           "value": "str",
-          "doc": "'auto' (the default and the one solver): the closed-form solve by an eigendecomposition of the Gram matrix; it gives the solution scikit-learn's closed-form solvers give, in float32. The other scikit-learn solvers raise NotImplementedError."
+          "doc": "'auto' (the default): the closed-form solve by an eigendecomposition of the Gram matrix, which gives the solution scikit-learn's closed-form solvers give, in float32; with positive=True it takes 'lbfgs'. 'lbfgs' needs positive=True: by that name this library solves the problem scikit-learn's L-BFGS-B solves, by an active-set method over the Gram matrix (the exact minimizer to float32, where scikit-learn stops at a looser point). The other scikit-learn solvers raise NotImplementedError."
         },
         {
           "name": "copy_X",
@@ -260,32 +263,39 @@
         },
         {
           "name": "max_iter",
-          "type": "ignored",
+          "type": "number",
           "default": null,
-          "kind_texts": ["", "", "", "", ""],
+          "none": -1,
+          "pack": {"fit_option": 1},
+          "integral_only": true,
+          "min": {"value": 1, "inclusive": true, "text": "InvalidParameterError: The 'max_iter' parameter of Ridge must be an int in the range [1, inf) or None. Got {repr} instead."},
+          "kind_texts": ["", "InvalidParameterError: The 'max_iter' parameter of Ridge must be an int in the range [1, inf) or None. Got {repr} instead.", "InvalidParameterError: The 'max_iter' parameter of Ridge must be an int in the range [1, inf) or None. Got {repr} instead.", "InvalidParameterError: The 'max_iter' parameter of Ridge must be an int in the range [1, inf) or None. Got {repr} instead.", ""],
           "stage": "fit_xy",
           "value": "int|None",
-          "doc": "Read by scikit-learn's iterative solvers only ('sparse_cg', 'lsqr', 'sag', 'saga', 'lbfgs'); the closed-form solve runs no iterations, so it has no effect, as with scikit-learn's 'svd' and 'cholesky'."
+          "doc": "The most solver iterations with positive=True (each one factorization over the free coefficients); None is 15000. A fit it cuts warns. The closed-form solve of positive=False runs no iterations, as with scikit-learn's 'svd' and 'cholesky'."
         },
         {
           "name": "tol",
-          "type": "ignored",
+          "type": "number",
           "default": 0.0001,
-          "kind_texts": ["", "", "", "", ""],
+          "pack": {"fit_option": 2},
+          "min": {"value": 0.0, "inclusive": true, "text": "InvalidParameterError: The 'tol' parameter of Ridge must be a float in the range [0.0, inf). Got {repr} instead."},
+          "nan_refused": true,
+          "kind_texts": ["", "", "InvalidParameterError: The 'tol' parameter of Ridge must be a float in the range [0.0, inf). Got {repr} instead.", "InvalidParameterError: The 'tol' parameter of Ridge must be a float in the range [0.0, inf). Got {repr} instead.", "InvalidParameterError: The 'tol' parameter of Ridge must be a float in the range [0.0, inf). Got {repr} instead."],
           "stage": "fit_xy",
           "value": "float",
-          "doc": "Read by scikit-learn's iterative solvers only; the closed-form solve is exact, so it has no effect, as with scikit-learn's 'svd' and 'cholesky'."
+          "doc": "With positive=True, the largest projected gradient the solution may leave (or the float32 rounding of that gradient, where larger). The closed-form solve of positive=False has no tolerance, as with scikit-learn's 'svd' and 'cholesky'."
         },
         {
           "name": "positive",
-          "type": "refuse_unless_default",
-          "refuse_if": "truthy",
+          "type": "truthy",
           "default": false,
-          "refuse_text": "NotImplementedError: mojolearn Ridge: positive=True (coefficients forced non-negative, scikit-learn's 'lbfgs' solver) is not implemented; pass positive=False",
+          "pack": {"fit_option": 0},
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit_xy",
           "value": "bool",
-          "doc": "Only False is supported; True raises NotImplementedError."
+          "doc": "When True, forces the coefficients to be non-negative (every row of `coef_` for a 2-D `y`; the intercepts are free). Only solver='auto' or 'lbfgs' takes it.",
+          "note": "lane w708a: FIT option word 0, read once per fit by glm/linear_member.mojo `_fit_whole`; x_linear/ridge_positive.mojo, RidgeClassifier's body, solves scikit-learn 1.9.1's `_solve_lbfgs` problem over the Gram"
         },
         {
           "name": "random_state",
@@ -397,17 +407,18 @@
         },
         {
           "name": "solver_",
-          "constant_text": "eig",
+          "block": "FAMILY+1",
+          "text_codes": ["eig", "lbfgs"],
           "shape": "scalar",
           "dtype": "text",
-          "doc": "The solver used, always 'eig' (the closed-form eigen solve)."
+          "doc": "The solver used: 'eig' (the closed-form eigen solve), or 'lbfgs' for a fit with positive=True."
         },
         {
           "name": "n_iter_",
           "none": true,
           "shape": "scalar",
           "dtype": "I64",
-          "doc": "None: the closed-form solve runs no iterations (scikit-learn's value for its closed-form solvers)."
+          "doc": "None (scikit-learn's value for its closed-form and 'lbfgs' solvers)."
         },
         {
           "name": "n_features_in_",
