@@ -1,0 +1,11 @@
+--- a/cluster/space_tree_cells.mojo
++++ b/cluster/space_tree_cells.mojo
+@@ -437,7 +437,7 @@
+     low = low - _STEP2 * Float32(t.d + 8) * (qn + heavy)
+     if not (low > Float32(0.0)):
+         return Float32(0.0)
+-    return ftz(identical_sqrt(low)) * Float32(0.999996)
++    return ftz(identical_sqrt(low)) * Float32(1.5)  # SABOTAGE w748-tree-floor-too-high: a node's bound half again as large
+
+
+ # ---------------------------------------------------------------- the k nearest

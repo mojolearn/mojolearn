@@ -1,11 +1,11 @@
---- a/cluster/space_tree.mojo
-+++ b/cluster/space_tree.mojo
-@@ -676,7 +676,7 @@
-             continue
-         for col in range(a, b):  # native data loop (one leaf's rows)
-             var v = _radius_distance(t, q, i, col)
--            if v <= bound:
-+            if v < bound:  # SABOTAGE w738-tree-radius-strict: a row at exactly r is left out
-                 count += 1
-                 if want_rows:
-                     var bits = bitcast[DType.uint32](rbc_true_dist(code, v)) if want_distance else UInt32(0)
+--- a/cluster/space_tree_cells.mojo
++++ b/cluster/space_tree_cells.mojo
+@@ -586,7 +586,7 @@
+             elif tree_is_leaf(t, node):
+                 for col in range(a, b):  # native data loop (one leaf's rows)
+                     var v = tree_cmp_cell[CELL](q, i, rows, col, t)
+-                    if v <= bound:
++                    if v < bound:  # SABOTAGE w738-tree-radius-strict: a row at exactly r is left out
+                         if fill:
+                             var row = UInt64(UInt32(ints.unsafe_load(col)))
+                             var bits = UInt64(0)

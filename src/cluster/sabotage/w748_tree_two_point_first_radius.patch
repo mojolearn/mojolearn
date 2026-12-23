@@ -1,0 +1,11 @@
+--- a/cluster/space_tree.mojo
++++ b/cluster/space_tree.mojo
+@@ -388,7 +388,7 @@
+         return r.unsafe_load(0)
+     if mode == TREE_R_EACH:
+         return r.unsafe_load(unit)
+-    return r.unsafe_load(unit // nq)
++    return r.unsafe_load(0)  # SABOTAGE w748-tree-two-point-first-radius: every radius is the first one given
+
+
+ def _radius_host[CELL: Int](t: SpaceTree, dims: TreeDims, q: List[Float32], nq: Int, units: Int, r: List[Float32],

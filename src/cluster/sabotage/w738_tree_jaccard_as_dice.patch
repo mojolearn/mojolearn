@@ -1,11 +1,11 @@
---- a/cluster/space_tree.mojo
-+++ b/cluster/space_tree.mojo
-@@ -199,7 +199,7 @@
-     if metric == PD_HAMMING:
-         return _pair[PD_HAMMING](x, i * d, y, j * d, d)
-     if metric == PD_JACCARD:
--        return _pair[PD_JACCARD](x, i * d, y, j * d, d)
-+        return _pair[PD_DICE](x, i * d, y, j * d, d)  # SABOTAGE w738-tree-jaccard-as-dice
-     if metric == PD_DICE:
-         return _pair[PD_DICE](x, i * d, y, j * d, d)
-     if metric == PD_ROGERSTANIMOTO:
+--- a/cluster/space_tree_cells.mojo
++++ b/cluster/space_tree_cells.mojo
+@@ -233,6 +233,8 @@
+     """The k-NN search's distance of row i of `q` to row j of `y`; `qn` and `yn` their squared norms (read by the
+     euclidean form only). The statements of `pinned_distance_tile_direct_kernel` and `metric_distance_kernel`."""
+     comptime if CELL >= TREE_METRIC_PD:
++        comptime if CELL == TREE_METRIC_PD + PD_JACCARD:  # SABOTAGE w738-tree-jaccard-as-dice
++            return _pair[PD_DICE](q, i * t.d, y, j * t.d, t.d)
+         return _pair[CELL - TREE_METRIC_PD](q, i * t.d, y, j * t.d, t.d)
+     else:
+         var d = t.d
