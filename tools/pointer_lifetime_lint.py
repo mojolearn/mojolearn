@@ -76,7 +76,8 @@ RULES (each finding is `<path>:<line> <rule> <function>.<owner>`, the line the a
                       of that name (one that waits is enough for silence), a standard container's or pointer's
                       method (`rows.append(..)`) never as queued work. Order of lines, not paths: a wait under an
                       `if` counts as a wait, a trace's or a stage timer's too (`record_device` waits only when the
-                      trace is on: lane w697e read every product function whose last wait is one, none was real). NOT
+                      trace is on; a sweep of the product for buffers whose later waits could be only those,
+                      lane w697e, found none). NOT
                       followed, and why: an executor or a session (a struct that keeps its context: it drains by its
                       own methods or destructor); a value a METHOD made (`k.upload(..)`, `ex.alloc(..)`: a pooled
                       block, returned to its pool, not freed); two locals swapped (which one a pointer taken before

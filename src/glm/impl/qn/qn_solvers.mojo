@@ -160,11 +160,15 @@ def update_and_check(
         outcode = OPT_LS_FAILED
         stop = True
 
-    # if linesearch wasn't successful, undo the update.
+    # if linesearch wasn't successful, undo the update. Every undo is a stop
+    # (each verdict above that undoes sets it), and the solver returns on a
+    # stop without a wait: the saved vectors change places with the rejected
+    # ones instead of being copied over them, so no copy is left queued over
+    # the solver's own xp / gradp when it releases them (lane w697e).
     if (not is_ls_success) or (not is_ls_valid):
         fx = fxp
-        copy_vec(ctx, x, xp)
-        copy_vec(ctx, grad, gradp)
+        swap(x, xp)
+        swap(grad, gradp)
     return stop
 
 
@@ -264,7 +268,19 @@ def min_lbfgs[HIST: Bool = False](
     var retcode = OPT_MAX_ITERS_REACHED
     var lsret = LS_SUCCESS
     var ls_iters = 0
-    while k <= param.max_iterations:
+    if param.max_iterations < 1:
+        _ = len(s_all)
+        _ = len(y_all)
+        _ = len(hist)
+        _ = len(unused)
+        _ = stage.unsafe_ptr()
+        _release(S, Y, xp, grad, gradp, drt, scalar)
+        return retcode
+    # The iteration count is tested below, between the stopping test (whose
+    # reads drained the queue) and the next direction's launch: tested at the
+    # top, the last iteration queued a direction nobody reads over the
+    # workspace this function was about to release (lane w697e).
+    while True:
         # Save the current x and gradient
         if not saved:
             copy_vec(ctx, xp, x)
@@ -309,6 +325,9 @@ def min_lbfgs[HIST: Bool = False](
             _ = stage.unsafe_ptr()
             _release(S, Y, xp, grad, gradp, drt, scalar)
             return retcode
+        if k >= param.max_iterations:
+            k += 1  # one past the last iteration, as the count was always left
+            break
 
         # lane/apple-fast-linsvr, QN_FAST_DCONV (default for n_features <= 32, FAST on
         # Apple only): from here the device runs whole iterations (direction,
@@ -543,7 +562,16 @@ def min_owlqn[HIST: Bool = False](
     var retcode = OPT_MAX_ITERS_REACHED
     var lsret = LS_SUCCESS
     var ls_iters = 0
-    while k <= param.max_iterations:
+    if param.max_iterations < 1:
+        _ = len(s_all)
+        _ = len(y_all)
+        _ = len(hist)
+        _ = stage.unsafe_ptr()
+        _release_owlqn(S, Y, xp, grad, gradp, drt, pseudo, scalar)
+        return retcode
+    # the iteration count is tested before the direction's launch, as in
+    # `min_lbfgs` (lane w697e)
+    while True:
         # Save the current x and gradient
         if not saved:
             copy_vec(ctx, xp, x)
@@ -589,6 +617,9 @@ def min_owlqn[HIST: Bool = False](
             _ = stage.unsafe_ptr()
             _release_owlqn(S, Y, xp, grad, gradp, drt, pseudo, scalar)
             return retcode
+        if k >= param.max_iterations:
+            k += 1  # one past the last iteration, as the count was always left
+            break
 
         # Update s and y: s_{k+1} = x_{k+1} - x_k, y_{k+1} = g_{k+1} - g_k.
         # NOTE `grad`, not `pseudo`: the quasi-Newton model is built from the
