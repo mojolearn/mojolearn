@@ -105,9 +105,9 @@ comptime SX_END = 63
 comptime SX_COMB_EXACT = 63
 comptime SX_PERM_EXACT = 64
 comptime SX_FACTORIALK_EXACT = 65
-comptime SX_ERFCX_C64 = 66
-comptime SX_ERFI_C64 = 67
-comptime SX_DAWSN_C64 = 68
+comptime SX_ERFCX_Z = 66
+comptime SX_ERFI_Z = 67
+comptime SX_DAWSN_Z = 68
 comptime SX_KERNEL_LIMIT = 69
 
 #: the operands a function takes at most
@@ -187,7 +187,7 @@ def sx_results(op: Int) -> Int:
 @always_inline
 def sx_is_complex(op: Int) -> Bool:
     """Kernel `op` answers complex elements."""
-    return op == SX_WOFZ or (op >= SX_ERFCX_C64 and op <= SX_DAWSN_C64)
+    return op == SX_WOFZ or (op >= SX_ERFCX_Z and op <= SX_DAWSN_Z)
 
 
 @always_inline
@@ -212,11 +212,11 @@ def sx_exact_kernel(kernel: Int) -> Int:
 def sx_complex_kernel(kernel: Int) -> Int:
     """The kernel a complex argument takes instead of `kernel` (itself for wofz), 0 where there is none."""
     if kernel == SX_ERFCX:
-        return SX_ERFCX_C64
+        return SX_ERFCX_Z
     if kernel == SX_ERFI:
-        return SX_ERFI_C64
+        return SX_ERFI_Z
     if kernel == SX_DAWSN:
-        return SX_DAWSN_C64
+        return SX_DAWSN_Z
     return SX_WOFZ if kernel == SX_WOFZ else 0
 
 
@@ -322,11 +322,11 @@ def sx_eval[OP: Int](a: D64, b: D64, c: D64) -> SIMD[DType.uint64, 2]:
         return sx_perm_exact(a, b)
     elif OP == SX_FACTORIALK_EXACT:
         return sx_factorialk_exact(a, b)
-    elif OP == SX_ERFCX_C64:
+    elif OP == SX_ERFCX_Z:
         return sx_erfcx_complex(a, b)
-    elif OP == SX_ERFI_C64:
+    elif OP == SX_ERFI_Z:
         return sx_erfi_complex(a, b)
-    elif OP == SX_DAWSN_C64:
+    elif OP == SX_DAWSN_Z:
         return sx_dawsn_complex(a, b)
     else:
         comptime assert OP == SX_KV, "core/special_elem_eval.mojo: unknown operation"
