@@ -171,7 +171,7 @@ INDIRECT = {
                                        "one KMeans fit of the few vectors (cluster/bicluster_run.mojo)"),
     "mojolearn.SpectralBiclustering": ("algos/svd", "one randomized or Lanczos decomposition of the normalised matrix "
                                        "and a few KMeans fits (cluster/bicluster_run.mojo)"),
-    "mojolearn.NuSVC": ("classical/svc","the SVC lane's solver with libsvm's nu pairs (svm/impl/nu_rule.mojo)"),
+    "mojolearn.NuSVC": ("classical/svc", "the SVC lane's solver with libsvm's nu pairs (svm/impl/nu_rule.mojo)"),
     "mojolearn.NuSVR": ("classical2/svr", "the SVR lane's solver with libsvm's nu pairs (svm/impl/nu_rule.mojo)"),
     "mojolearn.OrderedRMSE": ("trees/gbdt-ordered", "a fixed GradientBoosting configuration (loss RMSE, "
                                                     "ordered boosting) of the gbdt-ordered lane's estimator"),

@@ -10,7 +10,8 @@ search (c1 = 1e-4, step halved up to 40 times) in place of their Wolfe
 search; a step inside float32's objective noise (1e-6 relative) is also
 accepted when it meets the strong Wolfe curvature test (c2 = 0.9). A pair with s'y <= 1e-10 * |s|*|y| is skipped. Stops when
 max|g| <= tol, when the line search cannot decrease f at float32 resolution,
-at max_iter, or (DECREASE, NeighborhoodComponentsAnalysis) after a small step. Every P-vector sum is x_linear/vfold.mojo's chunked
+at max_iter, or (DECREASE, NeighborhoodComponentsAnalysis) after a step that
+lowers f by little. Every P-vector sum is x_linear/vfold.mojo's chunked
 aligned-tree fold (lane cgr4-device-optim; it was one ascending chain);
 the objective is a comptime function parameter, so each caller compiles
 its own copy.

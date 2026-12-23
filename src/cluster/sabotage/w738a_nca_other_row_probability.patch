@@ -1,0 +1,11 @@
+--- a/cluster/nca_objective.mojo
++++ b/cluster/nca_objective.mojo
+@@ -111,7 +111,7 @@
+         var v = sqeuclidean_rows(w, k * nc, w, j * nc, nc)
+         var hit = Float32(1) if ldi(labels, j) == mine else Float32(0)
+         var from_k = fm(fm(fexp(fs(mk, v)), rk), fs(hit, pk))
+-        var from_j = fm(fm(fexp(fs(ld(w, at + j), v)), ld(w, at + n + j)), fs(hit, ld(w, at + 2 * n + j)))
++        var from_j = fm(fm(fexp(fs(ld(w, at + j), v)), ld(w, at + n + j)), fs(hit, pk))  # SABOTAGE w738a-nca-other-row-probability
+         var pull = fa(from_k, from_j)
+         for a in range(count):
+             acc[a] = fmad(pull, fs(ld(w, j * nc + first + a), ld(w, k * nc + first + a)), acc[a])

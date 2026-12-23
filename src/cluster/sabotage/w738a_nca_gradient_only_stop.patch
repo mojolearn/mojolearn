@@ -1,0 +1,11 @@
+--- a/cluster/nca_objective.mojo
++++ b/cluster/nca_objective.mojo
+@@ -45,7 +45,7 @@
+ comptime NCA_LANES = 8
+ #: the L-BFGS (both columns) also stops after a small decrease: scikit-learn calls minimize(method='L-BFGS-B', tol=tol),
+ #: and SciPy sets both ftol and gtol from it (scipy/optimize/_minimize.py)
+-comptime NCA_DECREASE = True
++comptime NCA_DECREASE = False  # SABOTAGE w738a-nca-gradient-only-stop: the gradient alone ends the fit
+ comptime _F32_MAX = Float32(3.4028234663852886e38)
+
+

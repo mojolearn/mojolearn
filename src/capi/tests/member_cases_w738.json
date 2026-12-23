@@ -2,12 +2,12 @@
  "source": "lane w738 (2026-12-23): NeighborhoodComponentsAnalysis, KDTree, BallTree, SpectralCoclustering and SpectralBiclustering (core/schema/cluster_ext.json), beside the verify tests of core/schema/verify_lanes.d/cluster_ext.json: the starts, warm_start, the queries' forms, the attributes, the model file and every refusal. Worked by hand from scikit-learn 1.9.1's rules; no reference run.",
  "cases": [
   {"name": "w738_nca_starts",
-   "fixture": "tol=1e9 ends the fit before its first step, so components_ is the start. 'identity' is the identity cut to n_components rows. 'auto' with one component and two classes is 'lda': the scalings_ of LinearDiscriminantAnalysis on the same rows, one feature, so one number either way. Without a random_state 'random' is seed 0, another seed another draw",
+   "fixture": "tol=1e9 ends the fit before its first step, so components_ is the start, and n_iter_ is the 1 that scikit-learn's _loss_grad_lbfgs sets at the first evaluation. 'identity' is the identity cut to n_components rows. 'auto' with one component and two classes is 'lda': the scalings_ of LinearDiscriminantAnalysis on the same rows, one feature, so one number either way. Without a random_state 'random' is seed 0, another seed another draw",
    "estimator": "NeighborhoodComponentsAnalysis", "construct": [{"param": "n_components", "kind": "int", "value": 1}, {"param": "init", "kind": "str", "value": "identity"}, {"param": "tol", "kind": "float", "value": 1e9}],
    "calls": [
      {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 2, "data": [1, 2, 3, 4, 5, 7]}, {"key": "y", "dtype": "I64", "rows": 3, "cols": 0, "data": [0, 1, 1]}]},
      {"attribute": "components_", "expect": [{"values": [1, 0]}]},
-     {"attribute": "n_iter_", "expect": [{"values": [0]}]},
+     {"attribute": "n_iter_", "expect": [{"values": [1]}]},
      {"method": "transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 2, "data": [1, 2, 3, 4, 5, 7]}], "expect": [{"values": [1, 3, 5]}]},
      {"make": {"estimator": "NeighborhoodComponentsAnalysis", "construct": [{"param": "n_components", "kind": "int", "value": 1}, {"param": "tol", "kind": "float", "value": 1e9}]}, "as": "$auto"},
      {"method": "fit", "on": "$auto", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 2, 4, 6]}, {"key": "y", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}]},
@@ -72,12 +72,13 @@
       "refusal": {"contains": "callback is not carried"}}
    ]},
   {"name": "w738_kd_tree_forms",
-   "fixture": "The rows [10, 0, 21, 3, 28, 1, 15, 6] in a tree of one-row leaves. query([2], k=2) finds rows 3 and 5, both at 1; breadth first the same words; without distances the indices alone. query_radius([2], r=4) finds the rows at 0, 3, 1 and 6 (1, 3, 5, 7) in index order, 4 of them; one number for r serves every query. A row's own query under p=1 and under metric 'chebyshev' in one dimension is the same |x - y|. The loaded copy answers alike, and `data` is the rows as given",
+   "fixture": "The rows [10, 0, 21, 3, 28, 1, 15, 6] in a tree of one-row leaves. query([2], k=2) finds rows 3 and 5, both at 1; breadth first the same words; without distances the indices alone. query_radius([2], r=4) finds the rows at 0, 3, 1 and 6 (1, 3, 5, 7) in index order, 4 of them; one number for r serves every query. A row's own query under p=1 and under metric 'chebyshev' in one dimension is the same |x - y|. The loaded copy answers alike, `data` is the rows as given, and `idx_array` their numbers in the tree's order, one feature's ascending order",
    "estimator": "KDTree", "construct": [{"param": "leaf_size", "kind": "int", "value": 1}],
    "calls": [
      {"method": "query", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 1, "data": [2]}], "refusal": {"contains": "NotFittedError"}},
      {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [10, 0, 21, 3, 28, 1, 15, 6]}]},
      {"attribute": "data", "expect": [{"values": [10, 0, 21, 3, 28, 1, 15, 6]}]},
+     {"attribute": "idx_array", "expect": [{"values": [1, 5, 3, 7, 0, 6, 2, 4]}]},
      {"method": "query", "as": "$deep", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 1, "data": [2]}], "values": [{"key": "k", "kind": "int", "integer": 2}], "expect": [{"of": "distances", "values": [1, 1]}, {"of": "indices", "values": [3, 5]}]},
      {"method": "query", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 1, "data": [2]}], "values": [{"key": "k", "kind": "int", "integer": 2}, {"key": "breadth_first", "kind": "bool", "integer": 1}, {"key": "dualtree", "kind": "bool", "integer": 1}, {"key": "sort_results", "kind": "bool", "integer": 0}], "expect": [{"of": "*", "same_as": "$deep.*"}]},
      {"method": "query", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 1, "data": [2]}], "values": [{"key": "k", "kind": "int", "integer": 2}, {"key": "return_distance", "kind": "bool", "integer": 0}], "expect": [{"of": "distances", "absent": true}, {"of": "indices", "values": [3, 5]}]},
@@ -165,6 +166,18 @@
      {"attribute": "rows_", "on": "$one", "expect": [{"values": [1, 1]}]},
      {"attribute": "columns_", "on": "$one", "expect": [{"values": [1, 1, 1]}]},
      {"attribute": "column_labels_", "on": "$one", "expect": [{"values": [0, 0, 0]}]}
+   ]},
+  {"name": "w738a_coclustering_arpack_vectors",
+   "fixture": "svd_method='arpack' for three clusters finds three singular vectors: ARPACK's basis (n_svd_vecs) must be larger, at most the smaller side, and the smaller side larger than three. A basis of four finds the same vectors as the default on identity.spectral-coclustering-arpack's matrix: clusters of two rows and two columns",
+   "estimator": "SpectralCoclustering", "construct": [{"param": "n_clusters", "kind": "int", "value": 3}, {"param": "svd_method", "kind": "str", "value": "arpack"}, {"param": "n_svd_vecs", "kind": "int", "value": 3}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 6, "data": [22, 6, 0, 8, 6, 6, 6, 14, 6, 6, 10, 6, 0, 6, 22, 6, 6, 8, 8, 6, 6, 22, 6, 0, 6, 10, 6, 6, 14, 6, 6, 6, 8, 0, 6, 22]}], "refusal": {"contains": "ncv must be k<ncv<=n, ncv=3"}},
+     {"set_params": [{"key": "n_svd_vecs", "kind": "int", "integer": 7}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 6, "data": [22, 6, 0, 8, 6, 6, 6, 14, 6, 6, 10, 6, 0, 6, 22, 6, 6, 8, 8, 6, 6, 22, 6, 0, 6, 10, 6, 6, 14, 6, 6, 6, 8, 0, 6, 22]}], "refusal": {"contains": "ncv must be k<ncv<=n, ncv=7"}},
+     {"set_params": [{"key": "n_svd_vecs", "kind": "int", "integer": 4}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 6, "data": [22, 6, 0, 8, 6, 6, 6, 14, 6, 6, 10, 6, 0, 6, 22, 6, 6, 8, 8, 6, 6, 22, 6, 0, 6, 10, 6, 6, 14, 6, 6, 6, 8, 0, 6, 22]}]},
+     {"method": "get_shape", "values": [{"key": "i", "kind": "int", "integer": 0}], "expect": [{"of": "n_rows", "values": [2]}, {"of": "n_cols", "values": [2]}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 3, "data": [1, 2, 3, 4, 5, 6, 7, 8, 9]}], "refusal": {"contains": "must be an integer satisfying `0 < k < min(A.shape)`"}}
    ]},
   {"name": "w738_biclustering_refusals",
    "fixture": "scikit-learn's refusals in its words: no cluster, a tuple of three, more clusters than rows, more best vectors than components, an unknown method; a start of one center for two clusters is refused by k-means",
