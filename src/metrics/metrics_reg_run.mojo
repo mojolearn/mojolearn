@@ -14,6 +14,7 @@
 from std.memory import bitcast
 from core.metrics_program_plan import MetricProgramPlan, metric_term
 from core.host_finite_scan import host_all_finite_f32
+from metrics.metric_side_run import side_all_finite, side_on_device  # lane w708c: predictions left on the device
 from core.arena_prog_run import MetricArenaOwner, MetricRoute, metric_slots_run
 from core.family_cast_impl import family_min_f32, family_max_f32
 # reg_check_weights moved unchanged to core/reg_check_weights.mojo (lane untangle-front, 2026-12-09: the host door's

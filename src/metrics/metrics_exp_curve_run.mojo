@@ -11,7 +11,7 @@
 from std.memory import bitcast
 from core.metrics_program_plan import MetricProgramPlan
 from core.family_cast_impl import family_min_f32, family_max_f32
-from core.host_finite_scan import host_all_finite_f32
+from metrics.metric_side_run import side_all_finite, side_on_device  # lane w708c: host scores, or a device slot's
 from metrics.metrics_exp_common_run import MX_NONE
 from core.arena_prog_run import (
     MetricArenaOwner, MetricRoute, metric_inputs_run, metric_slots_run, metric_slots_run_words,
@@ -299,7 +299,7 @@ def average_precision_run(route: MetricRoute, truth: Int, scores: Int, n: Int, c
         if cols != 1:
             raise Error("ValueError: mojolearn " + caller + ": y_score must be 1-D, got shape (" + String(n) + ", "
                         + String(cols) + ")")
-        if not host_all_finite_f32(_CRF32P(unsafe_from_address=scores), n):
+        if not side_all_finite(route, scores, n):
             raise Error("ValueError: mojolearn " + caller + ": y_score must be finite")
         var flags = List[Int32](length=max(n, 1), fill=Int32(0))
         for i in range(n):  # driver-loop: over the rows (y_true == pos_label)
@@ -326,7 +326,7 @@ def average_precision_run(route: MetricRoute, truth: Int, scores: Int, n: Int, c
                     + "multilabel targets, which are not implemented; pass another average")
     if cols < 2:
         raise Error("ValueError: mojolearn " + caller + ": y_score must be 2-D, got shape (" + String(n) + ",)")
-    if not host_all_finite_f32(_CRF32P(unsafe_from_address=scores), n * cols):
+    if not side_all_finite(route, scores, n * cols):
         raise Error("ValueError: mojolearn " + caller + ": y_score must be finite")
     if present != cols:
         raise Error("ValueError: Number of classes in y_true not equal to the number of columns in 'y_score'")
@@ -478,7 +478,7 @@ def top_k_options_run(route: MetricRoute, truth: Int, scores: Int, n: Int, cols:
     var caller = String("top_k_accuracy_score")
     var rank = List[Int32]()
     var nc = _present(truth, n, classes, rank)
-    if not host_all_finite_f32(_CRF32P(unsafe_from_address=scores), n * max(cols, 1)):
+    if not side_all_finite(route, scores, n * max(cols, 1)):
         raise Error("ValueError: mojolearn " + caller + ": y_score must be finite")
     var binary = nc <= 2 and not (sel_n > 2)
     if sel_n > 0:
@@ -512,6 +512,8 @@ def top_k_options_run(route: MetricRoute, truth: Int, scores: Int, n: Int, cols:
         codes[i] = rank[Int(t[i])]
     var threshold = Float32(0.0)
     if binary and k == 1:
+        if side_on_device(scores):
+            raise Error("RuntimeError: top_k_accuracy_score with k=1 on two classes reads host scores")
         threshold = top_k_threshold(scores, n)
     var plan = MetricProgramPlan()
     var got = top_k_stages(plan, n, binary, k, cols, threshold, w != 0)

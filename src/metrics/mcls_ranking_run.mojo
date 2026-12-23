@@ -10,7 +10,7 @@ from core.metrics_program_plan import MetricProgramPlan
 from metrics.mcls_common_run import MC_NONE
 from core.arena_prog_run import MetricArenaOwner, MetricRoute, metric_inputs_run, metric_slots_run
 from checks.numerics import pinned_mul_f64
-from core.host_finite_scan import host_all_finite_f32
+from metrics.metric_side_run import side_all_finite  # lane w708c: host scores, or a fold X word's on the device
 # lane seams (2026-12-10): roc_auc's problem codes, moved unchanged to core (the search scorers' table names them
 # there); imported back
 from core.metric_codes import (
@@ -390,7 +390,7 @@ def roc_auc_run(route: MetricRoute, problem: Int, truth: Int, scores: Int, n: In
     for i in range(n):  # driver-loop: over the rows (the codes over the present classes)
         codes[i] = rank[Int(t[i])]
     var width = 1 if problem == ROC_BINARY else k
-    if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=scores), n * width):
+    if not side_all_finite(route, scores, n * width):
         if problem == ROC_BINARY:
             raise Error("ValueError: binary ranking scores must be finite")
         raise Error("ValueError: mojolearn roc_auc_score: y_score must be finite")
@@ -483,7 +483,7 @@ def roc_auc_options_run(route: MetricRoute, problem: Int, truth: Int, scores: In
         if present != 2:
             undefined = 1
             return _roc_nan()
-        if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=scores), n):
+        if not side_all_finite(route, scores, n):
             raise Error("ValueError: mojolearn roc_auc_score: y_score must be finite")
         var flags = List[Int32](length=max(n, 1), fill=Int32(0))
         for i in range(n):  # driver-loop: over the rows (y_true == the second present class)
@@ -529,7 +529,7 @@ def roc_auc_options_run(route: MetricRoute, problem: Int, truth: Int, scores: In
             codes[i] = rank[Int(t[i])]
     if nclasses != cols:
         raise Error("ValueError: Number of classes in y_true not equal to the number of columns in 'y_score'")
-    if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=scores), n * cols):
+    if not side_all_finite(route, scores, n * cols):
         raise Error("ValueError: mojolearn roc_auc_score: y_score must be finite")
     if ovo:
         if w != 0:
