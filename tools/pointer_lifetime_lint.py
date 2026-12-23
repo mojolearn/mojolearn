@@ -59,19 +59,28 @@ RULES (each finding is `<path>:<line> <rule> <function>.<owner>`, the line the a
                       a buffer's memory as soon as Mojo destroys it, even if queued work still uses it"
                       (max.modular.com/gpu/memory-management, "Keep a buffer alive until the work finishes"). NOT
                       judged by the direct form: a last naming in another function's call (it may wait inside), a
-                      release before the wait (`_ = d_x^`, then `synchronize()`), a function with no later
-                      `synchronize()` (its caller waits), and the check programs (`_CHECK_PROGRAM`).
+                      release before the wait (`_ = d_x^`, then `synchronize()`) and a function with no later
+                      `synchronize()` (its caller waits). The check programs are judged like every file (lane w697e).
   release-no-wait     (lane w697d) a function's OWN device buffer is named by queued work that nothing waits for
                       before the function returns: no `synchronize()` and no call that waits at or after the last
                       statement handing the buffer to a queueing statement, or to a call that itself returns with work
                       queued. The caller cannot hold what it never saw, so the buffer is freed under the launch.
                       Repair: the caller's `mut` scratch argument, or a move into the result; never an added wait.
-                      Silent: a buffer moved, returned, appended or copied to another owner; an argument; a view; a
-                      check program. Whether a callee waits or leaves work queued is read from its own body, through
-                      every call it makes, across files (`summarize`, `_Program`): a bare name by its file's
-                      definition or its import, a method by every definition of that name (one that waits is enough
-                      for silence). Order of lines, not paths: a wait under an `if` counts as a wait. A buffer kept
-                      in a local list or struct is not followed.
+                      A buffer is a local whose declaration creates one, or the answer of a call whose own body
+                      creates it (`surv_new_w(ctx, n)`, a scratch struct's constructor: `_Program.makes`); moved into
+                      a local list or struct it is followed there (`_kept_by`, lane w697e).
+                      Silent: a buffer that leaves the function (returned, moved into an argument, a field of self or
+                      a pointee, consumed by a call, swapped); an argument; a view. Whether a callee waits or leaves
+                      work queued is read from its own body, through every call it makes, across files (`summarize`,
+                      `_Program`): a bare name by its file's definition or its import, a method by every definition
+                      of that name (one that waits is enough for silence), a standard container's or pointer's
+                      method (`rows.append(..)`) never as queued work. Order of lines, not paths: a wait under an
+                      `if` counts as a wait, a trace's or a stage timer's too (`record_device` waits only when the
+                      trace is on: lane w697e read every product function whose last wait is one, none was real). NOT
+                      followed, and why: an executor or a session (a struct that keeps its context: it drains by its
+                      own methods or destructor); a value a METHOD made (`k.upload(..)`, `ex.alloc(..)`: a pooled
+                      block, returned to its pool, not freed); two locals swapped (which one a pointer taken before
+                      the swap reaches cannot be read from the lines).
 A function's nested `def`s are read as part of it (their lines are its lines). The judgement is by the order of lines
 and statements, not by a type or a control-flow graph: CONSERVATIVE where a reading cannot tell (moves end the check,
 borrowed arguments keep the owner, loop namings last the loop); what it cannot prove harmless it reports, and the
@@ -821,12 +830,14 @@ _CREATES = re.compile(r"\benqueue_create_buffer\b|\bpool_take\b")
 
 def _makes(fn, lo, is_constructor):
     """What `_Program.makes` reads of a definition: (whether its body creates a device buffer it can hand out, the bare
-    calls that may). A constructor hands out what it creates; a function only when its answer's type is a DeviceBuffer
-    (all its calls count) or a struct it constructs (that call counts)."""
+    calls that may). A constructor hands out what it creates, unless the struct keeps its context: an executor
+    (sequence/exec_device.mojo `DeviceExec`, x_cluster/device_ops.mojo `DeviceOps`, x_neighbors/graph_dev.mojo) queues
+    and drains by its own methods or destructor, which the caller's lines do not show. A function hands out only when
+    its answer's type is a DeviceBuffer (all its calls count) or a struct it constructs (that call counts)."""
     body = "\n".join(fn.text[s] for s, _e in fn.stmts if s > lo)
     creates = bool(_CREATES.search(body))
     if is_constructor:
-        return creates, ()
+        return creates and not re.search(r"\bself\.\w*ctx\s*=", body), ()
     answer = re.search(r"->(.*)$", fn.text[lo], re.S)
     if not answer:
         return False, ()
