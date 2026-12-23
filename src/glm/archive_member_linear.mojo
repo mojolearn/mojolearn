@@ -6,7 +6,7 @@ calls -> core/archive_member_common.mojo `ArchiveLoad`). Formats here:
 
   mojolearn-scaler-1     StandardScaler (core/native_archive_standard.mojo), MinMaxScaler (core/native_archive_minmax.mojo)
   mojolearn-linear-2     LinearRegression, Ridge (core/native_archive_write.mojo `archive_linear_members`; the reader
-                         core/native_archive_linear.mojo `native_linear_archive_plan` takes format 1 too)
+                         glm/native_archive_linear.mojo `native_linear_archive_plan`)
   mojolearn-cd-1         ElasticNet, Lasso
   mojolearn-logistic-1   LogisticRegression
   mojolearn-cholesky-1   Cholesky (core/native_archive_cholesky.mojo)
