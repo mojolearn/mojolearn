@@ -160,6 +160,7 @@ from core.member_abi import (
     MemberCall, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_GIL_FREE, MEMBER_OP_PARTIAL_FIT,
     MEMBER_OP_FIT, MEMBER_CAN_CLASSIFIER, member_call, MEMBER_OP_CAPABILITIES,
 )
+from core.member_dtypes import MEMBER_F16  # lane w719: `_leading_check` reads a float16 answer
 from core.member_route_resolve import member_route, MEMBER_ROUTE_KIND_ANY
 from core.member_route_rule import MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT
 from core.member_state_ops import member_state_publish_late
@@ -1083,17 +1084,21 @@ def _call_digest(handle: Int, index: Int, lane: VerifyLane, mut fx: VerifyFixtur
             if lane.batch:
                 # lane verify-in-core: the old `batch` part
                 _batch_check(handle, family, index, m, lane, fx, _result_fields(result))
+            # an admit method's scalar output is its value word (`_value_scalars`), judged beside the RESULT's fields and
+            # digested when it is the call's one answer (`_call_part`'s rule)
+            var value_scalars = List[ResultArray]()
+            var no_field = result == 0 or len(result_at(result)[].arrays) == 0
+            if result != 0:
+                value_scalars = _value_scalars(e.methods[m], result_at(result)[].arrays, value_word)
+            else:
+                value_scalars = _value_scalars(e.methods[m], List[ResultArray](), value_word)
             if judge and len(lane.expect_names) > 0:
                 # THE ANSWER: the RESULT's fields in place, before the digest reads the same bytes (a RESULT 0: the
-                # call kept nothing, so no output it states exists); an admit method's scalar output is its value
-                # word (`_value_scalars`, beside the RESULT's fields, never digested)
-                var value_scalars = List[ResultArray]()
-                if result != 0:
-                    value_scalars = _value_scalars(e.methods[m], result_at(result)[].arrays, value_word)
-                else:
-                    value_scalars = _value_scalars(e.methods[m], List[ResultArray](), value_word)
+                # call kept nothing, so no output it states exists)
                 _judge_result(lane, value_scalars, result, judged)
-            if result != 0:
+            if no_field and len(value_scalars) > 0:
+                digest = result_digest_hex(name, value_scalars)
+            elif result != 0:
                 digest = verify_c_result_digest(result, name)  # as a caller digests the call's RESULT
             else:
                 digest = result_digest_hex(name, List[ResultArray]())  # a call that kept nothing: no field
@@ -1835,6 +1840,11 @@ def _call_part(lane: VerifyLane, c: Int, handle: Int, done: _CallDone) raises ->
         # lane leftovers3: an estimator lane's RESULT fields that are no bits of the computation (a
         # Coordinator's row vendors and timing) left out, as a function lane's (`_function_digest_with`)
         return result_digest_hex(done.name, _unskipped(done.kept, lane.skip_fields))
+    if len(done.kept) == 0 and len(done.scalars) > 0:
+        # lane w719 (run r18): a call whose one answer is its value word (Sequential.evaluate, Session.equal) digests
+        # that word: its RESULT holds no field, so six tests of six answers had one digest and no difference between
+        # two devices, or a tampered input, could show in it
+        return result_digest_hex(done.name, done.scalars)
     if done.digest.byte_length() > 0:
         # the call's RESULT whole: its digest as the C call's caller read it (mojolearn_result_digest,
         # taken by `_run_method` before the RESULT was freed; the same digest as the fields' below)
@@ -2004,7 +2014,7 @@ struct _CallDone(Movable):
     # before the RESULT was freed, for a call the lane digests whose `kept` IS the RESULT (no field added); "" otherwise
     var digest: String
     # (2026-12-15) the call's visible scalars (`_value_scalars`: an admit method's scalar output, its value word),
-    # judged beside `kept` and never digested; empty for every other call
+    # judged beside `kept`, digested when `kept` is empty (`_call_part`); empty for every other call
     var scalars: List[ResultArray]
 
     def __init__(out self, var made: List[Int], var kept: List[ResultArray], var name: String):
@@ -2895,7 +2905,7 @@ def _one_public(fields: List[ResultArray]) -> Int:
 
 def _leading_check(lane: VerifyLane, e: Int, at: Int, fields: List[ResultArray]) raises:
     """THE OLD ORACLE's form (VERIFY_EXPECT_LEADING, name ""; lane core-verify-commands): the first numeric field of
-    the digested call's RESULT (float32, float64, int32 or int64; row-major), its leading values equal to the stated
+    the digested call's RESULT (float32, float64, float16, int32 or int64; row-major), its leading values equal to the stated
     ones or within the tolerance (an infinity only itself; a NaN answer only a stated "nan"). Refused in words naming the first that
     differs."""
     var n = lane.expect_counts[e]
@@ -2903,7 +2913,8 @@ def _leading_check(lane: VerifyLane, e: Int, at: Int, fields: List[ResultArray])
     for k in range(len(fields)):  # small-loop(the RESULT's fields: a handful)
         var dtype = fields[k].dtype
         var width = 4 if dtype == MEMBER_F32 or dtype == MEMBER_I32 else (8 if dtype == MEMBER_F64
-                                                                          or dtype == MEMBER_I64 else 0)
+                                                                          or dtype == MEMBER_I64 else (
+            2 if dtype == MEMBER_F16 else 0))  # (lane w719: a float16 model's probabilities are numbers too)
         if width == 0:
             continue
         var count = len(fields[k].data) // width
@@ -2917,6 +2928,9 @@ def _leading_check(lane: VerifyLane, e: Int, at: Int, fields: List[ResultArray])
                 got = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=p)[i].cast[DType.float64]()
             elif dtype == MEMBER_F64:
                 got = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=p)[i]
+            elif dtype == MEMBER_F16:
+                var half = UInt16(fields[k].data[2 * i]) | (UInt16(fields[k].data[2 * i + 1]) << 8)
+                got = bitcast[DType.float16](half).cast[DType.float64]()
             elif dtype == MEMBER_I32:
                 got = Float64(Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=p)[i]))
             else:

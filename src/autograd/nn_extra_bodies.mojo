@@ -16,6 +16,7 @@ from checks.numerics import (
     ftz, identical_mul, identical_div, identical_exp, identical_clamp, identical_tanh, identical_softplus,
     identical_sigmoid, identical_pow,
 )
+from core.special_scalar import _zf_ipow  # the one whole power by binary products (imports checks/numerics alone)
 
 
 @always_inline
@@ -59,10 +60,26 @@ def identical_abs(x: Float32) -> Float32:
     return bitcast[DType.float32](bitcast[DType.uint32](x) & UInt32(0x7FFFFFFF))
 
 
+#: the largest whole exponent x ** p forms by repeated products (six squarings at most)
+comptime _POW_WHOLE_MAX = Float32(64)
+
+
 @always_inline
 def identical_signed_pow(x: Float32, p: Float32) -> Float32:
-    """x ** p: identical_pow for x >= 0; a negative x with an integral
-    exponent is |x| ** p with the sign of an odd exponent (NaN otherwise)."""
+    """x ** p. A whole exponent up to 64 in size is the binary product
+    (core/special_scalar.mojo `_zf_ipow`; a negative one its reciprocal), so
+    x ** 1 is x and 3 ** 3 is 27, as PyTorch's; exp(p log x) answered
+    27.000002 (verify run r18, lane w719). Any other exponent: identical_pow
+    for x >= 0; a negative x with an integral exponent is |x| ** p with the
+    sign of an odd exponent (NaN otherwise)."""
+    if floor(p) == p and p != Float32(0) and p <= _POW_WHOLE_MAX and p >= -_POW_WHOLE_MAX and x == x:
+        var v = ftz(x)  # flushed before any compare: Metal's compares flush
+        var m = _zf_ipow(v, Int(p) if p > Float32(0) else Int(-p))
+        if p > Float32(0):
+            return m
+        # (a product flushed to 0 has a reciprocal that may still be finite: the exponential route below)
+        if m != Float32(0) or v == Float32(0):
+            return ftz(identical_div(Float32(1), m))
     if x < Float32(0) and floor(p) == p:
         var m = ftz(identical_pow(-x, p))
         var h = p * Float32(0.5)
