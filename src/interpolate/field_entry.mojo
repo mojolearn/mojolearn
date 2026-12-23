@@ -110,11 +110,15 @@ def _node_scale(x: List[Float64]) -> Float64:
 
 
 def fn_barycentric_weights[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
-    """barycentric_weights(xi, rng, wi): the weights of barycentric_interpolate, which take `wi` for them; the ones given,
-    checked, where wi is given. 2 whether a seed is given, 3 the seed."""
+    """barycentric_weights(xi, rng, wi, yi, axis): the weights of barycentric_interpolate, which take `wi` for them; the ones
+    given, checked, where wi is given; and yi, where it is given, checked against the nodes (scipy's set_yi). 0 yi's axis,
+    2 whether a seed is given, 3 the seed."""
     var where = String("mojolearn.interpolate.barycentric_weights")
     var x = _nodes(InterpArray(a, q, 0), where, String("xi"), False)
     var n = len(x)
+    var y = InterpArray(a, q, 1)
+    if y.given and Middle(y.dims, q[IP_P], where).n != n:
+        raise Error("ValueError: x and y arrays must be equal in length along interpolation axis.")
     var given = _node_weights(a, q, n, where)
     var fields = ip_field(String("wi"))
     var dst = fields.alloc(0, ip_one(n))
