@@ -246,6 +246,17 @@ end
         @test occursin("integer=1", line(rec, "value __index_base__"))
     end
 
+    @testset "keyed states are a Dict by the numbers the core states" begin
+        # (lane w712a: the canned group "attribute:fitters_": two new states, "@keys" int64 2 and 5)
+        m = ML.CauseSpecificCoxFitter()
+        ML.fit!(m, ones(3, 1), [1.0, 2.0, 3.0]; event_observed = [2.0, 5.0, 0.0])
+        fitters = m.fitters_
+        @test sort(collect(keys(fitters))) == [2, 5] && all(k -> k isa Integer, keys(fitters))
+        @test all(f -> f isa ML.Estimator{:CoxPHFitter}, values(fitters))
+        foreach(close, values(fitters))
+        close(m)
+    end
+
     @testset "a method output marked absent by the core is left out" begin
         # the stub's kneighbors leaves the distances out under return_distance=false and marks them 0 in "@present"
         nn = ML.NearestNeighbors(n_neighbors = 2)

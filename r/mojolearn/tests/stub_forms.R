@@ -529,6 +529,14 @@ test_that("a fit's y [n] against [n, 1]", {
                   "strides=8,16,48", "sum=300"))
 })
 
+test_that("keyed states are a list of models named by the keys the core states", {
+  # (lane w712a: the canned group "attribute:fitters_": two new states keyed 2 and 5)
+  m <- fit(cause_specific_cox_fitter(), matrix(as.double(1:6), ncol = 2), c(1, 2, 3), event_observed = c(2, 5, 0))
+  fitters <- attribute(m, "fitters_")
+  expect_equal(names(fitters), c("2", "5"))
+  expect_equal(vapply(fitters, function(f) f$estimator, character(1), USE.NAMES = FALSE), c("CoxPHFitter", "CoxPHFitter"))
+})
+
 test_that("a method output the core marks absent is left out: kneighbors(return_distance = FALSE) is the indices", {
   # the stub's kneighbors leaves the distances out under return_distance=false and marks them 0 in "@present"
   m <- fit(nearest_neighbors(n_neighbors = 2), matrix(1, nrow = 3, ncol = 1))

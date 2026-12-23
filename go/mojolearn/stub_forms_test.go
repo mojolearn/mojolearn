@@ -297,6 +297,33 @@ func TestStubFormsAScalarAttributeThatIsNone(t *testing.T) {
 	}
 }
 
+// TestStubFormsKeyedStates: a state map's keys are the numbers the core states in "@keys" (lane w712a: the canned group
+// "attribute:fitters_", two new states keyed 2 and 5), never read from their texts.
+func TestStubFormsKeyedStates(t *testing.T) {
+	m, err := NewCauseSpecificCoxFitter(CauseSpecificCoxFitterParams{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer m.Release()
+	if err := m.Fit(NewMatrix[float64](2, 1), Vector([]float64{1, 2})); err != nil {
+		t.Fatalf("fit: %v", err)
+	}
+	fitters, err := m.Fitters()
+	if err != nil {
+		t.Fatalf("Fitters: %v", err)
+	}
+	if len(fitters) != 2 {
+		t.Fatalf("Fitters: %d models, want 2", len(fitters))
+	}
+	for _, key := range []int64{2, 5} {
+		cox, ok := fitters[key].(*CoxPHFitter)
+		if !ok {
+			t.Fatalf("Fitters[%d]: %T, want *CoxPHFitter", key, fitters[key])
+		}
+		_ = cox.Release()
+	}
+}
+
 // TestStubFormsAMethodOutputMarkedAbsent: the stub's kneighbors leaves the distances out under return_distance=false
 // and marks them 0 in "@present"; Go answers nil for them and the indices as before.
 func TestStubFormsAMethodOutputMarkedAbsent(t *testing.T) {

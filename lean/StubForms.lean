@@ -300,6 +300,19 @@ def main : IO UInt32 := do
       | .array a => a.dtype == .i64 && ints a == [0, 1, 2, 3]
       | _ => false
     return withDist && sent && alone
+  -- keyed states (lane w712a: the canned group "attribute:fitters_"): two new models under the names of their keys
+  case "keyed states by their keys' names" do
+    let est ← Estimator.make "CauseSpecificCoxFitter"
+    Estimator.fit est (NDArray.ofFloatArray ⟨#[1, 1, 1]⟩ #[3, 1]) (some (NDArray.ofFloatArray ⟨#[1, 2, 3]⟩ #[3]))
+    match ← Runtime.attr est "fitters_" with
+    | .fields fs =>
+      let mut cox := fs.map (·.1) == #["2", "5"]
+      for (_, v) in fs do
+        match v with
+        | .estimator e => cox := cox && (← Estimator.className e) == "CoxPHFitter"
+        | _ => cox := false
+      return cox
+    | _ => return false
   -- a model loaded from bytes and from a path (Lean loads a file by reading its bytes, IO.FS.readBinFile, the documented
   -- form): the same bytes reach the core
   case "a model from bytes and from a path" do

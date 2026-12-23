@@ -27,10 +27,10 @@ from std.collections import Optional
 from std.memory import ArcPointer
 from mojo_api.member import (
     named_bools, named_dict, named_integers, named_shaped, named_texts, named_tuple_texts, FoldPairs, Value, lend_f32, Table, notice_category_name,
-    EstimatorList, TreeValue,
+    EstimatorList, TreeValue, _class_of,
 )
 from mojo_api.functions import DigestOf
-from mojo_api.capi_pack import result_key_name
+from mojo_api.capi_pack import result_key_name, c_text
 from mojo_api.capi_extern import (
     TABLE_X, TABLE_COLUMN_WORDS, TABLE_COLUMN_NUMBERS, TABLE_COLUMN_CELLS, TABLE_COLUMN_CODES, TREE_LIST,
     SCHEMA_VALUE_NONE, SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT, mojolearn_core_schema_hash,
@@ -38,7 +38,7 @@ from mojo_api.capi_extern import (
 from mojo_api.estimators_generated import (
     StandardScaler, LinearRegression, MinMaxScaler, RandomForestClassifier, LabelEncoder, Pipeline, ColumnTransformer,
     GridSearchCV, MOJO_API_SCHEMA_HASH, NearestNeighbors, RandomStream, KFold, MLPRegressor,
-    Log1pTransformer,
+    Log1pTransformer, CauseSpecificCoxFitter,
 )
 from mojo_api.member import SparseInput, CSRAnswer
 from mojo_api.capi_extern import MEMBER_F64, MEMBER_I64
@@ -316,6 +316,18 @@ def adapter_own_forms(mut failures: Int) raises:
     var only_i = only.ints("indices")
     check(failures, not only.has("distances") and len(only_i) == 4 and only_i[0] == 0 and only_i[3] == 3,
           "kneighbors(return_distance=False): the distances absent, the indices read")
+    # (lane w712a) keyed states (the canned group "attribute:fitters_"): each item a new model of its class; `present`,
+    # which hands out values, refuses them in words
+    var causes = CauseSpecificCoxFitter()
+    causes.fit(fit_x, fit_x, 3, 1)
+    var second = causes.fitters_(1)
+    check(failures, _class_of(second.handle) == c_text("CoxPHFitter"), "fitters_ item 1: a model of its class")
+    var states_refused = False
+    try:
+        _ = causes.member.present(String("fitters_"))
+    except error:
+        states_refused = String(error).find("attribute_state") >= 0
+    check(failures, states_refused, "present refuses an attribute that hands out states")
     # (lane w698c) a scalar attribute that may be Python's None is an Optional: None, and one with its number
     var mlp = MLPRegressor()
     mlp.fit(fit_x, fit_x, 3, 1)

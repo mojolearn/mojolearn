@@ -2331,7 +2331,7 @@ struct Member(Movable):
     def present(self, name: String) raises -> NamedOutputs:
         """EVERY ATTRIBUTE ANSWER, BY THE CORE (lane adopt-rust-mojo, B1: mojolearn_estimator_present): attribute `name`
         as ONE RESULT read by name: a class constant one text; a construction value as `get_params` writes it; a composed
-        object (monitor_) one field per Python field name and "@result_class"; a dict over keys (dict_keys) one field per
+        object (monitor_) one field per Python field name and "@result_class"; a mapping one field per
         key; a text form one text; a container its nested fields; any other attribute its presented value under its own
         name. An attribute that hands out NEW states (a keyed state map, a handle-valued one) is read with
         `attribute_state`: here its states are freed at once (each is a new state the caller owns) and the read is refused

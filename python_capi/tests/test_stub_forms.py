@@ -3950,6 +3950,16 @@ def test_a_shared_table_answer_is_one_table_under_every_decoded_key():
     assert np.asarray(table).ndim == 2 and all(a is table for a in scores.values())
 
 
+def test_keyed_states_are_a_dict_by_the_numbers_the_core_states():
+    # (lane w712a: the canned group "attribute:fitters_": two new states, the names "2", "5" and "@keys" int64 2, 5)
+    m = gen.CauseSpecificCoxFitter().fit(_FX, np.arange(1.0, 7.0), np.array([2.0, 5.0, 2.0, 0.0, 5.0, 2.0]))
+    before = live_states()
+    fitters = m.fitters_
+    assert list(fitters) == [2, 5] and all(type(k) is int for k in fitters)
+    assert all(type(f) is gen.CoxPHFitter for f in fitters.values())
+    assert live_states() == before + 2
+
+
 def test_an_attribute_of_rank_3_is_read_in_its_shape():
     # (old test_an_attribute_shaped_by_a_setting: the attribute laid out in the rank and extents the core presents;
     # the shape of each covariance type: py_a_gaussian_mixtures_covariances_are_shaped_by_their_type)

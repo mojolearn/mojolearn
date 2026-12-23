@@ -26,7 +26,7 @@ tests = {@t_library, @t_arrays_sent, @t_values_sent, @t_dtypes_read, @t_ranks_re
          @t_sizing_call_dtypes, @t_keywords, @t_fit_y_vector_against_matrix, @t_model_bytes_and_path, @t_handles, ...
          @t_matlab_own_names, @t_notice_words, @t_internal_helpers, @t_wrong_abi_and_schema, @t_nested_value_whole, ...
          @t_table_x, @t_error_fields_and_mat_file, @t_verify_call_and_rows, @t_method_output_marked_absent, ...
-         @t_given_positions_as_matlab_holds_them, @t_genes_as_matlab_counts_them, ...
+         @t_keyed_states, @t_given_positions_as_matlab_holds_them, @t_genes_as_matlab_counts_them, ...
          @t_sparse_x_transform_and_fit_transform, @t_written_arrays_are_copies};
 % the generated typed entries (run_stub_forms_typed.m, tools/ops/gen_adapters.py --lang matlab)
 % (a missing generated file is a failure, never a silent pass: run tools/ops/gen_adapters.py --lang matlab)
@@ -382,6 +382,17 @@ check(isequal(double(i), [0 1; 2 3]), 'indices');
 only = m.kneighbors(ones(2, 1), 'return_distance', false);
 must(stub_call('stub.last').call, 'value return_distance');
 check(isequal(size(only), [2 2]) && isequal(double(only), [0 1; 2 3]), 'indices alone');
+end
+
+function t_keyed_states()
+% (lane w712a: the canned group "attribute:fitters_": two new states, "@keys" int64 2 and 5) a containers.Map by the
+% numbers the core states, never by their texts
+m = mojolearn.CauseSpecificCoxFitter();
+m = m.fit(ones(3, 1), [1; 2; 3], 'event_observed', [2; 5; 0]);
+fitters = m.fitters_;
+check(isa(fitters, 'containers.Map') && isequal(sort(cell2mat(fitters.keys())), [2 5]), 'the keys');
+one = fitters(5);
+check(isa(one, 'mojolearn.Model') && strcmp(one.Estimator, 'CoxPHFitter'), 'the model');
 end
 
 function t_given_positions_as_matlab_holds_them()

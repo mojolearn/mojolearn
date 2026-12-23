@@ -178,6 +178,25 @@ fn stub_forms_a_fits_y_vector_against_a_matrix() {
     est.release().unwrap();
 }
 
+/// Keyed states (lane w712a: the canned group "attribute:fitters_"): two new models beside the names the core gives
+/// their keys, 2 and 5.
+#[test]
+fn stub_forms_keyed_states() {
+    use mojolearn::{MatrixView, Options};
+    let mut est = Estimator::new("CauseSpecificCoxFitter", &Params::new()).unwrap();
+    let (x, y) = ([1.0f64; 3], [1.0f64, 2.0, 3.0]);
+    est.fit(MatrixView::new(&x, 3, 1).unwrap(), Some((&y[..]).into()), &Options::new()).unwrap();
+    match est.present("fitters_").unwrap() {
+        mojolearn::AttributeResult::NamedStates(models) => {
+            let keys: Vec<&str> = models.iter().map(|(key, _)| key.as_str()).collect();
+            assert_eq!(keys, ["2", "5"]);
+            assert!(models.iter().all(|(_, model)| model.name() == "CoxPHFitter"));
+        }
+        _ => panic!("fitters_ is no map of states"),
+    }
+    est.release().unwrap();
+}
+
 /// A method output the core marks absent ("@present" 0: the stub's kneighbors under return_distance=false) is not in
 /// the answer; the indices are read as before.
 #[test]
