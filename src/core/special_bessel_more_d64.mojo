@@ -7,7 +7,9 @@ host loop and every kernel. J, Y, I and K are core/special_bessel_d64.mojo's; no
   sx_hankel, sx_hankel_diff   H1 = J + i Y and H2 = J - i Y; a negative order and a negative argument by 10.4.6 and 10.11.5
   sx_spherical_*       sqrt(pi / (2 x)) times the function of order n + 1/2 (10.47), derivatives by 10.51.2
   sx_airy              Ai, Ai', Bi, Bi' through the orders 1/3 and 2/3 (9.6), by their Maclaurin series for |x| < 1
-  sx_struve            H and L: the series 11.2.1 in double words; H at a large argument by 11.6.1 beside Y
+  sx_struve            H and L: the series 11.2.1 in double words while its largest term is below exp(36) of its first; past
+                       that H by 11.6.1 beside Y for v < 1.2 x, whose terms are of one sign there, else by the integral
+                       11.5.1. (For v < 0 at a large argument the far series ends at a term of about exp(-x / 4).)
   sx_bessel_zero, sx_airy_zero   zero number k by itself: it is started where the phase of the first term of the uniform
                        expansion is the zero's (off by at most a quarter of a radian of the pi between two zeros, at every
                        order) and refined by Newton's steps on the function
@@ -23,7 +25,8 @@ from core.d64_words import (
 )
 from core.dd_words import DD, dd_add, dd_div, dd_mul_d, dd_of, dd_scale, dd_two_sum
 from core.special_bessel_d64 import _ik, _jy, sx_iv, sx_jv, sx_kv, sx_yv
-from core.special_d64 import sd_gammaln_pub, _sd_is_inf, _sd_is_integer
+from core.special_d64 import sd_expm1, sd_gammaln_pub, sd_log1p_core, _sd_is_inf, _sd_is_integer
+from core.special_dist_d64 import gl16_node
 from core.special_elem_d64 import sx_cbrt, sx_sincos
 from core.special_gamma_d64 import sx_gammasgn, sx_is_odd, sx_rgamma
 
@@ -38,7 +41,10 @@ comptime _TWO_THIRDS = bitcast[DType.uint64](Float64(2.0 / 3.0))
 comptime _THREE = bitcast[DType.uint64](Float64(3.0))
 comptime _FOUR = bitcast[DType.uint64](Float64(4.0))
 comptime _30 = bitcast[DType.uint64](Float64(30.0))
+comptime _36 = bitcast[DType.uint64](Float64(36.0))
 comptime _40 = bitcast[DType.uint64](Float64(40.0))
+comptime _1_2 = bitcast[DType.uint64](Float64(1.2))
+comptime _PANELS_MAX = bitcast[DType.uint64](Float64(20000.0))
 comptime _100 = bitcast[DType.uint64](Float64(100.0))
 comptime _HALF_PI = bitcast[DType.uint64](Float64(1.5707963267948966))
 comptime _TWO_OVER_PI = bitcast[DType.uint64](Float64(0.6366197723675814))
@@ -393,6 +399,29 @@ def _struve_far(v: D64, x: D64) -> D64:
     return total
 
 
+def _struve_integral(v: D64, x: D64) -> D64:
+    """H_v(x) for v >= 1.2 x by DLMF 11.5.1, 2 (x / 2)^v / (sqrt(pi) Gamma(v + 1/2)) int_0^1 (1 - t^2)^(v - 1/2) sin(x t) dt:
+    Gauss-Legendre panels of 16 nodes, none longer than 3 / x, to where the power is below exp(-40). NaN past 20000 panels
+    (x above some 10^8)."""
+    var power = dsub(v, D64_HALF)
+    var end = dsqrt(dneg(sd_expm1(ddiv(dneg(_40), power))))
+    var wanted = ddiv(dmul(x, end), _THREE)
+    if dgt(wanted, _PANELS_MAX):
+        return D64_NAN
+    var panels = max(4, dto_int(wanted) + 1)
+    var half = ddiv(dmul(D64_HALF, end), dfrom_int(panels))
+    var total = D64_ZERO
+    for i in range(panels):  # small-loop(the panels of one scalar: at most 20000)
+        var middle = dmul(half, dfrom_int(2 * i + 1))
+        for k in range(16):  # small-loop(the rule's nodes)
+            var node = gl16_node(k >> 1)
+            var t = dadd(middle, _signed(dmul(half, node[0]), (k & 1) != 0))
+            var fall = dexp(dmul(power, sd_log1p_core(dneg(dmul(t, t)))))
+            total = dadd(total, dmul(dmul(node[1], fall), sx_sincos(dmul(x, t))[0]))
+    var level = dsub(dmul(v, dlog(dmul(D64_HALF, x))), sd_gammaln_pub(dadd(v, D64_HALF)))
+    return _times_exp(dmul(dmul(dmul(D64_TWO, _INV_SQRT_PI), half), total), level)
+
+
 def sx_struve(v: D64, x: D64, modified: D64) -> D64:
     """Struve's H_v(x), or the modified L_v(x) (`modified` not 0), of real arguments; for x < 0 (-1)^(v + 1) times the value at
     |x| for a whole v, NaN for another. At v = -(n + 1/2), n >= 0, (-1)^n J_(n + 1/2) or I_(n + 1/2)."""
@@ -423,10 +452,15 @@ def sx_struve(v: D64, x: D64, modified: D64) -> D64:
         if grows:
             return sx_iv(order, a, D64_ZERO)
         return _signed(sx_jv(order, a), sx_is_odd(dsub(order, D64_HALF)))
-    var size = dsub(dsqrt(dadd(dmul(v, v), dmul(a, a))), dabs(v))
+    # the series' largest term is exp(loss) times its first: twice the term's number less v log(1 + number / v)
+    var loss = dsub(dsqrt(dadd(dmul(v, v), dmul(a, a))), dabs(v))
+    if dgt(v, D64_ZERO):
+        loss = dsub(loss, dmul(v, sd_log1p_core(ddiv(dmul(D64_HALF, loss), v))))
     var value: D64
-    if grows or dle(a, _30) or dle(size, _40):
+    if grows or dle(a, _30) or dle(loss, _36):
         value = _struve_series(v, a, grows)
+    elif dge(v, dmul(_1_2, a)):  # Y_v is no longer small beside the far sum, and would cancel it
+        value = _struve_integral(v, a)
     else:
         value = dadd(sx_yv(v, a), _struve_far(v, a))
     return _signed(value, negative)

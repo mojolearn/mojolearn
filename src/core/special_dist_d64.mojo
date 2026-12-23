@@ -292,7 +292,7 @@ def sx_smirnovi(n: D64, p: D64) -> D64:
 
 
 @always_inline
-def _node(k: Int) -> Pair:
+def gl16_node(k: Int) -> Pair:
     """Node k of 0 .. 7 above the middle of the 16-point Gauss-Legendre rule, and its weight."""
     if k < 4:
         if k == 0:
@@ -322,7 +322,7 @@ def _owen_inside(h: D64, a: D64) -> D64:
     for i in range(panels):  # small-loop(at most four panels)
         var middle = dmul(half, dfrom_int(2 * i + 1))
         for k in range(8):  # small-loop(the rule's pairs of nodes)
-            var node = _node(k)
+            var node = gl16_node(k)
             var off = dmul(half, node[0])
             var one = dadd(middle, off)
             var two = dsub(middle, off)

@@ -23,7 +23,7 @@
     },
     "params": {
       "norm": {"type": "truthy", "default": false, "pack": {"int": 41}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "If True, multiply by sqrt((2 n + 1) (n - m)! / (2 (n + m)!))."},
-      "diff_n": {"type": "number", "default": 0, "pack": {"int": 40}, "integral_only": true, "kind_texts": ["", "TypeError: diff_n must be a non-negative integer", "TypeError: diff_n must be a non-negative integer", "TypeError: diff_n must be a non-negative integer", "TypeError: diff_n must be a non-negative integer"], "stage": "construct", "value": "int", "doc": "The highest derivative returned, 0, 1 or 2 (spherical harmonics: only 0)."},
+      "diff_n": {"type": "number", "default": 0, "pack": {"int": 40}, "integral_only": true, "kind_texts": ["", "TypeError: diff_n must be a non-negative integer", "TypeError: diff_n must be a non-negative integer", "TypeError: diff_n must be a non-negative integer", "TypeError: diff_n must be a non-negative integer"], "stage": "construct", "value": "int", "doc": "The highest derivative returned, 0, 1 or 2."},
       "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device; another device is refused naming the library that serves it."}
     }
   },
@@ -78,18 +78,22 @@
     },
     {
       "name": "sph_harm_y",
-      "doc": "The spherical harmonic Y_n^m(theta, phi), theta the polar and phi the azimuthal angle, complex, over the broadcast arguments (scipy.special.sph_harm_y). diff_n above 0 is refused: sph_legendre_p gives the derivatives in theta, and one in phi multiplies by i m. As sph_legendre_p. Example: sph_harm_y(0, 0, 0.0, 0.0) is 0.28209479177387814+0j.",
+      "doc": "The spherical harmonic Y_n^m(theta, phi), theta the polar and phi the azimuthal angle, complex, over the broadcast arguments (scipy.special.sph_harm_y). With diff_n 1 or 2 also its gradient in (theta, phi), of shape (..., 2), and with diff_n 2 its Hessian, of shape (..., 2, 2), as SciPy returns them. As sph_legendre_p. Example: sph_harm_y(0, 0, 0.0, 0.0) is 0.28209479177387814+0j.",
       "signature": ["n", "m", "theta", "phi", "*", "diff_n", "device"], "entry": {"operation": 159}, "arrays": ["n", "m", "theta", "phi"],
       "outputs": [
-        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "complex64 when theta's and phi's arrays are float32, else complex128, of the broadcast shape."}
+        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "complex64 when theta's and phi's arrays are float32, else complex128, of the broadcast shape."},
+        {"name": "gradient", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "With diff_n 1 or 2: the derivatives in theta and in phi along the last axis, of the result's dtype."},
+        {"name": "hessian", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "With diff_n 2: the second derivatives, [[theta theta, theta phi], [phi theta, phi phi]] along the last two axes, of the result's dtype."}
       ]
     },
     {
       "name": "sph_harm_y_all",
-      "doc": "The spherical harmonics of every degree from 0 to n and order from -m to m (scipy.special.sph_harm_y_all), of shape (n + 1, 2 |m| + 1, ...); entry k of the second axis is order k, a negative index a negative order. As sph_harm_y.",
+      "doc": "The spherical harmonics of every degree from 0 to n and order from -m to m (scipy.special.sph_harm_y_all), of shape (n + 1, 2 |m| + 1, ...); entry k of the second axis is order k, a negative index a negative order. With diff_n also their gradients and Hessians, as sph_harm_y.",
       "signature": ["n", "m", "theta", "phi", "*", "diff_n", "device"], "entry": {"operation": 160}, "arrays": ["n", "m", "theta", "phi"],
       "outputs": [
-        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "complex64 when theta's and phi's arrays are float32, else complex128."}
+        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "complex64 when theta's and phi's arrays are float32, else complex128."},
+        {"name": "gradient", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "With diff_n 1 or 2: the derivatives in theta and in phi along the last axis, of the result's dtype."},
+        {"name": "hessian", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "With diff_n 2: the second derivatives, [[theta theta, theta phi], [phi theta, phi phi]] along the last two axes, of the result's dtype."}
       ]
     }
   ]

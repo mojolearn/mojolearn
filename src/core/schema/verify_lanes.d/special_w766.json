@@ -60,5 +60,20 @@
    "values": [{"key": "diff_n", "kind": "int", "integer": 2}],
    "arrays": [{"key": "n", "dtype": "F64", "rows": 2, "cols": 0, "data": [1.0, 1.0]}, {"key": "m", "dtype": "F64", "rows": 2, "cols": 0, "data": [0.0, 1.0]}, {"key": "theta", "dtype": "F64", "rows": 2, "cols": 0, "data": [1.5707963267948966, 0.0]}],
    "expect": [{"name": "result", "dtype": "F64", "values": [0.0, 0.0, -0.4886025119029199, -0.3454941494713355, 0.0, 0.0], "tolerance": 1e-15, "shape": [3, 2]}],
-   "expect_source": "sqrt(3 / (4 pi)) cos(theta) and -sqrt(3 / (8 pi)) sin(theta) and their two derivatives"}
+   "expect_source": "sqrt(3 / (4 pi)) cos(theta) and -sqrt(3 / (8 pi)) sin(theta) and their two derivatives"},
+  {"lane": "identity.special.eval-legendre.past-a-million", "function": "special.eval_legendre", "profile": "identity",
+   "note": "a degree past the recurrence's limit: the expansion in Bessel functions, at 0 and at the end",
+   "arrays": [{"key": "n", "dtype": "F64", "rows": 1, "cols": 0, "data": [2000000.0]}, {"key": "x", "dtype": "F64", "rows": 2, "cols": 0, "data": [0.0, 1.0]}],
+   "expect": [{"name": "result", "dtype": "F64", "values": [0.00056418951302407, 1.0], "tolerance": 1e-13, "shape": [2]}],
+   "expect_source": "P_2m(0) = (-1)^m C(2m, m) / 4^m = (1 - 1/(16 v^2)) / sqrt(pi v / 2), v = 2 m + 1/2, m = 10^6: 0.5641895835477563 / sqrt(10^6 + 1/4); P_n(1) = 1"},
+  {"lane": "identity.special.hyp1f1.negative-b", "function": "special.hyp1f1", "profile": "identity",
+   "note": "a < b < 0 after Kummer's transformation, M(-31.5; -30.5; 10): the series' terms reach exp(35), the recurrence in b does not lose them",
+   "arrays": [{"key": "a", "dtype": "F64", "rows": 1, "cols": 0, "data": [1.0]}, {"key": "b", "dtype": "F64", "rows": 1, "cols": 0, "data": [-30.5]}, {"key": "x", "dtype": "F64", "rows": 1, "cols": 0, "data": [-10.0]}],
+   "expect": [{"name": "result", "dtype": "F64", "values": [1.5011792], "tolerance": 1e-6}],
+   "expect_source": "M(1; b; x) = sum_k x^k / (b)_k: the 31 positive terms 10^k / (30.5 29.5 ..) sum to 1.5019115427; the rest is T_31 M(1; 1/2; -10), T_31 = 0.01204994848 and M(1; 1/2; -10) = 1 - 2 sqrt(10) D(sqrt(10)) = -0.06077 by the asymptotic series of Dawson's D: 1.5019115 - 0.0007323"},
+  {"lane": "identity.special.struve.large-order", "function": "special.struve", "profile": "identity",
+   "note": "v = 1200.5, x = 1000: the series would cancel 87 digits and Y_v is as large as the far sum's terms: the integral",
+   "arrays": [{"key": "v", "dtype": "F64", "rows": 1, "cols": 0, "data": [1200.5]}, {"key": "x", "dtype": "F64", "rows": 1, "cols": 0, "data": [1000.0]}],
+   "expect": [{"name": "result", "dtype": "F64", "values": [2.31294979e61], "tolerance": 2e53}],
+   "expect_source": "DLMF 11.6.1: (x/2)^(v-1) / (sqrt(pi) Gamma(v + 1/2)) sum_k (1/2)_k (v - 1/2)(v - 3/2).. / (x/2)^(2k) = 500^1199.5 / (sqrt(pi) 1200!) times 1.002417475985; its logarithm 141.293799787647 + 0.002414558599 by Stirling's series; Y_v is exp(-66) of it"}
  ]}
