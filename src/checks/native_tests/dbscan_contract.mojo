@@ -12,7 +12,7 @@ from core.native_string import unsafe_string_from_utf8_cstr
 from std.memory import bitcast
 from core.native_call_output import NativeCallOutput
 from core.native_descriptor_call import native_descriptor_call, native_descriptor_error
-from dbscan.dbscan_native_api import DBSCANNativeKernels, DBSCANNativeDriver, DBSCANFitRequest, DBSCANCoreRequest, DBSCANGatherRequest, DBSCANReferenceRequest, DBSCANQueryRequest, DBSCANResidentQuery, dbscan_native_v1, DBSCAN_NATIVE_COUNT, DBSCAN_MODE, DBSCAN_VENDOR, DBSCAN_CAPABILITIES, DBSCAN_FIT, DBSCAN_CORE_COUNT, DBSCAN_CORE_GATHER, DBSCAN_PREPARE, DBSCAN_RELEASE, DBSCAN_QUERY, DBSCAN_RESIDENT_QUERY
+from dbscan.dbscan_native_api import DBSCANNativeKernels, DBSCANNativeDriver, DBSCANFitRequest, DBSCANCoreRequest, DBSCANGatherRequest, DBSCANReferenceRequest, DBSCANQueryRequest, DBSCANResidentQuery, dbscan_native_v1, DBSCAN_NATIVE_COUNT, DBSCAN_MODE, DBSCAN_VENDOR, DBSCAN_CAPABILITIES, DBSCAN_FIT, DBSCAN_CORE_COUNT, DBSCAN_CORE_GATHER, DBSCAN_PREPARE, DBSCAN_RELEASE, DBSCAN_QUERY, DBSCAN_RESIDENT_QUERY, DBSCAN_METRIC_SPACE, DBSCANSpaceRequest
 
 comptime DBSCAN_CONTRACT_FIXTURES = 45
 comptime EXACT_RESULT = 9007199254740993
@@ -96,6 +96,13 @@ struct DBSCANWireOracle(DBSCANNativeKernels):
     def resident_store(r: DBSCANResidentQuery) raises -> Int:
         # The resident-store query (lane vdf-scope-cluster6): the resident query's words, `query` a slot id.
         return Self.resident(r) + 1000
+
+    @staticmethod
+    def metric_space(r: DBSCANSpaceRequest) raises -> Int:
+        # lane w709: metric_params' map of the rows
+        require(r.x == 199 and r.centre == 211 and r.map_words == 223 and r.dst == 227 and r.rows == 229
+            and r.features == 233 and r.kind == 2, "DBSCAN metric space addresses, dimensions and kind")
+        return EXACT_RESULT + 10
 
 
 def fit_request(weighted: Bool) -> DBSCANFitRequest:
@@ -191,7 +198,7 @@ def malformed(unit: Int) raises:
 
 
 def fixture(unit: Int) raises:
-    comptime assert DBSCAN_NATIVE_COUNT == 13 and DBSCAN_MODE == 0 and DBSCAN_VENDOR == 1 and DBSCAN_CAPABILITIES == 2
+    comptime assert DBSCAN_NATIVE_COUNT == 14 and DBSCAN_METRIC_SPACE == 13 and DBSCAN_MODE == 0 and DBSCAN_VENDOR == 1 and DBSCAN_CAPABILITIES == 2
     comptime assert DBSCAN_FIT == 3 and DBSCAN_CORE_COUNT == 4 and DBSCAN_CORE_GATHER == 5 and DBSCAN_PREPARE == 6
     comptime assert DBSCAN_RELEASE == 7 and DBSCAN_QUERY == 8 and DBSCAN_RESIDENT_QUERY == 9
     var driver = DBSCANNativeDriver(dbscan_native_v1[DBSCANWireOracle])
@@ -205,6 +212,8 @@ def fixture(unit: Int) raises:
             "DBSCAN resident-store fit carries the fit's words")
     elif unit == 3:
         require(driver.core_count(DBSCANCoreRequest(43, 47, 53, 59, 61)) == EXACT_RESULT + 2, "DBSCAN integer core count")
+        require(driver.metric_space(DBSCANSpaceRequest(199, 211, 223, 227, 229, 233, 2)) == EXACT_RESULT + 10,
+            "DBSCAN metric space carries its words")
     elif unit == 4:
         require(driver.core_gather(DBSCANGatherRequest(67, 71, 73, 79, 83, 89, 97, 101, 103)) == EXACT_RESULT + 3,
             "DBSCAN core gather result")

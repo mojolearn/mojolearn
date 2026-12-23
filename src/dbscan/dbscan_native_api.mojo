@@ -7,7 +7,7 @@ from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 from core.admitted_weights import admitted_fill
 
 comptime DBSCAN_NATIVE_ABI = "mojolearn.dbscan.native.v1"
-comptime DBSCAN_NATIVE_COUNT = 13
+comptime DBSCAN_NATIVE_COUNT = 14
 comptime DBSCAN_MODE = 0
 comptime DBSCAN_VENDOR = 1
 comptime DBSCAN_CAPABILITIES = 2
@@ -31,6 +31,9 @@ comptime DBSCAN_CORE_GATHER_STORE = 11
 # model-selection fold's test rows taken on the device; non-cosine metrics: the cosine query rows are made unit
 # on the host by `cosine_unit_rows`, whose refusal words the member keeps on the gathered form).
 comptime DBSCAN_RESIDENT_QUERY_STORE = 12
+# Lane w709: the rows of a state with metric_params moved into its metric's space (neighbors/metric_space.mojo), both
+# columns: a [rows, centre, map, moved rows], p [n, d, the map's kind] -> 1 when a moved value is not finite, else 0.
+comptime DBSCAN_METRIC_SPACE = 13
 comptime DBSCAN_CAP_DEV_STORE = 2
 #: DBSCAN_PREPARE's `refs` and DBSCAN_RESIDENT_QUERY's `query` may be NEGATIVE: a model-selection fold's slot of the
 #: x_prep store (core/fold_x_word.mojo), copied device to device (lane vdf-scope-cluster8,
@@ -114,6 +117,18 @@ struct DBSCANResidentQuery(Copyable, Movable):
     var eps: Float64
 
 
+@fieldwise_init
+struct DBSCANSpaceRequest(Copyable, Movable):
+    """DBSCAN_METRIC_SPACE's words (lane w709)."""
+    var x: Int
+    var centre: Int
+    var map_words: Int
+    var dst: Int
+    var rows: Int
+    var features: Int
+    var kind: Int
+
+
 struct DBSCANFitWorkspace(Movable):
     """The private core mask was a Python Array; it is native scratch now."""
     var core: List[UInt8]
@@ -152,6 +167,8 @@ trait DBSCANNativeKernels:
     def core_gather_store(r: DBSCANGatherRequest) raises -> Int: ...
     @staticmethod
     def resident_store(r: DBSCANResidentQuery) raises -> Int: ...
+    @staticmethod
+    def metric_space(r: DBSCANSpaceRequest) raises -> Int: ...
 
 
 def dbscan_native_dispatch[K: DBSCANNativeKernels](operation: Int, aa: Int, na: Int,
@@ -221,6 +238,12 @@ def dbscan_native_dispatch[K: DBSCANNativeKernels](operation: Int, aa: Int, na: 
             var f = Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)
             var request = DBSCANResidentQuery(a[0], a[1], p[0], p[1], p[2], p[3], Bool(p[4]), f[0])
             value = K.resident(request) if operation == DBSCAN_RESIDENT_QUERY else K.resident_store(request)
+        elif operation == DBSCAN_METRIC_SPACE:
+            if na != 4 or np != 3 or nf != 0:
+                raise Error("DBSCAN native ABI: metric space span length mismatch")
+            var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
+            var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
+            value = K.metric_space(DBSCANSpaceRequest(a[0], a[1], a[2], a[3], p[0], p[1], p[2]))
         else:
             raise Error("DBSCAN native ABI: unknown operation")
         Pointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = value
@@ -317,6 +340,13 @@ struct DBSCANNativeDriver(Copyable, Movable):
         var p: Array[Int, 5] = [r.handle, r.queries, r.features, r.metric, Int(r.has_threshold)]
         var f: Array[Float64, 1] = [r.eps]
         return native_descriptor_call_fixed(self.entry, DBSCAN_RESIDENT_QUERY_STORE, a, p, f)
+
+    def metric_space(self, r: DBSCANSpaceRequest) raises -> Int:
+        """The rows of a state with metric_params moved into its metric's space (DBSCAN_METRIC_SPACE)."""
+        var a: Array[Int, 4] = [r.x, r.centre, r.map_words, r.dst]
+        var p: Array[Int, 3] = [r.rows, r.features, r.kind]
+        var f: Array[Float64, 0] = []
+        return native_descriptor_call_fixed(self.entry, DBSCAN_METRIC_SPACE, a, p, f)
 
 
 def dbscan_empty_labels(address: Int, queries: Int):

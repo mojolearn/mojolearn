@@ -6,8 +6,9 @@ from core.hostptr import i32_ptr
 from core.shared_slot import SharedSlot
 from dbscan.dbscan_native_api import (
     DBSCANNativeKernels, DBSCANProviderAPI, DBSCANFitRequest, DBSCANCoreRequest, DBSCANGatherRequest,
-    DBSCANReferenceRequest, DBSCANQueryRequest, DBSCANResidentQuery,
+    DBSCANReferenceRequest, DBSCANQueryRequest, DBSCANResidentQuery, DBSCANSpaceRequest,
 )
+from neighbors.metric_space import metric_space_host  # lane w709: metric_params' map of the rows
 from dbscan.density_host_impl import dbscan_fit_host_run, labeled_reference_predict_host_run  # lane binding-split-2: out of glm/estimators_host_impl.mojo
 from dbscan.py2mojo_cluster_est_impl import dbscan_core_count, dbscan_core_gather
 
@@ -81,6 +82,10 @@ struct DBSCANHostKernels(DBSCANNativeKernels):
     @staticmethod
     def resident_store(r: DBSCANResidentQuery) raises -> Int:
         raise Error("DBSCAN host provider has no resident store")
+
+    @staticmethod
+    def metric_space(r: DBSCANSpaceRequest) raises -> Int:
+        return metric_space_host(r.x, r.centre, r.map_words, r.dst, r.rows, r.features, r.kind)
 
 
 comptime _DBSCAN_HOST_NAME = "MojolearnDBSCANHostIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnDBSCANHostFastV1"

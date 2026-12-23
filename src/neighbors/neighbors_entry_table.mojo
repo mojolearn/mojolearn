@@ -135,7 +135,13 @@ comptime NB_OP_SEARCH_DEVICE = 15
 # search the caller ran (neighbors/radius_vote.mojo), on both columns. Tested after every older id.
 comptime NB_OP_RADIUS_CLASSIFY = 16
 comptime NB_OP_RADIUS_REGRESS = 17
-comptime NB_OPERATION_COUNT = 18
+#   METRIC_SPACE       a: rows (float32 [n * d]), centre (float32 [d]), map (float32 [d], or [d * d] for a triangular
+#                         one), moved rows (float32 [n * d], written)
+#                      p: n, d, the map's kind (neighbors/metric_space.mojo MSPACE_*)
+#                      f: (none)                    -> 1 when a moved value is not finite, else 0
+# Lane w709: the rows of a state with metric_params moved into its metric's space, on both columns.
+comptime NB_OP_METRIC_SPACE = 18
+comptime NB_OPERATION_COUNT = 19
 #: The fixed p words before the radius classifier's per-output words.
 comptime NB_RADIUS_CLASSIFY_FIXED = 8
 #: The fixed p words before the classifier's class counts.
@@ -263,6 +269,11 @@ def nb_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         want_a = 6
         want_p = 6
         want_f = 0
+    elif operation == NB_OP_METRIC_SPACE:
+        # lane w709: after every older id
+        want_a = 4
+        want_p = 3
+        want_f = 0
     else:
         raise Error("neighbors ops: unknown operation " + String(operation))
     if na != want_a or (want_p >= 0 and np != want_p) or nf != want_f:
@@ -374,6 +385,15 @@ def nb_index_prepare_fold_call(entry: NativeDescriptorCall, status: Int, fold: N
     var ints: List[Int] = [fold.base, fold.rows, fold.index, n_index, n_features, metric_test]
     var floats = List[Float64]()
     return native_descriptor_call(entry, NB_OP_INDEX_PREPARE_FOLD, addresses, ints, floats)
+
+
+def nb_metric_space_call(entry: NativeDescriptorCall, x: Int, centre: Int, map_words: Int, dst: Int, rows: Int,
+                         features: Int, kind: Int) raises -> Int:
+    """NB_OP_METRIC_SPACE: `rows` rows at `x` moved into the metric's space at `dst`; 1 when one overflowed float32."""
+    var addresses: List[Int] = [x, centre, map_words, dst]
+    var ints: List[Int] = [rows, features, kind]
+    var floats = List[Float64]()
+    return native_descriptor_call(entry, NB_OP_METRIC_SPACE, addresses, ints, floats)
 
 
 def nb_index_release_call(entry: NativeDescriptorCall, handle: Int) raises:
