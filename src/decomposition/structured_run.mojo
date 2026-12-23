@@ -253,7 +253,7 @@ def bd_run[T: DType, DEVICE: Bool](srcs: List[Int], sizes: List[Int], words: Int
             # this task's row: zeros, the block's words, zeros
             var to = dp + r * cols
             var first = Int(line[0])
-            var after = first + Int(line[1])
+            var after = min(first + Int(line[1]), cols)
             unsafe_memset_zero(to, first)
             unsafe_memcpy(dest=to + first, src=sp + Int(line[2]), count=after - first)
             unsafe_memset_zero(to + after, cols - after)
