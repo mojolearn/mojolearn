@@ -181,9 +181,10 @@ struct WaveMoments(Copyable, Movable):
         self.rows = List[Float64]()
 
     def row(mut self, turn: Float64) -> Int:
-        """Where the 25 moments of w = `turn` begin among `rows`; made at the first call for it."""
+        """Where the 25 moments of w = `turn` begin among `rows`; made at the first call for it. Intervals halved as often
+        differ in width by the rounding of their ends: 1e-12 of a radian moves no moment by more than that."""
         for k in range(len(self.turns)):  # small-loop(the widths met: log2 of the shortest interval)
-            if self.turns[k] == turn:
+            if abs(self.turns[k] - turn) <= 1e-12:
                 return CC_NODES * k
         var at = len(self.rows)
         self.turns.append(turn)
