@@ -15,6 +15,7 @@ struct HostArchiveGBDT(Copyable, Movable):
     var floats: Dict[String, List[Float32]]
     var metadata: Dict[String, Int]
     var bias: Float64
+    var bias_rest: List[Float64]  # output columns 1, 2, ...'s own starting points (`TAdditiveModel.bias_rest`)
     var non_symmetric: Bool
 
 
@@ -232,4 +233,4 @@ def host_archive_gbdt_text(text: String) raises -> HostArchiveGBDT:
     integers["node_left"] = _archive_i32(node_left)
     integers["node_right"] = _archive_i32(node_right)
     floats["leaves"] = _archive_f32(leaves)
-    return HostArchiveGBDT(integers^, floats^, metadata^, saved.model.bias, non_symmetric)
+    return HostArchiveGBDT(integers^, floats^, metadata^, saved.model.bias, saved.model.bias_rest.copy(), non_symmetric)

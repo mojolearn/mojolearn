@@ -1820,6 +1820,7 @@ def gbdt_text_load(text: String) raises -> ImportedForest:
     var n_features = -1
     var n_trees = -1
     var bias = Float64(0.0)
+    var bias_rest = List[Float64]()
     var borders = List[List[Float32]]()
     var treat = List[Int]()
     var trees = List[_GbdtTree]()
@@ -1856,9 +1857,11 @@ def gbdt_text_load(text: String) raises -> ImportedForest:
         elif kind == "losses" or kind == "loss":
             continue
         elif kind == "bias":
-            if len(t) != 2:
-                raise Error(who + "`bias` takes one float token")
+            if len(t) < 2:
+                raise Error(who + "`bias` takes one float token, or one an output")
             bias = _gbdt_f64(t[1])
+            for j in range(2, len(t)):  # small-loop(outputs past the first: a MultiClass model's own starts)
+                bias_rest.append(_gbdt_f64(t[j]))
         elif (kind == "ctr_columns" or kind == "ctr_table" or kind == "ctr_entry" or kind == "tensor_ctr_registry"
               or kind == "feature_freq_tensor" or kind.startswith("combination")):
             raise _gbdt_refuse_categorical()
@@ -1994,8 +1997,13 @@ def gbdt_text_load(text: String) raises -> ImportedForest:
     f.n_features = n_features
     f.n_groups = dim
     f.per_iter = dim
+    if len(bias_rest) != 0 and len(bias_rest) != dim - 1:
+        raise Error(who + "`bias` holds " + String(len(bias_rest) + 1) + " starting points for " + String(dim)
+                    + " outputs")
     for _ in range(dim):  # small-loop(outputs): every output starts at Float32(bias), predict's cursor seed
         f.base.append(Float32(bias))
+    for j in range(len(bias_rest)):  # small-loop(outputs past the first whose starts are their own; none otherwise)
+        f.base[j + 1] = Float32(bias_rest[j])
     for fe in range(n_features):  # driver-loop: over the model's features, once per load
         if treat[fe] == _GBDT_NAN_AS_IS and len(borders[fe]) > 0:
             f.nan_refuse.append(Int32(fe))

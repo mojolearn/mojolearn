@@ -1257,10 +1257,10 @@ struct EtHostMonoTree(Movable):
         for i in range(tree.num_nodes()):  # native data loop (one tree's nodes)
             if not tree.sparsetree[i].IsLeaf():
                 continue
-            var v = mono_clip(tree.vector_leaf[i * k], self.bounds[2 * i], self.bounds[2 * i + 1])
-            tree.vector_leaf[i * k] = v
+            var raw = tree.vector_leaf[i * k]
+            tree.vector_leaf[i * k] = mono_clip(raw, self.bounds[2 * i], self.bounds[2 * i + 1])
             if is_classification and k > 1:  # a fit of one class has one word a leaf
-                tree.vector_leaf[i * k + 1] = ftz(Float32(1.0) - v)
+                tree.vector_leaf[i * k + 1] = raw
 
 
 def _exact_candidate[MONO: Bool = False](

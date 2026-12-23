@@ -118,6 +118,9 @@ struct IsolationForestEstimator(Movable):
     var contamination_auto: Bool
     var contamination: Float64
     var warm_start: Bool
+    #: (lane w707a) the index of the first tree this fit grows (each tree's draws are its index's): a warm start's kept
+    #: tree count, whose trees the member joins in front (isolation_forest_member.mojo `_warm_fit`)
+    var tree_start: Int
     var offset_: Float64
     var max_samples_: Int
     var n_features_in_: Int
@@ -151,6 +154,7 @@ struct IsolationForestEstimator(Movable):
         self.contamination_auto = True
         self.contamination = 0.0
         self.warm_start = False
+        self.tree_start = 0
         self.offset_ = -0.5
         self.max_samples_ = 0
         self.n_features_in_ = 0
@@ -242,7 +246,7 @@ struct IsolationForestEstimator(Movable):
         # The device plan is the binding entry's (read once there); one
         # device runs the single-device fit unchanged.
         fit_params_dispatch(plan, ctx, self.model, List[Float32](), n_rows,
-                            n_cols, params, trace, self.knobs, x_addr)
+                            n_cols, params, trace, self.knobs, x_addr, self.tree_start)
         self.fitted = True
 
         if use_quantile:
@@ -415,6 +419,7 @@ def iforest_run_host(
     want: Int,
     train_addr: Int = 0,
     query_addr: Int = 0,
+    tree_start: Int = 0,
 ) raises -> IFRunOutputs:
     """`IsolationForest(...).fit(train)` then one of `score_samples`,
     `decision_function` or `predict` on `query`, in one call.
@@ -470,6 +475,7 @@ def iforest_run_host(
     est.random_state = random_state
     est.contamination_auto = contamination_auto
     est.contamination = contamination
+    est.tree_start = tree_start
     est.warm_start = False
     # DEVIATION 2638: `train_addr` lends the ROW-major training block.
     # Lane fam-forests: `query_addr` (nonzero only under
@@ -541,10 +547,10 @@ def iforest_run_host(
 comptime IF_RESIDENT_CAP = 8
 
 # Name V<n> and version made equal (lane fix-slots, 2026-12-06): the layout is unchanged; the lower of the two moved up.
-comptime _IF_RESIDENT_SLOT = "MojolearnIForestResidentIdenticalV3" if _DEVCTX_MODE == _DEVCTX_IDENTICAL else "MojolearnIForestResidentOtherV3"
+# V4 (lane w707a): the key and the estimator gained `tree_start`.
+comptime _IF_RESIDENT_SLOT = "MojolearnIForestResidentIdenticalV4" if _DEVCTX_MODE == _DEVCTX_IDENTICAL else "MojolearnIForestResidentOtherV4"
 
 
-@fieldwise_init
 struct IFResidentKey(Copyable, Movable):
     """Everything the fit depends on that the caller can change between
     calls. `train_addr` is the borrowed ROW-major training block."""
@@ -564,6 +570,29 @@ struct IFResidentKey(Copyable, Movable):
     var random_state: Int
     var contamination_auto: Bool
     var contamination: Float64
+    #: (lane w707a) the index of the forest's first tree: 0, or a warm start's kept tree count
+    var tree_start: Int
+
+    def __init__(out self, train_addr: Int, n_train: Int, n_features: Int, n_estimators: Int, max_samples_mode: Int,
+                 max_samples_int: Int, max_samples_frac: Float64, max_depth: Int, max_features_mode: Int,
+                 max_features_int: Int, max_features_frac: Float64, bootstrap: Bool, random_state: Int,
+                 contamination_auto: Bool, contamination: Float64, tree_start: Int = 0):
+        self.train_addr = train_addr
+        self.n_train = n_train
+        self.n_features = n_features
+        self.n_estimators = n_estimators
+        self.max_samples_mode = max_samples_mode
+        self.max_samples_int = max_samples_int
+        self.max_samples_frac = max_samples_frac
+        self.max_depth = max_depth
+        self.max_features_mode = max_features_mode
+        self.max_features_int = max_features_int
+        self.max_features_frac = max_features_frac
+        self.bootstrap = bootstrap
+        self.random_state = random_state
+        self.contamination_auto = contamination_auto
+        self.contamination = contamination
+        self.tree_start = tree_start
 
     def same(self, other: Self) -> Bool:
         return (
@@ -582,6 +611,7 @@ struct IFResidentKey(Copyable, Movable):
             and self.random_state == other.random_state
             and self.contamination_auto == other.contamination_auto
             and self.contamination == other.contamination
+            and self.tree_start == other.tree_start
         )
 
 
@@ -646,7 +676,7 @@ struct _IFResidentStore(Defaultable, Movable):
 
 
 # Version 2: the lock word joined the layout.
-comptime IF_RESIDENT_STORE = SharedSlot[_IFResidentStore, _IF_RESIDENT_SLOT, 3]  # V3: a shard keeps its driver key (lane driver-ctx2)
+comptime IF_RESIDENT_STORE = SharedSlot[_IFResidentStore, _IF_RESIDENT_SLOT, 4]  # V3: a shard keeps its driver key (lane driver-ctx2)
 
 
 @always_inline
@@ -820,6 +850,7 @@ def if_resident_fit_if_empty(
         est.random_state = key.random_state
         est.contamination_auto = key.contamination_auto
         est.contamination = key.contamination
+        est.tree_start = key.tree_start
         est.warm_start = False
         est.fit(ctx, List[Float32](), key.n_train, key.n_features,
                 src_addr=key.train_addr, plan=plan)

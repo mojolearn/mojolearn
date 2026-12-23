@@ -1,0 +1,11 @@
+--- a/gbdt/trees_gbdt_metadata.mojo
++++ b/gbdt/trees_gbdt_metadata.mojo
+@@ -534,6 +534,6 @@
+     """The `weight` records of one tree: leaves `at` .. `at + count - 1` of `pairs`."""
+     var out = String("")
+     for i in range(count):  # small-loop(the tree's leaves)
+-        var words = UInt64(pairs[2 * (at + i)]) | (UInt64(pairs[2 * (at + i) + 1]) << UInt64(32))
++        var words = UInt64(1)  # SABOTAGE w707a-shared-leaf-weights-even: every leaf of a shared tree weighs one row (host code, both columns)
+         out += "weight " + tree + " " + String(i) + " " + _f32_token(Float32(words)) + "\n"
+     return out^
+

@@ -215,6 +215,8 @@ comptime XF_W_OUTPUTS = 20
 #: classifier's signs already flipped: ensemble/forest_member_run.mojo `_monotonic_words`), which the RF images read
 #: once per fit (ensemble/mojolearn_rf_run.mojo, ensemble/mojolearn_rf_host_run.mojo), and the ExtraTrees images
 #: (lane w707: extratrees/mojolearn_trees_run.mojo, extratrees/mojolearn_et_host_run.mojo `_config_from`).
+#: (Lane w707a) a constrained binary classifier's exported leaf holds [the clipped class-0 probability, the UNCLIPPED
+#: one]; the forest member writes 1 - p0 over the second word right after the export (`_mono_finish`).
 comptime XF_W_MONOTONIC = 21
 comptime XF_FIT_WORDS = 22
 

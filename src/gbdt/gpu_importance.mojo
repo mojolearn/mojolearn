@@ -46,7 +46,7 @@ from core.fold_x_device import fold_x_fill
 from gbdt.gbdt_importance import (
     GbdtImpF32, GbdtImpI32, GbdtImpU32, GbdtImpU8, GbdtImportanceInput, gbdt_importance_input,
     gbdt_imp_bin_body, gbdt_imp_exponent, gbdt_imp_finish_body, gbdt_imp_fold_body, gbdt_imp_row_leaf,
-    gbdt_imp_tree_body, gbdt_imp_weight_word,
+    gbdt_imp_tree_body, gbdt_imp_weight_word, gbdt_imp_check_leaves,
 )
 
 from gbdt.models.kernel.combination_code import ResidentCombinationPlan, enqueue_combination_columns
@@ -268,14 +268,16 @@ def gbdt_imp_expand_device(
 
 def gbdt_feature_importances_device(
     ctx: DeviceContext, text: String, x_addr: Int, n_rows: Int, n_input: Int, row_major: Bool, w_addr: Int,
-    n_weights: Int, dst_addr: Int,
+    n_weights: Int, dst_addr: Int, pairs_addr: Int = 0, n_leaves: Int = 0,
 ) raises -> Int:
     """`feature_importances_` (THE DEVICE COLUMN) of the model `text` fitted
     on the `n_rows` x `n_input` float32 host rows at `x_addr` (C order when
     `row_major`) with `n_weights` (0 or `n_rows`) host sample weights at
     `w_addr`; the `n_input` float32 results to the host `dst_addr`. Returns
     `n_input`. The caller keeps its buffers alive until this returns (it
-    synchronizes)."""
+    synchronizes). `pairs_addr` (audit w707a; 0: not asked) takes the
+    leaves' exact weights the kernels summed, two words each, tree after
+    tree; `n_leaves` is the leaves it has room for, at least the model's."""
     var request = gbdt_importance_input(text, x_addr, n_rows, n_input, row_major, n_weights, True)
     ref plan = request.plan
     var n_cols = plan.n_cols
@@ -367,6 +369,9 @@ def gbdt_feature_importances_device(
     )
     ctx.enqueue_copy(dst_ptr=h_fail.unsafe_ptr(), src_buf=d_fail)
     ctx.enqueue_copy(dst_ptr=MutPointer[Float32, MutAnyOrigin](unsafe_from_address=dst_addr), src_buf=d_out)
+    if pairs_addr != 0:
+        gbdt_imp_check_leaves(plan, n_leaves)
+        ctx.enqueue_copy(dst_ptr=MutPointer[UInt32, MutAnyOrigin](unsafe_from_address=pairs_addr), src_buf=d_wpair)
     ctx.synchronize()
     var failed = Int(h_fail.unsafe_ptr().unsafe_load(0))
     # every buffer a queued launch read stays alive past the synchronize

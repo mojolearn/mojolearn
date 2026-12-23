@@ -166,6 +166,7 @@ from gbdt.host.gbdt_oracle import (
     _target_std_dev,
     gbdt_bootstrap_seeds,
     GBDT_BOOT_BERNOULLI,
+    GBDT_BOOT_POISSON,
     GBDT_FLOAT32_MAX,
     GBDT_MSE_BLOCK,
     GbdtHostGrid,
@@ -201,6 +202,8 @@ from gbdt.methods.greedy_subsets_searcher.leafwise_score_body import (
 )
 from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import (
     NS_VARIANT_CONSTRAINED,
+    NS_VARIANT_DRAWN,
+    NS_VARIANT_DRAWN_CONSTRAINED,
     NS_VARIANT_HESSIAN_GUARD,
     NS_VARIANT_PLAIN,
     ns_variant_for,
@@ -946,6 +949,44 @@ def _is_terminal_leaf(
     return leaf.depth() >= max_depth
 
 
+def _leaf_drawn_rows[through_index: Bool](
+    plane: List[Float32], row_index: List[Int], n_rows: Int, p_off: List[Int], p_sz: List[Int], n_live: Int,
+) -> List[Int]:
+    """`drawn_rows_kernel` (kernel/drawn_rows.mojo; lane w707b) on the host: how many rows of each live leaf have a
+    nonzero word in `plane`: the weight plane `stats[0 .. n_rows)` in the partition's order (`row_index` unread), or
+    with `through_index` the tree's draws in row order. The positions split over the host workers, each with its own
+    counts, added after (integers)."""
+    var units = max(_gbdt_units(n_rows, n_rows), 1)
+    var chunk = host_predict_chunk(n_rows, units)
+    var parts = List[Int](length=units * n_live, fill=0)
+    var sp = Pointer(to=plane)
+    var rp = Pointer(to=row_index)
+    var op = Pointer(to=p_off)
+    var zp = Pointer(to=p_sz)
+    var cp = Pointer(to=parts)
+
+    def count(unit: Int) {imm sp, imm rp, imm op, imm zp, imm cp, imm chunk, imm n_rows, imm n_live}:
+        var lo = unit * chunk
+        var hi = min(lo + chunk, n_rows)
+        for leaf in range(n_live):  # driver-loop: over the live leaves
+            var first = op[][leaf]
+            var mine = 0
+            for pos in range(max(first, lo), min(first + zp[][leaf], hi)):  # native data loop (one task's rows)
+                var at = pos
+                comptime if through_index:
+                    at = rp[][pos]
+                if sp[][at] != Float32(0.0):
+                    mine += 1
+            cp[][unit * n_live + leaf] = mine
+
+    host_parallelize(count, units)
+    var drawn = List[Int](length=n_live, fill=0)
+    for unit in range(units):  # small-loop(the tasks' counts)
+        for leaf in range(n_live):  # small-loop(the live leaves)
+            drawn[leaf] += parts[unit * n_live + leaf]
+    return drawn^
+
+
 def _grow_non_symmetric_tree[
     ns_variant: Int
 ](
@@ -963,10 +1004,14 @@ def _grow_non_symmetric_tree[
     tree_seed: UInt64,
     cons_spec: List[TSplitConstraints],
     mut cons_state: List[_NsConstraintState],
+    draws: List[Float32],
 ) raises -> _NsTree:
     """`fit_non_symmetric_tree` (see the module docstring, stage 3). `stats`
     arrives in document order and leaves permuted by the splits, as the
-    device plane does; the caller rewrites it before the next tree."""
+    device plane does; the caller rewrites it before the next tree. `draws`:
+    read by the NS_VARIANT_DRAWN* instantiations only, the tree's draws in
+    row order (the device's plane behind the searcher's own), or empty where
+    the weight plane is what they count."""
     var lossguide = params.policy == GBDT_HOST_GROW_LOSSGUIDE
     var cosine = (
         params.score_function == GBDT_HOST_SCORE_COSINE_NS
@@ -1011,8 +1056,20 @@ def _grow_non_symmetric_tree[
     # code below, NS_VARIANT_HESSIAN_GUARD the child-Hessian rejection and
     # its terminal flags, NS_VARIANT_CONSTRAINED the constrained score and
     # the per-leaf records. The scalars are read by the last one only.
-    comptime hessian_guard = ns_variant == NS_VARIANT_HESSIAN_GUARD
-    comptime cons_full = ns_variant == NS_VARIANT_CONSTRAINED
+    # NS_VARIANT_DRAWN and NS_VARIANT_DRAWN_CONSTRAINED (lanes w707b, w707c):
+    # those two with `min_leaf_size` counting a leaf's drawn rows
+    comptime count_drawn = (
+        ns_variant == NS_VARIANT_DRAWN
+        or ns_variant == NS_VARIANT_DRAWN_CONSTRAINED
+    )
+    comptime hessian_guard = (
+        ns_variant == NS_VARIANT_HESSIAN_GUARD
+        or ns_variant == NS_VARIANT_DRAWN
+    )
+    comptime cons_full = (
+        ns_variant == NS_VARIANT_CONSTRAINED
+        or ns_variant == NS_VARIANT_DRAWN_CONSTRAINED
+    )
     var cons_shaping = False
     var cons_alpha = Float32(0.0)
     var cons_delta = Float32(0.0)
@@ -1278,6 +1335,17 @@ def _grow_non_symmetric_tree[
                 leaves[right_id].is_terminal = _is_terminal_leaf(
                     leaves[right_id], params.min_leaf_size, max_depth
                 )
+            comptime if count_drawn:
+                var drawn: List[Int]
+                if len(draws) > 0:
+                    drawn = _leaf_drawn_rows[True](draws, row_index, n_rows, p_off, p_sz, len(leaves))
+                else:
+                    drawn = _leaf_drawn_rows[False](stats, row_index, n_rows, p_off, p_sz, len(leaves))
+                for i in range(len(to_split)):  # driver-loop: over the new leaves (terminal flags)
+                    if Float64(drawn[to_split[i]]) <= params.min_leaf_size:
+                        leaves[to_split[i]].is_terminal = True
+                    if Float64(drawn[leaves_count + i]) <= params.min_leaf_size:
+                        leaves[leaves_count + i].is_terminal = True
         else:
             for i in range(len(leaves)):
                 leaves[i].is_terminal = True
@@ -1317,6 +1385,66 @@ def _grow_non_symmetric_tree[
                 cons_state[0].bin_lower.append(cons_state[0].lower[id_leaf])
                 cons_state[0].bin_upper.append(cons_state[0].upper[id_leaf])
     return _build_flat_tree(leaves, leaf_weights_by_id)
+
+
+def _grow_selected_tree[count_drawn: Bool](
+    ns_variant: Int,
+    n_rows: Int,
+    n_features: Int,
+    layout: CompressedIndexLayout,
+    blocks: List[PolicyBlock],
+    cindex: List[UInt32],
+    mut stats: List[Float32],
+    fixed_scale: Float32,
+    bf_feature: List[Int],
+    bf_bin: List[Int],
+    params: GbdtHostTreeParams,
+    random_strength: Float32,
+    tree_seed: UInt64,
+    cons_spec: List[TSplitConstraints],
+    mut cons_state: List[_NsConstraintState],
+    draws: List[Float32],
+) raises -> _NsTree:
+    """One tree under the instantiation the fit resolved once
+    (`ns_variant_for`), `fit_non_symmetric_tree_selected` on the host: one
+    compare a tree for a plain fit, two for the others. `count_drawn` is the
+    driver's own instantiation, so no other fit tests for the drawn-row
+    variants."""
+    comptime if count_drawn:
+        if ns_variant == NS_VARIANT_DRAWN:
+            return _grow_non_symmetric_tree[NS_VARIANT_DRAWN](
+                n_rows, n_features, layout, blocks, cindex, stats, fixed_scale, bf_feature, bf_bin, params,
+                random_strength, tree_seed, cons_spec, cons_state, draws,
+            )
+        return _grow_non_symmetric_tree[NS_VARIANT_DRAWN_CONSTRAINED](
+            n_rows, n_features, layout, blocks, cindex, stats, fixed_scale, bf_feature, bf_bin, params,
+            random_strength, tree_seed, cons_spec, cons_state, draws,
+        )
+    else:
+        if ns_variant == NS_VARIANT_PLAIN:
+            return _grow_non_symmetric_tree[NS_VARIANT_PLAIN](
+                n_rows, n_features, layout, blocks, cindex, stats, fixed_scale, bf_feature, bf_bin, params,
+                random_strength, tree_seed, cons_spec, cons_state, draws,
+            )
+        if ns_variant == NS_VARIANT_HESSIAN_GUARD:
+            return _grow_non_symmetric_tree[NS_VARIANT_HESSIAN_GUARD](
+                n_rows, n_features, layout, blocks, cindex, stats, fixed_scale, bf_feature, bf_bin, params,
+                random_strength, tree_seed, cons_spec, cons_state, draws,
+            )
+        return _grow_non_symmetric_tree[NS_VARIANT_CONSTRAINED](
+            n_rows, n_features, layout, blocks, cindex, stats, fixed_scale, bf_feature, bf_bin, params,
+            random_strength, tree_seed, cons_spec, cons_state, draws,
+        )
+
+
+def _tree_draws(kind: Int, seeds: List[UInt64], n_rows: Int, param: Float32) raises -> List[Float32]:
+    """The draws `_bootstrap_pass` is about to multiply the tree's planes by, in row order (the device kernel's kept
+    plane, `BOOTSTRAP_KEEP_DRAWS`; lane w707c): that pass over one plane of ones, on a copy of the seeds. Once a tree,
+    of a fit whose min_data_in_leaf counts the drawn rows only."""
+    var own_seeds = seeds.copy()
+    var draws = List[Float32](length=n_rows, fill=Float32(1.0))
+    _ = _bootstrap_pass(kind, own_seeds, draws, n_rows, param, 1)
+    return draws^
 
 
 # ===========================================================================
@@ -1716,6 +1844,44 @@ def _ns_fit_core(
     split_constraints: List[TSplitConstraints] = List[TSplitConstraints](),
     warm: List[GbdtHostWarm] = List[GbdtHostWarm](),
 ) raises -> GbdtHostNsModel:
+    """`_ns_fit_loop` in the form the fit asks, one test a fit (lane w707c):
+    `min_data_in_leaf` above 1 under a Bernoulli or Poisson bootstrap counts
+    the rows the tree's draw kept, as CatBoost's filtered partition does
+    (gbdt/methods/doc_parallel_boosting.mojo `draws_counted`, the same
+    rule)."""
+    if params.min_leaf_size > 1.0 and (
+        params.loss.bootstrap_kind == GBDT_BOOT_BERNOULLI or params.loss.bootstrap_kind == GBDT_BOOT_POISSON
+    ):
+        return _ns_fit_loop[True](
+            cindexes, est_p, y, n_rows, n_features, grid, layout, one_hot, params, eval, test_cindex, start, weights,
+            group_sizes, eval_group_sizes, eval_at, split_constraints, warm,
+        )
+    return _ns_fit_loop[False](
+        cindexes, est_p, y, n_rows, n_features, grid, layout, one_hot, params, eval, test_cindex, start, weights,
+        group_sizes, eval_group_sizes, eval_at, split_constraints, warm,
+    )
+
+
+def _ns_fit_loop[count_drawn: Bool](
+    cindexes: List[List[UInt32]],
+    est_p: Int,
+    y: List[Float32],
+    n_rows: Int,
+    n_features: Int,
+    grid: GbdtHostGrid,
+    layout: CompressedIndexLayout,
+    one_hot: List[Bool],
+    params: GbdtHostTreeParams,
+    eval: GbdtHostEval,
+    test_cindex: List[UInt32],
+    start: Float64,
+    weights: List[Float32],
+    group_sizes: List[Int],
+    eval_group_sizes: List[Int],
+    eval_at: Int,
+    split_constraints: List[TSplitConstraints],
+    warm: List[GbdtHostWarm],
+) raises -> GbdtHostNsModel:
     """`fit_with_test`'s non-symmetric boosting loop over ONE compressed
     index PER PERMUTATION (`cindexes[p]`, all binned on `grid` and `layout`;
     `n_features` is the layout's column count, `one_hot` its one-hot flags),
@@ -1741,7 +1907,9 @@ def _ns_fit_core(
     The per-tree feature sample (`feature_fraction` below 1) is restated on
     one permutation without one-hot columns only, the device's
     `feature_fraction` refusal for categorical input (the binding raises it
-    first)."""
+    first).
+
+    `count_drawn`: `_ns_fit_core`'s."""
     if params.base.max_depth < 0:
         raise Error("max_depth must not be negative")
     if params.policy != GBDT_HOST_GROW_DEPTHWISE and params.policy != GBDT_HOST_GROW_LOSSGUIDE:
@@ -1890,8 +2058,10 @@ def _ns_fit_core(
     # `_grow_non_symmetric_tree` grows the trees, and the constrained one's
     # per-leaf records (built by its first tree, reset by each later one)
     var ns_variant = ns_variant_for(
-        Float64(params.min_child_hessian), len(split_constraints) > 0
+        Float64(params.min_child_hessian), len(split_constraints) > 0,
+        count_drawn,
     )
+    var draws = List[Float32]()  # each tree's, of a `count_drawn` fit only
     var cons_state = List[_NsConstraintState]()
     # lane gbdt-constraints-3: the constrained leaf walk's scalars and the
     # fits it is refused for, the device fit's rules
@@ -1962,6 +2132,8 @@ def _ns_fit_core(
                 Float64(n_rows), iteration, base.learning_rate
             )
         var tree_seed = noise_rand.next_uniform_l()
+        comptime if count_drawn:
+            draws = _tree_draws(params.loss.bootstrap_kind, seeds, n_rows, params.loss.bootstrap_param)
         if bootstrap_on:
             var bm = _bootstrap_pass(
                 params.loss.bootstrap_kind, seeds, stats, n_rows,
@@ -2009,43 +2181,18 @@ def _ns_fit_core(
                 for b in range(Int(lf.folds)):
                     t_bf_feature[Int(lf.first_fold_index) + b] = f
                     t_bf_bin[Int(lf.first_fold_index) + b] = b
-            if ns_variant == NS_VARIANT_PLAIN:
-                tree = _grow_non_symmetric_tree[NS_VARIANT_PLAIN](
-                    n_rows, n_features, t_layout, t_blocks, t_cindex, stats,
-                    fixed_scale, t_bf_feature, t_bf_bin, params, tree_strength,
-                    tree_seed, split_constraints, cons_state,
-                )
-            elif ns_variant == NS_VARIANT_HESSIAN_GUARD:
-                tree = _grow_non_symmetric_tree[NS_VARIANT_HESSIAN_GUARD](
-                    n_rows, n_features, t_layout, t_blocks, t_cindex, stats,
-                    fixed_scale, t_bf_feature, t_bf_bin, params, tree_strength,
-                    tree_seed, split_constraints, cons_state,
-                )
-            else:
-                tree = _grow_non_symmetric_tree[NS_VARIANT_CONSTRAINED](
-                    n_rows, n_features, t_layout, t_blocks, t_cindex, stats,
-                    fixed_scale, t_bf_feature, t_bf_bin, params, tree_strength,
-                    tree_seed, split_constraints, cons_state,
-                )
+            tree = _grow_selected_tree[count_drawn](
+                ns_variant, n_rows, n_features, t_layout, t_blocks, t_cindex,
+                stats, fixed_scale, t_bf_feature, t_bf_bin, params,
+                tree_strength, tree_seed, split_constraints, cons_state, draws,
+            )
         else:
-            if ns_variant == NS_VARIANT_PLAIN:
-                tree = _grow_non_symmetric_tree[NS_VARIANT_PLAIN](
-                    n_rows, n_features, layout, blocks, cindexes[learn_p], stats,
-                    fixed_scale, bf_feature, bf_bin, params, tree_strength,
-                    tree_seed, split_constraints, cons_state,
-                )
-            elif ns_variant == NS_VARIANT_HESSIAN_GUARD:
-                tree = _grow_non_symmetric_tree[NS_VARIANT_HESSIAN_GUARD](
-                    n_rows, n_features, layout, blocks, cindexes[learn_p], stats,
-                    fixed_scale, bf_feature, bf_bin, params, tree_strength,
-                    tree_seed, split_constraints, cons_state,
-                )
-            else:
-                tree = _grow_non_symmetric_tree[NS_VARIANT_CONSTRAINED](
-                    n_rows, n_features, layout, blocks, cindexes[learn_p], stats,
-                    fixed_scale, bf_feature, bf_bin, params, tree_strength,
-                    tree_seed, split_constraints, cons_state,
-                )
+            tree = _grow_selected_tree[count_drawn](
+                ns_variant, n_rows, n_features, layout, blocks,
+                cindexes[learn_p], stats, fixed_scale, bf_feature, bf_bin,
+                params, tree_strength, tree_seed, split_constraints,
+                cons_state, draws,
+            )
         var n_bins = len(tree.node_feature) + 1
 
         # ---- the estimation task, ONE PER PERMUTATION, in order: the bins

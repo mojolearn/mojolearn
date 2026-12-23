@@ -567,7 +567,7 @@ def _apply_non_symmetric_block(
     return True
 
 
-def _walk_rows(
+def _walk_rows[per_column: Bool](
     plan: _GbdtHostPlan,
     x_p: MutPointer[Float32, MutUntrackedOrigin],
     borders_p: MutPointer[Float32, MutUntrackedOrigin],
@@ -580,6 +580,7 @@ def _walk_rows(
     n_trees: Int,
     non_symmetric: Bool,
     seed: Float32,
+    bias_rest: List[Float64],
     lo: Int,
     hi: Int,
     row_major: Bool,
@@ -590,7 +591,11 @@ def _walk_rows(
     seed its cursor, add every tree, then write the block's rows to `out_p`
     ROW-major (`predict_multi_floats`'s read-back, `[row * approx_dim + dim]`,
     `gbdt/train.mojo:2470-2474`; for `dim == 1` it is `predict_floats`'s).
-    Stops at the first refusal, which is in `fail_p`."""
+    Stops at the first refusal, which is in `fail_p`.
+
+    `per_column` (lane w707b), chosen once per predict: output columns 1, 2,
+    ... start at their own `bias_rest`, read where the model holds it; a
+    model of one starting point runs the other variant, which reads none."""
     var columns = plan.columns
     var block_rows = GBDT_HOST_BLOCK_ROWS
     var cindex = List[UInt32](length=block_rows * columns, fill=UInt32(0))
@@ -604,8 +609,16 @@ def _walk_rows(
             nb = block_rows
         for i in range(nb * columns):
             cp.unsafe_store(i, UInt32(0))
-        for i in range(nb * dim):
-            up.unsafe_store(i, seed)
+        comptime if per_column:
+            for i in range(nb):  # native data loop (the first plane of the block)
+                up.unsafe_store(i, seed)
+            for d in range(1, dim):  # small-loop(the output columns past the first: one plane of the block each)
+                var own = _seed(bias_rest[d - 1])
+                for i in range(d * nb, (d + 1) * nb):
+                    up.unsafe_store(i, own)
+        else:
+            for i in range(nb * dim):
+                up.unsafe_store(i, seed)
         if not _binarize_block(
             plan, x_p, borders_p, n_rows, n_features, row0, nb, cp, fail_p,
             row_major,
@@ -743,6 +756,9 @@ def gbdt_host_predict(
     n_splits: Int,
     n_leaf_values: Int,
     bias: Float64,
+    # the starting points of output columns 1, 2, ... where the columns start
+    # apart (`TAdditiveModel.bias_rest`); empty: every column at `bias`
+    bias_rest: List[Float64],
     mut output: List[Float32],
     workers: Int = 0,
     row_major: Bool = False,
@@ -803,7 +819,11 @@ def gbdt_host_predict(
             tree_offsets_p, split_feature_p, split_bin_p, split_take_bin_p,
             leaf_offsets_p, n_splits, n_leaf_values,
         )
+    if len(bias_rest) != 0 and len(bias_rest) != dim - 1:
+        raise Error("gbdt host: the model has " + String(len(bias_rest) + 1) + " starting points for " + String(dim)
+                    + " output columns")
     var seed = _seed(bias)
+    var rest = Pointer(to=bias_rest)
     var tasks = host_task_count(n_rows, host_worker_count(workers))
     var chunk = (n_rows + tasks - 1) // tasks
     var failed = List[Int](length=tasks * GBDT_HOST_FAIL_WORDS, fill=0)
@@ -814,18 +834,30 @@ def gbdt_host_predict(
 
     def _rows_task(c: Int) {imm pp, imm xp, imm borders_p, imm leaves_p, imm op, imm fp,
                             imm chunk, imm n_rows, imm n_features, imm dim, imm n_trees,
-                            imm non_symmetric, imm seed, imm row_major, imm capture, imm n_stages}:
+                            imm non_symmetric, imm seed, imm rest, imm row_major, imm capture, imm n_stages}:
         var lo = c * chunk
         var hi = lo + chunk
         if hi > n_rows:
             hi = n_rows
-        _walk_rows(
+        _walk_rows[False](
             pp[], xp, borders_p, leaves_p, op, fp + c * GBDT_HOST_FAIL_WORDS,
-            n_rows, n_features, dim, n_trees, non_symmetric, seed, lo, hi,
+            n_rows, n_features, dim, n_trees, non_symmetric, seed, rest[], lo, hi,
             row_major, capture, n_stages,
         )
 
-    if tasks == 1:
+    # the same task for a model whose output columns start apart (lane w707b)
+    def _columns_task(c: Int) {imm pp, imm xp, imm borders_p, imm leaves_p, imm op, imm fp,
+                               imm chunk, imm n_rows, imm n_features, imm dim, imm n_trees,
+                               imm non_symmetric, imm seed, imm rest, imm row_major, imm capture, imm n_stages}:
+        _walk_rows[True](
+            pp[], xp, borders_p, leaves_p, op, fp + c * GBDT_HOST_FAIL_WORDS,
+            n_rows, n_features, dim, n_trees, non_symmetric, seed, rest[], c * chunk, min((c + 1) * chunk, n_rows),
+            row_major, capture, n_stages,
+        )
+
+    if len(bias_rest) != 0:
+        host_parallelize(_columns_task, tasks)
+    elif tasks == 1:
         _rows_task(0)
     else:
         host_parallelize(_rows_task, tasks)

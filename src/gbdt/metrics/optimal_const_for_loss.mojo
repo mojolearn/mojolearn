@@ -46,6 +46,8 @@ unaffected). Operand order and spelling are theirs, unchanged.
 """
 
 from checks.numerics import portable_log64
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 
 # lane gbdt-cpu-rest-4-pwl (2026-11-23): the codes from the GPU-free body
 # module (the kernel module's `OBJECTIVE_*` are these), so the host column's
@@ -56,6 +58,7 @@ from gbdt.targets.pointwise_bodies import (
     BODY_OBJ_LOGLOSS,
     BODY_OBJ_MAE,
     BODY_OBJ_MAPE,
+    BODY_OBJ_POISSON,
     BODY_OBJ_QUANTILE,
     BODY_OBJ_RMSE,
 )
@@ -69,6 +72,81 @@ from gbdt.metrics.sample_quantile import (
 #: their Quantile / MAE `delta` loss parameter's default
 #: (`optimal_const_for_loss.h:198`), which this surface does not expose
 comptime QUANTILE_CONST_DELTA = 1e-6
+
+
+#: scikit-learn's clip of a class's share (sklearn/ensemble/_gb.py `_init_raw_predictions`, _loss/loss.py
+#: HalfMultinomialLoss `fit_intercept_only`): float64's epsilon
+comptime CLASS_SHARE_EPS = 2.220446049250313e-16
+
+
+def poisson_start_of_mean(mean: Float32) raises -> Float64:
+    """The Poisson loss's starting score (lane w707b): the log of the weighted mean target, scikit-learn's baseline of
+    HistGradientBoostingRegressor(loss='poisson') (_loss/loss.py `fit_intercept_only` under the log link). One body for
+    the host and the device mean. CatBoost's list has no Poisson."""
+    if not (mean > Float32(0.0)):
+        raise Error("boost_from_average with loss Poisson needs a positive weighted mean target, got " + String(mean))
+    return portable_log64(Float64(mean))
+
+
+def class_starts_of_sums(sums: List[Float64]) raises -> List[Float64]:
+    """MultiClass's starting scores (lane w707b), one a free class, from each class's summed weight: scikit-learn starts
+    a multinomial fit at the log of each class's share (GradientBoostingClassifier's DummyClassifier(strategy='prior'),
+    HistGradientBoostingClassifier's baseline), centered over the classes; this learner's last class is fixed at 0, so
+    class k starts at log(share_k) - log(share_last), the same probabilities. One body for the host's sums
+    (`calc_class_starts`) and the device's (optimal_const_device.mojo `class_starts_device`). Once per fit."""
+    var classes = len(sums)
+    var total = 0.0
+    for k in range(classes):  # small-loop(the classes)
+        total += sums[k]
+    if classes < 2 or not (total > 0.0):
+        raise Error("the starting scores need two classes and a positive sum of weights")
+    var logs = List[Float64](capacity=classes)
+    for k in range(classes):  # small-loop(the classes)
+        logs.append(portable_log64(min(max(sums[k] / total, CLASS_SHARE_EPS), 1.0 - CLASS_SHARE_EPS)))
+    var starts = List[Float64](capacity=classes - 1)
+    for k in range(classes - 1):  # small-loop(the classes)
+        starts.append(logs[k] - logs[classes - 1])
+    return starts^
+
+
+def calc_class_starts(
+    target: List[Float32], weights: List[Float32], has_weights: Bool, classes: Int,
+) raises -> List[Float64]:
+    """`class_starts_of_sums` of the host's class codes: each class's weights summed in `bfa_tree_sum`'s order (a row
+    of another class +0.0), the device's words; unweighted its row count, which those sums are exactly. Unweighted
+    the rows are split over the host's cores, weighted the classes."""
+    var n = len(target)
+    var sums = List[Float64](length=classes, fill=0.0)
+    var tp = Pointer(to=target)
+    if not has_weights:
+        var tasks = max(host_predict_task_count_work(n, n), 1)
+        var chunk = host_predict_chunk(n, tasks)
+        var parts = List[Int](length=tasks * classes, fill=0)
+        var cp = Pointer(to=parts)
+
+        def count(task: Int) {imm tp, imm cp, imm chunk, imm n, imm classes}:
+            for i in range(task * chunk, min((task + 1) * chunk, n)):  # native data loop (one task's rows)
+                cp[][task * classes + Int(tp[][i])] += 1
+
+        host_parallelize(count, tasks)
+        for k in range(classes):  # small-loop(the classes)
+            var held = 0
+            for t in range(tasks):  # small-loop(the tasks)
+                held += parts[t * classes + k]
+            sums[k] = Float64(held)
+        return class_starts_of_sums(sums)
+    var wp = Pointer(to=weights)
+    var sp = Pointer(to=sums)
+
+    def fold(k: Int) {imm tp, imm wp, imm sp, imm n}:
+        var vals = List[Float64](length=n, fill=0.0)
+        for i in range(n):  # native data loop (one class's plane)
+            if Int(tp[][i]) == k:
+                vals[i] = Float64(wp[][i])
+        sp[][k] = bfa_tree_sum(vals)
+
+    host_parallelize(fold, classes)
+    return class_starts_of_sums(sums)
 
 
 def calc_one_dimensional_optimum_const_approx(
@@ -88,6 +166,10 @@ def calc_one_dimensional_optimum_const_approx(
     """
     if objective == BODY_OBJ_RMSE:
         return Float64(
+            calculate_weighted_target_average(target, weights, has_weights)
+        )
+    if objective == BODY_OBJ_POISSON:
+        return poisson_start_of_mean(
             calculate_weighted_target_average(target, weights, has_weights)
         )
     if objective == BODY_OBJ_LOGLOSS or objective == BODY_OBJ_CROSSENTROPY:

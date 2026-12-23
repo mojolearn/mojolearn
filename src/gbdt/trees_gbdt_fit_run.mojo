@@ -172,8 +172,10 @@ def gbdt_check_group_rows(n: Int, n_rows: Int) raises:
         raise Error("mojolearn: group_id needs at most 2**32 - 1 rows")
 
 
-def gbdt_bias_of(text: String) raises -> Float64:
-    """The `bias ...` line's float64 bits (0.0 without one)."""
+def gbdt_bias_of(text: String, mut rest: List[Float64]) raises -> Float64:
+    """The `bias ...` line's float64 value (0.0 without one): every output column's start, or (lane w707b) the first
+    one's, with the starts of columns 1, 2, ... appended to `rest` (gbdt/models/model_text.mojo; none for a model of
+    one starting point, whose read makes no list)."""
     var at = -1
     if text.startswith("bias "):
         at = 0
@@ -188,11 +190,17 @@ def gbdt_bias_of(text: String) raises -> Float64:
     var words = line.split()
     if len(words) < 2:
         raise Error("IndexError: list index out of range")
-    var second = String(words[1])
-    var slash = second.find("/")
+    for k in range(2, len(words)):  # small-loop(the output columns past the first)
+        rest.append(_f64_of_bias_token(String(words[k])))
+    return _f64_of_bias_token(String(words[1]))
+
+
+def _f64_of_bias_token(token: String) raises -> Float64:
+    """`<decimal>/<16 hex digits>`: the bits after the slash."""
+    var slash = token.find("/")
     if slash < 0:
         raise Error("IndexError: list index out of range")
-    var rest = String(second[byte=slash + 1:second.byte_length()])
+    var rest = String(token[byte=slash + 1:token.byte_length()])
     var next = rest.find("/")
     var hex = rest if next < 0 else String(rest[byte=0:next])
     var bits = UInt64(0)

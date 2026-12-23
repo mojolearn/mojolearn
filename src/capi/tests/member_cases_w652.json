@@ -1,5 +1,5 @@
 {
- "source": "lane w652 (2026-12-23; class A of docs/plans/refused_params_2026-12-23.tsv): scikit-learn's monotonic_cst on DecisionTree* and RandomForest* (the constrained RF builder and its host column). A hand-worked regression whose unconstrained best split goes against the constraint (the rejected split and the tree that results, beside the unconstrained tree on the same rows), then each refusal in scikit-learn 1.9.1's words (sklearn/tree/_classes.py:387-424: several outputs, a wrong length, a value outside -1 / 0 / 1, multiclass) and this implementation's own (ccp_alpha > 0 with the constraint); splitter='random' is served since lane w707 (ExtraTrees: member_cases_w707.json). Worked by hand; the reference never runs.",
+ "source": "lane w652 (2026-12-23; class A of docs/plans/refused_params_2026-12-23.tsv): scikit-learn's monotonic_cst on DecisionTree* and RandomForest* (the constrained RF builder and its host column). A hand-worked regression whose unconstrained best split goes against the constraint (the rejected split and the tree that results, beside the unconstrained tree on the same rows), then each refusal in scikit-learn 1.9.1's words (sklearn/tree/_classes.py:387-424: several outputs, a wrong length, a value outside -1 / 0 / 1, multiclass); ccp_alpha > 0 with the constraint is served since audit w707a, splitter='random' is served since lane w707 (ExtraTrees: member_cases_w707.json). Worked by hand; the reference never runs.",
  "cases": [
   {"name": "w652_monotonic_tree_rejected_split",
    "fixture": "DecisionTreeRegressor(monotonic_cst=[1], max_depth=1) on X = [0, 1, 2, 3], y = [2, 8, 0, 1]: the unconstrained best split x <= 1 (means 5 | 0.5, squared error 18.5) falls and is rejected, as is x <= 2 (3.33 | 1); the allowed x <= 0 (2 | 3, 38) is taken: predict [2, 3, 3, 3]. The same tree without the constraint predicts [5, 5, 0.5, 0.5] (worked by hand; the verify lane identity.monotonic-cst.tree-reg digests the constrained fit)",
@@ -72,11 +72,14 @@
      {"method": "predict", "on": "$down", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 0.0, 1.0, 1.0]}], "expect": [{"values": [5.0, 5.0, 0.5, 0.5], "tolerance": 1e-6}]}
    ]},
   {"name": "w652_monotonic_with_ccp_alpha",
-   "fixture": "this implementation's refusal: ccp_alpha > 0 together with monotonic_cst (the pruning would give a collapsed node its unclipped mean)",
+   "fixture": "worked by hand (served since audit w707a; it was refused): with +1 the root takes x <= 0 (means 2 | 3) and its right node, {8, 0, 1} within [2.5, inf), has no allowed split (8 | 0.5, 4 | 1). The root's cost is 69/4 - 2.75^2 = 9.6875, its leaves' 0 + 3/4 x (65/3 - 9) = 9.5: its effective alpha 0.1875 is above ccp_alpha=0.1 and the split stays, [2, 3, 3, 3]; at 0.2 the tree is its root, the mean 2.75",
    "estimator": "DecisionTreeRegressor", "construct": [{"param": "monotonic_cst", "kind": "numbers", "value": [1]}, {"param": "ccp_alpha", "kind": "float", "value": 0.1}],
    "calls": [
-     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [2.0, 8.0, 0.0, 1.0]}],
-      "refusal": {"text": "NotImplementedError: DecisionTreeRegressor: ccp_alpha > 0 together with monotonic_cst is not served (the pruning gives a collapsed node its unclipped mean)"}}
+     {"make": {"estimator": "DecisionTreeRegressor", "construct": [{"param": "monotonic_cst", "kind": "numbers", "value": [1]}, {"param": "ccp_alpha", "kind": "float", "value": 0.2}]}, "as": "$root"},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [2.0, 8.0, 0.0, 1.0]}]},
+     {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0]}], "expect": [{"values": [2.0, 3.0, 3.0, 3.0], "tolerance": 1e-6}]},
+     {"method": "fit", "on": "$root", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [2.0, 8.0, 0.0, 1.0]}]},
+     {"method": "predict", "on": "$root", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0]}], "expect": [{"values": [2.75, 2.75, 2.75, 2.75], "tolerance": 1e-6}]}
    ]}
  ]
 }

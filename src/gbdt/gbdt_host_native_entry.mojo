@@ -23,7 +23,7 @@ TWO BINARIES IN ONE PROCESS (lane afam1-c audit, 2026-12-06): the C library (or 
 `_mojolearn_gbdt_host` loaded in the same process. The process-wide state these bodies touch, each a `SharedSlot`
 resolved BY NAME through the runtime's one global table (core/shared_slot.mojo: one value per name per process,
 whichever binary creates it), so both binaries reach the SAME value and its ONE lock word:
-  - the Gbdt member store, gbdt/gbdt_member.mojo `_STORE_NAME` "MojolearnGbdtMemberStoreV12": mint / free / lookup
+  - the Gbdt member store, gbdt/gbdt_member.mojo `_STORE_NAME` "MojolearnGbdtMemberStoreV13": mint / free / lookup
     under the store's own lock (`synchronization`), the one-time resident build under the slot's
     `build_lock`. Both member entries (`gbdt_member_v2[...]` of either binary) take the same locks. SAFE.
   - core/host_predict_threads.mojo `_HOST_THREAD_POLICY` "MojolearnHostThreadPolicyV2" (the host task split): read
@@ -244,9 +244,10 @@ struct GbdtHostNativeImage(GbdtImage):
 
     @staticmethod
     def importances(text: String, x: Int, n_rows: Int, n_input: Int, row_major: Bool, weights: Int,
-                    n_weights: Int, dst: Int) raises -> Int:
+                    n_weights: Int, dst: Int, pairs: Int, n_leaves: Int) raises -> Int:
         # XG_IMPORTANCES: the host column, the same bodies and fold order as the device column
-        var values = gbdt_feature_importances_host(text, x, n_rows, n_input, row_major, weights, n_weights)
+        var values = gbdt_feature_importances_host(text, x, n_rows, n_input, row_major, weights, n_weights,
+                                                   pairs_addr=pairs, n_leaves=n_leaves)
         var into = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst)
         for c in range(len(values)):  # small-loop(one word per input column: the result copy)
             into[c] = values[c]

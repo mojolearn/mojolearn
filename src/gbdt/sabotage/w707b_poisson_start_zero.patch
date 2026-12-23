@@ -1,0 +1,9 @@
+--- a/gbdt/metrics/optimal_const_for_loss.mojo
++++ b/gbdt/metrics/optimal_const_for_loss.mojo
+@@ -86,5 +86,5 @@
+     if not (mean > Float32(0.0)):
+         raise Error("boost_from_average with loss Poisson needs a positive weighted mean target, got " + String(mean))
+-    return portable_log64(Float64(mean))
++    return 0.0  # SABOTAGE w707b-poisson-start-zero: the Poisson fit starts at 0 (one body for the host's mean and the device's)
+
+

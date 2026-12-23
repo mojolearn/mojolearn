@@ -176,7 +176,10 @@ from gbdt.host.gbdt_oracle_eval import (
 from gbdt.lapack.linear_system import solve_linear_system_cholesky
 from gbdt.metrics.sample_quantile import host_weighted_l2
 from gbdt.host.gbdt_oracle import GBDT_BOOT_BERNOULLI, _snap_plane
-from gbdt.host.gbdt_oracle_warm import GbdtHostWarm, gbdt_host_skip_bootstrap, gbdt_host_skip_trees  # lane w707
+from gbdt.host.gbdt_oracle_warm import (  # lane w707
+    GbdtHostWarm, gbdt_host_skip_bootstrap, gbdt_host_skip_trees, gbdt_start_planes,
+)
+from gbdt.metrics.optimal_const_for_loss import calc_class_starts
 from gbdt.host.gbdt_oracle_ordered import (
     _OrdSplit,
     _PwHelper,
@@ -235,6 +238,8 @@ struct GbdtHostMultiFit(Movable):
     #: round) and its time: the estimator's `fit_loop_`
     #: (core/fit_loop_clock.mojo; lane ab-loop-mode)
     var fit_loop: FitLoop
+    #: (lane w707b) each output column's starting point; empty: all at 0
+    var starts: List[Float64]
 
 
 # ===========================================================================
@@ -1041,6 +1046,10 @@ def gbdt_multi_host_fit(
     use_pointwise_searcher: Bool = False,
     # lane w707: empty, or the kept model of a warm fit (its grid, its scores)
     warm: List[GbdtHostWarm] = List[GbdtHostWarm](),
+    # lane w707b: MultiClass starts at the log of each class's share
+    # (`calc_class_starts`; boost_from_average=True), else at 0; a warm fit
+    # at its kept model's scores whatever it says
+    from_shares: Bool = False,
 ) raises -> GbdtHostMultiFit:
     """`train` then `fit_with_test` on the covered configurations.
 
@@ -1127,6 +1136,9 @@ def gbdt_multi_host_fit(
     var is_mc = objective == GBDT_OBJ_MULTICLASS
     var dim = num_classes - 1 if is_mc else num_classes
     var stat_count = 1 + dim
+    var starts = List[Float64]()
+    if from_shares and is_mc and len(warm) == 0:
+        starts = calc_class_starts(y, weights, has_weights, num_classes)
 
     # ---- the HELD-OUT arm (gbdt/host/gbdt_oracle_eval.mojo) ----
     ref ev = eval
@@ -1225,7 +1237,7 @@ def gbdt_multi_host_fit(
             bf_feature[Int(lf.first_fold_index) + b] = f
             bf_bin[Int(lf.first_fold_index) + b] = b
 
-    var test_cursor = List[Float32](length=dim * n_eval, fill=Float32(0.0))
+    var test_cursor = gbdt_start_planes(starts, dim, n_eval)
     var test_stats = List[Float32](length=stat_count * n_eval, fill=Float32(0.0))
     var test_blocks = (n_eval + GBDT_MSE_BLOCK - 1) // GBDT_MSE_BLOCK
     var test_fv_part = List[Float32](length=test_blocks, fill=Float32(0.0))
@@ -1265,7 +1277,7 @@ def gbdt_multi_host_fit(
     # `doc_parallel_boosting.mojo`); one on a numeric fit
     var cursors = List[List[Float32]]()
     for _ in range(perm_count):  # driver-loop: over the permutations
-        cursors.append(List[Float32](length=dim * n_rows, fill=Float32(0.0)))
+        cursors.append(gbdt_start_planes(starts, dim, n_rows))
     var stats = List[Float32](length=stat_count * n_rows, fill=Float32(0.0))
     var mse_blocks = (n_rows + GBDT_MSE_BLOCK - 1) // GBDT_MSE_BLOCK
     var fv_part = List[Float32](length=mse_blocks, fill=Float32(0.0))
@@ -1740,7 +1752,7 @@ def gbdt_multi_host_fit(
         model^,
         GbdtHostEvalFit(test_losses^, detector.best_iteration, stopped_early),
         cols.one_hot.copy(), tables^, ctr_column_count,
-        cols.combination_ctrs.copy(), fit_loop^,
+        cols.combination_ctrs.copy(), fit_loop^, starts^,
     )
 
 

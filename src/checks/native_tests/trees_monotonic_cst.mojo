@@ -14,7 +14,8 @@ that an unconstrained tree follows into decreasing steps, then walks a grid of t
 
 - 0 / 1: DecisionTreeRegressor depth unlimited, +1 on feature 0 / -1 on feature 1 (the bounds and the clip carry
   the property below the first constrained split);
-- 2: DecisionTreeClassifier (binary), +1 on feature 0 over P(class 1);
+- 2: DecisionTreeClassifier (binary), +1 on feature 0: P(class 0), the word the trees constrain, only falls (the
+  image's second leaf word is the unclipped class-0 probability, which the forest member turns into P(class 1));
 - 3: RandomForestRegressor (8 trees, bootstrap), +1 on feature 2: the mean of monotone trees is monotone;
 - 4: the hand-worked trees of the verify lanes (core/schema/verify_lanes.d/monotonic_cst.json): the rejected split
   [2, 3, 3, 3] beside the unconstrained [5, 5, 0.5, 0.5], and the clipped leaf [0, 4.25, 6, 6];
@@ -192,8 +193,8 @@ def mono_case(unit: Int) raises:
         var codes = _codes(y)
         var cst: List[Int32] = [1, 0, 0]
         var f = _fit(True, 1, False, 2147483647, x, N, D, codes, List[Float32](), cst)
-        require(_grid_monotone(f, x, 0, 1, 1),
-                "DecisionTreeClassifier(monotonic_cst=[1, 0, 0]): P(class 1) not increasing in x0")
+        require(_grid_monotone(f, x, 0, -1, 0),
+                "DecisionTreeClassifier(monotonic_cst=[1, 0, 0]): P(class 0) not decreasing in x0")
     elif unit == 3:
         var y = _targets(x, 2, Float32(1.0), UInt64(96))
         var cst: List[Int32] = [0, 0, 1]

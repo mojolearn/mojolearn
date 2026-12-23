@@ -70,7 +70,7 @@
      {"method": "predict_proba", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [0.0, 1.0, 2.0]}], "expect": [{"values": [0.8437947, 0.1141952, 0.0420101, 0.2119416, 0.5761169, 0.2119416, 0.0420101, 0.1141952, 0.8437947], "tolerance": 1e-5}]}
    ]},
   {"name": "w707_et_monotonic_cst",
-   "fixture": "worked by hand: ExtraTreesRegressor(n_estimators=3, bootstrap=False, max_features=1.0) on a feature of two values, X = [0, 0, 1, 1], y = [5, 5, 1, 1]: whatever threshold is drawn in [0, 1) the one split is rows 0, 1 | rows 2, 3. monotonic_cst=[1] rejects it (5 before 1): every tree is one leaf, the mean 3; [-1] keeps it. A sample weight of 3 on the first row moves the rejected tree's leaf to (15 + 5 + 1 + 1) / 6 = 11/3. The count and the values are refused in scikit-learn's words; so are three classes, and ccp_alpha > 0 in this library's",
+   "fixture": "worked by hand: ExtraTreesRegressor(n_estimators=3, bootstrap=False, max_features=1.0) on a feature of two values, X = [0, 0, 1, 1], y = [5, 5, 1, 1]: whatever threshold is drawn in [0, 1) the one split is rows 0, 1 | rows 2, 3. monotonic_cst=[1] rejects it (5 before 1): every tree is one leaf, the mean 3; [-1] keeps it. A sample weight of 3 on the first row moves the rejected tree's leaf to (15 + 5 + 1 + 1) / 6 = 11/3. The count and the values are refused in scikit-learn's words; so are three classes. ccp_alpha=0.1 beside it (served since audit w707a) leaves the one-leaf trees as they are",
    "estimator": "ExtraTreesRegressor", "construct": [{"param": "n_estimators", "kind": "int", "value": 3}, {"param": "monotonic_cst", "kind": "numbers", "value": [1]}],
    "calls": [
      {"make": {"estimator": "ExtraTreesRegressor", "construct": [{"param": "n_estimators", "kind": "int", "value": 3}, {"param": "monotonic_cst", "kind": "numbers", "value": [-1]}]}, "as": "$down"},
@@ -90,8 +90,8 @@
       "refusal": {"text": "ValueError: monotonic_cst must be None or an array-like of -1, 0 or 1, but got [2]"}},
      {"method": "fit", "on": "$many", "classes": 3, "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [0.0, 1.0, 2.0]}, {"key": "y", "dtype": "I32", "rows": 3, "cols": 0, "data": [0, 1, 2]}],
       "refusal": {"text": "ValueError: Monotonicity constraints are not supported with multiclass classification"}},
-     {"method": "fit", "on": "$ccp", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 0.0, 1.0, 1.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [5.0, 5.0, 1.0, 1.0]}],
-      "refusal": {"contains": "ccp_alpha > 0 together with monotonic_cst is not served"}}
+     {"method": "fit", "on": "$ccp", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 0.0, 1.0, 1.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [5.0, 5.0, 1.0, 1.0]}]},
+     {"method": "predict", "on": "$ccp", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 0.0, 1.0, 1.0]}], "expect": [{"values": [3.0, 3.0, 3.0, 3.0], "tolerance": 1e-6}]}
    ]}
  ]
 }

@@ -136,7 +136,7 @@ struct _WordFit[row: Bool](GbdtImage):
 
     @staticmethod
     def importances(text: String, x: Int, n_rows: Int, n_input: Int, row_major: Bool, weights: Int,
-                    n_weights: Int, dst: Int) raises -> Int:
+                    n_weights: Int, dst: Int, pairs: Int, n_leaves: Int) raises -> Int:
         raise Error("AttributeError: mojolearn: this check image has no gbdt feature importances")
 
     @staticmethod

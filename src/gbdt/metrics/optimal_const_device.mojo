@@ -62,12 +62,13 @@ from gbdt.metrics.sample_quantile import (
     SQ_LINEAR_SEARCH_MAX,
     scale_l2_by_weights,
 )
-from gbdt.metrics.optimal_const_for_loss import QUANTILE_CONST_DELTA
+from gbdt.metrics.optimal_const_for_loss import QUANTILE_CONST_DELTA, class_starts_of_sums, poisson_start_of_mean
 from gbdt.targets.kernel.pointwise_targets import (
     OBJECTIVE_CROSSENTROPY,
     OBJECTIVE_LOGLOSS,
     OBJECTIVE_MAE,
     OBJECTIVE_MAPE,
+    OBJECTIVE_POISSON,
     OBJECTIVE_QUANTILE,
     OBJECTIVE_RMSE,
 )
@@ -377,9 +378,10 @@ struct BfaScratch(Movable):
     var mm_a: DeviceBuffer[DType.float32]
     var mm_b: DeviceBuffer[DType.float32]
 
-    def __init__(out self, ctx: DeviceContext, n_rows: Int) raises:
+    def __init__(out self, ctx: DeviceContext, n_rows: Int, extra: Int = 0) raises:
+        """`extra`: result words behind the state's own (`class_starts_device`'s sums)."""
         var nb = max(1, ceildiv(n_rows, _TPB))
-        self.state = ctx.enqueue_create_buffer[DType.uint64](S_LEN)
+        self.state = ctx.enqueue_create_buffer[DType.uint64](S_LEN + extra)
         self.state.enqueue_fill(SF64_ZERO)
         self.a = ctx.enqueue_create_buffer[DType.uint64](nb)
         self.b = ctx.enqueue_create_buffer[DType.uint64](nb)
@@ -530,12 +532,13 @@ def _enqueue_weighted_target_quantile(
 
 
 def _read_state(ctx: DeviceContext, sc: BfaScratch) raises -> List[Float64]:
-    """The state words, once, at the end (S_LEN scalars, not rows)."""
-    var h = ctx.enqueue_create_host_buffer[DType.uint64](S_LEN)
+    """The state words, once, at the end (S_LEN scalars and the scratch's extra words, not rows)."""
+    var count = len(sc.state)
+    var h = ctx.enqueue_create_host_buffer[DType.uint64](count)
     ctx.enqueue_copy(dst_ptr=h.unsafe_ptr(), src_buf=sc.state)
     ctx.synchronize()
-    var out = List[Float64](capacity=S_LEN)
-    for k in range(S_LEN):
+    var out = List[Float64](capacity=count)
+    for k in range(count):
         out.append(bitcast[DType.float64](h.unsafe_ptr().unsafe_load(k)))
     _ = h^
     return out^
@@ -559,6 +562,7 @@ def optimum_const_approx_device(
         objective != OBJECTIVE_RMSE and objective != OBJECTIVE_LOGLOSS
         and objective != OBJECTIVE_CROSSENTROPY and objective != OBJECTIVE_QUANTILE
         and objective != OBJECTIVE_MAE and objective != OBJECTIVE_MAPE
+        and objective != OBJECTIVE_POISSON
     ):
         raise Error(
             "boost_from_average is not implemented for this loss yet: RMSE,"
@@ -571,7 +575,7 @@ def optimum_const_approx_device(
     var w = rebind[_F32P](weights.unsafe_ptr())
     if (
         objective == OBJECTIVE_RMSE or objective == OBJECTIVE_LOGLOSS
-        or objective == OBJECTIVE_CROSSENTROPY
+        or objective == OBJECTIVE_CROSSENTROPY or objective == OBJECTIVE_POISSON
     ):
         # `calculate_weighted_target_average`
         if has_weights:
@@ -585,6 +589,8 @@ def optimum_const_approx_device(
         var avg = Float64(Float32(st[S_TSUM] / summary_weight))
         if objective == OBJECTIVE_RMSE:
             return avg
+        if objective == OBJECTIVE_POISSON:
+            return poisson_start_of_mean(Float32(avg))
         if avg <= 0.0 or avg >= 1.0:
             raise Error(
                 "boost_from_average: the weighted mean target is "
@@ -616,6 +622,32 @@ def optimum_const_approx_device(
     )
     var st = _read_state(ctx, sc)
     return Float64(Float32(st[S_Q]))
+
+
+def class_starts_device(
+    ctx: DeviceContext,
+    targets: DeviceBuffer[DType.float32],
+    weights: DeviceBuffer[DType.float32],
+    has_weights: Bool,
+    n_rows: Int,
+    classes: Int,
+) raises -> List[Float64]:
+    """`calc_class_starts` over device class codes and weights (lane w707b): each class's weights by one fold
+    (LEAF_EQUAL, the rows whose code is the class), one read back, and the host's last step over the K sums. Once per
+    MultiClass fit that starts at its classes' shares."""
+    if n_rows <= 0:
+        raise Error("optimal const approx: empty target")
+    var sc = BfaScratch(ctx, n_rows, classes)
+    var t = rebind[_F32P](targets.unsafe_ptr())
+    var w = rebind[_F32P](weights.unsafe_ptr())
+    for k in range(classes):  # driver-loop: over the classes (one fold each)
+        _store_word(ctx, sc, S_Q, bitcast[DType.uint64](Float64(k)))
+        _enqueue_tree_sum[LEAF_EQUAL](ctx, sc, S_LEN + k, t, w, has_weights, n_rows)
+    var words = _read_state(ctx, sc)
+    var sums = List[Float64](capacity=classes)
+    for k in range(classes):  # small-loop(the classes)
+        sums.append(words[S_LEN + k])
+    return class_starts_of_sums(sums)
 
 
 def device_weight_total(

@@ -90,12 +90,33 @@ struct IForestHostFitted(Movable):
         self.fit_loop = FitLoop.empty()
 
 
+def _iforest_host_quantile(forest: OracleForest, train: List[Float32], n_train: Int, n_features: Int,
+                           q: Float64) raises -> Float64:
+    """The contamination quantile (moved unchanged out of `_iforest_host_fit`, lane w707a): the `q`th percentile of the
+    training rows' score_samples; `train` flushed. The device's `contamination_offset`."""
+    var paper_train = _iforest_host_scores(forest, train, n_train, n_features)
+    var training_scores = List[Float32](capacity=n_train)
+    for i in range(n_train):
+        training_scores.append(-paper_train[i])
+    return percentile_linear_host(training_scores, q)
+
+
+def iforest_host_forest_quantile(fitted: IForestHostFitted, train_address: Int, n_train: Int, n_features: Int,
+                                 q: Float64) raises -> Float64:
+    """`_iforest_host_quantile` of a forest already held (a warm start's joined one: IF_WANT_QUANTILE) over the
+    training rows at `train_address`, flushed as the fit flushes them (lane w707a)."""
+    var train = read_f32(train_address, n_train * n_features)
+    for i in range(n_train * n_features):
+        train[i] = ftz(train[i])
+    return _iforest_host_quantile(fitted.forest, train, n_train, n_features, q)
+
+
 def _iforest_host_fit(
     train_address: Int, n_train: Int, n_features: Int, n_estimators: Int,
     max_samples_mode: Int, max_samples_int: Int, max_samples_frac: Float64,
     max_depth: Int, max_features_mode: Int, max_features_int: Int,
     max_features_frac: Float64, bootstrap: Bool, random_state: Int,
-    contamination_auto: Bool, contamination: Float64,
+    contamination_auto: Bool, contamination: Float64, tree_start: Int = 0,
 ) raises -> IForestHostFitted:
     """`IsolationForest.fit` on the host: the flushed training matrix, the
     parameter resolution, the finite scan, the oracle fit and the
@@ -178,14 +199,10 @@ def _iforest_host_fit(
     # the last tree (the host column has no device to wait on). Nothing is
     # read inside the loop. Measurement only: no bit changes.
     var loop_start = fit_loop_start()
-    var forest = oracle_fit(train, n_train, n_features, if_params, tables)
+    var forest = oracle_fit(train, n_train, n_features, if_params, tables, tree_start)
     var loop = fit_loop_stop(loop_start, if_params.n_estimators)
     if use_quantile:
-        var paper_train = _iforest_host_scores(forest, train, n_train, n_features)
-        var training_scores = List[Float32](capacity=n_train)
-        for i in range(n_train):
-            training_scores.append(-paper_train[i])
-        offset_ = percentile_linear_host(training_scores, 100.0 * contamination)
+        offset_ = _iforest_host_quantile(forest, train, n_train, n_features, 100.0 * contamination)
     _ = tables^
     var fitted = IForestHostFitted(forest^, offset_, actual_max_samples)
     fitted.fit_loop = loop^
@@ -234,7 +251,7 @@ def iforest_run_host(
     n_query: Int, n_estimators: Int, max_samples_mode: Int, max_samples_int: Int,
     max_samples_frac: Float64, max_depth: Int, max_features_mode: Int,
     max_features_int: Int, max_features_frac: Float64, bootstrap: Bool,
-    random_state: Int, contamination_auto: Bool, contamination: Float64, want: Int,
+    random_state: Int, contamination_auto: Bool, contamination: Float64, want: Int, tree_start: Int = 0,
 ) raises -> IForestHostRun:
     """`IsolationForest.fit` plus ONE of `score_samples`, `decision_function`
     or `predict` on the host (the binding `iforest_run`'s contract)."""
@@ -243,7 +260,7 @@ def iforest_run_host(
         train_address, n_train, n_features, n_estimators, max_samples_mode,
         max_samples_int, max_samples_frac, max_depth, max_features_mode,
         max_features_int, max_features_frac, bootstrap, random_state,
-        contamination_auto, contamination,
+        contamination_auto, contamination, tree_start,
     )
     var run = _iforest_host_query(fitted, query_address, n_query, n_features, want)
     run.fit_loop = fitted.fit_loop.copy()
@@ -303,10 +320,10 @@ struct _IForestHostStore(Defaultable, Movable):
 
 
 # Name V<n> and version made equal (lane fix-slots, 2026-12-06): the layout is unchanged; the lower of the two moved up.
-comptime _IF_HOST_RESIDENT_SLOT = "MojolearnIForestHostResidentIdenticalV2" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnIForestHostResidentOtherV2"
+comptime _IF_HOST_RESIDENT_SLOT = "MojolearnIForestHostResidentIdenticalV3" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnIForestHostResidentOtherV3"
 
-# Version 2: the lock word joined the layout.
-comptime IF_HOST_RESIDENT_STORE = SharedSlot[_IForestHostStore, _IF_HOST_RESIDENT_SLOT, 2]
+# Version 2: the lock word joined the layout. Version 3 (lane w707a): the key gained `tree_start`.
+comptime IF_HOST_RESIDENT_STORE = SharedSlot[_IForestHostStore, _IF_HOST_RESIDENT_SLOT, 3]
 
 
 @always_inline
@@ -407,7 +424,7 @@ def iforest_run_host_resident(
             key.max_samples_mode, key.max_samples_int, key.max_samples_frac,
             key.max_depth, key.max_features_mode, key.max_features_int,
             key.max_features_frac, key.bootstrap, key.random_state,
-            key.contamination_auto, key.contamination,
+            key.contamination_auto, key.contamination, key.tree_start,
         )
         held.append(IForestHostEntry(new_token, key, fitted^))
         # The fit loop of the forest this call built (lane alm-forest); a

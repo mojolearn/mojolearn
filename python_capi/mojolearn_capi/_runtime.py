@@ -5422,6 +5422,22 @@ class _IncompatibleKeys(collections.namedtuple("IncompatibleKeys", ["missing_key
     __str__ = __repr__
 
 
+class _Bunch(dict):
+    """A dict whose keys are attributes too, as scikit-learn's `sklearn.utils.Bunch` (lane w707a: the answer of a method
+    the manifest marks "python_result" "bunch")."""
+
+    __slots__ = ()
+
+    def __getattr__(self, name):
+        try:
+            return self[name]
+        except KeyError:
+            raise AttributeError(name) from None
+
+    def __dir__(self):
+        return list(self)
+
+
 def _python_list(form, fields, outputs):
     """A method the manifest marks "python_result" "list" / "lists" / "bytes_list" answers Python's list, as 0.9.0
     did (2026-12-16, lane w407a: `tok.encode(text) == [1, 2]` and `Array.from_list([tok.encode(text)], "<i4")`):
@@ -5433,6 +5449,9 @@ def _python_list(form, fields, outputs):
         return None
     if form == "list":
         return first.tolist()
+    if form == "bunch":
+        # lane w707a: cost_complexity_pruning_path's answer as scikit-learn's Bunch; a change of form only
+        return _Bunch((name, fields[name]) for name in outputs)
     if form == "lists":
         flat = first.tolist()
         out = []

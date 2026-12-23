@@ -269,7 +269,8 @@ struct VerifyCall(Copyable, Movable):
     made state, as a construction's; `ref_keys[i]` a value that is call `ref_calls[i]`'s output: the tensor id or
     state handle it produced, as an INT value), its array block (`arrays`, in the method's declared order; dtype
     VERIFY_FILL_RAMP: filled by the ramp rule over its shape), and `digest`: this call's outputs (or the state it made)
-    are the lane's digest (VerifyLane.digest_call names the same call)."""
+    are the lane's digest (VerifyLane.digest_call names the same call). The method "set_params" (audit w707a) is no
+    member method: its values go through mojolearn_estimator_set_params (core/verify_run.mojo `_run_lane_call`)."""
     var method: String
     var on: Int
     var keys: List[String]

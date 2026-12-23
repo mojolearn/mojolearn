@@ -1,0 +1,9 @@
+--- a/ensemble/forest_member_run.mojo
++++ b/ensemble/forest_member_run.mojo
+@@ -2316,5 +2316,5 @@
+     var forest: List[Int] = [Int(slot[].offsets.unsafe_ptr()), Int(slot[].colid.unsafe_ptr()),
+         Int(slot[].quesval.unsafe_ptr()), Int(slot[].left.unsafe_ptr()), Int(slot[].leaves.unsafe_ptr())]
+     var valid = xt_forest_et_oob(_glue(call, estimator), forest, late.x, late.y, dst, score, slot[].trees,
+-        slot[].outputs, rows, cols, slot[].classifier, slot[].ints[_ET_P_SEED], tree_start, _late_draws(slot, rows),
++        slot[].outputs, rows, cols, slot[].classifier, slot[].ints[_ET_P_SEED], tree_start + 1, _late_draws(slot, rows),  # SABOTAGE w707a-forest-oob-draws: every tree's in-bag rows are the next tree's (host code, both columns)
+         late.by_rows, not slot[].et, fraction, 0 if slot[].et else late.w, n_outputs, stride)

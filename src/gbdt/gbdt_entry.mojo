@@ -95,9 +95,11 @@ trait GbdtImage:
     # `feature_importances_` of a model fitted on the given rows (lane
     # mf-imp6): n_input float32 to `dst`; returns n_input. The host image
     # runs gbdt/gbdt_importance.mojo, a GPU image gbdt/gpu_importance.mojo.
+    # `pairs` (audit w707a; 0: not asked): the model's `n_leaves` leaves'
+    # exact row weights, two uint32 words (low, high) each.
     @staticmethod
     def importances(text: String, x: Int, n_rows: Int, n_input: Int, row_major: Bool, weights: Int,
-                    n_weights: Int, dst: Int) raises -> Int:
+                    n_weights: Int, dst: Int, pairs: Int, n_leaves: Int) raises -> Int:
         ...
 
     # The first NaN word of the first `count` words of the fold slot that the
@@ -219,9 +221,9 @@ def _run[I: GbdtImage](op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int) rai
     if op == XG_ORDERED_FIT or op == XG_FEATURE_FREQ_FIT:
         return _run_text_fit[I](op, aa, na, pp, np, ff)
     if op == XG_IMPORTANCES:
-        _spans("gbdt feature importances", na, 4, np, 5)
+        _spans("gbdt feature importances", na, 5, np, 6)
         return I.importances(gbdt_string_at(_addr(aa, 0), _int(pp, 0)), _addr(aa, 1), _int(pp, 1), _int(pp, 2),
-                             _int(pp, 3) != 0, _addr(aa, 2), _int(pp, 4), _addr(aa, 3))
+                             _int(pp, 3) != 0, _addr(aa, 2), _int(pp, 4), _addr(aa, 3), _addr(aa, 4), _int(pp, 5))
     if op == XG_SLOT_NAN:
         _spans("gbdt fold slot NaN scan", na, 1, np, 1)
         if _addr(aa, 0) >= 0:
@@ -236,16 +238,15 @@ def _run[I: GbdtImage](op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int) rai
     if op == XG_GB_OOB:
         # (lane w520-s4a) GradientBoosting's out-of-bag curve: the host column's body in a host image (HOST_COLUMN),
         # the device's in a GPU image; the same words (gbdt/gb_oob_body.mojo)
-        _spans("gbdt out-of-bag curve", na, 4, np, 8)
+        _spans("gbdt out-of-bag curve", na, 4, np, 7)
         var sub = bitcast[DType.float32](UInt32(_int(pp, 5)))
         var alpha = UInt64(_int(pp, 6))
-        var base = bitcast[DType.float32](UInt32(_int(pp, 7)))
         comptime if HOST_COLUMN:
             gb_oob_curve_host(_addr(aa, 0), _addr(aa, 1), _addr(aa, 2), _int(pp, 0), _int(pp, 1), _int(pp, 2),
-                              UInt64(_int(pp, 3)), _int(pp, 4), sub, alpha, base, _addr(aa, 3))
+                              UInt64(_int(pp, 3)), _int(pp, 4), sub, alpha, _addr(aa, 3))
         else:
             gb_oob_curve_device(_addr(aa, 0), _addr(aa, 1), _addr(aa, 2), _int(pp, 0), _int(pp, 1), _int(pp, 2),
-                                UInt64(_int(pp, 3)), _int(pp, 4), sub, alpha, base, _addr(aa, 3))
+                                UInt64(_int(pp, 3)), _int(pp, 4), sub, alpha, _addr(aa, 3))
         return _int(pp, 1) + 1
     if op == XG_NUMERIC_MODE:
         return Int(GLOBAL_NUMERIC_MODE)

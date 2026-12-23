@@ -18,7 +18,6 @@ WHERE THE BOUNDS LIVE. Depth-wise growth keeps its trees on the host queues, and
 its middles come back with its splits. Best-first growth is the device loop: the bounds and the middle of a node are
 three words beside its arena record (`EtDeviceLoop.bounds`), moved by kernels, and nothing comes back."""
 from ensemble.monotonic_cst import mono_child_bounds, mono_clip, mono_highest, mono_lowest
-from checks.numerics import ftz
 from extratrees.impl.decisiontree.batched_levelalgo.kernels.et_loop_kernels import ETL_H_NSUB, ETL_META_INTS
 from extratrees.impl.decisiontree.batched_levelalgo.mono_cell import et_mono_middle, et_mono_ok, et_mono_values
 from extratrees.impl.decisiontree.batched_levelalgo.split import Split
@@ -212,17 +211,18 @@ def et_mono_clip_kernel(
     classifier: Int32,
 ):
     """scikit-learn's `clip_node_value` on every leaf of the group's trees, one node a thread, after the leaf pass; a
-    binary classifier's class 1 is then 1 - p0 (ensemble's `mono_clip_leaves_kernel`, on this builder's nodes)."""
+    binary classifier's second word is then its unclipped class-0 probability (ensemble's `mono_clip_leaves_kernel`, on
+    this builder's nodes; lane w707a: the forest member turns it into 1 - p0 after the export)."""
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i >= Int(n_nodes):
         return
     if nodes[i].left_child_id != Int32(-1):
         return
     var at = i * Int(k_out)
-    var v = mono_clip(leaves[at], node_bounds[2 * i], node_bounds[2 * i + 1])
-    leaves[at] = v
+    var raw = leaves[at]
+    leaves[at] = mono_clip(raw, node_bounds[2 * i], node_bounds[2 * i + 1])
     if classifier != Int32(0) and k_out > Int32(1):  # a fit of one class has one word a leaf
-        leaves[at + 1] = ftz(Float32(1.0) - v)
+        leaves[at + 1] = raw
 
 
 struct EtMonoDevice(Movable):

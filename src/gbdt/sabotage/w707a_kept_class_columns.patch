@@ -1,0 +1,12 @@
+diff --git a/gbdt/trees_gbdt_metadata.mojo b/gbdt/trees_gbdt_metadata.mojo
+--- a/gbdt/trees_gbdt_metadata.mojo
++++ b/gbdt/trees_gbdt_metadata.mojo
+@@ -486,7 +486,7 @@
+         for p in range(n_leaves):  # small-loop(the tree's leaves)
+             for d in range(free):  # small-loop(the free classes)
+                 out += "leaf " + t + " " + String(p * free + d) + " "
+-                if d == k:
++                if d == 0:  # SABOTAGE w707a-kept-class-columns: every kept class tree holds the first class's column
+                     out += leaves[at[p] * free + d] + "\n"
+                 else:
+                     out += zero + "\n"

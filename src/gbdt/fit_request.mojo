@@ -66,8 +66,12 @@ THE ABI (`GBDT_ENTRY_ABI`, one `abi("C")` entry per gbdt image, published in
                     n_features, n_weights, n_sources, 0, 0, random_seed];
                     floats [4] learning_rate, [5] l2_leaf_reg. The two-level
                     FeatureFreq fit; returns an outcome handle likewise.
-  XG_IMPORTANCES    addrs [text, x, weights, dst]; params [text bytes,
-                    n_rows, n_input, row_major, n_weights]: the
+  XG_IMPORTANCES    addrs [text, x, weights, dst, pairs]; params [text
+                    bytes, n_rows, n_input, row_major, n_weights, n_leaves]:
+                    `pairs` 0, or room for two uint32 words (low, high) for
+                    each of n_leaves leaves, no fewer than the model has:
+                    each leaf's exact row weight, tree after tree (audit
+                    w707a); the
                     `feature_importances_` of the model fitted on those rows
                     (core/gbdt_importance.mojo: the host column in the host
                     image, gbdt/gpu_importance.mojo in a GPU image), n_input
@@ -91,7 +95,8 @@ from core.fit_loop_clock import FitLoop
 
 # v2 (lane ab-loop-mode, 2026-11-24): XG_OUTCOME_SIZES writes nine words (the
 # fit loop's three after v1's six); a v1 image is refused by the table.
-comptime GBDT_ENTRY_ABI = "mojolearn.trees.gbdt.v2"
+# v3 (audit w707a): XG_IMPORTANCES takes the leaf weights' address and count.
+comptime GBDT_ENTRY_ABI = "mojolearn.trees.gbdt.v3"
 #: the words XG_OUTCOME_SIZES writes
 comptime XG_OUTCOME_WORDS = 9
 
@@ -120,8 +125,8 @@ comptime XG_SLOT_NAN = 17
 #: host rows); only the distinct keys come home
 comptime XG_SLOT_CATEGORY_FIT = 18
 #: (lane w520-s4a) GradientBoosting's out-of-bag curve (gbdt/gb_oob_body.mojo): addrs [staged raw predictions float32 rows x
-#: stages x dim, y float32, w float32 or 0, dst float64 stages + 1]; params [n, stages, dim, seed, loss, subsample (the
-#: float32 bits), alpha (the float64 bits), baseline (the float32 bits)]; the device image runs gb_oob_device, the host
+#: stages x dim and behind them the initial prediction's dim (lane w707b), y float32, w float32 or 0, dst float64 stages + 1]; params [n, stages, dim, seed, loss, subsample (the
+#: float32 bits), alpha (the float64 bits)]; the device image runs gb_oob_device, the host
 #: image gb_oob_host. Returns stages + 1.
 comptime XG_GB_OOB = 19
 comptime XG_OP_COUNT = 20

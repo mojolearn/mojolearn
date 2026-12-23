@@ -141,7 +141,7 @@ def if_host_resident_fit_if_empty(mut held: List[IForestHostEntry], key: IFResid
             key.max_samples_mode, key.max_samples_int, key.max_samples_frac,
             key.max_depth, key.max_features_mode, key.max_features_int,
             key.max_features_frac, key.bootstrap, key.random_state,
-            key.contamination_auto, key.contamination,
+            key.contamination_auto, key.contamination, key.tree_start,
         )
         held.append(IForestHostEntry(new_token, key, fitted^))
 

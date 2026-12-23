@@ -17,8 +17,8 @@ and fits them by count):
   0 rfc    RandomForestClassifier(n_estimators=8, max_depth=3, oob_score=True, random_state=0) on the labels
   1 rfcw   the same with sample_weight w_i = 1 + (i mod 3)
   2 rfr    RandomForestRegressor(n_estimators=8, max_depth=3, oob_score=True, random_state=0) on y
-  3 rfrw   the regressor with sample_weight: the estimator's refusal words, and its kind's mask has no
-           MEMBER_CAN_SAMPLE_WEIGHT
+  3 rfrw   the regressor with sample_weight: its kind's mask has MEMBER_CAN_SAMPLE_WEIGHT and its fit is not refused for
+           the weights (lane w707a; it was refused before)
   4 et     an ExtraTrees plan with word 11 set: refused at MEMBER_OP_NEW in words
   5 plain  rfc without word 11: both out-of-bag blocks refused in words; the index walk of an oob state is still
            six blocks (the out-of-bag blocks are by name only)
@@ -26,7 +26,7 @@ and fits them by count):
 The cases are independent fits and run across the host cores. Fail-proof edits (each must fail, then be
 restored): in `_fit`, `column_major` without `or slot[].oob` fails 0 and 2 ("oob" words differ: `rf_host_oob` reads
 X column-major); `score=` passed 0 fails 0-2 (the fit's "requested together" refusal); `_capabilities`' weights
-rule without `or known[].oob` fails 3; the `_mint` ExtraTrees out-of-bag refusal removed fails 4; `_export`'s
+answer False fails 3; the `_mint` ExtraTrees out-of-bag refusal removed fails 4; `_export`'s
 `len(slot[].oob_score) == 0` refusal removed fails 5.
 """
 from std.testing import TestSuite
@@ -52,7 +52,7 @@ comptime DIR = "src/checks/native_tests/fixtures/trees_ada/"
 comptime N = 120
 comptime D = 4
 comptime CASES = 6
-comptime REFUSE_WEIGHTS = "sample_weight is not implemented together with oob_score"
+comptime REFUSE_ROUTE = "route names no x_trees glue entry"
 comptime REFUSE_ET = "the ExtraTrees fit computes no out-of-bag outputs"
 comptime REFUSE_PLAIN = "fitted without out-of-bag outputs"
 
@@ -234,16 +234,16 @@ def run_case(unit: Int) raises:
         _against_oracle("rfr", False, x, codes, y, none)
     elif unit == 3:
         var plan = member_plan_of(rf_config(_spec(False)), MEMBER_FAMILY_FOREST, False, True)
-        require((member_kind_capabilities(plan) & MEMBER_CAN_SAMPLE_WEIGHT) == 0,
-                "rfrw: an out-of-bag regressor advertises sample weights")
+        require((member_kind_capabilities(plan) & MEMBER_CAN_SAMPLE_WEIGHT) != 0,
+                "rfrw: an out-of-bag regressor does not advertise sample weights")
+        # (lane w707a) the fit scores its trees through the x_trees glue entry of the C library's route, which this
+        # test's host-image plan does not name: the answer is the verify lane identity.oob-weighted.rf-reg
         try:
             var state = _member_fit(plan, x, codes, y, _weights())
             var call = member_call_of(plan, state)
             member_free(plan, call)
         except problem:
-            require(REFUSE_WEIGHTS in String(problem), "rfrw: unexpected refusal: " + String(problem))
-            return
-        raise Error("rfrw: the weighted out-of-bag regressor fit did not refuse")
+            require(REFUSE_ROUTE in String(problem), "rfrw: unexpected refusal: " + String(problem))
     elif unit == 4:
         var e = EtSpec(True, 5, 0)
         e.max_depth = 2

@@ -370,19 +370,6 @@ fits, a judged verify lane, a fault arm, one library unit.
   reader in core/, a shared-core change that owes every family's rebuild: the orchestrator's call, with the next
   change to the archive format).
 
-- (lane w665, 2026-12-23) `warm_start=True` is served for `RandomForest*`, `ExtraTrees*` and `RandomTreesEmbedding`.
-  Owed, each refused in words until done: (1) `IsolationForest(warm_start=True)`: its member keeps the forest resident
-  under a token keyed on the one borrowed training view and refits from it after an eviction, so a warm forest (two
-  fits, two X's) needs the image's fit from a tree index, the member owning the compact forest and scoring it as an
-  imported state does (IF_OP_FOREST_RUN), and `offset_` recomputed over every tree (docs/plans/refused_params_2026-12-23
-  .tsv row isolation_forest.json 219); (2) `oob_score=True` while adding trees to a `RandomForest*`: an out-of-bag pass
-  after the fit over the RF draws of every tree (the host oracle's `host_sampled_rows` arms and the device's), as
-  `_et_oob` is for ExtraTrees: the exact piece is a compile-time RF-draw variant of the ExtraTrees pass's mask step on
-  both columns (refused_params row forest.json 243); (3) DONE by audit w665a: a loaded forest warm-starts (the model
-  file's optional `importance_accumulator`); (4) DONE by lane w707: the gradient boosting estimators' `warm_start` (the four
-  gbdt.json rows; also `ccp_alpha`, and `min_impurity_decrease` with subsample or more than two classes); (5) (audit w665a) `oob_score=True` with `n_estimators` unchanged on a forest
-  fitted without it: scikit-learn computes the out-of-bag score over the existing trees, here refused in words (the
-  ExtraTrees pass could serve it from `_warm_plan`'s early return with the fit's X and y; the RF layout needs (2)).
 - (audit w656a, 2026-12-23) SciPy's frozen distribution methods that have no function form here yet: `mean`, `var`,
   `std`, `median`, `support` (closed forms of the shape parameters, loc and scale: inf / NaN where undefined, as each
   distribution's `_stats` in scipy/stats/_continuous_distns.py), `interval(confidence)` (two ppf calls), `stats`,
@@ -400,23 +387,6 @@ fits, a judged verify lane, a fault arm, one library unit.
   there only when a case is added that compares two answers of a stub function which echoes its call (stub.echo's
   "call" output) under a frozen form: owed with the stand-in's echo of a distribution-shaped function.
 
-- (lane w652, 2026-12-23) `monotonic_cst` on the random-split route: DONE by lane w707 (`ExtraTreesClassifier` /
-  `ExtraTreesRegressor` and `DecisionTree*(splitter='random')`: extratrees/impl/decisiontree/batched_levelalgo/
-  mono_device.mojo). Still owed with the trees' constraint, both layouts: `ccp_alpha > 0` together with
-  it (refused: `_ccp_prune` gives a collapsed node its unclipped mean; scikit-learn's pruned leaves keep the clipped
-  node value).
-- (audit w652a, 2026-12-23) `tree_` of a tree fitted with `monotonic_cst` differs from scikit-learn's where a node
-  was clipped: ensemble/forest_member_run.mojo `_tree_arrays` folds the internal nodes up from the leaves
-  (`_fold_tree_moments`), so an internal node's `value` is its unclipped mean (scikit-learn stores every node's value
-  clipped into its bounds, `_tree.pyx:266-267`), a regression leaf's `value` is its moments' unclipped mean beside the
-  clipped leaf it predicts, and a classifier's `impurity` is formed from the clipped leaf fractions (scikit-learn's
-  from the class weights). Owed, with the `ccp_alpha` route above (the same missing piece): each node's bounds
-  (Builder `mono_lo` / `mono_hi`, the host column's `_HostMonoTree.lo` / `hi`) and a classifier leaf's unclipped
-  class-0 weight kept in the fit's export beside the node moments (a new export block, a store version and the
-  model file's block), so `_tree_arrays` clips every node's value and forms the impurity from the true weights, and
-  `_ccp_prune` gives a collapsed node its clipped value.
-- `partial_dependence(method='auto')` is always 'brute' (scikit-learn: 'recursion' for trees); the inspection
-  functions have no end-to-end judged answer.
 - `cv_results_` (RidgeCV, RidgeClassifierCV) has no fault arm; RidgeCV with one alpha reports `best_score_` 0.
 - RANSAC's infinite defaults are written `1e308` in the schema, not the schema's infinite-default form.
 - TF-IDF converts its counts float64 -> float32 -> float64 around the device call (keep weights as float32 state).
@@ -505,13 +475,9 @@ fits, a judged verify lane, a fault arm, one library unit.
   inputs are a LIST of arrays of rank 4 and whose answer is a JSON report holding the run's time (or a program state to
   run in a second call), in the ten runners; its digest is the report's output digest, which the core already compares
   with the catalog's recorded one ("match").
-- (2026-12-23, audit w643a of lanes w643 / w643b) ccp_alpha's refusals that scikit-learn serves (a multi-output y is
-  served since lane w702a): RandomForest oob_score=True with pruning (scikit-learn scores the pruned
-  trees: the RF draws' in-bag masks regenerated after `_ccp_prune` and the RF out-of-bag body over the pruned forest,
-  as `_et_oob` does), criterion='poisson' (each node's sum of w y log y beside the export's moments);
-  `cost_complexity_pruning_path` (a method row); Lasso / ElasticNet precompute=True in `fast` mode on one NVIDIA / AMD
+- (2026-12-23, audit w643a of lanes w643 / w643b) Lasso / ElasticNet precompute=True in `fast` mode on one NVIDIA / AMD
   device takes the row sweeps (no fast Gram sweeps there); a precomputed Gram array for precompute (refused in words).
-  Owner: the tree family's and the CD family's next lanes (docs/plans/refused_params_2026-12-23.tsv rows).
+  Owner: the CD family's next lane (docs/plans/refused_params_2026-12-23.tsv rows).
 - (lane w709) `RidgeCV` and `RidgeClassifierCV` `scoring`: not served. Its two places are inside src/x_linear, which
   lanes w705 / w708 were rewriting (several targets, an alpha per target) while w709 ran, so w709 did not edit them.
   Owner: the next lane on src/x_linear, after w708 merges. What scikit-learn 1.9.1 does (linear_model/_ridge.py):

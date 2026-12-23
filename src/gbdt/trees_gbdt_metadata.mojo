@@ -197,6 +197,18 @@ struct GBDTDecisionTrees(Movable):
     var leaf_node: List[Int32]  # each leaf's tree-local node, leaf after leaf in the model's leaf order
     var leaf_offsets: List[Int32]  # the leaf prefix, trees + 1 words
     var dim: Int
+    var leaf_weight: List[Float64]  # each leaf's row weight, as `leaf_node` (read when asked; empty when a tree has none)
+
+
+def _f64_of_token(word: String) raises -> Float64:
+    """A weight token: `<decimal>/<16 hex digits>` (a float64) or `/<8 hex digits>` (a float32, widened)."""
+    var slash = word.find("/")
+    if slash < 0 or word.byte_length() - slash != 17:
+        return Float64(_f32_of_token(word))
+    # two halves: `_int` refuses a word past the signed range
+    var high = _int(String(word[byte=slash + 1:slash + 9]), 16)
+    var low = _int(String(word[byte=slash + 9:slash + 17]), 16)
+    return bitcast[DType.float64]((UInt64(high) << UInt64(32)) | UInt64(low))
 
 
 def _f32_of_token(word: String) raises -> Float32:
@@ -221,9 +233,10 @@ def _f32_token(v: Float32) -> String:
     return String(v) + "/" + digits
 
 
-def gbdt_decision_trees(text: String, scale: Float32) raises -> GBDTDecisionTrees:
+def gbdt_decision_trees(text: String, scale: Float32, weights: Bool = False) raises -> GBDTDecisionTrees:
     """The model text's trees in the TREE family's layout (the section note). One pass over the text, then one pass
-    over each tree's nodes; once per fitted model (the member keeps the answer)."""
+    over each tree's nodes; once per fitted model (the member keeps the answer). `weights` (audit w707a): the leaves'
+    row weights are read too (model_selection/inspection_recursion.mojo)."""
     # the records, collected per tree in one pass over the lines
     var borders = List[List[Float32]]()
     var nan_right = List[Bool]()
@@ -235,6 +248,7 @@ def gbdt_decision_trees(text: String, scale: Float32) raises -> GBDTDecisionTree
     var node_l = List[List[Int]]()  # a non-symmetric node's left / right leaf counts
     var node_r = List[List[Int]]()
     var leaves = List[List[Float32]]()
+    var leaf_weight = List[Float64]()
     var bytes = text.as_bytes()
     var n = len(bytes)
     var start = 0
@@ -290,6 +304,10 @@ def gbdt_decision_trees(text: String, scale: Float32) raises -> GBDTDecisionTree
             if t < 0 or t >= len(sizes) or _int(_field(fields, 2)) != len(leaves[t]):
                 raise Error("mojolearn: invalid leaf order in model text")
             leaves[t].append(_f32_of_token(_field(fields, 3)))
+        elif weights and head == "weight":
+            if _int(_field(fields, 1)) != len(sizes) - 1:
+                raise Error("mojolearn: invalid leaf weight order in model text")
+            leaf_weight.append(_f64_of_token(_field(fields, 3)))
     var trees = len(sizes)
     var dim = dims[0] if trees > 0 else 1
     var offsets = List[Int32](capacity=trees + 1)
@@ -388,7 +406,9 @@ def gbdt_decision_trees(text: String, scale: Float32) raises -> GBDTDecisionTree
             leaf_node.append(local_leaf[i])
         offsets.append(Int32(len(colid)))
         leaf_offsets.append(Int32(len(leaf_node)))
-    return GBDTDecisionTrees(offsets^, colid^, quesval^, left^, value^, leaf_node^, leaf_offsets^, dim)
+    if len(leaf_weight) != len(leaf_node):
+        leaf_weight = List[Float64]()  # not asked, or a tree that holds none
+    return GBDTDecisionTrees(offsets^, colid^, quesval^, left^, value^, leaf_node^, leaf_offsets^, dim, leaf_weight^)
 
 
 # ---- A WARM FIT'S MODEL (lane w707): a warm fit's trainer returns the trees it grew, on the kept model's grid and bias;
@@ -433,6 +453,190 @@ def gbdt_text_scaled(text: String, scale: Float64) raises -> String:
         else:
             out += String(text[byte=start:stop])
         start = stop
+    return out^
+
+
+def _f64_token(v: Float64) -> String:
+    """`<decimal>/<16 hex digits>`, the model text's float64 token (gbdt/models/model_text.mojo `f64_token`)."""
+    var bits = bitcast[DType.uint64](v)
+    var digits = String("")
+    for k in range(16):  # small-loop(the token's sixteen hex digits)
+        var nibble = Int((bits >> UInt64((15 - k) * 4)) & UInt64(15))
+        digits += String(chr(nibble + 48 if nibble < 10 else nibble + 87))
+    return String(v) + "/" + digits
+
+
+#: the fewest bytes of a `leaf <tree> <index> <decimal>/<8 hex digits>` record with its newline
+comptime GBDT_LEAF_RECORD_LEAST = 20
+
+
+def gbdt_text_leaf_room(nbytes: Int, dim: Int) -> Int:
+    """No fewer leaves than a model text of `nbytes` bytes with `dim` values a leaf holds: each value is a record of its
+    own. Read from the length alone, so a fit sizes its leaf weights without a pass over the text."""
+    return nbytes // (GBDT_LEAF_RECORD_LEAST * dim) + 1
+
+
+def gbdt_text_leaf_weights(text: String, pairs: List[UInt32]) raises -> String:
+    """(audit w707a) The model text of symmetric trees with each tree's leaf weights behind its leaves, the records a
+    non-symmetric tree of this text has (`weights 1`, then `weight <t> <leaf> <float>`): `pairs` holds two words (low,
+    high) for every leaf of every tree, the exact row weights `feature_importances_` summed (more room than leaves is
+    fine). A tree that has its weights (a kept stage of a warm fit) keeps them. One pass over the text, at the first
+    read of the model's text (gbdt/gbdt_member.mojo `_full_text`); no fit runs it."""
+    var bytes = text.as_bytes()
+    var n = len(bytes)
+    var out = String(capacity_bytes=n + 24 * len(pairs))
+    var at = 0  # the open tree's first leaf in `pairs`
+    var count = 0  # its leaves
+    var owed = False  # its weights are to be written where its records end
+    var tree = String("")
+    var start = 0
+    while start < n:
+        var end = start
+        while end < n and bytes[end] != 10:
+            end += 1
+        var stop = min(end + 1, n)
+        var head = String(text[byte=start:_word_end(text, start, end)])
+        if head == "tree" or head == "loss":
+            if owed:
+                out += _weight_records(tree, pairs, at, count)
+                owed = False
+            at += count
+            count = 0
+        if head == "tree":
+            var fields = _fields(String(text[byte=start:end]))  # tree <t> depth <d> dim <k> weights <w>
+            tree = _field(fields, 1)
+            count = 1 << _int(_field(fields, 3))
+            if 2 * (at + count) > len(pairs):
+                raise Error("mojolearn: incomplete tree metadata")
+            owed = _field(fields, 7) == "0"
+            out += "tree " + tree + " depth " + fields[3] + " dim " + fields[5] + " weights 1\n"
+        else:
+            out += String(text[byte=start:stop])
+        start = stop
+    if owed:
+        out += _weight_records(tree, pairs, at, count)
+    return out^
+
+
+def _weight_records(tree: String, pairs: List[UInt32], at: Int, count: Int) -> String:
+    """The `weight` records of one tree: leaves `at` .. `at + count - 1` of `pairs`."""
+    var out = String("")
+    for i in range(count):  # small-loop(the tree's leaves)
+        var words = UInt64(pairs[2 * (at + i)]) | (UInt64(pairs[2 * (at + i) + 1]) << UInt64(32))
+        out += "weight " + tree + " " + String(i) + " " + _f32_token(Float32(words)) + "\n"
+    return out^
+
+
+def _class_stage_records(
+    stage: Int, classes: Int, splits: List[String], leaves: List[String], weights: List[Float64],
+) raises -> String:
+    """One shared symmetric tree (its levels' `<feature> <border>` words, its leaf tokens leaf-major over classes - 1
+    columns, its leaf weights) as `classes` pre-order trees, numbered stage * classes on (`gbdt_text_class_stages`)."""
+    var depth = len(splits)
+    var free = classes - 1
+    var n_leaves = 1 << depth
+    if len(leaves) != n_leaves * free or (len(weights) != n_leaves and len(weights) != 0):
+        raise Error("mojolearn: incomplete tree metadata")
+    var held = String(" weights 1\n") if len(weights) > 0 else String(" weights 0\n")
+    # the leaf of each position left to right: the levels' answers most significant first, where the shared tree's
+    # leaf index holds level l's answer at bit l
+    var at = List[Int](length=n_leaves, fill=0)
+    var total = 0.0
+    for p in range(n_leaves):  # small-loop(the tree's leaves)
+        for l in range(depth):  # small-loop(depth)
+            at[p] |= ((p >> (depth - 1 - l)) & 1) << l
+    for p in range(len(weights)):  # small-loop(the tree's leaves)
+        total += weights[p]
+    var zero = _f32_token(Float32(0.0))
+    var out = String("")
+    for k in range(free):  # driver-loop: over the free classes
+        var t = String(stage * classes + k)
+        out += "ntree " + t + " nodes " + String(n_leaves - 1) + " dim " + String(free) + held
+        var made = 0
+        var levels = List[Int]()  # the pre-order walk of the complete tree: a node's record is its level's
+        if depth > 0:
+            levels.append(0)
+        while len(levels) > 0:  # small-loop(the tree's nodes)
+            var l = levels.pop()
+            var side = String(1 << (depth - 1 - l))
+            out += "node " + t + " " + String(made) + " " + splits[l] + " " + side + " " + side + "\n"
+            made += 1
+            if l + 1 < depth:
+                levels.append(l + 1)
+                levels.append(l + 1)
+        for p in range(n_leaves):  # small-loop(the tree's leaves)
+            for d in range(free):  # small-loop(the free classes)
+                out += "leaf " + t + " " + String(p * free + d) + " "
+                if d == k:
+                    out += leaves[at[p] * free + d] + "\n"
+                else:
+                    out += zero + "\n"
+        for p in range(len(weights)):  # small-loop(the tree's leaves)
+            out += "weight " + t + " " + String(p) + " " + _f64_token(weights[at[p]]) + "\n"
+    # the last class's tree: its score is pinned at 0, one leaf of 0
+    var last = String(stage * classes + free)
+    out += "ntree " + last + " nodes 0 dim " + String(free) + held
+    for d in range(free):  # small-loop(the free classes)
+        out += "leaf " + last + " " + String(d) + " " + zero + "\n"
+    if len(weights) > 0:
+        out += "weight " + last + " 0 " + _f64_token(total) + "\n"
+    return out^
+
+
+def gbdt_text_class_stages(text: String, classes: Int) raises -> String:
+    """(audit w707a) A MultiClass model of one symmetric tree a stage as the model of one tree per class a stage that
+    gives every row the same scores after every stage: class k's tree has the shared splits and the shared tree's column
+    k in its own column, zeros in the others; the last class's is one leaf of zeros. A warm fit whose new stages grow
+    one tree per class keeps its stages in this form (one model text holds one kind of tree). One pass over the text,
+    once per such fit."""
+    var bytes = text.as_bytes()
+    var n = len(bytes)
+    var out = String(capacity_bytes=n * classes)
+    var stage = -1
+    var splits = List[String]()
+    var leaves = List[String]()
+    var weights = List[Float64]()
+    var start = 0
+    while start < n:
+        var end = start
+        while end < n and bytes[end] != 10:
+            end += 1
+        var stop = min(end + 1, n)
+        var head = String(text[byte=start:_word_end(text, start, end)])
+        if head == "tree" or head == "loss":
+            # the records of one tree end where the next, or the losses, begin
+            if stage >= 0:
+                out += _class_stage_records(stage, classes, splits, leaves, weights)
+                splits = List[String]()
+                leaves = List[String]()
+                weights = List[Float64]()
+            stage = stage + 1 if head == "tree" else -1
+            if head == "tree":
+                var fields = _fields(String(text[byte=start:end]))  # tree <t> depth <d> dim <k> weights <w>
+                if _int(_field(fields, 5)) != classes - 1:
+                    raise Error("mojolearn: a kept stage of " + String(classes) + " classes has " + String(classes - 1)
+                        + " columns; the state is damaged")
+            else:
+                out += String(text[byte=start:stop])
+        elif head == "split":
+            var fields = _fields(String(text[byte=start:end]))
+            if len(fields) != 5:
+                raise Error("NotImplementedError: a warm start continues a model of numeric columns only; this model "
+                    + "holds a one-hot split")
+            splits.append(fields[3] + " " + fields[4])
+        elif head == "leaf":
+            var fields = _fields(String(text[byte=start:end]))
+            leaves.append(_field(fields, 3))
+        elif head == "weight":
+            var fields = _fields(String(text[byte=start:end]))
+            weights.append(Float64(_f32_of_token(_field(fields, 3))))
+        elif head == "trees":
+            out += "trees " + String(gbdt_text_tree_count(text) * classes) + "\n"
+        else:
+            out += String(text[byte=start:stop])
+        start = stop
+    if stage >= 0:
+        out += _class_stage_records(stage, classes, splits, leaves, weights)
     return out^
 
 
@@ -532,8 +736,8 @@ def gbdt_text_leaf_nodes(text: String, leaf_node: List[Int32], leaf_offsets: Lis
                 start = stop
                 continue
             var node = Float32(Int(leaf_node[at]))
-            var index = String(i // dim) if one_column else fields[2]
-            out += "leaf " + fields[1] + " " + index + " " + _f32_token(node) + String(text[byte=end:stop])
+            out += "leaf " + fields[1] + " " + String(i // dim if one_column else i) + " " + _f32_token(node)
+            out += String(text[byte=end:stop])
         elif one_column and len(fields) >= 8 and fields[0] == "ntree":
             # ntree <t> nodes <n> dim <k> weights <w>
             out += ("ntree " + fields[1] + " nodes " + fields[3] + " dim 1 weights " + fields[7]

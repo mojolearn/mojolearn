@@ -13,12 +13,13 @@ tier). No kernel is touched; the fit and the scores are the estimator's own
 token, as the estimator's door does; `fit_output` PREDICT / DECISION /
 SCORE_SAMPLES is its `fit_predict`: one fresh forest that scores X).
 
-MEMBER_OP_NEW parameters (Float64 words, 13): [0] kind (0 IsolationForest),
+MEMBER_OP_NEW parameters (Float64 words, 14; 13 without the last): [0] kind (0 IsolationForest),
 [1] n_estimators, [2] max_samples mode (0 'auto', 1 an int, 2 a fraction),
 [3] max_samples int, [4] max_samples fraction, [5] max_depth (-1 None),
 [6] max_features mode (0 a fraction, 1 an int), [7] max_features int,
 [8] max_features fraction, [9] bootstrap (0 / 1), [10] random_state (None 0),
-[11] contamination 'auto' (0 / 1), [12] contamination (read when [11] is 0).
+[11] contamination 'auto' (0 / 1), [12] contamination (read when [11] is 0),
+[13] warm_start (0 / 1; THE WARM START above `_warm_fit`).
 The words are the ones the estimator's own parameter checks resolve; the
 admit runs those checks.
 
@@ -84,7 +85,7 @@ from isolation_forest.checks.if_oracle import if_tree_sample, if_tree_features
 from ensemble.forest_member_flags import fm_saved_words
 from isolation_forest.iforest_entry import (
     IFForestRunRequest, IFForestSpans, IFRunRequest, IF_CAP_RESIDENT, IF_CAP_SCORES_F64, IF_CAP_SLOT_X, IF_CAP_FIT_SLOT_X, IF_EXPORT_INFO,
-    if_entry_caps, if_entry_export, if_entry_forest_run, if_entry_release, if_entry_run,
+    IF_WANT_QUANTILE, if_entry_caps, if_entry_export, if_entry_forest_run, if_entry_release, if_entry_run,
 )
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32,
@@ -97,6 +98,9 @@ from core.member_abi import (
 )
 from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
 from core.member_abi import MEMBER_GIL_FREE
+from core.member_abi import MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES  # lane w707a: the warm start's UserWarning
+from core.member_notices import member_notice_add, MEMBER_NOTICE_WORDS
+from core.member_notice_code_warm_start import MEMBER_NOTICE_WARM_NO_TREES
 from core.member_fold_x import (
     MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_index, member_fold_take_f32,
     member_fold_store_ready,
@@ -123,7 +127,7 @@ comptime _WANT_WIDE_BASE = 3
 # whose image scores a fold slot query (IF_CAP_SLOT_X; `_fold_caps`), the fold
 # route `_fold_op`.
 comptime _CAPS = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_DECISION | MEMBER_CAN_SCORE_SAMPLES
-                  | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT)
+                  | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_CAN_NOTICES)
 comptime _BLOCKS = 6
 comptime _B_OFFSETS = MEMBER_BLOCK_FAMILY
 comptime _B_FEATURE = MEMBER_BLOCK_FAMILY + 1
@@ -261,10 +265,16 @@ struct IsolationForestMemberSlot(Copyable, Defaultable, Movable):
     `fold_x_word(fold_slot)`) for the state's life, so a refit after an
     eviction and the export's refit read it there. Freed at the state's next
     fit, import or FREE."""
+    var warm: Bool
+    """`warm_start` (NEW word 13): a fit of a fitted state keeps its trees (`_warm_fit`)."""
+    var notices: List[Float64]
+    """The last fit's notices (core/member_notices.mojo; `MEMBER_BLOCK_NOTICES` by name)."""
 
     def __init__(out self):
         self.words = IFRunRequest()
         self.entry = entry_ref_unresolved()
+        self.warm = False
+        self.notices = List[Float64]()
         self.fitted = False
         self.resident = False
         self.wide = False
@@ -302,14 +312,16 @@ struct IsolationForestMemberSlot(Copyable, Defaultable, Movable):
 # V4 (wave 5 audit A3b): the slot gained `token_ready` / `run_lock` (core/shared_slot.mojo THE RULE).
 # V5 (lane R2-TREE, wave 7): the slot's forest gained `lent` / `lent_counts` (THE BORROWED FOREST).
 # V6 (lane R3-TREE, wave 7 round 3): the slot gained `readout_ready` (THE READ-OUT ONCE).
-comptime _STORE = MemberStore[IsolationForestMemberSlot, "MojolearnIsolationForestMemberStoreV8", 8, "IsolationForest", _CHUNK, _INDEX_SPAN]
+# V9 (lane w707a): the slot gained `warm` / `notices` (THE WARM START) and its run words `tree_start`.
+comptime _STORE = MemberStore[IsolationForestMemberSlot, "MojolearnIsolationForestMemberStoreV9", 9, "IsolationForest", _CHUNK, _INDEX_SPAN]
 
 
-def _mint(words: IFRunRequest) raises -> Int:
+def _mint(words: IFRunRequest, warm: Bool) raises -> Int:
     """A new state holding the run words (built here, outside the store's lock; a default state is unfitted, with no
     resident forest, no fold rows and no fold slot)."""
     var state = IsolationForestMemberSlot()
     state.words = words.copy()
+    state.warm = warm
     return _STORE.mint(state^)
 
 
@@ -393,8 +405,10 @@ def _fold_op(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
             caps = if_entry_caps(call[].route.entry)
         except:
             caps = 0
+        # (lane w707a) a warm fit reads host rows: its quantile and its scores run over the forest the slot owns
+        # (IF_OP_FOREST_RUN), and it keeps no training view
         device = ((caps & IF_CAP_FIT_SLOT_X) != 0 and (caps & IF_CAP_RESIDENT) != 0
-                  and member_fold_store_ready(call))
+                  and member_fold_store_ready(call) and not (slot[].warm and slot[].fitted))
     else:
         device = (slot[].fitted and not slot[].imported and _route_slot_x(call))
     var host_x = List[Float32]()
@@ -419,7 +433,7 @@ def _fold_op(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
                 slot[].fold_store = fold.store
                 slot[].fold_slot = fold.slot
                 fold.slot = -1
-            else:
+            elif not slot[].imported:  # (a warm fit owns its forest and reads no training view)
                 # the state's training view from now on (a swap moves the
                 # buffer, its address unchanged)
                 swap(slot[].fold_train, host_x)
@@ -629,7 +643,7 @@ def _forest_run_once(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOri
     if slot[].resident:
         token = Int(Atomic.load[ordering=Ordering.ACQUIRE](word))
     var r = IFForestRunRequest(slot[].forest.spans(), query, out_f32, out_i32, Int(info.unsafe_ptr()),
-                               slot[].n_features, n_query, slot[].max_samples, slot[].offset, want, token)
+                               slot[].n_features, n_query, slot[].max_samples, slot[].offset, want, token, 0.0)
     _ = if_entry_forest_run(slot[].entry, r)
     if slot[].resident:
         var made = Int(info[3])
@@ -648,6 +662,10 @@ def _fit(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
         raise Error("TypeError: an " + _NAME + " member fits no y (an unsupervised estimator)")
     if call[].weights.rows > 0:
         raise Error("TypeError: an " + _NAME + " member takes no sample_weight")
+    if slot[].warm and slot[].fitted:
+        _warm_fit(slot, call)  # (lane w707a) one Bool test for a fit that does not ask it
+        return
+    slot[].notices = List[Float64]()
     var entry = call[].route.entry
     var caps = if_entry_caps(entry)
     # A refit of this state drops the forest the previous fit kept.
@@ -694,6 +712,173 @@ def _fit(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
     else:
         member_unsupported(_NAME, output)
     slot[].fitted = True
+
+
+# ---- THE WARM START (lane w707a): scikit-learn's `IsolationForest(warm_start=True)` (sklearn/ensemble/_iforest.py fit
+# over _bagging.py BaseBagging._fit, 1.9.1). A fitted state keeps its trees and grows n_estimators - len(estimators_)
+# more on the new X; fewer is its ValueError, an unchanged count its UserWarning and no tree; `max_samples_` and
+# `offset_` are then this X's over every tree (under a contamination fraction the percentile of X's score_samples by
+# the whole forest). Tree k's rows, features and thresholds come from (random_state, k) alone, so a forest grown to N
+# trees by warm fits on one X is the cold fit's, word for word; scikit-learn advances its random state past the kept
+# trees' seeds to the same end.
+#
+# WHERE THE FOREST LIVES: a cold fit's forest is keyed on, and refits from, one training view; a warm forest has one a
+# fit, so it owns its compact arrays instead, the form an IMPORT makes, scored through IF_OP_FOREST_RUN by the same
+# kernels (`_own`). The caller's X is not read after the fit. One read-out of the new trees and one join a warm fit.
+
+
+def _resolved_samples(words: IFRunRequest, rows: Int) raises -> Int:
+    """`max_samples_` of a fit on `rows` rows, the images' own rule (isolation_forest/estimator.mojo
+    `IsolationForestEstimator.fit`), for a warm fit that grows no tree."""
+    if words.max_samples_mode == 0:
+        return min(256, rows)
+    if words.max_samples_mode == 1:
+        return min(words.max_samples_int, rows)
+    var k = Int(identical_mul64(words.max_samples_frac, Float64(rows)))
+    if k < 1:
+        raise Error("max_samples resolves to 0 samples; increase max_samples or the number of rows.")
+    return k
+
+
+def _grown(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin], entry: EntryRef, x: Int, rows: Int,
+           first: Int, count: Int, mut max_samples: Int) raises -> IsolationForestMemberForest:
+    """`count` new trees from tree index `first` on, grown on X (`rows` rows at `x`) by the image's own fit and read
+    out; nothing stays in the image. The contamination is the joined forest's, so the image forms no quantile."""
+    var info: Array[Float64, IF_EXPORT_INFO] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    var r = slot[].words.copy()
+    r.train = x
+    r.n_train = rows
+    r.n_features = slot[].n_features
+    r.query = x
+    r.n_query = 1
+    r.want = _WANT_SCORE_SAMPLES
+    r.out_f32 = Int(slot[].scratch.unsafe_ptr())
+    r.info = Int(info.unsafe_ptr())
+    r.resident = slot[].resident
+    r.token = 0
+    r.n_estimators = count
+    r.tree_start = first
+    r.contamination_auto = True
+    slot[].loop[0] = -1
+    slot[].loop[1] = -1
+    r.loop = Int(slot[].loop.unsafe_ptr())
+    _plan_words(slot, r)
+    _ = if_entry_run(entry, r)
+    r.token = Int(info[3]) if slot[].resident else 0
+    var forest = IsolationForestMemberForest()
+    try:
+        _ = if_entry_export(entry, r, IFForestSpans(0, 0, 0, 0, 0, 0, 0))
+        r.token = Int(info[3])
+        var trees = Int(info[4])
+        var total = Int(info[5])
+        forest.offsets = List[Int32](length=trees + 1, fill=Int32(0))
+        forest.feature = List[Int32](length=total, fill=Int32(0))
+        forest.threshold = List[Float32](length=total, fill=Float32(0))
+        forest.left = List[Int32](length=total, fill=Int32(0))
+        forest.right = List[Int32](length=total, fill=Int32(0))
+        _ = if_entry_export(entry, r, forest.spans())
+        max_samples = Int(info[1])
+    finally:
+        if r.token != 0:
+            if_entry_release(entry, r.token)
+    _ = info
+    return forest^
+
+
+def _joined_words[T: DType](a: Int, count_a: Int, b: Int, count_b: Int) -> List[Scalar[T]]:
+    """The words at `a` then those at `b` (two byte copies)."""
+    var words = List[Scalar[T]](length=count_a + count_b, fill=Scalar[T](0))
+    unsafe_memcpy(dest=words.unsafe_ptr(), src=MutPointer[Scalar[T], MutUntrackedOrigin](unsafe_from_address=a),
+                  count=count_a)
+    unsafe_memcpy(dest=words.unsafe_ptr() + count_a,
+                  src=MutPointer[Scalar[T], MutUntrackedOrigin](unsafe_from_address=b), count=count_b)
+    return words^
+
+
+def _joined(kept: IsolationForestMemberForest, grown: IsolationForestMemberForest) -> IsolationForestMemberForest:
+    """The kept trees in front of the grown ones: the node ids are each tree's own, so only the grown trees' offsets
+    move, past the kept nodes."""
+    var forest = IsolationForestMemberForest()
+    var trees = kept.count(0) - 1
+    var nodes = kept.count(1)
+    var more = grown.count(0)
+    forest.offsets = _joined_words[DType.int32](kept.address(0), trees, grown.address(0), more)
+    for t in range(more):  # driver-loop: over the grown trees, one offset word each
+        forest.offsets[trees + t] += Int32(nodes)
+    forest.feature = _joined_words[DType.int32](kept.address(1), nodes, grown.address(1), grown.count(1))
+    forest.threshold = _joined_words[DType.float32](kept.address(2), nodes, grown.address(2), grown.count(1))
+    forest.left = _joined_words[DType.int32](kept.address(3), nodes, grown.address(3), grown.count(1))
+    forest.right = _joined_words[DType.int32](kept.address(4), nodes, grown.address(4), grown.count(1))
+    return forest^
+
+
+def _warm_fit(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
+              call: MutPointer[MemberCall, MutUntrackedOrigin]) raises:
+    """THE WARM START of a fitted state (the section note). Refused before anything changes: fewer trees than the
+    forest holds (scikit-learn's words) and another feature count (scikit-learn does not check it and then answers
+    from a mixed forest). The state stays the old forest's until the new one is whole."""
+    var output = call[].fit_output
+    if output != 0 and output != MEMBER_OP_PREDICT and output != MEMBER_OP_DECISION and output != MEMBER_OP_SCORE_SAMPLES:
+        member_unsupported(_NAME, output)
+    var x = call[].x.data
+    var rows = call[].x.rows
+    var wanted = slot[].words.n_estimators
+    if call[].x.cols != slot[].n_features:
+        raise Error("ValueError: " + _NAME + " warm_start=True: the fitted forest has " + String(slot[].n_features)
+            + " features but this fit has " + String(call[].x.cols) + "; fit with warm_start=False to grow a new forest")
+    _own(slot)  # the compact forest in the slot (an imported state's is there already)
+    var held = slot[].forest.count(0) - 1
+    if wanted < held:
+        raise Error("ValueError: n_estimators=" + String(wanted) + " must be larger or equal to len(estimators_)="
+            + String(held) + " when warm_start==True")
+    var entry = call[].route.entry
+    var caps = if_entry_caps(entry)
+    # an imported state's resident copy of the old forest goes; the joined one is uploaded at its first score
+    if slot[].resident and slot[].token != 0:
+        if_entry_release(slot[].entry, slot[].token)
+    slot[].token = 0
+    slot[].token_ready = 0
+    _drop_fold(slot)
+    slot[].entry = entry
+    slot[].resident = (caps & IF_CAP_RESIDENT) != 0
+    slot[].wide = slot[].resident and (caps & IF_CAP_SCORES_F64) != 0
+    slot[].notices = List[Float64]()
+    slot[].devices.clear()
+    if call[].device_count > 1 and call[].devices != 0:
+        var ids = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].devices)
+        for k in range(call[].device_count):  # driver-loop: over the plan's ranks (at most 64)
+            slot[].devices.append(ids[k])
+    var max_samples = 0
+    if wanted == held:
+        member_notice_add(slot[].notices, MEMBER_NOTICE_WARM_NO_TREES)
+        max_samples = _resolved_samples(slot[].words, rows)
+    else:
+        var grown = _grown(slot, entry, x, rows, held, wanted - held, max_samples)
+        var joined = _joined(slot[].forest, grown)
+        swap(slot[].forest, joined)
+        _ = grown.count(0)  # read through its addresses by the join above
+    var offset = -0.5
+    if not slot[].words.contamination_auto:
+        var info: Array[Float64, IF_EXPORT_INFO] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+        var r = IFForestRunRequest(slot[].forest.spans(), x, 0, 0, Int(info.unsafe_ptr()), slot[].n_features, rows,
+                                   max_samples, offset, IF_WANT_QUANTILE, 0, 100.0 * slot[].words.contamination)
+        _ = if_entry_forest_run(entry, r)
+        offset = info[0]
+        _ = info
+    slot[].offset = offset
+    slot[].max_samples = max_samples
+    slot[].fit_rows = rows  # estimators_samples_ regenerates every tree's draws over the last fit's rows
+    slot[].forest.scalars = [offset, Float64(max_samples), Float64(slot[].n_features)]
+    if output != 0:
+        # `fit_predict` and its siblings: the joined forest scores X
+        var want = _want(slot, output, call[].dst, rows)
+        var widen = _host_widen(want, call[].dst)
+        var scores = List[Float32](length=rows if widen else 0, fill=Float32(0))
+        var out_f32 = Int(scores.unsafe_ptr()) if widen else (call[].dst.data if want != _WANT_PREDICT else 0)
+        _forest_run(slot, x, rows, want, out_f32, call[].dst.data if want == _WANT_PREDICT else 0)
+        if widen:
+            _scores_widen(scores, call[].dst.data, rows)
+        _ = scores^
 
 
 def _drop_fold(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin]) raises:
@@ -1097,8 +1282,8 @@ def _import(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
 
 
 def _new(call: MutPointer[MemberCall, MutUntrackedOrigin]) raises:
-    if call[].param_count != 13 or not call[].params:
-        raise Error("member ABI: an IsolationForest member takes thirteen parameters")
+    if (call[].param_count != 13 and call[].param_count != 14) or not call[].params:
+        raise Error("member ABI: an IsolationForest member takes thirteen parameters, or fourteen with warm_start")
     var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
     if w[0] != 0.0:
         raise Error("member ABI: unknown IsolationForest member kind")
@@ -1117,7 +1302,7 @@ def _new(call: MutPointer[MemberCall, MutUntrackedOrigin]) raises:
     r.contamination = w[12]
     if r.n_estimators < 1:
         raise Error("mojolearn IsolationForest: n_estimators must be at least 1, got " + String(r.n_estimators))
-    call[].state = _mint(r)
+    call[].state = _mint(r, call[].param_count == 14 and w[13] != 0.0)
 
 
 def _isolation_forest_member(operation: Int, address: Int) raises -> Int:
@@ -1161,6 +1346,11 @@ def _isolation_forest_member(operation: Int, address: Int) raises -> Int:
         _fit(slot, call)
     elif operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_DECISION or operation == MEMBER_OP_SCORE_SAMPLES:
         _query(slot, call, operation)
+    elif operation == MEMBER_OP_EXPORT and call[].block == MEMBER_BLOCK_NOTICES and (
+            call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        # FIT NOTICES by name (the warm start's UserWarning), as the forests' (never in the index walk)
+        call[].dst = MemberMatrix(Int(slot[].notices.unsafe_ptr()), len(slot[].notices) // MEMBER_NOTICE_WORDS,
+                                  MEMBER_NOTICE_WORDS, MEMBER_F64)
     elif operation == MEMBER_OP_EXPORT:
         _export(slot, call)
     elif operation == MEMBER_OP_IMPORT:

@@ -55,8 +55,10 @@ from core.soft_f64 import (
     sf64_mul,
     sf64_sub,
 )
-from xtrees.oob import E64_LIMBS, E64_THREADS, e64_add
+from xtrees.oob import E64_FLAGS, E64_LIMBS, E64_THREADS, e64_add, limb_reduce_kernel, round_kernel
 from ensemble.flatnode import SparseTreeNode
+from std.math import ceildiv
+from max.gpu.host import DeviceBuffer, DeviceContext
 
 comptime OOB_TPB = 256
 #: words slots of the epilogue: [0] fsum(y), [1] den, [2] num, [3] mean,
@@ -498,3 +500,97 @@ def rf_oob_multi_r2_mean_kernel(
         total = sf64_add(total, per_output.unsafe_load(o * OOB_WORDS + 4))
     words.unsafe_store(4, sf64_div(total, sf64_from_int(no)))
     stats.unsafe_store(0, per_stats.unsafe_load(0))
+
+
+def rf_oob_multi_epilogue[CLASSIFIER: Bool](
+    ctx: DeviceContext,
+    mut d_acc: DeviceBuffer[DType.uint64],
+    mut d_cnt: DeviceBuffer[DType.int32],
+    mut d_words: DeviceBuffer[DType.uint64],
+    mut d_stats: DeviceBuffer[DType.int32],
+    mut d_eflags: DeviceBuffer[DType.int32],
+    n_rows: Int,
+    num_outputs: Int,
+    label_codes: Int,
+    label_stride: Int,
+) raises:
+    """THE MULTI-OUTPUT OOB SCORE (lane trees-multi2; the kernels above), all on the device, ending with `d_words[4]`
+    the score and `d_stats[0]` the valid rows as the single-output epilogue leaves them. Two callers (lane w707a: moved
+    unchanged out of ensemble/randomforest.mojo): `compute_oob_score` inside a fit and the pass after a fit
+    (ensemble/forest_auxiliary_device.mojo `forest_et_oob_device`).
+
+    Classifier (`num_outputs` = n_outputs x `label_stride` leaf planes; `label_codes` the int32 codes rows x
+    n_outputs): the subset accuracy of each output's first-max class over the valid rows, then `d_acc` re-laid in
+    scikit-learn's oob_decision_function_ order (rows x classes x outputs) for the download.
+
+    Regressor (`num_outputs` = n_outputs; `label_codes` the objective's [scales | targets row-major] buffer): each
+    output's R^2 over the valid rows by the single-output chain (exact binary64 limb sums: `xtrees/oob.mojo`) into its
+    own words, then their mean in output order (`rf_oob_multi_r2_mean_kernel`). The launches per output are a driver
+    loop over the outputs (model structure), each kernel parallel over the rows."""
+    if label_codes == 0:
+        raise Error("OOB score: a multi-output fit needs its per-output codes or targets")
+    comptime if CLASSIFIER:
+        var n_out = num_outputs // label_stride
+        var codes = MutPointer[Int32, MutAnyOrigin](unsafe_from_address=label_codes)
+        ctx.enqueue_function[rf_oob_multi_clf_stats_kernel](
+            d_acc.unsafe_ptr(), d_cnt.unsafe_ptr(), codes, Int32(n_rows), Int32(n_out), Int32(label_stride),
+            d_stats.unsafe_ptr(), grid_dim=ceildiv(n_rows, OOB_TPB), block_dim=OOB_TPB,
+        )
+        ctx.enqueue_function[rf_oob_score_kernel](
+            d_words.unsafe_ptr(), d_stats.unsafe_ptr(), d_eflags.unsafe_ptr(), Int32(1), grid_dim=1, block_dim=1,
+        )
+        var d_t = ctx.enqueue_create_buffer[DType.uint64](max(n_rows * num_outputs, 1))
+        ctx.enqueue_function[rf_oob_multi_transpose_kernel](
+            d_acc.unsafe_ptr(), d_t.unsafe_ptr(), Int32(n_rows), Int32(n_out), Int32(label_stride),
+            grid_dim=ceildiv(max(n_rows * num_outputs, 1), OOB_TPB), block_dim=OOB_TPB,
+        )
+        ctx.enqueue_copy(dst_buf=d_acc, src_buf=d_t)
+        ctx.synchronize()
+        _ = d_t^  # past the copy above (synchronized)
+    else:
+        var n_out = num_outputs
+        var per_words = ctx.enqueue_create_buffer[DType.uint64](OOB_WORDS * n_out)
+        per_words.enqueue_fill(UInt64(0))
+        var per_stats = ctx.enqueue_create_buffer[DType.int32](OOB_STATS * n_out)
+        per_stats.enqueue_fill(Int32(0))
+        var per_flags = ctx.enqueue_create_buffer[DType.int32](E64_FLAGS * n_out)
+        per_flags.enqueue_fill(Int32(0))
+        var d_p1 = ctx.enqueue_create_buffer[DType.int64](E64_THREADS * E64_LIMBS)
+        var d_p2 = ctx.enqueue_create_buffer[DType.int64](E64_THREADS * E64_LIMBS)
+        var d_t1 = ctx.enqueue_create_buffer[DType.int64](E64_LIMBS)
+        var d_t2 = ctx.enqueue_create_buffer[DType.int64](E64_LIMBS)
+        var egrid = E64_THREADS // OOB_TPB
+        for o in range(n_out):  # driver-loop: over outputs (one output's R^2 chain each, parallel over the rows)
+            var y = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=label_codes + 4 * (n_out + o))
+            var w = per_words.unsafe_ptr() + o * OOB_WORDS
+            var s = per_stats.unsafe_ptr() + o * OOB_STATS
+            var f = per_flags.unsafe_ptr() + o * E64_FLAGS
+            ctx.enqueue_function[rf_oob_multi_reg_ysum_kernel](
+                d_cnt.unsafe_ptr(), y, Int32(n_rows), Int32(n_out), d_p1.unsafe_ptr(), s, f,
+                grid_dim=egrid, block_dim=OOB_TPB,
+            )
+            ctx.enqueue_function[limb_reduce_kernel](d_p1.unsafe_ptr(), d_t1.unsafe_ptr(), grid_dim=1, block_dim=E64_LIMBS)
+            ctx.enqueue_function[round_kernel](d_t1.unsafe_ptr(), w, Int64(0), f, grid_dim=1, block_dim=1)
+            ctx.enqueue_function[rf_oob_reg_mean_kernel](w, s, grid_dim=1, block_dim=1)
+            ctx.enqueue_function[rf_oob_multi_reg_sq_kernel](
+                d_acc.unsafe_ptr(), d_cnt.unsafe_ptr(), y, Int32(n_rows), Int32(n_out), Int32(n_out), Int32(o), w,
+                d_p1.unsafe_ptr(), d_p2.unsafe_ptr(), f, grid_dim=egrid, block_dim=OOB_TPB,
+            )
+            ctx.enqueue_function[limb_reduce_kernel](d_p1.unsafe_ptr(), d_t1.unsafe_ptr(), grid_dim=1, block_dim=E64_LIMBS)
+            ctx.enqueue_function[limb_reduce_kernel](d_p2.unsafe_ptr(), d_t2.unsafe_ptr(), grid_dim=1, block_dim=E64_LIMBS)
+            ctx.enqueue_function[round_kernel](d_t1.unsafe_ptr(), w, Int64(1), f, grid_dim=1, block_dim=1)
+            ctx.enqueue_function[round_kernel](d_t2.unsafe_ptr(), w, Int64(2), f, grid_dim=1, block_dim=1)
+            ctx.enqueue_function[rf_oob_score_kernel](w, s, f, Int32(0), grid_dim=1, block_dim=1)
+        ctx.enqueue_function[rf_oob_multi_r2_mean_kernel](
+            per_words.unsafe_ptr(), per_stats.unsafe_ptr(), Int32(n_out), d_words.unsafe_ptr(), d_stats.unsafe_ptr(),
+            grid_dim=1, block_dim=1,
+        )
+        ctx.synchronize()
+        # the queued launches above read these through raw pointers until the synchronize
+        _ = per_words^
+        _ = per_stats^
+        _ = per_flags^
+        _ = d_p1^
+        _ = d_p2^
+        _ = d_t1^
+        _ = d_t2^

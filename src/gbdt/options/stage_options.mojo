@@ -1,18 +1,22 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE SCIKIT-LEARN BOOSTING CLASSES' OPTIONS THE LEARNER HAS NO SLOT FOR (lane w707): `ccp_alpha`,
-`min_impurity_decrease` over a bootstrapped tree's own weight, one tree per class per stage, and `warm_start`'s kept
-model. They travel as the fit request's optional TENTH option string (gbdt/fit_request.mojo `GbdtFitArgs.strs`; the
+`min_impurity_decrease` and `min_weight_fraction_leaf` over a bootstrapped tree's own weight, one tree per class per stage, and `warm_start`'s kept
+model, and `min_samples_split` over a bootstrapped tree's drawn rows. They travel as the fit request's optional TENTH option string (gbdt/fit_request.mojo `GbdtFitArgs.strs`; the
 nine before it are sent in full, the ninth empty for a fit without split constraints), written once by
 gbdt/gbdt_member.mojo `_fit_body` and read once by each image's fit (gbdt/mojolearn_gbdt_run.mojo,
-gbdt/mojolearn_gbdt_host_run.mojo): eight decimal words with one space between them,
+gbdt/mojolearn_gbdt_host_run.mojo): ten decimal words with one space between them,
 
-    [ccp_alpha's float64 bits, bag gain, class trees, kept text address, kept text bytes, kept stages,
-     kept held-out losses' address, their count]
+    [ccp_alpha's float64 bits, bag gain, class trees (0 no, 1 at (K - 1) / K of the Newton step, 2 at the whole step),
+     kept text address, kept text bytes, kept stages, kept held-out losses' address, their count,
+     the leaf fraction's float64 bits, drawn rows (0 no, 1 min_data_in_leaf counts them)]
 
 The addresses are the caller's, of the same process, alive through the synchronous fit (as the request's other
-addresses are). A fit that sets none of the four sends no tenth string and pays one length test. GPU-free."""
+addresses are). A fit that sets none of them sends no tenth string and pays one length test. GPU-free."""
 from std.memory import bitcast
+
+#: a `min_split_gain` no gain exceeds: a tree under it is its root (a finite float32, as the learner's checks ask)
+comptime GBDT_NO_SPLIT_GAIN = 3.0e38
 
 
 struct GbdtStageOptions(Copyable, Movable):
@@ -21,8 +25,19 @@ struct GbdtStageOptions(Copyable, Movable):
     #: min_split_gain is a bound PER UNIT OF WEIGHT: each tree's bound is it times the summed weights of that tree's
     #: own (bootstrapped) rows, scikit-learn's N of `improvement` under subsample < 1
     var bag_gain: Bool
+    #: (audit w707a) above 0: min_weight_fraction_leaf under subsample < 1, a child's least weight as a fraction of the
+    #: tree's own drawn weight (scikit-learn's `min_weight_fraction_leaf * np.sum(sample_weight)` over the masked
+    #: weights), beside min_child_hessian
+    var leaf_fraction: Float64
+    #: (lane w707b) min_data_in_leaf counts a node's rows of the tree's own draw (nonzero weight), the root's too:
+    #: min_samples_split above 2 under subsample < 1 or with a sample weight of 0, scikit-learn's n_node_samples over its
+    #: positively weighted samples
+    var drawn_rows: Bool
     #: a MultiClass fit grows one tree per class per stage, each on its class's gradient, as scikit-learn does
     var class_trees: Bool
+    #: (audit w707a) with `class_trees`: a class tree's leaf is learning_rate times its whole Newton step, as
+    #: scikit-learn's HistGradientBoosting (its GradientBoosting multiplies by (K - 1) / K too: `stage_class_rate`)
+    var whole_step: Bool
     #: warm_start: the kept model's text, its bytes, its stages, and the held-out loss of each kept stage (0 values:
     #: the stopping rule starts afresh)
     var kept_text: Int
@@ -34,7 +49,10 @@ struct GbdtStageOptions(Copyable, Movable):
     def __init__(out self):
         self.ccp_alpha = 0.0
         self.bag_gain = False
+        self.leaf_fraction = 0.0
+        self.drawn_rows = False
         self.class_trees = False
+        self.whole_step = False
         self.kept_text = 0
         self.kept_bytes = 0
         self.kept_stages = 0
@@ -44,7 +62,11 @@ struct GbdtStageOptions(Copyable, Movable):
     def staged(self) -> Bool:
         """Whether the fit runs the stage driver (gbdt/methods/stage_boosting.mojo, gbdt/host/gbdt_oracle_stages.mojo)
         in place of the learner's ordinary loop."""
-        return self.ccp_alpha > 0.0 or self.bag_gain or self.class_trees
+        return self.ccp_alpha > 0.0 or self.bag_weight() or self.class_trees
+
+    def bag_weight(self) -> Bool:
+        """Whether a bound of the search reads each tree's own draw: its weight, or its rows."""
+        return self.bag_gain or self.leaf_fraction > 0.0 or self.drawn_rows
 
     def warm(self) -> Bool:
         """Whether the fit continues a kept model."""
@@ -72,12 +94,14 @@ def stage_options_admission(
     `other_learner`: Ordered boosting, the pointwise searcher or random_strength; `best_model`: use_best_model could cut
     trees off."""
     if categorical or other_learner or best_model:
-        raise Error("ccp_alpha, min_impurity_decrease with subsample, one tree per class and warm_start run in Plain "
-            + "boosting over numeric columns, without random_strength and use_best_model")
-    if constrained and options.staged():
-        raise Error("ccp_alpha, min_impurity_decrease and one tree per class run without split constraints")
+        raise Error("ccp_alpha, min_impurity_decrease, min_weight_fraction_leaf and min_samples_split with subsample, one tree per class and "
+            + "warm_start run in Plain boosting over numeric columns, without random_strength and use_best_model")
+    if constrained and (options.ccp_alpha > 0.0 or options.bag_weight()):
+        raise Error("ccp_alpha, and min_impurity_decrease, min_weight_fraction_leaf and min_samples_split with subsample, run without split "
+            + "constraints")
     if options.staged() and symmetric:
-        raise Error("ccp_alpha and min_impurity_decrease require grow_policy Depthwise or Lossguide")
+        raise Error("ccp_alpha, min_impurity_decrease, min_weight_fraction_leaf, min_samples_split and one tree per class require "
+            + "grow_policy Depthwise or Lossguide")
     if options.staged() and options.class_trees != multiclass:
         raise Error("one tree per class per stage is the MultiClass loss's")
     if options.class_trees and class_weights != 0:
@@ -85,30 +109,40 @@ def stage_options_admission(
 
 
 def stage_options_text(options: GbdtStageOptions) -> String:
-    """The tenth option string (the module note's eight words)."""
+    """The tenth option string (the module note's ten words)."""
+    var trees = 0
+    if options.class_trees:
+        trees = 2 if options.whole_step else 1
     return (String(Int(bitcast[DType.uint64](options.ccp_alpha))) + " " + String(1 if options.bag_gain else 0) + " "
-        + String(1 if options.class_trees else 0) + " " + String(options.kept_text) + " " + String(options.kept_bytes)
-        + " " + String(options.kept_stages) + " " + String(options.kept_test) + " " + String(options.kept_tests))
+        + String(trees) + " " + String(options.kept_text) + " " + String(options.kept_bytes)
+        + " " + String(options.kept_stages) + " " + String(options.kept_test) + " " + String(options.kept_tests)
+        + " " + String(Int(bitcast[DType.uint64](options.leaf_fraction))) + " "
+        + String(1 if options.drawn_rows else 0))
 
 
 def stage_options_of_text(text: String) raises -> GbdtStageOptions:
-    """`stage_options_text` read back; anything but eight words in range is refused."""
-    var words = List[Int](capacity=8)
-    for part in text.split(" "):  # small-loop(eight words, once per fit)
+    """`stage_options_text` read back; anything but ten words in range is refused."""
+    var words = List[Int](capacity=10)
+    for part in text.split(" "):  # small-loop(ten words, once per fit)
         words.append(Int(String(part)))
-    if len(words) != 8:
-        raise Error("gbdt_fit: the stage options hold eight words, got " + String(len(words)))
+    if len(words) != 10:
+        raise Error("gbdt_fit: the stage options hold ten words, got " + String(len(words)))
     var o = GbdtStageOptions()
     o.ccp_alpha = bitcast[DType.float64](UInt64(words[0]))
     o.bag_gain = words[1] != 0
     o.class_trees = words[2] != 0
+    o.whole_step = words[2] == 2
     o.kept_text = words[3]
     o.kept_bytes = words[4]
     o.kept_stages = words[5]
     o.kept_test = words[6]
     o.kept_tests = words[7]
+    o.leaf_fraction = bitcast[DType.float64](UInt64(words[8]))
+    o.drawn_rows = words[9] != 0
     if not (o.ccp_alpha >= 0.0):
         raise Error("gbdt_fit: the stage options' ccp_alpha must be nonnegative")
+    if not (o.leaf_fraction >= 0.0 and o.leaf_fraction <= 0.5):
+        raise Error("gbdt_fit: the stage options' min_weight_fraction_leaf must be in [0, 0.5]")
     if o.kept_stages < 0 or o.kept_bytes < 0 or o.kept_tests < 0 or (
             o.kept_stages > 0 and (o.kept_text == 0 or o.kept_bytes == 0)) or (o.kept_tests > 0 and o.kept_test == 0):
         raise Error("gbdt_fit: the stage options name no kept model")

@@ -337,6 +337,7 @@ from gbdt.targets.kernel.pointwise_targets import (
     OBJECTIVE_CROSSENTROPY,
     OBJECTIVE_LOGLOSS,
     OBJECTIVE_MULTICLASS,
+    OBJECTIVE_POISSON,
     OBJECTIVE_MULTICLASS_OVA,
     OBJECTIVE_MULTIRMSE,
     OBJECTIVE_PAIR_LOGIT,
@@ -2910,13 +2911,19 @@ def train(
             or objective == OBJECTIVE_QUANTILE
             or objective == OBJECTIVE_MAE
             or objective == OBJECTIVE_MAPE
+            or (
+                (objective == OBJECTIVE_MULTICLASS or objective == OBJECTIVE_POISSON)
+                and boosting_type != "Ordered"
+            )
         ):
             # their CB_ENSURE's list (`catboost_options.cpp:705-709`), the
-            # losses of it this implementation trains
+            # losses of it this implementation trains, and (lane w707b) in
+            # Plain boosting MultiClass and Poisson: scikit-learn's starts,
+            # the log of each class's share and of the mean target
             raise Error(
                 "You can use boost_from_average only for these loss"
                 " functions now: RMSE, Logloss, CrossEntropy, Quantile, MAE,"
-                " MAPE."
+                " MAPE, and MultiClass and Poisson in Plain boosting."
             )
         bfa = True
     elif boost_from_average == 0:
@@ -3341,10 +3348,9 @@ def train(
         )
     var staged = len(stage_options) == 1 and stage_options[0].staged()
     var fit_result: FitResult
-    if staged:
-        # lane w707: scikit-learn's stage where it is not the learner's
-        # (`gbdt/methods/stage_boosting.mojo`), decided once per fit
-        fit_result = fit_stage_trees(
+    if staged and stage_options[0].drawn_rows:
+        # lane w707b: the stage driver's form that counts a node's drawn rows
+        fit_result = fit_stage_trees[True](
             model, ctx, trace, stage_options[0], n_rows, n_estimators,
             fold_counts, column_one_hot, cindex, targets, weights,
             use_class_weights or use_sample_weight, learning_rate,
@@ -3354,7 +3360,22 @@ def train(
             boot_param, random_seed, score_function, policy, max_depth,
             max_leaves, min_data_in_leaf, min_split_gain, min_child_hessian,
             feature_fraction, Optional(test_arm^), od_kind, od_pvalue,
-            od_wait, warm^, device_plan,
+            od_wait, warm^, device_plan, fit_constraints,
+        )
+    elif staged:
+        # lane w707: scikit-learn's stage where it is not the learner's
+        # (`gbdt/methods/stage_boosting.mojo`), decided once per fit
+        fit_result = fit_stage_trees[False](
+            model, ctx, trace, stage_options[0], n_rows, n_estimators,
+            fold_counts, column_one_hot, cindex, targets, weights,
+            use_class_weights or use_sample_weight, learning_rate,
+            resolved_l2, objective, num_classes, loss_desc.kernel_alpha(),
+            loss_desc.get_alpha(), loss_desc.get_logloss_border(),
+            estimation.method, estimation.iterations, bfa, boot_kind,
+            boot_param, random_seed, score_function, policy, max_depth,
+            max_leaves, min_data_in_leaf, min_split_gain, min_child_hessian,
+            feature_fraction, Optional(test_arm^), od_kind, od_pvalue,
+            od_wait, warm^, device_plan, fit_constraints,
         )
     else:
         fit_result = fit_with_test(

@@ -18,7 +18,7 @@ planes and the stride in the scales. No host step inside the fit and no host loo
 Refused here in words (the member refuses them first, so these guard the image's own ABI): the device rows fit
 (XF_FIT_ROWS: the member gathers a multi-output fold on the host), a stride below 2.
 
-Lane trees-multi2 (2026-12-09): the out-of-bag outputs are served (ensemble/randomforest.mojo `_oob_multi_epilogue`:
+Lane trees-multi2 (2026-12-09): the out-of-bag outputs are served (ensemble/oob_device.mojo `rf_oob_multi_epilogue`:
 the classifier's subset accuracy and its oob_decision_function_ in scikit-learn's (n, max_classes, n_outputs) order,
 the member refusing a multiclass-multioutput y in scikit-learn's words first; the regressor's uniform-average R^2), and
 the multi-output REGRESSOR fits here too (`rf_multi_regressor_fit_forest`, the multi-output regression objective).

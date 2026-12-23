@@ -38,7 +38,7 @@ from std.testing import TestSuite
 from std.memory import bitcast
 from checks.native_tests.testsuite_cases import check_cases, require
 from gbdt.gbdt_importance import (
-    GbdtImportancePlan, GbdtImpF32, gbdt_importance_finish_plan, gbdt_imp_bins_host, gbdt_imp_leaf_weights_host,
+    GbdtImportancePlan, GbdtImpF32, GbdtImpU32, gbdt_importance_finish_plan, gbdt_imp_bins_host, gbdt_imp_leaf_weights_host,
     gbdt_imp_from_leaf_weights_host, gbdt_imp_exponent, gbdt_imp_weight_word, gbdt_imp_fold_body,
     GBDT_IMP_SABOTAGE,
 )
@@ -91,8 +91,11 @@ def _x() -> List[Float32]:
 
 def _run(plan: GbdtImportancePlan, x: List[Float32], n_rows: Int, w: List[Float32], n_weights: Int) raises -> List[Float32]:
     var bins = gbdt_imp_bins_host(plan, Int(x.unsafe_ptr()), n_rows, False)
-    var pairs = gbdt_imp_leaf_weights_host(plan, bins, n_rows, Int(w.unsafe_ptr()), n_weights)
+    var held = List[UInt32](length=2 * max(plan.n_leaf_slots, 1), fill=UInt32(0))
+    var pairs = GbdtImpU32(unsafe_from_address=Int(held.unsafe_ptr()))
+    gbdt_imp_leaf_weights_host(plan, bins, n_rows, Int(w.unsafe_ptr()), n_weights, pairs)
     var result = gbdt_imp_from_leaf_weights_host(plan, pairs)
+    _ = len(held)  # written and read through `pairs`
     _ = len(x)  # read through its address above
     _ = len(w)
     return result^

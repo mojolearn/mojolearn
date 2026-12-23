@@ -34,7 +34,7 @@ def _stage_draws(mut seeds: List[UInt64], mut flags: List[UInt8], n: Int, subsam
 
 
 def _stage_mean(staged: Int, y: Int, w: Int, flags: List[UInt8], n: Int, stages: Int, dim: Int, stage: Int,
-                loss: Int, alpha: UInt64, baseline: Float32) raises -> UInt64:
+                loss: Int, alpha: UInt64) raises -> UInt64:
     """Stage `stage`'s (or, at -1, the initial prediction's) weighted mean loss over the rows `flags` leaves out."""
     var tasks = host_predict_task_count_work(n, n * dim)
     var chunk = host_predict_chunk(n, tasks)
@@ -52,7 +52,7 @@ def _stage_mean(staged: Int, y: Int, w: Int, flags: List[UInt8], n: Int, stages:
     var initial = stage < 0
 
     def rows_task(task: Int) {imm plp, imm pwp, imm bp, imm fp, imm xp, imm yp, imm wp, imm has_w, imm initial, imm n,
-                              imm stages, imm dim, imm stage, imm loss, imm alpha, imm baseline, imm chunk}:
+                              imm stages, imm dim, imm stage, imm loss, imm alpha, imm chunk}:
         var lo = plp + task * E64_LIMBS
         var lw = pwp + task * E64_LIMBS
         var fl = bp + task * E64_FLAGS
@@ -62,8 +62,8 @@ def _stage_mean(staged: Int, y: Int, w: Int, flags: List[UInt8], n: Int, stages:
             var wi = wp[i] if has_w else Float32(1.0)
             if not (wi > Float32(0.0)):
                 continue
-            var raw = xp + ((i * stages + (0 if initial else stage)) * dim)
-            var term = gb_oob_term(loss, alpha, yp[i], raw, dim, baseline, initial)
+            var raw = xp + (n * stages if initial else i * stages + stage) * dim
+            var term = gb_oob_term(loss, alpha, yp[i], raw, dim)
             var wv = sf64_from_f32(wi)
             e64_add(lo, sf64_mul(wv, term), fl)
             e64_add(lw, wv, fl)
@@ -89,16 +89,17 @@ def _stage_mean(staged: Int, y: Int, w: Int, flags: List[UInt8], n: Int, stages:
 
 
 def gb_oob_curve_host(staged: Int, y: Int, w: Int, n: Int, stages: Int, dim: Int, seed: UInt64, loss: Int,
-                      subsample: Float32, alpha: UInt64, baseline: Float32, dst: Int) raises:
+                      subsample: Float32, alpha: UInt64, dst: Int) raises:
     """`out` = stages + 1 float64 words: the initial prediction's loss over stage 0's out-of-bag rows, then each
-    stage's loss over its own out-of-bag rows (gbdt/gb_oob_body.mojo)."""
+    stage's loss over its own out-of-bag rows (gbdt/gb_oob_body.mojo). `staged`: n x stages x dim raw scores, then the
+    initial prediction's dim (every row's)."""
     var seeds = gb_oob_seeds(seed)
     var flags = List[UInt8](length=max(n, 1), fill=UInt8(0))
     var op = MutPointer[UInt64, MutAnyOrigin](unsafe_from_address=dst)
     for s in range(stages):  # driver-loop: over the stages (each stage's draw continues the previous one's seeds)
         _stage_draws(seeds, flags, n, subsample)
         if s == 0:
-            op[0] = _stage_mean(staged, y, w, flags, n, stages, dim, -1, loss, alpha, baseline)
-        op[s + 1] = _stage_mean(staged, y, w, flags, n, stages, dim, s, loss, alpha, baseline)
+            op[0] = _stage_mean(staged, y, w, flags, n, stages, dim, -1, loss, alpha)
+        op[s + 1] = _stage_mean(staged, y, w, flags, n, stages, dim, s, loss, alpha)
     _ = len(seeds)
     _ = len(flags)

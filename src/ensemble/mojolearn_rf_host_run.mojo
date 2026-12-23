@@ -531,7 +531,7 @@ def _rf_multi_fit_forest[ROWMAJOR: Bool](params: ForestFitArgs) raises -> RfHost
     )
     if params.oob != 0:
         # lane trees-multi2: the multi-output out-of-bag outputs (ensemble/host/oob.mojo `rf_host_oob_multi`, the
-        # device's `_oob_multi_epilogue` restated); X column-major at `params.x` (an OOB fit takes that entry)
+        # device's `rf_oob_multi_epilogue` restated); X column-major at `params.x` (an OOB fit takes that entry)
         rf_host_oob_multi[True](forest, p, f32_ptr(params.x), params.y, weights, n_rows, n_cols, params.oob,
                                 params.score, n_outputs, stride)
     if params.importance != 0:

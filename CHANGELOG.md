@@ -148,8 +148,8 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   (0: free), by scikit-learn's rule: a split whose children go against a constraint or leave the bounds of their
   constrained ancestors is not taken, the children inherit the bounds, and every leaf is clipped into its bounds; for
   a binary classifier the constraint holds over the probability of the positive class. On the CPU and every GPU. It is
-  refused, in scikit-learn's words, for multiclass classification and for a fit on several outputs, and by this library
-  with `ccp_alpha > 0`. The
+  refused, in scikit-learn's words, for multiclass classification and for a fit on several outputs. `tree_.value` holds
+  every node's value clipped into its bounds, and a split that `ccp_alpha` collapses predicts it. The
   children's values are compared in float32. `AdaBoost*` and `Bagging*` over such a tree keep its constraint. A fit
   that leaves `monotonic_cst` at None runs as before.
 - **`ccp_alpha`** of `DecisionTreeClassifier`, `DecisionTreeRegressor`, `RandomForestClassifier`,
@@ -157,8 +157,11 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   cost-complexity pruning, scikit-learn's weakest-link rule, on the CPU and every GPU; predictions, `apply`,
   `decision_path`, `tree_`, `get_n_leaves` and `feature_importances_` follow the pruned trees. A fit
   on several outputs is pruned by the mean of the outputs' impurities. For a regressor it is served with
-  `criterion='squared_error'`; a random forest refuses `oob_score=True` with `ccp_alpha > 0`. parsnip's `decision_tree(cost_complexity)` is `ccp_alpha`. A fit that leaves `ccp_alpha` at 0.0
+  `criterion='squared_error'` and `'poisson'`; `oob_score=True` scores the pruned trees. parsnip's `decision_tree(cost_complexity)` is `ccp_alpha`. A fit that leaves `ccp_alpha` at 0.0
   runs as before.
+- **`cost_complexity_pruning_path(X, y, sample_weight=None)`** of `DecisionTreeClassifier` and `DecisionTreeRegressor`
+  returns the effective alpha of every pruning step (`ccp_alphas`) and the summed impurity of the leaves that remain
+  (`impurities`), as scikit-learn's.
 - **`Nystroem(kernel_params=...)`** gives the kernel's `gamma`, `degree` and `coef0` where the estimator's own
   parameter of that name is None, as scikit-learn does; other keys change nothing. `KernelRidge` and `KernelPCA`
   accept `kernel_params`, and `SpectralClustering` accepts `degree`, `coef0` and `kernel_params`: as in scikit-learn
@@ -203,6 +206,24 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   fitted stages and adds the rest, and on the same data gives the model one fit of that size gives, bit for bit, with
   `subsample` and `max_features` too. A smaller number raises scikit-learn's `ValueError`; another number of features
   or classes raises `ValueError`; the features keep the bins of the first fit. A saved model can be grown after a load.
+- **`HistGradientBoostingClassifier` over more than two classes** grows one best-first tree per class each iteration, as
+  scikit-learn does, and so does `GradientBoostingClassifier` with `min_samples_split`, `min_samples_leaf`,
+  `min_weight_fraction_leaf` or `max_leaf_nodes` set, which were refused there or gave symmetric trees;
+  `interaction_cst` is served with them. With `subsample` below 1, `min_weight_fraction_leaf` is of the weight each tree
+  drew.
+- **`GradientBoostingClassifier` and `HistGradientBoostingClassifier` over more than two classes start at the log of
+  each class's (weighted) share**, as scikit-learn does, instead of at 0 (`init='zero'` keeps 0), and `init_` predicts
+  one starting score per class. `HistGradientBoostingRegressor(loss='poisson')` starts at the log of the mean target.
+  `GradientBoosting(boost_from_average=True)` is served for the MultiClass and Poisson losses.
+- **`min_samples_split` of `GradientBoostingClassifier` and `GradientBoostingRegressor`** counts, with `subsample`
+  below 1, the rows a tree drew, never a row of `sample_weight` 0, and a tree whose rows are fewer than it is one leaf,
+  all as in scikit-learn.
+- **`min_data_in_leaf` of `GradientBoosting`** counts, with `bootstrap_type='Bernoulli'` or `'Poisson'`, the rows a tree
+  drew, as CatBoost's GPU training does.
+- **`oob_scores_`, `oob_improvement_` and `oob_score_` of a `GradientBoostingClassifier` over more than two classes** are
+  the multinomial loss over every class; the last class was left out of it.
+- **`tree_.impurity` of a `DecisionTreeRegressor(criterion='poisson')`** and of each tree in a poisson forest's
+  `estimators_` is each node's half Poisson deviance.
 - **`GaussianProcessClassifier(warm_start=True)`** starts the second of a fit's two mode searches from the first's
   solution, as scikit-learn does; nothing is kept from an earlier `fit`. A saved model keeps the setting.
 - **`QuantileRegressor` takes `solver_options`** by the names scikit-learn passes to SciPy's HiGHS solvers: 'maxiter'
@@ -235,15 +256,18 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   that `n_estimators`. A smaller `n_estimators` raises scikit-learn's `ValueError`; an unchanged one warns
   ("Warm-start fitting without increasing n_estimators does not fit new trees.") and fits nothing; with
   `class_weight='balanced'` every fit with `warm_start=True` gives scikit-learn's warning about that preset. The
-  ExtraTrees out-of-bag score covers every tree. A forest saved and loaded grows like a fitted one: the model file
+  out-of-bag score covers every tree; `oob_score=True` set for a refit that adds none is computed over the fitted
+  trees. A forest saved and loaded grows like a fitted one: the model file
   holds one more optional member, `importance_accumulator` (one float64 a feature, what the importances of the new
   trees are added to). A refit on another number of features, classes or outputs raises `ValueError`;
-  `oob_score=True` while adding trees to a `RandomForest*` raises `NotImplementedError`, and so does a forest made
-  from its arrays or loaded from an older model file. The ExtraTrees estimators now also pass their fit warnings to
+  growing a forest made from its arrays or loaded from an older model file raises `NotImplementedError`. The ExtraTrees estimators now also pass their fit warnings to
   the caller, as scikit-learn does: the partial out-of-bag warning ("Some inputs do not have OOB scores ...") was
   recorded and not shown. A fit with `warm_start=False` runs as before, and a fitted forest keeps no per-node split
-  gains after its first `feature_importances_` read, as before. `IsolationForest(warm_start=True)` still raises
-  `NotImplementedError`.
+  gains after its first `feature_importances_` read, as before.
+- **`IsolationForest(warm_start=True)`** keeps the fitted trees and grows the rest, as scikit-learn does; `max_samples_`
+  and `offset_` are those of the last fit's data over every tree.
+- **`oob_score=True`** is served for `RandomForestRegressor` with `sample_weight` and for `ExtraTrees*` on several
+  outputs.
 - **Parameters that do not change the result are accepted**, as scikit-learn code passes them: `verbose` (the forests,
   extra trees, isolation forest, `RandomTreesEmbedding`, the gradient boosting and histogram boosting estimators,
   `SVC`, `SVR`, the MLPs, the voting, stacking, bagging and one-vs-rest ensembles, `FeatureUnion`,
@@ -271,6 +295,11 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - `MeanShift` and `cluster.mean_shift` take an estimated bandwidth of 0 (few rows, or many equal ones) as
   scikit-learn does: every distinct row is a center.
 - `inspection.partial_dependence` takes `features` as one column number.
+- **`inspection.partial_dependence(method='recursion')`** reads the partial dependence from the fitted trees of
+  `DecisionTreeRegressor`, `RandomForestRegressor`, `GradientBoosting*` and `HistGradientBoosting*`, and
+  `method='auto'` picks it for them, as scikit-learn does; for the boosting classes the answer is then the raw score
+  without the constant the boosting starts from. `TreeExplainer` explains a `GradientBoostingClassifier` of more than
+  two classes without background data.
 
 ### Tree importances
 

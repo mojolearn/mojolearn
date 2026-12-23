@@ -136,7 +136,7 @@ def xg_predict(entry: EntryRef, text: Int, text_bytes: Int, x: Int, n_rows: Int,
 
 def xg_gb_oob(entry: EntryRef, staged: Int, y: Int, w: Int, dst: Int, words: List[Int]) raises -> Int:
     """XG_GB_OOB (lane w520-s4a): GradientBoosting's out-of-bag curve into `dst` (stages + 1 float64); `words` the
-    eight parameter words (fit_request.mojo XG_GB_OOB)."""
+    seven parameter words (fit_request.mojo XG_GB_OOB)."""
     var a: Array[Int, 4] = [staged, y, w, dst]
     var f = List[Float64](length=len(words), fill=0.0)
     # the span form (no Array + List overload): the inline addresses and the caller's words as they are
@@ -191,17 +191,18 @@ def xg_resident_predict(entry: EntryRef, handle: Int, x: Int, n_rows: Int, dst: 
 
 
 def xg_importances(entry: EntryRef, text: String, x: Int, n_rows: Int, n_input: Int, row_major: Bool,
-                   weights: Int, n_weights: Int) raises -> List[Float32]:
+                   weights: Int, n_weights: Int, pairs: Int = 0, n_leaves: Int = 0) raises -> List[Float32]:
     """`feature_importances_` of the model `text` fitted on the `n_rows` x
     `n_input` float32 rows at `x` (C order when `row_major`; the fit's own
     block, categorical columns as its dense codes) with `n_weights` (0 or
     n_rows) float32 sample weights at `weights`: n_input float32 (lane
     mf-imp6; the image computes it on its own column). The caller keeps its
-    buffers alive until this returns."""
+    buffers alive until this returns. `pairs` (audit w707a; 0: not asked)
+    takes the model's `n_leaves` leaves' exact weights, two uint32 each."""
     var dst = List[Float32](length=max(n_input, 1), fill=Float32(0.0))
-    var a: Array[Int, 4] = [Int(text.unsafe_ptr()), x, weights, Int(dst.unsafe_ptr())]
-    var p: Array[Int, 5] = [text.byte_length(), n_rows, n_input, 1 if row_major else 0, n_weights]
-    var f: Array[Float64, 5] = [0.0, 0.0, 0.0, 0.0, 0.0]
+    var a: Array[Int, 5] = [Int(text.unsafe_ptr()), x, weights, Int(dst.unsafe_ptr()), pairs]
+    var p: Array[Int, 6] = [text.byte_length(), n_rows, n_input, 1 if row_major else 0, n_weights, n_leaves]
+    var f: Array[Float64, 6] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
     var wrote = entry_ref_call(entry, entry_ref_op(entry, XG_IMPORTANCES), a, p, f)
     _ = text  # the image read the text through its address
     if wrote != n_input:

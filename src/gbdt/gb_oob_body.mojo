@@ -53,25 +53,24 @@ def gb_oob_flag(subsample: Float32, mut s: UInt64) -> Bool:
 
 
 @always_inline
-def gb_oob_term(loss: Int, alpha: UInt64, y: Float32, raw: MutPointer[Float32, MutAnyOrigin], dim: Int,
-                baseline: Float32, use_baseline: Bool) -> UInt64:
-    """One row's loss in the reference's units, soft binary64, over its `dim` raw scores at `raw` (or the initial
-    prediction `baseline` in every column)."""
+def gb_oob_term(loss: Int, alpha: UInt64, y: Float32, raw: MutPointer[Float32, MutAnyOrigin], dim: Int) -> UInt64:
+    """One row's loss in the reference's units, soft binary64, over its `dim` raw scores at `raw` (a stage's, or the
+    initial prediction's). A multinomial model holds a column a class but the last, whose score is 0 (lane w707b: the
+    last class was left out of the sum, and its rows read class 0's score)."""
     var yv = sf64_from_f32(y)
     if loss == GB_OOB_MULTINOMIAL:
-        var best = sf64_from_f32(baseline if use_baseline else raw[0])
-        for k in range(1, dim):
-            var v = sf64_from_f32(baseline if use_baseline else raw[k])
+        var best = SF64_ZERO
+        for k in range(dim):
+            var v = sf64_from_f32(raw[k])
             if sf64_gt(v, best):
                 best = v
-        var total = SF64_ZERO
+        var total = sf64_exp(sf64_sub(SF64_ZERO, best))
         for k in range(dim):
-            var v = sf64_from_f32(baseline if use_baseline else raw[k])
-            total = sf64_add(total, sf64_exp(sf64_sub(v, best)))
+            total = sf64_add(total, sf64_exp(sf64_sub(sf64_from_f32(raw[k]), best)))
         var cls = Int(y)
-        var own = sf64_from_f32(baseline if use_baseline else raw[cls if cls < dim else 0])
+        var own = sf64_from_f32(raw[cls]) if cls < dim else SF64_ZERO
         return sf64_sub(sf64_add(best, sf64_log(total)), own)
-    var p = sf64_from_f32(baseline if use_baseline else raw[0])
+    var p = sf64_from_f32(raw[0])
     var d = sf64_sub(yv, p)
     if loss == GB_OOB_SQUARED:
         return sf64_mul(d, d)

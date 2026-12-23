@@ -2125,6 +2125,13 @@ def _run_lane_call(lane: VerifyLane, c: Int, handle: Int, held: List[Int], mut o
         outs.append(-done.made[0] if len(done.made) > 0 else _first_word(done.kept))
         _picks_or_free(lane, c, done, outs)
         return done^
+    if vc.method == "set_params":
+        # (audit w707a) set_params BETWEEN a lane's calls ({"method": "set_params", "keywords": {param: value}}), as a
+        # caller sets them through mojolearn_estimator_set_params: a warm start's fit, set_params, fit on the lane's own
+        # few rows, so its answer is stated. No product; one text compare a call
+        verify_c_set_params(target, keys, values)
+        outs.append(0)
+        return _CallDone(List[Int](), List[ResultArray](), String("set_params"))
     if not tampered and len(lane.peer) > 0 and len(vc.arrays) > 0:
         # lane leftovers3: a loopback lane's inputs are token ids (a BatchFeed's int32 batches, no float32 word): its
         # tamper is their first word's raw value + 1 (`_bump_first`)

@@ -54,8 +54,11 @@ def case_gbdt_fit_scalars() raises:
         refuses(problem, "math domain error")
     require(gbdt_id_code("<i8") == 0 and gbdt_id_code("|i1") == 5 and gbdt_id_code("<u1") == 6, "id codes")
     require(gbdt_id_typestr_supported("<u2") and not gbdt_id_typestr_supported("<f4"), "id kinds")
-    require(gbdt_bias_of("trees 1\nbias 0/3FF0000000000000\n") == 1.0, "bias line")
-    require(gbdt_bias_of("trees 1\n") == 0.0, "no bias line")
+    var rest = List[Float64]()
+    require(gbdt_bias_of("trees 1\nbias 0/3FF0000000000000\n", rest) == 1.0 and len(rest) == 0, "bias line")
+    require(gbdt_bias_of("trees 1\n", rest) == 0.0 and len(rest) == 0, "no bias line")
+    var first = gbdt_bias_of("trees 1\nbias 1.0/3ff0000000000000 -2.0/c000000000000000\nfeature 0\n", rest)
+    require(first == 1.0 and len(rest) == 1 and rest[0] == -2.0, "a bias line of two output columns")
     try:
         gbdt_check_group_rows(3, 4)
         raise Error("no refusal")

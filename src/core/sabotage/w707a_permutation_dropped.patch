@@ -1,0 +1,11 @@
+--- a/model_selection/inspection_run.mojo
++++ b/model_selection/inspection_run.mojo
+@@ -325,7 +325,7 @@
+         for i in range(m):  # native data loop (one block's rows)
+             for c in range(d):  # native data loop (one row's columns)
+                 dst[i * d + c] = src[i * d + c]
+-            dst[i * d + col] = src[Int(pos[i]) * d + col]
++            dst[i * d + col] = src[i * d + col]  # SABOTAGE w707a-permutation-dropped: no column is shuffled (host code, both columns)
+
+     if count > 0:
+         host_parallelize(build, count)

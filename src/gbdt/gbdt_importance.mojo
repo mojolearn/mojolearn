@@ -752,9 +752,12 @@ def gbdt_imp_max_exponent_host(w_addr: Int, n_rows: Int, workers: Int = 0) -> In
 
 
 def gbdt_imp_leaf_weights_host(
-    plan: GbdtImportancePlan, bins: List[UInt8], n_rows: Int, w_addr: Int, n_weights: Int, workers: Int = 0,
-) raises -> List[UInt32]:
-    """Every leaf's exact weight as (low, high) 32-bit words. The rows split
+    plan: GbdtImportancePlan, bins: List[UInt8], n_rows: Int, w_addr: Int, n_weights: Int, pp: GbdtImpU32,
+    workers: Int = 0,
+) raises:
+    """Every leaf's exact weight as (low, high) 32-bit words at `pp`, the
+    caller's room for two for every leaf slot (one slot at least), each
+    written once: no list of this pass's own. The rows split
     into ranges, each task walking its rows through every tree into its OWN
     64-bit accumulators (integer sums: any order, the same words); then the
     tasks' accumulators are added per leaf slot, split over the slots."""
@@ -807,8 +810,6 @@ def gbdt_imp_leaf_weights_host(
     for k in range(tasks):  # small-loop(one refusal word per task)
         if failed[k] >= 0:
             raise Error("gbdt importances: non-symmetric tree " + String(failed[k]) + " walks a row out of its tree")
-    var pairs = List[UInt32](length=2 * slots, fill=UInt32(0))
-    var pp = GbdtImpU32(unsafe_from_address=Int(pairs.unsafe_ptr()))
     var joins = host_task_count(slots, host_worker_count(workers))
     var span = (slots + joins - 1) // joins
 
@@ -823,12 +824,12 @@ def gbdt_imp_leaf_weights_host(
     host_parallelize(_join, joins)
     _ = len(acc)  # the row tasks and the join read it through `ap`
     _ = len(bins)
-    return pairs^
 
 
-def gbdt_imp_from_leaf_weights_host(plan: GbdtImportancePlan, wpairs: List[UInt32]) -> List[Float32]:
+def gbdt_imp_from_leaf_weights_host(plan: GbdtImportancePlan, wp: GbdtImpU32) -> List[Float32]:
     """The per-tree decreases (split over trees), the per-column sums (split
-    over input columns) and the normalisation, from the exact leaf weights."""
+    over input columns) and the normalisation, from the exact leaf weights
+    `gbdt_imp_leaf_weights_host` wrote at `wp`."""
     var n_trees = plan.n_trees
     var n_input = plan.n_input
     var contrib = List[Float32](length=max(n_trees * n_input, 1), fill=Float32(0.0))
@@ -842,7 +843,6 @@ def gbdt_imp_from_leaf_weights_host(plan: GbdtImportancePlan, wpairs: List[UInt3
     var node_left = _i32(plan.node_left)
     var node_right = _i32(plan.node_right)
     var leaves = _f32(plan.leaves)
-    var wp = GbdtImpU32(unsafe_from_address=Int(wpairs.unsafe_ptr()))
     var map_lo = _i32(plan.map_lo)
     var map_col = _i32(plan.map_col)
     var map_share = _f32(plan.map_share)
@@ -865,24 +865,43 @@ def gbdt_imp_from_leaf_weights_host(plan: GbdtImportancePlan, wpairs: List[UInt3
     gbdt_imp_finish_body(n_input, tp, _f32(result))
     _ = len(contrib)  # the tasks wrote it through `cp`
     _ = len(total)
-    _ = len(wpairs)
     return result^
+
+
+def gbdt_imp_check_leaves(plan: GbdtImportancePlan, n_leaves: Int) raises:
+    """The caller's room for the leaf weights holds the model's leaves (both columns; the caller bounds their count, it
+    does not read the text for it: gbdt/gbdt_member.mojo `_fit_body`)."""
+    if n_leaves < max(plan.n_leaf_slots, 1):
+        raise Error("gbdt importances: the model has " + String(plan.n_leaf_slots) + " leaves, the caller gave room "
+                    + "for " + String(n_leaves))
 
 
 def gbdt_feature_importances_host(
     text: String, x_addr: Int, n_rows: Int, n_input: Int, row_major: Bool, w_addr: Int, n_weights: Int,
-    workers: Int = 0,
+    workers: Int = 0, pairs_addr: Int = 0, n_leaves: Int = 0,
 ) raises -> List[Float32]:
     """`feature_importances_` (THE HOST COLUMN) of the model `text` fitted on
     the `n_rows` x `n_input` float32 rows at `x_addr` (C order when
     `row_major`, else column-major; a CTR model's categorical columns as the
     fit's dense codes) with `n_weights` (0 or `n_rows`) sample weights at
-    `w_addr`. Float32, one per input column."""
+    `w_addr`. Float32, one per input column. `pairs_addr` (audit w707a; 0:
+    not asked) takes the leaves' exact weights, two words each, tree after
+    tree; `n_leaves` is the leaves it has room for, at least the model's."""
     var request = gbdt_importance_input(text, x_addr, n_rows, n_input, row_major, n_weights, False)
     if request.x_addr < 0:
         # the host column has no fold slot (its image answers no XG_CAP_FIT_SLOT_X)
         raise Error("gbdt importances: the host column reads host rows (no fold X word)")
     var bins = gbdt_imp_bins_host(request.plan, request.x_addr, n_rows, request.row_major, workers)
     _ = len(request.model_x)  # the bins read the expanded model columns through `x_addr`
-    var pairs = gbdt_imp_leaf_weights_host(request.plan, bins, n_rows, w_addr, n_weights, workers)
-    return gbdt_imp_from_leaf_weights_host(request.plan, pairs)
+    var own = List[UInt32]()
+    var at = pairs_addr  # a caller that keeps the weights holds the one list of them (lane w707c: no copy of it)
+    if at == 0:
+        own = List[UInt32](length=2 * max(request.plan.n_leaf_slots, 1), fill=UInt32(0))
+        at = Int(own.unsafe_ptr())
+    else:
+        gbdt_imp_check_leaves(request.plan, n_leaves)
+    var pairs = GbdtImpU32(unsafe_from_address=at)
+    gbdt_imp_leaf_weights_host(request.plan, bins, n_rows, w_addr, n_weights, pairs, workers)
+    var result = gbdt_imp_from_leaf_weights_host(request.plan, pairs)
+    _ = len(own)  # written and read through `pairs`
+    return result^

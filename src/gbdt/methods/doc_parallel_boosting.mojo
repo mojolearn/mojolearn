@@ -19,6 +19,7 @@ from gbdt.methods.kernel_add_model_value import (
     add_model_value_kernel,
 )
 from gbdt.metrics.optimal_const_device import (
+    class_starts_device,
     device_weighted_l2,
     optimum_const_approx_device,
 )
@@ -303,6 +304,7 @@ from gbdt.gpu_util.kernel.fill import launch_make_sequence
 from gbdt.gpu_util.kernel.bootstrap import (
     bootstrap_grid_blocks,
     create_bootstrap_seeds,
+    BOOTSTRAP_KEEP_DRAWS,
     BOOTSTRAP_KERNEL_BAYESIAN,
     BOOTSTRAP_KERNEL_BERNOULLI,
     BOOTSTRAP_KERNEL_POISSON,
@@ -814,6 +816,27 @@ struct WarmStart(Movable):
     var kept: TAdditiveModel
     var stages: Int
     var test_losses: List[Float64]
+
+
+def seed_cursor(
+    ctx: DeviceContext, mut cursor: DeviceBuffer[DType.float32],
+    bias: Float64, bias_rest: List[Float64], n_rows: Int, approx_dim: Int,
+) raises:
+    """A cursor of `approx_dim` planes of `n_rows` at a model's starting
+    point: `bias` in every plane, or (lane w707b) column d's own where the
+    columns start apart (`TAdditiveModel.bias_rest`). Enqueue only; once per
+    fit, held-out set or predict. A model of one output column fills once."""
+    if len(bias_rest) == 0:
+        enqueue_fill(ctx, cursor, Float32(bias))
+        return
+    if len(bias_rest) != approx_dim - 1 or len(cursor) < approx_dim * n_rows:
+        raise Error(
+            "the model has " + String(len(bias_rest) + 1) + " starting points"
+            + " for " + String(approx_dim) + " output columns"
+        )
+    for d in range(approx_dim):  # driver-loop: over the output columns
+        var plane = cursor.create_sub_buffer[DType.float32](d * n_rows, n_rows)
+        enqueue_fill(ctx, plane, Float32(bias if d == 0 else bias_rest[d - 1]))
 
 
 def warm_test_cursor(
@@ -4235,8 +4258,20 @@ def fit_with_test(
     var non_symmetric = grow_policy != GROW_SYMMETRIC
     # resolved ONCE per fit: which instantiation of the non-symmetric
     # searcher grows this fit's trees (`fit_non_symmetric_tree_selected`)
+    # (lane w707c) `min_data_in_leaf` above 1 counts the rows a Bernoulli or
+    # Poisson draw left in the tree, as CatBoost's filtered partition does
+    # (`kernel/drawn_rows.mojo`; at 1 a leaf of one drawn row has nothing to
+    # gain from a split). Such a fit's `stats` holds the draws as one plane
+    # more, and its searcher is the variant that reads them
+    var draws_counted = (
+        non_symmetric and min_data_in_leaf > 1
+        and (
+            bootstrap_type == BOOTSTRAP_KERNEL_BERNOULLI
+            or bootstrap_type == BOOTSTRAP_KERNEL_POISSON
+        )
+    )
     var ns_variant = ns_variant_for(
-        min_child_hessian, len(split_constraints) > 0
+        min_child_hessian, len(split_constraints) > 0, draws_counted
     )
     # lane gbdt-constraints-3: whether the leaf walker runs its constrained
     # form (clamp to the leaf's bounds and the step limit, the L1
@@ -4343,28 +4378,40 @@ def fit_with_test(
                 " its starting point is per dimension and this model's bias is"
                 " one value; pass boost_from_average=False"
             )
-        if approx_dim != 1:
-            raise Error(
-                "boost_from_average is one-dimensional here; their ENSURE"
-                " list has no MultiClass either"
+        if objective == OBJECTIVE_MULTICLASS:
+            # (lane w707b) the log of each class's share, one starting
+            # point an output column: scikit-learn's prior start. CatBoost's
+            # list has no MultiClass
+            model.set_starts(
+                class_starts_device(
+                    ctx, targets, weights, has_weights, n_rows, num_classes
+                )
             )
-        # on the device: the targets and weights stay put, every row sum
-        # is a fixed-order grid fold (gbdt/metrics/optimal_const_device.mojo,
-        # cpu-gpu-cleanup t-gbdt; was a download and a host loop)
-        starting_approx = optimum_const_approx_device(
-            ctx, objective, targets, weights, has_weights, n_rows,
-            Float64(estimator_alpha),
-        )
-        # their `modelToExport.SetBias` (`:434`), set here so an early
-        # stop or a raise mid-fit cannot produce a seeded-cursor model
-        # that forgot to say so.
-        model.bias = starting_approx
-    var start_value = Float32(starting_approx)
+            starting_approx = model.bias
+        elif approx_dim != 1:
+            raise Error(
+                "boost_from_average starts MultiClass and the losses of one"
+                " output here"
+            )
+        else:
+            # on the device: the targets and weights stay put, every row sum
+            # is a fixed-order grid fold (gbdt/metrics/optimal_const_device.
+            # mojo, cpu-gpu-cleanup t-gbdt; was a download and a host loop)
+            starting_approx = optimum_const_approx_device(
+                ctx, objective, targets, weights, has_weights, n_rows,
+                Float64(estimator_alpha),
+            )
+            # their `modelToExport.SetBias` (`:434`), set here so an early
+            # stop or a raise mid-fit cannot produce a seeded-cursor model
+            # that forgot to say so.
+            model.bias = starting_approx
+    # columns 1, 2, ... of a MultiClass start; empty for every other fit
+    var start_rest = model.bias_rest.copy()
     var cursor = ctx.enqueue_create_buffer[DType.float32](
         approx_dim * n_rows
     )
     # every plane, not only the first
-    enqueue_fill(ctx, cursor, start_value)
+    seed_cursor(ctx, cursor, starting_approx, start_rest, n_rows, approx_dim)
     if warm:
         # lane w707: the kept model's bias and trees, on the device
         if len(perm_cindexes) > 1 or len(tree_ctr) > 0 or random_strength != Float32(0.0):
@@ -4373,6 +4420,7 @@ def fit_with_test(
                 " permutation without random_strength"
             )
         model.bias = warm.value().kept.bias
+        model.bias_rest = warm.value().kept.bias_rest.copy()
         predict(
             warm.value().kept, ctx, n_rows, fold_counts, cindex, cursor,
             one_hot,
@@ -4412,7 +4460,7 @@ def fit_with_test(
             )
             # `cursors->Cursors[i]`, ALL written to the same starting
             # value (`doc_parallel_boosting.h:180-186`)
-            enqueue_fill(ctx, c, start_value)
+            seed_cursor(ctx, c, starting_approx, start_rest, n_rows, approx_dim)
             cursors.append(c^)
 
     # tree CTRs: every permutation's index as a handle, in permutation
@@ -4429,7 +4477,9 @@ def fit_with_test(
 
     # their der/der2 buffers, in the two-plane layout the histogram kernels
     # already read. See the DEVIATION BLOCK in `pointwise_targets.mojo`.
-    var stats = ctx.enqueue_create_buffer[DType.float32](stat_count * n_rows)
+    var stats = ctx.enqueue_create_buffer[DType.float32](
+        (stat_count + 1 if draws_counted else stat_count) * n_rows
+    )
 
     # growth permutes this, so it is reseeded to the identity every
     # iteration exactly as their per-iteration dataset view is -- ON THE
@@ -4639,6 +4689,8 @@ def fit_with_test(
             if boot_kind != BOOTSTRAP_KERNEL_BERNOULLI:
                 raise Error("a warm start continues the Bernoulli bootstrap only")
             launch_bootstrap_skip(ctx, boot_seeds, n_rows, warm.value().stages)
+        if draws_counted:
+            boot_kind += BOOTSTRAP_KEEP_DRAWS  # the same draws, kept a row
     else:
         boot_seeds = ctx.enqueue_create_buffer[DType.uint64](1)
     var boot_mag_part = ctx.enqueue_create_buffer[DType.float32](
@@ -4706,9 +4758,9 @@ def fit_with_test(
         ref t_arm = test.value()
         # Device allocations are uninitialized. Without average boosting the
         # starting point is zero, not the previous occupant of this buffer.
-        enqueue_fill(
-            ctx, t_arm.cursor,
-            start_value if boost_from_average else Float32(0.0),
+        seed_cursor(
+            ctx, t_arm.cursor, starting_approx, start_rest, t_arm.n_rows,
+            approx_dim,
         )
         if warm:
             warm_test_cursor(ctx, warm.value(), fold_counts, one_hot, test.value())
@@ -5372,7 +5424,9 @@ def fit_with_test(
                 ws, dws, trace,
                 one_hot=one_hot,
                 approx_dim=approx_dim,
-                multiclass_optimization=objective == OBJECTIVE_MULTICLASS,
+                # MultiClass was refused above under these policies (it was
+                # compared here once a tree)
+                multiclass_optimization=False,
                 random_seed=tree_seed,
                 tag_prefix=_tree_tag(iteration) + ".",
                 mags_dev=ns_mags_opt^,
@@ -6403,7 +6457,7 @@ def _predict_body[capture: Int](
     # `doc_parallel_boosting.h:434`): a fit under `boost_from_average`
     # grew every tree against a cursor seeded there, so an apply that
     # started at zero would return the residual, not the target.
-    enqueue_fill(ctx, cursor, Float32(model.bias))
+    seed_cursor(ctx, cursor, model.bias, model.bias_rest, n_rows, approx_dim)
 
     if not model.is_oblivious():
         # THE NON-SYMMETRIC SHAPE (DEVIATION 259): their

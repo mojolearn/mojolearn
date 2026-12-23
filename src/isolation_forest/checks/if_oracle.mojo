@@ -322,10 +322,12 @@ def oracle_fit(
     n_cols: Int,
     params: IF_params,
     tables: XorwowTables,
+    tree_start: Int = 0,
 ) raises -> OracleForest:
     """`IsolationForest::fit` + `build_isolation_trees_global_kernel`, on
     the host, the trees split across host tasks and kept in `tree_id`
-    order. `x_rowmajor` is the
+    order (`tree_start`: the first tree's index, the builder's `global_tree_start`; a warm start's kept tree
+    count, lane w707a). `x_rowmajor` is the
     natural host layout; the gather indexes it as `data[row*n_cols+col]`
     where the device reads column-major `data[row + col*n_rows]` -- the
     same cell."""
@@ -379,12 +381,12 @@ def oracle_fit(
                                imm n_rows, imm n_cols, imm n_sampled_rows,
                                imm n_sampled_features, imm max_depth,
                                imm max_nodes_per_tree, imm tree_chunk,
-                               imm n_trees}:
+                               imm n_trees, imm tree_start}:
         var lo = task * tree_chunk
         var hi = min(lo + tree_chunk, n_trees)
         for tree_id in range(lo, hi):
             tp[tree_id] = _oracle_tree(
-                tree_id, xp, n_rows, n_cols, params, n_sampled_rows,
+                tree_start + tree_id, xp, n_rows, n_cols, params, n_sampled_rows,
                 n_sampled_features, max_depth, max_nodes_per_tree, seqp, offp,
             )
     if tree_tasks <= 1:

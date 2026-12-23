@@ -32,6 +32,7 @@ from core.member_abi import MEMBER_OP_PREDICT, MEMBER_FAMILY_QUERY  # `_seed_tel
 from core.seed_fit_words import SEED_QUERY_TOP  # the seed of every nested fit (core/seed_fit_words.mojo)
 from core.member_host_door import member_host_fit, member_host_partial_fit, MemberNamed
 from core.member_host_door import member_host_fit_result, member_host_fit_sparse_result  # lane thin3-core
+from core.member_host_door import member_host_fit_on_twin  # lane w707a
 # lane thin4-core (thin4-g3 NEEDS FROM CORE 2): the raw NEW and the clone, lifted from the C root
 from core.member_abi import MEMBER_OP_NEW
 from core.member_route_resolve import member_route_new_kind
@@ -1949,6 +1950,7 @@ def _state_fit_result(entry: MemberStatePtr, mut call: MemberCall, query: Int, s
         call.classes = member_state_route_y(entry[].record, entry[].plan.family, MEMBER_OP_FIT, call.fit_output,
                                             call.y.supplied())
     var fitted = MemberFitKept()
+    var on_twin = not sparse and member_host_fit_on_twin(entry[].plan, query)
     try:
         if told:
             _seed_tell_top(entry)  # (the state that fits now is told: `_state_fit`)
@@ -1957,8 +1959,17 @@ def _state_fit_result(entry: MemberStatePtr, mut call: MemberCall, query: Int, s
         else:
             member_host_fit_result(entry[].plan, entry[].record, call, keys, values, fitted, kept)
     except error:
-        entry[].record.keep_fit(fitted)
+        if not on_twin:
+            entry[].record.keep_fit(fitted)
         raise error^
+    if on_twin:
+        # (lane w707a) a fit on an unfitted twin (cost_complexity_pruning_path): this state keeps what it held, fitted
+        # or not; its last call's warnings are this call's
+        if len(entry[].record.call_notice_texts) > 0:
+            entry[].record.clear_call_notices()
+        if y_column:
+            member_state_y_column_notice(entry[].record, entry[].plan, entry[].state)
+        return y_column
     fitted.y_matrix_set = True  # the fit's y rank and dtype, as member_state_fit keeps them
     fitted.y_matrix = y_matrix
     fitted.y_dtype = y_word

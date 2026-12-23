@@ -2977,15 +2977,16 @@ def _rf_host_tree[MULTI: Bool = False, MREG: Bool = False, MONO: Bool = False](
 
     comptime if MONO:
         # (lane w652) `clip_node_value` on every leaf, after the leaf loop: the device's `mono_clip_leaves_kernel`
-        # (the leaf clipped into its bounds; a binary classifier's class-1 probability then 1 - p0)
+        # (the leaf clipped into its bounds; a binary classifier's second word then its unclipped class-0 probability,
+        # lane w707a, which the member turns into 1 - p0 after the export)
         ref ms = _host_mono_state(mono_state)[]
         for node in range(n_nodes):  # driver-loop: over one tree's nodes
             if t_left[node] != Int32(-1):
                 continue
-            var v0 = mono_clip(vleaf[node * n_out], ms.lo[node], ms.hi[node])
-            vleaf[node * n_out] = v0
+            var raw = vleaf[node * n_out]
+            vleaf[node * n_out] = mono_clip(raw, ms.lo[node], ms.hi[node])
             if classification:
-                vleaf[node * n_out + 1] = ftz(Float32(1.0) - v0)
+                vleaf[node * n_out + 1] = raw
     # THE NODE COUNTS (2026-12-15): every fit keeps them (the export's optional sixth array, the forest member's
     # FM_BLOCK_NODE_COUNTS, TreeExplainer's path-dependent covers); was cleared here unless the importances asked
     # for them. They are the split search's own counts (one Int32 a node, already written above): no extra pass.

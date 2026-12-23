@@ -1,0 +1,18 @@
+--- a/gbdt/methods/greedy_subsets_searcher/kernel/drawn_rows.mojo
++++ b/gbdt/methods/greedy_subsets_searcher/kernel/drawn_rows.mojo
+@@ -46,5 +46,5 @@
+         if through_index != Int32(0):
+             at = Int(row_index[at])
+-        if weights[Int(plane_start) + at] != Float32(0.0):
++        if weights[Int(plane_start) + at] >= Float32(0.0):  # SABOTAGE w707b-undrawn-rows-counted: a row left out of the tree's sample counts too (device column)
+             mine += UInt32(1)
+         i += stride
+--- a/gbdt/host/gbdt_oracle_depthwise.mojo
++++ b/gbdt/host/gbdt_oracle_depthwise.mojo
+@@ -976,5 +976,5 @@
+                 comptime if through_index:
+                     at = rp[][pos]
+-                if sp[][at] != Float32(0.0):
++                if sp[][at] >= Float32(0.0):  # SABOTAGE w707b-undrawn-rows-counted: a row left out of the tree's sample counts too (host column)
+                     mine += 1
+             cp[][unit * n_live + leaf] = mine

@@ -74,7 +74,7 @@ def fit_dispatch(
     # region holds each owner's upload and scratch (one per device).
     var loop_start = fit_loop_start()
     _fit_tree_shards(plan, ctx, input_colmajor, src_addr, n_rows, n_cols,
-                     forest.params, model, knobs, count)
+                     forest.params, model, knobs, count, global_tree_start)
     model.fit_loop = fit_loop_stop(loop_start, forest.params.n_estimators)
 
 
@@ -89,20 +89,24 @@ def fit_params_dispatch(
     mut trace: IdentityTrace,
     knobs: IFLaunchKnobs = IFLaunchKnobs.default(),
     src_addr: Int = 0,
+    global_tree_start: Int = 0,
 ) raises:
     """The impl file's module-level `fit(ctx, forest, ...)` routed through
     `fit_dispatch`: build `IsolationForest(params)` and fit `forest`."""
     var if_model = IsolationForest(params)
     fit_dispatch(plan, if_model, ctx, input_colmajor, n_rows, n_cols, forest,
-                 trace, knobs, src_addr)
+                 trace, knobs, src_addr, global_tree_start)
 
 
 def _fit_tree_shards(plan: DevicePlan, ctx: DeviceContext,
     input_colmajor: List[Float32], src_addr: Int, rows: Int, columns: Int,
     params: IF_params, mut model: IsolationForestModel, knobs: IFLaunchKnobs,
-    count: Int,
+    count: Int, global_tree_start: Int = 0,
 ) raises:
     """Build canonical whole-tree ranges and retain each owner's model buffers.
+    `global_tree_start` (lane w707a): the index of the plan's first tree (a warm
+    start grows its new trees only); each owner's stream base is its own first
+    tree past it.
 
     Training data remains replicated. No complete forest is allocated on the
     root; only successful owners are published after every worker joins.
@@ -164,7 +168,7 @@ def _fit_tree_shards(plan: DevicePlan, ctx: DeviceContext,
     var size = len(input_colmajor)
     var config = params.copy()
     def task(rank: Int) {imm sp, imm fp, imm xp, imm size, imm owner_src,
-                         imm rows, imm columns, imm knobs, imm config}:
+                         imm rows, imm columns, imm knobs, imm config, imm global_tree_start}:
         try:
             ref shard = sp[rank]
             # cpu4-forest: the owner uploads the shared column-major block
@@ -191,7 +195,7 @@ def _fit_tree_shards(plan: DevicePlan, ctx: DeviceContext,
                 if rank > 0:
                     tree_base = shard.first - 1
             forest.fit(shard.ctx, data, rows, columns, local, trace,
-                       knobs, owner_src, tree_base, cm_addr)
+                       knobs, owner_src, global_tree_start + tree_base, cm_addr)
             swap(shard.global_feature_indices, local.global_feature_indices)
             swap(shard.node_feature, local.node_feature)
             swap(shard.node_threshold, local.node_threshold)

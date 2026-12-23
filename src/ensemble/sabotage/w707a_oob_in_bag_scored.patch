@@ -1,0 +1,20 @@
+--- a/ensemble/host/oob.mojo
++++ b/ensemble/host/oob.mojo
+@@ -161,5 +161,5 @@
+                 op[row*outputs+output] = UInt64(0)
+             var cnt = 0
+             for tree in range(trees):  # driver-loop: over trees, in increasing order
+-                if masks[tree*rows+row] != UInt8(0):
++                if masks[tree*rows+row] == UInt8(0):  # SABOTAGE w707a-oob-in-bag-scored (host column): the rows a tree was grown on score it
+                     continue
+                 var base = Int(off[tree])
+--- a/ensemble/oob_device.mojo
++++ b/ensemble/oob_device.mojo
+@@ -147,5 +147,5 @@
+         acc.unsafe_store(r * no + k, UInt64(0))
+     var cnt = 0
+     for t in range(Int(n_trees)):
+-        var in_bag = masks.unsafe_load(t * nr + r) != UInt8(0)
++        var in_bag = masks.unsafe_load(t * nr + r) == UInt8(0)  # SABOTAGE w707a-oob-in-bag-scored (GPU column): the rows a tree was grown on score it
+         if in_bag_scores != Int32(0):
+             in_bag = not in_bag

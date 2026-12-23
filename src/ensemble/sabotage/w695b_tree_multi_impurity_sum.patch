@@ -9,4 +9,4 @@ diff --git a/ensemble/forest_member_run.mojo b/ensemble/forest_member_run.mojo
 +    return total  # SABOTAGE w695b-tree-multi-impurity-sum (lane w695b): the outputs' impurities summed, not their mean
 
 
- def _node_impurity(i: Int, k: Int, classifier: Bool, crit: Int, w: _F64P, sy: _F64P, syy: _F64P,
+ #: criterion='poisson' in both layouts' criterion words (`_ET_P_CRITERION`'s note)

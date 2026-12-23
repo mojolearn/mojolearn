@@ -32,6 +32,7 @@ from isolation_forest.impl.isolation_forest import (
     IDN_IF_QUERY_DEVICE,
     IDN_IF_RESIDENT,
     IDN_IF_SCORES_F64,
+    contamination_offset as if_contamination_offset,
 )
 from isolation_forest.impl.isolation_tree_builder import IF_FAST_ROWMAJOR
 from isolation_forest.estimator import (
@@ -61,7 +62,7 @@ from core.native_descriptor_abi import NativeDescriptorError
 from ensemble.forest_fit_request import fit_loop_put
 from isolation_forest.iforest_entry import (
     IFExportRequest, IFForestRunRequest, IFForestSpans, IFImage, IFRunRequest, IF_CAP_DEVICE_SCAN,
-    IF_CAP_RESIDENT, IF_CAP_SCORES_F64, IF_CAP_SLOT_X, IF_CAP_FIT_SLOT_X, if_entry_dispatch,
+    IF_CAP_RESIDENT, IF_CAP_SCORES_F64, IF_CAP_SLOT_X, IF_CAP_FIT_SLOT_X, IF_WANT_QUANTILE, if_entry_dispatch,
 )
 
 # Lane p3-svm-gp-kernel: the resident forest on every tier. `IDN_IF_RESIDENT`
@@ -170,7 +171,7 @@ def _iforest_run(r: IFRunRequest) raises -> Int:
             r.train, r.n_train, r.n_features, r.n_estimators, r.max_samples_mode,
             r.max_samples_int, r.max_samples_frac, r.max_depth, r.max_features_mode,
             r.max_features_int, r.max_features_frac, r.bootstrap, r.random_state,
-            r.contamination_auto, r.contamination,
+            r.contamination_auto, r.contamination, r.tree_start,
         )
         var held = if_resident_take(r.token, key)
         var new_token = 0
@@ -198,7 +199,7 @@ def _iforest_run(r: IFRunRequest) raises -> Int:
         r.max_samples_mode, r.max_samples_int, r.max_samples_frac, r.max_depth,
         r.max_features_mode, r.max_features_int, r.max_features_frac,
         r.bootstrap, r.random_state, r.contamination_auto, r.contamination,
-        want, train_addr=r.train, query_addr=q_addr,
+        want, train_addr=r.train, query_addr=q_addr, tree_start=r.tree_start,
     )
     var out_i32_word = 0
     var out_f32_word = 0
@@ -293,7 +294,7 @@ def _iforest_export(request: IFExportRequest) raises -> Int:
         r.train, r.n_train, r.n_features, r.n_estimators, r.max_samples_mode,
         r.max_samples_int, r.max_samples_frac, r.max_depth, r.max_features_mode,
         r.max_features_int, r.max_features_frac, r.bootstrap, r.random_state,
-        r.contamination_auto, r.contamination,
+        r.contamination_auto, r.contamination, r.tree_start,
     )
     var write = request.forest.offsets != 0
     var dst = _forest_words(request.forest)
@@ -354,6 +355,17 @@ def _iforest_forest_run(r: IFForestRunRequest) raises -> Int:
     var n_features = r.n_features
     var n_query = r.n_query
     var want = r.want
+    if want == IF_WANT_QUANTILE:
+        # (lane w707a) a warm start's `offset_`: the forest uploaded for this call alone (its offset is not known yet)
+        var joined = List[IFResidentEntry]()
+        if_imported_if_empty(joined, if_imported_key(forest, n_features, r.max_samples, r.offset), 0, forest, n_features,
+                             r.max_samples, r.offset)
+        var words = f64_ptr(r.info)
+        words.unsafe_store(0, if_contamination_offset(joined[0].ctx, joined[0].est.model, n_query, n_features,
+                                                      joined[0].est.knobs, r.query, r.percentile))
+        words.unsafe_store(3, 0.0)
+        _ = joined^  # past the quantile's launches (it reads its answer back, drained)
+        return n_query
     var wide_scores = False
     comptime if _IF_WIDE_ROUTE:
         if want == _IF_WANT_WIDE_BASE or want == _IF_WANT_WIDE_BASE + 1:

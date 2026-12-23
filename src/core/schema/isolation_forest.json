@@ -28,7 +28,7 @@
          "devices"
       ],
       "added_at_import": ["numeric_mode", "device", "devices"],
-      "words": 13,
+      "words": 14,
       "fixed": {
         "0": 0.0
       },
@@ -216,10 +216,11 @@
         },
         {
           "name": "warm_start",
-          "type": "refuse_unless_default",
-          "refuse_if": "truthy",
+          "type": "truthy",
           "default": false,
-          "refuse_text": "NotImplementedError: mojolearn IsolationForest: warm_start=True is not supported (cuML raises UnsupportedOnGPU for it too)",
+          "pack": {
+            "word": 13
+          },
           "kind_texts": [
             "",
             "",
@@ -229,7 +230,8 @@
           ],
           "stage": "fit",
           "value": "bool",
-          "doc": "Only False is accepted."
+          "doc": "When True, reuse the solution of the previous call to fit and add more estimators to the ensemble: a fit grows n_estimators - len(estimators_) new trees and keeps the fitted ones; otherwise, or before the first fit, fit a whole new forest. Each tree's draws come from random_state and the tree's index, so a forest grown to n_estimators trees by warm fits on the same data holds the same trees as one fitted cold with that n_estimators and the same random_state. max_samples_ and offset_ are those of the last fit's data over every tree. A smaller n_estimators raises ValueError and an unchanged one warns and fits no tree, as in scikit-learn; a refit on data with another number of features raises ValueError.",
+          "note": "lane w707a (scikit-learn 1.9.1 sklearn/ensemble/_iforest.py fit over _bagging.py BaseBagging._fit): NEW word 13, isolation_forest/isolation_forest_member.mojo `_warm_fit`: the new trees from tree index len(estimators_) on (the image's IF_P_TREE_START), joined behind the kept ones in the slot's own compact forest"
         },
         {
           "name": "n_jobs",
