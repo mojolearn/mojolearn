@@ -43,8 +43,9 @@ from x_decomp.descriptor_schema import (
     XD_DEV_GEQRF, XD_DEV_ORGQR, XD_DEV_TRIU,
     XD_DEV_FROM_TRAIN, XD_DEV_TO_TRAIN, XD_DEV_TSQR_R, XD_DEV_TSQR_Q,
     XD_DEV_FINITE, XD_DEV_R_SIGNS, XD_DEV_LU_GESV, XD_DEV_LU_FACTOR_IN, XD_DEV_LU_SOLVE_IN,
-    xd_validate_call, xd_dim,
+    XD_RBM_PHASE, xd_validate_call, xd_dim,
 )
+from x_decomp.rbm_device import rbm_phase_device
 from x_decomp.descriptor_owner_ops import xd_is_owner_op
 from x_decomp.descriptor_owner_device import xd_owner_device_op
 from x_decomp.descriptor_factor_ops import xd_is_factor_op, xd_factor_op
@@ -104,6 +105,8 @@ def _x_decomp_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             answer = xd_factor_op[DevExec, DevRDev, True, DevDecomp](operation, a, p, ff)
         elif xd_is_mani_op(operation):
             answer = xd_mani_device_op(operation, a, p, ff)
+        elif operation == XD_RBM_PHASE:
+            answer = rbm_phase_device(p, ff)
         else:
             answer = xd_resident_op(operation, p, ff, a)
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = answer

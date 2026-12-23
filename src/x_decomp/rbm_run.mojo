@@ -9,8 +9,10 @@ ONE STEP of a batch V (`rbm_step`), scikit-learn's `_fit` statement for statemen
   h_pos = sigmoid(V W' + ch); v_neg = 1[u < sigmoid(H W + cv)]; h_neg = sigmoid(v_neg W' + ch);
   W += lr / rows (h_pos' V - h_neg' v_neg), and the two intercepts by the column sums' differences;
   H = 1[u < h_neg], the chain the next step starts from.
-Every product is the kit's GEMM and every other line one elementwise launch (x_decomp/cells.mojo OP_SIGMOID_ADD,
-OP_DRAW_SIGMOID, OP_DRAW), on the route's column, in float32.
+Ten launches on the route's column, in float32: the five products are the kit's GEMM, h_pos is OP_SIGMOID_ADD
+(x_decomp/cells.mojo), and what is left is one fused pass a phase (XD_RBM_PHASE, x_decomp/rbm_cells.mojo): the visible
+samples with their draws, the chain's probabilities with the next chain, the weights, and both intercepts (audit w743a:
+these four were fifteen launches). A step waits for nothing and reads nothing back.
 
 THE DRAWS are the kit's counter stream (`rand_cell`: draw i of a stream is a pure function of seed, stream and i), so
 no draw depends on the column, the thread or the batch before it. The streams of one seed: 0 the starting weights,
@@ -20,18 +22,18 @@ RBM_STREAM_FLIP the feature `score_samples` turns over in each row.
 THE STEP'S BUFFERS are made once before the loop and written in place of nothing: each parameter has two buffers, one
 read and one written, swapped a step. No allocation inside the loop but the kit call's own word lists. No Python."""
 from x_decomp.cells import (
-    OP_ADD, OP_AXPY, OP_DRAW, OP_DRAW_SIGMOID, OP_FLIP_AT, OP_MINS, OP_SCALE, OP_SIGMOID_ADD, OP_SOFTPLUS_ADD, OP_SUB,
+    OP_ADD, OP_DRAW, OP_DRAW_SIGMOID, OP_FLIP_AT, OP_MINS, OP_SCALE, OP_SIGMOID_ADD, OP_SOFTPLUS_ADD, OP_SUB,
 )
 from x_decomp.decomp_kit_run import DK_TAKE_ROWS, DKit
-from x_decomp.descriptor_schema import (
-    XD_COLSUM, XD_DEV_COLSUM, XD_DEV_EW, XD_DEV_GEMM, XD_DEV_RAND, XD_EW, XD_GEMM, XD_RAND,
+from x_decomp.descriptor_schema import XD_DEV_EW, XD_DEV_GEMM, XD_EW, XD_GEMM, XD_RBM_PHASE
+from x_decomp.rbm_cells import (
+    RBM_PHASE_HIDDEN, RBM_PHASE_INTERCEPTS, RBM_PHASE_VISIBLE, RBM_PHASE_WEIGHTS, rbm_blocks,
 )
 
 #: a uniform and a normal draw of the kit's stream (`rand_cell`'s kinds)
 comptime _UNIFORM = 0
 comptime _NORMAL = 1
 #: the broadcast modes of the elementwise operation (x_decomp/cells.mojo `bidx`)
-comptime _FULL = 0
 comptime _ROW = 1
 comptime _ONE = 3
 
@@ -88,18 +90,11 @@ def _ew(kit: DKit, op: Int, a: Int, b: Int, b_mode: Int, b_count: Int, c: Int, c
         _ = kit.xd(XD_EW, [a, b, c, dst], [op, count, width, b_count, b_mode, c_count, c_mode], [scalar])
 
 
-def _colsum(kit: DKit, a: Int, dst: Int, rows: Int, cols: Int) raises:
-    if kit.resident:
-        _ = kit.xd(XD_DEV_COLSUM, List[Int](), [a, dst, rows, cols], List[Float64]())
-    else:
-        _ = kit.xd(XD_COLSUM, [a, dst], [rows, cols], List[Float64]())
-
-
-def _rand(kit: DKit, dst: Int, count: Int, seed: Int, stream: Int, kind: Int) raises:
-    if kit.resident:
-        _ = kit.xd(XD_DEV_RAND, List[Int](), [dst, count, seed, stream, kind], List[Float64]())
-    else:
-        _ = kit.xd(XD_RAND, [dst], [count, seed, stream, kind], List[Float64]())
+def _phase(kit: DKit, w: RbmWork, phase: Int, rows: Int, a: Int, b: Int, c: Int, e: Int, seed: Int = 0,
+           stream: Int = 0, rate: Float64 = 0.0) raises:
+    """One fused pass of up to four operands (x_decomp/rbm_cells.mojo THE PHASES), on either column."""
+    _ = kit.xd(XD_RBM_PHASE, List[Int](), [phase, a, b, c, e, 0, 0, 0, 0, 0, rows, w.batch, w.k, w.d, seed, stream],
+               [rate])
 
 
 # ---------------------------------------------------------------- the training
@@ -121,14 +116,9 @@ struct RbmWork(Movable):
     var h_pos: Int
     var h_neg: Int
     var v_neg: Int
-    var draws_visible: Int
-    var draws_hidden: Int
     var positive: Int
     var negative: Int
-    var change: Int
-    var sum_a: Int
-    var sum_b: Int
-    var sum_change: Int
+    var parts: Int
 
     def __init__(out self, mut kit: DKit, d: Int, k: Int, batch: Int, rows: Int, sides: List[Int]) raises:
         """`rows` the most rows a batch holds; `sides` the matrices [weights, hidden, visible, chain] of side 0, then
@@ -147,23 +137,9 @@ struct RbmWork(Movable):
         self.h_pos = _word(kit, _output(kit, rows, k))
         self.h_neg = _word(kit, _output(kit, batch, k))
         self.v_neg = _word(kit, _output(kit, batch, d))
-        self.draws_visible = _word(kit, _output(kit, batch, d))
-        self.draws_hidden = _word(kit, _output(kit, batch, k))
         self.positive = _word(kit, _output(kit, k, d))
         self.negative = _word(kit, _output(kit, k, d))
-        self.change = _word(kit, _output(kit, k, d))
-        self.sum_a = _word(kit, _output(kit, 1, max(k, d)))
-        self.sum_b = _word(kit, _output(kit, 1, max(k, d)))
-        self.sum_change = _word(kit, _output(kit, 1, max(k, d)))
-
-
-def _intercept_step(kit: DKit, w: RbmWork, positive: Int, rows: Int, negative: Int, width: Int, source: Int, dst: Int,
-                    rate: Float64) raises:
-    """dst = source + rate (the column sums of `positive`, rows x width, less those of `negative`)."""
-    _colsum(kit, positive, w.sum_a, rows, width)
-    _colsum(kit, negative, w.sum_b, w.batch, width)
-    _ew(kit, OP_SUB, w.sum_a, w.sum_b, _FULL, width, w.one, _ONE, 1, w.sum_change, width, width)
-    _ew(kit, OP_AXPY, source, w.sum_change, _FULL, width, w.one, _ONE, 1, dst, width, width, rate)
+        self.parts = _word(kit, _output(kit, rbm_blocks(rows, batch), k + d))
 
 
 def rbm_step(kit: DKit, w: RbmWork, side: Int, v: Int, rows: Int, learning_rate: Float64, seed: Int, step: Int) raises:
@@ -179,30 +155,23 @@ def rbm_step(kit: DKit, w: RbmWork, side: Int, v: Int, rows: Int, learning_rate:
     _gemm(kit, v, weights, w.act_hidden, rows, d, k, False, True)
     _ew(kit, OP_SIGMOID_ADD, w.act_hidden, hidden, _ROW, k, w.one, _ONE, 1, w.h_pos, rows * k, k)
     # the chain: visible samples of the hidden ones the step before left, and their hidden probabilities
-    _rand(kit, w.draws_visible, batch * d, seed, 2 * step + 1, _UNIFORM)
     _gemm(kit, w.chain[side], weights, w.act_visible, batch, k, d, False, False)
-    _ew(kit, OP_DRAW_SIGMOID, w.draws_visible, w.act_visible, _FULL, batch * d, w.visible[side], _ROW, d, w.v_neg,
-        batch * d, d)
+    _phase(kit, w, RBM_PHASE_VISIBLE, rows, w.act_visible, w.visible[side], w.v_neg, 0, seed, 2 * step + 1)
+    # ... and the hidden samples the next step starts from, drawn with them
     _gemm(kit, w.v_neg, weights, w.act_hidden, batch, d, k, False, True)
-    _ew(kit, OP_SIGMOID_ADD, w.act_hidden, hidden, _ROW, k, w.one, _ONE, 1, w.h_neg, batch * k, k)
+    _phase(kit, w, RBM_PHASE_HIDDEN, rows, w.act_hidden, hidden, w.h_neg, w.chain[to], seed, 2 * step + 2)
     # the update
     _gemm(kit, w.h_pos, v, w.positive, k, rows, d, True, False)
     _gemm(kit, w.h_neg, w.v_neg, w.negative, k, batch, d, True, False)
-    _ew(kit, OP_SUB, w.positive, w.negative, _FULL, k * d, w.one, _ONE, 1, w.change, k * d, d)
-    _ew(kit, OP_AXPY, weights, w.change, _FULL, k * d, w.one, _ONE, 1, w.weights[to], k * d, d, rate)
-    _intercept_step(kit, w, w.h_pos, rows, w.h_neg, k, hidden, w.hidden[to], rate)
-    _intercept_step(kit, w, v, rows, w.v_neg, d, w.visible[side], w.visible[to], rate)
-    # the chain's next hidden samples
-    _rand(kit, w.draws_hidden, batch * k, seed, 2 * step + 2, _UNIFORM)
-    _ew(kit, OP_DRAW, w.draws_hidden, w.h_neg, _FULL, batch * k, w.one, _ONE, 1, w.chain[to], batch * k, k)
+    _phase(kit, w, RBM_PHASE_WEIGHTS, rows, weights, w.positive, w.negative, w.weights[to], rate=rate)
+    _ = kit.xd(XD_RBM_PHASE, List[Int](),
+               [RBM_PHASE_INTERCEPTS, w.h_pos, w.h_neg, v, w.v_neg, hidden, w.visible[side], w.hidden[to],
+                w.visible[to], w.parts, rows, batch, k, d, 0, 0], [rate])
 
 
 def rbm_start(mut kit: DKit, k: Int, d: Int, batch: Int, seed: Int) raises -> RbmModel:
     """A model before its first step: weights drawn from a normal of deviation 0.01, zero intercepts and chain."""
-    var drawn = _output(kit, k, d)
-    var words = _word(kit, drawn)
-    _rand(kit, words, k * d, seed, 0, _NORMAL)
-    return RbmModel(kit.ew(OP_SCALE, drawn, scalar=RBM_START_SCALE), kit.zeros(1, k), kit.zeros(1, d),
+    return RbmModel(kit.ew(OP_SCALE, kit.rand(k, d, seed, 0, _NORMAL), scalar=RBM_START_SCALE), kit.zeros(1, k), kit.zeros(1, d),
                     kit.zeros(batch, k), 0)
 
 

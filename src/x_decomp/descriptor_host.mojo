@@ -11,8 +11,10 @@ from core.native_descriptor_call import native_descriptor_words, native_descript
 from x_decomp.host import HostExec
 from x_decomp.descriptor_ops import xd_address_op, xd_is_address_op
 from x_decomp.descriptor_schema import (
-    XD_ABI_NAME, XD_MODE, XD_CAPABILITIES, XD_CAP_HOST, XD_VENDOR, XD_S_FLAGS, XD_QFIX_FLAGS, xd_validate_call,
+    XD_ABI_NAME, XD_MODE, XD_CAPABILITIES, XD_CAP_HOST, XD_VENDOR, XD_S_FLAGS, XD_QFIX_FLAGS, XD_RBM_PHASE,
+    xd_validate_call,
 )
+from x_decomp.rbm_host import rbm_phase_host
 from x_decomp.descriptor_owner_ops import xd_is_owner_op
 from x_decomp.descriptor_owner_host import xd_owner_host_op
 from x_decomp.descriptor_factor_ops import xd_is_factor_op, xd_factor_op
@@ -48,6 +50,8 @@ def x_decomp_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             answer = xd_factor_op[HostExec, NoRDev, False, HostDecomp](operation, a, p, ff)
         elif xd_is_mani_op(operation):
             answer = xd_mani_host_op(operation, a, p, ff)
+        elif operation == XD_RBM_PHASE:
+            answer = rbm_phase_host(p, ff)
         else:
             raise Error("x_decomp native ABI: the host binding has no device-resident operation "
                         + String(operation))
