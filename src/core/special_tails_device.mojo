@@ -6,11 +6,15 @@
 public call by core/special_tails_entry.mojo with the plan it made. The request is core/special_tails_host.mojo's.
 
 THE DEVICE WORK. One upload of the plan (TAILS_PLAN_WORDS words) and of each present operand's elements as lent (its
-bytes: a broadcast operand is never expanded), ONE launch of `k_special_tails[OP]` (grid-stride, one thread per
-element, each element the one element step `tails_element[OP]` that the host loop calls, the binary64 words in the
-device's double unit on NVIDIA and AMD and in the soft binary64 of core/soft_f64.mojo on Apple), one download of the
-result's bytes. The operation is a compile-time parameter of the kernel (one formula per kernel: AGENTS.md part 6,
-Apple's shader compiler and run-time formula codes), chosen here once per call. No host step touches an element.
+bytes: a broadcast operand is never expanded), ONE launch (grid-stride, one thread per element, each element the host
+loop's own element step, the binary64 words in the device's double unit on NVIDIA and AMD and in the soft binary64 of
+core/soft_f64.mojo on Apple), one download of the result's bytes. No host step touches an element.
+
+THE KERNELS (audit w745a). A special function has its own, `k_special_tails[OP]`. A distribution has one per method family,
+`k_dist_family[DIST, FAMILY]` (tail, quantile, density: special_tails_eval THE METHOD FAMILIES): 3 for each of the 42
+continuous distributions, 3 for each of the 7 discrete ones. The distribution is a compile-time parameter, chosen here once
+per call (AGENTS.md part 6: a kernel does not choose among many formulas by a run-time code); the family's method, one of at
+most four that share their bodies, is a kernel argument compared once per thread, outside the element loop.
 
 The core's process device context (core/core_devctx_slot.mojo CORE_DEVCTX_SLOT) under the device-work lock
 (core/device_work_lock.mojo, re-entrant: the function call already holds it). No state: a second binary compiling
@@ -24,11 +28,11 @@ from core.neural_context import process_ctx
 from core.core_devctx_slot import CORE_DEVCTX_SLOT
 from core.device_work_lock import DeviceWorkHold, device_work_entry
 from core.special_tails_eval import (
-    TailsP, tails_element, dist_discrete, TAILS_PLAN_WORDS, TP_N, TP_OUT_F32, TP_OPS, TP_OP_WORDS, TP_MODE,
-    TP_DTYPE, TP_COUNT, TM_ABSENT, TD_F32, ST_SPECIAL_COUNT, ST_DIST_BASE, ST_DIST_COUNT, ST_METHOD_COUNT,
-    ST_ISF, ST_LOGCDF,
+    TailsP, tails_element, dist_method_element, family_method, method_family, tails_op_known, TAILS_PLAN_WORDS, TP_N,
+    TP_OUT_F32, TP_OPS, TP_OP_WORDS, TP_MODE, TP_DTYPE, TP_COUNT, TM_ABSENT, TD_F32, ST_SPECIAL_COUNT, ST_DIST_BASE,
+    ST_DIST_COUNT, TF_COUNT, TF_METHODS,
 )
-from core.special_tails_host import SPECIAL_TAILS_RUN_ADDRESSES, SPECIAL_TAILS_RUN_INTS
+from core.special_tails_host import request_words, SPECIAL_TAILS_RUN_ADDRESSES, SPECIAL_TAILS_RUN_INTS
 from core.device_write import land_words
 
 comptime _TPB = 128
@@ -36,14 +40,28 @@ comptime _TPB = 128
 comptime _MAX_BLOCKS = 65535
 
 
-def k_special_tails[OP: Int](plan: TailsP, o0: TailsP, o1: TailsP, o2: TailsP, o3: TailsP, o4: TailsP,
-                             o5: TailsP, dst: TailsP, n: Int64):
+def k_special_tails[OP: Int](plan: TailsP, o0: TailsP, o1: TailsP, o2: TailsP, dst: TailsP, n: Int64):
     """One element per thread, grid-stride: `tails_element[OP]`."""
     var stride = Int(grid_dim.x) * Int(block_dim.x)
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     while i < Int(n):
-        tails_element[OP](plan, i, o0, o1, o2, o3, o4, o5, dst)
+        tails_element[OP](plan, i, o0, o1, o2, dst)
         i += stride
+
+
+def k_dist_family[DIST: Int, FAMILY: Int](plan: TailsP, o0: TailsP, o1: TailsP, o2: TailsP, o3: TailsP, o4: TailsP,
+                                          o5: TailsP, dst: TailsP, n: Int64, method: Int64):
+    """One element per thread, grid-stride: `dist_method_element` of distribution DIST and the family's method `method`, which
+    the thread compares once, before its elements."""
+    var stride = Int(grid_dim.x) * Int(block_dim.x)
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    comptime for k in range(TF_METHODS):
+        comptime M = family_method(DIST, FAMILY, k)
+        comptime if M >= 0:
+            if Int(method) == M:
+                while i < Int(n):
+                    dist_method_element[DIST, M](plan, i, o0, o1, o2, o3, o4, o5, dst)
+                    i += stride
 
 
 def _bytes_up(ctx: DeviceContext, address: Int, nbytes: Int) raises -> DeviceBuffer[DType.uint8]:
@@ -66,9 +84,44 @@ def _operand_bytes(plan_host: TailsP, aa: MutPointer[Int, MutUntrackedOrigin], k
     return Int(plan_host[base + TP_COUNT]) * item
 
 
-def _device_run[OP: Int](ctx: DeviceContext, aa: Int, out_word: Int) raises:
+def _device_special[OP: Int](ctx: DeviceContext, aa: Int, out_word: Int) raises:
+    """The special function OP over the plan's n elements."""
     var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
-    var plan_host = TailsP(unsafe_from_address=a[0])
+    var plan_host = request_words(aa, 0)
+    var n = Int(plan_host[TP_N])
+    if n <= 0:
+        return
+    var plan = _bytes_up(ctx, a[0], TAILS_PLAN_WORDS * 8)
+    # driver work: the three operand slots, each held in its own var for the launch (AGENTS.md part 6)
+    var b0 = _bytes_up(ctx, a[1], _operand_bytes(plan_host, a, 0))
+    var b1 = _bytes_up(ctx, a[2], _operand_bytes(plan_host, a, 1))
+    var b2 = _bytes_up(ctx, a[3], _operand_bytes(plan_host, a, 2))
+    var out_bytes = n * (4 if Int(plan_host[TP_OUT_F32]) != 0 else 8)
+    var dst = ctx.enqueue_create_buffer[DType.uint8](max(((out_bytes + 7) // 8) * 8, 8))
+    var blocks = max(1, min(_MAX_BLOCKS, (n + _TPB - 1) // _TPB))
+    ctx.enqueue_function[k_special_tails[OP]](
+        plan.unsafe_ptr().bitcast[UInt64](), b0.unsafe_ptr().bitcast[UInt64](), b1.unsafe_ptr().bitcast[UInt64](),
+        b2.unsafe_ptr().bitcast[UInt64](), dst.unsafe_ptr().bitcast[UInt64](), Int64(n),
+        grid_dim=blocks, block_dim=_TPB,
+    )
+    var view = dst.create_sub_buffer[DType.uint8](0, out_bytes)
+    # (lane w701b: down into host memory, or device to device into a caller's device `out`)
+    land_words[DType.uint8](ctx, view, a[7], out_bytes, out_word)
+    ctx.synchronize()
+    # the buffers the launch and the copy read, named past the wait (AGENTS.md part 6)
+    _ = view^
+    _ = dst^
+    _ = plan^
+    _ = b0^
+    _ = b1^
+    _ = b2^
+
+
+def device_dist_family[DIST: Int, FAMILY: Int](ctx: DeviceContext, aa: Int, method: Int) raises:
+    """Method `method` of family FAMILY of distribution DIST over the plan's n elements (the summaries' quantiles and draws
+    come here too: core/stats_dist_device.mojo)."""
+    var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
+    var plan_host = request_words(aa, 0)
     var n = Int(plan_host[TP_N])
     if n <= 0:
         return
@@ -84,15 +137,14 @@ def _device_run[OP: Int](ctx: DeviceContext, aa: Int, out_word: Int) raises:
     var out_bytes = n * (4 if Int(plan_host[TP_OUT_F32]) != 0 else 8)
     var dst = ctx.enqueue_create_buffer[DType.uint8](max(((out_bytes + 7) // 8) * 8, 8))
     var blocks = max(1, min(_MAX_BLOCKS, (n + _TPB - 1) // _TPB))
-    ctx.enqueue_function[k_special_tails[OP]](
+    ctx.enqueue_function[k_dist_family[DIST, FAMILY]](
         plan.unsafe_ptr().bitcast[UInt64](), b0.unsafe_ptr().bitcast[UInt64](), b1.unsafe_ptr().bitcast[UInt64](),
         b2.unsafe_ptr().bitcast[UInt64](), b3.unsafe_ptr().bitcast[UInt64](), b4.unsafe_ptr().bitcast[UInt64](),
-        b5.unsafe_ptr().bitcast[UInt64](), dst.unsafe_ptr().bitcast[UInt64](), Int64(n),
+        b5.unsafe_ptr().bitcast[UInt64](), dst.unsafe_ptr().bitcast[UInt64](), Int64(n), Int64(method),
         grid_dim=blocks, block_dim=_TPB,
     )
     var view = dst.create_sub_buffer[DType.uint8](0, out_bytes)
-    # (lane w701b: down into host memory, or device to device into a caller's device `out`)
-    land_words[DType.uint8](ctx, view, a[7], out_bytes, out_word)
+    land_words[DType.uint8](ctx, view, a[7], out_bytes, 0)  # no distribution takes `out`: always host memory
     ctx.synchronize()
     # the buffers the launch and the copy read, named past the wait (AGENTS.md part 6)
     _ = view^
@@ -107,19 +159,22 @@ def _device_run[OP: Int](ctx: DeviceContext, aa: Int, out_word: Int) raises:
 
 
 def _device_dispatch(operation: Int, aa: Int, out_word: Int) raises:
-    """The instantiated kernel of `operation` (one compare per code, once per call)."""
+    """The instantiated kernel of `operation` (one compare per special function or family, once per call)."""
     var ctx = process_ctx[CORE_DEVCTX_SLOT]()
     comptime for k in range(ST_SPECIAL_COUNT):
         if operation == k:
-            _device_run[k](ctx, aa, out_word)
+            _device_special[k](ctx, aa, out_word)
             return
-    comptime for d in range(ST_DIST_COUNT):
-        comptime for m in range(ST_METHOD_COUNT):
-            # (lane w731) the discrete distributions have no isf, logcdf or logsf (special_tails_eval `disc_method`)
-            comptime if not dist_discrete(d) or (m != ST_ISF and m < ST_LOGCDF):
-                if operation == ST_DIST_BASE + 8 * d + m:
-                    _device_run[ST_DIST_BASE + 8 * d + m](ctx, aa, out_word)
-                    return
+    var dist = (operation - ST_DIST_BASE) // 8
+    var method = (operation - ST_DIST_BASE) % 8
+    var family = method_family(method)
+    if tails_op_known(operation):
+        comptime for d in range(ST_DIST_COUNT):
+            if dist == d:
+                comptime for w in range(TF_COUNT):
+                    if family == w:
+                        device_dist_family[d, w](ctx, aa, method)
+                        return
     raise Error("RuntimeError: mojolearn.special tails (device): unknown operation " + String(operation))
 
 
@@ -138,8 +193,7 @@ def _special_tails_device_body(operation: Int, aa: Int, na: Int, pp: Int, np: In
         if na != SPECIAL_TAILS_RUN_ADDRESSES or np != SPECIAL_TAILS_RUN_INTS or not aa or not pp or not result:
             raise Error("RuntimeError: mojolearn.special tails (device): the request layout differs")
         _device_dispatch(operation, aa, MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)[1])
-        var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = Int(TailsP(unsafe_from_address=a[0])[TP_N])
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = Int(request_words(aa, 0)[TP_N])
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)
