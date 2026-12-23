@@ -818,6 +818,15 @@ def _mat_vec(ws: FPtr, m_at: Int, n: Int, v_at: Int, dst_at: Int):
         ws[dst_at + i] = acc
 
 
+@always_inline
+def _rounding_norm(rtol: Float32) -> Float32:
+    """The scaled norm of a Newton correction of 4 spacings of the state (lane w741a). A stiff component at rest has
+    corrections of that size whose rate is near 1, however short the step: SciPy's test of the rate would refuse the
+    iteration and halve h, over and over; float64 meets this only at tolerances near its own spacing. Such a
+    correction ends the iteration instead. It is under half of the Newton tolerance's own floor, 10 EPS / rtol."""
+    return pk_q(pk_m(Float32(4.0), _EPS32), rtol)
+
+
 def _bdf_step[F: OdeField](mut o: PkOde, ws: FPtr, piv: IPtr, prm: FPtr, pb: Int, spec: IPtr, r_at: Int,
                            t_bound: Float32) -> Int:
     var n = o.n
@@ -890,7 +899,10 @@ def _bdf_step[F: OdeField](mut o: PkOde, ws: FPtr, piv: IPtr, prm: FPtr, pb: Int
                 var dy_norm = _scaled_rms(ws, o.dy, o.sc, n, Float32(1.0))
                 var have_rate = dy_norm_old >= Float32(0)
                 var rate = Float32(0)
-                if have_rate:
+                var settled = False
+                comptime if F.RETRY:
+                    settled = dy_norm <= _rounding_norm(o.rtol)
+                if have_rate and not settled:
                     rate = pk_q(dy_norm, dy_norm_old)
                     if rate >= Float32(1.0):
                         break
@@ -902,7 +914,7 @@ def _bdf_step[F: OdeField](mut o: PkOde, ws: FPtr, piv: IPtr, prm: FPtr, pb: Int
                 for i in range(n):
                     ws[o.yn + i] = pk_a(ws[o.yn + i], ws[o.dy + i])
                     ws[o.dv + i] = pk_a(ws[o.dv + i], ws[o.dy + i])
-                if dy_norm == Float32(0) or (
+                if dy_norm == Float32(0) or settled or (
                     have_rate and pk_m(pk_q(rate, pk_s(Float32(1.0), rate)), dy_norm) < o.newton_tol
                 ):
                     converged = True
@@ -1238,7 +1250,10 @@ def _radau_step[F: OdeField](mut o: PkOde, ws: FPtr, piv: IPtr, prm: FPtr, pb: I
                         s2 = pk_fma(q, q, s2)
                 var norm = pk_sqrt(pk_q(s2, Float32(3 * n)))
                 var have_rate = norm_old >= Float32(0)
-                if have_rate:
+                var settled = norm <= _rounding_norm(o.rtol)
+                if settled:
+                    rate = Float32(0)  # solved to the last word: no reason for a fresh Jacobian
+                elif have_rate:
                     rate = pk_q(norm, norm_old)
                     if not (rate < Float32(1.0)):
                         break
@@ -1259,7 +1274,7 @@ def _radau_step[F: OdeField](mut o: PkOde, ws: FPtr, piv: IPtr, prm: FPtr, pb: I
                     ws[o.dcopy + n + i] = _dot3(Float32(0.25021312296533332), w0, Float32(0.20412935229379994), w1,
                                                 Float32(-0.38294211275726192), w2)
                     ws[o.dcopy + 2 * n + i] = pk_a(w0, w1)
-                if norm == Float32(0) or (
+                if settled or (
                     have_rate and pk_m(pk_q(rate, pk_s(Float32(1.0), rate)), norm) < o.newton_tol
                 ):
                     converged = True
