@@ -172,10 +172,10 @@ def gbdt_check_group_rows(n: Int, n_rows: Int) raises:
         raise Error("mojolearn: group_id needs at most 2**32 - 1 rows")
 
 
-def gbdt_starts_of(text: String) raises -> List[Float64]:
-    """The `bias ...` line's float64 values: none without one, one for every output column, or (lane w707b) one an
-    output column (gbdt/models/model_text.mojo)."""
-    var starts = List[Float64]()
+def gbdt_bias_of(text: String, mut rest: List[Float64]) raises -> Float64:
+    """The `bias ...` line's float64 value (0.0 without one): every output column's start, or (lane w707b) the first
+    one's, with the starts of columns 1, 2, ... appended to `rest` (gbdt/models/model_text.mojo; none for a model of
+    one starting point, whose read makes no list)."""
     var at = -1
     if text.startswith("bias "):
         at = 0
@@ -184,15 +184,15 @@ def gbdt_starts_of(text: String) raises -> List[Float64]:
         if found >= 0:
             at = found + 1
     if at < 0:
-        return starts^
+        return 0.0
     var end = text.find("\n", at)
     var line = String(text[byte=at:text.byte_length()]) if end < 0 else String(text[byte=at:end])
     var words = line.split()
     if len(words) < 2:
         raise Error("IndexError: list index out of range")
-    for k in range(1, len(words)):  # small-loop(the output columns)
-        starts.append(_f64_of_bias_token(String(words[k])))
-    return starts^
+    for k in range(2, len(words)):  # small-loop(the output columns past the first)
+        rest.append(_f64_of_bias_token(String(words[k])))
+    return _f64_of_bias_token(String(words[1]))
 
 
 def _f64_of_bias_token(token: String) raises -> Float64:

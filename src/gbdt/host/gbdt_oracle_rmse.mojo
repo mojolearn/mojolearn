@@ -149,17 +149,26 @@ def gbdt_text_with_bias(base: String, n_losses: Int, bias: Float64) raises -> St
     """`model_text`'s `bias` record (`model_text.mojo:405-410`), written
     after the `losses` header record when the bias is not zero BY BITS (a
     -0.0 bias is written). Shared by the symmetric and non-symmetric text."""
-    return gbdt_text_with_starts(base, n_losses, [bias])
+    if bitcast[DType.uint64](bias) == UInt64(0):
+        return base.copy()
+    return _text_with_bias_tokens(base, n_losses, gbdt_f64_token(bias))
 
 
 def gbdt_text_with_starts(base: String, n_losses: Int, starts: List[Float64]) raises -> String:
     """`gbdt_text_with_bias` for one starting point an output column (lane w707b; `TAdditiveModel.bias_rest`): the
-    record holds one token a column. Empty, or one whose bits are zero: no record."""
-    if len(starts) == 0 or (len(starts) == 1 and bitcast[DType.uint64](starts[0]) == UInt64(0)):
+    record holds one token a column. Empty: no record."""
+    if len(starts) == 0:
         return base.copy()
-    var record = String("bias")
-    for d in range(len(starts)):  # small-loop(the output columns)
-        record += " " + gbdt_f64_token(starts[d])
+    if len(starts) == 1:
+        return gbdt_text_with_bias(base, n_losses, starts[0])
+    var tokens = gbdt_f64_token(starts[0])
+    for d in range(1, len(starts)):  # small-loop(the output columns past the first)
+        tokens += " " + gbdt_f64_token(starts[d])
+    return _text_with_bias_tokens(base, n_losses, tokens)
+
+
+def _text_with_bias_tokens(base: String, n_losses: Int, tokens: String) raises -> String:
+    """`base` with the record `bias <tokens>` behind its `losses` header record."""
     var header = String("losses ") + String(n_losses)
     var out = String("")
     var inserted = False
@@ -172,7 +181,7 @@ def gbdt_text_with_starts(base: String, n_losses: Int, starts: List[Float64]) ra
             break
         out += line + "\n"
         if not inserted and line == header:
-            out += record + "\n"
+            out += String("bias ") + tokens + "\n"
             inserted = True
     if not inserted:
         raise Error("gbdt host: the model text has no `losses` header record")

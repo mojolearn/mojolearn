@@ -144,7 +144,7 @@ from core.member_fold_x import (
 from gbdt.trees_gbdt_run import gbdt_text_has_ctr
 from gbdt.targets.ranking_options import check_eval_at  # lane lack-a2: the fit keyword eval_at, the door's check
 from gbdt.trees_gbdt_fit_run import (
-    gbdt_starts_of, gbdt_check_group_rows, _pair_end_range, gbdt_feature_freq_check, gbdt_weights_check,
+    gbdt_bias_of, gbdt_check_group_rows, _pair_end_range, gbdt_feature_freq_check, gbdt_weights_check,
     gbdt_ordered_rows_check, gbdt_ordered_target_check, gbdt_ordered_order,
 )
 from core.category_map import (
@@ -2506,10 +2506,7 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     slot[].max_features = sk_features  # `max_features_` (lane w520-s4; 0 for the booster)
     slot[].early_on = slot[].config.od.byte_length() > 0 and sk_features > 0  # `do_early_stopping_` (lane w520-s4a)
     swap(slot[].imp, imp)
-    var starts = gbdt_starts_of(outcome.text)
-    slot[].bias = starts[0] if len(starts) > 0 else 0.0
-    for d in range(1, len(starts)):  # small-loop(the output columns past the first; `_clear` emptied the list)
-        slot[].bias_rest.append(starts[d])
+    slot[].bias = gbdt_bias_of(outcome.text, slot[].bias_rest)  # `_clear` emptied the list
     swap(slot[].text, outcome.text)  # by swap: `outcome` is read after (moving a field out of it is refused)
     swap(slot[].learn, outcome.learn)
     # The held-out curve (`test_loss_curve_`: None without an eval set).

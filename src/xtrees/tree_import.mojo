@@ -2000,8 +2000,10 @@ def gbdt_text_load(text: String) raises -> ImportedForest:
     if len(bias_rest) != 0 and len(bias_rest) != dim - 1:
         raise Error(who + "`bias` holds " + String(len(bias_rest) + 1) + " starting points for " + String(dim)
                     + " outputs")
-    for j in range(dim):  # small-loop(outputs): Float32(bias), or the output's own start, predict's cursor seed
-        f.base.append(Float32(bias if j == 0 or len(bias_rest) == 0 else bias_rest[j - 1]))
+    for _ in range(dim):  # small-loop(outputs): every output starts at Float32(bias), predict's cursor seed
+        f.base.append(Float32(bias))
+    for j in range(len(bias_rest)):  # small-loop(outputs past the first whose starts are their own; none otherwise)
+        f.base[j + 1] = Float32(bias_rest[j])
     for fe in range(n_features):  # driver-loop: over the model's features, once per load
         if treat[fe] == _GBDT_NAN_AS_IS and len(borders[fe]) > 0:
             f.nan_refuse.append(Int32(fe))
