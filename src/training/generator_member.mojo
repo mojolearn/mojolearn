@@ -53,16 +53,17 @@ from core.member_abi import (
 )
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.member_store import MemberStore
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from training.samba_entry_table import SAMBA_PRIMITIVE_OPERATIONS
 from training.generator_draw_run import (
-    GeneratorDrawRequest, generator_draw_run, generator_stream_next, generator_uniform_span, generator_dropout_scale,
+    GeneratorDrawRequest, generator_draw_run, generator_uniform_span, generator_dropout_scale,
     GENERATOR_UNIFORM, GENERATOR_NORMAL, GENERATOR_DROPOUT, GENERATOR_DROPOUT_BACKWARD, generator_index_check,
 )
-from core.member_state_entry import member_state_find
-from core.member_families import MEMBER_FAMILY_NN_GENERATOR
+from training.generator_streams import GeneratorSlot
+from training.generator_streams import GENERATOR_STORE as _STORE
+from training.generator_streams import GeneratorSlotPtr as _SlotPtr
+from training.generator_streams import generator_next as _next
 from training.generator_schema import gen_state_check
 from training.host.native_primitive_dispatch import host_primitive_v1
 from training.native_primitive_dispatch import native_primitive_v1
@@ -140,8 +141,6 @@ comptime GEN_BLOCK_SEED_NOW = MEMBER_BLOCK_FAMILY + 8
 # handle and it keeps none. So its host draws on two generators run at once
 comptime _CAPABILITIES = (MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_CAN_PREDICT | MEMBER_GIL_FREE
                           | MEMBER_STATE_LOCKED)
-comptime _CHUNK = 256
-comptime _INDEX_SPAN = 16777216
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
@@ -150,35 +149,7 @@ comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 # ---------------------------------------------------------------- the state store
 
 
-struct GeneratorSlot(Copyable, Movable, Defaultable):
-    # the store's words (generation, live) are the cell's (core/member_store.mojo, lane store-rollout 2026-12-10)
-    var seed: UInt64
-    var counter: Int
-    var values: List[Float32]
-    var shape: List[Int64]
-    var words: List[Int64]      # [seed bits, stream, offset, counter]
-    var reals: List[Float64]    # [p, scale]
-    var scalars: List[Float64]  # [counter]
-    var seed_now: List[Int64]   # rt4r2-walk: [the seed in use], GEN_BLOCK_SEED_NOW's word (filled at its export)
-
-    def __init__(out self):
-        self.seed = 0
-        self.counter = 0
-        self.values = List[Float32]()
-        self.shape = List[Int64]()
-        self.words = List[Int64](length=4, fill=Int64(0))
-        self.reals = List[Float64](length=2, fill=0.0)
-        self.scalars = List[Float64](length=1, fill=0.0)
-        self.seed_now = List[Int64](length=1, fill=Int64(0))
-
-
-# THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
-# GeneratorStore / _slot_address / _lookup and the store half of _mint (same lock, same handle words, same refusals;
-# FREE's state is freed after the unlock). V4: the store became MemberStoreTable[GeneratorSlot] (generation / live
-# moved from the slot to the store's cell); name and version moved together.
-# name V2 with version 2 (lane concurrency, THE RULE); V3 (rt4r2-walk): seed_now
-comptime _STORE = MemberStore[GeneratorSlot, "MojolearnNnGeneratorMemberStoreV4", 4, "NN_GENERATOR", _CHUNK, _INDEX_SPAN]
-comptime _SlotPtr = MutPointer[GeneratorSlot, MutUntrackedOrigin]
+# (GeneratorSlot, its store and the stream counter's step: training/generator_streams.mojo, imported above)
 
 
 def _mint(var slot_in: GeneratorSlot) raises -> Int:
@@ -277,13 +248,6 @@ def _shape_words(mut slot: GeneratorSlot, dims: List[Int]):
         slot.shape.append(Int64(dims[k]))
 
 
-def _next(slot: _SlotPtr) raises -> Int:
-    """`generator_next`: the stream id at the counter, the counter advanced."""
-    var stream = generator_stream_next(slot[].counter)
-    slot[].counter = stream + 1
-    return stream
-
-
 def _fresh(slot: _SlotPtr, dims: List[Int], kind: Int, a: Float64, b: Float64) raises:
     """`_generator_fresh`: the next stream drawn into a new float32 output of the shape."""
     var stream = _next(slot)
@@ -322,23 +286,6 @@ def _draws(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
     # 78c071942e: the four initializer branches (kaiming_uniform's a = None as sqrt(5), xavier_uniform, kaiming_normal,
     # xavier_normal); mojolearn.nn.init draws them (training/nn_init_run.mojo).
     # Restore: git apply experiments/removed/W682_GENERATOR_INITIALIZER_METHODS.patch (docs/TOMBSTONES.md).
-
-
-def generator_take_streams(handle: Int, count: Int, mut seed: UInt64, mut first: Int) raises:
-    """mojolearn.nn.init's draws from a caller's Generator (lane w682; torch's `generator=`): `count` consecutive
-    streams consumed as `count` method draws consume them (`_next`: `generator_stream_next`, the counter advanced
-    past each), `first` the first of them, `seed` the seed in use. `handle` is the C handle the call was given (the
-    schema admitted a Generator of this family); another state is refused. The call holds the process lock and this
-    state's own lock (a function given a MEMBER_STATE_LOCKED state: capi `_named_state_locks`), as a method call holds
-    its state's. Once per nn.init call: one store lookup, at most two counter steps."""
-    var entry = member_state_find(handle)
-    if entry[].family != MEMBER_FAMILY_NN_GENERATOR:
-        raise Error("TypeError: generator must be a mojolearn Generator or None")
-    var slot = _SlotPtr(unsafe_from_address=_STORE.lookup(entry[].state))
-    seed = slot[].seed
-    first = _next(slot)
-    for _ in range(1, count):  # small-loop(the call's streams: at most two)
-        _ = _next(slot)
 
 
 def _input(call: _CallPtr, mut held: List[Float32]) raises -> Int:

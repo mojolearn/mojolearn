@@ -78,7 +78,7 @@ from training.generator_draw_run import (
     generator_sqrt, generator_gain, generator_fans, generator_correct_fan, generator_kaiming_normal_std,
     generator_kaiming_uniform_bound, generator_xavier_scale, GENERATOR_UNIFORM, GENERATOR_NORMAL,
 )
-from training.generator_member import generator_take_streams
+from training.generator_streams import generator_take_streams
 from sequence.seq_context import sequence_ctx
 from x_decomp.qr_sliced_host import qs_geqrf_host, qs_orgqr_host
 from x_decomp.qr_sliced_device import qs_geqrf_device, qs_orgqr_device
