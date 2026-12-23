@@ -7,17 +7,20 @@ words and launches cells of interpolate/field_cells.mojo on its own column (inte
 
 THE NEAREST POINTS are those of the one neighbour-search entry (cluster/neighbor_search.mojo: a KD tree built and asked on
 this library's column), which holds float32 coordinates: two points nearer to each other than a float32 can tell are one
-to it, and ties go to the lower row.
+to it, and ties go to the lower row. The search takes host rows, so making them is host work on every column, which a GPU
+library reports (core/host_ran.mojo); the search and everything after it run where the call was asked to.
 
-A RADIAL BASIS SYSTEM is dense: it is solved by the banded solver's LU with every diagonal in the band, all the
+A RADIAL BASIS SYSTEM is full: LU with partial pivoting in its own N x N words (interpolate/run.mojo `solve_full`), all the
 neighbourhoods of the points asked for in one stack a round. No state."""
 from cluster.neighbor_search import NEIGHBOR_ALGORITHM_KD_TREE, NEIGHBOR_CODE_EUCLIDEAN, neighbor_tree_knn_once
 from core.d64_words import dadd, dmul, dneg, dv, dw
 from core.fn_entry_kit import FN_F32, FN_F64, FN_I32, FnF32Ptr, FnF64Ptr, FnIntPtr, FnResult
-from core.host_finite_scan import host_all_finite_f64
+from core.host_finite_scan import host_all_finite_f64, host_all_finite_list
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
+from core.host_ran import HOST_RAN_REPORTS, host_ran_text
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
+from core.seed_none import SEED_NONE_SAMPLER, seed_of_none
 from interpolate.admit import (
     IP_LIST, IP_P, InterpArray, Middle, ORDER_BROKEN, ORDER_RISES, ip_field, ip_fields, ip_finite, ip_line, ip_needed, ip_one, ip_order, ip_outside_at, ip_product, ip_replaced, ip_shape, ip_write,
 )
@@ -30,6 +33,7 @@ from interpolate.words import (
     LINE_LINEAR, LINE_NEAREST, OUT_EXTEND, OUT_WORDS, POLY_ORDERS, RBF_CUBIC, RBF_EXP, RBF_GAUSSIAN, RBF_LINEAR,
     RBF_LOG, RBF_MULTIQUADRIC, RBF_PLAIN, RBF_QUINTIC, RBF_THIN_PLATE, ip_blocks,
 )
+from randstreams.stream import rs_permutation_at, rs_stream
 
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
@@ -73,7 +77,8 @@ def _nodes(array: InterpArray, where: String, name: String, repeats: Bool) raise
 
 
 def fn_polynomial[DEVICE: Bool](newton: Bool, a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
-    """barycentric_interpolate, or (newton) krogh_interpolate. Arrays xi, yi, x. 0 the axis, 1 the derivative's order."""
+    """barycentric_interpolate, or (newton) krogh_interpolate. Arrays xi, yi, x. 0 the axis, 1 the derivative's order; the
+    first one's 2 whether a seed is given, 3 the seed."""
     var where = String("mojolearn.interpolate.") + ("krogh_interpolate" if newton else "barycentric_interpolate")
     var x = _nodes(InterpArray(a, q, 0), where, String("xi"), newton)
     var n = len(x)
@@ -104,7 +109,14 @@ def fn_polynomial[DEVICE: Bool](newton: Bool, a: FnIntPtr, q: FnIntPtr) raises -
     var made_at = new_at + count  # the weights, or the divided differences
     var scale_at = made_at + (n * curves if newton else n)
     var out_at = scale_at + 1
-    var run = InterpRun[DEVICE](out_at + count * curves)
+    var order_at = out_at + count * curves  # the nodes in the order of the weights' products
+    var mixed = List[Float64]()
+    if not newton:
+        var seed = UInt64(q[IP_P + 3]) if q[IP_P + 2] != 0 else seed_of_none(SEED_NONE_SAMPLER, where)
+        var stream = rs_stream(seed, UInt64(0))
+        for k in range(n):  # small-loop(the nodes)
+            mixed.append(x[Int(rs_permutation_at(stream, UInt64(n), UInt64(k)))])
+    var run = InterpRun[DEVICE](order_at + len(mixed))
     run.put(0, x^)
     run.load(y_at, y.address, n * curves)
     run.load(new_at, points.address, count)
@@ -115,7 +127,8 @@ def fn_polynomial[DEVICE: Bool](newton: Bool, a: FnIntPtr, q: FnIntPtr) raises -
                                                                           at.before, at.after, count))
     else:
         run.put(scale_at, List[Float64](length=1, fill=4.0 / (high - low) if high > low else 1.0))
-        run.run[IC_BARY_WEIGHT](n, 3 * n, InterpArgs(0, 0, made_at, scale_at, n))
+        run.put(order_at, mixed^)
+        run.run[IC_BARY_WEIGHT](n, 3 * n, InterpArgs(0, 0, made_at, scale_at, n, order_at))
         run.run[IC_BARY](count * ip_blocks(curves), work, InterpArgs(0, y_at, new_at, out_at, n, made_at, der, 0,
                                                                      at.before, at.after, count))
     run.take(out_at, count * curves, dst)
@@ -145,8 +158,7 @@ def fn_lagrange[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
 
 
 def fn_pade[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
-    """pade(an, m, n). 0 m, 1 whether n is given, 2 n. The m equations of the denominator are a small full system, solved by
-    the banded solver's LU with every diagonal in the band."""
+    """pade(an, m, n). 0 m, 1 whether n is given, 2 n. The m equations of the denominator are a small full system."""
     var where = String("mojolearn.interpolate.pade")
     var an = ip_line(InterpArray(a, q, 0), where, String("an"))
     var m = q[IP_P]
@@ -166,20 +178,20 @@ def fn_pade[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     var low = List[Float64](length=1, fill=1.0)  # the denominator, the constant first
     if m > 0:
         var run = InterpRun[DEVICE](m)
-        var band = List[Float64](length=(3 * m - 2) * m, fill=0.0)
+        var matrix = List[Float64](length=m * m, fill=0.0)
         var side = List[Float64](length=m, fill=0.0)
         for i in range(m):  # small-loop(the m equations): the powers n + 1 .. n + m of an q
             var row = n + 1 + i
             side[i] = dv(dneg(dw(an[row])))
             for j in range(m):
                 if row - 1 - j >= 0:
-                    band[(2 * (m - 1) + i - j) * m + j] = an[row - 1 - j]
-        run.system((3 * m - 2) * m, m)
-        run.s.load(Int(band.unsafe_ptr()), len(band))
+                    matrix[i * m + j] = an[row - 1 - j]
+        run.system(m * m, m)
+        run.s.load(Int(matrix.unsafe_ptr()), len(matrix))
         run.y.load(Int(side.unsafe_ptr()), m)
-        if not run.solve_general(1, m, m - 1, m - 1, 1):  # (it waits: the lists are read by then)
+        if not run.solve_full(1, m, 1):  # (it waits: the lists are read by then)
             raise Error("LinAlgError: Singular matrix")
-        _ = len(band)
+        _ = len(matrix)
         _ = len(side)
         var found = List[Float64](length=m, fill=0.0)
         run.y.store(Int(found.unsafe_ptr()), m)
@@ -381,8 +393,8 @@ def fn_interpn[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> Fn
 
 
 def _narrow(address: Int, rows: Int, d: Int, shift: List[Float64], scale: List[Float64]) -> List[Float32]:
-    """The float32 coordinates the neighbour search holds: each less its shift, over its scale. One split over the cores
-    (the search takes host rows on every column)."""
+    """The float32 coordinates the neighbour search holds: each less its shift, over its scale. One split over the cores:
+    the search takes host rows on every column, so a GPU library reports it (`_search_notice`)."""
     var made = List[Float32](length=max(rows * d, 1), fill=Float32(0))
     var made_at = Int(made.unsafe_ptr())
     var shift_at = Int(shift.unsafe_ptr())
@@ -405,29 +417,40 @@ def _narrow(address: Int, rows: Int, d: Int, shift: List[Float64], scale: List[F
     return made^
 
 
+def _search_notice(mut fields: FnResult, name: String):
+    """A GPU library says which part of a neighbour search it ran on the CPU."""
+    comptime if HOST_RAN_REPORTS:
+        fields.notice(MEMBER_NOTICE_CATEGORY_USER, host_ran_text("interpolate." + name,
+            "the float32 coordinates of the neighbour search", "the search takes its rows from host memory"))
+
+
 def _nearest(points: InterpArray, n: Int, d: Int, asked: InterpArray, count: Int, k: Int, rescale: Bool,
              name: String) raises -> List[Int32]:
-    """The k nearest of the n points to each point asked for, nearest first."""
+    """The k nearest of the n points to each point asked for, nearest first. Each coordinate is measured from the points'
+    least one, in float64, so that points far from the origin keep their distances in the search's float32."""
     var shift = List[Float64](length=d, fill=0.0)
     var scale = List[Float64](length=d, fill=1.0)
-    if rescale:
-        var points_at = points.address
-        var shift_at = Int(shift.unsafe_ptr())
-        var scale_at = Int(scale.unsafe_ptr())
+    var points_at = points.address
+    var shift_at = Int(shift.unsafe_ptr())
+    var scale_at = Int(scale.unsafe_ptr())
 
-        def coordinate(e: Int) {imm points_at, imm shift_at, imm scale_at, imm n, imm d}:
-            var p = FnF64Ptr(unsafe_from_address=points_at)
-            var low = p[e]
-            var high = p[e]
-            for i in range(1, n):  # parallel: this task's coordinate
-                low = min(low, p[i * d + e])
-                high = max(high, p[i * d + e])
-            FnF64Ptr(unsafe_from_address=shift_at)[e] = low
-            FnF64Ptr(unsafe_from_address=scale_at)[e] = high - low if high > low else 1.0
+    def coordinate(e: Int) {imm points_at, imm shift_at, imm scale_at, imm n, imm d, imm rescale}:
+        var p = FnF64Ptr(unsafe_from_address=points_at)
+        var low = p[e]
+        var high = p[e]
+        for i in range(1, n):  # parallel: this task's coordinate
+            low = min(low, p[i * d + e])
+            high = max(high, p[i * d + e])
+        FnF64Ptr(unsafe_from_address=shift_at)[e] = low
+        if rescale and high > low:
+            FnF64Ptr(unsafe_from_address=scale_at)[e] = high - low
 
-        host_parallelize(coordinate, d, 2 * n * d)
+    host_parallelize(coordinate, d, 2 * n * d)
     var rows = _narrow(points.address, n, d, shift, scale)
     var wanted = _narrow(asked.address, count, d, shift, scale)
+    if not host_all_finite_list(rows) or not host_all_finite_list(wanted):
+        raise Error("ValueError: mojolearn.interpolate." + name + ": the coordinates' differences must stay below 3.4e38, "
+                    + "the largest number the neighbour search holds")
     var far = List[Float32](length=count * k, fill=Float32(0))
     var found = List[Int32](length=count * k, fill=Int32(0))
     neighbor_tree_knn_once(name, NEIGHBOR_ALGORITHM_KD_TREE, 30, Int(rows.unsafe_ptr()), n, d, NEIGHBOR_CODE_EUCLIDEAN, 2.0,
@@ -474,7 +497,9 @@ def fn_griddata[DEVICE: Bool](nearest: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF64P
         line.dims = ip_one(n)
         return interpolate_1d[DEVICE](line, values, asked, 0, LINE_NEAREST if method == SCATTERED_NEAREST else
                                       (LINE_LINEAR if method == SCATTERED_LINEAR else LINE_CUBIC), 0, 0,
-                                      method == SCATTERED_NEAREST, f[0], f[0], False, where, name)
+                                      method == SCATTERED_NEAREST, f[0], f[0], False, where)
+    if method == SCATTERED_CUBIC and d > 2:
+        raise Error("ValueError: Unknown interpolation method 'cubic' for " + String(d) + " dimensional data")
     if method != SCATTERED_NEAREST:
         raise Error("NotImplementedError: " + where + ": method='" + ("linear" if method == SCATTERED_LINEAR else "cubic")
                     + "' in " + String(d) + " dimensions needs a Delaunay triangulation, which this library does not have; "
@@ -499,6 +524,7 @@ def fn_griddata[DEVICE: Bool](nearest: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF64P
     if count * curves == 0:
         return fields^
     var found = _nearest(points, n, d, asked, count, 1, q[IP_P + 1] != 0, name)
+    _search_notice(fields, name)
     var run = InterpRun[DEVICE]((n + count) * curves)
     run.load(0, values.address, n * curves)
     run.lay_places(found^)
@@ -548,6 +574,11 @@ def _rbf_at[DEVICE: Bool](run: InterpRun[DEVICE], kind: Int, units: Int, work: I
         run.run[IC_RBF_AT + RBF_EXP](units, work, words)
     else:
         run.run[IC_RBF_AT + RBF_PLAIN](units, work, words)
+
+
+def _kernel_name(kind: Int) -> String:
+    """The word of a kernel that has a least degree above 0."""
+    return String("quintic" if kind == RBF_QUINTIC else ("cubic" if kind == RBF_CUBIC else "thin_plate_spline"))
 
 
 def _least_degree(kind: Int) -> Int:
@@ -621,9 +652,9 @@ def fn_rbf[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResu
                     + String(degree) + " and the number of dimensions is " + String(d) + ".")
     var fields = ip_field(String("f"))
     if q[IP_P + 4] != 0 and degree > -1 and degree < least:
-        fields.notice(MEMBER_NOTICE_CATEGORY_USER, "`degree` should not be below " + String(least) + " except -1 when `kernel` is this one."
-                      + "The interpolant may not be uniquely solvable, and the smoothing parameter may have an "
-                      + "unintuitive effect.")
+        fields.notice(MEMBER_NOTICE_CATEGORY_USER, "`degree` should not be below " + String(least) + " except -1 when `kernel` is '"
+                      + _kernel_name(kind) + "'. The interpolant may not be uniquely solvable, and the smoothing parameter "
+                      + "may have an unintuitive effect.")
     var count = x.dims[0]
     var dst = fields.alloc(0, ip_shape(ip_one(count), data.dims, 1))
     var curves = ip_product(data.dims, 1, len(data.dims))
@@ -634,9 +665,10 @@ def fn_rbf[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResu
     var found = List[Int32]()
     if local:
         found = _nearest(y, n, d, x, count, m, False, String("rbf_interpolator"))
+        _search_notice(fields, String("rbf_interpolator"))
     var powers = _monomials(d, degree)
     var order = m + count_powers
-    var size = (3 * order - 2) * order
+    var size = order * order
     # the systems of a round: one for all the points, or one a point, as many as the room holds
     var each = 1
     if local:
@@ -678,7 +710,10 @@ def fn_rbf[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResu
                   InterpArgs(0, powers_at, frames_at, smooth_at, m, d, count_powers, kind, scale_at, own))
         run.run[IC_RBF_SIDE](systems * curves * order, 2,
                              InterpArgs(0, 0, 0, data_at, m, d, count_powers, 0, 0, own, curves))
-        if not run.solve_general(systems, order, order - 1, order - 1, systems * curves):
+        if not run.solve_full(systems, order, systems * curves):
+            if count_powers > 1:
+                raise Error("LinAlgError: Singular matrix. The data points must determine the polynomial of degree "
+                            + String(degree) + " (points on one line do not determine a plane); degree=-1 leaves it out.")
             raise Error("LinAlgError: Singular matrix.")
         _rbf_at(run, kind, asked * ip_blocks(curves), order * (3 * d + 30 + IP_BLOCK),
                 InterpArgs(0, powers_at, frames_at, new_at + first * d, m, d, count_powers, kind, scale_at, own, curves,

@@ -10,10 +10,13 @@ THE REQUEST ("mojolearn.interpolate.functions.v1", core/schema/functions/interpo
   floats 0 .. 3      its numbers
 
 ON THE HOST, on every column: these checks (one pass over the places of the data, one over the points asked for where a
-point outside is an error), and the sort of places given out of order, which a GPU library reports (core/host_ran.mojo).
-Everything after runs where the call was asked to (interpolate/run.mojo)."""
-from std.builtin.sort import sort
+point outside is an error), and the coordinates a neighbour search takes, which a GPU library reports
+(interpolate/field_entry.mojo). Everything after, the sort of places given out of order too, runs where the call was asked
+to (interpolate/run.mojo).
 
+UNSAFE OPERATIONS. The caller's arrays and the answers' fields are addresses (core/fn_entry_kit.mojo: the request's and
+the results' own form), and a host task takes the address of what it reads or writes; each owner is named after its tasks.
+Everything between is lists and the run's own words."""
 from core.fn_entry_kit import FN_F64, FnF64Ptr, FnIntPtr, FnResult, fn_numbers
 from core.host_finite_scan import host_all_finite_f64
 from core.host_parallel import host_parallelize
@@ -134,22 +137,6 @@ def ip_order(x: List[Float64]) -> Int:
 def ip_finite(array: InterpArray, text: String) raises:
     if array.count() > 0 and not host_all_finite_f64(FnF64Ptr(unsafe_from_address=array.address), array.count()):
         raise Error(text)
-
-
-def ip_sorted_places(x: List[Float64]) -> List[Int]:
-    """The places' numbers in ascending order of the places; equal ones keep their order."""
-    var order = List[Int](capacity=len(x))
-    for i in range(len(x)):  # admission: the places' numbers
-        order.append(i)
-    var at = Int(x.unsafe_ptr())
-
-    def before(a: Int, b: Int) {imm at} -> Bool:
-        var p = FnF64Ptr(unsafe_from_address=at)
-        return p[a] < p[b] or (p[a] == p[b] and a < b)
-
-    sort(Span(unsafe_ptr=order.unsafe_ptr(), length=len(order)), before)
-    _ = len(x)  # read by the comparator through its address
-    return order^
 
 
 def ip_outside_at(address: Int, count: Int, low: Float64, high: Float64, step: Int = 1) -> Int:

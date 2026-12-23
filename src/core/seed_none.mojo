@@ -52,7 +52,8 @@ THE TABLE: what None means, per caller group
                         feature_extraction.image's extract_patches_2d and PatchExtractor with
                         max_patches (image/patches_entry.mojo, image/patches_member.mojo),
                         integrate.qmc_quad with qrng=None (randstreams/stream_member.mojo
-                        `qmc_engine_tables`), and
+                        `qmc_engine_tables`), interpolate.barycentric_interpolate's order of
+                        products with rng=None (interpolate/field_entry.mojo), and
                         optimize's differential_evolution, dual_annealing, basinhopping,
                         check_grad(direction='random') and quadratic_assignment with rng=None
                         (optimize/search_request.mojo `seed`)

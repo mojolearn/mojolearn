@@ -29,12 +29,15 @@ comptime _GRID_WEIGHTS = GRID_AXES * 6  # degree 5 at most
 @always_inline
 def ic_bary_weight(j: Int, a: InterpArgs, w: StPtr):
     """IC_BARY_WEIGHT. Node j's weight at i2 + j: 1 over the product of its distances to the others, each times the word i3
-    (4 over the nodes' range, which keeps the product near 1; a factor of all the weights cancels). i0 the i4 nodes."""
+    (4 over the nodes' range, which keeps the product near 1; a factor of all the weights cancels). i0 the i4 nodes, all
+    different; i5 the same nodes in the order the products take them (the seed's: a run of near or of far nodes would
+    take the product out of the doubles)."""
     var x = w[a.i0 + j]
     var product = D64_ONE
-    for k in range(a.i4):  # the other nodes, in order
-        if k != j:
-            product = dmul(product, dmul(w[a.i3], dsub(x, w[a.i0 + k])))
+    for k in range(a.i4):  # the other nodes, in the products' order
+        var other = w[a.i5 + k]
+        if not deq(other, x):
+            product = dmul(product, dmul(w[a.i3], dsub(x, other)))
     w[a.i2 + j] = ddiv(D64_ONE, product)
 
 
@@ -417,16 +420,15 @@ def ic_rbf_frame(u: Int, a: InterpArgs, w: StPtr, mp: I32Ptr):
 @always_inline
 def ic_rbf_row[CLASS: Int](u: Int, a: InterpArgs, w: StPtr, s: StPtr, mp: I32Ptr):
     """IC_RBF_ROW. Row i of system g, unit g N + i, N = i4 + i6: the kernel's values with the smoothing on the diagonal, the
-    monomials beside and below them. A full matrix as the solver's band of N - 1 diagonals a side: entry (i, j) at (2 (N -
-    1) + i - j) N + j of its 3 N - 2 rows. i0 the points, i1 the i6 monomials' powers, i2 the frames, i3 the smoothing, i5
-    d, i7 the kind, i8 the square of the scale (a word)."""
+    monomials beside and below them (0 where both are monomials: s begins as zeros), N words a row. i0 the points, i1 the
+    i6 monomials' powers, i2 the frames, i3 the smoothing, i5 d, i7 the kind, i8 the square of the scale (a word)."""
     var m = a.i4
     var order = m + a.i6
     var g = u // order
     var i = u - g * order
     var d = a.i5
     var frame = w + a.i2 + 2 * d * g
-    var row = s + g * (3 * order - 2) * order + (2 * (order - 1) + i) * order
+    var row = s + (g * order + i) * order
     if i < m:
         var own = _member(a, mp, g, i)
         var x = w + a.i0 + own * d
@@ -434,13 +436,12 @@ def ic_rbf_row[CLASS: Int](u: Int, a: InterpArgs, w: StPtr, s: StPtr, mp: I32Ptr
             var value = _radial[CLASS](a.i7, _far(x, w + a.i0 + _member(a, mp, g, j) * d, d, w[a.i8]))
             if i == j:
                 value = dadd(value, w[a.i3 + own])
-            row[j - j * order] = value
+            row[j] = value
         for r in range(a.i6):  # the monomials
-            var j = m + r
-            row[j - j * order] = _monomial(x, w + a.i1 + r * d, frame, d)
+            row[m + r] = _monomial(x, w + a.i1 + r * d, frame, d)
     else:
         for j in range(m):
-            row[j - j * order] = _monomial(w + a.i0 + _member(a, mp, g, j) * d, w + a.i1 + (i - m) * d, frame, d)
+            row[j] = _monomial(w + a.i0 + _member(a, mp, g, j) * d, w + a.i1 + (i - m) * d, frame, d)
 
 
 @always_inline

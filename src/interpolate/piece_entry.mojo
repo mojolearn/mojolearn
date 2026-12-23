@@ -8,15 +8,13 @@ interpolate/piece_cells.mojo on its own column (interpolate/run.mojo).
 
 A FIT answers a piecewise polynomial (c, x): c (4, n - 1, ...) with the highest power first, the axes of y without the
 interpolation axis after it, as SciPy's PPoly holds it; interpolate.ppoly evaluates it. No state."""
-from core.d64_words import D64_ONE, dabs, dadd, ddiv, dfloor, dgt, dmul, dsub, dv, dw
+from core.d64_words import D64_ONE, dabs, dadd, dgt, dmul, dsub, dw
 from core.fn_entry_kit import FnF64Ptr, FnIntPtr, FnResult
-from core.host_ran import HOST_RAN_REPORTS, host_ran_text
-from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.spline_cells import SPLINE_MAX_DEGREE
+from decomposition.structured_run import StWords
 from interpolate.admit import (
     IP_P, InterpArray, Middle, ORDER_BROKEN, ORDER_FALLS, ORDER_RISES, ip_field, ip_fields, ip_finite, ip_line,
-    ip_needed, ip_not_nan, ip_one, ip_order, ip_outside_at, ip_product, ip_replaced, ip_shape, ip_sorted_places,
-    ip_write,
+    ip_needed, ip_not_nan, ip_one, ip_order, ip_outside_at, ip_product, ip_replaced, ip_shape, ip_write,
 )
 from interpolate.piece_cells import PIECE_WIDE
 from interpolate.run import InterpRun
@@ -24,8 +22,8 @@ from interpolate.spline_run import not_a_knot, spline_through
 from interpolate.words import (
     END_CHORD, END_FIRST, END_NOT_A_KNOT, END_PARABOLA, END_PERIODIC, END_SECOND, IC_AKIMA, IC_AKIMA_SCALE,
     IC_BERNSTEIN, IC_BERNSTEIN_AT, IC_BSPLINE, IC_CUBIC_ROW, IC_CUBIC_SIDE, IC_CUBIC_WRAP, IC_HERMITE, IC_HERMITE_AT,
-    IC_LINE, IC_LINES, IC_PCHIP, IC_PIECE_AREA, IC_PIECE_SHIFT, IC_ROOTS, IC_SCAN, IC_TAKE, IP_BLOCK, IP_RUN,
-    InterpArgs, LINE_CUBIC, LINE_LINEAR, LINE_QUADRATIC, LINE_ZERO, OUT_EXTEND, OUT_PERIOD, OUT_WORDS, ROOT_HEAD,
+    IC_LINE, IC_LINES, IC_PCHIP, IC_PERIOD, IC_PERIOD_ENDS, IC_PIECE_AREA, IC_PIECE_SHIFT, IC_ROOTS, IC_SCAN, IC_TAKE,
+    IP_BLOCK, IP_RUN, InterpArgs, LINE_CUBIC, LINE_LINEAR, LINE_QUADRATIC, LINE_ZERO, OUT_EXTEND, OUT_PERIOD, OUT_WORDS, ROOT_HEAD,
     ip_blocks, ip_root_step,
 )
 
@@ -39,16 +37,9 @@ comptime FIT_HERMITE = 2
 # ---------------------------------------------------------------- interp1d, interp
 
 
-def ip_sort_notice(mut fields: FnResult, name: String):
-    """A GPU library says that places given out of order were sorted on the CPU."""
-    comptime if HOST_RAN_REPORTS:
-        fields.notice(MEMBER_NOTICE_CATEGORY_USER, host_ran_text("interpolate." + name, "the sort of the places",
-            "no device sort of float64 places exists; give them in ascending order"))
-
-
 def interpolate_1d[DEVICE: Bool](x: InterpArray, y: InterpArray, points: InterpArray, axis: Int, kind_word: Int,
                                  degree: Int, raises_outside: Int, extrapolate: Bool, below: Float64, above: Float64,
-                                 assume_sorted: Bool, where: String, name: String) raises -> FnResult:
+                                 assume_sorted: Bool, where: String) raises -> FnResult:
     """interp1d(x, y, kind, ...)(points). raises_outside: 0, 1, or 2 where it was not given."""
     var places = ip_line(x, where, String("x"))
     ip_needed(y, where, String("y"))
@@ -85,16 +76,17 @@ def interpolate_1d[DEVICE: Bool](x: InterpArray, y: InterpArray, points: InterpA
     if state == ORDER_BROKEN:
         raise Error("ValueError: " + where + ": x must be finite")
     var fields = ip_field(String("y"))
-    var order = List[Int]()
+    var order = List[StWords[DType.int32, DEVICE]]()  # the places' numbers in ascending order, where they were not in it
     if state == ORDER_FALLS:
         if assume_sorted:
             raise Error("ValueError: " + where + ": x must be ascending with assume_sorted=True")
-        order = ip_sorted_places(places)
-        var moved = List[Float64](capacity=n)
-        for i in range(n):  # admission: the places in order
-            moved.append(places[order[i]])
-        places = moved^
-        ip_sort_notice(fields, name)
+        var sorter = InterpRun[DEVICE](2 * n)
+        sorter.put(0, places^)
+        sorter.sort_places(0, n)
+        sorter.run[IC_TAKE](n, 1, InterpArgs(0, n, 0, 0, n, n, 0, 0, 0, 1))
+        places = sorter.values(n, n)
+        order.append(StWords[DType.int32, DEVICE](1, 0, False))
+        swap(order[0], sorter.mp)
         state = ip_order(places)
     if spline and state != ORDER_RISES:
         raise Error("ValueError: Expect x to not have duplicates")
@@ -126,10 +118,8 @@ def interpolate_1d[DEVICE: Bool](x: InterpArray, y: InterpArray, points: InterpA
     var fills: List[Float64] = [below, above]
     run.put(fill_at, fills^)
     if len(order) > 0:  # the values in the places' order, where the coefficients go
-        var moves = List[Int32](capacity=n)
-        for i in range(n):  # admission: the places' numbers
-            moves.append(Int32(order[i]))
-        run.lay_places(moves^)
+        swap(run.mp, order[0])
+        run.old_places.append(order.pop())
         run.run[IC_TAKE](held, 1, InterpArgs(y_at, c_at, 0, 0, n, n, 0, 0, 0, at.after))
         y_at = c_at
     var outside = OUT_EXTEND if extrapolate else OUT_WORDS
@@ -157,7 +147,7 @@ def fn_interp1d[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> F
     var where = String("mojolearn.interpolate.interp1d")
     return interpolate_1d[DEVICE](InterpArray(a, q, 0), InterpArray(a, q, 1), InterpArray(a, q, 2), q[IP_P + 2], q[IP_P],
                                   q[IP_P + 1], q[IP_P + 3], q[IP_P + 4] != 0, f[0], f[1] if q[IP_P + 5] != 0 else f[0],
-                                  q[IP_P + 6] != 0, where, String("interp1d"))
+                                  q[IP_P + 6] != 0, where)
 
 
 def fn_interp[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
@@ -180,39 +170,30 @@ def fn_interp[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnR
         raise Error("ValueError: " + where + ": xp must be finite")
     var words: List[Float64] = [f[0] if q[IP_P] != 0 else heights[0], f[1] if q[IP_P + 1] != 0 else heights[n - 1]]
     if periodic:
-        var period = abs(f[2])
-        if not (period > 0.0):
+        words[0] = abs(f[2])
+        if not (words[0] > 0.0 and words[0] <= 1.7976931348623157e308):
             raise Error("ValueError: period must be a non-zero value")
-        for i in range(n):  # admission: the places in the first period
-            # (the cell's own steps for a point: interpolate/piece_cells.mojo `ic_line`)
-            places[i] = dv(dsub(dw(places[i]), dmul(dfloor(ddiv(dw(places[i]), dw(period))), dw(period))))
-        var order = ip_sorted_places(places)
-        if state != ORDER_RISES or ip_order(places) != ORDER_RISES:
-            ip_sort_notice(fields, String("interp"))
-        # the last place a period before and the first one a period after stand at the ends, as numpy's do
-        var wide = List[Float64](capacity=n + 2)
-        var tall = List[Float64](capacity=n + 2)
-        wide.append(places[order[n - 1]] - period)
-        tall.append(heights[order[n - 1]])
-        for i in range(n):  # admission: the places in order
-            wide.append(places[order[i]])
-            tall.append(heights[order[i]])
-        wide.append(places[order[0]] + period)
-        tall.append(heights[order[0]])
-        places = wide^
-        heights = tall^
-        n += 2
-        words[0] = period
     elif state == ORDER_FALLS:
         raise Error("ValueError: " + where + ": xp must be ascending")
     var count = points.count()
     var dst = fields.alloc(0, points.dims)
     if count == 0:
         return fields^
-    var run = InterpRun[DEVICE](2 * n + 2 + 2 * count)
-    run.put(0, places^)
-    run.put(n, heights^)
+    var given = n
+    if periodic:  # one place more at each end
+        n += 2
+    var own_at = 2 * n + 2 + 2 * count  # with a period: the places, the places in the first period, the values
+    var run = InterpRun[DEVICE](own_at + (3 * given if periodic else 0))
     run.put(2 * n, words^)
+    if periodic:
+        run.put(own_at, places^)
+        run.put(own_at + 2 * given, heights^)
+        run.run[IC_PERIOD](given, 4, InterpArgs(own_at, own_at + given, 2 * n))
+        run.sort_places(own_at + given, given)
+        run.run[IC_PERIOD_ENDS](n, 4, InterpArgs(own_at + given, own_at + 2 * given, 0, n, given, 0, 0, 2 * n))
+    else:
+        run.put(0, places^)
+        run.put(n, heights^)
     run.load(2 * n + 2, points.address, count)
     run.run[IC_LINE](count, 40, InterpArgs(0, n, 2 * n + 2, 2 * n + 2 + count, n, LINE_LINEAR,
                                            OUT_PERIOD if periodic else OUT_WORDS, 2 * n, 1, 1, count))

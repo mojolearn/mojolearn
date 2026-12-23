@@ -8,18 +8,23 @@ unit is one function, interpolate/cells.mojo `interp_cell`, so both columns make
 
 THE BANDED SOLVES are linalg.solve_banded's and solveh_banded's own launches (decomposition/structured_run.mojo
 `tm_run`), over a band and lines that this run's cells wrote where the solver reads them: nothing goes through host
-memory between a fit's equations, its solve and what follows.
+memory between a fit's equations, its solve and what follows. A full system is the same LU over its own n x n words
+(`solve_full`): one copy of the matrix, factored in place.
 
 LIFETIMES. A buffer a queued launch reads is a field, or, once replaced (`system`, `lay_places`), is kept in `old` to the
 run's end; a list a queued copy reads is kept with it; every run ends in a wait (`finish`, or the check of a
 factorization). No state: a second binary compiling this file holds nothing."""
 from std.memory import unsafe_memcpy
 
+from core.device_sort64 import device_sort_ids64
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
+from core.host_sort64 import host_sort_ids64
 from core.neural_context import process_ctx
 from decomposition.eig_general_run import GE_TPB, _gid, _grid
-from decomposition.structured_cells import ST_BAND, StPtr, TM_BAND_CHOLESKY, TM_BAND_LU, TM_CHOLESKY_SOLVE, TM_LU_SOLVE
+from decomposition.structured_cells import (
+    ST_BAND, StPtr, TM_BAND_CHOLESKY, TM_BAND_LU, TM_CHOLESKY_SOLVE, TM_FULL_LU, TM_FULL_SOLVE, TM_LU_SOLVE,
+)
 from decomposition.structured_run import StWords, _failure, st_wait, tm_run
 from decomposition.tridiag_fn_run import TD_CTX_SLOT
 from interpolate.cells import interp_cell
@@ -89,6 +94,26 @@ struct InterpRun[DEVICE: Bool](Movable):
         self.old_places.append(fresh^)
         self.places.append(values^)
 
+    def sort_places(mut self, at: Int, n: Int) raises:
+        """The places mp of the launches that follow: the numbers 0 .. n - 1 of the n words from `at` on (no NaN) in
+        ascending order of the words, equal ones in their own order. The GPU's radix sort (core/device_sort64.mojo), or the
+        same order across the host's cores (core/host_sort64.mojo)."""
+        var fresh = StWords[DType.int32, Self.DEVICE](n, 0, False)
+        comptime if Self.DEVICE:
+            var ctx = process_ctx[TD_CTX_SLOT]()
+            var keys = self.w.held[0].create_sub_buffer[DType.uint64](at, n)
+            var ids = fresh.held[0].create_sub_buffer[DType.uint32](0, n)
+            device_sort_ids64(ctx, keys, n, ids)
+            _ = keys^  # (read by the sort's launches, which it waits for)
+            _ = ids^
+        else:
+            var order = host_sort_ids64(MutPointer[Float64, MutUntrackedOrigin](
+                unsafe_from_address=Int(self.w.host.unsafe_ptr())) + at, n)
+            for i in range(n):  # one cast a place, after the sort of them across the cores
+                fresh.host[i] = Int32(order[i])
+        swap(self.mp, fresh)
+        self.old_places.append(fresh^)
+
     def system(mut self, band: Int, lines: Int) raises:
         """A new band of zeros and new lines for the launches that follow."""
         var fresh_band = StWords[DType.uint64, Self.DEVICE](band)
@@ -148,6 +173,16 @@ struct InterpRun[DEVICE: Bool](Movable):
                                         0, 0)
         tm_run[TM_LU_SOLVE, Self.DEVICE](lines, 4 * lines * order * (2 * l + u), self.s.at(), self.y.at(), self.z1.at(),
                                          self.z2.at(), self.st.at(), self.line_of.at(), order, l, u, stored, 0, 0)
+        return _failure(self.st, systems, ST_BAND + order) == 0
+
+    def solve_full(mut self, systems: Int, order: Int, lines: Int) raises -> Bool:
+        """The same for full systems, each its order x order words row by row, factored where they are."""
+        self._factor(systems, order, lines)
+        var most = order - 1
+        tm_run[TM_FULL_LU, Self.DEVICE](systems, 2 * systems * most * most * order, self.s.at(), self.y.at(), self.z1.at(),
+                                        self.z2.at(), self.st.at(), self.line_of.at(), order, most, most, order, 0, 0)
+        tm_run[TM_FULL_SOLVE, Self.DEVICE](lines, 4 * lines * order * order, self.s.at(), self.y.at(), self.z1.at(),
+                                           self.z2.at(), self.st.at(), self.line_of.at(), order, most, most, order, 0, 0)
         return _failure(self.st, systems, ST_BAND + order) == 0
 
     def solve_definite(mut self, systems: Int, order: Int, u: Int, lines: Int) raises -> Bool:
