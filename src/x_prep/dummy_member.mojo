@@ -185,23 +185,26 @@ def _fit_classifier[C: DmColumn, DEVICE: Bool](slot: _Slot, call: _Call, rows: I
     if outputs > 1 and call[].class_counts == 0:
         raise Error("ValueError: a DummyClassifier member needs each output's class count")
     var counts = List[Int64](capacity=outputs)
-    var shares = List[Float64]()
-    var ran = 0
-    for j in range(outputs):  # driver-loop: over the outputs, one sort each
+    for j in range(outputs):  # small-loop(the outputs)
         var classes = call[].classes if outputs == 1 else MutPointer[Int, MutUntrackedOrigin](
             unsafe_from_address=call[].class_counts)[j]
         if classes < 1:
             raise Error("ValueError: a DummyClassifier member needs each output's class count")
-        var held = dummy_class_weights[C](y.data, rows, outputs, j, classes, weights, ran)
-        dummy_served[DEVICE]("DummyClassifier", "fit", ran)
-        var total = 0.0
-        for c in range(classes):  # small-loop(one output's classes)
-            total += held[c]
+        counts.append(Int64(classes))
+    var ran = 0
+    var shares = dummy_class_weights[C](y.data, rows, counts, weights, ran)
+    dummy_served[DEVICE]("DummyClassifier", "fit", ran)
+    var first = 0
+    for j in range(outputs):  # small-loop(the outputs)
+        var classes = Int(counts[j])
+        var total: Float64 = 0.0
+        for c in range(first, first + classes):  # small-loop(one output's classes)
+            total += shares[c]
         if total == 0.0:
             raise Error("ValueError: the sample weights sum to zero: no class has a share")
-        for c in range(classes):  # small-loop(one output's classes)
-            shares.append(held[c] / total)
-        counts.append(Int64(classes))
+        for c in range(first, first + classes):  # small-loop(one output's classes)
+            shares[c] = shares[c] / total
+        first += classes
     var codes = List[Int32]()
     if slot[].strategy() == DUMMY_STRATEGY_CONSTANT:
         if call[].array_count != 1 or call[].arrays == 0:

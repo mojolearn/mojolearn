@@ -42,43 +42,49 @@ def _sortable(rows: Int) raises:
         raise Error("ValueError: a Dummy member's fit takes at most " + String(_MOST_ROWS) + " rows")
 
 
-def dummy_class_weights[C: DmColumn](codes: Int, rows: Int, outputs: Int, column: Int, classes: Int, weights: Int,
+def dummy_class_weights[C: DmColumn](codes: Int, rows: Int, counts: List[Int64], weights: Int,
                                      mut ran: Int) raises -> List[Float64]:
-    """The weight of each class of output `column`: the row count of a class, or the sum of its rows' weights in row
-    order. `codes` the int32 class codes, rows x outputs; `weights` float32, one a row (0: none). A code outside
-    0 .. classes - 1 is refused. The rows are sorted by class, so a class is one run of rows. `ran`: where."""
+    """The weight of each class, output after output: the row count of a class, or the sum of its rows' weights in row
+    order. `codes` the int32 class codes, rows x outputs; `counts` each output's classes, at least 1; `weights` float32,
+    one a row (0: none). A code outside an output's classes is refused. The rows are sorted by class, so a class is one
+    run of rows. The codes go to the column once, whatever the outputs. `ran`: where."""
     _sortable(rows)
+    var outputs = len(counts)
+    var most = 1
+    for j in range(outputs):  # small-loop(the outputs)
+        most = max(most, Int(counts[j]))
     var order_at = rows
     var starts_at = 2 * rows
-    var offsets_at = starts_at + classes + 1
-    var totals_at = offsets_at + classes + 1
-    var leaves_at = totals_at + classes
+    var offsets_at = starts_at + most + 1
+    var totals_at = offsets_at + most + 1
+    var leaves_at = totals_at + most
     var c = C(codes, rows * outputs, weights, rows if weights != 0 else 0, 0, 0, 0, 0,
-              leaves_at + (_leaves(rows) + classes if weights != 0 else 0))
-    c.run[DM_CELL_CLASS_KEY](rows, 1, 1, dm_args(outputs, column, classes))
-    c.order(rows, order_at)
-    c.run[DM_CELL_START](classes + 1, 1, _DRAW, dm_args(rows, order_at, starts_at))
-    var starts = c.take(starts_at, classes + 1)
-    if Int(starts[classes]) != rows:
-        raise Error("ValueError: y holds a class code outside 0 .. " + String(classes - 1))
-    var held = List[Float64](capacity=classes)
-    if weights == 0:
+              leaves_at + (_leaves(rows) + most if weights != 0 else 0))
+    var held = List[Float64](capacity=most)
+    for j in range(outputs):  # driver-loop: over the outputs, one sort each
+        var classes = Int(counts[j])
+        c.run[DM_CELL_CLASS_KEY](rows, 1, 1, dm_args(outputs, j, classes))
+        c.order(rows, order_at)
+        c.run[DM_CELL_START](classes + 1, 1, _DRAW, dm_args(rows, order_at, starts_at))
+        var starts = c.take(starts_at, classes + 1)
+        if Int(starts[classes]) != rows:
+            raise Error("ValueError: y holds a class code outside 0 .. " + String(classes - 1))
+        if weights == 0:
+            for k in range(classes):  # small-loop(one output's classes)
+                held.append(Float64(starts[k + 1] - starts[k]))
+            continue
+        var offsets = List[UInt64](capacity=classes + 1)
+        var leaves = 0
         for k in range(classes):  # small-loop(one output's classes)
-            held.append(Float64(starts[k + 1] - starts[k]))
-        ran = c.finish()
-        return held^
-    var offsets = List[UInt64](capacity=classes + 1)
-    var leaves = 0
-    for k in range(classes):  # small-loop(one output's classes)
+            offsets.append(UInt64(leaves))
+            leaves += _leaves(Int(starts[k + 1] - starts[k]))
         offsets.append(UInt64(leaves))
-        leaves += _leaves(Int(starts[k + 1] - starts[k]))
-    offsets.append(UInt64(leaves))
-    c.put(offsets_at, offsets^)
-    c.run[DM_CELL_CLASS_LEAF](leaves, 1, 2 * DM_LEAF, dm_args(order_at, starts_at, offsets_at, classes, leaves_at))
-    c.run[DM_CELL_CLASS_TOTAL](classes, 1, leaves // classes + 1, dm_args(offsets_at, leaves_at, totals_at))
-    var totals = c.take(totals_at, classes)
-    for k in range(classes):  # small-loop(one output's classes)
-        held.append(bitcast[DType.float64](totals[k]))
+        c.put(offsets_at, offsets^)
+        c.run[DM_CELL_CLASS_LEAF](leaves, 1, 2 * DM_LEAF, dm_args(order_at, starts_at, offsets_at, classes, leaves_at))
+        c.run[DM_CELL_CLASS_TOTAL](classes, 1, leaves // classes + 1, dm_args(offsets_at, leaves_at, totals_at))
+        var totals = c.take(totals_at, classes)
+        for k in range(classes):  # small-loop(one output's classes)
+            held.append(bitcast[DType.float64](totals[k]))
     ran = c.finish()
     return held^
 

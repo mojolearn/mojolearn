@@ -176,7 +176,8 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   targets are float32. Without a `random_state` the data is the same every time; the numbers are Mojolearn's own, not
   NumPy's. On a GPU installation the data is drawn on the GPU, the same as on the CPU. `sparse_format='csr'`,
   `sparse=True` and `return_indicator='sparse'` answer a compressed matrix (another `sparse_format` is refused by name),
-  and `make_classification(return_X_y=False)` answers a Bunch with `feature_info`. The bundled data sets (`load_iris` and the others) are not included.
+  and `make_classification(return_X_y=False)` answers a Bunch with `feature_info`. The bundled data sets
+  (`load_iris` and the others) are not included.
 - **`DummyClassifier` and `DummyRegressor`** (`sklearn.dummy`), the baselines: every strategy, `constant`, `quantile`,
   `sample_weight`, several outputs, `predict_log_proba`, `return_std` and `score(None, y)`. The draws of `'stratified'`
   and `'uniform'` are fixed without a `random_state`. `class_prior_` of a fit on several outputs is a list, one array an
