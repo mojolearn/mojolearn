@@ -7,8 +7,8 @@ residual is large. The arithmetic is optimize/bvp_cells.mojo's: every node, inte
 driver reads a few numbers a Newton step and one number an interval a mesh, and holds the mesh.
 
 Differences from scipy: the Jacobian without fun_jac or bc_jac is the program differentiated exactly, not by
-differences; the linear system is solved by pairs of blocks, not by SuperLU; the smallest tolerance is 100 times the eps
-of the programs' float32; a residual that is not a number ends the solution (scipy may call it converged)."""
+differences; the linear system is solved by pairs of blocks, not by SuperLU; a residual that is not a number ends the
+solution (scipy may call it converged)."""
 from core.d64_words import dsqrt64, dv, dw
 from optimize.bvp_cells import (
     BVH_B, BVH_D, BVH_F, BVH_FM, BVH_H, BVH_K, BVH_LEN, BVH_M, BVH_N, BVH_NUMBERS, BVH_R, BVH_S, BVH_SINGULAR,
@@ -19,10 +19,10 @@ from optimize.bvp_cells import (
 from optimize.quad_adaptive import QuadProgram
 from optimize.quad_column import QuadColumn
 from optimize.quad_words import QC_AT, QC_FIELD, QuadArgs, quad_runs
-from optimize.quadpack import QP_EPS, QP_HUGE, qp_mul
+from optimize.quadpack import QP_HUGE, qp_mul
 
-#: the smallest tolerance: 100 eps of float32
-comptime BVP_LEAST_TOL = Float64(1.1920928955078125e-05)
+#: scipy's smallest tolerance: 100 eps of float64
+comptime BVP_LEAST_TOL = Float64(2.220446049250313e-14)
 comptime BVP_CONVERGED = 0
 comptime BVP_NODES = 1
 comptime BVP_SINGULAR = 2

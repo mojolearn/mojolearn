@@ -113,6 +113,8 @@ comptime _TS_HALF_NODES = 64
 comptime _EXPECT_LOW = 97
 comptime _EXPECT_HIGH = 52
 comptime _P_LEAST = bitcast[DType.uint64](Float64(1.0e-300))
+comptime _SIXTEENTH = bitcast[DType.uint64](Float64(0.0625))
+comptime _HALF_PI = bitcast[DType.uint64](Float64(1.5707963267948966))
 
 
 @always_inline
@@ -331,20 +333,19 @@ def _f_partial_low(za: D64, zb: D64, dfn: D64, dfd: D64) -> D64:
     var log_beta = dsub(sd_gammaln(q), d_log_gamma_ratio(p, q))
     var slope = dsub(q, D64_ONE)
     var total = D64_ZERO
-    for j in range(-_TS_HALF_NODES, _TS_HALF_NODES + 1):  # small-loop(the rule's fixed nodes)
-        var e = dexp(_q(j, 16))
+    for j in range(_TS_HALF_NODES + 1):  # small-loop(the rule's fixed nodes t >= 0; t and -t share their exponentials)
+        var e = dexp(dmul(_SIXTEENTH, dfrom_int(j)))
         var back = ddiv(D64_ONE, e)
-        var sinh_t = dmul(D64_HALF, dsub(e, back))
-        var cosh_t = dmul(D64_HALF, dadd(e, back))
-        var tail = dexp(dneg(dmul(_PI, dabs(sinh_t))))
+        var tail = dexp(dneg(dmul(_HALF_PI, dsub(e, back))))
         var near = ddiv(D64_ONE, dadd(D64_ONE, tail))    # the larger of s and 1 - s
         var far = dmul(tail, near)                       # the smaller, to its own digits
-        var s = far if j < 0 else near
-        var w = dadd(wa, dmul(width, s))
-        if not dgt(w, D64_ZERO):
-            continue  # an empty range at 0: the integrand is 0 there
-        var log_f = dsub(dmul(p, dlog(dneg(sd_expm1(dneg(w))))), dadd(dmul(slope, w), log_beta))
-        total = dadd(total, dmul(_exp_word(log_f), dmul(cosh_t, dmul(near, far))))
+        var share = dmul(dmul(D64_HALF, dadd(e, back)), dmul(near, far))
+        for side in range(1 if j == 0 else 2):  # small-loop(t, then -t)
+            var w = dadd(wa, dmul(width, near if side == 0 else far))
+            if not dgt(w, D64_ZERO):
+                continue  # an empty range at 0: the integrand is 0 there
+            var log_f = dsub(dmul(p, dlog(dneg(sd_expm1(dneg(w))))), dadd(dmul(slope, w), log_beta))
+            total = dadd(total, dmul(_exp_word(log_f), share))
     return dmul(dmul(dmul(total, _q(1, 16)), dmul(_PI, width)), ddiv(dfd, dfn))
 
 
@@ -459,9 +460,9 @@ def _expect_piece[DIST: Int, KIND: Int, UPPER: Bool](p0: D64, p1: D64, s1: D64, 
     var total = D64_ZERO
     var mass = D64_ZERO
     for j in range(-_EXPECT_LOW, _EXPECT_HIGH + 1):  # small-loop(the rule's fixed nodes)
-        var e = dexp(_q(j, 16))
+        var e = dexp(dmul(_SIXTEENTH, dfrom_int(j)))
         var back = ddiv(D64_ONE, e)
-        var fall = dexp(dneg(dmul(_PI, dabs(dmul(D64_HALF, dsub(e, back))))))
+        var fall = dexp(dneg(dmul(_HALF_PI, dabs(dsub(e, back)))))
         var near = ddiv(D64_ONE, dadd(D64_ONE, fall))
         var rest = dmul(fall, near)
         var p = dmax(_P_LEAST, dadd(p0, dmul(width, rest if j < 0 else near)))

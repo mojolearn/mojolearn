@@ -97,10 +97,12 @@ def minimum_phase_taps(h: List[Float64], hilbert: Bool, n_fft_in: Int, half: Boo
     if n <= 2:
         raise Error("ValueError: h must be 1-D and at least 2 samples long")
     var n_half = n // 2
-    asymmetric = True
+    # SciPy documents a warning for a filter that is not symmetric; its code gives one only when every tap of the second
+    # half is larger than its pair, so most such filters pass in silence. Here one pair that differs is enough.
+    asymmetric = False
     for i in range(n_half):  # small-loop(the taps)
-        if h[n - 1 - i] - h[i] <= 1e-8 + m64(1e-6, abs(h[i])):
-            asymmetric = False
+        if not (abs(h[n - 1 - i] - h[i]) <= 1e-8 + m64(1e-6, abs(h[i]))):
+            asymmetric = True
     if hilbert and not half:
         raise Error("ValueError: `half=False` is only supported when `method='homomorphic'`")
     var length = n_fft_in

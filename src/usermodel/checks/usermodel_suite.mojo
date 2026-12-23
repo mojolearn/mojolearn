@@ -9,15 +9,19 @@ the TestSuite entry is usermodel/checks/usermodel_check.mojo. No external oracle
     matmul            the Bernoulli log likelihood sum(y z - softplus(z)), z = X w (X 3 x 2, w reshaped to (2, 1)),
                       against the float64 closed form and its gradient X'(y - sigmoid(z))
     the mean          mean(exp(t) over a (1, 4) row) times 1 / 4 exactly; gradient exp(t_j) / 4
+    the numbers       0.1, 0.7 and a mean's 1/3 are float64's in the plan of a 64-bit evaluation, and the float32 plan is
+                      the same with and without them
     the same words    two evaluations of one plan give the same bits (the scratch is rewritten, not accumulated)
     refusals          an operation outside the language, a three-dimensional input, five inputs, two outputs
 """
 from std.math import exp, log
 from std.memory import bitcast
 from checks.native_tests.testsuite_cases import require
+from autograd.program_literals import ProgramLiterals
 from usermodel.arith import ufp
-from usermodel.lower import um_lower_record
+from usermodel.lower import um_lower_record, um_lower_record_wide, um_plan_header, um_widen_plan
 from usermodel.eval import um_value, um_value_grad, um_scratch_words
+from usermodel.words import UH_CONST, UH_INST, UI_F, UI_WORDS
 
 
 struct Rec(Movable):
@@ -231,6 +235,55 @@ def check_mean() raises:
         require(g[j] == Float32(0.25), "mean: gradient word " + String(j))
 
 
+def check_numbers() raises:
+    """mean(0.1 x + 0.7) over three values: the plan of a 64-bit evaluation holds the float64 nearest 0.1, 0.7 and 1/3,
+    and the float32 plan is the same with and without them."""
+    var r = Rec()
+    r.put(1)
+    r.shape1(3)
+    r.put(0)
+    r.put(4)
+    var none = List[Int]()
+    var nf = List[Float32]()
+    var a0: List[Int] = [0]
+    var tenth: List[Float32] = [0.1]
+    r.node(12, a0, none, tenth)          # node 0 (ref 1): scale 0.1
+    var three: List[Int] = [3]
+    var seven: List[Float32] = [0.7]
+    r.node(30, none, three, seven)       # node 1 (ref 2): full((3,), 0.7)
+    var a2: List[Int] = [1, 2]
+    r.node(2, a2, none, nf)              # node 2 (ref 3): add
+    var a3: List[Int] = [3]
+    var every: List[Int] = [-1]
+    r.node(16, a3, every, nf)            # node 3 (ref 4): mean
+    r.put(1)
+    r.put(4)
+    r.shape2(1, 1)
+    var empty = List[Float32]()
+    var plain = um_lower_record(r.xi, r.xf, empty, "numbers")
+    var literals = ProgramLiterals()
+    literals.keep(0, r.xf[0], 0.1)
+    literals.keep(1, r.xf[1], 0.7)
+    require(len(literals.at) == 2, "numbers: float32 holds neither 0.1 nor 0.7")
+    literals.put(r.xi)
+    var wide = ProgramLiterals()
+    var plan = um_lower_record_wide(r.xi, r.xf, empty, "numbers", ProgramLiterals(), wide)
+    require(len(plan) == len(plain), "numbers: the float32 plan's length")
+    for e in range(len(plan)):  # small-loop(the plan's words)
+        require(bitcast[DType.uint32](plan[e]) == bitcast[DType.uint32](plain[e]), "numbers: float32 word " + String(e))
+    var words = um_widen_plan(plan, wide)
+    var at = um_plan_header(plan, UH_INST)
+    var consts = um_plan_header(plan, UH_CONST)
+    require(words[at + UI_F] == bitcast[DType.uint64](Float64(0.1)), "numbers: 0.1 in 64 bits")
+    for e in range(3):
+        require(words[consts + e] == bitcast[DType.uint64](Float64(0.7)), "numbers: 0.7 in 64 bits, word " + String(e))
+    require(words[at + 3 * UI_WORDS + UI_F] == bitcast[DType.uint64](Float64(1.0) / Float64(3.0)),
+            "numbers: 1/3 in 64 bits")
+    # a number that is not its word's
+    r.xi[len(r.xi) - 1] = bitcast[DType.int64](Float64(0.8))
+    require(_refused(r.xi, r.xf, empty, "not its float word's"), "refusal: 0.8 behind the word of 0.7")
+
+
 def _refused(xi: List[Int64], xf: List[Float32], params: List[Float32], words: String) -> Bool:
     try:
         _ = um_lower_record(xi, xf, params, "refusal")
@@ -282,5 +335,6 @@ def run_checks() raises:
     check_broadcast()
     check_matmul()
     check_mean()
+    check_numbers()
     check_refusals()
     print("usermodel language: all checks passed")

@@ -179,8 +179,30 @@ def _number(address: Int, dtype: Int, i: Int) -> Float64:
     return MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=address)[i]
 
 
+@always_inline
+def _breaks[RULE: Int](v: Float64) -> Bool:
+    """v breaks RULE."""
+    comptime if RULE == _CHECK_CONFIDENCE:
+        return v < 0.0 or v > 1.0
+    elif RULE == _CHECK_SCALE:
+        return not (v >= 0.0)
+    elif RULE == _CHECK_DF:
+        return not (v > 0.0)
+    elif RULE == _CHECK_FINITE:
+        return v - v != 0.0
+    elif RULE == _CHECK_COUNTED:
+        return not (v >= 0.0) or v - v != 0.0
+    elif RULE == _CHECK_UNIT:
+        return not (v >= 0.0 and v <= 1.0)
+    elif RULE == _CHECK_NUMBER:
+        return v != v
+    else:
+        return not (v > 0.0) or v - v != 0.0
+
+
 def _count_bad[RULE: Int](address: Int, dtype: Int, count: Int) -> Int:
-    """How many of the lent array's elements break RULE (fixed chunks across the host's cores)."""
+    """How many of the lent array's elements break RULE (fixed chunks across the host's cores; the dtype is read once a
+    chunk)."""
     if count <= 0:
         return 0
     var chunks = (count + _CHECK_CHUNK - 1) // _CHECK_CHUNK
@@ -189,31 +211,17 @@ def _count_bad[RULE: Int](address: Int, dtype: Int, count: Int) -> Int:
 
     def one(c: Int) {imm address, imm dtype, imm count, imm counts}:
         var found = 0
-        for i in range(c * _CHECK_CHUNK, min((c + 1) * _CHECK_CHUNK, count)):  # one chunk's elements
-            var v = _number(address, dtype, i)
-            comptime if RULE == _CHECK_CONFIDENCE:
-                if v < 0.0 or v > 1.0:
+        var lo = c * _CHECK_CHUNK
+        var hi = min(lo + _CHECK_CHUNK, count)
+        if dtype == MEMBER_F32:
+            var singles = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=address)
+            for i in range(lo, hi):  # one chunk's elements
+                if _breaks[RULE](Float64(singles[i])):
                     found += 1
-            elif RULE == _CHECK_SCALE:
-                if not (v >= 0.0):
-                    found += 1
-            elif RULE == _CHECK_DF:
-                if not (v > 0.0):
-                    found += 1
-            elif RULE == _CHECK_FINITE:
-                if v - v != 0.0:
-                    found += 1
-            elif RULE == _CHECK_COUNTED:
-                if not (v >= 0.0) or v - v != 0.0:
-                    found += 1
-            elif RULE == _CHECK_UNIT:
-                if not (v >= 0.0 and v <= 1.0):
-                    found += 1
-            elif RULE == _CHECK_NUMBER:
-                if v != v:
-                    found += 1
-            else:
-                if not (v > 0.0) or v - v != 0.0:
+        else:
+            var doubles = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=address)
+            for i in range(lo, hi):  # one chunk's elements
+                if _breaks[RULE](doubles[i]):
                     found += 1
         counts[c] = found
 

@@ -35,6 +35,7 @@ from x_prep.prims import quantile_lerp_frac, order_median
 from x_prep.order_quantile import sp_order_gather_unit, sp_order_quantile_unit
 # lane w550-a1: the special functions' element (the one body of special.<name>), FunctionTransformer's named functions
 from core.special_values import sp_value_f32, sp_arity, SP_END as SPECIAL_END
+from x_prep.func_special import se_served
 # audit w550-a1a / w550-a1b: the Session's one-argument element bodies (THE NAMED FUNCTIONS below), the CELLS only:
 # checks/numerics.mojo's activation and transcendental bodies (the ones the tape's `_unary` and the import family's
 # `imp_unary_value` call) and the import family's scalar cells (autograd/nn_extra_bodies.mojo, a declared leaf that
@@ -444,6 +445,9 @@ def sp_func_unit[CODE: Int](t: Int, f: FP, q: IP):
 #   80       NumPy's square, x * x (the prep units' own product, `mul`)
 #   81       special.log_ndtr, the special tails' float64 body (core/tails_d64.mojo d_log_ndtr) of the word, rounded
 #            once to float32, as special.log_ndtr answers a float32 array
+#   128 + c  the elementwise special function of public code c (gamma, erfinv, cbrt, expi, j0 ..: the one-argument names of
+#            core/special_elem_eval.mojo's table), a kind of its own that names its function in the op word
+#            (x_prep/func_special.mojo; audit w760), not this unit's
 # Each word runs the BODY the Session's op runs (checks/numerics.mojo identical_*, autograd/nn_extra_bodies.mojo's
 # cells) with the same statements as the Session's dispatch (autograd/ops.mojo `_unary`, autograd/import_ops.mojo
 # `imp_unary_value`); audit w550-a1b: through the cells only, so the prep units compile no op kernel of the tape or of
@@ -474,6 +478,7 @@ comptime FT_LOG = 68
 comptime FT_SQRT = 69
 comptime FT_SQUARE = 80
 comptime FT_LOG_NDTR = 81
+comptime FT_ELEM = 128
 #: kw_args' key bits (x_prep/prep_schema_hooks.mojo `func_kw_args_hook`: each key's bit in the mask word; alpha, min
 #: and exponent fill the first float word, beta and max the second)
 comptime FT_KEY_ALPHA = 1
@@ -485,9 +490,11 @@ comptime FT_KEY_EXPONENT = 16
 
 def ft_code_known(code: Int) -> Bool:
     """Whether `code` is a function word of FunctionTransformer (0 the identity; a one-argument special code; a Session
-    element above). Host side, once per construction."""
+    element above; an elementwise special function). Host side, once per construction."""
     if code == 0:
         return True
+    if code >= FT_ELEM:
+        return se_served(code - FT_ELEM)
     if code > 0 and code < SPECIAL_END:
         return sp_arity(code) == 1
     if code == FT_GELU or (code >= FT_SILU and code <= FT_POW_SCALAR):

@@ -11,8 +11,9 @@ other matrix exponential (pkpd/expm_bodies.mojo) is float32 and a batch's; a sam
 is written here: the diagonal Pade approximant of order 8 of the matrix scaled below 1/2, squared back.
 
 A SIMULATION goes over its steps in blocks (signal/more_cells.mojo THE BLOCKS OF A SIMULATION): each block's steps from
-rest, then every output, are cells on the device for a device request; between them the host carries one state a block.
-The last sum of a block's state is the same on every column, so the bits are too. A system has at most 64 states here.
+rest, then every output, run on the device for a device request, one thread a block. Between them each block's first state
+is owed to the block before it: a chain of blocks, run as a simulation of its own (`_carried`), so the host carries at
+most 64 states a call. A system has at most 64 states here.
 
 CARE: once per call. No state."""
 from std.math import floor
@@ -20,14 +21,14 @@ from core.d64_words import dv, dw
 from core.fn_entry_kit import FN_C128, FN_F64, FnF64Ptr, FnIntPtr, FnResult, fn_numbers, fn_shape_text
 from signal.design import Zpk, zpk2tf_a, zpk2tf_b
 from signal.filter_forms import StateForm, char_poly, matrix_given, states_given, states_tf, tf_roots, tf_states
-from signal.more_cells import LTI_BLOCK, LTI_MAX_STATES, MC_FORCED, MC_LEVEL, MC_LINEAR, MC_SIMULATE
+from signal.more_cells import FLAG_RUN, LTI_BLOCK, LTI_MAX_STATES, MC_LEVEL, MC_LINEAR, MC_TURNS, MC_UNWRAPPED
 from signal.more_request import mo_array, mo_complex, mo_list, mo_numbers, mo_word
 from signal.poly_math import poly_real, poly_roots
 from signal.result_put import put_complex, put_f64, put_number, put_vector
 from signal.samples_cells import SA_RESPONSE_ANALOG, SA_RESPONSE_ROOTS_ANALOG
 from signal.samples_fn_entry import analog_frequencies, samples_of
-from signal.samples_run import SampleTables, samples_list, samples_run
-from signal.sig_math import C64, PI64, m64
+from signal.samples_run import SampleTables, blocks_run, samples_list, samples_run
+from signal.sig_math import C64, m64
 
 #: cont2discrete's methods
 comptime C2D_GBT = 0
@@ -235,6 +236,51 @@ def _append(mut words: List[UInt64], values: List[Float64]):
         words.append(dw(values[i]))
 
 
+def _block_work(n: Int, m: Int) -> Int:
+    """The scalar operations of a block of steps."""
+    return 2 * LTI_BLOCK * n * (n + 2 * m)
+
+
+def _carried[DEVICE: Bool](step: List[Float64], n: Int, var forced: List[UInt64], x0: List[Float64], blocks: Int
+                           ) raises -> List[UInt64]:
+    """The first states of blocks 0 .. `blocks`: x_{b+1} = step^LTI_BLOCK x_b + forced_b, a chain of blocks. It is the
+    simulation of that system, whose own blocks are LTI_BLOCK times fewer: on the column until at most LTI_BLOCK are
+    left, which the host carries (at most 64 small products a call, whatever the number of steps)."""
+    var whole = step.copy()
+    var reach = 1
+    while reach < LTI_BLOCK:  # small-loop(the squarings)
+        whole = _times(whole, whole, n, n, n)
+        reach *= 2
+    var firsts = List[UInt64]()
+    if blocks <= LTI_BLOCK:
+        _append(firsts, x0)
+        var x = x0.copy()
+        for b in range(blocks):  # driver-loop: over at most LTI_BLOCK blocks
+            x = _times(whole, x, n, n, 1)
+            for i in range(n):  # small-loop(a system's states)
+                x[i] += dv(forced[b * n + i])
+                firsts.append(dw(x[i]))
+        return firsts^
+    # A = step^LTI_BLOCK, B0 the unit matrix, B1 zero, no output; its last step reads one row of inputs further
+    var words = List[UInt64]()
+    _append(words, whole)
+    _append(words, _unit(n))
+    _append(words, List[Float64](length=n * n, fill=Float64(0)))
+    for _ in range(n):  # small-loop(a system's states)
+        forced.append(0)
+    var count = blocks + 1
+    var t = SampleTables(words^, forced^, List[UInt64](), [Int64(n), Int64(n), 0, Int64(count), 1], True, True)
+    var above = blocks // LTI_BLOCK
+    var next = List[UInt64](unsafe_uninit_length=max(above * n, 1))
+    blocks_run[True, DEVICE](t, above, _block_work(n, n), Int(next.unsafe_ptr()), above * n)
+    _ = len(next)  # written through its address above
+    t.c = _carried[DEVICE](whole, n, next^, x0, above)
+    firsts = List[UInt64](unsafe_uninit_length=count * n)
+    blocks_run[False, DEVICE](t, above + 1, _block_work(n, n), 0, 0, Int(firsts.unsafe_ptr()), count * n)
+    _ = len(firsts)  # written through its address above
+    return firsts^
+
+
 struct Simulation[DEVICE: Bool](Movable):
     """The steps of a system from x0 under the inputs u (one row a step), ready to be read."""
     var t: SampleTables
@@ -259,38 +305,29 @@ struct Simulation[DEVICE: Bool](Movable):
         _append(words, step.b1)
         _append(words, s.c)
         _append(words, s.d)
-        var q: List[Int64] = [Int64(n), Int64(m), Int64(s.outputs), 0]
-        self.t = SampleTables(words^, u^, List[UInt64](), q^)
+        var q: List[Int64] = [Int64(n), Int64(m), Int64(s.outputs), Int64(count), 0]
+        # the system and its inputs are read by both runs: uploaded once
+        self.t = SampleTables(words^, u^, List[UInt64](), q^, True, True)
         # every block that has one after it, from rest; then the blocks' first states
         var blocks = (count - 1) // LTI_BLOCK
-        var firsts = List[UInt64]()
-        _append(firsts, x0)
-        if blocks > 0:
-            var forced = samples_list[MC_FORCED, 1, Self.DEVICE](self.t, blocks * n, LTI_BLOCK * n * (n + 2 * m) * 2)
-            var whole = step.a.copy()
-            var reach = 1
-            while reach < LTI_BLOCK:  # small-loop(the squarings)
-                whole = _times(whole, whole, n, n, n)
-                reach *= 2
-            var x = x0.copy()
-            for b in range(blocks):  # driver-loop: over the blocks of steps
-                x = _times(whole, x, n, n, 1)
-                for i in range(n):  # small-loop(a system's states)
-                    x[i] += dv(forced[b * n + i])
-                    firsts.append(dw(x[i]))
-        self.t.c = firsts^
+        if blocks == 0 or n == 0:
+            var firsts = List[UInt64]()
+            _append(firsts, x0)
+            if n == 0:
+                firsts.append(0)
+            self.t.c = firsts^
+            return
+        var forced = List[UInt64](unsafe_uninit_length=blocks * n)
+        blocks_run[True, Self.DEVICE](self.t, blocks, _block_work(n, m), Int(forced.unsafe_ptr()), blocks * n)
+        _ = len(forced)  # written through its address above
+        self.t.c = _carried[Self.DEVICE](step.a, n, forced^, x0, blocks)
 
-    def outputs_at(mut self, dst: Int) raises:
-        """count x outputs values."""
-        self.t.q = [Int64(self.states), Int64(self.inputs), Int64(self.outputs), 0]
-        samples_run[MC_SIMULATE, DType.uint64, 1, Self.DEVICE](
-            self.t, self.count * self.outputs, LTI_BLOCK * self.states * (self.states + 2 * self.inputs), dst)
-
-    def states_at(mut self, dst: Int) raises:
-        """count x states values."""
-        self.t.q = [Int64(self.states), Int64(self.inputs), Int64(self.states), 1]
-        samples_run[MC_SIMULATE, DType.uint64, 1, Self.DEVICE](
-            self.t, self.count * self.states, LTI_BLOCK * self.states * (self.states + 2 * self.inputs), dst)
+    def read_into(mut self, outputs: Int, states: Int = 0) raises:
+        """count x outputs values at `outputs`, and count x states values at `states` (0: not asked), in one run."""
+        self.t.q[4] = Int64(1 if states != 0 else 0)
+        blocks_run[False, Self.DEVICE](
+            self.t, (self.count - 1) // LTI_BLOCK + 1, _block_work(self.states, self.inputs + self.outputs), outputs,
+            self.count * self.outputs, states, self.count * self.states if states != 0 else 0)
 
 
 def _squeezed(rows: Int, cols: Int) -> List[Int]:
@@ -369,9 +406,8 @@ def _simulated[DEVICE: Bool](s: StateForm, t: List[Float64], var u: List[UInt64]
     var run = Simulation[DEVICE](s, step, u^, first, count)
     var out = FnResult(names.copy(), List[Int](length=len(names), fill=FN_F64))
     put_vector(out, 0, t)
-    run.outputs_at(out.alloc(1, _squeezed(count, s.outputs)))
-    if with_states:
-        run.states_at(out.alloc(2, _squeezed(count, n)))
+    var outputs = out.alloc(1, _squeezed(count, s.outputs))
+    run.read_into(outputs, out.alloc(2, _squeezed(count, n)) if with_states else 0)
     return out^
 
 
@@ -492,9 +528,8 @@ def simulate_steps[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     var names: List[String] = [String("tout"), String("yout"), String("xout")]
     var out = FnResult(names^, List[Int](length=3, fill=FN_F64))
     put_vector(out, 0, _step_times(count, stop))
-    run.outputs_at(out.alloc(1, [count, s.states.outputs]))
-    if s.form == 4:
-        run.states_at(out.alloc(2, [count, s.states.n]))
+    var outputs = out.alloc(1, [count, s.states.outputs])
+    run.read_into(outputs, out.alloc(2, [count, s.states.n]) if s.form == 4 else 0)
     return out^
 
 
@@ -526,7 +561,7 @@ def respond_steps[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, kick: Bool) raises -> 
             put_vector(out, 0, _step_times(count, stop))
             dst = out.alloc(1, [m, count, s.states.outputs])
         var run = Simulation[DEVICE](s.states, _own_steps(s.states), given^, x0, count)
-        run.outputs_at(dst + 8 * i * count * s.states.outputs)
+        run.read_into(dst + 8 * i * count * s.states.outputs)
     return out^
 
 
@@ -579,27 +614,21 @@ def respond_frequencies[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, levels: Bool) ra
         h = samples_list[SA_RESPONSE_ANALOG, 2, DEVICE](t, count, work)
     var table = SampleTables(h^, List[UInt64](), List[UInt64](), List[Int64]())
     var level = samples_list[MC_LEVEL, 2, DEVICE](table, count, 200)
+    # numpy.unwrap: the turns taken back add up along the frequencies, a whole number a run of them
+    var angles = SampleTables(level^, List[UInt64](), List[UInt64](), [Int64(count)], True)
+    var runs = (count + FLAG_RUN - 1) // FLAG_RUN
+    var turned = samples_list[MC_TURNS, 1, DEVICE](angles, runs, 10 * FLAG_RUN)
+    var words: List[Int64] = [Int64(count)]
+    var turns = Int64(0)
+    for r in range(runs):  # driver-loop: over the runs of frequencies
+        words.append(turns)
+        turns += turned[r].cast[DType.int64]()
+    angles.q = words^
     var names: List[String] = [String("w"), String("mag"), String("phase")]
     var out = FnResult(names^, List[Int](length=3, fill=FN_F64))
-    var mag = List[Float64](capacity=count)
-    var phase = List[Float64](capacity=count)
-    # numpy.unwrap: a chain over the frequencies
-    var turns = Float64(0)
-    var before = Float64(0)
-    for i in range(count):  # small-loop(the frequencies)
-        mag.append(dv(level[2 * i]))
-        var angle = dv(level[2 * i + 1])
-        if i > 0:
-            var jump = angle - before
-            if abs(jump) >= PI64:
-                turns -= floor((jump + PI64) / (2.0 * PI64))
-                if jump == PI64:
-                    turns += 1.0
-        before = angle
-        phase.append(m64(angle + m64(2.0 * PI64, turns), 180.0) / PI64)
     put_vector(out, 0, w)
-    put_vector(out, 1, mag)
-    put_vector(out, 2, phase)
+    var mag = out.alloc(1, [count])
+    samples_run[MC_UNWRAPPED, DType.uint64, 2, DEVICE, True](angles, count, 5 * FLAG_RUN, mag, out.alloc(2, [count]))
     return out^
 
 

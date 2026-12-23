@@ -1,0 +1,11 @@
+--- a/usermodel/lower.mojo
++++ b/usermodel/lower.mojo
+@@ -541,7 +541,7 @@
+             var first = head + (place if place >= 0 else len(pl.inst) - place - 1)
+             for e in range(pl.number_count[k]):  # admission: a `full` constant's words, once per call
+                 wide.at.append(first + e)
+-                wide.value.append(numbers.value[next])
++                wide.value.append(Float64(Float32(numbers.value[next])))  # SABOTAGE (w763a-number-float32)
+     var plan = List[Float32](length=head, fill=Float32(0.0))
+     plan[UH_MAGIC] = int_word(UM_MAGIC)
+     plan[UH_VERSION] = int_word(UM_VERSION)

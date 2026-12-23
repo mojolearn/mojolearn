@@ -7,7 +7,9 @@ and de Alencar Lotufo 2004).
 The cost of a path is its largest step between two neighbours' values; each element takes the marker it is reached from
 at the least cost. The costs are the least solution and any order finds them; the MARKER an element takes among several
 at that cost is the queue's: elements leave the queue by cost, the ones of a positive label in the reverse of the order
-they entered it, the ones of a negative label after them in the order they entered. That order depends on every element
+they entered it, the ones of a negative label after them in the order they entered. scipy's documentation gives the
+second part (negative markers "are processed after the other markers"); within each part TIE ORDER: OURS, one answer on
+every machine (docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md "Tie orders"). That order depends on every element
 taken before, so the transform is serial by nature and runs on the host for either column, which the entry
 (image/ndi_objects_entry.mojo) reports for a GPU request. Lists alone: no pointer, no launch.
 
@@ -74,6 +76,11 @@ def ndi_watershed(values: List[Int32], most: Int, dims: List[Int], strides: List
     var cost = List[Int32](length=n, fill=Int32(none))
     var done = List[Bool](length=n, fill=False)
     var queues = _Queues(most + 1, n)
+    var flat = List[Int](length=near, fill=0)  # each neighbour's offset in the array
+    for k in range(near):  # small-loop(the structure's neighbours)
+        for a in range(rank):  # small-loop(the array's axes)
+            flat[k] += steps[k * rank + a] * strides[a]
+    var here = List[Int](length=rank, fill=0)  # the position of the element taken
     for t in range(n):  # native data loop (the markers enter in order: serial by nature, module note)
         if labels[t] != 0:
             cost[t] = Int32(0)
@@ -83,15 +90,15 @@ def ndi_watershed(values: List[Int32], most: Int, dims: List[Int], strides: List
             var t = Int(queues.first[level])
             queues.leave(level, t)
             done[t] = True
+            for a in range(rank):  # small-loop(the array's axes)
+                here[a] = (t // strides[a]) % dims[a]
             for k in range(near):  # small-loop(the structure's neighbours)
-                var at = t
                 var inside = True
                 for a in range(rank):  # small-loop(the array's axes)
-                    var step = steps[k * rank + a]
-                    var c = (t // strides[a]) % dims[a] + step
+                    var c = here[a] + steps[k * rank + a]
                     if c < 0 or c >= dims[a]:
                         inside = False
-                    at += step * strides[a]
+                var at = t + flat[k]
                 if not inside or done[at]:
                     continue
                 var reach = max(level, abs(Int(values[at]) - Int(values[t])))

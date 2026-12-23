@@ -1925,6 +1925,14 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             self.oplog.add(code, hs, ints, fs, h)
         return h
 
+    def op_literal(mut self, code: Int, hs: List[Int], ints: List[Int], fs: List[Float32], value: Float64) raises -> Int:
+        """`op` of an operation whose last float argument is `value` rounded: a program captured from the log keeps
+        the number itself where float32 does not hold it (autograd/program_literals.mojo)."""
+        var h = self.op(code, hs, ints, fs)
+        if not self.tape.is_recording():
+            self.oplog.keep_literal(value)
+        return h
+
     def _op_run[nested: Bool = False](mut self, code: Int, hs: List[Int], ints: List[Int], fs: List[Float32]) raises -> Int:
         """`op` without the log: the eager call and a program's replay (`nested`: a custom operation's own
         nodes, `_op_run_tensors[nested]`)."""
@@ -5117,6 +5125,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                         need[h] = 1
             back -= 1
         # forward: number the kept operations, in their order
+        var literal = 0  # the next of the log's numbers that float32 does not hold
+        var literals = len(self.oplog.literals.at)
         for i in range(node_count):  # driver-loop: over logged operations
             if not keep[i]:
                 continue
@@ -5135,7 +5145,12 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                     p.args.append(pr)
             for j in range(self.oplog.i_at[i], self.oplog.i_at[i + 1]):  # driver-loop: over logged operation integer arguments
                 p.ints.append(self.oplog.ints[j])
+            while literal < literals and self.oplog.literals.at[literal] < self.oplog.f_at[i]:  # driver-loop: over the numbers of operations left out
+                literal += 1
             for j in range(self.oplog.f_at[i], self.oplog.f_at[i + 1]):  # driver-loop: over logged operation float arguments
+                if literal < literals and self.oplog.literals.at[literal] == j:
+                    p.literals.keep(len(p.fs), self.oplog.fs[j], self.oplog.literals.value[literal])
+                    literal += 1
                 p.fs.append(self.oplog.fs[j])
             p.end_node()
             value_of[self.oplog.res[i]] = p.n_in + p.n_nodes() - 1

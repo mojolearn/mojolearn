@@ -1,8 +1,0 @@
-diff --git a/signal/samples_cells.mojo b/signal/samples_cells.mojo
---- a/signal/samples_cells.mojo
-+++ b/signal/samples_cells.mojo
-@@ -214,3 +214,3 @@
-                 same += 1
--        if below <= rank and rank < below + same:
-+        if below == 0:  # SABOTAGE w752-rank-smallest: the smallest value whatever the rank, both columns
-             return _real(v)

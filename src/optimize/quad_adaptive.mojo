@@ -12,9 +12,10 @@ NESTED INTEGRALS. The integral over x0 is a function of x1, x2, ..: a round of t
 all its nodes at once, so all of those inner integrations run side by side, their rounds shared, each with its own
 intervals and stopping test (scipy runs them one after another: the same intervals, the same answers).
 
-THE NOISE OF THE VALUES (optimize/quadpack.mojo): quad and quad_vec stop at an error of 100 eps (1.2e-5) and cubature at
-one of 10 eps (1.2e-6) times the integral of |f|, eps that of float32, whatever was asked for. A finer tolerance is
-then answered as not met: quad's code 2, quad_vec's status 2, cubature's 'not_converged'.
+THE ROUNDING OF THE VALUES is float64's (usermodel/eval.mojo over 64-bit words): the default tolerances are met. quad
+and quad_vec end at rounding by QUADPACK's and scipy's own tests; cubature, which has none in scipy, ends where its error
+is under 10 eps (2.2e-15) times the integral of |f| and the tolerance asks for less than eps times it, and answers
+'not_converged' there, as scipy does after its last cut.
 
 THE HOST READS of a round: one a rule it uses (two at most: SUM_WORDS words an interval and output), whatever the
 number of its intervals; the error sums are the driver's."""
@@ -31,7 +32,7 @@ from optimize.quad_words import (
     QT_FOLD, QT_NONE, QT_UP, RUN_WORDS, SUM_WORDS, QuadArgs, quad_runs,
 )
 from optimize.quadpack import (
-    QP_EPS, QP_FLOOR, QP_HUGE, QP_TINY, QagState, QawState, QawfState, QuadPart, qp_difference_part, qp_gk_part, qp_mul,
+    QP_EPS, QP_HUGE, QP_TINY, QagState, QawState, QawfState, QuadPart, qp_difference_part, qp_gk_part, qp_mul,
 )
 from randstreams.qmc import QmcTable
 
@@ -435,7 +436,7 @@ struct QuadNest(Movable):
             var values = stack[k].values()
             for t in range(stack[k].count):  # driver-loop: over the integrations of this level
                 self.abserr = max(self.abserr, stack[k].states[t].abserr)
-                self.codes |= 1 << stack[k].states[t].code()
+                self.codes |= 1 << stack[k].states[t].ier
             if k == 0:
                 swap(self.last, stack[0].states)
                 return values^
@@ -831,8 +832,6 @@ def quad_vec_run[C: QuadColumn](mut c: C, program: QuadProgram, args: List[UInt6
     var heap = _Heap()
     var total_error = Float64(0.0)
     var rounding = Float64(0.0)
-    var size = Float64(0.0)  # the integral of |f|, in the norm
-    var sizes = List[Float64]()
     var halved = List[Int]()
     while True:  # driver-loop: over the rounds
         var count = len(ask) // 2
@@ -848,7 +847,6 @@ def quad_vec_run[C: QuadColumn](mut c: C, program: QuadProgram, args: List[UInt6
             for e in range(m):  # small-loop(the program's outputs)
                 r.value[e] -= areas[id * m + e]
             total_error -= errors[id]
-            size -= sizes[id]
         var gap = List[Float64](length=m, fill=0.0)
         var spread = List[Float64](length=m, fill=0.0)
         var whole = List[Float64](length=m, fill=0.0)
@@ -867,7 +865,7 @@ def quad_vec_run[C: QuadColumn](mut c: C, program: QuadProgram, args: List[UInt6
             var round_error: Float64
             if trapezoid:
                 error = error / 3.0
-                round_error = qp_mul(QP_EPS, own)
+                round_error = qp_mul(2e-16, own)
             else:
                 var dabs_ = _norm(spread, 0, m, norm)
                 if dabs_ != 0.0 and error != 0.0:
@@ -877,22 +875,18 @@ def quad_vec_run[C: QuadColumn](mut c: C, program: QuadProgram, args: List[UInt6
                 if round_error > QP_TINY:
                     error = max(error, round_error)
             errors.append(error)
-            sizes.append(own)
             ends.append(ask[2 * k])
             ends.append(ask[2 * k + 1])
             total_error += error
             rounding += round_error
-            size += own
             heap.push(errors, len(errors) - 1)
         var asked = max(eps_abs, qp_mul(eps_rel, _norm(r.value, 0, m, norm))) / 8.0
-        var least = qp_mul(QP_FLOOR, size)  # what the values' rounding leaves: no halving goes under it
-        var tight = max(asked, least)
         if len(halved) > 0:
             if len(heap.ids) >= 2:
                 if total_error < asked:
                     r.status = QUAD_VEC_CONVERGED
                     break
-                if total_error < max(rounding, least):
+                if total_error < rounding:
                     r.status = QUAD_VEC_ROUNDING
                     break
             if not (total_error <= QP_HUGE and rounding <= QP_HUGE):
@@ -904,7 +898,7 @@ def quad_vec_run[C: QuadColumn](mut c: C, program: QuadProgram, args: List[UInt6
         halved.clear()
         var taken = Float64(0.0)
         while len(heap.ids) > 0 and len(halved) < _TOGETHER:  # driver-loop: over the intervals of the next round
-            if len(halved) > 0 and taken > total_error - tight:
+            if len(halved) > 0 and taken > total_error - asked:
                 break
             var id = heap.pop(errors)
             halved.append(id)
@@ -982,8 +976,10 @@ def cubature_run[C: QuadColumn](mut c: C, program: QuadProgram, args: List[UInt6
                                 which: Int, atol: Float64, rtol: Float64, most: Int,
                                 points: List[Float64]) raises -> CubatureResult:
     """scipy's `cubature`: the box of the largest error is cut into its 2^d halves until every output's error is within
-    atol + rtol |estimate|. An infinite range is changed as scipy documents it (the lower half line by b - (1 - t) / t),
-    and a doubly infinite one is always cut at t = 0, where the change of variable is singular."""
+    atol + rtol |estimate|, or `most` cuts are made (negative: no limit). An integral of 0 with atol 0 asks for an error
+    of 0: scipy cuts to its limit of 10000 and answers 'not_converged'; this answers so at once. An infinite range is
+    changed as scipy documents it (the lower half line by b - (1 - t) / t), and a doubly infinite one is always cut at
+    t = 0, where the change of variable is singular."""
     var d = len(a)
     var m = program.outputs
     var r = CubatureResult(m)
@@ -1102,10 +1098,15 @@ def cubature_run[C: QuadColumn](mut c: C, program: QuadProgram, args: List[UInt6
             var bound = atol + qp_mul(rtol, abs(r.value[e]))
             var met = r.error[e] <= bound
             r.converged = r.converged and met
-            # (an error of the values' rounding is as small as it gets: the box is not cut for it, nor called met)
-            going = going or not (met or r.error[e] <= qp_mul(10.0 * QP_EPS, size[e]))
+            # (an error of the values' rounding that a tolerance under rounding asks to lower: no cut meets it, and the
+            # box is not called met. Without a limit on the cuts the error alone decides: they would have no end)
+            var least = most < 0 or bound < qp_mul(QP_EPS, size[e])
+            going = going or not (met or (least and r.error[e] <= qp_mul(10.0 * QP_EPS, size[e])))
             broken = broken or not (abs(r.value[e]) <= QP_HUGE)
-        if broken or not going or (most >= 0 and r.subdivisions >= most):
+        if most >= 0 and r.subdivisions >= max(most, 1):  # scipy's last cut: 'not_converged' whatever it left
+            r.converged = False
+            break
+        if broken or not going:
             break
         var id = heap.pop(worst)
         var cut = List[Float64](capacity=d)

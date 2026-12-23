@@ -1,12 +1,12 @@
 diff --git a/x_prep/stats_ktests.mojo b/x_prep/stats_ktests.mojo
 --- a/x_prep/stats_ktests.mojo
 +++ b/x_prep/stats_ktests.mojo
-@@ -779,7 +779,7 @@
-             up = D64_NAN  # a parameter outside its domain: every value answers NaN
+@@ -805,7 +805,7 @@
              down = D64_NAN
              break
--        var above = dsub(ddiv(dfrom_int(i + 1), mm), cdf)
-+        var above = dsub(ddiv(dfrom_int(i), mm), cdf)  # SABOTAGE w731-ks-upper-step: the distribution function before its step, both columns
-         var below = dsub(cdf, ddiv(dfrom_int(i), mm))
+         var after = ddiv(dfrom_int(i + 1), mm)
+-        var above = dsub(after, cdf)
++        var above = dsub(before, cdf)  # SABOTAGE w731-ks-upper-step: the distribution function before its step, both columns
+         var below = dsub(cdf, before)
+         before = after
          if dgt(above, up):
-             up = above

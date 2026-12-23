@@ -7,7 +7,7 @@ medimg/native.mojo, whose words are compared with the host table's bit for bit).
 medimg/checks/seg_check.mojo (`main`).
 
 ORACLES (derived here, no external library):
-    one site on a line: the transform is w (x - q)^2 exactly (integer words, exact in float32)
+    one site on a line: the transform is w (x - q)^2 (whole numbers)
     a 2-D transform against the brute-force minimum over every site of w0 di^2 + w1 dj^2 (integer weights:
         every word exact, so the two must agree bit for bit)
     the overlap counts of two known masks; Dice 2 tp / (2 tp + fp + fn) of those counts
@@ -19,8 +19,9 @@ ORACLES (derived here, no external library):
 """
 from std.math import sqrt
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD, require, assert_same_words
-from medimg.body import MiF32Ptr, MiI32Ptr, mi_edt_line, mi_inf
-from medimg.plan import MI_OP_OVERLAP, MI_OP_SURFACE, MI_KIND_HAUSDORFF, MI_KIND_AVERAGE
+from image.ndi_distance import ndi_envelope_line
+from medimg.body import MiI32Ptr, mi_inf
+from medimg.plan import MI_OP_OVERLAP, MI_OP_SURFACE, MI_KIND_HAUSDORFF, MI_KIND_AVERAGE, MiSquares
 from medimg.finish import mi_dice, mi_percentile_rank, mi_lerp, MI_FIN_NONE
 from medimg.host.native import medimg_native_operation as host_operation
 from medimg.native import medimg_native_operation as device_operation
@@ -114,42 +115,59 @@ def _brute_directed(src: List[Int], dst: List[Int], w: Int, s0: Float64, s1: Flo
 
 def test_edt_one_site() raises:
     var n = 7
-    var src = List[Float32](length=n, fill=mi_inf())
-    src[2] = Float32(0)
-    var dst = List[Float32](length=n, fill=Float32(-1))
+    var src = List[Int32](length=n, fill=Int32(-1))
+    src[2] = Int32(0)
+    var dst = List[Int32](length=n, fill=Int32(-1))
     var v = List[Int32](length=n, fill=Int32(0))
-    var z = List[Float32](length=n + 1, fill=Float32(0))
-    mi_edt_line(MiF32Ptr(unsafe_from_address=Int(src.unsafe_ptr())), MiF32Ptr(unsafe_from_address=Int(dst.unsafe_ptr())),
-                MiI32Ptr(unsafe_from_address=Int(v.unsafe_ptr())), MiF32Ptr(unsafe_from_address=Int(z.unsafe_ptr())),
-                0, 1, n, Float32(2))
+    var z = List[Int32](length=n, fill=Int32(0))
+    var vp = MiI32Ptr(unsafe_from_address=Int(v.unsafe_ptr()))
+    ndi_envelope_line[DType.int32, False, False](
+        MiI32Ptr(unsafe_from_address=Int(src.unsafe_ptr())), MiI32Ptr(unsafe_from_address=Int(dst.unsafe_ptr())),
+        vp, vp, vp, MiI32Ptr(unsafe_from_address=Int(z.unsafe_ptr())), 0, 1, n, 2)
     _ = src^
     _ = v^
     _ = z^
     for x in range(n):
-        require(dst[x] == Float32(2 * (x - 2) * (x - 2)), "one site: dst[" + String(x) + "] = " + String(dst[x]))
+        require(dst[x] == Int32(2 * (x - 2) * (x - 2)), "one site: dst[" + String(x) + "] = " + String(dst[x]))
+
+
+def test_whole_number_squares() raises:
+    """`MiSquares`: a distance is root sqrt(sum of weights[a] k_a^2)."""
+    var dims: List[Int] = [1, 5, 9]
+    var one: List[Float64] = [1.0, 0.7, 0.7, -1.0]  # one spacing on the real axes: it is the root
+    var s = MiSquares(one, dims)
+    require(s.weights[1] == 1 and s.weights[2] == 1 and s.root == Float32(0.7) and not s.wide, "one spacing")
+    var exact: List[Float64] = [1.0, 0.5, 1.5, -1.0]  # 0.5^2 (k^2 + 9 l^2)
+    s = MiSquares(exact, dims)
+    require(s.weights[1] == 1 and s.weights[2] == 9 and s.root == Float32(0.5) and not s.wide, "spacings 0.5 and 1.5")
+    var mixed: List[Float64] = [1.0, 0.7, 3.0, -1.0]
+    s = MiSquares(mixed, dims)
+    var root = Float64(s.root)
+    require(s.wide and abs(root * sqrt(Float64(s.weights[1])) - 0.7) < 1e-14
+            and abs(root * sqrt(Float64(s.weights[2])) - 3.0) < 1e-14, "spacings 0.7 and 3")
 
 
 def test_edt_2d_brute_force() raises:
     var h = 9
     var w = 11
     var sites: List[Int] = [3, 25, 26, 60, 98]
-    var f = List[Float32](length=h * w, fill=mi_inf())
+    var f = List[Int32](length=h * w, fill=Int32(-1))
     for k in range(len(sites)):
-        f[sites[k]] = Float32(0)
-    var g = List[Float32](length=h * w, fill=Float32(0))
-    var e = List[Float32](length=h * w, fill=Float32(0))
+        f[sites[k]] = Int32(0)
+    var g = List[Int32](length=h * w, fill=Int32(0))
+    var e = List[Int32](length=h * w, fill=Int32(0))
     var v = List[Int32](length=h * w, fill=Int32(0))
-    var z = List[Float32](length=h * w + h * w, fill=Float32(0))
-    var fp = MiF32Ptr(unsafe_from_address=Int(f.unsafe_ptr()))
-    var gp = MiF32Ptr(unsafe_from_address=Int(g.unsafe_ptr()))
-    var ep = MiF32Ptr(unsafe_from_address=Int(e.unsafe_ptr()))
+    var z = List[Int32](length=h * w, fill=Int32(0))
+    var fp = MiI32Ptr(unsafe_from_address=Int(f.unsafe_ptr()))
+    var gp = MiI32Ptr(unsafe_from_address=Int(g.unsafe_ptr()))
+    var ep = MiI32Ptr(unsafe_from_address=Int(e.unsafe_ptr()))
     var vp = MiI32Ptr(unsafe_from_address=Int(v.unsafe_ptr()))
-    var zp = MiF32Ptr(unsafe_from_address=Int(z.unsafe_ptr()))
+    var zp = MiI32Ptr(unsafe_from_address=Int(z.unsafe_ptr()))
     # axis 0 (length h, stride w, weight 1), then axis 1 (length w, stride 1, weight 4)
     for line in range(w):
-        mi_edt_line(fp, gp, vp + line * h, zp + line * (h + 1), line, w, h, Float32(1))
+        ndi_envelope_line[DType.int32, False, False](fp, gp, vp, vp, vp + line * h, zp + line * h, line, w, h)
     for line in range(h):
-        mi_edt_line(gp, ep, vp + line * w, zp + line * (w + 1), line * w, 1, w, Float32(4))
+        ndi_envelope_line[DType.int32, False, False](gp, ep, vp, vp, vp + line * w, zp + line * w, line * w, 1, w, 4)
     # fp, gp, vp and zp are the addresses of f, g, v and z: keep them alive past both passes
     _ = f^
     _ = g^
@@ -161,7 +179,7 @@ def test_edt_2d_brute_force() raises:
             var di = t // w - sites[k] // w
             var dj = t % w - sites[k] % w
             best = min(best, di * di + 4 * dj * dj)
-        require(e[t] == Float32(best), "2-D transform at " + String(t) + ": " + String(e[t]) + " vs " + String(best))
+        require(e[t] == Int32(best), "2-D transform at " + String(t) + ": " + String(e[t]) + " vs " + String(best))
 
 
 def test_overlap_counts_and_dice() raises:
@@ -230,6 +248,7 @@ def test_quantile_rule() raises:
 def run_checks() raises:
     test_edt_one_site()
     test_edt_2d_brute_force()
+    test_whole_number_squares()
     test_overlap_counts_and_dice()
     test_hausdorff_shifted_squares()
     test_average_surface_distance()

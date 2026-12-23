@@ -1,12 +1,12 @@
 diff --git a/optimize/quadpack.mojo b/optimize/quadpack.mojo
 --- a/optimize/quadpack.mojo
 +++ b/optimize/quadpack.mojo
-@@ -58,7 +58,7 @@
-
-
- def qp_code(ier: Int, error: Float64, eps_abs: Float64, relative: Float64) -> Int:
--    return 2 if ier == 0 and error > max(eps_abs, relative) else ier
-+    return ier  # SABOTAGE (w751a-rounding-unsaid): a tolerance that was not met is answered as met
-
-
- def qp_difference_part(high: Float64, low: Float64, size: Float64) -> QuadPart:
+@@ -304,7 +304,7 @@
+         elif not self.done:
+             if self.abserr <= qp_mul(100.0 * QP_EPS, self.measure) and self.abserr > bound:
+                 self.done = True  # the error is rounding alone, and above the tolerance
+-                self.ier = 2
++                self.ier = 0  # SABOTAGE (w751a-rounding-unsaid): a tolerance that was not met is answered as met
+             if self.list.limit <= n:
+                 self.done = True
+                 self.ier = 1

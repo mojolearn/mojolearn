@@ -1,0 +1,8 @@
+diff --git a/core/member_schema.mojo b/core/member_schema.mojo
+--- a/core/member_schema.mojo
++++ b/core/member_schema.mojo
+@@ -1952,3 +1952,3 @@
+                 # run r26, lane w757)
+-                _put_at(sink, p.index, p.none_number)
++                _put_at(sink, p.index, 0.0)  # SABOTAGE w757-tuple-none-unpacked: None is the word's start value
+             else:

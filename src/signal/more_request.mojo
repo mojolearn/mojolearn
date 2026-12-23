@@ -14,10 +14,9 @@ modules that serve its operations.
 CARE: once per call. No state."""
 from core.fn_entry_kit import FN_C128, FN_C64, FnArray, FnF64Ptr, FnIntPtr, FnResult, fn_array, fn_numbers, fn_shape_text, fn_text
 from core.fn_words import fn_word_int
-from signal.design import window_values
 from signal.fn_entry import _window_text_spec
 from signal.sig_math import C64
-from signal.table_windows import named_table_values
+from signal.table_windows import named_table_values, point_window
 from signal.windows import WIN_KAISER, WinSpec
 
 comptime MO_ADDRESSES = 12
@@ -92,18 +91,18 @@ def mo_complex(x: FnArray, what: String) raises -> List[C64]:
     return v^
 
 
-def mo_window(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, length: Int, sym: Bool, fname: String) raises -> List[Float64]:
-    """The window parameter as `length` values: a name (with its parameters), a Kaiser beta, or the values themselves;
-    empty when it is None."""
+def mo_window[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, length: Int, sym: Bool, fname: String) raises -> List[Float64]:
+    """The window parameter as `length` values, made on the column: a name (with its parameters), a Kaiser beta, or the
+    values themselves; empty when it is None."""
     var form = fn_word_int(q, 66)
     if form == 0:
         return List[Float64]()
     if form == 3:
         return mo_list(a, q, 4)
     if form == 2:
-        return window_values(WinSpec(WIN_KAISER, f[11], Float64(0), 1, False), length, sym)
+        return point_window[DEVICE](WinSpec(WIN_KAISER, f[11], Float64(0), 1, False), length, sym)
     var text = fn_text(a[11], q[65])
     var made = List[Float64]()
-    if named_table_values(text, length, sym, made):
+    if named_table_values[DEVICE](text, length, sym, made):
         return made^
-    return window_values(_window_text_spec(text, fname), length, sym)
+    return point_window[DEVICE](_window_text_spec(text, fname), length, sym)

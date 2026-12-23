@@ -243,7 +243,7 @@ def sx_eval[OP: Int](a: D64, b: D64, c: D64) -> SIMD[DType.uint64, 2]:
     elif OP == SX_POCH:
         return _one(sx_poch(a, b))
     elif OP == SX_MULTIGAMMALN:
-        return _one(sx_multigammaln(a, b))
+        return _one(sx_multigammaln(a, b, c))
     elif OP == SX_BINOM:
         return _one(sx_binom(a, b))
     elif OP == SX_COMB:

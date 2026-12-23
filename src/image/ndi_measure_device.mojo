@@ -15,7 +15,7 @@ from core.neural_context import process_ctx
 from core.transfer import transfer_download_list, transfer_upload_list, transfer_upload_ptr
 from image.ndi_fourier import NdiU64Ptr
 from image.ndi_measure import (
-    MEASURE_CHUNK, MEASURE_SQUARES, measure_answer, measure_bin, measure_chunk, measure_chunks, measure_first,
+    MEASURE_SQUARES, measure_answer, measure_bin, measure_chunk, measure_chunk_length, measure_chunks, measure_first,
     measure_group, measure_join, measure_key, measure_median, measure_place, measure_spread,
 )
 from image.ndi_measure_plan import NdiLent, NdiMeasure, NdiMeasureColumn
@@ -85,25 +85,27 @@ def measure_start_kernel(word: _U32Ptr, order: _U32Ptr, group: ImgI32Ptr, place:
         place[t] = Int32(Int(order[t]))
 
 
-def measure_bounds_kernel(group: ImgI32Ptr, start: ImgI32Ptr, chunks: ImgI32Ptr, n: Int32, k: Int32):
+def measure_bounds_kernel(group: ImgI32Ptr, start: ImgI32Ptr, chunks: ImgI32Ptr, n: Int32, k: Int32, length: Int32):
     """start[g]: the first ordered place of group g (start[k]: past the last group); chunks[g] its number of chunks."""
     var g = _gid()
     if g > Int(k):
         return
     var first = measure_first(group, Int(n), g)
     start[g] = Int32(first)
-    chunks[g] = Int32(0) if g == Int(k) else Int32(measure_chunks(measure_first(group, Int(n), g + 1) - first))
+    chunks[g] = Int32(0) if g == Int(k) else Int32(
+        measure_chunks(measure_first(group, Int(n), g + 1) - first, Int(length)))
 
 
 def measure_chunk_kernel[KIND: Int](x: NdiU64Ptr, order: ImgI32Ptr, start: ImgI32Ptr, chunks: ImgI32Ptr,
-                                    held: NdiU64Ptr, part: NdiU64Ptr, total: Int32, k: Int32, stride: Int32, d: Int32):
+                                    held: NdiU64Ptr, part: NdiU64Ptr, total: Int32, k: Int32, stride: Int32, d: Int32,
+                                    length: Int32):
     """Chunk c of the whole list: its group is the last whose first chunk is not after c."""
     var c = _gid()
     if c >= Int(total):
         return
     var g = measure_first(chunks, Int(k), c + 1) - 1
-    var first = Int(start[g]) + (c - Int(chunks[g])) * MEASURE_CHUNK
-    var stop = min(first + MEASURE_CHUNK, Int(start[g + 1]))
+    var first = Int(start[g]) + (c - Int(chunks[g])) * Int(length)
+    var stop = min(first + Int(length), Int(start[g + 1]))
     var centre = D64_ZERO
     comptime if KIND == MEASURE_SQUARES:
         centre = ddiv(held[2 * g], dfrom_int(Int(start[g + 1]) - Int(start[g])))
@@ -215,19 +217,24 @@ struct NdiMeasureDevice(NdiMeasureColumn):
             _word(self.x), _word(self.group), _word(place), _word(word), Int32(n), Int32(3), grid_dim=_grid(n),
             block_dim=IMG_TPB)
         if by_value:
-            for what in range(3):  # driver-loop: over the sort's words, the value's two halves and the group
+            # driver-loop: over the sort's words, the value's two halves and the group (without labels there is one)
+            for what in range(3 if rule != 0 else 2):
                 ctx.enqueue_function[measure_order_kernel](
                     _word(self.x), _word(self.group), _word(place), _word(word), Int32(n), Int32(what),
                     grid_dim=_grid(n), block_dim=IMG_TPB)
                 fast_radix_sort_pairs_u32(ctx, n, word, place, word2, place2, counts)
-        else:
+            if rule == 0:
+                ctx.enqueue_function[measure_order_kernel](
+                    _word(self.x), _word(self.group), _word(place), _word(word), Int32(n), Int32(2), grid_dim=_grid(n),
+                    block_dim=IMG_TPB)
+        elif rule != 0:  # (one group is in order as it is)
             fast_radix_sort_pairs_u32(ctx, n, word, place, word2, place2, counts)
         ctx.enqueue_function[measure_start_kernel](
             _word(word), _word(place), _word(self.group), _word(self.order), Int32(n), grid_dim=_grid(n),
             block_dim=IMG_TPB)
         ctx.enqueue_function[measure_bounds_kernel](
-            _word(self.group), _word(self.start), _word(self.chunks), Int32(n), Int32(k), grid_dim=_grid(k + 1),
-            block_dim=IMG_TPB)
+            _word(self.group), _word(self.start), _word(self.chunks), Int32(n), Int32(k),
+            Int32(measure_chunk_length(n)), grid_dim=_grid(k + 1), block_dim=IMG_TPB)
         var sums = ctx.enqueue_create_buffer[DType.int32](max(frs_scan_blocks(k + 1), 1))
         frs_exclusive_scan(ctx, self.chunks, k + 1, sums)
         var last = self.chunks.create_sub_buffer[DType.int32](k, 1)
@@ -256,7 +263,8 @@ struct NdiMeasureDevice(NdiMeasureColumn):
             self.ctx.enqueue_function[measure_chunk_kernel[KIND]](
                 _word(self.x), _word(self.order), _word(self.start), _word(self.chunks), _word(self.slots[0]),
                 _word(self.part), Int32(self.total), Int32(k), Int32(self.plan.strides[axis]),
-                Int32(self.plan.dims[axis]), grid_dim=_grid(self.total), block_dim=IMG_TPB)
+                Int32(self.plan.dims[axis]), Int32(measure_chunk_length(self.plan.n)), grid_dim=_grid(self.total),
+                block_dim=IMG_TPB)
         self.ctx.enqueue_function[measure_join_kernel[KIND]](
             _word(self.part), _word(self.chunks), _word(self.slots[slot]), Int32(k), grid_dim=_grid(k),
             block_dim=IMG_TPB)

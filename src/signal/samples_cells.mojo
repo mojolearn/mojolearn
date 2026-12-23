@@ -12,9 +12,6 @@ says what they hold. A cell answers a pair of words: a complex number, or a numb
   SA_RESPONSE_*   the frequency response at c[e] radians a sample (or a second): two Horner sums and one quotient
   SA_DELAY        the group delay, and 1 where it is singular, 2 where its denominator is near zero
   SA_CONVOLVE2D   one point of a 2-D convolution or correlation: the kernel's rows in order, each left to right
-  SA_RANK         the element of a given rank in the footprint around a point, zeros past the edges: a value is the
-                  answer when at most `rank` values are below it and more than `rank` are not above it, so no sort
-                  (scipy.ndimage's float32 rank filters are image/ndi_body.mojo's; these keep float64 samples whole)
   SA_SAVGOL       one point of a Savitzky-Golay filter: the window left to right
   SA_CHIRP_* ...  one sample of a waveform; its angle is kept in half turns until the sine and cosine, whose reduction
                   is exact there (core/d64_math.mojo)
@@ -23,7 +20,7 @@ Nothing here allocates, launches or keeps state."""
 from std.memory import bitcast
 from core.d64_math import D64_PI, dcospi, dpow, dsinpi
 from core.d64_words import (
-    D64, D64_HALF, D64_NAN, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, ddiv, deq, dexp, dfloor, dfma, dfrom_int, dge, dgt,
+    D64, D64_HALF, D64_NAN, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, ddiv, dexp, dfloor, dfma, dfrom_int, dge, dgt,
     dle, dlog, dlt, dmul, dneg, dsub,
 )
 from core.special_elem_d64 import sx_sincos
@@ -38,7 +35,6 @@ comptime SA_RESPONSE_ROOTS_DIGITAL = 3
 comptime SA_RESPONSE_ROOTS_ANALOG = 4
 comptime SA_DELAY = 5
 comptime SA_CONVOLVE2D = 6
-comptime SA_RANK = 7
 comptime SA_SAVGOL = 8
 comptime SA_CHIRP_LINEAR = 9
 comptime SA_CHIRP_QUADRATIC = 10
@@ -171,6 +167,15 @@ def _convolve2d(e: Int, a: DW, b: DW, c: DW, q: SIntPtr) -> CW:
     var edge = Int(q.unsafe_load(10))
     var fill = c.unsafe_load(0)
     var sum = D64_ZERO
+    var bottom = top + step * (r2 - 1)
+    var right = left + step * (c2 - 1)
+    if min(top, bottom) >= 0 and max(top, bottom) < r1 and min(left, right) >= 0 and max(left, right) < c1:
+        # the whole kernel lies on the array: no element's place is folded
+        for i in range(r2):  # the kernel's rows
+            var line = (top + step * i) * c1 + left
+            for j in range(c2):  # the kernel's columns
+                sum = dadd(sum, dmul(a.unsafe_load(line + step * j), b.unsafe_load(i * c2 + j)))
+        return _real(sum)
     for i in range(r2):  # the kernel's rows
         var y = edge_index(top + step * i, r1, edge)
         for j in range(c2):  # the kernel's columns
@@ -181,74 +186,6 @@ def _convolve2d(e: Int, a: DW, b: DW, c: DW, q: SIntPtr) -> CW:
 
 
 # ---------------------------------------------------------------- the smoothers
-
-
-@always_inline
-def _rank_value(e: Int, k: Int, a: DW, q: SIntPtr) -> D64:
-    """The value at footprint element k around point e (q as `_rank`)."""
-    var nd = Int(q.unsafe_load(0))
-    var rest = e
-    var at = 0
-    var stride = 1
-    for d in range(nd - 1, -1, -1):  # the axes, last first
-        var n = Int(q.unsafe_load(3 + d))
-        var i = rest % n
-        rest = rest // n
-        i += Int(q.unsafe_load(3 + nd + k * nd + d))
-        if i < 0 or i >= n:
-            return D64_ZERO
-        at += i * stride
-        stride *= n
-    return a.unsafe_load(at)
-
-
-#: A footprint of at most this many elements is ranked by comparing its values, a larger one by the bits of their order
-#: (a value's comparisons grow with the footprint, the bits stay 64)
-comptime RANK_FEW = 64
-comptime _SIGN = UInt64(0x8000000000000000)
-
-
-@always_inline
-def _rank_key(v: D64) -> UInt64:
-    """The word whose unsigned order is the value's (a zero's sign set aside)."""
-    if deq(v, D64_ZERO):
-        return _SIGN
-    return ~v if (v & _SIGN) != UInt64(0) else v | _SIGN
-
-
-@always_inline
-def _rank(e: Int, a: DW, q: SIntPtr) -> CW:
-    """q: the axes nd, the footprint's elements, the rank, nd extents, then nd offsets an element."""
-    var count = Int(q.unsafe_load(1))
-    var rank = Int(q.unsafe_load(2))
-    if count > RANK_FEW:
-        # the word of that rank found bit by bit: 64 passes over the footprint, whatever its size
-        var found = UInt64(0)
-        var left = rank
-        for step in range(64):  # the order's bits, the highest first
-            var bit = UInt64(63 - step)
-            var wanted = found >> bit
-            var below = 0
-            for k in range(count):  # the footprint
-                if (_rank_key(_rank_value(e, k, a, q)) >> bit) == wanted:
-                    below += 1
-            if left >= below:
-                left -= below
-                found |= UInt64(1) << bit
-        return _real(found ^ _SIGN if (found & _SIGN) != UInt64(0) else ~found)
-    for k in range(count):  # the candidates
-        var v = _rank_value(e, k, a, q)
-        var below = 0
-        var same = 0
-        for j in range(count):  # the footprint
-            var w = _rank_value(e, j, a, q)
-            if dlt(w, v):
-                below += 1
-            elif deq(w, v):
-                same += 1
-        if below <= rank and rank < below + same:
-            return _real(v)
-    return _real(D64_NAN)
 
 
 @always_inline
@@ -335,8 +272,6 @@ def sample_cell[OP: Int](e: Int, a: DW, b: DW, c: DW, q: SIntPtr) -> CW:
         return _delay(e, a, c, q)
     elif OP == SA_CONVOLVE2D:
         return _convolve2d(e, a, b, c, q)
-    elif OP == SA_RANK:
-        return _rank(e, a, q)
     elif OP == SA_SAVGOL:
         return _savgol(e, a, b, c, q)
     elif OP == SA_SAWTOOTH or OP == SA_SQUARE:

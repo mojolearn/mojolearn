@@ -27,8 +27,10 @@ from x_prep.sc_prep import SP_BASE, SP_N, is_sp_op, run_sp_unit
 #: lane stats-kit-1: ops ST_BASE .. (x_prep/stats_tests.mojo, the statistics functions), every build
 from x_prep.stats_tests import ST_BASE, ST_N, is_st_op, run_st_unit
 from x_prep.stage_split import (
-    STAGE_ROW_COUNT, STAGE_ROWS, STAGE_WORDS, check_stage_kinds, stage_first_kind, stage_kinds_in, stage_middle,
+    STAGE_FUNCTION_COUNT, STAGE_FUNCTIONS, STAGE_ROW_COUNT, STAGE_ROWS, STAGE_WORDS, check_stage_kinds, stage_first_kind,
+    stage_kinds_in, stage_middle,
 )
+from x_prep.func_special import se_served
 from core.special_tails_eval import dist_discrete
 from x_prep.dsort import sort_cols_device, sort_scratch_words
 from x_prep.ddict import dict_inverse_device, dict_inverse_scratch_words, unique_runs_device, unique_runs_scratch_words
@@ -466,6 +468,19 @@ def _launch_distribution(op: Int, ctx: DeviceContext, f: FP, q: IP, total: Int) 
     raise Error(String("x_prep: unknown op ", op))
 
 
+def _launch_function(op: Int, ctx: DeviceContext, f: FP, q: IP, total: Int) raises:
+    """The other kind of many words (x_prep/stage_split.mojo): the kernel of op's elementwise special function, one compare a
+    function, paid by this kind's stages alone."""
+    comptime for c in range(STAGE_FUNCTION_COUNT):
+        comptime if se_served(c):
+            if op == STAGE_FUNCTIONS + c:
+                ctx.enqueue_function[st_kernel[STAGE_FUNCTIONS + c]](
+                    f, q, Int32(total), grid_dim=(total + BLOCK - 1) // BLOCK, block_dim=BLOCK,
+                )
+                return
+    raise Error(String("x_prep: unknown op ", op))
+
+
 @always_inline
 def _launch_split[LO: Int, HI: Int](op: Int, ctx: DeviceContext, f: FP, q: IP, total: Int) raises:
     """Binary dispatch of op, a valid kind, over the kinds with op words in [LO, HI): one compare a level, then kind
@@ -475,6 +490,8 @@ def _launch_split[LO: Int, HI: Int](op: Int, ctx: DeviceContext, f: FP, q: IP, t
         comptime K = stage_first_kind[LO, HI]()
         comptime if K == STAGE_ROWS:
             _launch_distribution(op, ctx, f, q, total)
+        elif K == STAGE_FUNCTIONS:
+            _launch_function(op, ctx, f, q, total)
         else:
             _launch_kind[K](ctx, f, q, total)
     else:

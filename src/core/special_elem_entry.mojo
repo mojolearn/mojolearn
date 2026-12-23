@@ -39,7 +39,7 @@ CARE: everything but the elements is once per call (at most three operands of at
 allocation a result). No state: a second binary compiling this file holds nothing.
 """
 from core.core_devctx_slot import CORE_DEVCTX_SLOT
-from core.d64_words import D64, D64_ONE, dv
+from core.d64_words import D64, D64_ONE, dv, dw
 from core.device_work_lock import DeviceWorkHold, device_work_entry
 from core.device_write import DEVICE_ARRAY_BIT, land_words
 from core.fn_entry_kit import FnIntPtr, FnResult, FN_C64, FN_C128, FN_F32, FN_F64, FN_I64, fn_array, fn_item_bytes
@@ -53,6 +53,7 @@ from core.special_elem_eval import (
     SX_COMB, SX_END, SX_FACTORIALK, SX_FACTORIALK_EXACT, SX_FLAG_WORDS, SX_FRESNEL, SX_KERNEL_LIMIT, SX_KERNELS,
     SX_MULTIGAMMALN, SX_OPERANDS, SX_PERM,
 )
+from core.special_gamma_d64 import sx_multigammaln_lead
 from core.special_tails_device import _bytes_up
 from core.special_tails_entry import _broadcast, _np_shape, _put_operand, _same
 from core.special_tails_eval import (
@@ -214,6 +215,7 @@ def _admit(op: Int, a: FnIntPtr, q: FnIntPtr) raises -> _Call:
     call.plan[TP_OUT_F32] = UInt64(1 if single_loop else 0)
     if row.kernel == SX_MULTIGAMMALN:
         call.bound = _check_dimension(a, q)
+        _constant(call.plan, 2, sx_multigammaln_lead(dw(2.0 * call.bound + 1.0)))  # the elements' common term, once
     if op == SX_FACTORIALK:
         _check_step(a, q)
     return call^

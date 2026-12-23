@@ -15,7 +15,8 @@ from core.member_state_entry import member_state_find
 from core.member_schema_types import SCHEMA_VALUE_TEXT
 from core.cluster_member_words import member_words_take_f32, member_words_f32_slots
 from bayes.bayes_schema import BAYES_USER_HEAD, bayes_program_record_plan
-from usermodel.lower import um_lower_file, um_plan_header
+from autograd.program_literals import ProgramLiterals
+from usermodel.lower import um_lower_file_wide, um_plan_header
 from usermodel.words import UH_OUTN
 
 #: core/member_param_tree.mojo SCHEMA_VALUE_TREE (restated: the record tuple of a UserObjective's program)
@@ -200,6 +201,14 @@ def opt_objective_plan(handle: Int, where: String, wrong: String) raises -> List
     state is refused in the parameter's words. Once per call (a copy of the plan's words). `wrong`: those words (the
     parameter that gave the state: user_objective, or fun as Python's minimize(UserObjective(...), x0); parity-api
     audit, 2026-12-09: a state given as fun was refused in user_objective's words)."""
+    var wide = ProgramLiterals()
+    return opt_objective_plan_wide(handle, where, wrong, wide)
+
+
+def opt_objective_plan_wide(handle: Int, where: String, wrong: String,
+                            mut wide: ProgramLiterals) raises -> List[Float32]:
+    """`opt_objective_plan`, and in `wide` the plan's words that float32 rounded with their numbers, for a 64-bit
+    evaluation (usermodel/lower.mojo `um_widen_plan`): behind the plan in the state's words."""
     var entry = member_state_find(handle)
     ref record = entry[].record
     if record.name != "UserObjective":
@@ -209,12 +218,18 @@ def opt_objective_plan(handle: Int, where: String, wrong: String) raises -> List
     if count < 1 or len(w) < BAYES_USER_HEAD + member_words_f32_slots(count):
         for k in range(len(record.keys)):  # small-loop(the specification's named values: one or two)
             if record.keys[k] == "program" and record.values[k].kind == SCHEMA_VALUE_TEXT:
-                return um_lower_file(record.values[k].text)  # the loader's refusal in its words
+                return um_lower_file_wide(record.values[k].text, wide)  # the loader's refusal in its words
             if record.keys[k] == "program" and record.values[k].kind == _PROGRAM_TREE:
                 # the record tuple as a TREE (lane parity-large-a): the lowering's refusal in its words
-                return bayes_program_record_plan(record.values[k], record.name)
+                return bayes_program_record_plan(record.values[k], record.name, wide)
         raise Error("TypeError: " + where + ": the UserObjective names no saved program (pass the path a program was "
                     + "saved to: mojolearn.ops Program.save)")
+    var at = BAYES_USER_HEAD + member_words_f32_slots(count)
+    var rounded = Int(w[at]) if len(w) > at else 0
+    if len(w) > at + 2 * rounded:
+        for k in range(rounded):  # admission: the numbers float32 rounded, once per call
+            wide.at.append(Int(w[at + 1 + 2 * k]))
+            wide.value.append(w[at + 2 + 2 * k])
     return member_words_take_f32(Int(w.unsafe_ptr()), BAYES_USER_HEAD, count)
 
 

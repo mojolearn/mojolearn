@@ -13,8 +13,13 @@
                                    asymptotic series beyond
 
 Edges follow SciPy 1.18 (the docstrings of the installed package; its C++ sources are not installed, so an edge no
-docstring states is the limit of the published definition). Loops are over the terms of one scalar and bounded. No
-state, no allocation, no launch.
+docstring states is the limit of the published definition).
+
+THE CAPS. Every loop is over the terms of one scalar and bounded: the ascending series of Ei, Shi, Chi, Si and Ci at 300
+terms (some 130 at 40, their largest argument), E_n's fraction and Si's and Ci's at 1000 steps (some sixty just above 1, a
+hundred at 4), E_n's series at 60, Ei's asymptotic one at 80, Li_2 at 70, the arithmetic-geometric mean at 60, the reduction
+in degrees at 24. Each stops by its own test before its cap; at a cap the value reached would be answered. psi(n) is
+evaluated by expn's series alone, for one term. No state, no allocation, no launch.
 """
 from std.memory import bitcast
 from core.d64_words import (

@@ -26,8 +26,8 @@ diff --git a/core/special_bessel_d64.mojo b/core/special_bessel_d64.mojo
 -    var turn = dadd(dmul(D64_HALF, nu), _QUARTER)
 +    var turn = dmul(D64_HALF, nu)  # SABOTAGE w744-bessel-d64: the asymptotic angle is off by pi / 4
      var st = dsinpi(turn)
-@@ -673,3 +673,3 @@
+@@ -706,3 +706,3 @@
          return SIMD[DType.uint64, 4](
--            dmul(ddiv(sums[3], D64_PI), root), D64_ZERO, dmul(sums[2], root), D64_ZERO,
-+            dmul(sums[3], root), D64_ZERO, dmul(sums[2], root), D64_ZERO,  # SABOTAGE w744-bessel-d64: I lacks 1 / pi
+-            dmul(ddiv(sums[1], D64_PI), root), D64_ZERO, dmul(sums[0], root), D64_ZERO,
++            dmul(sums[1], root), D64_ZERO, dmul(sums[0], root), D64_ZERO,  # SABOTAGE w744-bessel-d64: I lacks 1 / pi
          )

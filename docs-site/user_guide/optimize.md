@@ -213,14 +213,13 @@ print(many.integral)                                            # close to [0.74
 program with many values, `cubature` over a box; `nsum` adds up a series; `qmc_quad` averages over the points of a
 `stats.qmc` engine and gives the same answer on every call unless you pass one of another seed.
 
-A program's values are float32, so an integration ends when its error is about 1e-5 of the integral of `|f|`. SciPy's
-default tolerances are finer: with them `quad` warns that rounding prevents the tolerance, `quad_vec` answers status 2 and
-`cubature` 'not_converged', each with the best answer it has. Ask for what the values can show, `epsrel=1e-4` or
-`rtol=1e-5`, and they say when it is met.
+These functions compute in 64-bit arithmetic, the program's values too, so SciPy's default tolerances are met. A number
+written in a program (`scale`'s factor, `full`'s value, the exponent of `pow`, `add`'s `alpha`) keeps its float64 digits;
+an array made with `Session.tensor` is float32, so pass a constant that needs more digits with `full` or in `args`.
 
-`integrate.solve_bvp` solves a system with conditions at both ends. `fun` is a program of `x`, `y` and, if there are any,
-the unknown parameters `p`; `bc` one of `y(a)`, `y(b)` and `p` that answers what must be zero. The result has SciPy's
-fields; `sol` holds the coefficients and nodes of the cubic spline, and
+`integrate.solve_bvp` solves a system with conditions at both ends, in 64-bit arithmetic too. `fun` is a program of `x`,
+`y` and, if there are any, the unknown parameters `p`; `bc` one of `y(a)`, `y(b)` and `p` that answers what must be
+zero. The result has SciPy's fields; `sol` holds the coefficients and nodes of the cubic spline, and
 `interpolate.ppoly(res.sol["c"], res.sol["x"], t)` is the solution at the times `t`.
 
 `integrate.odeint` takes SciPy's older arguments (`func(y, t)`, `y0`, `t`) and returns the states at `t`, a row a time. It

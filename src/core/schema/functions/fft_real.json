@@ -34,7 +34,7 @@
   "functions": [
     {
       "name": "dct",
-      "doc": "Discrete cosine transform (scipy.fft.dct) of type 1, 2, 3 or 4 along one axis. Type 2, the usual one, is y[k] = 2 sum x[j] cos(pi k (2 j + 1) / (2 n)); type 3 is y[k] = x[0] + 2 sum x[j] cos(pi (2 k + 1) j / (2 n)) over j > 0; type 1 is y[k] = x[0] + (-1)^k x[n - 1] + 2 sum x[j] cos(pi k j / (n - 1)) over the inner j (n at least 2); type 4 is y[k] = 2 sum x[j] cos(pi (2 k + 1) (2 j + 1) / (4 n)). The result is float32 (complex64 for a complex x), the same bits on every device; orthogonalize holds for a complex x too. Example: dct([1, 2, 3, 4], type=1) is [15, -4, 0, -1].",
+      "doc": "Discrete cosine transform (scipy.fft.dct) of type 1, 2, 3 or 4 along one axis. Type 2, the usual one, is y[k] = 2 sum x[j] cos(pi k (2 j + 1) / (2 n)); type 3 is y[k] = x[0] + 2 sum x[j] cos(pi (2 k + 1) j / (2 n)) over j > 0; type 1 is y[k] = x[0] + (-1)^k x[n - 1] + 2 sum x[j] cos(pi k j / (n - 1)) over the inner j (n at least 2); type 4 is y[k] = 2 sum x[j] cos(pi (2 k + 1) (2 j + 1) / (4 n)). The result is float32 (complex64 for a complex x), the same bits on every device; orthogonalize holds for a complex x too. Its error, as a root mean square over a line, is at most (4 log2(L) + 6) eps of the line's own, eps = 2**-23 (about 1.2e-7) and L the length of the transform inside: 2 (n - 1) for type 1, n for types 2 and 3, 2 n for type 4; when L has a prime factor above 5, (6 log2(L) + 24) eps. Example: dct([1, 2, 3, 4], type=1) is [15, -4, 0, -1].",
       "signature": ["x", "type", "n", "axis", "norm", "overwrite_x", "workers", "orthogonalize", "*", "device"],
       "entry": {"operation": 0},
       "arrays": ["x"],
@@ -44,7 +44,7 @@
     },
     {
       "name": "idct",
-      "doc": "Inverse discrete cosine transform (scipy.fft.idct): idct(dct(x, type), type) is x. The inverse of type 2 is a scaled type 3 and the inverse of type 3 a scaled type 2; types 1 and 4 are their own up to a scale. The result is float32 (complex64 for a complex x), the same bits on every device. Example: idct([15, -4, 0, -1], type=1) is [1, 2, 3, 4].",
+      "doc": "Inverse discrete cosine transform (scipy.fft.idct): idct(dct(x, type), type) is x. The inverse of type 2 is a scaled type 3 and the inverse of type 3 a scaled type 2; types 1 and 4 are their own up to a scale. The result is float32 (complex64 for a complex x), the same bits on every device, within the error dct states for the type it runs. Example: idct([15, -4, 0, -1], type=1) is [1, 2, 3, 4].",
       "signature": ["x", "type", "n", "axis", "norm", "overwrite_x", "workers", "orthogonalize", "*", "device"],
       "entry": {"operation": 1},
       "arrays": ["x"],
@@ -54,7 +54,7 @@
     },
     {
       "name": "dst",
-      "doc": "Discrete sine transform (scipy.fft.dst) of type 1, 2, 3 or 4 along one axis. Type 2, the default, is y[k] = 2 sum x[j] sin(pi (k + 1) (2 j + 1) / (2 n)); type 3 is y[k] = (-1)^k x[n - 1] + 2 sum x[j] sin(pi (2 k + 1) (j + 1) / (2 n)) over j < n - 1; type 1 is y[k] = 2 sum x[j] sin(pi (k + 1) (j + 1) / (n + 1)); type 4 is y[k] = 2 sum x[j] sin(pi (2 k + 1) (2 j + 1) / (4 n)). The result is float32 (complex64 for a complex x), the same bits on every device. Example: dst([1, 2, 3], type=1) is approximately [9.65685, -4, 1.65685].",
+      "doc": "Discrete sine transform (scipy.fft.dst) of type 1, 2, 3 or 4 along one axis. Type 2, the default, is y[k] = 2 sum x[j] sin(pi (k + 1) (2 j + 1) / (2 n)); type 3 is y[k] = (-1)^k x[n - 1] + 2 sum x[j] sin(pi (2 k + 1) (j + 1) / (2 n)) over j < n - 1; type 1 is y[k] = 2 sum x[j] sin(pi (k + 1) (j + 1) / (n + 1)); type 4 is y[k] = 2 sum x[j] sin(pi (2 k + 1) (2 j + 1) / (4 n)). The result is float32 (complex64 for a complex x), the same bits on every device. Its error, as a root mean square over a line, is at most (4 log2(L) + 6) eps of the line's own, eps = 2**-23 (about 1.2e-7) and L the length of the transform inside: 2 (n + 1) for type 1, n for types 2 and 3, 2 n for type 4; when L has a prime factor above 5, (6 log2(L) + 24) eps. Example: dst([1, 2, 3], type=1) is approximately [9.65685, -4, 1.65685].",
       "signature": ["x", "type", "n", "axis", "norm", "overwrite_x", "workers", "orthogonalize", "*", "device"],
       "entry": {"operation": 2},
       "arrays": ["x"],
@@ -64,7 +64,7 @@
     },
     {
       "name": "idst",
-      "doc": "Inverse discrete sine transform (scipy.fft.idst): idst(dst(x, type), type) is x. The inverse of type 2 is a scaled type 3 and the inverse of type 3 a scaled type 2; types 1 and 4 are their own up to a scale. The result is float32 (complex64 for a complex x), the same bits on every device. Example: idst([2, 0], type=1) is approximately [0.57735, 0.57735].",
+      "doc": "Inverse discrete sine transform (scipy.fft.idst): idst(dst(x, type), type) is x. The inverse of type 2 is a scaled type 3 and the inverse of type 3 a scaled type 2; types 1 and 4 are their own up to a scale. The result is float32 (complex64 for a complex x), the same bits on every device, within the error dst states for the type it runs. Example: idst([2, 0], type=1) is approximately [0.57735, 0.57735].",
       "signature": ["x", "type", "n", "axis", "norm", "overwrite_x", "workers", "orthogonalize", "*", "device"],
       "entry": {"operation": 3},
       "arrays": ["x"],
@@ -74,7 +74,7 @@
     },
     {
       "name": "dctn",
-      "doc": "Discrete cosine transform along several axes (scipy.fft.dctn): dct along each of axes in turn, x cropped or zero-padded to the lengths s. The result is float32 (complex64 for a complex x), the same bits on every device. Example: dctn([[1, 2], [3, 4]], type=1) is [[10, -2], [-4, 0]].",
+      "doc": "Discrete cosine transform along several axes (scipy.fft.dctn): dct along each of axes in turn, x cropped or zero-padded to the lengths s. The result is float32 (complex64 for a complex x), the same bits on every device; its error is at most the sum of dct's over the axes. Example: dctn([[1, 2], [3, 4]], type=1) is [[10, -2], [-4, 0]].",
       "signature": ["x", "type", "s", "axes", "norm", "overwrite_x", "workers", "*", "orthogonalize", "device"],
       "entry": {"operation": 4},
       "aux_counts": [{"address": 1, "count": {"int": 16}}, {"address": 2, "count": {"int": 17}}],
@@ -85,7 +85,7 @@
     },
     {
       "name": "idctn",
-      "doc": "Inverse discrete cosine transform along several axes (scipy.fft.idctn): idctn(dctn(x)) is x. The result is float32 (complex64 for a complex x), the same bits on every device. Example: idctn([[10, -2], [-4, 0]], type=1) is [[1, 2], [3, 4]].",
+      "doc": "Inverse discrete cosine transform along several axes (scipy.fft.idctn): idctn(dctn(x)) is x. The result is float32 (complex64 for a complex x), the same bits on every device; its error is at most the sum of idct's over the axes. Example: idctn([[10, -2], [-4, 0]], type=1) is [[1, 2], [3, 4]].",
       "signature": ["x", "type", "s", "axes", "norm", "overwrite_x", "workers", "*", "orthogonalize", "device"],
       "entry": {"operation": 5},
       "aux_counts": [{"address": 1, "count": {"int": 16}}, {"address": 2, "count": {"int": 17}}],
@@ -96,7 +96,7 @@
     },
     {
       "name": "dstn",
-      "doc": "Discrete sine transform along several axes (scipy.fft.dstn): dst along each of axes in turn, x cropped or zero-padded to the lengths s. The result is float32 (complex64 for a complex x), the same bits on every device. Example: dstn([[1, 2], [3, 4]], type=1) is [[30, -6], [-12, 0]].",
+      "doc": "Discrete sine transform along several axes (scipy.fft.dstn): dst along each of axes in turn, x cropped or zero-padded to the lengths s. The result is float32 (complex64 for a complex x), the same bits on every device; its error is at most the sum of dst's over the axes. Example: dstn([[1, 2], [3, 4]], type=1) is [[30, -6], [-12, 0]].",
       "signature": ["x", "type", "s", "axes", "norm", "overwrite_x", "workers", "*", "orthogonalize", "device"],
       "entry": {"operation": 6},
       "aux_counts": [{"address": 1, "count": {"int": 16}}, {"address": 2, "count": {"int": 17}}],
@@ -107,7 +107,7 @@
     },
     {
       "name": "idstn",
-      "doc": "Inverse discrete sine transform along several axes (scipy.fft.idstn): idstn(dstn(x)) is x. The result is float32 (complex64 for a complex x), the same bits on every device. Example: idstn([[30, -6], [-12, 0]], type=1) is [[1, 2], [3, 4]].",
+      "doc": "Inverse discrete sine transform along several axes (scipy.fft.idstn): idstn(dstn(x)) is x. The result is float32 (complex64 for a complex x), the same bits on every device; its error is at most the sum of idst's over the axes. Example: idstn([[30, -6], [-12, 0]], type=1) is [[1, 2], [3, 4]].",
       "signature": ["x", "type", "s", "axes", "norm", "overwrite_x", "workers", "*", "orthogonalize", "device"],
       "entry": {"operation": 7},
       "aux_counts": [{"address": 1, "count": {"int": 16}}, {"address": 2, "count": {"int": 17}}],
@@ -118,7 +118,7 @@
     },
     {
       "name": "fht",
-      "doc": "Fast Hankel transform of a periodic sequence on a logarithmic grid (scipy.fft.fht; Hamilton's FFTLog): the discrete form of A(k) = integral a(r) J_mu(k r) k dr, along the last axis of a, whose points are r_c exp((j - (n - 1) / 2) dln); the output's grid is centred at exp(offset) / r_c. bias takes a power law out of the input. The result is float32, the same bits on every device. A singular transform is computed with its singular term set to zero, with a warning. Example: fht([1, 0, 0], 0.5, 0.0) has the sum 1.",
+      "doc": "Fast Hankel transform of a periodic sequence on a logarithmic grid (scipy.fft.fht; Hamilton's FFTLog): the discrete form of A(k) = integral a(r) J_mu(k r) k dr, along the last axis of a, whose points are r_c exp((j - (n - 1) / 2) dln); the output's grid is centred at exp(offset) / r_c. bias takes a power law out of the input. The result is float32, the same bits on every device. With bias 0 its error, as a root mean square over a line of n, is at most (8 log2(n) + 12) eps of the line's own, eps = 2**-23 (about 1.2e-7); when n has a prime factor above 5, (12 log2(n) + 48) eps. With a bias that holds of the sequences the bias has weighted. A singular transform is computed with its singular term set to zero, with a warning. Example: fht([1, 0, 0], 0.5, 0.0) has the sum 1.",
       "signature": ["a", "dln", "mu", "offset", "bias", "*", "device"],
       "entry": {"operation": 8},
       "arrays": [{"name": "a", "role": "data", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "doc": "The sequence, or an array of sequences along its last axis, real."}],
@@ -128,7 +128,7 @@
     },
     {
       "name": "ifht",
-      "doc": "Inverse fast Hankel transform (scipy.fft.ifht) along the last axis of A: ifht(fht(a, dln, mu, offset, bias), dln, mu, offset, bias) is a. The result is float32, the same bits on every device. A singular inverse is computed with its singular term set to zero, with a warning. Example: ifht(fht([1, 2, 3], 0.5, 0.0), 0.5, 0.0) is [1, 2, 3].",
+      "doc": "Inverse fast Hankel transform (scipy.fft.ifht) along the last axis of A: ifht(fht(a, dln, mu, offset, bias), dln, mu, offset, bias) is a. The result is float32, the same bits on every device. Its error is fht's. A singular inverse is computed with its singular term set to zero, with a warning. Example: ifht(fht([1, 2, 3], 0.5, 0.0), 0.5, 0.0) is [1, 2, 3].",
       "signature": ["A", "dln", "mu", "offset", "bias", "*", "device"],
       "entry": {"operation": 9},
       "arrays": [{"name": "A", "role": "data", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "doc": "The transform, or an array of transforms along its last axis, real."}],

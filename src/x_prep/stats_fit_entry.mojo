@@ -32,6 +32,7 @@ THE GPU PATH: one x_prep program for the sums, a second for a root over the data
 fn_select_plan); the host forms a few scalars from the summed answers over binary64 words (the same words on every column).
 Once per call. No state: a second binary compiling this file holds nothing.
 """
+from std.memory import bitcast
 from core.contin_d64 import (
     CONT_CAUCHY, CONT_CHI, CONT_COUNT, CONT_EXPON, CONT_FISK, CONT_GUMBEL_L, CONT_GUMBEL_R, CONT_HALFCAUCHY, CONT_HALFNORM,
     CONT_INVGAMMA, CONT_INVGAUSS, CONT_JOHNSONSB, CONT_JOHNSONSU, CONT_LAPLACE, CONT_LOGGAMMA, CONT_LOGISTIC,
@@ -98,6 +99,8 @@ comptime _CAUCHY_ROUNDS = 120
 #: Newton steps of a scalar root
 comptime _SCALAR_STEPS = 60
 comptime _MAX_VALUES = 268435456
+#: a step of a scalar root this small beside it is the last
+comptime _LAST_PLACES = bitcast[DType.uint64](Float64(1.0e-15))
 
 comptime _PI = UInt64(0x400921FB54442D18)
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -188,10 +191,14 @@ def _sums(a: FnIntPtr, n: Int, maps: List[Int], centred: Bool, loc: D64, scale: 
     var given: List[D64] = [loc, scale]
     var state = _words(prog, given)
     var folded = List[Int]()
+    var beside = 0  # where the cosines' stage writes the sines, the next map's values
     for k in range(len(maps)):  # driver-loop: over the maps (at most three)
-        var v = prog.work(2 * n)
+        var v = beside
+        if maps[k] != SFM_SIN:
+            v = prog.work(2 * n)
+            beside = prog.work(2 * n) if maps[k] == SFM_COS else 0
+            prep_program_stage(prog.program, SF_MAP + maps[k], nb, seg, n, v, state, beside)
         var rec = prog.work(2 * SK_AD_REC * nb)
-        prep_program_stage(prog.program, SF_MAP + maps[k], nb, seg, n, v, state)
         prep_program_stage(prog.program, SF_LINEAR, nb, v, n, nb, rec, 1 if centred else 0)
         folded.append(prog.alloc(2 * SF_ANSWER))
         prep_program_stage(prog.program, SF_FOLD, 1, seg, n, nb, rec, v, folded[k])
@@ -266,7 +273,7 @@ def _gamma_shape(s: D64) -> D64:
         if not dgt(next_, D64_ZERO):
             next_ = dmul(D64_HALF, b)
         b = next_
-        if dle(dabs(d), dmul(_quotient(1, 1000000000000000), b)):
+        if dle(dabs(d), dmul(_LAST_PLACES, b)):
             break
     return ddiv(D64_ONE, b)
 
@@ -285,7 +292,7 @@ def _digamma_inverse(y: D64) -> D64:
         if not dgt(next_, D64_ZERO):
             next_ = dmul(D64_HALF, a)
         a = next_
-        if dle(dabs(d), dmul(_quotient(1, 1000000000000000), a)):
+        if dle(dabs(d), dmul(_LAST_PLACES, a)):
             break
     return a
 
@@ -306,10 +313,11 @@ def _beta_shapes(g1: D64, g2: D64, a0: D64, b0: D64, a_held: Bool, b_held: Bool)
         var s = dadd(a, b)
         var ps = sd_digamma(s)
         var ts = sd_polygamma(D64_ONE, s)
-        var e1 = dsub(g1, dsub(sd_digamma(a), ps))
-        var e2 = dsub(g2, dsub(sd_digamma(b), ps))
-        var h1 = dsub(sd_polygamma(D64_ONE, a), ts)
-        var h2 = dsub(sd_polygamma(D64_ONE, b), ts)
+        # a held shape's equation is not solved: its psi and psi' are not formed (audit w760)
+        var e1 = D64_ZERO if a_held else dsub(g1, dsub(sd_digamma(a), ps))
+        var e2 = D64_ZERO if b_held else dsub(g2, dsub(sd_digamma(b), ps))
+        var h1 = D64_ZERO if a_held else dsub(sd_polygamma(D64_ONE, a), ts)
+        var h2 = D64_ZERO if b_held else dsub(sd_polygamma(D64_ONE, b), ts)
         var da = D64_ZERO
         var db = D64_ZERO
         if a_held:
@@ -322,8 +330,7 @@ def _beta_shapes(g1: D64, g2: D64, a0: D64, b0: D64, a_held: Bool, b_held: Bool)
             db = ddiv(dadd(dmul(e2, h1), dmul(e1, ts)), det)
         a = _positive_step(a, da)
         b = _positive_step(b, db)
-        var small = _quotient(1, 1000000000000000)
-        if dle(dabs(da), dmul(small, a)) and dle(dabs(db), dmul(small, b)):
+        if dle(dabs(da), dmul(_LAST_PLACES, a)) and dle(dabs(db), dmul(_LAST_PLACES, b)):
             break
     var both: List[D64] = [a, b]
     return both^
@@ -348,7 +355,7 @@ def _vonmises_kappa(r: D64) -> D64:
             next_ = dmul(D64_HALF, dadd(lo, hi))
         var d = dabs(dsub(next_, kappa))
         kappa = next_
-        if dle(d, dmul(_quotient(1, 1000000000000000), kappa)):
+        if dle(d, dmul(_LAST_PLACES, kappa)):
             break
     return kappa
 
@@ -613,7 +620,7 @@ def _likeliest(d: Int, a: FnIntPtr, n: Int, held: _Held, name: String, where: St
             length = dsqrt(dadd(dmul(c, c), dmul(s, s)))
         var kappa = f0
         if not h0:
-            if not dlt(length, dsub(D64_ONE, _quotient(1, 1000000000000000))):
+            if not dlt(length, dsub(D64_ONE, _LAST_PLACES)):
                 raise Error(_all_equal(where))
             kappa = _vonmises_kappa(length) if dgt(length, D64_ZERO) else D64_ZERO
         var turn = dadd(_PI, _PI)

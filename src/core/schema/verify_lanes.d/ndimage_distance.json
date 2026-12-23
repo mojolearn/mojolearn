@@ -31,7 +31,7 @@
    "expect": [{"name": "distance_transform", "values": [0, 1, 2, 1, 1, 2, 1, 0], "tolerance": 0, "dtype": "U32", "shape": [2, 4]}],
    "expect_source": "worked by hand"},
   {"lane": "identity.ndimage.distance-transform-bf-tie", "old_case": "lane w753a: of two nearest zeros the last", "profile": "identity",
-   "note": "[0, 1, 0]: the middle element is 1 from both zeros; the brute-force transform, which reads the zeros from the last and keeps the first smallest, reports the last (distance_transform_edt the first: conformance). Fault arm w753a-envelope-last (a tie kept by the earlier site): 0 for 2: WRONG.",
+   "note": "[0, 1, 0]: the middle element is 1 from both zeros; distance_transform_bf reports the last by this library's rule (SciPy documents none; distance_transform_edt the first: conformance). Fault arm w753a-envelope-last (a tie kept by the earlier site): 0 for 2: WRONG.",
    "function": "ndimage.distance_transform_bf", "values": [{"key": "return_indices", "kind": "bool", "integer": 1}],
    "arrays": [{"key": "input", "dtype": "BOOL", "rows": 3, "cols": 0, "data": [0, 1, 0]}],
    "expect": [{"name": "distance_transform", "values": [0, 1, 0], "tolerance": 0, "dtype": "F64", "shape": [3]}, {"name": "feature_transform", "values": [0, 2, 2], "tolerance": 0, "dtype": "I32", "shape": [1, 3]}],

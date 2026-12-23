@@ -149,10 +149,11 @@ struct NdiProgram(Movable):
         p.dst = dst
         self._add(p)
 
-    def ranked(mut self, src: Int, dst: Int, w: NdiWindow, origins: List[Int], fmode: Int, pick: Int):
-        """The element of rank `pick` (from 0) of each window."""
-        self.window(NDI_WINDOW_RANK_FEW if len(w.kept) <= NDI_RANK_FEW else NDI_WINDOW_RANK_MANY, src, dst, w, origins,
-                    fmode, pick)
+    def ranked(mut self, src: Int, dst: Int, w: NdiWindow, origins: List[Int], fmode: Int, pick: Int,
+               few: Int = NDI_RANK_FEW):
+        """The element of rank `pick` (from 0) of each window; `few`: the most elements the sorting body takes
+        (image/ndi_body.mojo `ndi_rank_few` of the element type)."""
+        self.window(NDI_WINDOW_RANK_FEW if len(w.kept) <= few else NDI_WINDOW_RANK_MANY, src, dst, w, origins, fmode, pick)
 
     def blend(mut self, kind: Int, dst: Int, src: Int):
         """dst = f(dst, src), element by element (`src` is another buffer than `dst`)."""

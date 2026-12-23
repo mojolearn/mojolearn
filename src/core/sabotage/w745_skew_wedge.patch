@@ -1,9 +1,9 @@
 diff --git a/core/contin_d64.mojo b/core/contin_d64.mojo
 --- a/core/contin_d64.mojo
 +++ b/core/contin_d64.mojo
-@@ -615,7 +615,7 @@
+@@ -658,7 +658,7 @@
          prev = term
-         v = dmul(v, fall)
+         v = dmul(v, _E_QUARTER)
      var sum_ = dmul(total, _EIGHTH)  # the step 1/4 and the 1/2
 -    return dsub(dlog(ddiv(sum_, _PI)), dmul(c, dadd(D64_ONE, a2)))
 +    return dsub(dlog(ddiv(sum_, _PI)), c)  # SABOTAGE w745-skew-wedge: the wedge's front without the shape, both columns

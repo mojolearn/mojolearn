@@ -1,8 +1,8 @@
 diff --git a/x_prep/stats_fit.mojo b/x_prep/stats_fit.mojo
 --- a/x_prep/stats_fit.mojo
 +++ b/x_prep/stats_fit.mojo
-@@ -122,24 +122,24 @@
-         var y = dsub(_sorted_x(f, p(q, 0) + i), loc)
+@@ -128,22 +128,22 @@
+         var y = dsub(_sorted_x(f, at + i), loc)
          var v = y
          comptime if MAP == SFM_LOG:
 -            v = dlog(y)
@@ -26,11 +26,9 @@ diff --git a/x_prep/stats_fit.mojo b/x_prep/stats_fit.mojo
 -            v = ddiv(D64_ONE, y)
 +            v = ddiv(D64_TWO, y)  # SABOTAGE w745-fit-maps: twice the reciprocal
          elif MAP == SFM_COS:
--            v = sx_sincos(y)[1]
-+            v = dmul(D64_HALF, sx_sincos(y)[1])  # SABOTAGE w745-fit-maps: half the cosine
-         elif MAP == SFM_SIN:
-             v = sx_sincos(y)[0]
-         _put_d(f, p(q, 2) + 2 * i, v)
+             var wave = sx_sincos(y)
+-            v = wave[1]
++            v = dmul(D64_HALF, wave[1])  # SABOTAGE w745-fit-maps: half the cosine
+             _put_d(f, p(q, 4) + 2 * i, wave[0])
+         _put_d(f, dst + 2 * i, v)
 
-
- def sf_linear_unit(t: Int, f: FP, q: IP):

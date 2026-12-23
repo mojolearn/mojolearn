@@ -13,9 +13,9 @@ REFERENCES (semantics; read for names, defaults and meaning, never a dependency)
   `get_surface_distance`): the edges are a mask XOR its scipy `binary_erosion` (the face-connected cross, border
   value 0), the distances scipy `distance_transform_edt(~edges_gt, sampling=spacing)` read at the other mask's edges.
 
-IDENTITY. Every product goes through `img_mul` (no contraction into a neighbouring add), every quotient through
-`img_div`, every word through `ftz` (image/resample_body.mojo's pinned helpers, called, never copied); the square
-root is `identical_sqrt`. Counts are integers (exact in any order). Every float sum has ONE fixed order, the same on
+IDENTITY. Every product goes through `img_mul` (no contraction into a neighbouring add) and every quotient through
+`img_div` (image/resample_body.mojo's pinned helpers, called, never copied); a distance is the correctly rounded
+binary64 root of a whole number, rounded to float32 (`mi_distance`). Counts are integers (exact in any order). Every float sum has ONE fixed order, the same on
 every column: a chunk is MI_CHUNK consecutive elements; lane t of MI_TPB sums elements t, t + MI_TPB, ... of the
 chunk in that order from 0.0; the MI_TPB lane words fold in the binary tree `lane[t] += lane[t + w]` for w = 128, 64,
 .., 1; the chunk words of a volume fold in chunk order from the first. Maxima are taken on the uint32 words of
@@ -24,16 +24,17 @@ non-negative floats (+inf included): exact in any grouping.
 THE PINNED DECISIONS (the family's hazard rows):
 - binarized input: a word other than 0.0 / -0.0 and 1.0 (NaN included) is refused, never thresholded;
 - edge: a foreground voxel (word 1.0) with a face neighbour outside the volume or not 1.0 (scipy's border value 0);
-- distance transform: Felzenszwalb-Huttenlocher lower envelopes, axis by axis in ascending axis order; a site whose
-  word is +inf is no parabola; a new parabola replaces the last one when their meeting point s satisfies
-  `s <= z[k]` (the later site wins a tie of meeting points); a sample x stays on parabola j while `z[j + 1] < x` is
-  false (the earlier site wins a sample exactly on a meeting point);
+- distance transform: Felzenszwalb-Huttenlocher lower envelopes, axis by axis in ascending axis order, over whole
+  numbers: image/ndi_distance.mojo `ndi_envelope_line` with each axis' weight of medimg/plan.mojo `MiSquares`, so no
+  meeting point is rounded whatever the line's length (float32 meeting points gave a mask a distance of 1 to itself on
+  lines longer than 4096: lane w762, 2026-12-23); -1 is an element with no site;
 - the percentile (medimg/finish.mojo): rank = (percentile / 100) * (n - 1) in binary64, lower index its truncation,
   weight the remainder rounded to float32, torch's two-branch lerp; infinite lower word: +inf.
 """
 from std.memory import bitcast
-from checks.numerics import ftz, identical_sqrt
-from image.resample_body import ImgF32Ptr, ImgI32Ptr, img_add, img_sub, img_mul, img_div
+from core.d64_words import dto_f32
+from image.ndi_distance import ndi_distance_root
+from image.resample_body import ImgF32Ptr, ImgI32Ptr, img_add, img_mul
 
 comptime MiF32Ptr = ImgF32Ptr
 comptime MiI32Ptr = ImgI32Ptr
@@ -83,17 +84,12 @@ def mi_word(bits: UInt32) -> Float32:
 
 
 @always_inline
-def mi_sq(i: Int) -> Float32:
-    """i * i as one pinned float32 product of the exact words Float32(i)."""
-    return img_mul(Float32(i), Float32(i))
-
-
-@always_inline
-def mi_sqrt(x: Float32) -> Float32:
-    """The pinned square root of a non-negative word; +inf stays +inf."""
-    if mi_is_inf(x):
-        return x
-    return ftz(identical_sqrt(ftz(x)))
+def mi_distance(d: Int, root: Float32) -> Float32:
+    """The distance of a whole-number squared one (medimg/plan.mojo `MiSquares`): its square root rounded to float32
+    times `root`; +inf for none (-1)."""
+    if d < 0:
+        return mi_inf()
+    return img_mul(dto_f32(ndi_distance_root(d)), root)
 
 
 @always_inline
@@ -183,48 +179,7 @@ def mi_line_base(line: Int, stride: Int, n: Int) -> Int:
     return (line // stride) * (n * stride) + line % stride
 
 
-@always_inline
-def _mi_meet(src: MiF32Ptr, base: Int, stride: Int, q: Int, v: Int, w: Float32) -> Float32:
-    """Where the parabolas w (x - q)^2 + f(q) and w (x - v)^2 + f(v) meet (v < q):
-    ((f(q) + w q^2) - (f(v) + w v^2)) / (2 (q - v) w)."""
-    var hq = img_add(src[base + q * stride], img_mul(w, mi_sq(q)))
-    var hv = img_add(src[base + v * stride], img_mul(w, mi_sq(v)))
-    return img_div(img_sub(hq, hv), img_mul(Float32(2 * (q - v)), w))
-
-
-@always_inline
-def mi_edt_line(src: MiF32Ptr, dst: MiF32Ptr, v: MiI32Ptr, z: MiF32Ptr, base: Int, stride: Int, n: Int,
-                w: Float32):
-    """One line of the squared Euclidean distance transform along an axis of n elements with weight w (the axis'
-    spacing squared): dst[x] = min over sites q of w (x - q)^2 + src[q], a site being a word that is not +inf
-    (Felzenszwalb and Huttenlocher's lower envelope; the tie rules are the module docstring's). `v` (n words) and
-    `z` (n + 1 words) are this line's own scratch. A line with no site is +inf throughout."""
-    var k = -1
-    for q in range(n):  # native data loop (the sites of one line: serial along the line by nature)
-        if mi_is_inf(src[base + q * stride]):
-            continue
-        if k < 0:
-            k = 0
-            v[0] = Int32(q)
-            continue
-        var s = _mi_meet(src, base, stride, q, Int(v[k]), w)
-        while k > 0 and s <= z[k]:  # native data loop (the envelope's popped parabolas)
-            k -= 1
-            s = _mi_meet(src, base, stride, q, Int(v[k]), w)
-        k += 1
-        v[k] = Int32(q)
-        z[k] = s
-    if k < 0:
-        for x in range(n):  # native data loop (one line)
-            dst[base + x * stride] = mi_inf()
-        return
-    var j = 0
-    for x in range(n):  # native data loop (the samples of one line)
-        var xf = Float32(x)
-        while j < k and z[j + 1] < xf:  # native data loop (the envelope's parabolas, each passed once)
-            j += 1
-        var q = Int(v[j])
-        dst[base + x * stride] = img_add(img_mul(w, mi_sq(x - q)), src[base + q * stride])
+# the line of the transform is image/ndi_distance.mojo's `ndi_envelope_line` (one body with scipy.ndimage's exact transform)
 
 
 # ---------------------------------------------------------------------------------------------------- reductions
