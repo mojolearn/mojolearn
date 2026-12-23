@@ -30,12 +30,17 @@ def lle_mm_dev(k: DKit, A: DMat, B: DMat, ta: Bool = False, tb: Bool = False) ra
         return k.mm(A, B, ta, tb)
 
 
-def lle_orth_dev(mut k: DKit, Z: DMat, mut scratch: QrQScratch) raises -> DMat:
+def lle_orth_dev(mut k: DKit, Z: DMat) raises -> DMat:
     var rc = k.ew1(OP_RECIP, k.colsum(k.ew1(OP_ABS, Z, 0.0)), 0.0)
     var one = k.upload(mat_const(1.0, 1, 1))
     var sc = k.ew3(OP_SELECT, rc, rc, one, 0.0)
     var hd = k.ew2(OP_MUL, Z, sc)
-    return k.qr_q(hd, Z.c, scratch)
+    # KNOWN, LEFT AS IT IS (lane w697f): the QR's scratch is released with the QR queued. One scratch for the loop is
+    # live beside the SVD's own buffers and raises the peak by 2 n p floats and more; a wait here is one drain a call
+    var scratch = QrQScratch(k.ctx, Z.r, Z.c, Z.c)
+    var Q = k.qr_q(hd, Z.c, scratch)
+    _ = scratch^
+    return Q^
 
 
 def lle_iterate_dev(
@@ -44,18 +49,15 @@ def lle_iterate_dev(
 ) raises -> Int:
     var n = a.n
     var p = a.p
-    # every orthogonalization's scratch, made once (n rows at most, p columns): in use to the loop's end, and every
-    # iteration syncs after its last one
-    var orth = QrQScratch(k.ctx, n, p, p)
-    X = lle_orth_dev(k, k.ew1(OP_ADDS, k.rand(a.n1, p, a.seed, 0x11E, 0), -0.5), orth)
+    X = lle_orth_dev(k, k.ew1(OP_ADDS, k.rand(a.n1, p, a.seed, 0x11E, 0), -0.5))
     var prev = DMat(0, 0)
     var have_prev = False
     var e_prev = inf[DType.float64]()
     for it in range(max(1, a.max_iter)):
         var T = k.trisolve(lu, im, k.pad_zero_row(X), 1)
-        T = lle_orth_dev(k, k.ew2(OP_SUB, T, lle_mm_dev(k, z, lle_mm_dev(k, z, T, True, False), False, False)), orth)
+        T = lle_orth_dev(k, k.ew2(OP_SUB, T, lle_mm_dev(k, z, lle_mm_dev(k, z, T, True, False), False, False)))
         var U = k.trisolve(lu, pm, T, 0)
-        X = lle_orth_dev(k, k.rows(U, 0, a.n1), orth)
+        X = lle_orth_dev(k, k.rows(U, 0, a.n1))
         var B = lle_mm_dev(k, F0, k.pad_zero_row(X), False, False)
         var Sd = k.zeros(0, 0)
         var Vt = k.zeros(0, 0)

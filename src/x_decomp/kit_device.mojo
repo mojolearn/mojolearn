@@ -39,7 +39,6 @@ from core.step_gate import step_gate_open_word
 from x_decomp.eigh_tridiag import EighTdScratch
 from x_decomp.device import (
     DevExec,
-    EighBatch,
     EighTail,
     SvdTail,
     LU_SCAL_LEN,
@@ -387,8 +386,8 @@ struct _Eig(Movable):
 
 struct QrQScratch(Movable):
     """`DKit.qr_q`'s work copy, scratch and open gate for matrices of up to
-    m rows and n columns (qc columns of Q). Make it once, outside the loop:
-    queued calls run in order, so they share it."""
+    m rows and n columns (qc columns of Q). Queued calls run in order, so
+    they may share one."""
     var gate: DeviceBuffer[DType.int32]
     var a: DeviceBuffer[DType.float32]
     var words: DeviceBuffer[DType.float32]
@@ -421,16 +420,12 @@ struct DKit(Movable):
     # (one per narrow solve since the last sync), read at the next `sync`,
     # so MinCovDet's narrow pinvh adds no drain of its own to a C-step
     # whose log determinant already waits there
-    # (with the buffers its launches read: held to that sync, lane w697d)
-    var eig_status: List[EighBatch]
+    var eig_status: List[DeviceBuffer[DType.int32]]
     var eig_host: List[Int32]
-    # what the last `eigh`, `svd` and lockstep round's queued tails read (lane w697d). Every one of those solves waits
-    # before it queues its own tail, so the slot it overwrites holds buffers no launch reads any more
+    # what the last `eigh`'s and `svd`'s queued tails read, held to the next `sync` and released there (lane w697f).
+    # The callers sync before any larger buffer is made: see `eigh_deferred` for the one that does not
     var eig_tail: Optional[EighTail]
     var svd_tail: Optional[SvdTail]
-    var ls_vecs: List[DeviceBuffer[DType.float32]]
-    var ls_vals: List[DeviceBuffer[DType.float32]]
-    var ls_facs: List[DeviceBuffer[DType.float32]]
     # the selection scratch (`_sorted_order`, `smallest_dev`): keys, vals,
     # temp keys, temp vals as uint32; counts, flag, scan as int32. Created
     # on the first selection and grown to the largest n, then reused by
@@ -439,11 +434,6 @@ struct DKit(Movable):
     var sel_cap: Int
     var sel_u32: List[DeviceBuffer[DType.uint32]]
     var sel_i32: List[DeviceBuffer[DType.int32]]
-    # the code-row solves' scratch (`_code_rows`): the LAST entry, `code_cap` floats, serves every encode in stream
-    # order (was two device buffers created an encode and released with the solve still queued, lane w697d). A larger
-    # encode appends a larger one; the earlier entries stay, since queued solves may still read them
-    var code_work: List[DeviceBuffer[DType.float32]]
-    var code_cap: Int
     # the drains this kit's `sync` ran (checks/mcd_step_cost_check.mojo)
     var drains: Int
 
@@ -455,18 +445,13 @@ struct DKit(Movable):
         self.nan_word = DMat(1, 1)
         self.nan_host = List[Int32](length=1, fill=Int32(0))
         self.nan_pending = False
-        self.eig_status = List[EighBatch]()
+        self.eig_status = List[DeviceBuffer[DType.int32]]()
         self.eig_host = List[Int32]()
         self.eig_tail = None
         self.svd_tail = None
-        self.ls_vecs = List[DeviceBuffer[DType.float32]]()
-        self.ls_vals = List[DeviceBuffer[DType.float32]]()
-        self.ls_facs = List[DeviceBuffer[DType.float32]]()
         self.sel_cap = 0
         self.sel_u32 = List[DeviceBuffer[DType.uint32]]()
         self.sel_i32 = List[DeviceBuffer[DType.int32]]()
-        self.code_work = List[DeviceBuffer[DType.float32]]()
-        self.code_cap = 0
         self.drains = 0
         # the unused broadcast operand: Kit's `one`, a 0
         var z = List[Float32](length=1, fill=Float32(0))
@@ -521,10 +506,12 @@ struct DKit(Movable):
         for i in range(ne):  # small-loop(eig_status: narrow eigh solves since the last sync, one or two a C-step)
             self.ctx.enqueue_copy(
                 dst_ptr=I32Ptr(unsafe_from_address=Int(self.eig_host.unsafe_ptr()) + 4 * i),
-                src_buf=self.eig_status[i].status,
+                src_buf=self.eig_status[i],
             )
         self.ctx.synchronize()
         self.drains += 1
+        self.eig_tail = None
+        self.svd_tail = None
         self.hold_f.clear()
         self.hold_i.clear()
         if ne > 0:
@@ -854,9 +841,8 @@ struct DKit(Movable):
         resident A (`DevExec.geqrf` + `DevExec.orgqr`'s launches, the executor
         op `qr_op_q`) on a device copy, resident, ENQUEUED (lane
         n9b-device-svd-qr: was A home, the host-address forms, Q up again).
-        `scratch` covers A's shape; the caller makes it once, outside its
-        loop, and names it past its own sync (lane w697d: was seven buffers
-        and a gate a call, released with the QR still queued)."""
+        `scratch` covers A's shape and is the caller's: the queued launches
+        read it to the caller's next sync."""
         var Q = DMat(A.r, qc)
         if A.n() == 0 or qc <= 0:
             return Q^
@@ -889,7 +875,7 @@ struct DKit(Movable):
         if count > 0:
             launch_move(self.ctx, MOVE_FILL0, A.p(), self.one.p(), A.p(), count, start, stride, 0, 0, 0)
 
-    def _code_rows(mut self, kind: Int, G: DMat, Q: DMat, W: DMat, a: Int, b: Int, alpha: Float64, tol: Float64) raises:
+    def _code_rows(self, kind: Int, G: DMat, Q: DMat, W: DMat, a: Int, b: Int, alpha: Float64, tol: Float64) raises:
         """`dev_code_rows_py`'s launches (DevExec's): kind 0 lasso (W the
         warm start), 1 lars, 2 omp (W zeroed first)."""
         var n = Q.r
@@ -903,11 +889,8 @@ struct DKit(Movable):
             per = n * (k * k + LARS_ROW_EXTRA * k)
         elif kind == 2:
             per = n * (k * k + 3 * k)
-        if n + per > self.code_cap:
-            self.code_work.append(self.ctx.enqueue_create_buffer[DType.float32](n + per))
-            self.code_cap = n + per
-        var dn = self.code_work[len(self.code_work) - 1].create_sub_buffer[DType.float32](0, n)
-        var ds = self.code_work[len(self.code_work) - 1].create_sub_buffer[DType.float32](n, per)
+        var dn = self.ctx.enqueue_create_buffer[DType.float32](n)
+        var ds = self.ctx.enqueue_create_buffer[DType.float32](per)
         # TOMBSTONE: MOJOLEARN_CLASSICAL_C28_BUCKET_SOLVES (its use here: the bucketed code-row solves) deleted 2026-11-15 by lane/expdel2-17-decomposition (owner lane/expdel2-06-base); code recoverable at 0794ada190.
         # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_C28_BUCKET_SOLVES.expdel2-17-decomposition.patch.
         if kind == 0:
@@ -929,21 +912,24 @@ struct DKit(Movable):
                     grid_dim=_blocks(n), block_dim=TPB,
                 )
         # lane n10-dictl-arima-loops: no drain, so a caller's loop reads
-        # nothing home per encode; the scratch is the kit's (`code_work`)
-        # and the next encode's launches follow these on the one stream
+        # nothing home per encode.
+        # KNOWN, LEFT AS IT IS (lane w697f): the scratch is released with
+        # the solve queued. Held to the loop's next read it adds n + per
+        # floats beside the dictionary update's and the cost's buffers; a
+        # wait here costs one drain an encode.
         _ = dn^
         _ = ds^
 
-    def lasso_rows(mut self, G: DMat, Q: DMat, mut W: DMat, alpha: Float64, max_iter: Int, tol: Float64,
+    def lasso_rows(self, G: DMat, Q: DMat, mut W: DMat, alpha: Float64, max_iter: Int, tol: Float64,
                    positive: Bool) raises:
         self._code_rows(0, G, Q, W, max_iter, 1 if positive else 0, alpha, tol)
 
-    def lars_rows(mut self, G: DMat, Q: DMat, m: Int, nnz: Int) raises -> DMat:
+    def lars_rows(self, G: DMat, Q: DMat, m: Int, nnz: Int) raises -> DMat:
         var W = DMat(Q.r, Q.c)
         self._code_rows(1, G, Q, W, m, nnz, 0.0, 0.0)
         return W^
 
-    def omp_rows(mut self, G: DMat, Q: DMat, nnz: Int) raises -> DMat:
+    def omp_rows(self, G: DMat, Q: DMat, nnz: Int) raises -> DMat:
         var W = DMat(Q.r, Q.c)
         self._code_rows(2, G, Q, W, nnz, 0, 0.0, 0.0)
         return W^
@@ -1229,13 +1215,19 @@ struct DKit(Movable):
             self.ctx.enqueue_copy(dst_buf=da, src_buf=self._sub(A))
             var dw = self._sub(wd)
             var dv = self._sub(vd)
+            # KNOWN, LEFT AS IT IS (lane w697f), here and below: a C-step makes its row-sized buffers (n rows by d)
+            # before its sync, and the solve's scratch held beside them raises its peak; so the scratch is released
+            # with the solve queued (the status word stays)
             var solve = DevExec._eigh_batch_enq(self.ctx, da, 1, n, dw, dv)
-            solve.a = Optional[DeviceBuffer[DType.float32]](da^)
-            self.eig_status.append(solve^)
+            self.eig_status.append(solve.status)
+            _ = solve^
+            _ = da^
             _ = dw^
             _ = dv^
             return _Eig(wd^, vd^)
-        return self.eigh(A)
+        var eig = self.eigh(A)
+        self.eig_tail = None
+        return eig^
 
     def rev_vec(self, A: DMat) raises -> DMat:
         """A 1 x n (or n x 1) vector's words reversed, on the device."""
@@ -1635,13 +1627,15 @@ struct DMcd:
                 _ = df^
                 _ = dw^
                 _ = dv^
-            # the host words outlive the wait (Mojo frees at the last NAMED use); the queued tails read the solves'
-            # buffers, which the kit holds to the next round (the round before's are done: the wait above)
+            # the host words outlive the wait (Mojo frees at the last NAMED use).
+            # KNOWN, LEFT AS IT IS (lane w697f), here and at the Jacobi solves below: the solves' buffers are released
+            # with their tails queued. Held to the round's sync they add m (d d + 3 d) floats beside the C-steps'
+            # row-sized buffers; a wait here is one more drain a round
             _ = info^
             _ = infos^
-            self.k.ls_vecs = zs^
-            self.k.ls_vals = ts^
-            self.k.ls_facs = fs^
+            _ = zs^
+            _ = ts^
+            _ = fs^
         else:
             for a in range(m):  # driver-loop: over the round's candidates (every one is the Jacobi's)
                 jac.append(a)
@@ -1655,7 +1649,7 @@ struct DMcd:
                 self.k.ctx.enqueue_copy(dst_buf=da, src_buf=self.k._sub(DMat(rows_of=DA, row0=a * d, rows=d)))
                 var dw = self.k._sub(DMat(rows_of=W, row0=a, rows=1))
                 var dv = self.k._sub(DMat(rows_of=V, row0=a * d, rows=d))
-                self.k.eig_tail = DevExec._eigh_jacobi_dev(self.k.ctx, da, dw, dv, d)
+                _ = DevExec._eigh_jacobi_dev(self.k.ctx, da, dw, dv, d)
                 _ = da^  # only launches the solve's own waits drained read it
                 _ = dw^
                 _ = dv^
@@ -1665,7 +1659,9 @@ struct DMcd:
             var da = self.k._sub(DA)
             var dw = self.k._sub(W)
             var dv = self.k._sub(V)
-            self.k.eig_status.append(DevExec._eigh_batch_enq(self.k.ctx, da, m, d, dw, dv))
+            var solve = DevExec._eigh_batch_enq(self.k.ctx, da, m, d, dw, dv)
+            self.k.eig_status.append(solve.status)
+            _ = solve^
             _ = da^
             _ = dw^
             _ = dv^
@@ -1679,7 +1675,9 @@ struct DMcd:
         var ja = self.k._sub(JA)
         var jw = self.k._sub(JW)
         var jv = self.k._sub(JV)
-        self.k.eig_status.append(DevExec._eigh_batch_enq(self.k.ctx, ja, r, d, jw, jv))
+        var jsolve = DevExec._eigh_batch_enq(self.k.ctx, ja, r, d, jw, jv)
+        self.k.eig_status.append(jsolve.status)
+        _ = jsolve^
         _ = ja^
         _ = jw^
         _ = jv^

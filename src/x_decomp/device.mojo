@@ -1800,12 +1800,10 @@ struct EighTail(Movable):
 
 struct EighBatch(Movable):
     """A queued batched Jacobi (`DevExec._eigh_batch_enq`): its status word
-    and the buffers its launches read. `a` is the caller's to fill: a work
-    copy only that solve reads."""
+    and the buffers its launches read."""
     var status: DeviceBuffer[DType.int32]
     var gate: DeviceBuffer[DType.int32]
     var scratch: DeviceBuffer[DType.float32]
-    var a: Optional[DeviceBuffer[DType.float32]]
 
     def __init__(
         out self, var status: DeviceBuffer[DType.int32], var gate: DeviceBuffer[DType.int32],
@@ -1814,7 +1812,6 @@ struct EighBatch(Movable):
         self.status = status^
         self.gate = gate^
         self.scratch = scratch^
-        self.a = None
 
 
 struct SvdRounds(Movable):
