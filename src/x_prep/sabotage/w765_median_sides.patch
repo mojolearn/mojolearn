@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_pairs.mojo b/x_prep/stats_pairs.mojo
+--- a/x_prep/stats_pairs.mojo
++++ b/x_prep/stats_pairs.mojo
+@@ -200,7 +200,7 @@
+         if is_nan(v):
+             nans += 1
+         elif ftz(v) > centre:
+-            above += 1
++            above += 2  # SABOTAGE w765-median-sides: a value above the median counted twice, both columns
+         elif ftz(v) < centre:
+             below += 1
+         else:

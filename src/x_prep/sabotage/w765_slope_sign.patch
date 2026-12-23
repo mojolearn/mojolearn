@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_pairs.mojo b/x_prep/stats_pairs.mojo
+--- a/x_prep/stats_pairs.mojo
++++ b/x_prep/stats_pairs.mojo
+@@ -700,7 +700,7 @@
+     var w = raw(f, ax + j)
+     if is_nan(u) or is_nan(w) or u == w:
+         return canonical_nan()
+-    var dy = dsub(dfrom_f32(raw(f, ay + j)), dfrom_f32(raw(f, ay + i)))
++    var dy = dsub(dfrom_f32(raw(f, ay + i)), dfrom_f32(raw(f, ay + j)))  # SABOTAGE w765-slope-sign: both columns
+     return dto_f32(ddiv(dy, dsub(dfrom_f32(w), dfrom_f32(u))))
+
+

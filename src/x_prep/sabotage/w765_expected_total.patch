@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_measures.mojo b/x_prep/stats_measures.mojo
+--- a/x_prep/stats_measures.mojo
++++ b/x_prep/stats_measures.mojo
+@@ -892,7 +892,7 @@
+     var pw = Float32(1)
+     for k in range(1, r):  # small-loop(the axes after the first)
+         pw = tot if k == 1 else mul(pw, tot)
+-    var e = div(prod, pw)
++    var e = prod  # SABOTAGE w765-expected-total: the margins' product not over the total, both columns
+     var o = ld(f, p(q, 0) + t)
+     if p(q, 7) != 0:
+         var diff = sub(e, o)

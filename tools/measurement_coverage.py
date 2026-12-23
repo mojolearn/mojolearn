@@ -663,6 +663,15 @@ NOT_MEASURED = (
     *[("mojolearn.stats." + _name, "one sort of the data (timed by the rankdata lane) and one pass over the sorted "
        "values; no pinned GPU peer to race")
       for _name in ("mode", "trim_mean", "trimboth", "trim1", "median_abs_deviation")],
+    # lane w765 (2026-12-23): core/schema/functions/stats_pairs.json and stats_contingency.json (mojolearn.stats.pairs.v1)
+    *[("mojolearn.stats." + _name, "one or two passes of sums over the data and one scalar finish per test; no pinned GPU "
+       "peer to race")
+      for _name in ("ttest_1samp", "ttest_ind_from_stats", "quantile_test", "linregress", "pointbiserialr")],
+    *[("mojolearn.stats." + _name, "sorts and exact ranks (timed by the rankdata lane) and one pass of sums; no pinned GPU "
+       "peer to race")
+      for _name in ("median_test", "brunnermunzel", "mood", "ansari", "theilslopes", "siegelslopes")],
+    *[("mojolearn.stats.contingency." + _name, "chi2_contingency's run over one small table of counts, not a data matrix")
+      for _name in ("expected_freq", "association")],
     # lane w731 (2026-12-23): core/schema/functions/stats_tests.json (mojolearn.stats.ktests.v1)
     *[("mojolearn.stats." + _name, "the one sort's ranks (rankdata's body, timed by the rankdata lane) and one pass of "
        "sums; no pinned GPU peer to race")
