@@ -4,6 +4,8 @@
 """The units optimize/search_run.mojo launches (lane w750, 2026-12-23): one operation code, a compile-time parameter, per
 body, so a kernel holds one body. a: the call's floats; q: its ints; s: what its launches read and write; ws: the unit's
 own scratch. Each body's file states its words."""
+from optimize.cobyla_body import cobyla_unit
+from optimize.cobyqa_body import cobyqa_unit
 from optimize.direct_body import (
     direct_choose_unit, direct_close_unit, direct_end_unit, direct_mark_unit, direct_open_unit, direct_place_unit,
     direct_plan_unit, direct_scan_unit, direct_split_unit, direct_value_unit, pool_unit, pool_value_unit,
@@ -12,6 +14,7 @@ from optimize.evolve_body import (
     de_fold_unit, de_judge_unit, de_mean_unit, de_place_unit, de_score_unit, de_show_unit, de_spread_unit,
     de_trial_unit, de_walk_unit, grid_axis_unit, grid_fold_unit, grid_value_unit,
 )
+from optimize.free_body import free_point_unit
 from optimize.hops_body import anneal_unit, hop_unit
 from optimize.linalg_body import PF, PI
 from optimize.qap_body import (
@@ -81,6 +84,10 @@ comptime SU_OPEN_NEWTON = 66
 comptime SU_OPEN_SECANT = 67
 comptime SU_OPEN_HALLEY = 68
 comptime SU_DIFFERENCE_BASE = 69
+#: minimize's methods without derivatives (lane w787): a first interpolation point a unit, then a start a unit
+comptime SU_FREE_POINT = 70
+comptime SU_COBYLA = 71
+comptime SU_COBYQA = 72
 
 
 @always_inline
@@ -184,5 +191,11 @@ def search_unit[OP: Int](t: Int, a: PF, q: PI, s: PF, ws: PF):
         de_show_unit(t, a, q, s, ws)
     elif OP == SU_TWO_OPT:
         two_opt_unit(t, a, q, s, ws)
+    elif OP == SU_FREE_POINT:
+        free_point_unit(t, a, q, s, ws)
+    elif OP == SU_COBYLA:
+        cobyla_unit(t, a, q, s, ws)
+    elif OP == SU_COBYQA:
+        cobyqa_unit(t, a, q, s, ws)
     else:
         rules_unit(t, a, q, s, ws)

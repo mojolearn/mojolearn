@@ -23,9 +23,9 @@ the one before. The simplex, the matrices and the filter are the unit's scratch.
 from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_inf
 from cholesky.trsm_cell import trsm_pivot, trsm_term
 from optimize.free_body import (
-    FI_FUN, FI_MAXCV, FI_NFEV, FI_NIT, FI_STATUS, FQ_EQ_COUNT, FQ_FREE, FQ_HELD, FQ_IQ_COUNT, FQ_KEEP, FQ_LEN, FQ_M,
-    FQ_MAXFEV, FQ_N, FQ_ROWS, FQ_RULE_SLOTS, FQ_SHIFT, FQ_UNDER, FQ_VALUES, FQ_X0, FS_CTOL, FS_RHOBEG, FS_RHOEND,
-    FS_TARGET, free_eval, free_eval_scratch, free_moderate, free_row,
+    FI_FUN, FI_MAXCV, FI_NFEV, FI_NIT, FI_STATUS, FQ_EQ_COUNT, FQ_FREE, FQ_HELD, FQ_IQ_COUNT, FQ_KEEP, FQ_LEN,
+    FQ_MAXFEV, FQ_N, FQ_ROWS, FQ_UNDER, FQ_VALUES, FQ_X0, FS_CTOL, FS_RHOBEG, FS_RHOEND, FS_TARGET, free_eval,
+    free_moderate, free_row,
 )
 from optimize.linalg_body import PF, PI, opt_abs, opt_dot, opt_max, opt_min, opt_sqrt, opt_sum_sq
 from optimize.min_methods_body import _power_of_two
