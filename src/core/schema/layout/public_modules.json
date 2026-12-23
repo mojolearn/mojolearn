@@ -94,6 +94,9 @@
     "ComplementNB": [
       "naive_bayes"
     ],
+    "CompoundKernel": [
+      "gaussian_process.kernels"
+    ],
     "ConformalizedQuantileRegressor": [
       "conformal"
     ],

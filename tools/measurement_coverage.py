@@ -728,6 +728,8 @@ API_NOT_MEASURED = (
                                          "(algos/bayes-mcmc-nuts)"),
     ("mojolearn.LogisticRegressionModel", "a Bayesian model specification; its compute is MCMC.run "
                                           "(algos/bayes-mcmc-nuts)"),
+    ("mojolearn.CompoundKernel", "a GP kernel specification that names a multi-class classifier's fitted kernels; "
+                                 "no compute"),
     ("mojolearn.Matern", "a GP kernel specification; its compute is the GP fit (classical2/gpr, classical2/gpc)"),
     ("mojolearn.Generator", "a seed and stream specification for initialization and dropout; its draws run inside "
                             "the neural fit lanes"),

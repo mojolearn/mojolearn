@@ -1897,8 +1897,9 @@ def check_param(e, p, j, where, ctx):
         problem(where, "address packs an array or a list value (type array, a union with an array form, numbers, "
                        "number_list or int_list)")
     if "count_tail" in kinds and t not in ("number_list", "int_list", "numbers", "union") \
-            and not (t == "estimator" and p.get("roles") == ["spec"]):
-        # (lane M-GP R2-3: a specification's words, a GP kernel given to a kernel parameter, after its count)
+            and not (t in ("estimator", "estimator_list") and p.get("roles") == ["spec"]):
+        # (lane M-GP R2-3: a specification's words, a GP kernel given to a kernel parameter, after its count; lane
+        # w708b: a list of them, CompoundKernel's kernels: the list's count, then each one's word count and words)
         problem(where, "count_tail packs a list (number_list / int_list), or a specification's words (an estimator "
                        "of roles [\"spec\"])")
     if "words" in kinds and not (t in ("numbers", "union", "hook")

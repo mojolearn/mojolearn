@@ -2594,6 +2594,15 @@ def _nested_reading(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, fina
                 var hk = UInt64(Int(value.handles[k]))
                 _put_at(sink, p.state_word + 1 + 2 * k, Float64(hk & 4294967295))
                 _put_at(sink, p.state_word + 2 + 2 * k, Float64(hk >> 32))
+        elif p.pack == SCHEMA_PACK_COUNT_TAIL:
+            # lane w708b (CompoundKernel's `kernels`, gaussian_process/gp_schema.mojo): a list of SPECIFICATIONS: the
+            # count at the pack word, then after the words each one's word count and words. One compare for every other
+            _put_at(sink, p.index, Float64(n))
+            for k in range(len(value.nested)):  # small-loop(the specifications of one list, once per construction)
+                ref spec = value.nested[k].words
+                sink.words.append(Float64(len(spec)))
+                for w in range(len(spec)):  # small-loop(one specification's words)
+                    sink.words.append(spec[w])
         return False
     if p.reads == SCHEMA_SCORER:
         # a scorer name (get_scorer_names: the search's own check names an unknown one, core/msel_scorer_run.mojo),

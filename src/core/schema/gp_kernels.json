@@ -221,6 +221,32 @@
         {"name": "theta", "block": "FAMILY+20", "row": 0, "shape": "[t]", "dtype": "F64", "doc": "Natural log of the free hyperparameters, k1's then k2's."},
         {"name": "bounds", "block": "FAMILY+21", "shape": "[t,2]", "dtype": "F64", "doc": "Natural log of each free hyperparameter's (low, high) bounds."}
       ]
+    },
+    {
+      "name": "CompoundKernel",
+      "conformance_verify": {"make": [{"estimator": "ConstantKernel", "construct": {"constant_value": 2.0}}, {"estimator": "RBF", "construct": {"length_scale": 1.5}}], "construct": {}, "refs": {"kernels": [0, 1]}, "fit": false, "call": {"method": "attribute:theta"}},
+      "kind": 10,
+      "role": "spec",
+      "doc": "Several kernels held side by side: `kernel_` of a GaussianProcessClassifier of more than two classes, one kernel per one-vs-rest fit. An estimator does not take it as its `kernel`.",
+      "signature": ["kernels"],
+      "words": 2,
+      "fixed": {"0": 10.0},
+      "finish": "core/seam_schema_finish.mojo seam_gaussian_process_gp_kernel_schema_finish",
+      "note": "lane w708b: scikit-learn 1.9.1's CompoundKernel(kernels) (sklearn/gaussian_process/kernels.py), which GaussianProcessClassifier.kernel_ answers past two classes (_gpc.py); its words: gaussian_process/gp_schema.mojo `gp_compound_parts`",
+      "params": [
+        {"name": "kernels", "type": "estimator_list", "default": null, "required": true, "roles": ["spec"],
+         "role_text": "TypeError: native GP kernels require a connected built-in kernel without Python subclass protocols",
+         "pack": {"count_tail": 1},
+         "kind_texts": ["TypeError: CompoundKernel: kernels must be a list of kernels", "TypeError: CompoundKernel: kernels must be a list of kernels", "TypeError: CompoundKernel: kernels must be a list of kernels", "TypeError: CompoundKernel: kernels must be a list of kernels", "", "TypeError: CompoundKernel: kernels must be a list of kernels", "TypeError: CompoundKernel: kernels must be a list of kernels", "TypeError: CompoundKernel: kernels must be a list of kernels", "TypeError: CompoundKernel: kernels must be a list of kernels", ""],
+         "stage": "construct", "value": "estimator_list", "doc": "The kernels, in order."}
+      ],
+      "methods": [],
+      "attributes": [
+        {"name": "n_dims", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of free hyperparameters of all the kernels (the length of theta)."},
+        {"name": "theta", "block": "FAMILY+20", "row": 0, "shape": "[t]", "dtype": "F64", "doc": "Natural log of the free hyperparameters, one kernel's after another's."},
+        {"name": "bounds", "block": "FAMILY+21", "shape": "[t,2]", "dtype": "F64", "doc": "Natural log of each free hyperparameter's (low, high) bounds."},
+        {"name": "kernels", "state": true, "block": "FAMILY+40", "list": {"count_at": 6, "step": 2}, "shape": "scalar", "dtype": "I64", "note": "decision (d): each a kernel SPECIFICATION state the caller owns (gaussian_process/gp_member.mojo `_compound_export`)", "doc": "The kernels, in order."}
+      ]
     }
   ],
   "stages": "Every parameter at construction, in the order the Python constructors' `_kernel_construct` checks them: the signature's, except Matern's nu before length_scale_bounds (the params lists give that order). The hyperparameter values themselves are judged by the Mojo constructors when an estimator using the kernel is fitted (gaussian_process/checks/kernels.mojo), as in Python."
