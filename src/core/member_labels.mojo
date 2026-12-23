@@ -68,7 +68,8 @@ from core.native_string import unsafe_string_from_utf8_cstr
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.member_convert import member_fits, member_narrows, member_convert, MEMBER_NARROW_TEXT
-from core.str_labels_native_run import StrTable, _str_unique_native, _str_codes_native
+from core.str_labels_table import StrTable
+from core.str_labels_native_run import _str_unique_native, _str_codes_native
 # THE LABELS AS A VALUE live in core/member_labels_types.mojo (moved unchanged, lane w57-decls, 2026-12-13): the struct
 # `MemberLabels` with its accessors, the request words MEMBER_CLASSES_LABELS / MEMBER_CLASSES_GIVEN, the TEXT dtype
 # word MEMBER_LABELS_TEXT, the two TEXT marker bytes and the one scan that reads packed TEXT values (`_text_scan`,

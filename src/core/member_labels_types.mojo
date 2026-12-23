@@ -13,11 +13,11 @@ struct's fields, their order and its three constructors are as they were: a stor
 the same layout.
 
 What this module imports is the floor of the type and must stay so: core/member_abi.mojo (a dtype word) and
-core/str_labels_native_run.mojo (the str-label table TEXT classes keep their lookup in, built once per fit or
+core/str_labels_table.mojo (the str-label table TEXT classes keep their lookup in, built once per fit or
 restore by the constructor below). It imports no encoder, no kernel provider and no schema module.
 """
 from core.member_abi import MEMBER_I32
-from core.str_labels_native_run import StrTable, StrClasses, str_classes
+from core.str_labels_table import StrTable, StrClasses, str_classes
 
 #: `call.classes` of a FIT (and of a SCORE) through core/member_host_door.mojo: y holds the caller's labels
 #: (float32, float64, int32 or int64 numbers, or TEXT), which the core encodes (capi MOJOLEARN_CLASSES_LABELS mirrors it).

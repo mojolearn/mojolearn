@@ -298,7 +298,8 @@ from x_prep.prep_labels_prog_run import (
     lab_lookup_codes_of, LabelUnbinarize, lab_binarize, lab_buffer_codes, lab_indicator_stage, lab_unbinarize_stage,
     LAB_NONE, LAB_Y_MULTILABEL, LAB_Y_MULTICLASS, LAB_Y_BINARY, lab_row_ones_stage, lab_scatter_ones_of,
 )
-from core.str_labels_native_run import StrTable, StrClasses, str_classes, _str_unique_native, _str_codes_native
+from core.str_labels_table import StrTable, StrClasses, str_classes
+from core.str_labels_native_run import _str_unique_native, _str_codes_native
 # TargetEncoder's one-call fit encodes an integral 'auto' target with the one encoder (lane M-PREP)
 from core.member_labels import member_labels_encode, MEMBER_LABELS_TEXT
 # LabelEncoder's unseen-label refusal prints the labels as Python prints them (audit lane audit-p3-m-prep; refusal path)

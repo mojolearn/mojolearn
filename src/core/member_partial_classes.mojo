@@ -208,7 +208,7 @@ def member_labels_given_order(value: SchemaValue, y_dtype: Int, est: String) rai
     neither sorted nor made unique, the fit's y not read for them; its transform's lookup `{c: i for i, c in
     enumerate(classes)}`, a duplicated class answering its LAST index). The value is read as partial_fit's `classes=`
     (`_given_view`: INTEGERS, ARRAY / NUMBERS, or TEXT joined by "\\x1f"). TEXT classes: the given values in their
-    order (the TEXT lookup already answers a table index, the last of a duplicate: core/str_labels_native_run.mojo
+    order (the TEXT lookup already answers a table index, the last of a duplicate: core/str_labels_table.mojo
     `str_classes`). Numeric classes: the given words in their order plus the encoder's sorted distinct classes and,
     per sorted class, its last given index (core/member_labels.mojo MemberLabels' given-order fields). Once per fit."""
     var ints = List[Int64]()

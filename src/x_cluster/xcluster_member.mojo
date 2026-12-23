@@ -311,7 +311,8 @@ from x_cluster.flowsom_api import (
     FLOWSOM_INIT_PCA, FLOWSOM_INIT_GIVEN,
 )
 from core.member_labels import member_labels_encode, MemberLabels, MEMBER_LABELS_TEXT
-from core.str_labels_native_run import StrTable, _str_unique_native
+from core.str_labels_table import StrTable
+from core.str_labels_native_run import _str_unique_native
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.host_finite_scan import host_all_finite_f32
