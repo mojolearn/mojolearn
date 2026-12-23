@@ -1,0 +1,12 @@
+diff --git a/x_prep/scorecard_table.mojo b/x_prep/scorecard_table.mojo
+--- a/x_prep/scorecard_table.mojo
++++ b/x_prep/scorecard_table.mojo
+@@ -182,7 +182,7 @@
+     else one pass over the host's cores that casts and lays them out (`fn_strided_f32`, a broadcast axis read with step
+     0). Once per sample per call."""
+     var laid = False
+-    var desc = _desc(x.dims, target, lines, laid)
++    var desc = _desc(x.dims, target, not lines, laid)  # SABOTAGE w742a-ks-sample-turned: a sample is laid out along its other axes
+     if laid:
+         return fn_as_f32(x)
+     var dims = List[Int]()

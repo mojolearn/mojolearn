@@ -225,7 +225,7 @@ comptime SCHEMA_FORM_WORD_FRACTION = 3     # the number as a fraction
 comptime SCHEMA_FORM_WORD_CONSTANT = 4     # word_const
 comptime SCHEMA_FORM_WORD_BITS = 5         # an INT form's exact integer as its int64 bits (a seed; parity-wiring)
 comptime SCHEMA_FORM_WORD_HANDLE = 6       # an ESTIMATOR form's state handle as its int64 bits (parity-api)
-comptime SCHEMA_FORM_WORD_COLS = 7         # an ARRAY form's columns, 0 for a vector (lane w731a)
+comptime SCHEMA_FORM_WORD_SHAPE = 7        # an ARRAY form's rank, its extents in the words after it (audit w742a)
 
 #: A method's score (SchemaMethod.score; C25).
 comptime SCHEMA_SCORE_MEMBER = 0           # the member's own MEMBER_OP_SCORE

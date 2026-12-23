@@ -42,7 +42,7 @@ CARE: every helper runs once per call (or once per array / field per call); the 
 nothing here loops over elements serially. A field's bytes are allocated once and MOVED into the RESULT (no copy)."""
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
-from core.admitted_input import admitted_cast_f32_words, admitted_f64_overflow_refuse
+from core.admitted_input_nd import admitted_cast_nd_f32
 from core.cast_in import CAST_KIND_UNSIGNED, CAST_KIND_SIGNED, CAST_KIND_FLOAT, CAST_KIND_BOOL
 from core.member_dtypes import MEMBER_F16, MEMBER_BOOL, MEMBER_U16, MEMBER_U64  # (a leaf member_abi imports already)
 from core.tensor_view import shape_text
@@ -154,22 +154,31 @@ struct FnF32(Movable):
 
 def fn_as_f32(x: FnArray) raises -> FnF32:
     """`x` as C-order float32 words: the caller's buffer when it is float32 (the door borrows a C-order float32
-    array), else ONE cast over the host's cores (the admission's `admitted_cast_f32_words`), the float64 overflow
-    refused in the admission's one text."""
+    array), else ONE cast over the host's cores (`fn_strided_f32`)."""
     if x.dtype == FN_F32:
         return FnF32(x.address, List[Float32]())
+    var dims: List[Int] = [x.count()]
+    var steps: List[Int] = [1]
+    return fn_strided_f32(x, dims, steps)
+
+
+def fn_strided_f32(x: FnArray, dims: List[Int], steps: List[Int]) raises -> FnF32:
+    """`x`'s elements read as an array of `dims` (at least one axis) with `steps` elements between neighbours of each
+    axis (0: one value for the whole axis), as C-order float32 words of their own: ONE pass over the host's cores (the
+    admission's `admitted_cast_nd_f32`), the float64 overflow refused in the admission's one text, a NaN kept."""
     var item = fn_item_bytes(x.dtype)
     if item == 0 or x.dtype == FN_C64 or x.dtype == FN_C128 or x.dtype == FN_TEXT:
         raise Error("TypeError: mojolearn core: an array of dtype code " + String(x.dtype) + " is not accepted "
             + "(float32, float64, int32, int64 and uint8 arrays are)")
-    var n = x.count()
+    var n = 1
+    var bytes = List[Int](capacity=len(dims))
+    for k in range(len(dims)):  # small-loop(the axes read)
+        n *= dims[k]
+        bytes.append(steps[k] * item)
     var held = List[Float32](unsafe_uninit_length=max(n, 1))
-    if n > 0:
-        var status = admitted_cast_f32_words(x.address, item, item, n, 1, item, fn_cast_kind(x.dtype),
-                                             FnF32Ptr(unsafe_from_address=Int(held.unsafe_ptr())))
-        if status >= 0:
-            admitted_f64_overflow_refuse(status)
     var address = Int(held.unsafe_ptr())
+    _ = admitted_cast_nd_f32(x.address, dims, bytes, item, fn_cast_kind(x.dtype),
+                             FnF32Ptr(unsafe_from_address=address))
     return FnF32(address, held^)
 
 

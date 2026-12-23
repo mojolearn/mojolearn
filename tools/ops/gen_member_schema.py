@@ -213,9 +213,10 @@ FORM_WORDS = {"value": 0, "code": 1, "count": 2, "fraction": 3,  # a number: 4 (
               "bits": 5,
               # parity-api: an "estimator" form's state handle as its int64 bits (an INT slot of a function request)
               "handle": 6,
-              # lane w731a: an "array" form's columns (0 for a vector), beside the count `aux_counts` gives: a matrix
-              # lent by address keeps its shape (kstest's second sample)
-              "cols": 7}
+              # audit w742a (lane w731a wrote the columns only): an "array" form's shape, its rank in the word named and
+              # its extents in the eight int slots after it: an array lent by address keeps its shape (kstest's second
+              # sample)
+              "shape": 7}
 OPS = {"FIT", "PREDICT", "PREDICT_PROBA", "DECISION", "SCORE", "TRANSFORM", "INVERSE_TRANSFORM", "PARTIAL_FIT",
        "PREDICT_STD", "SCORE_SAMPLES"}
 #: the operations whose query-less method has ONE public name in every class: the core names a call of such a method
@@ -1925,12 +1926,11 @@ def check_param(e, p, j, where, ctx):
         if key in p and "count_tail" not in kinds:
             problem(where, "%s goes with a count_tail pack (an array's %s beside its count)"
                     % (key, "rank" if key == "rank_word" else "element type"))
-    if "rank_text" in p and ("rank_word" in p or not ({"count_tail", "words", "address"} & set(kinds)
+    if "rank_text" in p and ("rank_word" in p or not ({"count_tail", "words"} & set(kinds)
                                                       or (t == "int_list" and "option" in kinds))):
-        # lane w560-array-params: the words of the default rank rule, on a list row that does not read the rank (lane
-        # w742: or a function's address row, whose entry reads the count and the columns only)
-        problem(where, "rank_text refuses an array of rank 3 or more on a count_tail / words / int list / address row "
-                "without rank_word (core/member_schema.mojo `_rank_refused`)")
+        # lane w560-array-params: the words of the default rank rule, on a list row that does not read the rank
+        problem(where, "rank_text refuses an array of rank 3 or more on a count_tail / words / int list row without "
+                "rank_word (core/member_schema.mojo `_rank_refused`)")
     if "datetime_word" in p and (t != "number_list" or "count_tail" not in kinds):
         # audit-p3-n-prophet X3: a DATETIMES value (MOJOLEARN_VALUE_DATETIMES) sets this NEW word to 1
         problem(where, "datetime_word goes with a number_list packed count_tail (the NEW word a DATETIMES value sets)")
@@ -2268,9 +2268,9 @@ def check_param(e, p, j, where, ctx):
             check_text(f["vector_text"], "%s vector_text" % w, e, set(value_place) | {"ndim"})
         for word, what in (f.get("words") or {}).items():
             if not re.match(r"^\d+$", str(word)) or not (what in FORM_WORDS or _is_number_word(what)):
-                problem(w, "words is {\"<word>\": value / code / count / fraction / bits / handle / cols / number}")
-            if what == "cols" and f.get("accept") != "array":
-                problem(w, "a \"cols\" word is an array form's (its columns, 0 for a vector)")
+                problem(w, "words is {\"<word>\": value / code / count / fraction / bits / handle / shape / number}")
+            if what == "shape" and f.get("accept") != "array":
+                problem(w, "a \"shape\" word is an array form's (its rank, its extents in the eight words after it)")
             if what == "code" and f.get("accept") != "spelling":
                 problem(w, "a \"code\" word is a spelling form's")
             if what == "bits" and f.get("accept") != "int":
