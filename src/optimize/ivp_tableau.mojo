@@ -10,7 +10,7 @@ from pkpd.ode_bodies import ode_tab_c, ode_tab_dense, ode_tab_e, ode_tab_words
 
 
 def ivp_tableau(method: Int) -> List[Float32]:
-    """The method's coefficient words: none for RK45 and BDF."""
+    """The method's coefficient words: none for RK45, BDF and Radau."""
     if method == PK_METHOD_RK23:
         return _rk23()
     if method == PK_METHOD_DOP853:

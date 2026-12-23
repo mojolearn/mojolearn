@@ -5,8 +5,8 @@
 program. The steps are the ODE bodies' own (pkpd/ode_bodies.mojo: RK45 and BDF as the pharmacometric models run them,
 the explicit pairs RK23 and DOP853, and Radau), over `ProgramField`; the root of an event is optimize/root_body.mojo's
 Brent on the step's interpolant; what is here is scipy/integrate/_ivp/ivp.py `solve_ivp`'s loop over the steps, in its
-order. The device kernel (optimize/device_ivp.mojo, one thread a state) and the host column (optimize/host/host_ivp.mojo) both
-call `ivp_problem`, so every column takes the same steps.
+order. The device kernel (optimize/device_ivp.mojo, one thread a state) and the host column
+(optimize/host/host_ivp.mojo) both call `ivp_problem`, so every column takes the same steps.
 
 TIME is kept as the time since t0 along the integration (0 .. |tf - t0|), as the ODE bodies keep it: a step near t0
 then resolves far below t0's own spacing. The program is given t0 +- that time; toward smaller times its value and its
@@ -24,8 +24,8 @@ from optimize.words import (
     IV_N, IV_NT, IV_NE, IV_PB, IV_FUN, IV_EVENTS, IV_ARGS, IV_TIMES, IV_SIGNS, IV_LIMITS, IV_NARGS, IV_FUN_SLOTS,
     IV_EVENT_SLOTS, IV_RECORD, IV_STEPS, IV_ROOM, IC_T0, IC_DIR, IC_SPAN, IC_RTOL, IC_MAX_STEP, IC_FIRST_STEP,
     IN_STATE, IN_FAIL, IN_STEPS, IN_HITS, IN_TIMES, IN_NFEV, IN_NJEV, IN_NLU, IN_ORDER, IN_EQUAL, IN_LU, IN_LEN,
-    IVP_RUNNING, IVP_FINISHED, IVP_EVENT, IVP_FAILED, IVP_FULL, IV_JAC_FORM, IV_JAC, IV_JAC_SLOTS, IVJ_EXACT, IVJ_PROGRAM,
-    IVJ_CONSTANT,
+    IVP_RUNNING, IVP_FINISHED, IVP_EVENT, IVP_FAILED, IVP_FULL, IV_JAC_FORM, IV_JAC, IV_JAC_SLOTS,
+    IVJ_EXACT, IVJ_PROGRAM, IVJ_CONSTANT,
 )
 from pkpd.bodies import FPtr, IPtr, pk_fma, pk_m
 from pkpd.ode_bodies import (

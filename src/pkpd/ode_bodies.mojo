@@ -1018,7 +1018,22 @@ comptime _RADAU_NEWTON_MAXITER = 6
 comptime _RD_REAL = Float32(3.6378342527444957)  # 3 + 3^(2/3) - 3^(1/3)
 comptime _RD_RE = Float32(2.6810828736277521)    # 3 + (3^(1/3) - 3^(2/3)) / 2
 comptime _RD_IM = Float32(3.0504301992474105)    # (3^(5/6) + 3^(7/6)) / 2
-comptime _S6 = 2.449489742783178                 # 6^(1/2)
+# SciPy's C, E and the interpolant's P, each with S = 6^(1/2) = 2.449489742783178 (compile-time words: no kernel holds
+# a float64)
+comptime _RD_C0 = Float32((4.0 - 2.449489742783178) / 10.0)
+comptime _RD_C1 = Float32((4.0 + 2.449489742783178) / 10.0)
+comptime _RD_E0 = Float32((-13.0 - 7.0 * 2.449489742783178) / 3.0)
+comptime _RD_E1 = Float32((-13.0 + 7.0 * 2.449489742783178) / 3.0)
+comptime _RD_E2 = Float32(-1.0 / 3.0)
+comptime _RD_P00 = Float32((13.0 + 7.0 * 2.449489742783178) / 3.0)
+comptime _RD_P10 = Float32((13.0 - 7.0 * 2.449489742783178) / 3.0)
+comptime _RD_P20 = Float32(1.0 / 3.0)
+comptime _RD_P01 = Float32((-23.0 - 22.0 * 2.449489742783178) / 3.0)
+comptime _RD_P11 = Float32((-23.0 + 22.0 * 2.449489742783178) / 3.0)
+comptime _RD_P21 = Float32(-8.0 / 3.0)
+comptime _RD_P02 = Float32(10.0 / 3.0 + 5.0 * 2.449489742783178)
+comptime _RD_P12 = Float32(10.0 / 3.0 - 5.0 * 2.449489742783178)
+comptime _RD_P22 = Float32(10.0 / 3.0)
 # the words that outlive a step, at ws[o.yp ..] (a launch leaves them in the state's workspace)
 comptime _RC_H_OLD = 0     # SciPy's h_abs_old and error_norm_old; negative: None
 comptime _RC_ERROR_OLD = 1
@@ -1037,9 +1052,9 @@ def _dot3(a: Float32, x: Float32, b: Float32, y: Float32, c: Float32, z: Float32
 def _radau_c(s: Int) -> Float32:
     """The stages' times."""
     if s == 0:
-        return Float32((4.0 - _S6) / 10.0)
+        return _RD_C0
     if s == 1:
-        return Float32((4.0 + _S6) / 10.0)
+        return _RD_C1
     return Float32(1.0)
 
 
@@ -1266,9 +1281,8 @@ def _radau_step[F: OdeField](mut o: PkOde, ws: FPtr, piv: IPtr, prm: FPtr, pb: I
             ws[o.yn + i] = pk_a(ws[o.y + i], ws[o.dcopy + 2 * n + i])
             ws[o.k + i] = pk_fma(pk_max(pk_abs(ws[o.y + i]), pk_abs(ws[o.yn + i])), _rtol_of[F](o, prm, pb, i),
                                  _atol_of[F](o, prm, pb, i))
-            ws[o.er + i] = pk_m(part, _dot3(Float32((-13.0 - 7.0 * _S6) / 3.0), ws[o.dcopy + i],
-                                            Float32((-13.0 + 7.0 * _S6) / 3.0), ws[o.dcopy + n + i],
-                                            Float32(-1.0 / 3.0), ws[o.dcopy + 2 * n + i]))
+            ws[o.er + i] = pk_m(part, _dot3(_RD_E0, ws[o.dcopy + i], _RD_E1, ws[o.dcopy + n + i], _RD_E2,
+                                            ws[o.dcopy + 2 * n + i]))
             ws[o.t1 + i] = pk_fma(h_lu, ws[o.f + i], ws[o.er + i])
         _mat_vec(ws, o.mi, n, o.t1, o.t2)
         var error = _scaled_rms(ws, o.t2, o.k, n, Float32(1.0))
@@ -1316,12 +1330,9 @@ def _radau_step[F: OdeField](mut o: PkOde, ws: FPtr, piv: IPtr, prm: FPtr, pb: I
             var a = ws[o.dcopy + i]
             var b = ws[o.dcopy + n + i]
             var c = ws[o.dcopy + 2 * n + i]
-            ws[o.dd + i] = _dot3(Float32((13.0 + 7.0 * _S6) / 3.0), a, Float32((13.0 - 7.0 * _S6) / 3.0), b,
-                                 Float32(1.0 / 3.0), c)
-            ws[o.dd + n + i] = _dot3(Float32((-23.0 - 22.0 * _S6) / 3.0), a, Float32((-23.0 + 22.0 * _S6) / 3.0), b,
-                                     Float32(-8.0 / 3.0), c)
-            ws[o.dd + 2 * n + i] = _dot3(Float32(10.0 / 3.0 + 5.0 * _S6), a, Float32(10.0 / 3.0 - 5.0 * _S6), b,
-                                         Float32(10.0 / 3.0), c)
+            ws[o.dd + i] = _dot3(_RD_P00, a, _RD_P10, b, _RD_P20, c)
+            ws[o.dd + n + i] = _dot3(_RD_P01, a, _RD_P11, b, _RD_P21, c)
+            ws[o.dd + 2 * n + i] = _dot3(_RD_P02, a, _RD_P12, b, _RD_P22, c)
             ws[o.yo + i] = ws[o.y + i]
             ws[o.y + i] = ws[o.yn + i]
         o.t_old = t

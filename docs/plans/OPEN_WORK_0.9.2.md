@@ -345,8 +345,8 @@ reimplement any scientific or numerical functionality." At no added copy, alloca
 w729 and its audit w729a, with the generalized problem on QZ, `schur`'s sort and complex form, their verify tests and
 fault arms, not compiled, not run); the other
 `minimize` methods, scalar minimization, root finding; `least_squares`, `curve_fit`, `nnls`; distribution functions
-and the discrete distributions; `solve_ivp` on the existing RK45 / BDF (written by lane w741 with RK23 and DOP853,
-not compiled, not run; Radau and LSODA, `odeint` and `solve_bvp` are not); sparse Krylov solvers, `eigsh` / `svds` on the
+and the discrete distributions; `solve_ivp` on the existing RK45 / BDF (written by lanes w741 and w741a with RK23,
+DOP853 and Radau, not compiled, not run; LSODA, `odeint` and `solve_bvp` are not); sparse Krylov solvers, `eigsh` / `svds` on the
 Lanczos body; rank, k-sample, KS, normality and exact tests; Bessel functions (`core/special_bessel.mojo`
 of lane w737 holds K of a real order; the six GP kernels and Matern's general nu written by lane w737);
 HiGHS-class linear programming (SciPy's `highs` names are served by the one simplex method since lane w741; a

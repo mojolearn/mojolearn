@@ -127,8 +127,11 @@ many = integrate.solve_ivp(decay, (0, 4), [[1.0], [2.0], [3.0]], t_eval=[4], arg
 print(many.y.shape)  # (3, 1, 1): three initial states at once, on the GPU side by side
 ```
 
-`method` is `RK45` (the default), `RK23`, `DOP853`, or `BDF` for a stiff problem, whose Jacobian is the program's own.
-Without `t_eval` the answer is at the solver's own steps. `events` is one more program with the same inputs that
-answers one value for each event: `res.t_events` and `res.y_events` hold where each value crosses zero, `direction`
-chooses the crossings that count and `terminal` those that end the integration. The state is float32, so `rtol` is at
+`method` is `RK45` (the default), `RK23`, `DOP853`, or `Radau` or `BDF` for a stiff problem. Those two read the Jacobian:
+the program's own, exact one, or `jac`, another program with the same inputs or a constant `(n, n)` array.
+Without `t_eval` the answer is at the solver's own steps; with many initial states `res.t` and `res.y` are then lists
+with one array for each state. `events` is one more program with the same inputs that answers one value for each event:
+`res.t_events` and `res.y_events` hold where each value crosses zero, `direction` chooses the crossings that count and
+`terminal` those that end the integration, at once or after a count; each is one value or a list with one for each
+event. The state is float32, so `rtol` is at
 least 1.2e-5.
