@@ -56,6 +56,8 @@ comptime GE_TEAM = 256
 #: matrix is a launch or two, so a read per round would double the time of small problems, and a matrix of order n
 #: needs about 2 n rounds, so at most 15 empty rounds are launched past the last one that works.
 comptime GE_ROUNDS_PER_READ = 16
+#: a caller's words in `GeRun.parts` (a struct field's pointer names no AnyOrigin)
+comptime GePart = MutPointer[Float32, MutUntrackedOrigin]
 
 
 struct GeRun(Movable):
@@ -77,10 +79,10 @@ struct GeRun(Movable):
     var batch: List[Int]
     #: schur's complex form of one matrix with its parts apart (lane w778): n x n words of the caller's for Re T, Im T,
     #: Re Z and Im Z, written in place of the fields; empty: the fields, (re, im) pairs
-    var parts: List[F32Ptr]
+    var parts: List[GePart]
 
     def __init__(out self):
-        self.parts = List[F32Ptr]()
+        self.parts = List[GePart]()
         self.nb = 0
         self.n = 0
         self.a = 0
@@ -325,10 +327,10 @@ def _host_complex(run: GeRun, h: F32Ptr, z: F32Ptr, p: F32Ptr, q: F32Ptr, ex: I3
     var zr: F32Ptr
     var zi: F32Ptr
     if apart:
-        tr = run.parts[0]
-        ti = run.parts[1]
-        zr = run.parts[2]
-        zi = run.parts[3]
+        tr = run.parts[0].unsafe_origin_cast[MutAnyOrigin]()
+        ti = run.parts[1].unsafe_origin_cast[MutAnyOrigin]()
+        zr = run.parts[2].unsafe_origin_cast[MutAnyOrigin]()
+        zi = run.parts[3].unsafe_origin_cast[MutAnyOrigin]()
     else:
         tr = F32Ptr(unsafe_from_address=fields.alloc(0, _shape(run.batch, n, n)))
         ti = tr + 1

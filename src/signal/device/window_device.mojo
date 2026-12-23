@@ -3,8 +3,8 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """A spectral call's window on the device (lane w778): signal/window_units.mojo's units, one thread a point, a run of the
 sums or an output position; the host column is signal/host/window_host.mojo. Everything runs in stream order before the
-segments and stays on the device: nothing here waits or downloads (the caller's own window goes up once). The buffers go
-into `hold`, which the caller names after its wait. No module state."""
+segments and stays on the device but for the answer's axes and istft's NOLA word, whose copies down are enqueued: nothing
+here waits (the caller's own window goes up once). The buffers go into `hold`, which the caller names after its wait. No module state."""
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.d64_words import D64_ONE, D64_ZERO, dmul
@@ -13,7 +13,7 @@ from core.transfer import transfer_upload_ptr
 from signal.design_words import DW
 from signal.device.design_device import design_window_into
 from signal.window_units import (
-    WindowPtr, istft_norm, window_scale, window_word, wsum_runs, wsum_unit, wsum_words,
+    AxisAsk, WindowPtr, axis_unit, istft_norm, window_scale, window_word, wsum_runs, wsum_unit, wsum_words,
 )
 
 comptime _TPB = 256
@@ -74,12 +74,33 @@ def istft_norm_kernel(n_out: Int32, win: DW, nperseg: Int32, nseg: Int32, step: 
         norm[j] = window_word(sum)
 
 
+def axis_kernel(count: Int32, wrap: Int32, period: Int32, step: Int32, first: UInt64, times: UInt64, over: UInt64,
+                less: UInt64, dst: DW):
+    var i = _tid()
+    if i < Int(count):
+        dst[i] = axis_unit(i, Int(wrap), Int(period), Int(step), first, times, over, less)
+
+
+def axis_device(ctx: DeviceContext, ask: AxisAsk, mut hold: List[DeviceBuffer[DType.uint64]]) raises:
+    """One axis of the answer (signal/window_units.mojo, THE AXES): one launch, copied down in stream order; the caller's
+    words are filled at its wait."""
+    if ask.count == 0:
+        return
+    var made = ctx.enqueue_create_buffer[DType.uint64](ask.count)
+    ctx.enqueue_function[axis_kernel](
+        Int32(ask.count), Int32(ask.wrap), Int32(ask.period), Int32(ask.step), ask.first, ask.times, ask.over, ask.less,
+        made.unsafe_ptr(), grid_dim=_grid(ask.count), block_dim=_TPB,
+    )
+    ctx.enqueue_copy(dst_ptr=ask.at, src_buf=made)
+    hold.append(made^)
+
+
 def window_device[SCALED: Bool](
     ctx: DeviceContext, rq: WindowPtr, n: Int, mut words: DeviceBuffer[DType.float32],
     mut narrow: DeviceBuffer[DType.float32], mut hold: List[DeviceBuffer[DType.uint64]],
 ) raises -> DW:
-    """The window's n float32 words into `words` (SCALED: times the scale) and the scale into `narrow`'s one word.
-    Returns the float64 points on the device (held in `hold`), for `istft_norm_device`."""
+    """The window's n float32 words into `words` (SCALED: times the scale), the scale into `narrow`'s one word and the
+    request's axes to the caller. Returns the float64 points on the device (held in `hold`), for `istft_norm_device`."""
     if rq[].given_count != 0:
         hold.append(transfer_upload_ptr[DType.uint64](ctx, rq[].given, n, n))
     else:
@@ -113,6 +134,8 @@ def window_device[SCALED: Bool](
     )
     hold.append(sums^)
     hold.append(scale^)
+    axis_device(ctx, rq[].axis0, hold)
+    axis_device(ctx, rq[].axis1, hold)
     return win
 
 

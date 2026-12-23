@@ -9,7 +9,7 @@ from signal.design_words import DW
 from signal.host.design_host import DESIGN_CHUNK, design_window_host
 from signal.sig_body import SigPtr
 from signal.window_units import (
-    WindowPtr, istft_norm, window_scale, window_word, wsum_runs, wsum_unit, wsum_words,
+    AxisAsk, WindowPtr, axis_unit, istft_norm, window_scale, window_word, wsum_runs, wsum_unit, wsum_words,
 )
 
 
@@ -61,6 +61,30 @@ def window_words_host(win: DW, n: Int, dst: SigPtr):
             dst.unsafe_store(i, window_word(win[i]))
 
     host_parallelize(task, _chunks(n))
+
+
+def axes_host(rq: WindowPtr):
+    """The request's axes into the caller's words (signal/window_units.mojo, THE AXES)."""
+    _axis_host(rq[].axis0)
+    _axis_host(rq[].axis1)
+
+
+def _axis_host(ask: AxisAsk):
+    var n = ask.count
+    var at = ask.at
+    var wrap = ask.wrap
+    var period = ask.period
+    var step = ask.step
+    var first = ask.first
+    var times = ask.times
+    var over = ask.over
+    var less = ask.less
+
+    def task(c: Int) {imm at, imm n, imm wrap, imm period, imm step, imm first, imm times, imm over, imm less}:
+        for i in range(c * DESIGN_CHUNK, min((c + 1) * DESIGN_CHUNK, n)):  # the task's points
+            at[i] = axis_unit(i, wrap, period, step, first, times, over, less)
+
+    host_parallelize(task, _chunks(n), 5 * n)
 
 
 def istft_tables_host(rq: WindowPtr, nperseg: Int, nseg: Int, step: Int, crop: Int, n_out: Int, fac: SigPtr, norm: SigPtr):

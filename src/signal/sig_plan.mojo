@@ -32,8 +32,8 @@ p2 = nfft, p3 = detrend (SIG_DETREND_*), nc = the number of segments, n_out = th
 w19 = the average (SIG_AVG_MEAN, SIG_AVG_MEDIAN), w20 = the float32 bits of the median's bias (SIG_AVG_MEDIAN only;
 signal/sig_body.mojo "average='median'").
   THE WINDOW REQUEST (lane w778; WELCH, STFT, CSD): c = the address of the request (signal/window_units.mojo WindowAsk):
-  RUN makes the window, its sums and the scale on its column; b and word 18 are not read. c = 0: b is the float32
-  window and word 18 the scale, as given.
+  RUN makes the window, its sums, the scale and the answer's f and t (lane w783) on its column; b and word 18 are not
+  read. c = 0: b is the float32 window and word 18 the scale, as given.
 STFT (stft, spectrogram): as WELCH, plus w19 = mode (SIG_STFT_COMPLEX: scaled complex X; SIG_STFT_PSD: the
   spectrogram's |X|^2 scale, doubled one-sided), w20 = edge (boundary extension per side), w21 = its PAD_* type,
   w22 = n_tot (the extended and padded length the segments read; zeros past n + 2 edge). Output (lines, keep, nseg).

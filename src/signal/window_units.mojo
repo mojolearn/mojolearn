@@ -15,9 +15,62 @@ the one place that reads it back (`SigProgram.window`); its own fields are typed
 THE SUMS. sum(w) and sum(w^2) are folded in runs of WSUM_RUN points, ascending, then the runs' sums in runs, until one
 pair is left: the same tree on every column, each level parallel. Up to WSUM_RUN points it is the ascending sum.
 
+THE AXES (lane w783). The answer's f and t are as long as the spectrum and the segments are, so the column makes them too:
+the request carries up to two `AxisAsk`, a formula and where its float64 words go. Every axis is
+((first + j step) times) / over - less with j the point's number (`frequency_axis`: from the middle on less nfft), each
+operation exact where its operand is 0 or 1, so the words are SciPy's: j val, (first + s step) / fs - shift, i / fs.
+
 Nothing here allocates, launches or keeps state."""
-from core.d64_words import D64, D64_ONE, D64_ZERO, dadd, dcanon, ddiv, dgt, dmul, dsqrt, dto_f32, dw
+from core.d64_words import D64, D64_ONE, D64_ZERO, dadd, dcanon, ddiv, dfrom_int, dgt, dmul, dsqrt, dsub, dto_f32, dw
 from signal.design_words import DW
+
+#: float64 words of the caller's
+comptime AskWords = MutPointer[UInt64, MutUntrackedOrigin]
+
+
+struct AxisAsk(ImplicitlyCopyable, Movable):
+    """One axis of the answer: `count` words at `at` (0: none asked); the formula is the module note's THE AXES."""
+    var at: AskWords
+    var count: Int
+    var wrap: Int  # the first point whose number is counted from the end
+    var period: Int
+    var step: Int
+    var first: D64
+    var times: D64
+    var over: D64
+    var less: D64
+
+    def __init__(out self, at: AskWords, count: Int = 0):
+        self.at = at
+        self.count = count
+        self.wrap = count
+        self.period = 0
+        self.step = 1
+        self.first = D64_ZERO
+        self.times = D64_ONE
+        self.over = D64_ONE
+        self.less = D64_ZERO
+
+
+def frequency_axis(at: AskWords, nfft: Int, keep: Int, onesided: Bool, fs: Float64) -> AxisAsk:
+    """numpy's rfftfreq (one-sided) or fftfreq (two-sided) of nfft points at spacing 1 / fs: j val, val = 1 / (nfft (1 / fs))."""
+    var ask = AxisAsk(at, keep)
+    ask.times = dw(Float64(1) / (Float64(nfft) * (Float64(1) / fs)))
+    if not onesided:
+        ask.wrap = (nfft - 1) // 2 + 1
+        ask.period = nfft
+    return ask
+
+
+def segment_axis(at: AskWords, count: Int, first: Float64, step: Int, shift: Float64, fs: Float64) -> AxisAsk:
+    """scipy's segment times (first + s step) / fs - shift, s = 0 .. count - 1; with first 0, step 1, shift 0 istft's
+    arange(count) / fs."""
+    var ask = AxisAsk(at, count)
+    ask.step = step
+    ask.first = dw(first)
+    ask.over = dw(fs)
+    ask.less = dw(shift)
+    return ask
 
 
 struct WindowAsk(Copyable, Movable):
@@ -34,6 +87,8 @@ struct WindowAsk(Copyable, Movable):
     var given: MutPointer[UInt64, MutUntrackedOrigin]  # the caller's float64 window
     var given_count: Int  # its points; 0: the window by its code
     var nola: MutPointer[Int64, MutUntrackedOrigin]  # istft: one word, 1 when a position fails SciPy's NOLA test
+    var axis0: AxisAsk  # the answer's axes (module note, THE AXES); none until the caller sets them
+    var axis1: AxisAsk
 
     def __init__(out self, mut given: List[Float64], mut nola: List[Int64], code: Int, scale: Int, fs: D64):
         self.code = code
@@ -47,6 +102,8 @@ struct WindowAsk(Copyable, Movable):
         self.given = given.unsafe_ptr().bitcast[UInt64]().unsafe_origin_cast[MutUntrackedOrigin]()
         self.given_count = len(given)
         self.nola = nola.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
+        self.axis0 = AxisAsk(self.given)
+        self.axis1 = AxisAsk(self.given)
 
 
 comptime WindowPtr = MutPointer[WindowAsk, MutUntrackedOrigin]
@@ -55,14 +112,18 @@ comptime WindowPtr = MutPointer[WindowAsk, MutUntrackedOrigin]
 comptime WS_DENSITY = 0
 #: 1 / (sum w)^2: the same, scaling='spectrum'
 comptime WS_SPECTRUM = 1
-#: stft: 1 / sqrt(fs sum w^2) for 'psd', 1 / sum w for 'spectrum'
+#: stft: 1 / sqrt(fs sum w^2) for 'psd', 1 / sum w for 'spectrum'. For given values whose sum is negative SciPy's stft
+#: divides by |sum w| and its istft multiplies by sum w, so its round trip returns -x; here both use sum w and it returns x
 comptime WS_STFT_PSD = 2
 comptime WS_STFT_SPECTRUM = 3
 #: istft, which multiplies the window: sqrt(fs sum w^2) and sum w
 comptime WS_ISTFT_PSD = 4
 comptime WS_ISTFT_SPECTRUM = 5
 
-#: the points (or pairs) of one run of the sums
+#: the points (or pairs) of one run of the sums. A run is one thread's chain of additions (software ones on a GPU without
+#: float64) and a level is one launch, so the length trades the chain against the launches: a tree of 256 takes one launch
+#: up to 256 points, two up to 2^16, three up to 2^24. Half of it halves the chain and takes three from 2^14 on; twice it
+#: doubles the chain and keeps two up to 2^18. It follows from those costs, not from any input's size; no route reads it
 comptime WSUM_RUN = 256
 #: SciPy's threshold of the overlap-add norm
 comptime _NOLA_FLOOR = dw(Float64(1e-10))
@@ -114,6 +175,13 @@ def window_scale(form: Int, s1: D64, s2: D64, fs: D64) -> D64:
     if form == WS_ISTFT_PSD:
         return dsqrt(dmul(fs, s2))
     return s1
+
+
+@always_inline
+def axis_unit(i: Int, wrap: Int, period: Int, step: Int, first: D64, times: D64, over: D64, less: D64) -> D64:
+    """Point i of an axis (module note, THE AXES)."""
+    var j = i if i < wrap else i - period
+    return dcanon(dsub(ddiv(dmul(dadd(first, dfrom_int(j * step)), times), over), less))
 
 
 @always_inline

@@ -38,7 +38,7 @@ from signal.integ_body import (
 from signal.host.design_host import design_run_host
 from signal.host.ntt_host import ntt_conv_host
 from signal.host.window_host import (
-    istft_tables_host, window_points_host, window_scale_host, window_words_host,
+    axes_host, istft_tables_host, window_points_host, window_scale_host, window_words_host,
 )
 from signal.window_units import window_word
 from signal.gust import GustPtr
@@ -296,6 +296,7 @@ def _segments_host(p: SigProgram) raises:
         win = made.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         window_words_host(wide, nperseg, win)
         _ = len(points)  # read through `wide` above
+        axes_host(rq)
     var stats = List[Float32](length=2 * rows, fill=Float32(0))
     var segs = List[Float32](length=rows * nperseg, fill=Float32(0))
     var spec = List[Float32](length=2 * rows * keep, fill=Float32(0))
@@ -480,6 +481,7 @@ def _istft_host(p: SigProgram) raises:
         fac = tables.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         norm = fac + nperseg
         istft_tables_host(p.window.value(), nperseg, nseg, step, crop, n_out, fac, norm)
+        axes_host(p.window.value())
     var total = lines * n_out
     if two_sided:
         var words = 2 * total
