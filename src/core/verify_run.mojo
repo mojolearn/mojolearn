@@ -143,6 +143,7 @@ from core.verify_types import (
     VerifyRef, VERIFY_INPUT_NONE, VERIFY_INPUT_XY,
 )
 from core.verify_types import VERIFY_INPUT_X  # lane verify-in-core: `_batch_check`
+from core.forest_class_names import forest_file_class  # `_documented_not_held`
 from core.sha256 import sha256_hex_text  # lane verify-in-core: `_refusal_digest`
 # sub-lane split-verify: the conformance fixtures (generated beside the per-unit tables), the request's layout and the
 # outcome (core/split_verify.mojo); the lanes themselves are built by the unit's table and handed to `verify_run_lane`
@@ -4550,7 +4551,7 @@ def _documented_not_held(name: String, attr: String) -> Bool:
                                `archive_load_iforest`, format 2)
       SpectralClustering       embedding_, n_features_in_ (the latter only without saved training rows; the same file)
       HDBSCAN                  probabilities_ (the same file)
-      RandomForest*, ExtraTrees*, DecisionTree*   feature_importances_, oob_score_, oob_decision_function_,
+      RandomForest*, ExtraTrees*, DecisionTree*, ExtraTree*   feature_importances_, oob_score_, oob_decision_function_,
                                oob_prediction_ (xtrees/archive_member_trees.mojo `archive_load_forest`,
                                ensemble/host_forest_admit.mojo)
       GradientBoosting, OrderedRMSE, ExperimentalTwoLevelFeatureFreq   learning_rate_, fit_loop_
@@ -4575,8 +4576,7 @@ def _documented_not_held(name: String, attr: String) -> Bool:
     if name == "HDBSCAN":
         # (audit w530-t16a: minimum_spanning_tree_ is held by `mojolearn-hdbscan-4`, so its load declares nothing for it)
         return attr == "probabilities_"
-    if (name == "RandomForestClassifier" or name == "RandomForestRegressor" or name == "ExtraTreesClassifier"
-            or name == "ExtraTreesRegressor" or name == "DecisionTreeClassifier" or name == "DecisionTreeRegressor"):
+    if forest_file_class(name):
         return (attr == "feature_importances_" or attr == "oob_score_" or attr == "oob_decision_function_"
                 or attr == "oob_prediction_")
     if name == "GradientBoosting" or name == "OrderedRMSE" or name == "ExperimentalTwoLevelFeatureFreq":

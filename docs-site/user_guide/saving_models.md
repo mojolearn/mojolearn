@@ -31,7 +31,7 @@ Estimators with `save` and `load` in {{release}}:
 
 | Family | Estimators |
 |---|---|
-| Trees and boosting | `GradientBoosting`, `GradientBoostingClassifier`, `GradientBoostingRegressor`, `RandomForestClassifier`, `RandomForestRegressor`, `ExtraTreesClassifier`, `ExtraTreesRegressor`, `DecisionTreeClassifier`, `DecisionTreeRegressor`, `IsolationForest` |
+| Trees and boosting | `GradientBoosting`, `GradientBoostingClassifier`, `GradientBoostingRegressor`, `RandomForestClassifier`, `RandomForestRegressor`, `ExtraTreesClassifier`, `ExtraTreesRegressor`, `DecisionTreeClassifier`, `DecisionTreeRegressor`, `ExtraTreeClassifier`, `ExtraTreeRegressor`, `IsolationForest` |
 | Linear and kernel | `LinearRegression`, `Ridge`, `Lasso`, `ElasticNet`, `LogisticRegression`, `KernelRidge`, `Nystroem`, `RBFSampler`, `SVC`, `SVR` |
 | Neighbors and search | `NearestNeighbors`, `KNeighborsClassifier`, `KNeighborsRegressor`, `RadiusNeighbors`, `IVFIndex`, `IVFPQIndex`, `IVFSQIndex`, `IVFRaBitQIndex`, `CagraIndex` |
 | Clustering and density | `KMeans`, `DBSCAN`, `HDBSCAN`, `AgglomerativeClustering`, `SpectralClustering`, `GaussianMixture`, `KernelDensity` |

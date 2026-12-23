@@ -27,3 +27,5 @@ ChainedScheduler
 LambdaLR
 MultiplicativeLR
 CompoundKernel
+ExtraTreeClassifier
+ExtraTreeRegressor

@@ -64,6 +64,7 @@ compare, no copy. A fit returns what it changed (`MemberFitKept`) and the owner 
 function writes another's record. Serial by nature (one state per call).
 """
 from std.memory import ArcPointer
+from core.forest_class_names import forest_file_class
 from core.member_labels_types import MemberLabels
 from core.member_schema_types import SchemaValue
 from core.msel_split_words import MselSplitSpec  # lane untangle-front: the spec's words moved to core/ unchanged
@@ -86,9 +87,7 @@ def member_forget_point(name: String) -> Int:
         return MEMBER_FORGET_AT_START
     if name == "StandardScaler":
         return MEMBER_FORGET_AFTER_PARAMS
-    if (name == "RandomForestClassifier" or name == "RandomForestRegressor" or name == "ExtraTreesClassifier"
-            or name == "ExtraTreesRegressor" or name == "DecisionTreeClassifier" or name == "DecisionTreeRegressor"
-            or name == "GradientBoostingClassifier" or name == "GradientBoostingRegressor"):
+    if (forest_file_class(name) or name == "GradientBoostingClassifier" or name == "GradientBoostingRegressor"):
         return MEMBER_FORGET_AFTER_X_SHAPE
     return MEMBER_FORGET_NEVER
 

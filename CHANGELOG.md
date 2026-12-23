@@ -111,6 +111,11 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 ### Parameters scikit-learn code passes
 
+- **`tree.ExtraTreeClassifier` and `tree.ExtraTreeRegressor`**: one extremely randomized tree, `DecisionTree*` with
+  scikit-learn's defaults for them (`splitter='random'`, `max_features='sqrt'` / `1.0`), with every method and attribute
+  of `DecisionTree*`, model files and ONNX export. With no `random_state` the draws are those of seed 0.
+- `max_features_` is there for a tree with `splitter='random'` too, and such a tree predicts with the
+  `inference_engine` it is given (it always used the default one).
 - **`early_stopping`** (with `validation_fraction`, `n_iter_no_change` and `tol`) of `SGDClassifier`, `SGDRegressor`,
   `Perceptron`, `PassiveAggressiveClassifier`, `PassiveAggressiveRegressor`, `MLPClassifier` and `MLPRegressor` sets
   ceil(validation_fraction * n) rows aside (each class keeps its share for the classifiers), trains on the others,

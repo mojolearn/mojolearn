@@ -146,6 +146,12 @@
     "ExtendedKalmanFilter": [
       "statespace"
     ],
+    "ExtraTreeClassifier": [
+      "tree"
+    ],
+    "ExtraTreeRegressor": [
+      "tree"
+    ],
     "ExtraTreesClassifier": [
       "ensemble",
       "extratrees"

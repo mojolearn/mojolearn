@@ -68,6 +68,7 @@ from core.seam_language import (
 )
 
 comptime _BYTE_LM_FORMAT = "mojolearn.small-byte-lm-json-checkpoint.v1"
+from core.forest_class_names import randomforest_file_class, extratrees_file_class
 from core.member_schema import schema_find
 from core.member_schema_state import MemberSchemaRecord
 from core.archive_member_common import (
@@ -164,10 +165,9 @@ def archive_class_format(name: String) -> String:
         return String("mojolearn-nystroem-1")
     if name == "RBFSampler":
         return String("mojolearn-rbf-sampler-1")
-    if (name == "RandomForestClassifier" or name == "RandomForestRegressor" or name == "DecisionTreeClassifier"
-            or name == "DecisionTreeRegressor"):
+    if randomforest_file_class(name):
         return String("mojolearn-randomforest-1")
-    if name == "ExtraTreesClassifier" or name == "ExtraTreesRegressor":
+    if extratrees_file_class(name):
         return String("mojolearn-extratrees-1")
     if name == "IsolationForest":
         return String("mojolearn-iforest-2")

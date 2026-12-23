@@ -103,6 +103,7 @@ from core.native_archive_writer import (
     archive_f64_words, archive_i32_words,
 )
 from core.archive_member_common import archive_zip_bytes, archive_i64_vector, ARCHIVE_CLASS_CODES
+from core.forest_class_names import single_tree_class
 from core.archive_member_common import (
     ArchiveLoad, archive_block_f64, archive_block_f32, archive_value_text, archive_value_bool, archive_value_none,
     archive_value_float,
@@ -1159,12 +1160,12 @@ def _forest_class(n: RawNode, meta: _Meta, expected: String, classifier: Bool, t
     """The class the forest loads as: `expected` (a class's own load), else the export's class, else DecisionTree*
     for one tree and RandomForest* otherwise; a class of another kind refused."""
     var kind = String("Classifier") if classifier else String("Regressor")
-    var family: List[String] = ["RandomForest" + kind, "ExtraTrees" + kind, "DecisionTree" + kind]
+    var family: List[String] = ["RandomForest" + kind, "ExtraTrees" + kind, "DecisionTree" + kind, "ExtraTree" + kind]
     var wanted = expected.copy() if expected.byte_length() > 0 else meta.get(String(ONNX_META_ESTIMATOR))
     if wanted.byte_length() > 0:
-        for i in range(len(family)):  # small-loop(three classes)
+        for i in range(len(family)):  # small-loop(four classes)
             if family[i] == wanted:
-                if i == 2 and trees != 1:
+                if i >= 2 and trees != 1:
                     raise _refuse(n, "holds " + String(trees) + " trees; a " + wanted + " holds one")
                 return wanted^
         if expected.byte_length() > 0:
@@ -1323,7 +1324,7 @@ def _forest_file(buf: List[UInt8], n: RawNode, meta: _Meta, expected: String, wi
         params = meta.get(String(ONNX_META_PARAMS))
     if params.byte_length() == 0:
         params = String("# imported from an ONNX model\n")
-        if not est.startswith("DecisionTree"):
+        if not single_tree_class(est):
             params += "n_estimators\ti\t" + String(count) + "\n"
     archive_add_named(file, archive_string(String("params"), params))
     if classifier:

@@ -14,10 +14,12 @@ state's own float32 word.
   estimator                           ONNX (ir_version 8; opsets "" 13 and ai.onnx.ml 3)
   RandomForestRegressor,              TreeEnsembleRegressor, aggregate_function AVERAGE, one target; X float [N, d] ->
   ExtraTreesRegressor,                variable float [N, 1]
-  DecisionTreeRegressor
+  DecisionTreeRegressor,
+  ExtraTreeRegressor
   RandomForestClassifier,             TreeEnsembleClassifier (a score per class at every leaf: the leaf's class
   ExtraTreesClassifier,               fractions), then Div by the tree count: label [N] (int64 or str), probabilities
-  DecisionTreeClassifier              float [N, k] (the forest's average)
+  DecisionTreeClassifier,             float [N, k] (the forest's average)
+  ExtraTreeClassifier
   LinearRegression, Ridge             LinearRegressor (coefficients, intercepts rounded to float32 as the single-target
                                       prediction reads them), variable float [N, targets]
   LogisticRegression                  LinearClassifier: two classes as rows (-w, w) with LOGISTIC, more classes one row
@@ -60,12 +62,13 @@ from core.onnx_ml_import import (
     ONNX_META_SCALE, ONNX_META_WITH_MEAN, ONNX_META_WITH_STD,
 )
 from core.archive_member_common import ARCHIVE_CLASS_CODES
+from core.forest_class_names import forest_file_class
 
 comptime ONNX_EXPORT_IR_VERSION = 8
 comptime ONNX_EXPORT_OPSET = 13
 comptime ONNX_EXPORT_ML_OPSET = 3
 comptime _PRODUCER = "mojolearn"
-comptime _WRITTEN = "RandomForestClassifier, RandomForestRegressor, ExtraTreesClassifier, ExtraTreesRegressor, DecisionTreeClassifier, DecisionTreeRegressor, LinearRegression, Ridge, LogisticRegression, StandardScaler, Sequential"
+comptime _WRITTEN = "RandomForestClassifier, RandomForestRegressor, ExtraTreesClassifier, ExtraTreesRegressor, DecisionTreeClassifier, DecisionTreeRegressor, ExtraTreeClassifier, ExtraTreeRegressor, LinearRegression, Ridge, LogisticRegression, StandardScaler, Sequential"
 
 
 def _refuse(est: String, what: String) -> Error:
@@ -93,10 +96,8 @@ def onnx_ml_export_state(handle: Int) raises -> List[UInt8]:
 
 
 def _written(name: String) -> Bool:
-    return (name == "RandomForestClassifier" or name == "RandomForestRegressor" or name == "ExtraTreesClassifier"
-            or name == "ExtraTreesRegressor" or name == "DecisionTreeClassifier" or name == "DecisionTreeRegressor"
-            or name == "LinearRegression" or name == "Ridge" or name == "LogisticRegression" or name == "Sequential"
-            or name == "StandardScaler")
+    return (forest_file_class(name) or name == "LinearRegression" or name == "Ridge" or name == "LogisticRegression"
+            or name == "Sequential" or name == "StandardScaler")
 
 
 def onnx_ml_from_model_file(file: List[UInt8]) raises -> List[UInt8]:

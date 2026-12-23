@@ -97,7 +97,7 @@ NEW_MODULES = {
     "naive_bayes": ("BernoulliNB", "CategoricalNB", "ComplementNB", "GaussianNB", "MultinomialNB"),
     "random_projection": ("GaussianRandomProjection", "SparseRandomProjection"),
     "semi_supervised": ("LabelPropagation", "LabelSpreading"),
-    "tree": ("DecisionTreeClassifier", "DecisionTreeRegressor"),
+    "tree": ("DecisionTreeClassifier", "DecisionTreeRegressor", "ExtraTreeClassifier", "ExtraTreeRegressor"),
 }
 
 

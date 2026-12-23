@@ -45,10 +45,10 @@ comptime RECURSION_TYPES = (
 
 
 def recursion_serves(name: String) -> Bool:
-    """The classes scikit-learn's 'recursion' takes."""
-    return (name == "DecisionTreeRegressor" or name == "RandomForestRegressor" or name == "GradientBoostingClassifier"
-            or name == "GradientBoostingRegressor" or name == "HistGradientBoostingClassifier"
-            or name == "HistGradientBoostingRegressor")
+    """The classes scikit-learn's 'recursion' takes (ExtraTreeRegressor is its DecisionTreeRegressor subclass)."""
+    return (name == "DecisionTreeRegressor" or name == "ExtraTreeRegressor" or name == "RandomForestRegressor"
+            or name == "GradientBoostingClassifier" or name == "GradientBoostingRegressor"
+            or name == "HistGradientBoostingClassifier" or name == "HistGradientBoostingRegressor")
 
 
 struct RecursionTrees(Movable):

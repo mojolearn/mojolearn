@@ -10,6 +10,7 @@ from core.member_abi import MemberPlan
 from core.member_schema_state import MemberSchemaRecord
 from core.archive_member_common import ArchiveLoad
 from core.archive_words import archive_pending, _not_held
+from core.forest_class_names import randomforest_file_class, extratrees_file_class
 from core.seam_words import seam_word
 from core.seam_ids_b import SEAM_ARCHIVE_SAVE, SEAM_ARCHIVE_LOAD
 from xtrees.archive_member_trees import archive_save_forest, archive_load_forest, archive_save_iforest, archive_load_iforest
@@ -19,10 +20,9 @@ from gbdt.archive_member_gbdt import archive_save_gbdt, archive_load_gbdt, archi
 def archive_save_unit_trees(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises -> List[NativeArchiveMember]:
     """`_save_members` for this unit's classes."""
     var name = record.name.copy()
-    if (name == "RandomForestClassifier" or name == "RandomForestRegressor" or name == "DecisionTreeClassifier"
-            or name == "DecisionTreeRegressor"):
+    if randomforest_file_class(name):
         return archive_save_forest(plan, record, state, False)
-    if name == "ExtraTreesClassifier" or name == "ExtraTreesRegressor":
+    if extratrees_file_class(name):
         return archive_save_forest(plan, record, state, True)
     if name == "IsolationForest":
         return archive_save_iforest(plan, record, state)
@@ -37,9 +37,7 @@ def archive_load_unit_trees(members: List[NativeArchiveDecoded], tag: String, sa
     """`_load_of` for this unit's formats (`index`: schema_find of the saved class)."""
     if tag.startswith("mojolearn-randomforest-1") or tag.startswith("mojolearn-extratrees-1"):
         var extra = tag.startswith("mojolearn-extratrees-1")
-        var served = (saved == "ExtraTreesClassifier" or saved == "ExtraTreesRegressor") if extra else (
-            saved == "RandomForestClassifier" or saved == "RandomForestRegressor" or saved == "DecisionTreeClassifier"
-            or saved == "DecisionTreeRegressor")
+        var served = extratrees_file_class(saved) if extra else randomforest_file_class(saved)
         var groves = tag.endswith("-parallel-groves-1")
         var known = tag == "mojolearn-randomforest-1" or tag == "mojolearn-extratrees-1" or groves
         if not served or not known:

@@ -2363,6 +2363,10 @@ def _poisson_moments(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOr
 #: entropy / log_loss, 2 squared_error, 4 poisson, 5 gamma, 6 inverse_gaussian); the RF layout writes the same codes
 #: into word 2 (`slot.criterion`), which the ExtraTrees layout leaves -1
 comptime _ET_P_CRITERION = 21
+#: (lane w732) the scalar that holds an ExtraTrees fit's resolved max_features: metadata word 4 of the export
+#: (extratrees/mojolearn_trees_run.mojo: [trees, outputs, depth cap, max depth, max features, sampled rows]) after the
+#: six words `_scalars` writes
+comptime _ET_SCALAR_MAX_FEATURES = 10
 
 #: (lane w643b) the fit option word of `ccp_alpha` (core/schema/tree.json, forest.json, extra_trees.json: pack
 #: fit_option 0, free since the fit keyword `feature_importances` went, lane w520-s4); 0.0 grows the trees unpruned
@@ -3841,12 +3845,16 @@ def _export(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
     elif block == FM_BLOCK_MAX_FEATURES and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
         # `max_features_` (lane w520-s4), by name only: NEW words 3 .. 5 (ensemble/forest_config_run.mojo
         # FOREST_FEATURES_*: 0 all, 1 sqrt, 2 log2, 3 a count, 4 a fraction) resolved as scikit-learn resolves them
-        if slot[].et:
-            raise Error("AttributeError: '" + _public_name(slot, estimator) + "' object has no attribute "
-                + "'max_features_' (a splitter='random' tree keeps its inner estimator's setting)")
         var n = slot[].features
         var k = n
-        if slot[].form == 1 or slot[].form == 2:
+        if slot[].et:
+            # (lane w732) the ExtraTrees layout: the count the fit resolved (extratrees/estimator.mojo
+            # `resolve_max_features`), kept in the export's metadata words and in every model file
+            k = Int(slot[].scalars[_ET_SCALAR_MAX_FEATURES]) if len(slot[].scalars) > _ET_SCALAR_MAX_FEATURES else 0
+            if k < 1:
+                raise Error("AttributeError: '" + _public_name(slot, estimator) + "' object has no attribute "
+                    + "'max_features_' (the model it was made from does not hold it)")
+        elif slot[].form == 1 or slot[].form == 2:
             # the count the builder samples (ensemble/forest_config_run.mojo `forest_features_count`, one integer rule)
             k = forest_features_count(slot[].form, slot[].count, slot[].fraction, n)
         elif slot[].form == 3:
