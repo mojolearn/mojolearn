@@ -1,0 +1,138 @@
+{
+  "module": "spatial.distance",
+  "source": "lane w780 (2026-12-23): scipy.spatial.distance's functions of two vectors, one per metric (SciPy 1.18.1 scipy/spatial/distance.py), with SciPy's names, parameter names and order. ONE BODY: operation 25 of mojolearn.spatial.distance.v1 (spatial/distance_fn_entry.mojo `_two_vectors`) is cdist's admission and cell (distance_cells.mojo `pair_distance`) for one row of each side; the metric is the row's constant. NECESSARY SECOND NAMES: SciPy itself has both forms.",
+  "note": "Float32 (SciPy computes in float64). The boolean metrics (dice, rogerstanimoto, russellrao, sokalsneath, yule) read a number as true when it is not 0, as cdist does.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.spatial.distance.v1", "operation": 25, "host": "spatial/distance_fn_entry.mojo distance_fn_v1", "device": "spatial/distance_fn_entry.mojo distance_fn_v1", "layout": "descriptor", "addresses": 10, "ints": 40, "floats": 6},
+      "dims": {"d": {"int": 1}, "e": {"int": 3}},
+      "entry_result": true,
+      "arrays": ["u", "v", "w"],
+      "params": ["device"],
+      "outputs": [
+        {"name": "distance", "kind": "data", "dtype": "F32", "entry": true, "doc": "The distance, a number (float32)."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    "arrays": {
+      "u": {"role": "x", "dtypes": ["F32", "BOOL"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "I8", "I16", "U16", "U32", "U64", "F16"], "shape": "[d]", "pack": {"address": 0}, "dtype_pack": {"int": 19}, "shape_text": "ValueError: Input vector should be 1-D.", "doc": "The first vector."},
+      "v": {"role": "y", "dtypes": ["F32", "BOOL"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "I8", "I16", "U16", "U32", "U64", "F16"], "shape": "[e]", "pack": {"address": 1}, "dtype_pack": {"int": 32}, "shape_text": "ValueError: Input vector should be 1-D.", "doc": "The second vector, of the same length."},
+      "p": {"role": "x", "dtypes": ["F32", "BOOL"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "I8", "I16", "U16", "U32", "U64", "F16"], "shape": "[d]", "pack": {"address": 0}, "dtype_pack": {"int": 19}, "shape_text": "ValueError: mojolearn jensenshannon: p must be 1-D (cdist(metric='jensenshannon') takes many vectors)", "doc": "The first probability vector (brought to sum 1)."},
+      "q": {"role": "y", "dtypes": ["F32", "BOOL"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "I8", "I16", "U16", "U32", "U64", "F16"], "shape": "[e]", "pack": {"address": 1}, "dtype_pack": {"int": 32}, "shape_text": "ValueError: mojolearn jensenshannon: q must be 1-D (cdist(metric='jensenshannon') takes many vectors)", "doc": "The second probability vector (brought to sum 1), of the same length."},
+      "w": {"role": "weights", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[d]", "optional": true, "pack": {"address": 2}, "shape_text": "ValueError: Input vector should be 1-D.", "mismatch_text": "ValueError: Weights must have same size as input vector. {got} vs. {expected}", "doc": "The non-negative weight of each element; None: 1 each."},
+      "V": {"role": "weights", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[d]", "pack": {"address": 3}, "shape_text": "ValueError: Input vector should be 1-D.", "mismatch_text": "TypeError: V must be a 1-D array of the same dimension as u and v.", "doc": "The variance of each element."},
+      "VI": {"role": "weights", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[d,d]", "pack": {"address": 4}, "mismatch_text": "ValueError: VI must be an n by n array for n features, got {got}, expected {expected}", "doc": "The inverse of the covariance matrix."}
+    },
+    "params": {
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."},
+      "order": {"type": "number", "default": 2, "pack": {"float": 0}, "none_flag_word": 20, "kind_texts": ["", "", "TypeError: mojolearn.spatial.distance.minkowski: p must be a number, got {repr}", "TypeError: mojolearn.spatial.distance.minkowski: p must be a number, got {repr}", ""], "stage": "construct", "value": "float", "doc": "The order of the norm (above 0; inf: the largest difference)."},
+      "centered": {"type": "truthy", "default": true, "pack": {"int": 5}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "Take the means off first; False: the cosine distance."},
+      "base": {"type": "number", "default": null, "none": 0, "none_flag_word": 21, "pack": {"float": 1}, "kind_texts": ["", "", "TypeError: mojolearn.spatial.distance.jensenshannon: base must be a number, got {repr}", "TypeError: mojolearn.spatial.distance.jensenshannon: base must be a number, got {repr}", ""], "stage": "construct", "value": "float|None", "doc": "The base of the logarithm, above 1; None: e."},
+      "axis": {"type": "number", "default": 0, "truncate": true, "pack": {"int": 7}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: mojolearn.spatial.distance.jensenshannon: axis must be an integer, got {repr}", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The vectors' one axis, 0 or -1."},
+      "keepdims": {"type": "truthy", "default": false, "pack": {"int": 6}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "Return an array of one value instead of a number."}
+    }
+  },
+  "functions": [
+    {
+      "name": "euclidean",
+      "doc": "The Euclidean distance of two vectors, the root of the (weighted) sum of squared differences (scipy.spatial.distance.euclidean). Example: euclidean([0, 0], [3, 4]) is 5.",
+      "signature": ["u", "v", "w", "*", "device"], "fixed": [{"int": 4, "value": 0}]
+    },
+    {
+      "name": "sqeuclidean",
+      "doc": "The squared Euclidean distance of two vectors (scipy.spatial.distance.sqeuclidean). Example: sqeuclidean([0, 0], [3, 4]) is 25.",
+      "signature": ["u", "v", "w", "*", "device"], "fixed": [{"int": 4, "value": 1}]
+    },
+    {
+      "name": "cityblock",
+      "doc": "The city block (Manhattan) distance of two vectors, the (weighted) sum of absolute differences (scipy.spatial.distance.cityblock). Example: cityblock([0, 0], [3, 4]) is 7.",
+      "signature": ["u", "v", "w", "*", "device"], "fixed": [{"int": 4, "value": 2}]
+    },
+    {
+      "name": "chebyshev",
+      "doc": "The Chebyshev distance of two vectors, the largest absolute difference (scipy.spatial.distance.chebyshev); an element of weight 0 is left out. Example: chebyshev([0, 0], [3, 4]) is 4.",
+      "signature": ["u", "v", "w", "*", "device"], "fixed": [{"int": 4, "value": 3}]
+    },
+    {
+      "name": "minkowski",
+      "doc": "The Minkowski distance of two vectors, the p-th root of the (weighted) sum of p-th powers of absolute differences (scipy.spatial.distance.minkowski). Example: minkowski([0, 0], [3, 4], 1) is 7.",
+      "signature": ["u", "v", "p", "w", "*", "device"], "fixed": [{"int": 4, "value": 4}],
+      "params": [{"like": "order", "name": "p"}, "device"]
+    },
+    {
+      "name": "cosine",
+      "doc": "The cosine distance of two vectors, 1 less the cosine of their angle (scipy.spatial.distance.cosine). NaN when one of them is zero. Example: cosine([1, 0], [0, 1]) is 1.",
+      "signature": ["u", "v", "w", "*", "device"], "fixed": [{"int": 4, "value": 5}]
+    },
+    {
+      "name": "correlation",
+      "doc": "The correlation distance of two vectors, 1 less their (weighted) correlation coefficient (scipy.spatial.distance.correlation). NaN when one of them is constant. Example: correlation([1, 2, 3], [1, 3, 2]) is 0.5.",
+      "signature": ["u", "v", "w", "centered", "*", "device"], "fixed": [{"int": 4, "value": 6}],
+      "params": ["centered", "device"]
+    },
+    {
+      "name": "canberra",
+      "doc": "The Canberra distance of two vectors, the (weighted) sum of |u - v| / (|u| + |v|), a pair of zeros counting 0 (scipy.spatial.distance.canberra). Example: canberra([1, 3], [3, 1]) is 1.",
+      "signature": ["u", "v", "w", "*", "device"], "fixed": [{"int": 4, "value": 7}]
+    },
+    {
+      "name": "braycurtis",
+      "doc": "The Bray-Curtis distance of two vectors, the (weighted) sum of |u - v| over that of |u + v| (scipy.spatial.distance.braycurtis). Example: braycurtis([1, 3], [3, 1]) is 0.5.",
+      "signature": ["u", "v", "w", "*", "device"], "fixed": [{"int": 4, "value": 8}]
+    },
+    {
+      "name": "jensenshannon",
+      "doc": "The Jensen-Shannon distance of two probability vectors, the root of their Jensen-Shannon divergence (scipy.spatial.distance.jensenshannon). Example: jensenshannon([1, 0], [0, 1], 2.0) is 1.",
+      "signature": ["p", "q", "base", "*", "axis", "keepdims", "device"], "fixed": [{"int": 4, "value": 9}],
+      "arrays": ["p", "q"], "params": ["base", "axis", "keepdims", "device"]
+    },
+    {
+      "name": "seuclidean",
+      "doc": "The standardized Euclidean distance of two vectors, each squared difference over its element's variance (scipy.spatial.distance.seuclidean). Example: seuclidean([0, 0], [3, 4], [9, 4]) is 2.236068.",
+      "signature": ["u", "v", "V", "*", "device"], "fixed": [{"int": 4, "value": 10}],
+      "arrays": ["u", "v", "V"]
+    },
+    {
+      "name": "mahalanobis",
+      "doc": "The Mahalanobis distance of two vectors, the root of (u - v) VI (u - v) (scipy.spatial.distance.mahalanobis). Example: mahalanobis([0, 0], [3, 4], [[1, 0], [0, 0.25]]) is 3.6055512.",
+      "signature": ["u", "v", "VI", "*", "device"], "fixed": [{"int": 4, "value": 11}],
+      "arrays": ["u", "v", "VI"]
+    },
+    {
+      "name": "hamming",
+      "doc": "The Hamming distance of two vectors, the (weighted) share of elements that differ (scipy.spatial.distance.hamming). Example: hamming([1, 0, 0, 1], [1, 1, 0, 0]) is 0.5.",
+      "signature": ["u", "v", "w", "*", "device"], "fixed": [{"int": 4, "value": 12}]
+    },
+    {
+      "name": "jaccard",
+      "doc": "The Jaccard distance of two vectors, the elements that differ over those not zero in both (scipy.spatial.distance.jaccard). Example: jaccard([1, 0, 0], [1, 1, 0]) is 0.5.",
+      "signature": ["u", "v", "w", "*", "device"], "fixed": [{"int": 4, "value": 13}]
+    },
+    {
+      "name": "dice",
+      "doc": "The Dice distance of two boolean vectors, the elements that differ over the trues of both (scipy.spatial.distance.dice). Example: dice([1, 0, 0], [1, 1, 0]) is 0.33333333.",
+      "signature": ["u", "v", "w", "*", "device"], "fixed": [{"int": 4, "value": 14}]
+    },
+    {
+      "name": "rogerstanimoto",
+      "doc": "The Rogers-Tanimoto distance of two boolean vectors: 2 R / (S + 2 R), R elements that differ and S that agree (scipy.spatial.distance.rogerstanimoto). Example: rogerstanimoto([1, 0, 0], [1, 1, 0]) is 0.5.",
+      "signature": ["u", "v", "w", "*", "device"], "fixed": [{"int": 4, "value": 15}]
+    },
+    {
+      "name": "russellrao",
+      "doc": "The Russell-Rao distance of two boolean vectors, the share of elements not true in both (scipy.spatial.distance.russellrao). Example: russellrao([1, 0, 0], [1, 1, 0]) is 0.66666667.",
+      "signature": ["u", "v", "w", "*", "device"], "fixed": [{"int": 4, "value": 16}]
+    },
+    {
+      "name": "sokalsneath",
+      "doc": "The Sokal-Sneath distance of two boolean vectors: 2 R / (T + 2 R), R elements that differ and T true in both (scipy.spatial.distance.sokalsneath). Example: sokalsneath([1, 0, 0], [1, 1, 0]) is 0.66666667.",
+      "signature": ["u", "v", "w", "*", "device"], "fixed": [{"int": 4, "value": 17}]
+    },
+    {
+      "name": "yule",
+      "doc": "The Yule distance of two boolean vectors: 2 a b / (t f + a b), t and f elements true and false in both, a and b true in the first and in the second alone (scipy.spatial.distance.yule). Example: yule([1, 1, 0, 0], [1, 0, 1, 0]) is 1.",
+      "signature": ["u", "v", "w", "*", "device"], "fixed": [{"int": 4, "value": 18}]
+    }
+  ]
+}

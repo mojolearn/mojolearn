@@ -88,7 +88,8 @@ from core.host_parallel import host_parallelize
 from core.neural_context import process_ctx
 from core.device_write import land_words
 from checks.numerics import ftz, identical_div, identical_mul, identical_mul_add, identical_sqrt
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, identical_log64
+from std.math import sqrt
 from neighbors.impl.distance.detail.distance_cells import (
     pair_distance, pd_nan, pd_metric_takes_weights, pd_metric_is_boolean, l2_unexp_core,
     PD_EUCLIDEAN, PD_SQEUCLIDEAN, PD_CITYBLOCK, PD_CHEBYSHEV, PD_MINKOWSKI, PD_COSINE, PD_CORRELATION, PD_CANBERRA,
@@ -144,8 +145,10 @@ comptime DISTANCE_FN_PAIRED = 21
 comptime DISTANCE_FN_PAIRED_EUCLIDEAN = 22
 comptime DISTANCE_FN_PAIRED_MANHATTAN = 23
 comptime DISTANCE_FN_PAIRED_COSINE = 24
-comptime DISTANCE_FN_OPERATION_COUNT = 25
-comptime DISTANCE_FN_OPERATIONS = "0 cdist -;1 pdist -;2 squareform -;3 pairwise_distances -;4 euclidean_distances -;5 manhattan_distances -;6 cosine_distances -;7 haversine_distances -;8 nan_euclidean_distances -;9 pairwise_distances_argmin -;10 pairwise_distances_argmin_min -;11 pairwise_distances_chunked -;12 pairwise_kernels -;13 linear_kernel -;14 polynomial_kernel -;15 sigmoid_kernel -;16 rbf_kernel -;17 laplacian_kernel -;18 cosine_similarity -;19 additive_chi2_kernel -;20 chi2_kernel -;21 paired_distances -;22 paired_euclidean_distances -;23 paired_manhattan_distances -;24 paired_cosine_distances -"
+# lane w780: scipy.spatial.distance's functions of two vectors, one per metric (the metric word is the row's constant)
+comptime DISTANCE_FN_TWO_VECTORS = 25
+comptime DISTANCE_FN_OPERATION_COUNT = 26
+comptime DISTANCE_FN_OPERATIONS = "0 cdist -;1 pdist -;2 squareform -;3 pairwise_distances -;4 euclidean_distances -;5 manhattan_distances -;6 cosine_distances -;7 haversine_distances -;8 nan_euclidean_distances -;9 pairwise_distances_argmin -;10 pairwise_distances_argmin_min -;11 pairwise_distances_chunked -;12 pairwise_kernels -;13 linear_kernel -;14 polynomial_kernel -;15 sigmoid_kernel -;16 rbf_kernel -;17 laplacian_kernel -;18 cosine_similarity -;19 additive_chi2_kernel -;20 chi2_kernel -;21 paired_distances -;22 paired_euclidean_distances -;23 paired_manhattan_distances -;24 paired_cosine_distances -;25 two_vectors -"
 comptime DISTANCE_FN_ADDRESSES = 10
 comptime DISTANCE_FN_INTS = 40
 comptime DISTANCE_FN_FLOATS = 6
@@ -1880,6 +1883,56 @@ def _paired[DEVICE: Bool](op: Int, a: _I, q: _I, who: String) raises -> Int:
     return result_mint(-1, fields^)
 
 
+def _two_vectors[DEVICE: Bool](a: _I, q: _I, f: _F64P) raises -> Int:
+    """scipy.spatial.distance.<metric>(u, v, ...) (lane w780): cdist's admission and cell for one row of each side. Ints:
+    1 u's length, 3 v's, 4 the metric (the function row's constant), 5 correlation's centered, 6 keepdims and 7 axis
+    (jensenshannon), 19 / 32 the dtypes, 20 p's flag, 21 base's; floats 0 p, 1 base; arrays 0 u, 1 v, 2 w, 3 V, 4 VI.
+    Field distance (float32: a scalar, or one value with keepdims)."""
+    var metric = q[_I_METRIC]
+    var who = "mojolearn.spatial.distance." + _metric_name(metric)
+    var k = q[_I_D]
+    if q[_I_E] != k:
+        raise Error("ValueError: " + who + ": the vectors have different lengths, " + String(k) + " and "
+                    + String(q[_I_E]))
+    if metric == PD_CORRELATION and q[_I_SQUARED] == 0:
+        metric = PD_COSINE  # SciPy's centered=False: the correlation of the vectors as they are
+    if metric == PD_JENSENSHANNON and q[_I_FORCE] != 0 and q[_I_FORCE] != -1:
+        raise Error("ValueError: axis " + String(q[_I_FORCE]) + " is out of bounds for array of dimension 1")
+    var own = List[Int](capacity=DISTANCE_FN_INTS)  # the request read as cdist's of one row each
+    for t in range(DISTANCE_FN_INTS):  # driver-loop: over the request's words
+        own.append(q[t])
+    own[_I_M] = 1
+    own[_I_N] = 1
+    own[_I_METRIC] = metric
+    var pl = _Plan(0, 0, 0, 0, 0, 0, 0, _MODE_FULL, Float32(2.0), Float32(1.0), pd_nan(), True, True, False, 0, 0, 0, 0)
+    var hx = List[Float32]()
+    var hy = List[Float32]()
+    var hw = List[Float32]()
+    var hvi = List[Float32]()
+    var run = _prepare[DEVICE](DISTANCE_FN_CDIST, a, own.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](), f, pl,
+                               hx, hy, hw, hvi, who)
+    var value = List[Float32](length=1, fill=Float32(0))
+    _run_pairs[DEVICE](run, pl, Int(value.unsafe_ptr()), 0, List[Int]())
+    _ = len(own)  # read through their addresses above: named after the run
+    _ = len(hx)
+    _ = len(hy)
+    _ = len(hw)
+    _ = len(hvi)
+    var got = value[0]
+    if metric == PD_JENSENSHANNON and q[_I_MVGIVEN] != 0:
+        # the divergence in another base: over log(base) before the root
+        var base = f[_F_MV]
+        if not (base > 1.0):
+            raise Error("ValueError: " + who + ": base must be above 1, got " + String(base))
+        got = Float32(Float64(got) / sqrt(identical_log64(base)))
+    var kept = metric == PD_JENSENSHANNON and q[_I_AXIS] != 0
+    var field = _f32_field(String("distance"), 1 if kept else 0, 1, 0)
+    DPtr(unsafe_from_address=Int(field.data.unsafe_ptr()))[] = got
+    var fields = List[ResultArray]()
+    fields.append(field^)
+    return result_mint(-1, fields^)
+
+
 # ------------------------------------------------------------------------------------------------ the entry
 def _who(op: Int) -> String:
     if op == DISTANCE_FN_CDIST:
@@ -1925,6 +1978,8 @@ def _operation[DEVICE: Bool](op: Int, a: _I, q: _I, f: _F64P) raises -> Int:
         return _squareform[DEVICE](a, q)
     if a[_A_X] == 0 and q[_I_M] * q[_I_D] > 0:
         raise Error("RuntimeError: " + who + ": the request layout differs (no first array)")
+    if op == DISTANCE_FN_TWO_VECTORS:
+        return _two_vectors[DEVICE](a, q, f)
     if op >= DISTANCE_FN_PAIRWISE_KERNELS and op <= DISTANCE_FN_CHI2_KERNEL:
         return _kernels[DEVICE](op, a, q, f, who)
     if op >= DISTANCE_FN_PAIRED:
