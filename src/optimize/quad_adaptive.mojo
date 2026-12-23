@@ -14,7 +14,7 @@ intervals and stopping test (scipy runs them one after another: the same interva
 
 THE NOISE OF THE VALUES (optimize/quadpack.mojo) bounds every tolerance: quad and quad_vec stop at 100 eps (1.2e-5) and
 cubature at 10 eps (1.2e-6) of the integral of |f|, eps that of float32."""
-from core.d64_words import D64_NAN, dcanon, dsqrt64, dv, dw
+from core.d64_words import dcanon, dsqrt64, dv, dw
 from core.host_parallel import host_parallelize
 from optimize.quad_column import QUAD_MOST_VALUES, QuadColumn
 from optimize.quad_rules import QuadRule, genz_malik_rule, gk_half, gk_rule, trapezoid_rule
@@ -291,24 +291,32 @@ struct QuadNest(Movable):
         if own.form == LIMIT_NUMBER:
             return List[Float64](length=count, fill=own.value)
         var later = self.dims() - 1 - level
-        var inputs = List[UInt64](capacity=count * own.program.inputs)
-        for t in range(count):  # driver-loop: over the integrations of this level
-            if own.form == LIMIT_LATER:
-                for k in range(later):  # small-loop(the later variables, outermost first)
-                    inputs.append(dw(outer[t * later + later - 1 - k]))
-                continue
-            for _ in range(level + 1):  # small-loop(this variable and those inside it have no value here)
-                inputs.append(D64_NAN)
-            for k in range(later):  # small-loop(the later variables)
-                inputs.append(dw(outer[t * later + k]))
-            inputs.extend(Span(self.args))
+        # nquad's program also takes this variable and those inside it, which have no value yet: it is asked with two
+        # sets of stand-ins, and an end that differs between them depends on one. (Finite ones: a program answers all
+        # its ranges in one array, where a NaN would reach every end through a product by 0.)
+        var asked = 2 if own.form == LIMIT_ALL else 1
+        var inputs = List[UInt64](capacity=asked * count * own.program.inputs)
+        for turn in range(asked):  # small-loop(the stand-ins)
+            for t in range(count):  # driver-loop: over the integrations of this level
+                if own.form == LIMIT_LATER:
+                    for k in range(later):  # small-loop(the later variables, outermost first)
+                        inputs.append(dw(outer[t * later + later - 1 - k]))
+                    continue
+                for k in range(level + 1):  # small-loop(this variable and those inside it)
+                    inputs.append(dw((0.38196601125 if turn == 0 else 0.7320508075688772) + 0.0625 * Float64(k)))
+                for k in range(later):  # small-loop(the later variables)
+                    inputs.append(dw(outer[t * later + k]))
+                inputs.extend(Span(self.args))
         var words = quad_program_at(c, self.kept, own.program, inputs^)
+        var width = own.program.outputs
         var ends = List[Float64](capacity=count)
         for t in range(count):  # driver-loop: over the integrations of this level
-            var v = dv(words[t * own.program.outputs + own.output])
+            var v = dv(words[t * width + own.output])
             if v != v:
-                raise Error("ValueError: mojolearn.integrate: the range of variable " + String(level) + " is not a number"
-                            + (": it may depend on the later variables only" if own.form == LIMIT_ALL else ""))
+                raise Error("ValueError: mojolearn.integrate: the range of variable " + String(level) + " is not a number")
+            if asked == 2 and v != dv(words[(count + t) * width + own.output]):
+                raise Error("ValueError: mojolearn.integrate: the range of variable " + String(level)
+                            + " depends on that variable or on one inside it: it may depend on the later ones only")
             ends.append(v)
         return ends^
 

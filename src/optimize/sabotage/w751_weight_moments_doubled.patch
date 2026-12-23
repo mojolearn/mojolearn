@@ -1,0 +1,12 @@
+diff --git a/optimize/quad_cells.mojo b/optimize/quad_cells.mojo
+--- a/optimize/quad_cells.mojo
++++ b/optimize/quad_cells.mojo
+@@ -175,7 +175,7 @@
+             rest = up
+         return v
+     if a.i6 == QR_CELL:
+-        return w[a.i11 + (3 * c + (2 if lower else 1)) * n + j]
++        return dmul(D64_TWO, w[a.i11 + (3 * c + (2 if lower else 1)) * n + j])  # SABOTAGE (w751-weight-moments-doubled)
+     return D64_ZERO if lower else D64_ONE
+
+

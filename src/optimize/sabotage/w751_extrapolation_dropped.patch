@@ -1,0 +1,12 @@
+diff --git a/optimize/quadpack.mojo b/optimize/quadpack.mojo
+--- a/optimize/quadpack.mojo
++++ b/optimize/quadpack.mojo
+@@ -376,7 +376,7 @@
+             self.ktmin += 1
+             if self.ktmin > 5 and self.abserr < qp_mul(1e-3, self.errsum):
+                 self.ier = 5
+-            if limit_error < self.abserr:
++            if limit_error < self.abserr and self.nres < 0:  # SABOTAGE (w751-extrapolation-dropped): the plain sum
+                 self.ktmin = 0
+                 self.abserr = limit_error
+                 self.result = limit_value
