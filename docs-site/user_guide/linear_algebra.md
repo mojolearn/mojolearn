@@ -158,11 +158,12 @@ linalg.solve_circulant([2, 2, 4], [1, 2, 3])                             # [0.75
 ```
 
 The layouts of the diagonals are SciPy's. The banded and Toeplitz solves are a chain of steps along the diagonal and
-run in float64 on the host on every device; their results are float32 when every array given is, except
-`solve_toeplitz`, whose result is float64. `matmul_toeplitz` and `solve_circulant` use the Fourier transforms of
+run in float64 on every device, inside the band: no full matrix is made. Their results are float32 when every array given
+is, except `solve_toeplitz`, whose result is float64. `matmul_toeplitz` and `solve_circulant` use the Fourier transforms of
 `mojolearn.fft`. `eig_banded` solves the full matrix of the bands, so its memory is a full matrix's.
 
-In other languages a pair of SciPy's is two arguments: `l` and `u`, `cb` and `lower`, `c` and `r`.
+In other languages a pair of SciPy's is two arguments: `l` and `u`, `cb` and `lower`, `c` and `r`; the four blocks
+`cossin` takes in place of a matrix are `X`, `X12`, `X21` and `X22`.
 
 ## LU factors, range and null space
 
@@ -286,6 +287,8 @@ every route, so the same matrix always gives the same factors:
 * `null_space` and `orth`: each column's entry of largest magnitude is positive.
 * `rq`, `qr_multiply`, `qr_update`, `qr_insert` and `qr_delete`: R's diagonal is non-negative, as `qr`'s.
 * `qz` and `ordqz`: BB's diagonal is non-negative.
+* `cossin`: the largest entry of each row of V1, and of each row of V2 beside an identity block, is positive; U1 and U2
+  follow from them.
 * `sparse.linalg`: `eigsh`'s vectors as `eigh`'s, `eigs`' as `eig`'s, `svds`' as `svd`'s, with the singular values
   ascending as in SciPy.
 

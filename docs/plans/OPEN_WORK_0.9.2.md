@@ -346,8 +346,23 @@ w729 and its audit w729a, with the generalized problem on QZ, `schur`'s sort and
 fault arms, not compiled, not run; the rest of `scipy.linalg` by lane w746: matrix functions, Sylvester, Lyapunov and
 Riccati equations, `qz` / `ordqz`, `ldl`, `rq`, `cossin`, QR updates, banded, Toeplitz and circulant systems, special
 matrices, 63 functions in `functions/linalg_matrix.json` and `linalg_structured.json`, with their verify tests and
-fault arms, not compiled, not run; refused in words: `funm` of a Python function and `disp=False`, `expm_frechet`'s
-`'SPS'`, `qr_multiply`'s pivoting, `cossin` of four blocks, integer matrices past int64); the other
+fault arms, not compiled, not run; audited by lane w746a: the 31 functions of `linalg_structured.json` run on the GPU
+(`decomposition/structured_cells.mojo`, one body), `expm_frechet` runs `'SPS'`, `funm` answers `errest`, `cossin` takes
+four blocks and has a sign rule. Refused in words: `funm` of a Python function, the pivoted QR of `qr` and
+`qr_multiply` (LAPACK geqp3: no body in the library; to write in the kit beside `geqrf`), integer matrices past int64.
+Copies of a request's matrices that a GPU call still lays out on the host's cores before or after its device stages,
+no arithmetic: the block matrices of `cosm` / `sinm` / `expm_frechet(method='blockEnlarge')` / `expm_cond` / the Riccati
+pencils, `solve_discrete_lyapunov(method='direct')`'s Kronecker matrix, `eig_banded`'s full matrix, `ldl`'s unpacking,
+the parts of a complex answer; they end when the kit's matrices can be assembled in place.
+COMPLEX INPUT, which SciPy serves throughout: every function of `linalg_matrix.json` and `linalg_structured.json`
+refuses it except `cdf2rdf`, `bandwidth`, `issymmetric` and `ishermitian`. What each group needs: the functions of a
+matrix, the equations and `rsf2csf` a complex Hessenberg reduction and QR sweep in `eig_general_cells.mojo` (the
+triangular recurrences after it, `tri_wave_cells.mojo`, are complex already) and `expm` of a complex matrix (the real
+block form of order 2 n serves it); `qz`, `ordqz` and the Riccati equations the same for the pencil in `qz_cells.mojo`;
+`qr_multiply`, `rq`, `cossin`, `subspace_angles`, `pinvh` complex reflectors, SVD and `eigh` in the kit; `ldl` its
+Hermitian and its complex symmetric form; `solve_circulant` and `matmul_toeplitz` the complex transform (the FFT has
+it); the banded and Toeplitz solves and the QR updates complex words in `structured_cells.mojo` (a pair of float64
+words, conjugates in the Cholesky and Givens steps); the special matrices made of the caller's words a 16 byte word); the other
 `minimize` methods, scalar minimization, root finding; `least_squares`, `curve_fit`, `nnls`; distribution functions
 and the discrete distributions; `solve_ivp` on the existing RK45 / BDF (written by lanes w741 and w741a with RK23,
 DOP853 and Radau, not compiled, not run; LSODA, `odeint` and `solve_bvp` are not); sparse Krylov solvers and `eigsh` / `eigs` /

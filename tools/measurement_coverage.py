@@ -355,7 +355,7 @@ NOT_MEASURED = (
     # audit w530-t8a (2026-12-20): scipy.linalg.eigvalsh, eigh's second name on its one body
     ("mojolearn.linalg.eigvalsh", "eigh with eigvals_only=True (SciPy's second name, one body: the kit's Jacobi), "
      "timed by the algos eigh lane"),
-    # lane w746 (2026-12-23): scipy.linalg's second names on one body, and its host-only constructors, tests and updates
+    # lane w746 (2026-12-23): scipy.linalg's second names on one body, and its constructors and tests
     ("mojolearn.linalg.funm", "the named functions of linalg.expm, logm, sqrtm, sinm, cosm, sinhm, coshm and tanhm "
      "(one body each), timed under their own names"),
     ("mojolearn.linalg.pinvh", "linalg.eigh's factor (the kit's Jacobi), then one elementwise pass and one GEMM, timed "
@@ -364,8 +364,8 @@ NOT_MEASURED = (
      "lane"),
     ("mojolearn.linalg.eigvals_banded", "eig_banded with eigvals_only=True (SciPy's second name, one body), timed by "
      "the algos eigh lane"),
-) + tuple(("mojolearn.linalg." + name, "one pass of copies or of a formula per entry into the caller's memory (a "
-           "constructor or a test of a matrix, host code); no fit") for name in (
+) + tuple(("mojolearn.linalg." + name, "one pass of copies or of a formula per entry (a constructor or a test of a "
+           "matrix); no fit") for name in (
     "diagsvd", "block_diag", "circulant", "companion", "convolution_matrix", "dft", "fiedler", "fiedler_companion",
     "hadamard", "hankel", "helmert", "hilbert", "invhilbert", "leslie", "pascal", "invpascal", "toeplitz", "tri",
     "khatri_rao", "bandwidth", "issymmetric", "ishermitian", "cdf2rdf")) + (

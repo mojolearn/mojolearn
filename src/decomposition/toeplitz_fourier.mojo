@@ -11,15 +11,18 @@ elementwise products, so the words are the same on every column.
                    least-squares answer) left out. c is first scaled by a power of two, so that the squares of its spectrum
                    stay in float32's range.
 
-CARE: once per call. Host loops are copies split over the rows, or index words. No state."""
-from core.host_parallel import host_parallelize
+CARE: once per call. Host loops are over the first column and row being laid out, index words, or one tolerance per
+circulant matrix; every scaling, product and reduction is the column's own (the kit, XD_NORM). No state."""
+from std.memory import unsafe_memcpy
 from decomposition.eig_general_cells import GE_EPS
 from decomposition.planar_kit import KitPair, MxF32Ptr, MxIntPtr, mx_at, mx_lend, mx_pairs, mx_parts, mx_take
 from decomposition.tri_wave_run import Planar
 from gemm.linalg_fn_entry import _kit
 from x_decomp.cells import OP_SQRT
 from x_decomp.eigh_tridiag_cells import td_pow2_exponent, tf_ldexp, tf_mul
-from x_decomp.linalg_ops_kit_run import LinKit, OP_ADD, OP_MUL, OP_RECIP, OP_SELECT, OP_SUB
+from x_decomp.linalg_ops_kit_run import LinKit, OP_ADD, OP_MUL, OP_RECIP, OP_SCALE, OP_SELECT, OP_SUB
+from x_decomp.matrix_norm_run import norm_reduce_into
+from x_decomp.norm_cell import NORM_MAXABS, NORM_MINABS
 from x_fft.device.fft_device import fft_run_device
 from x_fft.fft_plan import FFT_MAX_N, FFT_OP_TRANSFORM, FftPass, FftProgram
 from x_fft.host.fft_host import fft_run_host
@@ -109,11 +112,7 @@ def tf_product[DEVICE: Bool](a: MxIntPtr, c: MxF32Ptr, c_len: Int, r: MxF32Ptr, 
     var real = ft_inverse[DEVICE](made, 0, p)
     var from_words = mx_at(real)
 
-    def row(i: Int) {imm from_words, imm dst, imm cols}:
-        for k in range(cols):  # parallel: this task's row
-            dst.unsafe_store(i * cols + k, from_words.unsafe_load(i * cols + k))
-
-    host_parallelize(row, c_len, c_len * cols)
+    unsafe_memcpy(dest=dst, src=from_words, count=c_len * cols)
     _ = len(real)  # read through its pointer above
 
 
@@ -130,26 +129,20 @@ def tf_circulant[DEVICE: Bool](a: MxIntPtr, c: Int, c_lines: Int, b: Int, b_line
                                b_of: List[Int], tol_given: Bool, tol: Float64, least: Bool) raises -> List[Float32]:
     """The systems C_k x_k = b_k, k a pair (c_of[k], b_of[k]) of the c_lines x n words at `c` (first columns) and the
     b_lines x n words at `b`: the solutions, a row each. least: the least-squares answer of a singular system."""
-    var src = MxF32Ptr(unsafe_from_address=c)
-    var top = Float32(0.0)
-    for i in range(c_lines * n):  # small-loop(the coefficients' largest magnitude, once per call)
-        top = max(top, abs(src.unsafe_load(i)))
-    var by = td_pow2_exponent(top)
-    var scaled = List[Float32](length=c_lines * n, fill=Float32(0.0))
-    var sp = mx_at(scaled)
-
-    def row(i: Int) {imm src, imm sp, imm n, imm by}:
-        for k in range(i * n, (i + 1) * n):  # parallel: this task's row
-            sp.unsafe_store(k, tf_ldexp(src.unsafe_load(k), by))
-
-    host_parallelize(row, c_lines, c_lines * n)
-    var fc = ft_forward[DEVICE](Int(scaled.unsafe_ptr()), c_lines, n, 1, n)
-    _ = len(scaled)  # read through its address above
-    var fb = ft_forward[DEVICE](b, b_lines, n, 1, n)
     var half = n // 2 + 1
     var made = Planar(0, 0, False)
+    var fc = Planar(0, 0, False)
+    var by = 0
     var kit = _kit(a)
     try:
+        var top = List[Float32](length=1, fill=Float32(0.0))
+        norm_reduce_into(kit.entry, c, mx_at(top), 1, c_lines * n, 1, NORM_MAXABS, Float32(0.0))
+        # (2^-126 is the smallest power that is a normal float32)
+        by = max(td_pow2_exponent(top[0]), -126)
+        var given = kit.borrow(c, c_lines, n)
+        var scaled = kit.ew(OP_SCALE, given, scalar=Float64(tf_ldexp(Float32(1.0), by)))
+        fc = ft_forward[DEVICE](kit.addr(scaled), c_lines, n, 1, n)
+        var fb = ft_forward[DEVICE](b, b_lines, n, 1, n)
         var ck = mx_lend(kit, fc)
         var bk = mx_lend(kit, fb)
         var square = kit.ew(OP_MUL, ck.re, ck.re)
@@ -157,20 +150,18 @@ def tf_circulant[DEVICE: Bool](a: MxIntPtr, c: Int, c_lines: Int, b: Int, b_line
             var other = kit.ew(OP_MUL, ck.im, ck.im)
             square = kit.ew(OP_ADD, square, other)
         var size = kit.ew(OP_SQRT, square)
-        var words = kit.ptr(size)
         var cuts = List[Float32](length=c_lines, fill=Float32(0.0))
+        var most = List[Float32](length=c_lines, fill=Float32(0.0))
+        var small = List[Float32](length=c_lines, fill=Float32(0.0))
+        var size_at = kit.addr(size)
+        norm_reduce_into(kit.entry, size_at, mx_at(most), c_lines, half, 1, NORM_MAXABS, Float32(0.0))
+        norm_reduce_into(kit.entry, size_at, mx_at(small), c_lines, half, 1, NORM_MINABS, Float32(0.0))
         for i in range(c_lines):  # small-loop(one tolerance per circulant matrix)
-            var most = Float32(0.0)
-            var small = Float32(0.0)
-            for k in range(half):  # small-loop(one spectrum's magnitudes)
-                var v = words[i * half + k]
-                most = max(most, v)
-                small = v if k == 0 else min(small, v)
-            var cut = tf_mul(most, tf_mul(Float32(n), GE_EPS))
+            var cut = tf_mul(most[i], tf_mul(Float32(n), GE_EPS))
             if tol_given:
                 cut = tf_ldexp(Float32(tol), by)
             cuts[i] = cut
-            if small <= cut and not least:
+            if small[i] <= cut and not least:
                 raise Error("LinAlgError: near singular circulant matrix.")
         # 1 / |c|^2 where |c| is above its matrix's tolerance, else 0
         var limits = kit.borrow(Int(cuts.unsafe_ptr()), c_lines, 1)
@@ -206,12 +197,15 @@ def tf_circulant[DEVICE: Bool](a: MxIntPtr, c: Int, c_lines: Int, b: Int, b_line
     finally:
         kit.close()
     var x = ft_inverse[DEVICE](made, 1, n)
-    var xp = mx_at(x)
-    var systems = len(c_of)
-
-    def back(i: Int) {imm xp, imm n, imm by}:
-        for k in range(i * n, (i + 1) * n):  # parallel: this task's solution, the scale undone
-            xp.unsafe_store(k, tf_ldexp(xp.unsafe_load(k), by))
-
-    host_parallelize(back, systems, systems * n)
-    return x^
+    if by == 0:
+        return x^
+    var last = _kit(a)
+    try:
+        # c was scaled by 2^by, so is the solution
+        var xk = last.borrow(Int(x.unsafe_ptr()), len(c_of), n)
+        var undone = last.ew(OP_SCALE, xk, scalar=Float64(tf_ldexp(Float32(1.0), by)))
+        var answer = mx_take(last, KitPair(undone, -1))
+        _ = len(x)  # lent to the kit above
+        return answer.re.copy()
+    finally:
+        last.close()

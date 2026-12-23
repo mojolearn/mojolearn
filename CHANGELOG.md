@@ -1109,7 +1109,8 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   SciPy's `rcond`.
 - **Functions of a matrix.** `linalg.sqrtm`, `logm`, `signm`, `fractional_matrix_power`, `cosm`, `sinm`, `tanm`,
   `coshm`, `sinhm`, `tanhm`, `expm_frechet` and `expm_cond` take SciPy's arguments and stacks of matrices; `funm` takes
-  the function's name (`'exp'`, `'log'`, `'sqrt'`, `'sin'`, `'cos'`, `'sinh'`, `'cosh'` or `'tanh'`). The results are
+  the function's name (`'exp'`, `'log'`, `'sqrt'`, `'sin'`, `'cos'`, `'sinh'`, `'cosh'` or `'tanh'`) and, with
+  `disp=False`, answers SciPy's error estimate too; `expm_frechet` runs both of SciPy's methods. The results are
   float32, and complex64 where a negative eigenvalue makes a root, a logarithm or a power complex.
 - **Matrix equations.** `linalg.solve_sylvester`, `solve_continuous_lyapunov`, `solve_discrete_lyapunov`,
   `solve_continuous_are` and `solve_discrete_are`, with SciPy's methods and arguments.
