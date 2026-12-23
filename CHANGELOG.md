@@ -1075,7 +1075,10 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   error for each coded class and alpha, shape `(n_samples, n_targets, n_alphas)`, as scikit-learn's.
 - Behaviour change: `RidgeCV.cv_results_` (with `store_cv_results=True`) is each sample's leave-one-out squared error
   for each alpha, shape `(n_samples, n_alphas)`, as scikit-learn's; before, it was the mean over the samples. With
-  one alpha and `store_cv_results=True`, the leave-one-out runs as well, so `best_score_` is its score.
+  one alpha the leave-one-out runs as well, in `RidgeCV` and `RidgeClassifierCV`, so `best_score_` is its score
+  whether or not the errors are kept (it was 0).
+- A saved `Lasso` or `ElasticNet` keeps `selection`, `random_state`, `positive`, `precompute` and `warm_start`: a
+  loaded model answers them in `get_params()` and fits again with them.
 - `LassoLarsIC(positive=True)` estimates the noise variance with the non-negative least-squares fit, as scikit-learn
   does, also when `max_iter` stops the path before its end.
 - **scikit-learn's functions**: `linear_model.ridge_regression` (Ridge's solve), `linear_model.lars_path` and
@@ -1395,6 +1398,11 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **Attention and resizing as in torch.** `multi_head_attention` takes an `attn_mask`, `is_causal` and `key_lengths` together
   and cross-attention with its own key and value sizes; `interpolate` has every mode of torch's, 'nearest' of (N, C, D, H, W)
   included; `pad` has 'circular'.
+- **`KalmanFilter.filter_update`**, pykalman's: one step of the filter from a filtered state and a new observation
+  (None for a missing one), with its nine arguments in pykalman's order; the step is computed by the same code as
+  `filter`.
+- **`ETS` estimates its parameters once.** `predict` at another horizon answers from the estimation of the first
+  call; only a horizon past the steps kept estimates again.
 - **The Kalman filters' intermediate results.** `KalmanFilter.filter`, `ExtendedKalmanFilter.filter` and
   `UnscentedKalmanFilter.filter` take `return_innovations`, `return_gain`, `return_loglik_terms` and `return_predicted`
   and then also return statsmodels' `forecasts_error`, `forecasts_error_cov`, `kalman_gain`, `predicted_state`,

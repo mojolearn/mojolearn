@@ -266,13 +266,11 @@ struct GmmParams(Copyable, ImplicitlyCopyable, Movable):
     bounds (`_base.py:282`), which is a second data-dependent branch on top
     of the convergence test and would need its own identity argument and its
     own tie rule; `warm_start` makes the fit depend on the object's history
-    rather than on its inputs. Both are refused BY ABSENCE -- there is no
-    field to set -- and `mixture/NOT_IMPLEMENTED.tsv` carries them. scikit-learn's
-    `n_init` default is 1 and its `warm_start` default is False, so the
-    shipped behavior matches the shipped defaults.
-
-    `means_init`, `weights_init` and `precisions_init` are absent for the
-    same reason and are also in `NOT_IMPLEMENTED.tsv`.
+    rather than on its inputs. This fit is the one-start, cold one: the
+    public estimator serves both options (and `means_init`, `weights_init`,
+    `precisions_init`, the other covariance types and starts) through the
+    member's option route (mixture/mixture_member.mojo `ext`: the cluster
+    family's x_cluster/bgmm.mojo), never through this struct.
     """
 
     var n_components: Int

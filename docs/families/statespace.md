@@ -13,6 +13,7 @@ reached through the C library, `src/capi/`.)
 | `KalmanFilter.smooth` | Rauch-Tung-Striebel smoother (in the same thread, after the filter) | same |
 | `KalmanFilter.loglikelihood` | sum of the Gaussian innovation terms (missing steps add 0) | same, plus a per-filter tree-sum launch |
 | `KalmanFilter.filter_information` | information filter, valid from a zero (diffuse) prior | same |
+| `KalmanFilter.filter_update` | one step of the filter from a filtered state (pykalman's online form): the filter body over two rows, the first missing | same |
 | `ExtendedKalmanFilter.filter` / `.loglikelihood` | EKF, covariance and square-root (array) forms | same |
 | `UnscentedKalmanFilter.filter` / `.loglikelihood` | UKF (Merwe's scaled points), covariance and square-root forms | same |
 | `UnobservedComponents.fit` | local level / local linear trend / smooth trend / deterministic trends with a dummy seasonal: exact diffuse MLE (Nelder-Mead) and the RTS smoother | same (one thread per series) |

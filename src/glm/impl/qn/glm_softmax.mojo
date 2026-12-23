@@ -91,10 +91,10 @@ from core.pinned_reduce import pinned_block_sum
 from core.strided_walk import APPLE_IDENTICAL_STEP_UNROLL, APPLE_FAST_STEP_UNROLL, strided_ftz_sum
 from checks.numerics import (
     ftz,
-    identical_exp,
-    identical_log,
     identical_mul_add,
 )
+# the log-sum-exp's term and finish: the one body's (same words); the loop and its order stay cuML's
+from core.lse_line import lse_exp, lse_finish
 
 
 #: Their seed for the per-row max (`T etaMax = -1e9`), exactly representable.
@@ -162,16 +162,14 @@ def softmax_loss_dz_kernel(
         # purpose; see SOFTMAX_SABOTAGE.
         for q in range(C):
             var cd = C - 1 - q
-            var ed = ftz(identical_exp(ftz(z.unsafe_load(cd + C * i) - eta_max)))
-            s = ftz(s + ed)
+            s = ftz(s + lse_exp(z.unsafe_load(cd + C * i), eta_max))
     else:
         for c in range(C):
-            var e = ftz(identical_exp(ftz(z.unsafe_load(c + C * i) - eta_max)))
-            s = ftz(s + e)
-    var lse = ftz(eta_max + ftz(identical_log(s)))
+            s = ftz(s + lse_exp(z.unsafe_load(c + C * i), eta_max))
+    var lse = lse_finish(eta_max, s)
     # Phase 3: dZ = exp(eta - lse) - (c == label).
     for c in range(C):
-        var p = ftz(identical_exp(ftz(z.unsafe_load(c + C * i) - lse)))
+        var p = lse_exp(z.unsafe_load(c + C * i), lse)
         var d = Float32(1.0) if Float32(c) == label else Float32(0.0)
         z.unsafe_store(c + C * i, ftz(p - d))
     # Phase 4's map: (lse - eta_y) / N; the sum is `sum_terms_kernel`.

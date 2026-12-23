@@ -58,7 +58,8 @@ def nn_attn_softmax_row(r: Int, a: Args):
         if j < limit and not (causal and j > i):
             v = ftz(identical_mul(ftz(a.p0.unsafe_load(base + j)), a.f0))
         a.p1.unsafe_store(base + j, v)
-        m = max(m, v)
+        if v > m:  # core/lse_line.mojo's scan: a NaN never replaces, no vendor's max decides
+            m = v
     lse_softmax_from_max(a.p1, a.p1, base, 1, S, m)
 
 

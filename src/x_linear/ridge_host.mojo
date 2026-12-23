@@ -62,6 +62,7 @@ from x_linear.ridge import (
 from x_linear.ridge_positive import (  # positive=True (lane w708)
     NN_RUN, NN_UNTRUSTED, NN_CUT, nn_words, nn_ff_words, nn_step, nn_take, nn_ff_step, nn_ff_take,
 )
+from x_linear.ridge_words import RIDGE_LOO_NONE, RIDGE_LOO_KEEP
 
 
 @fieldwise_init
@@ -277,13 +278,15 @@ def _ridge_fit_host[PER_TARGET: Bool](x: FP, y: FP, n: Int, d: Int, ip: IP, fp: 
                 axpy_centered(fw, xty + tt * d, b, x, i * d, fw, xm, d)
     var best = 0
     var best_err = Float32(0)
-    # store_cv_results (ip[RIDGE_IP_STORE], read once per fit; the entry pads ip): the leave-one-out runs for one
-    # alpha too (scikit-learn's _RidgeGCV scores every alpha it is given) and every sample's error is kept
-    var store = ldi(ip, RIDGE_IP_STORE) != 0
+    # ip[RIDGE_IP_STORE] (read once per fit; the entry pads ip): RIDGE_LOO_SCORE and RIDGE_LOO_KEEP run the
+    # leave-one-out for one alpha too (scikit-learn's _RidgeGCV scores every alpha it is given); KEEP
+    # (store_cv_results) keeps every sample's error as well
+    var loo_word = ldi(ip, RIDGE_IP_STORE)
+    var store = loo_word == RIDGE_LOO_KEEP
     var cv_at = ridge_cv_at(d, t_n, a_n)
     # the per-target choices' words (PER_TARGET only)
     var pt = ridge_per_target_at(n, d, t_n, a_n, store)
-    if a_n > 1 or store or PER_TARGET:
+    if a_n > 1 or loo_word != RIDGE_LOO_NONE or PER_TARGET:
         for a in range(a_n):
             var alpha = ld(fp, a)
             copy(fw, mm, fw, gg, d * d)
