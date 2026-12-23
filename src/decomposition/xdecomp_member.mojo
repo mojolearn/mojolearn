@@ -313,6 +313,15 @@ from core.sparse_result import dense_f32_result_take
 from core.fit_history import FitHistory
 from core.member_history import history_asked, history_export, history_import, history_walk_count
 from core.member_history import fit_option  # lane w749b: FactorAnalysis' svd_method, iterated_power, random_state
+# lane w749b: Isomap's and LocallyLinearEmbedding's neighbors_algorithm='kd_tree' / 'ball_tree' through the one
+# neighbour-search entry
+from cluster.neighbor_search import (
+    NeighborSearch, NEIGHBOR_ALGORITHM_KD_TREE, neighbor_algorithm_name, neighbor_algorithm_refuse,
+    neighbor_search_drop, neighbor_tree_build, neighbor_tree_knn, neighbor_tree_knn_others, neighbor_tree_serves,
+)
+from core.admitted_cast_elements import admitted_cast_elements
+from core.host_finite_scan import host_all_finite_f32
+from neighbors.impl.distance.detail.distance_ops import DIST_L1, DIST_L2_SQRT_EXPANDED, DIST_LINF, DIST_LP_UNEXPANDED
 from x_decomp.nmf_words import NMF_INIT_NNDSVD, NMF_INIT_NNDSVDAR, NMF_INIT_GIVEN, NMF_TRANSFORM  # the leaf (split-stack-linalg)
 from x_decomp.nmf_batch_words import (  # a leaf, as nmf_words
     NMF_BATCH_FIT, NMF_BATCH_FIRST, NMF_BATCH_NEXT, NMF_BATCH_SOLVE, NmfBatchArgs,
@@ -436,10 +445,15 @@ comptime XDECOMP_LDA_PARTIAL_WORDS = 19
 #: its value in `call.value`) in place of the approximate bound `score(X)`.
 comptime XDECOMP_LDA_PERPLEXITY = 2251799813685248   # 2^51
 comptime XDECOMP_KIND_ISOMAP = 16
-comptime XDECOMP_ISOMAP_PARAM_COUNT = 12  # plus the radius text's byte words (lane mf-nbr6)
+comptime XDECOMP_ISOMAP_PARAM_COUNT = 13  # plus the radius text's byte words (lane mf-nbr6)
+#: lane w749b: Isomap's neighbors_algorithm (0 'auto' and 'brute': the fit's own search over the pairwise distances;
+#: 2 'kd_tree', 3 'ball_tree': the neighbours of that tree, cluster/neighbor_search.mojo), the word before the text
+comptime XDECOMP_ISOMAP_ALGORITHM_WORD = 12
 comptime XDECOMP_KIND_LLE = 17
-comptime XDECOMP_LLE_PARAM_COUNT = 15    # [12 .. 14] the helper image (lane mf-nbr6)
+comptime XDECOMP_LLE_PARAM_COUNT = 16    # [12 .. 14] the helper image (lane mf-nbr6); [15] neighbors_algorithm
 comptime XDECOMP_LLE_HELPER_WORD = 12
+#: lane w749b: LocallyLinearEmbedding's neighbors_algorithm, Isomap's codes
+comptime XDECOMP_LLE_ALGORITHM_WORD = 15
 comptime XDECOMP_KIND_MDS = 18           # lane mf-member8
 comptime XDECOMP_MDS_PARAM_COUNT = 15  # word 14: store_history (lane w530-t11b; the fit's option words hold init)
 comptime XDECOMP_KIND_CMDS = 19          # lane typed-core-L5, wave 5 (ClassicalMDS: its door's `_cmds_fit`, moved)
@@ -4163,6 +4177,70 @@ def _fit_mani_begin(slot: _Slot, call: _Call, estimator: String) raises:
     slot[].scalars = List[Float64](length=_mani_scalars(slot), fill=0.0)
 
 
+def _mani_tree_code(kind: Int) -> Int:
+    """The tree's distance code of a manifold metric kind (x_decomp/mani_decomp_run.mojo: 0 and -1 euclidean, 1
+    manhattan, 2 chebyshev, 3 minkowski), -1 where no tree searches it (4 cosine, -2 precomputed)."""
+    if kind == 0 or kind == -1:
+        return DIST_L2_SQRT_EXPANDED
+    if kind == 1:
+        return DIST_L1
+    if kind == 2:
+        return DIST_LINF
+    if kind == 3:
+        return DIST_LP_UNEXPANDED
+    return -1
+
+
+def _mani_tree_rows(call: _Call, mut run: MRun, m: Int) raises -> Int:
+    """The host address of a tree-word fit's rows: the caller's own words when the fit read the whole host X
+    (`_mani_x`'s first form: nothing moves), else the kit matrix's (a fold taken on the device comes down once)."""
+    if call[].row_index.rows == 0 and not seq_rows_route(call[].route):
+        return call[].x.data
+    return run.addr(m)
+
+
+def _mani_tree_knn(mut run: MRun, estimator: String, word: Int, rows_address: Int, n: Int, d: Int,
+                   queries_address: Int, nq: Int, nn: Int, others: Bool, kind: Int,
+                   power: Float64) raises -> Tuple[Int, Int]:
+    """THE NEIGHBOURS OF A TREE WORD (lane w749b; AGENTS.md part 2 "A name runs what it names"; Isomap and
+    LocallyLinearEmbedding with neighbors_algorithm='kd_tree' / 'ball_tree': scikit-learn's
+    `NearestNeighbors(algorithm=neighbors_algorithm)`). The tree of `word` is built over the `n` x `d` fitted host
+    rows at `rows_address` (scikit-learn's default leaf size, 30: these estimators have no leaf_size) on this
+    library's column through the one neighbour-search entry (cluster/neighbor_search.mojo); ONE k-NN query of `nn`
+    gives the neighbours of the `nq` query rows at `queries_address`, or with `others` each fitted row's nearest
+    OTHER rows (a fit: the walk leaves a row out of its own); the tree is dropped. The answer comes back as two
+    kit matrices nq x nn in the form the fit's own search gives them (`MRun.graph_knn`): the row numbers as exact
+    floats (one cast across the host's cores) and the distances. A metric no tree searches is refused by name. The
+    fit's later stages and the transform's are unchanged. Once per fit or transform call."""
+    var code = _mani_tree_code(kind)
+    if not neighbor_tree_serves(word, code):
+        var name = String("precomputed") if kind == -2 else String("cosine")
+        neighbor_algorithm_refuse(estimator, word, name)
+    if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=rows_address), n * d):
+        raise Error("X: input must be finite; NaN/inf are unsupported")
+    var search = NeighborSearch()
+    search.algorithm = word
+    search.leaf_size = 30
+    neighbor_tree_build(search, estimator, word, rows_address, n, d, code, power)
+    var distances = List[Float32](length=nq * nn, fill=Float32(0.0))
+    var ids = List[Int32](length=nq * nn, fill=Int32(0))
+    if others:
+        neighbor_tree_knn_others(search, estimator, rows_address, n, nn, Int(distances.unsafe_ptr()),
+                                 Int(ids.unsafe_ptr()))
+    else:
+        neighbor_tree_knn(search, estimator, queries_address, nq, nn, Int(distances.unsafe_ptr()),
+                          Int(ids.unsafe_ptr()))
+    neighbor_search_drop(search)
+    var numbers = List[Float32](length=nq * nn, fill=Float32(0.0))
+    # int32 row numbers as float32 (exact: the kit's own index form bounds a row number below 2^24); HP_I32 2, HP_F32 0
+    if admitted_cast_elements(Int(ids.unsafe_ptr()), 2, Int(numbers.unsafe_ptr()), 0, nq * nn) != 0:
+        raise Error("member ABI: a tree's row number does not fit the kit's float index")
+    var idx = run.host_snapshot(Int(numbers.unsafe_ptr()), nq, nn, 2, estimator)
+    var dst = run.host_snapshot(Int(distances.unsafe_ptr()), nq, nn, 2, estimator)
+    _ = len(ids) + len(numbers) + len(distances)  # read through their addresses above
+    return (idx, dst)
+
+
 def _fit_iso(slot: _Slot, call: _Call) raises:
     """bindings/mani_decomp_native_door.mojo `_iso_fit` over the caller's X
     (`iso_fit_run`, the plan of `mani_iso_plan` from params [4 .. 8]);
@@ -4187,6 +4265,22 @@ def _fit_iso(slot: _Slot, call: _Call) raises:
         var m = _mani_x(call, run, k)
         var rows = run.r(m)
         var features = run.c(m)
+        var tree_word = Int(slot[].words[XDECOMP_ISOMAP_ALGORITHM_WORD])
+        if tree_word >= NEIGHBOR_ALGORITHM_KD_TREE:
+            # lane w749b: neighbors_algorithm='kd_tree' / 'ball_tree' (NEW word 12: 2 / 3): the fit's neighbours are
+            # that tree's (`_mani_tree_knn`); one compare per fit for 'auto' and 'brute', whose fit is the call it was
+            if plan.use_radius:
+                raise Error("NotImplementedError: mojolearn Isomap: neighbors_algorithm='"
+                    + neighbor_algorithm_name(tree_word) + "' with radius is "
+                    + "not served: the radius graph is cut from the pairwise distances, with no entry for a tree's "
+                    + "radius lists yet. Pass n_neighbors, or neighbors_algorithm='auto'")
+            if plan.nn >= rows:
+                raise Error("Expected n_neighbors <= n_samples_fit, but n_neighbors = " + String(plan.nn + 1)
+                            + ", n_samples_fit = " + String(rows) + ", n_samples = " + String(rows))
+            var given = _mani_tree_knn(run, estimator, tree_word, _mani_tree_rows(call, run, m), rows, features, 0,
+                                       rows, plan.nn, True, plan.kind, plan.pw)
+            plan.given_idx = given[0]
+            plan.given_dst = given[1]
         var fit = iso_fit_run(run, k, m, plan)
         var nc = run.c(fit.em)
         if call[].fit_output == MEMBER_OP_TRANSFORM:
@@ -4261,6 +4355,15 @@ def _query_iso(slot: _Slot, call: _Call) raises:
         st.kind = Int(w[5])
         st.pw = w[6]
         st.iv = _mani_fitted(slot, call, run, _ISO_IV)
+        var tree_word = Int(w[XDECOMP_ISOMAP_ALGORITHM_WORD])
+        if tree_word >= NEIGHBOR_ALGORITHM_KD_TREE and st.knn >= 0:
+            # lane w749b: a tree word's transform takes the queries' neighbours from that tree, built over the
+            # fitted rows for this call (`_mani_tree_knn`; a fitted matrix's host words are read, it does not
+            # move); one compare per call for 'auto' and 'brute'
+            var given = _mani_tree_knn(run, estimator, tree_word, run.addr(st.fit_x), run.r(st.fit_x),
+                                       slot[].features, call[].x.data, run.r(q), st.knn, False, st.kind, st.pw)
+            st.given_idx = given[0]
+            st.given_dst = given[1]
         var out = iso_transform_run(run, k, q, st)
         _mani_out(call, run, out, estimator)
         _mani_keep(slot, call, run, st.fit_x, _ISO_FITX)
@@ -4352,6 +4455,13 @@ def _fit_lle(slot: _Slot, call: _Call) raises:
                         + "[n_components * (n_components + 3) / 2]")
         if plan.method == LLE_MODIFIED and nn < nc:
             raise Error("modified LLE requires n_neighbors >= n_components")
+        var tree_word = Int(slot[].words[XDECOMP_LLE_ALGORITHM_WORD])
+        if tree_word >= NEIGHBOR_ALGORITHM_KD_TREE:
+            # lane w749b: neighbors_algorithm='kd_tree' / 'ball_tree' (NEW word 15: 2 / 3): the fit's neighbours are
+            # that tree's (`_mani_tree_knn`, euclidean); one compare per fit for 'auto' and 'brute'
+            var given = _mani_tree_knn(run, estimator, tree_word, _mani_tree_rows(call, run, m), n, features, 0, n,
+                                       nn, True, 0, 2.0)
+            plan.given_idx = given[0]
         var fit = lle_fit_run(run, k, hk, m, plan)
         if fit.refusal == 1:
             raise Error("RuntimeError: LocallyLinearEmbedding: the shift-invert subspace iteration did not settle in "
@@ -4525,7 +4635,15 @@ def _query_lle(slot: _Slot, call: _Call) raises:
         _mani_width(run.c(q), slot[].features, estimator)
         var fit_x = _mani_fitted(slot, call, run, _LLE_FITX)
         var em = _mani_fitted(slot, call, run, _LLE_EM)
-        var out = lle_transform_run(run, k, q, fit_x, em, Int(settings[5]), settings[7])
+        var given_idx = -1
+        var tree_word = Int(settings[XDECOMP_LLE_ALGORITHM_WORD])
+        if tree_word >= NEIGHBOR_ALGORITHM_KD_TREE:
+            # lane w749b: a tree word's transform takes the queries' neighbours from that tree, built over the
+            # fitted rows for this call (`_mani_tree_knn`); one compare per call for 'auto' and 'brute'
+            var given = _mani_tree_knn(run, estimator, tree_word, run.addr(fit_x), run.r(fit_x), slot[].features,
+                                       call[].x.data, run.r(q), Int(settings[5]), False, 0, 2.0)
+            given_idx = given[0]
+        var out = lle_transform_run(run, k, q, fit_x, em, Int(settings[5]), settings[7], given_idx)
         _mani_out(call, run, out, estimator)
         _mani_keep(slot, call, run, fit_x, _LLE_FITX)
         _mani_keep(slot, call, run, em, _LLE_EM)
@@ -5596,10 +5714,10 @@ def _xdecomp_member(operation: Int, address: Int) raises -> Int:
         elif source[0] == Float64(XDECOMP_KIND_ISOMAP):
             if (call[].param_count < XDECOMP_ISOMAP_PARAM_COUNT or call[].param_count
                     != XDECOMP_ISOMAP_PARAM_COUNT + member_words_byte_slots(Int(source[11]))):
-                raise Error("member ABI: an Isomap member takes twelve parameters and its radius text")
+                raise Error("member ABI: an Isomap member takes thirteen parameters and its radius text")
         elif source[0] == Float64(XDECOMP_KIND_LLE):
             if call[].param_count != XDECOMP_LLE_PARAM_COUNT:
-                raise Error("member ABI: a LocallyLinearEmbedding member takes fifteen parameters")
+                raise Error("member ABI: a LocallyLinearEmbedding member takes sixteen parameters")
         elif source[0] == Float64(XDECOMP_KIND_MDS):
             if call[].param_count != XDECOMP_MDS_PARAM_COUNT:
                 raise Error("member ABI: an MDS member takes fifteen parameters")

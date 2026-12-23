@@ -35,10 +35,11 @@ from core.member_schema_text import (
 )
 from core.cluster_member_words import member_words_append_text
 
-#: core/xdecomp_member.mojo's Isomap words: 9 radius given, 10 radius, 11 its text's byte count, 12 the bytes
+#: core/xdecomp_member.mojo's Isomap words: 9 radius given, 10 radius, 11 its text's byte count, 12
+#: neighbors_algorithm (lane w749b), 13 the bytes
 comptime _ISOMAP_RADIUS_GIVEN = 9
 comptime _ISOMAP_RADIUS_TEXT_COUNT = 11
-comptime _ISOMAP_PARAM_COUNT = 12
+comptime _ISOMAP_PARAM_COUNT = 13
 
 
 def _sorted(var names: List[String]) -> List[String]:

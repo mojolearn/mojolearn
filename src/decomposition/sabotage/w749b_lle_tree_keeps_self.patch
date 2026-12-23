@@ -1,0 +1,13 @@
+diff --git a/decomposition/xdecomp_member.mojo b/decomposition/xdecomp_member.mojo
+--- a/decomposition/xdecomp_member.mojo
++++ b/decomposition/xdecomp_member.mojo
+@@ -4459,8 +4459,8 @@
+         if tree_word >= NEIGHBOR_ALGORITHM_KD_TREE:
+             # lane w749b: neighbors_algorithm='kd_tree' / 'ball_tree' (NEW word 15: 2 / 3): the fit's neighbours are
+             # that tree's (`_mani_tree_knn`, euclidean); one compare per fit for 'auto' and 'brute'
+             var given = _mani_tree_knn(run, estimator, tree_word, _mani_tree_rows(call, run, m), n, features, 0, n,
+-                                       nn, True, 0, 2.0)
++                                       nn, False, 0, 2.0)  # SABOTAGE w749b-lle-tree-keeps-self: a tree word's fit asks the rows as queries, so each row's nearest neighbour is itself
+             plan.given_idx = given[0]
+         var fit = lle_fit_run(run, k, hk, m, plan)
+         if fit.refusal == 1:

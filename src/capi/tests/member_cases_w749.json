@@ -130,14 +130,18 @@
      {"set_params": [{"key": "algorithm", "kind": "str", "text": "octree"}]},
      {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 5.0, 5.0, 5.0, 6.0]}], "refusal": {"contains": "The 'algorithm' parameter of LocalOutlierFactor must be a str among {'auto', 'ball_tree', 'brute', 'kd_tree'}. Got 'octree' instead."}}
    ]},
-  {"name": "w749_isomap_tree_words_refused",
-   "fixture": "Isomap's neighbors_algorithm was read by nothing; 'kd_tree' and 'ball_tree' are refused at fit",
+  {"name": "w749b_isomap_tree_words_served",
+   "fixture": "lane w749b: Isomap's neighbors_algorithm was read by nothing and lane w749 refused 'kd_tree' and 'ball_tree'; each now fits with that tree's neighbours (decomposition/xdecomp_member.mojo `_mani_tree_knn`; the embedding is judged by the verify tests identity.judged.isomap-kd-tree / -ball-tree). X = [0, 1, 3, 7] (4 x 1), n_neighbors 2: eigenvalues_ = [28.75] (the hand working of identity.judged.isomap: the neighbours are the same rows whichever search finds them). A tree word with radius is refused by name (the radius graph has no entry for a tree's lists), and a word that is no algorithm in scikit-learn's words",
    "estimator": "Isomap", "construct": [{"param": "n_neighbors", "kind": "int", "value": 2}, {"param": "n_components", "kind": "int", "value": 1}],
    "calls": [
      {"set_params": [{"key": "neighbors_algorithm", "kind": "str", "text": "kd_tree"}]},
-     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 0.0, 2.0, 0.0, 3.0]}], "refusal": {"contains": "mojolearn Isomap: neighbors_algorithm='kd_tree' is not served"}},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 3.0, 7.0]}]},
+     {"attribute": "eigenvalues_", "expect": [{"values": [28.75], "tolerance": 1e-4}]},
      {"set_params": [{"key": "neighbors_algorithm", "kind": "str", "text": "ball_tree"}]},
-     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 0.0, 2.0, 0.0, 3.0]}], "refusal": {"contains": "mojolearn Isomap: neighbors_algorithm='ball_tree' is not served"}}
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 3.0, 7.0]}]},
+     {"attribute": "eigenvalues_", "expect": [{"values": [28.75], "tolerance": 1e-4}]},
+     {"set_params": [{"key": "neighbors_algorithm", "kind": "str", "text": "octree"}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 3.0, 7.0]}], "refusal": {"contains": "The 'neighbors_algorithm' parameter of Isomap must be a str among {'auto', 'ball_tree', 'brute', 'kd_tree'}. Got 'octree' instead."}}
    ]},
   {"name": "w749b_factor_analysis_svd_words_served",
    "fixture": "lane w749b: FactorAnalysis(n_components=3, max_iter=2) on X = [(1, 0, 0), (-1, 2, 0)] (2 x 3: fewer samples than features, and more components than samples). svd_method='lapack' (the default word, the exact method: the eigenproblem of the 3 x 3 scaled Gram matrix) fits three component rows; svd_method='randomized' runs the randomized range finder, which finds at most min(n_samples, n_features) = 2 singular vectors, and says so (x_decomp/fa_owner.mojo fa_fit_run). So the two words cannot share a body unseen. Any other word is refused in the schema's text",
@@ -151,12 +155,18 @@
      {"set_params": [{"key": "svd_method", "kind": "str", "text": "arpack"}]},
      {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 3, "data": [1.0, 0.0, 0.0, -1.0, 2.0, 0.0]}], "refusal": {"contains": "svd_method must be 'lapack' or 'randomized'"}}
    ]},
-  {"name": "w749_lle_tree_words_refused",
-   "fixture": "LocallyLinearEmbedding's neighbors_algorithm was read by nothing; 'kd_tree' is refused at fit",
-   "estimator": "LocallyLinearEmbedding", "construct": [{"param": "n_neighbors", "kind": "int", "value": 2}, {"param": "n_components", "kind": "int", "value": 1}],
+  {"name": "w749b_lle_tree_words_served",
+   "fixture": "lane w749b: LocallyLinearEmbedding's neighbors_algorithm was read by nothing and lane w749 refused 'kd_tree' and 'ball_tree'; each now fits with that tree's neighbours (decomposition/xdecomp_member.mojo `_mani_tree_knn`). X = [0, 1, 3] (3 x 1), n_neighbors 1: reconstruction_error_ = 3 - sqrt 3 = 1.2679492 (the hand working of identity.judged.locally-linear-embedding: the nearest other rows are the same whichever search finds them). A word that is no algorithm is refused in scikit-learn's words",
+   "estimator": "LocallyLinearEmbedding", "construct": [{"param": "n_neighbors", "kind": "int", "value": 1}, {"param": "n_components", "kind": "int", "value": 1}],
    "calls": [
      {"set_params": [{"key": "neighbors_algorithm", "kind": "str", "text": "kd_tree"}]},
-     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 0.0, 2.0, 0.0, 3.0]}], "refusal": {"contains": "mojolearn LocallyLinearEmbedding: neighbors_algorithm='kd_tree' is not served"}}
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [0.0, 1.0, 3.0]}]},
+     {"attribute": "reconstruction_error_", "expect": [{"values": [1.2679492], "tolerance": 1e-5}]},
+     {"set_params": [{"key": "neighbors_algorithm", "kind": "str", "text": "ball_tree"}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [0.0, 1.0, 3.0]}]},
+     {"attribute": "reconstruction_error_", "expect": [{"values": [1.2679492], "tolerance": 1e-5}]},
+     {"set_params": [{"key": "neighbors_algorithm", "kind": "str", "text": "octree"}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [0.0, 1.0, 3.0]}], "refusal": {"contains": "The 'neighbors_algorithm' parameter of LocallyLinearEmbedding must be a str among {'auto', 'ball_tree', 'brute', 'kd_tree'}. Got 'octree' instead."}}
    ]}
  ]
 }

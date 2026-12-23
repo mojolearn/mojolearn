@@ -344,8 +344,15 @@ struct IsoPlan(Copyable, Movable):
     var pw: Float64
     var topk: Bool
     var nc: Int
+    # lane w749b (neighbors_algorithm='kd_tree' / 'ball_tree'): arena matrices n x nn of each row's nn nearest OTHER
+    # rows found by a tree (cluster/neighbor_search.mojo), the row numbers as exact floats and the distances; -1: the
+    # fit finds them itself (`mani_knn`), as before
+    var given_idx: Int
+    var given_dst: Int
 
     def __init__(out self):
+        self.given_idx = -1
+        self.given_dst = -1
         self.use_radius = False
         self.radius = 0.0
         self.nn = 5
@@ -393,11 +400,15 @@ def iso_graph_run(mut run: MRun, k: Int, m: Int, plan: IsoPlan) raises -> Tuple[
             # one of the n_neighbors + 1 it asks for)
             raise Error("Expected n_neighbors <= n_samples_fit, but n_neighbors = " + String(nn + 1)
                         + ", n_samples_fit = " + String(n) + ", n_samples = " + String(n))
-        var got = mani_knn(run, k, m, m, nn, True, plan.kind, plan.pw)
-        var idx = got[0]
-        var sq = got[1]
-        if plan.kind == 0:
-            sq = run.ew(k, OP_SQRT, sq)
+        var idx = plan.given_idx
+        var sq = plan.given_dst
+        if idx < 0:
+            var got = mani_knn(run, k, m, m, nn, True, plan.kind, plan.pw)
+            idx = got[0]
+            sq = got[1]
+            if plan.kind == 0:
+                sq = run.ew(k, OP_SQRT, sq)
+        # (lane w749b: a tree word's neighbours are given, their distances already distances; one compare otherwise)
         wg = run.graph_knn_dense(k, idx, sq, n)
     var comp = run.graph_components(k, wg)
     var count = comp[1]
@@ -442,8 +453,13 @@ struct IsoState(Copyable, Movable):
     var radius_text: String
     var kind: Int
     var pw: Float64
+    # lane w749b: the queries' nn nearest fitted rows found by a tree (`IsoPlan.given_*`'s form); -1: `mani_knn`
+    var given_idx: Int
+    var given_dst: Int
 
     def __init__(out self):
+        self.given_idx = -1
+        self.given_dst = -1
         self.fit_x = -1
         self.d = -1
         self.col = -1
@@ -483,11 +499,14 @@ def iso_transform_run(mut run: MRun, k: Int, q: Int, st: IsoState) raises -> Int
         var nn = st.knn
         # the neighbour matrices as they come (indices as exact floats),
         # each neighbour's rows of D gathered on the device
-        var got = mani_knn(run, k, q, st.fit_x, nn, False, st.kind, st.pw)
-        var im = got[0]
-        var sq = got[1]
-        if st.kind == 0:
-            sq = run.ew(k, OP_SQRT, sq)
+        var im = st.given_idx
+        var sq = st.given_dst
+        if im < 0:
+            var got = mani_knn(run, k, q, st.fit_x, nn, False, st.kind, st.pw)
+            im = got[0]
+            sq = got[1]
+            if st.kind == 0:
+                sq = run.ew(k, OP_SQRT, sq)
         # A resident image makes the whole gather-and-min in one native
         # operation (row N295): the same launches, in the same order.
         var fused = run.iso_gather_min(k, st.d, im, sq, run.r(q), nn)
@@ -538,8 +557,12 @@ struct LlePlan(Copyable, Movable):
     var auto_solver: Bool  # eigen_solver == 'auto'
     var max_iter: Int
     var seed: Int  # `int(_seed_of(random_state)) & 0xFFFFFFFF`
+    # lane w749b (neighbors_algorithm='kd_tree' / 'ball_tree'): an arena matrix n x nn of each row's nn nearest OTHER
+    # rows found by a tree, the row numbers as exact floats; -1: the fit finds them itself (`mani_knn`)
+    var given_idx: Int
 
     def __init__(out self):
+        self.given_idx = -1
         self.method = LLE_STANDARD
         self.nn = 5
         self.nc = 2
@@ -669,8 +692,10 @@ def lle_fit_run(mut run: MRun, k: Int, hk: Int, m: Int, plan: LlePlan) raises ->
     # n_neighbors / method refusals: the door's UNPACK, after X
     var nn = plan.nn
     var nc = plan.nc
-    var knn = mani_knn(run, k, m, m, nn, True, 0, 2.0)
-    var idm = knn[0]
+    var idm = plan.given_idx
+    if idm < 0:
+        var knn = mani_knn(run, k, m, m, nn, True, 0, 2.0)
+        idm = knn[0]
     var iw: Int
     if plan.method == LLE_STANDARD:
         var wb = run.barycenter(k, m, m, idm, plan.reg)
@@ -702,9 +727,13 @@ def lle_fit_run(mut run: MRun, k: Int, hk: Int, m: Int, plan: LlePlan) raises ->
     return out^
 
 
-def lle_transform_run(mut run: MRun, k: Int, q: Int, fit_x: Int, embedding: Int, nn: Int, reg: Float64) raises -> Int:
-    """`LocallyLinearEmbedding.transform(X)`."""
-    var knn = mani_knn(run, k, q, fit_x, nn, False, 0, 2.0)
-    var idm = knn[0]
+def lle_transform_run(mut run: MRun, k: Int, q: Int, fit_x: Int, embedding: Int, nn: Int, reg: Float64,
+                      given_idx: Int = -1) raises -> Int:
+    """`LocallyLinearEmbedding.transform(X)`. `given_idx` (lane w749b; -1: `mani_knn`): the queries' nn nearest
+    fitted rows found by a tree, an arena matrix of row numbers as exact floats."""
+    var idm = given_idx
+    if idm < 0:
+        var knn = mani_knn(run, k, q, fit_x, nn, False, 0, 2.0)
+        idm = knn[0]
     var wb = run.barycenter(k, q, fit_x, idm, reg)
     return run.lle_apply(k, wb, idm, embedding)

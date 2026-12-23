@@ -165,7 +165,7 @@ def _params(unit: Int, device: Bool) raises -> List[Float64]:
     # euclidean (0, power 2), the dense eigen solver, n_components, no radius
     var caps = entry_ref_call(_entry(device), XD_CAPABILITIES, List[Int](), List[Int](), List[Float64]())
     var iso: List[Float64] = [Float64(XDECOMP_KIND_ISOMAP), Float64(caps), 0.0, 2.0 if device else 1.0, 6.0, 0.0,
-                              2.0, 0.0, 2.0, 0.0, 0.0, 0.0]
+                              2.0, 0.0, 2.0, 0.0, 0.0, 0.0, 0.0]  # (lane w749b: word 12, neighbors_algorithm 'auto')
     require(len(iso) == XDECOMP_ISOMAP_PARAM_COUNT, "Isomap words")
     return iso^
 

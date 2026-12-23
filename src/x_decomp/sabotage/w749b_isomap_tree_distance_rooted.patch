@@ -1,0 +1,15 @@
+diff --git a/x_decomp/mani_decomp_run.mojo b/x_decomp/mani_decomp_run.mojo
+--- a/x_decomp/mani_decomp_run.mojo
++++ b/x_decomp/mani_decomp_run.mojo
+@@ -406,8 +406,9 @@
+             var got = mani_knn(run, k, m, m, nn, True, plan.kind, plan.pw)
+             idx = got[0]
+             sq = got[1]
+-            if plan.kind == 0:
+-                sq = run.ew(k, OP_SQRT, sq)
++        # SABOTAGE w749b-isomap-tree-distance-rooted: a tree word's given distances are rooted as the pairwise search's squared ones are
++        if plan.kind == 0:
++            sq = run.ew(k, OP_SQRT, sq)
+         # (lane w749b: a tree word's neighbours are given, their distances already distances; one compare otherwise)
+         wg = run.graph_knn_dense(k, idx, sq, n)
+     var comp = run.graph_components(k, wg)
