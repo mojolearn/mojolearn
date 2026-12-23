@@ -380,7 +380,8 @@ struct Hull(Movable):
                     var fresh = len(self.stands)
                     made[f * dim + k] = Int32(fresh)
                     for t in range(dim):
-                        self.vert.append(Int32(p) if t == k else self.vert[f * dim + t])
+                        var corner = self.vert[f * dim + t]
+                        self.vert.append(Int32(p) if t == k else corner)
                         self.nbr.append(Int32(g) if t == k else HULL_NONE)
                         made.append(HULL_NONE)
                     for t in range(dim):
