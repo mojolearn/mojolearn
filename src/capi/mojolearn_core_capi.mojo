@@ -4689,8 +4689,8 @@ def _member_labels_restore_locked(family: Int, state: Int, labels: Int, count: I
 #|  * mojolearn_model_format: the format tag, without loading. A meta-estimator (Voting*, Stacking*, OneVsRest,
 #|  * CalibratedClassifierCV, MultiOutput*, Bagging*, AdaBoost*, GridSearchCV, RandomizedSearchCV, RFE, IterativeImputer)
 #|  * saves the format "mojolearn-meta-1" (lane META-SAVE, core/member_meta_archive.mojo): a recursive archive of its
-#|  * settings, its nested estimators' settings and every nested fitted state; the feature selectors and the
-#|  * preprocessing classes save their settings and fitted blocks in the same format. It loads through
+#|  * settings, its nested estimators' settings and every nested fitted state; every other fitted estimator with no
+#|  * format of its own saves its settings and fitted blocks in the same format. It loads through
 #|  * mojolearn_model_load like any other file. */
 #| int64_t mojolearn_model_save(int64_t family, int64_t state, void *buf, int64_t cap, int64_t *length);
 @export
