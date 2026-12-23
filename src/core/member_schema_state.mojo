@@ -147,8 +147,8 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
     var copied: Bool
     # audit-p3-s1 SN1: the public attributes a loaded model file does not hold (refused in Python's words by
     # core/member_schema_run.mojo `schema_attribute_read`; empty for every state not loaded from a file), and the
-    # model file's bytes kept between mojolearn_model_save's sizing call and its copy (core/archive_member_entry.mojo
-    # `archive_model_save_into`; empty otherwise)
+    # model file's bytes kept between mojolearn_model_save's sizing call and its copy (core/member_meta_archive.mojo
+    # `meta_model_save_into`; empty otherwise)
     var absent_attributes: List[String]
     var save_bytes: List[UInt8]
     # audit-p3-m-gp S1: the non-fit methods with keyword params: a call of one given no keyword still packs the

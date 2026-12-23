@@ -1018,6 +1018,29 @@ def archive_load_fit_record(mut load: ArchiveLoad, members: List[NativeArchiveDe
         load.feature_names.append(archive_text_string(members[names_at].texts[k].points))
 
 
+#: (lane w784) the RandomStream the estimator was given as its seed, at its position (`<i8`): the words of a
+#: "mojolearn-meta-1" settings file that holds the seed parameters alone (core/member_meta_archive.mojo `_seed_streams`).
+#: Written only for an estimator given one: the file's own seed is the integer of the last fit, from which every later
+#: fit of the loaded estimator started again.
+comptime ARCHIVE_SEED_STREAMS = "seed_streams"
+
+
+def archive_seed_streams(members: List[NativeArchiveDecoded], saved: String) raises -> List[Int]:
+    """The words of a file's `ARCHIVE_SEED_STREAMS` member; empty for a file without it. Once per load: one scan of the
+    member names."""
+    var words = List[Int]()
+    var at = native_archive_field_index(members, String(ARCHIVE_SEED_STREAMS))
+    if at < 0:
+        return words^
+    ref held = members[at]
+    if held.layout.kind != 0 or held.layout.dtype != "<i8":
+        raise Error("ValueError: mojolearn: the model bytes of a " + saved + " hold a malformed seed stream ('"
+            + String(ARCHIVE_SEED_STREAMS) + "'): int64 words are expected")
+    for k in range(held.layout.count):  # small-loop(one stream's few words)
+        words.append(archive_i64(held, k))
+    return words^
+
+
 def archive_load_class_codes(mut load: ArchiveLoad, members: List[NativeArchiveDecoded], saved: String) raises:
     """A file marked `ARCHIVE_CLASS_CODES`: its class table (each output's, a k-NN file of several outputs) must be the
     int64 codes 0 .. k-1, which the load then does NOT restore as labels (the loaded state stays on codes, as the fitted

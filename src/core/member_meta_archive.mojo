@@ -162,9 +162,13 @@ through the other, as on the saved states (core/member_state_ops.mojo `member_st
 saves is written so: a clone copies each nested estimator by itself, as scikit-learn's does. Two estimators in two files
 share nothing.
 
+The newest values a state blob holds after its inner bytes go on counting where those ended, so a state both name is one
+object too (lane w784; a kernel or a stream of an estimator whose set_params waits for the next fit).
+
 A RandomStream GIVEN AS A SEED (core/seed_stream.mojo): a state blob holds the stream too, at its position, as the one
 nested state of the integer value, so the loaded estimator's next fit draws what the saved one's would; estimators that
-share the stream still do. A model file (mojolearn_model_save) holds the integer of the last fit alone.
+share the stream still do. A model file (mojolearn_model_save) holds it too: a "mojolearn-meta-1" file in the value, a
+class's own file as its member `seed_streams` (lane w784; `_seed_streams`).
 
 A NESTED STATE ON A GPU COLUMN (audit r8-core): saved as its plain save is. The walk's EXPORT carries no device flag,
 so every member answers host words (core/member_abi.mojo WHERE THE WORDS LIVE; a device-only block comes down once
@@ -237,7 +241,7 @@ from core.member_state_table import (
     member_state_mark_shared, member_state_shared_held, member_state_hold_more, member_state_streams_seen,
     member_state_streams_note,
 )
-from core.seed_stream import seed_marked, seed_is_stream, seed_handles
+from core.seed_stream import seed_marked, seed_is_stream, seed_handles, seed_param_name
 from core.member_host_params import member_host_caller_handles, member_host_lend_specs
 from core.meta_words import (
     meta_rfe_renews, meta_carrier_renews, meta_iterimp_renews, meta_search_renews, meta_admit_search_serves,
@@ -247,7 +251,7 @@ from core.seam_meta import (
 )
 from core.meta_words import MetaStateView, META_BLOCK_NESTED, META_ITERIMP, META_MULTI_CLASSIFIER, META_FROZEN
 from core.archive_member_entry import (
-    archive_model_save_into, archive_model_load, archive_model_format, archive_class_format,
+    archive_model_save_seeded, archive_model_load, archive_model_format, archive_class_format,
 )
 # lane onnx-port: a class's own load of an ONNX model builds that class (the forests' three classes, Ridge)
 from core.archive_member_entry import archive_model_load_class
@@ -413,17 +417,24 @@ def meta_model_format(bytes: Int, length: Int) raises -> String:
 
 
 def meta_model_save_into(plan: MemberPlan, mut record: MemberSchemaRecord, state: Int, buf: Int, cap: Int) raises -> Int:
-    """mojolearn_model_save's TWO-CALL PROTOCOL (`archive_model_save_into`'s, the same record field and the same
-    staleness rule: a fit, an import and set_params drop the kept bytes): a META state made by name builds this file's
-    bytes once at the sizing call and keeps them for the copy call; any other state goes to `archive_model_save_into`
-    (one compare). Returns the file's length."""
+    """THE TWO-CALL PROTOCOL OF mojolearn_model_save, BUILDING THE FILE ONCE (`meta_model_file_bytes`: every state's, a
+    META's and a class's own; lane w784: core/archive_member_entry.mojo had a second copy of this body for the latter).
+    Returns the file's length.
+
+      buf == 0   the bytes are built and KEPT on the state's record (`record.save_bytes`), the length answered
+      buf != 0   the kept bytes (if any) are taken off the record and copied into buf, else built now; the record
+                 keeps nothing after a copy. A buffer shorter than the file is refused in words, nothing written, and
+                 the bytes stay kept for the retry
+
+    WHY THE RECORD, AND WHY IT IS SAFE (capi/mojolearn_core.h THREADS): save names a state, and one state is used from
+    one thread at a time, so the kept bytes are read and written under the same contract as every other record field.
+    STALENESS: a fit, an import and set_params drop the kept bytes; freeing the state frees them. The bytes live from the
+    sizing call to the copy (one file's size)."""
     _drop_state_blob(record)  # lane core-state: the record's save_bytes is shared with mojolearn_state_save
-    if not _walk_file(plan, record):
-        return archive_model_save_into(plan, record, state, buf, cap)
     var bytes = List[UInt8]()
     swap(bytes, record.save_bytes)  # the record keeps nothing unless put back below
     if buf == 0 or len(bytes) == 0:
-        bytes = meta_archive_save(plan, record, state, True)
+        bytes = meta_model_file_bytes(plan, record, state)
     var n = len(bytes)
     if buf == 0:
         swap(bytes, record.save_bytes)  # kept for the copy call
@@ -439,13 +450,15 @@ def meta_model_save_into(plan: MemberPlan, mut record: MemberSchemaRecord, state
 
 
 def meta_model_file_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises -> List[UInt8]:
-    """The model file's bytes of a fitted state, built now and kept nowhere: the same choice and the same bytes as
-    `meta_model_save_into` (a META state made by name: `meta_archive_save`; any other: `archive_model_save`), for a
-    reader that wants the bytes themselves (core/model_sha256.mojo, audit deleted-api-audit P2). The record's kept
-    save bytes are neither read nor dropped. Once per ask."""
+    """The model file's bytes of a fitted state, built now and kept nowhere (a META state made by name and a
+    `meta_walk_class`: `meta_archive_save`; any other: core/archive_member_entry.mojo `archive_model_save_seeded`), for
+    `meta_model_save_into` and a reader that wants the bytes themselves (core/model_sha256.mojo, audit deleted-api-audit
+    P2). Either form holds a RandomStream given as a seed, at its position (lane w784: it held the last fit's integer
+    alone, so the loaded estimator's next fits were all the last one again). The record's kept save bytes are neither read
+    nor dropped. Once per ask."""
     if not _walk_file(plan, record):
-        return archive_model_save(plan, record, state)
-    return meta_archive_save(plan, record, state, True)
+        return archive_model_save_seeded(plan, record, state, _seed_streams(record))
+    return meta_archive_save(plan, record, state, True, True)
 
 
 def meta_model_load(bytes: Int, length: Int, device: Int, foreign: Int = 0) raises -> MemberNamed:
@@ -461,7 +474,66 @@ def _model_load(bytes: Int, length: Int, device: Int, foreign: Int, mut places: 
     answered in `places` for a state blob's last section (`meta_state_load`); left empty for any other format."""
     if _tagged(bytes, length):
         return _archive_load(bytes, length, device, foreign, places)
-    return archive_model_load(bytes, length, device)
+    var seeds = List[Int]()
+    var made = archive_model_load(bytes, length, device, seeds)
+    if len(seeds) > 0:
+        _seed_streams_restored(made, seeds)
+    return made^
+
+
+def _seed_streams(record: MemberSchemaRecord) raises -> List[Int]:
+    """A RandomStream GIVEN AS A SEED (module note) for a class's own model file (lane w784): the seed parameters of
+    `record` that name a stream, as the words of a "mojolearn-meta-1" settings file of this class that holds them alone
+    (each file item is a whole number of words); empty for an estimator given none, which pays one load and compare while
+    no stream was ever given, else one kind compare per value. Once per save."""
+    var words = List[Int]()
+    if not member_state_streams_seen():
+        return words^
+    var seeds = MemberSchemaRecord()
+    for k in range(len(record.values)):  # small-loop(the state's named values)
+        if seed_marked(record.values[k]):
+            seeds.keys.append(record.keys[k].copy())
+            seeds.values.append(record.values[k].copy())
+    if len(seeds.keys) == 0:
+        return words^
+    seeds.index = record.index
+    seeds.name = record.name.copy()
+    var bytes = meta_settings_save(MemberPlan(), seeds, 0, True)
+    for at in range(0, len(bytes), 8):  # small-loop(one stream's few words)
+        var bits = UInt64(0)
+        for b in range(8):  # small-loop(the 8 bytes of one word, little-endian)
+            bits |= bytes[at + b].cast[DType.uint64]() << UInt64(8 * b)
+        words.append(Int(bitcast[DType.int64](bits)))
+    return words^
+
+
+def _seed_streams_restored(mut made: MemberNamed, words: List[Int]) raises:
+    """`_seed_streams`' words given back to the loaded state: each seed parameter names a stream of its own again, at the
+    saved position, so the next fit draws what the saved estimator's would (the file's integer was the last fit's). Read
+    with the checks of every "mojolearn-meta-1" file; a key that is no seed parameter of the class is refused. A refusal
+    frees `made`. Once per load of such a file."""
+    try:
+        var w = _Writer()
+        for k in range(len(words)):  # small-loop(one stream's few words)
+            w.word(words[k])
+        var r = _file_reader(Int(w.bytes.unsafe_ptr()), len(w.bytes))
+        var s = _read_settings(r, 0)
+        _ = len(w.bytes)  # read in place by the reader above: alive past it (AGENTS.md part 6)
+        try:
+            r.done("the seed streams")
+            for k in range(len(s.keys)):  # small-loop(the seed parameters: one)
+                if not (s.settings and seed_marked(s.values[k]) and seed_param_name(s.keys[k])
+                        and archive_schema_has(made.record.index, s.keys[k])):
+                    raise Error("ValueError: mojolearn: the model bytes are malformed: '" + s.keys[k] + "' of the "
+                        + made.record.name + " holds no RandomStream")
+        except error:
+            _free_handles(s.children)
+            raise error^
+        _streams_named(made.record, s)
+        _own_named(s.children, _named_handles(made.record), List[Int]())
+    except error:
+        _free_made(made)
+        raise error^
 
 
 def meta_handover_save_into(plan: MemberPlan, mut record: MemberSchemaRecord, state: Int, buf: Int,
@@ -688,8 +760,8 @@ def _blob_head(bytes: Int, length: Int) raises -> _Reader:
     var r = _Reader(bytes, 16, length)
     var version = r.word("the version")
     if version != STATE_BLOB_VERSION:
-        raise Error("ValueError: mojolearn: the state blob is version " + String(version) + "; this library reads "
-            + "version " + String(STATE_BLOB_VERSION))
+        raise Error("ValueError: mojolearn: the state blob is version " + String(version)
+            + _other_version(version, STATE_BLOB_VERSION))
     var total = r.word("the blob length")
     if total != length:
         raise Error("ValueError: mojolearn: the state blob holds " + String(length) + " bytes; it says "
@@ -971,7 +1043,10 @@ def meta_model_load_as(bytes: Int, length: Int, device: Int, expected: String) r
     if _tagged(bytes, length):
         made = meta_model_load(bytes, length, device)
     else:
-        made = archive_model_load_class(bytes, length, device, expected)
+        var seeds = List[Int]()
+        made = archive_model_load_class(bytes, length, device, expected, seeds)
+        if len(seeds) > 0:
+            _seed_streams_restored(made, seeds)
     if expected.byte_length() == 0:
         return made^
     var held = member_host_class(made.record)
@@ -2279,22 +2354,40 @@ def meta_archive_load(bytes: Int, length: Int, device: Int, foreign: Int = 0) ra
     return _archive_load(bytes, length, device, foreign, places)
 
 
-def _archive_load(bytes: Int, length: Int, device: Int, foreign: Int, mut places: List[Int]) raises -> MemberNamed:
-    """`meta_archive_load`; the states made for the file's nested estimators, in the order they ended, are moved into
-    `places` (`_model_load`)."""
+def _other_version(found: Int, reads: Int) -> String:
+    """The end of a refusal of a file or a state blob of another version than the one this library reads: that version, and
+    what to do with the bytes."""
+    var said = "; this library reads version " + String(reads)
+    if found > reads:
+        return said + " (saved by a newer Mojolearn: load it there)"
+    return said + " (saved by an older Mojolearn: load it with the one that wrote it, or fit and save again with this one)"
+
+
+def _file_reader(bytes: Int, length: Int) raises -> _Reader:
+    """A "mojolearn-meta-1" file's first words checked, in order: its tag, its version (another one is refused by both
+    numbers) and its length. The reader stands at the top NAMED."""
     if bytes == 0 or length < 32:
         raise Error("ValueError: mojolearn: the model bytes are truncated: a mojolearn-meta-1 file is at least 32 bytes, "
             + "got " + String(length))
+    if not _tagged(bytes, length):
+        raise Error("ValueError: mojolearn: the model bytes do not start with \"mojolearn-meta-1\"")
     var r = _Reader(bytes, 16, length)
     var version = r.word("the version")
     if version != META_ARCHIVE_VERSION:
         raise Error("ValueError: mojolearn: the model bytes are mojolearn-meta-1 version " + String(version)
-            + "; this library reads version " + String(META_ARCHIVE_VERSION))
-    r.foreign = foreign
+            + _other_version(version, META_ARCHIVE_VERSION))
     var total = r.word("the file length")
     if total != length:
         raise Error("ValueError: mojolearn: the model bytes hold " + String(length) + " bytes; the file says "
             + String(total) + " (a truncated or damaged file)")
+    return r^
+
+
+def _archive_load(bytes: Int, length: Int, device: Int, foreign: Int, mut places: List[Int]) raises -> MemberNamed:
+    """`meta_archive_load`; the states made for the file's nested estimators, in the order they ended, are moved into
+    `places` (`_model_load`)."""
+    var r = _file_reader(bytes, length)
+    r.foreign = foreign
     var s = _read_settings(r, 0)
     if s.name == "ImportedTreeModel":
         for k in range(len(s.keys)):  # small-loop(its three named values)

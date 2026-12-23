@@ -63,8 +63,8 @@ first) whose `handles` holds the stream's handle (`seed_marked`). Every reader o
 always did; a copy of the value carries the stream with it (a clone, a search's copy of its base estimator), so they all
 share the ONE stream, as scikit-learn's clones share a RandomState. get_params answers the stream; a saved state holds
 the stream too, at its position (core/member_meta_archive.mojo A RandomStream GIVEN AS A SEED), so a loaded estimator goes
-on with a stream of its own; a model file (mojolearn_model_save) holds the integer alone. The state holds the stream's
-state alive (core/member_state_table.mojo `member_state_hold_more`).
+on with a stream of its own; so does a model file (mojolearn_model_save). The state holds the stream's state alive
+(core/member_state_table.mojo `member_state_hold_more`).
 
 LIFETIME. Every state whose values (its own, its grid's, its kept copies of its nested estimators') name a stream holds
 the stream's state (`seed_handles`), so the user may close or free the stream at once: the estimator goes on drawing from

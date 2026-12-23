@@ -122,7 +122,6 @@ from core.core_verify import (
 # ABI 10 (lane W1C-CAPI): what a state runs on (lane F9), the model files (lane S1, as revised by its audit), clone,
 # fit-output sizing, attribute shapes, handle-valued attributes, the core's parameter-name map (lanes W1C-CORE / M-GBDT)
 from core.member_used import member_used
-from core.archive_member_entry import archive_model_format, archive_model_save_into, archive_model_load
 from core.member_host_door import (
     member_host_clone, member_host_fit_on_twin, member_host_fit_outputs_sized, member_host_attribute_state, member_host_fit_result,
 )
@@ -4735,8 +4734,8 @@ def mojolearn_model_save(family: Int, state: Int, buf: Int, cap: Int, length: In
 
 
 def _model_save_locked(family: Int, state: Int, buf: Int, cap: Int, length: Int, mut lock: ProcessLockHold) -> Int:
-    """The model file's BYTES of a fitted state made by name (core/archive_member_entry.mojo
-    `archive_model_save_into`): buf NULL builds the file once and keeps it on the state's record for the copy call
+    """The model file's BYTES of a fitted state made by name (core/member_meta_archive.mojo
+    `meta_model_save_into`): buf NULL builds the file once and keeps it on the state's record for the copy call
     (the record's `save_bytes`, dropped by the state's next fit, import, labels restore, set_params or free); a short
     buffer is refused, nothing written (the bytes stay kept for the retry)."""
     if state == 0:
