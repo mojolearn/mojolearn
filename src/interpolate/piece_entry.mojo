@@ -26,7 +26,7 @@ from interpolate.words import (
     IC_BERNSTEIN, IC_BERNSTEIN_AT, IC_BSPLINE, IC_CUBIC_ROW, IC_CUBIC_SIDE, IC_CUBIC_WRAP, IC_HERMITE, IC_HERMITE_AT,
     IC_LINE, IC_LINES, IC_PCHIP, IC_PIECE_AREA, IC_PIECE_SHIFT, IC_ROOTS, IC_SCAN, IC_TAKE, IP_BLOCK, IP_RUN,
     InterpArgs, LINE_CUBIC, LINE_LINEAR, LINE_QUADRATIC, LINE_ZERO, OUT_EXTEND, OUT_PERIOD, OUT_WORDS, ROOT_HEAD,
-    ip_blocks,
+    ip_blocks, ip_root_step,
 )
 
 #: interp1d's kind given as a degree
@@ -274,7 +274,7 @@ def _end_values(a: InterpArray, code: Int, at: Middle, where: String, name: Stri
     return a.numbers()
 
 
-def fn_cubic_spline[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
+def fn_cubic_spline[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     """0 the axis, 1 the condition at the start (END_*), 2 the one at the end (-1: the same)."""
     var where = String("mojolearn.interpolate.cubic_spline")
     var places = _rising(InterpArray(a, q, 0), where, String("x"))
@@ -625,7 +625,7 @@ def fn_ppoly_roots[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -
     var c_at = p.m + 1
     var level_at = c_at + p.size()
     var heads_at = level_at + 1
-    var width = p.powers + ROOT_HEAD + 1
+    var width = ip_root_step(p.powers)
     var run = InterpRun[DEVICE](heads_at + p.m * width)
     run.put(0, p.x.copy())
     run.load(c_at, p.c.address, p.size())

@@ -21,9 +21,9 @@ from interpolate.piece_entry import _constants, ip_roots_of, ip_word
 from interpolate.run import InterpRun
 from interpolate.spline_run import LeastSquares, end_knots, not_a_knot, smooth_by_knots, spline_through
 from interpolate.words import (
-    END_FIRST, END_NOT_A_KNOT, END_PERIODIC, END_SECOND, IC_BASIS, IC_BSPLINE, IC_GCV, IC_INSERT, IC_LINES, IC_ROOTS,
+    END_FIRST, END_PERIODIC, END_SECOND, IC_BASIS, IC_BSPLINE, IC_GCV, IC_INSERT, IC_LINES, IC_ROOTS,
     IC_SMOOTH_ROW, IC_SMOOTH_VALUE, IC_SPLINE_PIECE, IC_SPLINE_SHIFT, IP_BLOCK, IP_RUN, InterpArgs, OUT_EDGE,
-    OUT_EXTEND, OUT_NAN, OUT_ZERO, ROOT_HEAD, ip_blocks,
+    OUT_EXTEND, OUT_ZERO, ip_blocks, ip_root_step,
 )
 
 comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
@@ -334,7 +334,7 @@ def fn_sproot[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     var x_at = pieces_at + 4 * m
     var level_at = x_at + m + 1
     var heads_at = level_at + 1
-    var width = 4 + ROOT_HEAD + 1
+    var width = ip_root_step(4)
     var run = InterpRun[DEVICE](heads_at + m * width)
     run.put(0, s.t.copy())
     run.load(c_at, s.c.address, s.n)

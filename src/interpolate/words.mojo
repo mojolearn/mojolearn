@@ -147,6 +147,12 @@ struct InterpArgs(ImplicitlyCopyable, Movable):
 
 
 @always_inline
+def ip_root_step(powers: Int) -> Int:
+    """The words of a piece's answer: the head, at most powers - 1 roots, and the two of a piece that is the level."""
+    return powers + ROOT_HEAD + 1
+
+
+@always_inline
 def ip_blocks(curves: Int) -> Int:
     """The units that answer `curves` curves at one point."""
     return (curves + IP_BLOCK - 1) // IP_BLOCK

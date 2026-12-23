@@ -8,9 +8,10 @@ interpolate/admit.mojo's; the functions are piece_entry.mojo's, spline_entry.moj
 
 CARE: once per call. No state: a second binary compiling this file holds nothing."""
 from core.fn_entry_kit import FnF64Ptr, FnIntPtr, FnResult
+from core.fn_words import fn_word_int
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from interpolate.admit import INTERPOLATE_FN_ADDRESSES, INTERPOLATE_FN_FLOATS, INTERPOLATE_FN_INTS
+from interpolate.admit import INTERPOLATE_FN_ADDRESSES, INTERPOLATE_FN_FLOATS, INTERPOLATE_FN_INTS, IP_P
 from interpolate.field_entry import fn_griddata, fn_interpn, fn_lagrange, fn_pade, fn_polynomial, fn_rbf
 from interpolate.piece_entry import (
     FIT_AKIMA, FIT_HERMITE, FIT_PCHIP, fn_bernstein, fn_bpoly, fn_cubic_spline, fn_interp, fn_interp1d, fn_local_cubic,
@@ -109,7 +110,12 @@ def interpolate_fn_entry_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: 
         if operation < 0 or operation >= INTERPOLATE_FN_OPERATION_COUNT:
             raise Error("RuntimeError: mojolearn interpolate entry: unknown operation " + String(operation))
         var a = FnIntPtr(unsafe_from_address=aa)
-        var q = FnIntPtr(unsafe_from_address=pp)
+        var given = FnIntPtr(unsafe_from_address=pp)
+        # the request's ints, a union param's word read in either form the schema reader writes (core/fn_words.mojo)
+        var words = List[Int](capacity=np)
+        for k in range(np):  # small-loop(the request's ints, once a call)
+            words.append(given[k] if k < IP_P else fn_word_int(given, k))
+        var q = FnIntPtr(unsafe_from_address=Int(words.unsafe_ptr()))
         var f = FnF64Ptr(unsafe_from_address=ff)
         var fields: FnResult
         if operation < 14:
@@ -118,6 +124,7 @@ def interpolate_fn_entry_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: 
             fields = _splines[DEVICE](operation, a, q, f)
         else:
             fields = _fields[DEVICE](operation, a, q, f)
+        _ = len(words)  # read through q above
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = fields.mint()
         return 0
     except error:

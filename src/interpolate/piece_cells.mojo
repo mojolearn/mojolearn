@@ -19,7 +19,7 @@ from decomposition.structured_cells import StPtr
 from interpolate.words import (
     END_CHORD, END_FIRST, END_PARABOLA, END_SECOND, IP_BLOCK, IP_RUN, InterpArgs, LINE_LINEAR, LINE_NEAREST,
     LINE_NEAREST_UP, LINE_NEXT, LINE_PREVIOUS, OUT_EDGE, OUT_EXTEND, OUT_PERIOD, OUT_WORDS, OUT_ZERO, ROOT_HEAD,
-    ip_blocks,
+    ip_blocks, ip_root_step,
 )
 from x_decomp.cells import I32Ptr
 
@@ -582,7 +582,7 @@ def _is_zero(c: StPtr, step: Int, powers: Int, z: D64, nu: Int, value: D64) -> B
 
 @always_inline
 def ic_roots(i: Int, a: InterpArgs, w: StPtr):
-    """IC_ROOTS. The real roots of piece i, ascending, as places x: at i3 + i (P + ROOT_HEAD) the head, then the roots. i0 the
+    """IC_ROOTS. The real roots of piece i, ascending, as places x: at i3 + i ip_root_step(P) the head, then the roots. i0 the
     m + 1 breakpoints, i1 the coefficients (P, m), i4 m, i5 1: the end pieces go on beyond the breakpoints, i6 P <=
     PIECE_WIDE; i7 the word of the level sought (p(x) = that word). A piece that is that level everywhere has one root,
     its left end, and then NaN.
@@ -590,7 +590,7 @@ def ic_roots(i: Int, a: InterpArgs, w: StPtr):
     THE ROOTS of each derivative, from the last that is not constant down to the polynomial itself, lie one between two
     neighbours of the next derivative's roots; each is closed in by halving. No starting guess, no failed case."""
     var step = a.i4
-    var dst = w + a.i3 + i * (a.i6 + ROOT_HEAD)
+    var dst = w + a.i3 + i * ip_root_step(a.i6)
     var left = w[a.i0 + i]
     var c = w + a.i1 + i
     var powers = a.i6
@@ -653,6 +653,9 @@ def ic_roots(i: Int, a: InterpArgs, w: StPtr):
                     if not dgt(middle, l) or not dlt(middle, r):
                         break
                     var value = dsub(pw_horner(c, step, powers, middle, nu), shift)
+                    if deq(value, D64_ZERO):
+                        r = middle
+                        break
                     if dlt(value, D64_ZERO) == falls:
                         r = middle
                     else:

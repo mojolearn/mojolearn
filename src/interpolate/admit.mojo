@@ -84,7 +84,7 @@ struct Middle(ImplicitlyCopyable, Movable):
         if rank == 0:
             raise Error("ValueError: " + where + ": the values must have at least one dimension")
         if axis < -rank or axis >= rank:
-            raise Error("AxisError: axis " + String(axis) + " is out of bounds for array of dimension " + String(rank))
+            raise Error("ValueError: axis " + String(axis) + " is out of bounds for array of dimension " + String(rank))
         self.axis = axis + rank if axis < 0 else axis
         self.before = ip_product(dims, 0, self.axis)
         self.n = dims[self.axis]
