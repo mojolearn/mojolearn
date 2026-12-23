@@ -101,8 +101,8 @@ labels = brc.predict(X)
 print(brc.subcluster_centers_.shape)
 ```
 
-`n_clusters=None` leaves each subcluster a cluster, and an `AgglomerativeClustering` given there groups them with its
-own linkage and metric. The tree is built on the CPU, one row after another, because where a row goes depends on every
+`n_clusters=None` leaves each subcluster a cluster, and a clusterer given there (`AgglomerativeClustering` with its own
+linkage, `KMeans`, `DBSCAN`) groups them with its `fit_predict`. The tree is built on the CPU, one row after another, because where a row goes depends on every
 row before it; the grouping, the labels, `predict` and `transform` run on the chosen device. The tree's sums are
 float64 and `subcluster_centers_` is float32.
 

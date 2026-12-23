@@ -135,8 +135,8 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **`NuSVC` and `NuSVR`** (`sklearn.svm`): `SVC` and `SVR` with `nu`, a bound on the fraction of errors, in the place
   of `C` (`NuSVC`) or `epsilon` (`NuSVR`), with their methods, attributes, model file and several-device fits.
   `NuSVC` refuses a `class_weight`, which scikit-learn accepts and ignores; `sample_weight` weights the rows.
-- **`Birch`** (`sklearn.cluster`): `threshold`, `branching_factor`, `n_clusters` (an int, `None`, or an
-  `AgglomerativeClustering`; another clusterer is refused in words that say how to use it) and `compute_labels`, with
+- **`Birch`** (`sklearn.cluster`): `threshold`, `branching_factor`, `n_clusters` (an int, `None`, or any
+  clusterer with a `fit_predict` of rows: `AgglomerativeClustering`, `KMeans`, `DBSCAN`) and `compute_labels`, with
   `fit`, `partial_fit` (without `X`: only the grouping again), `predict`, `transform`, `subcluster_centers_`,
   `subcluster_labels_` and `labels_`. The tree's sums are float64; it is built on the CPU, one row after another, and the
   grouping, labels and distances run on the chosen device.
