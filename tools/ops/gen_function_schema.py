@@ -1121,7 +1121,10 @@ def check_function(gen, f):
     check_aux_exact(gen, f, where, req)
     check_dim_select(gen, f, where, req)
     check_signature_names(gen, f, where)
-    takes = any(isinstance(p, dict) and p.get("type") in ("estimator", "estimator_list") for p in f["params"])
+    # (lane w741: a union's "estimator" form reads one too: the function of brentq, least_squares, solve_ivp)
+    takes = any(isinstance(p, dict) and (p.get("type") in ("estimator", "estimator_list") or any(
+        isinstance(form, dict) and form.get("accept") == "estimator" for form in (p.get("forms") or [])))
+        for p in f["params"])
     if f.get("takes_estimator", False) is not takes:
         gen.problem(where, "takes_estimator is true exactly when a param reads an estimator (spec 4.3, 3.6)")
     if "fixture" in f:

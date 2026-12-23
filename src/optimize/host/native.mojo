@@ -17,6 +17,8 @@ from optimize.words import (
 from optimize.host.host import optimize_qp_host, optimize_pdlp_host, optimize_simplex_host, optimize_min_host
 from optimize.host.host_methods import optimize_min_method_host  # lane w730
 from optimize.words import OPT_OP_MIN_METHOD
+from optimize.host.host_ivp import optimize_ivp_host  # lane w741
+from optimize.words import OPT_OP_IVP
 
 
 def optimize_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
@@ -33,6 +35,8 @@ def optimize_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Float
         optimize_min_host(a, p, f)
     elif op == OPT_OP_MIN_METHOD:
         optimize_min_method_host(a, p, f)
+    elif op == OPT_OP_IVP:
+        optimize_ivp_host(a, p)
     else:
         optimize_simplex_host(a, p, f)  # OPT_OP_SIMPLEX (optimize_native_words refused every other code)
     return 0

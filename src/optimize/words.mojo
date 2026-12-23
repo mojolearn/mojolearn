@@ -19,6 +19,9 @@ THE TABLE'S OPERATIONS (addresses, integer words, Float64 scalars):
     5   minimize    x0, A, b, x_out, jac_out, info_out, block,        MW_LEN      XF_LEN
                     matrix_out (BFGS, CG, Newton-CG, Powell, TNC, dogleg, trust-ncg, trust-krylov, trust-exact,
                     trust-constr); MW_START: matrix_out is read first
+    6   solve_ivp   y0, floats, y_eval_out, record_out, workspace,    IV_LEN      -
+                    ints_out (the initial value problems of one program: optimize/ivp_body.mojo; IV_RESUME: the
+                    workspace and the ints are read first)
 
 Every problem of a batch has the same shape; each input has a STRIDE word in elements between consecutive problems,
 either its per-problem size (one block per problem) or 0 (one block shared by every problem of the batch: one P or A
@@ -36,7 +39,8 @@ comptime OPT_OP_PDLP = 2
 comptime OPT_OP_SIMPLEX = 3
 comptime OPT_OP_MINIMIZE = 4
 comptime OPT_OP_MIN_METHOD = 5  # lane w730: BFGS, CG, Newton-CG, Powell, TNC
-comptime OPT_OPERATIONS = 6
+comptime OPT_OP_IVP = 6  # lane w741: integrate.solve_ivp's integrations (optimize/ivp_body.mojo)
+comptime OPT_OPERATIONS = 7
 
 comptime OPTIMIZE_NATIVE_ABI_NAME = "mojolearn.optimize.v1"
 
@@ -142,8 +146,9 @@ comptime SW_SL = 10
 comptime SW_SU = 11
 comptime SW_LEN = 12
 
-comptime SF_TOL = 0
-comptime SF_LEN = 1
+comptime SF_TOL = 0      # the reduced costs' tolerance and the smallest pivot
+comptime SF_PRIMAL = 1   # phase 1's (S3 of optimize/simplex_body.mojo)
+comptime SF_LEN = 2
 
 # ------------------------------------------------------------------------------------------------ minimize
 comptime MW_N = 0
@@ -302,6 +307,73 @@ comptime TNC_SEARCH = 4
 comptime TNC_NO_PROGRESS = 6
 
 
+#: The most Float32 workspace words one launch holds (256 MiB); a larger batch runs as consecutive ranges.
+comptime OPT_WS_WORDS = 64 * 1024 * 1024
+
+
+@always_inline
+def opt_range(per_problem: Int, batch: Int) -> Int:
+    """Problems per launch so one launch's workspace stays within OPT_WS_WORDS (at least one)."""
+    return max(1, min(batch, OPT_WS_WORDS // max(per_problem, 1)))
+
+
+# ---- operation 6 (lane w741, integrate.solve_ivp): the call's ints
+comptime IV_N = 0
+comptime IV_NT = 1        # the times of t_eval (0: none)
+comptime IV_NE = 2        # the events
+comptime IV_COUNT = 3     # the initial states of this call
+comptime IV_METHOD = 4    # pkpd/codes.mojo PK_METHOD_RK45, _BDF, _RK23, _DOP853 or _RADAU
+comptime IV_FLOATS = 5    # the words of the call's float block (IC_*, then the parts the next eight words place)
+comptime IV_PB = 6        # rtol (n words), atol (n), the pair's tableau (pkpd/ode_bodies.mojo)
+comptime IV_FUN = 7       # the plan of f(t, y, *args)
+comptime IV_EVENTS = 8    # the plan of the events
+comptime IV_ARGS = 9      # args' words
+comptime IV_TIMES = 10    # t_eval, as times since t0
+comptime IV_SIGNS = 11    # each event's direction
+comptime IV_LIMITS = 12   # each event's count that ends the integration (an int's bits; 0: never)
+comptime IV_NARGS = 13
+comptime IV_FUN_SLOTS = 14     # the words one evaluation of f holds
+comptime IV_EVENT_SLOTS = 15   # and one of the events
+comptime IV_RECORD = 16   # 1: every accepted step is recorded (t_eval is None)
+comptime IV_STEPS = 17    # the most steps one launch takes a state, and the step rows of its record
+comptime IV_ROOM = 18     # the event rows of its record
+comptime IV_RESUME = 19   # 1: the states go on from the workspace of the last call
+comptime IV_JAC_FORM = 20  # the implicit methods' Jacobian (lane w741a): IVJ_*
+comptime IV_JAC = 21       # its plan, or its n x n words, a row a component of f
+comptime IV_JAC_SLOTS = 22 # the words one evaluation of its plan holds (0 but for IVJ_PROGRAM)
+comptime IV_LEN = 23
+comptime IVJ_EXACT = 0     # f's own program, differentiated
+comptime IVJ_PROGRAM = 1   # a program of (t, y, *args)
+comptime IVJ_CONSTANT = 2  # the same matrix everywhere
+# ---- its float block's head
+comptime IC_T0 = 0
+comptime IC_DIR = 1         # 1, or -1 for an integration toward smaller times
+comptime IC_SPAN = 2        # |tf - t0|
+comptime IC_RTOL = 3        # rtol as one number (the implicit methods' Newton tolerance)
+comptime IC_MAX_STEP = 4
+comptime IC_FIRST_STEP = 5  # 0: the solver chooses
+comptime IC_LEN = 6
+# ---- one state's ints: what the solver holds between launches and what the caller reads
+comptime IN_STATE = 0
+comptime IN_FAIL = 1        # why no step could be taken (pkpd/ode_bodies.mojo PK_ODE_*)
+comptime IN_STEPS = 2       # the step rows and the event rows of this call's record
+comptime IN_HITS = 3
+comptime IN_TIMES = 4       # the times of t_eval reached
+comptime IN_NFEV = 5
+comptime IN_NJEV = 6
+comptime IN_NLU = 7
+comptime IN_ORDER = 8
+comptime IN_EQUAL = 9
+comptime IN_LU = 10
+comptime IN_LEN = 11
+# ---- IN_STATE
+comptime IVP_RUNNING = 0
+comptime IVP_FINISHED = 1
+comptime IVP_EVENT = 2
+comptime IVP_FAILED = 3
+comptime IVP_FULL = 4       # the record is full: the caller takes it and calls again
+
+
 def optimize_native_words(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises:
     """Every operation's address, int and float counts, no null address, and the shape words in range."""
     var na = 0
@@ -329,6 +401,9 @@ def optimize_native_words(op: Int, a: List[Int], p: List[Int], f: List[Float64])
         nf = XF_LEN
         if len(p) == np and (p[MW_METHOD] < MIN_BFGS or p[MW_METHOD] > MIN_TRUST_CONSTR):
             raise Error("optimize native ABI: operation 5 has no method " + String(p[MW_METHOD]))
+    elif op == OPT_OP_IVP:
+        na = 6  # y0, the float block, the states at t_eval, the record, the workspace, the states' ints
+        np = IV_LEN
     else:
         raise Error("optimize native ABI: unknown operation " + String(op))
     if len(a) != na or len(p) != np or len(f) != nf:

@@ -1,0 +1,12 @@
+diff --git a/optimize/simplex_body.mojo b/optimize/simplex_body.mojo
+--- a/optimize/simplex_body.mojo
++++ b/optimize/simplex_body.mojo
+@@ -372,7 +372,7 @@
+     var scale = D64_ONE
+     if dgt(rhs_sum, D64_ONE):
+         scale = rhs_sum
+-    var feas_tol = dmul(pf[SF_PRIMAL], scale)
++    var feas_tol = dmul(tol, scale)  # SABOTAGE (w741-lp-primal-tolerance)
+     if status == 0 and dgt(w, feas_tol):
+         status = LP_INFEASIBLE
+     if status == 0:

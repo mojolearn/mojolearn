@@ -1,0 +1,12 @@
+diff --git a/spectral/sparse_eigs_run.mojo b/spectral/sparse_eigs_run.mojo
+--- a/spectral/sparse_eigs_run.mojo
++++ b/spectral/sparse_eigs_run.mojo
+@@ -327,7 +327,7 @@
+         longer = lin_svd_tall_run(kit, matrix, False, _SVD_NULL_RTOL, s, vt)
+         shorter = kit.transpose(vt)
+         for c in range(k):  # small-loop(the wanted values, ascending)
+-            columns.append((p if smallest else k) - 1 - c)
++            columns.append((p - k if smallest else 0) + c)  # SABOTAGE w740-svds-descending: the dense route answers its values from the largest down, both columns
+     else:
+         var e = sparse_unit_exponent(norm)
+         var both = sparse_augmented(a, turned, e, who)

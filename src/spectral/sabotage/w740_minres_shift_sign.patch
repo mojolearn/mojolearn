@@ -1,0 +1,12 @@
+diff --git a/spectral/krylov_cells.mojo b/spectral/krylov_cells.mojo
+--- a/spectral/krylov_cells.mojo
++++ b/spectral/krylov_cells.mojo
+@@ -270,7 +270,7 @@
+     elif CELL == KC_TWO:
+         return tf_fma(w.unsafe_load(T), b.unsafe_load(i), tf_fma(w.unsafe_load(S), x, d.unsafe_load(i)))
+     elif CELL == KC_MR_Y:
+-        return tf_fma(-w.unsafe_load(T), b.unsafe_load(i), tf_fma(-w.unsafe_load(S), x, d.unsafe_load(i)))
++        return tf_fma(-w.unsafe_load(T), b.unsafe_load(i), tf_fma(w.unsafe_load(S), x, d.unsafe_load(i)))  # SABOTAGE w740-minres-shift-sign: the shift is added to A, both columns
+     elif CELL == KC_MR_W:
+         var left = tf_fma(-w.unsafe_load(T), b.unsafe_load(i), tf_fma(-w.unsafe_load(S), d.unsafe_load(i), x))
+         return tf_mul(left, w.unsafe_load(T + 1))

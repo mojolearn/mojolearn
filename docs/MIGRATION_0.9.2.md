@@ -327,7 +327,9 @@ Names that moved, behaviours that changed and what to change in your code. One r
 | `method=None` without bounds or constraints ran L-BFGS-B | BFGS, SciPy's rule: the result holds `hess_inv`, and `options` takes BFGS's keys (`maxcor`, `maxfun` and `ftol` are unknown to it) | Pass `method='L-BFGS-B'` for L-BFGS-B's options or for many variables (BFGS keeps an n x n matrix) |
 | L-BFGS-B's result has no `hess_inv` | still none (BFGS's is the matrix): SciPy's L-BFGS-B `hess_inv` is a LinearOperator (`LbfgsInvHessProduct`) over its memory, which a native result does not hold; a dense array under that name would break `res.hess_inv.todense()` written for SciPy | Use `jac` and `nit`; form the inverse Hessian yourself if needed |
 | `optimize.linprog` with NaN or infinite c / A_ub / b_ub / A_eq / b_eq answered | `ValueError: Invalid input for linprog: c must not contain values inf, nan, or None` (SciPy's words, per array) | Clean the data first |
-| `linprog` had no `lower` / `upper` | `res.lower`, `res.upper` (residual, marginals) with `method='simplex'` | Nothing |
+| `linprog` had no `lower` / `upper` | `res.lower`, `res.upper` (residual, marginals), but for `method='pdlp'` | Nothing |
+| `linprog(method='highs')`, `'highs-ds'`, `'highs-ipm'` refused; default `'simplex'` | all run the simplex method; default `'highs'`, SciPy's | Nothing |
+| `linprog` without `maxiter` stopped at 5000 pivots | at 5000, or 50 for each variable and constraint where that is more | Pass `options={'maxiter': 5000}` for the old limit |
 | no `optimize.isotonic_regression` | SciPy's `optimize.isotonic_regression(y, *, weights=None, increasing=True)` returning `x`, `weights`, `blocks`; `isotonic.isotonic_regression` (scikit-learn's) stays | Nothing |
 
 ## Image processing

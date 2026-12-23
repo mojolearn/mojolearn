@@ -21,6 +21,10 @@ comptime PK_METHOD_BDF = 3
 # lane pkpd-unify-1: a closed-form linear model in modal form whose state lives outside the workspace (the population
 # estimator's jets over the structural parameters, nlme/pk.mojo `PkModal`); the engine's event logic is the same.
 comptime PK_METHOD_MODAL = 4
+# lane w741: integrate.solve_ivp's other two explicit Runge-Kutta pairs (optimize/ivp_body.mojo); the engine runs neither
+comptime PK_METHOD_RK23 = 5
+comptime PK_METHOD_DOP853 = 6
+comptime PK_METHOD_RADAU = 7  # lane w741a: and its implicit Runge-Kutta method (Radau IIA, order 5)
 
 # a subject's status word
 comptime PK_OK = 0

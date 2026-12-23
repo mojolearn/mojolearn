@@ -345,10 +345,18 @@ reimplement any scientific or numerical functionality." At no added copy, alloca
 w729 and its audit w729a, with the generalized problem on QZ, `schur`'s sort and complex form, their verify tests and
 fault arms, not compiled, not run); the other
 `minimize` methods, scalar minimization, root finding; `least_squares`, `curve_fit`, `nnls`; distribution functions
-and the discrete distributions; `solve_ivp` on the existing RK45 / BDF; sparse Krylov solvers, `eigsh` / `svds` on the
-Lanczos body; rank, k-sample, KS, normality and exact tests; Bessel functions (`core/special_bessel.mojo`
-of lane w737 holds K of a real order; the six GP kernels and Matern's general nu written by lane w737);
-HiGHS-class linear programming (toward SciPy's `linprog` default). scikit-learn's missing computational
+and the discrete distributions; `solve_ivp` on the existing RK45 / BDF (written by lanes w741 and w741a with RK23,
+DOP853 and Radau, not compiled, not run; LSODA, `odeint` and `solve_bvp` are not); sparse Krylov solvers and `eigsh` / `eigs` /
+`svds` (written by lane w740: `functions/sparse_linalg_solvers.json`, one body for both columns in `spectral/krylov.mojo`,
+the spectral family's Lanczos and LOBPCG behind `eigsh` and `svds`, and by its audit w740a, which added `cgs`,
+`bicg`, `qmr`, `tfqmr`, `lgmres`, `gcrotmk`, `M` as a matrix, `sigma` and `eigs`' `M` on the dense eigensolvers; not
+compiled, not run; still to write there: the sparse direct solves (`sigma` above 46340 rows needs one), `qmr`'s `M1` and
+`M2`, a generalized symmetric eigensolver for `eigsh`'s `M`);
+rank, k-sample, KS, normality and exact tests; Bessel functions (`core/special_bessel.mojo`
+of lane w737 holds K of a real order, served as `special.kv`, `kve`, `k0`, `k1` by lane w740; I, J and Y of a real order
+are lane w744's; the six GP kernels and Matern's general nu written by lane w737);
+HiGHS-class linear programming (SciPy's `highs` names are served by the one simplex method since lane w741; a
+faster pricing rule than Bland's and `milp` are not written). scikit-learn's missing computational
 names, all written, not compiled, not run: NuSVC / NuSVR and ExtraTree* by lane w732; GraphicalLasso(CV)
 and graphical_lasso by lane w734; Birch and FeatureAgglomeration by lane w735; MiniBatchNMF and PLSSVD by lane w736;
 NCA, BallTree / KDTree and the spectral bi- and co-clustering by lane w738; image feature extraction by lane w742.

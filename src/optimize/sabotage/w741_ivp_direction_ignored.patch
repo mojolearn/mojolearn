@@ -1,0 +1,12 @@
+diff --git a/optimize/ivp_body.mojo b/optimize/ivp_body.mojo
+--- a/optimize/ivp_body.mojo
++++ b/optimize/ivp_body.mojo
+@@ -188,7 +188,7 @@
+     if sign > Float32(0):
+         return up
+     if sign < Float32(0):
+-        return down
++        return up or down  # SABOTAGE (w741-ivp-direction-ignored)
+     return up or down
+
+

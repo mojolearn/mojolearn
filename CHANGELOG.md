@@ -935,6 +935,8 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 ### Special functions
 
+- **`special.kv`, `kve`, `k0` and `k1`**, the modified Bessel function of the second kind at any real order, in float32:
+  the function the general Matern kernel computes.
 - **`special`, a new module with scipy.special's names.** `erf`, `erfc`, `ndtr`, `ndtri`, `gammaln`, `digamma`
   (also `psi`), `expit`, `logit`, `log_expit`, `log1p`, `expm1`, `xlogy`, `xlog1py`, `entr`, `rel_entr`, `softplus`
   and `i0`, as ufuncs over arrays of any rank with NumPy's broadcasting and `out=`, float32 and float64, on the CPU
@@ -1079,6 +1081,13 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 ### Linear algebra
 
+- **`sparse.linalg`, a new module with scipy.sparse.linalg's names.** `cg`, `bicgstab`, `bicg`, `cgs`, `tfqmr`, `qmr`,
+  `gmres`, `lgmres`, `gcrotmk`, `minres`, `lsqr` and `lsmr` solve systems and least-squares problems with a sparse (CSR,
+  CSC or COO) or dense matrix; `eigsh`, `eigs` and `svds` find a few eigenvalues or singular values, with SciPy's
+  `which`, `sigma`, `ncv`, `tol`, `maxiter` and `v0`. They return what SciPy returns. The preconditioner `M` is a sparse
+  or dense matrix, or `preconditioner='jacobi'` names one, and without a `v0` the start vector is fixed, so a call gives
+  the same answer every time. Results are float32 (complex64 for `eigs`), the same bits on the CPU and on
+  every GPU.
 - **Eigenvalues of general matrices, Schur and Hessenberg forms.** `linalg.eig` (right and left eigenvectors),
   `linalg.eigvals`, `linalg.schur` (the real and the complex form, and `sort` by the four named conditions) and
   `linalg.hessenberg` take SciPy's arguments and stacks of matrices. `eig` and `eigvals` also solve the generalized
@@ -1184,6 +1193,14 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **`optimize.nnls`**, SciPy's nonnegative least squares.
 - `minimize` refuses a program whose output is a vector (it minimized the first value). A `UserObjective`'s program
   takes any number of inputs (it took four at most).
+- **`integrate.solve_ivp`**, SciPy's initial value problems, over an `ops` program of the time, the state and `args`:
+  the methods `RK45`, `RK23`, `DOP853`, `Radau` and `BDF` (their Jacobian the program's own, exact, or `jac`: another
+  program or a constant matrix), `t_eval`, terminal and directed events, `first_step`, `max_step` and tolerances for
+  each component. Many initial states run in one call, on the GPU one thread each, answered at `t_eval` or each at its
+  own steps, and every state takes the same steps on every device.
+- **`linprog` takes SciPy's `highs`, its default, `highs-ds` and `highs-ipm`.** They run the library's one simplex method,
+  the same vertex on every device, with HiGHS's two feasibility tolerances. Without `maxiter` the limit on the pivots
+  now grows with the problem. `presolve=True`, SciPy's default, is taken: it does not change the answer.
 - **`linprog` checks its data and answers `lower` and `upper`.** An infinity or NaN in the costs or constraints is
   refused in SciPy's words (it used to come back as a solution), and the simplex method answers the bounds'
   residuals and marginals as SciPy's HiGHS result does.

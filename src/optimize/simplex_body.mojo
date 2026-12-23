@@ -35,7 +35,8 @@ THE PINNED DECISIONS (the family's hazard rows; docs/families/optimize.md):
      costs formed in column order, pi folded over the basis rows ascending, each d_j folded over the rows ascending.
   S2 leaving (BLAND'S RULE): among rows with (B^-1 S_q)_r > tol, the smallest ratio x_B,r / a_r by an exact `<`;
      an exactly equal ratio (the degenerate zeros are exact) goes to the row whose basic COLUMN index is smallest.
-  S3 the phase 1 verdict: infeasible when the artificial sum > tol * max(1, sum |rhs|).
+  S3 the phase 1 verdict: infeasible when the artificial sum > tol_p * max(1, sum |rhs|), tol_p a word of its own
+     (lane w741: HiGHS's primal_feasibility_tolerance; tol, its dual one, by default).
   S4 every product is `dmul` (never fused into the following add); adds and divisions are IEEE binary64.
 Bland's rule never cycles; it is not the fastest pricing, so this method is the exact-vertex reference of the family,
 and PDLP (optimize/lp_body.mojo) the large-problem GPU method.
@@ -54,6 +55,7 @@ from optimize.words import LI_STATUS, LI_ITER, LI_FUN, LI_PRI, LI_DUA, LI_GAP, L
 from optimize.words import LP_SUCCESS, LP_ITERATION_LIMIT, LP_INFEASIBLE, LP_UNBOUNDED
 from optimize.words import SW_N, SW_MUB, SW_MEQ, SW_MAX_ITER, SW_SC, SW_SAUB, SW_SBUB, SW_SAEQ, SW_SBEQ, SW_SL, SW_SU
 from optimize.words import SW_BATCH  # lane w641 (T1): the bounds' block sits after the batch's row blocks
+from optimize.words import SF_PRIMAL
 
 #: binary64 numbers as their words (the caller's float64 arrays, read in place)
 comptime PW = MutPointer[UInt64, MutAnyOrigin]
@@ -256,8 +258,8 @@ def _run_phase(L: SxLayout, ws: PW, basis: PI, phase: Int, tol: D64, maxiter: In
 @always_inline
 def opt_simplex_problem(bidx: Int, c_in: PW, aub: PW, bub: PW, aeq: PW, beq: PW, lb: PW, ub: PW, xo: PW, dual: PW,
                         info: PW, pw: PI, pf: PW, ws: PW, wi: PI):
-    """Problem `bidx` of the batch (the plan words `pw`: sizes, maxiter and the input strides in elements; `pf[0]`
-    the tolerance word); writes x_out[bidx], dual_out[bidx] (marginals d fun / d b, scipy's sign) and info[bidx].
+    """Problem `bidx` of the batch (the plan words `pw`: sizes, maxiter and the input strides in elements; `pf`
+    the two tolerance words, SF_*); writes x_out[bidx], dual_out[bidx] (marginals d fun / d b, scipy's sign) and info[bidx].
     `ws` / `wi` are this problem's own workspace slices."""
     var n = Int(pw[SW_N])
     var mub = Int(pw[SW_MUB])
@@ -370,7 +372,7 @@ def opt_simplex_problem(bidx: Int, c_in: PW, aub: PW, bub: PW, aeq: PW, beq: PW,
     var scale = D64_ONE
     if dgt(rhs_sum, D64_ONE):
         scale = rhs_sum
-    var feas_tol = dmul(tol, scale)
+    var feas_tol = dmul(pf[SF_PRIMAL], scale)
     if status == 0 and dgt(w, feas_tol):
         status = LP_INFEASIBLE
     if status == 0:

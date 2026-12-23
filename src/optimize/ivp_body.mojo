@@ -1,0 +1,390 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""One initial value problem dy/dt = f(t, y, *args), y(t0) = y0 (lane w741: scipy.integrate.solve_ivp), f a saved
+program. The steps are the ODE bodies' own (pkpd/ode_bodies.mojo: RK45 and BDF as the pharmacometric models run them,
+the explicit pairs RK23 and DOP853, and Radau), over `ProgramField`; the root of an event is optimize/root_body.mojo's
+Brent on the step's interpolant; what is here is scipy/integrate/_ivp/ivp.py `solve_ivp`'s loop over the steps, in its
+order. The device kernel (optimize/device_ivp.mojo, one thread a state) and the host column
+(optimize/host/host_ivp.mojo) both call `ivp_problem`, so every column takes the same steps.
+
+TIME is kept as the time since t0 along the integration (0 .. |tf - t0|), as the ODE bodies keep it: a step near t0
+then resolves far below t0's own spacing. The program is given t0 +- that time; toward smaller times its value and its
+Jacobian change sign, which is scipy's step with a negative h, word for word.
+
+LAUNCHES. A launch takes at most IV_STEPS steps of each state and leaves the solver in the state's own workspace and
+ints, so a long integration is several launches and where they are cut changes no word. A state whose record is full
+stops there (IVP_FULL) until the caller has taken the record.
+
+float32 throughout, on the seams of the ODE bodies, the program evaluator and the root finder. No allocation, no module
+state."""
+from optimize.root_body import root_brent, RR_X, RR_LEN
+from optimize.scalar_body import OptScalarFn
+from optimize.words import (
+    IV_N, IV_NT, IV_NE, IV_PB, IV_FUN, IV_EVENTS, IV_ARGS, IV_TIMES, IV_SIGNS, IV_LIMITS, IV_NARGS, IV_FUN_SLOTS,
+    IV_EVENT_SLOTS, IV_RECORD, IV_STEPS, IV_ROOM, IC_T0, IC_DIR, IC_SPAN, IC_RTOL, IC_MAX_STEP, IC_FIRST_STEP,
+    IN_STATE, IN_FAIL, IN_STEPS, IN_HITS, IN_TIMES, IN_NFEV, IN_NJEV, IN_NLU, IN_ORDER, IN_EQUAL, IN_LU, IN_LEN,
+    IVP_RUNNING, IVP_FINISHED, IVP_EVENT, IVP_FAILED, IVP_FULL, IV_JAC_FORM, IV_JAC, IV_JAC_SLOTS,
+    IVJ_EXACT, IVJ_PROGRAM, IVJ_CONSTANT,
+)
+from pkpd.bodies import FPtr, IPtr, pk_fma, pk_m
+from pkpd.ode_bodies import (
+    OdeField, PkOde, PK_ODE_OK, ode_eval, ode_implicit, ode_layout, ode_pivots, ode_prepare, ode_start, ode_step,
+    ode_words,
+)
+from usermodel.arith import int_word, word_int
+from usermodel.eval import um_forward, um_header, um_jacobian_column, um_ref
+from usermodel.words import UH_OUT
+
+#: scipy's brentq call of `solve_event_equation`: xtol 4 EPS of float64 (the relative tolerance is the root finder's
+#: smallest, 4 spacings of a float32), and brentq's own maxiter
+comptime _EVENT_XTOL = Float32(8.881784197001252e-16)
+comptime _EVENT_MAXITER = 100
+
+# ---- the head of a state's workspace: the solver's scalars between launches
+comptime _FS_T = 0
+comptime _FS_T_OLD = 1
+comptime _FS_H = 2
+comptime _FS_H_PREV = 3
+comptime _FS_LEN = 4
+
+
+@always_inline
+def ivp_time(prm: FPtr, tl: Float32) -> Float32:
+    """The program's time at the solver's time tl."""
+    return pk_fma(prm[IC_DIR], tl, prm[IC_T0])
+
+
+@always_inline
+def _load(prm: FPtr, scr: FPtr, n: Int, ws: FPtr, x_at: Int, t: Float32):
+    """t and y into the program's first two inputs: the inputs hold the first scratch words in order (usermodel/
+    lower.mojo allocates them first), and args stay in theirs, which no instruction writes, from `ivp_problem`'s
+    start on."""
+    scr[0] = ivp_time(prm, t)
+    for i in range(n):
+        scr[1 + i] = ws[x_at + i]
+
+
+struct ProgramField(OdeField):
+    """f a saved program of (t, y, *args): prm the call's float block, spec its ints, ws[r_at ..] the evaluation's
+    scratch (`ivp_fun_scratch`)."""
+
+    comptime TIMED = True
+    comptime VECTOR_TOL = True
+    comptime RETRY = True
+
+    @staticmethod
+    def rhs(prm: FPtr, pb: Int, spec: IPtr, n: Int, ws: FPtr, x_at: Int, r_at: Int, f_at: Int, t: Float32):
+        var plan = prm + Int(spec[IV_FUN])
+        var scr = ws + r_at
+        _load(prm, scr, n, ws, x_at, t)
+        um_forward(plan, scr)
+        var y = um_ref(plan, scr, um_header(plan, UH_OUT))
+        var along = prm[IC_DIR]
+        for i in range(n):
+            ws[f_at + i] = pk_m(along, y[i])
+
+    @staticmethod
+    def jac(prm: FPtr, pb: Int, spec: IPtr, n: Int, ws: FPtr, x_at: Int, r_at: Int, j_at: Int, t: Float32):
+        """The caller's own where one is given (IV_JAC_FORM: its rows are f's components), else exact: one forward
+        sweep of f a column (usermodel/eval.mojo `um_jacobian_column`)."""
+        var along = prm[IC_DIR]
+        var form = Int(spec[IV_JAC_FORM])
+        if form != IVJ_EXACT:
+            var rows = prm + Int(spec[IV_JAC])
+            if form == IVJ_PROGRAM:
+                var own = ws + (r_at + Int(spec[IV_FUN_SLOTS]))
+                _load(prm, own, n, ws, x_at, t)
+                um_forward(rows, own)
+                rows = um_ref(rows, own, um_header(rows, UH_OUT))
+            for k in range(n):
+                for i in range(n):
+                    ws[j_at + k * n + i] = pk_m(along, rows[i * n + k])
+            return
+        var plan = prm + Int(spec[IV_FUN])
+        var scr = ws + r_at
+        _load(prm, scr, n, ws, x_at, t)
+        um_forward(plan, scr)
+        var tan = scr + Int(spec[IV_FUN_SLOTS])
+        for k in range(n):  # the state's components: the unknowns 1 .. n (t is 0)
+            um_jacobian_column(plan, scr, tan, 1 + k, ws + (j_at + k * n))
+            for i in range(n):
+                ws[j_at + k * n + i] = pk_m(along, ws[j_at + k * n + i])
+
+
+@always_inline
+def ivp_fun_scratch(method: Int, fun_slots: Int, jac_slots: Int) -> Int:
+    """f's values, then for an implicit method the values of the Jacobian's own program, or f's tangents."""
+    if not ode_implicit(method):
+        return fun_slots
+    return fun_slots + (jac_slots if jac_slots > 0 else fun_slots)
+
+
+@always_inline
+def ivp_words(method: Int, n: Int, ne: Int, fun_slots: Int, jac_slots: Int, event_slots: Int) -> Int:
+    """Float32 words of one state's workspace: the scalars, the solver, f's scratch and, with events, their scratch,
+    their values before the step, after it and inside it, their roots, one state and the root finder's words."""
+    var w = _FS_LEN + ode_words(method, n) + ivp_fun_scratch(method, fun_slots, jac_slots)
+    if ne > 0:
+        w += event_slots + 4 * ne + n + RR_LEN
+    return w
+
+
+@always_inline
+def ivp_ints(method: Int, n: Int, ne: Int) -> Int:
+    """Int32 words of one state: IN_*, an implicit method's pivots, each event's count and the events of one step."""
+    return IN_LEN + ode_pivots(method, n) + 2 * ne
+
+
+@always_inline
+def ivp_record_words(n: Int, ne: Int, record: Bool, steps: Int, room: Int) -> Int:
+    """Float32 words of one state's record: `steps` rows [time, y], then `room` rows [event, time, y]."""
+    return (steps * (1 + n) if record else 0) + (room * (2 + n) if ne > 0 else 0)
+
+
+def _event_values(prm: FPtr, spec: IPtr, n: Int, ne: Int, ws: FPtr, e_at: Int, y_at: Int, t: Float32, dst: Int):
+    """Every event at (t, ws[y_at ..]) into ws[dst ..]."""
+    var plan = prm + Int(spec[IV_EVENTS])
+    var scr = ws + e_at
+    _load(prm, scr, n, ws, y_at, t)
+    um_forward(plan, scr)
+    var v = um_ref(plan, scr, um_header(plan, UH_OUT))
+    for e in range(ne):
+        ws[dst + e] = v[e]
+
+
+struct _EventFn[M: Int](Movable, OptScalarFn):
+    """Event `which` along the last step's interpolant. Its values at the step's two ends are the ones that showed the
+    crossing, so the bracket's signs hold whatever the interpolant's rounding. (A struct field cannot expose AnyOrigin:
+    the pointers are held untracked; the caller's words outlive every call.) It is made on the thread that runs it, once
+    a step an event crosses, never captured by a launch: the kernel's arguments are pointers and counts. `o` is the
+    solver's numbers and offsets (PkOde owns no memory), so its copy is those words."""
+
+    var o: PkOde
+    var ws: MutPointer[Float32, MutUntrackedOrigin]
+    var prm: MutPointer[Float32, MutUntrackedOrigin]
+    var spec: MutPointer[Int32, MutUntrackedOrigin]
+    var e_at: Int
+    var y_at: Int
+    var v_at: Int
+    var ne: Int
+    var which: Int
+    var ga: Float32
+    var gb: Float32
+
+    def __init__(out self, o: PkOde, ws: FPtr, prm: FPtr, spec: IPtr, e_at: Int, y_at: Int, v_at: Int, ne: Int):
+        self.o = o.copy()
+        self.ws = ws.unsafe_origin_cast[MutUntrackedOrigin]()
+        self.prm = prm.unsafe_origin_cast[MutUntrackedOrigin]()
+        self.spec = spec.unsafe_origin_cast[MutUntrackedOrigin]()
+        self.e_at = e_at
+        self.y_at = y_at
+        self.v_at = v_at
+        self.ne = ne
+        self.which = 0
+        self.ga = Float32(0)
+        self.gb = Float32(0)
+
+    @always_inline
+    def at(self, t: Float32) -> Float32:
+        if t == self.o.t_old:
+            return self.ga
+        if t == self.o.t:
+            return self.gb
+        var ws = self.ws.unsafe_origin_cast[MutAnyOrigin]()
+        var prm = self.prm.unsafe_origin_cast[MutAnyOrigin]()
+        var spec = self.spec.unsafe_origin_cast[MutAnyOrigin]()
+        ode_eval[Self.M](self.o, ws, prm, Int(spec[IV_PB]), t, ws, self.y_at)
+        _event_values(prm, spec, self.o.n, self.ne, ws, self.e_at, self.y_at, t, self.v_at)
+        return ws[self.v_at + self.which]
+
+
+@always_inline
+def _crossed(before: Float32, after: Float32, sign: Float32) -> Bool:
+    """scipy's `find_active_events` for one event (a NaN crosses nothing)."""
+    var up = before <= Float32(0) and after >= Float32(0)
+    var down = before >= Float32(0) and after <= Float32(0)
+    if sign > Float32(0):
+        return up
+    if sign < Float32(0):
+        return down
+    return up or down
+
+
+def _until_terminal(ws: FPtr, root_at: Int, iw: IPtr, hit_at: Int, count_at: Int, limits: FPtr, active: Int) -> Int:
+    """scipy's `handle_events` when an event ends the integration: the step's events in the order of their roots (equal
+    roots as they stand), up to the first that has reached its count; how many those are."""
+    for a in range(1, active):  # an insertion sort of the few events of one step
+        var root = ws[root_at + a]
+        var event = iw[hit_at + a]
+        var b = a
+        while b > 0 and ws[root_at + b - 1] > root:
+            ws[root_at + b] = ws[root_at + b - 1]
+            iw[hit_at + b] = iw[hit_at + b - 1]
+            b -= 1
+        ws[root_at + b] = root
+        iw[hit_at + b] = event
+    for a in range(active):
+        var e = Int(iw[hit_at + a])
+        var limit = word_int(limits[e])
+        if limit > 0 and Int(iw[count_at + e]) >= limit:
+            return a + 1
+    return active
+
+
+def ivp_problem[M: Int](y0: FPtr, prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, yev: FPtr, rec: FPtr, start: Bool,
+                        fresh: Bool):
+    """One state's next steps by the method M: at most IV_STEPS of them. Every pointer but `prm` and `spec`, the call's
+    own words, is this state's: y0 (n), its workspace (`ivp_words`, `ivp_ints`), the states at t_eval (nt x n) and its
+    record. `start`: begin at (t0, y0); `fresh`: the caller has taken the record of the last call."""
+    var n = Int(spec[IV_N])
+    var nt = Int(spec[IV_NT])
+    var ne = Int(spec[IV_NE])
+    var pb = Int(spec[IV_PB])
+    var span = prm[IC_SPAN]
+    var r_at = _FS_LEN + ode_words(M, n)
+    var e_at = r_at + ivp_fun_scratch(M, Int(spec[IV_FUN_SLOTS]), Int(spec[IV_JAC_SLOTS]))
+    var g_at = e_at + Int(spec[IV_EVENT_SLOTS])
+    var new_at = g_at + ne
+    var probe_at = new_at + ne
+    var root_at = probe_at + ne
+    var yr_at = root_at + ne
+    var rr_at = yr_at + n
+    var count_at = IN_LEN + ode_pivots(M, n)
+    var hit_at = count_at + ne
+    var o = ode_layout[M](n, _FS_LEN, IN_LEN, prm[IC_RTOL], prm[IC_MAX_STEP], prm[IC_FIRST_STEP])
+    o.jac_const = Int(spec[IV_JAC_FORM]) == IVJ_CONSTANT
+    if start:
+        for k in range(ivp_ints(M, n, ne)):
+            iw[k] = Int32(0)  # IVP_RUNNING, nothing recorded, no event seen
+        var args = prm + Int(spec[IV_ARGS])
+        for k in range(Int(spec[IV_NARGS])):
+            ws[r_at + 1 + n + k] = args[k]
+            if ne > 0:
+                ws[e_at + 1 + n + k] = args[k]
+        comptime if ode_implicit(M):
+            if Int(spec[IV_JAC_FORM]) == IVJ_PROGRAM:
+                for k in range(Int(spec[IV_NARGS])):
+                    ws[r_at + Int(spec[IV_FUN_SLOTS]) + 1 + n + k] = args[k]
+        for i in range(n):
+            ws[o.y + i] = y0[i]
+        ode_start[ProgramField, M](o, ws, prm, pb, spec, r_at, span)
+        if o.jac_const:
+            o.njev = 0  # scipy counts no evaluation of a constant matrix
+        if ne > 0:
+            _event_values(prm, spec, n, ne, ws, e_at, o.y, Float32(0), g_at)
+    else:
+        if fresh:
+            iw[IN_STEPS] = Int32(0)
+            iw[IN_HITS] = Int32(0)
+            if Int(iw[IN_STATE]) == IVP_FULL:
+                iw[IN_STATE] = Int32(IVP_RUNNING)
+        if Int(iw[IN_STATE]) != IVP_RUNNING:
+            return
+        o.t = ws[_FS_T]
+        o.t_old = ws[_FS_T_OLD]
+        o.h_abs = ws[_FS_H]
+        o.h_prev = ws[_FS_H_PREV]
+        o.order = Int(iw[IN_ORDER])
+        o.n_equal = Int(iw[IN_EQUAL])
+        o.lu_ok = iw[IN_LU] != Int32(0)
+        o.nfev = Int(iw[IN_NFEV])
+        o.njev = Int(iw[IN_NJEV])
+        o.nlu = Int(iw[IN_NLU])
+    var record = spec[IV_RECORD] != Int32(0)
+    var cap = Int(spec[IV_STEPS])
+    var room = Int(spec[IV_ROOM])
+    var times = prm + Int(spec[IV_TIMES])
+    var signs = prm + Int(spec[IV_SIGNS])
+    var limits = prm + Int(spec[IV_LIMITS])
+    var hits_at = cap * (1 + n) if record else 0
+    var rows = Int(iw[IN_STEPS])
+    var hits = Int(iw[IN_HITS])
+    var reached = Int(iw[IN_TIMES])
+    var state = IVP_RUNNING
+    var left = cap
+    while left > 0:  # driver-loop: over the accepted steps of one launch
+        if (record and rows >= cap) or (ne > 0 and hits + ne > room):
+            state = IVP_FULL
+            break
+        left -= 1
+        var moved = o.t < span  # else t0 == tf: scipy's one step of length zero
+        if moved:
+            var status = ode_step[ProgramField, M](o, ws, iw, prm, pb, spec, r_at, span)
+            if status != PK_ODE_OK:
+                state = IVP_FAILED
+                iw[IN_FAIL] = Int32(status)
+                break
+        var ready = False  # the interpolant's own evaluations are done (once a step that needs them)
+        var tl = o.t       # the time and the state the step ends at: a terminal event moves both back
+        var y_at = o.y
+        var ended = False
+        if ne > 0:
+            _event_values(prm, spec, n, ne, ws, e_at, o.y, tl, new_at)
+            var active = 0
+            for e in range(ne):
+                if _crossed(ws[g_at + e], ws[new_at + e], signs[e]):
+                    iw[hit_at + active] = Int32(e)
+                    active += 1
+                    iw[count_at + e] += Int32(1)
+                    var limit = word_int(limits[e])
+                    if limit > 0 and Int(iw[count_at + e]) >= limit:
+                        ended = True
+            if active > 0:
+                if moved:
+                    ode_prepare[ProgramField, M](o, ws, prm, pb, spec, r_at)
+                    ready = True
+                var event = _EventFn[M](o, ws, prm, spec, e_at, yr_at, probe_at, ne)
+                for a in range(active):
+                    event.which = Int(iw[hit_at + a])
+                    event.ga = ws[g_at + event.which]
+                    event.gb = ws[new_at + event.which]
+                    root_brent[_EventFn[M], False](event, o.t_old, o.t, _EVENT_XTOL, Float32(0), _EVENT_MAXITER,
+                                                   ws + rr_at)
+                    ws[root_at + a] = ws[rr_at + RR_X]
+                if ended:
+                    active = _until_terminal(ws, root_at, iw, hit_at, count_at, limits, active)
+                for a in range(active):
+                    var row = hits_at + hits * (2 + n)
+                    rec[row] = int_word(Int(iw[hit_at + a]))
+                    rec[row + 1] = ws[root_at + a]
+                    ode_eval[M](o, ws, prm, pb, ws[root_at + a], rec, row + 2)
+                    hits += 1
+                if ended:
+                    tl = ws[root_at + active - 1]
+                    y_at = yr_at
+                    ode_eval[M](o, ws, prm, pb, tl, ws, yr_at)
+            for e in range(ne):
+                ws[g_at + e] = ws[new_at + e]
+        if record:
+            var row = rows * (1 + n)
+            rec[row] = tl
+            for i in range(n):
+                rec[row + 1 + i] = ws[y_at + i]
+            rows += 1
+        while reached < nt and times[reached] <= tl:  # driver-loop: over the times of t_eval inside the step
+            if moved and not ready:
+                ode_prepare[ProgramField, M](o, ws, prm, pb, spec, r_at)
+                ready = True
+            ode_eval[M](o, ws, prm, pb, times[reached], yev, reached * n)
+            reached += 1
+        if ended:
+            state = IVP_EVENT
+            break
+        if not (o.t < span):
+            state = IVP_FINISHED
+            break
+    ws[_FS_T] = o.t
+    ws[_FS_T_OLD] = o.t_old
+    ws[_FS_H] = o.h_abs
+    ws[_FS_H_PREV] = o.h_prev
+    iw[IN_STATE] = Int32(state)
+    iw[IN_STEPS] = Int32(rows)
+    iw[IN_HITS] = Int32(hits)
+    iw[IN_TIMES] = Int32(reached)
+    iw[IN_NFEV] = Int32(o.nfev)
+    iw[IN_NJEV] = Int32(o.njev)
+    iw[IN_NLU] = Int32(o.nlu)
+    iw[IN_ORDER] = Int32(o.order)
+    iw[IN_EQUAL] = Int32(o.n_equal)
+    iw[IN_LU] = Int32(1 if o.lu_ok else 0)

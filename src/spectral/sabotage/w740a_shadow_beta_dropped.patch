@@ -1,0 +1,21 @@
+diff --git a/spectral/krylov_cells.mojo b/spectral/krylov_cells.mojo
+--- a/spectral/krylov_cells.mojo
++++ b/spectral/krylov_cells.mojo
+@@ -446,7 +446,7 @@
+                            tf_mul(_root(w.unsafe_load(KW_START)), _root(w.unsafe_load(KW_RR))))
+         var broke = abs(rho) <= least
+         w.unsafe_store(KW_STATE, Float32(-10.0) if broke else zero)
+-        w.unsafe_store(KW_BETA, tf_div(rho, w.unsafe_load(KW_BEFORE)) if j > 0 and not broke else zero)
++        w.unsafe_store(KW_BETA, zero)  # SABOTAGE w740a-shadow-beta-dropped: bicg and cgs start again at every step, both columns
+         w.unsafe_store(KW_BEFORE, rho)
+     elif STEP == KS_TF_OPEN:
+         var rr = w.unsafe_load(KW_RR)
+@@ -484,7 +484,7 @@
+                 w.unsafe_store(KW_STATE, one)
+     else:
+         var rho = w.unsafe_load(KW_RHO)
+-        w.unsafe_store(KW_BETA, _ratio(rho, w.unsafe_load(KW_BEFORE)))
++        w.unsafe_store(KW_BETA, zero)  # SABOTAGE w740a-shadow-beta-dropped: tfqmr too
+         w.unsafe_store(KW_BEFORE, rho)
+
+

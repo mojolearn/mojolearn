@@ -13,6 +13,7 @@ problems. The calls follow `scipy.optimize` and OSQP.
 | Fit a model to data | `optimize.curve_fit` |
 | Minimize a sum of squared residuals, with bounds or a robust loss | `optimize.least_squares` |
 | Minimize the length of `A x - b` over `x >= 0` | `optimize.nnls` |
+| Follow a system `dy/dt = f(t, y)` from its state at one time | `integrate.solve_ivp` |
 
 ## A linear program
 
@@ -36,7 +37,8 @@ print(result.slack)   # [0. 0.]   both constraints are tight
 The result is an `OptimizeResult` with scipy's fields: `x`, `fun`, `success`, `status`, `message`, `nit`,
 `slack`, `con`, and the duals as `result.ineqlin.marginals` and `result.eqlin.marginals`. Without
 `bounds=`, every variable is at least zero, as in scipy; `bounds=(1, None)` gives every variable the same
-bounds.
+bounds. scipy's method names `highs` (the default), `highs-ds`, `highs-ipm` and `simplex` all run this library's
+simplex method, which answers the same vertex on every device; `pdlp` is a first-order method for large problems.
 
 ## A quadratic program
 
@@ -102,3 +104,34 @@ the points that hold a NaN.
 
 These functions compute in float32. The solves of one variable, `least_squares`, `curve_fit` and `nnls` run on the CPU
 for every device.
+
+## Initial value problems
+
+`integrate.solve_ivp` follows SciPy's. The right-hand side is a program whose first input is the time, whose second is
+the state and whose others, if any, take the numbers of `args`; it answers the state's derivative:
+
+```python
+from mojolearn import integrate, ops, optimize
+
+s = ops.Session(record=False)
+t = s.full([1], 0.0)
+y = s.full([1], 0.0)
+rate = s.full([1], 0.0)
+s.capture(inputs=[t, y, rate], outputs=[s.mul(y, rate)]).save("decay.prog")      # y' = rate y
+
+decay = optimize.UserObjective("decay.prog")
+res = integrate.solve_ivp(decay, (0, 4), [2.0], t_eval=[0, 1, 2, 4], args=(-0.5,))
+print(res.y)        # close to [[2. 1.213 0.7358 0.2707]]
+
+many = integrate.solve_ivp(decay, (0, 4), [[1.0], [2.0], [3.0]], t_eval=[4], args=(-0.5,))
+print(many.y.shape)  # (3, 1, 1): three initial states at once, on the GPU side by side
+```
+
+`method` is `RK45` (the default), `RK23`, `DOP853`, or `Radau` or `BDF` for a stiff problem. Those two read the Jacobian:
+the program's own, exact one, or `jac`, another program with the same inputs or a constant `(n, n)` array.
+Without `t_eval` the answer is at the solver's own steps; with many initial states `res.t` and `res.y` are then lists
+with one array for each state. `events` is one more program with the same inputs that answers one value for each event:
+`res.t_events` and `res.y_events` hold where each value crosses zero, `direction` chooses the crossings that count and
+`terminal` those that end the integration, at once or after a count; each is one value or a list with one for each
+event. The state is float32, so `rtol` is at
+least 1.2e-5.

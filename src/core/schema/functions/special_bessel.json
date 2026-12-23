@@ -1,0 +1,58 @@
+{
+  "module": "special",
+  "source": "lane w740 (2026-12-23; section E of docs/plans/OPEN_WORK_0.9.2.md, C19b of docs/plans/CAPABILITY_AUDIT_2026-12-21.md): scipy.special's kv, kve, k0 and k1 under SciPy's names and argument order, on the typed entry core/special_bessel_entry.mojo. The body is the one lane w737 wrote for the general Matern covariance (core/special_bessel.mojo); no public name served it. k0 and k1 are SciPy's own second names of kv(0, x) and kv(1, x).",
+  "note": "The request is special.json's: address 0 the first argument, 1 the second, 2 out; ints 0-9 the first argument's rank, extents and dtype, 10-19 the second's, 20-29 out's. The body is float32 only, so every argument is converted to float32 once and the result is float32, where special.json's functions follow the argument.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.special.bessel.v1", "host": "core/special_bessel_entry.mojo special_bessel_fn_v1", "device": "core/special_bessel_entry.mojo special_bessel_fn_v1", "layout": "descriptor", "addresses": 3, "ints": 30, "floats": 0},
+      "dims": {}, "entry_result": true,
+      "params": ["where", "casting", "device"],
+      "outputs": [
+        {"name": "result", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The function of every broadcast element, float32."}
+      ],
+      "conformance": {"refusal": {"param": "casting", "kind": "str", "value": "unsafe", "text": "ValueError: mojolearn.special: casting= is refused: the result is float32; pass casting='same_kind'"}}
+    },
+    "arrays": {
+      "v": {"role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "The order, any real number of magnitude at most 10000: an array of any rank or a number."},
+      "z": {"role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "dtype_pack": {"int": 19}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "The argument, real: an array of any rank or a number, broadcast with v."},
+      "x": {"role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "The argument, real: an array of any rank or a number."},
+      "out": {"role": "data", "dtypes": ["F32"], "shape": "[...]", "optional": true, "inplace": true, "device_write": true, "pack": {"address": 2}, "rank_pack": {"int": 20}, "extents_pack": {"int": 21}, "dtype_pack": {"int": 29}, "dtype_text": "TypeError: mojolearn.special.{fn}: out has dtype code {dtype}; the result is written to a float32 array", "doc": "Optional float32 destination of the result's shape, written in place; the call then returns it."}
+    },
+    "params": {
+      "where": {"type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": true, "refuse_text": "ValueError: mojolearn.special: where= is refused: every element is computed; pass where=True and select the elements of the result", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|array", "doc": "NumPy's ufunc mask: only True (every element) is supported."},
+      "casting": {"type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": "same_kind", "refuse_text": "ValueError: mojolearn.special: casting= is refused: the result is float32; pass casting='same_kind'", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "NumPy's ufunc casting rule: only 'same_kind' is supported."},
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device; another device is refused naming the library that serves it."}
+    }
+  },
+  "functions": [
+    {
+      "name": "kv",
+      "doc": "The modified Bessel function of the second kind at a real order, K_v(z), element by element over the broadcast arguments (scipy.special.kv); K_-v = K_v. inf at z = 0, 0 at z = inf and where it underflows, NaN for a negative z and for NaN. Computed in float32 (float64 input is converted once) by Temme's series below z = 1 and his continued fraction above it, then upward in the order: a few float32 units in the last place near the orders below 2, growing slowly with the order. The same bits come out on the CPU and on every GPU. Differences from SciPy: z is real, the result is float32, and an order above 10000 in magnitude is refused. Example: kv(0.5, 1.0) is sqrt(pi / 2) / e = 0.46106850.",
+      "signature": ["v", "z", "out", "*", "where", "casting", "device"],
+      "entry": {"operation": 0},
+      "arrays": ["v", "z", "out"]
+    },
+    {
+      "name": "kve",
+      "doc": "The exponentially scaled modified Bessel function of the second kind, K_v(z) exp(z), element by element over the broadcast arguments (scipy.special.kve): kv without its decay, so it stays an ordinary number for a large z. inf at z = 0, 0 at z = inf, NaN for a negative z and for NaN. Float32, as kv. Example: kve(0.5, 2.0) is sqrt(pi) / 2 = 0.88622693.",
+      "signature": ["v", "z", "out", "*", "where", "casting", "device"],
+      "entry": {"operation": 1},
+      "arrays": ["v", "z", "out"]
+    },
+    {
+      "name": "k0",
+      "doc": "The modified Bessel function of the second kind of order 0, K_0(x), element by element (scipy.special.k0): kv(0, x). inf at 0, 0 at inf, NaN below 0. Float32, as kv. Example: k0(1.0) is 0.42102444.",
+      "signature": ["x", "out", "*", "where", "casting", "device"],
+      "entry": {"operation": 2},
+      "arrays": ["x", "out"]
+    },
+    {
+      "name": "k1",
+      "doc": "The modified Bessel function of the second kind of order 1, K_1(x), element by element (scipy.special.k1): kv(1, x). inf at 0, 0 at inf, NaN below 0. Float32, as kv. Example: k1(1.0) is 0.60190723.",
+      "signature": ["x", "out", "*", "where", "casting", "device"],
+      "entry": {"operation": 3},
+      "arrays": ["x", "out"]
+    }
+  ]
+}

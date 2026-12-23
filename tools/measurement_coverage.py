@@ -183,6 +183,9 @@ INDIRECT = {
     "mojolearn.GraphicalLassoCV": ("algos/enet-cv", "GraphicalLasso's solve, one problem per split at once"),
     "mojolearn.OrderedRMSE": ("trees/gbdt-ordered","a fixed GradientBoosting configuration (loss RMSE, "
                                                     "ordered boosting) of the gbdt-ordered lane's estimator"),
+    # lane w740 (the other names of sparse.linalg have no lane: add-recipe)
+    "mojolearn.sparse.linalg.eigsh": ("classical2/spectral-embedding", "the spectral family's restarted Lanczos "
+                                      "iteration, SpectralEmbedding's eigenvectors inside its fit"),
     # lane w530-t7 (sparse.csgraph, SciPy's names on the bodies the library's algorithms already run)
     "mojolearn.sparse.csgraph.laplacian": ("classical2/spectral-embedding",
                                            "the graph Laplacian's one body (spectral/lap_cells.mojo), formed inside "
@@ -291,6 +294,9 @@ NOT_MEASURED = (
     *[("mojolearn.optimize." + _name, "a host function on every device (one chain of steps, each reading the last); the "
        "board times our GPU arm only") for _name in ("minimize_scalar", "root_scalar", "brentq", "bisect", "newton",
                                                      "least_squares", "curve_fit", "nnls")],
+    # lane w741
+    ("mojolearn.integrate.solve_ivp", "an initial value problem of a saved program: no board dataset is one; its steps are "
+     "the ones the pharmacometrics.simulate lanes time (pkpd/ode_bodies.mojo)"),
     ("mojolearn.make_scorer", "returns a scorer object; its compute is the metric lanes'"),
     ("mojolearn.preprocessing.scale", "the function form of StandardScaler: it builds the class and calls its fit_transform (one body), "
      "timed by the class's lane"),
@@ -359,7 +365,9 @@ NOT_MEASURED = (
       for _name in ("erf", "erfc", "ndtr", "ndtri", "gammaln", "digamma", "psi", "expit", "logit", "log_expit",
                     "log1p", "expm1", "xlogy", "xlog1py", "entr", "rel_entr", "softplus", "i0",
                     # lane w530-t19: the zeta body is timed inside the tape's digamma backward (its trigamma)
-                    "zeta", "polygamma")],
+                    "zeta", "polygamma",
+                    # lane w740: K of a real order (core/special_bessel.mojo), timed inside the general Matern's fit
+                    "kv", "kve", "k0", "k1")],
     # lane w530-t2 (2026-12-20): the distribution tails of core/schema/functions/special_tails.json and the six
     # distributions' methods of stats_<distribution>.json, on the one tail body core/tails_d64.mojo; a standalone call
     # is one scalar evaluation per element (no algorithm to race); the body is timed inside the statistics tests,

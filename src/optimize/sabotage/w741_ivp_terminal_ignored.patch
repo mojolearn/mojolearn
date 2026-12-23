@@ -1,0 +1,12 @@
+diff --git a/optimize/ivp_body.mojo b/optimize/ivp_body.mojo
+--- a/optimize/ivp_body.mojo
++++ b/optimize/ivp_body.mojo
+@@ -303,7 +303,7 @@
+                     iw[count_at + e] += Int32(1)
+                     var limit = word_int(limits[e])
+                     if limit > 0 and Int(iw[count_at + e]) >= limit:
+-                        ended = True
++                        ended = False  # SABOTAGE (w741-ivp-terminal-ignored)
+             if active > 0:
+                 if moved:
+                     ode_prepare[ProgramField, M](o, ws, prm, pb, spec, r_at)
