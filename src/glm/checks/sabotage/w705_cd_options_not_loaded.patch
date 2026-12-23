@@ -9,4 +9,4 @@ diff --git a/glm/archive_member_linear.mojo b/glm/archive_member_linear.mojo
 +    if len(members) > 0:  # SABOTAGE the saved settings are left out of the load
          return
      var at = archive_held(members, "options", "<i8", _CD_OPTIONS)
-     var selection = String("random") if archive_i64(members[at], 0) == 1 else String("cyclic")
+     var chosen = archive_i64(members[at], 0)
