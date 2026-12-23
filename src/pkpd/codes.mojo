@@ -24,6 +24,7 @@ comptime PK_METHOD_MODAL = 4
 # lane w741: integrate.solve_ivp's other two explicit Runge-Kutta pairs (optimize/ivp_body.mojo); the engine runs neither
 comptime PK_METHOD_RK23 = 5
 comptime PK_METHOD_DOP853 = 6
+comptime PK_METHOD_RADAU = 7  # lane w741a: and its implicit Runge-Kutta method (Radau IIA, order 5)
 
 # a subject's status word
 comptime PK_OK = 0

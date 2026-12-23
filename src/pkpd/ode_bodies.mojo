@@ -20,7 +20,8 @@ THE RIGHT-HAND SIDE is an `OdeField` chosen at compile time (lane w741): `PkTerm
 (optimize/ivp_body.mojo `ProgramField`), behind the `ode_*` ones. The field's constants compile the parts only one of
 them needs (the stage times, a tolerance per component, SciPy's retry of a step that overflows) out of the other. RK23
 and DOP853 are the same stepper (`_rk_step`) over other coefficients, which solve_ivp's request holds as words
-(optimize/ivp_tableau.mojo); RK45's stay constants of the code.
+(optimize/ivp_tableau.mojo); RK45's stay constants of the code. SciPy's `Radau` (radau.py; lane w741a) is
+integrate.solve_ivp's alone (`_radau_step`): BDF's Jacobian and inverse, over the three stages of a collocation step.
 """
 from pkpd.bodies import (
     FPtr, IPtr, pk_a, pk_m, pk_q, pk_s, pk_fma, pk_pow, pk_sqrt, pk_abs, pk_max, pk_min, pk_finite, pk_rms,
@@ -29,7 +30,8 @@ from pkpd.bodies import (
 from pkpd.rhs_bodies import pk_rhs, pk_jac
 from core.lu_inverse import lu_inverse
 
-from pkpd.codes import PK_METHOD_RK45, PK_METHOD_BDF, PK_METHOD_RK23, PK_METHOD_DOP853  # (the last two: lane w741)
+from pkpd.codes import PK_METHOD_RK45, PK_METHOD_BDF
+from pkpd.codes import PK_METHOD_RK23, PK_METHOD_DOP853, PK_METHOD_RADAU  # solve_ivp's (lanes w741, w741a)
 
 comptime PK_ODE_OK = 0
 comptime PK_ODE_MAX_STEPS = 4
@@ -216,6 +218,8 @@ def ode_error_order(method: Int) -> Int:
         return 2
     if method == PK_METHOD_DOP853:
         return 7
+    if method == PK_METHOD_RADAU:
+        return 3
     return 1
 
 
@@ -804,6 +808,16 @@ def _scaled_rms(ws: FPtr, v: Int, sc: Int, n: Int, mult: Float32) -> Float32:
     return pk_sqrt(pk_q(s, Float32(n)))
 
 
+@always_inline
+def _mat_vec(ws: FPtr, m_at: Int, n: Int, v_at: Int, dst_at: Int):
+    """ws[dst_at ..] = M v, M n x n column-major: a Newton step through the inverse, a row's sum ascending."""
+    for i in range(n):
+        var acc = Float32(0)
+        for k in range(n):
+            acc = pk_fma(ws[m_at + i + k * n], ws[v_at + k], acc)
+        ws[dst_at + i] = acc
+
+
 def _bdf_step[F: OdeField](mut o: PkOde, ws: FPtr, piv: IPtr, prm: FPtr, pb: Int, spec: IPtr, r_at: Int,
                            t_bound: Float32) -> Int:
     var n = o.n
@@ -872,11 +886,7 @@ def _bdf_step[F: OdeField](mut o: PkOde, ws: FPtr, piv: IPtr, prm: FPtr, pb: Int
                     break
                 for i in range(n):
                     ws[o.t1 + i] = pk_s(pk_s(pk_m(c, ws[o.f + i]), ws[o.psi + i]), ws[o.dv + i])
-                for i in range(n):
-                    var acc = Float32(0)
-                    for k in range(n):
-                        acc = pk_fma(ws[o.mi + i + k * n], ws[o.t1 + k], acc)
-                    ws[o.dy + i] = acc
+                _mat_vec(ws, o.mi, n, o.t1, o.dy)
                 var dy_norm = _scaled_rms(ws, o.dy, o.sc, n, Float32(1.0))
                 var have_rate = dy_norm_old >= Float32(0)
                 var rate = Float32(0)
@@ -997,6 +1007,331 @@ def _bdf_dense(o: PkOde, ws: FPtr, tt: Float32, dst: FPtr, db: Int):
             dst[db + i] = pk_fma(ws[o.dd + (j + 1) * n + i], p, dst[db + i])
 
 
+# ---------------------------------------------------------------- Radau (lane w741a: integrate.solve_ivp's)
+# SciPy's radau.py: the three-stage Radau IIA method of order 5. The stages' system is solved by a simplified Newton
+# iteration in the variables W = T^-1 Z that split it into a real n x n system (the eigenvalue _RD_REAL of A^-1) and a
+# complex one (_RD_RE - i _RD_IM). The complex system is solved as the real 2n x 2n one of its real and imaginary
+# parts, [[a, _RD_IM I], [-_RD_IM I, a]] (u, v) = (r, s), by the `lu_inverse` BDF uses: no complex factorization.
+# Both matrices are SciPy's times the h they were made with (mu I - h J, not mu / h I - J: no overflow at a small h), so
+# a right-hand side takes that h too, and an inverse kept over a step cut to t_bound answers what SciPy's answers.
+comptime _RADAU_NEWTON_MAXITER = 6
+comptime _RD_REAL = Float32(3.6378342527444957)  # 3 + 3^(2/3) - 3^(1/3)
+comptime _RD_RE = Float32(2.6810828736277521)    # 3 + (3^(1/3) - 3^(2/3)) / 2
+comptime _RD_IM = Float32(3.0504301992474105)    # (3^(5/6) + 3^(7/6)) / 2
+comptime _S6 = 2.449489742783178                 # 6^(1/2)
+# the words that outlive a step, at ws[o.yp ..] (a launch leaves them in the state's workspace)
+comptime _RC_H_OLD = 0     # SciPy's h_abs_old and error_norm_old; negative: None
+comptime _RC_ERROR_OLD = 1
+comptime _RC_SOLVED = 2    # 1: the last step's interpolant is the next one's first guess
+comptime _RC_JAC_NOW = 3   # 1: the Jacobian is the one at the current state
+comptime _RC_H_LU = 4      # the h the two inverses were made with
+comptime _RC_LEN = 5
+
+
+@always_inline
+def _dot3(a: Float32, x: Float32, b: Float32, y: Float32, c: Float32, z: Float32) -> Float32:
+    return pk_fma(c, z, pk_fma(b, y, pk_m(a, x)))
+
+
+@always_inline
+def _radau_c(s: Int) -> Float32:
+    """The stages' times."""
+    if s == 0:
+        return Float32((4.0 - _S6) / 10.0)
+    if s == 1:
+        return Float32((4.0 + _S6) / 10.0)
+    return Float32(1.0)
+
+
+def _radau_w(ws: FPtr, z_at: Int, w_at: Int, n: Int):
+    """W = T^-1 Z."""
+    for i in range(n):
+        var a = ws[z_at + i]
+        var b = ws[z_at + n + i]
+        var c = ws[z_at + 2 * n + i]
+        ws[w_at + i] = _radau_ti0(a, b, c)
+        ws[w_at + n + i] = _radau_ti1(a, b, c)
+        ws[w_at + 2 * n + i] = _radau_ti2(a, b, c)
+
+
+@always_inline
+def _radau_ti0(a: Float32, b: Float32, c: Float32) -> Float32:
+    return _dot3(Float32(4.17871859155190428), a, Float32(0.32768282076106237), b, Float32(0.52337644549944951), c)
+
+
+@always_inline
+def _radau_ti1(a: Float32, b: Float32, c: Float32) -> Float32:
+    return _dot3(Float32(-4.17871859155190428), a, Float32(-0.32768282076106237), b, Float32(0.47662355450055044), c)
+
+
+@always_inline
+def _radau_ti2(a: Float32, b: Float32, c: Float32) -> Float32:
+    return _dot3(Float32(0.50287263494578682), a, Float32(-2.57192694985560522), b, Float32(0.59603920482822492), c)
+
+
+def _radau_begin(o: PkOde, ws: FPtr):
+    """What SciPy's __init__ sets: no step yet, the Jacobian that of the start."""
+    ws[o.yp + _RC_H_OLD] = Float32(-1)
+    ws[o.yp + _RC_ERROR_OLD] = Float32(-1)
+    ws[o.yp + _RC_SOLVED] = Float32(0)
+    ws[o.yp + _RC_JAC_NOW] = Float32(1)
+    ws[o.yp + _RC_H_LU] = Float32(0)
+
+
+def _radau_lu(mut o: PkOde, ws: FPtr, piv: IPtr, h: Float32) -> Bool:
+    """(_RD_REAL I - h J)^-1 at ws[o.mi ..] and the complex system's 2n x 2n inverse at ws[o.rr ..]."""
+    var n = o.n
+    var m = 2 * n
+    o.nlu += 2
+    o.lu_ok = False
+    for j in range(n):
+        for i in range(n):
+            var v = -pk_m(h, ws[o.jm + i + j * n])
+            if i == j:
+                v = pk_a(_RD_REAL, v)
+            ws[o.luw + i + j * n] = v
+    if lu_inverse(ws, o.luw, ws, o.mi, n, piv, o.piv) != Int32(0):
+        return False
+    for j in range(n):
+        for i in range(n):
+            var v = -pk_m(h, ws[o.jm + i + j * n])
+            var w = Float32(0)
+            if i == j:
+                v = pk_a(_RD_RE, v)
+                w = _RD_IM
+            ws[o.luw + i + j * m] = v
+            ws[o.luw + (n + i) + (n + j) * m] = v
+            ws[o.luw + i + (n + j) * m] = w
+            ws[o.luw + (n + i) + j * m] = -w
+    o.lu_ok = lu_inverse(ws, o.luw, ws, o.rr, m, piv, o.piv) == Int32(0)
+    ws[o.yp + _RC_H_LU] = h
+    return o.lu_ok
+
+
+def _radau_guess(o: PkOde, ws: FPtr, h: Float32):
+    """Z0: the last step's interpolant past its end, less y; 0 at the first step."""
+    var n = o.n
+    if ws[o.yp + _RC_SOLVED] == Float32(0):
+        for i in range(3 * n):
+            ws[o.dcopy + i] = Float32(0)
+        return
+    var ratio = pk_q(h, o.h_prev)
+    for s in range(3):
+        _radau_at(o, ws, pk_fma(_radau_c(s), ratio, Float32(1.0)), ws, o.dcopy + s * n)
+        for i in range(n):
+            ws[o.dcopy + s * n + i] = pk_s(ws[o.dcopy + s * n + i], ws[o.y + i])
+
+
+@always_inline
+def _radau_at(o: PkOde, ws: FPtr, x: Float32, dst: FPtr, db: Int):
+    """SciPy `RadauDenseOutput` at the fraction x of the last step: y_old + Q (x, x^2, x^3), by Horner."""
+    var n = o.n
+    for i in range(n):
+        var acc = pk_fma(pk_fma(ws[o.dd + 2 * n + i], x, ws[o.dd + n + i]), x, ws[o.dd + i])
+        dst[db + i] = pk_fma(acc, x, ws[o.yo + i])
+
+
+@always_inline
+def _radau_factor(h_abs: Float32, h_old: Float32, error: Float32, error_old: Float32) -> Float32:
+    """SciPy `predict_factor`. An old error of exactly 0, which float32 meets, is taken as None: SciPy's formula
+    would then ask for a step of length 0."""
+    var multiplier = Float32(1.0)
+    if h_old > Float32(0) and error_old > Float32(0) and error != Float32(0):
+        multiplier = pk_min(Float32(1.0),
+                            pk_m(pk_q(h_abs, h_old), pk_pow(pk_q(error_old, error), Float32(0.25))))
+    return pk_m(multiplier, _norm_factor(error, 4))
+
+
+def _radau_step[F: OdeField](mut o: PkOde, ws: FPtr, piv: IPtr, prm: FPtr, pb: Int, spec: IPtr, r_at: Int,
+                             t_bound: Float32) -> Int:
+    """SciPy `Radau._step_impl`: Z at ws[o.dcopy ..], W at o.psi, F and the right-hand sides at o.dv, dW at o.dy (three
+    vectors each), the interpolant's Q at o.dd."""
+    var n = o.n
+    var t = o.t
+    var ctl = o.yp
+    var min_step = pk_max(pk_m(Float32(10.0), pk_ulp_next(t)), _MIN_STEP_FLOOR)
+    var h_old = ws[ctl + _RC_H_OLD]
+    var error_old = ws[ctl + _RC_ERROR_OLD]
+    var h_abs = o.h_abs
+    if o.h_abs > o.max_step:
+        h_abs = o.max_step
+        h_old = Float32(-1)
+        error_old = Float32(-1)
+    elif o.h_abs < min_step:
+        h_abs = min_step
+        h_old = Float32(-1)
+        error_old = Float32(-1)
+    for i in range(n):  # the Newton iteration's scale: y does not change over the trials
+        ws[o.sc + i] = pk_fma(pk_abs(ws[o.y + i]), _rtol_of[F](o, prm, pb, i), _atol_of[F](o, prm, pb, i))
+    var current_jac = ws[ctl + _RC_JAC_NOW] != Float32(0)
+    var rejected = False
+    while True:  # driver-loop: over the trials of one step (each halves h or shrinks it by the error factor)
+        if h_abs < min_step:
+            return PK_ODE_TOO_SMALL
+        var t_new = pk_a(t, h_abs)
+        if t_new > t_bound:
+            t_new = t_bound
+        var h = pk_s(t_new, t)
+        h_abs = h
+        var converged = False
+        var n_iter = 0
+        var rate = Float32(0)
+        var h_lu = h
+        var part = Float32(1.0)  # h_lu / h: 1 but for an inverse kept from the step before
+        while not converged:  # driver-loop: over at most two Newton solves (the second with a fresh Jacobian)
+            if not o.lu_ok:
+                if not _radau_lu(o, ws, piv, h):
+                    break  # no Newton step can be solved: as one that does not converge, h is halved
+            h_lu = ws[ctl + _RC_H_LU]
+            part = pk_q(h_lu, h)
+            var m_real = pk_m(_RD_REAL, part)
+            var m_re = pk_m(_RD_RE, part)
+            var m_im = pk_m(_RD_IM, part)
+            _radau_guess(o, ws, h)
+            _radau_w(ws, o.dcopy, o.psi, n)
+            var norm_old = Float32(-1)
+            for kk in range(_RADAU_NEWTON_MAXITER):
+                n_iter = kk + 1
+                for s in range(3):
+                    for i in range(n):
+                        ws[o.t1 + i] = pk_a(ws[o.y + i], ws[o.dcopy + s * n + i])
+                    var ts = Float32(0)
+                    comptime if F.TIMED:
+                        ts = pk_fma(_radau_c(s), h, t)
+                    _rhs[F](o, ws, prm, pb, spec, o.t1, r_at, o.dv + s * n, ts)
+                var fin = True
+                for i in range(3 * n):
+                    if not pk_finite(ws[o.dv + i]):
+                        fin = False
+                if not fin:
+                    break
+                for i in range(n):  # the residuals, in place of F
+                    var a = ws[o.dv + i]
+                    var b = ws[o.dv + n + i]
+                    var c = ws[o.dv + 2 * n + i]
+                    var w1 = ws[o.psi + n + i]
+                    var w2 = ws[o.psi + 2 * n + i]
+                    ws[o.dv + i] = pk_s(pk_m(h_lu, _radau_ti0(a, b, c)), pk_m(m_real, ws[o.psi + i]))
+                    ws[o.dv + n + i] = pk_s(pk_m(h_lu, _radau_ti1(a, b, c)), pk_fma(m_re, w1, pk_m(m_im, w2)))
+                    ws[o.dv + 2 * n + i] = pk_s(pk_m(h_lu, _radau_ti2(a, b, c)), pk_s(pk_m(m_re, w2), pk_m(m_im, w1)))
+                _mat_vec(ws, o.mi, n, o.dv, o.dy)
+                _mat_vec(ws, o.rr, 2 * n, o.dv + n, o.dy + n)
+                var s2 = Float32(0)
+                for s in range(3):
+                    for i in range(n):
+                        var q = pk_q(ws[o.dy + s * n + i], ws[o.sc + i])
+                        s2 = pk_fma(q, q, s2)
+                var norm = pk_sqrt(pk_q(s2, Float32(3 * n)))
+                var have_rate = norm_old >= Float32(0)
+                if have_rate:
+                    rate = pk_q(norm, norm_old)
+                    if not (rate < Float32(1.0)):
+                        break
+                    var pw = Float32(1.0)
+                    for _ in range(_RADAU_NEWTON_MAXITER - kk):
+                        pw = pk_m(pw, rate)
+                    if pk_m(pk_q(pw, pk_s(Float32(1.0), rate)), norm) > o.newton_tol:
+                        break
+                for i in range(n):  # W += dW; Z = T W
+                    var w0 = pk_a(ws[o.psi + i], ws[o.dy + i])
+                    var w1 = pk_a(ws[o.psi + n + i], ws[o.dy + n + i])
+                    var w2 = pk_a(ws[o.psi + 2 * n + i], ws[o.dy + 2 * n + i])
+                    ws[o.psi + i] = w0
+                    ws[o.psi + n + i] = w1
+                    ws[o.psi + 2 * n + i] = w2
+                    ws[o.dcopy + i] = _dot3(Float32(0.09443876248897524), w0, Float32(-0.14125529502095421), w1,
+                                            Float32(0.03002919410514742), w2)
+                    ws[o.dcopy + n + i] = _dot3(Float32(0.25021312296533332), w0, Float32(0.20412935229379994), w1,
+                                                Float32(-0.38294211275726192), w2)
+                    ws[o.dcopy + 2 * n + i] = pk_a(w0, w1)
+                if norm == Float32(0) or (
+                    have_rate and pk_m(pk_q(rate, pk_s(Float32(1.0), rate)), norm) < o.newton_tol
+                ):
+                    converged = True
+                    break
+                norm_old = norm
+            if not converged:
+                if current_jac:
+                    break
+                F.jac(prm, pb, spec, n, ws, o.y, r_at, o.jm, t)
+                o.njev += 1
+                o.lu_ok = False
+                current_jac = True
+        if not converged:
+            h_abs = pk_m(h_abs, Float32(0.5))
+            o.lu_ok = False
+            continue
+        # y_new = y + Z_3; the error (mu / h I - J)^-1 (f + Z^T E / h)
+        for i in range(n):
+            ws[o.yn + i] = pk_a(ws[o.y + i], ws[o.dcopy + 2 * n + i])
+            ws[o.k + i] = pk_fma(pk_max(pk_abs(ws[o.y + i]), pk_abs(ws[o.yn + i])), _rtol_of[F](o, prm, pb, i),
+                                 _atol_of[F](o, prm, pb, i))
+            ws[o.er + i] = pk_m(part, _dot3(Float32((-13.0 - 7.0 * _S6) / 3.0), ws[o.dcopy + i],
+                                            Float32((-13.0 + 7.0 * _S6) / 3.0), ws[o.dcopy + n + i],
+                                            Float32(-1.0 / 3.0), ws[o.dcopy + 2 * n + i]))
+            ws[o.t1 + i] = pk_fma(h_lu, ws[o.f + i], ws[o.er + i])
+        _mat_vec(ws, o.mi, n, o.t1, o.t2)
+        var error = _scaled_rms(ws, o.t2, o.k, n, Float32(1.0))
+        if rejected and error > Float32(1.0):
+            for i in range(n):
+                ws[o.t1 + i] = pk_a(ws[o.y + i], ws[o.t2 + i])
+            _rhs[F](o, ws, prm, pb, spec, o.t1, r_at, o.dv, t)
+            for i in range(n):
+                ws[o.t1 + i] = pk_fma(h_lu, ws[o.dv + i], ws[o.er + i])
+            _mat_vec(ws, o.mi, n, o.t1, o.t2)
+            error = _scaled_rms(ws, o.t2, o.k, n, Float32(1.0))
+        var fin = pk_finite(error)
+        for i in range(n):
+            if not pk_finite(ws[o.yn + i]):
+                fin = False
+        if not fin:  # float32 ran out in the state or its error: a shorter step, as one that does not converge
+            h_abs = pk_m(h_abs, Float32(0.5))
+            o.lu_ok = False
+            rejected = True
+            continue
+        var safety = pk_q(pk_m(_SAFETY, Float32(2 * _RADAU_NEWTON_MAXITER + 1)),
+                          Float32(2 * _RADAU_NEWTON_MAXITER + n_iter))
+        var factor = pk_m(safety, _radau_factor(h_abs, h_old, error, error_old))
+        if error > Float32(1.0):
+            h_abs = pk_m(h_abs, pk_max(_MIN_FACTOR, factor))
+            o.lu_ok = False
+            rejected = True
+            continue
+        # accepted
+        factor = pk_min(_MAX_FACTOR, factor)
+        var fresh_jac = not o.jac_const and n_iter > 2 and rate > Float32(1e-3)
+        if not fresh_jac and factor < Float32(1.2):
+            factor = Float32(1.0)  # h and with it the inverses are kept
+        else:
+            o.lu_ok = False
+        _rhs[F](o, ws, prm, pb, spec, o.yn, r_at, o.f, t_new)
+        if fresh_jac:
+            F.jac(prm, pb, spec, n, ws, o.yn, r_at, o.jm, t_new)
+            o.njev += 1
+        ws[ctl + _RC_JAC_NOW] = Float32(1) if fresh_jac or o.jac_const else Float32(0)
+        ws[ctl + _RC_H_OLD] = o.h_abs
+        ws[ctl + _RC_ERROR_OLD] = error
+        ws[ctl + _RC_SOLVED] = Float32(1)
+        for i in range(n):
+            var a = ws[o.dcopy + i]
+            var b = ws[o.dcopy + n + i]
+            var c = ws[o.dcopy + 2 * n + i]
+            ws[o.dd + i] = _dot3(Float32((13.0 + 7.0 * _S6) / 3.0), a, Float32((13.0 - 7.0 * _S6) / 3.0), b,
+                                 Float32(1.0 / 3.0), c)
+            ws[o.dd + n + i] = _dot3(Float32((-23.0 - 22.0 * _S6) / 3.0), a, Float32((-23.0 + 22.0 * _S6) / 3.0), b,
+                                     Float32(-8.0 / 3.0), c)
+            ws[o.dd + 2 * n + i] = _dot3(Float32(10.0 / 3.0 + 5.0 * _S6), a, Float32(10.0 / 3.0 - 5.0 * _S6), b,
+                                         Float32(10.0 / 3.0), c)
+            ws[o.yo + i] = ws[o.y + i]
+            ws[o.y + i] = ws[o.yn + i]
+        o.t_old = t
+        o.t = t_new
+        o.h_prev = h
+        o.h_abs = pk_m(h_abs, factor)
+        return PK_ODE_OK
+    return PK_ODE_TOO_SMALL  # not reached: the loop returns
+
+
 # ---------------------------------------------------------------- the solver's public face
 def pk_ode_step(mut o: PkOde, ws: FPtr, piv: IPtr, prm: FPtr, pb: Int, spec: IPtr, r_at: Int,
                 t_bound: Float32) -> Int:
@@ -1030,20 +1365,35 @@ def pk_ode_eval(o: PkOde, ws: FPtr, tt: Float32, dst: FPtr, db: Int):
         _bdf_dense(o, ws, tl, dst, db)
 
 
-# ---------------------------------------------------------------- the face over any field and any of the four methods
+# ---------------------------------------------------------------- the face over any field and any of the five methods
 # (lane w741: integrate.solve_ivp, one piece from local time 0; the method M a compile-time word, so a kernel holds one)
 @always_inline
+def ode_implicit(method: Int) -> Bool:
+    """The methods that read the Jacobian."""
+    return method == PK_METHOD_BDF or method == PK_METHOD_RADAU
+
+
+@always_inline
+def ode_pivots(method: Int, n: Int) -> Int:
+    """Int32 words of the factorizations' pivots."""
+    return 2 * n if method == PK_METHOD_RADAU else n
+
+
+@always_inline
 def ode_words(method: Int, n: Int) -> Int:
-    """`pk_ode_ws_words` for the four methods. An explicit pair: y, f, K, y_new, y_old, two scratch vectors, and
-    DOP853's seven interpolant rows."""
+    """`pk_ode_ws_words` for the five methods. An explicit pair: y, f, K, y_new, y_old, two scratch vectors, and
+    DOP853's seven interpolant rows. Radau: J and the real inverse (n^2 each), the complex system's inverse and the LU
+    copy (4 n^2 each), Z, W, F, dW and Q (3 n each), nine vectors and the _RC_* words."""
     if method == PK_METHOD_BDF:
         return pk_ode_ws_words(method, n)
+    if method == PK_METHOD_RADAU:
+        return 10 * n * n + 24 * n + _RC_LEN
     return (6 + ode_rk_rows(method) + (7 if method == PK_METHOD_DOP853 else 0)) * n
 
 
 def ode_layout[M: Int](n: Int, wb: Int, pivb: Int, rtol: Float32, max_step: Float32, first_step: Float32) -> PkOde:
-    """`pk_ode_layout` for the method M; the tolerances are the field's words (rtol, one number, sets BDF's Newton
-    tolerance)."""
+    """`pk_ode_layout` for the method M; the tolerances are the field's words (rtol, one number, sets the implicit
+    methods' Newton tolerance)."""
     var o = pk_ode_layout(M, n, wb, pivb, rtol, Float32(0), max_step, first_step, 0)
     comptime if M == PK_METHOD_RK23 or M == PK_METHOD_DOP853:
         o.yn = o.k + ode_rk_rows(M) * n
@@ -1051,7 +1401,36 @@ def ode_layout[M: Int](n: Int, wb: Int, pivb: Int, rtol: Float32, max_step: Floa
         o.t1 = o.yo + n
         o.t2 = o.t1 + n
         o.dd = o.t2 + n
+    elif M == PK_METHOD_RADAU:
+        o.yn = o.k + n
+        o.yo = o.yn + n
+        o.t1 = o.yo + n
+        o.t2 = o.t1 + n
+        o.sc = o.t2 + n
+        o.er = o.sc + n
+        o.dcopy = o.er + n
+        o.psi = o.dcopy + 3 * n
+        o.dv = o.psi + 3 * n
+        o.dy = o.dv + 3 * n
+        o.dd = o.dy + 3 * n
+        o.yp = o.dd + 3 * n
+        o.jm = o.yp + _RC_LEN
+        o.mi = o.jm + n * n
+        o.rr = o.mi + n * n
+        o.luw = o.rr + 4 * n * n
     return o^
+
+
+@always_inline
+def ode_start[F: OdeField, M: Int](mut o: PkOde, ws: FPtr, prm: FPtr, pb: Int, spec: IPtr, r_at: Int,
+                                   t_bound: Float32):
+    """The method M at local time 0 on the state at ws[o.y ..]: f, the first step, and the Jacobian of an implicit
+    method."""
+    ode_begin[F](o, ws, prm, pb, spec, r_at, Float32(0), t_bound, ode_error_order(M))
+    comptime if M == PK_METHOD_RADAU:
+        F.jac(prm, pb, spec, o.n, ws, o.y, r_at, o.jm, Float32(0))
+        o.njev += 1
+        _radau_begin(o, ws)
 
 
 @always_inline
@@ -1060,6 +1439,8 @@ def ode_step[F: OdeField, M: Int](mut o: PkOde, ws: FPtr, piv: IPtr, prm: FPtr, 
     """One accepted step from o.t toward t_bound, never past it (PK_ODE_OK or why none could be taken)."""
     comptime if M == PK_METHOD_BDF:
         return _bdf_step[F](o, ws, piv, prm, pb, spec, r_at, t_bound)
+    elif M == PK_METHOD_RADAU:
+        return _radau_step[F](o, ws, piv, prm, pb, spec, r_at, t_bound)
     else:
         return _rk_step[F, M](o, ws, prm, pb, spec, r_at, t_bound)
 
@@ -1084,5 +1465,7 @@ def ode_eval[M: Int](o: PkOde, ws: FPtr, prm: FPtr, pb: Int, tl: Float32, dst: F
         _bdf_dense(o, ws, tl, dst, db)
     elif M == PK_METHOD_RK23:
         _rk23_dense(o, ws, prm, pb + 2 * o.n, tl, dst, db)
+    elif M == PK_METHOD_RADAU:
+        _radau_at(o, ws, pk_q(pk_s(tl, o.t_old), o.h_prev), dst, db)
     else:
         _dop853_dense(o, ws, tl, dst, db)
