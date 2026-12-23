@@ -180,6 +180,14 @@ from neighbors.neighbors_knn_run import knn_rbc_metric_resolve
 from neighbors.radius_vote import radius_compact_count_run, radius_compact_run, rn_most_frequent_code
 from core.member_schema_text import schema_float_repr
 from std.math import isfinite
+# lane w749a: THE TREE ROUTE (algorithm='kd_tree' / 'ball_tree'; 'auto' by the entry's cost rule): the one
+# neighbour-search entry of the algorithm word (cluster/neighbor_search.mojo)
+from core.host_finite_scan import host_all_finite_f32
+from cluster.neighbor_search import (
+    NeighborSearch, NEIGHBOR_ALGORITHM_AUTO, NEIGHBOR_ALGORITHM_BALL_TREE, NEIGHBOR_ALGORITHM_BRUTE,
+    NEIGHBOR_ALGORITHM_KD_TREE, NEIGHBOR_EXEC_WORDS, neighbor_algorithm_refuse, neighbor_auto_kind,
+    neighbor_auto_takes_tree, neighbor_tree_build, neighbor_tree_knn, neighbor_tree_radius, neighbor_tree_serves,
+)
 # THE INDEX STAMP's radius scan (lane LEFT, wave 6): NB_QUERY_INDEX_SCAN.
 from neighbors.neighbors_knn_run import knn_finite_status
 from neighbors.radius_run import RadiusRequest, radius_count_run, radius_fill_run, radius_sort_run
@@ -396,6 +404,10 @@ comptime NEIGHBORS_BLOCK_TARGETS = MEMBER_BLOCK_FAMILY + 1
 #: 1 x count), read right after the query that made them (core/member_host_door.mojo `member_host_call`).
 comptime NEIGHBORS_BLOCK_REPORT_TILE = MEMBER_BLOCK_FAMILY + 4
 comptime NEIGHBORS_BLOCK_REPORT_CANDIDATES = MEMBER_BLOCK_FAMILY + 5
+#: `execution_` (90; lane w749a, by name only): 1 x 3 int32, cluster/neighbor_search.mojo NEIGHBOR_EXEC_* (whether the
+#: last search ran on the device asked for, what answered it: 0 brute force, 1 the ball cover, 2 the KD tree, 3 the
+#: ball tree, and a tree's route). The k-NN and radius kinds' member form; refused before any search.
+comptime NEIGHBORS_BLOCK_EXECUTION = MEMBER_BLOCK_FAMILY + 26
 comptime NEIGHBORS_BLOCK_CSR_STARTS = MEMBER_BLOCK_FAMILY + 6
 comptime NEIGHBORS_BLOCK_CSR_IDS = MEMBER_BLOCK_FAMILY + 7
 comptime NEIGHBORS_BLOCK_CSR_DATA = MEMBER_BLOCK_FAMILY + 8
@@ -562,6 +574,12 @@ struct NeighborsMemberSlot(Copyable, Movable, Defaultable):
     # (`_search_points`). Off and empty without metric_params
     var space: MetricSpace
     var moved: List[Float32]
+    # THE TREE ROUTE (lane w749a): the algorithm word of the member form (NEW word [6]: brute force, a tree by name,
+    # or 'auto'), the leaf size (the FIT option word 0) and the tree over the fitted rows, built at the state's first
+    # tree search and dropped at every fit and import (cluster/neighbor_search.mojo). `searched`: a search ran since
+    # the fit (execution_ is refused before one). A brute-force state reads `search.algorithm` once a search call.
+    var search: NeighborSearch
+    var searched: Bool
     # `outputs_2d_` (lane lack-b3; a supervised state, by name): one float64 word written at its export, 1.0 when the
     # fit's y had more than one column (Python's `len(y.shape) == 2 and y.shape[1] != 1`,
     # bindings/neighbors_knn_native_door.mojo:1232: a C y of one column is Python's (n,) or (n, 1), both False)
@@ -650,6 +668,8 @@ struct NeighborsMemberSlot(Copyable, Movable, Defaultable):
         self.metric_params = List[Float64]()
         self.space = MetricSpace()
         self.moved = List[Float32]()
+        self.search = NeighborSearch()
+        self.searched = False
         self.outputs_2d = List[Float64](length=1, fill=0.0)
         self.per_output = List[Int64]()
         self.csr_starts = List[Int32]()
@@ -828,6 +848,24 @@ def _mint(words: MutPointer[Float64, MutUntrackedOrigin], algorithm: Int, radius
     state.radius = radius
     state.outlier = Int(words[5]) if member_form and state.kind == NB_KIND_RADIUS_CLASSIFIER else 0
     state.member_form = member_form
+    if algorithm >= NEIGHBOR_ALGORITHM_KD_TREE:
+        # THE TREE ROUTE (lane w749a): 'kd_tree' / 'ball_tree' / 'auto' of the member form. A tree named with a
+        # metric its tree does not search is refused here, by name (the k-NN kinds search their brute-force code,
+        # the radius kinds the radius search's: both are the tree module's distance codes). Once per construction.
+        state.search.algorithm = algorithm
+        if algorithm != NEIGHBOR_ALGORITHM_AUTO:
+            var code = state.rbc_metric if state.kind >= 3 else state.metric
+            var fingerprint = state.kind <= 2 and Int(words[2]) >= KNN_DIST_FP_TANIMOTO
+            if fingerprint or not neighbor_tree_serves(algorithm, code):
+                var kind_name = String("NearestNeighbors")
+                if state.kind == NB_KIND_RADIUS_CLASSIFIER:
+                    kind_name = String("RadiusNeighborsClassifier")
+                elif state.kind == NB_KIND_RADIUS_REGRESSOR:
+                    kind_name = String("RadiusNeighborsRegressor")
+                elif state.kind != 2:
+                    kind_name = String("KNeighborsRegressor") if state.regressor else String("KNeighborsClassifier")
+                neighbor_algorithm_refuse(kind_name, algorithm,
+                    String("tanimoto, jaccard or minmax") if fingerprint else _brute_metric_name(code))
     return _STORE.mint(state^)
 
 
@@ -865,6 +903,61 @@ def _index_stamp_of(previous: Int, points: Int, rows: Int, features: Int) raises
 def _search_points(slot: _SlotPtr) -> Int:
     """The address of the rows a search compares with: the moved rows of a state with metric_params, else its points."""
     return Int(slot[].moved.unsafe_ptr()) if slot[].space.on() else slot[].points_addr
+
+
+def _search_fit(slot: _SlotPtr, call: _CallPtr, fit: Bool) raises:
+    """THE TREE ROUTE at the end of a fit or an import (lane w749a): the rows changed, so a tree over the previous
+    ones is dropped (it is built again at the next tree search) and the execution words are unset; a FIT's leaf_size
+    is taken (the FIT option word 0 of the five neighbour estimators, core/schema/neighbors.json; an import keeps the
+    state's). One compare for a brute-force state."""
+    slot[].searched = False
+    if slot[].search.algorithm == NEIGHBOR_ALGORITHM_BRUTE:
+        return
+    slot[].search.forget()
+    if fit:
+        var leaf = Int(_option(call, 0, Float64(slot[].search.leaf_size)))
+        if leaf < 1:
+            raise Error("ValueError: The 'leaf_size' parameter of " + _name(slot) + " must be an int in the range "
+                + "[1, inf). Got " + String(leaf) + " instead.")
+        slot[].search.leaf_size = leaf
+
+
+def _search_kind(slot: _SlotPtr, k: Int, queries: Int) -> Int:
+    """The tree a search of this state takes (NEIGHBOR_ALGORITHM_KD_TREE / _BALL_TREE), or NEIGHBOR_ALGORITHM_BRUTE
+    for the estimator's own search. One compare for a brute-force state; 'auto' by the entry's cost rule
+    (cluster/neighbor_search.mojo `neighbor_auto_takes_tree`: brute force in a build without its define), and a tree
+    already built is used as it is."""
+    var algorithm = slot[].search.algorithm
+    if algorithm == NEIGHBOR_ALGORITHM_BRUTE or slot[].fp or slot[].query_fold.has_fold != 0:
+        # (fold queries are a scope's device rows, which the resident brute-force search gathers: 'auto' only; a
+        # tree named by the caller takes no fold route, `_fold_route`)
+        return NEIGHBOR_ALGORITHM_BRUTE
+    if algorithm != NEIGHBOR_ALGORITHM_AUTO:
+        return algorithm
+    var code = slot[].rbc_metric if slot[].kind >= 3 else slot[].metric
+    if not neighbor_auto_takes_tree(slot[].rows, slot[].features, k, slot[].search.leaf_size, queries, code):
+        return NEIGHBOR_ALGORITHM_BRUTE
+    return neighbor_auto_kind(code)
+
+
+def _search_tree(slot: _SlotPtr, estimator: String, kind: Int) raises:
+    """The state's tree of `kind`, built once (at the state's first tree search since its fit) over the rows a search
+    compares with (`_search_points`: the moved rows under metric_params; a fold-built index's rows are gathered to the
+    host first, as the ball cover's are). Under the slot's `mint_lock`, as the resident index's mint: two threads'
+    first searches build once. A built tree costs one load and one compare a search."""
+    if slot[].search.built and slot[].search.built_kind == kind:
+        return
+    var lock = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].mint_lock)))
+    shared_slot_wait_lock(lock)
+    try:
+        if not (slot[].search.built and slot[].search.built_kind == kind):
+            if slot[].fold_base != 0:
+                _own_points(slot)
+            var code = slot[].rbc_metric if slot[].kind >= 3 else slot[].metric
+            neighbor_tree_build(slot[].search, estimator, kind, _search_points(slot), slot[].rows, slot[].features,
+                                code, slot[].metric_arg)
+    finally:
+        shared_slot_unlock(lock)
 
 
 def _space_fit(slot: _SlotPtr, call: _CallPtr) raises:
@@ -1087,6 +1180,9 @@ def _fold_route(slot: _SlotPtr, call: _CallPtr) raises -> Bool:
         return False
     if slot[].space.form != MSPACE_FORM_NONE:
         return False  # lane w709: metric_params: the fold's rows are moved into the metric's space, not X's own
+    if (slot[].search.algorithm == NEIGHBOR_ALGORITHM_KD_TREE
+            or slot[].search.algorithm == NEIGHBOR_ALGORITHM_BALL_TREE):
+        return False  # lane w749a: a tree named by the caller is built over the fold's rows gathered once
     return nb_fold_ready_call(call[].route.entry.call)
 
 
@@ -1246,7 +1342,15 @@ def _fp_vote(slot: _SlotPtr, call: _CallPtr, estimator: String, labels: Int, pro
     var k = slot[].k
     var dist = List[Float32](length=max(nq * k, 1), fill=Float32(0.0))
     var idx = List[Int32](length=max(nq * k, 1), fill=Int32(0))
-    _ = _fp_neighbors(slot, call, estimator, k, Int(dist.unsafe_ptr()), Int(idx.unsafe_ptr()))
+    if slot[].fp:
+        _ = _fp_neighbors(slot, call, estimator, k, Int(dist.unsafe_ptr()), Int(idx.unsafe_ptr()))
+    else:
+        # THE TREE ROUTE (lane w749a; `_predict` and `_predict_proba` send a tree state here): the same vote over
+        # the tree's neighbours, which are the brute-force search's
+        var kind = _search_kind(slot, k, nq)
+        if kind == NEIGHBOR_ALGORITHM_BRUTE:
+            raise Error("member ABI: a " + estimator + " member's vote over given neighbours needs a tree route")
+        _ = _tree_neighbors(slot, call, estimator, kind, Int(dist.unsafe_ptr()), Int(idx.unsafe_ptr()))
     var entry = call[].route.entry.call
     if slot[].regressor:
         knn_vote_regress_run(entry, Int(dist.unsafe_ptr()), Int(idx.unsafe_ptr()), slot[].targets_addr, regress_dst,
@@ -1291,6 +1395,7 @@ def _fit_points(slot: _SlotPtr, call: _CallPtr) raises:
     slot[].targets_addr = 0
     slot[].rows = rows
     slot[].features = cols
+    _search_fit(slot, call, True)  # lane w749a: the tree route's reset and leaf_size
     _space_fit(slot, call)  # lane w709: metric_params
     slot[].fitted = True
 
@@ -1440,6 +1545,7 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
         _present_codes(slot)
     if slot[].kind == NB_KIND_RADIUS_CLASSIFIER:
         _radius_tables(slot, call)
+    _search_fit(slot, call, True)  # lane w749a: the tree route's reset and leaf_size
     if not fp:
         _space_fit(slot, call)  # lane w709: metric_params (the fingerprint metrics take none)
     slot[].fitted = True
@@ -1761,6 +1867,13 @@ def _predict(slot: _SlotPtr, call: _CallPtr) raises:
     if slot[].fp:
         _fp_predict(slot, call, estimator)  # the fingerprint metrics (lane parity-large-a)
         return
+    if _search_kind(slot, slot[].k, call[].x.rows) != NEIGHBOR_ALGORITHM_BRUTE:
+        # THE TREE ROUTE (lane w749a): the tree's neighbours, then the neighbours table's vote on them (the
+        # fingerprint route's form, `_fp_vote`: the search and the vote as two steps). One compare otherwise.
+        _fp_predict(slot, call, estimator)
+        return
+    slot[].search.ran_other(0)
+    slot[].searched = True
     var request = _request(slot, call)
     var rows = call[].x.rows
     var entry = call[].route.entry.call
@@ -1824,6 +1937,11 @@ def _predict_proba(slot: _SlotPtr, call: _CallPtr) raises:
     if slot[].fp:
         _fp_predict_proba(slot, call, estimator)  # the fingerprint metrics (lane parity-large-a)
         return
+    if _search_kind(slot, slot[].k, call[].x.rows) != NEIGHBOR_ALGORITHM_BRUTE:
+        _fp_predict_proba(slot, call, estimator)  # THE TREE ROUTE (lane w749a), as `_predict`
+        return
+    slot[].search.ran_other(0)
+    slot[].searched = True
     if slot[].outputs > 1:
         _predict_proba_outputs(slot, call)
         return
@@ -2855,11 +2973,23 @@ def _member_kneighbors_x(slot: _SlotPtr, call: _CallPtr) raises:
     if slot[].space.on():
         call[].x = _space_query(slot, call, x, held)
     var used = 0
+    # THE TREE ROUTE (lane w749a): algorithm='kd_tree' / 'ball_tree' (or 'auto' by its cost rule) answers this search
+    # from the state's tree (cluster/neighbor_search.mojo: the brute-force answer, bit for bit) into the same two
+    # buffers; -1 for the query tile, as every search that runs none. One compare for a brute-force state.
+    var tree_kind = NEIGHBOR_ALGORITHM_BRUTE if rbc else _search_kind(slot, k, nq)
     try:
-        used = _kneighbors_run(slot, call, estimator, k, rbc, dist, slot[].query_tile,
-            (call[].flags & MEMBER_X_UNTESTED) != 0, False, False, distances, Int(ids.unsafe_ptr()))
+        if tree_kind != NEIGHBOR_ALGORITHM_BRUTE:
+            _tree_queries_admit(call, estimator)
+            _search_tree(slot, estimator, tree_kind)
+            neighbor_tree_knn(slot[].search, estimator, call[].x.data, nq, k, distances, Int(ids.unsafe_ptr()))
+            used = -1
+        else:
+            used = _kneighbors_run(slot, call, estimator, k, rbc, dist, slot[].query_tile,
+                (call[].flags & MEMBER_X_UNTESTED) != 0, False, False, distances, Int(ids.unsafe_ptr()))
+            slot[].search.ran_other(1 if rbc else 0)
     finally:
         call[].x = x
+    slot[].searched = True
     _ = len(held)  # read through call.x above
     if rbc:
         neighbor_filled_admit(_lowest_i32(Int(ids.unsafe_ptr()), nq * k))
@@ -2943,6 +3073,56 @@ def _member_kneighbors_graph(slot: _SlotPtr, call: _CallPtr) raises:
     call[].value = Float64(total)
 
 
+def _tree_queries_admit(call: _CallPtr, estimator: String, always: Bool = False) raises:
+    """THE TREE ROUTE (lane w749a): a tree search's queries are finite. When the caller deferred the test
+    (MEMBER_X_UNTESTED: the brute-force search tests them behind its upload) they are tested here, one scan across the
+    host's cores (core/host_finite_scan.mojo, the admission scan of every tree: cluster/clext_trees.mojo), and a
+    NaN or an infinity is refused in the brute-force search's words. One flag test otherwise. `always`: the radius
+    search's rule (its count pass tests every query call)."""
+    if always or (call[].flags & MEMBER_X_UNTESTED) != 0:
+        if not host_all_finite_f32(_F32P(unsafe_from_address=call[].x.data), call[].x.rows * call[].x.cols):
+            admitted_finite_refuse(1, estimator)
+
+
+def _tree_radius_csr(slot: _SlotPtr, call: _CallPtr, estimator: String, kind: Int, r: Float64, self_query: Bool,
+                     sort: Bool, mut starts: List[Int32], mut ids: List[Int64],
+                     mut dist: List[Float32]) raises -> Int:
+    """THE TREE ROUTE's `_radius_csr` (lane w749a): the rows within `r` of each query from the state's tree of
+    `kind` (cluster/neighbor_search.mojo `neighbor_tree_radius`: the radius search's own comparison, so its rows),
+    in `_radius_csr`'s layout: `starts`, `ids` ascending in a row (by distance with `sort`), `dist` beside them. The
+    queries are `call.x` (moved into the metric's space under metric_params, tested finite) or the fitted rows."""
+    var nq = len(starts) - 1
+    _search_tree(slot, estimator, kind)
+    var held = List[Float32]()
+    var queries = _search_points(slot)
+    if not self_query:
+        _tree_queries_admit(call, estimator, True)
+        queries = call[].x.data
+        if slot[].space.on():
+            queries = _space_query(slot, call, call[].x, held).data
+    var edges = neighbor_tree_radius(slot[].search, estimator, queries, nq, r, sort, starts, ids, dist)
+    slot[].searched = True
+    _ = len(held)  # the moved queries, read by the search through their address
+    return edges
+
+
+def _tree_neighbors(slot: _SlotPtr, call: _CallPtr, estimator: String, kind: Int, dist: Int, idx: Int) raises -> Int:
+    """THE TREE ROUTE's search of a predict (lane w749a): the k nearest fitted rows of every row of `call.x` from the
+    state's tree of `kind`, with `_request`'s checks in its words (the width, k against the fitted rows, the
+    metric's input check); distances into `dist`, int32 ids into `idx` (n x k), the two buffers the vote reads.
+    Returns the query count."""
+    _dense(call[].x, MEMBER_F32, "X", estimator)
+    knn_check_width(call[].x.cols, slot[].features)
+    if slot[].k < 1 or slot[].k > slot[].rows:
+        raise Error("mojolearn: n_neighbors must be in [1, " + String(slot[].rows) + "], got " + String(slot[].k))
+    knn_check_metric_input(estimator, slot[].metric, call[].x.data, call[].x.rows * call[].x.cols)
+    _tree_queries_admit(call, estimator)
+    _search_tree(slot, estimator, kind)
+    neighbor_tree_knn(slot[].search, estimator, call[].x.data, call[].x.rows, slot[].k, dist, idx)
+    slot[].searched = True
+    return call[].x.rows
+
+
 def _fp_kneighbors(slot: _SlotPtr, call: _CallPtr, estimator: String, k: Int, return_distance: Bool) raises:
     """`_member_kneighbors` of a fingerprint-metric state (lane parity-large-a; the door's `knn_fp_kneighbors` body,
     `_door_kneighbors`' fingerprint branch): the search, its int32 ids widened into the caller's int64 ids; the
@@ -3022,6 +3202,13 @@ def _radius_csr(slot: _SlotPtr, call: _CallPtr, estimator: String, r: Float64, s
     the state's (`rbc_metric`, `metric_arg`). Returns the edge count. `estimator`: the caller's class name."""
     if slot[].fp:
         return _fp_radius_csr(slot, call, estimator, r, self_query, sort, starts, ids, dist)  # lane parity-large-a
+    # THE TREE ROUTE (lane w749a): algorithm='kd_tree' / 'ball_tree' (or 'auto' by its cost rule) answers the radius
+    # search from the state's tree; one compare for a brute-force state
+    var tree_kind = _search_kind(slot, 1, len(starts) - 1)
+    if tree_kind != NEIGHBOR_ALGORITHM_BRUTE:
+        return _tree_radius_csr(slot, call, estimator, tree_kind, r, self_query, sort, starts, ids, dist)
+    slot[].search.ran_other(0)
+    slot[].searched = True
     if slot[].fold_base != 0:
         _own_points(slot)  # a fold-built index has no host rows of its own until this gathers them (once)
     if sort and not call[].route.has_second:
@@ -3413,9 +3600,16 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
             raise Error("AttributeError: '" + _name(slot) + "' object has no attribute '" + attribute + "'")
         if word == -1:
             raise Error("ValueError: mojolearn core C API: " + _name(slot) + "." + attribute + " is None: the last "
-                + "kneighbors searched the random ball cover, which runs no query tile")
+                + "search ran no query tile (the random ball cover, a tree or a fingerprint search answered it)")
         slot[].report_words[0 if tile else 1] = Int64(word)
         call[].dst = MemberMatrix(Int(slot[].report_words.unsafe_ptr()) + (0 if tile else 8), 1, 1, MEMBER_I64)
+    elif block == NEIGHBORS_BLOCK_EXECUTION:
+        # lane w749a: `execution_` (cluster/neighbor_search.mojo NEIGHBOR_EXEC_*), the last search's words since the
+        # fit: where it ran against the device asked for, what answered it, a tree's route. A view of the state's
+        # three int32 words; refused before any search, as the query reports are
+        if not slot[].searched:
+            raise Error("AttributeError: '" + _name(slot) + "' object has no attribute 'execution_'")
+        call[].dst = MemberMatrix(Int(slot[].search.execution.unsafe_ptr()), 1, NEIGHBOR_EXEC_WORDS, MEMBER_I32)
     elif block == NEIGHBORS_BLOCK_ROWS:
         # lane M-NBR: `n_samples_fit_` (the fitted rows the state holds), 1 x 1 int64: the family's shape reading has
         # no rows entry (core/member_host_surface.mojo `member_host_shape`: -1), so the attribute was refused before
@@ -3556,6 +3750,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         if slot[].rows == 0 or len(slot[].points) != slot[].rows * slot[].features:
             raise Error("member ABI: a fitted " + _name(slot) + " state needs its points")
         slot[].points_addr = Int(slot[].points.unsafe_ptr())
+        _search_fit(slot, call, False)  # lane w749a: the tree route's reset
         _space_fit(slot, call)  # lane w709: metric_params (the file and the blocks hold the rows as given)
         slot[].fitted = True
         return
@@ -3591,6 +3786,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
             # lane M-NBR: the member form's vote tables, as its fit makes them; a given outlier_label from the walk's
             # block (leftovers2), never the fit-only array block
             _radius_tables(slot, call, True)
+    _search_fit(slot, call, False)  # lane w749a: the tree route's reset
     _space_fit(slot, call)  # lane w709: metric_params
     slot[].fitted = True
 
@@ -4079,8 +4275,10 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
             # default radius of `radius_neighbors` (and the radius kinds' search). [5] of the radius classifier (kind
             # 4): its outlier rule (0 none, 1 'most_frequent').
             member_form = True
+            # (lane w749a: -3 'kd_tree', -4 'ball_tree', -5 'auto': THE TREE ROUTE, cluster/neighbor_search.mojo's
+            # NEIGHBOR_ALGORITHM_KD_TREE 2, _BALL_TREE 3, _AUTO 4; every k-NN and radius kind takes them)
             algorithm = -1 - Int(words[6])
-            if algorithm != 0 and algorithm != 1:
+            if algorithm < 0 or algorithm > NEIGHBOR_ALGORITHM_AUTO:
                 raise Error("member ABI: unknown k-NN algorithm code " + String(Int(words[6])))
             if algorithm == 1 and words[0] != 2.0:
                 raise Error("member ABI: only NearestNeighbors (kind 2) searches a random ball cover")
