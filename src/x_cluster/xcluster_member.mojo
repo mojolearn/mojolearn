@@ -292,7 +292,7 @@ from core.member_abi import MEMBER_FAMILY_QUERY
 # BayesianGaussianMixture.sample: GaussianMixture.sample's entry (the mixture image's, `route.fourth` of kind 5) over
 # this state's weights, means and full precision factors; random_state None is a sampler's None
 from mixture.mixture_native_api import GmmDriver, GmmScoreRequest
-from core.seed_none import seed_of_none, SEED_NONE_SPLITTER
+from core.seed_none import seed_of_none, SEED_NONE_SAMPLER
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
 from core.member_abi import MEMBER_OP_PARTIAL_FIT
 from core.device_route import DEVICE_GPU
@@ -1662,9 +1662,9 @@ def _bgmm_sample(slot: _Slot, call: _Call) raises:
     mixture/checks/sample.mojo, the draws keyed by the seed and each row's position) over this state's weights_ f[0],
     means_ f[1] and the fit's own full precision factors f[3] (the factors every score of this state reads; the
     covariance type's shape f[14] is a view of them), so a state samples as a GaussianMixture with the same weights,
-    means and precisions. The seed: random_state (NEW word 12); None a new seed each call (core/seed_none.mojo
-    SEED_NONE_SPLITTER, as GaussianMixture.sample). Refused: unfitted, n_samples below 1 (scikit-learn's words), an
-    imported state without weights_. Once per call; no copy of the model words (the entry reads them by address)."""
+    means and precisions. The seed: random_state (NEW word 12); None the fixed seed (core/seed_none.mojo
+    SEED_NONE_SAMPLER, as GaussianMixture.sample: the same draws at every call). Refused: unfitted,
+    n_samples below 1 (scikit-learn's words), an imported state without weights_. Once per call; no copy of the model words (the entry reads them by address)."""
     if not slot[].fitted:
         raise Error("NotFittedError: This BayesianGaussianMixture instance is not fitted yet. Call 'fit' with "
             + "appropriate arguments before using this estimator.")
@@ -1683,7 +1683,7 @@ def _bgmm_sample(slot: _Slot, call: _Call) raises:
             + " the fit; this state was imported without them")
     var seed: UInt64
     if _bgmm_seed_none(slot[].words[12]):
-        seed = seed_of_none(SEED_NONE_SPLITTER, "BayesianGaussianMixture.sample")
+        seed = seed_of_none(SEED_NONE_SAMPLER, "BayesianGaussianMixture.sample")
     else:
         seed = UInt64(Int(bitcast[DType.int64](slot[].words[12])))
     _destination(call, n, d, MEMBER_F32, "the sample buffer")

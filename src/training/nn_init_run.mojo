@@ -34,9 +34,10 @@ one). The values are the host tensor's, bit for bit. The CPU library never sees 
 
 THE STREAM. A draw consumes the next stream of the Generator given as `generator` (`generator_take_streams`: as one of
 its own uniform / normal calls would; sparse_ two, its values and its zero rows), from element 0. generator=None is
-torch's global generator: new draws each call, the seed of the splitter group of core/seed_none.mojo (eight bytes of OS
-entropy), stream 0. The VALUES are this library's Philox stream's (core/philox_neural.mojo), not torch's bits; the
-distributions, bounds, fans and gains are torch's, the same bits on every column for one Generator.
+the model group's fixed seed of core/seed_none.mojo, stream 0: the same draws at every call (torch's global generator
+moves on between calls; Andrew, 2026-12-22: defaults are deterministic), so a network whose weights must differ from
+one another passes one Generator to every call. The VALUES are this library's Philox stream's
+(core/philox_neural.mojo), not torch's bits; the distributions, bounds, fans and gains are torch's, the same bits on every column for one Generator.
 
 ONE BODY. uniform_ / normal_ and the xavier / kaiming forms draw through `generator_draw_run` (the Generator's own RUN on
 the column's primitive table, the call Generator.uniform makes); trunc_normal_, orthogonal_ and sparse_ launch the same
@@ -72,7 +73,7 @@ from core.philox_neural import (
     neural_rng_admit, neural_rng_kernel, neural_uniform_at, neural_normal_at, neural_unit_at, NRNG_TPB, NRNG_UNIFORM,
     NRNG_NORMAL,
 )
-from core.seed_none import seed_of_none, SEED_NONE_SPLITTER
+from core.seed_none import seed_of_none, SEED_NONE_MODEL
 from training.generator_draw_run import (
     GeneratorDrawRequest, generator_draw_run, generator_index_check, generator_uniform_span, generator_div,
     generator_sqrt, generator_gain, generator_fans, generator_correct_fan, generator_kaiming_normal_std,
@@ -136,8 +137,8 @@ struct NnInitStream(Copyable, Movable):
         if self.fixed:
             return
         if self.handle == 0:
-            # torch's global generator: new draws each call (core/seed_none.mojo, the splitter / sampler group)
-            self.seed = seed_of_none(SEED_NONE_SPLITTER, String("mojolearn.nn.init"))
+            # generator=None: the fixed seed of a model's initialisation (core/seed_none.mojo), the same draws each call
+            self.seed = seed_of_none(SEED_NONE_MODEL, String("mojolearn.nn.init"))
             self.first = 0
             return
         var seed = UInt64(0)

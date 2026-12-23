@@ -168,7 +168,7 @@ def qmc_fill_device(ctx: DeviceContext, t: QmcTable, first: UInt64, n: Int,
 ## Python (public, `mojolearn.randstreams`)
 
 `RandomStream(seed=None, stream=0, *, device=None)` with numpy `Generator` method names and parameters (seed None:
-a new seed from OS entropy at construction, `default_rng(None)`'s rule; lane w680, T11):
+the fixed seed 0, core/seed_none.mojo SEED_NONE_SAMPLER, where `default_rng(None)` takes a new one):
 `random(size, dtype, out)`, `uniform(low, high, size)`, `normal(loc, scale, size)`, `standard_normal(size, dtype,
 out)`, `exponential(scale, size)`, `standard_exponential(size, dtype, method, out)`, `gamma(shape, scale, size)`,
 `standard_gamma(shape, size, dtype, out)`, `integers(low, high, size, dtype, endpoint)`, `permutation(x, axis=0)`,
@@ -180,7 +180,7 @@ array `permutation` in its own element type, choice's body without replacement o
 `stats.qmc.Halton(d, *, scramble=True, optimization=None, rng=None, seed=None)` with scipy.stats.qmc's `random(n, *,
 workers=-1)` (-1 only, the default here: every core always runs; a positive count refused; audit w680a),
 `random_base2(m)` (Sobol), `fast_forward(n)`, `reset()` (`seed` SciPy 1.18's legacy keyword of `rng`;
-rng None a new seed from OS entropy when scrambled; Sobol's `bits` 1 to 32, None 30: 2**bits points).
+rng None the fixed seed 0 when scrambled; Sobol's `bits` 1 to 32, None 30: 2**bits points).
 
 ## Parameterised draws (lane w530-t18, task T18)
 
