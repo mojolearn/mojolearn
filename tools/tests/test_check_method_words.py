@@ -203,6 +203,16 @@ def test_a_row_of_a_conformance_files_calls_executes_its_words(tmp_path):
     assert words == {("optimize.linprog", "method", "highs-ds"), ("optimize.linprog", "method", "simplex")}
 
 
+def test_a_verify_tests_peer_executes_its_words(tmp_path):
+    """Lane w777: a loopback test's peer runs its method beside the test's calls; a refused test's does not."""
+    lane = {"lane": "a", "estimator": "Coordinator", "construct": {"port": 0}, "calls": [{"method": "run"}],
+            "peer": {"estimator": "Worker", "method": "run", "construct": {"hash_scheme": "sliced", "shards": [0]}}}
+    owners, words = c.test_rows(_write(tmp_path, "lanes.json", {"lanes": [lane]}))
+    assert owners == {"Coordinator", "Worker"} and words == {("Worker", "hash_scheme", "sliced")}
+    refused = {"lanes": [dict(lane, expect_refusal="no")]}
+    assert c.test_rows(_write(tmp_path, "lanes.json", refused)) == (set(), set())
+
+
 def test_a_function_called_inside_an_estimator_case_executes_its_words(tmp_path):
     """Lane w768: the Session verify tests hand a captured program to a public function; its words ran."""
     call = {"function": "optimize.linprog", "values": [{"key": "fun", "ref": "$uo"},

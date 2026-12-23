@@ -259,6 +259,13 @@ def _estimator_case(node, owners, words):
 
     if _refuses(node):
         return
+    # lane w777: a loopback verify test's "peer" ({"estimator": "Worker", "construct": .., "method": "run"}) is another
+    # object that runs its method beside the test's own calls (core/core_verify.mojo `_run_with_peer`)
+    peer = node.get("peer")
+    if isinstance(peer, dict) and isinstance(peer.get("estimator"), str) and isinstance(peer.get("method"), str):
+        owners.add(peer["estimator"])
+        for k, w in _given_words(peer.get("construct")).items():
+            words.add((peer["estimator"], k, w))
     calls = node.get("calls")
     if not isinstance(calls, list):
         ran("")
