@@ -705,13 +705,17 @@ def tree_estimator_metric(form: Int) -> Int:
     return -1
 
 
+def tree_weight_total(weights: List[Float32], n: Int) -> Float32:
+    """The weights' total (the rows' number without weights) in KernelDensity's own words (kde/impl/neighbors/
+    kernel_density.mojo `host_sum_weights`: the serial float32 sum the estimator's score divides by). One pass over
+    the caller's weights, once per exact-density call, for either column."""
+    return host_sum_weights(weights) if len(weights) > 0 else Float32(n)
+
+
 def tree_log_total(weights: List[Float32], n: Int) -> Float32:
-    """The logarithm of the weights' total (of the rows' number without weights) in KernelDensity's own words
-    (kde/host/kde_oracle.mojo `oracle_score_samples_into`: the serial float32 sum, `identical_log`, flushed): what
-    `tree_density_exact` adds back. A handful of scalar steps and one pass over the weights, once per call, for
-    either column."""
-    var total = host_sum_weights(weights) if len(weights) > 0 else Float32(n)
-    return ftz(identical_log(total))
+    """The logarithm of `tree_weight_total`, as the estimator takes it (`identical_log`, flushed): what
+    `tree_density_exact` adds back."""
+    return ftz(identical_log(tree_weight_total(weights, n)))
 
 
 def space_tree_scan_density(data: List[Float32], weights: List[Float32], n: Int, d: Int, kde_metric: Int,
