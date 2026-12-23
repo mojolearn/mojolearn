@@ -367,13 +367,7 @@ fits, a judged verify lane, a fault arm, one library unit.
   the in-place row form (`cd_update_coef_kernel`, six launches per coordinate on NVIDIA / AMD; the three-launch form
   on Apple) because the fused / two-step forms read each coordinate from the epoch's start buffer: a fused variant
   that reads the coordinate's newest word (a draw with replacement can repeat a coordinate inside an epoch) is a
-  measured optimisation for the random path only (an opt-in define and an A/B; the cyclic default is untouched); (2)
-  no deterministic fault arm exists for "the selection word ignored" (the cyclic order also reaches the orthogonal
-  lanes' exact answer); the repeat lanes' cross-column digests cover it only as far as the stream's first epochs differ
-  from 0, 1, ..., so an arm that ignores the word on BOTH columns at once can pass unseen. Audit w689a narrowed (2):
-  the three same_as twins now run the same problem through another route or class (the weighted ElasticNet, ElasticNet
-  with l1_ratio 1 on the Gram kernel, MultiTaskLasso), so a route or a class's schema row that drops the selection or
-  the seed moves its twin (unless the dropped order equals the drawn one in all three epochs).
+  measured optimisation for the random path only (an opt-in define and an A/B; the cyclic default is untouched).
 
 - (lane w665, 2026-12-23) `warm_start=True` is served for `RandomForest*`, `ExtraTrees*` and `RandomTreesEmbedding`.
   Owed, each refused in words until done: (1) `IsolationForest(warm_start=True)`: its member keeps the forest resident
@@ -433,11 +427,6 @@ fits, a judged verify lane, a fault arm, one library unit.
   row `RadiusNeighbors.patch <TAB> 110688 <TAB> <sha256> <TAB> 5f409439c745be0fb8c81baa4a979afe8a1af488` (its size and
   git blob, read from the tree) ADDED to experiments/tombstones/removed_patches.tsv; then the R2 copy of the store
   refreshed from experiments/removed/.
-- `linalg.matmul` of a general stack (b stacked, or a stretched or transposed) is one GEMM launch per product: the
-  linalg table has no batched GEMM (no batched or strided-batched op in gemm/ or x_decomp/); one launch over the stack
-  needs a new table operation (host and device bodies, one fold order per cell, the batch-invariance clause of
-  gemm/IDENTICAL_FP32_CONTRACT.md 6.1), then the per-product loop of gemm/linalg_fn_entry.mojo `_matmul_stack` is
-  removed.
 - Machine run owed when Andrew asks for a measurement: `linalg.expm`'s cross-over between the batched and the wide
   route (gemm/linalg_expm_wide.mojo, threshold order 64 by cost reasoning), orders 32 to 128 on NVIDIA.
 - Lanes w620b / w620c: ONNX import and a Hugging Face checkpoint are not cross-language cases. The packaged models ARE
@@ -455,19 +444,6 @@ fits, a judged verify lane, a fault arm, one library unit.
   `cost_complexity_pruning_path` (a method row); Lasso / ElasticNet precompute=True in `fast` mode on one NVIDIA / AMD
   device takes the row sweeps (no fast Gram sweeps there); a precomputed Gram array for precompute (refused in words).
   Owner: the tree family's and the CD family's next lanes (docs/plans/refused_params_2026-12-23.tsv rows).
-- (audit w671a of lane w671, task T6, 2026-12-23) scipy.signal work inside T6's functions that the lane and its
-  audit did not serve, owner: the signal family's next lane. (Lane w678 served the median average, csd of different
-  shapes and SciPy 1.18.1's get_window refusal words, items 1, 2 and 5 of this list.)
-  (3) `convolve` / `correlate` of two integer inputs in less than O(n m): an integer-exact transform (a
-  number-theoretic transform modulo primes with a CRT, or a split-precision float FFT whose limbs keep every product
-  exact), on both columns; today every method sums them directly (the rule beside `_conv_fn`: the float32 FFT rounds
-  back exactly only for inputs the direct sum serves as cheaply). Timed against the direct sum on one wide and one
-  narrow shape before any switch.
-  (4) the Gustafsson tables of `filtfilt(method='gust')` (O, S, M, pinv(M), W: signal/gust.mojo) are made on the
-  host for both columns, as lfilter_zi's and istft's norm table are: O(n order^2) host work before a device call when
-  irlen is None. The device form needs the reflectors and the Jacobi sweeps in float64 words on every vendor (Apple
-  has no float64: the design family's D64 words), the same words as the host's. Decide with Andrew whether a
-  coefficient-only table sized by n is a host step under "The GPU path" (AGENTS.md part 2) before building it.
 
 ## F2. Untangling for compilation (lane w622, 2026-12-23; AGENTS.md part 5 "Compilation and verification are untangled")
 

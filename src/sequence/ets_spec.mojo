@@ -33,9 +33,9 @@ from max.gpu.primitives.warp import shuffle_idx
 from std.memory import bitcast
 
 from sequence.coop_lane import coop_src
-from sequence.ets import SEAS_N, ets_init_state, ets_lik
+from sequence.ets import SEAS_N, ets_final_width, ets_forecast, ets_init_state, ets_lik, ets_put_final
 from sequence.ops import FP, Args, add, fma3, ld, mul, st, sub
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identical_div, identical_pow, identical_sqrt
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identical_div, identical_sqrt
 
 # TOMBSTONE: MOJOLEARN_IDN_NM_SPEC_OFF (old path beside the IDENTICAL ETS Nelder-Mead spec default, EXP:2086 KEEP) deleted 2026-11-15 by lane/expdel2-28-neural; code recoverable at 33ca37483e.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_NM_SPEC_OFF.patch; record in docs/TOMBSTONES.md.
@@ -351,14 +351,9 @@ def op_ets_spec(t: Int, lane: Int, a: Args):
     var r = ets_lik(y, n, a.i2, trend, SEAS_N, 1, ring, u[0], u[1], Float32(0.0), u[2], u[3], u[4])
     if lane != 0:
         return
-    var l = r[1]
-    var b = r[2]
-    var phistar = u[2]
-    for i in range(h):
-        var f = add(mul(phistar, b), l) if trend else l
-        st(a.p1, t * h + i, f)
-        if i < h - 1:
-            phistar = add(phistar, ftz(identical_pow(u[2], Float32(i + 1))))
+    var fin = a.p5 + t * ets_final_width(1)
+    ets_put_final(fin, r[1], r[2], ring, r[3], SEAS_N, 1)
+    ets_forecast(fin, u[2], trend, SEAS_N, 1, h, a.p1 + t * h)
     var info = a.p2 + t * 10
     st(info, 0, u[0])
     st(info, 1, u[1] if trend else Float32(0.0))

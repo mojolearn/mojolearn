@@ -31,7 +31,8 @@ from autograd.route_ops import moe_tape_train_step
 from autograd.profile import ag_profile_on, ag_profile_report, ag_profile_reset
 from autograd.profile import ag_profile_fit_begin, ag_profile_fit_end
 from autograd.nn_optim import NN_OPT_ADADELTA, NN_OPT_RADAM, nn_opt2_step  # lane w703a: RAdam, Adadelta over arrays
-from sequence.ets import ets_scratch
+from sequence.ets import ets_final_width, ets_scratch
+from sequence.ops import OP_ETS_FORECAST
 from sequence.garch import GARCH_GRID, GARCH_GRID_N, GARCH_SNAP, garch_words_dist, garch_words_stall_given
 from sequence.garch_words import GARCH_DIST_T
 from sequence.moe_tiled import TILE_P, TILE_Q
@@ -1138,13 +1139,14 @@ comptime ETS_FAST_STALL_REL = Float32(1e-6)
 
 def ets_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[Float64]) raises -> Int:
     """ETS over a batch of series (`sequence/ets.mojo`).
-    addrs = [y (B, n), forecast (B, h) out, info (B, 10) out, seasonal states (B, m) out];
+    addrs = [y (B, n), forecast (B, h) out, info (B, 10) out, seasonal states (B, m) out,
+    final states (B, 2 + m) out (m 1 without a season; what `ets_forecast_impl` forecasts from)];
     ip = [B, n, h, error (0 A, 1 M), trend (0 N, 1 A), damped, fixed mask, season (0 N, 1 A, 2 M), m];
     fp = [alpha, beta, phi, gamma] (read where fixed). FAST: an optional
     10th integer and 5th float override the Nelder-Mead stall stop
     (ETS_FAST_STALL_ITERS / ETS_FAST_STALL_REL; 0 iterations: off)."""
-    if len(addrs) != 4 or (len(ip) != 9 and len(ip) != 10) or (len(fp) != 4 and len(fp) != 5):
-        raise Error("ets: requires 4 addresses, 9 (or 10) integer and 4 (or 5) float parameters")
+    if len(addrs) != 5 or (len(ip) != 9 and len(ip) != 10) or (len(fp) != 4 and len(fp) != 5):
+        raise Error("ets: requires 5 addresses, 9 (or 10) integer and 4 (or 5) float parameters")
     var B = ival(ip, 0)
     var n = ival(ip, 1)
     var h = ival(ip, 2)
@@ -1161,12 +1163,14 @@ def ets_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[Float
     var I = ex.alloc(B * 10)
     var S = ex.alloc(B * stride)
     var SS = ex.alloc(B * m)
+    var FS = ex.alloc(B * ets_final_width(m))
     var a = Args()
     a.p0 = Y
     a.p1 = F
     a.p2 = I
     a.p3 = S
     a.p4 = SS
+    a.p5 = FS
     a.i0 = n
     a.i1 = h
     a.i2 = ival(ip, 3)
@@ -1188,6 +1192,42 @@ def ets_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[Float
     ex.download(fptr(addrs[2], "info"), I, B * 10)
     if season != 0:
         ex.download(fptr(addrs[3], "seasonal states"), SS, B * m)
+    ex.download(fptr(addrs[4], "final states"), FS, B * ets_final_width(m))
+    return B * h
+
+
+def ets_forecast_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises -> Int:
+    """`ets_impl`'s forecast at any horizon from its own final states, no
+    estimation and no series (sequence/ets.mojo op_ets_forecast).
+    addrs = [final states (B, 2 + m) in, info (B, 10) in, forecast (B, h) out];
+    ip = [B, h, trend (0 N, 1 A), season (0 N, 1 A, 2 M), m]. Returns B * h."""
+    if len(addrs) != 3 or len(ip) != 5:
+        raise Error("ets_forecast: requires 3 addresses and 5 integer parameters")
+    var B = ival(ip, 0)
+    var h = ival(ip, 1)
+    var season = ival(ip, 3)
+    var m = ival(ip, 4) if season != 0 else 1
+    if B < 1 or h < 1:
+        raise Error("ets_forecast: B >= 1 and h >= 1")
+    if season < 0 or season > 2 or (season != 0 and (m < 2 or m > 58)):
+        raise Error("ets_forecast: a season needs 2 <= m <= 58")
+    var width = ets_final_width(m)
+    var S = ex.alloc(B * width)
+    ex.upload(S, fptr(addrs[0], "final states"), B * width)
+    var I = ex.alloc(B * 10)
+    ex.upload(I, fptr(addrs[1], "info"), B * 10)
+    var F = ex.alloc(B * h)
+    var a = Args()
+    a.p0 = S
+    a.p1 = F
+    a.p2 = I
+    a.i1 = h
+    a.i3 = ival(ip, 2)
+    a.i6 = season
+    a.i7 = m
+    ex.launch[OP_ETS_FORECAST](a, B)
+    ex.sync()
+    ex.download(fptr(addrs[2], "forecast"), F, B * h)
     return B * h
 
 

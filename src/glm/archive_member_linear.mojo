@@ -20,7 +20,7 @@ from core.native_archive_reader import (
     NativeArchivePlan, native_archive_cd_plan, native_archive_logistic_plan, archive_f32, ARCHIVE_CD_COEF,
     ARCHIVE_CD_FEATURES,
     ARCHIVE_CD_FIT_INTERCEPT, ARCHIVE_CD_MAX_ITER, ARCHIVE_CD_N_ITER, ARCHIVE_CD_ALPHA, ARCHIVE_CD_RATIO, ARCHIVE_CD_TOL,
-    ARCHIVE_CD_INTERCEPT, archive_has, archive_held, archive_i64, archive_f64,
+    ARCHIVE_CD_INTERCEPT, archive_has, archive_held, archive_i64, archive_f64, archive_where,
 )
 from core.native_archive_writer import (
     native_archive_cd_members, native_archive_logistic_members, archive_add_named, archive_i64_words,
@@ -358,10 +358,13 @@ def _cd_put_options(mut load: ArchiveLoad, members: List[NativeArchiveDecoded]) 
     if not archive_has(members, "options"):
         return
     var at = archive_held(members, "options", "<i8", _CD_OPTIONS)
-    var selection = String("random") if archive_i64(members[at], 0) == 1 else String("cyclic")
+    var chosen = archive_i64(members[at], 0)
+    var precompute = archive_i64(members[at], 2)
+    if chosen < 0 or chosen > 1 or precompute < 0 or precompute > 2:
+        raise Error(archive_where() + " options holds a selection or precompute word outside its range")
+    var selection = String("random") if chosen == 1 else String("cyclic")
     load.put(String("selection"), archive_value_text(selection))
     load.put(String("positive"), archive_value_bool(archive_i64(members[at], 1) != 0))
-    var precompute = archive_i64(members[at], 2)
     if precompute == 2:
         load.put(String("precompute"), archive_value_text(String("auto")))
     else:

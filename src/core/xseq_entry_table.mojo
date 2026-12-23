@@ -24,7 +24,9 @@ the same order (`sequence/ops_impl.mojo` documents each `*_impl`):
   XS_THETA_FORECAST         a [y, info, forecast]         p [B, n, h, m]
   XS_CROSTON                a [y, mean]                   p [B, n, variant]
   XS_CROSTON_FORECAST       a [mean, forecast]            p [B, h]
-  XS_ETS                    a [y, forecast, info, states] p [9 or 10]  f [4 or 5]
+  XS_ETS                    a [y, forecast, info, states, final] p [9 or 10]  f [4 or 5]
+  XS_ETS_FORECAST           a [final, info, forecast]     p [B, h, trend, season, m]
+                            (lane w705b: the forecast at another horizon from the fit's kept final states)
   XS_GARCH                  a [y, params, info, sigma, forecast] p [7 or 9]
   XS_PROPHET_DAYS           a [src, days, info]           p [N, kind]
   XS_PROPHET_FEATURES       a [days, periods, t, frac]    p [N, ns]    f [start, t_scale]
@@ -38,7 +40,8 @@ the same order (`sequence/ops_impl.mojo` documents each `*_impl`):
   XS_GARCH_SIMULATE         a [params, y, sigma, values, volatility|variance, mean variance] p [11]
                             (audit-new-finance: sequence/garch_sim_impl.mojo; simulate, and the simulation forecast)
 The result word is the body's Int result. (XS_GARCH_SIMULATE was appended as operation 15: every earlier operation
-keeps its number and layout, so the V1 name stands; XS_OP_COUNT grew with it.)
+keeps its number and layout, so the V1 name stands; XS_OP_COUNT grew with it. The schema word is glue.v2 since
+XS_ETS writes its final states too, lane w705b: XS_ETS_FORECAST is operation 16.)
 
 Extending a table's layout requires a new V suffix, never a new loader.
 Publication and lookup are small metadata operations with no independent
@@ -47,7 +50,7 @@ numerical work to split.
 from core.entry_table import EntryRef, entry_ref_word, entry_table_publish, entry_table_read
 from core.native_descriptor_abi import NativeDescriptorCall
 
-comptime XSEQ_GLUE_ABI = "mojolearn.sequence.x_sequence.glue.v1"
+comptime XSEQ_GLUE_ABI = "mojolearn.sequence.x_sequence.glue.v2"
 comptime XS_THETA = 0
 comptime XS_THETA_FORECAST = 1
 comptime XS_CROSTON = 2
@@ -64,7 +67,8 @@ comptime XS_VAR_FIT = 12
 comptime XS_VAR_FORECAST = 13
 comptime XS_STL = 14
 comptime XS_GARCH_SIMULATE = 15
-comptime XS_OP_COUNT = 16
+comptime XS_ETS_FORECAST = 16
+comptime XS_OP_COUNT = 17
 
 comptime XSEQ_ENTRY_GLUE = 0
 # REMOVED (lane w80-dead-optstep, 2026-12-14): entry 1 of a GPU image's table, the member device store

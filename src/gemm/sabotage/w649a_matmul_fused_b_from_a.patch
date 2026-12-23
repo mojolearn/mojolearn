@@ -8,4 +8,4 @@ diff --git a/gemm/linalg_fn_entry.mojo b/gemm/linalg_fn_entry.mojo
 -        _stack_gemm(lin, f64, dst, left, right, count * m, n, k, op)
 +        _stack_gemm(lin, f64, dst, left, left, count * m, n, k, op)  # SABOTAGE (w649a-matmul-fused-b-from-a)
          return
-     var item_a = m * k
+     var axes = stack_axes_collapsed(extents, step_a, step_b)

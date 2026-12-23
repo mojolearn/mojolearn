@@ -1,0 +1,12 @@
+diff --git a/signal/ntt_body.mojo b/signal/ntt_body.mojo
+--- a/signal/ntt_body.mojo
++++ b/signal/ntt_body.mojo
+@@ -358,7 +358,7 @@
+     while i >= 0:  # small-loop(the digits, the last first)
+         var half = t.unsafe_load(NTT_CRT_ROW * i + 2).cast[DType.uint32]()
+         if digit[i] != half:
+-            if digit[i] > half:
++            if False and digit[i] > half:  # SABOTAGE w705b-ntt-sign-dropped: a negative sum keeps the primes' product
+                 value = value - t.unsafe_load(NTT_CRT_ROW * count)
+             break
+         i -= 1

@@ -35,6 +35,9 @@ from signal.integ_body import (
     integ_prefix_point, integ_cumulative_point,
 )
 from signal.host.design_host import design_run_host
+from signal.host.ntt_host import ntt_conv_host
+from signal.gust import GustPtr
+from signal.host.gust_host import gust_tables_host
 from x_fft.fft_plan import FftPass
 from x_fft.host.fft_host import fft_host_pass
 
@@ -167,18 +170,25 @@ def _run_host(p: SigProgram) raises:
         var edge = p.p0
         var padtype = p.p1
         if op == SIG_OP_FILTFILT and p.p2 != 0:
-            # lane w671: filtfilt(method='gust'), one task unit per line (`gust_line`); c = P, w19 = W, w21 = m
-            var wt = _ptr(p.w19)
+            # lane w671: filtfilt(method='gust'), one task unit per line (`gust_line`); w21 = m, and P and W are made
+            # here, once per program, from the filter's float64 words at w22 (lane w705b)
             var m = p.w21
+            var p_words = List[Float32]()
+            var w_words = List[Float32]()
+            gust_tables_host(GustPtr(unsafe_from_address=p.w22), nc, n, m, p_words, w_words)
+            var pt: SigPtr = p_words.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+            var wt: SigPtr = w_words.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
 
-            def gust_task(c: Int) {imm x, imm y, imm b, imm a, imm nc, imm zic, imm wt, imm m, imm wk, imm st,
+            def gust_task(c: Int) {imm x, imm y, imm b, imm a, imm nc, imm pt, imm wt, imm m, imm wk, imm st,
                                    imm lines, imm n, imm inner}:
                 var hi = min(lines, (c + 1) * SIG_LINE_CHUNK)
                 for line in range(c * SIG_LINE_CHUNK, hi):  # the task's lines
-                    gust_line(x, y, b, a, nc, zic, wt, m, wk, st, line, n, inner)
+                    gust_line(x, y, b, a, nc, pt, wt, m, wk, st, line, n, inner)
 
             host_parallelize(gust_task, line_tasks)
-            _ = len(state)  # read by the tasks above
+            _ = len(p_words)  # read by the tasks above
+            _ = len(w_words)
+            _ = len(state)
             _ = len(work)
             _ = len(spare)
             return
@@ -581,6 +591,9 @@ def _conv_host(p: SigProgram) raises:
     var flip = p.p0 != 0
     var total = p.n_out
     var kind = p.p3
+    if kind != CONV_OUT_F32 and p.p2 != 0:
+        ntt_conv_host(p)  # lane w705b: the same exact integers by transform (signal/ntt_body.mojo)
+        return
     if kind != CONV_OUT_F32:
         # lane w671: two integer or bool inputs, the exact int64 sums (the same geometry and order) stored in the
         # reference's dtype; chosen once per program, so the float path below is unchanged

@@ -1407,8 +1407,9 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **`KalmanFilter.filter_update`**, pykalman's: one step of the filter from a filtered state and a new observation
   (None for a missing one), with its nine arguments in pykalman's order; the step is computed by the same code as
   `filter`.
-- **`ETS` estimates its parameters once.** `predict` at another horizon answers from the estimation of the first
-  call; only a horizon past the steps kept estimates again.
+- **`ETS` estimates its parameters once.** `predict` at any other horizon answers from the estimation of the first
+  call. The damped trend of a seasonal or multiplicative-error model adds phi, phi^2, phi^3, ... at its steps, as the
+  additive-error model without a season does (step 2 added phi a second time).
 - **The Kalman filters' intermediate results.** `KalmanFilter.filter`, `ExtendedKalmanFilter.filter` and
   `UnscentedKalmanFilter.filter` take `return_innovations`, `return_gain`, `return_loglik_terms` and `return_predicted`
   and then also return statsmodels' `forecasts_error`, `forecasts_error_cov`, `kalman_gain`, `predicted_state`,

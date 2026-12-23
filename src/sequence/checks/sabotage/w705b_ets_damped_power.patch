@@ -1,0 +1,12 @@
+diff --git a/sequence/ets.mojo b/sequence/ets.mojo
+--- a/sequence/ets.mojo
++++ b/sequence/ets.mojo
+@@ -210,7 +210,7 @@
+             var s = ld(fin, ETS_FINAL_HEAD + m - 1 - (i % m))
+             v = add(v, s) if season == SEAS_A else mul(v, s)
+         st(f, i, v)
+-        pk = mul(pk, phi)
++        # SABOTAGE w705b-ets-damped-power: every step adds phi, never its next power
+         phistar = add(phistar, pk)
+
+

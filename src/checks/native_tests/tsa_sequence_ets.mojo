@@ -79,12 +79,14 @@ def ets_unit[R: EtsRun](unit: Int, y_address: Int, forecasts_address: Int) raise
     var series = 0 if unit == 0 else unit - 1
     var info = List[Float32](length=batch * 10, fill=Float32(0))
     var states = List[Float32](length=batch, fill=Float32(0))
+    var last = List[Float32](length=batch * 3, fill=Float32(0))  # the final states: level, trend, no season
     var addresses: List[Int] = [y_address + 4 * series * ETS_N, forecasts_address + 4 * ets_forecast_offset(unit),
-                                Int(info.unsafe_ptr()), Int(states.unsafe_ptr())]
+                                Int(info.unsafe_ptr()), Int(states.unsafe_ptr()), Int(last.unsafe_ptr())]
     var floats: List[Float64] = [0.0, 0.0, 0.0, 0.0]
     require(R.run(addresses, ets_words(batch), floats) == batch * ETS_H, "ETS forecast count, unit " + String(unit))
     _ = info^
     _ = states^
+    _ = last^
 
 
 def _same_value(a: Float32, b: Float32) -> Bool:
@@ -169,8 +171,9 @@ def ets_statsforecast[R: EtsRun]() raises:
     var forecasts = List[Float32](length=ETS_B * ETS_SF_H, fill=Float32(0))
     var info = List[Float32](length=ETS_B * 10, fill=Float32(0))
     var states = List[Float32](length=ETS_B, fill=Float32(0))
+    var last = List[Float32](length=ETS_B * 3, fill=Float32(0))
     var addresses: List[Int] = [Int(y.unsafe_ptr()), Int(forecasts.unsafe_ptr()), Int(info.unsafe_ptr()),
-                                Int(states.unsafe_ptr())]
+                                Int(states.unsafe_ptr()), Int(last.unsafe_ptr())]
     var words: List[Int] = [ETS_B, ETS_N, ETS_SF_H, 0, 1, 1, 0, 0, 1]
     var floats: List[Float64] = [0.0, 0.0, 0.0, 0.0]
     require(R.run(addresses, words, floats) == ETS_B * ETS_SF_H, "ETS forecast count, horizon 8")
@@ -183,6 +186,7 @@ def ets_statsforecast[R: EtsRun]() raises:
     _ = forecasts^
     _ = info^
     _ = states^
+    _ = last^
 
 
 def test_against_statsforecast() raises:

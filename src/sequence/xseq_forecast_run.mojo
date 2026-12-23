@@ -21,7 +21,7 @@ then), moved unchanged to tsa/xseq_forecast_x_run.mojo; the theta and ETS runs h
 from std.memory import unsafe_memcpy
 from core.entry_table import EntryRef
 from core.base_helpers_calls import base_reduce_stat
-from core.xseq_entry_table import XS_THETA, XS_THETA_FORECAST, XS_ETS
+from core.xseq_entry_table import XS_THETA, XS_THETA_FORECAST, XS_ETS, XS_ETS_FORECAST
 from sequence.xseq_door_run import xseq_run_glue
 
 comptime ForecastF32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -171,11 +171,21 @@ def forecast_run_ets_words(batch: Int, n: Int, h: Int, spec: String, damped: Boo
     return words^
 
 
-def forecast_run_ets(entry: EntryRef, y: Int, forecast: Int, info: Int, states: Int, words: List[Int],
+def forecast_run_ets(entry: EntryRef, y: Int, forecast: Int, info: Int, states: Int, final: Int, words: List[Int],
                      floats: List[Float64]) raises:
-    """The ETS fit and forecast (`XS_ETS`)."""
-    var addresses: List[Int] = [y, forecast, info, states]
+    """The ETS fit and forecast (`XS_ETS`); `final` receives the final states (batch x (2 + m)) that
+    `forecast_run_ets_forecast` forecasts any horizon from."""
+    var addresses: List[Int] = [y, forecast, info, states, final]
     _ = xseq_run_glue(entry, XS_ETS, addresses, words, floats)
+
+
+def forecast_run_ets_forecast(entry: EntryRef, final: Int, info: Int, forecast: Int, batch: Int, h: Int, trend: Int,
+                              season: Int, m: Int) raises:
+    """The fit's forecast at another horizon (`XS_ETS_FORECAST`), from its final states and info rows: no
+    estimation, no series read."""
+    var addresses: List[Int] = [final, info, forecast]
+    var words: List[Int] = [batch, h, trend, season, m]
+    _ = xseq_run_glue(entry, XS_ETS_FORECAST, addresses, words, List[Float64]())
 
 
 # (GARCH: moved unchanged to tsa/xseq_forecast_x_run.mojo, the ForecastX member's, by lane seams, 2026-12-10)

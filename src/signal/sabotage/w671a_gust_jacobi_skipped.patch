@@ -1,12 +1,12 @@
 diff --git a/signal/gust.mojo b/signal/gust.mojo
 --- a/signal/gust.mojo
 +++ b/signal/gust.mojo
-@@ -214,7 +214,7 @@ def _pinv_into(mp: _P64, rows: Int, c: Int, pp: _P64):
-                     be = be + m64(uq, uq)
-                     ga = ga + m64(up, uq)
-                 var aga = ga if ga >= Float64(0) else -ga
--                if aga == Float64(0) or not (aga > m64(tol, sqrt64(m64(al, be)))):
-+                if True or aga == Float64(0):  # SABOTAGE w671a-gust-jacobi-skipped (audit w671a, 2026-12-23): no Jacobi rotation, so pinv(R) is taken as if R's columns were orthogonal (R^T scaled): the rank-deficient gust case's minimum-norm correction is wrong ([-2, -1] where [0.5, 0.5] is judged), both columns (one host table feeds both)
+@@ -245,7 +245,7 @@
+                     be = dadd(be, dmul(ub, ub))
+                     ga = dadd(ga, dmul(ua, ub))
+                 var aga = dabs(ga)
+-                if deq(aga, D64_ZERO) or not dgt(aga, dmul(tol, dsqrt(dmul(al, be)))):
++                if True or deq(aga, D64_ZERO):  # SABOTAGE w671a-gust-jacobi-skipped (audit w671a, 2026-12-23; recut by lane w705b): no Jacobi rotation, so pinv(R) is taken as if R's columns were orthogonal
                      continue
                  rotated = True
-                 var zeta = (be - al) / m64(Float64(2), ga)
+                 var zeta = ddiv(dsub(be, al), dmul(D64_TWO, ga))

@@ -99,6 +99,7 @@ from sequence.ops import (
     OP_MOE_ROUTE,
     OP_MOE_HIDDEN,
     OP_MOE_OUT,
+    OP_ETS_FORECAST,
     OP_ETS_LIK,
     OP_ETS_INIT,
     OP_VAR_RESID,
@@ -154,7 +155,7 @@ from sequence.mlp import op_mlp_lb_epoch_fold, op_mlp_val_part, op_mlp_val_fold,
 from sequence.stl import op_stl
 from sequence.theta import op_theta, op_theta_forecast
 from sequence.croston import op_croston
-from sequence.ets import op_ets, op_ets_init, op_ets_lik
+from sequence.ets import op_ets, op_ets_forecast, op_ets_init, op_ets_lik
 from sequence.garch import op_garch
 from sequence.moe import op_moe_hidden, op_moe_out, op_moe_route
 from sequence.prophet import op_prophet_prep, op_prophet_features, op_prophet_fit, op_prophet_predict
@@ -778,6 +779,8 @@ def apply[OP: Int](t: Int, a: Args):
         op_croston(t, a)
     elif OP == OP_ETS:
         op_ets(t, a)
+    elif OP == OP_ETS_FORECAST:
+        op_ets_forecast(t, a)
     elif OP == OP_ETS_LIK:
         op_ets_lik(t, a)
     elif OP == OP_ETS_INIT:
