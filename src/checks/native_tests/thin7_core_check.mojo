@@ -86,9 +86,11 @@ def test_schema_words() raises:
     var emp = schema_attribute_find(rnr, "effective_metric_params_")
     require(emp >= 0 and rnr.attributes[emp].container == SCHEMA_CONTAINER_MAPPING,
             "effective_metric_params_ is a mapping")
-    require(len(rnr.attributes[emp].item_keys) == 1 and rnr.attributes[emp].item_keys[0] == "p"
-            and len(rnr.attributes[emp].item_types_of) == 1 and rnr.attributes[emp].item_types_of[0] == "p",
-            "its one key p follows the param p")
+    # lane w709: metric_params' w, V and VI beside p
+    require(len(rnr.attributes[emp].item_keys) == 4 and rnr.attributes[emp].item_keys[0] == "p"
+            and rnr.attributes[emp].item_keys[3] == "VI"
+            and len(rnr.attributes[emp].item_types_of) >= 1 and rnr.attributes[emp].item_types_of[0] == "p",
+            "its key p follows the param p")
 
 
 def test_mapping_type_rule() raises:
@@ -121,7 +123,7 @@ def test_mapping_answer() raises:
     ref e = schema_estimator_ref(index)[]
     var which = schema_attribute_find(e, "effective_metric_params_")
     require(which >= 0, "RadiusNeighborsRegressor has effective_metric_params_")
-    var value = List[Float64](length=2, fill=2.0)
+    var value = List[Float64](length=5, fill=2.0)
     var one = SchemaAttributeRead(1, 1, MEMBER_F64, Int(value.unsafe_ptr()), 1)
     var as_int = MemberSchemaRecord()
     as_int.keys.append(String("p"))
@@ -142,14 +144,28 @@ def test_mapping_answer() raises:
     var got_e = _mapping(as_int, e, which, empty)
     require(_field_at(got_e, String("p")) < 0 and _field_at(got_e, String("@read_dtype")) >= 0,
             "a read of no values is not the empty mapping")
-    var two = SchemaAttributeRead(1, 2, MEMBER_F64, Int(value.unsafe_ptr()), 2)
+    # five 2.0 for four keys are no packed mapping either (a 2 x 2 matrix of one value)
+    var five = SchemaAttributeRead(1, 5, MEMBER_F64, Int(value.unsafe_ptr()), 5)
     var said = String("")
     try:
-        _ = _mapping(as_int, e, which, two)
+        _ = _mapping(as_int, e, which, five)
     except error:
         said = String(error)
-    require(said.find("holds 2 values for 1 keys") >= 0, "two values for one key were not refused: " + said)
+    require(said.find("holds 5 values for 4 keys") >= 0, "five values for four keys were not refused: " + said)
     _ = len(value)  # read through the reads' address above
+    # lane w709: the packed mapping {'p': 3.0, 'w': [4.0, 0.25]}
+    var packed: List[Float64] = [0.0, 0.0, 1.0, 0.0, 3.0, 1.0, 1.0, 2.0, 0.0, 4.0, 0.25]
+    var both = SchemaAttributeRead(1, 11, MEMBER_F64, Int(packed.unsafe_ptr()), 11)
+    var got_p = _mapping(as_int, e, which, both)
+    var pp = _field_at(got_p, String("p"))
+    var pw = _field_at(got_p, String("w"))
+    require(pp >= 0 and got_p[pp].rank == 0 and got_p[pp].dtype == MEMBER_F64 and pw >= 0 and got_p[pw].rank == 1
+            and got_p[pw].rows == 2, "the packed mapping's p and w")
+    require(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(got_p[pp].data.unsafe_ptr()))[] == 3.0
+            and MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(got_p[pw].data.unsafe_ptr()))[1] == 0.25,
+            "the packed mapping's values")
+    _ = got_p^
+    _ = len(packed)  # read through the read's address above
 
 
 def main() raises:
