@@ -1599,7 +1599,8 @@ def _fit_dims(e, src, fx):
 #: RESULT, a state, a container, a text, an adapter's own object)
 _ATTRIBUTE_UNJUDGED = ("when_word", "none", "none_sentinel", "none_negative", "result", "state", "list", "list_of",
                        "c_pending", "self", "python_method", "compose", "container", "shape_by_state", "ragged_lengths",
-                       "text", "class_value", "param", "refuse_unless_zero")
+                       "text", "class_value", "param", "refuse_unless_zero",
+                       "shape_by_targets")  # lane w708b: the fit's target count and settings decide the rank
 #: an attribute whose DOC declares that a setting, the fit's inputs or an earlier call decide whether it exists or
 #: holds anything (Python's None, "present when", "only with", "empty when", "(with `compute_distances`)", "set by
 #: `search`", "of the last backward", "a DecisionTree has none"): its shape is
