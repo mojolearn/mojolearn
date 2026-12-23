@@ -75,8 +75,9 @@ see [the adapters guide](user_guide/framework_adapters.md#install) for the other
 ### Apple GPUs and the macOS version
 
 The Metal library needs macOS {{macos_minimum}} or later. Which library to use is decided once, when Mojolearn is
-loaded. On an older macOS, or when Metal cannot start, Mojolearn uses the CPU library and prints one message on
-standard error with the macOS it found, the minimum and the reason. The CPU library returns the same `identical` bits.
+loaded: it compares the macOS version and runs one small kernel on the GPU. On an older macOS, or when Metal cannot run
+the kernel, Mojolearn uses the CPU library and says so in one `RuntimeWarning` with the macOS it found, the minimum and
+the reason. The CPU library returns the same `identical` bits.
 
 To decide yourself, set `MOJOLEARN_LIB_NAME` before loading Mojolearn:
 

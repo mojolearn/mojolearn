@@ -58,7 +58,7 @@ def _macos_minimum():
     # {{macos_minimum}}: the oldest macOS the Metal libraries run on, "15", as the build states it
     _sys.path.insert(0, str(_Path(__file__).resolve().parents[1] / "tools" / "ops"))
     import macos_floor
-    return re.sub(r"\.0$", "", macos_floor.METAL_MINIMUM_MACOS)
+    return macos_floor.minimum_words()
 
 
 def _facts():

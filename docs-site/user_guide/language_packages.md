@@ -51,11 +51,11 @@ choose each time a program starts, on the machine it runs on. The C++, Rust, Go 
 when the program is built, so they choose then, on the machine that builds it (`lib/mojolearn_select <lib dir>`
 prints the choice): a program built on a machine with no GPU links the CPU library.
 
-On a Mac, the Metal library needs macOS {{macos_minimum}} or later. On an older macOS, or when Metal cannot start,
-every package takes the CPU library and prints one message saying why; a Metal library named in `MOJOLEARN_LIB_NAME`
+On a Mac, the Metal library needs macOS {{macos_minimum}} or later. On an older macOS, or when Metal cannot run a
+kernel, every package takes the CPU library and says why in one message; a Metal library named in `MOJOLEARN_LIB_NAME`
 that cannot run is an error instead. See [Apple GPUs and the macOS version](../install.md#metal-on-macos). A C++,
-Rust, Go or Mojo program linked with the Metal library needs that macOS wherever it runs: link `mojolearn_core` for a
-program that must also run on older Macs.
+Rust, Go or Mojo program linked with the Metal library asks again where it runs: on a Mac that cannot run it, the
+program uses the CPU library installed beside it and prints one message on standard error.
 
 A package refuses, with a message naming both versions, a library built from a different description than the one
 it was generated from.

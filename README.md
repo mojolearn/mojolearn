@@ -205,9 +205,12 @@ configurations.
 pip install mojolearn   # Mac: Apple GPU; Linux: NVIDIA or AMD GPU, or CPU
 ```
 
-macOS arm64 wheels include Apple Metal support and need macOS 15 or later. Where Metal
-cannot run, Mojolearn uses the CPU library and prints one message saying why. On Linux x86-64,
-`pip install mojolearn` installs `mojolearn-core` with both GPU packages,
+<!-- generated macOS minimum (tools/ops/gen_adapters.py --lang descriptions) -->
+macOS arm64 wheels include Apple Metal support and need macOS 15 or later. Where Metal cannot run, Mojolearn
+uses the CPU library and says why in one message.
+<!-- end generated macOS minimum -->
+
+On Linux x86-64, `pip install mojolearn` installs `mojolearn-core` with both GPU packages,
 `mojolearn-nvidia` and `mojolearn-amd`, and selects the backend for the GPU it
 finds. To install one vendor only:
 

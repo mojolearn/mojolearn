@@ -41,7 +41,7 @@ SUPPORTED_RUNTIME_FLOOR = "15.0"
 #: the release's pack (tools/release_tool/build_macos.py, .github/workflows/apple-release-build.yml: a payload above it
 #: refuses the wheel, whose tag is this number), the Metal rows of columns.json ("minimum_macos", what the library
 #: choice, adapters/select/mojolearn_select.c, compares the Mac with) and the docs (docs-site/conf.py {{macos_minimum}};
-#: the README files' {{macos_minimum}} marks, tools/ops/gen_adapters.py --lang citation).
+#: the README files' generated paragraph, tools/ops/adapter_templates/descriptions.py `mac_minimum`).
 METAL_MINIMUM_MACOS = SUPPORTED_RUNTIME_FLOOR
 #: the accelerator name whose kernels are compiled for METAL_MINIMUM_MACOS (`apple-m1-metal4` would be macOS 26)
 METAL_ACCELERATOR = "apple-m1"
@@ -59,6 +59,11 @@ def version(text):
 
 def version_text(words):
     return ".".join(map(str, words if words[2] else words[:2]))
+
+
+def minimum_words():
+    """METAL_MINIMUM_MACOS as a text for users says it: "15", "15.4"."""
+    return re.sub(r"\.0$", "", METAL_MINIMUM_MACOS)
 
 
 def macho_floor(output):

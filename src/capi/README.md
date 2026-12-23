@@ -88,6 +88,14 @@ Python door; the input cast and the admission scans run before the member call, 
 `member_host_x_deferred` in core/member_host_surface.mojo);
 a family with no kernel on the column is refused, never run on the CPU.
 
+<!-- generated macOS minimum (tools/ops/gen_adapters.py --lang descriptions) -->
+On a Mac, the Metal library needs macOS 15 or later. On an older macOS, or when Metal cannot run a kernel, the
+CPU library is linked and `mojolearn_select` says why on standard error; a Metal library named in
+`MOJOLEARN_LIB_NAME` that cannot run is an error. A program linked with the Metal library asks again where it
+runs: on a Mac that cannot run it, the program uses the CPU library installed beside it and prints one message
+on standard error.
+<!-- end generated macOS minimum -->
+
 ## Build and test
 
 ```

@@ -33,10 +33,12 @@ release's native archives (your platform's core archive, and on Linux the NVIDIA
 `MOJOLEARN_LIB_DIR` to their `lib` directory before the first model of the session; the variables below, when set,
 win over the toolbox's own library.
 
-On a Mac, the archive's Metal library needs macOS 15 or later. On an older macOS, or when Metal cannot start, the CPU
-library is used and one message on standard error says why (`mojolearn.Model.column()` says which library runs); a
-Metal library you name, with `mojolearn.Model.use('metal', 'identical')` or `MOJOLEARN_LIB_NAME`, that cannot run is an
-error.
+<!-- generated macOS minimum (tools/ops/gen_adapters.py --lang descriptions) -->
+On a Mac, the Metal library needs macOS 15 or later. On an older macOS, or when Metal cannot run a kernel, the
+CPU library is used and one MATLAB warning says why (`mojolearn.Model.column()` says which library runs); a
+Metal library you name, with `mojolearn.Model.use('metal', 'identical')` or `MOJOLEARN_LIB_NAME`, that cannot
+run is an error.
+<!-- end generated macOS minimum -->
 
 ## Install and build from a checkout
 
