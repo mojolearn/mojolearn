@@ -3,7 +3,7 @@
 # Hand-maintained (its generator was deleted 2026-12-03). Operation ids are published: append-only. The
 # packed ids follow the packed wrappers' order, then XN_MODE_OPERATION, then the auxiliary operations.
 comptime XN_ABI_NAME = "mojolearn.x_neighbors.native.v1"
-comptime XN_OPERATION_COUNT = 104
+comptime XN_OPERATION_COUNT = 105
 comptime XN_MODE_OPERATION = 72
 
 
@@ -214,4 +214,6 @@ def xn_operation_id(name: String) raises -> Int:
         return 102
     if name == "spatial_cooccur":
         return 103
+    if name == "pool_cols":
+        return 104
     raise Error("x_neighbors native ABI: unknown operation " + name)

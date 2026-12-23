@@ -107,6 +107,13 @@ def nc_median_step_item(
         perm.unsafe_store(base + hi, Int32(a))
 
 
+@always_inline
+def median_middle(a: Float32, b: Float32) -> Float32:
+    """The median of an even count from its two middle values, a/2 + b/2 (module note). The one body of `nc_median` and
+    `pool_items.mojo`'s median (lane w735)."""
+    return ftz(ftz(a * Float32(0.5)) + ftz(b * Float32(0.5)))
+
+
 def nc_median_pick_item(
     t: Int, x: FP, lab: IP, start: IP, cent: FP, perm: IP,
     n: Int, d: Int, n_classes: Int, p: Int, n_steps: Int,
@@ -123,7 +130,7 @@ def nc_median_pick_item(
         return
     var a = x.unsafe_load(Int(perm.unsafe_load(base + m // 2 - 1)) * d + f)
     var b = x.unsafe_load(Int(perm.unsafe_load(base + m // 2)) * d + f)
-    cent.unsafe_store(t, ftz(ftz(a * Float32(0.5)) + ftz(b * Float32(0.5))))
+    cent.unsafe_store(t, median_middle(a, b))
 
 
 def pos_count_item(t: Int, w: FP, rows: IP, vals: FP, info: IP, part: IP, n: Int):
