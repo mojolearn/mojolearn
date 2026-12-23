@@ -466,35 +466,24 @@ the words of `solver_ran_text` where a word left the choice to the library.
   library. It is sequential by nature (each augmenting path starts from the duals the last one left, and the
   assignment is not unique, so another order gives another answer): keep the body, add the notice of
   `core/host_ran.mojo` under `comptime if HOST_RAN_REPORTS:` and a GPU-column case that reads it.
-- (owner: a lane the orchestrator opens; brief: this entry) the tree words of the neighbour estimators that are
-  STILL REFUSED. Audit w749a wired `algorithm='kd_tree'` / `'ball_tree'` to lane w748's device trees through ONE
-  entry, `src/cluster/neighbor_search.mojo` (`neighbor_tree_build`, `neighbor_tree_knn`,
-  `neighbor_tree_knn_others`, `neighbor_tree_radius`, `neighbor_search_drop`), for `NearestNeighbors`,
-  `KNeighborsClassifier` / `Regressor`, `RadiusNeighborsClassifier` / `Regressor` (`cluster/neighbors_member.mojo`)
-  and `LocalOutlierFactor` (`cluster/xneighbors_member.mojo`; its plan is staged, so the tree replaces
-  `LofPlan.select` and the other stages are unchanged: `neighbors/lof_run.mojo` `lof_fit_given_run`,
-  `lof_query_given_run`). Written, not compiled, not run. Not wired, each because its fit finds its neighbours
-  INSIDE one fused call with no entry for neighbours found elsewhere (not a metric limit, so each is owed):
-  `DBSCAN` and `cluster.dbscan` (`dbscan/density_member.mojo` `_fit_rows`: `driver.fit` makes the adjacency in
-  batches and labels in the same call; needs a fit from a radius CSR, which `neighbor_tree_radius` gives);
-  `OPTICS` and `cluster.compute_optics_graph` (`x_cluster/optics_fit_*.mojo`: core distances from a k-NN, then
-  reachability over all pairs; the tree gives the core distances, the reachability pass needs a radius query a
-  step); `HDBSCAN` (`hdbscan/hdbscan_member.mojo`: core distances inside the mutual-reachability MST);
-  `Isomap` and `LocallyLinearEmbedding` (`x_decomp` graph and `lle_local.mojo`: the k-NN is the first stage of a
-  device pipeline whose rows stay resident; needs the pipeline to take ids and distances as device buffers);
-  `KernelDensity` (`kde/kde_native_api.mojo`: one resident query; lane w748's `space_tree_density` is the tree's
-  body, needing the kernel-code map, the weights at build and log N on the device). Each, when done: its refusal
-  and its case in `capi/tests/member_cases_w749.json` go, and a verify test and a fault arm in the form of
-  `identity.judged.local-outlier-factor-kd-tree` / `w749a-lof-tree-keeps-self` show the tree answers.
-  Also owed to lane w748's owner: a tree k-NN that leaves each row out of its own neighbours on the device
-  (`neighbor_tree_knn_others` does it on the host's cores after a query of k + 1, n (k + 1) words), and tree
-  queries that write float32 / int32 into the caller's buffers (the entry copies queries in and casts ids out).
-  `'auto'` is the brute-force search in every build without `-D MOJOLEARN_NEIGHBORS_FAST_AUTO_TREE` (the cost
-  rule of `neighbor_auto_takes_tree`, unmeasured: section G).
-- (owner: the next lane of the decomposition family) `FactorAnalysis(svd_method='randomized')` is refused since
-  audit w749a (it ran the exact decomposition under that name; the default word is now `'lapack'`). Its body: the
-  randomized range finder of `x_decomp/pca_randomized.mojo` in `x_decomp/fa_owner.mojo` `_gram_loop`'s place, with
-  `iterated_power` and `random_state` read (both `ignored` rows today).
+- (lane w749b, written, not compiled, not run; owner of what is left: the audit lane of w749b) the tree words
+  `algorithm='kd_tree'` / `'ball_tree'` are served everywhere through ONE entry, `src/cluster/neighbor_search.mojo`:
+  the neighbour estimators and `LocalOutlierFactor` (audit w749a), and now `DBSCAN` and `cluster.dbscan` (radius
+  lists into `dbscan/impl/given_neighbors.mojo` `dbscan_fit_given`), `HDBSCAN` (k-NN distances into
+  `compute_core_dists`' `given_dists`), `OPTICS` and `cluster.compute_optics_graph` (`optics_graph`'s `knn_given`),
+  `Isomap` and `LocallyLinearEmbedding` (`IsoPlan` / `LlePlan` `given_idx`, at fit and at transform) and
+  `KernelDensity` (the tree's own density sum, `neighbor_tree_density`). The fused brute-force fits are the calls
+  they were (one compare a fit). The walk kernels leave a row out of its own neighbours on the device and write
+  into caller buffers (`tree_knn_walk[CELL, OTHERS]`, `space_tree_knn_into` / `_device_into`). Left, each a named
+  refusal or a stated limit, none a silent substitution: `Isomap(radius=..., neighbors_algorithm=<tree>)` is
+  refused (the radius graph is cut from the pairwise matrix); `'rbc'` in the radius estimators; a DBSCAN tree fit
+  holds its radius lists as one CSR (2^31 - 1 pairs); DBSCAN / HDBSCAN with a `devices` list under a tree word
+  were not read; `KernelDensity` under a tree word with `atol = rtol = 0` runs the estimator's own exact sum (the
+  tree module's rule for a zero tolerance) and `score` is always the exact sum; Isomap and
+  LocallyLinearEmbedding rebuild the tree at each transform call (their state keeps the rows, not the tree) and
+  have no `leaf_size` (scikit-learn's 30). `'auto'` is the brute-force search in every build without
+  `-D MOJOLEARN_NEIGHBORS_FAST_AUTO_TREE` (the cost rule of `neighbor_auto_takes_tree`, wired for the neighbour
+  estimators and LocalOutlierFactor only, unmeasured: section G).
 - (owner: the orchestrator, doubts left by audit w749a, each one read of a body) `TSNE(method='barnes_hut')`: the
   refusal text says the repulsive forces are summed exactly, the doc does not; `Leiden`'s `objective_function`
   names on one code (`ModularityVertexPartition` beside `RBConfigurationVertexPartition`: if `resolution` is
@@ -615,7 +604,13 @@ Open, by lines x libraries and how often a routine change edits them (`git log 6
 
 - (audit w749a) `-D MOJOLEARN_NEIGHBORS_FAST_AUTO_TREE`: `algorithm='auto'` taking a KD tree or a ball tree by the
   cost rule of `src/cluster/neighbor_search.mojo` `neighbor_auto_takes_tree` against the brute-force search, the
-  B arm and today's `'auto'` (row in docs/apple-fast/EXPERIMENTS.md).
+  B arm and today's `'auto'` (row in docs/apple-fast/EXPERIMENTS.md). Lane w749b: the rule is an integer cost
+  comparison of rows, features and leaf size, with no dataset or board shape in it; it is wired for the
+  neighbour estimators and `LocalOutlierFactor`. The same A/B decides whether `'auto'` in `DBSCAN`, `HDBSCAN`,
+  `OPTICS`, `Isomap`, `LocallyLinearEmbedding` and `KernelDensity` (whose tree words lane w749b wrote) should
+  take it too: time each estimator's `algorithm='kd_tree'` against its `'brute'` on the same box in the same job,
+  on neighbouring shapes and one non-board dataset, quality (labels, core distances, embedding) beside each time;
+  until then `'auto'` stays the fused brute-force fit in all six.
 - `PoissonRegressor` / `GammaRegressor` / `TweedieRegressor`: the default Newton-Cholesky
   (`solver='newton-cholesky'`, the route these estimators always ran) against scikit-learn's default word
   `solver='lbfgs'` (genuine since audit w749a: `x_linear/glm_lbfgs*.mojo`), on the same box in the same job,

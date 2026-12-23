@@ -11,10 +11,13 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `LocalOutlierFactor`, on the device the estimator runs on, and `leaf_size` is read. The neighbors are the
   brute-force search's. A tree is refused, by name, only for a metric it cannot search. The neighbour estimators'
   `execution_` says what answered the last search. `'auto'` is the brute-force search.
-- **A tree's name no longer runs another search.** `algorithm='kd_tree'` and `'ball_tree'` raise
-  `NotImplementedError` in `HDBSCAN`, `DBSCAN`, `OPTICS`, `KernelDensity`, `Isomap` and `LocallyLinearEmbedding`
-  (`neighbors_algorithm`), `cluster.dbscan` and `cluster.compute_optics_graph`, and `'rbc'` in the radius
-  estimators. `'auto'` and `'brute'` find the same exact neighbors. `OPTICS`, `LocalOutlierFactor`, `Isomap` and
+- **A tree's name no longer runs another search.** `algorithm='kd_tree'` and `'ball_tree'` also build and search
+  that tree in `DBSCAN` and `cluster.dbscan` (the radius neighbors), `HDBSCAN` and `OPTICS` and
+  `cluster.compute_optics_graph` (the core distances), `Isomap` and `LocallyLinearEmbedding`
+  (`neighbors_algorithm`: the neighbors at fit and at transform) and `KernelDensity` (the tree's own density sum
+  under `atol` / `rtol`); `leaf_size` is read where the estimator has it. The later steps of each fit are the
+  ones `'auto'` and `'brute'` run. A tree is refused, by name, only for a metric it cannot search, for
+  `Isomap(radius=...)`, and `'rbc'` in the radius estimators. `OPTICS`, `LocalOutlierFactor`, `Isomap` and
   `LocallyLinearEmbedding` used to accept any text at all for this parameter.
 - **`PoissonRegressor`, `GammaRegressor` and `TweedieRegressor`: `solver='lbfgs'` runs L-BFGS**;
   `solver='newton-cholesky'`, the default, runs the Newton solver these estimators ran before under every word
