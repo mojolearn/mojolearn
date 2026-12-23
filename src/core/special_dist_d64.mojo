@@ -20,7 +20,7 @@ THE CAPS: smirnov's sum one term a sample, 10^6 (NaN past it); the halvings 200;
 not converged, as SciPy; the products of bernoulli and euler end where they are infinite (some 260 terms). No state, no
 allocation, no launch."""
 from std.memory import bitcast
-from core.atan_d64 import datan2_words, datan_pos
+from core.atan_d64 import datan_pos
 from core.d64_math import D64_PI
 from core.d64_words import (
     D64, D64_HALF, D64_INF, D64_NAN, D64_NEG_INF, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, ddiv, deq, dexp, dfloor, dfma,
@@ -29,12 +29,12 @@ from core.d64_words import (
 from core.special_d64 import (
     sd_expm1, sd_log1p, sd_log1p_core, sd_ndtr, sd_zeta, sd_zeta_riemann, _sd_is_inf, _sd_is_integer,
 )
-from core.special_elem_d64 import sx_sincos
 from core.tails_d64 import (
     d_betainc, d_betaincc, d_betaincinv, d_betainccinv, d_gammainc, d_gammaincc, d_gammainccinv,
 )
+from core.z64_words import Z64, z_div as _div, z_exp as _exp, z_log as _log, z_mul as _mul, z_size as _size
 
-comptime Pair = SIMD[DType.uint64, 2]
+comptime Pair = Z64
 
 comptime _0_01 = bitcast[DType.uint64](Float64(0.01))
 comptime _0_8 = bitcast[DType.uint64](Float64(0.8))
@@ -423,45 +423,6 @@ def sx_wrightomega(x: D64) -> D64:
         var twice = dmul(dmul(D64_TWO, next), dadd(next, dmul(_TWO_THIRDS, r)))
         w = dmul(w, dadd(D64_ONE, dmul(ddiv(r, next), ddiv(dsub(twice, r), dsub(twice, dmul(D64_TWO, r))))))
     return w
-
-
-@always_inline
-def _mul(a: Pair, b: Pair) -> Pair:
-    return Pair(dsub(dmul(a[0], b[0]), dmul(a[1], b[1])), dadd(dmul(a[0], b[1]), dmul(a[1], b[0])))
-
-
-@always_inline
-def _div(a: Pair, b: Pair) -> Pair:
-    """a / b by Smith's scaling, so that no square leaves the range."""
-    if dge(dabs(b[0]), dabs(b[1])):
-        var r = ddiv(b[1], b[0])
-        var d = dadd(b[0], dmul(b[1], r))
-        return Pair(ddiv(dadd(a[0], dmul(a[1], r)), d), ddiv(dsub(a[1], dmul(a[0], r)), d))
-    var r = ddiv(b[0], b[1])
-    var d = dadd(dmul(b[0], r), b[1])
-    return Pair(ddiv(dadd(dmul(a[0], r), a[1]), d), ddiv(dsub(dmul(a[1], r), a[0]), d))
-
-
-@always_inline
-def _size(z: Pair) -> D64:
-    var a = dmax(dabs(z[0]), dabs(z[1]))
-    var b = dmin(dabs(z[0]), dabs(z[1]))
-    if deq(a, D64_ZERO):
-        return a
-    var r = ddiv(b, a)
-    return dmul(a, dsqrt(dadd(D64_ONE, dmul(r, r))))
-
-
-@always_inline
-def _log(z: Pair) -> Pair:
-    return Pair(dlog(_size(z)), datan2_words(z[1], z[0]))
-
-
-@always_inline
-def _exp(z: Pair) -> Pair:
-    var e = dexp(z[0])
-    var wave = sx_sincos(z[1])
-    return Pair(dmul(e, wave[1]), dmul(e, wave[0]))
 
 
 def sx_lambertw(re: D64, im: D64, k_in: D64, tol: D64) -> Pair:

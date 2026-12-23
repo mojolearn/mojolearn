@@ -10,7 +10,8 @@ still answers a float64. It serves where the largest term is below exp(35) of th
   1F1(a; b; x)  x < 0: Kummer's exp(x) 1F1(b - a; b; -x), so the argument is positive. A whole a <= 0: the recurrence in the
                 degree. x >= 50 and (|a| + |b - a| + 1)^2 <= 2 x: the asymptotic series (DLMF 13.7.1). a < 0 with -a x > 300
                 and x < 8 |a| (b > 0): the recurrence in a (13.3.1), downward from the first a the series serves, in double
-                words. Else the series. A negative b that is no pole has the series alone, whose digits a large |a b| x costs.
+                words. The same region with a < b < 0: from two orders above 1 the recurrence in b (13.3.2) downward, in double
+                words. Else the series: for a negative b above a its largest terms are of one sign.
   0F1(; v; z)   the series while |z| <= 300 or |z| <= 30 |v|, and at every z > 0 with v > 0; else Gamma(v) |z|^((1 - v) / 2)
                 times I or J of order v - 1 at 2 sqrt |z| (10.16.9).
   2F1(a, b; c; x)  x < 0: Pfaff's transformation with the smaller of a and b (15.8.1), into [0, 1). A whole a or b <= 0: a
@@ -18,12 +19,14 @@ still answers a float64. It serves where the largest term is below exp(35) of th
                 c - a or c - b <= 0: Euler's transformation, a polynomial. Else the series to a first point no further than 1/2
                 and from there Taylor steps of the differential equation (15.10.1), each at most half way to a singular point:
                 nothing is special at a whole c - a - b, where the connection formulas are. At x = 1 Gauss's sum. For x > 1
-                the function is complex: NaN, but for the polynomials.
+                the function has two conjugate values and their real part is answered: the same steps, round 1 by a half
+                circle of complex ones (`_gauss_beyond`). (SciPy's real loop answers +inf there.)
   U(a, b, x)    x > 0: the integral 13.4.4 with t = exp(y), a log-concave integrand, by the trapezoidal rule from its maximum
                 outward (it converges geometrically there: 1/4 or 7/10 of the peak's width a step), for a >= 1; a smaller a
                 by the recurrence 13.3.7 downward in a, the stable direction. NaN for x < 0, as SciPy.
 
-THE CAPS: the series 200000 terms, the recurrences 10^6 steps, 2F1's Taylor steps 200000 of 4000 terms, the trapezoidal
+THE CAPS: the series 200000 terms, the recurrences 10^6 steps, 2F1's Taylor steps 200000 of 4000 terms and those of its half
+circle 10^6, the trapezoidal
 rule 20000 nodes a side. At a cap of a series, a recurrence or the Taylor steps the answer is NaN; at the rule's cap the sum
 reached is answered. No state, no allocation, no launch."""
 from std.memory import bitcast
@@ -32,13 +35,17 @@ from core.d64_words import (
     D64, D64_HALF, D64_INF, D64_NAN, D64_NEG_INF, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, dceil_int, ddiv, deq, dexp,
     dfloor, dfrom_int, dge, dgt, disnan, dle, dlog, dlt, dmax, dmin, dmul, dneg, dpow, dsqrt, dsub, dto_int,
 )
+from core.d64_math import dcospi, dsinpi
 from core.special_bessel_d64 import sx_iv, sx_jv
 from core.special_d64 import sd_expm1, sd_gammaln_pub, sd_log1p_core, _sd_is_inf, _sd_is_integer
 from core.special_gamma_d64 import sx_gamma, sx_gammasgn, sx_poch, sx_rgamma
 from core.special_poly_d64 import px_grown, px_is_degree, px_jacobi_ratio, px_laguerre_pair
+from core.z64_words import Z64, z_add, z_div, z_mul, z_of, z_spread, z_sub, z_times
 
 comptime _QUARTER = bitcast[DType.uint64](Float64(0.25))
 comptime _0_7 = bitcast[DType.uint64](Float64(0.7))
+comptime _1_5 = bitcast[DType.uint64](Float64(1.5))
+comptime _HALF_PI = bitcast[DType.uint64](Float64(1.5707963267948966))
 comptime _FOUR = bitcast[DType.uint64](Float64(4.0))
 comptime _EIGHT = bitcast[DType.uint64](Float64(8.0))
 comptime _TEN = bitcast[DType.uint64](Float64(10.0))
@@ -157,18 +164,24 @@ def _kummer_far(a: D64, b: D64, x: D64) -> SIMD[DType.uint64, 2]:
     return SIMD[DType.uint64, 2](value, dadd(e, dsub(sd_gammaln_pub(b), sd_gammaln_pub(a))))
 
 
-def _kummer_down(a: D64, b: D64, x: D64) -> SIMD[DType.uint64, 2]:
-    """(v, e) as above for a < 0 < b, x < 8 |a|: (b - s) M(s - 1) = s M(s + 1) - (2 s - b + x) M(s) from s = a + n, the first at
-    most x / 8 below 0, down to a. NaN past 10^6 steps."""
+@always_inline
+def _is_alternating(a: D64, x: D64) -> Bool:
+    """The series of 1F1(a; b; x), a < 0 < x, cancels past what double words hold."""
+    return dgt(dmul(dneg(a), x), _300) and dlt(x, dmul(_EIGHT, dneg(a)))
+
+
+def _kummer_down(a: D64, b: D64, x: D64) -> SIMD[DType.uint64, 4]:
+    """(v, its low word, n, 0) with 1F1(a; b; x) = v 2^(512 n) for a < 0 < b, x < 8 |a|: (b - s) M(s - 1) = s M(s + 1) - (2 s
+    - b + x) M(s) from s = a + n, the first at most x / 8 below 0, down to a. NaN past 10^6 steps."""
     var steps = dfloor(dsub(dneg(a), ddiv(x, _EIGHT)))
     if dgt(steps, _MILLION):
-        return SIMD[DType.uint64, 2](D64_NAN, D64_ZERO)
+        return SIMD[DType.uint64, 4](D64_NAN, D64_NAN, D64_ZERO, D64_ZERO)
     var n = max(dto_int(steps), 0)
     var s = dadd(a, dfrom_int(n))
     var here = _series[1, False](s, D64_ZERO, b, x)
     var value = DD(here[0], here[1])
     if n == 0:
-        return SIMD[DType.uint64, 2](value[0], dmul(here[4], _LOG_SCALE))
+        return SIMD[DType.uint64, 4](value[0], value[1], here[4], D64_ZERO)
     var next = _series[1, False](dadd(s, D64_ONE), D64_ZERO, b, x)
     var up = dto_int(dsub(next[4], here[4]))
     var above = DD(px_grown(next[0], up), px_grown(next[1], up))
@@ -183,7 +196,37 @@ def _kummer_down(a: D64, b: D64, x: D64) -> SIMD[DType.uint64, 2]:
             above = dd_scale(above, _DOWN)
             value = dd_scale(value, _DOWN)
             taken += 1
-    return SIMD[DType.uint64, 2](value[0], dmul(dfrom_int(taken), _LOG_SCALE))
+    return SIMD[DType.uint64, 4](value[0], value[1], dfrom_int(taken), D64_ZERO)
+
+
+def _kummer_low(a: D64, b: D64, x: D64) -> SIMD[DType.uint64, 4]:
+    """`_kummer_down` for a < b < 0, b no whole number: from the orders b + n and b + n + 1 above 1 down in b by (s - 1) M(s - 1)
+    = (s - 1 + x) M(s) - x (s - a) M(s + 1) / s (DLMF 13.3.2): M is the larger solution for an order below -x; what another one leaves
+    on the way there is paid from the double words' second half. NaN past 10^6 steps."""
+    if dlt(b, dneg(_MILLION)):
+        return SIMD[DType.uint64, 4](D64_NAN, D64_NAN, D64_ZERO, D64_ZERO)
+    var steps = dceil_int(dsub(D64_ONE, b))
+    var top = dadd(b, dfrom_int(steps))
+    var here = _kummer_down(a, top, x)
+    var next = _kummer_down(a, dadd(top, D64_ONE), x)
+    if disnan(here[0]) or disnan(next[0]):
+        return SIMD[DType.uint64, 4](D64_NAN, D64_NAN, D64_ZERO, D64_ZERO)
+    var up = dto_int(dsub(next[2], here[2]))
+    var value = DD(here[0], here[1])
+    var above = DD(px_grown(next[0], up), px_grown(next[1], up))
+    var taken = dto_int(here[2])
+    for i in range(steps):  # small-loop(the steps in b of one scalar: at most 10^6)
+        var at = dd_two_sum(b, dfrom_int(steps - i))
+        var under = dd_two_sum(b, dfrom_int(steps - i - 1))
+        var rise = dd_mul(dd_add(under, dd_of(x)), value)
+        var drop = dd_div(dd_mul_d(dd_mul(dd_add(at, dd_of(dneg(a))), above), x), at)
+        above = value
+        value = dd_div(dd_add(rise, dd_neg(drop)), under)
+        if dgt(dabs(value[0]), _PAST):
+            above = dd_scale(above, _DOWN)
+            value = dd_scale(value, _DOWN)
+            taken += 1
+    return SIMD[DType.uint64, 4](value[0], value[1], dfrom_int(taken), D64_ZERO)
 
 
 def _kummer(a: D64, b: D64, x: D64) -> SIMD[DType.uint64, 2]:
@@ -198,8 +241,9 @@ def _kummer(a: D64, b: D64, x: D64) -> SIMD[DType.uint64, 2]:
     var size = dadd(dadd(dabs(a), dabs(dsub(b, a))), D64_ONE)
     if dge(x, _50) and dle(dmul(size, ddiv(size, x)), D64_TWO):
         return _kummer_far(a, b, x)
-    if dlt(a, D64_ZERO) and dgt(b, D64_ZERO) and dgt(dmul(dneg(a), x), _300) and dlt(x, dmul(_EIGHT, dneg(a))):
-        return _kummer_down(a, b, x)
+    if dlt(a, D64_ZERO) and _is_alternating(a, x) and (dgt(b, D64_ZERO) or dlt(a, b)):
+        var down = _kummer_down(a, b, x) if dgt(b, D64_ZERO) else _kummer_low(a, b, x)
+        return SIMD[DType.uint64, 2](down[0], dmul(down[2], _LOG_SCALE))
     var sum = _series[1, False](a, D64_ZERO, b, x)
     return SIMD[DType.uint64, 2](sum[0], dmul(sum[4], _LOG_SCALE))
 
@@ -282,11 +326,10 @@ def _gauss_polynomial(n_word: D64, b: D64, c: D64, x: D64) -> D64:
 
 def _gauss_step(a: D64, b: D64, c: D64, x0: D64, d0: D64, h: D64, y: D64, slope: D64) -> SIMD[DType.uint64, 2]:
     """(F, F') at x0 + h from those at x0, d0 = 1 - x0: the Taylor series of the differential equation's solution."""
-    var q = dmul(x0, d0)
     var m = dsub(d0, x0)
     var s = dadd(dadd(a, b), D64_ONE)
     var g = dadd(dsub(c, s), dmul(s, d0)) if dlt(d0, D64_HALF) else dsub(c, dmul(s, x0))
-    var hq = ddiv(h, q)
+    var hq = ddiv(ddiv(h, x0), d0)  # (by turns: x0 d0 leaves float64's range at a large x0)
     var hhq = dmul(h, hq)
     var low = y
     var high = dmul(slope, h)
@@ -309,50 +352,133 @@ def _gauss_step(a: D64, b: D64, c: D64, x0: D64, d0: D64, h: D64, y: D64, slope:
     return SIMD[DType.uint64, 2](D64_NAN, D64_NAN)
 
 
+def _gauss_walk(a: D64, b: D64, c: D64, x_from: D64, d_from: D64, y_from: D64, slope_from: D64, x: D64,
+                d: D64) -> SIMD[DType.uint64, 2]:
+    """(F, F') at x from those at `x_from`, both on one side of 1, d = 1 - x and `d_from` beside them. NaN at the cap."""
+    var ab = dadd(dabs(dmul(a, b)), D64_ONE)
+    var s = dadd(dadd(a, b), D64_ONE)
+    var x0 = x_from
+    var d0 = d_from
+    var y = y_from
+    var slope = slope_from
+    var back = dlt(x, x_from)
+    for _ in range(_SERIES_MAX):  # small-loop(the steps of one scalar: 1 - x by a factor each, or less for large a b)
+        var gap = dabs(d0)
+        var near = dle(gap, D64_HALF)
+        var rest = dabs(dsub(d0, d)) if near else dabs(dsub(x, x0))
+        var q = dmul(x0, gap)
+        var h = dmul(D64_HALF, dmin(x0, gap))
+        h = dmin(h, dmul(_FOUR, dsqrt(ddiv(q, ab))))
+        h = dmin(h, ddiv(dmul(_FOUR, q), dadd(dabs(dsub(c, dmul(s, x0))), D64_ONE)))
+        var last = dge(h, rest)
+        if last:
+            h = rest
+        var step = _signed(h, back)
+        if dgt(h, D64_ZERO):
+            var next = _gauss_step(a, b, c, x0, d0, step, y, slope)
+            y = next[0]
+            slope = next[1]
+        if last or disnan(y) or _sd_is_inf(y):
+            return SIMD[DType.uint64, 2](y, slope)
+        if near:
+            d0 = dsub(d0, step)
+            x0 = dsub(D64_ONE, d0)
+        else:
+            x0 = dadd(x0, step)
+            d0 = dsub(D64_ONE, x0)
+    return SIMD[DType.uint64, 2](D64_NAN, D64_NAN)
+
+
+@always_inline
+def _gauss_first(a: D64, b: D64, c: D64) -> D64:
+    """The largest x, at most 1/2, at which the series itself is summed."""
+    return dmin(D64_HALF, ddiv(dmul(_100, dadd(dabs(c), D64_ONE)), dadd(dabs(dmul(a, b)), D64_ONE)))
+
+
 def _gauss_inside(a: D64, b: D64, c: D64, x: D64, d: D64) -> D64:
     """2F1(a, b; c; x) for 0 < x < 1, d = 1 - x, none of a, b, c, c - a, c - b a whole number <= 0 (module note)."""
-    var ab = dabs(dmul(a, b))
-    var first = dmin(D64_HALF, ddiv(dmul(_100, dadd(dabs(c), D64_ONE)), dadd(ab, D64_ONE)))
+    var first = _gauss_first(a, b, c)
     if dle(x, first):
         var whole = _series[2, False](a, b, c, x)
         return px_grown(whole[0], dto_int(whole[4])) if not disnan(whole[0]) else D64_NAN
     var start = _series[2, True](a, b, c, first)
     if disnan(start[0]):
         return D64_NAN
-    var taken = dto_int(start[4])
-    var y = start[0]
-    var slope = ddiv(start[2], first)
-    var x0 = first
-    var d0 = dsub(D64_ONE, first)
+    var end = _gauss_walk(a, b, c, first, dsub(D64_ONE, first), start[0], ddiv(start[2], first), x, d)
+    return px_grown(end[0], dto_int(start[4]))
+
+
+def _gauss_turn(a: D64, b: D64, c: D64, y: D64, slope: D64) -> SIMD[DType.uint64, 2]:
+    """The real parts of (F, F') at 3/2 from their values at 1/2: `_gauss_step`'s series in complex steps along the half circle
+    of radius 1/2 about 1 (above the cut; below it the imaginary parts turn their sign). NaN where a large a b asks for more
+    than 10^6 steps and at the series' cap."""
     var s = dadd(dadd(a, b), D64_ONE)
-    for _ in range(_SERIES_MAX):  # small-loop(the steps of one scalar: a halving of 1 - x each, or shorter for large a b)
-        var near = dle(d0, D64_HALF)
-        var rest = dsub(d0, d) if near else dsub(x, x0)
-        var q = dmul(x0, d0)
-        var h = dmul(D64_HALF, dmin(x0, d0))
-        h = dmin(h, dmul(_FOUR, dsqrt(ddiv(q, dadd(ab, D64_ONE)))))
-        h = dmin(h, ddiv(dmul(_FOUR, q), dadd(dabs(dsub(c, dmul(s, x0))), D64_ONE)))
-        var last = dge(h, rest)
-        if last:
-            h = rest
-        if dgt(h, D64_ZERO):
-            var next = _gauss_step(a, b, c, x0, d0, h, y, slope)
-            y = next[0]
-            slope = next[1]
-        if last or disnan(y) or _sd_is_inf(y):
-            return px_grown(y, taken)
-        if near:
-            d0 = dsub(d0, h)
-            x0 = dsub(D64_ONE, d0)
-        else:
-            x0 = dadd(x0, h)
-            d0 = dsub(D64_ONE, x0)
-    return D64_NAN
+    var most = dmin(_QUARTER, ddiv(D64_TWO, dsqrt(dadd(dabs(dmul(a, b)), D64_ONE))))
+    most = dmin(most, ddiv(D64_ONE, dadd(dadd(dabs(c), dmul(_1_5, dabs(s))), D64_ONE)))
+    var wanted = ddiv(_HALF_PI, most)
+    if not dle(wanted, _MILLION):
+        return SIMD[DType.uint64, 2](D64_NAN, D64_NAN)
+    var count = dceil_int(wanted)
+    var w = z_of(D64_HALF)  # 1 - z
+    var f = z_of(y)
+    var g = z_of(slope)
+    for k in range(count):  # small-loop(the steps of one scalar: a dozen, at most 10^6)
+        var turn = ddiv(dfrom_int(k + 1), dfrom_int(count))
+        var ahead = Z64(dmul(D64_HALF, dcospi(turn)), dneg(dmul(D64_HALF, dsinpi(turn))))
+        var z = z_sub(z_of(D64_ONE), w)
+        var h = z_sub(w, ahead)
+        var hq = z_div(h, z_mul(z, w))
+        var hhq = z_mul(h, hq)
+        var turning = z_mul(z_sub(w, z), hq)
+        var drift = z_mul(z_sub(z_of(c), z_times(z, s)), hq)
+        var low = f
+        var high = z_mul(g, h)
+        var total = z_add(low, high)
+        var steep = high
+        var done = False
+        for n in range(_TAYLOR_MAX):  # small-loop(the series' terms: some sixty, more for large parameters)
+            var at = dfrom_int(n)
+            var one = dfrom_int(n + 1)
+            var two = dfrom_int(n + 2)
+            var push = z_mul(z_times(hhq, dmul(dadd(a, at), dadd(b, at))), low)
+            var drag = z_mul(z_times(z_add(z_times(turning, at), drift), one), high)
+            var next = z_times(z_sub(push, drag), ddiv(D64_ONE, dmul(one, two)))
+            low = high
+            high = next
+            total = z_add(total, next)
+            steep = z_add(steep, z_times(next, two))
+            var least = dmul(z_spread(total), _TERM_STOP)
+            if n > 3 and dle(dmul(two, z_spread(high)), least) and dle(dmul(two, z_spread(low)), least):
+                done = True
+                break
+        if not done:
+            return SIMD[DType.uint64, 2](D64_NAN, D64_NAN)
+        f = total
+        g = z_div(steep, h)
+        w = ahead
+    return SIMD[DType.uint64, 2](f[0], g[0])
+
+
+def _gauss_beyond(a: D64, b: D64, c: D64, x: D64, d: D64) -> D64:
+    """The real part of 2F1(a, b; c; x) for a finite x > 1, d = 1 - x, none of a, b, c, c - a, c - b a whole number <= 0: the
+    equation's solution carried from the series to 1/2, round the singular point and along the axis, where the real part is
+    a solution of its own. Nothing is special at a whole c - a - b or a - b, where the transformations to 1 / x and 1 - x
+    (DLMF 15.8.2, 15.8.4) lose their digits."""
+    var first = _gauss_first(a, b, c)
+    var start = _series[2, True](a, b, c, first)
+    if disnan(start[0]):
+        return D64_NAN
+    var half = _gauss_walk(a, b, c, first, dsub(D64_ONE, first), start[0], ddiv(start[2], first), D64_HALF, D64_HALF)
+    var over = _gauss_turn(a, b, c, half[0], half[1])
+    if disnan(over[0]):
+        return D64_NAN
+    var end = _gauss_walk(a, b, c, _1_5, dneg(D64_HALF), over[0], over[1], x, d)
+    return px_grown(end[0], dto_int(start[4]))
 
 
 def sx_hyp2f1_at(a_in: D64, b_in: D64, c: D64, x: D64, d: D64) -> D64:
     """2F1(a, b; c; x) of a real x with d = 1 - x given beside it (module note). +inf at a whole c <= 0 the series meets; at
-    x = 1 Gauss's sum, or the signed infinity where c - a - b <= 0; NaN for x > 1 but for a polynomial."""
+    x = 1 Gauss's sum, or the signed infinity where c - a - b <= 0; for x > 1 the real part of its two values at the cut."""
     if disnan(a_in) or disnan(b_in) or disnan(c) or disnan(x):
         return D64_NAN
     if _sd_is_inf(a_in) or _sd_is_inf(b_in) or _sd_is_inf(c):
@@ -371,8 +497,6 @@ def sx_hyp2f1_at(a_in: D64, b_in: D64, c: D64, x: D64, d: D64) -> D64:
         return D64_INF
     if deq(x, D64_ZERO):
         return D64_ONE
-    if dlt(d, D64_ZERO):
-        return D64_NAN
     var ca = dsub(c, a)
     var cb = dsub(c, b)
     var left = dsub(ca, b)
@@ -385,9 +509,20 @@ def sx_hyp2f1_at(a_in: D64, b_in: D64, c: D64, x: D64, d: D64) -> D64:
         if dgt(a, D64_ZERO):
             return D64_ZERO
         return _signed(D64_INF, dlt(dmul(dmul(sx_gammasgn(c), sx_gammasgn(b)), sx_gammasgn(ca)), D64_ZERO))
+    if x == D64_INF:
+        # the real part of the leading term (-x)^-a; no limit at a half-odd a < 0, where that real part is 0
+        if dgt(a, D64_ZERO):
+            return D64_ZERO
+        var size = dmul(dcospi(a), dmul(dmul(sx_gammasgn(c), sx_gammasgn(b)), sx_gammasgn(ca)))
+        return D64_NAN if deq(size, D64_ZERO) else _signed(D64_INF, dlt(size, D64_ZERO))
     if _is_pole(cb) or _is_pole(ca):
         var top = ca if _is_pole(ca) else cb
-        return dmul(dpow(d, left), _gauss_polynomial(dneg(top), cb if _is_pole(ca) else ca, c, x))
+        var power = dpow(dabs(d), left)
+        if dlt(d, D64_ZERO):
+            power = dmul(power, dcospi(left))
+        return dmul(power, _gauss_polynomial(dneg(top), cb if _is_pole(ca) else ca, c, x))
+    if dlt(d, D64_ZERO):
+        return _gauss_beyond(a, b, c, x, d)
     if dlt(x, D64_ZERO):
         return dmul(dpow(d, dneg(a)), _gauss_inside(dmin(a, cb), dmax(a, cb), c, ddiv(dneg(x), d), ddiv(D64_ONE, d)))
     return _gauss_inside(a, b, c, x, d)
