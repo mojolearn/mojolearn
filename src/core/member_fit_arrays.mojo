@@ -294,9 +294,9 @@ def _hist_eval_arrays(cls: String, y_labels: Bool, rkeys: List[String], rvalues:
     _adapter_eval_set(cls, y_labels, pair_keys, pair_views, call, held)
     if w_at >= 0:
         var w = views[w_at]
-        # (a vector is n x 1; an array with no address holds no weight)
-        _ = admitted_weight_shape(2 if w.cols > 1 else 1, w.rows if w.data != 0 else 0, call.eval_x.rows)
-        w.cols = 1
+        # (a vector is n x 1; an array with no address or no column holds no weight)
+        _ = admitted_weight_shape(2 if w.cols > 1 else 1, w.rows if w.data != 0 and w.cols == 1 else 0,
+                                  call.eval_x.rows)
         call.eval_weights = member_host_cast(w, True, held.eval_weights)
     for k in range(len(rkeys)):  # small-loop(the named values of one state, once per such fit)
         if rkeys[k] == "early_stopping" and rvalues[k].kind == SCHEMA_VALUE_BOOL and rvalues[k].number == 0.0:
