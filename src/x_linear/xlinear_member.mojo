@@ -103,13 +103,17 @@ at IMPORT-done. PREDICT writes int32 codes, rows x 1; DECISION float32
 scores, rows x T (T = 1 for two classes, else classes); SCORE is the mean
 accuracy (an exact count split over the host's workers). Its blocks: 0
 `MEMBER_BLOCK_COEF` float32 T x features, 1 `MEMBER_BLOCK_INTERCEPT` float32
-1 x T. A system that does not factor is refused in the estimator's words.
+1 x T, and for RidgeClassifier fitted with positive=True 2 SCALARS float64 [1]
+(solver_ 'lbfgs'; lane w708). A system that does not factor is refused in the estimator's words.
 Kind 13 (LogisticRegressionCV) is a classifier of the same form; it also
 publishes PREDICT_PROBA (float32 rows x classes, `predict_proba`'s rows) and
 holds 2 `MEMBER_BLOCK_SCALARS` float64 [C_ (the Cs entry nearest the fit's
 best C), n_iter] and, after a fit, 3 `XL_MEMBER_BLOCK_SCORES`
 (`MEMBER_BLOCK_FAMILY` + 6) float32 folds x C (`scores_`, one table every
-class label shares). An import needs COEF, INTERCEPT and SCALARS.
+class label shares), 4 `XL_MEMBER_BLOCK_COEFS_PATHS` and 5
+`XL_MEMBER_BLOCK_LCV_ITERS` float64 1 x folds C (`n_iter_`; lane w708). A fit
+with use_legacy_attributes=False holds two SCALARS words more, 1 and
+l1_ratio_ (`_logcv_view`). An import needs COEF, INTERCEPT and SCALARS.
 
 Kinds 11, 12 hold 0 COEF, 1 SCALARS float64 [intercept, alpha_, l1_ratio_
 (the user's grid entry nearest the fit's best), n_iter] and, after a fit,
@@ -136,7 +140,9 @@ in the kind's order: kinds 0..2 [intercept, n_iter]; kind 3 [intercept,
 scale, n_iter]; kind 4 [intercept, alpha_, lambda_, n_iter]; kind 5 [intercept, alpha_,
 n_iter]; kinds 6, 7 [intercept, n_iter, alpha_]; kind 10 [intercept, alpha_,
 best_score_] (with store_cv_results also 2 `XL_MEMBER_BLOCK_CV_RESULTS`,
-`MEMBER_BLOCK_FAMILY` + 3, float32 1 x A). Kinds 6, 7 after a fit also holds
+`MEMBER_BLOCK_FAMILY` + 3, float32 1 x A); fitted on a y of T > 1 targets
+(lane w708) COEF is T x features and SCALARS [T intercepts, alpha_,
+best_score_], the last two T words each with alpha_per_target. Kinds 6, 7 after a fit also holds
 2 `XL_MEMBER_BLOCK_ACTIVE` (`MEMBER_BLOCK_FAMILY` + 2) int32 1 x active
 features (`active_`, in the order the path took them). Kind 5 also holds 2 `XL_MEMBER_BLOCK_LAMBDA` (`MEMBER_BLOCK_FAMILY` +
 1) float32 1 x features (`lambda_`). Kind 3 after a fit also holds 2 `XL_MEMBER_BLOCK_OUTLIERS`
