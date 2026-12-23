@@ -107,8 +107,8 @@ FAMILIES = [
      "Rank, signed-rank and t tests, one-way ANOVA, the chi-square test of a contingency table, the two-sample "
      "Kolmogorov-Smirnov test, Pearson, Spearman and Kendall correlation, descriptive statistics (describe, sem, iqr, "
      "zscore), ranks, logistic-regression inference, multiple-testing corrections and the resampling methods of the "
-     "tests; the distribution functions (cdf, sf, ppf, isf, pdf, logpdf) of stats.norm, t, chi2, f, beta and gamma, all "
-     "under the scipy.stats names.",
+     "tests; the distribution functions (cdf, ppf, pdf, mean, interval, entropy, rvs and the others) of stats.norm, t, "
+     "chi2, f, beta and gamma, all under the scipy.stats names.",
      ("stats",), (), {"logistic_inference", "logistic_conf_int", "LogitInferenceResults", "rank_genes_groups",
               "kpss_test", "select_d"}),
     # lane w530-t20: numpy's plain-array order statistics and running sums (the top-level names of array_stats.json)

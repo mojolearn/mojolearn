@@ -1,0 +1,12 @@
+diff --git a/core/stats_dist_eval.mojo b/core/stats_dist_eval.mojo
+--- a/core/stats_dist_eval.mojo
++++ b/core/stats_dist_eval.mojo
+@@ -411,7 +411,7 @@
+     var za = _to_support[DIST](ddiv(dsub(lb, loc), scale))
+     var zb = _to_support[DIST](ddiv(dsub(ub, loc), scale))
+     var p = _range_probability[DIST](za, zb, s1, s2)
+-    var value = dadd(dmul(loc, p), dmul(scale, _std_partial[DIST](za, zb, s1, s2)))
++    var value = dmul(loc, p)  # SABOTAGE w705b-dist-expect-partial (lane w705b, 2026-12-23): the integral of z f(z) left out
+     return ddiv(value, p) if conditional else value
+
+

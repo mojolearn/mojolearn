@@ -1325,14 +1325,14 @@ def function_formals(f):
     return ", ".join(positional + ["..."] + keyword)
 
 
-def formals_parts(f, skip=None):
-    """(positional, keyword-only) formals of `function_formals`, without the argument named `skip` (audit w656a: the
-    frozen form's construction check binds the held arguments, the function's own first one skipped)."""
+def formals_parts(f, skip=()):
+    """(positional, keyword-only) formals of `function_formals`, without the arguments named in `skip` (audit w656a: the
+    frozen form's construction check binds the held arguments, the function's own skipped)."""
     f = _function_of(f)
     params = {p["name"]: p for p in f["params"]}
     positional, keyword = [], []
     for name, form, keyword_only in f["signature_takes"]:
-        if form == "dst" or name == skip:
+        if form == "dst" or name in skip:
             continue  # an out= parameter R does not take (`r_functions`)
         if form == "array":
             text = r_sym(name)
@@ -1428,7 +1428,7 @@ def function_text(f):
 def frozen_doc(module, fs):
     """The frozen form's doc line (`frozen_text`, the man page's item)."""
     return ("The frozen form of %s (scipy.stats' frozen distribution): %s$frozen(...) takes the arguments the "
-            "functions take after their first, holds them, and answers a list whose functions %s each call the "
+            "functions share (their distribution's), holds them, and answers a list whose functions %s each call the "
             "function of that name with them (the same call, so the same answer, bit for bit); args holds them." % (
                 module, module_env(module), ", ".join(r_function_name(f["name"], f["module"]) for f in fs)))
 
@@ -1442,14 +1442,25 @@ def frozen_text(module, fs):
     object refuses a wrong argument name or count at construction (rv_frozen.__init__ runs dist._parse_args), so the
     held arguments are bound once there, by R's own matching, against a function of exactly the held formals (the
     function form's, its first argument and its `...` left out): an unused argument is refused then. No value is
-    judged (each is the function form's, at the call)."""
+    judged (each is the function form's, at the call). Lane w705b: a method takes its function's own arguments: its
+    arrays in front of the held ones (none: `d$mean()`), its optional ones after them, each only when given, by its name
+    (`d$rvs(size = 3, random_state = 0)`; R's `match.call` names one given by position)."""
     env = module_env(module)
     members = []
     for f in fs:
-        own = r_sym(f["signature"][0]["name"])
-        members.append("    %s = function(%s) do.call(%s, c(list(%s), held_))" % (
-            r_function_name(f["name"], f["module"]), own, function_target(f), own))
-    positional, keyword = formals_parts(fs[0], skip=fs[0]["signature"][0]["name"])
+        leading, trailing = ([r_sym(s["name"]) for s in part] for part in plan.frozen_own(f))
+        name = r_function_name(f["name"], f["module"])
+        if not trailing:
+            members.append("    %s = function(%s) do.call(%s, %s)" % (
+                name, ", ".join(leading), function_target(f),
+                "c(list(%s), held_)" % ", ".join(leading) if leading else "held_"))
+            continue
+        if leading:
+            raise ValueError("r_template: %s has own arguments on both sides of the held ones" % f["path"])
+        members.append("    %s = function(%s) {\n      at_ <- parent.frame()\n      own_ <- lapply(as.list("
+                       "match.call())[-1L], eval, at_)\n      do.call(%s, c(held_, own_))\n    }" % (
+                           name, ", ".join(trailing), function_target(f)))
+    positional, keyword = formals_parts(fs[0], skip={s["name"] for part in plan.frozen_own(fs[0]) for s in part})
     return (["# %s" % frozen_doc(module, fs),
              "%s$frozen <- function(...) {" % env,
              "  held_ <- list(...)",
@@ -2679,13 +2690,18 @@ def _xl_states_r(plans, offered, by_path, methods):
             out += ["  run <- run + 1L",
                     "  tryCatch({",
                     "    p <- %s(source = %s)" % (where("import_model"), _r_text(c["source"])),
-                    # (every element `fill`: R's column-major array of the stated extents holds the bytes the core
-                    # reads row-major; float32, the model's input dtype)
-                    "    x <- as_float32(array(%r, dim = c(%s)))" % (float(c["fill"]), ", ".join(str(s) for s in c["shape"])),
-                    "    answer <- %s(p, arrays = list(%s = x))" % (run_, r_sym(c["input"])),
-                    "    # (the per-output list's first item; one array answered as itself)",
-                    "    answer_line(%s, %s, if (is.list(answer)) answer[[1L]] else answer, \"F32\")" % (
-                        _r_text(c["case"]), _r_text(c["output"])),
+                    # (lane w705b: every input of the model; every element `fill`: R's column-major array of the stated
+                    # extents holds the bytes the core reads row-major; float32, the model's input dtype; an integer
+                    # input is R's own integer matrix, 32 bits, which the program's id inputs take as int64's values)
+                    ] + ["    x%d <- %s" % (j, "as_float32(array(%r, dim = c(%s)))" % (
+                             float(c["fill"]), ", ".join(str(s) for s in shape)) if data is None
+                             else _r_array("I32", shape, data))
+                         for j, (_key, _dtype, shape, data) in enumerate(c["inputs"])] + [
+                    "    answer <- %s(p, arrays = list(%s))" % (run_, ", ".join(
+                        "%s = x%d" % (r_sym(i[0]), j) for j, i in enumerate(c["inputs"]))),
+                    "    # (the per-output list's item; one array answered as itself)",
+                    "    answer_line(%s, %s, if (is.list(answer)) answer[[%dL]] else answer, \"F32\")" % (
+                        _r_text(c["case"]), _r_text(c["output"]), c["index"] + 1),
                     "  }, error = function(e) refused(%s, %s, e))" % (_r_text(c["case"]), _r_text(c["output"]))]
     return out
 

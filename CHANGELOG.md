@@ -804,12 +804,18 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **Frozen distributions.** `stats.norm(loc, scale)`, `stats.t(df, loc, scale)`, `stats.chi2(df, ...)`,
   `stats.f(dfn, dfd, ...)`, `stats.gamma(a, ...)` and `stats.beta(a, b, ...)` return SciPy's frozen object: it holds the
   arguments as given (`args`, `kwds`, `dist`, as SciPy's), a wrong argument name or count is refused when it is made,
-  and its `cdf`, `sf`, `ppf`, `isf`, `pdf`, `logpdf`, `logcdf` and `logsf` call the function forms with them (the same
+  and its methods (`cdf`, `ppf`, `pdf`, `mean`, `interval`, `rvs` and the others below) call the function forms with them (the same
   call, so the same bits); `stats.norm.cdf(x, loc, scale)` stays. Every language has it in its own idiom: R
   `stats_norm$frozen(loc = 1)$cdf(x)`, Julia `StatsNorm.cdf(StatsNorm.Frozen(loc = 1.0), x)`, Go `StatsNorm(loc,
   scale).Cdf(x)`, Rust `norm::frozen().loc(&loc).cdf(&x).call()`, C++ `stats::norm::frozen(loc, scale).cdf(x)`, MATLAB
   `mojolearn.stats.norm.frozen(loc, scale).cdf(x)`, Lean `({ loc := some l } : Stats.Norm.Frozen).cdf x`, Mojo
   `StatsNormFrozen(loc=l^, scale=s^).cdf(x^)`.
+- **The distributions' summaries and draws.** `mean`, `var`, `std`, `median`, `support`, `interval`, `stats`,
+  `moment`, `entropy`, `expect` and `rvs` of `stats.norm`, `t`, `chi2`, `f`, `beta` and `gamma`, as SciPy's, as
+  functions and as methods of the frozen objects, on the CPU and every GPU. The moments, the entropies and `expect`
+  (of x itself; a function is refused, since the library never calls back) are closed forms; `rvs` inverts one
+  52-bit uniform of the counter-based stream per draw, so a seed gives the same draws on every device
+  (`random_state` takes an int, None or a `RandomStream`).
 - **`stats.<dist>.logcdf` and `stats.<dist>.logsf`** for norm, t, chi2, f, gamma and beta, as SciPy forms them (the
   normal's through `log_ndtr`; the others the log of the small tail, or `log1p` of minus the other tail past the
   median), on the one tail body.
@@ -867,7 +873,8 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   - `matmul` takes stacks of matrices as NumPy's does: `(..., m, k) @ (..., k, n)` with the leading axes broadcast
     (an extent 1 stretches), the product `(..., m, n)`; leading extents that do not broadcast are refused in NumPy's
     words. A 1-D operand is taken as NumPy takes it (the first as a row, the second as a column) and the added axis is
-    removed from the product. A stack by one matrix is computed as one matrix product. In `fast` mode on NVIDIA and
+    removed from the product. A stack by one matrix is computed as one matrix product, and a stack of small products
+    in one pass over the device (it was one launch per product). In `fast` mode on NVIDIA and
     AMD GPUs, float64 stacks, 1-D operands and zero extents give float64 products (they were refused).
   Results and their bits change wherever a default or a result changed, on every device together.
 - **`LinAlgError` is SciPy's class in Python.** linalg's refusals raise `numpy.linalg.LinAlgError` (the class
@@ -997,11 +1004,13 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   which fixes the window's symmetry whatever `fftbins` (or the function's own choice) says, in `get_window`, `firwin`,
   `resample_poly` and every spectral function; `welch`, `csd`, `stft` and `istft` default to `'hann_periodic'` and
   `spectrogram` to `('tukey_periodic', 0.25)`, SciPy 1.18's spellings of the same windows. `filtfilt(method='gust')`
-  (Gustafsson's initial conditions, with `irlen`) is served, and `istft(input_onesided=False)` inverts a two-sided
+  (Gustafsson's initial conditions, with `irlen`) is served, computed whole on the call's device, and
+  `istft(input_onesided=False)` inverts a two-sided
   STFT into a complex64 signal; `istft` warns as SciPy does when the nonzero overlap-add condition fails, and the
   spectral functions warn when `nperseg` is cut to the signal's length; an empty signal answers empty arrays.
   `convolve` and `correlate` of two integer or bool arrays sum them exactly in 64-bit integers and answer in NumPy's
-  result type (int64, int32, or bool for two bools), whatever the method; they were float32, rounded above 2**24.
+  result type (int64, int32, or bool for two bools), whatever the method (`'fft'` is an exact number-theoretic
+  transform for them); they were float32, rounded above 2**24.
   `lombscargle(normalize='amplitude')` answers one complex128 value per frequency (it was float64 (re, im) pairs).
   `dpss` moved to `signal.windows.dpss`, SciPy's module; `signal.dpss` is gone. The filter docstrings state their
   float32 arithmetic. Bits change for integer and bool convolutions and for the outputs that are now complex; the

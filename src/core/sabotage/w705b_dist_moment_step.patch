@@ -1,0 +1,12 @@
+diff --git a/core/stats_dist_eval.mojo b/core/stats_dist_eval.mojo
+--- a/core/stats_dist_eval.mojo
++++ b/core/stats_dist_eval.mojo
+@@ -95,7 +95,7 @@
+ @always_inline
+ def _std_moment_step[DIST: Int](k: Int, m1: D64, m2: D64, s1: D64, s2: D64) -> D64:
+     """E z^k of the standardized distribution from m1 = E z^(k-1) and m2 = E z^(k-2), k >= 1 (the module note)."""
+-    var j = dfrom_int(k - 1)
++    var j = dfrom_int(k)  # SABOTAGE w705b-dist-moment-step (lane w705b, 2026-12-23): the recurrence one step ahead
+     comptime if DIST == ST_NORM:
+         return D64_ZERO if k % 2 == 1 else dmul(j, m2)
+     elif DIST == ST_T:

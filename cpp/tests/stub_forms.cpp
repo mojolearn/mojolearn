@@ -640,6 +640,28 @@ void a_frozen_distribution_makes_its_function_forms_call() {
     const mojolearn::stats::t::frozen dt(df, loc, mojolearn::Input(), params);
     (void)dt.logsf(x);
     CHECK(last_call() == want_t && want_t.rfind("function stats.t.logsf\n", 0) == 0);
+    // lane w705b: a method of no own argument, of an array, of optional arrays and of values
+    (void)mojolearn::stats::norm::mean(loc, scale);
+    const std::string want_mean = last_call();
+    (void)d.mean();
+    CHECK(last_call() == want_mean && want_mean.rfind("function stats.norm.mean\n", 0) == 0);
+    const std::vector<double> confidence = {0.9};
+    (void)mojolearn::stats::norm::interval(confidence, loc, scale);
+    const std::string want_interval = last_call();
+    (void)d.interval(confidence);
+    CHECK(last_call() == want_interval && want_interval.rfind("function stats.norm.interval\n", 0) == 0);
+    const std::vector<double> lb = {0.0};
+    (void)mojolearn::stats::norm::expect(loc, scale, lb);
+    const std::string want_expect = last_call();
+    (void)d.expect(lb);
+    CHECK(last_call() == want_expect && want_expect.rfind("function stats.norm.expect\n", 0) == 0);
+    mojolearn::stats::norm::rvs_params rvs;
+    rvs.size = mojolearn::Value(std::int64_t{3});
+    rvs.random_state = mojolearn::Value(std::int64_t{7});
+    (void)mojolearn::stats::norm::rvs(loc, scale, rvs);
+    const std::string want_rvs = last_call();
+    (void)d.rvs(rvs);
+    CHECK(last_call() == want_rvs && want_rvs.rfind("function stats.norm.rvs\n", 0) == 0);
 }
 
 }  // namespace

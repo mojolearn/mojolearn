@@ -399,8 +399,9 @@ def test_the_c_words_header_holds_the_words_and_the_c_files_core_entries():
 
 def test_frozen_modules_reads_the_frozen_key():
     """lane w656 (T9): plan.frozen_modules gives each module whose functions carry the manifest's "frozen" its held
-    names and functions in order; a module whose functions hold different names, or a function whose signature is not
-    its first argument then the held names, is refused."""
+    names and functions in order; a module whose functions hold different names, or a function whose signature does not
+    have the held names in their order, is refused. Lane w705b: plan.frozen_own gives a function's own arguments, the
+    arrays before the held names and the optional ones after them."""
     def fn(module, name, first, holds, frozen=True):
         sig = [{"name": n, "keyword_only": n == "device", "array": n != "device"} for n in [first] + holds]
         return {"path": module + "." + name, "module": module, "name": name, "signature": sig,
@@ -410,6 +411,14 @@ def test_frozen_modules_reads_the_frozen_key():
                                fn("stats", "rankdata", "a", ["method"], frozen=False)])
     assert list(got) == ["stats.norm"]
     assert got["stats.norm"][0] == holds and [f["name"] for f in got["stats.norm"][1]] == ["cdf", "ppf"]
+    rvs = fn("stats.norm", "rvs", "x", holds)
+    rvs["signature"] = [{"name": n, "keyword_only": n == "device", "array": n in ("loc", "scale")}
+                        for n in ("loc", "scale", "size", "random_state", "device")]
+    assert list(plan.frozen_modules([fn("stats.norm", "cdf", "x", holds), rvs])) == ["stats.norm"]
+
+    def own(f):
+        return tuple([s["name"] for s in part] for part in plan.frozen_own(f))
+    assert own(rvs) == ([], ["size", "random_state"]) and own(got["stats.norm"][1][1]) == (["q"], [])
     with pytest.raises(ValueError):
         plan.frozen_modules([fn("stats.t", "cdf", "x", ["df", "loc"]), fn("stats.t", "sf", "x", ["loc", "df"])])
     bad = fn("stats.t", "cdf", "x", ["df", "loc"])

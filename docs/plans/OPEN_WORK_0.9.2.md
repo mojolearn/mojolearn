@@ -381,22 +381,6 @@ fits, a judged verify lane, a fault arm, one library unit.
   gbdt.json rows: adding stages, `_resize_state`); (4) (audit w665a) `oob_score=True` with `n_estimators` unchanged on a forest
   fitted without it: scikit-learn computes the out-of-bag score over the existing trees, here refused in words (the
   ExtraTrees pass could serve it from `_warm_plan`'s early return with the fit's X and y; the RF layout needs (2)).
-- (audit w656a, 2026-12-23) SciPy's frozen distribution methods that have no function form here yet: `mean`, `var`,
-  `std`, `median`, `support` (closed forms of the shape parameters, loc and scale: inf / NaN where undefined, as each
-  distribution's `_stats` in scipy/stats/_continuous_distns.py), `interval(confidence)` (two ppf calls), `stats`,
-  `moment`, `entropy`, `expect`, `rvs`. Owed, as function forms `stats.<dist>.<method>` of the one tail body and then
-  as frozen methods through the schema: (1) the tail table's codes (core/special_tails_eval.mojo: 8 a distribution,
-  all used since logcdf / logsf) widened to 16 a distribution, every `"operation"` of the six stats_<dist>.json files
-  renumbered with it; (2) a method that takes no argument of its own (mean, var, std, median, support): every
-  template's frozen emitter (plan.frozen_modules and the ten `frozen_*` functions) taught a method whose signature is
-  exactly the held names, and gen_function_schema.py `frozen_problems` admitting it; (3) a pair answer (support,
-  interval): the tail entry (core/special_tails_entry.mojo `_run`) minting two fields of one broadcast. `rvs` needs
-  the seeded samplers (core/seed_none.mojo's group) and is the C9 capability.
-- (audit w656a, 2026-12-23) The frozen form's call is checked against its function form's call record in the Python,
-  Julia and C++ forms tests (they read stub_last_call); the Go, Rust, R, MATLAB, Lean and Mojo forms tests read no
-  call record (their stub reaches no symbol outside the glue), so their frozen forms are compiled and constructed
-  there only when a case is added that compares two answers of a stub function which echoes its call (stub.echo's
-  "call" output) under a frozen form: owed with the stand-in's echo of a distribution-shaped function.
 
 - (lane w652, 2026-12-23) `monotonic_cst` on the random-split route: `ExtraTreesClassifier` / `ExtraTreesRegressor` and
   `DecisionTree*(splitter='random')` refuse it by name. Owed: the ExtraTrees builder's constrained variant (a
@@ -429,14 +413,6 @@ fits, a judged verify lane, a fault arm, one library unit.
   refreshed from experiments/removed/.
 - Machine run owed when Andrew asks for a measurement: `linalg.expm`'s cross-over between the batched and the wide
   route (gemm/linalg_expm_wide.mojo, threshold order 64 by cost reasoning), orders 32 to 128 on NVIDIA.
-- Lanes w620b / w620c: ONNX import and a Hugging Face checkpoint are not cross-language cases. The packaged models ARE
-  in every language's package (the native archive's models/, lane w526: bert_tiny.onnx 17,562,134 bytes,
-  mobilenet_v3_small.onnx 10,442,774, mnist-12-opset13.onnx 26,143), and since w620c
-  `models.verify_catalog_entry(name, inputs=...)` with no source reads the entry's packaged file by its catalog name
-  (core/package_models.mojo, the one resolver, moved out of verify). Still open: a case form for a call whose check
-  inputs are a LIST of arrays of rank 4 and whose answer is a JSON report holding the run's time (or a program state to
-  run in a second call), in the ten runners; its digest is the report's output digest, which the core already compares
-  with the catalog's recorded one ("match").
 - (2026-12-23, audit w643a of lanes w643 / w643b) ccp_alpha's refusals that scikit-learn serves (a multi-output y is
   served since lane w702a): RandomForest oob_score=True with pruning (scikit-learn scores the pruned
   trees: the RF draws' in-bag masks regenerated after `_ccp_prune` and the RF out-of-bag body over the pruned forest,

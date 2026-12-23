@@ -4103,8 +4103,21 @@ def test_a_frozen_distribution_makes_its_function_forms_call():
     assert last_call() == want and want.startswith("function stats.norm.logcdf\n")
     for name in ("cdf", "sf", "ppf", "isf", "pdf", "logpdf", "logcdf", "logsf"):
         assert callable(getattr(frozen, name)), name
-    for name in ("rvs", "mean", "var", "std", "median", "interval", "support", "stats"):
-        assert not hasattr(frozen, name), name
+    # lane w705b: the methods of none, one or several own arguments, each its function form's call
+    heavy = ml.stats.t(3.0, 1.0, scale=2.0)
+    for name, own, keywords in (("mean", (), {}), ("var", (), {}), ("std", (), {}), ("median", (), {}),
+                                ("support", (), {}), ("entropy", (), {}), ("interval", (0.9,), {}),
+                                ("moment", (3,), {}), ("stats", (), {}), ("stats", (), {"moments": "sk"}),
+                                ("expect", (), {"lb": 0.0, "conditional": True}),
+                                ("rvs", (), {"size": (2, 3), "random_state": 7})):
+        getattr(ml.stats.t, name)(*own, 3.0, 1.0, scale=2.0, **keywords)
+        want = last_call()
+        getattr(heavy, name)(*own, **keywords)
+        assert last_call() == want and want.startswith("function stats.t.%s\n" % name), name
+    ml.stats.norm.rvs(1.0, 2.0, 3, 7)
+    want = last_call()
+    frozen.rvs(3, 7)  # (SciPy's rv_frozen.rvs(size, random_state): by position too)
+    assert last_call() == want
     with pytest.raises(TypeError):
         ml.stats.t()  # df is required, as SciPy's t(df)
     with pytest.raises(TypeError):

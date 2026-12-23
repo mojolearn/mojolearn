@@ -1,0 +1,142 @@
+{
+  "module": "stats.t",
+  "frozen": {"holds": ["df", "loc", "scale", "device"], "doc": "A frozen Student's t distribution, as scipy.stats.t(df, loc=0, scale=1): it holds df, loc, scale (and device), and each method (cdf, sf, ppf, isf, pdf, logpdf, logcdf, logsf, mean, var, std, median, support, interval, stats, moment, entropy, expect, rvs) is the stats.t function of that name called with them, so its answer is that function's, bit for bit. Example: stats.t(1.0).cdf(1.0) is 0.75.", "note": "lane w705b: as stats_norm_summary.json's frozen form."},
+  "source": "lane w705b (2026-12-23): scipy.stats.t's mean, var, std, median, support, interval, stats, moment, entropy, expect and rvs, as stats_norm_summary.json (table mojolearn.stats.distributions.v1, operations 16 .. 26; the formulas core/stats_dist_eval.mojo).",
+  "note": "THE C FORM as stats_norm_summary.json's, df operand 1. df > 0 (inf: the normal), otherwise NaN for that element.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.stats.distributions.v1", "host": "core/stats_dist_entry.mojo stats_dist_fn_entry_v1", "device": "core/stats_dist_entry.mojo stats_dist_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 64, "floats": 0},
+      "entry_result": true,
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    "arrays": {
+      "df": {"role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.t.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 14}, "dtype_pack": {"int": 55}, "doc": "Degrees of freedom, df > 0 (array_like)."},
+      "loc": {"role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.t.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "optional": true, "default_python": "0", "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 30}, "dtype_pack": {"int": 57}, "doc": "Location parameter (array_like; default 0)."},
+      "scale": {"role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.t.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "optional": true, "default_python": "1", "pack": {"address": 4}, "rank_pack": {"int": 4}, "extents_pack": {"int": 38}, "dtype_pack": {"int": 58}, "doc": "Scale parameter (array_like; default 1)."}
+    },
+    "params": {
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device; another device is refused naming the library that serves it."}
+    }
+  },
+  "functions": [
+    {
+      "name": "mean",
+      "doc": "Mean of Student's t distribution, as scipy.stats.t.mean(df, loc=0, scale=1): loc for df > 1, inf at and below 1 (as SciPy answers), elementwise over the broadcast of df, loc and scale, float64. The same bits on every device. Example: stats.t.mean(5.0, 1.0) is 1.0.",
+      "signature": ["df", "loc", "scale", "*", "device"],
+      "entry": {"operation": 16}, "arrays": ["df", "loc", "scale"], "params": ["device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The mean, of the broadcast shape (a float for scalar inputs)."}]
+    },
+    {
+      "name": "var",
+      "doc": "Variance of Student's t distribution, as scipy.stats.t.var(df, loc=0, scale=1): scale squared times df / (df - 2) for df > 2, inf for 1 < df <= 2, NaN below. Example: stats.t.var(5.0) is 5 / 3 = 1.6666666666666667.",
+      "signature": ["df", "loc", "scale", "*", "device"],
+      "entry": {"operation": 17}, "arrays": ["df", "loc", "scale"], "params": ["device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The variance, of the broadcast shape (a float for scalar inputs)."}]
+    },
+    {
+      "name": "std",
+      "doc": "Standard deviation of Student's t distribution, as scipy.stats.t.std(df, loc=0, scale=1): the square root of var. Example: stats.t.std(5.0) is sqrt(5 / 3) = 1.2909944487358056.",
+      "signature": ["df", "loc", "scale", "*", "device"],
+      "entry": {"operation": 18}, "arrays": ["df", "loc", "scale"], "params": ["device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The standard deviation, of the broadcast shape (a float for scalar inputs)."}]
+    },
+    {
+      "name": "median",
+      "doc": "Median of Student's t distribution, as scipy.stats.t.median(df, loc=0, scale=1): ppf(0.5), which is loc. Example: stats.t.median(5.0, 1.0) is 1.0.",
+      "signature": ["df", "loc", "scale", "*", "device"],
+      "entry": {"operation": 19}, "arrays": ["df", "loc", "scale"], "params": ["device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The median, of the broadcast shape (a float for scalar inputs)."}]
+    },
+    {
+      "name": "support",
+      "doc": "Ends of the support of Student's t distribution, as scipy.stats.t.support(df, loc=0, scale=1): -inf and +inf (NaN where df or scale is not positive). Example: stats.t.support(5.0) is (-inf, inf).",
+      "signature": ["df", "loc", "scale", "*", "device"],
+      "entry": {"operation": 20}, "arrays": ["df", "loc", "scale"], "params": ["device"],
+      "outputs": [
+        {"name": "low", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The lower end of the support, of the broadcast shape (a float for scalar inputs)."},
+        {"name": "high", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The upper end of the support."}
+      ]
+    },
+    {
+      "name": "interval",
+      "doc": "Interval with equal areas around the median that holds the fraction confidence of Student's t distribution, as scipy.stats.t.interval(confidence, df, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). Example: stats.t.interval(0.5, 1.0) is (-1.0, 1.0).",
+      "signature": ["confidence", "df", "loc", "scale", "*", "device"],
+      "entry": {"operation": 21},
+      "arrays": [
+        {"name": "confidence", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.t.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 6}, "dtype_pack": {"int": 54}, "doc": "The probability the interval holds, in [0, 1] (array_like)."},
+        "df", "loc", "scale"
+      ],
+      "params": ["device"],
+      "outputs": [
+        {"name": "low", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The interval's lower end, of the broadcast shape (a float for scalar inputs)."},
+        {"name": "high", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The interval's upper end."}
+      ]
+    },
+    {
+      "name": "stats",
+      "doc": "Moments of Student's t distribution by letter, as scipy.stats.t.stats(df, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness (0 for df > 3, else NaN), 'k' the excess kurtosis (6 / (df - 4) for df > 4, inf for 2 < df <= 4, NaN below), answered in that order (one letter answers one array). Example: stats.t.stats(5.0, moments='k') is 6.0.",
+      "signature": ["df", "loc", "scale", "moments", "*", "device"],
+      "entry": {"operation": 22}, "arrays": ["df", "loc", "scale"],
+      "params": [
+        {"name": "moments", "type": "ignored", "default": "mv", "kind_texts": ["TypeError: mojolearn.stats.t.stats: moments must be a str, got {repr}", "TypeError: mojolearn.stats.t.stats: moments must be a str, got {repr}", "TypeError: mojolearn.stats.t.stats: moments must be a str, got {repr}", "", "TypeError: mojolearn.stats.t.stats: moments must be a str, got {repr}"], "stage": "construct", "value": "str", "doc": "The letters of the moments to answer: any of 'm' (mean), 'v' (variance), 's' (skewness), 'k' (excess kurtosis)."},
+        "device"
+      ],
+      "texts": [{"param": "moments", "address": 6, "length": {"int": 60}}],
+      "outputs": [
+        {"name": "mean", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "The mean ('m')."},
+        {"name": "variance", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "The variance ('v')."},
+        {"name": "skewness", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "The skewness ('s')."},
+        {"name": "kurtosis", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "The excess kurtosis ('k')."}
+      ]
+    },
+    {
+      "name": "moment",
+      "doc": "Non-central moment of Student's t distribution, as scipy.stats.t.moment(order, df, loc=0, scale=1): the mean of x to the power order, in closed form; an even order k is inf for k / 2 < df <= k and NaN below. Example: stats.t.moment(4, 5.0) is 3 * 25 / (3 * 1) = 25.0.",
+      "signature": ["order", "df", "loc", "scale", "*", "device"],
+      "entry": {"operation": 23},
+      "arrays": [
+        {"name": "order", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.t.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 6}, "dtype_pack": {"int": 54}, "doc": "The order of the moment: one non-negative integer."},
+        "df", "loc", "scale"
+      ],
+      "params": ["device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The moment, of the broadcast shape of the parameters (a float for scalar inputs)."}]
+    },
+    {
+      "name": "entropy",
+      "doc": "Differential entropy of Student's t distribution, as scipy.stats.t.entropy(df, loc=0, scale=1). Example: stats.t.entropy(1.0) is log(4 pi) = 2.5310242469692907.",
+      "signature": ["df", "loc", "scale", "*", "device"],
+      "entry": {"operation": 24}, "arrays": ["df", "loc", "scale"], "params": ["device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The entropy in nats, of the broadcast shape (a float for scalar inputs)."}]
+    },
+    {
+      "name": "expect",
+      "doc": "Expected value of x over [lb, ub] under Student's t distribution, as scipy.stats.t.expect with its default function (x itself): the integral of x pdf(x), in closed form; with conditional=True divided by the probability of the interval. The shape parameter is passed by name, not in SciPy's args tuple. Example: stats.t.expect(df=1.0, lb=0.0, ub=1.0) is log(2) / (2 pi) = 0.1103178000763258.",
+      "signature": ["df", "loc", "scale", "func", "lb", "ub", "conditional", "*", "device"],
+      "entry": {"operation": 25},
+      "arrays": [
+        "df", "loc", "scale",
+        {"name": "lb", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.t.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "optional": true, "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 6}, "dtype_pack": {"int": 54}, "doc": "Lower bound (array_like); None is the support's lower end."},
+        {"name": "ub", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.t.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "optional": true, "pack": {"address": 5}, "rank_pack": {"int": 5}, "extents_pack": {"int": 46}, "dtype_pack": {"int": 59}, "doc": "Upper bound (array_like); None is the support's upper end."}
+      ],
+      "params": [
+        {"name": "func", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.stats.t.expect: func must be None: the expected value of x itself is computed in the library, which never calls a function of yours (weight your own values by stats.t.pdf for another function)", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "SciPy's function of x: only None (x itself) is taken, since the library never calls back into your code."},
+        {"name": "conditional", "type": "truthy", "default": false, "pack": {"int": 61}, "kind_texts": ["", "", "", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether to divide by the probability of [lb, ub], which gives the mean of x given that it lies there."},
+        "device"
+      ],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The expected value, of the broadcast shape (a float for scalar inputs)."}]
+    },
+    {
+      "name": "rvs",
+      "doc": "Random draws from Student's t distribution, float64, with the arguments of scipy.stats.t.rvs(df, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's). Example: stats.t.rvs(5.0, size=3, random_state=0) gives three draws.",
+      "signature": ["df", "loc", "scale", "size", "random_state", "*", "device"],
+      "entry": {"operation": 26}, "aux_counts": [{"address": 6, "count": {"int": 60}}], "arrays": ["df", "loc", "scale"],
+      "params": [
+        {"name": "size", "type": "int_list", "default": null, "pack": {"address": 6}, "scalar_as_list": "all", "element_text": "TypeError: mojolearn.stats.t.rvs: size must be an int or a tuple of ints, got {element_type}", "kind_texts": ["", "TypeError: mojolearn.stats.t.rvs: size must be an int or a tuple of ints, got {type}", "TypeError: mojolearn.stats.t.rvs: size must be an int or a tuple of ints, got {type}", "TypeError: mojolearn.stats.t.rvs: size must be an int or a tuple of ints, got {type}", "", "", ""], "stage": "construct", "value": "int|tuple|None", "doc": "The shape of the draws, which the parameters broadcast to; None is the parameters' own broadcast shape (one value for scalars)."},
+        {"name": "random_state", "type": "number", "default": null, "none": 0, "none_flag_word": 63, "truncate": true, "pack": {"int": 62}, "min": {"value": 0, "inclusive": true, "text": "ValueError: mojolearn.stats.t.rvs: random_state must be None or a non-negative int"}, "kind_texts": ["", "TypeError: mojolearn.stats.t.rvs: random_state must be None or a non-negative int (a seed of this library's generator)", "TypeError: mojolearn.stats.t.rvs: random_state must be None or a non-negative int (a seed of this library's generator)", "TypeError: mojolearn.stats.t.rvs: random_state must be None or a non-negative int (a seed of this library's generator)", "", "TypeError: mojolearn.stats.t.rvs: random_state must be None or a non-negative int (a seed of this library's generator)", "TypeError: mojolearn.stats.t.rvs: random_state must be None or a non-negative int (a seed of this library's generator)"], "stage": "construct", "value": "int|None", "doc": "The seed of the draws: an int gives the same draws at every call, None a new seed from the operating system at every call."},
+        "device"
+      ],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The draws, of the shape size (a float for size=None and scalar parameters)."}]
+    }
+  ]
+}

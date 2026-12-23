@@ -1,0 +1,143 @@
+{
+  "module": "stats.beta",
+  "frozen": {"holds": ["a", "b", "loc", "scale", "device"], "doc": "A frozen beta distribution, as scipy.stats.beta(a, b, loc=0, scale=1): it holds a, b, loc, scale (and device), and each method (cdf, sf, ppf, isf, pdf, logpdf, logcdf, logsf, mean, var, std, median, support, interval, stats, moment, entropy, expect, rvs) is the stats.beta function of that name called with them, so its answer is that function's, bit for bit. Example: stats.beta(2.0, 2.0).cdf(0.5) is 0.5.", "note": "lane w705b: as stats_norm_summary.json's frozen form."},
+  "source": "lane w705b (2026-12-23): scipy.stats.beta's mean, var, std, median, support, interval, stats, moment, entropy, expect and rvs, as stats_norm_summary.json (table mojolearn.stats.distributions.v1, operations 64 .. 74; the formulas core/stats_dist_eval.mojo).",
+  "note": "THE C FORM as stats_norm_summary.json's, a operand 1, b operand 2. Both > 0 and finite, otherwise NaN for that element.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.stats.distributions.v1", "host": "core/stats_dist_entry.mojo stats_dist_fn_entry_v1", "device": "core/stats_dist_entry.mojo stats_dist_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 64, "floats": 0},
+      "entry_result": true,
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    "arrays": {
+      "a": {"role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.beta.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 14}, "dtype_pack": {"int": 55}, "doc": "Shape parameter a > 0 (array_like)."},
+      "b": {"role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.beta.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 22}, "dtype_pack": {"int": 56}, "doc": "Shape parameter b > 0 (array_like)."},
+      "loc": {"role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.beta.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "optional": true, "default_python": "0", "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 30}, "dtype_pack": {"int": 57}, "doc": "Location parameter (array_like; default 0)."},
+      "scale": {"role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.beta.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "optional": true, "default_python": "1", "pack": {"address": 4}, "rank_pack": {"int": 4}, "extents_pack": {"int": 38}, "dtype_pack": {"int": 58}, "doc": "Scale parameter (array_like; default 1)."}
+    },
+    "params": {
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device; another device is refused naming the library that serves it."}
+    }
+  },
+  "functions": [
+    {
+      "name": "mean",
+      "doc": "Mean of the beta distribution, as scipy.stats.beta.mean(a, b, loc=0, scale=1): loc + scale a / (a + b), elementwise over the broadcast of a, b, loc and scale, float64. The same bits on every device. Example: stats.beta.mean(1.0, 3.0) is 0.25.",
+      "signature": ["a", "b", "loc", "scale", "*", "device"],
+      "entry": {"operation": 64}, "arrays": ["a", "b", "loc", "scale"], "params": ["device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The mean, of the broadcast shape (a float for scalar inputs)."}]
+    },
+    {
+      "name": "var",
+      "doc": "Variance of the beta distribution, as scipy.stats.beta.var(a, b, loc=0, scale=1). Example: stats.beta.var(1.0, 3.0) is 3 / 80 = 0.0375.",
+      "signature": ["a", "b", "loc", "scale", "*", "device"],
+      "entry": {"operation": 65}, "arrays": ["a", "b", "loc", "scale"], "params": ["device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The variance, of the broadcast shape (a float for scalar inputs)."}]
+    },
+    {
+      "name": "std",
+      "doc": "Standard deviation of the beta distribution, as scipy.stats.beta.std(a, b, loc=0, scale=1): the square root of var. Example: stats.beta.std(2.0, 2.0) is sqrt(1 / 20) = 0.22360679774997896.",
+      "signature": ["a", "b", "loc", "scale", "*", "device"],
+      "entry": {"operation": 66}, "arrays": ["a", "b", "loc", "scale"], "params": ["device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The standard deviation, of the broadcast shape (a float for scalar inputs)."}]
+    },
+    {
+      "name": "median",
+      "doc": "Median of the beta distribution, as scipy.stats.beta.median(a, b, loc=0, scale=1): ppf(0.5). Example: stats.beta.median(2.0, 2.0) is 0.5.",
+      "signature": ["a", "b", "loc", "scale", "*", "device"],
+      "entry": {"operation": 67}, "arrays": ["a", "b", "loc", "scale"], "params": ["device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The median, of the broadcast shape (a float for scalar inputs)."}]
+    },
+    {
+      "name": "support",
+      "doc": "Ends of the support of the beta distribution, as scipy.stats.beta.support(a, b, loc=0, scale=1): loc and loc + scale (NaN where a parameter is outside its domain). Example: stats.beta.support(2.0, 2.0, 1.0, 2.0) is (1.0, 3.0).",
+      "signature": ["a", "b", "loc", "scale", "*", "device"],
+      "entry": {"operation": 68}, "arrays": ["a", "b", "loc", "scale"], "params": ["device"],
+      "outputs": [
+        {"name": "low", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The lower end of the support, of the broadcast shape (a float for scalar inputs)."},
+        {"name": "high", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The upper end of the support."}
+      ]
+    },
+    {
+      "name": "interval",
+      "doc": "Interval with equal areas around the median that holds the fraction confidence of the beta distribution, as scipy.stats.beta.interval(confidence, a, b, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). Example: stats.beta.interval(0.5, 1.0, 1.0) is (0.25, 0.75).",
+      "signature": ["confidence", "a", "b", "loc", "scale", "*", "device"],
+      "entry": {"operation": 69},
+      "arrays": [
+        {"name": "confidence", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.beta.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 6}, "dtype_pack": {"int": 54}, "doc": "The probability the interval holds, in [0, 1] (array_like)."},
+        "a", "b", "loc", "scale"
+      ],
+      "params": ["device"],
+      "outputs": [
+        {"name": "low", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The interval's lower end, of the broadcast shape (a float for scalar inputs)."},
+        {"name": "high", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The interval's upper end."}
+      ]
+    },
+    {
+      "name": "stats",
+      "doc": "Moments of the beta distribution by letter, as scipy.stats.beta.stats(a, b, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array). Example: stats.beta.stats(1.0, 3.0) is (0.25, 0.0375).",
+      "signature": ["a", "b", "loc", "scale", "moments", "*", "device"],
+      "entry": {"operation": 70}, "arrays": ["a", "b", "loc", "scale"],
+      "params": [
+        {"name": "moments", "type": "ignored", "default": "mv", "kind_texts": ["TypeError: mojolearn.stats.beta.stats: moments must be a str, got {repr}", "TypeError: mojolearn.stats.beta.stats: moments must be a str, got {repr}", "TypeError: mojolearn.stats.beta.stats: moments must be a str, got {repr}", "", "TypeError: mojolearn.stats.beta.stats: moments must be a str, got {repr}"], "stage": "construct", "value": "str", "doc": "The letters of the moments to answer: any of 'm' (mean), 'v' (variance), 's' (skewness), 'k' (excess kurtosis)."},
+        "device"
+      ],
+      "texts": [{"param": "moments", "address": 6, "length": {"int": 60}}],
+      "outputs": [
+        {"name": "mean", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "The mean ('m')."},
+        {"name": "variance", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "The variance ('v')."},
+        {"name": "skewness", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "The skewness ('s')."},
+        {"name": "kurtosis", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "The excess kurtosis ('k')."}
+      ]
+    },
+    {
+      "name": "moment",
+      "doc": "Non-central moment of the beta distribution, as scipy.stats.beta.moment(order, a, b, loc=0, scale=1): the mean of x to the power order, in closed form. Example: stats.beta.moment(2, 1.0, 1.0) is 0.3333333333333333.",
+      "signature": ["order", "a", "b", "loc", "scale", "*", "device"],
+      "entry": {"operation": 71},
+      "arrays": [
+        {"name": "order", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.beta.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 6}, "dtype_pack": {"int": 54}, "doc": "The order of the moment: one non-negative integer."},
+        "a", "b", "loc", "scale"
+      ],
+      "params": ["device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The moment, of the broadcast shape of the parameters (a float for scalar inputs)."}]
+    },
+    {
+      "name": "entropy",
+      "doc": "Differential entropy of the beta distribution, as scipy.stats.beta.entropy(a, b, loc=0, scale=1). Example: stats.beta.entropy(2.0, 2.0) is 5 / 3 - log(6) = -0.12509280256138833.",
+      "signature": ["a", "b", "loc", "scale", "*", "device"],
+      "entry": {"operation": 72}, "arrays": ["a", "b", "loc", "scale"], "params": ["device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The entropy in nats, of the broadcast shape (a float for scalar inputs)."}]
+    },
+    {
+      "name": "expect",
+      "doc": "Expected value of x over [lb, ub] under the beta distribution, as scipy.stats.beta.expect with its default function (x itself): the integral of x pdf(x), in closed form; with conditional=True divided by the probability of the interval. The shape parameters are passed by name, not in SciPy's args tuple. Example: stats.beta.expect(a=1.0, b=1.0, lb=0.25, ub=0.75) is 0.25.",
+      "signature": ["a", "b", "loc", "scale", "func", "lb", "ub", "conditional", "*", "device"],
+      "entry": {"operation": 73},
+      "arrays": [
+        "a", "b", "loc", "scale",
+        {"name": "lb", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.beta.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "optional": true, "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 6}, "dtype_pack": {"int": 54}, "doc": "Lower bound (array_like); None is the support's lower end."},
+        {"name": "ub", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.beta.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "optional": true, "pack": {"address": 5}, "rank_pack": {"int": 5}, "extents_pack": {"int": 46}, "dtype_pack": {"int": 59}, "doc": "Upper bound (array_like); None is the support's upper end."}
+      ],
+      "params": [
+        {"name": "func", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.stats.beta.expect: func must be None: the expected value of x itself is computed in the library, which never calls a function of yours (weight your own values by stats.beta.pdf for another function)", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "SciPy's function of x: only None (x itself) is taken, since the library never calls back into your code."},
+        {"name": "conditional", "type": "truthy", "default": false, "pack": {"int": 61}, "kind_texts": ["", "", "", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether to divide by the probability of [lb, ub], which gives the mean of x given that it lies there."},
+        "device"
+      ],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The expected value, of the broadcast shape (a float for scalar inputs)."}]
+    },
+    {
+      "name": "rvs",
+      "doc": "Random draws from the beta distribution, float64, with the arguments of scipy.stats.beta.rvs(a, b, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's). Example: stats.beta.rvs(2.0, 3.0, size=3, random_state=0) gives three draws.",
+      "signature": ["a", "b", "loc", "scale", "size", "random_state", "*", "device"],
+      "entry": {"operation": 74}, "aux_counts": [{"address": 6, "count": {"int": 60}}], "arrays": ["a", "b", "loc", "scale"],
+      "params": [
+        {"name": "size", "type": "int_list", "default": null, "pack": {"address": 6}, "scalar_as_list": "all", "element_text": "TypeError: mojolearn.stats.beta.rvs: size must be an int or a tuple of ints, got {element_type}", "kind_texts": ["", "TypeError: mojolearn.stats.beta.rvs: size must be an int or a tuple of ints, got {type}", "TypeError: mojolearn.stats.beta.rvs: size must be an int or a tuple of ints, got {type}", "TypeError: mojolearn.stats.beta.rvs: size must be an int or a tuple of ints, got {type}", "", "", ""], "stage": "construct", "value": "int|tuple|None", "doc": "The shape of the draws, which the parameters broadcast to; None is the parameters' own broadcast shape (one value for scalars)."},
+        {"name": "random_state", "type": "number", "default": null, "none": 0, "none_flag_word": 63, "truncate": true, "pack": {"int": 62}, "min": {"value": 0, "inclusive": true, "text": "ValueError: mojolearn.stats.beta.rvs: random_state must be None or a non-negative int"}, "kind_texts": ["", "TypeError: mojolearn.stats.beta.rvs: random_state must be None or a non-negative int (a seed of this library's generator)", "TypeError: mojolearn.stats.beta.rvs: random_state must be None or a non-negative int (a seed of this library's generator)", "TypeError: mojolearn.stats.beta.rvs: random_state must be None or a non-negative int (a seed of this library's generator)", "", "TypeError: mojolearn.stats.beta.rvs: random_state must be None or a non-negative int (a seed of this library's generator)", "TypeError: mojolearn.stats.beta.rvs: random_state must be None or a non-negative int (a seed of this library's generator)"], "stage": "construct", "value": "int|None", "doc": "The seed of the draws: an int gives the same draws at every call, None a new seed from the operating system at every call."},
+        "device"
+      ],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The draws, of the shape size (a float for size=None and scalar parameters)."}]
+    }
+  ]
+}
