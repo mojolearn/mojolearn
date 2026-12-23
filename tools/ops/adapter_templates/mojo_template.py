@@ -3688,10 +3688,24 @@ def _xl_states_mojo(plans, offered):
             run = m["run"]
             cls = mojo_name("ImportedProgram", "estimator")
             structs.add(cls)
-            count = 1
-            for s in c["shape"]:  # small-loop(the input's four axes)
-                count *= s
             part = json.dumps(c["output"])
+            # (lane w705b) every input of the model: its elements, its stated extents (rank 1 and 2 are the view's own
+            # rows / cols; MemberMatrix.with_shape above, the extents read in place at the call), its view
+            given, held = [], []
+            for j, (_key, dtype, shape, data) in enumerate(c["inputs"]):
+                elem, count = MOJO_ELEM[dtype][0], cross_language.input_count(shape)
+                given.append("    var x%d = List[%s](length=%d, fill=%r)" % (j, elem, count, float(c["fill"]))
+                             if data is None else
+                             "    var x%d: List[%s] = [%s]" % (j, elem, ", ".join(
+                                 str(int(v)) if dtype in ("I32", "I64") else repr(float(v)) for v in data)))
+                held.append("x%d" % j)
+                view = "MemberMatrix(Int(x%d.unsafe_ptr()), %d, %d, %s)" % (
+                    (j, count, 0, words[dtype]) if len(shape) != 2 else (j, shape[0], shape[1], words[dtype]))
+                if len(shape) > 2:
+                    given.append("    var extents%d: List[Int] = [%s]" % (j, ", ".join(str(s) for s in shape)))
+                    held.append("extents%d" % j)
+                    view += ".with_shape(extents%d)" % j
+                given.append("    arrays.append(%s)" % view)
             defs += ["", "", "def %s() raises:" % fname, '    """%s."""' % c["case"],
                      "    var keys: List[String] = [\"source\"]", "    var values = List[SchemaValue]()",
                      "    values.append(named_text(String(%s)))" % json.dumps(c["source"]),
@@ -3699,19 +3713,15 @@ def _xl_states_mojo(plans, offered):
                      "List[FunctionArray]())",
                      "    var answered = imported.take_state(\"program\", 0)",
                      "    var program = %s(wrapped=answered.member())" % cls,
-                     "    var x = List[Float32](length=%d, fill=%r)" % (count, float(c["fill"])),
-                     # (the input in its stated extents: MemberMatrix.with_shape, the extents read in place at the call)
-                     "    var extents: List[Int] = [%s]" % ", ".join(str(s) for s in c["shape"]),
-                     "    var arrays = List[MemberMatrix]()",
-                     "    arrays.append(MemberMatrix(Int(x.unsafe_ptr()), %d, 0, MEMBER_F32).with_shape(extents))" % count,
-                     "    var array_keys: List[String] = [%s]" % json.dumps(c["input"]),
+                     "    var arrays = List[MemberMatrix]()"] + given + [
+                     "    var array_keys: List[String] = [%s]" % ", ".join(json.dumps(i[0]) for i in c["inputs"]),
                      "    var answer = program.%s(array_keys, arrays)" % method_ident(run),
-                     # (the input and its extents named again after the call that read them: Mojo frees a local at its
-                     # last named use)
-                     "    _ = len(x) + len(extents)",
-                     # (the run's per-output list `outputs`: its first item, field "<list>.0", float32 held as float64)
+                     # (the inputs and their extents named again after the call that read them: Mojo frees a local at
+                     # its last named use)
+                     "    _ = len(%s)" % ") + len(".join(held),
+                     # (the run's per-output list `outputs`: its item, field "<list>.<index>", float32 held as float64)
                      "    digest_line(%s, %s, field_array(answer, String(%s), \"F32\"), \"F32\", \"F64\")" % (
-                         case, part, json.dumps(c["list"] + ".0"))]
+                         case, part, json.dumps("%s.%d" % (c["list"], c["index"])))]
             calls.append((fname, c["case"], c["output"]))
     imports = ["from std.os import mkdir, remove, rmdir", "from std.time import perf_counter_ns",
                "from mojo_api.capi_extern import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64",

@@ -1732,15 +1732,17 @@ def _xl_states_m(plans, estimators, by_path, digest_line):
             if e is None or "run" not in names or "import_model" not in by_path:
                 cross_language.GAPS.append((c["case"], "the MATLAB adapter offers no import_model or ImportedProgram run"))
                 continue
-            shape = ", ".join(str(s) for s in c["shape"])
             out += ["    ran = ran + 1;", "    part = %s;" % m_str(c["output"]), "    try",
-                    "        p = %s('source', %s);" % (matlab_qualified(by_path["import_model"]), m_str(c["source"])),
-                    # (every element `fill`: MATLAB's column-major array of the stated extents holds the bytes the core
-                    # reads row-major)
-                    "        X = %s;" % _m_stated("single(%r) * ones(%s, 'single')" % (float(c["fill"]), shape),
-                                              tuple(c["shape"])),
-                    "        Y = p.%s('arrays', X);" % names["run"],
-                    "        if iscell(Y)", "            Y = Y{1};", "        end"]
+                    "        p = %s('source', %s);" % (matlab_qualified(by_path["import_model"]), m_str(c["source"]))]
+            # (lane w705b: every input of the model, in input order: one array, or a cell of them; every element
+            # `fill`: MATLAB's column-major array of the stated extents holds the bytes the core reads row-major)
+            for j, (_key, dtype, shape, data) in enumerate(c["inputs"]):
+                out.append("        X%d = %s;" % (j + 1, _m_stated("single(%r) * ones(%s, 'single')" % (
+                    float(c["fill"]), ", ".join(str(s) for s in shape)), tuple(shape)) if data is None
+                    else _m_array(dtype, shape, data)))
+            xs = ", ".join("X%d" % (j + 1) for j in range(len(c["inputs"])))
+            out += ["        Y = p.%s('arrays', %s);" % (names["run"], xs if len(c["inputs"]) == 1 else "{%s}" % xs),
+                    "        if iscell(Y)", "            Y = Y{%d};" % (c["index"] + 1), "        end"]
             out += digest_line(c["case"], "Y")
             out += ["    catch err", fail(c["case"], c["output"]), "    end"]
     return out

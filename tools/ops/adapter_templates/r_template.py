@@ -2679,13 +2679,18 @@ def _xl_states_r(plans, offered, by_path, methods):
             out += ["  run <- run + 1L",
                     "  tryCatch({",
                     "    p <- %s(source = %s)" % (where("import_model"), _r_text(c["source"])),
-                    # (every element `fill`: R's column-major array of the stated extents holds the bytes the core
-                    # reads row-major; float32, the model's input dtype)
-                    "    x <- as_float32(array(%r, dim = c(%s)))" % (float(c["fill"]), ", ".join(str(s) for s in c["shape"])),
-                    "    answer <- %s(p, arrays = list(%s = x))" % (run_, r_sym(c["input"])),
-                    "    # (the per-output list's first item; one array answered as itself)",
-                    "    answer_line(%s, %s, if (is.list(answer)) answer[[1L]] else answer, \"F32\")" % (
-                        _r_text(c["case"]), _r_text(c["output"])),
+                    # (lane w705b: every input of the model; every element `fill`: R's column-major array of the stated
+                    # extents holds the bytes the core reads row-major; float32, the model's input dtype; an integer
+                    # input is R's own integer matrix, 32 bits, which the program's id inputs take as int64's values)
+                    ] + ["    x%d <- %s" % (j, "as_float32(array(%r, dim = c(%s)))" % (
+                             float(c["fill"]), ", ".join(str(s) for s in shape)) if data is None
+                             else _r_array("I32", shape, data))
+                         for j, (_key, _dtype, shape, data) in enumerate(c["inputs"])] + [
+                    "    answer <- %s(p, arrays = list(%s))" % (run_, ", ".join(
+                        "%s = x%d" % (r_sym(i[0]), j) for j, i in enumerate(c["inputs"]))),
+                    "    # (the per-output list's item; one array answered as itself)",
+                    "    answer_line(%s, %s, if (is.list(answer)) answer[[%dL]] else answer, \"F32\")" % (
+                        _r_text(c["case"]), _r_text(c["output"]), c["index"] + 1),
                     "  }, error = function(e) refused(%s, %s, e))" % (_r_text(c["case"]), _r_text(c["output"]))]
     return out
 

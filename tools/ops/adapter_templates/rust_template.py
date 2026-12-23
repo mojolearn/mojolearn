@@ -3766,25 +3766,30 @@ def _xl_states_rs(plans):
                 cross_language.GAPS.append((c["case"], "the Rust adapter writes no import_model or ImportedProgram "
                                                        "run"))
                 continue
-            count = 1
-            for s in c["shape"]:  # small-loop(the input's four axes)
-                count *= s
             src = c["source"]
-            out += ["    {", "        run += 1;",
-                    "        let x = vec![%sf32; %d];" % (repr(float(c["fill"])), count),
-                    "        let answered = (|| -> mojolearn::Result<Outputs> {",
+            out += ["    {", "        run += 1;"]
+            # (lane w705b) every input of the model, by its name
+            for j, (_key, dtype, shape, data) in enumerate(c["inputs"]):
+                out.append("        let x%d = vec![%sf32; %d];" % (j, repr(float(c["fill"])),
+                                                                  cross_language.input_count(shape))
+                           if data is None else
+                           "        let x%d: [%s; %d] = [%s];" % (j, RS_ELEM[dtype], len(data),
+                                                                 ", ".join(_rs_number(v, dtype) for v in data)))
+            out += ["        let answered = (|| -> mojolearn::Result<Outputs> {",
                     "            let program = %s?;" % fn("import_model", {"source": (rust_str(src),
                                                                                 "Value::Text(%s.to_owned())" % rust_str(src))}),
-                    "            program.run(&[(%s, ArrayRef::new(&x, &[%s])?)], &Options::new())" % (
-                        rust_str(c["input"]), ", ".join(str(s) for s in c["shape"])),
+                    "            program.run(&[%s], &Options::new())" % ", ".join(
+                        "(%s, ArrayRef::new(&x%d, &[%s])?)" % (rust_str(i[0]), j, ", ".join(str(s) for s in i[2]))
+                        for j, i in enumerate(c["inputs"])),
                     "        })();",
                     "        match answered {",
-                    "            Ok(o) => match o.list(%s).and_then(|items| items.first()) {" % rust_str(c["list"]),
+                    "            Ok(o) => match o.list(%s).and_then(|items| items.get(%d)) {" % (rust_str(c["list"]),
+                                                                                              c["index"]),
                     "                Some(FunctionOutput::Array(a)) => match nd_ref(a) {",
                     "                    Ok(r) => digest(%s, %s, r)," % (rust_str(c["case"]), rust_str(c["output"])),
                     "                    Err(t) => refused(%s, %s, &t)," % (rust_str(c["case"]), rust_str(c["output"])),
                     "                },",
-                    "                other => refused(%s, %s, &format!(\"the run's first output is {other:?}\"))," % (
+                    "                other => refused(%s, %s, &format!(\"the run's output is {other:?}\"))," % (
                         rust_str(c["case"]), rust_str(c["output"])),
                     "            },",
                     "            Err(e) => refused(%s, %s, e.text())," % (rust_str(c["case"]), rust_str(c["output"])),

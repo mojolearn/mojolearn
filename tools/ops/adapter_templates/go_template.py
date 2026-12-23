@@ -3623,23 +3623,28 @@ def _xl_states_go(plans):
             if path not in fns or "source" not in fns[path]["options"] or "ImportedProgram" not in estimators:
                 cross_language.GAPS.append((c["case"], "the Go adapter writes no import_model of a source option"))
                 continue
-            count = 1
-            for s in c["shape"]:  # small-loop(the input's four axes)
-                count *= s
             run = methods["ImportedProgram"]["run"]
-            out += ["\t{", "\t\trun++",
-                    "\t\tx := make([]float32, %d)" % count,
-                    "\t\tfor k := range x {", "\t\t\tx[k] = %s" % repr(float(c["fill"])), "\t\t}",
-                    "\t\tp, err := mojolearn.%s(%s)" % (fns[path]["go"], option(path, "source", go_str(c["source"]))),
+            out += ["\t{", "\t\trun++"]
+            # (lane w705b) every input of the model, by its name, a dense row-major Tensor of its stated extents
+            given = []
+            for j, (key, dtype, shape, data) in enumerate(c["inputs"]):
+                if data is None:
+                    out += ["\t\tx%d := make([]%s, %d)" % (j, GO_ELEM[dtype], cross_language.input_count(shape)),
+                            "\t\tfor k := range x%d {" % j, "\t\t\tx%d[k] = %s" % (j, repr(float(c["fill"]))), "\t\t}"]
+                else:
+                    out.append("\t\tx%d := []%s{%s}" % (j, GO_ELEM[dtype], ", ".join(_go_number(v, dtype) for v in data)))
+                given.append("%s: &mojolearn.Tensor[%s]{Extents: []int{%s}, Data: x%d}" % (
+                    go_str(key), GO_ELEM[dtype], ", ".join(str(s) for s in shape), j))
+            out += ["\t\tp, err := mojolearn.%s(%s)" % (fns[path]["go"], option(path, "source", go_str(c["source"]))),
                     "\t\tif err != nil {", "\t\t\trefused(%s, %s, err)" % (go_str(c["case"]), go_str(c["output"])),
                     "\t\t} else {",
-                    "\t\t\to, err := p.%s(map[string]mojolearn.Array{%s: &mojolearn.Tensor[float32]{Extents: []int{%s}, "
-                    "Data: x}})" % (go_method_name(run), go_str(c["input"]), ", ".join(str(s) for s in c["shape"])),
+                    "\t\t\to, err := p.%s(map[string]mojolearn.Array{%s})" % (go_method_name(run), ", ".join(given)),
                     "\t\t\tif err != nil {", "\t\t\t\trefused(%s, %s, err)" % (go_str(c["case"]), go_str(c["output"])),
-                    "\t\t\t} else if len(o.Items) == 0 || o.Items[0].Array == nil {",
-                    '\t\t\t\trefused(%s, %s, fmt.Errorf("the run answered no output in its list %s"))' % (
+                    "\t\t\t} else if len(o.Items) <= %d || o.Items[%d].Array == nil {" % (c["index"], c["index"]),
+                    '\t\t\t\trefused(%s, %s, fmt.Errorf("the run answered no such output in its list %s"))' % (
                         go_str(c["case"]), go_str(c["output"]), c["list"]),
-                    "\t\t\t} else {", "\t\t\t\tdigest(%s, %s, o.Items[0].Array)" % (go_str(c["case"]), go_str(c["output"])),
+                    "\t\t\t} else {", "\t\t\t\tdigest(%s, %s, o.Items[%d].Array)" % (
+                        go_str(c["case"]), go_str(c["output"]), c["index"]),
                     "\t\t\t}", "\t\t\tp.Release()", "\t\t}", "\t}"]
     return out + ["\tif dirErr == nil {", "\t\tos.Remove(dir)", "\t}"]
 

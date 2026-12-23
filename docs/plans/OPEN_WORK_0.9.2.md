@@ -429,14 +429,6 @@ fits, a judged verify lane, a fault arm, one library unit.
   refreshed from experiments/removed/.
 - Machine run owed when Andrew asks for a measurement: `linalg.expm`'s cross-over between the batched and the wide
   route (gemm/linalg_expm_wide.mojo, threshold order 64 by cost reasoning), orders 32 to 128 on NVIDIA.
-- Lanes w620b / w620c: ONNX import and a Hugging Face checkpoint are not cross-language cases. The packaged models ARE
-  in every language's package (the native archive's models/, lane w526: bert_tiny.onnx 17,562,134 bytes,
-  mobilenet_v3_small.onnx 10,442,774, mnist-12-opset13.onnx 26,143), and since w620c
-  `models.verify_catalog_entry(name, inputs=...)` with no source reads the entry's packaged file by its catalog name
-  (core/package_models.mojo, the one resolver, moved out of verify). Still open: a case form for a call whose check
-  inputs are a LIST of arrays of rank 4 and whose answer is a JSON report holding the run's time (or a program state to
-  run in a second call), in the ten runners; its digest is the report's output digest, which the core already compares
-  with the catalog's recorded one ("match").
 - (2026-12-23, audit w643a of lanes w643 / w643b) ccp_alpha's refusals that scikit-learn serves (a multi-output y is
   served since lane w702a): RandomForest oob_score=True with pruning (scikit-learn scores the pruned
   trees: the RF draws' in-bag masks regenerated after `_ccp_prune` and the RF out-of-bag body over the pruned forest,

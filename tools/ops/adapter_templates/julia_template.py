@@ -2185,16 +2185,20 @@ def _xl_states_jl(plans, offered, by_path, methods):
             run = method_name(methods["ImportedProgram"]["run"])
             out += ["    let", "        RUN[] += 1", "        try",
                     "            program = %s(; source = %s)" % (where("import_model"), jl_string(c["source"])),
-                    # (the input's elements all `fill`: Julia's column-major Array of the stated extents holds the same
-                    # bytes the core reads row-major)
-                    "            x = fill(Float32(%r), %s)" % (float(c["fill"]), ", ".join(str(s) for s in c["shape"])),
+                    # (lane w705b: every input of the model; a float32 one's elements all `fill`: Julia's column-major
+                    # Array of the stated extents holds the same bytes the core reads row-major)
+                    ] + ["            x%d = %s" % (j, "fill(Float32(%r), %s)" % (
+                             float(c["fill"]), ", ".join(str(s) for s in shape)) if data is None
+                             else _jl_array(dtype, shape, data))
+                         for j, (_key, dtype, shape, data) in enumerate(c["inputs"])] + [
                     # (audit w651a: the inputs by name are the `arrays` keyword, a Dict of the declared input names,
                     # src/runtime.jl _call_rich's named-block branch; a Dict given by POSITION is one array item, which
                     # the block cannot describe)
-                    "            answer = ML.%s(program; arrays = Dict(%s => x))" % (run, jl_string(c["input"])),
-                    "            # (the per-output list's first item; one array answered as itself)",
+                    "            answer = ML.%s(program; arrays = Dict(%s))" % (run, ", ".join(
+                        "%s => x%d" % (jl_string(i[0]), j) for j, i in enumerate(c["inputs"]))),
+                    "            # (the per-output list's item; one array answered as itself)",
                     "            answer_line(%s, %s, answer isa AbstractVector && !(answer isa AbstractVector{<:Number}) ?"
-                    " first(answer) : answer)" % (jl_string(c["case"]), jl_string(c["output"])),
+                    " answer[%d] : answer)" % (jl_string(c["case"]), jl_string(c["output"]), c["index"] + 1),
                     "            close(program)",
                     "        catch e", "            refused(%s, %s, e)" % (jl_string(c["case"]), jl_string(c["output"])),
                     "        end", "    end"]

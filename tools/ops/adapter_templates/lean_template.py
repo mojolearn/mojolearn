@@ -2458,22 +2458,27 @@ def _xl_states_lean(plans):
             if "run" not in m or "import_model" not in by_path:
                 cross_language.GAPS.append((c["case"], "the Lean adapter offers no importModel or ImportedProgram run"))
                 continue
-            count = 1
-            for s in c["shape"]:  # small-loop(the input's four axes)
-                count *= s
             b = list(struct.pack("<f", float(c["fill"])))
             name, part = lean_string(c["case"]), lean_string(c["output"])
             defs += ["def stateCase%d (ran : IO.Ref Nat) : IO Unit := do" % k, "  ran.modify (· + 1)", "  try",
-                     "    let p ← %s (source := %s)" % (fn("import_model"), text(c["source"])),
-                     # (every element `fill`: the input's float32 bytes, the same in every layout)
-                     "    let mut b := ByteArray.empty",
-                     "    for _ in [0:%d] do" % count,
-                     "      b := (((b.push %d).push %d).push %d).push %d" % tuple(b),
-                     "    let x := NDArray.ofBytes b %s #[%s]" % (LEAN_DTYPE["F32"][0], ", ".join(str(s) for s in c["shape"])),
-                     # (run's one output, the per-output list, is answered as itself (Runtime.callRich: one output
-                     # itself): its first item is the model's one output)
-                     "    let answer ← Mojolearn.ImportedProgram.%s p #[(%s, x)]" % (m["run"], lean_string(c["input"])),
-                     "    digestOf %s %s (((Value.items? answer).bind (fun xs => xs[0]?)).getD answer)" % (name, part),
+                     "    let p ← %s (source := %s)" % (fn("import_model"), text(c["source"]))]
+            # (lane w705b) every input of the model, by its name
+            for j, (_key, dtype, shape, data) in enumerate(c["inputs"]):
+                if data is not None:
+                    defs.append("    let x%d := %s" % (j, _lean_bytes(dtype, shape, data)))
+                    continue
+                # (every element `fill`: the input's float32 bytes, the same in every layout)
+                defs += ["    let mut b%d := ByteArray.empty" % j,
+                         "    for _ in [0:%d] do" % cross_language.input_count(shape),
+                         "      b%d := (((b%d.push %d).push %d).push %d).push %d" % ((j, j) + tuple(b)),
+                         "    let x%d := NDArray.ofBytes b%d %s #[%s]" % (j, j, LEAN_DTYPE["F32"][0],
+                                                                         ", ".join(str(s) for s in shape))]
+            defs += [# (run's one output, the per-output list, is answered as itself (Runtime.callRich: one output
+                     # itself): its item is the digested output)
+                     "    let answer ← Mojolearn.ImportedProgram.%s p #[%s]" % (m["run"], ", ".join(
+                         "(%s, x%d)" % (lean_string(i[0]), j) for j, i in enumerate(c["inputs"]))),
+                     "    digestOf %s %s (((Value.items? answer).bind (fun xs => xs[%d]?)).getD answer)" % (
+                         name, part, c["index"]),
                      "  catch e => refusedLine %s %s (toString e)" % (name, part), ""]
         calls.append("  stateCase%d ran" % k)
     return defs, calls

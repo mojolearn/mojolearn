@@ -3771,17 +3771,19 @@ def _xl_states_cpp(plans):
             if "import_model" not in fns:
                 cross_language.GAPS.append((c["case"], "the C++ adapter writes no import_model"))
                 continue
-            count = 1
-            for s in c["shape"]:  # small-loop(the input's four axes)
-                count *= s
             out += ["        {", "            ++run;", "            try {",
                     "                auto program = %s;" % fn("import_model", "{\"source\", %s}" % _cpp_value(
-                        "str", c["source"])),
-                    "                const std::vector<float> x(%d, %sf);" % (count, repr(float(c["fill"]))),
-                    "                mojolearn::Outputs answer = program.run({{%s, mojolearn::Input(x.data(), {%s})}});"
-                    % (cstr(c["input"]), ", ".join(str(s) for s in c["shape"])),
-                    "                line(%s, %s, digest_any(answer.nested(%s)[0].array()));" % (
-                        cstr(c["case"]), cstr(c["output"]), cstr(c["list"])),
+                        "str", c["source"]))]
+            # (lane w705b) every input of the model, by its name
+            for j, (_key, dtype, shape, data) in enumerate(c["inputs"]):
+                out.append("                const std::vector<%s> x%d%s;" % (
+                    CPP_ELEM[dtype], j, "(%d, %sf)" % (cross_language.input_count(shape), repr(float(c["fill"])))
+                    if data is None else " = {%s}" % _cpp_numbers(dtype, data)))
+            out += ["                mojolearn::Outputs answer = program.run({%s});" % ", ".join(
+                        "{%s, mojolearn::Input(x%d.data(), {%s})}" % (cstr(i[0]), j, ", ".join(str(s) for s in i[2]))
+                        for j, i in enumerate(c["inputs"])),
+                    "                line(%s, %s, digest_any(answer.nested(%s)[%d].array()));" % (
+                        cstr(c["case"]), cstr(c["output"]), cstr(c["list"]), c["index"]),
                     "            } catch (const std::exception &e) {",
                     "                refused(%s, %s, e.what());" % (cstr(c["case"]), cstr(c["output"])),
                     "            }", "        }"]
