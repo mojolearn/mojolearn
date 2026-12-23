@@ -185,7 +185,7 @@ from std.math import isfinite
 from core.host_finite_scan import host_all_finite_f32
 from cluster.neighbor_search import (
     NeighborSearch, NEIGHBOR_ALGORITHM_AUTO, NEIGHBOR_ALGORITHM_BALL_TREE, NEIGHBOR_ALGORITHM_BRUTE,
-    NEIGHBOR_ALGORITHM_KD_TREE, NEIGHBOR_EXEC_WORDS, neighbor_algorithm_refuse, neighbor_auto_kind,
+    NEIGHBOR_ALGORITHM_KD_TREE, NEIGHBOR_EXEC_WORDS, neighbor_algorithm_refuse, neighbor_auto_kind, neighbor_search_drop,
     neighbor_auto_takes_tree, neighbor_tree_build, neighbor_tree_knn, neighbor_tree_radius, neighbor_tree_serves,
 )
 # THE INDEX STAMP's radius scan (lane LEFT, wave 6): NB_QUERY_INDEX_SCAN.
@@ -913,7 +913,7 @@ def _search_fit(slot: _SlotPtr, call: _CallPtr, fit: Bool) raises:
     slot[].searched = False
     if slot[].search.algorithm == NEIGHBOR_ALGORITHM_BRUTE:
         return
-    slot[].search.forget()
+    neighbor_search_drop(slot[].search)  # (a GPU library's tree releases its device words: lane w748's audit)
     if fit:
         var leaf = Int(_option(call, 0, Float64(slot[].search.leaf_size)))
         if leaf < 1:
@@ -4304,6 +4304,13 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
     if operation == MEMBER_OP_FREE:
         var held = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
         _release_index(held)
+        if held[].search.built:
+            # lane w749a: a tree state's device words go with the state (cluster/neighbor_search.mojo
+            # `neighbor_search_drop`); one compare for every other state. Quiet, as the index's release
+            try:
+                neighbor_search_drop(held[].search)
+            except:
+                pass
         _ = _STORE.release(call[].state)  # the state's lists are freed here, after the store's unlock
         call[].state = 0
         return 0

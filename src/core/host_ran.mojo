@@ -50,10 +50,8 @@ comptime SOLVER_RAN_MARK = "ran the solver"
 #: `host_ran_part_owner` / `host_ran_part_name` / `host_ran_part_why`; the numbers are never reused.
 #: Birch: the insertion of the rows into the CF tree, in the rows' order (hierarchy/cf_tree.mojo).
 comptime HOST_RAN_PART_CF_TREE = 1
-#: KDTree / BallTree: the tree's build (cluster/space_tree.mojo).
-comptime HOST_RAN_PART_TREE_BUILD = 2
-#: KDTree / BallTree: a query of the tree (query, query_radius, kernel_density, two_point_correlation).
-comptime HOST_RAN_PART_TREE_QUERY = 3
+#: (2 and 3, the KDTree / BallTree build and query, are gone and not reused: lane w748 put both on the device, and a
+#: tree that ran on another column than the one asked for is refused, cluster/clext_trees.mojo `_served`.)
 #: DummyClassifier / DummyRegressor: the statistics of y at fit and the constant or drawn answers.
 comptime HOST_RAN_PART_DUMMY = 4
 
@@ -69,8 +67,6 @@ def host_ran_part_owner(part: Int) -> String:
     name)."""
     if part == HOST_RAN_PART_CF_TREE:
         return String("Birch")
-    if part == HOST_RAN_PART_TREE_BUILD or part == HOST_RAN_PART_TREE_QUERY:
-        return String("KDTree / BallTree")
     if part == HOST_RAN_PART_DUMMY:
         return String("DummyClassifier / DummyRegressor")
     return String("estimator")
@@ -80,10 +76,6 @@ def host_ran_part_name(part: Int) -> String:
     """What part `part` (HOST_RAN_PART_*) is, for `host_ran_text`."""
     if part == HOST_RAN_PART_CF_TREE:
         return String("the insertion of the rows into the CF tree")
-    if part == HOST_RAN_PART_TREE_BUILD:
-        return String("the tree's build")
-    if part == HOST_RAN_PART_TREE_QUERY:
-        return String("the tree's query")
     if part == HOST_RAN_PART_DUMMY:
         return String("the statistics of y and the answers")
     return "part " + String(part)
@@ -93,8 +85,6 @@ def host_ran_part_why(part: Int) -> String:
     """Why part `part` (HOST_RAN_PART_*) ran on the CPU, for `host_ran_text`."""
     if part == HOST_RAN_PART_CF_TREE:
         return String("each row is inserted into the tree the rows before it made, so the insertion is sequential")
-    if part == HOST_RAN_PART_TREE_BUILD or part == HOST_RAN_PART_TREE_QUERY:
-        return String("this tree has no device form yet")
     if part == HOST_RAN_PART_DUMMY:
         return String("y and the answer are host arrays and the fit is one pass over y")
     return String("it has no device form yet")

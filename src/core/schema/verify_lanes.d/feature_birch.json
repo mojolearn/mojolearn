@@ -62,7 +62,7 @@
                          {"of": "subcluster_labels_", "values": [0, 1, 2, 3, 4, 5], "tolerance": 0, "dtype": "I32", "shape": [6]},
                          {"of": "labels_", "values": [0, 0, 1, 2, 1, 3, 5, 4], "tolerance": 0, "dtype": "I32", "shape": [8]},
                          {"of": "n_features_in_", "values": [1], "tolerance": 0, "dtype": "I64", "shape": []},
-                         {"of": "notices", "contains": ["Birch: the clustering feature tree was built on the CPU"], "column": "gpu", "note": "audit w749a: a GPU library says where the tree's insertion ran (lane w748's notice); a fit that says nothing is WRONG there. Fault arm w749a-birch-host-notice-dropped"},
+                         {"of": "notices", "contains": ["mojolearn Birch: the insertion of the rows into the CF tree ran on the CPU for this GPU request"], "column": "gpu", "note": "audit w749a: a GPU library says where the tree's insertion ran (lane w748's notice); a fit that says nothing is WRONG there. Fault arm w749a-birch-host-notice-dropped"},
                          {"of": "notices", "absent": true, "column": "cpu", "note": "audit w749a: the CPU library was asked for the CPU and says nothing"}]},
   {"lane": "identity.birch.radius", "old_case": "lane w735: Birch's threshold is a radius, not a squared one", "profile": "identity",
    "note": "Birch(threshold=1.5, n_clusters=None) on 0, 2.5, 20: 0 and 2.5 together have the mean 1.25 and the radius 1.25, within 1.5 (the squared radius 1.5625 is above 1.5 and below 1.5^2 = 2.25), so they are one subcluster; 20 is alone. Fault arm w735-cf-radius-unsquared (the squared radius against the threshold): three subclusters: WRONG.",

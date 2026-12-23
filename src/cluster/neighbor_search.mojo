@@ -53,7 +53,9 @@ from cluster.space_tree import (
     SpaceTree, TREE_R_ONE, TREE_RAN_DEVICE, TREE_RAN_HOST, space_tree_build, space_tree_knn, space_tree_radius,
 )
 from cluster.space_tree_cells import TREE_FORM_SCAN, tree_levels, tree_route_scan
-from cluster.space_tree_device import space_tree_build_device, space_tree_knn_device, space_tree_radius_device
+from cluster.space_tree_device import (
+    space_tree_build_device, space_tree_knn_device, space_tree_radius_device, space_tree_release_device,
+)
 from core.admitted_cast_elements import admitted_cast_elements
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from neighbors.impl.distance.detail.distance_ops import (
@@ -113,6 +115,17 @@ struct NeighborSearch(Copyable, Movable, Defaultable):
         self.execution[NEIGHBOR_EXEC_COLUMN] = Int32(1)
         self.execution[NEIGHBOR_EXEC_ALGORITHM] = Int32(algorithm)
         self.execution[NEIGHBOR_EXEC_ROUTE] = Int32(0)
+
+
+def neighbor_search_drop(mut search: NeighborSearch) raises:
+    """The state's tree dropped: at a fit, an import and the state's free. A tree a GPU library built keeps its words
+    on the device under a handle no destructor frees (cluster/space_tree_device.mojo `space_tree_release_device`,
+    lane w748's audit), so whoever drops the tree releases them here first; then `forget`. A state with no tree pays
+    one compare."""
+    if search.built:
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            space_tree_release_device(search.tree)
+    search.forget()
 
 
 def neighbor_tree_metric(code: Int) -> Int:

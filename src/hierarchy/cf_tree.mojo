@@ -18,9 +18,9 @@ is independent of order, and nothing in it is float32 work a GPU kernel of this 
 (the sums are Float64, which a GPU of the contract does not have). What is NOT order-dependent already runs on the
 column: the global clustering of the subclusters (AgglomerativeClustering's body, or another clusterer's fit), the
 labels, predict and the distances of transform (the x_cluster entry, on the device of a GPU library).
-NEVER SILENT: a GPU library's fit adds the notice MEMBER_NOTICE_BIRCH_TREE_HOST (hierarchy/hierarchy_member.mojo
-`_birch_fit`), in plain words, once per fit: the insertion ran on the CPU for this GPU request, and why (the one
-sentence of every family for that fact: core/member_notice_code_birch_tree_host.mojo `birch_tree_host_text`).
+NEVER SILENT: a GPU library's fit adds the notice MEMBER_NOTICE_HOST_RAN with the part HOST_RAN_PART_CF_TREE
+(hierarchy/hierarchy_member.mojo `_birch_fit`), in plain words, once per fit: the insertion ran on the CPU for this
+GPU request, and why (the one sentence of every family for that fact: core/host_ran.mojo `host_ran_text`).
 
 THE STRUCTURE. A node holds up to branching_factor subclusters (one more for the moment before it splits). A subcluster
 is its row count, the sum of its rows' squared norms, their linear sum and its centroid (the linear sum over the count);
