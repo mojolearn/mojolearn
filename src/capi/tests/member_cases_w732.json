@@ -59,7 +59,10 @@
       "refusal": {"text": "ValueError: precompute must be of shape (n_features, n_features) = (1, 1), got (2, 2)"}},
      {"make": {"estimator": "ElasticNet", "construct": [{"param": "fit_intercept", "kind": "bool", "value": false}, {"param": "precompute", "kind": "array", "value": [3], "cols": 1}]}, "as": "$three"},
      {"method": "fit", "on": "$three", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [1, 1, 1, 1]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [1, 2, 3, 4]}],
-      "refusal": {"contains": "Gram matrix passed in via 'precompute' parameter did not pass validation when a single element was checked"}}
+      "refusal": {"contains": "Gram matrix passed in via 'precompute' parameter did not pass validation when a single element was checked"}},
+     {"make": {"estimator": "LassoCV", "construct": [{"param": "fit_intercept", "kind": "bool", "value": false}, {"param": "cv", "kind": "int", "value": 2}, {"param": "precompute", "kind": "array", "value": [4], "cols": 1}]}, "as": "$cv"},
+     {"method": "fit", "on": "$cv", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [1, 1, 1, 1]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [1, 2, 3, 4]}],
+      "refusal": {"contains": "a Gram matrix of every row is not that of a fold's training rows"}}
    ]},
   {"name": "w732_nu_svc_three_classes",
    "fixture": "NuSVC(nu=0.25, kernel='linear') on x = [-2, 0 | 4, 2 | 8, 6], two rows a class: each pair's classes carry 0.5 each, and as in identity.nu-svc.free the whole of it ends on the two rows nearest the other class, so each pair parts the line half way between them: 1, 3 (0 and 6) and 5 (4 and 6). The votes at 0.5, 2 and 7 are 0, 1 and 2. The loaded copy votes alike",
