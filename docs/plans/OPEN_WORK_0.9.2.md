@@ -372,7 +372,9 @@ names, all written, not compiled, not run: NuSVC / NuSVR and ExtraTree* by lane 
 and graphical_lasso by lane w734; Birch and FeatureAgglomeration by lane w735; MiniBatchNMF and PLSSVD by lane w736;
 NCA, BallTree / KDTree and the spectral bi- and co-clustering by lane w738; image feature extraction by lane w742;
 the 20 `datasets.make_*` generators, DummyClassifier / DummyRegressor, KNeighborsTransformer /
-RadiusNeighborsTransformer and BernoulliRBM by lane w743. Each: a parameter or variant of an existing body where one
+RadiusNeighborsTransformer and BernoulliRBM by lane w743 (audit w743a: on the GPU too). Refused there in words:
+`make_multilabel_classification(return_indicator=False)` (a tuple of rows of unequal length), a `sparse_format` other
+than 'csr', and a function as a ColumnTransformer entry's columns (`make_column_selector`). Each: a parameter or variant of an existing body where one
 fits, a judged verify lane, a fault arm, one library unit.
 Written by lane w731 (2026-12-23), NOT compiled or run: seven discrete distributions (binom, bernoulli, poisson, geom,
 nbinom, hypergeom, randint: pmf, logpmf, cdf, sf, ppf, mean, var, std, stats) and the k-sample, one-sample KS, normality
