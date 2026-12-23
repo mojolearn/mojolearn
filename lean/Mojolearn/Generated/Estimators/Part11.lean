@@ -2831,7 +2831,7 @@ structure Params where
   scramble : Arg := .unset
   /-- 1 spreads the points over every column, 2 over every two columns as well (an orthogonal array). Default: `1`. -/
   strength : Arg := .unset
-  /-- Only None. Default: `none`. -/
+  /-- Improve every hypercube after it is drawn: 'random-cd' exchanges coordinates of random points where that lowers the centered discrepancy (10,000 exchanges at most) and keeps it a Latin hypercube; 'lloyd' moves the points toward the centres of their Voronoi cells (2 to 4 dimensions, at most 65,536 points), which does not. None leaves the points as drawn. One of: "random-cd", "lloyd". Default: `none`. -/
   optimization : Arg := .unset
   /-- The seed of the orders and places, an integer in [0, 2**64), as SciPy's rng given an integer. None (the default) is the fixed seed 0: with no seed the points are the same on every run, where SciPy draws anew each time; pass a seed of your own for different points. A numpy Generator is not taken: give an integer. A seed past int64 is given as its decimal text. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: `none`. -/
   rng : Arg := .unset
@@ -2846,7 +2846,7 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 
 mojolearn_new LatinHypercube "LatinHypercube"
 
-/-- A Latin hypercube of `n` points, float32 of shape (n, d) in [0, 1)^d; every call draws a hypercube of its own. Keywords: `n` (default 1): The number of points, at most 16,777,216; with strength 2 the square of a prime; `workers` (default -1): The number of workers, as SciPy's: -1 means every core. The points are always computed on every core of the CPU (or on the GPU), so -1 is the default here and the only count taken (SciPy's default is 1); a positive count raises ValueError, and 0 or below -1 raise SciPy's ValueError. The answer never depends on it. Outputs: `points`: The n points. -/
+/-- A Latin hypercube of `n` points, float32 of shape (n, d) in [0, 1)^d; every call draws a hypercube of its own. Keywords: `n` (default 1): The number of points, at most 16,777,216; with strength 2 the square of a prime; `workers` (default -1): The number of workers, as SciPy's: -1 means every core. The points are always computed on every core of the CPU (or on the GPU), whatever count is given (SciPy's default is 1), and the answer never depends on it; 0 or below -1 raise SciPy's ValueError. Outputs: `points`: The n points. -/
 def random (m : LatinHypercube) (n : Arg := .unset) (workers : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 2701 "random" Option.none Option.none Option.none (Runtime.given #[("n", n), ("workers", workers)] kwargs)
 

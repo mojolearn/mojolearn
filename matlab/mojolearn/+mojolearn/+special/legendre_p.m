@@ -1,5 +1,5 @@
 function varargout = legendre_p(varargin)
-%LEGENDRE_P  The Legendre polynomial P_n(z) of a whole degree and its first diff_n derivatives, over the broadcast arguments (scipy.special.legendre_p). The result's first axis has diff_n + 1 entries, the value and then the derivatives. Example: legendre_p(3, 0.5, diff_n=1) is [-0.4375, 0.375].
+%LEGENDRE_P  The Legendre polynomial P_n(z) of a whole degree and its first diff_n derivatives, over the broadcast arguments (scipy.special.legendre_p). The result's first axis has diff_n + 1 entries, the value and then the derivatives. Degrees up to 10^6, NaN beyond. Example: legendre_p(3, 0.5, diff_n=1) is [-0.4375, 0.375].
 %   [result] = mojolearn.special.legendre_p(n, z, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     n: an array (F32/F64).

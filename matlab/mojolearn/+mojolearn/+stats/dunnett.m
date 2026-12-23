@@ -5,7 +5,7 @@ function varargout = dunnett(varargin)
 %     samples: an array (F32), or a cell of them.
 %     control: an array (F32).
 %     alternative: The alternative hypothesis: 'two-sided', 'less' or 'greater' (a sample's mean above the control's) (str, default "two-sided").
-%     rng: Only None: nothing is drawn (None, default null).
+%     rng: The seed of the random points of SciPy's integral. Here the integral is a quadrature with fixed points, so the answer is the same for every seed. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|None|estimator, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: statistic, pvalue, difference, standard_error, df, n_samples, n_control
 %

@@ -315,7 +315,7 @@ def logsf (x : NDArray) (c : NDArray) (loc : Option NDArray := Option.none) (sca
 def ppf (q : NDArray) (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 2232 "stats.triang.ppf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q)), ("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
-/-- Inverse survival function of the triangular distribution, as scipy.stats.triang.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits. Arrays: `q` (F64/F32), `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.triang.isf`; returns its output. -/
+/-- Inverse survival function of the triangular distribution, as scipy.stats.triang.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1]. Arrays: `q` (F64/F32), `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.triang.isf`; returns its output. -/
 def isf (q : NDArray) (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 2233 "stats.triang.isf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q)), ("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
@@ -327,7 +327,7 @@ def mean (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDA
 def var (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 2235 "stats.triang.var" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
-/-- Standard deviation of the triangular distribution, as scipy.stats.triang.std(c, loc=0, scale=1): the square root of var. Arrays: `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.triang.std`; returns its output. -/
+/-- Standard deviation of the triangular distribution, as scipy.stats.triang.std(c, loc=0, scale=1): the square root of var, +inf or NaN where var is. Arrays: `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.triang.std`; returns its output. -/
 def std (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 2236 "stats.triang.std" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
@@ -339,7 +339,7 @@ def median (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option N
 def support (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 2238 "stats.triang.support" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
-/-- Interval with equal areas around the median that holds the fraction confidence of the triangular distribution, as scipy.stats.triang.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). Arrays: `confidence` (F64/F32), `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.triang.interval`; returns its output (several: `Value.fields` by name: low, high). -/
+/-- Interval with equal areas around the median that holds the fraction confidence of the triangular distribution, as scipy.stats.triang.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite. Arrays: `confidence` (F64/F32), `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.triang.interval`; returns its output (several: `Value.fields` by name: low, high). -/
 def interval (confidence : NDArray) (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 2239 "stats.triang.interval" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("confidence", (Option.some confidence)), ("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 

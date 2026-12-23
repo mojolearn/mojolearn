@@ -11,7 +11,7 @@ namespace Mojolearn.Stats.Powerlaw
 def stats (a : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (moments : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 2080 "stats.powerlaw.stats" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "loc" loc) "scale" scale) (Runtime.given #[("moments", moments), ("device", device)] kwargs)
 
-/-- Non-central moment of the power-function distribution, as scipy.stats.powerlaw.moment(order, a, loc=0, scale=1): the mean of x to the power order. Arrays: `order` (F64/F32), `a` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.powerlaw.moment`; returns its output. -/
+/-- Non-central moment of the power-function distribution, as scipy.stats.powerlaw.moment(order, a, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value. Arrays: `order` (F64/F32), `a` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.powerlaw.moment`; returns its output. -/
 def moment (order : NDArray) (a : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 2081 "stats.powerlaw.moment" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("order", (Option.some order)), ("a", (Option.some a))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
@@ -159,7 +159,7 @@ def logsf (x : NDArray) (loc : Option NDArray := Option.none) (scale : Option ND
 def ppf (q : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 2112 "stats.rayleigh.ppf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
-/-- Inverse survival function of the Rayleigh distribution, as scipy.stats.rayleigh.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits. Arrays: `q` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.rayleigh.isf`; returns its output. -/
+/-- Inverse survival function of the Rayleigh distribution, as scipy.stats.rayleigh.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1]. Arrays: `q` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.rayleigh.isf`; returns its output. -/
 def isf (q : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 2113 "stats.rayleigh.isf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
@@ -171,7 +171,7 @@ def mean (loc : Option NDArray := Option.none) (scale : Option NDArray := Option
 def var (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 2115 "stats.rayleigh.var" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
-/-- Standard deviation of the Rayleigh distribution, as scipy.stats.rayleigh.std(loc=0, scale=1): the square root of var. Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.rayleigh.std`; returns its output. -/
+/-- Standard deviation of the Rayleigh distribution, as scipy.stats.rayleigh.std(loc=0, scale=1): the square root of var, +inf or NaN where var is. Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.rayleigh.std`; returns its output. -/
 def std (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 2116 "stats.rayleigh.std" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
@@ -183,7 +183,7 @@ def median (loc : Option NDArray := Option.none) (scale : Option NDArray := Opti
 def support (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 2118 "stats.rayleigh.support" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
-/-- Interval with equal areas around the median that holds the fraction confidence of the Rayleigh distribution, as scipy.stats.rayleigh.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). Arrays: `confidence` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.rayleigh.interval`; returns its output (several: `Value.fields` by name: low, high). -/
+/-- Interval with equal areas around the median that holds the fraction confidence of the Rayleigh distribution, as scipy.stats.rayleigh.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite. Arrays: `confidence` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.rayleigh.interval`; returns its output (several: `Value.fields` by name: low, high). -/
 def interval (confidence : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 2119 "stats.rayleigh.interval" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("confidence", (Option.some confidence))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
@@ -191,7 +191,7 @@ def interval (confidence : NDArray) (loc : Option NDArray := Option.none) (scale
 def stats (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (moments : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 2120 "stats.rayleigh.stats" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("moments", moments), ("device", device)] kwargs)
 
-/-- Non-central moment of the Rayleigh distribution, as scipy.stats.rayleigh.moment(order, loc=0, scale=1): the mean of x to the power order. Arrays: `order` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.rayleigh.moment`; returns its output. -/
+/-- Non-central moment of the Rayleigh distribution, as scipy.stats.rayleigh.moment(order, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value. Arrays: `order` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.rayleigh.moment`; returns its output. -/
 def moment (order : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 2121 "stats.rayleigh.moment" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("order", (Option.some order))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
@@ -299,7 +299,7 @@ def logsf (x : NDArray) (a : NDArray) (loc : Option NDArray := Option.none) (sca
 def ppf (q : NDArray) (a : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 2145 "stats.skewnorm.ppf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q)), ("a", (Option.some a))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
-/-- Inverse survival function of the skew-normal distribution, as scipy.stats.skewnorm.isf(q, a, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits. Arrays: `q` (F64/F32), `a` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.skewnorm.isf`; returns its output. -/
+/-- Inverse survival function of the skew-normal distribution, as scipy.stats.skewnorm.isf(q, a, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1]. Arrays: `q` (F64/F32), `a` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.skewnorm.isf`; returns its output. -/
 def isf (q : NDArray) (a : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 2146 "stats.skewnorm.isf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q)), ("a", (Option.some a))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
@@ -311,7 +311,7 @@ def mean (a : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDA
 def var (a : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 2148 "stats.skewnorm.var" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
-/-- Standard deviation of the skew-normal distribution, as scipy.stats.skewnorm.std(a, loc=0, scale=1): the square root of var. Arrays: `a` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.skewnorm.std`; returns its output. -/
+/-- Standard deviation of the skew-normal distribution, as scipy.stats.skewnorm.std(a, loc=0, scale=1): the square root of var, +inf or NaN where var is. Arrays: `a` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.skewnorm.std`; returns its output. -/
 def std (a : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 2149 "stats.skewnorm.std" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
@@ -323,7 +323,7 @@ def median (a : NDArray) (loc : Option NDArray := Option.none) (scale : Option N
 def support (a : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 2151 "stats.skewnorm.support" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
-/-- Interval with equal areas around the median that holds the fraction confidence of the skew-normal distribution, as scipy.stats.skewnorm.interval(confidence, a, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). Arrays: `confidence` (F64/F32), `a` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.skewnorm.interval`; returns its output (several: `Value.fields` by name: low, high). -/
+/-- Interval with equal areas around the median that holds the fraction confidence of the skew-normal distribution, as scipy.stats.skewnorm.interval(confidence, a, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite. Arrays: `confidence` (F64/F32), `a` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.skewnorm.interval`; returns its output (several: `Value.fields` by name: low, high). -/
 def interval (confidence : NDArray) (a : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 2152 "stats.skewnorm.interval" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("confidence", (Option.some confidence)), ("a", (Option.some a))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
@@ -331,7 +331,7 @@ def interval (confidence : NDArray) (a : NDArray) (loc : Option NDArray := Optio
 def stats (a : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (moments : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 2153 "stats.skewnorm.stats" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "loc" loc) "scale" scale) (Runtime.given #[("moments", moments), ("device", device)] kwargs)
 
-/-- Non-central moment of the skew-normal distribution, as scipy.stats.skewnorm.moment(order, a, loc=0, scale=1): the mean of x to the power order. Arrays: `order` (F64/F32), `a` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.skewnorm.moment`; returns its output. -/
+/-- Non-central moment of the skew-normal distribution, as scipy.stats.skewnorm.moment(order, a, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value. Arrays: `order` (F64/F32), `a` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.skewnorm.moment`; returns its output. -/
 def moment (order : NDArray) (a : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 2154 "stats.skewnorm.moment" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("order", (Option.some order)), ("a", (Option.some a))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 

@@ -6,8 +6,8 @@
 #ifndef MOJOLEARN_FUNCTIONS_H
 #define MOJOLEARN_FUNCTIONS_H
 
-#define MOJOLEARN_FUNCTION_COUNT 2393
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 306655661179737296LL
+#define MOJOLEARN_FUNCTION_COUNT 2398
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 597479165328490694LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -3435,7 +3435,7 @@
  */
 
 #define MOJOLEARN_FN_INTEGRATE_QMC_QUAD "integrate.qmc_quad"
-/* integrate.qmc_quad: Integrate a function of several variables over a box by quasi-Monte Carlo points (SciPy's qmc_quad). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes x, one value a variable, and answers one value (SciPy's function takes all the points at once). a and b hold the finite limits; a number is every variable's. The integral is the mean of n_estimates estimates, each by n_points points of its own scrambled sequence, and the standard error is that of the mean. qrng is a mojolearn.stats.qmc Sobol or Halton object: its next n_points points make the first estimate, and the others come from new scrambled engines of its kind whose seeds are drawn from its own. Returns integral and standard_error, float64. Example: the program of x0 x1 over [0, 0] to [1, 1] gives close to 0.25. The values and their mean are computed in 64-bit arithmetic. Differences from SciPy: with qrng=None the engine is a scrambled Halton with a fixed seed, so a call gives the same answer every time (give a qrng of another seed for a fresh draw); the points are those of Mojolearn's engines, in float64; log takes only False.
+/* integrate.qmc_quad: Integrate a function of several variables over a box by quasi-Monte Carlo points (SciPy's qmc_quad). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes x, one value a variable, and answers one value (SciPy's function takes all the points at once). a and b hold the finite limits; a number is every variable's. The integral is the mean of n_estimates estimates, each by n_points points of its own scrambled sequence, and the standard error is that of the mean. qrng is a mojolearn.stats.qmc Sobol, Halton or LatinHypercube object: its next n_points points make the first estimate, and the others come from new scrambled engines of its kind whose seeds are drawn from its own. Returns integral and standard_error, float64. Example: the program of x0 x1 over [0, 0] to [1, 1] gives close to 0.25. The values and their mean are computed in 64-bit arithmetic. Differences from SciPy: with qrng=None the engine is a scrambled Halton with a fixed seed, so a call gives the same answer every time (give a qrng of another seed for a fresh draw); the points are those of Mojolearn's engines, in float64; log takes only False.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  a                    limits     F64 [...]
  *   array  b                    limits     F64 [...]
@@ -15841,7 +15841,7 @@
  */
 
 #define MOJOLEARN_FN_SPECIAL_HYP2F1 "special.hyp2f1"
-/* special.hyp2f1: Gauss's hypergeometric function 2F1(a, b; c; z), element by element over the broadcast arguments (scipy.special.hyp2f1), of real arguments. inf at c = 0, -1, -2, ..., except for a polynomial that ends before; at z = 1 Gauss's sum, or inf where c - a - b <= 0. For z > 1 the function has two complex conjugate values, one on either side of its cut, and the result is their real part (SciPy's real form answers inf there). About 1e-13 relative away from its zeros for parameters up to some tens, falling with their size. Example: hyp2f1(1.0, 1.0, 2.0, 0.5) is 2 log(2) = 1.3862943611198906.
+/* special.hyp2f1: Gauss's hypergeometric function 2F1(a, b; c; z), element by element over the broadcast arguments (scipy.special.hyp2f1), of real arguments. inf at c = 0, -1, -2, ..., except for a polynomial that ends before; at z = 1 Gauss's sum, or inf where c - a - b <= 0. For z > 1 the function has two complex conjugate values, one on either side of its cut, and the result is their real part. About 1e-13 relative away from its zeros for parameters up to some tens, falling with their size. Example: hyp2f1(1.0, 1.0, 2.0, 0.5) is 2 log(2) = 1.3862943611198906.
  *   devices cpu, gpu, modes identical, fast
  *   array  a                    data       F32/F64 [...]
  *   array  b                    data       F32/F64 [...]
@@ -16085,7 +16085,7 @@
  */
 
 #define MOJOLEARN_FN_SPECIAL_LPMV "special.lpmv"
-/* special.lpmv: The associated Legendre function of a whole order m and a real degree v on [-1, 1], with the phase (-1)^m, element by element over the broadcast arguments (scipy.special.lpmv). NaN for a fractional m and for |x| > 1. About 1e-14 relative away from its zeros for moderate m and v. Example: lpmv(1, 2.0, 0.5) is -1.299038105676658.
+/* special.lpmv: The associated Legendre function of a whole order m and a real degree v on [-1, 1], with the phase (-1)^m, element by element over the broadcast arguments (scipy.special.lpmv). Orders and whole degrees up to 10^6; NaN beyond them, for a fractional m and for |x| > 1. About 1e-14 relative away from its zeros for moderate m and v. Example: lpmv(1, 2.0, 0.5) is -1.299038105676658.
  *   devices cpu, gpu, modes identical, fast
  *   array  m                    data       F32/F64 [...]
  *   array  v                    data       F32/F64 [...]
@@ -16098,7 +16098,7 @@
  */
 
 #define MOJOLEARN_FN_SPECIAL_LEGENDRE_P "special.legendre_p"
-/* special.legendre_p: The Legendre polynomial P_n(z) of a whole degree and its first diff_n derivatives, over the broadcast arguments (scipy.special.legendre_p). The result's first axis has diff_n + 1 entries, the value and then the derivatives. Example: legendre_p(3, 0.5, diff_n=1) is [-0.4375, 0.375].
+/* special.legendre_p: The Legendre polynomial P_n(z) of a whole degree and its first diff_n derivatives, over the broadcast arguments (scipy.special.legendre_p). The result's first axis has diff_n + 1 entries, the value and then the derivatives. Degrees up to 10^6, NaN beyond. Example: legendre_p(3, 0.5, diff_n=1) is [-0.4375, 0.375].
  *   devices cpu, gpu, modes identical, fast
  *   array  n                    data       F32/F64 [...]
  *   array  z                    data       F32/F64 [...]
@@ -16118,7 +16118,7 @@
  */
 
 #define MOJOLEARN_FN_SPECIAL_ASSOC_LEGENDRE_P "special.assoc_legendre_p"
-/* special.assoc_legendre_p: The associated Legendre polynomial of whole degree n and order m, (-1)^m (1 - z^2)^(m/2) times the m-th derivative of P_n, and its first diff_n derivatives in z, over the broadcast arguments (scipy.special.assoc_legendre_p). 0 for |m| > n. NaN where branch_cut's power of a negative number is not real. The size of the values passes float64's range for m above some 150. Example: assoc_legendre_p(2, 1, 0.5) is [-1.299038105676658].
+/* special.assoc_legendre_p: The associated Legendre polynomial of whole degree n and order m, (-1)^m (1 - z^2)^(m/2) times the m-th derivative of P_n, and its first diff_n derivatives in z, over the broadcast arguments (scipy.special.assoc_legendre_p). 0 for |m| > n. Degrees up to 10^6; NaN beyond, and where branch_cut's power of a negative number is not real. The size of the values passes float64's range for m above some 150. Example: assoc_legendre_p(2, 1, 0.5) is [-1.299038105676658].
  *   devices cpu, gpu, modes identical, fast
  *   array  n                    data       F32/F64 [...]
  *   array  m                    data       F32/F64 [...]
@@ -16144,7 +16144,7 @@
  */
 
 #define MOJOLEARN_FN_SPECIAL_SPH_LEGENDRE_P "special.sph_legendre_p"
-/* special.sph_legendre_p: The spherical Legendre polynomial, sqrt((2 n + 1) (n - m)! / (4 pi (n + m)!)) times the associated Legendre polynomial of cos(theta), and its first diff_n derivatives in theta, over the broadcast arguments (scipy.special.sph_legendre_p). 0 for |m| > n. About 1e-15 times a small power of n, for degrees up to 10^6. Example: sph_legendre_p(1, 0, 0.0) is [sqrt(3 / (4 pi))] = [0.4886025119029199].
+/* special.sph_legendre_p: The spherical Legendre polynomial, sqrt((2 n + 1) (n - m)! / (4 pi (n + m)!)) times the associated Legendre polynomial of cos(theta), and its first diff_n derivatives in theta, over the broadcast arguments (scipy.special.sph_legendre_p). 0 for |m| > n. About 1e-15 times a small power of n. Degrees up to 10^6, NaN beyond. Example: sph_legendre_p(1, 0, 0.0) is [sqrt(3 / (4 pi))] = [0.4886025119029199].
  *   devices cpu, gpu, modes identical, fast
  *   array  n                    data       F32/F64 [...]
  *   array  m                    data       F32/F64 [...]
@@ -17886,7 +17886,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_CAUCHY_ISF "stats.cauchy.isf"
-/* stats.cauchy.isf: Inverse survival function of the Cauchy distribution, as scipy.stats.cauchy.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/* stats.cauchy.isf: Inverse survival function of the Cauchy distribution, as scipy.stats.cauchy.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
  *   devices cpu, gpu, modes identical, fast
  *   array  q                    data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
@@ -17914,7 +17914,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_CAUCHY_STD "stats.cauchy.std"
-/* stats.cauchy.std: Standard deviation of the Cauchy distribution, as scipy.stats.cauchy.std(loc=0, scale=1): the square root of var.
+/* stats.cauchy.std: Standard deviation of the Cauchy distribution, as scipy.stats.cauchy.std(loc=0, scale=1): the square root of var, +inf or NaN where var is.
  *   devices cpu, gpu, modes identical, fast
  *   array  loc                  data       F64/F32 [...] (optional)
  *   array  scale                data       F64/F32 [...] (optional)
@@ -17942,7 +17942,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_CAUCHY_INTERVAL "stats.cauchy.interval"
-/* stats.cauchy.interval: Interval with equal areas around the median that holds the fraction confidence of the Cauchy distribution, as scipy.stats.cauchy.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/* stats.cauchy.interval: Interval with equal areas around the median that holds the fraction confidence of the Cauchy distribution, as scipy.stats.cauchy.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
  *   devices cpu, gpu, modes identical, fast
  *   array  confidence           data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
@@ -17966,7 +17966,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_CAUCHY_MOMENT "stats.cauchy.moment"
-/* stats.cauchy.moment: Non-central moment of the Cauchy distribution, as scipy.stats.cauchy.moment(order, loc=0, scale=1): the mean of x to the power order.
+/* stats.cauchy.moment: Non-central moment of the Cauchy distribution, as scipy.stats.cauchy.moment(order, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
  *   devices cpu, gpu, modes identical, fast
  *   array  order                data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
@@ -18107,7 +18107,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_CHI_ISF "stats.chi.isf"
-/* stats.chi.isf: Inverse survival function of the chi distribution, as scipy.stats.chi.isf(q, df, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/* stats.chi.isf: Inverse survival function of the chi distribution, as scipy.stats.chi.isf(q, df, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
  *   devices cpu, gpu, modes identical, fast
  *   array  q                    data       F64/F32 [...]
  *   array  df                   data       F64/F32 [...]
@@ -18138,7 +18138,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_CHI_STD "stats.chi.std"
-/* stats.chi.std: Standard deviation of the chi distribution, as scipy.stats.chi.std(df, loc=0, scale=1): the square root of var.
+/* stats.chi.std: Standard deviation of the chi distribution, as scipy.stats.chi.std(df, loc=0, scale=1): the square root of var, +inf or NaN where var is.
  *   devices cpu, gpu, modes identical, fast
  *   array  df                   data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
@@ -18169,7 +18169,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_CHI_INTERVAL "stats.chi.interval"
-/* stats.chi.interval: Interval with equal areas around the median that holds the fraction confidence of the chi distribution, as scipy.stats.chi.interval(confidence, df, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/* stats.chi.interval: Interval with equal areas around the median that holds the fraction confidence of the chi distribution, as scipy.stats.chi.interval(confidence, df, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
  *   devices cpu, gpu, modes identical, fast
  *   array  confidence           data       F64/F32 [...]
  *   array  df                   data       F64/F32 [...]
@@ -18195,7 +18195,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_CHI_MOMENT "stats.chi.moment"
-/* stats.chi.moment: Non-central moment of the chi distribution, as scipy.stats.chi.moment(order, df, loc=0, scale=1): the mean of x to the power order.
+/* stats.chi.moment: Non-central moment of the chi distribution, as scipy.stats.chi.moment(order, df, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
  *   devices cpu, gpu, modes identical, fast
  *   array  order                data       F64/F32 [...]
  *   array  df                   data       F64/F32 [...]
@@ -18715,7 +18715,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_EXPON_ISF "stats.expon.isf"
-/* stats.expon.isf: Inverse survival function of the exponential distribution, as scipy.stats.expon.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/* stats.expon.isf: Inverse survival function of the exponential distribution, as scipy.stats.expon.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
  *   devices cpu, gpu, modes identical, fast
  *   array  q                    data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
@@ -18743,7 +18743,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_EXPON_STD "stats.expon.std"
-/* stats.expon.std: Standard deviation of the exponential distribution, as scipy.stats.expon.std(loc=0, scale=1): the square root of var.
+/* stats.expon.std: Standard deviation of the exponential distribution, as scipy.stats.expon.std(loc=0, scale=1): the square root of var, +inf or NaN where var is.
  *   devices cpu, gpu, modes identical, fast
  *   array  loc                  data       F64/F32 [...] (optional)
  *   array  scale                data       F64/F32 [...] (optional)
@@ -18771,7 +18771,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_EXPON_INTERVAL "stats.expon.interval"
-/* stats.expon.interval: Interval with equal areas around the median that holds the fraction confidence of the exponential distribution, as scipy.stats.expon.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/* stats.expon.interval: Interval with equal areas around the median that holds the fraction confidence of the exponential distribution, as scipy.stats.expon.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
  *   devices cpu, gpu, modes identical, fast
  *   array  confidence           data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
@@ -18795,7 +18795,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_EXPON_MOMENT "stats.expon.moment"
-/* stats.expon.moment: Non-central moment of the exponential distribution, as scipy.stats.expon.moment(order, loc=0, scale=1): the mean of x to the power order.
+/* stats.expon.moment: Non-central moment of the exponential distribution, as scipy.stats.expon.moment(order, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
  *   devices cpu, gpu, modes identical, fast
  *   array  order                data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
@@ -18936,7 +18936,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_EXPONPOW_ISF "stats.exponpow.isf"
-/* stats.exponpow.isf: Inverse survival function of the exponential power distribution, as scipy.stats.exponpow.isf(q, b, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/* stats.exponpow.isf: Inverse survival function of the exponential power distribution, as scipy.stats.exponpow.isf(q, b, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
  *   devices cpu, gpu, modes identical, fast
  *   array  q                    data       F64/F32 [...]
  *   array  b                    data       F64/F32 [...]
@@ -18967,7 +18967,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_EXPONPOW_STD "stats.exponpow.std"
-/* stats.exponpow.std: Standard deviation of the exponential power distribution, as scipy.stats.exponpow.std(b, loc=0, scale=1): the square root of var.
+/* stats.exponpow.std: Standard deviation of the exponential power distribution, as scipy.stats.exponpow.std(b, loc=0, scale=1): the square root of var, +inf or NaN where var is.
  *   devices cpu, gpu, modes identical, fast
  *   array  b                    data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
@@ -18998,7 +18998,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_EXPONPOW_INTERVAL "stats.exponpow.interval"
-/* stats.exponpow.interval: Interval with equal areas around the median that holds the fraction confidence of the exponential power distribution, as scipy.stats.exponpow.interval(confidence, b, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/* stats.exponpow.interval: Interval with equal areas around the median that holds the fraction confidence of the exponential power distribution, as scipy.stats.exponpow.interval(confidence, b, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
  *   devices cpu, gpu, modes identical, fast
  *   array  confidence           data       F64/F32 [...]
  *   array  b                    data       F64/F32 [...]
@@ -19024,7 +19024,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_EXPONPOW_MOMENT "stats.exponpow.moment"
-/* stats.exponpow.moment: Non-central moment of the exponential power distribution, as scipy.stats.exponpow.moment(order, b, loc=0, scale=1): the mean of x to the power order.
+/* stats.exponpow.moment: Non-central moment of the exponential power distribution, as scipy.stats.exponpow.moment(order, b, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
  *   devices cpu, gpu, modes identical, fast
  *   array  order                data       F64/F32 [...]
  *   array  b                    data       F64/F32 [...]
@@ -19178,7 +19178,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_EXPONWEIB_ISF "stats.exponweib.isf"
-/* stats.exponweib.isf: Inverse survival function of the exponentiated Weibull distribution, as scipy.stats.exponweib.isf(q, a, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/* stats.exponweib.isf: Inverse survival function of the exponentiated Weibull distribution, as scipy.stats.exponweib.isf(q, a, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
  *   devices cpu, gpu, modes identical, fast
  *   array  q                    data       F64/F32 [...]
  *   array  a                    data       F64/F32 [...]
@@ -19212,7 +19212,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_EXPONWEIB_STD "stats.exponweib.std"
-/* stats.exponweib.std: Standard deviation of the exponentiated Weibull distribution, as scipy.stats.exponweib.std(a, c, loc=0, scale=1): the square root of var.
+/* stats.exponweib.std: Standard deviation of the exponentiated Weibull distribution, as scipy.stats.exponweib.std(a, c, loc=0, scale=1): the square root of var, +inf or NaN where var is.
  *   devices cpu, gpu, modes identical, fast
  *   array  a                    data       F64/F32 [...]
  *   array  c                    data       F64/F32 [...]
@@ -19246,7 +19246,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_EXPONWEIB_INTERVAL "stats.exponweib.interval"
-/* stats.exponweib.interval: Interval with equal areas around the median that holds the fraction confidence of the exponentiated Weibull distribution, as scipy.stats.exponweib.interval(confidence, a, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/* stats.exponweib.interval: Interval with equal areas around the median that holds the fraction confidence of the exponentiated Weibull distribution, as scipy.stats.exponweib.interval(confidence, a, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
  *   devices cpu, gpu, modes identical, fast
  *   array  confidence           data       F64/F32 [...]
  *   array  a                    data       F64/F32 [...]
@@ -19274,7 +19274,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_EXPONWEIB_MOMENT "stats.exponweib.moment"
-/* stats.exponweib.moment: Non-central moment of the exponentiated Weibull distribution, as scipy.stats.exponweib.moment(order, a, c, loc=0, scale=1): the mean of x to the power order.
+/* stats.exponweib.moment: Non-central moment of the exponentiated Weibull distribution, as scipy.stats.exponweib.moment(order, a, c, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
  *   devices cpu, gpu, modes identical, fast
  *   array  order                data       F64/F32 [...]
  *   array  a                    data       F64/F32 [...]
@@ -19683,7 +19683,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_FISK_ISF "stats.fisk.isf"
-/* stats.fisk.isf: Inverse survival function of the Fisk (log-logistic) distribution, as scipy.stats.fisk.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/* stats.fisk.isf: Inverse survival function of the Fisk (log-logistic) distribution, as scipy.stats.fisk.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
  *   devices cpu, gpu, modes identical, fast
  *   array  q                    data       F64/F32 [...]
  *   array  c                    data       F64/F32 [...]
@@ -19714,7 +19714,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_FISK_STD "stats.fisk.std"
-/* stats.fisk.std: Standard deviation of the Fisk (log-logistic) distribution, as scipy.stats.fisk.std(c, loc=0, scale=1): the square root of var.
+/* stats.fisk.std: Standard deviation of the Fisk (log-logistic) distribution, as scipy.stats.fisk.std(c, loc=0, scale=1): the square root of var, +inf or NaN where var is.
  *   devices cpu, gpu, modes identical, fast
  *   array  c                    data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
@@ -19745,7 +19745,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_FISK_INTERVAL "stats.fisk.interval"
-/* stats.fisk.interval: Interval with equal areas around the median that holds the fraction confidence of the Fisk (log-logistic) distribution, as scipy.stats.fisk.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/* stats.fisk.interval: Interval with equal areas around the median that holds the fraction confidence of the Fisk (log-logistic) distribution, as scipy.stats.fisk.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
  *   devices cpu, gpu, modes identical, fast
  *   array  confidence           data       F64/F32 [...]
  *   array  c                    data       F64/F32 [...]
@@ -19771,7 +19771,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_FISK_MOMENT "stats.fisk.moment"
-/* stats.fisk.moment: Non-central moment of the Fisk (log-logistic) distribution, as scipy.stats.fisk.moment(order, c, loc=0, scale=1): the mean of x to the power order.
+/* stats.fisk.moment: Non-central moment of the Fisk (log-logistic) distribution, as scipy.stats.fisk.moment(order, c, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
  *   devices cpu, gpu, modes identical, fast
  *   array  order                data       F64/F32 [...]
  *   array  c                    data       F64/F32 [...]
@@ -20153,7 +20153,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_GENEXTREME_ISF "stats.genextreme.isf"
-/* stats.genextreme.isf: Inverse survival function of the generalized extreme value distribution, as scipy.stats.genextreme.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/* stats.genextreme.isf: Inverse survival function of the generalized extreme value distribution, as scipy.stats.genextreme.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
  *   devices cpu, gpu, modes identical, fast
  *   array  q                    data       F64/F32 [...]
  *   array  c                    data       F64/F32 [...]
@@ -20184,7 +20184,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_GENEXTREME_STD "stats.genextreme.std"
-/* stats.genextreme.std: Standard deviation of the generalized extreme value distribution, as scipy.stats.genextreme.std(c, loc=0, scale=1): the square root of var.
+/* stats.genextreme.std: Standard deviation of the generalized extreme value distribution, as scipy.stats.genextreme.std(c, loc=0, scale=1): the square root of var, +inf or NaN where var is.
  *   devices cpu, gpu, modes identical, fast
  *   array  c                    data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
@@ -20215,7 +20215,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_GENEXTREME_INTERVAL "stats.genextreme.interval"
-/* stats.genextreme.interval: Interval with equal areas around the median that holds the fraction confidence of the generalized extreme value distribution, as scipy.stats.genextreme.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/* stats.genextreme.interval: Interval with equal areas around the median that holds the fraction confidence of the generalized extreme value distribution, as scipy.stats.genextreme.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
  *   devices cpu, gpu, modes identical, fast
  *   array  confidence           data       F64/F32 [...]
  *   array  c                    data       F64/F32 [...]
@@ -20241,7 +20241,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_GENEXTREME_MOMENT "stats.genextreme.moment"
-/* stats.genextreme.moment: Non-central moment of the generalized extreme value distribution, as scipy.stats.genextreme.moment(order, c, loc=0, scale=1): the mean of x to the power order.
+/* stats.genextreme.moment: Non-central moment of the generalized extreme value distribution, as scipy.stats.genextreme.moment(order, c, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
  *   devices cpu, gpu, modes identical, fast
  *   array  order                data       F64/F32 [...]
  *   array  c                    data       F64/F32 [...]
@@ -20388,7 +20388,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_GENPARETO_ISF "stats.genpareto.isf"
-/* stats.genpareto.isf: Inverse survival function of the generalized Pareto distribution, as scipy.stats.genpareto.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/* stats.genpareto.isf: Inverse survival function of the generalized Pareto distribution, as scipy.stats.genpareto.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
  *   devices cpu, gpu, modes identical, fast
  *   array  q                    data       F64/F32 [...]
  *   array  c                    data       F64/F32 [...]
@@ -20419,7 +20419,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_GENPARETO_STD "stats.genpareto.std"
-/* stats.genpareto.std: Standard deviation of the generalized Pareto distribution, as scipy.stats.genpareto.std(c, loc=0, scale=1): the square root of var.
+/* stats.genpareto.std: Standard deviation of the generalized Pareto distribution, as scipy.stats.genpareto.std(c, loc=0, scale=1): the square root of var, +inf or NaN where var is.
  *   devices cpu, gpu, modes identical, fast
  *   array  c                    data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
@@ -20450,7 +20450,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_GENPARETO_INTERVAL "stats.genpareto.interval"
-/* stats.genpareto.interval: Interval with equal areas around the median that holds the fraction confidence of the generalized Pareto distribution, as scipy.stats.genpareto.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/* stats.genpareto.interval: Interval with equal areas around the median that holds the fraction confidence of the generalized Pareto distribution, as scipy.stats.genpareto.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
  *   devices cpu, gpu, modes identical, fast
  *   array  confidence           data       F64/F32 [...]
  *   array  c                    data       F64/F32 [...]
@@ -20476,7 +20476,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_GENPARETO_MOMENT "stats.genpareto.moment"
-/* stats.genpareto.moment: Non-central moment of the generalized Pareto distribution, as scipy.stats.genpareto.moment(order, c, loc=0, scale=1): the mean of x to the power order.
+/* stats.genpareto.moment: Non-central moment of the generalized Pareto distribution, as scipy.stats.genpareto.moment(order, c, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
  *   devices cpu, gpu, modes identical, fast
  *   array  order                data       F64/F32 [...]
  *   array  c                    data       F64/F32 [...]
@@ -20713,7 +20713,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_GOMPERTZ_ISF "stats.gompertz.isf"
-/* stats.gompertz.isf: Inverse survival function of the Gompertz distribution, as scipy.stats.gompertz.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/* stats.gompertz.isf: Inverse survival function of the Gompertz distribution, as scipy.stats.gompertz.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
  *   devices cpu, gpu, modes identical, fast
  *   array  q                    data       F64/F32 [...]
  *   array  c                    data       F64/F32 [...]
@@ -20744,7 +20744,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_GOMPERTZ_STD "stats.gompertz.std"
-/* stats.gompertz.std: Standard deviation of the Gompertz distribution, as scipy.stats.gompertz.std(c, loc=0, scale=1): the square root of var.
+/* stats.gompertz.std: Standard deviation of the Gompertz distribution, as scipy.stats.gompertz.std(c, loc=0, scale=1): the square root of var, +inf or NaN where var is.
  *   devices cpu, gpu, modes identical, fast
  *   array  c                    data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
@@ -20775,7 +20775,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_GOMPERTZ_INTERVAL "stats.gompertz.interval"
-/* stats.gompertz.interval: Interval with equal areas around the median that holds the fraction confidence of the Gompertz distribution, as scipy.stats.gompertz.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/* stats.gompertz.interval: Interval with equal areas around the median that holds the fraction confidence of the Gompertz distribution, as scipy.stats.gompertz.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
  *   devices cpu, gpu, modes identical, fast
  *   array  confidence           data       F64/F32 [...]
  *   array  c                    data       F64/F32 [...]
@@ -20801,7 +20801,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_GOMPERTZ_MOMENT "stats.gompertz.moment"
-/* stats.gompertz.moment: Non-central moment of the Gompertz distribution, as scipy.stats.gompertz.moment(order, c, loc=0, scale=1): the mean of x to the power order.
+/* stats.gompertz.moment: Non-central moment of the Gompertz distribution, as scipy.stats.gompertz.moment(order, c, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
  *   devices cpu, gpu, modes identical, fast
  *   array  order                data       F64/F32 [...]
  *   array  c                    data       F64/F32 [...]
@@ -20924,7 +20924,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_GOODNESS_OF_FIT "stats.goodness_of_fit"
-/* stats.goodness_of_fit: Monte Carlo test that data come from a distribution family with unknown parameters (scipy.stats.goodness_of_fit): the family is fitted to the data by maximum likelihood, samples of the fitted distribution are fitted the same way, and the p-value is the share of them (the data counted) that lie as far from their fit. Served for the families whose maximum-likelihood location and scale are closed forms: norm, expon, uniform and laplace. The data are taken as float32; with no seed the draws are the same on every call, and a seed gives the same bits on the CPU and on every GPU. Example: goodness_of_fit('uniform', [0.25, 0.5, 0.75], known_loc=0, known_scale=1, statistic='ks') has statistic 0.25.
+/* stats.goodness_of_fit: Monte Carlo test that data come from a distribution family with unknown parameters (scipy.stats.goodness_of_fit): the family is fitted to the data by maximum likelihood (a normal scale about a fitted mean by the divisor n - 1), samples of the fitted distribution are fitted the same way, and the p-value is the share of them (the data counted) that lie as far from their fit. Served for the families whose maximum-likelihood location and scale are closed forms: norm, expon, uniform and laplace. The data are taken as float32; with no seed the draws are the same on every call, and a seed gives the same bits on the CPU and on every GPU. Example: goodness_of_fit('uniform', [0.25, 0.5, 0.75], known_loc=0, known_scale=1, statistic='ks') has statistic 0.25.
  *   devices cpu, gpu, modes identical, fast; every output in the RESULT
  *   array  data                 data       F32 [...]
  *   value  dist                 enum                   fit       default null
@@ -21012,7 +21012,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_GUMBEL_L_ISF "stats.gumbel_l.isf"
-/* stats.gumbel_l.isf: Inverse survival function of the left-skewed Gumbel distribution, as scipy.stats.gumbel_l.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/* stats.gumbel_l.isf: Inverse survival function of the left-skewed Gumbel distribution, as scipy.stats.gumbel_l.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
  *   devices cpu, gpu, modes identical, fast
  *   array  q                    data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
@@ -21040,7 +21040,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_GUMBEL_L_STD "stats.gumbel_l.std"
-/* stats.gumbel_l.std: Standard deviation of the left-skewed Gumbel distribution, as scipy.stats.gumbel_l.std(loc=0, scale=1): the square root of var.
+/* stats.gumbel_l.std: Standard deviation of the left-skewed Gumbel distribution, as scipy.stats.gumbel_l.std(loc=0, scale=1): the square root of var, +inf or NaN where var is.
  *   devices cpu, gpu, modes identical, fast
  *   array  loc                  data       F64/F32 [...] (optional)
  *   array  scale                data       F64/F32 [...] (optional)
@@ -21068,7 +21068,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_GUMBEL_L_INTERVAL "stats.gumbel_l.interval"
-/* stats.gumbel_l.interval: Interval with equal areas around the median that holds the fraction confidence of the left-skewed Gumbel distribution, as scipy.stats.gumbel_l.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/* stats.gumbel_l.interval: Interval with equal areas around the median that holds the fraction confidence of the left-skewed Gumbel distribution, as scipy.stats.gumbel_l.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
  *   devices cpu, gpu, modes identical, fast
  *   array  confidence           data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
@@ -21092,7 +21092,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_GUMBEL_L_MOMENT "stats.gumbel_l.moment"
-/* stats.gumbel_l.moment: Non-central moment of the left-skewed Gumbel distribution, as scipy.stats.gumbel_l.moment(order, loc=0, scale=1): the mean of x to the power order.
+/* stats.gumbel_l.moment: Non-central moment of the left-skewed Gumbel distribution, as scipy.stats.gumbel_l.moment(order, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
  *   devices cpu, gpu, modes identical, fast
  *   array  order                data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
@@ -21226,7 +21226,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_GUMBEL_R_ISF "stats.gumbel_r.isf"
-/* stats.gumbel_r.isf: Inverse survival function of the right-skewed Gumbel distribution, as scipy.stats.gumbel_r.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/* stats.gumbel_r.isf: Inverse survival function of the right-skewed Gumbel distribution, as scipy.stats.gumbel_r.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
  *   devices cpu, gpu, modes identical, fast
  *   array  q                    data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
@@ -21254,7 +21254,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_GUMBEL_R_STD "stats.gumbel_r.std"
-/* stats.gumbel_r.std: Standard deviation of the right-skewed Gumbel distribution, as scipy.stats.gumbel_r.std(loc=0, scale=1): the square root of var.
+/* stats.gumbel_r.std: Standard deviation of the right-skewed Gumbel distribution, as scipy.stats.gumbel_r.std(loc=0, scale=1): the square root of var, +inf or NaN where var is.
  *   devices cpu, gpu, modes identical, fast
  *   array  loc                  data       F64/F32 [...] (optional)
  *   array  scale                data       F64/F32 [...] (optional)
@@ -21282,7 +21282,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_GUMBEL_R_INTERVAL "stats.gumbel_r.interval"
-/* stats.gumbel_r.interval: Interval with equal areas around the median that holds the fraction confidence of the right-skewed Gumbel distribution, as scipy.stats.gumbel_r.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/* stats.gumbel_r.interval: Interval with equal areas around the median that holds the fraction confidence of the right-skewed Gumbel distribution, as scipy.stats.gumbel_r.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
  *   devices cpu, gpu, modes identical, fast
  *   array  confidence           data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
@@ -21306,7 +21306,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_GUMBEL_R_MOMENT "stats.gumbel_r.moment"
-/* stats.gumbel_r.moment: Non-central moment of the right-skewed Gumbel distribution, as scipy.stats.gumbel_r.moment(order, loc=0, scale=1): the mean of x to the power order.
+/* stats.gumbel_r.moment: Non-central moment of the right-skewed Gumbel distribution, as scipy.stats.gumbel_r.moment(order, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
  *   devices cpu, gpu, modes identical, fast
  *   array  order                data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
@@ -21440,7 +21440,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_HALFCAUCHY_ISF "stats.halfcauchy.isf"
-/* stats.halfcauchy.isf: Inverse survival function of the half-Cauchy distribution, as scipy.stats.halfcauchy.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/* stats.halfcauchy.isf: Inverse survival function of the half-Cauchy distribution, as scipy.stats.halfcauchy.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
  *   devices cpu, gpu, modes identical, fast
  *   array  q                    data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
@@ -21468,7 +21468,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_HALFCAUCHY_STD "stats.halfcauchy.std"
-/* stats.halfcauchy.std: Standard deviation of the half-Cauchy distribution, as scipy.stats.halfcauchy.std(loc=0, scale=1): the square root of var.
+/* stats.halfcauchy.std: Standard deviation of the half-Cauchy distribution, as scipy.stats.halfcauchy.std(loc=0, scale=1): the square root of var, +inf or NaN where var is.
  *   devices cpu, gpu, modes identical, fast
  *   array  loc                  data       F64/F32 [...] (optional)
  *   array  scale                data       F64/F32 [...] (optional)
@@ -21496,7 +21496,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_HALFCAUCHY_INTERVAL "stats.halfcauchy.interval"
-/* stats.halfcauchy.interval: Interval with equal areas around the median that holds the fraction confidence of the half-Cauchy distribution, as scipy.stats.halfcauchy.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/* stats.halfcauchy.interval: Interval with equal areas around the median that holds the fraction confidence of the half-Cauchy distribution, as scipy.stats.halfcauchy.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
  *   devices cpu, gpu, modes identical, fast
  *   array  confidence           data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
@@ -21520,7 +21520,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_HALFCAUCHY_MOMENT "stats.halfcauchy.moment"
-/* stats.halfcauchy.moment: Non-central moment of the half-Cauchy distribution, as scipy.stats.halfcauchy.moment(order, loc=0, scale=1): the mean of x to the power order.
+/* stats.halfcauchy.moment: Non-central moment of the half-Cauchy distribution, as scipy.stats.halfcauchy.moment(order, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
  *   devices cpu, gpu, modes identical, fast
  *   array  order                data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
@@ -21654,7 +21654,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_HALFNORM_ISF "stats.halfnorm.isf"
-/* stats.halfnorm.isf: Inverse survival function of the half-normal distribution, as scipy.stats.halfnorm.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/* stats.halfnorm.isf: Inverse survival function of the half-normal distribution, as scipy.stats.halfnorm.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
  *   devices cpu, gpu, modes identical, fast
  *   array  q                    data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
@@ -21682,7 +21682,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_HALFNORM_STD "stats.halfnorm.std"
-/* stats.halfnorm.std: Standard deviation of the half-normal distribution, as scipy.stats.halfnorm.std(loc=0, scale=1): the square root of var.
+/* stats.halfnorm.std: Standard deviation of the half-normal distribution, as scipy.stats.halfnorm.std(loc=0, scale=1): the square root of var, +inf or NaN where var is.
  *   devices cpu, gpu, modes identical, fast
  *   array  loc                  data       F64/F32 [...] (optional)
  *   array  scale                data       F64/F32 [...] (optional)
@@ -21710,7 +21710,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_HALFNORM_INTERVAL "stats.halfnorm.interval"
-/* stats.halfnorm.interval: Interval with equal areas around the median that holds the fraction confidence of the half-normal distribution, as scipy.stats.halfnorm.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/* stats.halfnorm.interval: Interval with equal areas around the median that holds the fraction confidence of the half-normal distribution, as scipy.stats.halfnorm.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
  *   devices cpu, gpu, modes identical, fast
  *   array  confidence           data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
@@ -21734,7 +21734,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_HALFNORM_MOMENT "stats.halfnorm.moment"
-/* stats.halfnorm.moment: Non-central moment of the half-normal distribution, as scipy.stats.halfnorm.moment(order, loc=0, scale=1): the mean of x to the power order.
+/* stats.halfnorm.moment: Non-central moment of the half-normal distribution, as scipy.stats.halfnorm.moment(order, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
  *   devices cpu, gpu, modes identical, fast
  *   array  order                data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
@@ -21983,7 +21983,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_INVGAMMA_ISF "stats.invgamma.isf"
-/* stats.invgamma.isf: Inverse survival function of the inverted gamma distribution, as scipy.stats.invgamma.isf(q, a, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/* stats.invgamma.isf: Inverse survival function of the inverted gamma distribution, as scipy.stats.invgamma.isf(q, a, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
  *   devices cpu, gpu, modes identical, fast
  *   array  q                    data       F64/F32 [...]
  *   array  a                    data       F64/F32 [...]
@@ -22014,7 +22014,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_INVGAMMA_STD "stats.invgamma.std"
-/* stats.invgamma.std: Standard deviation of the inverted gamma distribution, as scipy.stats.invgamma.std(a, loc=0, scale=1): the square root of var.
+/* stats.invgamma.std: Standard deviation of the inverted gamma distribution, as scipy.stats.invgamma.std(a, loc=0, scale=1): the square root of var, +inf or NaN where var is.
  *   devices cpu, gpu, modes identical, fast
  *   array  a                    data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
@@ -22045,7 +22045,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_INVGAMMA_INTERVAL "stats.invgamma.interval"
-/* stats.invgamma.interval: Interval with equal areas around the median that holds the fraction confidence of the inverted gamma distribution, as scipy.stats.invgamma.interval(confidence, a, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/* stats.invgamma.interval: Interval with equal areas around the median that holds the fraction confidence of the inverted gamma distribution, as scipy.stats.invgamma.interval(confidence, a, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
  *   devices cpu, gpu, modes identical, fast
  *   array  confidence           data       F64/F32 [...]
  *   array  a                    data       F64/F32 [...]
@@ -22071,7 +22071,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_INVGAMMA_MOMENT "stats.invgamma.moment"
-/* stats.invgamma.moment: Non-central moment of the inverted gamma distribution, as scipy.stats.invgamma.moment(order, a, loc=0, scale=1): the mean of x to the power order.
+/* stats.invgamma.moment: Non-central moment of the inverted gamma distribution, as scipy.stats.invgamma.moment(order, a, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
  *   devices cpu, gpu, modes identical, fast
  *   array  order                data       F64/F32 [...]
  *   array  a                    data       F64/F32 [...]
@@ -22218,7 +22218,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_INVGAUSS_ISF "stats.invgauss.isf"
-/* stats.invgauss.isf: Inverse survival function of the inverse Gaussian distribution, as scipy.stats.invgauss.isf(q, mu, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/* stats.invgauss.isf: Inverse survival function of the inverse Gaussian distribution, as scipy.stats.invgauss.isf(q, mu, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
  *   devices cpu, gpu, modes identical, fast
  *   array  q                    data       F64/F32 [...]
  *   array  mu                   data       F64/F32 [...]
@@ -22249,7 +22249,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_INVGAUSS_STD "stats.invgauss.std"
-/* stats.invgauss.std: Standard deviation of the inverse Gaussian distribution, as scipy.stats.invgauss.std(mu, loc=0, scale=1): the square root of var.
+/* stats.invgauss.std: Standard deviation of the inverse Gaussian distribution, as scipy.stats.invgauss.std(mu, loc=0, scale=1): the square root of var, +inf or NaN where var is.
  *   devices cpu, gpu, modes identical, fast
  *   array  mu                   data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
@@ -22280,7 +22280,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_INVGAUSS_INTERVAL "stats.invgauss.interval"
-/* stats.invgauss.interval: Interval with equal areas around the median that holds the fraction confidence of the inverse Gaussian distribution, as scipy.stats.invgauss.interval(confidence, mu, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/* stats.invgauss.interval: Interval with equal areas around the median that holds the fraction confidence of the inverse Gaussian distribution, as scipy.stats.invgauss.interval(confidence, mu, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
  *   devices cpu, gpu, modes identical, fast
  *   array  confidence           data       F64/F32 [...]
  *   array  mu                   data       F64/F32 [...]
@@ -22306,7 +22306,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_INVGAUSS_MOMENT "stats.invgauss.moment"
-/* stats.invgauss.moment: Non-central moment of the inverse Gaussian distribution, as scipy.stats.invgauss.moment(order, mu, loc=0, scale=1): the mean of x to the power order.
+/* stats.invgauss.moment: Non-central moment of the inverse Gaussian distribution, as scipy.stats.invgauss.moment(order, mu, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
  *   devices cpu, gpu, modes identical, fast
  *   array  order                data       F64/F32 [...]
  *   array  mu                   data       F64/F32 [...]
@@ -22527,7 +22527,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_JOHNSONSB_ISF "stats.johnsonsb.isf"
-/* stats.johnsonsb.isf: Inverse survival function of the Johnson SB distribution, as scipy.stats.johnsonsb.isf(q, a, b, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/* stats.johnsonsb.isf: Inverse survival function of the Johnson SB distribution, as scipy.stats.johnsonsb.isf(q, a, b, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
  *   devices cpu, gpu, modes identical, fast
  *   array  q                    data       F64/F32 [...]
  *   array  a                    data       F64/F32 [...]
@@ -22561,7 +22561,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_JOHNSONSB_STD "stats.johnsonsb.std"
-/* stats.johnsonsb.std: Standard deviation of the Johnson SB distribution, as scipy.stats.johnsonsb.std(a, b, loc=0, scale=1): the square root of var.
+/* stats.johnsonsb.std: Standard deviation of the Johnson SB distribution, as scipy.stats.johnsonsb.std(a, b, loc=0, scale=1): the square root of var, +inf or NaN where var is.
  *   devices cpu, gpu, modes identical, fast
  *   array  a                    data       F64/F32 [...]
  *   array  b                    data       F64/F32 [...]
@@ -22595,7 +22595,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_JOHNSONSB_INTERVAL "stats.johnsonsb.interval"
-/* stats.johnsonsb.interval: Interval with equal areas around the median that holds the fraction confidence of the Johnson SB distribution, as scipy.stats.johnsonsb.interval(confidence, a, b, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/* stats.johnsonsb.interval: Interval with equal areas around the median that holds the fraction confidence of the Johnson SB distribution, as scipy.stats.johnsonsb.interval(confidence, a, b, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
  *   devices cpu, gpu, modes identical, fast
  *   array  confidence           data       F64/F32 [...]
  *   array  a                    data       F64/F32 [...]
@@ -22623,7 +22623,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_JOHNSONSB_MOMENT "stats.johnsonsb.moment"
-/* stats.johnsonsb.moment: Non-central moment of the Johnson SB distribution, as scipy.stats.johnsonsb.moment(order, a, b, loc=0, scale=1): the mean of x to the power order.
+/* stats.johnsonsb.moment: Non-central moment of the Johnson SB distribution, as scipy.stats.johnsonsb.moment(order, a, b, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
  *   devices cpu, gpu, modes identical, fast
  *   array  order                data       F64/F32 [...]
  *   array  a                    data       F64/F32 [...]
@@ -22783,7 +22783,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_JOHNSONSU_ISF "stats.johnsonsu.isf"
-/* stats.johnsonsu.isf: Inverse survival function of the Johnson SU distribution, as scipy.stats.johnsonsu.isf(q, a, b, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/* stats.johnsonsu.isf: Inverse survival function of the Johnson SU distribution, as scipy.stats.johnsonsu.isf(q, a, b, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
  *   devices cpu, gpu, modes identical, fast
  *   array  q                    data       F64/F32 [...]
  *   array  a                    data       F64/F32 [...]
@@ -22817,7 +22817,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_JOHNSONSU_STD "stats.johnsonsu.std"
-/* stats.johnsonsu.std: Standard deviation of the Johnson SU distribution, as scipy.stats.johnsonsu.std(a, b, loc=0, scale=1): the square root of var.
+/* stats.johnsonsu.std: Standard deviation of the Johnson SU distribution, as scipy.stats.johnsonsu.std(a, b, loc=0, scale=1): the square root of var, +inf or NaN where var is.
  *   devices cpu, gpu, modes identical, fast
  *   array  a                    data       F64/F32 [...]
  *   array  b                    data       F64/F32 [...]
@@ -22851,7 +22851,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_JOHNSONSU_INTERVAL "stats.johnsonsu.interval"
-/* stats.johnsonsu.interval: Interval with equal areas around the median that holds the fraction confidence of the Johnson SU distribution, as scipy.stats.johnsonsu.interval(confidence, a, b, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/* stats.johnsonsu.interval: Interval with equal areas around the median that holds the fraction confidence of the Johnson SU distribution, as scipy.stats.johnsonsu.interval(confidence, a, b, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
  *   devices cpu, gpu, modes identical, fast
  *   array  confidence           data       F64/F32 [...]
  *   array  a                    data       F64/F32 [...]
@@ -22879,7 +22879,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_JOHNSONSU_MOMENT "stats.johnsonsu.moment"
-/* stats.johnsonsu.moment: Non-central moment of the Johnson SU distribution, as scipy.stats.johnsonsu.moment(order, a, b, loc=0, scale=1): the mean of x to the power order.
+/* stats.johnsonsu.moment: Non-central moment of the Johnson SU distribution, as scipy.stats.johnsonsu.moment(order, a, b, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
  *   devices cpu, gpu, modes identical, fast
  *   array  order                data       F64/F32 [...]
  *   array  a                    data       F64/F32 [...]
@@ -23025,7 +23025,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_LAPLACE_ISF "stats.laplace.isf"
-/* stats.laplace.isf: Inverse survival function of the Laplace distribution, as scipy.stats.laplace.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/* stats.laplace.isf: Inverse survival function of the Laplace distribution, as scipy.stats.laplace.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
  *   devices cpu, gpu, modes identical, fast
  *   array  q                    data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
@@ -23053,7 +23053,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_LAPLACE_STD "stats.laplace.std"
-/* stats.laplace.std: Standard deviation of the Laplace distribution, as scipy.stats.laplace.std(loc=0, scale=1): the square root of var.
+/* stats.laplace.std: Standard deviation of the Laplace distribution, as scipy.stats.laplace.std(loc=0, scale=1): the square root of var, +inf or NaN where var is.
  *   devices cpu, gpu, modes identical, fast
  *   array  loc                  data       F64/F32 [...] (optional)
  *   array  scale                data       F64/F32 [...] (optional)
@@ -23081,7 +23081,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_LAPLACE_INTERVAL "stats.laplace.interval"
-/* stats.laplace.interval: Interval with equal areas around the median that holds the fraction confidence of the Laplace distribution, as scipy.stats.laplace.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/* stats.laplace.interval: Interval with equal areas around the median that holds the fraction confidence of the Laplace distribution, as scipy.stats.laplace.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
  *   devices cpu, gpu, modes identical, fast
  *   array  confidence           data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
@@ -23105,7 +23105,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_LAPLACE_MOMENT "stats.laplace.moment"
-/* stats.laplace.moment: Non-central moment of the Laplace distribution, as scipy.stats.laplace.moment(order, loc=0, scale=1): the mean of x to the power order.
+/* stats.laplace.moment: Non-central moment of the Laplace distribution, as scipy.stats.laplace.moment(order, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
  *   devices cpu, gpu, modes identical, fast
  *   array  order                data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
@@ -23246,7 +23246,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_LOGGAMMA_ISF "stats.loggamma.isf"
-/* stats.loggamma.isf: Inverse survival function of the log-gamma distribution, as scipy.stats.loggamma.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/* stats.loggamma.isf: Inverse survival function of the log-gamma distribution, as scipy.stats.loggamma.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
  *   devices cpu, gpu, modes identical, fast
  *   array  q                    data       F64/F32 [...]
  *   array  c                    data       F64/F32 [...]
@@ -23277,7 +23277,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_LOGGAMMA_STD "stats.loggamma.std"
-/* stats.loggamma.std: Standard deviation of the log-gamma distribution, as scipy.stats.loggamma.std(c, loc=0, scale=1): the square root of var.
+/* stats.loggamma.std: Standard deviation of the log-gamma distribution, as scipy.stats.loggamma.std(c, loc=0, scale=1): the square root of var, +inf or NaN where var is.
  *   devices cpu, gpu, modes identical, fast
  *   array  c                    data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
@@ -23308,7 +23308,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_LOGGAMMA_INTERVAL "stats.loggamma.interval"
-/* stats.loggamma.interval: Interval with equal areas around the median that holds the fraction confidence of the log-gamma distribution, as scipy.stats.loggamma.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/* stats.loggamma.interval: Interval with equal areas around the median that holds the fraction confidence of the log-gamma distribution, as scipy.stats.loggamma.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
  *   devices cpu, gpu, modes identical, fast
  *   array  confidence           data       F64/F32 [...]
  *   array  c                    data       F64/F32 [...]
@@ -23334,7 +23334,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_LOGGAMMA_MOMENT "stats.loggamma.moment"
-/* stats.loggamma.moment: Non-central moment of the log-gamma distribution, as scipy.stats.loggamma.moment(order, c, loc=0, scale=1): the mean of x to the power order.
+/* stats.loggamma.moment: Non-central moment of the log-gamma distribution, as scipy.stats.loggamma.moment(order, c, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
  *   devices cpu, gpu, modes identical, fast
  *   array  order                data       F64/F32 [...]
  *   array  c                    data       F64/F32 [...]
@@ -23474,7 +23474,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_LOGISTIC_ISF "stats.logistic.isf"
-/* stats.logistic.isf: Inverse survival function of the logistic distribution, as scipy.stats.logistic.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/* stats.logistic.isf: Inverse survival function of the logistic distribution, as scipy.stats.logistic.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
  *   devices cpu, gpu, modes identical, fast
  *   array  q                    data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
@@ -23502,7 +23502,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_LOGISTIC_STD "stats.logistic.std"
-/* stats.logistic.std: Standard deviation of the logistic distribution, as scipy.stats.logistic.std(loc=0, scale=1): the square root of var.
+/* stats.logistic.std: Standard deviation of the logistic distribution, as scipy.stats.logistic.std(loc=0, scale=1): the square root of var, +inf or NaN where var is.
  *   devices cpu, gpu, modes identical, fast
  *   array  loc                  data       F64/F32 [...] (optional)
  *   array  scale                data       F64/F32 [...] (optional)
@@ -23530,7 +23530,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_LOGISTIC_INTERVAL "stats.logistic.interval"
-/* stats.logistic.interval: Interval with equal areas around the median that holds the fraction confidence of the logistic distribution, as scipy.stats.logistic.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/* stats.logistic.interval: Interval with equal areas around the median that holds the fraction confidence of the logistic distribution, as scipy.stats.logistic.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
  *   devices cpu, gpu, modes identical, fast
  *   array  confidence           data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
@@ -23554,7 +23554,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_LOGISTIC_MOMENT "stats.logistic.moment"
-/* stats.logistic.moment: Non-central moment of the logistic distribution, as scipy.stats.logistic.moment(order, loc=0, scale=1): the mean of x to the power order.
+/* stats.logistic.moment: Non-central moment of the logistic distribution, as scipy.stats.logistic.moment(order, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
  *   devices cpu, gpu, modes identical, fast
  *   array  order                data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
@@ -23695,7 +23695,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_LOGLAPLACE_ISF "stats.loglaplace.isf"
-/* stats.loglaplace.isf: Inverse survival function of the log-Laplace distribution, as scipy.stats.loglaplace.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/* stats.loglaplace.isf: Inverse survival function of the log-Laplace distribution, as scipy.stats.loglaplace.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
  *   devices cpu, gpu, modes identical, fast
  *   array  q                    data       F64/F32 [...]
  *   array  c                    data       F64/F32 [...]
@@ -23726,7 +23726,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_LOGLAPLACE_STD "stats.loglaplace.std"
-/* stats.loglaplace.std: Standard deviation of the log-Laplace distribution, as scipy.stats.loglaplace.std(c, loc=0, scale=1): the square root of var.
+/* stats.loglaplace.std: Standard deviation of the log-Laplace distribution, as scipy.stats.loglaplace.std(c, loc=0, scale=1): the square root of var, +inf or NaN where var is.
  *   devices cpu, gpu, modes identical, fast
  *   array  c                    data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
@@ -23757,7 +23757,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_LOGLAPLACE_INTERVAL "stats.loglaplace.interval"
-/* stats.loglaplace.interval: Interval with equal areas around the median that holds the fraction confidence of the log-Laplace distribution, as scipy.stats.loglaplace.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/* stats.loglaplace.interval: Interval with equal areas around the median that holds the fraction confidence of the log-Laplace distribution, as scipy.stats.loglaplace.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
  *   devices cpu, gpu, modes identical, fast
  *   array  confidence           data       F64/F32 [...]
  *   array  c                    data       F64/F32 [...]
@@ -23783,7 +23783,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_LOGLAPLACE_MOMENT "stats.loglaplace.moment"
-/* stats.loglaplace.moment: Non-central moment of the log-Laplace distribution, as scipy.stats.loglaplace.moment(order, c, loc=0, scale=1): the mean of x to the power order.
+/* stats.loglaplace.moment: Non-central moment of the log-Laplace distribution, as scipy.stats.loglaplace.moment(order, c, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
  *   devices cpu, gpu, modes identical, fast
  *   array  order                data       F64/F32 [...]
  *   array  c                    data       F64/F32 [...]
@@ -23930,7 +23930,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_LOGNORM_ISF "stats.lognorm.isf"
-/* stats.lognorm.isf: Inverse survival function of the log-normal distribution, as scipy.stats.lognorm.isf(q, s, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/* stats.lognorm.isf: Inverse survival function of the log-normal distribution, as scipy.stats.lognorm.isf(q, s, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
  *   devices cpu, gpu, modes identical, fast
  *   array  q                    data       F64/F32 [...]
  *   array  s                    data       F64/F32 [...]
@@ -23961,7 +23961,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_LOGNORM_STD "stats.lognorm.std"
-/* stats.lognorm.std: Standard deviation of the log-normal distribution, as scipy.stats.lognorm.std(s, loc=0, scale=1): the square root of var.
+/* stats.lognorm.std: Standard deviation of the log-normal distribution, as scipy.stats.lognorm.std(s, loc=0, scale=1): the square root of var, +inf or NaN where var is.
  *   devices cpu, gpu, modes identical, fast
  *   array  s                    data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
@@ -23992,7 +23992,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_LOGNORM_INTERVAL "stats.lognorm.interval"
-/* stats.lognorm.interval: Interval with equal areas around the median that holds the fraction confidence of the log-normal distribution, as scipy.stats.lognorm.interval(confidence, s, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/* stats.lognorm.interval: Interval with equal areas around the median that holds the fraction confidence of the log-normal distribution, as scipy.stats.lognorm.interval(confidence, s, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
  *   devices cpu, gpu, modes identical, fast
  *   array  confidence           data       F64/F32 [...]
  *   array  s                    data       F64/F32 [...]
@@ -24018,7 +24018,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_LOGNORM_MOMENT "stats.lognorm.moment"
-/* stats.lognorm.moment: Non-central moment of the log-normal distribution, as scipy.stats.lognorm.moment(order, s, loc=0, scale=1): the mean of x to the power order.
+/* stats.lognorm.moment: Non-central moment of the log-normal distribution, as scipy.stats.lognorm.moment(order, s, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
  *   devices cpu, gpu, modes identical, fast
  *   array  order                data       F64/F32 [...]
  *   array  s                    data       F64/F32 [...]
@@ -24201,7 +24201,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_MAXWELL_ISF "stats.maxwell.isf"
-/* stats.maxwell.isf: Inverse survival function of the Maxwell distribution, as scipy.stats.maxwell.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/* stats.maxwell.isf: Inverse survival function of the Maxwell distribution, as scipy.stats.maxwell.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
  *   devices cpu, gpu, modes identical, fast
  *   array  q                    data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
@@ -24229,7 +24229,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_MAXWELL_STD "stats.maxwell.std"
-/* stats.maxwell.std: Standard deviation of the Maxwell distribution, as scipy.stats.maxwell.std(loc=0, scale=1): the square root of var.
+/* stats.maxwell.std: Standard deviation of the Maxwell distribution, as scipy.stats.maxwell.std(loc=0, scale=1): the square root of var, +inf or NaN where var is.
  *   devices cpu, gpu, modes identical, fast
  *   array  loc                  data       F64/F32 [...] (optional)
  *   array  scale                data       F64/F32 [...] (optional)
@@ -24257,7 +24257,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_MAXWELL_INTERVAL "stats.maxwell.interval"
-/* stats.maxwell.interval: Interval with equal areas around the median that holds the fraction confidence of the Maxwell distribution, as scipy.stats.maxwell.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/* stats.maxwell.interval: Interval with equal areas around the median that holds the fraction confidence of the Maxwell distribution, as scipy.stats.maxwell.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
  *   devices cpu, gpu, modes identical, fast
  *   array  confidence           data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
@@ -24281,7 +24281,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_MAXWELL_MOMENT "stats.maxwell.moment"
-/* stats.maxwell.moment: Non-central moment of the Maxwell distribution, as scipy.stats.maxwell.moment(order, loc=0, scale=1): the mean of x to the power order.
+/* stats.maxwell.moment: Non-central moment of the Maxwell distribution, as scipy.stats.maxwell.moment(order, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
  *   devices cpu, gpu, modes identical, fast
  *   array  order                data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
@@ -24403,7 +24403,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_TUKEY_HSD "stats.tukey_hsd"
-/* stats.tukey_hsd: Tukey's honestly significant difference test for the equality of the means of all pairs of samples (scipy.stats.tukey_hsd), Tukey and Kramer's with equal_var=True, Games and Howell's with False. The p-values are tails of the studentized range distribution, by a quadrature of its double integral with a fixed step. The samples are taken as float32 and everything is computed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU; a value that is not finite gives NaN. Example: tukey_hsd([1, 2, 3], [2, 3, 4]) has statistic [[0, -1], [1, 0]] and pvalue 0.2879 off the diagonal.
+/* stats.tukey_hsd: Tukey's honestly significant difference test for the equality of the means of all pairs of samples (scipy.stats.tukey_hsd), Tukey and Kramer's with equal_var=True, Games and Howell's with False. The p-values are tails of the studentized range distribution, by a quadrature of its double integral with a fixed step, to 13 digits for up to a hundred samples. The samples are taken as float32 and everything is computed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU; an infinite value raises ValueError, a NaN gives NaN. Example: tukey_hsd([1, 2, 3], [2, 3, 4]) has statistic [[0, -1], [1, 0]] and pvalue 0.2879 off the diagonal.
  *   devices cpu, gpu, modes identical, fast; every output in the RESULT
  *   array  samples              data       F32 [...]
  *   value  equal_var            truthy                 fit       default true
@@ -24420,7 +24420,7 @@
  *   array  samples              data       F32 [...]
  *   array  control              data       F32 [...]
  *   value  alternative          enum                   fit       default "two-sided"
- *   value  rng                  refuse_unless_default  construct default null
+ *   value  rng                  ignored                construct default null
  *   value  device               device                 construct default null
  *   output statistic            data   F64 [...]
  *   output pvalue               data   F64 [...]
@@ -24539,13 +24539,16 @@
  */
 
 #define MOJOLEARN_FN_STATS_MULTIVARIATE_NORMAL_CDF "stats.multivariate_normal.cdf"
-/* stats.multivariate_normal.cdf: Cumulative distribution function of the multivariate normal distribution (scipy.stats.multivariate_normal.cdf): the probability of the box from lower_limit to each point. The integral is taken by Genz's method over 65,536 points of a randomly shifted lattice, so the answer is an approximation; the shifts come from rng, and the same bits come out on the CPU and on every GPU. At most 256 dimensions, and a covariance that is not singular. Example: stats.multivariate_normal.cdf([0, 0], [0, 0], [[1, 0], [0, 1]]) is 0.25.
+/* stats.multivariate_normal.cdf: Cumulative distribution function of the multivariate normal distribution (scipy.stats.multivariate_normal.cdf): the probability of the box from lower_limit to each point. The integral is taken by Genz's method over a randomly shifted lattice, 65,536 points and then twice as many until three standard errors of the shifts' means are within abseps or releps times the answer, or maxpts are used; the shifts come from rng, and the same bits come out on the CPU and on every GPU. With allow_singular the integral is over the covariance's support. At most 256 dimensions. Example: stats.multivariate_normal.cdf([0, 0], [0, 0], [[1, 0], [0, 1]]) is 0.25.
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F64 [...]
  *   array  mean                 data       F64 [...] (optional)
  *   array  cov                  data       F64 [...] (optional)
  *   array  lower_limit          data       F64 [...] (optional)
  *   value  allow_singular       truthy                 fit       default false
+ *   value  maxpts               number                 fit       default null
+ *   value  abseps               number                 fit       default 1e-05
+ *   value  releps               number                 fit       default 1e-05
  *   value  rng                  number                 fit       default null
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
@@ -24595,7 +24598,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_MULTIVARIATE_T_CDF "stats.multivariate_t.cdf"
-/* stats.multivariate_t.cdf: Cumulative distribution function of the multivariate t distribution (scipy.stats.multivariate_t.cdf): the probability of the box from lower_limit to each point. The integral is taken by Genz's method over 65,536 points of a randomly shifted lattice, so the answer is an approximation; the shifts come from random_state, and the same bits come out on the CPU and on every GPU. At most 256 dimensions, and a shape matrix that is not singular. Example: stats.multivariate_t.cdf(1.0) is 0.75.
+/* stats.multivariate_t.cdf: Cumulative distribution function of the multivariate t distribution (scipy.stats.multivariate_t.cdf): the probability of the box from lower_limit to each point. The integral is taken by Genz's method over maxpts points of a randomly shifted lattice, so the answer is an approximation; the shifts come from random_state, and the same bits come out on the CPU and on every GPU. With allow_singular the integral is over the shape matrix's support. At most 256 dimensions. Example: stats.multivariate_t.cdf(1.0) is 0.75.
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F64 [...]
  *   array  loc                  data       F64 [...] (optional)
@@ -24603,6 +24606,7 @@
  *   array  lower_limit          data       F64 [...] (optional)
  *   value  df                   number                 fit       default 1
  *   value  allow_singular       truthy                 fit       default false
+ *   value  maxpts               number                 fit       default null
  *   value  random_state         number                 fit       default null
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
@@ -24821,7 +24825,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_NCF_ISF "stats.ncf.isf"
-/* stats.ncf.isf: Inverse survival function of the noncentral F distribution, as scipy.stats.ncf.isf(q, dfn, dfd, nc, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/* stats.ncf.isf: Inverse survival function of the noncentral F distribution, as scipy.stats.ncf.isf(q, dfn, dfd, nc, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
  *   devices cpu, gpu, modes identical, fast
  *   array  q                    data       F64/F32 [...]
  *   array  dfn                  data       F64/F32 [...]
@@ -24858,7 +24862,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_NCF_STD "stats.ncf.std"
-/* stats.ncf.std: Standard deviation of the noncentral F distribution, as scipy.stats.ncf.std(dfn, dfd, nc, loc=0, scale=1): the square root of var.
+/* stats.ncf.std: Standard deviation of the noncentral F distribution, as scipy.stats.ncf.std(dfn, dfd, nc, loc=0, scale=1): the square root of var, +inf or NaN where var is.
  *   devices cpu, gpu, modes identical, fast
  *   array  dfn                  data       F64/F32 [...]
  *   array  dfd                  data       F64/F32 [...]
@@ -24895,7 +24899,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_NCF_INTERVAL "stats.ncf.interval"
-/* stats.ncf.interval: Interval with equal areas around the median that holds the fraction confidence of the noncentral F distribution, as scipy.stats.ncf.interval(confidence, dfn, dfd, nc, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/* stats.ncf.interval: Interval with equal areas around the median that holds the fraction confidence of the noncentral F distribution, as scipy.stats.ncf.interval(confidence, dfn, dfd, nc, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
  *   devices cpu, gpu, modes identical, fast
  *   array  confidence           data       F64/F32 [...]
  *   array  dfn                  data       F64/F32 [...]
@@ -24925,7 +24929,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_NCF_MOMENT "stats.ncf.moment"
-/* stats.ncf.moment: Non-central moment of the noncentral F distribution, as scipy.stats.ncf.moment(order, dfn, dfd, nc, loc=0, scale=1): the mean of x to the power order.
+/* stats.ncf.moment: Non-central moment of the noncentral F distribution, as scipy.stats.ncf.moment(order, dfn, dfd, nc, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
  *   devices cpu, gpu, modes identical, fast
  *   array  order                data       F64/F32 [...]
  *   array  dfn                  data       F64/F32 [...]
@@ -25091,7 +25095,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_NCT_ISF "stats.nct.isf"
-/* stats.nct.isf: Inverse survival function of the noncentral Student's t distribution, as scipy.stats.nct.isf(q, df, nc, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/* stats.nct.isf: Inverse survival function of the noncentral Student's t distribution, as scipy.stats.nct.isf(q, df, nc, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
  *   devices cpu, gpu, modes identical, fast
  *   array  q                    data       F64/F32 [...]
  *   array  df                   data       F64/F32 [...]
@@ -25125,7 +25129,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_NCT_STD "stats.nct.std"
-/* stats.nct.std: Standard deviation of the noncentral Student's t distribution, as scipy.stats.nct.std(df, nc, loc=0, scale=1): the square root of var.
+/* stats.nct.std: Standard deviation of the noncentral Student's t distribution, as scipy.stats.nct.std(df, nc, loc=0, scale=1): the square root of var, +inf or NaN where var is.
  *   devices cpu, gpu, modes identical, fast
  *   array  df                   data       F64/F32 [...]
  *   array  nc                   data       F64/F32 [...]
@@ -25159,7 +25163,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_NCT_INTERVAL "stats.nct.interval"
-/* stats.nct.interval: Interval with equal areas around the median that holds the fraction confidence of the noncentral Student's t distribution, as scipy.stats.nct.interval(confidence, df, nc, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/* stats.nct.interval: Interval with equal areas around the median that holds the fraction confidence of the noncentral Student's t distribution, as scipy.stats.nct.interval(confidence, df, nc, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
  *   devices cpu, gpu, modes identical, fast
  *   array  confidence           data       F64/F32 [...]
  *   array  df                   data       F64/F32 [...]
@@ -25187,7 +25191,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_NCT_MOMENT "stats.nct.moment"
-/* stats.nct.moment: Non-central moment of the noncentral Student's t distribution, as scipy.stats.nct.moment(order, df, nc, loc=0, scale=1): the mean of x to the power order.
+/* stats.nct.moment: Non-central moment of the noncentral Student's t distribution, as scipy.stats.nct.moment(order, df, nc, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
  *   devices cpu, gpu, modes identical, fast
  *   array  order                data       F64/F32 [...]
  *   array  df                   data       F64/F32 [...]
@@ -25347,7 +25351,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_NCX2_ISF "stats.ncx2.isf"
-/* stats.ncx2.isf: Inverse survival function of the noncentral chi-square distribution, as scipy.stats.ncx2.isf(q, df, nc, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/* stats.ncx2.isf: Inverse survival function of the noncentral chi-square distribution, as scipy.stats.ncx2.isf(q, df, nc, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
  *   devices cpu, gpu, modes identical, fast
  *   array  q                    data       F64/F32 [...]
  *   array  df                   data       F64/F32 [...]
@@ -25381,7 +25385,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_NCX2_STD "stats.ncx2.std"
-/* stats.ncx2.std: Standard deviation of the noncentral chi-square distribution, as scipy.stats.ncx2.std(df, nc, loc=0, scale=1): the square root of var.
+/* stats.ncx2.std: Standard deviation of the noncentral chi-square distribution, as scipy.stats.ncx2.std(df, nc, loc=0, scale=1): the square root of var, +inf or NaN where var is.
  *   devices cpu, gpu, modes identical, fast
  *   array  df                   data       F64/F32 [...]
  *   array  nc                   data       F64/F32 [...]
@@ -25415,7 +25419,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_NCX2_INTERVAL "stats.ncx2.interval"
-/* stats.ncx2.interval: Interval with equal areas around the median that holds the fraction confidence of the noncentral chi-square distribution, as scipy.stats.ncx2.interval(confidence, df, nc, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/* stats.ncx2.interval: Interval with equal areas around the median that holds the fraction confidence of the noncentral chi-square distribution, as scipy.stats.ncx2.interval(confidence, df, nc, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
  *   devices cpu, gpu, modes identical, fast
  *   array  confidence           data       F64/F32 [...]
  *   array  df                   data       F64/F32 [...]
@@ -25443,7 +25447,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_NCX2_MOMENT "stats.ncx2.moment"
-/* stats.ncx2.moment: Non-central moment of the noncentral chi-square distribution, as scipy.stats.ncx2.moment(order, df, nc, loc=0, scale=1): the mean of x to the power order.
+/* stats.ncx2.moment: Non-central moment of the noncentral chi-square distribution, as scipy.stats.ncx2.moment(order, df, nc, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
  *   devices cpu, gpu, modes identical, fast
  *   array  order                data       F64/F32 [...]
  *   array  df                   data       F64/F32 [...]
@@ -25972,7 +25976,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_PARETO_ISF "stats.pareto.isf"
-/* stats.pareto.isf: Inverse survival function of the Pareto distribution, as scipy.stats.pareto.isf(q, b, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/* stats.pareto.isf: Inverse survival function of the Pareto distribution, as scipy.stats.pareto.isf(q, b, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
  *   devices cpu, gpu, modes identical, fast
  *   array  q                    data       F64/F32 [...]
  *   array  b                    data       F64/F32 [...]
@@ -26003,7 +26007,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_PARETO_STD "stats.pareto.std"
-/* stats.pareto.std: Standard deviation of the Pareto distribution, as scipy.stats.pareto.std(b, loc=0, scale=1): the square root of var.
+/* stats.pareto.std: Standard deviation of the Pareto distribution, as scipy.stats.pareto.std(b, loc=0, scale=1): the square root of var, +inf or NaN where var is.
  *   devices cpu, gpu, modes identical, fast
  *   array  b                    data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
@@ -26034,7 +26038,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_PARETO_INTERVAL "stats.pareto.interval"
-/* stats.pareto.interval: Interval with equal areas around the median that holds the fraction confidence of the Pareto distribution, as scipy.stats.pareto.interval(confidence, b, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/* stats.pareto.interval: Interval with equal areas around the median that holds the fraction confidence of the Pareto distribution, as scipy.stats.pareto.interval(confidence, b, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
  *   devices cpu, gpu, modes identical, fast
  *   array  confidence           data       F64/F32 [...]
  *   array  b                    data       F64/F32 [...]
@@ -26060,7 +26064,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_PARETO_MOMENT "stats.pareto.moment"
-/* stats.pareto.moment: Non-central moment of the Pareto distribution, as scipy.stats.pareto.moment(order, b, loc=0, scale=1): the mean of x to the power order.
+/* stats.pareto.moment: Non-central moment of the Pareto distribution, as scipy.stats.pareto.moment(order, b, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
  *   devices cpu, gpu, modes identical, fast
  *   array  order                data       F64/F32 [...]
  *   array  b                    data       F64/F32 [...]
@@ -26297,7 +26301,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_POWERLAW_ISF "stats.powerlaw.isf"
-/* stats.powerlaw.isf: Inverse survival function of the power-function distribution, as scipy.stats.powerlaw.isf(q, a, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/* stats.powerlaw.isf: Inverse survival function of the power-function distribution, as scipy.stats.powerlaw.isf(q, a, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
  *   devices cpu, gpu, modes identical, fast
  *   array  q                    data       F64/F32 [...]
  *   array  a                    data       F64/F32 [...]
@@ -26328,7 +26332,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_POWERLAW_STD "stats.powerlaw.std"
-/* stats.powerlaw.std: Standard deviation of the power-function distribution, as scipy.stats.powerlaw.std(a, loc=0, scale=1): the square root of var.
+/* stats.powerlaw.std: Standard deviation of the power-function distribution, as scipy.stats.powerlaw.std(a, loc=0, scale=1): the square root of var, +inf or NaN where var is.
  *   devices cpu, gpu, modes identical, fast
  *   array  a                    data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
@@ -26359,7 +26363,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_POWERLAW_INTERVAL "stats.powerlaw.interval"
-/* stats.powerlaw.interval: Interval with equal areas around the median that holds the fraction confidence of the power-function distribution, as scipy.stats.powerlaw.interval(confidence, a, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/* stats.powerlaw.interval: Interval with equal areas around the median that holds the fraction confidence of the power-function distribution, as scipy.stats.powerlaw.interval(confidence, a, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
  *   devices cpu, gpu, modes identical, fast
  *   array  confidence           data       F64/F32 [...]
  *   array  a                    data       F64/F32 [...]
@@ -26385,7 +26389,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_POWERLAW_MOMENT "stats.powerlaw.moment"
-/* stats.powerlaw.moment: Non-central moment of the power-function distribution, as scipy.stats.powerlaw.moment(order, a, loc=0, scale=1): the mean of x to the power order.
+/* stats.powerlaw.moment: Non-central moment of the power-function distribution, as scipy.stats.powerlaw.moment(order, a, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
  *   devices cpu, gpu, modes identical, fast
  *   array  order                data       F64/F32 [...]
  *   array  a                    data       F64/F32 [...]
@@ -26747,7 +26751,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_RAYLEIGH_ISF "stats.rayleigh.isf"
-/* stats.rayleigh.isf: Inverse survival function of the Rayleigh distribution, as scipy.stats.rayleigh.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/* stats.rayleigh.isf: Inverse survival function of the Rayleigh distribution, as scipy.stats.rayleigh.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
  *   devices cpu, gpu, modes identical, fast
  *   array  q                    data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
@@ -26775,7 +26779,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_RAYLEIGH_STD "stats.rayleigh.std"
-/* stats.rayleigh.std: Standard deviation of the Rayleigh distribution, as scipy.stats.rayleigh.std(loc=0, scale=1): the square root of var.
+/* stats.rayleigh.std: Standard deviation of the Rayleigh distribution, as scipy.stats.rayleigh.std(loc=0, scale=1): the square root of var, +inf or NaN where var is.
  *   devices cpu, gpu, modes identical, fast
  *   array  loc                  data       F64/F32 [...] (optional)
  *   array  scale                data       F64/F32 [...] (optional)
@@ -26803,7 +26807,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_RAYLEIGH_INTERVAL "stats.rayleigh.interval"
-/* stats.rayleigh.interval: Interval with equal areas around the median that holds the fraction confidence of the Rayleigh distribution, as scipy.stats.rayleigh.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/* stats.rayleigh.interval: Interval with equal areas around the median that holds the fraction confidence of the Rayleigh distribution, as scipy.stats.rayleigh.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
  *   devices cpu, gpu, modes identical, fast
  *   array  confidence           data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
@@ -26827,7 +26831,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_RAYLEIGH_MOMENT "stats.rayleigh.moment"
-/* stats.rayleigh.moment: Non-central moment of the Rayleigh distribution, as scipy.stats.rayleigh.moment(order, loc=0, scale=1): the mean of x to the power order.
+/* stats.rayleigh.moment: Non-central moment of the Rayleigh distribution, as scipy.stats.rayleigh.moment(order, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
  *   devices cpu, gpu, modes identical, fast
  *   array  order                data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
@@ -27145,7 +27149,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_SKEWNORM_ISF "stats.skewnorm.isf"
-/* stats.skewnorm.isf: Inverse survival function of the skew-normal distribution, as scipy.stats.skewnorm.isf(q, a, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/* stats.skewnorm.isf: Inverse survival function of the skew-normal distribution, as scipy.stats.skewnorm.isf(q, a, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
  *   devices cpu, gpu, modes identical, fast
  *   array  q                    data       F64/F32 [...]
  *   array  a                    data       F64/F32 [...]
@@ -27176,7 +27180,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_SKEWNORM_STD "stats.skewnorm.std"
-/* stats.skewnorm.std: Standard deviation of the skew-normal distribution, as scipy.stats.skewnorm.std(a, loc=0, scale=1): the square root of var.
+/* stats.skewnorm.std: Standard deviation of the skew-normal distribution, as scipy.stats.skewnorm.std(a, loc=0, scale=1): the square root of var, +inf or NaN where var is.
  *   devices cpu, gpu, modes identical, fast
  *   array  a                    data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
@@ -27207,7 +27211,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_SKEWNORM_INTERVAL "stats.skewnorm.interval"
-/* stats.skewnorm.interval: Interval with equal areas around the median that holds the fraction confidence of the skew-normal distribution, as scipy.stats.skewnorm.interval(confidence, a, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/* stats.skewnorm.interval: Interval with equal areas around the median that holds the fraction confidence of the skew-normal distribution, as scipy.stats.skewnorm.interval(confidence, a, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
  *   devices cpu, gpu, modes identical, fast
  *   array  confidence           data       F64/F32 [...]
  *   array  a                    data       F64/F32 [...]
@@ -27233,7 +27237,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_SKEWNORM_MOMENT "stats.skewnorm.moment"
-/* stats.skewnorm.moment: Non-central moment of the skew-normal distribution, as scipy.stats.skewnorm.moment(order, a, loc=0, scale=1): the mean of x to the power order.
+/* stats.skewnorm.moment: Non-central moment of the skew-normal distribution, as scipy.stats.skewnorm.moment(order, a, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
  *   devices cpu, gpu, modes identical, fast
  *   array  order                data       F64/F32 [...]
  *   array  a                    data       F64/F32 [...]
@@ -28195,7 +28199,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_TRIANG_ISF "stats.triang.isf"
-/* stats.triang.isf: Inverse survival function of the triangular distribution, as scipy.stats.triang.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/* stats.triang.isf: Inverse survival function of the triangular distribution, as scipy.stats.triang.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
  *   devices cpu, gpu, modes identical, fast
  *   array  q                    data       F64/F32 [...]
  *   array  c                    data       F64/F32 [...]
@@ -28226,7 +28230,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_TRIANG_STD "stats.triang.std"
-/* stats.triang.std: Standard deviation of the triangular distribution, as scipy.stats.triang.std(c, loc=0, scale=1): the square root of var.
+/* stats.triang.std: Standard deviation of the triangular distribution, as scipy.stats.triang.std(c, loc=0, scale=1): the square root of var, +inf or NaN where var is.
  *   devices cpu, gpu, modes identical, fast
  *   array  c                    data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
@@ -28257,7 +28261,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_TRIANG_INTERVAL "stats.triang.interval"
-/* stats.triang.interval: Interval with equal areas around the median that holds the fraction confidence of the triangular distribution, as scipy.stats.triang.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/* stats.triang.interval: Interval with equal areas around the median that holds the fraction confidence of the triangular distribution, as scipy.stats.triang.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
  *   devices cpu, gpu, modes identical, fast
  *   array  confidence           data       F64/F32 [...]
  *   array  c                    data       F64/F32 [...]
@@ -28283,7 +28287,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_TRIANG_MOMENT "stats.triang.moment"
-/* stats.triang.moment: Non-central moment of the triangular distribution, as scipy.stats.triang.moment(order, c, loc=0, scale=1): the mean of x to the power order.
+/* stats.triang.moment: Non-central moment of the triangular distribution, as scipy.stats.triang.moment(order, c, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
  *   devices cpu, gpu, modes identical, fast
  *   array  order                data       F64/F32 [...]
  *   array  c                    data       F64/F32 [...]
@@ -28437,7 +28441,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_TRUNCNORM_ISF "stats.truncnorm.isf"
-/* stats.truncnorm.isf: Inverse survival function of the truncated normal distribution, as scipy.stats.truncnorm.isf(q, a, b, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/* stats.truncnorm.isf: Inverse survival function of the truncated normal distribution, as scipy.stats.truncnorm.isf(q, a, b, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
  *   devices cpu, gpu, modes identical, fast
  *   array  q                    data       F64/F32 [...]
  *   array  a                    data       F64/F32 [...]
@@ -28471,7 +28475,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_TRUNCNORM_STD "stats.truncnorm.std"
-/* stats.truncnorm.std: Standard deviation of the truncated normal distribution, as scipy.stats.truncnorm.std(a, b, loc=0, scale=1): the square root of var.
+/* stats.truncnorm.std: Standard deviation of the truncated normal distribution, as scipy.stats.truncnorm.std(a, b, loc=0, scale=1): the square root of var, +inf or NaN where var is.
  *   devices cpu, gpu, modes identical, fast
  *   array  a                    data       F64/F32 [...]
  *   array  b                    data       F64/F32 [...]
@@ -28505,7 +28509,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_TRUNCNORM_INTERVAL "stats.truncnorm.interval"
-/* stats.truncnorm.interval: Interval with equal areas around the median that holds the fraction confidence of the truncated normal distribution, as scipy.stats.truncnorm.interval(confidence, a, b, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/* stats.truncnorm.interval: Interval with equal areas around the median that holds the fraction confidence of the truncated normal distribution, as scipy.stats.truncnorm.interval(confidence, a, b, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
  *   devices cpu, gpu, modes identical, fast
  *   array  confidence           data       F64/F32 [...]
  *   array  a                    data       F64/F32 [...]
@@ -28533,7 +28537,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_TRUNCNORM_MOMENT "stats.truncnorm.moment"
-/* stats.truncnorm.moment: Non-central moment of the truncated normal distribution, as scipy.stats.truncnorm.moment(order, a, b, loc=0, scale=1): the mean of x to the power order.
+/* stats.truncnorm.moment: Non-central moment of the truncated normal distribution, as scipy.stats.truncnorm.moment(order, a, b, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
  *   devices cpu, gpu, modes identical, fast
  *   array  order                data       F64/F32 [...]
  *   array  a                    data       F64/F32 [...]
@@ -28679,7 +28683,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_UNIFORM_ISF "stats.uniform.isf"
-/* stats.uniform.isf: Inverse survival function of the uniform distribution, as scipy.stats.uniform.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/* stats.uniform.isf: Inverse survival function of the uniform distribution, as scipy.stats.uniform.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
  *   devices cpu, gpu, modes identical, fast
  *   array  q                    data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
@@ -28707,7 +28711,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_UNIFORM_STD "stats.uniform.std"
-/* stats.uniform.std: Standard deviation of the uniform distribution, as scipy.stats.uniform.std(loc=0, scale=1): the square root of var.
+/* stats.uniform.std: Standard deviation of the uniform distribution, as scipy.stats.uniform.std(loc=0, scale=1): the square root of var, +inf or NaN where var is.
  *   devices cpu, gpu, modes identical, fast
  *   array  loc                  data       F64/F32 [...] (optional)
  *   array  scale                data       F64/F32 [...] (optional)
@@ -28735,7 +28739,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_UNIFORM_INTERVAL "stats.uniform.interval"
-/* stats.uniform.interval: Interval with equal areas around the median that holds the fraction confidence of the uniform distribution, as scipy.stats.uniform.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/* stats.uniform.interval: Interval with equal areas around the median that holds the fraction confidence of the uniform distribution, as scipy.stats.uniform.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
  *   devices cpu, gpu, modes identical, fast
  *   array  confidence           data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
@@ -28759,7 +28763,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_UNIFORM_MOMENT "stats.uniform.moment"
-/* stats.uniform.moment: Non-central moment of the uniform distribution, as scipy.stats.uniform.moment(order, loc=0, scale=1): the mean of x to the power order.
+/* stats.uniform.moment: Non-central moment of the uniform distribution, as scipy.stats.uniform.moment(order, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
  *   devices cpu, gpu, modes identical, fast
  *   array  order                data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
@@ -28910,7 +28914,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_VONMISES_ISF "stats.vonmises.isf"
-/* stats.vonmises.isf: Inverse survival function of the von Mises distribution, as scipy.stats.vonmises.isf(q, kappa, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/* stats.vonmises.isf: Inverse survival function of the von Mises distribution, as scipy.stats.vonmises.isf(q, kappa, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
  *   devices cpu, gpu, modes identical, fast
  *   array  q                    data       F64/F32 [...]
  *   array  kappa                data       F64/F32 [...]
@@ -28941,7 +28945,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_VONMISES_STD "stats.vonmises.std"
-/* stats.vonmises.std: Standard deviation of the von Mises distribution, as scipy.stats.vonmises.std(kappa, loc=0, scale=1): the square root of var.
+/* stats.vonmises.std: Standard deviation of the von Mises distribution, as scipy.stats.vonmises.std(kappa, loc=0, scale=1): the square root of var, +inf or NaN where var is.
  *   devices cpu, gpu, modes identical, fast
  *   array  kappa                data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
@@ -28972,7 +28976,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_VONMISES_INTERVAL "stats.vonmises.interval"
-/* stats.vonmises.interval: Interval with equal areas around the median that holds the fraction confidence of the von Mises distribution, as scipy.stats.vonmises.interval(confidence, kappa, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/* stats.vonmises.interval: Interval with equal areas around the median that holds the fraction confidence of the von Mises distribution, as scipy.stats.vonmises.interval(confidence, kappa, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
  *   devices cpu, gpu, modes identical, fast
  *   array  confidence           data       F64/F32 [...]
  *   array  kappa                data       F64/F32 [...]
@@ -28998,7 +29002,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_VONMISES_MOMENT "stats.vonmises.moment"
-/* stats.vonmises.moment: Non-central moment of the von Mises distribution, as scipy.stats.vonmises.moment(order, kappa, loc=0, scale=1): the mean of x to the power order.
+/* stats.vonmises.moment: Non-central moment of the von Mises distribution, as scipy.stats.vonmises.moment(order, kappa, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
  *   devices cpu, gpu, modes identical, fast
  *   array  order                data       F64/F32 [...]
  *   array  kappa                data       F64/F32 [...]
@@ -29042,6 +29046,55 @@
  *   value  random_state         number                 construct default null
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_VONMISES_FISHER_PDF "stats.vonmises_fisher.pdf"
+/* stats.vonmises_fisher.pdf: Density of the von Mises-Fisher distribution on the unit sphere (scipy.stats.vonmises_fisher.pdf), float64. The same bits come out on the CPU and on every GPU. Example: stats.vonmises_fisher.pdf([0, 0, 1], [0, 0, 1], 1) is 1 / (2 pi (1 - exp(-2))) = 0.18406549961659510.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F64 [...]
+ *   array  mu                   data       F64 [...]
+ *   value  kappa                number                 fit       default 1
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_VONMISES_FISHER_LOGPDF "stats.vonmises_fisher.logpdf"
+/* stats.vonmises_fisher.logpdf: Logarithm of the density of the von Mises-Fisher distribution (scipy.stats.vonmises_fisher.logpdf), float64. The same bits come out on the CPU and on every GPU. Example: stats.vonmises_fisher.logpdf([1, 0, 0], [0, 0, 1], 1) is -log(4 pi sinh(1)) = -2.692463608540486.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F64 [...]
+ *   array  mu                   data       F64 [...]
+ *   value  kappa                number                 fit       default 1
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_VONMISES_FISHER_RVS "stats.vonmises_fisher.rvs"
+/* stats.vonmises_fisher.rvs: Random draws from the von Mises-Fisher distribution (scipy.stats.vonmises_fisher.rvs), float64 unit vectors: the part along mu by its quantile in three dimensions and by Wood's rejection method in the others, the part across it a normalized normal draw, from uniforms of the counter-based stream random_state seeds. One seed gives the same draws on every device (they are not NumPy's). Example: stats.vonmises_fisher.rvs([0, 0, 1], 20, size=5, random_state=0) gives five points near the north pole.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  mu                   data       F64 [...]
+ *   value  kappa                number                 fit       default 1
+ *   value  size                 int_list               construct default [1]
+ *   value  random_state         number                 fit       default null
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_VONMISES_FISHER_ENTROPY "stats.vonmises_fisher.entropy"
+/* stats.vonmises_fisher.entropy: Differential entropy of the von Mises-Fisher distribution (scipy.stats.vonmises_fisher.entropy), float64. Example: stats.vonmises_fisher.entropy([0, 0, 1], 1) is log(4 pi sinh(1)) + 1 - 1 / tanh(1) = 2.379428323041155.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  mu                   data       F64 [...]
+ *   value  kappa                number                 fit       default 1
+ *   value  device               device                 construct default null
+ *   output result               data   F64 [...]
+ */
+
+#define MOJOLEARN_FN_STATS_VONMISES_FISHER_FIT "stats.vonmises_fisher.fit"
+/* stats.vonmises_fisher.fit: The von Mises-Fisher distribution of greatest likelihood for unit vectors (scipy.stats.vonmises_fisher.fit), as (mu, kappa), float64: mu the direction of their mean, kappa the concentration, between 1e-8 and 1e9, whose mean has the same length. The same bits come out on the CPU and on every GPU. Example: stats.vonmises_fisher.fit([[0.8, 0.6, 0], [0.8, -0.6, 0]]) has mu [1, 0, 0].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F64 [...]
+ *   value  device               device                 construct default null
+ *   output mu                   data   F64 [...]
+ *   output kappa                data   F64 [...]
  */
 
 #define MOJOLEARN_FN_STATS_VONMISES_FIT "stats.vonmises.fit"
@@ -29145,7 +29198,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_WEIBULL_MAX_ISF "stats.weibull_max.isf"
-/* stats.weibull_max.isf: Inverse survival function of the Weibull maximum distribution, as scipy.stats.weibull_max.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/* stats.weibull_max.isf: Inverse survival function of the Weibull maximum distribution, as scipy.stats.weibull_max.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
  *   devices cpu, gpu, modes identical, fast
  *   array  q                    data       F64/F32 [...]
  *   array  c                    data       F64/F32 [...]
@@ -29176,7 +29229,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_WEIBULL_MAX_STD "stats.weibull_max.std"
-/* stats.weibull_max.std: Standard deviation of the Weibull maximum distribution, as scipy.stats.weibull_max.std(c, loc=0, scale=1): the square root of var.
+/* stats.weibull_max.std: Standard deviation of the Weibull maximum distribution, as scipy.stats.weibull_max.std(c, loc=0, scale=1): the square root of var, +inf or NaN where var is.
  *   devices cpu, gpu, modes identical, fast
  *   array  c                    data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
@@ -29207,7 +29260,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_WEIBULL_MAX_INTERVAL "stats.weibull_max.interval"
-/* stats.weibull_max.interval: Interval with equal areas around the median that holds the fraction confidence of the Weibull maximum distribution, as scipy.stats.weibull_max.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/* stats.weibull_max.interval: Interval with equal areas around the median that holds the fraction confidence of the Weibull maximum distribution, as scipy.stats.weibull_max.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
  *   devices cpu, gpu, modes identical, fast
  *   array  confidence           data       F64/F32 [...]
  *   array  c                    data       F64/F32 [...]
@@ -29233,7 +29286,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_WEIBULL_MAX_MOMENT "stats.weibull_max.moment"
-/* stats.weibull_max.moment: Non-central moment of the Weibull maximum distribution, as scipy.stats.weibull_max.moment(order, c, loc=0, scale=1): the mean of x to the power order.
+/* stats.weibull_max.moment: Non-central moment of the Weibull maximum distribution, as scipy.stats.weibull_max.moment(order, c, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
  *   devices cpu, gpu, modes identical, fast
  *   array  order                data       F64/F32 [...]
  *   array  c                    data       F64/F32 [...]
@@ -29380,7 +29433,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_WEIBULL_MIN_ISF "stats.weibull_min.isf"
-/* stats.weibull_min.isf: Inverse survival function of the Weibull minimum distribution, as scipy.stats.weibull_min.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/* stats.weibull_min.isf: Inverse survival function of the Weibull minimum distribution, as scipy.stats.weibull_min.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
  *   devices cpu, gpu, modes identical, fast
  *   array  q                    data       F64/F32 [...]
  *   array  c                    data       F64/F32 [...]
@@ -29411,7 +29464,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_WEIBULL_MIN_STD "stats.weibull_min.std"
-/* stats.weibull_min.std: Standard deviation of the Weibull minimum distribution, as scipy.stats.weibull_min.std(c, loc=0, scale=1): the square root of var.
+/* stats.weibull_min.std: Standard deviation of the Weibull minimum distribution, as scipy.stats.weibull_min.std(c, loc=0, scale=1): the square root of var, +inf or NaN where var is.
  *   devices cpu, gpu, modes identical, fast
  *   array  c                    data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)
@@ -29442,7 +29495,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_WEIBULL_MIN_INTERVAL "stats.weibull_min.interval"
-/* stats.weibull_min.interval: Interval with equal areas around the median that holds the fraction confidence of the Weibull minimum distribution, as scipy.stats.weibull_min.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/* stats.weibull_min.interval: Interval with equal areas around the median that holds the fraction confidence of the Weibull minimum distribution, as scipy.stats.weibull_min.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
  *   devices cpu, gpu, modes identical, fast
  *   array  confidence           data       F64/F32 [...]
  *   array  c                    data       F64/F32 [...]
@@ -29468,7 +29521,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_WEIBULL_MIN_MOMENT "stats.weibull_min.moment"
-/* stats.weibull_min.moment: Non-central moment of the Weibull minimum distribution, as scipy.stats.weibull_min.moment(order, c, loc=0, scale=1): the mean of x to the power order.
+/* stats.weibull_min.moment: Non-central moment of the Weibull minimum distribution, as scipy.stats.weibull_min.moment(order, c, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
  *   devices cpu, gpu, modes identical, fast
  *   array  order                data       F64/F32 [...]
  *   array  c                    data       F64/F32 [...]

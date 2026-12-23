@@ -59,7 +59,7 @@ def logsf (x : NDArray) (a : NDArray) (loc : Option NDArray := Option.none) (sca
 def ppf (q : NDArray) (a : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 1691 "stats.invgamma.ppf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q)), ("a", (Option.some a))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
-/-- Inverse survival function of the inverted gamma distribution, as scipy.stats.invgamma.isf(q, a, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits. Arrays: `q` (F64/F32), `a` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.invgamma.isf`; returns its output. -/
+/-- Inverse survival function of the inverted gamma distribution, as scipy.stats.invgamma.isf(q, a, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1]. Arrays: `q` (F64/F32), `a` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.invgamma.isf`; returns its output. -/
 def isf (q : NDArray) (a : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 1692 "stats.invgamma.isf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q)), ("a", (Option.some a))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
@@ -71,7 +71,7 @@ def mean (a : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDA
 def var (a : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 1694 "stats.invgamma.var" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
-/-- Standard deviation of the inverted gamma distribution, as scipy.stats.invgamma.std(a, loc=0, scale=1): the square root of var. Arrays: `a` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.invgamma.std`; returns its output. -/
+/-- Standard deviation of the inverted gamma distribution, as scipy.stats.invgamma.std(a, loc=0, scale=1): the square root of var, +inf or NaN where var is. Arrays: `a` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.invgamma.std`; returns its output. -/
 def std (a : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 1695 "stats.invgamma.std" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
@@ -83,7 +83,7 @@ def median (a : NDArray) (loc : Option NDArray := Option.none) (scale : Option N
 def support (a : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 1697 "stats.invgamma.support" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
-/-- Interval with equal areas around the median that holds the fraction confidence of the inverted gamma distribution, as scipy.stats.invgamma.interval(confidence, a, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). Arrays: `confidence` (F64/F32), `a` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.invgamma.interval`; returns its output (several: `Value.fields` by name: low, high). -/
+/-- Interval with equal areas around the median that holds the fraction confidence of the inverted gamma distribution, as scipy.stats.invgamma.interval(confidence, a, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite. Arrays: `confidence` (F64/F32), `a` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.invgamma.interval`; returns its output (several: `Value.fields` by name: low, high). -/
 def interval (confidence : NDArray) (a : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 1698 "stats.invgamma.interval" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("confidence", (Option.some confidence)), ("a", (Option.some a))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
@@ -91,7 +91,7 @@ def interval (confidence : NDArray) (a : NDArray) (loc : Option NDArray := Optio
 def stats (a : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (moments : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 1699 "stats.invgamma.stats" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "loc" loc) "scale" scale) (Runtime.given #[("moments", moments), ("device", device)] kwargs)
 
-/-- Non-central moment of the inverted gamma distribution, as scipy.stats.invgamma.moment(order, a, loc=0, scale=1): the mean of x to the power order. Arrays: `order` (F64/F32), `a` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.invgamma.moment`; returns its output. -/
+/-- Non-central moment of the inverted gamma distribution, as scipy.stats.invgamma.moment(order, a, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value. Arrays: `order` (F64/F32), `a` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.invgamma.moment`; returns its output. -/
 def moment (order : NDArray) (a : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 1700 "stats.invgamma.moment" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("order", (Option.some order)), ("a", (Option.some a))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
@@ -147,7 +147,7 @@ def logsf (x : NDArray) (mu : NDArray) (loc : Option NDArray := Option.none) (sc
 def ppf (q : NDArray) (mu : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 1712 "stats.invgauss.ppf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q)), ("mu", (Option.some mu))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
-/-- Inverse survival function of the inverse Gaussian distribution, as scipy.stats.invgauss.isf(q, mu, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits. Arrays: `q` (F64/F32), `mu` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.invgauss.isf`; returns its output. -/
+/-- Inverse survival function of the inverse Gaussian distribution, as scipy.stats.invgauss.isf(q, mu, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1]. Arrays: `q` (F64/F32), `mu` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.invgauss.isf`; returns its output. -/
 def isf (q : NDArray) (mu : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 1713 "stats.invgauss.isf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q)), ("mu", (Option.some mu))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
@@ -159,7 +159,7 @@ def mean (mu : NDArray) (loc : Option NDArray := Option.none) (scale : Option ND
 def var (mu : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 1715 "stats.invgauss.var" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("mu", (Option.some mu))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
-/-- Standard deviation of the inverse Gaussian distribution, as scipy.stats.invgauss.std(mu, loc=0, scale=1): the square root of var. Arrays: `mu` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.invgauss.std`; returns its output. -/
+/-- Standard deviation of the inverse Gaussian distribution, as scipy.stats.invgauss.std(mu, loc=0, scale=1): the square root of var, +inf or NaN where var is. Arrays: `mu` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.invgauss.std`; returns its output. -/
 def std (mu : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 1716 "stats.invgauss.std" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("mu", (Option.some mu))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
@@ -171,7 +171,7 @@ def median (mu : NDArray) (loc : Option NDArray := Option.none) (scale : Option 
 def support (mu : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 1718 "stats.invgauss.support" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("mu", (Option.some mu))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
-/-- Interval with equal areas around the median that holds the fraction confidence of the inverse Gaussian distribution, as scipy.stats.invgauss.interval(confidence, mu, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). Arrays: `confidence` (F64/F32), `mu` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.invgauss.interval`; returns its output (several: `Value.fields` by name: low, high). -/
+/-- Interval with equal areas around the median that holds the fraction confidence of the inverse Gaussian distribution, as scipy.stats.invgauss.interval(confidence, mu, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite. Arrays: `confidence` (F64/F32), `mu` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.invgauss.interval`; returns its output (several: `Value.fields` by name: low, high). -/
 def interval (confidence : NDArray) (mu : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 1719 "stats.invgauss.interval" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("confidence", (Option.some confidence)), ("mu", (Option.some mu))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
@@ -179,7 +179,7 @@ def interval (confidence : NDArray) (mu : NDArray) (loc : Option NDArray := Opti
 def stats (mu : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (moments : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 1720 "stats.invgauss.stats" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("mu", (Option.some mu))]) "loc" loc) "scale" scale) (Runtime.given #[("moments", moments), ("device", device)] kwargs)
 
-/-- Non-central moment of the inverse Gaussian distribution, as scipy.stats.invgauss.moment(order, mu, loc=0, scale=1): the mean of x to the power order. Arrays: `order` (F64/F32), `mu` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.invgauss.moment`; returns its output. -/
+/-- Non-central moment of the inverse Gaussian distribution, as scipy.stats.invgauss.moment(order, mu, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value. Arrays: `order` (F64/F32), `mu` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.invgauss.moment`; returns its output. -/
 def moment (order : NDArray) (mu : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 1721 "stats.invgauss.moment" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("order", (Option.some order)), ("mu", (Option.some mu))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
@@ -267,7 +267,7 @@ def logsf (x : NDArray) (a : NDArray) (b : NDArray) (loc : Option NDArray := Opt
 def ppf (q : NDArray) (a : NDArray) (b : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 1740 "stats.johnsonsb.ppf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q)), ("a", (Option.some a)), ("b", (Option.some b))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
-/-- Inverse survival function of the Johnson SB distribution, as scipy.stats.johnsonsb.isf(q, a, b, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits. Arrays: `q` (F64/F32), `a` (F64/F32), `b` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.johnsonsb.isf`; returns its output. -/
+/-- Inverse survival function of the Johnson SB distribution, as scipy.stats.johnsonsb.isf(q, a, b, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1]. Arrays: `q` (F64/F32), `a` (F64/F32), `b` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.johnsonsb.isf`; returns its output. -/
 def isf (q : NDArray) (a : NDArray) (b : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 1741 "stats.johnsonsb.isf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q)), ("a", (Option.some a)), ("b", (Option.some b))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
@@ -279,7 +279,7 @@ def mean (a : NDArray) (b : NDArray) (loc : Option NDArray := Option.none) (scal
 def var (a : NDArray) (b : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 1743 "stats.johnsonsb.var" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("a", (Option.some a)), ("b", (Option.some b))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
-/-- Standard deviation of the Johnson SB distribution, as scipy.stats.johnsonsb.std(a, b, loc=0, scale=1): the square root of var. Arrays: `a` (F64/F32), `b` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.johnsonsb.std`; returns its output. -/
+/-- Standard deviation of the Johnson SB distribution, as scipy.stats.johnsonsb.std(a, b, loc=0, scale=1): the square root of var, +inf or NaN where var is. Arrays: `a` (F64/F32), `b` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.johnsonsb.std`; returns its output. -/
 def std (a : NDArray) (b : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 1744 "stats.johnsonsb.std" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("a", (Option.some a)), ("b", (Option.some b))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
@@ -291,7 +291,7 @@ def median (a : NDArray) (b : NDArray) (loc : Option NDArray := Option.none) (sc
 def support (a : NDArray) (b : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 1746 "stats.johnsonsb.support" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("a", (Option.some a)), ("b", (Option.some b))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
-/-- Interval with equal areas around the median that holds the fraction confidence of the Johnson SB distribution, as scipy.stats.johnsonsb.interval(confidence, a, b, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). Arrays: `confidence` (F64/F32), `a` (F64/F32), `b` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.johnsonsb.interval`; returns its output (several: `Value.fields` by name: low, high). -/
+/-- Interval with equal areas around the median that holds the fraction confidence of the Johnson SB distribution, as scipy.stats.johnsonsb.interval(confidence, a, b, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite. Arrays: `confidence` (F64/F32), `a` (F64/F32), `b` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.johnsonsb.interval`; returns its output (several: `Value.fields` by name: low, high). -/
 def interval (confidence : NDArray) (a : NDArray) (b : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 1747 "stats.johnsonsb.interval" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("confidence", (Option.some confidence)), ("a", (Option.some a)), ("b", (Option.some b))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
@@ -299,7 +299,7 @@ def interval (confidence : NDArray) (a : NDArray) (b : NDArray) (loc : Option ND
 def stats (a : NDArray) (b : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (moments : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 1748 "stats.johnsonsb.stats" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("a", (Option.some a)), ("b", (Option.some b))]) "loc" loc) "scale" scale) (Runtime.given #[("moments", moments), ("device", device)] kwargs)
 
-/-- Non-central moment of the Johnson SB distribution, as scipy.stats.johnsonsb.moment(order, a, b, loc=0, scale=1): the mean of x to the power order. Arrays: `order` (F64/F32), `a` (F64/F32), `b` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.johnsonsb.moment`; returns its output. -/
+/-- Non-central moment of the Johnson SB distribution, as scipy.stats.johnsonsb.moment(order, a, b, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value. Arrays: `order` (F64/F32), `a` (F64/F32), `b` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.johnsonsb.moment`; returns its output. -/
 def moment (order : NDArray) (a : NDArray) (b : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 1749 "stats.johnsonsb.moment" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("order", (Option.some order)), ("a", (Option.some a)), ("b", (Option.some b))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 

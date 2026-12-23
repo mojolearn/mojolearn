@@ -15,7 +15,7 @@ def logsf (x : NDArray) (c : NDArray) (loc : Option NDArray := Option.none) (sca
 def ppf (q : NDArray) (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 1521 "stats.genextreme.ppf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q)), ("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
-/-- Inverse survival function of the generalized extreme value distribution, as scipy.stats.genextreme.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits. Arrays: `q` (F64/F32), `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.genextreme.isf`; returns its output. -/
+/-- Inverse survival function of the generalized extreme value distribution, as scipy.stats.genextreme.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1]. Arrays: `q` (F64/F32), `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.genextreme.isf`; returns its output. -/
 def isf (q : NDArray) (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 1522 "stats.genextreme.isf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q)), ("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
@@ -27,7 +27,7 @@ def mean (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDA
 def var (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 1524 "stats.genextreme.var" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
-/-- Standard deviation of the generalized extreme value distribution, as scipy.stats.genextreme.std(c, loc=0, scale=1): the square root of var. Arrays: `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.genextreme.std`; returns its output. -/
+/-- Standard deviation of the generalized extreme value distribution, as scipy.stats.genextreme.std(c, loc=0, scale=1): the square root of var, +inf or NaN where var is. Arrays: `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.genextreme.std`; returns its output. -/
 def std (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 1525 "stats.genextreme.std" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
@@ -39,7 +39,7 @@ def median (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option N
 def support (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 1527 "stats.genextreme.support" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
-/-- Interval with equal areas around the median that holds the fraction confidence of the generalized extreme value distribution, as scipy.stats.genextreme.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). Arrays: `confidence` (F64/F32), `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.genextreme.interval`; returns its output (several: `Value.fields` by name: low, high). -/
+/-- Interval with equal areas around the median that holds the fraction confidence of the generalized extreme value distribution, as scipy.stats.genextreme.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite. Arrays: `confidence` (F64/F32), `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.genextreme.interval`; returns its output (several: `Value.fields` by name: low, high). -/
 def interval (confidence : NDArray) (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 1528 "stats.genextreme.interval" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("confidence", (Option.some confidence)), ("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
@@ -47,7 +47,7 @@ def interval (confidence : NDArray) (c : NDArray) (loc : Option NDArray := Optio
 def stats (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (moments : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 1529 "stats.genextreme.stats" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("moments", moments), ("device", device)] kwargs)
 
-/-- Non-central moment of the generalized extreme value distribution, as scipy.stats.genextreme.moment(order, c, loc=0, scale=1): the mean of x to the power order. Arrays: `order` (F64/F32), `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.genextreme.moment`; returns its output. -/
+/-- Non-central moment of the generalized extreme value distribution, as scipy.stats.genextreme.moment(order, c, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value. Arrays: `order` (F64/F32), `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.genextreme.moment`; returns its output. -/
 def moment (order : NDArray) (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 1530 "stats.genextreme.moment" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("order", (Option.some order)), ("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
@@ -103,7 +103,7 @@ def logsf (x : NDArray) (c : NDArray) (loc : Option NDArray := Option.none) (sca
 def ppf (q : NDArray) (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 1542 "stats.genpareto.ppf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q)), ("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
-/-- Inverse survival function of the generalized Pareto distribution, as scipy.stats.genpareto.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits. Arrays: `q` (F64/F32), `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.genpareto.isf`; returns its output. -/
+/-- Inverse survival function of the generalized Pareto distribution, as scipy.stats.genpareto.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1]. Arrays: `q` (F64/F32), `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.genpareto.isf`; returns its output. -/
 def isf (q : NDArray) (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 1543 "stats.genpareto.isf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q)), ("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
@@ -115,7 +115,7 @@ def mean (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDA
 def var (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 1545 "stats.genpareto.var" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
-/-- Standard deviation of the generalized Pareto distribution, as scipy.stats.genpareto.std(c, loc=0, scale=1): the square root of var. Arrays: `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.genpareto.std`; returns its output. -/
+/-- Standard deviation of the generalized Pareto distribution, as scipy.stats.genpareto.std(c, loc=0, scale=1): the square root of var, +inf or NaN where var is. Arrays: `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.genpareto.std`; returns its output. -/
 def std (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 1546 "stats.genpareto.std" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
@@ -127,7 +127,7 @@ def median (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option N
 def support (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 1548 "stats.genpareto.support" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
-/-- Interval with equal areas around the median that holds the fraction confidence of the generalized Pareto distribution, as scipy.stats.genpareto.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). Arrays: `confidence` (F64/F32), `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.genpareto.interval`; returns its output (several: `Value.fields` by name: low, high). -/
+/-- Interval with equal areas around the median that holds the fraction confidence of the generalized Pareto distribution, as scipy.stats.genpareto.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite. Arrays: `confidence` (F64/F32), `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.genpareto.interval`; returns its output (several: `Value.fields` by name: low, high). -/
 def interval (confidence : NDArray) (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 1549 "stats.genpareto.interval" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("confidence", (Option.some confidence)), ("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
@@ -135,7 +135,7 @@ def interval (confidence : NDArray) (c : NDArray) (loc : Option NDArray := Optio
 def stats (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (moments : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 1550 "stats.genpareto.stats" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("moments", moments), ("device", device)] kwargs)
 
-/-- Non-central moment of the generalized Pareto distribution, as scipy.stats.genpareto.moment(order, c, loc=0, scale=1): the mean of x to the power order. Arrays: `order` (F64/F32), `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.genpareto.moment`; returns its output. -/
+/-- Non-central moment of the generalized Pareto distribution, as scipy.stats.genpareto.moment(order, c, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value. Arrays: `order` (F64/F32), `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.genpareto.moment`; returns its output. -/
 def moment (order : NDArray) (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 1551 "stats.genpareto.moment" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("order", (Option.some order)), ("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
@@ -231,7 +231,7 @@ def logsf (x : NDArray) (c : NDArray) (loc : Option NDArray := Option.none) (sca
 def ppf (q : NDArray) (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 1572 "stats.gompertz.ppf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q)), ("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
-/-- Inverse survival function of the Gompertz distribution, as scipy.stats.gompertz.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits. Arrays: `q` (F64/F32), `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.gompertz.isf`; returns its output. -/
+/-- Inverse survival function of the Gompertz distribution, as scipy.stats.gompertz.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1]. Arrays: `q` (F64/F32), `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.gompertz.isf`; returns its output. -/
 def isf (q : NDArray) (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 1573 "stats.gompertz.isf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q)), ("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
@@ -243,7 +243,7 @@ def mean (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDA
 def var (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 1575 "stats.gompertz.var" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
-/-- Standard deviation of the Gompertz distribution, as scipy.stats.gompertz.std(c, loc=0, scale=1): the square root of var. Arrays: `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.gompertz.std`; returns its output. -/
+/-- Standard deviation of the Gompertz distribution, as scipy.stats.gompertz.std(c, loc=0, scale=1): the square root of var, +inf or NaN where var is. Arrays: `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.gompertz.std`; returns its output. -/
 def std (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 1576 "stats.gompertz.std" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
@@ -255,7 +255,7 @@ def median (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option N
 def support (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 1578 "stats.gompertz.support" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
-/-- Interval with equal areas around the median that holds the fraction confidence of the Gompertz distribution, as scipy.stats.gompertz.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). Arrays: `confidence` (F64/F32), `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.gompertz.interval`; returns its output (several: `Value.fields` by name: low, high). -/
+/-- Interval with equal areas around the median that holds the fraction confidence of the Gompertz distribution, as scipy.stats.gompertz.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite. Arrays: `confidence` (F64/F32), `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.gompertz.interval`; returns its output (several: `Value.fields` by name: low, high). -/
 def interval (confidence : NDArray) (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 1579 "stats.gompertz.interval" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("confidence", (Option.some confidence)), ("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
@@ -263,7 +263,7 @@ def interval (confidence : NDArray) (c : NDArray) (loc : Option NDArray := Optio
 def stats (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (moments : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 1580 "stats.gompertz.stats" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("moments", moments), ("device", device)] kwargs)
 
-/-- Non-central moment of the Gompertz distribution, as scipy.stats.gompertz.moment(order, c, loc=0, scale=1): the mean of x to the power order. Arrays: `order` (F64/F32), `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.gompertz.moment`; returns its output. -/
+/-- Non-central moment of the Gompertz distribution, as scipy.stats.gompertz.moment(order, c, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value. Arrays: `order` (F64/F32), `c` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.gompertz.moment`; returns its output. -/
 def moment (order : NDArray) (c : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 1581 "stats.gompertz.moment" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("order", (Option.some order)), ("c", (Option.some c))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
@@ -307,7 +307,7 @@ def andersonKsamp (samples : Array NDArray) (variant : Arg := .unset) (method : 
 def eppsSingleton2samp (x : NDArray) (y : NDArray) (t : Arg := .unset) (axis : Arg := .unset) (nanPolicy : Arg := .unset) (keepdims : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 1590 "stats.epps_singleton_2samp" (#[("x", (Option.some x)), ("y", (Option.some y))]) (Runtime.given #[("t", t), ("axis", axis), ("nan_policy", nanPolicy), ("keepdims", keepdims), ("device", device)] kwargs)
 
-/-- Monte Carlo test that data come from a distribution family with unknown parameters (scipy.stats.goodness_of_fit): the family is fitted to the data by maximum likelihood, samples of the fitted distribution are fitted the same way, and the p-value is the share of them (the data counted) that lie as far from their fit. Served for the families whose maximum-likelihood location and scale are closed forms: norm, expon, uniform and laplace. The data are taken as float32; with no seed the draws are the same on every call, and a seed gives the same bits on the CPU and on every GPU. Example: goodness_of_fit('uniform', [0.25, 0.5, 0.75], known_loc=0, known_scale=1, statistic='ks') has statistic 0.25. Arrays: `data` (F32). Python's `stats.goodness_of_fit`; returns its output (several: `Value.fields` by name: statistic, pvalue, null_distribution, loc, scale). -/
+/-- Monte Carlo test that data come from a distribution family with unknown parameters (scipy.stats.goodness_of_fit): the family is fitted to the data by maximum likelihood (a normal scale about a fitted mean by the divisor n - 1), samples of the fitted distribution are fitted the same way, and the p-value is the share of them (the data counted) that lie as far from their fit. Served for the families whose maximum-likelihood location and scale are closed forms: norm, expon, uniform and laplace. The data are taken as float32; with no seed the draws are the same on every call, and a seed gives the same bits on the CPU and on every GPU. Example: goodness_of_fit('uniform', [0.25, 0.5, 0.75], known_loc=0, known_scale=1, statistic='ks') has statistic 0.25. Arrays: `data` (F32). Python's `stats.goodness_of_fit`; returns its output (several: `Value.fields` by name: statistic, pvalue, null_distribution, loc, scale). -/
 def goodnessOfFit (dist : Arg) (data : NDArray) (knownLoc : Arg := .unset) (knownScale : Arg := .unset) (statistic : Arg := .unset) (nMcSamples : Arg := .unset) (rng : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 1591 "stats.goodness_of_fit" (#[("data", (Option.some data))]) (Runtime.given #[("dist", dist), ("known_loc", knownLoc), ("known_scale", knownScale), ("statistic", statistic), ("n_mc_samples", nMcSamples), ("rng", rng), ("device", device)] kwargs)
 
@@ -343,7 +343,7 @@ def logsf (x : NDArray) (loc : Option NDArray := Option.none) (scale : Option ND
 def ppf (q : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 1598 "stats.gumbel_l.ppf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
-/-- Inverse survival function of the left-skewed Gumbel distribution, as scipy.stats.gumbel_l.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits. Arrays: `q` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.gumbel_l.isf`; returns its output. -/
+/-- Inverse survival function of the left-skewed Gumbel distribution, as scipy.stats.gumbel_l.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1]. Arrays: `q` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.gumbel_l.isf`; returns its output. -/
 def isf (q : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 1599 "stats.gumbel_l.isf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 

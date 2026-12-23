@@ -13,7 +13,7 @@ from mojo_api.functions import function_call_in_place
 from mojo_api.member import named_float, named_int, named_text, named_bool, Value
 from mojo_api.values import SchemaValue
 from mojo_api.functions_generated import FN_ASTRO_EARTH_ROTATION_ANGLE, FN_ASTRO_ECI_TO_ECEF, FN_ASTRO_GEODETIC2ECEF, FN_ASTRO_HAVERSINE_DISTANCE, FN_ASTRO_KEPLER_PROPAGATE, FN_ASTRO_KEPLER_TO_STATE, FN_ASTRO_PROPAGATE_ORBITS, FN_ASTRO_QUATERNION_MULTIPLY, FN_ASTRO_QUATERNION_SLERP, FN_ASTRO_QUATERNION_TO_EULER, FN_ASTRO_STATE_TO_KEPLER, FN_ASTRO_VINCENTY_INVERSE, FN_BAYES_RHAT, FN_BAYES_SUMMARY, FN_CALIBRATION_CALIBRATION_CURVE, FN_CAUSAL_PERFECT_QINI_CURVE, FN_CAUSAL_PERFECT_UPLIFT_CURVE, FN_CAUSAL_QINI_AUC_SCORE, FN_CAUSAL_TRIM_PROPENSITY, FN_CAUSAL_UPLIFT_AUC_SCORE, FN_CHEM_READ_SMILES, FN_CLUSTER_AFFINITY_PROPAGATION, FN_CLUSTER_CLUSTER_OPTICS_DBSCAN, FN_CLUSTER_CLUSTER_OPTICS_XI, FN_CLUSTER_COMPUTE_OPTICS_GRAPH, FN_CLUSTER_DBSCAN, FN_CLUSTER_ESTIMATE_BANDWIDTH, FN_CLUSTER_GET_BIN_SEEDS, FN_CLUSTER_KMEANS_PLUSPLUS, FN_CLUSTER_K_MEANS, FN_CLUSTER_LINKAGE_TREE, FN_CLUSTER_MEAN_SHIFT, FN_CLUSTER_SPECTRAL_CLUSTERING, FN_CLUSTER_WARD_TREE, FN_CONFORMAL_ADAPTIVE_CONFORMAL_INTERVAL, FN_CONFORMAL_CONFORMAL_FOLDS, FN_CONFORMAL_REGRESSION_MEAN_WIDTH_SCORE, FN_CONFORMAL_SPLIT_CONFORMAL_INTERVAL, FN_CONFORMAL_SPLIT_CONFORMAL_SET, FN_COVARIANCE_FAST_MCD, FN_COVARIANCE_GRAPHICAL_LASSO, FN_COVARIANCE_LEDOIT_WOLF, FN_COVARIANCE_LEDOIT_WOLF_SHRINKAGE, FN_COVARIANCE_LOG_LIKELIHOOD, FN_COVARIANCE_OAS, FN_COVARIANCE_SHRUNK_COVARIANCE, FN_CROSS_VENDOR_ORDERED_FOLD, FN_CROSS_VENDOR_STATE_HASH, FN_CUMSUM, FN_DATASETS_MAKE_BLOBS, FN_DATASETS_MAKE_CIRCLES, FN_DATASETS_MAKE_GAUSSIAN_QUANTILES, FN_DATASETS_MAKE_REGRESSION, FN_ECG_CALC_MEAN_HR, FN_ECG_CALC_RR, FN_ECG_HRV_TIME_DOMAIN, FN_MEDIAN, FN_NEIGHBORS_GRAPH, FN_QUANTILE, FN_SPARSE_CSGRAPH_CONNECTED_COMPONENTS, FN_SURVIVAL_CONCORDANCE_INDEX_TIME_VARYING, FN_SURVIVAL_COX_ELASTIC_NET_PATH, FN_SURVIVAL_PROPORTIONAL_HAZARD_TEST, FN_SURVIVAL_SURVIVAL_ALONG_PATH
-from mojo_api.estimators_generated import BasicBlock, BatchNorm2d, BatchSource, CagraIndex, Cholesky, ConformalizedQuantileRegressor, Coordinator, CoxTimeVaryingFitter, CrossConformalRegressor, DRLearner, Embedding, GCNConv, HFConfig, Halton, IVFPQIndex, ImportedTreeModel, LeavePOut, LedoitWolf, LogisticRegressionPropensityModel, NearestNeighborMatch, QuadraticDiscriminantAnalysis, RBF, RealSHT, SAGEConv, SLearner, SafetensorsFile, Sobol, SplitConformalRegressor, StudentTCopula, TokenBatches, TokenizedCorpus, TransformedTargetRegressor
+from mojo_api.estimators_generated import BasicBlock, BatchNorm2d, BatchSource, CagraIndex, Cholesky, ConformalizedQuantileRegressor, Coordinator, CoxTimeVaryingFitter, CrossConformalRegressor, DRLearner, Embedding, GCNConv, HFConfig, Halton, IVFPQIndex, ImportedTreeModel, LeavePOut, LedoitWolf, LogisticRegressionPropensityModel, NearestNeighborMatch, PoissonDisk, QuadraticDiscriminantAnalysis, RBF, RealSHT, SAGEConv, SLearner, SafetensorsFile, Sobol, SplitConformalRegressor, StudentTCopula, TokenBatches, TokenizedCorpus, TransformedTargetRegressor
 from mojo_api.member import EstimatorList
 from mojo_api.estimators_generated import KMeans, Sequential
 
@@ -1800,9 +1800,9 @@ def main() raises:
         print("FAIL", "BatchSource", String(e))
     # Sobol
     var eheads29: List[String] = ["construct Sobol", "value d", "value scramble", "value bits", "value optimization"]
-    var eparts29: List[String] = ["", "kind=INT|integer=2", "kind=BOOL|number=0", "kind=INT|integer=2", "kind=TEXT|text=a"]
+    var eparts29: List[String] = ["", "kind=INT|integer=2", "kind=BOOL|number=0", "kind=INT|integer=2", "kind=TEXT|text=random-cd"]
     try:
-        var made29 = Sobol(d=Value.integer(2), scramble=False, bits=2, optimization="a")
+        var made29 = Sobol(d=Value.integer(2), scramble=False, bits=2, optimization="random-cd")
         if check(last_record(), eheads29, eparts29):
             print("PASS", "Sobol")
         else:
@@ -1814,9 +1814,9 @@ def main() raises:
         print("FAIL", "Sobol", String(e))
     # Halton
     var eheads30: List[String] = ["construct Halton", "value d", "value scramble", "value optimization"]
-    var eparts30: List[String] = ["", "kind=INT|integer=2", "kind=BOOL|number=0", "kind=TEXT|text=a"]
+    var eparts30: List[String] = ["", "kind=INT|integer=2", "kind=BOOL|number=0", "kind=TEXT|text=random-cd"]
     try:
-        var made30 = Halton(d=Value.integer(2), scramble=False, optimization="a")
+        var made30 = Halton(d=Value.integer(2), scramble=False, optimization="random-cd")
         if check(last_record(), eheads30, eparts30):
             print("PASS", "Halton")
         else:
@@ -1840,6 +1840,20 @@ def main() raises:
     except e:
         failures += 1
         print("FAIL", "LeavePOut", String(e))
+    # PoissonDisk
+    var eheads32: List[String] = ["construct PoissonDisk", "value d", "value radius", "value hypersphere", "value ncandidates"]
+    var eparts32: List[String] = ["", "kind=INT|integer=2", "kind=FLOAT|number=0.5", "kind=TEXT|text=surface", "kind=INT|integer=2"]
+    try:
+        var made32 = PoissonDisk(d=Value.integer(2), radius=0.5, hypersphere="surface", ncandidates=2)
+        if check(last_record(), eheads32, eparts32):
+            print("PASS", "PoissonDisk")
+        else:
+            failures += 1
+            print("FAIL", "PoissonDisk")
+        _ = made32^
+    except e:
+        failures += 1
+        print("FAIL", "PoissonDisk", String(e))
     # Sequential varargs
     try:
         var a_v0 = KMeans()

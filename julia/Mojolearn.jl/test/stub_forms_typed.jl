@@ -438,18 +438,23 @@ end
         close(m)
     end
     @testset "Sobol" begin
-        m = ML.Sobol(; d = 2, scramble = false, bits = 2, optimization = "a")
-        check(last_call(), [("construct Sobol", String[]), ("value d", String["kind=INT", "integer=2"]), ("value scramble", String["kind=BOOL", "number=0"]), ("value bits", String["kind=INT", "integer=2"]), ("value optimization", String["kind=TEXT", "text=a"])])
+        m = ML.Sobol(; d = 2, scramble = false, bits = 2, optimization = "random-cd")
+        check(last_call(), [("construct Sobol", String[]), ("value d", String["kind=INT", "integer=2"]), ("value scramble", String["kind=BOOL", "number=0"]), ("value bits", String["kind=INT", "integer=2"]), ("value optimization", String["kind=TEXT", "text=random-cd"])])
         close(m)
     end
     @testset "Halton" begin
-        m = ML.Halton(; d = 2, scramble = false, optimization = "a")
-        check(last_call(), [("construct Halton", String[]), ("value d", String["kind=INT", "integer=2"]), ("value scramble", String["kind=BOOL", "number=0"]), ("value optimization", String["kind=TEXT", "text=a"])])
+        m = ML.Halton(; d = 2, scramble = false, optimization = "random-cd")
+        check(last_call(), [("construct Halton", String[]), ("value d", String["kind=INT", "integer=2"]), ("value scramble", String["kind=BOOL", "number=0"]), ("value optimization", String["kind=TEXT", "text=random-cd"])])
         close(m)
     end
     @testset "LeavePOut" begin
         m = ML.LeavePOut(; p = 2)
         check(last_call(), [("construct LeavePOut", String[]), ("value p", String["kind=INT", "integer=2"])])
+        close(m)
+    end
+    @testset "PoissonDisk" begin
+        m = ML.PoissonDisk(; d = 2, radius = 0.5, hypersphere = "surface", ncandidates = 2)
+        check(last_call(), [("construct PoissonDisk", String[]), ("value d", String["kind=INT", "integer=2"]), ("value radius", String["kind=FLOAT", "number=0.5"]), ("value hypersphere", String["kind=TEXT", "text=surface"]), ("value ncandidates", String["kind=INT", "integer=2"])])
         close(m)
     end
     @testset "Sequential varargs" begin

@@ -1,5 +1,5 @@
 function varargout = std(varargin)
-%STD  Standard deviation of the exponentiated Weibull distribution, as scipy.stats.exponweib.std(a, c, loc=0, scale=1): the square root of var.
+%STD  Standard deviation of the exponentiated Weibull distribution, as scipy.stats.exponweib.std(a, c, loc=0, scale=1): the square root of var, +inf or NaN where var is.
 %   [result] = mojolearn.stats.exponweib.std(a, c, loc, scale, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     a: an array (F64/F32).

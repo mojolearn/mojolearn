@@ -1,5 +1,5 @@
 function varargout = moment(varargin)
-%MOMENT  Non-central moment of the noncentral chi-square distribution, as scipy.stats.ncx2.moment(order, df, nc, loc=0, scale=1): the mean of x to the power order.
+%MOMENT  Non-central moment of the noncentral chi-square distribution, as scipy.stats.ncx2.moment(order, df, nc, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 %   [result] = mojolearn.stats.ncx2.moment(order, df, nc, loc, scale, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     order: an array (F64/F32).

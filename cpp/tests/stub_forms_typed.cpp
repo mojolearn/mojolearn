@@ -656,21 +656,29 @@ int main() {
         p.d = Value(std::int64_t{2});
         p.scramble = Value(false);
         p.bits = Value(std::int64_t{2});
-        p.optimization = Value(std::string("a"));
+        p.optimization = Value(std::string("random-cd"));
         mojolearn::Sobol made(p);
-    }, {{"construct Sobol", {}}, {"value d", {"kind=INT", "integer=2"}}, {"value scramble", {"kind=BOOL", "number=0"}}, {"value bits", {"kind=INT", "integer=2"}}, {"value optimization", {"kind=TEXT", "text=a"}}});
+    }, {{"construct Sobol", {}}, {"value d", {"kind=INT", "integer=2"}}, {"value scramble", {"kind=BOOL", "number=0"}}, {"value bits", {"kind=INT", "integer=2"}}, {"value optimization", {"kind=TEXT", "text=random-cd"}}});
     run("Halton", [&]() {
         mojolearn::Halton::Params p;
         p.d = Value(std::int64_t{2});
         p.scramble = Value(false);
-        p.optimization = Value(std::string("a"));
+        p.optimization = Value(std::string("random-cd"));
         mojolearn::Halton made(p);
-    }, {{"construct Halton", {}}, {"value d", {"kind=INT", "integer=2"}}, {"value scramble", {"kind=BOOL", "number=0"}}, {"value optimization", {"kind=TEXT", "text=a"}}});
+    }, {{"construct Halton", {}}, {"value d", {"kind=INT", "integer=2"}}, {"value scramble", {"kind=BOOL", "number=0"}}, {"value optimization", {"kind=TEXT", "text=random-cd"}}});
     run("LeavePOut", [&]() {
         mojolearn::LeavePOut::Params p;
         p.p = Value(std::int64_t{2});
         mojolearn::LeavePOut made(p);
     }, {{"construct LeavePOut", {}}, {"value p", {"kind=INT", "integer=2"}}});
+    run("PoissonDisk", [&]() {
+        mojolearn::PoissonDisk::Params p;
+        p.d = Value(std::int64_t{2});
+        p.radius = Value(0.5);
+        p.hypersphere = Value(std::string("surface"));
+        p.ncandidates = Value(std::int64_t{2});
+        mojolearn::PoissonDisk made(p);
+    }, {{"construct PoissonDisk", {}}, {"value d", {"kind=INT", "integer=2"}}, {"value radius", {"kind=FLOAT", "number=0.5"}}, {"value hypersphere", {"kind=TEXT", "text=surface"}}, {"value ncandidates", {"kind=INT", "integer=2"}}});
     run("Sequential varargs", [&]() {
         mojolearn::KMeans a_, b_;
         mojolearn::Sequential::Params p;

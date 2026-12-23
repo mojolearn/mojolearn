@@ -522,19 +522,19 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			return m.Release()
 		}, []typedLine{{"construct BatchSource", nil}, {"value path", []string{"kind=TEXT", "text=a"}}, {"value batch_size", []string{"kind=INT", "integer=2"}}, {"value target", []string{"kind=TEXT", "text=a"}}, {"value shuffle", []string{"kind=BOOL", "number=0"}}, {"value bucket_batches", []string{"kind=INT", "integer=2"}}}},
 		{"Sobol", func() error {
-			m, err := NewSobol(2, SobolParams{Scramble: Some(false), Bits: Some(2), Optimization: Some("a")})
+			m, err := NewSobol(2, SobolParams{Scramble: Some(false), Bits: Some(2), Optimization: Some("random-cd")})
 			if err != nil {
 				return err
 			}
 			return m.Release()
-		}, []typedLine{{"construct Sobol", nil}, {"value d", []string{"kind=INT", "integer=2"}}, {"value scramble", []string{"kind=BOOL", "number=0"}}, {"value bits", []string{"kind=INT", "integer=2"}}, {"value optimization", []string{"kind=TEXT", "text=a"}}}},
+		}, []typedLine{{"construct Sobol", nil}, {"value d", []string{"kind=INT", "integer=2"}}, {"value scramble", []string{"kind=BOOL", "number=0"}}, {"value bits", []string{"kind=INT", "integer=2"}}, {"value optimization", []string{"kind=TEXT", "text=random-cd"}}}},
 		{"Halton", func() error {
-			m, err := NewHalton(2, HaltonParams{Scramble: Some(false), Optimization: Some("a")})
+			m, err := NewHalton(2, HaltonParams{Scramble: Some(false), Optimization: Some("random-cd")})
 			if err != nil {
 				return err
 			}
 			return m.Release()
-		}, []typedLine{{"construct Halton", nil}, {"value d", []string{"kind=INT", "integer=2"}}, {"value scramble", []string{"kind=BOOL", "number=0"}}, {"value optimization", []string{"kind=TEXT", "text=a"}}}},
+		}, []typedLine{{"construct Halton", nil}, {"value d", []string{"kind=INT", "integer=2"}}, {"value scramble", []string{"kind=BOOL", "number=0"}}, {"value optimization", []string{"kind=TEXT", "text=random-cd"}}}},
 		{"LeavePOut", func() error {
 			m, err := NewLeavePOut(2, LeavePOutParams{})
 			if err != nil {
@@ -542,6 +542,13 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			}
 			return m.Release()
 		}, []typedLine{{"construct LeavePOut", nil}, {"value p", []string{"kind=INT", "integer=2"}}}},
+		{"PoissonDisk", func() error {
+			m, err := NewPoissonDisk(2, PoissonDiskParams{Radius: Some(0.5), Hypersphere: Some("surface"), Ncandidates: Some(2)})
+			if err != nil {
+				return err
+			}
+			return m.Release()
+		}, []typedLine{{"construct PoissonDisk", nil}, {"value d", []string{"kind=INT", "integer=2"}}, {"value radius", []string{"kind=FLOAT", "number=0.5"}}, {"value hypersphere", []string{"kind=TEXT", "text=surface"}}, {"value ncandidates", []string{"kind=INT", "integer=2"}}}},
 	}
 	for _, c := range cases {
 		c := c

@@ -9,7 +9,7 @@ classdef Sobol < mojolearn.Model
 %     scramble: Scramble the points (a random linear matrix scramble and a digital shift drawn from rng) (bool, default true).
 %     bits: Number of bits of the generator, 1 to 32; None (the default) is 30, as SciPy. At most 2**bits points are drawn (SciPy's ValueError past them), and with bits up to 24 every coordinate is a multiple of 2**-bits, as SciPy's. The points are float32, so with more than 24 bits each coordinate keeps its top 24 bits: coordinates that differ only below 2**-24 are equal float32 values, so past the first 2**24 points distinct points can share coordinates. SciPy allows up to 64; above 32 raises ValueError here (int|None, default null).
 %     rng: The scrambling's seed, an integer in [0, 2**64), as SciPy's rng given an integer. None (the default) is the fixed seed 0: with no seed the scrambled points are the same on every run, where SciPy scrambles anew each time; pass a seed of your own for a different scrambling (an unscrambled sequence reads no seed). A numpy Generator is not taken: give an integer. A seed past int64 is given as its decimal text. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made (int|str|None|estimator, default null).
-%     optimization: Only None (str|None, default null).
+%     optimization: Improve every draw after it is made: 'random-cd' exchanges coordinates of random points where that lowers the centered discrepancy (10,000 exchanges at most), 'lloyd' moves the points toward the centres of their Voronoi cells (2 to 4 dimensions, at most 65,536 points). None leaves the points as drawn (str|None, default null).
 %     seed: SciPy's former name of rng, still taken with the same meaning, as SciPy 1.18 takes it; giving both rng and seed raises TypeError. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made (int|str|None|estimator, default null).
 %     device: Where the points are computed (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: random, random_base2, reset, fast_forward
@@ -34,9 +34,8 @@ classdef Sobol < mojolearn.Model
             %RANDOM  The Python method random (keywords: n, workers). The next `n` points of the low-discrepancy sequence, float32 of shape (n, d) in [0, 1)^d, continuing from the points drawn so far.
             %   n: The number of points (int, default 1).
             %   workers: The number of workers, as SciPy's: -1 means every core. The points are always computed on every
-            %     core of the CPU (or on the GPU), so -1 is the default here and the only count taken (SciPy's default
-            %     is 1); a positive count raises ValueError, and 0 or below -1 raise SciPy's ValueError. The answer
-            %     never depends on it (int, default -1).
+            %     core of the CPU (or on the GPU), whatever count is given (SciPy's default is 1), and the answer never
+            %     depends on it; 0 or below -1 raise SciPy's ValueError (int, default -1).
             %   Returns points: The next n points.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('random', varargin{:});
         end

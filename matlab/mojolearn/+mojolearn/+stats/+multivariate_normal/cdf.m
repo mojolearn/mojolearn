@@ -1,12 +1,15 @@
 function varargout = cdf(varargin)
-%CDF  Cumulative distribution function of the multivariate normal distribution (scipy.stats.multivariate_normal.cdf): the probability of the box from lower_limit to each point. The integral is taken by Genz's method over 65,536 points of a randomly shifted lattice, so the answer is an approximation; the shifts come from rng, and the same bits come out on the CPU and on every GPU. At most 256 dimensions, and a covariance that is not singular. Example: stats.multivariate_normal.cdf([0, 0], [0, 0], [[1, 0], [0, 1]]) is 0.25.
-%   [result] = mojolearn.stats.multivariate_normal.cdf(x, mean, cov, allow_singular, Name, Value, ...)
+%CDF  Cumulative distribution function of the multivariate normal distribution (scipy.stats.multivariate_normal.cdf): the probability of the box from lower_limit to each point. The integral is taken by Genz's method over a randomly shifted lattice, 65,536 points and then twice as many until three standard errors of the shifts' means are within abseps or releps times the answer, or maxpts are used; the shifts come from rng, and the same bits come out on the CPU and on every GPU. With allow_singular the integral is over the covariance's support. At most 256 dimensions. Example: stats.multivariate_normal.cdf([0, 0], [0, 0], [[1, 0], [0, 1]]) is 0.25.
+%   [result] = mojolearn.stats.multivariate_normal.cdf(x, mean, cov, allow_singular, maxpts, abseps, releps, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     x: an array (F64).
 %     mean: an array (F64), optional.
 %     cov: an array (F64), optional.
 %     lower_limit: an array (F64), optional.
-%     allow_singular: Take a singular covariance (of at most 128 dimensions): the density is that on the subspace it spans, 0 off it (bool, default false).
+%     allow_singular: Take a singular covariance: a coordinate that is a sum of the others bounds them, so the integral is over the subspace the covariance spans (bool, default false).
+%     maxpts: The most points of the integral of one box (64 at least); None or 0 is 1,000,000 times the number of dimensions (int|None, default null).
+%     abseps: The absolute error the integral may stop at (int|float, default 1e-05).
+%     releps: The error relative to the answer it may stop at; the greater of the two decides (int|float, default 1e-05).
 %     rng: The seed of the lattice's shifts; None is a fixed seed, the same answer on every call. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|None|estimator, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: result

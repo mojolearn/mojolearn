@@ -7897,7 +7897,7 @@ func IntegrateNsumDeviceNone() Option { return With("device", None()) }
 
 var fnIntegrateQmcQuad = &function{path: "integrate.qmc_quad"}
 
-// IntegrateQmcQuad is integrate.qmc_quad: Integrate a function of several variables over a box by quasi-Monte Carlo points (SciPy's qmc_quad). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes x, one value a variable, and answers one value (SciPy's function takes all the points at once). a and b hold the finite limits; a number is every variable's. The integral is the mean of n_estimates estimates, each by n_points points of its own scrambled sequence, and the standard error is that of the mean. qrng is a mojolearn.stats.qmc Sobol or Halton object: its next n_points points make the first estimate, and the others come from new scrambled engines of its kind whose seeds are drawn from its own. Returns integral and standard_error, float64. Example: the program of x0 x1 over [0, 0] to [1, 1] gives close to 0.25. The values and their mean are computed in 64-bit arithmetic. Differences from SciPy: with qrng=None the engine is a scrambled Halton with a fixed seed, so a call gives the same answer every time (give a qrng of another seed for a fresh draw); the points are those of Mojolearn's engines, in float64; log takes only False.
+// IntegrateQmcQuad is integrate.qmc_quad: Integrate a function of several variables over a box by quasi-Monte Carlo points (SciPy's qmc_quad). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes x, one value a variable, and answers one value (SciPy's function takes all the points at once). a and b hold the finite limits; a number is every variable's. The integral is the mean of n_estimates estimates, each by n_points points of its own scrambled sequence, and the standard error is that of the mean. qrng is a mojolearn.stats.qmc Sobol, Halton or LatinHypercube object: its next n_points points make the first estimate, and the others come from new scrambled engines of its kind whose seeds are drawn from its own. Returns integral and standard_error, float64. Example: the program of x0 x1 over [0, 0] to [1, 1] gives close to 0.25. The values and their mean are computed in 64-bit arithmetic. Differences from SciPy: with qrng=None the engine is a scrambled Halton with a fixed seed, so a call gives the same answer every time (give a qrng of another seed for a fresh draw); the points are those of Mojolearn's engines, in float64; log takes only False.
 // Its arrays: a (F64); b (F64).
 // Its options: IntegrateQmcQuadFunc, IntegrateQmcQuadNEstimates, IntegrateQmcQuadNPoints, IntegrateQmcQuadQrng, IntegrateQmcQuadLog, IntegrateQmcQuadDevice.
 // It returns the function's outputs by name: integral (data), standard_error (data).
@@ -7917,7 +7917,7 @@ func IntegrateQmcQuadNEstimates(v int64) Option { return With("n_estimates", Int
 // IntegrateQmcQuadNPoints sets n_points: The points of each. Default: 1024.
 func IntegrateQmcQuadNPoints(v int64) Option { return With("n_points", Int(v)) }
 
-// IntegrateQmcQuadQrng sets qrng: A stats.qmc Sobol or Halton object of len(a) variables, or None for a scrambled Halton of a fixed seed. Default: None.
+// IntegrateQmcQuadQrng sets qrng: A stats.qmc Sobol, Halton or LatinHypercube object of len(a) variables, made without optimization, or None for a scrambled Halton of a fixed seed. Default: None.
 func IntegrateQmcQuadQrng(v Estimator) Option { return With("qrng", Nested(v)) }
 
 // IntegrateQmcQuadQrngNone sets qrng to None.
@@ -34140,7 +34140,7 @@ func SpecialHyp1f1DeviceNone() Option { return With("device", None()) }
 
 var fnSpecialHyp2f1 = &function{path: "special.hyp2f1"}
 
-// SpecialHyp2f1 is special.hyp2f1: Gauss's hypergeometric function 2F1(a, b; c; z), element by element over the broadcast arguments (scipy.special.hyp2f1), of real arguments. inf at c = 0, -1, -2, ..., except for a polynomial that ends before; at z = 1 Gauss's sum, or inf where c - a - b <= 0. For z > 1 the function has two complex conjugate values, one on either side of its cut, and the result is their real part (SciPy's real form answers inf there). About 1e-13 relative away from its zeros for parameters up to some tens, falling with their size. Example: hyp2f1(1.0, 1.0, 2.0, 0.5) is 2 log(2) = 1.3862943611198906.
+// SpecialHyp2f1 is special.hyp2f1: Gauss's hypergeometric function 2F1(a, b; c; z), element by element over the broadcast arguments (scipy.special.hyp2f1), of real arguments. inf at c = 0, -1, -2, ..., except for a polynomial that ends before; at z = 1 Gauss's sum, or inf where c - a - b <= 0. For z > 1 the function has two complex conjugate values, one on either side of its cut, and the result is their real part. About 1e-13 relative away from its zeros for parameters up to some tens, falling with their size. Example: hyp2f1(1.0, 1.0, 2.0, 0.5) is 2 log(2) = 1.3862943611198906.
 // Its arrays: a (F32/F64); b (F32/F64); c (F32/F64); z (F32/F64); out (F32/F64, nil: not given).
 // Its options: SpecialHyp2f1Where, SpecialHyp2f1Casting, SpecialHyp2f1Device.
 // It returns the function's outputs by name: result (data).
@@ -34620,7 +34620,7 @@ func SpecialJnjnpZerosDeviceNone() Option { return With("device", None()) }
 
 var fnSpecialLpmv = &function{path: "special.lpmv"}
 
-// SpecialLpmv is special.lpmv: The associated Legendre function of a whole order m and a real degree v on [-1, 1], with the phase (-1)^m, element by element over the broadcast arguments (scipy.special.lpmv). NaN for a fractional m and for |x| > 1. About 1e-14 relative away from its zeros for moderate m and v. Example: lpmv(1, 2.0, 0.5) is -1.299038105676658.
+// SpecialLpmv is special.lpmv: The associated Legendre function of a whole order m and a real degree v on [-1, 1], with the phase (-1)^m, element by element over the broadcast arguments (scipy.special.lpmv). Orders and whole degrees up to 10^6; NaN beyond them, for a fractional m and for |x| > 1. About 1e-14 relative away from its zeros for moderate m and v. Example: lpmv(1, 2.0, 0.5) is -1.299038105676658.
 // Its arrays: m (F32/F64); v (F32/F64); x (F32/F64); out (F32/F64, nil: not given).
 // Its options: SpecialLpmvWhere, SpecialLpmvCasting, SpecialLpmvDevice.
 // It returns the function's outputs by name: result (data).
@@ -34642,7 +34642,7 @@ func SpecialLpmvDeviceNone() Option { return With("device", None()) }
 
 var fnSpecialLegendreP = &function{path: "special.legendre_p"}
 
-// SpecialLegendreP is special.legendre_p: The Legendre polynomial P_n(z) of a whole degree and its first diff_n derivatives, over the broadcast arguments (scipy.special.legendre_p). The result's first axis has diff_n + 1 entries, the value and then the derivatives. Example: legendre_p(3, 0.5, diff_n=1) is [-0.4375, 0.375].
+// SpecialLegendreP is special.legendre_p: The Legendre polynomial P_n(z) of a whole degree and its first diff_n derivatives, over the broadcast arguments (scipy.special.legendre_p). The result's first axis has diff_n + 1 entries, the value and then the derivatives. Degrees up to 10^6, NaN beyond. Example: legendre_p(3, 0.5, diff_n=1) is [-0.4375, 0.375].
 // Its arrays: n (F32/F64); z (F32/F64).
 // Its options: SpecialLegendrePDiffN, SpecialLegendrePDevice.
 // It returns the function's outputs by name: result (data).
@@ -34680,7 +34680,7 @@ func SpecialLegendrePAllDeviceNone() Option { return With("device", None()) }
 
 var fnSpecialAssocLegendreP = &function{path: "special.assoc_legendre_p"}
 
-// SpecialAssocLegendreP is special.assoc_legendre_p: The associated Legendre polynomial of whole degree n and order m, (-1)^m (1 - z^2)^(m/2) times the m-th derivative of P_n, and its first diff_n derivatives in z, over the broadcast arguments (scipy.special.assoc_legendre_p). 0 for |m| > n. NaN where branch_cut's power of a negative number is not real. The size of the values passes float64's range for m above some 150. Example: assoc_legendre_p(2, 1, 0.5) is [-1.299038105676658].
+// SpecialAssocLegendreP is special.assoc_legendre_p: The associated Legendre polynomial of whole degree n and order m, (-1)^m (1 - z^2)^(m/2) times the m-th derivative of P_n, and its first diff_n derivatives in z, over the broadcast arguments (scipy.special.assoc_legendre_p). 0 for |m| > n. Degrees up to 10^6; NaN beyond, and where branch_cut's power of a negative number is not real. The size of the values passes float64's range for m above some 150. Example: assoc_legendre_p(2, 1, 0.5) is [-1.299038105676658].
 // Its arrays: n (F32/F64); m (F32/F64); z (F32/F64); branchCut (F32/F64, nil: not given).
 // Its options: SpecialAssocLegendrePNorm, SpecialAssocLegendrePDiffN, SpecialAssocLegendrePDevice.
 // It returns the function's outputs by name: result (data).
@@ -34724,7 +34724,7 @@ func SpecialAssocLegendrePAllDeviceNone() Option { return With("device", None())
 
 var fnSpecialSphLegendreP = &function{path: "special.sph_legendre_p"}
 
-// SpecialSphLegendreP is special.sph_legendre_p: The spherical Legendre polynomial, sqrt((2 n + 1) (n - m)! / (4 pi (n + m)!)) times the associated Legendre polynomial of cos(theta), and its first diff_n derivatives in theta, over the broadcast arguments (scipy.special.sph_legendre_p). 0 for |m| > n. About 1e-15 times a small power of n, for degrees up to 10^6. Example: sph_legendre_p(1, 0, 0.0) is [sqrt(3 / (4 pi))] = [0.4886025119029199].
+// SpecialSphLegendreP is special.sph_legendre_p: The spherical Legendre polynomial, sqrt((2 n + 1) (n - m)! / (4 pi (n + m)!)) times the associated Legendre polynomial of cos(theta), and its first diff_n derivatives in theta, over the broadcast arguments (scipy.special.sph_legendre_p). 0 for |m| > n. About 1e-15 times a small power of n. Degrees up to 10^6, NaN beyond. Example: sph_legendre_p(1, 0, 0.0) is [sqrt(3 / (4 pi))] = [0.4886025119029199].
 // Its arrays: n (F32/F64); m (F32/F64); theta (F32/F64).
 // Its options: SpecialSphLegendrePDiffN, SpecialSphLegendrePDevice.
 // It returns the function's outputs by name: result (data).
@@ -37603,7 +37603,7 @@ func StatsBinnedStatistic2d(x Array, y Array, values Array, binEdges []Array, op
 // StatsBinnedStatistic2dStatistic sets statistic: The statistic of the values in a bin: 'mean', 'std', 'median', 'count', 'sum', 'min' or 'max'. A bin without a point has NaN, 0 for 'count' and 'sum'; a bin with a NaN value has NaN. One of 'mean', 'std', 'median', 'count', 'sum', 'min', 'max'. Default: 'mean'.
 func StatsBinnedStatistic2dStatistic(v string) Option { return With("statistic", Str(v)) }
 
-// StatsBinnedStatistic2dBins sets bins (int|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The number of evenly spaced bins in every dimension, or a sequence of one number a dimension. Default: 10.
+// StatsBinnedStatistic2dBins sets bins (int|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The number of evenly spaced bins along both coordinates, two numbers, one a coordinate, or more than two: the edges, an increasing sequence, of both. Default: 10.
 func StatsBinnedStatistic2dBins(v Value) Option { return With("bins", v) }
 
 // StatsBinnedStatistic2dRange sets range (tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The first and last edge of each dimension, one pair after the other (None: the points' own range). Default: None.
@@ -37773,7 +37773,7 @@ func StatsCauchyPpfDeviceNone() Option { return With("device", None()) }
 
 var fnStatsCauchyIsf = &function{path: "stats.cauchy.isf"}
 
-// StatsCauchyIsf is stats.cauchy.isf: Inverse survival function of the Cauchy distribution, as scipy.stats.cauchy.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+// StatsCauchyIsf is stats.cauchy.isf: Inverse survival function of the Cauchy distribution, as scipy.stats.cauchy.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 // Its arrays: q (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsCauchyIsfDevice.
 // It returns the function's outputs by name: result (data).
@@ -37821,7 +37821,7 @@ func StatsCauchyVarDeviceNone() Option { return With("device", None()) }
 
 var fnStatsCauchyStd = &function{path: "stats.cauchy.std"}
 
-// StatsCauchyStd is stats.cauchy.std: Standard deviation of the Cauchy distribution, as scipy.stats.cauchy.std(loc=0, scale=1): the square root of var.
+// StatsCauchyStd is stats.cauchy.std: Standard deviation of the Cauchy distribution, as scipy.stats.cauchy.std(loc=0, scale=1): the square root of var, +inf or NaN where var is.
 // Its arrays: loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsCauchyStdDevice.
 // It returns the function's outputs by name: result (data).
@@ -37869,7 +37869,7 @@ func StatsCauchySupportDeviceNone() Option { return With("device", None()) }
 
 var fnStatsCauchyInterval = &function{path: "stats.cauchy.interval"}
 
-// StatsCauchyInterval is stats.cauchy.interval: Interval with equal areas around the median that holds the fraction confidence of the Cauchy distribution, as scipy.stats.cauchy.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+// StatsCauchyInterval is stats.cauchy.interval: Interval with equal areas around the median that holds the fraction confidence of the Cauchy distribution, as scipy.stats.cauchy.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 // Its arrays: confidence (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsCauchyIntervalDevice.
 // It returns the function's outputs by name: low (data), high (data).
@@ -37904,7 +37904,7 @@ func StatsCauchyStatsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsCauchyMoment = &function{path: "stats.cauchy.moment"}
 
-// StatsCauchyMoment is stats.cauchy.moment: Non-central moment of the Cauchy distribution, as scipy.stats.cauchy.moment(order, loc=0, scale=1): the mean of x to the power order.
+// StatsCauchyMoment is stats.cauchy.moment: Non-central moment of the Cauchy distribution, as scipy.stats.cauchy.moment(order, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 // Its arrays: order (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsCauchyMomentDevice.
 // It returns the function's outputs by name: result (data).
@@ -38142,7 +38142,7 @@ func StatsChiPpfDeviceNone() Option { return With("device", None()) }
 
 var fnStatsChiIsf = &function{path: "stats.chi.isf"}
 
-// StatsChiIsf is stats.chi.isf: Inverse survival function of the chi distribution, as scipy.stats.chi.isf(q, df, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+// StatsChiIsf is stats.chi.isf: Inverse survival function of the chi distribution, as scipy.stats.chi.isf(q, df, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 // Its arrays: q (F64/F32); df (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsChiIsfDevice.
 // It returns the function's outputs by name: result (data).
@@ -38190,7 +38190,7 @@ func StatsChiVarDeviceNone() Option { return With("device", None()) }
 
 var fnStatsChiStd = &function{path: "stats.chi.std"}
 
-// StatsChiStd is stats.chi.std: Standard deviation of the chi distribution, as scipy.stats.chi.std(df, loc=0, scale=1): the square root of var.
+// StatsChiStd is stats.chi.std: Standard deviation of the chi distribution, as scipy.stats.chi.std(df, loc=0, scale=1): the square root of var, +inf or NaN where var is.
 // Its arrays: df (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsChiStdDevice.
 // It returns the function's outputs by name: result (data).
@@ -38238,7 +38238,7 @@ func StatsChiSupportDeviceNone() Option { return With("device", None()) }
 
 var fnStatsChiInterval = &function{path: "stats.chi.interval"}
 
-// StatsChiInterval is stats.chi.interval: Interval with equal areas around the median that holds the fraction confidence of the chi distribution, as scipy.stats.chi.interval(confidence, df, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+// StatsChiInterval is stats.chi.interval: Interval with equal areas around the median that holds the fraction confidence of the chi distribution, as scipy.stats.chi.interval(confidence, df, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 // Its arrays: confidence (F64/F32); df (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsChiIntervalDevice.
 // It returns the function's outputs by name: low (data), high (data).
@@ -38273,7 +38273,7 @@ func StatsChiStatsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsChiMoment = &function{path: "stats.chi.moment"}
 
-// StatsChiMoment is stats.chi.moment: Non-central moment of the chi distribution, as scipy.stats.chi.moment(order, df, loc=0, scale=1): the mean of x to the power order.
+// StatsChiMoment is stats.chi.moment: Non-central moment of the chi distribution, as scipy.stats.chi.moment(order, df, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 // Its arrays: order (F64/F32); df (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsChiMomentDevice.
 // It returns the function's outputs by name: result (data).
@@ -39184,7 +39184,7 @@ func StatsExponPpfDeviceNone() Option { return With("device", None()) }
 
 var fnStatsExponIsf = &function{path: "stats.expon.isf"}
 
-// StatsExponIsf is stats.expon.isf: Inverse survival function of the exponential distribution, as scipy.stats.expon.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+// StatsExponIsf is stats.expon.isf: Inverse survival function of the exponential distribution, as scipy.stats.expon.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 // Its arrays: q (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsExponIsfDevice.
 // It returns the function's outputs by name: result (data).
@@ -39232,7 +39232,7 @@ func StatsExponVarDeviceNone() Option { return With("device", None()) }
 
 var fnStatsExponStd = &function{path: "stats.expon.std"}
 
-// StatsExponStd is stats.expon.std: Standard deviation of the exponential distribution, as scipy.stats.expon.std(loc=0, scale=1): the square root of var.
+// StatsExponStd is stats.expon.std: Standard deviation of the exponential distribution, as scipy.stats.expon.std(loc=0, scale=1): the square root of var, +inf or NaN where var is.
 // Its arrays: loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsExponStdDevice.
 // It returns the function's outputs by name: result (data).
@@ -39280,7 +39280,7 @@ func StatsExponSupportDeviceNone() Option { return With("device", None()) }
 
 var fnStatsExponInterval = &function{path: "stats.expon.interval"}
 
-// StatsExponInterval is stats.expon.interval: Interval with equal areas around the median that holds the fraction confidence of the exponential distribution, as scipy.stats.expon.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+// StatsExponInterval is stats.expon.interval: Interval with equal areas around the median that holds the fraction confidence of the exponential distribution, as scipy.stats.expon.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 // Its arrays: confidence (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsExponIntervalDevice.
 // It returns the function's outputs by name: low (data), high (data).
@@ -39315,7 +39315,7 @@ func StatsExponStatsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsExponMoment = &function{path: "stats.expon.moment"}
 
-// StatsExponMoment is stats.expon.moment: Non-central moment of the exponential distribution, as scipy.stats.expon.moment(order, loc=0, scale=1): the mean of x to the power order.
+// StatsExponMoment is stats.expon.moment: Non-central moment of the exponential distribution, as scipy.stats.expon.moment(order, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 // Its arrays: order (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsExponMomentDevice.
 // It returns the function's outputs by name: result (data).
@@ -39553,7 +39553,7 @@ func StatsExponpowPpfDeviceNone() Option { return With("device", None()) }
 
 var fnStatsExponpowIsf = &function{path: "stats.exponpow.isf"}
 
-// StatsExponpowIsf is stats.exponpow.isf: Inverse survival function of the exponential power distribution, as scipy.stats.exponpow.isf(q, b, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+// StatsExponpowIsf is stats.exponpow.isf: Inverse survival function of the exponential power distribution, as scipy.stats.exponpow.isf(q, b, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 // Its arrays: q (F64/F32); b (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsExponpowIsfDevice.
 // It returns the function's outputs by name: result (data).
@@ -39601,7 +39601,7 @@ func StatsExponpowVarDeviceNone() Option { return With("device", None()) }
 
 var fnStatsExponpowStd = &function{path: "stats.exponpow.std"}
 
-// StatsExponpowStd is stats.exponpow.std: Standard deviation of the exponential power distribution, as scipy.stats.exponpow.std(b, loc=0, scale=1): the square root of var.
+// StatsExponpowStd is stats.exponpow.std: Standard deviation of the exponential power distribution, as scipy.stats.exponpow.std(b, loc=0, scale=1): the square root of var, +inf or NaN where var is.
 // Its arrays: b (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsExponpowStdDevice.
 // It returns the function's outputs by name: result (data).
@@ -39649,7 +39649,7 @@ func StatsExponpowSupportDeviceNone() Option { return With("device", None()) }
 
 var fnStatsExponpowInterval = &function{path: "stats.exponpow.interval"}
 
-// StatsExponpowInterval is stats.exponpow.interval: Interval with equal areas around the median that holds the fraction confidence of the exponential power distribution, as scipy.stats.exponpow.interval(confidence, b, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+// StatsExponpowInterval is stats.exponpow.interval: Interval with equal areas around the median that holds the fraction confidence of the exponential power distribution, as scipy.stats.exponpow.interval(confidence, b, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 // Its arrays: confidence (F64/F32); b (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsExponpowIntervalDevice.
 // It returns the function's outputs by name: low (data), high (data).
@@ -39684,7 +39684,7 @@ func StatsExponpowStatsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsExponpowMoment = &function{path: "stats.exponpow.moment"}
 
-// StatsExponpowMoment is stats.exponpow.moment: Non-central moment of the exponential power distribution, as scipy.stats.exponpow.moment(order, b, loc=0, scale=1): the mean of x to the power order.
+// StatsExponpowMoment is stats.exponpow.moment: Non-central moment of the exponential power distribution, as scipy.stats.exponpow.moment(order, b, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 // Its arrays: order (F64/F32); b (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsExponpowMomentDevice.
 // It returns the function's outputs by name: result (data).
@@ -39928,7 +39928,7 @@ func StatsExponweibPpfDeviceNone() Option { return With("device", None()) }
 
 var fnStatsExponweibIsf = &function{path: "stats.exponweib.isf"}
 
-// StatsExponweibIsf is stats.exponweib.isf: Inverse survival function of the exponentiated Weibull distribution, as scipy.stats.exponweib.isf(q, a, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+// StatsExponweibIsf is stats.exponweib.isf: Inverse survival function of the exponentiated Weibull distribution, as scipy.stats.exponweib.isf(q, a, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 // Its arrays: q (F64/F32); a (F64/F32); c (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsExponweibIsfDevice.
 // It returns the function's outputs by name: result (data).
@@ -39976,7 +39976,7 @@ func StatsExponweibVarDeviceNone() Option { return With("device", None()) }
 
 var fnStatsExponweibStd = &function{path: "stats.exponweib.std"}
 
-// StatsExponweibStd is stats.exponweib.std: Standard deviation of the exponentiated Weibull distribution, as scipy.stats.exponweib.std(a, c, loc=0, scale=1): the square root of var.
+// StatsExponweibStd is stats.exponweib.std: Standard deviation of the exponentiated Weibull distribution, as scipy.stats.exponweib.std(a, c, loc=0, scale=1): the square root of var, +inf or NaN where var is.
 // Its arrays: a (F64/F32); c (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsExponweibStdDevice.
 // It returns the function's outputs by name: result (data).
@@ -40024,7 +40024,7 @@ func StatsExponweibSupportDeviceNone() Option { return With("device", None()) }
 
 var fnStatsExponweibInterval = &function{path: "stats.exponweib.interval"}
 
-// StatsExponweibInterval is stats.exponweib.interval: Interval with equal areas around the median that holds the fraction confidence of the exponentiated Weibull distribution, as scipy.stats.exponweib.interval(confidence, a, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+// StatsExponweibInterval is stats.exponweib.interval: Interval with equal areas around the median that holds the fraction confidence of the exponentiated Weibull distribution, as scipy.stats.exponweib.interval(confidence, a, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 // Its arrays: confidence (F64/F32); a (F64/F32); c (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsExponweibIntervalDevice.
 // It returns the function's outputs by name: low (data), high (data).
@@ -40059,7 +40059,7 @@ func StatsExponweibStatsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsExponweibMoment = &function{path: "stats.exponweib.moment"}
 
-// StatsExponweibMoment is stats.exponweib.moment: Non-central moment of the exponentiated Weibull distribution, as scipy.stats.exponweib.moment(order, a, c, loc=0, scale=1): the mean of x to the power order.
+// StatsExponweibMoment is stats.exponweib.moment: Non-central moment of the exponentiated Weibull distribution, as scipy.stats.exponweib.moment(order, a, c, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 // Its arrays: order (F64/F32); a (F64/F32); c (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsExponweibMomentDevice.
 // It returns the function's outputs by name: result (data).
@@ -40690,7 +40690,7 @@ func StatsFiskPpfDeviceNone() Option { return With("device", None()) }
 
 var fnStatsFiskIsf = &function{path: "stats.fisk.isf"}
 
-// StatsFiskIsf is stats.fisk.isf: Inverse survival function of the Fisk (log-logistic) distribution, as scipy.stats.fisk.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+// StatsFiskIsf is stats.fisk.isf: Inverse survival function of the Fisk (log-logistic) distribution, as scipy.stats.fisk.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 // Its arrays: q (F64/F32); c (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsFiskIsfDevice.
 // It returns the function's outputs by name: result (data).
@@ -40738,7 +40738,7 @@ func StatsFiskVarDeviceNone() Option { return With("device", None()) }
 
 var fnStatsFiskStd = &function{path: "stats.fisk.std"}
 
-// StatsFiskStd is stats.fisk.std: Standard deviation of the Fisk (log-logistic) distribution, as scipy.stats.fisk.std(c, loc=0, scale=1): the square root of var.
+// StatsFiskStd is stats.fisk.std: Standard deviation of the Fisk (log-logistic) distribution, as scipy.stats.fisk.std(c, loc=0, scale=1): the square root of var, +inf or NaN where var is.
 // Its arrays: c (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsFiskStdDevice.
 // It returns the function's outputs by name: result (data).
@@ -40786,7 +40786,7 @@ func StatsFiskSupportDeviceNone() Option { return With("device", None()) }
 
 var fnStatsFiskInterval = &function{path: "stats.fisk.interval"}
 
-// StatsFiskInterval is stats.fisk.interval: Interval with equal areas around the median that holds the fraction confidence of the Fisk (log-logistic) distribution, as scipy.stats.fisk.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+// StatsFiskInterval is stats.fisk.interval: Interval with equal areas around the median that holds the fraction confidence of the Fisk (log-logistic) distribution, as scipy.stats.fisk.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 // Its arrays: confidence (F64/F32); c (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsFiskIntervalDevice.
 // It returns the function's outputs by name: low (data), high (data).
@@ -40821,7 +40821,7 @@ func StatsFiskStatsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsFiskMoment = &function{path: "stats.fisk.moment"}
 
-// StatsFiskMoment is stats.fisk.moment: Non-central moment of the Fisk (log-logistic) distribution, as scipy.stats.fisk.moment(order, c, loc=0, scale=1): the mean of x to the power order.
+// StatsFiskMoment is stats.fisk.moment: Non-central moment of the Fisk (log-logistic) distribution, as scipy.stats.fisk.moment(order, c, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 // Its arrays: order (F64/F32); c (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsFiskMomentDevice.
 // It returns the function's outputs by name: result (data).
@@ -41440,7 +41440,7 @@ func StatsGenextremePpfDeviceNone() Option { return With("device", None()) }
 
 var fnStatsGenextremeIsf = &function{path: "stats.genextreme.isf"}
 
-// StatsGenextremeIsf is stats.genextreme.isf: Inverse survival function of the generalized extreme value distribution, as scipy.stats.genextreme.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+// StatsGenextremeIsf is stats.genextreme.isf: Inverse survival function of the generalized extreme value distribution, as scipy.stats.genextreme.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 // Its arrays: q (F64/F32); c (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsGenextremeIsfDevice.
 // It returns the function's outputs by name: result (data).
@@ -41488,7 +41488,7 @@ func StatsGenextremeVarDeviceNone() Option { return With("device", None()) }
 
 var fnStatsGenextremeStd = &function{path: "stats.genextreme.std"}
 
-// StatsGenextremeStd is stats.genextreme.std: Standard deviation of the generalized extreme value distribution, as scipy.stats.genextreme.std(c, loc=0, scale=1): the square root of var.
+// StatsGenextremeStd is stats.genextreme.std: Standard deviation of the generalized extreme value distribution, as scipy.stats.genextreme.std(c, loc=0, scale=1): the square root of var, +inf or NaN where var is.
 // Its arrays: c (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsGenextremeStdDevice.
 // It returns the function's outputs by name: result (data).
@@ -41536,7 +41536,7 @@ func StatsGenextremeSupportDeviceNone() Option { return With("device", None()) }
 
 var fnStatsGenextremeInterval = &function{path: "stats.genextreme.interval"}
 
-// StatsGenextremeInterval is stats.genextreme.interval: Interval with equal areas around the median that holds the fraction confidence of the generalized extreme value distribution, as scipy.stats.genextreme.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+// StatsGenextremeInterval is stats.genextreme.interval: Interval with equal areas around the median that holds the fraction confidence of the generalized extreme value distribution, as scipy.stats.genextreme.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 // Its arrays: confidence (F64/F32); c (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsGenextremeIntervalDevice.
 // It returns the function's outputs by name: low (data), high (data).
@@ -41571,7 +41571,7 @@ func StatsGenextremeStatsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsGenextremeMoment = &function{path: "stats.genextreme.moment"}
 
-// StatsGenextremeMoment is stats.genextreme.moment: Non-central moment of the generalized extreme value distribution, as scipy.stats.genextreme.moment(order, c, loc=0, scale=1): the mean of x to the power order.
+// StatsGenextremeMoment is stats.genextreme.moment: Non-central moment of the generalized extreme value distribution, as scipy.stats.genextreme.moment(order, c, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 // Its arrays: order (F64/F32); c (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsGenextremeMomentDevice.
 // It returns the function's outputs by name: result (data).
@@ -41815,7 +41815,7 @@ func StatsGenparetoPpfDeviceNone() Option { return With("device", None()) }
 
 var fnStatsGenparetoIsf = &function{path: "stats.genpareto.isf"}
 
-// StatsGenparetoIsf is stats.genpareto.isf: Inverse survival function of the generalized Pareto distribution, as scipy.stats.genpareto.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+// StatsGenparetoIsf is stats.genpareto.isf: Inverse survival function of the generalized Pareto distribution, as scipy.stats.genpareto.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 // Its arrays: q (F64/F32); c (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsGenparetoIsfDevice.
 // It returns the function's outputs by name: result (data).
@@ -41863,7 +41863,7 @@ func StatsGenparetoVarDeviceNone() Option { return With("device", None()) }
 
 var fnStatsGenparetoStd = &function{path: "stats.genpareto.std"}
 
-// StatsGenparetoStd is stats.genpareto.std: Standard deviation of the generalized Pareto distribution, as scipy.stats.genpareto.std(c, loc=0, scale=1): the square root of var.
+// StatsGenparetoStd is stats.genpareto.std: Standard deviation of the generalized Pareto distribution, as scipy.stats.genpareto.std(c, loc=0, scale=1): the square root of var, +inf or NaN where var is.
 // Its arrays: c (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsGenparetoStdDevice.
 // It returns the function's outputs by name: result (data).
@@ -41911,7 +41911,7 @@ func StatsGenparetoSupportDeviceNone() Option { return With("device", None()) }
 
 var fnStatsGenparetoInterval = &function{path: "stats.genpareto.interval"}
 
-// StatsGenparetoInterval is stats.genpareto.interval: Interval with equal areas around the median that holds the fraction confidence of the generalized Pareto distribution, as scipy.stats.genpareto.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+// StatsGenparetoInterval is stats.genpareto.interval: Interval with equal areas around the median that holds the fraction confidence of the generalized Pareto distribution, as scipy.stats.genpareto.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 // Its arrays: confidence (F64/F32); c (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsGenparetoIntervalDevice.
 // It returns the function's outputs by name: low (data), high (data).
@@ -41946,7 +41946,7 @@ func StatsGenparetoStatsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsGenparetoMoment = &function{path: "stats.genpareto.moment"}
 
-// StatsGenparetoMoment is stats.genpareto.moment: Non-central moment of the generalized Pareto distribution, as scipy.stats.genpareto.moment(order, c, loc=0, scale=1): the mean of x to the power order.
+// StatsGenparetoMoment is stats.genpareto.moment: Non-central moment of the generalized Pareto distribution, as scipy.stats.genpareto.moment(order, c, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 // Its arrays: order (F64/F32); c (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsGenparetoMomentDevice.
 // It returns the function's outputs by name: result (data).
@@ -42337,7 +42337,7 @@ func StatsGompertzPpfDeviceNone() Option { return With("device", None()) }
 
 var fnStatsGompertzIsf = &function{path: "stats.gompertz.isf"}
 
-// StatsGompertzIsf is stats.gompertz.isf: Inverse survival function of the Gompertz distribution, as scipy.stats.gompertz.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+// StatsGompertzIsf is stats.gompertz.isf: Inverse survival function of the Gompertz distribution, as scipy.stats.gompertz.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 // Its arrays: q (F64/F32); c (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsGompertzIsfDevice.
 // It returns the function's outputs by name: result (data).
@@ -42385,7 +42385,7 @@ func StatsGompertzVarDeviceNone() Option { return With("device", None()) }
 
 var fnStatsGompertzStd = &function{path: "stats.gompertz.std"}
 
-// StatsGompertzStd is stats.gompertz.std: Standard deviation of the Gompertz distribution, as scipy.stats.gompertz.std(c, loc=0, scale=1): the square root of var.
+// StatsGompertzStd is stats.gompertz.std: Standard deviation of the Gompertz distribution, as scipy.stats.gompertz.std(c, loc=0, scale=1): the square root of var, +inf or NaN where var is.
 // Its arrays: c (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsGompertzStdDevice.
 // It returns the function's outputs by name: result (data).
@@ -42433,7 +42433,7 @@ func StatsGompertzSupportDeviceNone() Option { return With("device", None()) }
 
 var fnStatsGompertzInterval = &function{path: "stats.gompertz.interval"}
 
-// StatsGompertzInterval is stats.gompertz.interval: Interval with equal areas around the median that holds the fraction confidence of the Gompertz distribution, as scipy.stats.gompertz.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+// StatsGompertzInterval is stats.gompertz.interval: Interval with equal areas around the median that holds the fraction confidence of the Gompertz distribution, as scipy.stats.gompertz.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 // Its arrays: confidence (F64/F32); c (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsGompertzIntervalDevice.
 // It returns the function's outputs by name: low (data), high (data).
@@ -42468,7 +42468,7 @@ func StatsGompertzStatsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsGompertzMoment = &function{path: "stats.gompertz.moment"}
 
-// StatsGompertzMoment is stats.gompertz.moment: Non-central moment of the Gompertz distribution, as scipy.stats.gompertz.moment(order, c, loc=0, scale=1): the mean of x to the power order.
+// StatsGompertzMoment is stats.gompertz.moment: Non-central moment of the Gompertz distribution, as scipy.stats.gompertz.moment(order, c, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 // Its arrays: order (F64/F32); c (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsGompertzMomentDevice.
 // It returns the function's outputs by name: result (data).
@@ -42711,7 +42711,7 @@ func StatsEppsSingleton2sampDeviceNone() Option { return With("device", None()) 
 
 var fnStatsGoodnessOfFit = &function{path: "stats.goodness_of_fit"}
 
-// StatsGoodnessOfFit is stats.goodness_of_fit: Monte Carlo test that data come from a distribution family with unknown parameters (scipy.stats.goodness_of_fit): the family is fitted to the data by maximum likelihood, samples of the fitted distribution are fitted the same way, and the p-value is the share of them (the data counted) that lie as far from their fit. Served for the families whose maximum-likelihood location and scale are closed forms: norm, expon, uniform and laplace. The data are taken as float32; with no seed the draws are the same on every call, and a seed gives the same bits on the CPU and on every GPU. Example: goodness_of_fit('uniform', [0.25, 0.5, 0.75], known_loc=0, known_scale=1, statistic='ks') has statistic 0.25.
+// StatsGoodnessOfFit is stats.goodness_of_fit: Monte Carlo test that data come from a distribution family with unknown parameters (scipy.stats.goodness_of_fit): the family is fitted to the data by maximum likelihood (a normal scale about a fitted mean by the divisor n - 1), samples of the fitted distribution are fitted the same way, and the p-value is the share of them (the data counted) that lie as far from their fit. Served for the families whose maximum-likelihood location and scale are closed forms: norm, expon, uniform and laplace. The data are taken as float32; with no seed the draws are the same on every call, and a seed gives the same bits on the CPU and on every GPU. Example: goodness_of_fit('uniform', [0.25, 0.5, 0.75], known_loc=0, known_scale=1, statistic='ks') has statistic 0.25.
 // Its arrays: data (F32).
 // Its options: StatsGoodnessOfFitDist, StatsGoodnessOfFitKnownLoc, StatsGoodnessOfFitKnownScale, StatsGoodnessOfFitStatistic, StatsGoodnessOfFitNMcSamples, StatsGoodnessOfFitRng, StatsGoodnessOfFitDevice.
 // It returns the function's outputs by name: statistic (data), pvalue (data), null_distribution (data), loc (data), scale (data).
@@ -42857,7 +42857,7 @@ func StatsGumbelLPpfDeviceNone() Option { return With("device", None()) }
 
 var fnStatsGumbelLIsf = &function{path: "stats.gumbel_l.isf"}
 
-// StatsGumbelLIsf is stats.gumbel_l.isf: Inverse survival function of the left-skewed Gumbel distribution, as scipy.stats.gumbel_l.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+// StatsGumbelLIsf is stats.gumbel_l.isf: Inverse survival function of the left-skewed Gumbel distribution, as scipy.stats.gumbel_l.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 // Its arrays: q (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsGumbelLIsfDevice.
 // It returns the function's outputs by name: result (data).
@@ -42905,7 +42905,7 @@ func StatsGumbelLVarDeviceNone() Option { return With("device", None()) }
 
 var fnStatsGumbelLStd = &function{path: "stats.gumbel_l.std"}
 
-// StatsGumbelLStd is stats.gumbel_l.std: Standard deviation of the left-skewed Gumbel distribution, as scipy.stats.gumbel_l.std(loc=0, scale=1): the square root of var.
+// StatsGumbelLStd is stats.gumbel_l.std: Standard deviation of the left-skewed Gumbel distribution, as scipy.stats.gumbel_l.std(loc=0, scale=1): the square root of var, +inf or NaN where var is.
 // Its arrays: loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsGumbelLStdDevice.
 // It returns the function's outputs by name: result (data).
@@ -42953,7 +42953,7 @@ func StatsGumbelLSupportDeviceNone() Option { return With("device", None()) }
 
 var fnStatsGumbelLInterval = &function{path: "stats.gumbel_l.interval"}
 
-// StatsGumbelLInterval is stats.gumbel_l.interval: Interval with equal areas around the median that holds the fraction confidence of the left-skewed Gumbel distribution, as scipy.stats.gumbel_l.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+// StatsGumbelLInterval is stats.gumbel_l.interval: Interval with equal areas around the median that holds the fraction confidence of the left-skewed Gumbel distribution, as scipy.stats.gumbel_l.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 // Its arrays: confidence (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsGumbelLIntervalDevice.
 // It returns the function's outputs by name: low (data), high (data).
@@ -42988,7 +42988,7 @@ func StatsGumbelLStatsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsGumbelLMoment = &function{path: "stats.gumbel_l.moment"}
 
-// StatsGumbelLMoment is stats.gumbel_l.moment: Non-central moment of the left-skewed Gumbel distribution, as scipy.stats.gumbel_l.moment(order, loc=0, scale=1): the mean of x to the power order.
+// StatsGumbelLMoment is stats.gumbel_l.moment: Non-central moment of the left-skewed Gumbel distribution, as scipy.stats.gumbel_l.moment(order, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 // Its arrays: order (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsGumbelLMomentDevice.
 // It returns the function's outputs by name: result (data).
@@ -43226,7 +43226,7 @@ func StatsGumbelRPpfDeviceNone() Option { return With("device", None()) }
 
 var fnStatsGumbelRIsf = &function{path: "stats.gumbel_r.isf"}
 
-// StatsGumbelRIsf is stats.gumbel_r.isf: Inverse survival function of the right-skewed Gumbel distribution, as scipy.stats.gumbel_r.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+// StatsGumbelRIsf is stats.gumbel_r.isf: Inverse survival function of the right-skewed Gumbel distribution, as scipy.stats.gumbel_r.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 // Its arrays: q (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsGumbelRIsfDevice.
 // It returns the function's outputs by name: result (data).
@@ -43274,7 +43274,7 @@ func StatsGumbelRVarDeviceNone() Option { return With("device", None()) }
 
 var fnStatsGumbelRStd = &function{path: "stats.gumbel_r.std"}
 
-// StatsGumbelRStd is stats.gumbel_r.std: Standard deviation of the right-skewed Gumbel distribution, as scipy.stats.gumbel_r.std(loc=0, scale=1): the square root of var.
+// StatsGumbelRStd is stats.gumbel_r.std: Standard deviation of the right-skewed Gumbel distribution, as scipy.stats.gumbel_r.std(loc=0, scale=1): the square root of var, +inf or NaN where var is.
 // Its arrays: loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsGumbelRStdDevice.
 // It returns the function's outputs by name: result (data).
@@ -43322,7 +43322,7 @@ func StatsGumbelRSupportDeviceNone() Option { return With("device", None()) }
 
 var fnStatsGumbelRInterval = &function{path: "stats.gumbel_r.interval"}
 
-// StatsGumbelRInterval is stats.gumbel_r.interval: Interval with equal areas around the median that holds the fraction confidence of the right-skewed Gumbel distribution, as scipy.stats.gumbel_r.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+// StatsGumbelRInterval is stats.gumbel_r.interval: Interval with equal areas around the median that holds the fraction confidence of the right-skewed Gumbel distribution, as scipy.stats.gumbel_r.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 // Its arrays: confidence (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsGumbelRIntervalDevice.
 // It returns the function's outputs by name: low (data), high (data).
@@ -43357,7 +43357,7 @@ func StatsGumbelRStatsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsGumbelRMoment = &function{path: "stats.gumbel_r.moment"}
 
-// StatsGumbelRMoment is stats.gumbel_r.moment: Non-central moment of the right-skewed Gumbel distribution, as scipy.stats.gumbel_r.moment(order, loc=0, scale=1): the mean of x to the power order.
+// StatsGumbelRMoment is stats.gumbel_r.moment: Non-central moment of the right-skewed Gumbel distribution, as scipy.stats.gumbel_r.moment(order, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 // Its arrays: order (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsGumbelRMomentDevice.
 // It returns the function's outputs by name: result (data).
@@ -43595,7 +43595,7 @@ func StatsHalfcauchyPpfDeviceNone() Option { return With("device", None()) }
 
 var fnStatsHalfcauchyIsf = &function{path: "stats.halfcauchy.isf"}
 
-// StatsHalfcauchyIsf is stats.halfcauchy.isf: Inverse survival function of the half-Cauchy distribution, as scipy.stats.halfcauchy.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+// StatsHalfcauchyIsf is stats.halfcauchy.isf: Inverse survival function of the half-Cauchy distribution, as scipy.stats.halfcauchy.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 // Its arrays: q (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsHalfcauchyIsfDevice.
 // It returns the function's outputs by name: result (data).
@@ -43643,7 +43643,7 @@ func StatsHalfcauchyVarDeviceNone() Option { return With("device", None()) }
 
 var fnStatsHalfcauchyStd = &function{path: "stats.halfcauchy.std"}
 
-// StatsHalfcauchyStd is stats.halfcauchy.std: Standard deviation of the half-Cauchy distribution, as scipy.stats.halfcauchy.std(loc=0, scale=1): the square root of var.
+// StatsHalfcauchyStd is stats.halfcauchy.std: Standard deviation of the half-Cauchy distribution, as scipy.stats.halfcauchy.std(loc=0, scale=1): the square root of var, +inf or NaN where var is.
 // Its arrays: loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsHalfcauchyStdDevice.
 // It returns the function's outputs by name: result (data).
@@ -43691,7 +43691,7 @@ func StatsHalfcauchySupportDeviceNone() Option { return With("device", None()) }
 
 var fnStatsHalfcauchyInterval = &function{path: "stats.halfcauchy.interval"}
 
-// StatsHalfcauchyInterval is stats.halfcauchy.interval: Interval with equal areas around the median that holds the fraction confidence of the half-Cauchy distribution, as scipy.stats.halfcauchy.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+// StatsHalfcauchyInterval is stats.halfcauchy.interval: Interval with equal areas around the median that holds the fraction confidence of the half-Cauchy distribution, as scipy.stats.halfcauchy.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 // Its arrays: confidence (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsHalfcauchyIntervalDevice.
 // It returns the function's outputs by name: low (data), high (data).
@@ -43726,7 +43726,7 @@ func StatsHalfcauchyStatsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsHalfcauchyMoment = &function{path: "stats.halfcauchy.moment"}
 
-// StatsHalfcauchyMoment is stats.halfcauchy.moment: Non-central moment of the half-Cauchy distribution, as scipy.stats.halfcauchy.moment(order, loc=0, scale=1): the mean of x to the power order.
+// StatsHalfcauchyMoment is stats.halfcauchy.moment: Non-central moment of the half-Cauchy distribution, as scipy.stats.halfcauchy.moment(order, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 // Its arrays: order (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsHalfcauchyMomentDevice.
 // It returns the function's outputs by name: result (data).
@@ -43964,7 +43964,7 @@ func StatsHalfnormPpfDeviceNone() Option { return With("device", None()) }
 
 var fnStatsHalfnormIsf = &function{path: "stats.halfnorm.isf"}
 
-// StatsHalfnormIsf is stats.halfnorm.isf: Inverse survival function of the half-normal distribution, as scipy.stats.halfnorm.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+// StatsHalfnormIsf is stats.halfnorm.isf: Inverse survival function of the half-normal distribution, as scipy.stats.halfnorm.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 // Its arrays: q (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsHalfnormIsfDevice.
 // It returns the function's outputs by name: result (data).
@@ -44012,7 +44012,7 @@ func StatsHalfnormVarDeviceNone() Option { return With("device", None()) }
 
 var fnStatsHalfnormStd = &function{path: "stats.halfnorm.std"}
 
-// StatsHalfnormStd is stats.halfnorm.std: Standard deviation of the half-normal distribution, as scipy.stats.halfnorm.std(loc=0, scale=1): the square root of var.
+// StatsHalfnormStd is stats.halfnorm.std: Standard deviation of the half-normal distribution, as scipy.stats.halfnorm.std(loc=0, scale=1): the square root of var, +inf or NaN where var is.
 // Its arrays: loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsHalfnormStdDevice.
 // It returns the function's outputs by name: result (data).
@@ -44060,7 +44060,7 @@ func StatsHalfnormSupportDeviceNone() Option { return With("device", None()) }
 
 var fnStatsHalfnormInterval = &function{path: "stats.halfnorm.interval"}
 
-// StatsHalfnormInterval is stats.halfnorm.interval: Interval with equal areas around the median that holds the fraction confidence of the half-normal distribution, as scipy.stats.halfnorm.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+// StatsHalfnormInterval is stats.halfnorm.interval: Interval with equal areas around the median that holds the fraction confidence of the half-normal distribution, as scipy.stats.halfnorm.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 // Its arrays: confidence (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsHalfnormIntervalDevice.
 // It returns the function's outputs by name: low (data), high (data).
@@ -44095,7 +44095,7 @@ func StatsHalfnormStatsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsHalfnormMoment = &function{path: "stats.halfnorm.moment"}
 
-// StatsHalfnormMoment is stats.halfnorm.moment: Non-central moment of the half-normal distribution, as scipy.stats.halfnorm.moment(order, loc=0, scale=1): the mean of x to the power order.
+// StatsHalfnormMoment is stats.halfnorm.moment: Non-central moment of the half-normal distribution, as scipy.stats.halfnorm.moment(order, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 // Its arrays: order (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsHalfnormMomentDevice.
 // It returns the function's outputs by name: result (data).
@@ -44480,7 +44480,7 @@ func StatsInvgammaPpfDeviceNone() Option { return With("device", None()) }
 
 var fnStatsInvgammaIsf = &function{path: "stats.invgamma.isf"}
 
-// StatsInvgammaIsf is stats.invgamma.isf: Inverse survival function of the inverted gamma distribution, as scipy.stats.invgamma.isf(q, a, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+// StatsInvgammaIsf is stats.invgamma.isf: Inverse survival function of the inverted gamma distribution, as scipy.stats.invgamma.isf(q, a, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 // Its arrays: q (F64/F32); a (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsInvgammaIsfDevice.
 // It returns the function's outputs by name: result (data).
@@ -44528,7 +44528,7 @@ func StatsInvgammaVarDeviceNone() Option { return With("device", None()) }
 
 var fnStatsInvgammaStd = &function{path: "stats.invgamma.std"}
 
-// StatsInvgammaStd is stats.invgamma.std: Standard deviation of the inverted gamma distribution, as scipy.stats.invgamma.std(a, loc=0, scale=1): the square root of var.
+// StatsInvgammaStd is stats.invgamma.std: Standard deviation of the inverted gamma distribution, as scipy.stats.invgamma.std(a, loc=0, scale=1): the square root of var, +inf or NaN where var is.
 // Its arrays: a (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsInvgammaStdDevice.
 // It returns the function's outputs by name: result (data).
@@ -44576,7 +44576,7 @@ func StatsInvgammaSupportDeviceNone() Option { return With("device", None()) }
 
 var fnStatsInvgammaInterval = &function{path: "stats.invgamma.interval"}
 
-// StatsInvgammaInterval is stats.invgamma.interval: Interval with equal areas around the median that holds the fraction confidence of the inverted gamma distribution, as scipy.stats.invgamma.interval(confidence, a, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+// StatsInvgammaInterval is stats.invgamma.interval: Interval with equal areas around the median that holds the fraction confidence of the inverted gamma distribution, as scipy.stats.invgamma.interval(confidence, a, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 // Its arrays: confidence (F64/F32); a (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsInvgammaIntervalDevice.
 // It returns the function's outputs by name: low (data), high (data).
@@ -44611,7 +44611,7 @@ func StatsInvgammaStatsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsInvgammaMoment = &function{path: "stats.invgamma.moment"}
 
-// StatsInvgammaMoment is stats.invgamma.moment: Non-central moment of the inverted gamma distribution, as scipy.stats.invgamma.moment(order, a, loc=0, scale=1): the mean of x to the power order.
+// StatsInvgammaMoment is stats.invgamma.moment: Non-central moment of the inverted gamma distribution, as scipy.stats.invgamma.moment(order, a, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 // Its arrays: order (F64/F32); a (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsInvgammaMomentDevice.
 // It returns the function's outputs by name: result (data).
@@ -44855,7 +44855,7 @@ func StatsInvgaussPpfDeviceNone() Option { return With("device", None()) }
 
 var fnStatsInvgaussIsf = &function{path: "stats.invgauss.isf"}
 
-// StatsInvgaussIsf is stats.invgauss.isf: Inverse survival function of the inverse Gaussian distribution, as scipy.stats.invgauss.isf(q, mu, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+// StatsInvgaussIsf is stats.invgauss.isf: Inverse survival function of the inverse Gaussian distribution, as scipy.stats.invgauss.isf(q, mu, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 // Its arrays: q (F64/F32); mu (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsInvgaussIsfDevice.
 // It returns the function's outputs by name: result (data).
@@ -44903,7 +44903,7 @@ func StatsInvgaussVarDeviceNone() Option { return With("device", None()) }
 
 var fnStatsInvgaussStd = &function{path: "stats.invgauss.std"}
 
-// StatsInvgaussStd is stats.invgauss.std: Standard deviation of the inverse Gaussian distribution, as scipy.stats.invgauss.std(mu, loc=0, scale=1): the square root of var.
+// StatsInvgaussStd is stats.invgauss.std: Standard deviation of the inverse Gaussian distribution, as scipy.stats.invgauss.std(mu, loc=0, scale=1): the square root of var, +inf or NaN where var is.
 // Its arrays: mu (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsInvgaussStdDevice.
 // It returns the function's outputs by name: result (data).
@@ -44951,7 +44951,7 @@ func StatsInvgaussSupportDeviceNone() Option { return With("device", None()) }
 
 var fnStatsInvgaussInterval = &function{path: "stats.invgauss.interval"}
 
-// StatsInvgaussInterval is stats.invgauss.interval: Interval with equal areas around the median that holds the fraction confidence of the inverse Gaussian distribution, as scipy.stats.invgauss.interval(confidence, mu, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+// StatsInvgaussInterval is stats.invgauss.interval: Interval with equal areas around the median that holds the fraction confidence of the inverse Gaussian distribution, as scipy.stats.invgauss.interval(confidence, mu, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 // Its arrays: confidence (F64/F32); mu (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsInvgaussIntervalDevice.
 // It returns the function's outputs by name: low (data), high (data).
@@ -44986,7 +44986,7 @@ func StatsInvgaussStatsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsInvgaussMoment = &function{path: "stats.invgauss.moment"}
 
-// StatsInvgaussMoment is stats.invgauss.moment: Non-central moment of the inverse Gaussian distribution, as scipy.stats.invgauss.moment(order, mu, loc=0, scale=1): the mean of x to the power order.
+// StatsInvgaussMoment is stats.invgauss.moment: Non-central moment of the inverse Gaussian distribution, as scipy.stats.invgauss.moment(order, mu, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 // Its arrays: order (F64/F32); mu (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsInvgaussMomentDevice.
 // It returns the function's outputs by name: result (data).
@@ -45369,7 +45369,7 @@ func StatsJohnsonsbPpfDeviceNone() Option { return With("device", None()) }
 
 var fnStatsJohnsonsbIsf = &function{path: "stats.johnsonsb.isf"}
 
-// StatsJohnsonsbIsf is stats.johnsonsb.isf: Inverse survival function of the Johnson SB distribution, as scipy.stats.johnsonsb.isf(q, a, b, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+// StatsJohnsonsbIsf is stats.johnsonsb.isf: Inverse survival function of the Johnson SB distribution, as scipy.stats.johnsonsb.isf(q, a, b, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 // Its arrays: q (F64/F32); a (F64/F32); b (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsJohnsonsbIsfDevice.
 // It returns the function's outputs by name: result (data).
@@ -45417,7 +45417,7 @@ func StatsJohnsonsbVarDeviceNone() Option { return With("device", None()) }
 
 var fnStatsJohnsonsbStd = &function{path: "stats.johnsonsb.std"}
 
-// StatsJohnsonsbStd is stats.johnsonsb.std: Standard deviation of the Johnson SB distribution, as scipy.stats.johnsonsb.std(a, b, loc=0, scale=1): the square root of var.
+// StatsJohnsonsbStd is stats.johnsonsb.std: Standard deviation of the Johnson SB distribution, as scipy.stats.johnsonsb.std(a, b, loc=0, scale=1): the square root of var, +inf or NaN where var is.
 // Its arrays: a (F64/F32); b (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsJohnsonsbStdDevice.
 // It returns the function's outputs by name: result (data).
@@ -45465,7 +45465,7 @@ func StatsJohnsonsbSupportDeviceNone() Option { return With("device", None()) }
 
 var fnStatsJohnsonsbInterval = &function{path: "stats.johnsonsb.interval"}
 
-// StatsJohnsonsbInterval is stats.johnsonsb.interval: Interval with equal areas around the median that holds the fraction confidence of the Johnson SB distribution, as scipy.stats.johnsonsb.interval(confidence, a, b, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+// StatsJohnsonsbInterval is stats.johnsonsb.interval: Interval with equal areas around the median that holds the fraction confidence of the Johnson SB distribution, as scipy.stats.johnsonsb.interval(confidence, a, b, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 // Its arrays: confidence (F64/F32); a (F64/F32); b (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsJohnsonsbIntervalDevice.
 // It returns the function's outputs by name: low (data), high (data).
@@ -45500,7 +45500,7 @@ func StatsJohnsonsbStatsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsJohnsonsbMoment = &function{path: "stats.johnsonsb.moment"}
 
-// StatsJohnsonsbMoment is stats.johnsonsb.moment: Non-central moment of the Johnson SB distribution, as scipy.stats.johnsonsb.moment(order, a, b, loc=0, scale=1): the mean of x to the power order.
+// StatsJohnsonsbMoment is stats.johnsonsb.moment: Non-central moment of the Johnson SB distribution, as scipy.stats.johnsonsb.moment(order, a, b, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 // Its arrays: order (F64/F32); a (F64/F32); b (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsJohnsonsbMomentDevice.
 // It returns the function's outputs by name: result (data).
@@ -45750,7 +45750,7 @@ func StatsJohnsonsuPpfDeviceNone() Option { return With("device", None()) }
 
 var fnStatsJohnsonsuIsf = &function{path: "stats.johnsonsu.isf"}
 
-// StatsJohnsonsuIsf is stats.johnsonsu.isf: Inverse survival function of the Johnson SU distribution, as scipy.stats.johnsonsu.isf(q, a, b, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+// StatsJohnsonsuIsf is stats.johnsonsu.isf: Inverse survival function of the Johnson SU distribution, as scipy.stats.johnsonsu.isf(q, a, b, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 // Its arrays: q (F64/F32); a (F64/F32); b (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsJohnsonsuIsfDevice.
 // It returns the function's outputs by name: result (data).
@@ -45798,7 +45798,7 @@ func StatsJohnsonsuVarDeviceNone() Option { return With("device", None()) }
 
 var fnStatsJohnsonsuStd = &function{path: "stats.johnsonsu.std"}
 
-// StatsJohnsonsuStd is stats.johnsonsu.std: Standard deviation of the Johnson SU distribution, as scipy.stats.johnsonsu.std(a, b, loc=0, scale=1): the square root of var.
+// StatsJohnsonsuStd is stats.johnsonsu.std: Standard deviation of the Johnson SU distribution, as scipy.stats.johnsonsu.std(a, b, loc=0, scale=1): the square root of var, +inf or NaN where var is.
 // Its arrays: a (F64/F32); b (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsJohnsonsuStdDevice.
 // It returns the function's outputs by name: result (data).
@@ -45846,7 +45846,7 @@ func StatsJohnsonsuSupportDeviceNone() Option { return With("device", None()) }
 
 var fnStatsJohnsonsuInterval = &function{path: "stats.johnsonsu.interval"}
 
-// StatsJohnsonsuInterval is stats.johnsonsu.interval: Interval with equal areas around the median that holds the fraction confidence of the Johnson SU distribution, as scipy.stats.johnsonsu.interval(confidence, a, b, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+// StatsJohnsonsuInterval is stats.johnsonsu.interval: Interval with equal areas around the median that holds the fraction confidence of the Johnson SU distribution, as scipy.stats.johnsonsu.interval(confidence, a, b, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 // Its arrays: confidence (F64/F32); a (F64/F32); b (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsJohnsonsuIntervalDevice.
 // It returns the function's outputs by name: low (data), high (data).
@@ -45881,7 +45881,7 @@ func StatsJohnsonsuStatsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsJohnsonsuMoment = &function{path: "stats.johnsonsu.moment"}
 
-// StatsJohnsonsuMoment is stats.johnsonsu.moment: Non-central moment of the Johnson SU distribution, as scipy.stats.johnsonsu.moment(order, a, b, loc=0, scale=1): the mean of x to the power order.
+// StatsJohnsonsuMoment is stats.johnsonsu.moment: Non-central moment of the Johnson SU distribution, as scipy.stats.johnsonsu.moment(order, a, b, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 // Its arrays: order (F64/F32); a (F64/F32); b (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsJohnsonsuMomentDevice.
 // It returns the function's outputs by name: result (data).
@@ -46131,7 +46131,7 @@ func StatsLaplacePpfDeviceNone() Option { return With("device", None()) }
 
 var fnStatsLaplaceIsf = &function{path: "stats.laplace.isf"}
 
-// StatsLaplaceIsf is stats.laplace.isf: Inverse survival function of the Laplace distribution, as scipy.stats.laplace.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+// StatsLaplaceIsf is stats.laplace.isf: Inverse survival function of the Laplace distribution, as scipy.stats.laplace.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 // Its arrays: q (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsLaplaceIsfDevice.
 // It returns the function's outputs by name: result (data).
@@ -46179,7 +46179,7 @@ func StatsLaplaceVarDeviceNone() Option { return With("device", None()) }
 
 var fnStatsLaplaceStd = &function{path: "stats.laplace.std"}
 
-// StatsLaplaceStd is stats.laplace.std: Standard deviation of the Laplace distribution, as scipy.stats.laplace.std(loc=0, scale=1): the square root of var.
+// StatsLaplaceStd is stats.laplace.std: Standard deviation of the Laplace distribution, as scipy.stats.laplace.std(loc=0, scale=1): the square root of var, +inf or NaN where var is.
 // Its arrays: loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsLaplaceStdDevice.
 // It returns the function's outputs by name: result (data).
@@ -46227,7 +46227,7 @@ func StatsLaplaceSupportDeviceNone() Option { return With("device", None()) }
 
 var fnStatsLaplaceInterval = &function{path: "stats.laplace.interval"}
 
-// StatsLaplaceInterval is stats.laplace.interval: Interval with equal areas around the median that holds the fraction confidence of the Laplace distribution, as scipy.stats.laplace.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+// StatsLaplaceInterval is stats.laplace.interval: Interval with equal areas around the median that holds the fraction confidence of the Laplace distribution, as scipy.stats.laplace.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 // Its arrays: confidence (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsLaplaceIntervalDevice.
 // It returns the function's outputs by name: low (data), high (data).
@@ -46262,7 +46262,7 @@ func StatsLaplaceStatsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsLaplaceMoment = &function{path: "stats.laplace.moment"}
 
-// StatsLaplaceMoment is stats.laplace.moment: Non-central moment of the Laplace distribution, as scipy.stats.laplace.moment(order, loc=0, scale=1): the mean of x to the power order.
+// StatsLaplaceMoment is stats.laplace.moment: Non-central moment of the Laplace distribution, as scipy.stats.laplace.moment(order, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 // Its arrays: order (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsLaplaceMomentDevice.
 // It returns the function's outputs by name: result (data).
@@ -46500,7 +46500,7 @@ func StatsLoggammaPpfDeviceNone() Option { return With("device", None()) }
 
 var fnStatsLoggammaIsf = &function{path: "stats.loggamma.isf"}
 
-// StatsLoggammaIsf is stats.loggamma.isf: Inverse survival function of the log-gamma distribution, as scipy.stats.loggamma.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+// StatsLoggammaIsf is stats.loggamma.isf: Inverse survival function of the log-gamma distribution, as scipy.stats.loggamma.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 // Its arrays: q (F64/F32); c (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsLoggammaIsfDevice.
 // It returns the function's outputs by name: result (data).
@@ -46548,7 +46548,7 @@ func StatsLoggammaVarDeviceNone() Option { return With("device", None()) }
 
 var fnStatsLoggammaStd = &function{path: "stats.loggamma.std"}
 
-// StatsLoggammaStd is stats.loggamma.std: Standard deviation of the log-gamma distribution, as scipy.stats.loggamma.std(c, loc=0, scale=1): the square root of var.
+// StatsLoggammaStd is stats.loggamma.std: Standard deviation of the log-gamma distribution, as scipy.stats.loggamma.std(c, loc=0, scale=1): the square root of var, +inf or NaN where var is.
 // Its arrays: c (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsLoggammaStdDevice.
 // It returns the function's outputs by name: result (data).
@@ -46596,7 +46596,7 @@ func StatsLoggammaSupportDeviceNone() Option { return With("device", None()) }
 
 var fnStatsLoggammaInterval = &function{path: "stats.loggamma.interval"}
 
-// StatsLoggammaInterval is stats.loggamma.interval: Interval with equal areas around the median that holds the fraction confidence of the log-gamma distribution, as scipy.stats.loggamma.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+// StatsLoggammaInterval is stats.loggamma.interval: Interval with equal areas around the median that holds the fraction confidence of the log-gamma distribution, as scipy.stats.loggamma.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 // Its arrays: confidence (F64/F32); c (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsLoggammaIntervalDevice.
 // It returns the function's outputs by name: low (data), high (data).
@@ -46631,7 +46631,7 @@ func StatsLoggammaStatsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsLoggammaMoment = &function{path: "stats.loggamma.moment"}
 
-// StatsLoggammaMoment is stats.loggamma.moment: Non-central moment of the log-gamma distribution, as scipy.stats.loggamma.moment(order, c, loc=0, scale=1): the mean of x to the power order.
+// StatsLoggammaMoment is stats.loggamma.moment: Non-central moment of the log-gamma distribution, as scipy.stats.loggamma.moment(order, c, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 // Its arrays: order (F64/F32); c (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsLoggammaMomentDevice.
 // It returns the function's outputs by name: result (data).
@@ -46875,7 +46875,7 @@ func StatsLogisticPpfDeviceNone() Option { return With("device", None()) }
 
 var fnStatsLogisticIsf = &function{path: "stats.logistic.isf"}
 
-// StatsLogisticIsf is stats.logistic.isf: Inverse survival function of the logistic distribution, as scipy.stats.logistic.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+// StatsLogisticIsf is stats.logistic.isf: Inverse survival function of the logistic distribution, as scipy.stats.logistic.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 // Its arrays: q (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsLogisticIsfDevice.
 // It returns the function's outputs by name: result (data).
@@ -46923,7 +46923,7 @@ func StatsLogisticVarDeviceNone() Option { return With("device", None()) }
 
 var fnStatsLogisticStd = &function{path: "stats.logistic.std"}
 
-// StatsLogisticStd is stats.logistic.std: Standard deviation of the logistic distribution, as scipy.stats.logistic.std(loc=0, scale=1): the square root of var.
+// StatsLogisticStd is stats.logistic.std: Standard deviation of the logistic distribution, as scipy.stats.logistic.std(loc=0, scale=1): the square root of var, +inf or NaN where var is.
 // Its arrays: loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsLogisticStdDevice.
 // It returns the function's outputs by name: result (data).
@@ -46971,7 +46971,7 @@ func StatsLogisticSupportDeviceNone() Option { return With("device", None()) }
 
 var fnStatsLogisticInterval = &function{path: "stats.logistic.interval"}
 
-// StatsLogisticInterval is stats.logistic.interval: Interval with equal areas around the median that holds the fraction confidence of the logistic distribution, as scipy.stats.logistic.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+// StatsLogisticInterval is stats.logistic.interval: Interval with equal areas around the median that holds the fraction confidence of the logistic distribution, as scipy.stats.logistic.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 // Its arrays: confidence (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsLogisticIntervalDevice.
 // It returns the function's outputs by name: low (data), high (data).
@@ -47006,7 +47006,7 @@ func StatsLogisticStatsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsLogisticMoment = &function{path: "stats.logistic.moment"}
 
-// StatsLogisticMoment is stats.logistic.moment: Non-central moment of the logistic distribution, as scipy.stats.logistic.moment(order, loc=0, scale=1): the mean of x to the power order.
+// StatsLogisticMoment is stats.logistic.moment: Non-central moment of the logistic distribution, as scipy.stats.logistic.moment(order, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 // Its arrays: order (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsLogisticMomentDevice.
 // It returns the function's outputs by name: result (data).
@@ -47244,7 +47244,7 @@ func StatsLoglaplacePpfDeviceNone() Option { return With("device", None()) }
 
 var fnStatsLoglaplaceIsf = &function{path: "stats.loglaplace.isf"}
 
-// StatsLoglaplaceIsf is stats.loglaplace.isf: Inverse survival function of the log-Laplace distribution, as scipy.stats.loglaplace.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+// StatsLoglaplaceIsf is stats.loglaplace.isf: Inverse survival function of the log-Laplace distribution, as scipy.stats.loglaplace.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 // Its arrays: q (F64/F32); c (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsLoglaplaceIsfDevice.
 // It returns the function's outputs by name: result (data).
@@ -47292,7 +47292,7 @@ func StatsLoglaplaceVarDeviceNone() Option { return With("device", None()) }
 
 var fnStatsLoglaplaceStd = &function{path: "stats.loglaplace.std"}
 
-// StatsLoglaplaceStd is stats.loglaplace.std: Standard deviation of the log-Laplace distribution, as scipy.stats.loglaplace.std(c, loc=0, scale=1): the square root of var.
+// StatsLoglaplaceStd is stats.loglaplace.std: Standard deviation of the log-Laplace distribution, as scipy.stats.loglaplace.std(c, loc=0, scale=1): the square root of var, +inf or NaN where var is.
 // Its arrays: c (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsLoglaplaceStdDevice.
 // It returns the function's outputs by name: result (data).
@@ -47340,7 +47340,7 @@ func StatsLoglaplaceSupportDeviceNone() Option { return With("device", None()) }
 
 var fnStatsLoglaplaceInterval = &function{path: "stats.loglaplace.interval"}
 
-// StatsLoglaplaceInterval is stats.loglaplace.interval: Interval with equal areas around the median that holds the fraction confidence of the log-Laplace distribution, as scipy.stats.loglaplace.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+// StatsLoglaplaceInterval is stats.loglaplace.interval: Interval with equal areas around the median that holds the fraction confidence of the log-Laplace distribution, as scipy.stats.loglaplace.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 // Its arrays: confidence (F64/F32); c (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsLoglaplaceIntervalDevice.
 // It returns the function's outputs by name: low (data), high (data).
@@ -47375,7 +47375,7 @@ func StatsLoglaplaceStatsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsLoglaplaceMoment = &function{path: "stats.loglaplace.moment"}
 
-// StatsLoglaplaceMoment is stats.loglaplace.moment: Non-central moment of the log-Laplace distribution, as scipy.stats.loglaplace.moment(order, c, loc=0, scale=1): the mean of x to the power order.
+// StatsLoglaplaceMoment is stats.loglaplace.moment: Non-central moment of the log-Laplace distribution, as scipy.stats.loglaplace.moment(order, c, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 // Its arrays: order (F64/F32); c (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsLoglaplaceMomentDevice.
 // It returns the function's outputs by name: result (data).
@@ -47619,7 +47619,7 @@ func StatsLognormPpfDeviceNone() Option { return With("device", None()) }
 
 var fnStatsLognormIsf = &function{path: "stats.lognorm.isf"}
 
-// StatsLognormIsf is stats.lognorm.isf: Inverse survival function of the log-normal distribution, as scipy.stats.lognorm.isf(q, s, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+// StatsLognormIsf is stats.lognorm.isf: Inverse survival function of the log-normal distribution, as scipy.stats.lognorm.isf(q, s, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 // Its arrays: q (F64/F32); s (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsLognormIsfDevice.
 // It returns the function's outputs by name: result (data).
@@ -47667,7 +47667,7 @@ func StatsLognormVarDeviceNone() Option { return With("device", None()) }
 
 var fnStatsLognormStd = &function{path: "stats.lognorm.std"}
 
-// StatsLognormStd is stats.lognorm.std: Standard deviation of the log-normal distribution, as scipy.stats.lognorm.std(s, loc=0, scale=1): the square root of var.
+// StatsLognormStd is stats.lognorm.std: Standard deviation of the log-normal distribution, as scipy.stats.lognorm.std(s, loc=0, scale=1): the square root of var, +inf or NaN where var is.
 // Its arrays: s (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsLognormStdDevice.
 // It returns the function's outputs by name: result (data).
@@ -47715,7 +47715,7 @@ func StatsLognormSupportDeviceNone() Option { return With("device", None()) }
 
 var fnStatsLognormInterval = &function{path: "stats.lognorm.interval"}
 
-// StatsLognormInterval is stats.lognorm.interval: Interval with equal areas around the median that holds the fraction confidence of the log-normal distribution, as scipy.stats.lognorm.interval(confidence, s, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+// StatsLognormInterval is stats.lognorm.interval: Interval with equal areas around the median that holds the fraction confidence of the log-normal distribution, as scipy.stats.lognorm.interval(confidence, s, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 // Its arrays: confidence (F64/F32); s (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsLognormIntervalDevice.
 // It returns the function's outputs by name: low (data), high (data).
@@ -47750,7 +47750,7 @@ func StatsLognormStatsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsLognormMoment = &function{path: "stats.lognorm.moment"}
 
-// StatsLognormMoment is stats.lognorm.moment: Non-central moment of the log-normal distribution, as scipy.stats.lognorm.moment(order, s, loc=0, scale=1): the mean of x to the power order.
+// StatsLognormMoment is stats.lognorm.moment: Non-central moment of the log-normal distribution, as scipy.stats.lognorm.moment(order, s, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 // Its arrays: order (F64/F32); s (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsLognormMomentDevice.
 // It returns the function's outputs by name: result (data).
@@ -48064,7 +48064,7 @@ func StatsMaxwellPpfDeviceNone() Option { return With("device", None()) }
 
 var fnStatsMaxwellIsf = &function{path: "stats.maxwell.isf"}
 
-// StatsMaxwellIsf is stats.maxwell.isf: Inverse survival function of the Maxwell distribution, as scipy.stats.maxwell.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+// StatsMaxwellIsf is stats.maxwell.isf: Inverse survival function of the Maxwell distribution, as scipy.stats.maxwell.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 // Its arrays: q (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsMaxwellIsfDevice.
 // It returns the function's outputs by name: result (data).
@@ -48112,7 +48112,7 @@ func StatsMaxwellVarDeviceNone() Option { return With("device", None()) }
 
 var fnStatsMaxwellStd = &function{path: "stats.maxwell.std"}
 
-// StatsMaxwellStd is stats.maxwell.std: Standard deviation of the Maxwell distribution, as scipy.stats.maxwell.std(loc=0, scale=1): the square root of var.
+// StatsMaxwellStd is stats.maxwell.std: Standard deviation of the Maxwell distribution, as scipy.stats.maxwell.std(loc=0, scale=1): the square root of var, +inf or NaN where var is.
 // Its arrays: loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsMaxwellStdDevice.
 // It returns the function's outputs by name: result (data).
@@ -48160,7 +48160,7 @@ func StatsMaxwellSupportDeviceNone() Option { return With("device", None()) }
 
 var fnStatsMaxwellInterval = &function{path: "stats.maxwell.interval"}
 
-// StatsMaxwellInterval is stats.maxwell.interval: Interval with equal areas around the median that holds the fraction confidence of the Maxwell distribution, as scipy.stats.maxwell.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+// StatsMaxwellInterval is stats.maxwell.interval: Interval with equal areas around the median that holds the fraction confidence of the Maxwell distribution, as scipy.stats.maxwell.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 // Its arrays: confidence (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsMaxwellIntervalDevice.
 // It returns the function's outputs by name: low (data), high (data).
@@ -48195,7 +48195,7 @@ func StatsMaxwellStatsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsMaxwellMoment = &function{path: "stats.maxwell.moment"}
 
-// StatsMaxwellMoment is stats.maxwell.moment: Non-central moment of the Maxwell distribution, as scipy.stats.maxwell.moment(order, loc=0, scale=1): the mean of x to the power order.
+// StatsMaxwellMoment is stats.maxwell.moment: Non-central moment of the Maxwell distribution, as scipy.stats.maxwell.moment(order, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 // Its arrays: order (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsMaxwellMomentDevice.
 // It returns the function's outputs by name: result (data).
@@ -48441,7 +48441,7 @@ func StatsMultinomialCovDeviceNone() Option { return With("device", None()) }
 
 var fnStatsTukeyHsd = &function{path: "stats.tukey_hsd"}
 
-// StatsTukeyHsd is stats.tukey_hsd: Tukey's honestly significant difference test for the equality of the means of all pairs of samples (scipy.stats.tukey_hsd), Tukey and Kramer's with equal_var=True, Games and Howell's with False. The p-values are tails of the studentized range distribution, by a quadrature of its double integral with a fixed step. The samples are taken as float32 and everything is computed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU; a value that is not finite gives NaN. Example: tukey_hsd([1, 2, 3], [2, 3, 4]) has statistic [[0, -1], [1, 0]] and pvalue 0.2879 off the diagonal.
+// StatsTukeyHsd is stats.tukey_hsd: Tukey's honestly significant difference test for the equality of the means of all pairs of samples (scipy.stats.tukey_hsd), Tukey and Kramer's with equal_var=True, Games and Howell's with False. The p-values are tails of the studentized range distribution, by a quadrature of its double integral with a fixed step, to 13 digits for up to a hundred samples. The samples are taken as float32 and everything is computed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU; an infinite value raises ValueError, a NaN gives NaN. Example: tukey_hsd([1, 2, 3], [2, 3, 4]) has statistic [[0, -1], [1, 0]] and pvalue 0.2879 off the diagonal.
 // Its arrays: samples (a list of arrays, F32).
 // Its options: StatsTukeyHsdEqualVar, StatsTukeyHsdDevice.
 // It returns the function's outputs by name: statistic (data), pvalue (data), standard_error (data), df (data).
@@ -48476,7 +48476,7 @@ func StatsDunnett(samples []Array, control Array, opts ...Option) (Outputs, erro
 // StatsDunnettAlternative sets alternative: The alternative hypothesis: 'two-sided', 'less' or 'greater' (a sample's mean above the control's). One of 'two-sided', 'less', 'greater'. Default: 'two-sided'.
 func StatsDunnettAlternative(v string) Option { return With("alternative", Str(v)) }
 
-// StatsDunnettRng sets rng (None: give a Value, such as Int, Float, Str, Dict or None): Only None: nothing is drawn. Default: None.
+// StatsDunnettRng sets rng (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the random points of SciPy's integral. Here the integral is a quadrature with fixed points, so the answer is the same for every seed. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
 func StatsDunnettRng(v Value) Option { return With("rng", v) }
 
 // StatsDunnettDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
@@ -48696,18 +48696,30 @@ func StatsMultivariateNormalLogpdfDeviceNone() Option { return With("device", No
 
 var fnStatsMultivariateNormalCdf = &function{path: "stats.multivariate_normal.cdf"}
 
-// StatsMultivariateNormalCdf is stats.multivariate_normal.cdf: Cumulative distribution function of the multivariate normal distribution (scipy.stats.multivariate_normal.cdf): the probability of the box from lower_limit to each point. The integral is taken by Genz's method over 65,536 points of a randomly shifted lattice, so the answer is an approximation; the shifts come from rng, and the same bits come out on the CPU and on every GPU. At most 256 dimensions, and a covariance that is not singular. Example: stats.multivariate_normal.cdf([0, 0], [0, 0], [[1, 0], [0, 1]]) is 0.25.
+// StatsMultivariateNormalCdf is stats.multivariate_normal.cdf: Cumulative distribution function of the multivariate normal distribution (scipy.stats.multivariate_normal.cdf): the probability of the box from lower_limit to each point. The integral is taken by Genz's method over a randomly shifted lattice, 65,536 points and then twice as many until three standard errors of the shifts' means are within abseps or releps times the answer, or maxpts are used; the shifts come from rng, and the same bits come out on the CPU and on every GPU. With allow_singular the integral is over the covariance's support. At most 256 dimensions. Example: stats.multivariate_normal.cdf([0, 0], [0, 0], [[1, 0], [0, 1]]) is 0.25.
 // Its arrays: x (F64); mean (F64, nil: not given); cov (F64, nil: not given); lowerLimit (F64, nil: not given).
-// Its options: StatsMultivariateNormalCdfAllowSingular, StatsMultivariateNormalCdfRng, StatsMultivariateNormalCdfDevice.
+// Its options: StatsMultivariateNormalCdfAllowSingular, StatsMultivariateNormalCdfMaxpts, StatsMultivariateNormalCdfAbseps, StatsMultivariateNormalCdfReleps, StatsMultivariateNormalCdfRng, StatsMultivariateNormalCdfDevice.
 // It returns the function's outputs by name: result (data).
 func StatsMultivariateNormalCdf(x Array, mean Array, cov Array, lowerLimit Array, opts ...Option) (Outputs, error) {
 	return fnStatsMultivariateNormalCdf.call([]fnArray{{"x", x, rankAsGiven}, {"mean", mean, rankAsGiven}, {"cov", cov, rankAsGiven}, {"lower_limit", lowerLimit, rankAsGiven}}, opts)
 }
 
-// StatsMultivariateNormalCdfAllowSingular sets allow_singular: Take a singular covariance (of at most 128 dimensions): the density is that on the subspace it spans, 0 off it. Default: False.
+// StatsMultivariateNormalCdfAllowSingular sets allow_singular: Take a singular covariance: a coordinate that is a sum of the others bounds them, so the integral is over the subspace the covariance spans. Default: False.
 func StatsMultivariateNormalCdfAllowSingular(v bool) Option {
 	return With("allow_singular", Bool(v))
 }
+
+// StatsMultivariateNormalCdfMaxpts sets maxpts: The most points of the integral of one box (64 at least); None or 0 is 1,000,000 times the number of dimensions. Default: None.
+func StatsMultivariateNormalCdfMaxpts(v int64) Option { return With("maxpts", Int(v)) }
+
+// StatsMultivariateNormalCdfMaxptsNone sets maxpts to None.
+func StatsMultivariateNormalCdfMaxptsNone() Option { return With("maxpts", None()) }
+
+// StatsMultivariateNormalCdfAbseps sets abseps (int|float: give a Value, such as Int, Float, Str, Dict or None): The absolute error the integral may stop at. Default: 1e-05.
+func StatsMultivariateNormalCdfAbseps(v Value) Option { return With("abseps", v) }
+
+// StatsMultivariateNormalCdfReleps sets releps (int|float: give a Value, such as Int, Float, Str, Dict or None): The error relative to the answer it may stop at; the greater of the two decides. Default: 1e-05.
+func StatsMultivariateNormalCdfReleps(v Value) Option { return With("releps", v) }
 
 // StatsMultivariateNormalCdfRng sets rng (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the lattice's shifts; None is a fixed seed, the same answer on every call. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
 func StatsMultivariateNormalCdfRng(v Value) Option { return With("rng", v) }
@@ -48799,9 +48811,9 @@ func StatsMultivariateTLogpdfDeviceNone() Option { return With("device", None())
 
 var fnStatsMultivariateTCdf = &function{path: "stats.multivariate_t.cdf"}
 
-// StatsMultivariateTCdf is stats.multivariate_t.cdf: Cumulative distribution function of the multivariate t distribution (scipy.stats.multivariate_t.cdf): the probability of the box from lower_limit to each point. The integral is taken by Genz's method over 65,536 points of a randomly shifted lattice, so the answer is an approximation; the shifts come from random_state, and the same bits come out on the CPU and on every GPU. At most 256 dimensions, and a shape matrix that is not singular. Example: stats.multivariate_t.cdf(1.0) is 0.75.
+// StatsMultivariateTCdf is stats.multivariate_t.cdf: Cumulative distribution function of the multivariate t distribution (scipy.stats.multivariate_t.cdf): the probability of the box from lower_limit to each point. The integral is taken by Genz's method over maxpts points of a randomly shifted lattice, so the answer is an approximation; the shifts come from random_state, and the same bits come out on the CPU and on every GPU. With allow_singular the integral is over the shape matrix's support. At most 256 dimensions. Example: stats.multivariate_t.cdf(1.0) is 0.75.
 // Its arrays: x (F64); loc (F64, nil: not given); shape (F64, nil: not given); lowerLimit (F64, nil: not given).
-// Its options: StatsMultivariateTCdfDf, StatsMultivariateTCdfAllowSingular, StatsMultivariateTCdfRandomState, StatsMultivariateTCdfDevice.
+// Its options: StatsMultivariateTCdfDf, StatsMultivariateTCdfAllowSingular, StatsMultivariateTCdfMaxpts, StatsMultivariateTCdfRandomState, StatsMultivariateTCdfDevice.
 // It returns the function's outputs by name: result (data).
 func StatsMultivariateTCdf(x Array, loc Array, shape Array, lowerLimit Array, opts ...Option) (Outputs, error) {
 	return fnStatsMultivariateTCdf.call([]fnArray{{"x", x, rankAsGiven}, {"loc", loc, rankAsGiven}, {"shape", shape, rankAsGiven}, {"lower_limit", lowerLimit, rankAsGiven}}, opts)
@@ -48812,6 +48824,12 @@ func StatsMultivariateTCdfDf(v Value) Option { return With("df", v) }
 
 // StatsMultivariateTCdfAllowSingular sets allow_singular: Take a singular shape matrix (of at most 128 dimensions): the density is that on the subspace it spans, 0 off it. Default: False.
 func StatsMultivariateTCdfAllowSingular(v bool) Option { return With("allow_singular", Bool(v)) }
+
+// StatsMultivariateTCdfMaxpts sets maxpts: The points of the integral of one box (64 at least), rounded down to whole lattices; None or 0 is 65,536 (SciPy's is 1,000 times the number of dimensions). Default: None.
+func StatsMultivariateTCdfMaxpts(v int64) Option { return With("maxpts", Int(v)) }
+
+// StatsMultivariateTCdfMaxptsNone sets maxpts to None.
+func StatsMultivariateTCdfMaxptsNone() Option { return With("maxpts", None()) }
 
 // StatsMultivariateTCdfRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of what is drawn; None is a fixed seed, the same answer on every call. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
 func StatsMultivariateTCdfRandomState(v Value) Option { return With("random_state", v) }
@@ -49127,7 +49145,7 @@ func StatsNcfPpfDeviceNone() Option { return With("device", None()) }
 
 var fnStatsNcfIsf = &function{path: "stats.ncf.isf"}
 
-// StatsNcfIsf is stats.ncf.isf: Inverse survival function of the noncentral F distribution, as scipy.stats.ncf.isf(q, dfn, dfd, nc, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+// StatsNcfIsf is stats.ncf.isf: Inverse survival function of the noncentral F distribution, as scipy.stats.ncf.isf(q, dfn, dfd, nc, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 // Its arrays: q (F64/F32); dfn (F64/F32); dfd (F64/F32); nc (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsNcfIsfDevice.
 // It returns the function's outputs by name: result (data).
@@ -49175,7 +49193,7 @@ func StatsNcfVarDeviceNone() Option { return With("device", None()) }
 
 var fnStatsNcfStd = &function{path: "stats.ncf.std"}
 
-// StatsNcfStd is stats.ncf.std: Standard deviation of the noncentral F distribution, as scipy.stats.ncf.std(dfn, dfd, nc, loc=0, scale=1): the square root of var.
+// StatsNcfStd is stats.ncf.std: Standard deviation of the noncentral F distribution, as scipy.stats.ncf.std(dfn, dfd, nc, loc=0, scale=1): the square root of var, +inf or NaN where var is.
 // Its arrays: dfn (F64/F32); dfd (F64/F32); nc (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsNcfStdDevice.
 // It returns the function's outputs by name: result (data).
@@ -49223,7 +49241,7 @@ func StatsNcfSupportDeviceNone() Option { return With("device", None()) }
 
 var fnStatsNcfInterval = &function{path: "stats.ncf.interval"}
 
-// StatsNcfInterval is stats.ncf.interval: Interval with equal areas around the median that holds the fraction confidence of the noncentral F distribution, as scipy.stats.ncf.interval(confidence, dfn, dfd, nc, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+// StatsNcfInterval is stats.ncf.interval: Interval with equal areas around the median that holds the fraction confidence of the noncentral F distribution, as scipy.stats.ncf.interval(confidence, dfn, dfd, nc, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 // Its arrays: confidence (F64/F32); dfn (F64/F32); dfd (F64/F32); nc (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsNcfIntervalDevice.
 // It returns the function's outputs by name: low (data), high (data).
@@ -49258,7 +49276,7 @@ func StatsNcfStatsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsNcfMoment = &function{path: "stats.ncf.moment"}
 
-// StatsNcfMoment is stats.ncf.moment: Non-central moment of the noncentral F distribution, as scipy.stats.ncf.moment(order, dfn, dfd, nc, loc=0, scale=1): the mean of x to the power order.
+// StatsNcfMoment is stats.ncf.moment: Non-central moment of the noncentral F distribution, as scipy.stats.ncf.moment(order, dfn, dfd, nc, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 // Its arrays: order (F64/F32); dfn (F64/F32); dfd (F64/F32); nc (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsNcfMomentDevice.
 // It returns the function's outputs by name: result (data).
@@ -49514,7 +49532,7 @@ func StatsNctPpfDeviceNone() Option { return With("device", None()) }
 
 var fnStatsNctIsf = &function{path: "stats.nct.isf"}
 
-// StatsNctIsf is stats.nct.isf: Inverse survival function of the noncentral Student's t distribution, as scipy.stats.nct.isf(q, df, nc, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+// StatsNctIsf is stats.nct.isf: Inverse survival function of the noncentral Student's t distribution, as scipy.stats.nct.isf(q, df, nc, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 // Its arrays: q (F64/F32); df (F64/F32); nc (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsNctIsfDevice.
 // It returns the function's outputs by name: result (data).
@@ -49562,7 +49580,7 @@ func StatsNctVarDeviceNone() Option { return With("device", None()) }
 
 var fnStatsNctStd = &function{path: "stats.nct.std"}
 
-// StatsNctStd is stats.nct.std: Standard deviation of the noncentral Student's t distribution, as scipy.stats.nct.std(df, nc, loc=0, scale=1): the square root of var.
+// StatsNctStd is stats.nct.std: Standard deviation of the noncentral Student's t distribution, as scipy.stats.nct.std(df, nc, loc=0, scale=1): the square root of var, +inf or NaN where var is.
 // Its arrays: df (F64/F32); nc (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsNctStdDevice.
 // It returns the function's outputs by name: result (data).
@@ -49610,7 +49628,7 @@ func StatsNctSupportDeviceNone() Option { return With("device", None()) }
 
 var fnStatsNctInterval = &function{path: "stats.nct.interval"}
 
-// StatsNctInterval is stats.nct.interval: Interval with equal areas around the median that holds the fraction confidence of the noncentral Student's t distribution, as scipy.stats.nct.interval(confidence, df, nc, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+// StatsNctInterval is stats.nct.interval: Interval with equal areas around the median that holds the fraction confidence of the noncentral Student's t distribution, as scipy.stats.nct.interval(confidence, df, nc, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 // Its arrays: confidence (F64/F32); df (F64/F32); nc (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsNctIntervalDevice.
 // It returns the function's outputs by name: low (data), high (data).
@@ -49645,7 +49663,7 @@ func StatsNctStatsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsNctMoment = &function{path: "stats.nct.moment"}
 
-// StatsNctMoment is stats.nct.moment: Non-central moment of the noncentral Student's t distribution, as scipy.stats.nct.moment(order, df, nc, loc=0, scale=1): the mean of x to the power order.
+// StatsNctMoment is stats.nct.moment: Non-central moment of the noncentral Student's t distribution, as scipy.stats.nct.moment(order, df, nc, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 // Its arrays: order (F64/F32); df (F64/F32); nc (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsNctMomentDevice.
 // It returns the function's outputs by name: result (data).
@@ -49895,7 +49913,7 @@ func StatsNcx2PpfDeviceNone() Option { return With("device", None()) }
 
 var fnStatsNcx2Isf = &function{path: "stats.ncx2.isf"}
 
-// StatsNcx2Isf is stats.ncx2.isf: Inverse survival function of the noncentral chi-square distribution, as scipy.stats.ncx2.isf(q, df, nc, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+// StatsNcx2Isf is stats.ncx2.isf: Inverse survival function of the noncentral chi-square distribution, as scipy.stats.ncx2.isf(q, df, nc, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 // Its arrays: q (F64/F32); df (F64/F32); nc (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsNcx2IsfDevice.
 // It returns the function's outputs by name: result (data).
@@ -49943,7 +49961,7 @@ func StatsNcx2VarDeviceNone() Option { return With("device", None()) }
 
 var fnStatsNcx2Std = &function{path: "stats.ncx2.std"}
 
-// StatsNcx2Std is stats.ncx2.std: Standard deviation of the noncentral chi-square distribution, as scipy.stats.ncx2.std(df, nc, loc=0, scale=1): the square root of var.
+// StatsNcx2Std is stats.ncx2.std: Standard deviation of the noncentral chi-square distribution, as scipy.stats.ncx2.std(df, nc, loc=0, scale=1): the square root of var, +inf or NaN where var is.
 // Its arrays: df (F64/F32); nc (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsNcx2StdDevice.
 // It returns the function's outputs by name: result (data).
@@ -49991,7 +50009,7 @@ func StatsNcx2SupportDeviceNone() Option { return With("device", None()) }
 
 var fnStatsNcx2Interval = &function{path: "stats.ncx2.interval"}
 
-// StatsNcx2Interval is stats.ncx2.interval: Interval with equal areas around the median that holds the fraction confidence of the noncentral chi-square distribution, as scipy.stats.ncx2.interval(confidence, df, nc, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+// StatsNcx2Interval is stats.ncx2.interval: Interval with equal areas around the median that holds the fraction confidence of the noncentral chi-square distribution, as scipy.stats.ncx2.interval(confidence, df, nc, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 // Its arrays: confidence (F64/F32); df (F64/F32); nc (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsNcx2IntervalDevice.
 // It returns the function's outputs by name: low (data), high (data).
@@ -50026,7 +50044,7 @@ func StatsNcx2StatsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsNcx2Moment = &function{path: "stats.ncx2.moment"}
 
-// StatsNcx2Moment is stats.ncx2.moment: Non-central moment of the noncentral chi-square distribution, as scipy.stats.ncx2.moment(order, df, nc, loc=0, scale=1): the mean of x to the power order.
+// StatsNcx2Moment is stats.ncx2.moment: Non-central moment of the noncentral chi-square distribution, as scipy.stats.ncx2.moment(order, df, nc, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 // Its arrays: order (F64/F32); df (F64/F32); nc (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsNcx2MomentDevice.
 // It returns the function's outputs by name: result (data).
@@ -50954,7 +50972,7 @@ func StatsParetoPpfDeviceNone() Option { return With("device", None()) }
 
 var fnStatsParetoIsf = &function{path: "stats.pareto.isf"}
 
-// StatsParetoIsf is stats.pareto.isf: Inverse survival function of the Pareto distribution, as scipy.stats.pareto.isf(q, b, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+// StatsParetoIsf is stats.pareto.isf: Inverse survival function of the Pareto distribution, as scipy.stats.pareto.isf(q, b, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 // Its arrays: q (F64/F32); b (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsParetoIsfDevice.
 // It returns the function's outputs by name: result (data).
@@ -51002,7 +51020,7 @@ func StatsParetoVarDeviceNone() Option { return With("device", None()) }
 
 var fnStatsParetoStd = &function{path: "stats.pareto.std"}
 
-// StatsParetoStd is stats.pareto.std: Standard deviation of the Pareto distribution, as scipy.stats.pareto.std(b, loc=0, scale=1): the square root of var.
+// StatsParetoStd is stats.pareto.std: Standard deviation of the Pareto distribution, as scipy.stats.pareto.std(b, loc=0, scale=1): the square root of var, +inf or NaN where var is.
 // Its arrays: b (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsParetoStdDevice.
 // It returns the function's outputs by name: result (data).
@@ -51050,7 +51068,7 @@ func StatsParetoSupportDeviceNone() Option { return With("device", None()) }
 
 var fnStatsParetoInterval = &function{path: "stats.pareto.interval"}
 
-// StatsParetoInterval is stats.pareto.interval: Interval with equal areas around the median that holds the fraction confidence of the Pareto distribution, as scipy.stats.pareto.interval(confidence, b, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+// StatsParetoInterval is stats.pareto.interval: Interval with equal areas around the median that holds the fraction confidence of the Pareto distribution, as scipy.stats.pareto.interval(confidence, b, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 // Its arrays: confidence (F64/F32); b (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsParetoIntervalDevice.
 // It returns the function's outputs by name: low (data), high (data).
@@ -51085,7 +51103,7 @@ func StatsParetoStatsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsParetoMoment = &function{path: "stats.pareto.moment"}
 
-// StatsParetoMoment is stats.pareto.moment: Non-central moment of the Pareto distribution, as scipy.stats.pareto.moment(order, b, loc=0, scale=1): the mean of x to the power order.
+// StatsParetoMoment is stats.pareto.moment: Non-central moment of the Pareto distribution, as scipy.stats.pareto.moment(order, b, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 // Its arrays: order (F64/F32); b (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsParetoMomentDevice.
 // It returns the function's outputs by name: result (data).
@@ -51476,7 +51494,7 @@ func StatsPowerlawPpfDeviceNone() Option { return With("device", None()) }
 
 var fnStatsPowerlawIsf = &function{path: "stats.powerlaw.isf"}
 
-// StatsPowerlawIsf is stats.powerlaw.isf: Inverse survival function of the power-function distribution, as scipy.stats.powerlaw.isf(q, a, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+// StatsPowerlawIsf is stats.powerlaw.isf: Inverse survival function of the power-function distribution, as scipy.stats.powerlaw.isf(q, a, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 // Its arrays: q (F64/F32); a (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsPowerlawIsfDevice.
 // It returns the function's outputs by name: result (data).
@@ -51524,7 +51542,7 @@ func StatsPowerlawVarDeviceNone() Option { return With("device", None()) }
 
 var fnStatsPowerlawStd = &function{path: "stats.powerlaw.std"}
 
-// StatsPowerlawStd is stats.powerlaw.std: Standard deviation of the power-function distribution, as scipy.stats.powerlaw.std(a, loc=0, scale=1): the square root of var.
+// StatsPowerlawStd is stats.powerlaw.std: Standard deviation of the power-function distribution, as scipy.stats.powerlaw.std(a, loc=0, scale=1): the square root of var, +inf or NaN where var is.
 // Its arrays: a (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsPowerlawStdDevice.
 // It returns the function's outputs by name: result (data).
@@ -51572,7 +51590,7 @@ func StatsPowerlawSupportDeviceNone() Option { return With("device", None()) }
 
 var fnStatsPowerlawInterval = &function{path: "stats.powerlaw.interval"}
 
-// StatsPowerlawInterval is stats.powerlaw.interval: Interval with equal areas around the median that holds the fraction confidence of the power-function distribution, as scipy.stats.powerlaw.interval(confidence, a, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+// StatsPowerlawInterval is stats.powerlaw.interval: Interval with equal areas around the median that holds the fraction confidence of the power-function distribution, as scipy.stats.powerlaw.interval(confidence, a, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 // Its arrays: confidence (F64/F32); a (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsPowerlawIntervalDevice.
 // It returns the function's outputs by name: low (data), high (data).
@@ -51607,7 +51625,7 @@ func StatsPowerlawStatsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsPowerlawMoment = &function{path: "stats.powerlaw.moment"}
 
-// StatsPowerlawMoment is stats.powerlaw.moment: Non-central moment of the power-function distribution, as scipy.stats.powerlaw.moment(order, a, loc=0, scale=1): the mean of x to the power order.
+// StatsPowerlawMoment is stats.powerlaw.moment: Non-central moment of the power-function distribution, as scipy.stats.powerlaw.moment(order, a, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 // Its arrays: order (F64/F32); a (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsPowerlawMomentDevice.
 // It returns the function's outputs by name: result (data).
@@ -51772,7 +51790,7 @@ func StatsQmcDiscrepancyIterative(v bool) Option { return With("iterative", Bool
 // StatsQmcDiscrepancyMethod sets method: 'CD' the centered discrepancy, 'WD' the wrap-around one, 'MD' the mixture of both, 'L2-star' the root of the star discrepancy's mean square. One of 'CD', 'WD', 'MD', 'L2-star'. Default: 'CD'.
 func StatsQmcDiscrepancyMethod(v string) Option { return With("method", Str(v)) }
 
-// StatsQmcDiscrepancyWorkers sets workers: The number of workers, as the engines' random takes it: -1, every core (or the GPU), is the default and the only count served; the answer never depends on it. Default: -1.
+// StatsQmcDiscrepancyWorkers sets workers: The number of workers, -1 or a positive count, as the engines' random takes it: the pairs are always summed on every core (or on the GPU), and the count does not change the answer. Default: -1.
 func StatsQmcDiscrepancyWorkers(v int64) Option { return With("workers", Int(v)) }
 
 // StatsQmcDiscrepancyDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
@@ -52252,7 +52270,7 @@ func StatsRayleighPpfDeviceNone() Option { return With("device", None()) }
 
 var fnStatsRayleighIsf = &function{path: "stats.rayleigh.isf"}
 
-// StatsRayleighIsf is stats.rayleigh.isf: Inverse survival function of the Rayleigh distribution, as scipy.stats.rayleigh.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+// StatsRayleighIsf is stats.rayleigh.isf: Inverse survival function of the Rayleigh distribution, as scipy.stats.rayleigh.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 // Its arrays: q (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsRayleighIsfDevice.
 // It returns the function's outputs by name: result (data).
@@ -52300,7 +52318,7 @@ func StatsRayleighVarDeviceNone() Option { return With("device", None()) }
 
 var fnStatsRayleighStd = &function{path: "stats.rayleigh.std"}
 
-// StatsRayleighStd is stats.rayleigh.std: Standard deviation of the Rayleigh distribution, as scipy.stats.rayleigh.std(loc=0, scale=1): the square root of var.
+// StatsRayleighStd is stats.rayleigh.std: Standard deviation of the Rayleigh distribution, as scipy.stats.rayleigh.std(loc=0, scale=1): the square root of var, +inf or NaN where var is.
 // Its arrays: loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsRayleighStdDevice.
 // It returns the function's outputs by name: result (data).
@@ -52348,7 +52366,7 @@ func StatsRayleighSupportDeviceNone() Option { return With("device", None()) }
 
 var fnStatsRayleighInterval = &function{path: "stats.rayleigh.interval"}
 
-// StatsRayleighInterval is stats.rayleigh.interval: Interval with equal areas around the median that holds the fraction confidence of the Rayleigh distribution, as scipy.stats.rayleigh.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+// StatsRayleighInterval is stats.rayleigh.interval: Interval with equal areas around the median that holds the fraction confidence of the Rayleigh distribution, as scipy.stats.rayleigh.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 // Its arrays: confidence (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsRayleighIntervalDevice.
 // It returns the function's outputs by name: low (data), high (data).
@@ -52383,7 +52401,7 @@ func StatsRayleighStatsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsRayleighMoment = &function{path: "stats.rayleigh.moment"}
 
-// StatsRayleighMoment is stats.rayleigh.moment: Non-central moment of the Rayleigh distribution, as scipy.stats.rayleigh.moment(order, loc=0, scale=1): the mean of x to the power order.
+// StatsRayleighMoment is stats.rayleigh.moment: Non-central moment of the Rayleigh distribution, as scipy.stats.rayleigh.moment(order, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 // Its arrays: order (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsRayleighMomentDevice.
 // It returns the function's outputs by name: result (data).
@@ -53000,7 +53018,7 @@ func StatsSkewnormPpfDeviceNone() Option { return With("device", None()) }
 
 var fnStatsSkewnormIsf = &function{path: "stats.skewnorm.isf"}
 
-// StatsSkewnormIsf is stats.skewnorm.isf: Inverse survival function of the skew-normal distribution, as scipy.stats.skewnorm.isf(q, a, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+// StatsSkewnormIsf is stats.skewnorm.isf: Inverse survival function of the skew-normal distribution, as scipy.stats.skewnorm.isf(q, a, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 // Its arrays: q (F64/F32); a (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsSkewnormIsfDevice.
 // It returns the function's outputs by name: result (data).
@@ -53048,7 +53066,7 @@ func StatsSkewnormVarDeviceNone() Option { return With("device", None()) }
 
 var fnStatsSkewnormStd = &function{path: "stats.skewnorm.std"}
 
-// StatsSkewnormStd is stats.skewnorm.std: Standard deviation of the skew-normal distribution, as scipy.stats.skewnorm.std(a, loc=0, scale=1): the square root of var.
+// StatsSkewnormStd is stats.skewnorm.std: Standard deviation of the skew-normal distribution, as scipy.stats.skewnorm.std(a, loc=0, scale=1): the square root of var, +inf or NaN where var is.
 // Its arrays: a (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsSkewnormStdDevice.
 // It returns the function's outputs by name: result (data).
@@ -53096,7 +53114,7 @@ func StatsSkewnormSupportDeviceNone() Option { return With("device", None()) }
 
 var fnStatsSkewnormInterval = &function{path: "stats.skewnorm.interval"}
 
-// StatsSkewnormInterval is stats.skewnorm.interval: Interval with equal areas around the median that holds the fraction confidence of the skew-normal distribution, as scipy.stats.skewnorm.interval(confidence, a, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+// StatsSkewnormInterval is stats.skewnorm.interval: Interval with equal areas around the median that holds the fraction confidence of the skew-normal distribution, as scipy.stats.skewnorm.interval(confidence, a, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 // Its arrays: confidence (F64/F32); a (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsSkewnormIntervalDevice.
 // It returns the function's outputs by name: low (data), high (data).
@@ -53131,7 +53149,7 @@ func StatsSkewnormStatsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsSkewnormMoment = &function{path: "stats.skewnorm.moment"}
 
-// StatsSkewnormMoment is stats.skewnorm.moment: Non-central moment of the skew-normal distribution, as scipy.stats.skewnorm.moment(order, a, loc=0, scale=1): the mean of x to the power order.
+// StatsSkewnormMoment is stats.skewnorm.moment: Non-central moment of the skew-normal distribution, as scipy.stats.skewnorm.moment(order, a, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 // Its arrays: order (F64/F32); a (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsSkewnormMomentDevice.
 // It returns the function's outputs by name: result (data).
@@ -55065,7 +55083,7 @@ func StatsTriangPpfDeviceNone() Option { return With("device", None()) }
 
 var fnStatsTriangIsf = &function{path: "stats.triang.isf"}
 
-// StatsTriangIsf is stats.triang.isf: Inverse survival function of the triangular distribution, as scipy.stats.triang.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+// StatsTriangIsf is stats.triang.isf: Inverse survival function of the triangular distribution, as scipy.stats.triang.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 // Its arrays: q (F64/F32); c (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsTriangIsfDevice.
 // It returns the function's outputs by name: result (data).
@@ -55113,7 +55131,7 @@ func StatsTriangVarDeviceNone() Option { return With("device", None()) }
 
 var fnStatsTriangStd = &function{path: "stats.triang.std"}
 
-// StatsTriangStd is stats.triang.std: Standard deviation of the triangular distribution, as scipy.stats.triang.std(c, loc=0, scale=1): the square root of var.
+// StatsTriangStd is stats.triang.std: Standard deviation of the triangular distribution, as scipy.stats.triang.std(c, loc=0, scale=1): the square root of var, +inf or NaN where var is.
 // Its arrays: c (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsTriangStdDevice.
 // It returns the function's outputs by name: result (data).
@@ -55161,7 +55179,7 @@ func StatsTriangSupportDeviceNone() Option { return With("device", None()) }
 
 var fnStatsTriangInterval = &function{path: "stats.triang.interval"}
 
-// StatsTriangInterval is stats.triang.interval: Interval with equal areas around the median that holds the fraction confidence of the triangular distribution, as scipy.stats.triang.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+// StatsTriangInterval is stats.triang.interval: Interval with equal areas around the median that holds the fraction confidence of the triangular distribution, as scipy.stats.triang.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 // Its arrays: confidence (F64/F32); c (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsTriangIntervalDevice.
 // It returns the function's outputs by name: low (data), high (data).
@@ -55196,7 +55214,7 @@ func StatsTriangStatsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsTriangMoment = &function{path: "stats.triang.moment"}
 
-// StatsTriangMoment is stats.triang.moment: Non-central moment of the triangular distribution, as scipy.stats.triang.moment(order, c, loc=0, scale=1): the mean of x to the power order.
+// StatsTriangMoment is stats.triang.moment: Non-central moment of the triangular distribution, as scipy.stats.triang.moment(order, c, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 // Its arrays: order (F64/F32); c (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsTriangMomentDevice.
 // It returns the function's outputs by name: result (data).
@@ -55440,7 +55458,7 @@ func StatsTruncnormPpfDeviceNone() Option { return With("device", None()) }
 
 var fnStatsTruncnormIsf = &function{path: "stats.truncnorm.isf"}
 
-// StatsTruncnormIsf is stats.truncnorm.isf: Inverse survival function of the truncated normal distribution, as scipy.stats.truncnorm.isf(q, a, b, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+// StatsTruncnormIsf is stats.truncnorm.isf: Inverse survival function of the truncated normal distribution, as scipy.stats.truncnorm.isf(q, a, b, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 // Its arrays: q (F64/F32); a (F64/F32); b (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsTruncnormIsfDevice.
 // It returns the function's outputs by name: result (data).
@@ -55488,7 +55506,7 @@ func StatsTruncnormVarDeviceNone() Option { return With("device", None()) }
 
 var fnStatsTruncnormStd = &function{path: "stats.truncnorm.std"}
 
-// StatsTruncnormStd is stats.truncnorm.std: Standard deviation of the truncated normal distribution, as scipy.stats.truncnorm.std(a, b, loc=0, scale=1): the square root of var.
+// StatsTruncnormStd is stats.truncnorm.std: Standard deviation of the truncated normal distribution, as scipy.stats.truncnorm.std(a, b, loc=0, scale=1): the square root of var, +inf or NaN where var is.
 // Its arrays: a (F64/F32); b (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsTruncnormStdDevice.
 // It returns the function's outputs by name: result (data).
@@ -55536,7 +55554,7 @@ func StatsTruncnormSupportDeviceNone() Option { return With("device", None()) }
 
 var fnStatsTruncnormInterval = &function{path: "stats.truncnorm.interval"}
 
-// StatsTruncnormInterval is stats.truncnorm.interval: Interval with equal areas around the median that holds the fraction confidence of the truncated normal distribution, as scipy.stats.truncnorm.interval(confidence, a, b, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+// StatsTruncnormInterval is stats.truncnorm.interval: Interval with equal areas around the median that holds the fraction confidence of the truncated normal distribution, as scipy.stats.truncnorm.interval(confidence, a, b, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 // Its arrays: confidence (F64/F32); a (F64/F32); b (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsTruncnormIntervalDevice.
 // It returns the function's outputs by name: low (data), high (data).
@@ -55571,7 +55589,7 @@ func StatsTruncnormStatsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsTruncnormMoment = &function{path: "stats.truncnorm.moment"}
 
-// StatsTruncnormMoment is stats.truncnorm.moment: Non-central moment of the truncated normal distribution, as scipy.stats.truncnorm.moment(order, a, b, loc=0, scale=1): the mean of x to the power order.
+// StatsTruncnormMoment is stats.truncnorm.moment: Non-central moment of the truncated normal distribution, as scipy.stats.truncnorm.moment(order, a, b, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 // Its arrays: order (F64/F32); a (F64/F32); b (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsTruncnormMomentDevice.
 // It returns the function's outputs by name: result (data).
@@ -55821,7 +55839,7 @@ func StatsUniformPpfDeviceNone() Option { return With("device", None()) }
 
 var fnStatsUniformIsf = &function{path: "stats.uniform.isf"}
 
-// StatsUniformIsf is stats.uniform.isf: Inverse survival function of the uniform distribution, as scipy.stats.uniform.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+// StatsUniformIsf is stats.uniform.isf: Inverse survival function of the uniform distribution, as scipy.stats.uniform.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 // Its arrays: q (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsUniformIsfDevice.
 // It returns the function's outputs by name: result (data).
@@ -55869,7 +55887,7 @@ func StatsUniformVarDeviceNone() Option { return With("device", None()) }
 
 var fnStatsUniformStd = &function{path: "stats.uniform.std"}
 
-// StatsUniformStd is stats.uniform.std: Standard deviation of the uniform distribution, as scipy.stats.uniform.std(loc=0, scale=1): the square root of var.
+// StatsUniformStd is stats.uniform.std: Standard deviation of the uniform distribution, as scipy.stats.uniform.std(loc=0, scale=1): the square root of var, +inf or NaN where var is.
 // Its arrays: loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsUniformStdDevice.
 // It returns the function's outputs by name: result (data).
@@ -55917,7 +55935,7 @@ func StatsUniformSupportDeviceNone() Option { return With("device", None()) }
 
 var fnStatsUniformInterval = &function{path: "stats.uniform.interval"}
 
-// StatsUniformInterval is stats.uniform.interval: Interval with equal areas around the median that holds the fraction confidence of the uniform distribution, as scipy.stats.uniform.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+// StatsUniformInterval is stats.uniform.interval: Interval with equal areas around the median that holds the fraction confidence of the uniform distribution, as scipy.stats.uniform.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 // Its arrays: confidence (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsUniformIntervalDevice.
 // It returns the function's outputs by name: low (data), high (data).
@@ -55952,7 +55970,7 @@ func StatsUniformStatsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsUniformMoment = &function{path: "stats.uniform.moment"}
 
-// StatsUniformMoment is stats.uniform.moment: Non-central moment of the uniform distribution, as scipy.stats.uniform.moment(order, loc=0, scale=1): the mean of x to the power order.
+// StatsUniformMoment is stats.uniform.moment: Non-central moment of the uniform distribution, as scipy.stats.uniform.moment(order, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 // Its arrays: order (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsUniformMomentDevice.
 // It returns the function's outputs by name: result (data).
@@ -56214,7 +56232,7 @@ func StatsVonmisesPpfDeviceNone() Option { return With("device", None()) }
 
 var fnStatsVonmisesIsf = &function{path: "stats.vonmises.isf"}
 
-// StatsVonmisesIsf is stats.vonmises.isf: Inverse survival function of the von Mises distribution, as scipy.stats.vonmises.isf(q, kappa, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+// StatsVonmisesIsf is stats.vonmises.isf: Inverse survival function of the von Mises distribution, as scipy.stats.vonmises.isf(q, kappa, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 // Its arrays: q (F64/F32); kappa (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsVonmisesIsfDevice.
 // It returns the function's outputs by name: result (data).
@@ -56262,7 +56280,7 @@ func StatsVonmisesVarDeviceNone() Option { return With("device", None()) }
 
 var fnStatsVonmisesStd = &function{path: "stats.vonmises.std"}
 
-// StatsVonmisesStd is stats.vonmises.std: Standard deviation of the von Mises distribution, as scipy.stats.vonmises.std(kappa, loc=0, scale=1): the square root of var.
+// StatsVonmisesStd is stats.vonmises.std: Standard deviation of the von Mises distribution, as scipy.stats.vonmises.std(kappa, loc=0, scale=1): the square root of var, +inf or NaN where var is.
 // Its arrays: kappa (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsVonmisesStdDevice.
 // It returns the function's outputs by name: result (data).
@@ -56310,7 +56328,7 @@ func StatsVonmisesSupportDeviceNone() Option { return With("device", None()) }
 
 var fnStatsVonmisesInterval = &function{path: "stats.vonmises.interval"}
 
-// StatsVonmisesInterval is stats.vonmises.interval: Interval with equal areas around the median that holds the fraction confidence of the von Mises distribution, as scipy.stats.vonmises.interval(confidence, kappa, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+// StatsVonmisesInterval is stats.vonmises.interval: Interval with equal areas around the median that holds the fraction confidence of the von Mises distribution, as scipy.stats.vonmises.interval(confidence, kappa, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 // Its arrays: confidence (F64/F32); kappa (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsVonmisesIntervalDevice.
 // It returns the function's outputs by name: low (data), high (data).
@@ -56345,7 +56363,7 @@ func StatsVonmisesStatsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsVonmisesMoment = &function{path: "stats.vonmises.moment"}
 
-// StatsVonmisesMoment is stats.vonmises.moment: Non-central moment of the von Mises distribution, as scipy.stats.vonmises.moment(order, kappa, loc=0, scale=1): the mean of x to the power order.
+// StatsVonmisesMoment is stats.vonmises.moment: Non-central moment of the von Mises distribution, as scipy.stats.vonmises.moment(order, kappa, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 // Its arrays: order (F64/F32); kappa (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsVonmisesMomentDevice.
 // It returns the function's outputs by name: result (data).
@@ -56421,6 +56439,104 @@ func StatsVonmisesRvsDevice(v string) Option { return With("device", Str(v)) }
 
 // StatsVonmisesRvsDeviceNone sets device to None.
 func StatsVonmisesRvsDeviceNone() Option { return With("device", None()) }
+
+var fnStatsVonmisesFisherPdf = &function{path: "stats.vonmises_fisher.pdf"}
+
+// StatsVonmisesFisherPdf is stats.vonmises_fisher.pdf: Density of the von Mises-Fisher distribution on the unit sphere (scipy.stats.vonmises_fisher.pdf), float64. The same bits come out on the CPU and on every GPU. Example: stats.vonmises_fisher.pdf([0, 0, 1], [0, 0, 1], 1) is 1 / (2 pi (1 - exp(-2))) = 0.18406549961659510.
+// Its arrays: x (F64); mu (F64).
+// Its options: StatsVonmisesFisherPdfKappa, StatsVonmisesFisherPdfDevice.
+// It returns the function's outputs by name: result (data).
+func StatsVonmisesFisherPdf(x Array, mu Array, opts ...Option) (Outputs, error) {
+	return fnStatsVonmisesFisherPdf.call([]fnArray{{"x", x, rankAsGiven}, {"mu", mu, rankAsGiven}}, opts)
+}
+
+// StatsVonmisesFisherPdfKappa sets kappa (int|float: give a Value, such as Int, Float, Str, Dict or None): The concentration, positive: the larger it is, the closer the points lie to mu. Default: 1.
+func StatsVonmisesFisherPdfKappa(v Value) Option { return With("kappa", v) }
+
+// StatsVonmisesFisherPdfDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsVonmisesFisherPdfDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsVonmisesFisherPdfDeviceNone sets device to None.
+func StatsVonmisesFisherPdfDeviceNone() Option { return With("device", None()) }
+
+var fnStatsVonmisesFisherLogpdf = &function{path: "stats.vonmises_fisher.logpdf"}
+
+// StatsVonmisesFisherLogpdf is stats.vonmises_fisher.logpdf: Logarithm of the density of the von Mises-Fisher distribution (scipy.stats.vonmises_fisher.logpdf), float64. The same bits come out on the CPU and on every GPU. Example: stats.vonmises_fisher.logpdf([1, 0, 0], [0, 0, 1], 1) is -log(4 pi sinh(1)) = -2.692463608540486.
+// Its arrays: x (F64); mu (F64).
+// Its options: StatsVonmisesFisherLogpdfKappa, StatsVonmisesFisherLogpdfDevice.
+// It returns the function's outputs by name: result (data).
+func StatsVonmisesFisherLogpdf(x Array, mu Array, opts ...Option) (Outputs, error) {
+	return fnStatsVonmisesFisherLogpdf.call([]fnArray{{"x", x, rankAsGiven}, {"mu", mu, rankAsGiven}}, opts)
+}
+
+// StatsVonmisesFisherLogpdfKappa sets kappa (int|float: give a Value, such as Int, Float, Str, Dict or None): The concentration, positive: the larger it is, the closer the points lie to mu. Default: 1.
+func StatsVonmisesFisherLogpdfKappa(v Value) Option { return With("kappa", v) }
+
+// StatsVonmisesFisherLogpdfDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsVonmisesFisherLogpdfDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsVonmisesFisherLogpdfDeviceNone sets device to None.
+func StatsVonmisesFisherLogpdfDeviceNone() Option { return With("device", None()) }
+
+var fnStatsVonmisesFisherRvs = &function{path: "stats.vonmises_fisher.rvs"}
+
+// StatsVonmisesFisherRvs is stats.vonmises_fisher.rvs: Random draws from the von Mises-Fisher distribution (scipy.stats.vonmises_fisher.rvs), float64 unit vectors: the part along mu by its quantile in three dimensions and by Wood's rejection method in the others, the part across it a normalized normal draw, from uniforms of the counter-based stream random_state seeds. One seed gives the same draws on every device (they are not NumPy's). Example: stats.vonmises_fisher.rvs([0, 0, 1], 20, size=5, random_state=0) gives five points near the north pole.
+// Its arrays: mu (F64).
+// Its options: StatsVonmisesFisherRvsKappa, StatsVonmisesFisherRvsSize, StatsVonmisesFisherRvsRandomState, StatsVonmisesFisherRvsDevice.
+// It returns the function's outputs by name: result (data).
+func StatsVonmisesFisherRvs(mu Array, opts ...Option) (Outputs, error) {
+	return fnStatsVonmisesFisherRvs.call([]fnArray{{"mu", mu, rankAsGiven}}, opts)
+}
+
+// StatsVonmisesFisherRvsKappa sets kappa (int|float: give a Value, such as Int, Float, Str, Dict or None): The concentration, positive: the larger it is, the closer the points lie to mu. Default: 1.
+func StatsVonmisesFisherRvsKappa(v Value) Option { return With("kappa", v) }
+
+// StatsVonmisesFisherRvsSize sets size (int|tuple|None: give a Value, such as Int, Float, Str, Dict or None): The number of draws, or their shape; None is one draw without an axis of its own. Default: (1).
+func StatsVonmisesFisherRvsSize(v Value) Option { return With("size", v) }
+
+// StatsVonmisesFisherRvsRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of what is drawn; None is a fixed seed, the same answer on every call. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func StatsVonmisesFisherRvsRandomState(v Value) Option { return With("random_state", v) }
+
+// StatsVonmisesFisherRvsDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsVonmisesFisherRvsDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsVonmisesFisherRvsDeviceNone sets device to None.
+func StatsVonmisesFisherRvsDeviceNone() Option { return With("device", None()) }
+
+var fnStatsVonmisesFisherEntropy = &function{path: "stats.vonmises_fisher.entropy"}
+
+// StatsVonmisesFisherEntropy is stats.vonmises_fisher.entropy: Differential entropy of the von Mises-Fisher distribution (scipy.stats.vonmises_fisher.entropy), float64. Example: stats.vonmises_fisher.entropy([0, 0, 1], 1) is log(4 pi sinh(1)) + 1 - 1 / tanh(1) = 2.379428323041155.
+// Its arrays: mu (F64).
+// Its options: StatsVonmisesFisherEntropyKappa, StatsVonmisesFisherEntropyDevice.
+// It returns the function's outputs by name: result (data).
+func StatsVonmisesFisherEntropy(mu Array, opts ...Option) (Outputs, error) {
+	return fnStatsVonmisesFisherEntropy.call([]fnArray{{"mu", mu, rankAsGiven}}, opts)
+}
+
+// StatsVonmisesFisherEntropyKappa sets kappa (int|float: give a Value, such as Int, Float, Str, Dict or None): The concentration, positive: the larger it is, the closer the points lie to mu. Default: 1.
+func StatsVonmisesFisherEntropyKappa(v Value) Option { return With("kappa", v) }
+
+// StatsVonmisesFisherEntropyDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsVonmisesFisherEntropyDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsVonmisesFisherEntropyDeviceNone sets device to None.
+func StatsVonmisesFisherEntropyDeviceNone() Option { return With("device", None()) }
+
+var fnStatsVonmisesFisherFit = &function{path: "stats.vonmises_fisher.fit"}
+
+// StatsVonmisesFisherFit is stats.vonmises_fisher.fit: The von Mises-Fisher distribution of greatest likelihood for unit vectors (scipy.stats.vonmises_fisher.fit), as (mu, kappa), float64: mu the direction of their mean, kappa the concentration, between 1e-8 and 1e9, whose mean has the same length. The same bits come out on the CPU and on every GPU. Example: stats.vonmises_fisher.fit([[0.8, 0.6, 0], [0.8, -0.6, 0]]) has mu [1, 0, 0].
+// Its arrays: x (F64).
+// Its options: StatsVonmisesFisherFitDevice.
+// It returns the function's outputs by name: mu (data), kappa (data).
+func StatsVonmisesFisherFit(x Array, opts ...Option) (Outputs, error) {
+	return fnStatsVonmisesFisherFit.call([]fnArray{{"x", x, rankAsGiven}}, opts)
+}
+
+// StatsVonmisesFisherFitDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsVonmisesFisherFitDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsVonmisesFisherFitDeviceNone sets device to None.
+func StatsVonmisesFisherFitDeviceNone() Option { return With("device", None()) }
 
 var fnStatsVonmisesFit = &function{path: "stats.vonmises.fit"}
 
@@ -56589,7 +56705,7 @@ func StatsWeibullMaxPpfDeviceNone() Option { return With("device", None()) }
 
 var fnStatsWeibullMaxIsf = &function{path: "stats.weibull_max.isf"}
 
-// StatsWeibullMaxIsf is stats.weibull_max.isf: Inverse survival function of the Weibull maximum distribution, as scipy.stats.weibull_max.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+// StatsWeibullMaxIsf is stats.weibull_max.isf: Inverse survival function of the Weibull maximum distribution, as scipy.stats.weibull_max.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 // Its arrays: q (F64/F32); c (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsWeibullMaxIsfDevice.
 // It returns the function's outputs by name: result (data).
@@ -56637,7 +56753,7 @@ func StatsWeibullMaxVarDeviceNone() Option { return With("device", None()) }
 
 var fnStatsWeibullMaxStd = &function{path: "stats.weibull_max.std"}
 
-// StatsWeibullMaxStd is stats.weibull_max.std: Standard deviation of the Weibull maximum distribution, as scipy.stats.weibull_max.std(c, loc=0, scale=1): the square root of var.
+// StatsWeibullMaxStd is stats.weibull_max.std: Standard deviation of the Weibull maximum distribution, as scipy.stats.weibull_max.std(c, loc=0, scale=1): the square root of var, +inf or NaN where var is.
 // Its arrays: c (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsWeibullMaxStdDevice.
 // It returns the function's outputs by name: result (data).
@@ -56685,7 +56801,7 @@ func StatsWeibullMaxSupportDeviceNone() Option { return With("device", None()) }
 
 var fnStatsWeibullMaxInterval = &function{path: "stats.weibull_max.interval"}
 
-// StatsWeibullMaxInterval is stats.weibull_max.interval: Interval with equal areas around the median that holds the fraction confidence of the Weibull maximum distribution, as scipy.stats.weibull_max.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+// StatsWeibullMaxInterval is stats.weibull_max.interval: Interval with equal areas around the median that holds the fraction confidence of the Weibull maximum distribution, as scipy.stats.weibull_max.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 // Its arrays: confidence (F64/F32); c (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsWeibullMaxIntervalDevice.
 // It returns the function's outputs by name: low (data), high (data).
@@ -56720,7 +56836,7 @@ func StatsWeibullMaxStatsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsWeibullMaxMoment = &function{path: "stats.weibull_max.moment"}
 
-// StatsWeibullMaxMoment is stats.weibull_max.moment: Non-central moment of the Weibull maximum distribution, as scipy.stats.weibull_max.moment(order, c, loc=0, scale=1): the mean of x to the power order.
+// StatsWeibullMaxMoment is stats.weibull_max.moment: Non-central moment of the Weibull maximum distribution, as scipy.stats.weibull_max.moment(order, c, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 // Its arrays: order (F64/F32); c (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsWeibullMaxMomentDevice.
 // It returns the function's outputs by name: result (data).
@@ -56964,7 +57080,7 @@ func StatsWeibullMinPpfDeviceNone() Option { return With("device", None()) }
 
 var fnStatsWeibullMinIsf = &function{path: "stats.weibull_min.isf"}
 
-// StatsWeibullMinIsf is stats.weibull_min.isf: Inverse survival function of the Weibull minimum distribution, as scipy.stats.weibull_min.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+// StatsWeibullMinIsf is stats.weibull_min.isf: Inverse survival function of the Weibull minimum distribution, as scipy.stats.weibull_min.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 // Its arrays: q (F64/F32); c (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsWeibullMinIsfDevice.
 // It returns the function's outputs by name: result (data).
@@ -57012,7 +57128,7 @@ func StatsWeibullMinVarDeviceNone() Option { return With("device", None()) }
 
 var fnStatsWeibullMinStd = &function{path: "stats.weibull_min.std"}
 
-// StatsWeibullMinStd is stats.weibull_min.std: Standard deviation of the Weibull minimum distribution, as scipy.stats.weibull_min.std(c, loc=0, scale=1): the square root of var.
+// StatsWeibullMinStd is stats.weibull_min.std: Standard deviation of the Weibull minimum distribution, as scipy.stats.weibull_min.std(c, loc=0, scale=1): the square root of var, +inf or NaN where var is.
 // Its arrays: c (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsWeibullMinStdDevice.
 // It returns the function's outputs by name: result (data).
@@ -57060,7 +57176,7 @@ func StatsWeibullMinSupportDeviceNone() Option { return With("device", None()) }
 
 var fnStatsWeibullMinInterval = &function{path: "stats.weibull_min.interval"}
 
-// StatsWeibullMinInterval is stats.weibull_min.interval: Interval with equal areas around the median that holds the fraction confidence of the Weibull minimum distribution, as scipy.stats.weibull_min.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+// StatsWeibullMinInterval is stats.weibull_min.interval: Interval with equal areas around the median that holds the fraction confidence of the Weibull minimum distribution, as scipy.stats.weibull_min.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 // Its arrays: confidence (F64/F32); c (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsWeibullMinIntervalDevice.
 // It returns the function's outputs by name: low (data), high (data).
@@ -57095,7 +57211,7 @@ func StatsWeibullMinStatsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsWeibullMinMoment = &function{path: "stats.weibull_min.moment"}
 
-// StatsWeibullMinMoment is stats.weibull_min.moment: Non-central moment of the Weibull minimum distribution, as scipy.stats.weibull_min.moment(order, c, loc=0, scale=1): the mean of x to the power order.
+// StatsWeibullMinMoment is stats.weibull_min.moment: Non-central moment of the Weibull minimum distribution, as scipy.stats.weibull_min.moment(order, c, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 // Its arrays: order (F64/F32); c (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsWeibullMinMomentDevice.
 // It returns the function's outputs by name: result (data).
@@ -61522,7 +61638,7 @@ func (d StatsMultivariateNormalFrozen) Logpdf(xArg Array, opts ...Option) (Outpu
 	return StatsMultivariateNormalLogpdf(xArg, d.mean_, d.cov_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
 }
 
-// Cdf is StatsMultivariateNormalCdf with the held arrays and options, and its own x, lower_limit, allow_singular, rng.
+// Cdf is StatsMultivariateNormalCdf with the held arrays and options, and its own x, lower_limit, allow_singular, maxpts, abseps, releps, rng.
 func (d StatsMultivariateNormalFrozen) Cdf(xArg Array, lowerLimitArg Array, opts ...Option) (Outputs, error) {
 	return StatsMultivariateNormalCdf(xArg, d.mean_, d.cov_, lowerLimitArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
 }
@@ -61559,7 +61675,7 @@ func (d StatsMultivariateTFrozen) Logpdf(xArg Array) (Outputs, error) {
 	return StatsMultivariateTLogpdf(xArg, d.loc_, d.shape_, d.opts_...)
 }
 
-// Cdf is StatsMultivariateTCdf with the held arrays and options, and its own x, lower_limit, allow_singular, random_state.
+// Cdf is StatsMultivariateTCdf with the held arrays and options, and its own x, lower_limit, allow_singular, maxpts, random_state.
 func (d StatsMultivariateTFrozen) Cdf(xArg Array, lowerLimitArg Array, opts ...Option) (Outputs, error) {
 	return StatsMultivariateTCdf(xArg, d.loc_, d.shape_, lowerLimitArg, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
 }
@@ -63212,6 +63328,37 @@ func (d StatsVonmisesFrozen) Expect(lbArg Array, ubArg Array, opts ...Option) (O
 // Rvs is StatsVonmisesRvs with the held arrays and options, and its own size, random_state.
 func (d StatsVonmisesFrozen) Rvs(opts ...Option) (Outputs, error) {
 	return StatsVonmisesRvs(d.kappa_, d.loc_, d.scale_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// StatsVonmisesFisherFrozen is the frozen form of stats.vonmises_fisher (scipy.stats' frozen distribution): it holds the arrays mu and the options, and each method is the stats.vonmises_fisher wrapper of that name called with them (the same call, so the same answer, bit for bit).
+type StatsVonmisesFisherFrozen struct {
+	mu_   Array
+	opts_ []Option
+}
+
+// StatsVonmisesFisher freezes stats.vonmises_fisher: StatsVonmisesFisher(mu, opts...) holds them (nil: an array not given).
+func StatsVonmisesFisher(muArg Array, opts ...Option) StatsVonmisesFisherFrozen {
+	return StatsVonmisesFisherFrozen{mu_: muArg, opts_: opts}
+}
+
+// Pdf is StatsVonmisesFisherPdf with the held arrays and options, and its own x.
+func (d StatsVonmisesFisherFrozen) Pdf(xArg Array) (Outputs, error) {
+	return StatsVonmisesFisherPdf(xArg, d.mu_, d.opts_...)
+}
+
+// Logpdf is StatsVonmisesFisherLogpdf with the held arrays and options, and its own x.
+func (d StatsVonmisesFisherFrozen) Logpdf(xArg Array) (Outputs, error) {
+	return StatsVonmisesFisherLogpdf(xArg, d.mu_, d.opts_...)
+}
+
+// Rvs is StatsVonmisesFisherRvs with the held arrays and options, and its own size, random_state.
+func (d StatsVonmisesFisherFrozen) Rvs(opts ...Option) (Outputs, error) {
+	return StatsVonmisesFisherRvs(d.mu_, append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)...)
+}
+
+// Entropy is StatsVonmisesFisherEntropy with the held arrays and options.
+func (d StatsVonmisesFisherFrozen) Entropy() (Outputs, error) {
+	return StatsVonmisesFisherEntropy(d.mu_, d.opts_...)
 }
 
 // StatsWeibullMaxFrozen is the frozen form of stats.weibull_max (scipy.stats' frozen distribution): it holds the arrays c, loc, scale and the options, and each method is the stats.weibull_max wrapper of that name called with them (the same call, so the same answer, bit for bit).

@@ -1,5 +1,5 @@
 function varargout = std(varargin)
-%STD  Standard deviation of the Johnson SU distribution, as scipy.stats.johnsonsu.std(a, b, loc=0, scale=1): the square root of var.
+%STD  Standard deviation of the Johnson SU distribution, as scipy.stats.johnsonsu.std(a, b, loc=0, scale=1): the square root of var, +inf or NaN where var is.
 %   [result] = mojolearn.stats.johnsonsu.std(a, b, loc, scale, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     a: an array (F64/F32).

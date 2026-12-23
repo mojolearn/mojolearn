@@ -7,6 +7,76 @@ import Mojolearn.Runtime
 
 namespace Mojolearn
 
+/-- A soft shrink, as PyTorch's nn.Softshrink(lambd=0.5), for Sequential.
+
+Make it with `Softshrink.new`. -/
+mojolearn_model Softshrink
+
+namespace Softshrink
+
+/-- The parameters of `Softshrink` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- The threshold; finite, 0 or greater. Default: `0.5`. -/
+  lambd : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("lambd", p.lambd)]
+
+mojolearn_new Softshrink "Softshrink"
+
+mojolearn_common Softshrink "Softshrink"
+
+end Softshrink
+
+/-- A threshold, as PyTorch's nn.Threshold(threshold, value, inplace=False), for Sequential.
+
+Make it with `Threshold.new`. -/
+mojolearn_model Threshold
+
+namespace Threshold
+
+/-- The parameters of `Threshold` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- The threshold. Required. -/
+  threshold : Arg := .unset
+  /-- The value written at or below the threshold. Required. -/
+  value : Arg := .unset
+  /-- Accepted as PyTorch's; the answer is the same either way (the model computes out of place). Default: `false`. -/
+  inplace : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("threshold", p.threshold), ("value", p.value), ("inplace", p.inplace)]
+
+mojolearn_new Threshold "Threshold"
+
+mojolearn_common Threshold "Threshold"
+
+end Threshold
+
+/-- A softmin over axis dim, as PyTorch's nn.Softmin, for Sequential.
+
+Make it with `Softmin.new`. -/
+mojolearn_model Softmin
+
+namespace Softmin
+
+/-- The parameters of `Softmin` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- The axis, counted with the batch axis. Default: `-1`. -/
+  dim : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("dim", p.dim)]
+
+mojolearn_new Softmin "Softmin"
+
+mojolearn_common Softmin "Softmin"
+
+end Softmin
+
 /-- A gated linear unit over axis dim, as PyTorch's nn.GLU(dim=-1), for Sequential.
 
 Make it with `GLU.new`. -/
@@ -1060,91 +1130,5 @@ mojolearn_new DiceCELoss "DiceCELoss"
 mojolearn_common DiceCELoss "DiceCELoss"
 
 end DiceCELoss
-
-/-- The binary cross entropy of probabilities, as PyTorch's nn.BCELoss, for Sequential.configure.
-
-Make it with `BCELoss.new`. -/
-mojolearn_model BCELoss
-
-namespace BCELoss
-
-/-- The parameters of `BCELoss` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- Must be None (a per-element rescaling is not served). Default: `none`. -/
-  weight : Arg := .unset
-  /-- Deprecated in PyTorch and read as there: with reduce, False gives reduction='sum' (None counts as True); give reduction instead, not both. Default: `none`. -/
-  sizeAverage : Arg := .unset
-  /-- Deprecated in PyTorch and read as there (None counts as True); reduce=False, PyTorch's reduction='none', is refused: a fit trains on one number. Default: `none`. -/
-  reduce : Arg := .unset
-  /-- 'mean' or 'sum'. Default: `"mean"`. -/
-  reduction : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("weight", p.weight), ("size_average", p.sizeAverage), ("reduce", p.reduce), ("reduction", p.reduction)]
-
-mojolearn_new BCELoss "BCELoss"
-
-mojolearn_common BCELoss "BCELoss"
-
-end BCELoss
-
-/-- The Poisson negative log likelihood, as PyTorch's nn.PoissonNLLLoss, for Sequential.configure.
-
-Make it with `PoissonNLLLoss.new`. -/
-mojolearn_model PoissonNLLLoss
-
-namespace PoissonNLLLoss
-
-/-- The parameters of `PoissonNLLLoss` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- The input is a log rate (else the rate itself). Default: `true`. -/
-  logInput : Arg := .unset
-  /-- Add the Stirling approximation term. Default: `false`. -/
-  full : Arg := .unset
-  /-- Deprecated in PyTorch and read as there: with reduce, False gives reduction='sum' (None counts as True); give reduction instead, not both. Default: `none`. -/
-  sizeAverage : Arg := .unset
-  /-- Added to the rate inside the log when log_input is False; 1e-8 only. Default: `1e-08`. -/
-  eps : Arg := .unset
-  /-- Deprecated in PyTorch and read as there (None counts as True); reduce=False, PyTorch's reduction='none', is refused: a fit trains on one number. Default: `none`. -/
-  reduce : Arg := .unset
-  /-- 'mean' or 'sum'. Default: `"mean"`. -/
-  reduction : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("log_input", p.logInput), ("full", p.full), ("size_average", p.sizeAverage), ("eps", p.eps), ("reduce", p.reduce), ("reduction", p.reduction)]
-
-mojolearn_new PoissonNLLLoss "PoissonNLLLoss"
-
-mojolearn_common PoissonNLLLoss "PoissonNLLLoss"
-
-end PoissonNLLLoss
-
-/-- The two-class logistic loss of logits and labels -1 / 1, as PyTorch's nn.SoftMarginLoss, for Sequential.configure.
-
-Make it with `SoftMarginLoss.new`. -/
-mojolearn_model SoftMarginLoss
-
-namespace SoftMarginLoss
-
-/-- The parameters of `SoftMarginLoss` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- Deprecated in PyTorch and read as there: with reduce, False gives reduction='sum' (None counts as True); give reduction instead, not both. Default: `none`. -/
-  sizeAverage : Arg := .unset
-  /-- Deprecated in PyTorch and read as there (None counts as True); reduce=False, PyTorch's reduction='none', is refused: a fit trains on one number. Default: `none`. -/
-  reduce : Arg := .unset
-  /-- 'mean' or 'sum'. Default: `"mean"`. -/
-  reduction : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("size_average", p.sizeAverage), ("reduce", p.reduce), ("reduction", p.reduction)]
-
-mojolearn_new SoftMarginLoss "SoftMarginLoss"
-
-mojolearn_common SoftMarginLoss "SoftMarginLoss"
-
-end SoftMarginLoss
 
 end Mojolearn

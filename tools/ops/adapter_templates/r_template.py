@@ -1452,11 +1452,11 @@ def frozen_text(module, fs):
                 name, ", ".join(leading), function_target(f),
                 "c(list(%s), held_)" % ", ".join(leading) if leading else "held_"))
             continue
-        if leading:
-            raise ValueError("r_template: %s has own arguments on both sides of the held ones" % f["path"])
+        # (matrix_normal.rvs(mean, <held>, size, random_state): own arguments on both sides of the held ones are all
+        # formals of the method, each sent under its name when given, as the trailing ones always were)
         members.append("    %s = function(%s) {\n      at_ <- parent.frame()\n      own_ <- lapply(as.list("
                        "match.call())[-1L], eval, at_)\n      do.call(%s, c(held_, own_))\n    }" % (
-                           name, ", ".join(trailing), function_target(f)))
+                           name, ", ".join(leading + trailing), function_target(f)))
     positional, keyword = formals_parts(fs[0], skip={s["name"] for part in plan.frozen_own(fs[0]) for s in part})
     return (["# %s" % frozen_doc(module, fs),
              "%s$frozen <- function(...) {" % env,

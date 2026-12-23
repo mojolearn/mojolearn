@@ -2820,8 +2820,8 @@ def Frozen.logpdf (d : Frozen) (x : NDArray) (allowSingular : Arg := .unset) : I
   _root_.Mojolearn.Stats.MultivariateNormal.logpdf x d.mean d.cov allowSingular d.device d.kwargs
 
 /-- `cdf` (Python's `stats.multivariate_normal.cdf`) with the held arguments. -/
-def Frozen.cdf (d : Frozen) (x : NDArray) (allowSingular : Arg := .unset) (lowerLimit : Option NDArray := Option.none) (rng : Arg := .unset) : IO Value :=
-  _root_.Mojolearn.Stats.MultivariateNormal.cdf x d.mean d.cov allowSingular lowerLimit rng d.device d.kwargs
+def Frozen.cdf (d : Frozen) (x : NDArray) (allowSingular : Arg := .unset) (maxpts : Arg := .unset) (abseps : Arg := .unset) (releps : Arg := .unset) (lowerLimit : Option NDArray := Option.none) (rng : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.MultivariateNormal.cdf x d.mean d.cov allowSingular maxpts abseps releps lowerLimit rng d.device d.kwargs
 
 /-- `rvs` (Python's `stats.multivariate_normal.rvs`) with the held arguments. -/
 def Frozen.rvs (d : Frozen) (size : Arg := .unset) (randomState : Arg := .unset) : IO Value :=
@@ -2852,8 +2852,8 @@ def Frozen.logpdf (d : Frozen) (x : NDArray) : IO Value :=
   _root_.Mojolearn.Stats.MultivariateT.logpdf x d.loc d.shape d.df d.device d.kwargs
 
 /-- `cdf` (Python's `stats.multivariate_t.cdf`) with the held arguments. -/
-def Frozen.cdf (d : Frozen) (x : NDArray) (allowSingular : Arg := .unset) (lowerLimit : Option NDArray := Option.none) (randomState : Arg := .unset) : IO Value :=
-  _root_.Mojolearn.Stats.MultivariateT.cdf x d.loc d.shape d.df allowSingular lowerLimit randomState d.device d.kwargs
+def Frozen.cdf (d : Frozen) (x : NDArray) (allowSingular : Arg := .unset) (maxpts : Arg := .unset) (lowerLimit : Option NDArray := Option.none) (randomState : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.MultivariateT.cdf x d.loc d.shape d.df allowSingular maxpts lowerLimit randomState d.device d.kwargs
 
 /-- `rvs` (Python's `stats.multivariate_t.rvs`) with the held arguments. -/
 def Frozen.rvs (d : Frozen) (size : Arg := .unset) (randomState : Arg := .unset) : IO Value :=
@@ -4209,6 +4209,33 @@ def Frozen.rvs (d : Frozen) (size : Arg := .unset) (randomState : Arg := .unset)
   _root_.Mojolearn.Stats.Vonmises.rvs d.kappa d.loc d.scale size randomState d.device d.kwargs
 
 end Mojolearn.Stats.Vonmises
+
+namespace Mojolearn.Stats.VonmisesFisher
+
+/-- The frozen form of `stats.vonmises_fisher` (scipy.stats' frozen distribution): its fields are the arguments the module's functions take after their first, and each method (`Frozen.pdf`, `Frozen.logpdf`, `Frozen.rvs`, `Frozen.entropy`) is the function of that name called with them (the same call, so the same answer, bit for bit). -/
+structure Frozen where
+  mu : NDArray
+  kappa : Arg := .unset
+  device : Arg := .unset
+  kwargs : Kwargs := #[]
+
+/-- `pdf` (Python's `stats.vonmises_fisher.pdf`) with the held arguments. -/
+def Frozen.pdf (d : Frozen) (x : NDArray) : IO Value :=
+  _root_.Mojolearn.Stats.VonmisesFisher.pdf x d.mu d.kappa d.device d.kwargs
+
+/-- `logpdf` (Python's `stats.vonmises_fisher.logpdf`) with the held arguments. -/
+def Frozen.logpdf (d : Frozen) (x : NDArray) : IO Value :=
+  _root_.Mojolearn.Stats.VonmisesFisher.logpdf x d.mu d.kappa d.device d.kwargs
+
+/-- `rvs` (Python's `stats.vonmises_fisher.rvs`) with the held arguments. -/
+def Frozen.rvs (d : Frozen) (size : Arg := .unset) (randomState : Arg := .unset) : IO Value :=
+  _root_.Mojolearn.Stats.VonmisesFisher.rvs d.mu d.kappa size randomState d.device d.kwargs
+
+/-- `entropy` (Python's `stats.vonmises_fisher.entropy`) with the held arguments. -/
+def Frozen.entropy (d : Frozen) : IO Value :=
+  _root_.Mojolearn.Stats.VonmisesFisher.entropy d.mu d.kappa d.device d.kwargs
+
+end Mojolearn.Stats.VonmisesFisher
 
 namespace Mojolearn.Stats.WeibullMax
 

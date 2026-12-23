@@ -1,5 +1,5 @@
 function varargout = cdf(varargin)
-%CDF  Cumulative distribution function of the multivariate t distribution (scipy.stats.multivariate_t.cdf): the probability of the box from lower_limit to each point. The integral is taken by Genz's method over 65,536 points of a randomly shifted lattice, so the answer is an approximation; the shifts come from random_state, and the same bits come out on the CPU and on every GPU. At most 256 dimensions, and a shape matrix that is not singular. Example: stats.multivariate_t.cdf(1.0) is 0.75.
+%CDF  Cumulative distribution function of the multivariate t distribution (scipy.stats.multivariate_t.cdf): the probability of the box from lower_limit to each point. The integral is taken by Genz's method over maxpts points of a randomly shifted lattice, so the answer is an approximation; the shifts come from random_state, and the same bits come out on the CPU and on every GPU. With allow_singular the integral is over the shape matrix's support. At most 256 dimensions. Example: stats.multivariate_t.cdf(1.0) is 0.75.
 %   [result] = mojolearn.stats.multivariate_t.cdf(x, loc, shape, df, allow_singular, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     x: an array (F64).
@@ -8,6 +8,7 @@ function varargout = cdf(varargin)
 %     lower_limit: an array (F64), optional.
 %     df: The degrees of freedom, positive; infinity is the normal distribution (int|float, default 1).
 %     allow_singular: Take a singular shape matrix (of at most 128 dimensions): the density is that on the subspace it spans, 0 off it (bool, default false).
+%     maxpts: The points of the integral of one box (64 at least), rounded down to whole lattices; None or 0 is 65,536 (SciPy's is 1,000 times the number of dimensions) (int|None, default null).
 %     random_state: The seed of what is drawn; None is a fixed seed, the same answer on every call. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|None|estimator, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: result

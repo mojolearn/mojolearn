@@ -1530,7 +1530,7 @@ structure Params where
   bits : Arg := .unset
   /-- The scrambling's seed, an integer in [0, 2**64), as SciPy's rng given an integer. None (the default) is the fixed seed 0: with no seed the scrambled points are the same on every run, where SciPy scrambles anew each time; pass a seed of your own for a different scrambling (an unscrambled sequence reads no seed). A numpy Generator is not taken: give an integer. A seed past int64 is given as its decimal text. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: `none`. -/
   rng : Arg := .unset
-  /-- Only None. Default: `none`. -/
+  /-- Improve every draw after it is made: 'random-cd' exchanges coordinates of random points where that lowers the centered discrepancy (10,000 exchanges at most), 'lloyd' moves the points toward the centres of their Voronoi cells (2 to 4 dimensions, at most 65,536 points). None leaves the points as drawn. One of: "random-cd", "lloyd". Default: `none`. -/
   optimization : Arg := .unset
   /-- SciPy's former name of rng, still taken with the same meaning, as SciPy 1.18 takes it; giving both rng and seed raises TypeError. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: `none`. -/
   seed : Arg := .unset
@@ -1543,7 +1543,7 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 
 mojolearn_new Sobol "Sobol"
 
-/-- The next `n` points of the low-discrepancy sequence, float32 of shape (n, d) in [0, 1)^d, continuing from the points drawn so far. Keywords: `n` (default 1): The number of points; `workers` (default -1): The number of workers, as SciPy's: -1 means every core. The points are always computed on every core of the CPU (or on the GPU), so -1 is the default here and the only count taken (SciPy's default is 1); a positive count raises ValueError, and 0 or below -1 raise SciPy's ValueError. The answer never depends on it. Outputs: `points`: The next n points. -/
+/-- The next `n` points of the low-discrepancy sequence, float32 of shape (n, d) in [0, 1)^d, continuing from the points drawn so far. Keywords: `n` (default 1): The number of points; `workers` (default -1): The number of workers, as SciPy's: -1 means every core. The points are always computed on every core of the CPU (or on the GPU), whatever count is given (SciPy's default is 1), and the answer never depends on it; 0 or below -1 raise SciPy's ValueError. Outputs: `points`: The next n points. -/
 def random (m : Sobol) (n : Arg := .unset) (workers : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 1927 "random" Option.none Option.none Option.none (Runtime.given #[("n", n), ("workers", workers)] kwargs)
 
@@ -1579,7 +1579,7 @@ structure Params where
   d : Arg := .unset
   /-- Scramble each digit by a random linear map drawn from rng. Default: `true`. -/
   scramble : Arg := .unset
-  /-- Only None. Default: `none`. -/
+  /-- Improve every draw after it is made: 'random-cd' exchanges coordinates of random points where that lowers the centered discrepancy (10,000 exchanges at most), 'lloyd' moves the points toward the centres of their Voronoi cells (2 to 4 dimensions, at most 65,536 points). None leaves the points as drawn. One of: "random-cd", "lloyd". Default: `none`. -/
   optimization : Arg := .unset
   /-- The scrambling's seed, an integer in [0, 2**64), as SciPy's rng given an integer. None (the default) is the fixed seed 0: with no seed the scrambled points are the same on every run, where SciPy scrambles anew each time; pass a seed of your own for a different scrambling (an unscrambled sequence reads no seed). A numpy Generator is not taken: give an integer. A seed past int64 is given as its decimal text. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: `none`. -/
   rng : Arg := .unset
@@ -1594,7 +1594,7 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 
 mojolearn_new Halton "Halton"
 
-/-- The next `n` points of the low-discrepancy sequence, float32 of shape (n, d) in [0, 1)^d, continuing from the points drawn so far. Keywords: `n` (default 1): The number of points; `workers` (default -1): The number of workers, as SciPy's: -1 means every core. The points are always computed on every core of the CPU (or on the GPU), so -1 is the default here and the only count taken (SciPy's default is 1); a positive count raises ValueError, and 0 or below -1 raise SciPy's ValueError. The answer never depends on it. Outputs: `points`: The next n points. -/
+/-- The next `n` points of the low-discrepancy sequence, float32 of shape (n, d) in [0, 1)^d, continuing from the points drawn so far. Keywords: `n` (default 1): The number of points; `workers` (default -1): The number of workers, as SciPy's: -1 means every core. The points are always computed on every core of the CPU (or on the GPU), whatever count is given (SciPy's default is 1), and the answer never depends on it; 0 or below -1 raise SciPy's ValueError. Outputs: `points`: The next n points. -/
 def random (m : Halton) (n : Arg := .unset) (workers : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 1931 "random" Option.none Option.none Option.none (Runtime.given #[("n", n), ("workers", workers)] kwargs)
 

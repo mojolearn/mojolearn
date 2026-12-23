@@ -327,14 +327,17 @@ def main : IO UInt32 := do
     let _ ← BatchSource.new { path := Arg.given (.text "a"), batchSize := Arg.given (.int 2), target := Arg.given (.text "a"), shuffle := Arg.given (.bool false), bucketBatches := Arg.given (.int 2) }
     return checkRecord (← lastRecord) [("construct BatchSource", []), ("value path", ["kind=TEXT", "text=a"]), ("value batch_size", ["kind=INT", "integer=2"]), ("value target", ["kind=TEXT", "text=a"]), ("value shuffle", ["kind=BOOL", "number=0"]), ("value bucket_batches", ["kind=INT", "integer=2"])]
   case "Sobol" do
-    let _ ← Sobol.new { d := Arg.given (.int 2), scramble := Arg.given (.bool false), bits := Arg.given (.int 2), optimization := Arg.given (.text "a") }
-    return checkRecord (← lastRecord) [("construct Sobol", []), ("value d", ["kind=INT", "integer=2"]), ("value scramble", ["kind=BOOL", "number=0"]), ("value bits", ["kind=INT", "integer=2"]), ("value optimization", ["kind=TEXT", "text=a"])]
+    let _ ← Sobol.new { d := Arg.given (.int 2), scramble := Arg.given (.bool false), bits := Arg.given (.int 2), optimization := Arg.given (.text "random-cd") }
+    return checkRecord (← lastRecord) [("construct Sobol", []), ("value d", ["kind=INT", "integer=2"]), ("value scramble", ["kind=BOOL", "number=0"]), ("value bits", ["kind=INT", "integer=2"]), ("value optimization", ["kind=TEXT", "text=random-cd"])]
   case "Halton" do
-    let _ ← Halton.new { d := Arg.given (.int 2), scramble := Arg.given (.bool false), optimization := Arg.given (.text "a") }
-    return checkRecord (← lastRecord) [("construct Halton", []), ("value d", ["kind=INT", "integer=2"]), ("value scramble", ["kind=BOOL", "number=0"]), ("value optimization", ["kind=TEXT", "text=a"])]
+    let _ ← Halton.new { d := Arg.given (.int 2), scramble := Arg.given (.bool false), optimization := Arg.given (.text "random-cd") }
+    return checkRecord (← lastRecord) [("construct Halton", []), ("value d", ["kind=INT", "integer=2"]), ("value scramble", ["kind=BOOL", "number=0"]), ("value optimization", ["kind=TEXT", "text=random-cd"])]
   case "LeavePOut" do
     let _ ← LeavePOut.new { p := Arg.given (.int 2) }
     return checkRecord (← lastRecord) [("construct LeavePOut", []), ("value p", ["kind=INT", "integer=2"])]
+  case "PoissonDisk" do
+    let _ ← PoissonDisk.new { d := Arg.given (.int 2), radius := Arg.given (.float 0.5), hypersphere := Arg.given (.text "surface"), ncandidates := Arg.given (.int 2) }
+    return checkRecord (← lastRecord) [("construct PoissonDisk", []), ("value d", ["kind=INT", "integer=2"]), ("value radius", ["kind=FLOAT", "number=0.5"]), ("value hypersphere", ["kind=TEXT", "text=surface"]), ("value ncandidates", ["kind=INT", "integer=2"])]
   case "Sequential varargs" do
     let a ← KMeans.new {}
     let b ← KMeans.new {}

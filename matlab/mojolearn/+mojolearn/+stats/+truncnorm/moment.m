@@ -1,5 +1,5 @@
 function varargout = moment(varargin)
-%MOMENT  Non-central moment of the truncated normal distribution, as scipy.stats.truncnorm.moment(order, a, b, loc=0, scale=1): the mean of x to the power order.
+%MOMENT  Non-central moment of the truncated normal distribution, as scipy.stats.truncnorm.moment(order, a, b, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 %   [result] = mojolearn.stats.truncnorm.moment(order, a, b, loc, scale, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     order: an array (F64/F32).

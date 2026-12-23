@@ -246,6 +246,10 @@ One public call is one member operation (serial by nature; the member's RUN is p
    PairwiseKernel: save / load: the model file does not serve this class
    Exponentiation: save / load: the model file does not serve this class
    PatchExtractor: save / load: the model file does not serve this class
+   LatinHypercube: save / load: the model file does not serve this class
+   MultivariateNormalQMC: save / load: the model file does not serve this class
+   MultinomialQMC: save / load: the model file does not serve this class
+   PoissonDisk: save / load: the model file does not serve this class
    Linear: save / load: the model file does not serve this class
    LazyLinear: save / load: the model file does not serve this class
    ReLU: save / load: the model file does not serve this class
@@ -361,7 +365,7 @@ from mojo_api.member import NestedItem
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 686343110292543853
+comptime MOJO_API_SCHEMA_HASH = 597479165328490694
 
 
 trait MojolearnModel:
@@ -17947,12 +17951,12 @@ struct Ridge(MojolearnModelFile, Movable):
         return self.member.attribute_f64(String("intercept_"))
 
     def solver_(self) raises -> String:
-        """The solver used: 'eig' (the closed-form eigen solve), or 'lbfgs' for a fit with positive=True (scikit-learn's name for that fit; this library's active-set method runs under it, see `solver`) (UTF-8 text)."""
+        """The solver used: 'eig' (the closed-form eigen solve of solver='auto'), 'cholesky', 'svd', 'lsqr', 'sparse_cg', or 'lbfgs' for a fit with positive=True (scikit-learn's name for that fit; this library's active-set method runs under it, see `solver`) (UTF-8 text)."""
         return self.member.attribute_text(String("solver_"))
 
-    def n_iter_(self) -> Optional[List[Float64]]:
-        """None (scikit-learn's value for its closed-form and 'lbfgs' solvers): always Python's None."""
-        return None
+    def n_iter_(self) raises -> List[Float64]:
+        """The iterations of each target with solver='lsqr', shape (n_targets,); None for the other solvers, as in scikit-learn (shape [t], I64)."""
+        return self.member.attribute_as_f64(String("n_iter_"))
 
     def n_features_in_(self) raises -> Int:
         """The number of features seen in `fit` (shape scalar, I64)."""
@@ -58696,7 +58700,7 @@ struct FastICA(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, n_components: Optional[Int] = None, *, algorithm: String = "parallel", whiten: Optional[Value] = None, fun: String = "logcosh", fun_args_keys: Optional[List[String]] = None, fun_args_values: Optional[List[Float64]] = None, max_iter: Int = 200, tol: Float64 = 0.0001, w_init: Optional[List[Float64]] = None, w_init_cols: Int = 0, whiten_solver: String = "svd", random_state: Seed = None, store_history: Bool = False, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, n_components: Optional[Int] = None, *, algorithm: String = "parallel", whiten: Optional[Value] = None, fun: String = "logcosh", fun_args_keys: Optional[List[String]] = None, fun_args_values: Optional[List[Float64]] = None, max_iter: Int = 200, tol: Float64 = 0.0001, w_init: Optional[List[Float64]] = None, w_init_cols: Int = 0, whiten_solver: String = "eigh", random_state: Seed = None, store_history: Bool = False, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Independent component analysis with the FastICA algorithm (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: whiten='unit-variance', fun_args=None, w_init=None, random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -68341,6 +68345,266 @@ struct BernoulliRBM(MojolearnModelFile, Movable):
     def n_features_in_(self) raises -> Int:
         """The number of features seen in `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
+
+    @staticmethod
+    def kernel_devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def kernel_modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct LatinHypercube(MojolearnModel, Movable):
+    """Latin hypercube samples in [0, 1)^d, as scipy.stats.qmc.LatinHypercube: of the n points of one call exactly one lies in each of the n equal intervals of every column. With strength 2 (n the square of a prime p, d at most p + 1) one also lies in each of the p x p equal squares of every two columns. The points are float32, multiples of 2**-24 that stay in their interval. The orders and the places are drawn from Mojolearn's own stream: one rng gives the same points on the CPU and on every GPU, comparable to SciPy's in distribution, not equal in value"""
+
+    var member: Member
+
+    def __init__(out self, d: Optional[Value] = None, *, scramble: Bool = True, strength: Int = 1, optimization: Optional[String] = None, rng: Optional[Value] = None, seed: Optional[Value] = None, device: Optional[String] = None) raises:
+        """Latin hypercube samples in [0, 1)^d, as scipy.stats.qmc.LatinHypercube: of the n points of one call exactly one lies in each of the n equal intervals of every column. With strength 2 (n the square of a prime p, d at most p + 1) one also lies in each of the p x p equal squares of every two columns. The points are float32, multiples of 2**-24 that stay in their interval. The orders and the places are drawn from Mojolearn's own stream: one rng gives the same points on the CPU and on every GPU, comparable to SciPy's in distribution, not equal in value (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: d=None, rng=None, seed=None; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if d:
+            put(keys, values, "d", d.value().named())
+        put(keys, values, "scramble", named_bool(scramble))
+        put(keys, values, "strength", named_int(strength))
+        put(keys, values, "optimization", named_opt_text(optimization))
+        if rng:
+            put(keys, values, "rng", rng.value().named())
+        if seed:
+            put(keys, values, "seed", seed.value().named())
+        put(keys, values, "device", named_opt_text(device))
+        self.member = Member(String("LatinHypercube"), keys^, values^)
+
+    def __init__(out self, *, var wrapped: Member):
+        """This estimator over a state the core made and named LatinHypercube (`load`, `clone`)."""
+        self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    def random(mut self, *, n: Optional[Int] = None, workers: Optional[Int] = None) raises -> NamedOutputs:
+        """`random` (the Python method random) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if n:
+            keys.append(String("n"))
+            values.append(named_int(n.value()))
+        if workers:
+            keys.append(String("workers"))
+            values.append(named_int(workers.value()))
+        return self.member.call_named(MEMBER_OP_TRANSFORM, 0, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
+
+    def reset(mut self) raises -> NamedOutputs:
+        """`reset` (the Python method reset) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_named(MEMBER_OP_TRANSFORM, 2, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
+
+    def fast_forward(mut self, *, n: Optional[Int] = None) raises -> NamedOutputs:
+        """`fast_forward` (the Python method fast_forward) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if n:
+            keys.append(String("n"))
+            values.append(named_int(n.value()))
+        return self.member.call_named(MEMBER_OP_TRANSFORM, 3, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
+
+    def num_generated(self) raises -> Int:
+        """The number of points drawn or skipped so far (shape scalar, I64)."""
+        return self.member.attribute_int(String("num_generated"))
+
+    @staticmethod
+    def kernel_devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def kernel_modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct MultivariateNormalQMC(MojolearnModel, Movable):
+    """Quasi-Monte Carlo samples of a multivariate normal distribution, as scipy.stats.qmc.MultivariateNormalQMC: the points of a low-discrepancy engine, each mapped to a normal vector. The samples are float64, the same on the CPU and on every GPU for one rng. Example: MultivariateNormalQMC(mean=[0, 5], cov=[[1, 0], [0, 1]]).random(8)"""
+
+    var member: Member
+
+    def __init__(out self, mean: Optional[Value] = None, cov: Optional[Value] = None, *, cov_root: Optional[Value] = None, inv_transform: Bool = True, engine: Optional[Value] = None, rng: Optional[Value] = None, seed: Optional[Value] = None, device: Optional[String] = None) raises:
+        """Quasi-Monte Carlo samples of a multivariate normal distribution, as scipy.stats.qmc.MultivariateNormalQMC: the points of a low-discrepancy engine, each mapped to a normal vector. The samples are float64, the same on the CPU and on every GPU for one rng. Example: MultivariateNormalQMC(mean=[0, 5], cov=[[1, 0], [0, 1]]).random(8) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: mean=None, cov=None, cov_root=None, engine=None, rng=None, seed=None; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if mean:
+            put(keys, values, "mean", mean.value().named())
+        if cov:
+            put(keys, values, "cov", cov.value().named())
+        if cov_root:
+            put(keys, values, "cov_root", cov_root.value().named())
+        put(keys, values, "inv_transform", named_bool(inv_transform))
+        if engine:
+            put(keys, values, "engine", engine.value().named())
+        if rng:
+            put(keys, values, "rng", rng.value().named())
+        if seed:
+            put(keys, values, "seed", seed.value().named())
+        put(keys, values, "device", named_opt_text(device))
+        self.member = Member(String("MultivariateNormalQMC"), keys^, values^)
+
+    def __init__(out self, *, var wrapped: Member):
+        """This estimator over a state the core made and named MultivariateNormalQMC (`load`, `clone`)."""
+        self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    def random(mut self, *, n: Optional[Int] = None) raises -> NamedOutputs:
+        """`random` (the Python method random) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if n:
+            keys.append(String("n"))
+            values.append(named_int(n.value()))
+        return self.member.call_named(MEMBER_OP_TRANSFORM, 0, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
+
+    @staticmethod
+    def kernel_devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def kernel_modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct MultinomialQMC(MojolearnModel, Movable):
+    """Quasi-Monte Carlo samples of a multinomial distribution, as scipy.stats.qmc.MultinomialQMC: each sample counts how many of the next n_trials points of a one-dimensional engine fall in each category's share of [0, 1). The counts are float64, the same on the CPU and on every GPU for one rng. Example: MultinomialQMC(pvals=[0.2, 0.4, 0.4], n_trials=10).random(4)"""
+
+    var member: Member
+
+    def __init__(out self, pvals: Optional[Value] = None, n_trials: Optional[Value] = None, *, engine: Optional[Value] = None, rng: Optional[Value] = None, seed: Optional[Value] = None, device: Optional[String] = None) raises:
+        """Quasi-Monte Carlo samples of a multinomial distribution, as scipy.stats.qmc.MultinomialQMC: each sample counts how many of the next n_trials points of a one-dimensional engine fall in each category's share of [0, 1). The counts are float64, the same on the CPU and on every GPU for one rng. Example: MultinomialQMC(pvals=[0.2, 0.4, 0.4], n_trials=10).random(4) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: pvals=None, n_trials=None, engine=None, rng=None, seed=None; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if pvals:
+            put(keys, values, "pvals", pvals.value().named())
+        if n_trials:
+            put(keys, values, "n_trials", n_trials.value().named())
+        if engine:
+            put(keys, values, "engine", engine.value().named())
+        if rng:
+            put(keys, values, "rng", rng.value().named())
+        if seed:
+            put(keys, values, "seed", seed.value().named())
+        put(keys, values, "device", named_opt_text(device))
+        self.member = Member(String("MultinomialQMC"), keys^, values^)
+
+    def __init__(out self, *, var wrapped: Member):
+        """This estimator over a state the core made and named MultinomialQMC (`load`, `clone`)."""
+        self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    def random(mut self, *, n: Optional[Int] = None) raises -> NamedOutputs:
+        """`random` (the Python method random) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if n:
+            keys.append(String("n"))
+            values.append(named_int(n.value()))
+        return self.member.call_named(MEMBER_OP_TRANSFORM, 0, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
+
+    @staticmethod
+    def kernel_devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def kernel_modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct PoissonDisk(MojolearnModel, Movable):
+    """Points of a box no two of which are nearer than a radius, as scipy.stats.qmc.PoissonDisk (Bridson's method): from one random point on, candidates are drawn around each point of the sample and kept where nothing is near. The points are float64, drawn from Mojolearn's own stream: one rng gives the same points on the CPU and on every GPU, comparable to SciPy's in distribution, not equal in value. Example: PoissonDisk(d=2, radius=0.2, rng=0).random(20)"""
+
+    var member: Member
+
+    def __init__(out self, d: Optional[Value] = None, *, radius: Float64 = 0.05, hypersphere: String = "volume", ncandidates: Int = 30, optimization: Optional[String] = None, rng: Optional[Value] = None, l_bounds: Optional[Value] = None, u_bounds: Optional[Value] = None, seed: Optional[Value] = None, device: Optional[String] = None) raises:
+        """Points of a box no two of which are nearer than a radius, as scipy.stats.qmc.PoissonDisk (Bridson's method): from one random point on, candidates are drawn around each point of the sample and kept where nothing is near. The points are float64, drawn from Mojolearn's own stream: one rng gives the same points on the CPU and on every GPU, comparable to SciPy's in distribution, not equal in value. Example: PoissonDisk(d=2, radius=0.2, rng=0).random(20) (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: d=None, rng=None, l_bounds=None, u_bounds=None, seed=None; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if d:
+            put(keys, values, "d", d.value().named())
+        put(keys, values, "radius", named_float(radius))
+        put(keys, values, "hypersphere", named_text(hypersphere))
+        put(keys, values, "ncandidates", named_int(ncandidates))
+        put(keys, values, "optimization", named_opt_text(optimization))
+        if rng:
+            put(keys, values, "rng", rng.value().named())
+        if l_bounds:
+            put(keys, values, "l_bounds", l_bounds.value().named())
+        if u_bounds:
+            put(keys, values, "u_bounds", u_bounds.value().named())
+        if seed:
+            put(keys, values, "seed", seed.value().named())
+        put(keys, values, "device", named_opt_text(device))
+        self.member = Member(String("PoissonDisk"), keys^, values^)
+
+    def __init__(out self, *, var wrapped: Member):
+        """This estimator over a state the core made and named PoissonDisk (`load`, `clone`)."""
+        self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    def random(mut self, *, n: Optional[Int] = None, workers: Optional[Int] = None) raises -> NamedOutputs:
+        """`random` (the Python method random) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if n:
+            keys.append(String("n"))
+            values.append(named_int(n.value()))
+        if workers:
+            keys.append(String("workers"))
+            values.append(named_int(workers.value()))
+        return self.member.call_named(MEMBER_OP_TRANSFORM, 0, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
+
+    def fill_space(mut self) raises -> NamedOutputs:
+        """`fill_space` (the Python method fill_space) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_named(MEMBER_OP_TRANSFORM, 4, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
+
+    def reset(mut self) raises -> NamedOutputs:
+        """`reset` (the Python method reset) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_named(MEMBER_OP_TRANSFORM, 2, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
+
+    def fast_forward(mut self, *, n: Optional[Int] = None) raises -> NamedOutputs:
+        """`fast_forward` (the Python method fast_forward) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if n:
+            keys.append(String("n"))
+            values.append(named_int(n.value()))
+        return self.member.call_named(MEMBER_OP_TRANSFORM, 3, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
+
+    def num_generated(self) raises -> Int:
+        """The number of points drawn so far (shape scalar, I64)."""
+        return self.member.attribute_int(String("num_generated"))
 
     @staticmethod
     def kernel_devices() -> List[String]:

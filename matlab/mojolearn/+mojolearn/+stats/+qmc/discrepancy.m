@@ -5,7 +5,7 @@ function varargout = discrepancy(varargin)
 %     sample: an array (F64).
 %     iterative: Compute the discrepancy as if there were one more point, the form update_discrepancy starts from (bool, default false).
 %     method: 'CD' the centered discrepancy, 'WD' the wrap-around one, 'MD' the mixture of both, 'L2-star' the root of the star discrepancy's mean square (str, default "CD").
-%     workers: The number of workers, as the engines' random takes it: -1, every core (or the GPU), is the default and the only count served; the answer never depends on it (int, default -1).
+%     workers: The number of workers, -1 or a positive count, as the engines' random takes it: the pairs are always summed on every core (or on the GPU), and the count does not change the answer (int, default -1).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: result
 %

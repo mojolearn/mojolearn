@@ -7,7 +7,7 @@ function varargout = binned_statistic_2d(varargin)
 %     values: an array (F32).
 %     bin_edges: an array (F32), optional, or a cell of them.
 %     statistic: The statistic of the values in a bin: 'mean', 'std', 'median', 'count', 'sum', 'min' or 'max'. A bin without a point has NaN, 0 for 'count' and 'sum'; a bin with a NaN value has NaN (str, default "mean").
-%     bins: The number of evenly spaced bins in every dimension, or a sequence of one number a dimension (int|tuple|list, default 10).
+%     bins: The number of evenly spaced bins along both coordinates, two numbers, one a coordinate, or more than two: the edges, an increasing sequence, of both (int|tuple|list, default 10).
 %     range: The first and last edge of each dimension, one pair after the other (None: the points' own range) (tuple|list|None, default null).
 %     expand_binnumbers: Answer the points' bins one row a dimension, not as one number (bool, default false).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).

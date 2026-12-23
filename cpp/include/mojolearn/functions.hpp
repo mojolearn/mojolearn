@@ -17,7 +17,7 @@
 #include "mojolearn.hpp"
 #include "estimators.hpp"
 
-static_assert(306655661179737296LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(597479165328490694LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -6208,13 +6208,13 @@ struct qmc_quad_params {
     std::optional<Value> func;  ///< estimator or None, default None: The integrand: a UserObjective whose program takes the variables of integration, then args' numbers.
     std::optional<Value> n_estimates;  ///< int, default 8: The independent estimates.
     std::optional<Value> n_points;  ///< int, default 1024: The points of each.
-    std::optional<Value> qrng;  ///< estimator or None, default None: A stats.qmc Sobol or Halton object of len(a) variables, or None for a scrambled Halton of a fixed seed.
+    std::optional<Value> qrng;  ///< estimator or None, default None: A stats.qmc Sobol, Halton or LatinHypercube object of len(a) variables, made without optimization, or None for a scrambled Halton of a fixed seed.
     std::optional<Value> log;  ///< bool, default False: Must be False: the program answers the integrand, not its logarithm.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<qmc_quad_params>(*this, false, {{"func", &qmc_quad_params::func}, {"n_estimates", &qmc_quad_params::n_estimates}, {"n_points", &qmc_quad_params::n_points}, {"qrng", &qmc_quad_params::qrng}, {"log", &qmc_quad_params::log}, {"device", &qmc_quad_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Integrate a function of several variables over a box by quasi-Monte Carlo points (SciPy's qmc_quad). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes x, one value a variable, and answers one value (SciPy's function takes all the points at once). a and b hold the finite limits; a number is every variable's. The integral is the mean of n_estimates estimates, each by n_points points of its own scrambled sequence, and the standard error is that of the mean. qrng is a mojolearn.stats.qmc Sobol or Halton object: its next n_points points make the first estimate, and the others come from new scrambled engines of its kind whose seeds are drawn from its own. Returns integral and standard_error, float64. Example: the program of x0 x1 over [0, 0] to [1, 1] gives close to 0.25. The values and their mean are computed in 64-bit arithmetic. Differences from SciPy: with qrng=None the engine is a scrambled Halton with a fixed seed, so a call gives the same answer every time (give a qrng of another seed for a fresh draw); the points are those of Mojolearn's engines, in float64; log takes only False.
+/// Integrate a function of several variables over a box by quasi-Monte Carlo points (SciPy's qmc_quad). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes x, one value a variable, and answers one value (SciPy's function takes all the points at once). a and b hold the finite limits; a number is every variable's. The integral is the mean of n_estimates estimates, each by n_points points of its own scrambled sequence, and the standard error is that of the mean. qrng is a mojolearn.stats.qmc Sobol, Halton or LatinHypercube object: its next n_points points make the first estimate, and the others come from new scrambled engines of its kind whose seeds are drawn from its own. Returns integral and standard_error, float64. Example: the program of x0 x1 over [0, 0] to [1, 1] gives close to 0.25. The values and their mean are computed in 64-bit arithmetic. Differences from SciPy: with qrng=None the engine is a scrambled Halton with a fixed seed, so a call gives the same answer every time (give a qrng of another seed for a fresh draw); the points are those of Mojolearn's engines, in float64; log takes only False.
 /// Python: qmc_quad(func=None, a, b, *, n_estimates=8, n_points=1024, qrng=None, log=False, device=None). Returns the outputs by name: integral (data), standard_error (data).
 inline Outputs qmc_quad(const Input &a, const Input &b, const qmc_quad_params &params = qmc_quad_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("integrate.qmc_quad");  // found once per process
@@ -29541,7 +29541,7 @@ struct hyp2f1_params {
     detail::Pack pack() const { return detail::pack_fields<hyp2f1_params>(*this, false, {{"where", &hyp2f1_params::where}, {"casting", &hyp2f1_params::casting}, {"device", &hyp2f1_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Gauss's hypergeometric function 2F1(a, b; c; z), element by element over the broadcast arguments (scipy.special.hyp2f1), of real arguments. inf at c = 0, -1, -2, ..., except for a polynomial that ends before; at z = 1 Gauss's sum, or inf where c - a - b <= 0. For z > 1 the function has two complex conjugate values, one on either side of its cut, and the result is their real part (SciPy's real form answers inf there). About 1e-13 relative away from its zeros for parameters up to some tens, falling with their size. Example: hyp2f1(1.0, 1.0, 2.0, 0.5) is 2 log(2) = 1.3862943611198906.
+/// Gauss's hypergeometric function 2F1(a, b; c; z), element by element over the broadcast arguments (scipy.special.hyp2f1), of real arguments. inf at c = 0, -1, -2, ..., except for a polynomial that ends before; at z = 1 Gauss's sum, or inf where c - a - b <= 0. For z > 1 the function has two complex conjugate values, one on either side of its cut, and the result is their real part. About 1e-13 relative away from its zeros for parameters up to some tens, falling with their size. Example: hyp2f1(1.0, 1.0, 2.0, 0.5) is 2 log(2) = 1.3862943611198906.
 /// Python: hyp2f1(a, b, c, z, out=None, *, where=True, casting='same_kind', device=None). Returns the array result (entry [...]).
 inline AnyArray hyp2f1(const Input &a, const Input &b, const Input &c, const Input &z, const hyp2f1_params &params = hyp2f1_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("special.hyp2f1");  // found once per process
@@ -30046,7 +30046,7 @@ struct lpmv_params {
     detail::Pack pack() const { return detail::pack_fields<lpmv_params>(*this, false, {{"where", &lpmv_params::where}, {"casting", &lpmv_params::casting}, {"device", &lpmv_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// The associated Legendre function of a whole order m and a real degree v on [-1, 1], with the phase (-1)^m, element by element over the broadcast arguments (scipy.special.lpmv). NaN for a fractional m and for |x| > 1. About 1e-14 relative away from its zeros for moderate m and v. Example: lpmv(1, 2.0, 0.5) is -1.299038105676658.
+/// The associated Legendre function of a whole order m and a real degree v on [-1, 1], with the phase (-1)^m, element by element over the broadcast arguments (scipy.special.lpmv). Orders and whole degrees up to 10^6; NaN beyond them, for a fractional m and for |x| > 1. About 1e-14 relative away from its zeros for moderate m and v. Example: lpmv(1, 2.0, 0.5) is -1.299038105676658.
 /// Python: lpmv(m, v, x, out=None, *, where=True, casting='same_kind', device=None). Returns the array result (entry [...]).
 inline AnyArray lpmv(const Input &m, const Input &v, const Input &x, const lpmv_params &params = lpmv_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("special.lpmv");  // found once per process
@@ -30069,7 +30069,7 @@ struct legendre_p_params {
     detail::Pack pack() const { return detail::pack_fields<legendre_p_params>(*this, false, {{"diff_n", &legendre_p_params::diff_n}, {"device", &legendre_p_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// The Legendre polynomial P_n(z) of a whole degree and its first diff_n derivatives, over the broadcast arguments (scipy.special.legendre_p). The result's first axis has diff_n + 1 entries, the value and then the derivatives. Example: legendre_p(3, 0.5, diff_n=1) is [-0.4375, 0.375].
+/// The Legendre polynomial P_n(z) of a whole degree and its first diff_n derivatives, over the broadcast arguments (scipy.special.legendre_p). The result's first axis has diff_n + 1 entries, the value and then the derivatives. Degrees up to 10^6, NaN beyond. Example: legendre_p(3, 0.5, diff_n=1) is [-0.4375, 0.375].
 /// Python: legendre_p(n, z, *, diff_n=0, device=None). Returns the array result (entry [...]).
 inline AnyArray legendre_p(const Input &n, const Input &z, const legendre_p_params &params = legendre_p_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("special.legendre_p");  // found once per process
@@ -30116,7 +30116,7 @@ struct assoc_legendre_p_params {
     detail::Pack pack() const { return detail::pack_fields<assoc_legendre_p_params>(*this, false, {{"norm", &assoc_legendre_p_params::norm}, {"diff_n", &assoc_legendre_p_params::diff_n}, {"device", &assoc_legendre_p_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// The associated Legendre polynomial of whole degree n and order m, (-1)^m (1 - z^2)^(m/2) times the m-th derivative of P_n, and its first diff_n derivatives in z, over the broadcast arguments (scipy.special.assoc_legendre_p). 0 for |m| > n. NaN where branch_cut's power of a negative number is not real. The size of the values passes float64's range for m above some 150. Example: assoc_legendre_p(2, 1, 0.5) is [-1.299038105676658].
+/// The associated Legendre polynomial of whole degree n and order m, (-1)^m (1 - z^2)^(m/2) times the m-th derivative of P_n, and its first diff_n derivatives in z, over the broadcast arguments (scipy.special.assoc_legendre_p). 0 for |m| > n. Degrees up to 10^6; NaN beyond, and where branch_cut's power of a negative number is not real. The size of the values passes float64's range for m above some 150. Example: assoc_legendre_p(2, 1, 0.5) is [-1.299038105676658].
 /// Python: assoc_legendre_p(n, m, z, *, branch_cut=None, norm=False, diff_n=0, device=None). Returns the array result (entry [...]).
 inline AnyArray assoc_legendre_p(const Input &n, const Input &m, const Input &z, const Input &branch_cut = Input(), const assoc_legendre_p_params &params = assoc_legendre_p_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("special.assoc_legendre_p");  // found once per process
@@ -30163,7 +30163,7 @@ struct sph_legendre_p_params {
     detail::Pack pack() const { return detail::pack_fields<sph_legendre_p_params>(*this, false, {{"diff_n", &sph_legendre_p_params::diff_n}, {"device", &sph_legendre_p_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// The spherical Legendre polynomial, sqrt((2 n + 1) (n - m)! / (4 pi (n + m)!)) times the associated Legendre polynomial of cos(theta), and its first diff_n derivatives in theta, over the broadcast arguments (scipy.special.sph_legendre_p). 0 for |m| > n. About 1e-15 times a small power of n, for degrees up to 10^6. Example: sph_legendre_p(1, 0, 0.0) is [sqrt(3 / (4 pi))] = [0.4886025119029199].
+/// The spherical Legendre polynomial, sqrt((2 n + 1) (n - m)! / (4 pi (n + m)!)) times the associated Legendre polynomial of cos(theta), and its first diff_n derivatives in theta, over the broadcast arguments (scipy.special.sph_legendre_p). 0 for |m| > n. About 1e-15 times a small power of n. Degrees up to 10^6, NaN beyond. Example: sph_legendre_p(1, 0, 0.0) is [sqrt(3 / (4 pi))] = [0.4886025119029199].
 /// Python: sph_legendre_p(n, m, theta, *, diff_n=0, device=None). Returns the array result (entry [...]).
 inline AnyArray sph_legendre_p(const Input &n, const Input &m, const Input &theta, const sph_legendre_p_params &params = sph_legendre_p_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("special.sph_legendre_p");  // found once per process
@@ -33361,7 +33361,7 @@ namespace stats {
 /// The parameters of binned_statistic_2d (Python's names); a field left unset is not sent: the core's default applies.
 struct binned_statistic_2d_params {
     std::optional<Value> statistic;  ///< str, default 'mean': The statistic of the values in a bin: 'mean', 'std', 'median', 'count', 'sum', 'min' or 'max'. A bin without a point has NaN, 0 for 'count' and 'sum'; a bin with a NaN value has NaN.
-    std::optional<Value> bins;  ///< int or tuple of numbers or list of numbers, default 10: The number of evenly spaced bins in every dimension, or a sequence of one number a dimension.
+    std::optional<Value> bins;  ///< int or tuple of numbers or list of numbers, default 10: The number of evenly spaced bins along both coordinates, two numbers, one a coordinate, or more than two: the edges, an increasing sequence, of both.
     std::optional<Value> range;  ///< tuple of numbers or list of numbers or None, default None: The first and last edge of each dimension, one pair after the other (None: the points' own range).
     std::optional<Value> expand_binnumbers;  ///< bool, default False: Answer the points' bins one row a dimension, not as one number.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
@@ -33614,7 +33614,7 @@ struct isf_params {
     detail::Pack pack() const { return detail::pack_fields<isf_params>(*this, false, {{"device", &isf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Inverse survival function of the Cauchy distribution, as scipy.stats.cauchy.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/// Inverse survival function of the Cauchy distribution, as scipy.stats.cauchy.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 /// Python: isf(q, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray isf(const Input &q, const Input &loc = Input(), const Input &scale = Input(), const isf_params &params = isf_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.cauchy.isf");  // found once per process
@@ -33686,7 +33686,7 @@ struct std_params {
     detail::Pack pack() const { return detail::pack_fields<std_params>(*this, false, {{"device", &std_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Standard deviation of the Cauchy distribution, as scipy.stats.cauchy.std(loc=0, scale=1): the square root of var.
+/// Standard deviation of the Cauchy distribution, as scipy.stats.cauchy.std(loc=0, scale=1): the square root of var, +inf or NaN where var is.
 /// Python: std(loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray std(const Input &loc = Input(), const Input &scale = Input(), const std_params &params = std_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.cauchy.std");  // found once per process
@@ -33758,7 +33758,7 @@ struct interval_params {
     detail::Pack pack() const { return detail::pack_fields<interval_params>(*this, false, {{"device", &interval_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Interval with equal areas around the median that holds the fraction confidence of the Cauchy distribution, as scipy.stats.cauchy.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/// Interval with equal areas around the median that holds the fraction confidence of the Cauchy distribution, as scipy.stats.cauchy.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 /// Python: interval(confidence, loc=None, scale=None, *, device=None). Returns the outputs by name: low (data), high (data).
 inline Outputs interval(const Input &confidence, const Input &loc = Input(), const Input &scale = Input(), const interval_params &params = interval_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.cauchy.interval");  // found once per process
@@ -33807,7 +33807,7 @@ struct moment_params {
     detail::Pack pack() const { return detail::pack_fields<moment_params>(*this, false, {{"device", &moment_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Non-central moment of the Cauchy distribution, as scipy.stats.cauchy.moment(order, loc=0, scale=1): the mean of x to the power order.
+/// Non-central moment of the Cauchy distribution, as scipy.stats.cauchy.moment(order, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 /// Python: moment(order, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray moment(const Input &order, const Input &loc = Input(), const Input &scale = Input(), const moment_params &params = moment_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.cauchy.moment");  // found once per process
@@ -34126,7 +34126,7 @@ struct isf_params {
     detail::Pack pack() const { return detail::pack_fields<isf_params>(*this, false, {{"device", &isf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Inverse survival function of the chi distribution, as scipy.stats.chi.isf(q, df, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/// Inverse survival function of the chi distribution, as scipy.stats.chi.isf(q, df, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 /// Python: isf(q, df, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray isf(const Input &q, const Input &df, const Input &loc = Input(), const Input &scale = Input(), const isf_params &params = isf_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.chi.isf");  // found once per process
@@ -34198,7 +34198,7 @@ struct std_params {
     detail::Pack pack() const { return detail::pack_fields<std_params>(*this, false, {{"device", &std_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Standard deviation of the chi distribution, as scipy.stats.chi.std(df, loc=0, scale=1): the square root of var.
+/// Standard deviation of the chi distribution, as scipy.stats.chi.std(df, loc=0, scale=1): the square root of var, +inf or NaN where var is.
 /// Python: std(df, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray std(const Input &df, const Input &loc = Input(), const Input &scale = Input(), const std_params &params = std_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.chi.std");  // found once per process
@@ -34270,7 +34270,7 @@ struct interval_params {
     detail::Pack pack() const { return detail::pack_fields<interval_params>(*this, false, {{"device", &interval_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Interval with equal areas around the median that holds the fraction confidence of the chi distribution, as scipy.stats.chi.interval(confidence, df, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/// Interval with equal areas around the median that holds the fraction confidence of the chi distribution, as scipy.stats.chi.interval(confidence, df, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 /// Python: interval(confidence, df, loc=None, scale=None, *, device=None). Returns the outputs by name: low (data), high (data).
 inline Outputs interval(const Input &confidence, const Input &df, const Input &loc = Input(), const Input &scale = Input(), const interval_params &params = interval_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.chi.interval");  // found once per process
@@ -34319,7 +34319,7 @@ struct moment_params {
     detail::Pack pack() const { return detail::pack_fields<moment_params>(*this, false, {{"device", &moment_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Non-central moment of the chi distribution, as scipy.stats.chi.moment(order, df, loc=0, scale=1): the mean of x to the power order.
+/// Non-central moment of the chi distribution, as scipy.stats.chi.moment(order, df, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 /// Python: moment(order, df, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray moment(const Input &order, const Input &df, const Input &loc = Input(), const Input &scale = Input(), const moment_params &params = moment_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.chi.moment");  // found once per process
@@ -35560,7 +35560,7 @@ struct isf_params {
     detail::Pack pack() const { return detail::pack_fields<isf_params>(*this, false, {{"device", &isf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Inverse survival function of the exponential distribution, as scipy.stats.expon.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/// Inverse survival function of the exponential distribution, as scipy.stats.expon.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 /// Python: isf(q, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray isf(const Input &q, const Input &loc = Input(), const Input &scale = Input(), const isf_params &params = isf_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.expon.isf");  // found once per process
@@ -35632,7 +35632,7 @@ struct std_params {
     detail::Pack pack() const { return detail::pack_fields<std_params>(*this, false, {{"device", &std_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Standard deviation of the exponential distribution, as scipy.stats.expon.std(loc=0, scale=1): the square root of var.
+/// Standard deviation of the exponential distribution, as scipy.stats.expon.std(loc=0, scale=1): the square root of var, +inf or NaN where var is.
 /// Python: std(loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray std(const Input &loc = Input(), const Input &scale = Input(), const std_params &params = std_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.expon.std");  // found once per process
@@ -35704,7 +35704,7 @@ struct interval_params {
     detail::Pack pack() const { return detail::pack_fields<interval_params>(*this, false, {{"device", &interval_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Interval with equal areas around the median that holds the fraction confidence of the exponential distribution, as scipy.stats.expon.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/// Interval with equal areas around the median that holds the fraction confidence of the exponential distribution, as scipy.stats.expon.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 /// Python: interval(confidence, loc=None, scale=None, *, device=None). Returns the outputs by name: low (data), high (data).
 inline Outputs interval(const Input &confidence, const Input &loc = Input(), const Input &scale = Input(), const interval_params &params = interval_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.expon.interval");  // found once per process
@@ -35753,7 +35753,7 @@ struct moment_params {
     detail::Pack pack() const { return detail::pack_fields<moment_params>(*this, false, {{"device", &moment_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Non-central moment of the exponential distribution, as scipy.stats.expon.moment(order, loc=0, scale=1): the mean of x to the power order.
+/// Non-central moment of the exponential distribution, as scipy.stats.expon.moment(order, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 /// Python: moment(order, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray moment(const Input &order, const Input &loc = Input(), const Input &scale = Input(), const moment_params &params = moment_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.expon.moment");  // found once per process
@@ -36072,7 +36072,7 @@ struct isf_params {
     detail::Pack pack() const { return detail::pack_fields<isf_params>(*this, false, {{"device", &isf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Inverse survival function of the exponential power distribution, as scipy.stats.exponpow.isf(q, b, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/// Inverse survival function of the exponential power distribution, as scipy.stats.exponpow.isf(q, b, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 /// Python: isf(q, b, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray isf(const Input &q, const Input &b, const Input &loc = Input(), const Input &scale = Input(), const isf_params &params = isf_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.exponpow.isf");  // found once per process
@@ -36144,7 +36144,7 @@ struct std_params {
     detail::Pack pack() const { return detail::pack_fields<std_params>(*this, false, {{"device", &std_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Standard deviation of the exponential power distribution, as scipy.stats.exponpow.std(b, loc=0, scale=1): the square root of var.
+/// Standard deviation of the exponential power distribution, as scipy.stats.exponpow.std(b, loc=0, scale=1): the square root of var, +inf or NaN where var is.
 /// Python: std(b, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray std(const Input &b, const Input &loc = Input(), const Input &scale = Input(), const std_params &params = std_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.exponpow.std");  // found once per process
@@ -36216,7 +36216,7 @@ struct interval_params {
     detail::Pack pack() const { return detail::pack_fields<interval_params>(*this, false, {{"device", &interval_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Interval with equal areas around the median that holds the fraction confidence of the exponential power distribution, as scipy.stats.exponpow.interval(confidence, b, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/// Interval with equal areas around the median that holds the fraction confidence of the exponential power distribution, as scipy.stats.exponpow.interval(confidence, b, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 /// Python: interval(confidence, b, loc=None, scale=None, *, device=None). Returns the outputs by name: low (data), high (data).
 inline Outputs interval(const Input &confidence, const Input &b, const Input &loc = Input(), const Input &scale = Input(), const interval_params &params = interval_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.exponpow.interval");  // found once per process
@@ -36265,7 +36265,7 @@ struct moment_params {
     detail::Pack pack() const { return detail::pack_fields<moment_params>(*this, false, {{"device", &moment_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Non-central moment of the exponential power distribution, as scipy.stats.exponpow.moment(order, b, loc=0, scale=1): the mean of x to the power order.
+/// Non-central moment of the exponential power distribution, as scipy.stats.exponpow.moment(order, b, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 /// Python: moment(order, b, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray moment(const Input &order, const Input &b, const Input &loc = Input(), const Input &scale = Input(), const moment_params &params = moment_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.exponpow.moment");  // found once per process
@@ -36585,7 +36585,7 @@ struct isf_params {
     detail::Pack pack() const { return detail::pack_fields<isf_params>(*this, false, {{"device", &isf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Inverse survival function of the exponentiated Weibull distribution, as scipy.stats.exponweib.isf(q, a, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/// Inverse survival function of the exponentiated Weibull distribution, as scipy.stats.exponweib.isf(q, a, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 /// Python: isf(q, a, c, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray isf(const Input &q, const Input &a, const Input &c, const Input &loc = Input(), const Input &scale = Input(), const isf_params &params = isf_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.exponweib.isf");  // found once per process
@@ -36657,7 +36657,7 @@ struct std_params {
     detail::Pack pack() const { return detail::pack_fields<std_params>(*this, false, {{"device", &std_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Standard deviation of the exponentiated Weibull distribution, as scipy.stats.exponweib.std(a, c, loc=0, scale=1): the square root of var.
+/// Standard deviation of the exponentiated Weibull distribution, as scipy.stats.exponweib.std(a, c, loc=0, scale=1): the square root of var, +inf or NaN where var is.
 /// Python: std(a, c, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray std(const Input &a, const Input &c, const Input &loc = Input(), const Input &scale = Input(), const std_params &params = std_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.exponweib.std");  // found once per process
@@ -36729,7 +36729,7 @@ struct interval_params {
     detail::Pack pack() const { return detail::pack_fields<interval_params>(*this, false, {{"device", &interval_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Interval with equal areas around the median that holds the fraction confidence of the exponentiated Weibull distribution, as scipy.stats.exponweib.interval(confidence, a, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/// Interval with equal areas around the median that holds the fraction confidence of the exponentiated Weibull distribution, as scipy.stats.exponweib.interval(confidence, a, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 /// Python: interval(confidence, a, c, loc=None, scale=None, *, device=None). Returns the outputs by name: low (data), high (data).
 inline Outputs interval(const Input &confidence, const Input &a, const Input &c, const Input &loc = Input(), const Input &scale = Input(), const interval_params &params = interval_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.exponweib.interval");  // found once per process
@@ -36778,7 +36778,7 @@ struct moment_params {
     detail::Pack pack() const { return detail::pack_fields<moment_params>(*this, false, {{"device", &moment_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Non-central moment of the exponentiated Weibull distribution, as scipy.stats.exponweib.moment(order, a, c, loc=0, scale=1): the mean of x to the power order.
+/// Non-central moment of the exponentiated Weibull distribution, as scipy.stats.exponweib.moment(order, a, c, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 /// Python: moment(order, a, c, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray moment(const Input &order, const Input &a, const Input &c, const Input &loc = Input(), const Input &scale = Input(), const moment_params &params = moment_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.exponweib.moment");  // found once per process
@@ -37613,7 +37613,7 @@ struct isf_params {
     detail::Pack pack() const { return detail::pack_fields<isf_params>(*this, false, {{"device", &isf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Inverse survival function of the Fisk (log-logistic) distribution, as scipy.stats.fisk.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/// Inverse survival function of the Fisk (log-logistic) distribution, as scipy.stats.fisk.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 /// Python: isf(q, c, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray isf(const Input &q, const Input &c, const Input &loc = Input(), const Input &scale = Input(), const isf_params &params = isf_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.fisk.isf");  // found once per process
@@ -37685,7 +37685,7 @@ struct std_params {
     detail::Pack pack() const { return detail::pack_fields<std_params>(*this, false, {{"device", &std_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Standard deviation of the Fisk (log-logistic) distribution, as scipy.stats.fisk.std(c, loc=0, scale=1): the square root of var.
+/// Standard deviation of the Fisk (log-logistic) distribution, as scipy.stats.fisk.std(c, loc=0, scale=1): the square root of var, +inf or NaN where var is.
 /// Python: std(c, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray std(const Input &c, const Input &loc = Input(), const Input &scale = Input(), const std_params &params = std_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.fisk.std");  // found once per process
@@ -37757,7 +37757,7 @@ struct interval_params {
     detail::Pack pack() const { return detail::pack_fields<interval_params>(*this, false, {{"device", &interval_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Interval with equal areas around the median that holds the fraction confidence of the Fisk (log-logistic) distribution, as scipy.stats.fisk.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/// Interval with equal areas around the median that holds the fraction confidence of the Fisk (log-logistic) distribution, as scipy.stats.fisk.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 /// Python: interval(confidence, c, loc=None, scale=None, *, device=None). Returns the outputs by name: low (data), high (data).
 inline Outputs interval(const Input &confidence, const Input &c, const Input &loc = Input(), const Input &scale = Input(), const interval_params &params = interval_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.fisk.interval");  // found once per process
@@ -37806,7 +37806,7 @@ struct moment_params {
     detail::Pack pack() const { return detail::pack_fields<moment_params>(*this, false, {{"device", &moment_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Non-central moment of the Fisk (log-logistic) distribution, as scipy.stats.fisk.moment(order, c, loc=0, scale=1): the mean of x to the power order.
+/// Non-central moment of the Fisk (log-logistic) distribution, as scipy.stats.fisk.moment(order, c, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 /// Python: moment(order, c, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray moment(const Input &order, const Input &c, const Input &loc = Input(), const Input &scale = Input(), const moment_params &params = moment_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.fisk.moment");  // found once per process
@@ -38639,7 +38639,7 @@ struct isf_params {
     detail::Pack pack() const { return detail::pack_fields<isf_params>(*this, false, {{"device", &isf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Inverse survival function of the generalized extreme value distribution, as scipy.stats.genextreme.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/// Inverse survival function of the generalized extreme value distribution, as scipy.stats.genextreme.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 /// Python: isf(q, c, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray isf(const Input &q, const Input &c, const Input &loc = Input(), const Input &scale = Input(), const isf_params &params = isf_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.genextreme.isf");  // found once per process
@@ -38711,7 +38711,7 @@ struct std_params {
     detail::Pack pack() const { return detail::pack_fields<std_params>(*this, false, {{"device", &std_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Standard deviation of the generalized extreme value distribution, as scipy.stats.genextreme.std(c, loc=0, scale=1): the square root of var.
+/// Standard deviation of the generalized extreme value distribution, as scipy.stats.genextreme.std(c, loc=0, scale=1): the square root of var, +inf or NaN where var is.
 /// Python: std(c, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray std(const Input &c, const Input &loc = Input(), const Input &scale = Input(), const std_params &params = std_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.genextreme.std");  // found once per process
@@ -38783,7 +38783,7 @@ struct interval_params {
     detail::Pack pack() const { return detail::pack_fields<interval_params>(*this, false, {{"device", &interval_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Interval with equal areas around the median that holds the fraction confidence of the generalized extreme value distribution, as scipy.stats.genextreme.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/// Interval with equal areas around the median that holds the fraction confidence of the generalized extreme value distribution, as scipy.stats.genextreme.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 /// Python: interval(confidence, c, loc=None, scale=None, *, device=None). Returns the outputs by name: low (data), high (data).
 inline Outputs interval(const Input &confidence, const Input &c, const Input &loc = Input(), const Input &scale = Input(), const interval_params &params = interval_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.genextreme.interval");  // found once per process
@@ -38832,7 +38832,7 @@ struct moment_params {
     detail::Pack pack() const { return detail::pack_fields<moment_params>(*this, false, {{"device", &moment_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Non-central moment of the generalized extreme value distribution, as scipy.stats.genextreme.moment(order, c, loc=0, scale=1): the mean of x to the power order.
+/// Non-central moment of the generalized extreme value distribution, as scipy.stats.genextreme.moment(order, c, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 /// Python: moment(order, c, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray moment(const Input &order, const Input &c, const Input &loc = Input(), const Input &scale = Input(), const moment_params &params = moment_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.genextreme.moment");  // found once per process
@@ -39152,7 +39152,7 @@ struct isf_params {
     detail::Pack pack() const { return detail::pack_fields<isf_params>(*this, false, {{"device", &isf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Inverse survival function of the generalized Pareto distribution, as scipy.stats.genpareto.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/// Inverse survival function of the generalized Pareto distribution, as scipy.stats.genpareto.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 /// Python: isf(q, c, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray isf(const Input &q, const Input &c, const Input &loc = Input(), const Input &scale = Input(), const isf_params &params = isf_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.genpareto.isf");  // found once per process
@@ -39224,7 +39224,7 @@ struct std_params {
     detail::Pack pack() const { return detail::pack_fields<std_params>(*this, false, {{"device", &std_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Standard deviation of the generalized Pareto distribution, as scipy.stats.genpareto.std(c, loc=0, scale=1): the square root of var.
+/// Standard deviation of the generalized Pareto distribution, as scipy.stats.genpareto.std(c, loc=0, scale=1): the square root of var, +inf or NaN where var is.
 /// Python: std(c, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray std(const Input &c, const Input &loc = Input(), const Input &scale = Input(), const std_params &params = std_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.genpareto.std");  // found once per process
@@ -39296,7 +39296,7 @@ struct interval_params {
     detail::Pack pack() const { return detail::pack_fields<interval_params>(*this, false, {{"device", &interval_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Interval with equal areas around the median that holds the fraction confidence of the generalized Pareto distribution, as scipy.stats.genpareto.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/// Interval with equal areas around the median that holds the fraction confidence of the generalized Pareto distribution, as scipy.stats.genpareto.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 /// Python: interval(confidence, c, loc=None, scale=None, *, device=None). Returns the outputs by name: low (data), high (data).
 inline Outputs interval(const Input &confidence, const Input &c, const Input &loc = Input(), const Input &scale = Input(), const interval_params &params = interval_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.genpareto.interval");  // found once per process
@@ -39345,7 +39345,7 @@ struct moment_params {
     detail::Pack pack() const { return detail::pack_fields<moment_params>(*this, false, {{"device", &moment_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Non-central moment of the generalized Pareto distribution, as scipy.stats.genpareto.moment(order, c, loc=0, scale=1): the mean of x to the power order.
+/// Non-central moment of the generalized Pareto distribution, as scipy.stats.genpareto.moment(order, c, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 /// Python: moment(order, c, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray moment(const Input &order, const Input &c, const Input &loc = Input(), const Input &scale = Input(), const moment_params &params = moment_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.genpareto.moment");  // found once per process
@@ -39882,7 +39882,7 @@ struct isf_params {
     detail::Pack pack() const { return detail::pack_fields<isf_params>(*this, false, {{"device", &isf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Inverse survival function of the Gompertz distribution, as scipy.stats.gompertz.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/// Inverse survival function of the Gompertz distribution, as scipy.stats.gompertz.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 /// Python: isf(q, c, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray isf(const Input &q, const Input &c, const Input &loc = Input(), const Input &scale = Input(), const isf_params &params = isf_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.gompertz.isf");  // found once per process
@@ -39954,7 +39954,7 @@ struct std_params {
     detail::Pack pack() const { return detail::pack_fields<std_params>(*this, false, {{"device", &std_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Standard deviation of the Gompertz distribution, as scipy.stats.gompertz.std(c, loc=0, scale=1): the square root of var.
+/// Standard deviation of the Gompertz distribution, as scipy.stats.gompertz.std(c, loc=0, scale=1): the square root of var, +inf or NaN where var is.
 /// Python: std(c, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray std(const Input &c, const Input &loc = Input(), const Input &scale = Input(), const std_params &params = std_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.gompertz.std");  // found once per process
@@ -40026,7 +40026,7 @@ struct interval_params {
     detail::Pack pack() const { return detail::pack_fields<interval_params>(*this, false, {{"device", &interval_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Interval with equal areas around the median that holds the fraction confidence of the Gompertz distribution, as scipy.stats.gompertz.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/// Interval with equal areas around the median that holds the fraction confidence of the Gompertz distribution, as scipy.stats.gompertz.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 /// Python: interval(confidence, c, loc=None, scale=None, *, device=None). Returns the outputs by name: low (data), high (data).
 inline Outputs interval(const Input &confidence, const Input &c, const Input &loc = Input(), const Input &scale = Input(), const interval_params &params = interval_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.gompertz.interval");  // found once per process
@@ -40075,7 +40075,7 @@ struct moment_params {
     detail::Pack pack() const { return detail::pack_fields<moment_params>(*this, false, {{"device", &moment_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Non-central moment of the Gompertz distribution, as scipy.stats.gompertz.moment(order, c, loc=0, scale=1): the mean of x to the power order.
+/// Non-central moment of the Gompertz distribution, as scipy.stats.gompertz.moment(order, c, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 /// Python: moment(order, c, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray moment(const Input &order, const Input &c, const Input &loc = Input(), const Input &scale = Input(), const moment_params &params = moment_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.gompertz.moment");  // found once per process
@@ -40344,7 +40344,7 @@ struct goodness_of_fit_params {
     detail::Pack pack() const { return detail::pack_fields<goodness_of_fit_params>(*this, false, {{"dist", &goodness_of_fit_params::dist}, {"known_loc", &goodness_of_fit_params::known_loc}, {"known_scale", &goodness_of_fit_params::known_scale}, {"statistic", &goodness_of_fit_params::statistic}, {"n_mc_samples", &goodness_of_fit_params::n_mc_samples}, {"rng", &goodness_of_fit_params::rng}, {"device", &goodness_of_fit_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Monte Carlo test that data come from a distribution family with unknown parameters (scipy.stats.goodness_of_fit): the family is fitted to the data by maximum likelihood, samples of the fitted distribution are fitted the same way, and the p-value is the share of them (the data counted) that lie as far from their fit. Served for the families whose maximum-likelihood location and scale are closed forms: norm, expon, uniform and laplace. The data are taken as float32; with no seed the draws are the same on every call, and a seed gives the same bits on the CPU and on every GPU. Example: goodness_of_fit('uniform', [0.25, 0.5, 0.75], known_loc=0, known_scale=1, statistic='ks') has statistic 0.25.
+/// Monte Carlo test that data come from a distribution family with unknown parameters (scipy.stats.goodness_of_fit): the family is fitted to the data by maximum likelihood (a normal scale about a fitted mean by the divisor n - 1), samples of the fitted distribution are fitted the same way, and the p-value is the share of them (the data counted) that lie as far from their fit. Served for the families whose maximum-likelihood location and scale are closed forms: norm, expon, uniform and laplace. The data are taken as float32; with no seed the draws are the same on every call, and a seed gives the same bits on the CPU and on every GPU. Example: goodness_of_fit('uniform', [0.25, 0.5, 0.75], known_loc=0, known_scale=1, statistic='ks') has statistic 0.25.
 /// Python: goodness_of_fit(dist, data, *, known_loc=None, known_scale=None, statistic='ad', n_mc_samples=9999, rng=None, device=None). Returns the outputs by name: statistic (data), pvalue (data), null_distribution (data), loc (data), scale (data).
 inline Outputs goodness_of_fit(const Input &data, const goodness_of_fit_params &params = goodness_of_fit_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.goodness_of_fit");  // found once per process
@@ -40535,7 +40535,7 @@ struct isf_params {
     detail::Pack pack() const { return detail::pack_fields<isf_params>(*this, false, {{"device", &isf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Inverse survival function of the left-skewed Gumbel distribution, as scipy.stats.gumbel_l.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/// Inverse survival function of the left-skewed Gumbel distribution, as scipy.stats.gumbel_l.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 /// Python: isf(q, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray isf(const Input &q, const Input &loc = Input(), const Input &scale = Input(), const isf_params &params = isf_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.gumbel_l.isf");  // found once per process
@@ -40607,7 +40607,7 @@ struct std_params {
     detail::Pack pack() const { return detail::pack_fields<std_params>(*this, false, {{"device", &std_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Standard deviation of the left-skewed Gumbel distribution, as scipy.stats.gumbel_l.std(loc=0, scale=1): the square root of var.
+/// Standard deviation of the left-skewed Gumbel distribution, as scipy.stats.gumbel_l.std(loc=0, scale=1): the square root of var, +inf or NaN where var is.
 /// Python: std(loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray std(const Input &loc = Input(), const Input &scale = Input(), const std_params &params = std_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.gumbel_l.std");  // found once per process
@@ -40679,7 +40679,7 @@ struct interval_params {
     detail::Pack pack() const { return detail::pack_fields<interval_params>(*this, false, {{"device", &interval_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Interval with equal areas around the median that holds the fraction confidence of the left-skewed Gumbel distribution, as scipy.stats.gumbel_l.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/// Interval with equal areas around the median that holds the fraction confidence of the left-skewed Gumbel distribution, as scipy.stats.gumbel_l.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 /// Python: interval(confidence, loc=None, scale=None, *, device=None). Returns the outputs by name: low (data), high (data).
 inline Outputs interval(const Input &confidence, const Input &loc = Input(), const Input &scale = Input(), const interval_params &params = interval_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.gumbel_l.interval");  // found once per process
@@ -40728,7 +40728,7 @@ struct moment_params {
     detail::Pack pack() const { return detail::pack_fields<moment_params>(*this, false, {{"device", &moment_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Non-central moment of the left-skewed Gumbel distribution, as scipy.stats.gumbel_l.moment(order, loc=0, scale=1): the mean of x to the power order.
+/// Non-central moment of the left-skewed Gumbel distribution, as scipy.stats.gumbel_l.moment(order, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 /// Python: moment(order, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray moment(const Input &order, const Input &loc = Input(), const Input &scale = Input(), const moment_params &params = moment_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.gumbel_l.moment");  // found once per process
@@ -41047,7 +41047,7 @@ struct isf_params {
     detail::Pack pack() const { return detail::pack_fields<isf_params>(*this, false, {{"device", &isf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Inverse survival function of the right-skewed Gumbel distribution, as scipy.stats.gumbel_r.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/// Inverse survival function of the right-skewed Gumbel distribution, as scipy.stats.gumbel_r.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 /// Python: isf(q, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray isf(const Input &q, const Input &loc = Input(), const Input &scale = Input(), const isf_params &params = isf_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.gumbel_r.isf");  // found once per process
@@ -41119,7 +41119,7 @@ struct std_params {
     detail::Pack pack() const { return detail::pack_fields<std_params>(*this, false, {{"device", &std_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Standard deviation of the right-skewed Gumbel distribution, as scipy.stats.gumbel_r.std(loc=0, scale=1): the square root of var.
+/// Standard deviation of the right-skewed Gumbel distribution, as scipy.stats.gumbel_r.std(loc=0, scale=1): the square root of var, +inf or NaN where var is.
 /// Python: std(loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray std(const Input &loc = Input(), const Input &scale = Input(), const std_params &params = std_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.gumbel_r.std");  // found once per process
@@ -41191,7 +41191,7 @@ struct interval_params {
     detail::Pack pack() const { return detail::pack_fields<interval_params>(*this, false, {{"device", &interval_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Interval with equal areas around the median that holds the fraction confidence of the right-skewed Gumbel distribution, as scipy.stats.gumbel_r.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/// Interval with equal areas around the median that holds the fraction confidence of the right-skewed Gumbel distribution, as scipy.stats.gumbel_r.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 /// Python: interval(confidence, loc=None, scale=None, *, device=None). Returns the outputs by name: low (data), high (data).
 inline Outputs interval(const Input &confidence, const Input &loc = Input(), const Input &scale = Input(), const interval_params &params = interval_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.gumbel_r.interval");  // found once per process
@@ -41240,7 +41240,7 @@ struct moment_params {
     detail::Pack pack() const { return detail::pack_fields<moment_params>(*this, false, {{"device", &moment_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Non-central moment of the right-skewed Gumbel distribution, as scipy.stats.gumbel_r.moment(order, loc=0, scale=1): the mean of x to the power order.
+/// Non-central moment of the right-skewed Gumbel distribution, as scipy.stats.gumbel_r.moment(order, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 /// Python: moment(order, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray moment(const Input &order, const Input &loc = Input(), const Input &scale = Input(), const moment_params &params = moment_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.gumbel_r.moment");  // found once per process
@@ -41559,7 +41559,7 @@ struct isf_params {
     detail::Pack pack() const { return detail::pack_fields<isf_params>(*this, false, {{"device", &isf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Inverse survival function of the half-Cauchy distribution, as scipy.stats.halfcauchy.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/// Inverse survival function of the half-Cauchy distribution, as scipy.stats.halfcauchy.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 /// Python: isf(q, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray isf(const Input &q, const Input &loc = Input(), const Input &scale = Input(), const isf_params &params = isf_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.halfcauchy.isf");  // found once per process
@@ -41631,7 +41631,7 @@ struct std_params {
     detail::Pack pack() const { return detail::pack_fields<std_params>(*this, false, {{"device", &std_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Standard deviation of the half-Cauchy distribution, as scipy.stats.halfcauchy.std(loc=0, scale=1): the square root of var.
+/// Standard deviation of the half-Cauchy distribution, as scipy.stats.halfcauchy.std(loc=0, scale=1): the square root of var, +inf or NaN where var is.
 /// Python: std(loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray std(const Input &loc = Input(), const Input &scale = Input(), const std_params &params = std_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.halfcauchy.std");  // found once per process
@@ -41703,7 +41703,7 @@ struct interval_params {
     detail::Pack pack() const { return detail::pack_fields<interval_params>(*this, false, {{"device", &interval_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Interval with equal areas around the median that holds the fraction confidence of the half-Cauchy distribution, as scipy.stats.halfcauchy.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/// Interval with equal areas around the median that holds the fraction confidence of the half-Cauchy distribution, as scipy.stats.halfcauchy.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 /// Python: interval(confidence, loc=None, scale=None, *, device=None). Returns the outputs by name: low (data), high (data).
 inline Outputs interval(const Input &confidence, const Input &loc = Input(), const Input &scale = Input(), const interval_params &params = interval_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.halfcauchy.interval");  // found once per process
@@ -41752,7 +41752,7 @@ struct moment_params {
     detail::Pack pack() const { return detail::pack_fields<moment_params>(*this, false, {{"device", &moment_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Non-central moment of the half-Cauchy distribution, as scipy.stats.halfcauchy.moment(order, loc=0, scale=1): the mean of x to the power order.
+/// Non-central moment of the half-Cauchy distribution, as scipy.stats.halfcauchy.moment(order, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 /// Python: moment(order, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray moment(const Input &order, const Input &loc = Input(), const Input &scale = Input(), const moment_params &params = moment_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.halfcauchy.moment");  // found once per process
@@ -42071,7 +42071,7 @@ struct isf_params {
     detail::Pack pack() const { return detail::pack_fields<isf_params>(*this, false, {{"device", &isf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Inverse survival function of the half-normal distribution, as scipy.stats.halfnorm.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/// Inverse survival function of the half-normal distribution, as scipy.stats.halfnorm.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 /// Python: isf(q, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray isf(const Input &q, const Input &loc = Input(), const Input &scale = Input(), const isf_params &params = isf_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.halfnorm.isf");  // found once per process
@@ -42143,7 +42143,7 @@ struct std_params {
     detail::Pack pack() const { return detail::pack_fields<std_params>(*this, false, {{"device", &std_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Standard deviation of the half-normal distribution, as scipy.stats.halfnorm.std(loc=0, scale=1): the square root of var.
+/// Standard deviation of the half-normal distribution, as scipy.stats.halfnorm.std(loc=0, scale=1): the square root of var, +inf or NaN where var is.
 /// Python: std(loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray std(const Input &loc = Input(), const Input &scale = Input(), const std_params &params = std_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.halfnorm.std");  // found once per process
@@ -42215,7 +42215,7 @@ struct interval_params {
     detail::Pack pack() const { return detail::pack_fields<interval_params>(*this, false, {{"device", &interval_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Interval with equal areas around the median that holds the fraction confidence of the half-normal distribution, as scipy.stats.halfnorm.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/// Interval with equal areas around the median that holds the fraction confidence of the half-normal distribution, as scipy.stats.halfnorm.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 /// Python: interval(confidence, loc=None, scale=None, *, device=None). Returns the outputs by name: low (data), high (data).
 inline Outputs interval(const Input &confidence, const Input &loc = Input(), const Input &scale = Input(), const interval_params &params = interval_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.halfnorm.interval");  // found once per process
@@ -42264,7 +42264,7 @@ struct moment_params {
     detail::Pack pack() const { return detail::pack_fields<moment_params>(*this, false, {{"device", &moment_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Non-central moment of the half-normal distribution, as scipy.stats.halfnorm.moment(order, loc=0, scale=1): the mean of x to the power order.
+/// Non-central moment of the half-normal distribution, as scipy.stats.halfnorm.moment(order, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 /// Python: moment(order, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray moment(const Input &order, const Input &loc = Input(), const Input &scale = Input(), const moment_params &params = moment_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.halfnorm.moment");  // found once per process
@@ -42800,7 +42800,7 @@ struct isf_params {
     detail::Pack pack() const { return detail::pack_fields<isf_params>(*this, false, {{"device", &isf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Inverse survival function of the inverted gamma distribution, as scipy.stats.invgamma.isf(q, a, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/// Inverse survival function of the inverted gamma distribution, as scipy.stats.invgamma.isf(q, a, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 /// Python: isf(q, a, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray isf(const Input &q, const Input &a, const Input &loc = Input(), const Input &scale = Input(), const isf_params &params = isf_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.invgamma.isf");  // found once per process
@@ -42872,7 +42872,7 @@ struct std_params {
     detail::Pack pack() const { return detail::pack_fields<std_params>(*this, false, {{"device", &std_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Standard deviation of the inverted gamma distribution, as scipy.stats.invgamma.std(a, loc=0, scale=1): the square root of var.
+/// Standard deviation of the inverted gamma distribution, as scipy.stats.invgamma.std(a, loc=0, scale=1): the square root of var, +inf or NaN where var is.
 /// Python: std(a, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray std(const Input &a, const Input &loc = Input(), const Input &scale = Input(), const std_params &params = std_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.invgamma.std");  // found once per process
@@ -42944,7 +42944,7 @@ struct interval_params {
     detail::Pack pack() const { return detail::pack_fields<interval_params>(*this, false, {{"device", &interval_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Interval with equal areas around the median that holds the fraction confidence of the inverted gamma distribution, as scipy.stats.invgamma.interval(confidence, a, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/// Interval with equal areas around the median that holds the fraction confidence of the inverted gamma distribution, as scipy.stats.invgamma.interval(confidence, a, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 /// Python: interval(confidence, a, loc=None, scale=None, *, device=None). Returns the outputs by name: low (data), high (data).
 inline Outputs interval(const Input &confidence, const Input &a, const Input &loc = Input(), const Input &scale = Input(), const interval_params &params = interval_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.invgamma.interval");  // found once per process
@@ -42993,7 +42993,7 @@ struct moment_params {
     detail::Pack pack() const { return detail::pack_fields<moment_params>(*this, false, {{"device", &moment_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Non-central moment of the inverted gamma distribution, as scipy.stats.invgamma.moment(order, a, loc=0, scale=1): the mean of x to the power order.
+/// Non-central moment of the inverted gamma distribution, as scipy.stats.invgamma.moment(order, a, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 /// Python: moment(order, a, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray moment(const Input &order, const Input &a, const Input &loc = Input(), const Input &scale = Input(), const moment_params &params = moment_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.invgamma.moment");  // found once per process
@@ -43313,7 +43313,7 @@ struct isf_params {
     detail::Pack pack() const { return detail::pack_fields<isf_params>(*this, false, {{"device", &isf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Inverse survival function of the inverse Gaussian distribution, as scipy.stats.invgauss.isf(q, mu, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/// Inverse survival function of the inverse Gaussian distribution, as scipy.stats.invgauss.isf(q, mu, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 /// Python: isf(q, mu, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray isf(const Input &q, const Input &mu, const Input &loc = Input(), const Input &scale = Input(), const isf_params &params = isf_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.invgauss.isf");  // found once per process
@@ -43385,7 +43385,7 @@ struct std_params {
     detail::Pack pack() const { return detail::pack_fields<std_params>(*this, false, {{"device", &std_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Standard deviation of the inverse Gaussian distribution, as scipy.stats.invgauss.std(mu, loc=0, scale=1): the square root of var.
+/// Standard deviation of the inverse Gaussian distribution, as scipy.stats.invgauss.std(mu, loc=0, scale=1): the square root of var, +inf or NaN where var is.
 /// Python: std(mu, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray std(const Input &mu, const Input &loc = Input(), const Input &scale = Input(), const std_params &params = std_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.invgauss.std");  // found once per process
@@ -43457,7 +43457,7 @@ struct interval_params {
     detail::Pack pack() const { return detail::pack_fields<interval_params>(*this, false, {{"device", &interval_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Interval with equal areas around the median that holds the fraction confidence of the inverse Gaussian distribution, as scipy.stats.invgauss.interval(confidence, mu, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/// Interval with equal areas around the median that holds the fraction confidence of the inverse Gaussian distribution, as scipy.stats.invgauss.interval(confidence, mu, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 /// Python: interval(confidence, mu, loc=None, scale=None, *, device=None). Returns the outputs by name: low (data), high (data).
 inline Outputs interval(const Input &confidence, const Input &mu, const Input &loc = Input(), const Input &scale = Input(), const interval_params &params = interval_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.invgauss.interval");  // found once per process
@@ -43506,7 +43506,7 @@ struct moment_params {
     detail::Pack pack() const { return detail::pack_fields<moment_params>(*this, false, {{"device", &moment_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Non-central moment of the inverse Gaussian distribution, as scipy.stats.invgauss.moment(order, mu, loc=0, scale=1): the mean of x to the power order.
+/// Non-central moment of the inverse Gaussian distribution, as scipy.stats.invgauss.moment(order, mu, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 /// Python: moment(order, mu, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray moment(const Input &order, const Input &mu, const Input &loc = Input(), const Input &scale = Input(), const moment_params &params = moment_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.invgauss.moment");  // found once per process
@@ -44003,7 +44003,7 @@ struct isf_params {
     detail::Pack pack() const { return detail::pack_fields<isf_params>(*this, false, {{"device", &isf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Inverse survival function of the Johnson SB distribution, as scipy.stats.johnsonsb.isf(q, a, b, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/// Inverse survival function of the Johnson SB distribution, as scipy.stats.johnsonsb.isf(q, a, b, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 /// Python: isf(q, a, b, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray isf(const Input &q, const Input &a, const Input &b, const Input &loc = Input(), const Input &scale = Input(), const isf_params &params = isf_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.johnsonsb.isf");  // found once per process
@@ -44075,7 +44075,7 @@ struct std_params {
     detail::Pack pack() const { return detail::pack_fields<std_params>(*this, false, {{"device", &std_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Standard deviation of the Johnson SB distribution, as scipy.stats.johnsonsb.std(a, b, loc=0, scale=1): the square root of var.
+/// Standard deviation of the Johnson SB distribution, as scipy.stats.johnsonsb.std(a, b, loc=0, scale=1): the square root of var, +inf or NaN where var is.
 /// Python: std(a, b, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray std(const Input &a, const Input &b, const Input &loc = Input(), const Input &scale = Input(), const std_params &params = std_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.johnsonsb.std");  // found once per process
@@ -44147,7 +44147,7 @@ struct interval_params {
     detail::Pack pack() const { return detail::pack_fields<interval_params>(*this, false, {{"device", &interval_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Interval with equal areas around the median that holds the fraction confidence of the Johnson SB distribution, as scipy.stats.johnsonsb.interval(confidence, a, b, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/// Interval with equal areas around the median that holds the fraction confidence of the Johnson SB distribution, as scipy.stats.johnsonsb.interval(confidence, a, b, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 /// Python: interval(confidence, a, b, loc=None, scale=None, *, device=None). Returns the outputs by name: low (data), high (data).
 inline Outputs interval(const Input &confidence, const Input &a, const Input &b, const Input &loc = Input(), const Input &scale = Input(), const interval_params &params = interval_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.johnsonsb.interval");  // found once per process
@@ -44196,7 +44196,7 @@ struct moment_params {
     detail::Pack pack() const { return detail::pack_fields<moment_params>(*this, false, {{"device", &moment_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Non-central moment of the Johnson SB distribution, as scipy.stats.johnsonsb.moment(order, a, b, loc=0, scale=1): the mean of x to the power order.
+/// Non-central moment of the Johnson SB distribution, as scipy.stats.johnsonsb.moment(order, a, b, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 /// Python: moment(order, a, b, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray moment(const Input &order, const Input &a, const Input &b, const Input &loc = Input(), const Input &scale = Input(), const moment_params &params = moment_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.johnsonsb.moment");  // found once per process
@@ -44517,7 +44517,7 @@ struct isf_params {
     detail::Pack pack() const { return detail::pack_fields<isf_params>(*this, false, {{"device", &isf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Inverse survival function of the Johnson SU distribution, as scipy.stats.johnsonsu.isf(q, a, b, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/// Inverse survival function of the Johnson SU distribution, as scipy.stats.johnsonsu.isf(q, a, b, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 /// Python: isf(q, a, b, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray isf(const Input &q, const Input &a, const Input &b, const Input &loc = Input(), const Input &scale = Input(), const isf_params &params = isf_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.johnsonsu.isf");  // found once per process
@@ -44589,7 +44589,7 @@ struct std_params {
     detail::Pack pack() const { return detail::pack_fields<std_params>(*this, false, {{"device", &std_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Standard deviation of the Johnson SU distribution, as scipy.stats.johnsonsu.std(a, b, loc=0, scale=1): the square root of var.
+/// Standard deviation of the Johnson SU distribution, as scipy.stats.johnsonsu.std(a, b, loc=0, scale=1): the square root of var, +inf or NaN where var is.
 /// Python: std(a, b, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray std(const Input &a, const Input &b, const Input &loc = Input(), const Input &scale = Input(), const std_params &params = std_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.johnsonsu.std");  // found once per process
@@ -44661,7 +44661,7 @@ struct interval_params {
     detail::Pack pack() const { return detail::pack_fields<interval_params>(*this, false, {{"device", &interval_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Interval with equal areas around the median that holds the fraction confidence of the Johnson SU distribution, as scipy.stats.johnsonsu.interval(confidence, a, b, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/// Interval with equal areas around the median that holds the fraction confidence of the Johnson SU distribution, as scipy.stats.johnsonsu.interval(confidence, a, b, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 /// Python: interval(confidence, a, b, loc=None, scale=None, *, device=None). Returns the outputs by name: low (data), high (data).
 inline Outputs interval(const Input &confidence, const Input &a, const Input &b, const Input &loc = Input(), const Input &scale = Input(), const interval_params &params = interval_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.johnsonsu.interval");  // found once per process
@@ -44710,7 +44710,7 @@ struct moment_params {
     detail::Pack pack() const { return detail::pack_fields<moment_params>(*this, false, {{"device", &moment_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Non-central moment of the Johnson SU distribution, as scipy.stats.johnsonsu.moment(order, a, b, loc=0, scale=1): the mean of x to the power order.
+/// Non-central moment of the Johnson SU distribution, as scipy.stats.johnsonsu.moment(order, a, b, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 /// Python: moment(order, a, b, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray moment(const Input &order, const Input &a, const Input &b, const Input &loc = Input(), const Input &scale = Input(), const moment_params &params = moment_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.johnsonsu.moment");  // found once per process
@@ -45031,7 +45031,7 @@ struct isf_params {
     detail::Pack pack() const { return detail::pack_fields<isf_params>(*this, false, {{"device", &isf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Inverse survival function of the Laplace distribution, as scipy.stats.laplace.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/// Inverse survival function of the Laplace distribution, as scipy.stats.laplace.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 /// Python: isf(q, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray isf(const Input &q, const Input &loc = Input(), const Input &scale = Input(), const isf_params &params = isf_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.laplace.isf");  // found once per process
@@ -45103,7 +45103,7 @@ struct std_params {
     detail::Pack pack() const { return detail::pack_fields<std_params>(*this, false, {{"device", &std_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Standard deviation of the Laplace distribution, as scipy.stats.laplace.std(loc=0, scale=1): the square root of var.
+/// Standard deviation of the Laplace distribution, as scipy.stats.laplace.std(loc=0, scale=1): the square root of var, +inf or NaN where var is.
 /// Python: std(loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray std(const Input &loc = Input(), const Input &scale = Input(), const std_params &params = std_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.laplace.std");  // found once per process
@@ -45175,7 +45175,7 @@ struct interval_params {
     detail::Pack pack() const { return detail::pack_fields<interval_params>(*this, false, {{"device", &interval_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Interval with equal areas around the median that holds the fraction confidence of the Laplace distribution, as scipy.stats.laplace.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/// Interval with equal areas around the median that holds the fraction confidence of the Laplace distribution, as scipy.stats.laplace.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 /// Python: interval(confidence, loc=None, scale=None, *, device=None). Returns the outputs by name: low (data), high (data).
 inline Outputs interval(const Input &confidence, const Input &loc = Input(), const Input &scale = Input(), const interval_params &params = interval_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.laplace.interval");  // found once per process
@@ -45224,7 +45224,7 @@ struct moment_params {
     detail::Pack pack() const { return detail::pack_fields<moment_params>(*this, false, {{"device", &moment_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Non-central moment of the Laplace distribution, as scipy.stats.laplace.moment(order, loc=0, scale=1): the mean of x to the power order.
+/// Non-central moment of the Laplace distribution, as scipy.stats.laplace.moment(order, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 /// Python: moment(order, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray moment(const Input &order, const Input &loc = Input(), const Input &scale = Input(), const moment_params &params = moment_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.laplace.moment");  // found once per process
@@ -45543,7 +45543,7 @@ struct isf_params {
     detail::Pack pack() const { return detail::pack_fields<isf_params>(*this, false, {{"device", &isf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Inverse survival function of the log-gamma distribution, as scipy.stats.loggamma.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/// Inverse survival function of the log-gamma distribution, as scipy.stats.loggamma.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 /// Python: isf(q, c, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray isf(const Input &q, const Input &c, const Input &loc = Input(), const Input &scale = Input(), const isf_params &params = isf_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.loggamma.isf");  // found once per process
@@ -45615,7 +45615,7 @@ struct std_params {
     detail::Pack pack() const { return detail::pack_fields<std_params>(*this, false, {{"device", &std_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Standard deviation of the log-gamma distribution, as scipy.stats.loggamma.std(c, loc=0, scale=1): the square root of var.
+/// Standard deviation of the log-gamma distribution, as scipy.stats.loggamma.std(c, loc=0, scale=1): the square root of var, +inf or NaN where var is.
 /// Python: std(c, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray std(const Input &c, const Input &loc = Input(), const Input &scale = Input(), const std_params &params = std_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.loggamma.std");  // found once per process
@@ -45687,7 +45687,7 @@ struct interval_params {
     detail::Pack pack() const { return detail::pack_fields<interval_params>(*this, false, {{"device", &interval_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Interval with equal areas around the median that holds the fraction confidence of the log-gamma distribution, as scipy.stats.loggamma.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/// Interval with equal areas around the median that holds the fraction confidence of the log-gamma distribution, as scipy.stats.loggamma.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 /// Python: interval(confidence, c, loc=None, scale=None, *, device=None). Returns the outputs by name: low (data), high (data).
 inline Outputs interval(const Input &confidence, const Input &c, const Input &loc = Input(), const Input &scale = Input(), const interval_params &params = interval_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.loggamma.interval");  // found once per process
@@ -45736,7 +45736,7 @@ struct moment_params {
     detail::Pack pack() const { return detail::pack_fields<moment_params>(*this, false, {{"device", &moment_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Non-central moment of the log-gamma distribution, as scipy.stats.loggamma.moment(order, c, loc=0, scale=1): the mean of x to the power order.
+/// Non-central moment of the log-gamma distribution, as scipy.stats.loggamma.moment(order, c, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 /// Python: moment(order, c, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray moment(const Input &order, const Input &c, const Input &loc = Input(), const Input &scale = Input(), const moment_params &params = moment_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.loggamma.moment");  // found once per process
@@ -46056,7 +46056,7 @@ struct isf_params {
     detail::Pack pack() const { return detail::pack_fields<isf_params>(*this, false, {{"device", &isf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Inverse survival function of the logistic distribution, as scipy.stats.logistic.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/// Inverse survival function of the logistic distribution, as scipy.stats.logistic.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 /// Python: isf(q, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray isf(const Input &q, const Input &loc = Input(), const Input &scale = Input(), const isf_params &params = isf_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.logistic.isf");  // found once per process
@@ -46128,7 +46128,7 @@ struct std_params {
     detail::Pack pack() const { return detail::pack_fields<std_params>(*this, false, {{"device", &std_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Standard deviation of the logistic distribution, as scipy.stats.logistic.std(loc=0, scale=1): the square root of var.
+/// Standard deviation of the logistic distribution, as scipy.stats.logistic.std(loc=0, scale=1): the square root of var, +inf or NaN where var is.
 /// Python: std(loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray std(const Input &loc = Input(), const Input &scale = Input(), const std_params &params = std_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.logistic.std");  // found once per process
@@ -46200,7 +46200,7 @@ struct interval_params {
     detail::Pack pack() const { return detail::pack_fields<interval_params>(*this, false, {{"device", &interval_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Interval with equal areas around the median that holds the fraction confidence of the logistic distribution, as scipy.stats.logistic.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/// Interval with equal areas around the median that holds the fraction confidence of the logistic distribution, as scipy.stats.logistic.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 /// Python: interval(confidence, loc=None, scale=None, *, device=None). Returns the outputs by name: low (data), high (data).
 inline Outputs interval(const Input &confidence, const Input &loc = Input(), const Input &scale = Input(), const interval_params &params = interval_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.logistic.interval");  // found once per process
@@ -46249,7 +46249,7 @@ struct moment_params {
     detail::Pack pack() const { return detail::pack_fields<moment_params>(*this, false, {{"device", &moment_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Non-central moment of the logistic distribution, as scipy.stats.logistic.moment(order, loc=0, scale=1): the mean of x to the power order.
+/// Non-central moment of the logistic distribution, as scipy.stats.logistic.moment(order, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 /// Python: moment(order, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray moment(const Input &order, const Input &loc = Input(), const Input &scale = Input(), const moment_params &params = moment_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.logistic.moment");  // found once per process
@@ -46568,7 +46568,7 @@ struct isf_params {
     detail::Pack pack() const { return detail::pack_fields<isf_params>(*this, false, {{"device", &isf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Inverse survival function of the log-Laplace distribution, as scipy.stats.loglaplace.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/// Inverse survival function of the log-Laplace distribution, as scipy.stats.loglaplace.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 /// Python: isf(q, c, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray isf(const Input &q, const Input &c, const Input &loc = Input(), const Input &scale = Input(), const isf_params &params = isf_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.loglaplace.isf");  // found once per process
@@ -46640,7 +46640,7 @@ struct std_params {
     detail::Pack pack() const { return detail::pack_fields<std_params>(*this, false, {{"device", &std_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Standard deviation of the log-Laplace distribution, as scipy.stats.loglaplace.std(c, loc=0, scale=1): the square root of var.
+/// Standard deviation of the log-Laplace distribution, as scipy.stats.loglaplace.std(c, loc=0, scale=1): the square root of var, +inf or NaN where var is.
 /// Python: std(c, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray std(const Input &c, const Input &loc = Input(), const Input &scale = Input(), const std_params &params = std_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.loglaplace.std");  // found once per process
@@ -46712,7 +46712,7 @@ struct interval_params {
     detail::Pack pack() const { return detail::pack_fields<interval_params>(*this, false, {{"device", &interval_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Interval with equal areas around the median that holds the fraction confidence of the log-Laplace distribution, as scipy.stats.loglaplace.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/// Interval with equal areas around the median that holds the fraction confidence of the log-Laplace distribution, as scipy.stats.loglaplace.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 /// Python: interval(confidence, c, loc=None, scale=None, *, device=None). Returns the outputs by name: low (data), high (data).
 inline Outputs interval(const Input &confidence, const Input &c, const Input &loc = Input(), const Input &scale = Input(), const interval_params &params = interval_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.loglaplace.interval");  // found once per process
@@ -46761,7 +46761,7 @@ struct moment_params {
     detail::Pack pack() const { return detail::pack_fields<moment_params>(*this, false, {{"device", &moment_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Non-central moment of the log-Laplace distribution, as scipy.stats.loglaplace.moment(order, c, loc=0, scale=1): the mean of x to the power order.
+/// Non-central moment of the log-Laplace distribution, as scipy.stats.loglaplace.moment(order, c, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 /// Python: moment(order, c, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray moment(const Input &order, const Input &c, const Input &loc = Input(), const Input &scale = Input(), const moment_params &params = moment_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.loglaplace.moment");  // found once per process
@@ -47081,7 +47081,7 @@ struct isf_params {
     detail::Pack pack() const { return detail::pack_fields<isf_params>(*this, false, {{"device", &isf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Inverse survival function of the log-normal distribution, as scipy.stats.lognorm.isf(q, s, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/// Inverse survival function of the log-normal distribution, as scipy.stats.lognorm.isf(q, s, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 /// Python: isf(q, s, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray isf(const Input &q, const Input &s, const Input &loc = Input(), const Input &scale = Input(), const isf_params &params = isf_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.lognorm.isf");  // found once per process
@@ -47153,7 +47153,7 @@ struct std_params {
     detail::Pack pack() const { return detail::pack_fields<std_params>(*this, false, {{"device", &std_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Standard deviation of the log-normal distribution, as scipy.stats.lognorm.std(s, loc=0, scale=1): the square root of var.
+/// Standard deviation of the log-normal distribution, as scipy.stats.lognorm.std(s, loc=0, scale=1): the square root of var, +inf or NaN where var is.
 /// Python: std(s, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray std(const Input &s, const Input &loc = Input(), const Input &scale = Input(), const std_params &params = std_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.lognorm.std");  // found once per process
@@ -47225,7 +47225,7 @@ struct interval_params {
     detail::Pack pack() const { return detail::pack_fields<interval_params>(*this, false, {{"device", &interval_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Interval with equal areas around the median that holds the fraction confidence of the log-normal distribution, as scipy.stats.lognorm.interval(confidence, s, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/// Interval with equal areas around the median that holds the fraction confidence of the log-normal distribution, as scipy.stats.lognorm.interval(confidence, s, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 /// Python: interval(confidence, s, loc=None, scale=None, *, device=None). Returns the outputs by name: low (data), high (data).
 inline Outputs interval(const Input &confidence, const Input &s, const Input &loc = Input(), const Input &scale = Input(), const interval_params &params = interval_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.lognorm.interval");  // found once per process
@@ -47274,7 +47274,7 @@ struct moment_params {
     detail::Pack pack() const { return detail::pack_fields<moment_params>(*this, false, {{"device", &moment_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Non-central moment of the log-normal distribution, as scipy.stats.lognorm.moment(order, s, loc=0, scale=1): the mean of x to the power order.
+/// Non-central moment of the log-normal distribution, as scipy.stats.lognorm.moment(order, s, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 /// Python: moment(order, s, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray moment(const Input &order, const Input &s, const Input &loc = Input(), const Input &scale = Input(), const moment_params &params = moment_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.lognorm.moment");  // found once per process
@@ -47692,7 +47692,7 @@ struct isf_params {
     detail::Pack pack() const { return detail::pack_fields<isf_params>(*this, false, {{"device", &isf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Inverse survival function of the Maxwell distribution, as scipy.stats.maxwell.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/// Inverse survival function of the Maxwell distribution, as scipy.stats.maxwell.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 /// Python: isf(q, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray isf(const Input &q, const Input &loc = Input(), const Input &scale = Input(), const isf_params &params = isf_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.maxwell.isf");  // found once per process
@@ -47764,7 +47764,7 @@ struct std_params {
     detail::Pack pack() const { return detail::pack_fields<std_params>(*this, false, {{"device", &std_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Standard deviation of the Maxwell distribution, as scipy.stats.maxwell.std(loc=0, scale=1): the square root of var.
+/// Standard deviation of the Maxwell distribution, as scipy.stats.maxwell.std(loc=0, scale=1): the square root of var, +inf or NaN where var is.
 /// Python: std(loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray std(const Input &loc = Input(), const Input &scale = Input(), const std_params &params = std_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.maxwell.std");  // found once per process
@@ -47836,7 +47836,7 @@ struct interval_params {
     detail::Pack pack() const { return detail::pack_fields<interval_params>(*this, false, {{"device", &interval_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Interval with equal areas around the median that holds the fraction confidence of the Maxwell distribution, as scipy.stats.maxwell.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/// Interval with equal areas around the median that holds the fraction confidence of the Maxwell distribution, as scipy.stats.maxwell.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 /// Python: interval(confidence, loc=None, scale=None, *, device=None). Returns the outputs by name: low (data), high (data).
 inline Outputs interval(const Input &confidence, const Input &loc = Input(), const Input &scale = Input(), const interval_params &params = interval_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.maxwell.interval");  // found once per process
@@ -47885,7 +47885,7 @@ struct moment_params {
     detail::Pack pack() const { return detail::pack_fields<moment_params>(*this, false, {{"device", &moment_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Non-central moment of the Maxwell distribution, as scipy.stats.maxwell.moment(order, loc=0, scale=1): the mean of x to the power order.
+/// Non-central moment of the Maxwell distribution, as scipy.stats.maxwell.moment(order, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 /// Python: moment(order, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray moment(const Input &order, const Input &loc = Input(), const Input &scale = Input(), const moment_params &params = moment_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.maxwell.moment");  // found once per process
@@ -48188,7 +48188,7 @@ struct tukey_hsd_params {
     detail::Pack pack() const { return detail::pack_fields<tukey_hsd_params>(*this, false, {{"equal_var", &tukey_hsd_params::equal_var}, {"device", &tukey_hsd_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Tukey's honestly significant difference test for the equality of the means of all pairs of samples (scipy.stats.tukey_hsd), Tukey and Kramer's with equal_var=True, Games and Howell's with False. The p-values are tails of the studentized range distribution, by a quadrature of its double integral with a fixed step. The samples are taken as float32 and everything is computed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU; a value that is not finite gives NaN. Example: tukey_hsd([1, 2, 3], [2, 3, 4]) has statistic [[0, -1], [1, 0]] and pvalue 0.2879 off the diagonal.
+/// Tukey's honestly significant difference test for the equality of the means of all pairs of samples (scipy.stats.tukey_hsd), Tukey and Kramer's with equal_var=True, Games and Howell's with False. The p-values are tails of the studentized range distribution, by a quadrature of its double integral with a fixed step, to 13 digits for up to a hundred samples. The samples are taken as float32 and everything is computed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU; an infinite value raises ValueError, a NaN gives NaN. Example: tukey_hsd([1, 2, 3], [2, 3, 4]) has statistic [[0, -1], [1, 0]] and pvalue 0.2879 off the diagonal.
 /// Python: tukey_hsd(samples, *, equal_var=True, device=None). Returns the outputs by name: statistic (data), pvalue (data), standard_error (data), df (data).
 inline Outputs tukey_hsd(const std::vector<Input> &samples, const tukey_hsd_params &params = tukey_hsd_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.tukey_hsd");  // found once per process
@@ -48216,7 +48216,7 @@ namespace stats {
 /// The parameters of dunnett (Python's names); a field left unset is not sent: the core's default applies.
 struct dunnett_params {
     std::optional<Value> alternative;  ///< str, default 'two-sided': The alternative hypothesis: 'two-sided', 'less' or 'greater' (a sample's mean above the control's).
-    std::optional<Value> rng;  ///< None, default None: Only None: nothing is drawn.
+    std::optional<Value> rng;  ///< int or None or estimator, default None: The seed of the random points of SciPy's integral. Here the integral is a quadrature with fixed points, so the answer is the same for every seed. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<dunnett_params>(*this, false, {{"alternative", &dunnett_params::alternative}, {"rng", &dunnett_params::rng}, {"device", &dunnett_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
@@ -48500,14 +48500,17 @@ namespace multivariate_normal {
 
 /// The parameters of cdf (Python's names); a field left unset is not sent: the core's default applies.
 struct cdf_params {
-    std::optional<Value> allow_singular;  ///< bool, default False: Take a singular covariance (of at most 128 dimensions): the density is that on the subspace it spans, 0 off it.
+    std::optional<Value> allow_singular;  ///< bool, default False: Take a singular covariance: a coordinate that is a sum of the others bounds them, so the integral is over the subspace the covariance spans.
+    std::optional<Value> maxpts;  ///< int or None, default None: The most points of the integral of one box (64 at least); None or 0 is 1,000,000 times the number of dimensions.
+    std::optional<Value> abseps;  ///< int or float, default 1e-05: The absolute error the integral may stop at.
+    std::optional<Value> releps;  ///< int or float, default 1e-05: The error relative to the answer it may stop at; the greater of the two decides.
     std::optional<Value> rng;  ///< int or None or estimator, default None: The seed of the lattice's shifts; None is a fixed seed, the same answer on every call. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<cdf_params>(*this, false, {{"allow_singular", &cdf_params::allow_singular}, {"rng", &cdf_params::rng}, {"device", &cdf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const { return detail::pack_fields<cdf_params>(*this, false, {{"allow_singular", &cdf_params::allow_singular}, {"maxpts", &cdf_params::maxpts}, {"abseps", &cdf_params::abseps}, {"releps", &cdf_params::releps}, {"rng", &cdf_params::rng}, {"device", &cdf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Cumulative distribution function of the multivariate normal distribution (scipy.stats.multivariate_normal.cdf): the probability of the box from lower_limit to each point. The integral is taken by Genz's method over 65,536 points of a randomly shifted lattice, so the answer is an approximation; the shifts come from rng, and the same bits come out on the CPU and on every GPU. At most 256 dimensions, and a covariance that is not singular. Example: stats.multivariate_normal.cdf([0, 0], [0, 0], [[1, 0], [0, 1]]) is 0.25.
-/// Python: cdf(x, mean=None, cov=None, allow_singular=False, *, lower_limit=None, rng=None, device=None). Returns the array result (F64 [...]).
+/// Cumulative distribution function of the multivariate normal distribution (scipy.stats.multivariate_normal.cdf): the probability of the box from lower_limit to each point. The integral is taken by Genz's method over a randomly shifted lattice, 65,536 points and then twice as many until three standard errors of the shifts' means are within abseps or releps times the answer, or maxpts are used; the shifts come from rng, and the same bits come out on the CPU and on every GPU. With allow_singular the integral is over the covariance's support. At most 256 dimensions. Example: stats.multivariate_normal.cdf([0, 0], [0, 0], [[1, 0], [0, 1]]) is 0.25.
+/// Python: cdf(x, mean=None, cov=None, allow_singular=False, maxpts=None, abseps=1e-05, releps=1e-05, *, lower_limit=None, rng=None, device=None). Returns the array result (F64 [...]).
 inline AnyArray cdf(const Input &x, const Input &mean = Input(), const Input &cov = Input(), const Input &lower_limit = Input(), const cdf_params &params = cdf_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.multivariate_normal.cdf");  // found once per process
     static const char *const names[] = {"x", "mean", "cov", "lower_limit"};
@@ -48629,13 +48632,14 @@ namespace multivariate_t {
 struct cdf_params {
     std::optional<Value> df;  ///< int or float, default 1: The degrees of freedom, positive; infinity is the normal distribution.
     std::optional<Value> allow_singular;  ///< bool, default False: Take a singular shape matrix (of at most 128 dimensions): the density is that on the subspace it spans, 0 off it.
+    std::optional<Value> maxpts;  ///< int or None, default None: The points of the integral of one box (64 at least), rounded down to whole lattices; None or 0 is 65,536 (SciPy's is 1,000 times the number of dimensions).
     std::optional<Value> random_state;  ///< int or None or estimator, default None: The seed of what is drawn; None is a fixed seed, the same answer on every call. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<cdf_params>(*this, false, {{"df", &cdf_params::df}, {"allow_singular", &cdf_params::allow_singular}, {"random_state", &cdf_params::random_state}, {"device", &cdf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const { return detail::pack_fields<cdf_params>(*this, false, {{"df", &cdf_params::df}, {"allow_singular", &cdf_params::allow_singular}, {"maxpts", &cdf_params::maxpts}, {"random_state", &cdf_params::random_state}, {"device", &cdf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Cumulative distribution function of the multivariate t distribution (scipy.stats.multivariate_t.cdf): the probability of the box from lower_limit to each point. The integral is taken by Genz's method over 65,536 points of a randomly shifted lattice, so the answer is an approximation; the shifts come from random_state, and the same bits come out on the CPU and on every GPU. At most 256 dimensions, and a shape matrix that is not singular. Example: stats.multivariate_t.cdf(1.0) is 0.75.
-/// Python: cdf(x, loc=None, shape=None, df=1, allow_singular=False, *, lower_limit=None, random_state=None, device=None). Returns the array result (F64 [...]).
+/// Cumulative distribution function of the multivariate t distribution (scipy.stats.multivariate_t.cdf): the probability of the box from lower_limit to each point. The integral is taken by Genz's method over maxpts points of a randomly shifted lattice, so the answer is an approximation; the shifts come from random_state, and the same bits come out on the CPU and on every GPU. With allow_singular the integral is over the shape matrix's support. At most 256 dimensions. Example: stats.multivariate_t.cdf(1.0) is 0.75.
+/// Python: cdf(x, loc=None, shape=None, df=1, allow_singular=False, *, maxpts=None, lower_limit=None, random_state=None, device=None). Returns the array result (F64 [...]).
 inline AnyArray cdf(const Input &x, const Input &loc = Input(), const Input &shape = Input(), const Input &lower_limit = Input(), const cdf_params &params = cdf_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.multivariate_t.cdf");  // found once per process
     static const char *const names[] = {"x", "loc", "shape", "lower_limit"};
@@ -49095,7 +49099,7 @@ struct isf_params {
     detail::Pack pack() const { return detail::pack_fields<isf_params>(*this, false, {{"device", &isf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Inverse survival function of the noncentral F distribution, as scipy.stats.ncf.isf(q, dfn, dfd, nc, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/// Inverse survival function of the noncentral F distribution, as scipy.stats.ncf.isf(q, dfn, dfd, nc, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 /// Python: isf(q, dfn, dfd, nc, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray isf(const Input &q, const Input &dfn, const Input &dfd, const Input &nc, const Input &loc = Input(), const Input &scale = Input(), const isf_params &params = isf_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.ncf.isf");  // found once per process
@@ -49167,7 +49171,7 @@ struct std_params {
     detail::Pack pack() const { return detail::pack_fields<std_params>(*this, false, {{"device", &std_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Standard deviation of the noncentral F distribution, as scipy.stats.ncf.std(dfn, dfd, nc, loc=0, scale=1): the square root of var.
+/// Standard deviation of the noncentral F distribution, as scipy.stats.ncf.std(dfn, dfd, nc, loc=0, scale=1): the square root of var, +inf or NaN where var is.
 /// Python: std(dfn, dfd, nc, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray std(const Input &dfn, const Input &dfd, const Input &nc, const Input &loc = Input(), const Input &scale = Input(), const std_params &params = std_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.ncf.std");  // found once per process
@@ -49239,7 +49243,7 @@ struct interval_params {
     detail::Pack pack() const { return detail::pack_fields<interval_params>(*this, false, {{"device", &interval_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Interval with equal areas around the median that holds the fraction confidence of the noncentral F distribution, as scipy.stats.ncf.interval(confidence, dfn, dfd, nc, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/// Interval with equal areas around the median that holds the fraction confidence of the noncentral F distribution, as scipy.stats.ncf.interval(confidence, dfn, dfd, nc, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 /// Python: interval(confidence, dfn, dfd, nc, loc=None, scale=None, *, device=None). Returns the outputs by name: low (data), high (data).
 inline Outputs interval(const Input &confidence, const Input &dfn, const Input &dfd, const Input &nc, const Input &loc = Input(), const Input &scale = Input(), const interval_params &params = interval_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.ncf.interval");  // found once per process
@@ -49288,7 +49292,7 @@ struct moment_params {
     detail::Pack pack() const { return detail::pack_fields<moment_params>(*this, false, {{"device", &moment_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Non-central moment of the noncentral F distribution, as scipy.stats.ncf.moment(order, dfn, dfd, nc, loc=0, scale=1): the mean of x to the power order.
+/// Non-central moment of the noncentral F distribution, as scipy.stats.ncf.moment(order, dfn, dfd, nc, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 /// Python: moment(order, dfn, dfd, nc, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray moment(const Input &order, const Input &dfn, const Input &dfd, const Input &nc, const Input &loc = Input(), const Input &scale = Input(), const moment_params &params = moment_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.ncf.moment");  // found once per process
@@ -49610,7 +49614,7 @@ struct isf_params {
     detail::Pack pack() const { return detail::pack_fields<isf_params>(*this, false, {{"device", &isf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Inverse survival function of the noncentral Student's t distribution, as scipy.stats.nct.isf(q, df, nc, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/// Inverse survival function of the noncentral Student's t distribution, as scipy.stats.nct.isf(q, df, nc, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 /// Python: isf(q, df, nc, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray isf(const Input &q, const Input &df, const Input &nc, const Input &loc = Input(), const Input &scale = Input(), const isf_params &params = isf_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.nct.isf");  // found once per process
@@ -49682,7 +49686,7 @@ struct std_params {
     detail::Pack pack() const { return detail::pack_fields<std_params>(*this, false, {{"device", &std_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Standard deviation of the noncentral Student's t distribution, as scipy.stats.nct.std(df, nc, loc=0, scale=1): the square root of var.
+/// Standard deviation of the noncentral Student's t distribution, as scipy.stats.nct.std(df, nc, loc=0, scale=1): the square root of var, +inf or NaN where var is.
 /// Python: std(df, nc, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray std(const Input &df, const Input &nc, const Input &loc = Input(), const Input &scale = Input(), const std_params &params = std_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.nct.std");  // found once per process
@@ -49754,7 +49758,7 @@ struct interval_params {
     detail::Pack pack() const { return detail::pack_fields<interval_params>(*this, false, {{"device", &interval_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Interval with equal areas around the median that holds the fraction confidence of the noncentral Student's t distribution, as scipy.stats.nct.interval(confidence, df, nc, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/// Interval with equal areas around the median that holds the fraction confidence of the noncentral Student's t distribution, as scipy.stats.nct.interval(confidence, df, nc, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 /// Python: interval(confidence, df, nc, loc=None, scale=None, *, device=None). Returns the outputs by name: low (data), high (data).
 inline Outputs interval(const Input &confidence, const Input &df, const Input &nc, const Input &loc = Input(), const Input &scale = Input(), const interval_params &params = interval_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.nct.interval");  // found once per process
@@ -49803,7 +49807,7 @@ struct moment_params {
     detail::Pack pack() const { return detail::pack_fields<moment_params>(*this, false, {{"device", &moment_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Non-central moment of the noncentral Student's t distribution, as scipy.stats.nct.moment(order, df, nc, loc=0, scale=1): the mean of x to the power order.
+/// Non-central moment of the noncentral Student's t distribution, as scipy.stats.nct.moment(order, df, nc, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 /// Python: moment(order, df, nc, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray moment(const Input &order, const Input &df, const Input &nc, const Input &loc = Input(), const Input &scale = Input(), const moment_params &params = moment_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.nct.moment");  // found once per process
@@ -50124,7 +50128,7 @@ struct isf_params {
     detail::Pack pack() const { return detail::pack_fields<isf_params>(*this, false, {{"device", &isf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Inverse survival function of the noncentral chi-square distribution, as scipy.stats.ncx2.isf(q, df, nc, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/// Inverse survival function of the noncentral chi-square distribution, as scipy.stats.ncx2.isf(q, df, nc, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 /// Python: isf(q, df, nc, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray isf(const Input &q, const Input &df, const Input &nc, const Input &loc = Input(), const Input &scale = Input(), const isf_params &params = isf_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.ncx2.isf");  // found once per process
@@ -50196,7 +50200,7 @@ struct std_params {
     detail::Pack pack() const { return detail::pack_fields<std_params>(*this, false, {{"device", &std_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Standard deviation of the noncentral chi-square distribution, as scipy.stats.ncx2.std(df, nc, loc=0, scale=1): the square root of var.
+/// Standard deviation of the noncentral chi-square distribution, as scipy.stats.ncx2.std(df, nc, loc=0, scale=1): the square root of var, +inf or NaN where var is.
 /// Python: std(df, nc, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray std(const Input &df, const Input &nc, const Input &loc = Input(), const Input &scale = Input(), const std_params &params = std_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.ncx2.std");  // found once per process
@@ -50268,7 +50272,7 @@ struct interval_params {
     detail::Pack pack() const { return detail::pack_fields<interval_params>(*this, false, {{"device", &interval_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Interval with equal areas around the median that holds the fraction confidence of the noncentral chi-square distribution, as scipy.stats.ncx2.interval(confidence, df, nc, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/// Interval with equal areas around the median that holds the fraction confidence of the noncentral chi-square distribution, as scipy.stats.ncx2.interval(confidence, df, nc, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 /// Python: interval(confidence, df, nc, loc=None, scale=None, *, device=None). Returns the outputs by name: low (data), high (data).
 inline Outputs interval(const Input &confidence, const Input &df, const Input &nc, const Input &loc = Input(), const Input &scale = Input(), const interval_params &params = interval_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.ncx2.interval");  // found once per process
@@ -50317,7 +50321,7 @@ struct moment_params {
     detail::Pack pack() const { return detail::pack_fields<moment_params>(*this, false, {{"device", &moment_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Non-central moment of the noncentral chi-square distribution, as scipy.stats.ncx2.moment(order, df, nc, loc=0, scale=1): the mean of x to the power order.
+/// Non-central moment of the noncentral chi-square distribution, as scipy.stats.ncx2.moment(order, df, nc, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 /// Python: moment(order, df, nc, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray moment(const Input &order, const Input &df, const Input &nc, const Input &loc = Input(), const Input &scale = Input(), const moment_params &params = moment_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.ncx2.moment");  // found once per process
@@ -51445,7 +51449,7 @@ struct isf_params {
     detail::Pack pack() const { return detail::pack_fields<isf_params>(*this, false, {{"device", &isf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Inverse survival function of the Pareto distribution, as scipy.stats.pareto.isf(q, b, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/// Inverse survival function of the Pareto distribution, as scipy.stats.pareto.isf(q, b, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 /// Python: isf(q, b, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray isf(const Input &q, const Input &b, const Input &loc = Input(), const Input &scale = Input(), const isf_params &params = isf_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.pareto.isf");  // found once per process
@@ -51517,7 +51521,7 @@ struct std_params {
     detail::Pack pack() const { return detail::pack_fields<std_params>(*this, false, {{"device", &std_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Standard deviation of the Pareto distribution, as scipy.stats.pareto.std(b, loc=0, scale=1): the square root of var.
+/// Standard deviation of the Pareto distribution, as scipy.stats.pareto.std(b, loc=0, scale=1): the square root of var, +inf or NaN where var is.
 /// Python: std(b, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray std(const Input &b, const Input &loc = Input(), const Input &scale = Input(), const std_params &params = std_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.pareto.std");  // found once per process
@@ -51589,7 +51593,7 @@ struct interval_params {
     detail::Pack pack() const { return detail::pack_fields<interval_params>(*this, false, {{"device", &interval_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Interval with equal areas around the median that holds the fraction confidence of the Pareto distribution, as scipy.stats.pareto.interval(confidence, b, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/// Interval with equal areas around the median that holds the fraction confidence of the Pareto distribution, as scipy.stats.pareto.interval(confidence, b, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 /// Python: interval(confidence, b, loc=None, scale=None, *, device=None). Returns the outputs by name: low (data), high (data).
 inline Outputs interval(const Input &confidence, const Input &b, const Input &loc = Input(), const Input &scale = Input(), const interval_params &params = interval_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.pareto.interval");  // found once per process
@@ -51638,7 +51642,7 @@ struct moment_params {
     detail::Pack pack() const { return detail::pack_fields<moment_params>(*this, false, {{"device", &moment_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Non-central moment of the Pareto distribution, as scipy.stats.pareto.moment(order, b, loc=0, scale=1): the mean of x to the power order.
+/// Non-central moment of the Pareto distribution, as scipy.stats.pareto.moment(order, b, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 /// Python: moment(order, b, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray moment(const Input &order, const Input &b, const Input &loc = Input(), const Input &scale = Input(), const moment_params &params = moment_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.pareto.moment");  // found once per process
@@ -52175,7 +52179,7 @@ struct isf_params {
     detail::Pack pack() const { return detail::pack_fields<isf_params>(*this, false, {{"device", &isf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Inverse survival function of the power-function distribution, as scipy.stats.powerlaw.isf(q, a, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/// Inverse survival function of the power-function distribution, as scipy.stats.powerlaw.isf(q, a, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 /// Python: isf(q, a, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray isf(const Input &q, const Input &a, const Input &loc = Input(), const Input &scale = Input(), const isf_params &params = isf_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.powerlaw.isf");  // found once per process
@@ -52247,7 +52251,7 @@ struct std_params {
     detail::Pack pack() const { return detail::pack_fields<std_params>(*this, false, {{"device", &std_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Standard deviation of the power-function distribution, as scipy.stats.powerlaw.std(a, loc=0, scale=1): the square root of var.
+/// Standard deviation of the power-function distribution, as scipy.stats.powerlaw.std(a, loc=0, scale=1): the square root of var, +inf or NaN where var is.
 /// Python: std(a, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray std(const Input &a, const Input &loc = Input(), const Input &scale = Input(), const std_params &params = std_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.powerlaw.std");  // found once per process
@@ -52319,7 +52323,7 @@ struct interval_params {
     detail::Pack pack() const { return detail::pack_fields<interval_params>(*this, false, {{"device", &interval_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Interval with equal areas around the median that holds the fraction confidence of the power-function distribution, as scipy.stats.powerlaw.interval(confidence, a, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/// Interval with equal areas around the median that holds the fraction confidence of the power-function distribution, as scipy.stats.powerlaw.interval(confidence, a, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 /// Python: interval(confidence, a, loc=None, scale=None, *, device=None). Returns the outputs by name: low (data), high (data).
 inline Outputs interval(const Input &confidence, const Input &a, const Input &loc = Input(), const Input &scale = Input(), const interval_params &params = interval_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.powerlaw.interval");  // found once per process
@@ -52368,7 +52372,7 @@ struct moment_params {
     detail::Pack pack() const { return detail::pack_fields<moment_params>(*this, false, {{"device", &moment_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Non-central moment of the power-function distribution, as scipy.stats.powerlaw.moment(order, a, loc=0, scale=1): the mean of x to the power order.
+/// Non-central moment of the power-function distribution, as scipy.stats.powerlaw.moment(order, a, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 /// Python: moment(order, a, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray moment(const Input &order, const Input &a, const Input &loc = Input(), const Input &scale = Input(), const moment_params &params = moment_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.powerlaw.moment");  // found once per process
@@ -52543,7 +52547,7 @@ namespace qmc {
 struct discrepancy_params {
     std::optional<Value> iterative;  ///< bool, default False: Compute the discrepancy as if there were one more point, the form update_discrepancy starts from.
     std::optional<Value> method;  ///< str, default 'CD': 'CD' the centered discrepancy, 'WD' the wrap-around one, 'MD' the mixture of both, 'L2-star' the root of the star discrepancy's mean square.
-    std::optional<Value> workers;  ///< int, default -1: The number of workers, as the engines' random takes it: -1, every core (or the GPU), is the default and the only count served; the answer never depends on it.
+    std::optional<Value> workers;  ///< int, default -1: The number of workers, -1 or a positive count, as the engines' random takes it: the pairs are always summed on every core (or on the GPU), and the count does not change the answer.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<discrepancy_params>(*this, false, {{"iterative", &discrepancy_params::iterative}, {"method", &discrepancy_params::method}, {"workers", &discrepancy_params::workers}, {"device", &discrepancy_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
@@ -53165,7 +53169,7 @@ struct isf_params {
     detail::Pack pack() const { return detail::pack_fields<isf_params>(*this, false, {{"device", &isf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Inverse survival function of the Rayleigh distribution, as scipy.stats.rayleigh.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/// Inverse survival function of the Rayleigh distribution, as scipy.stats.rayleigh.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 /// Python: isf(q, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray isf(const Input &q, const Input &loc = Input(), const Input &scale = Input(), const isf_params &params = isf_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.rayleigh.isf");  // found once per process
@@ -53237,7 +53241,7 @@ struct std_params {
     detail::Pack pack() const { return detail::pack_fields<std_params>(*this, false, {{"device", &std_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Standard deviation of the Rayleigh distribution, as scipy.stats.rayleigh.std(loc=0, scale=1): the square root of var.
+/// Standard deviation of the Rayleigh distribution, as scipy.stats.rayleigh.std(loc=0, scale=1): the square root of var, +inf or NaN where var is.
 /// Python: std(loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray std(const Input &loc = Input(), const Input &scale = Input(), const std_params &params = std_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.rayleigh.std");  // found once per process
@@ -53309,7 +53313,7 @@ struct interval_params {
     detail::Pack pack() const { return detail::pack_fields<interval_params>(*this, false, {{"device", &interval_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Interval with equal areas around the median that holds the fraction confidence of the Rayleigh distribution, as scipy.stats.rayleigh.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/// Interval with equal areas around the median that holds the fraction confidence of the Rayleigh distribution, as scipy.stats.rayleigh.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 /// Python: interval(confidence, loc=None, scale=None, *, device=None). Returns the outputs by name: low (data), high (data).
 inline Outputs interval(const Input &confidence, const Input &loc = Input(), const Input &scale = Input(), const interval_params &params = interval_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.rayleigh.interval");  // found once per process
@@ -53358,7 +53362,7 @@ struct moment_params {
     detail::Pack pack() const { return detail::pack_fields<moment_params>(*this, false, {{"device", &moment_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Non-central moment of the Rayleigh distribution, as scipy.stats.rayleigh.moment(order, loc=0, scale=1): the mean of x to the power order.
+/// Non-central moment of the Rayleigh distribution, as scipy.stats.rayleigh.moment(order, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 /// Python: moment(order, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray moment(const Input &order, const Input &loc = Input(), const Input &scale = Input(), const moment_params &params = moment_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.rayleigh.moment");  // found once per process
@@ -54014,7 +54018,7 @@ struct isf_params {
     detail::Pack pack() const { return detail::pack_fields<isf_params>(*this, false, {{"device", &isf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Inverse survival function of the skew-normal distribution, as scipy.stats.skewnorm.isf(q, a, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/// Inverse survival function of the skew-normal distribution, as scipy.stats.skewnorm.isf(q, a, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 /// Python: isf(q, a, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray isf(const Input &q, const Input &a, const Input &loc = Input(), const Input &scale = Input(), const isf_params &params = isf_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.skewnorm.isf");  // found once per process
@@ -54086,7 +54090,7 @@ struct std_params {
     detail::Pack pack() const { return detail::pack_fields<std_params>(*this, false, {{"device", &std_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Standard deviation of the skew-normal distribution, as scipy.stats.skewnorm.std(a, loc=0, scale=1): the square root of var.
+/// Standard deviation of the skew-normal distribution, as scipy.stats.skewnorm.std(a, loc=0, scale=1): the square root of var, +inf or NaN where var is.
 /// Python: std(a, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray std(const Input &a, const Input &loc = Input(), const Input &scale = Input(), const std_params &params = std_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.skewnorm.std");  // found once per process
@@ -54158,7 +54162,7 @@ struct interval_params {
     detail::Pack pack() const { return detail::pack_fields<interval_params>(*this, false, {{"device", &interval_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Interval with equal areas around the median that holds the fraction confidence of the skew-normal distribution, as scipy.stats.skewnorm.interval(confidence, a, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/// Interval with equal areas around the median that holds the fraction confidence of the skew-normal distribution, as scipy.stats.skewnorm.interval(confidence, a, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 /// Python: interval(confidence, a, loc=None, scale=None, *, device=None). Returns the outputs by name: low (data), high (data).
 inline Outputs interval(const Input &confidence, const Input &a, const Input &loc = Input(), const Input &scale = Input(), const interval_params &params = interval_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.skewnorm.interval");  // found once per process
@@ -54207,7 +54211,7 @@ struct moment_params {
     detail::Pack pack() const { return detail::pack_fields<moment_params>(*this, false, {{"device", &moment_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Non-central moment of the skew-normal distribution, as scipy.stats.skewnorm.moment(order, a, loc=0, scale=1): the mean of x to the power order.
+/// Non-central moment of the skew-normal distribution, as scipy.stats.skewnorm.moment(order, a, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 /// Python: moment(order, a, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray moment(const Input &order, const Input &a, const Input &loc = Input(), const Input &scale = Input(), const moment_params &params = moment_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.skewnorm.moment");  // found once per process
@@ -56271,7 +56275,7 @@ struct isf_params {
     detail::Pack pack() const { return detail::pack_fields<isf_params>(*this, false, {{"device", &isf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Inverse survival function of the triangular distribution, as scipy.stats.triang.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/// Inverse survival function of the triangular distribution, as scipy.stats.triang.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 /// Python: isf(q, c, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray isf(const Input &q, const Input &c, const Input &loc = Input(), const Input &scale = Input(), const isf_params &params = isf_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.triang.isf");  // found once per process
@@ -56343,7 +56347,7 @@ struct std_params {
     detail::Pack pack() const { return detail::pack_fields<std_params>(*this, false, {{"device", &std_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Standard deviation of the triangular distribution, as scipy.stats.triang.std(c, loc=0, scale=1): the square root of var.
+/// Standard deviation of the triangular distribution, as scipy.stats.triang.std(c, loc=0, scale=1): the square root of var, +inf or NaN where var is.
 /// Python: std(c, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray std(const Input &c, const Input &loc = Input(), const Input &scale = Input(), const std_params &params = std_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.triang.std");  // found once per process
@@ -56415,7 +56419,7 @@ struct interval_params {
     detail::Pack pack() const { return detail::pack_fields<interval_params>(*this, false, {{"device", &interval_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Interval with equal areas around the median that holds the fraction confidence of the triangular distribution, as scipy.stats.triang.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/// Interval with equal areas around the median that holds the fraction confidence of the triangular distribution, as scipy.stats.triang.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 /// Python: interval(confidence, c, loc=None, scale=None, *, device=None). Returns the outputs by name: low (data), high (data).
 inline Outputs interval(const Input &confidence, const Input &c, const Input &loc = Input(), const Input &scale = Input(), const interval_params &params = interval_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.triang.interval");  // found once per process
@@ -56464,7 +56468,7 @@ struct moment_params {
     detail::Pack pack() const { return detail::pack_fields<moment_params>(*this, false, {{"device", &moment_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Non-central moment of the triangular distribution, as scipy.stats.triang.moment(order, c, loc=0, scale=1): the mean of x to the power order.
+/// Non-central moment of the triangular distribution, as scipy.stats.triang.moment(order, c, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 /// Python: moment(order, c, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray moment(const Input &order, const Input &c, const Input &loc = Input(), const Input &scale = Input(), const moment_params &params = moment_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.triang.moment");  // found once per process
@@ -56784,7 +56788,7 @@ struct isf_params {
     detail::Pack pack() const { return detail::pack_fields<isf_params>(*this, false, {{"device", &isf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Inverse survival function of the truncated normal distribution, as scipy.stats.truncnorm.isf(q, a, b, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/// Inverse survival function of the truncated normal distribution, as scipy.stats.truncnorm.isf(q, a, b, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 /// Python: isf(q, a, b, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray isf(const Input &q, const Input &a, const Input &b, const Input &loc = Input(), const Input &scale = Input(), const isf_params &params = isf_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.truncnorm.isf");  // found once per process
@@ -56856,7 +56860,7 @@ struct std_params {
     detail::Pack pack() const { return detail::pack_fields<std_params>(*this, false, {{"device", &std_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Standard deviation of the truncated normal distribution, as scipy.stats.truncnorm.std(a, b, loc=0, scale=1): the square root of var.
+/// Standard deviation of the truncated normal distribution, as scipy.stats.truncnorm.std(a, b, loc=0, scale=1): the square root of var, +inf or NaN where var is.
 /// Python: std(a, b, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray std(const Input &a, const Input &b, const Input &loc = Input(), const Input &scale = Input(), const std_params &params = std_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.truncnorm.std");  // found once per process
@@ -56928,7 +56932,7 @@ struct interval_params {
     detail::Pack pack() const { return detail::pack_fields<interval_params>(*this, false, {{"device", &interval_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Interval with equal areas around the median that holds the fraction confidence of the truncated normal distribution, as scipy.stats.truncnorm.interval(confidence, a, b, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/// Interval with equal areas around the median that holds the fraction confidence of the truncated normal distribution, as scipy.stats.truncnorm.interval(confidence, a, b, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 /// Python: interval(confidence, a, b, loc=None, scale=None, *, device=None). Returns the outputs by name: low (data), high (data).
 inline Outputs interval(const Input &confidence, const Input &a, const Input &b, const Input &loc = Input(), const Input &scale = Input(), const interval_params &params = interval_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.truncnorm.interval");  // found once per process
@@ -56977,7 +56981,7 @@ struct moment_params {
     detail::Pack pack() const { return detail::pack_fields<moment_params>(*this, false, {{"device", &moment_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Non-central moment of the truncated normal distribution, as scipy.stats.truncnorm.moment(order, a, b, loc=0, scale=1): the mean of x to the power order.
+/// Non-central moment of the truncated normal distribution, as scipy.stats.truncnorm.moment(order, a, b, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 /// Python: moment(order, a, b, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray moment(const Input &order, const Input &a, const Input &b, const Input &loc = Input(), const Input &scale = Input(), const moment_params &params = moment_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.truncnorm.moment");  // found once per process
@@ -57298,7 +57302,7 @@ struct isf_params {
     detail::Pack pack() const { return detail::pack_fields<isf_params>(*this, false, {{"device", &isf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Inverse survival function of the uniform distribution, as scipy.stats.uniform.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/// Inverse survival function of the uniform distribution, as scipy.stats.uniform.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 /// Python: isf(q, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray isf(const Input &q, const Input &loc = Input(), const Input &scale = Input(), const isf_params &params = isf_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.uniform.isf");  // found once per process
@@ -57370,7 +57374,7 @@ struct std_params {
     detail::Pack pack() const { return detail::pack_fields<std_params>(*this, false, {{"device", &std_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Standard deviation of the uniform distribution, as scipy.stats.uniform.std(loc=0, scale=1): the square root of var.
+/// Standard deviation of the uniform distribution, as scipy.stats.uniform.std(loc=0, scale=1): the square root of var, +inf or NaN where var is.
 /// Python: std(loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray std(const Input &loc = Input(), const Input &scale = Input(), const std_params &params = std_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.uniform.std");  // found once per process
@@ -57442,7 +57446,7 @@ struct interval_params {
     detail::Pack pack() const { return detail::pack_fields<interval_params>(*this, false, {{"device", &interval_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Interval with equal areas around the median that holds the fraction confidence of the uniform distribution, as scipy.stats.uniform.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/// Interval with equal areas around the median that holds the fraction confidence of the uniform distribution, as scipy.stats.uniform.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 /// Python: interval(confidence, loc=None, scale=None, *, device=None). Returns the outputs by name: low (data), high (data).
 inline Outputs interval(const Input &confidence, const Input &loc = Input(), const Input &scale = Input(), const interval_params &params = interval_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.uniform.interval");  // found once per process
@@ -57491,7 +57495,7 @@ struct moment_params {
     detail::Pack pack() const { return detail::pack_fields<moment_params>(*this, false, {{"device", &moment_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Non-central moment of the uniform distribution, as scipy.stats.uniform.moment(order, loc=0, scale=1): the mean of x to the power order.
+/// Non-central moment of the uniform distribution, as scipy.stats.uniform.moment(order, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 /// Python: moment(order, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray moment(const Input &order, const Input &loc = Input(), const Input &scale = Input(), const moment_params &params = moment_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.uniform.moment");  // found once per process
@@ -57835,7 +57839,7 @@ struct isf_params {
     detail::Pack pack() const { return detail::pack_fields<isf_params>(*this, false, {{"device", &isf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Inverse survival function of the von Mises distribution, as scipy.stats.vonmises.isf(q, kappa, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/// Inverse survival function of the von Mises distribution, as scipy.stats.vonmises.isf(q, kappa, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 /// Python: isf(q, kappa, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray isf(const Input &q, const Input &kappa, const Input &loc = Input(), const Input &scale = Input(), const isf_params &params = isf_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.vonmises.isf");  // found once per process
@@ -57907,7 +57911,7 @@ struct std_params {
     detail::Pack pack() const { return detail::pack_fields<std_params>(*this, false, {{"device", &std_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Standard deviation of the von Mises distribution, as scipy.stats.vonmises.std(kappa, loc=0, scale=1): the square root of var.
+/// Standard deviation of the von Mises distribution, as scipy.stats.vonmises.std(kappa, loc=0, scale=1): the square root of var, +inf or NaN where var is.
 /// Python: std(kappa, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray std(const Input &kappa, const Input &loc = Input(), const Input &scale = Input(), const std_params &params = std_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.vonmises.std");  // found once per process
@@ -57979,7 +57983,7 @@ struct interval_params {
     detail::Pack pack() const { return detail::pack_fields<interval_params>(*this, false, {{"device", &interval_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Interval with equal areas around the median that holds the fraction confidence of the von Mises distribution, as scipy.stats.vonmises.interval(confidence, kappa, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/// Interval with equal areas around the median that holds the fraction confidence of the von Mises distribution, as scipy.stats.vonmises.interval(confidence, kappa, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 /// Python: interval(confidence, kappa, loc=None, scale=None, *, device=None). Returns the outputs by name: low (data), high (data).
 inline Outputs interval(const Input &confidence, const Input &kappa, const Input &loc = Input(), const Input &scale = Input(), const interval_params &params = interval_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.vonmises.interval");  // found once per process
@@ -58028,7 +58032,7 @@ struct moment_params {
     detail::Pack pack() const { return detail::pack_fields<moment_params>(*this, false, {{"device", &moment_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Non-central moment of the von Mises distribution, as scipy.stats.vonmises.moment(order, kappa, loc=0, scale=1): the mean of x to the power order.
+/// Non-central moment of the von Mises distribution, as scipy.stats.vonmises.moment(order, kappa, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 /// Python: moment(order, kappa, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray moment(const Input &order, const Input &kappa, const Input &loc = Input(), const Input &scale = Input(), const moment_params &params = moment_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.vonmises.moment");  // found once per process
@@ -58117,6 +58121,132 @@ inline AnyArray rvs(const Input &kappa, const Input &loc = Input(), const Input 
 }
 
 } // namespace vonmises
+} // namespace stats
+
+namespace stats {
+namespace vonmises_fisher {
+
+/// The parameters of pdf (Python's names); a field left unset is not sent: the core's default applies.
+struct pdf_params {
+    std::optional<Value> kappa;  ///< int or float, default 1: The concentration, positive: the larger it is, the closer the points lie to mu.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<pdf_params>(*this, false, {{"kappa", &pdf_params::kappa}, {"device", &pdf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Density of the von Mises-Fisher distribution on the unit sphere (scipy.stats.vonmises_fisher.pdf), float64. The same bits come out on the CPU and on every GPU. Example: stats.vonmises_fisher.pdf([0, 0, 1], [0, 0, 1], 1) is 1 / (2 pi (1 - exp(-2))) = 0.18406549961659510.
+/// Python: pdf(x, mu, kappa=1, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray pdf(const Input &x, const Input &mu, const pdf_params &params = pdf_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.vonmises_fisher.pdf");  // found once per process
+    static const char *const names[] = {"x", "mu"};
+    const Input arrays[] = {x, mu};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer.take(0);
+}
+
+} // namespace vonmises_fisher
+} // namespace stats
+
+namespace stats {
+namespace vonmises_fisher {
+
+/// The parameters of logpdf (Python's names); a field left unset is not sent: the core's default applies.
+struct logpdf_params {
+    std::optional<Value> kappa;  ///< int or float, default 1: The concentration, positive: the larger it is, the closer the points lie to mu.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<logpdf_params>(*this, false, {{"kappa", &logpdf_params::kappa}, {"device", &logpdf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Logarithm of the density of the von Mises-Fisher distribution (scipy.stats.vonmises_fisher.logpdf), float64. The same bits come out on the CPU and on every GPU. Example: stats.vonmises_fisher.logpdf([1, 0, 0], [0, 0, 1], 1) is -log(4 pi sinh(1)) = -2.692463608540486.
+/// Python: logpdf(x, mu, kappa=1, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray logpdf(const Input &x, const Input &mu, const logpdf_params &params = logpdf_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.vonmises_fisher.logpdf");  // found once per process
+    static const char *const names[] = {"x", "mu"};
+    const Input arrays[] = {x, mu};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer.take(0);
+}
+
+} // namespace vonmises_fisher
+} // namespace stats
+
+namespace stats {
+namespace vonmises_fisher {
+
+/// The parameters of rvs (Python's names); a field left unset is not sent: the core's default applies.
+struct rvs_params {
+    std::optional<Value> kappa;  ///< int or float, default 1: The concentration, positive: the larger it is, the closer the points lie to mu.
+    std::optional<Value> size;  ///< int or tuple of numbers or None, default (1,): The number of draws, or their shape; None is one draw without an axis of its own.
+    std::optional<Value> random_state;  ///< int or None or estimator, default None: The seed of what is drawn; None is a fixed seed, the same answer on every call. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<rvs_params>(*this, false, {{"kappa", &rvs_params::kappa}, {"size", &rvs_params::size}, {"random_state", &rvs_params::random_state}, {"device", &rvs_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Random draws from the von Mises-Fisher distribution (scipy.stats.vonmises_fisher.rvs), float64 unit vectors: the part along mu by its quantile in three dimensions and by Wood's rejection method in the others, the part across it a normalized normal draw, from uniforms of the counter-based stream random_state seeds. One seed gives the same draws on every device (they are not NumPy's). Example: stats.vonmises_fisher.rvs([0, 0, 1], 20, size=5, random_state=0) gives five points near the north pole.
+/// Python: rvs(mu, kappa=1, size=(1,), random_state=None, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray rvs(const Input &mu, const rvs_params &params = rvs_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.vonmises_fisher.rvs");  // found once per process
+    static const char *const names[] = {"mu"};
+    const Input arrays[] = {mu};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace vonmises_fisher
+} // namespace stats
+
+namespace stats {
+namespace vonmises_fisher {
+
+/// The parameters of entropy (Python's names); a field left unset is not sent: the core's default applies.
+struct entropy_params {
+    std::optional<Value> kappa;  ///< int or float, default 1: The concentration, positive: the larger it is, the closer the points lie to mu.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<entropy_params>(*this, false, {{"kappa", &entropy_params::kappa}, {"device", &entropy_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Differential entropy of the von Mises-Fisher distribution (scipy.stats.vonmises_fisher.entropy), float64. Example: stats.vonmises_fisher.entropy([0, 0, 1], 1) is log(4 pi sinh(1)) + 1 - 1 / tanh(1) = 2.379428323041155.
+/// Python: entropy(mu, kappa=1, *, device=None). Returns the array result (F64 [...]).
+inline AnyArray entropy(const Input &mu, const entropy_params &params = entropy_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.vonmises_fisher.entropy");  // found once per process
+    static const char *const names[] = {"mu"};
+    const Input arrays[] = {mu};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace vonmises_fisher
+} // namespace stats
+
+namespace stats {
+namespace vonmises_fisher {
+
+/// The parameters of fit (Python's names); a field left unset is not sent: the core's default applies.
+struct fit_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<fit_params>(*this, false, {{"device", &fit_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The von Mises-Fisher distribution of greatest likelihood for unit vectors (scipy.stats.vonmises_fisher.fit), as (mu, kappa), float64: mu the direction of their mean, kappa the concentration, between 1e-8 and 1e9, whose mean has the same length. The same bits come out on the CPU and on every GPU. Example: stats.vonmises_fisher.fit([[0.8, 0.6, 0], [0.8, -0.6, 0]]) has mu [1, 0, 0].
+/// Python: fit(x, *, device=None). Returns the outputs by name: mu (data), kappa (data).
+inline Outputs fit(const Input &x, const fit_params &params = fit_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.vonmises_fisher.fit");  // found once per process
+    static const char *const names[] = {"x"};
+    const Input arrays[] = {x};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace vonmises_fisher
 } // namespace stats
 
 namespace stats {
@@ -58348,7 +58478,7 @@ struct isf_params {
     detail::Pack pack() const { return detail::pack_fields<isf_params>(*this, false, {{"device", &isf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Inverse survival function of the Weibull maximum distribution, as scipy.stats.weibull_max.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/// Inverse survival function of the Weibull maximum distribution, as scipy.stats.weibull_max.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 /// Python: isf(q, c, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray isf(const Input &q, const Input &c, const Input &loc = Input(), const Input &scale = Input(), const isf_params &params = isf_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.weibull_max.isf");  // found once per process
@@ -58420,7 +58550,7 @@ struct std_params {
     detail::Pack pack() const { return detail::pack_fields<std_params>(*this, false, {{"device", &std_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Standard deviation of the Weibull maximum distribution, as scipy.stats.weibull_max.std(c, loc=0, scale=1): the square root of var.
+/// Standard deviation of the Weibull maximum distribution, as scipy.stats.weibull_max.std(c, loc=0, scale=1): the square root of var, +inf or NaN where var is.
 /// Python: std(c, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray std(const Input &c, const Input &loc = Input(), const Input &scale = Input(), const std_params &params = std_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.weibull_max.std");  // found once per process
@@ -58492,7 +58622,7 @@ struct interval_params {
     detail::Pack pack() const { return detail::pack_fields<interval_params>(*this, false, {{"device", &interval_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Interval with equal areas around the median that holds the fraction confidence of the Weibull maximum distribution, as scipy.stats.weibull_max.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/// Interval with equal areas around the median that holds the fraction confidence of the Weibull maximum distribution, as scipy.stats.weibull_max.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 /// Python: interval(confidence, c, loc=None, scale=None, *, device=None). Returns the outputs by name: low (data), high (data).
 inline Outputs interval(const Input &confidence, const Input &c, const Input &loc = Input(), const Input &scale = Input(), const interval_params &params = interval_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.weibull_max.interval");  // found once per process
@@ -58541,7 +58671,7 @@ struct moment_params {
     detail::Pack pack() const { return detail::pack_fields<moment_params>(*this, false, {{"device", &moment_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Non-central moment of the Weibull maximum distribution, as scipy.stats.weibull_max.moment(order, c, loc=0, scale=1): the mean of x to the power order.
+/// Non-central moment of the Weibull maximum distribution, as scipy.stats.weibull_max.moment(order, c, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 /// Python: moment(order, c, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray moment(const Input &order, const Input &c, const Input &loc = Input(), const Input &scale = Input(), const moment_params &params = moment_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.weibull_max.moment");  // found once per process
@@ -58861,7 +58991,7 @@ struct isf_params {
     detail::Pack pack() const { return detail::pack_fields<isf_params>(*this, false, {{"device", &isf_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Inverse survival function of the Weibull minimum distribution, as scipy.stats.weibull_min.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+/// Inverse survival function of the Weibull minimum distribution, as scipy.stats.weibull_min.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 /// Python: isf(q, c, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray isf(const Input &q, const Input &c, const Input &loc = Input(), const Input &scale = Input(), const isf_params &params = isf_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.weibull_min.isf");  // found once per process
@@ -58933,7 +59063,7 @@ struct std_params {
     detail::Pack pack() const { return detail::pack_fields<std_params>(*this, false, {{"device", &std_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Standard deviation of the Weibull minimum distribution, as scipy.stats.weibull_min.std(c, loc=0, scale=1): the square root of var.
+/// Standard deviation of the Weibull minimum distribution, as scipy.stats.weibull_min.std(c, loc=0, scale=1): the square root of var, +inf or NaN where var is.
 /// Python: std(c, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray std(const Input &c, const Input &loc = Input(), const Input &scale = Input(), const std_params &params = std_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.weibull_min.std");  // found once per process
@@ -59005,7 +59135,7 @@ struct interval_params {
     detail::Pack pack() const { return detail::pack_fields<interval_params>(*this, false, {{"device", &interval_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Interval with equal areas around the median that holds the fraction confidence of the Weibull minimum distribution, as scipy.stats.weibull_min.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+/// Interval with equal areas around the median that holds the fraction confidence of the Weibull minimum distribution, as scipy.stats.weibull_min.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 /// Python: interval(confidence, c, loc=None, scale=None, *, device=None). Returns the outputs by name: low (data), high (data).
 inline Outputs interval(const Input &confidence, const Input &c, const Input &loc = Input(), const Input &scale = Input(), const interval_params &params = interval_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.weibull_min.interval");  // found once per process
@@ -59054,7 +59184,7 @@ struct moment_params {
     detail::Pack pack() const { return detail::pack_fields<moment_params>(*this, false, {{"device", &moment_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Non-central moment of the Weibull minimum distribution, as scipy.stats.weibull_min.moment(order, c, loc=0, scale=1): the mean of x to the power order.
+/// Non-central moment of the Weibull minimum distribution, as scipy.stats.weibull_min.moment(order, c, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 /// Python: moment(order, c, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray moment(const Input &order, const Input &c, const Input &loc = Input(), const Input &scale = Input(), const moment_params &params = moment_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.weibull_min.moment");  // found once per process
@@ -65865,6 +65995,44 @@ struct frozen {
 };
 
 } // namespace vonmises
+} // namespace stats
+
+namespace stats {
+namespace vonmises_fisher {
+
+/// The frozen form of stats.vonmises_fisher (scipy.stats' frozen distribution): it holds the arrays mu and the named values (a pdf_params), and each method is the function of that name called with them (the same call, so the same answer, bit for bit). The arrays are held as views, as every Input is (never copied): they must outlive the object.
+struct frozen {
+    Input mu_;  ///< the held array mu
+    pdf_params params_;  ///< the held named values (every method's params struct has these fields)
+    /// Freezes stats.vonmises_fisher: the arrays as the functions take them after their first, then the named values.
+    explicit frozen(const Input &mu, const pdf_params &params = pdf_params()) : mu_(mu), params_(params) {}
+    /// stats.vonmises_fisher.pdf with the held arguments: its own are the array x.
+    AnyArray pdf(const Input &x) const {
+        return ::mojolearn::stats::vonmises_fisher::pdf(x, mu_, params_);
+    }
+    /// stats.vonmises_fisher.logpdf with the held arguments: its own are the array x.
+    AnyArray logpdf(const Input &x) const {
+        logpdf_params params;
+        params.kappa = params_.kappa;
+        params.device = params_.device;
+        return ::mojolearn::stats::vonmises_fisher::logpdf(x, mu_, params);
+    }
+    /// stats.vonmises_fisher.rvs with the held arguments: its own are the array (none) and the fields size, random_state of its params struct.
+    AnyArray rvs(rvs_params params = rvs_params()) const {
+        params.kappa = params_.kappa;
+        params.device = params_.device;
+        return ::mojolearn::stats::vonmises_fisher::rvs(mu_, params);
+    }
+    /// stats.vonmises_fisher.entropy with the held arguments.
+    AnyArray entropy() const {
+        entropy_params params;
+        params.kappa = params_.kappa;
+        params.device = params_.device;
+        return ::mojolearn::stats::vonmises_fisher::entropy(mu_, params);
+    }
+};
+
+} // namespace vonmises_fisher
 } // namespace stats
 
 namespace stats {

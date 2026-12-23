@@ -1,5 +1,5 @@
 function varargout = moment(varargin)
-%MOMENT  Non-central moment of the log-Laplace distribution, as scipy.stats.loglaplace.moment(order, c, loc=0, scale=1): the mean of x to the power order.
+%MOMENT  Non-central moment of the log-Laplace distribution, as scipy.stats.loglaplace.moment(order, c, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 %   [result] = mojolearn.stats.loglaplace.moment(order, c, loc, scale, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     order: an array (F64/F32).

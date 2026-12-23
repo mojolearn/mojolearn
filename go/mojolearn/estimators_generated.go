@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 306655661179737296
+const schemaHash int64 = 597479165328490694
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -53805,13 +53805,13 @@ type SobolParams struct {
 	Scramble     Opt[bool]   `ml:"scramble"`     // Scramble the points (a random linear matrix scramble and a digital shift drawn from rng). Default: True.
 	Bits         Opt[int]    `ml:"bits"`         // Number of bits of the generator, 1 to 32; None (the default) is 30, as SciPy. At most 2**bits points are drawn (SciPy's ValueError past them), and with bits up to 24 every coordinate is a multiple of 2**-bits, as SciPy's. The points are float32, so with more than 24 bits each coordinate keeps its top 24 bits: coordinates that differ only below 2**-24 are equal float32 values, so past the first 2**24 points distinct points can share coordinates. SciPy allows up to 64; above 32 raises ValueError here. Default: None.
 	Rng          Opt[Value]  `ml:"rng"`          // The scrambling's seed, an integer in [0, 2**64), as SciPy's rng given an integer. None (the default) is the fixed seed 0: with no seed the scrambled points are the same on every run, where SciPy scrambles anew each time; pass a seed of your own for a different scrambling (an unscrambled sequence reads no seed). A numpy Generator is not taken: give an integer. A seed past int64 is given as its decimal text. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: None.
-	Optimization Opt[string] `ml:"optimization"` // Only None. Default: None.
+	Optimization Opt[string] `ml:"optimization"` // Improve every draw after it is made: 'random-cd' exchanges coordinates of random points where that lowers the centered discrepancy (10,000 exchanges at most), 'lloyd' moves the points toward the centres of their Voronoi cells (2 to 4 dimensions, at most 65,536 points). None leaves the points as drawn. One of 'random-cd', 'lloyd'. Default: None.
 	Seed         Opt[Value]  `ml:"seed"`         // SciPy's former name of rng, still taken with the same meaning, as SciPy 1.18 takes it; giving both rng and seed raises TypeError. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: None.
 	Device       Opt[string] `ml:"device"`       // Where the points are computed. One of 'gpu', 'cpu'. Default: None.
 }
 type SobolRandomArgs struct {
 	N       Opt[int] `ml:"n"`       // The number of points. Default: 1.
-	Workers Opt[int] `ml:"workers"` // The number of workers, as SciPy's: -1 means every core. The points are always computed on every core of the CPU (or on the GPU), so -1 is the default here and the only count taken (SciPy's default is 1); a positive count raises ValueError, and 0 or below -1 raise SciPy's ValueError. The answer never depends on it. Default: -1.
+	Workers Opt[int] `ml:"workers"` // The number of workers, as SciPy's: -1 means every core. The points are always computed on every core of the CPU (or on the GPU), whatever count is given (SciPy's default is 1), and the answer never depends on it; 0 or below -1 raise SciPy's ValueError. Default: -1.
 }
 type SobolRandomBase2Args struct {
 	M Opt[int] `ml:"m"` // The next 2**m points; the total drawn must stay a power of two. Required.
@@ -53839,9 +53839,9 @@ var sobolRandomMethod = &methodInfo{name: "random", op: opTransform, fitOutput: 
 // Keyword options (Keyword(name, value)):
 //   - n: The number of points (default 1).
 //   - workers: The number of workers, as SciPy's: -1 means every core. The points are always
-//     computed on every core of the CPU (or on the GPU), so -1 is the default here and the only
-//     count taken (SciPy's default is 1); a positive count raises ValueError, and 0 or below -1
-//     raise SciPy's ValueError. The answer never depends on it (default -1).
+//     computed on every core of the CPU (or on the GPU), whatever count is given (SciPy's default
+//     is 1), and the answer never depends on it; 0 or below -1 raise SciPy's ValueError (default
+//     -1).
 //
 // Outputs:
 //   - points: The next n points.
@@ -53910,14 +53910,14 @@ type Halton struct {
 }
 type HaltonParams struct {
 	Scramble     Opt[bool]   `ml:"scramble"`     // Scramble each digit by a random linear map drawn from rng. Default: True.
-	Optimization Opt[string] `ml:"optimization"` // Only None. Default: None.
+	Optimization Opt[string] `ml:"optimization"` // Improve every draw after it is made: 'random-cd' exchanges coordinates of random points where that lowers the centered discrepancy (10,000 exchanges at most), 'lloyd' moves the points toward the centres of their Voronoi cells (2 to 4 dimensions, at most 65,536 points). None leaves the points as drawn. One of 'random-cd', 'lloyd'. Default: None.
 	Rng          Opt[Value]  `ml:"rng"`          // The scrambling's seed, an integer in [0, 2**64), as SciPy's rng given an integer. None (the default) is the fixed seed 0: with no seed the scrambled points are the same on every run, where SciPy scrambles anew each time; pass a seed of your own for a different scrambling (an unscrambled sequence reads no seed). A numpy Generator is not taken: give an integer. A seed past int64 is given as its decimal text. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: None.
 	Seed         Opt[Value]  `ml:"seed"`         // SciPy's former name of rng, still taken with the same meaning, as SciPy 1.18 takes it; giving both rng and seed raises TypeError. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: None.
 	Device       Opt[string] `ml:"device"`       // Where the points are computed. One of 'gpu', 'cpu'. Default: None.
 }
 type HaltonRandomArgs struct {
 	N       Opt[int] `ml:"n"`       // The number of points. Default: 1.
-	Workers Opt[int] `ml:"workers"` // The number of workers, as SciPy's: -1 means every core. The points are always computed on every core of the CPU (or on the GPU), so -1 is the default here and the only count taken (SciPy's default is 1); a positive count raises ValueError, and 0 or below -1 raise SciPy's ValueError. The answer never depends on it. Default: -1.
+	Workers Opt[int] `ml:"workers"` // The number of workers, as SciPy's: -1 means every core. The points are always computed on every core of the CPU (or on the GPU), whatever count is given (SciPy's default is 1), and the answer never depends on it; 0 or below -1 raise SciPy's ValueError. Default: -1.
 }
 type HaltonFastForwardArgs struct {
 	N Opt[int] `ml:"n"` // Points to skip. Required.
@@ -53942,9 +53942,9 @@ var haltonRandomMethod = &methodInfo{name: "random", op: opTransform, fitOutput:
 // Keyword options (Keyword(name, value)):
 //   - n: The number of points (default 1).
 //   - workers: The number of workers, as SciPy's: -1 means every core. The points are always
-//     computed on every core of the CPU (or on the GPU), so -1 is the default here and the only
-//     count taken (SciPy's default is 1); a positive count raises ValueError, and 0 or below -1
-//     raise SciPy's ValueError. The answer never depends on it (default -1).
+//     computed on every core of the CPU (or on the GPU), whatever count is given (SciPy's default
+//     is 1), and the answer never depends on it; 0 or below -1 raise SciPy's ValueError (default
+//     -1).
 //
 // Outputs:
 //   - points: The next n points.
@@ -73170,14 +73170,14 @@ type LatinHypercube struct {
 type LatinHypercubeParams struct {
 	Scramble     Opt[bool]   `ml:"scramble"`     // Place each point at random within its interval; False places it in the middle. Default: True.
 	Strength     Opt[int]    `ml:"strength"`     // 1 spreads the points over every column, 2 over every two columns as well (an orthogonal array). Default: 1.
-	Optimization Opt[string] `ml:"optimization"` // Only None. Default: None.
+	Optimization Opt[string] `ml:"optimization"` // Improve every hypercube after it is drawn: 'random-cd' exchanges coordinates of random points where that lowers the centered discrepancy (10,000 exchanges at most) and keeps it a Latin hypercube; 'lloyd' moves the points toward the centres of their Voronoi cells (2 to 4 dimensions, at most 65,536 points), which does not. None leaves the points as drawn. One of 'random-cd', 'lloyd'. Default: None.
 	Rng          Opt[Value]  `ml:"rng"`          // The seed of the orders and places, an integer in [0, 2**64), as SciPy's rng given an integer. None (the default) is the fixed seed 0: with no seed the points are the same on every run, where SciPy draws anew each time; pass a seed of your own for different points. A numpy Generator is not taken: give an integer. A seed past int64 is given as its decimal text. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: None.
 	Seed         Opt[Value]  `ml:"seed"`         // SciPy's former name of rng, still taken with the same meaning, as SciPy 1.18 takes it; giving both rng and seed raises TypeError. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: None.
 	Device       Opt[string] `ml:"device"`       // Where the points are computed. One of 'gpu', 'cpu'. Default: None.
 }
 type LatinHypercubeRandomArgs struct {
 	N       Opt[int] `ml:"n"`       // The number of points, at most 16,777,216; with strength 2 the square of a prime. Default: 1.
-	Workers Opt[int] `ml:"workers"` // The number of workers, as SciPy's: -1 means every core. The points are always computed on every core of the CPU (or on the GPU), so -1 is the default here and the only count taken (SciPy's default is 1); a positive count raises ValueError, and 0 or below -1 raise SciPy's ValueError. The answer never depends on it. Default: -1.
+	Workers Opt[int] `ml:"workers"` // The number of workers, as SciPy's: -1 means every core. The points are always computed on every core of the CPU (or on the GPU), whatever count is given (SciPy's default is 1), and the answer never depends on it; 0 or below -1 raise SciPy's ValueError. Default: -1.
 }
 type LatinHypercubeFastForwardArgs struct {
 	N Opt[int] `ml:"n"` // Points to skip. Required.
@@ -73203,9 +73203,9 @@ var latinHypercubeRandomMethod = &methodInfo{name: "random", op: opTransform, fi
 //   - n: The number of points, at most 16,777,216; with strength 2 the square of a prime (default
 //     1).
 //   - workers: The number of workers, as SciPy's: -1 means every core. The points are always
-//     computed on every core of the CPU (or on the GPU), so -1 is the default here and the only
-//     count taken (SciPy's default is 1); a positive count raises ValueError, and 0 or below -1
-//     raise SciPy's ValueError. The answer never depends on it (default -1).
+//     computed on every core of the CPU (or on the GPU), whatever count is given (SciPy's default
+//     is 1), and the answer never depends on it; 0 or below -1 raise SciPy's ValueError (default
+//     -1).
 //
 // Outputs:
 //   - points: The n points.
@@ -73249,6 +73249,204 @@ func (e *LatinHypercube) NumGenerated() (int64, error) {
 }
 
 var latinHypercubeInfo = &estimatorInfo{name: "LatinHypercube", params: paramsOf[LatinHypercubeParams], wrap: wrapAs[LatinHypercube], fit: nil, methods: []*methodInfo{latinHypercubeRandomMethod, latinHypercubeResetMethod, latinHypercubeFastForwardMethod}, attributes: []string{"num_generated"}}
+
+// MultivariateNormalQMC is Quasi-Monte Carlo samples of a multivariate normal distribution, as scipy.stats.qmc.MultivariateNormalQMC: the points of a low-discrepancy engine, each mapped to a normal vector. The samples are float64, the same on the CPU and on every GPU for one rng. Example: MultivariateNormalQMC(mean=[0, 5], cov=[[1, 0], [0, 1]]).random(8).
+//
+// Make it with NewMultivariateNormalQMC; its parameters are the fields of MultivariateNormalQMCParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreMultivariateNormalQMC makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve MultivariateNormalQMC (no LoadMultivariateNormalQMC): its MarshalBinary and WriteFile are refused in the core's words.
+type MultivariateNormalQMC struct {
+	*Model
+	cloner[MultivariateNormalQMC]
+}
+type MultivariateNormalQMCParams struct {
+	Cov          Opt[Value]     `ml:"cov"`           // The covariance matrix, symmetric and positive semidefinite, taken apart by its Cholesky factor. None takes cov_root, or without it the identity. Default: None.
+	CovRoot      Opt[Value]     `ml:"cov_root"`      // A d x d matrix F with F' F the covariance, read when cov is None: a sample is mean + z F for a normal vector z. Default: None.
+	InvTransform Opt[bool]      `ml:"inv_transform"` // Map each coordinate by the normal quantile; False maps each two coordinates by Box and Muller's method, which takes an engine of an even number of dimensions. Default: True.
+	Engine       Opt[Estimator] `ml:"engine"`        // A Sobol, Halton or LatinHypercube of d dimensions (the next even number with inv_transform=False), whose own points are taken: it moves on by every sample. None is a scrambled Sobol of rng's seed. Default: None.
+	Rng          Opt[Value]     `ml:"rng"`           // The seed of the default engine, an integer in [0, 2**64); an engine that is given has its own. None is the fixed seed 0, the same samples on every run. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: None.
+	Seed         Opt[Value]     `ml:"seed"`          // SciPy's former name of rng, still taken with the same meaning; giving both raises TypeError. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: None.
+	Device       Opt[string]    `ml:"device"`        // Where the samples are computed. One of 'gpu', 'cpu'. Default: None.
+}
+type MultivariateNormalQMCRandomArgs struct {
+	N Opt[int] `ml:"n"` // The number of samples; a power of 2 keeps a Sobol engine's balance. Default: 1.
+}
+
+func (e *MultivariateNormalQMC) bind(m *Model) {
+	*e = MultivariateNormalQMC{m, cloner[MultivariateNormalQMC]{m}}
+}
+
+// NewMultivariateNormalQMC makes a MultivariateNormalQMC from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
+func NewMultivariateNormalQMC(mean Value, p MultivariateNormalQMCParams, more ...Option) (*MultivariateNormalQMC, error) {
+	return newFrom[MultivariateNormalQMC](multivariateNormalQMCInfo, []Option{With("mean", mean)}, p, more)
+}
+
+var RestoreMultivariateNormalQMC = restoreOf[MultivariateNormalQMC](multivariateNormalQMCInfo)
+
+var multivariateNormalQMCRandomMethod = &methodInfo{name: "random", op: opTransform, fitOutput: 0, query: 0, takesY: false, noX: true, result: true, args: argsOf[MultivariateNormalQMCRandomArgs]}
+
+// Random: The next `n` samples, float64 of shape (n, d).
+//
+// Keyword options (Keyword(name, value)):
+//   - n: The number of samples; a power of 2 keeps a Sobol engine's balance (default 1).
+//
+// Outputs:
+//   - points: The n samples.
+//
+// Random returns the Python method random: its outputs by name (points), each read once from the core's RESULT. Its keyword options: Args(MultivariateNormalQMCRandomArgs{...}), or Arg(name, v) by name.
+func (e *MultivariateNormalQMC) Random(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(multivariateNormalQMCRandomMethod, nil, nil, opts)
+}
+
+var multivariateNormalQMCInfo = &estimatorInfo{name: "MultivariateNormalQMC", params: paramsOf[MultivariateNormalQMCParams], wrap: wrapAs[MultivariateNormalQMC], fit: nil, methods: []*methodInfo{multivariateNormalQMCRandomMethod}, attributes: []string{}}
+
+// MultinomialQMC is Quasi-Monte Carlo samples of a multinomial distribution, as scipy.stats.qmc.MultinomialQMC: each sample counts how many of the next n_trials points of a one-dimensional engine fall in each category's share of [0, 1). The counts are float64, the same on the CPU and on every GPU for one rng. Example: MultinomialQMC(pvals=[0.2, 0.4, 0.4], n_trials=10).random(4).
+//
+// Make it with NewMultinomialQMC; its parameters are the fields of MultinomialQMCParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreMultinomialQMC makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve MultinomialQMC (no LoadMultinomialQMC): its MarshalBinary and WriteFile are refused in the core's words.
+type MultinomialQMC struct {
+	*Model
+	cloner[MultinomialQMC]
+}
+type MultinomialQMCParams struct {
+	Engine Opt[Estimator] `ml:"engine"` // A Sobol, Halton or LatinHypercube of one dimension, whose own points are taken: it moves on by n_trials points a sample. None is a scrambled Sobol of rng's seed. Default: None.
+	Rng    Opt[Value]     `ml:"rng"`    // The seed of the default engine, an integer in [0, 2**64); an engine that is given has its own. None is the fixed seed 0, the same samples on every run. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: None.
+	Seed   Opt[Value]     `ml:"seed"`   // SciPy's former name of rng, still taken with the same meaning; giving both raises TypeError. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: None.
+	Device Opt[string]    `ml:"device"` // Where the samples are computed. One of 'gpu', 'cpu'. Default: None.
+}
+type MultinomialQMCRandomArgs struct {
+	N Opt[int] `ml:"n"` // The number of samples. Default: 1.
+}
+
+func (e *MultinomialQMC) bind(m *Model) {
+	*e = MultinomialQMC{m, cloner[MultinomialQMC]{m}}
+}
+
+// NewMultinomialQMC makes a MultinomialQMC from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
+func NewMultinomialQMC(pvals Value, nTrials int, p MultinomialQMCParams, more ...Option) (*MultinomialQMC, error) {
+	return newFrom[MultinomialQMC](multinomialQMCInfo, []Option{With("pvals", pvals), With("n_trials", Int(int64(nTrials)))}, p, more)
+}
+
+var RestoreMultinomialQMC = restoreOf[MultinomialQMC](multinomialQMCInfo)
+
+var multinomialQMCRandomMethod = &methodInfo{name: "random", op: opTransform, fitOutput: 0, query: 0, takesY: false, noX: true, result: true, args: argsOf[MultinomialQMCRandomArgs]}
+
+// Random: The next `n` samples, float64 counts of shape (n, k) for k categories; each row sums to
+// n_trials.
+//
+// Keyword options (Keyword(name, value)):
+//   - n: The number of samples (default 1).
+//
+// Outputs:
+//   - points: The counts of the n samples.
+//
+// Random returns the Python method random: its outputs by name (points), each read once from the core's RESULT. Its keyword options: Args(MultinomialQMCRandomArgs{...}), or Arg(name, v) by name.
+func (e *MultinomialQMC) Random(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(multinomialQMCRandomMethod, nil, nil, opts)
+}
+
+var multinomialQMCInfo = &estimatorInfo{name: "MultinomialQMC", params: paramsOf[MultinomialQMCParams], wrap: wrapAs[MultinomialQMC], fit: nil, methods: []*methodInfo{multinomialQMCRandomMethod}, attributes: []string{}}
+
+// PoissonDisk is Points of a box no two of which are nearer than a radius, as scipy.stats.qmc.PoissonDisk (Bridson's method): from one random point on, candidates are drawn around each point of the sample and kept where nothing is near. The points are float64, drawn from Mojolearn's own stream: one rng gives the same points on the CPU and on every GPU, comparable to SciPy's in distribution, not equal in value. Example: PoissonDisk(d=2, radius=0.2, rng=0).random(20).
+//
+// Make it with NewPoissonDisk; its parameters are the fields of PoissonDiskParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestorePoissonDisk makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve PoissonDisk (no LoadPoissonDisk): its MarshalBinary and WriteFile are refused in the core's words.
+type PoissonDisk struct {
+	*Model
+	cloner[PoissonDisk]
+}
+type PoissonDiskParams struct {
+	Radius       Opt[float64] `ml:"radius"`       // The least distance of two points, positive. Default: 0.05.
+	Hypersphere  Opt[string]  `ml:"hypersphere"`  // Where the candidates around a point are drawn: 'volume' in the ball of twice the radius, 'surface' at the radius itself, which packs the points closer. One of 'volume', 'surface'. Default: 'volume'.
+	Ncandidates  Opt[int]     `ml:"ncandidates"`  // The candidates drawn around each point, 1 to 65536: more of them fill the box more densely. Default: 30.
+	Optimization Opt[string]  `ml:"optimization"` // Improve every sample after it is drawn, as LatinHypercube's optimization (the box must lie in the unit cube, and the points are then multiples of float32's precision); two points may then be nearer than the radius. One of 'random-cd', 'lloyd'. Default: None.
+	Rng          Opt[Value]   `ml:"rng"`          // The seed, an integer in [0, 2**64). None (the default) is the fixed seed 0, the same points on every run, where SciPy draws anew each time. A numpy Generator is not taken: give an integer. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: None.
+	LBounds      Opt[Value]   `ml:"l_bounds"`     // The box's lower corner, d numbers or one for all; None is 0. Default: None.
+	UBounds      Opt[Value]   `ml:"u_bounds"`     // The box's upper corner, d numbers or one for all; None is 1. Default: None.
+	Seed         Opt[Value]   `ml:"seed"`         // SciPy's former name of rng, still taken with the same meaning; giving both raises TypeError. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: None.
+	Device       Opt[string]  `ml:"device"`       // Where the points are computed. One of 'gpu', 'cpu'. Default: None.
+}
+type PoissonDiskRandomArgs struct {
+	N       Opt[int] `ml:"n"`       // The number of points. Default: 1.
+	Workers Opt[int] `ml:"workers"` // The number of workers, as SciPy's: -1 means every core. The points are always computed on every core of the CPU (or on the GPU), and the answer never depends on it; 0 or below -1 raise SciPy's ValueError. Default: -1.
+}
+type PoissonDiskFastForwardArgs struct {
+	N Opt[int] `ml:"n"` // Points to skip. Required.
+}
+
+func (e *PoissonDisk) bind(m *Model) {
+	*e = PoissonDisk{m, cloner[PoissonDisk]{m}}
+}
+
+// NewPoissonDisk makes a PoissonDisk from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
+func NewPoissonDisk(d int, p PoissonDiskParams, more ...Option) (*PoissonDisk, error) {
+	return newFrom[PoissonDisk](poissonDiskInfo, []Option{With("d", Int(int64(d)))}, p, more)
+}
+
+var RestorePoissonDisk = restoreOf[PoissonDisk](poissonDiskInfo)
+
+var poissonDiskRandomMethod = &methodInfo{name: "random", op: opTransform, fitOutput: 0, query: 0, takesY: false, noX: true, result: true, args: argsOf[PoissonDiskRandomArgs]}
+
+// Random: Up to `n` more points of the sample, float64 of shape (m, d): fewer than n where the box
+// is full.
+//
+// Keyword options (Keyword(name, value)):
+//   - n: The number of points (default 1).
+//   - workers: The number of workers, as SciPy's: -1 means every core. The points are always
+//     computed on every core of the CPU (or on the GPU), and the answer never depends on it; 0 or
+//     below -1 raise SciPy's ValueError (default -1).
+//
+// Outputs:
+//   - points: The new points.
+//
+// Random returns the Python method random: its outputs by name (points), each read once from the core's RESULT. Its keyword options: Args(PoissonDiskRandomArgs{...}), or Arg(name, v) by name.
+func (e *PoissonDisk) Random(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(poissonDiskRandomMethod, nil, nil, opts)
+}
+
+var poissonDiskFillSpaceMethod = &methodInfo{name: "fill_space", op: opTransform, fitOutput: 0, query: 4, takesY: false, noX: true, result: true}
+
+// FillSpace: Points until no candidate finds room, float64 of shape (m, d). A small radius in many
+// dimensions asks for more points than are served (16,777,216) and raises ValueError.
+//
+// Outputs:
+//   - points: The new points.
+//
+// FillSpace returns the Python method fill_space: its outputs by name (points), each read once from the core's RESULT.
+func (e *PoissonDisk) FillSpace(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(poissonDiskFillSpaceMethod, nil, nil, opts)
+}
+
+var poissonDiskResetMethod = &methodInfo{name: "reset", op: opTransform, fitOutput: 0, query: 2, takesY: false, noX: true, result: true}
+
+// Reset: Go back to the state before the first call. Returns the engine.
+//
+// Outputs:
+//   - num_generated: 0: no points drawn (Python returns the object).
+//
+// Reset returns the Python method reset: its outputs by name (num_generated), each read once from the core's RESULT.
+func (e *PoissonDisk) Reset(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(poissonDiskResetMethod, nil, nil, opts)
+}
+
+var poissonDiskFastForwardMethod = &methodInfo{name: "fast_forward", op: opTransform, fitOutput: 0, query: 3, takesY: false, noX: true, result: true, args: argsOf[PoissonDiskFastForwardArgs]}
+
+// FastForward: Draw `n` points and leave them out: the next call draws what it would after
+// random(n). Returns the engine.
+//
+// Keyword options (Keyword(name, value)):
+//   - n: Points to skip (required).
+//
+// Outputs:
+//   - num_generated: The points drawn so far (Python returns the object).
+//
+// FastForward returns the Python method fast_forward: its outputs by name (num_generated), each read once from the core's RESULT. Its keyword options: Args(PoissonDiskFastForwardArgs{...}), or Arg(name, v) by name.
+func (e *PoissonDisk) FastForward(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(poissonDiskFastForwardMethod, nil, nil, opts)
+}
+
+// NumGenerated returns the fitted attribute num_generated: The number of points drawn so far.
+func (e *PoissonDisk) NumGenerated() (int64, error) {
+	return attributeScalar[int64](modelOf(e), "num_generated")
+}
+
+var poissonDiskInfo = &estimatorInfo{name: "PoissonDisk", params: paramsOf[PoissonDiskParams], wrap: wrapAs[PoissonDisk], fit: nil, methods: []*methodInfo{poissonDiskRandomMethod, poissonDiskFillSpaceMethod, poissonDiskResetMethod, poissonDiskFastForwardMethod}, attributes: []string{"num_generated"}}
 
 // Linear is A fully connected layer y = x W^T + b over the last axis, as PyTorch's nn.Linear(in_features, out_features, bias=True), for Sequential: `in_features` is checked against the width the previous layer gives.
 //
@@ -76156,6 +76354,9 @@ var estimatorInfos = []*estimatorInfo{
 	dummyRegressorInfo,
 	bernoulliRBMInfo,
 	latinHypercubeInfo,
+	multivariateNormalQMCInfo,
+	multinomialQMCInfo,
+	poissonDiskInfo,
 	linearInfo,
 	lazyLinearInfo,
 	reLUInfo,

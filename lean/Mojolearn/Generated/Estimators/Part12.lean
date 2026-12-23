@@ -7,6 +7,141 @@ import Mojolearn.Runtime
 
 namespace Mojolearn
 
+/-- Quasi-Monte Carlo samples of a multivariate normal distribution, as scipy.stats.qmc.MultivariateNormalQMC: the points of a low-discrepancy engine, each mapped to a normal vector. The samples are float64, the same on the CPU and on every GPU for one rng. Example: MultivariateNormalQMC(mean=[0, 5], cov=[[1, 0], [0, 1]]).random(8).
+
+Make it with `MultivariateNormalQMC.new`. Methods: `random`. -/
+mojolearn_model MultivariateNormalQMC
+
+namespace MultivariateNormalQMC
+
+/-- The parameters of `MultivariateNormalQMC` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- The mean, d numbers (2048 at most; 37 with the default engine). Required. -/
+  mean : Arg := .unset
+  /-- The covariance matrix, symmetric and positive semidefinite, taken apart by its Cholesky factor. None takes cov_root, or without it the identity. Default: `none`. -/
+  cov : Arg := .unset
+  /-- A d x d matrix F with F' F the covariance, read when cov is None: a sample is mean + z F for a normal vector z. Default: `none`. -/
+  covRoot : Arg := .unset
+  /-- Map each coordinate by the normal quantile; False maps each two coordinates by Box and Muller's method, which takes an engine of an even number of dimensions. Default: `true`. -/
+  invTransform : Arg := .unset
+  /-- A Sobol, Halton or LatinHypercube of d dimensions (the next even number with inv_transform=False), whose own points are taken: it moves on by every sample. None is a scrambled Sobol of rng's seed. Default: `none`. -/
+  engine : Arg := .unset
+  /-- The seed of the default engine, an integer in [0, 2**64); an engine that is given has its own. None is the fixed seed 0, the same samples on every run. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: `none`. -/
+  rng : Arg := .unset
+  /-- SciPy's former name of rng, still taken with the same meaning; giving both raises TypeError. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: `none`. -/
+  seed : Arg := .unset
+  /-- Where the samples are computed. One of: "gpu", "cpu". Default: `none`. -/
+  device : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("mean", p.mean), ("cov", p.cov), ("cov_root", p.covRoot), ("inv_transform", p.invTransform), ("engine", p.engine), ("rng", p.rng), ("seed", p.seed), ("device", p.device)]
+
+mojolearn_new MultivariateNormalQMC "MultivariateNormalQMC"
+
+/-- The next `n` samples, float64 of shape (n, d). Keywords: `n` (default 1): The number of samples; a power of 2 keeps a Sobol engine's balance. Outputs: `points`: The n samples. -/
+def random (m : MultivariateNormalQMC) (n : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2704 "random" Option.none Option.none Option.none (Runtime.given #[("n", n)] kwargs)
+
+mojolearn_common MultivariateNormalQMC "MultivariateNormalQMC"
+
+end MultivariateNormalQMC
+
+/-- Quasi-Monte Carlo samples of a multinomial distribution, as scipy.stats.qmc.MultinomialQMC: each sample counts how many of the next n_trials points of a one-dimensional engine fall in each category's share of [0, 1). The counts are float64, the same on the CPU and on every GPU for one rng. Example: MultinomialQMC(pvals=[0.2, 0.4, 0.4], n_trials=10).random(4).
+
+Make it with `MultinomialQMC.new`. Methods: `random`. -/
+mojolearn_model MultinomialQMC
+
+namespace MultinomialQMC
+
+/-- The parameters of `MultinomialQMC` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- The probability of each category; they sum to 1. Required. -/
+  pvals : Arg := .unset
+  /-- The number of trials of a sample. Required. -/
+  nTrials : Arg := .unset
+  /-- A Sobol, Halton or LatinHypercube of one dimension, whose own points are taken: it moves on by n_trials points a sample. None is a scrambled Sobol of rng's seed. Default: `none`. -/
+  engine : Arg := .unset
+  /-- The seed of the default engine, an integer in [0, 2**64); an engine that is given has its own. None is the fixed seed 0, the same samples on every run. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: `none`. -/
+  rng : Arg := .unset
+  /-- SciPy's former name of rng, still taken with the same meaning; giving both raises TypeError. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: `none`. -/
+  seed : Arg := .unset
+  /-- Where the samples are computed. One of: "gpu", "cpu". Default: `none`. -/
+  device : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("pvals", p.pvals), ("n_trials", p.nTrials), ("engine", p.engine), ("rng", p.rng), ("seed", p.seed), ("device", p.device)]
+
+mojolearn_new MultinomialQMC "MultinomialQMC"
+
+/-- The next `n` samples, float64 counts of shape (n, k) for k categories; each row sums to n_trials. Keywords: `n` (default 1): The number of samples. Outputs: `points`: The counts of the n samples. -/
+def random (m : MultinomialQMC) (n : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2705 "random" Option.none Option.none Option.none (Runtime.given #[("n", n)] kwargs)
+
+mojolearn_common MultinomialQMC "MultinomialQMC"
+
+end MultinomialQMC
+
+/-- Points of a box no two of which are nearer than a radius, as scipy.stats.qmc.PoissonDisk (Bridson's method): from one random point on, candidates are drawn around each point of the sample and kept where nothing is near. The points are float64, drawn from Mojolearn's own stream: one rng gives the same points on the CPU and on every GPU, comparable to SciPy's in distribution, not equal in value. Example: PoissonDisk(d=2, radius=0.2, rng=0).random(20).
+
+Make it with `PoissonDisk.new`. Methods: `random`, `fillSpace`, `reset`, `fastForward`. Fitted attributes: `numGenerated`. -/
+mojolearn_model PoissonDisk
+
+namespace PoissonDisk
+
+/-- The parameters of `PoissonDisk` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- Dimension, 1 to 1024. Required. -/
+  d : Arg := .unset
+  /-- The least distance of two points, positive. Default: `0.05`. -/
+  radius : Arg := .unset
+  /-- Where the candidates around a point are drawn: 'volume' in the ball of twice the radius, 'surface' at the radius itself, which packs the points closer. One of: "volume", "surface". Default: `"volume"`. -/
+  hypersphere : Arg := .unset
+  /-- The candidates drawn around each point, 1 to 65536: more of them fill the box more densely. Default: `30`. -/
+  ncandidates : Arg := .unset
+  /-- Improve every sample after it is drawn, as LatinHypercube's optimization (the box must lie in the unit cube, and the points are then multiples of float32's precision); two points may then be nearer than the radius. One of: "random-cd", "lloyd". Default: `none`. -/
+  optimization : Arg := .unset
+  /-- The seed, an integer in [0, 2**64). None (the default) is the fixed seed 0, the same points on every run, where SciPy draws anew each time. A numpy Generator is not taken: give an integer. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: `none`. -/
+  rng : Arg := .unset
+  /-- The box's lower corner, d numbers or one for all; None is 0. Default: `none`. -/
+  lBounds : Arg := .unset
+  /-- The box's upper corner, d numbers or one for all; None is 1. Default: `none`. -/
+  uBounds : Arg := .unset
+  /-- SciPy's former name of rng, still taken with the same meaning; giving both raises TypeError. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: `none`. -/
+  seed : Arg := .unset
+  /-- Where the points are computed. One of: "gpu", "cpu". Default: `none`. -/
+  device : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("d", p.d), ("radius", p.radius), ("hypersphere", p.hypersphere), ("ncandidates", p.ncandidates), ("optimization", p.optimization), ("rng", p.rng), ("l_bounds", p.lBounds), ("u_bounds", p.uBounds), ("seed", p.seed), ("device", p.device)]
+
+mojolearn_new PoissonDisk "PoissonDisk"
+
+/-- Up to `n` more points of the sample, float64 of shape (m, d): fewer than n where the box is full. Keywords: `n` (default 1): The number of points; `workers` (default -1): The number of workers, as SciPy's: -1 means every core. The points are always computed on every core of the CPU (or on the GPU), and the answer never depends on it; 0 or below -1 raise SciPy's ValueError. Outputs: `points`: The new points. -/
+def random (m : PoissonDisk) (n : Arg := .unset) (workers : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2706 "random" Option.none Option.none Option.none (Runtime.given #[("n", n), ("workers", workers)] kwargs)
+
+/-- Points until no candidate finds room, float64 of shape (m, d). A small radius in many dimensions asks for more points than are served (16,777,216) and raises ValueError. Outputs: `points`: The new points. -/
+def fillSpace (m : PoissonDisk) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2707 "fill_space" Option.none Option.none Option.none kwargs
+
+/-- Go back to the state before the first call. Returns the engine. Outputs: `num_generated`: 0: no points drawn (Python returns the object). -/
+def reset (m : PoissonDisk) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2708 "reset" Option.none Option.none Option.none kwargs
+
+/-- Draw `n` points and leave them out: the next call draws what it would after random(n). Returns the engine. Keywords: `n` (required): Points to skip. Outputs: `num_generated`: The points drawn so far (Python returns the object). -/
+def fastForward (m : PoissonDisk) (n : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2709 "fast_forward" Option.none Option.none Option.none (Runtime.given #[("n", n)] kwargs)
+
+/-- The number of points drawn so far. (Python's `num_generated`, shape scalar.) -/
+def numGenerated (m : PoissonDisk) : IO Value := Runtime.attr m.model "num_generated"
+
+mojolearn_common PoissonDisk "PoissonDisk"
+
+end PoissonDisk
+
 /-- A fully connected layer y = x W^T + b over the last axis, as PyTorch's nn.Linear(in_features, out_features, bias=True), for Sequential: `in_features` is checked against the width the previous layer gives.
 
 Make it with `Linear.new`. -/
@@ -912,75 +1047,5 @@ mojolearn_new Hardshrink "Hardshrink"
 mojolearn_common Hardshrink "Hardshrink"
 
 end Hardshrink
-
-/-- A soft shrink, as PyTorch's nn.Softshrink(lambd=0.5), for Sequential.
-
-Make it with `Softshrink.new`. -/
-mojolearn_model Softshrink
-
-namespace Softshrink
-
-/-- The parameters of `Softshrink` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- The threshold; finite, 0 or greater. Default: `0.5`. -/
-  lambd : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("lambd", p.lambd)]
-
-mojolearn_new Softshrink "Softshrink"
-
-mojolearn_common Softshrink "Softshrink"
-
-end Softshrink
-
-/-- A threshold, as PyTorch's nn.Threshold(threshold, value, inplace=False), for Sequential.
-
-Make it with `Threshold.new`. -/
-mojolearn_model Threshold
-
-namespace Threshold
-
-/-- The parameters of `Threshold` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- The threshold. Required. -/
-  threshold : Arg := .unset
-  /-- The value written at or below the threshold. Required. -/
-  value : Arg := .unset
-  /-- Accepted as PyTorch's; the answer is the same either way (the model computes out of place). Default: `false`. -/
-  inplace : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("threshold", p.threshold), ("value", p.value), ("inplace", p.inplace)]
-
-mojolearn_new Threshold "Threshold"
-
-mojolearn_common Threshold "Threshold"
-
-end Threshold
-
-/-- A softmin over axis dim, as PyTorch's nn.Softmin, for Sequential.
-
-Make it with `Softmin.new`. -/
-mojolearn_model Softmin
-
-namespace Softmin
-
-/-- The parameters of `Softmin` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- The axis, counted with the batch axis. Default: `-1`. -/
-  dim : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("dim", p.dim)]
-
-mojolearn_new Softmin "Softmin"
-
-mojolearn_common Softmin "Softmin"
-
-end Softmin
 
 end Mojolearn
