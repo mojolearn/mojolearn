@@ -1,0 +1,371 @@
+{
+ "source": "lane w777 (2026-12-23): the served method words of the estimators that no test passed (tools/ops/method_words_untested.tsv), one call that runs under each word. Every answer is worked by hand from the method's definition on a fixture small enough for it (each fixture says how); where a word must give the answer of another word of the same estimator, the derivation is that word's, restated. No reference run, never this library's output.",
+ "cases": [
+  {"name": "w777_agglomerative_pairwise",
+   "fixture": "connectivity='pairwise' joins any two clusters: 0, 1 and 5, 6 are the two near pairs, so two clusters are {0, 1} and {5, 6}",
+   "estimator": "AgglomerativeClustering", "construct": [{"param": "n_clusters", "kind": "int", "value": 2}, {"param": "connectivity", "kind": "str", "value": "pairwise"}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 5.0, 1.0, 6.0]}]},
+     {"attribute": "labels_", "expect": [{"partition": [0, 1, 0, 1]}]}
+   ]},
+  {"name": "w777_theta_additive_season",
+   "fixture": "identity.judged.auto-theta's series, 8, 12, 16, 12 five times (its note works out the seasonal test): with decomposition_type='additive' the centred mean of four is 12, the season's words are the differences -4, 0, 4, 0, the series less them is the constant 12, and every theta model forecasts a constant by itself: the season again. info_ (level, alpha, theta, mse, model, decomposed, multiplicative, iterations) says that a season was taken out and that it was not the multiplicative one, whose answer here is the same",
+   "calls": [
+     {"make": {"estimator": "AutoTheta", "construct": [{"param": "season_length", "kind": "int", "value": 4}, {"param": "decomposition_type", "kind": "str", "value": "additive"}]}, "as": "$auto"},
+     {"method": "fit", "on": "$auto", "arrays": [{"key": "y", "dtype": "F32", "shape": [1, 20], "data": [8, 12, 16, 12, 8, 12, 16, 12, 8, 12, 16, 12, 8, 12, 16, 12, 8, 12, 16, 12]}]},
+     {"method": "predict", "on": "$auto", "values": [{"key": "h", "kind": "int", "integer": 4}], "expect": [{"values": [8, 12, 16, 12], "tolerance": 1e-4}]},
+     {"attribute": "info_", "on": "$auto", "expect": [{"at": [5, 6], "values": [1, 0]}]},
+     {"make": {"estimator": "Theta", "construct": [{"param": "season_length", "kind": "int", "value": 4}, {"param": "decomposition_type", "kind": "str", "value": "additive"}]}, "as": "$theta"},
+     {"method": "fit", "on": "$theta", "arrays": [{"key": "y", "dtype": "F32", "shape": [1, 20], "data": [8, 12, 16, 12, 8, 12, 16, 12, 8, 12, 16, 12, 8, 12, 16, 12, 8, 12, 16, 12]}]},
+     {"method": "predict", "on": "$theta", "values": [{"key": "h", "kind": "int", "integer": 4}], "expect": [{"values": [8, 12, 16, 12], "tolerance": 1e-4}]},
+     {"attribute": "info_", "on": "$theta", "expect": [{"at": [5, 6], "values": [1, 0]}]},
+     {"make": {"estimator": "OptimizedTheta", "construct": [{"param": "season_length", "kind": "int", "value": 4}, {"param": "decomposition_type", "kind": "str", "value": "additive"}]}, "as": "$optimized"},
+     {"method": "fit", "on": "$optimized", "arrays": [{"key": "y", "dtype": "F32", "shape": [1, 20], "data": [8, 12, 16, 12, 8, 12, 16, 12, 8, 12, 16, 12, 8, 12, 16, 12, 8, 12, 16, 12]}]},
+     {"method": "predict", "on": "$optimized", "values": [{"key": "h", "kind": "int", "integer": 4}], "expect": [{"values": [8, 12, 16, 12], "tolerance": 1e-4}]},
+     {"attribute": "info_", "on": "$optimized", "expect": [{"at": [5, 6], "values": [1, 0]}]},
+     {"make": {"estimator": "DynamicTheta", "construct": [{"param": "season_length", "kind": "int", "value": 4}, {"param": "decomposition_type", "kind": "str", "value": "additive"}]}, "as": "$dynamic"},
+     {"method": "fit", "on": "$dynamic", "arrays": [{"key": "y", "dtype": "F32", "shape": [1, 20], "data": [8, 12, 16, 12, 8, 12, 16, 12, 8, 12, 16, 12, 8, 12, 16, 12, 8, 12, 16, 12]}]},
+     {"method": "predict", "on": "$dynamic", "values": [{"key": "h", "kind": "int", "integer": 4}], "expect": [{"values": [8, 12, 16, 12], "tolerance": 1e-4}]},
+     {"attribute": "info_", "on": "$dynamic", "expect": [{"at": [5, 6], "values": [1, 0]}]},
+     {"make": {"estimator": "DynamicOptimizedTheta", "construct": [{"param": "season_length", "kind": "int", "value": 4}, {"param": "decomposition_type", "kind": "str", "value": "additive"}]}, "as": "$both"},
+     {"method": "fit", "on": "$both", "arrays": [{"key": "y", "dtype": "F32", "shape": [1, 20], "data": [8, 12, 16, 12, 8, 12, 16, 12, 8, 12, 16, 12, 8, 12, 16, 12, 8, 12, 16, 12]}]},
+     {"method": "predict", "on": "$both", "values": [{"key": "h", "kind": "int", "integer": 4}], "expect": [{"values": [8, 12, 16, 12], "tolerance": 1e-4}]},
+     {"attribute": "info_", "on": "$both", "expect": [{"at": [5, 6], "values": [1, 0]}]}
+   ]},
+  {"name": "w777_csp_space",
+   "fixture": "identity.judged.csp's epochs: the filters are the second channel times sqrt(7/80) and the first times sqrt(7/40) (each filter has w' C w = 1 over the summed class covariances diag(5, 10) 8/7), so with transform_into='csp_space' an epoch of class 3, (2, -2, 2, -2) and (1, 1, -1, -1), becomes signals of size sqrt(7/80) and 2 sqrt(7/40), one of class 7, (1, 1, -1, -1) and (3, -3, 3, -3), of size 3 sqrt(7/80) and sqrt(7/40), at every time; a filter's sign is the eigensolver's, so the sizes are judged",
+   "estimator": "CSP", "construct": [{"param": "n_components", "kind": "int", "value": 2}, {"param": "transform_into", "kind": "str", "value": "csp_space"}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2, 4], "data": [2.0, -2.0, 2.0, -2.0, 1.0, 1.0, -1.0, -1.0, 2.0, -2.0, 2.0, -2.0, 1.0, 1.0, -1.0, -1.0, 1.0, 1.0, -1.0, -1.0, 3.0, -3.0, 3.0, -3.0, 1.0, 1.0, -1.0, -1.0, 3.0, -3.0, 3.0, -3.0]}, {"key": "y", "dtype": "I64", "rows": 4, "cols": 0, "data": [3, 3, 7, 7]}]},
+     {"method": "transform", "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2, 4], "data": [2.0, -2.0, 2.0, -2.0, 1.0, 1.0, -1.0, -1.0, 1.0, 1.0, -1.0, -1.0, 3.0, -3.0, 3.0, -3.0]}],
+      "expect": [{"abs": true, "values": [0.2958039892, 0.2958039892, 0.2958039892, 0.2958039892, 0.8366600265, 0.8366600265, 0.8366600265, 0.8366600265, 0.8874119675, 0.8874119675, 0.8874119675, 0.8874119675, 0.4183300133, 0.4183300133, 0.4183300133, 0.4183300133], "tolerance": 1e-5}]}
+   ]},
+  {"name": "w777_spoc_csp_space",
+   "fixture": "identity.judged.spoc's epochs and targets: the filters are the second channel times sqrt(3/20) and the first times sqrt(3/10) (w' C w = 1 over the mean covariance diag(2.5, 5) 4/3): sizes sqrt(3/20) and 2 sqrt(3/10), then 3 sqrt(3/20) and sqrt(3/10)",
+   "estimator": "SPoC", "construct": [{"param": "n_components", "kind": "int", "value": 2}, {"param": "transform_into", "kind": "str", "value": "csp_space"}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2, 4], "data": [2.0, -2.0, 2.0, -2.0, 1.0, 1.0, -1.0, -1.0, 2.0, -2.0, 2.0, -2.0, 1.0, 1.0, -1.0, -1.0, 1.0, 1.0, -1.0, -1.0, 3.0, -3.0, 3.0, -3.0, 1.0, 1.0, -1.0, -1.0, 3.0, -3.0, 3.0, -3.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.0, 0.0, 1.0, 1.0]}]},
+     {"method": "transform", "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2, 4], "data": [2.0, -2.0, 2.0, -2.0, 1.0, 1.0, -1.0, -1.0, 1.0, 1.0, -1.0, -1.0, 3.0, -3.0, 3.0, -3.0]}],
+      "expect": [{"abs": true, "values": [0.3872983346, 0.3872983346, 0.3872983346, 0.3872983346, 1.095445115, 1.095445115, 1.095445115, 1.095445115, 1.1618950039, 1.1618950039, 1.1618950039, 1.1618950039, 0.5477225575, 0.5477225575, 0.5477225575, 0.5477225575], "tolerance": 1e-5}]}
+   ]},
+  {"name": "w777_categorical_hmm_map_scaling",
+   "fixture": "a model of one state, by hand: its emissions are the symbols' shares, 3/8, 3/8, 2/8 of eight, so the log-likelihood is 6 log(3/8) + 2 log(1/4) = -8.6575642 whichever recursion (implementation='scaling' or 'log') forms it. decode with the constructor's algorithm='map' answers the sum of the largest posteriors, 1 for each of the eight observations (hmmlearn's _decode_map); 'viterbi' answers the path's log-probability, the likelihood itself",
+   "estimator": "CategoricalHMM", "construct": [{"param": "n_components", "kind": "int", "value": 1}, {"param": "algorithm", "kind": "str", "value": "map"}, {"param": "implementation", "kind": "str", "value": "scaling"}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0, 1, 1, 0, 2, 2, 1, 0]}]},
+     {"attribute": "emissionprob_", "expect": [{"values": [0.375, 0.375, 0.25], "tolerance": 1e-6}]},
+     {"method": "score", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0, 1, 1, 0, 2, 2, 1, 0]}], "expect": [{"values": [-8.65756424], "tolerance": 1e-5}]},
+     {"method": "decode", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0, 1, 1, 0, 2, 2, 1, 0]}],
+      "expect": [{"of": "log_prob", "values": [8.0], "tolerance": 1e-5}, {"of": "state_sequence", "values": [0, 0, 0, 0, 0, 0, 0, 0]}]},
+     {"set_params": [{"key": "algorithm", "kind": "str", "text": "viterbi"}]},
+     {"method": "decode", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0, 1, 1, 0, 2, 2, 1, 0]}],
+      "expect": [{"of": "log_prob", "values": [-8.65756424], "tolerance": 1e-5}]}
+   ]},
+  {"name": "w777_cross_conformal_methods",
+   "fixture": "worked by hand: a Ridge over a constant feature predicts its rows' mean. Three folds of one row each on y = 0, 3, 9 (whichever row each fold holds): the models without row 0, 1, 2 predict 6, 4.5, 1.5, the residuals are 6, 1.5, 7.5, and at confidence 0.5 the ceil(4 / 2) = second smallest, 6, is taken. 'minmax': the least prediction less it and the largest more it, [1.5 - 6, 6 + 6]; 'base': the point prediction 4 (the folds' mean and the whole fit's alike) less and more it, [-2, 10]",
+   "calls": [
+     {"make": {"estimator": "Ridge", "construct": []}, "as": "$r"},
+     {"make": {"estimator": "CrossConformalRegressor", "construct": [{"param": "estimator", "ref": "$r"}, {"param": "confidence_level", "kind": "float", "value": 0.5}, {"param": "method", "kind": "str", "value": "minmax"}, {"param": "cv", "kind": "int", "value": 3}, {"param": "random_state", "kind": "int", "value": 0}]}, "as": "$minmax"},
+     {"method": "fit_conformalize", "on": "$minmax", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [0.0, 0.0, 0.0]}, {"key": "y", "dtype": "F32", "rows": 3, "cols": 0, "data": [0.0, 3.0, 9.0]}]},
+     {"method": "predict_interval", "on": "$minmax", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 1, "data": [0.0]}], "expect": [{"of": "y_pred_intervals", "values": [-4.5, 12.0], "tolerance": 1e-5}]},
+     {"make": {"estimator": "CrossConformalRegressor", "construct": [{"param": "estimator", "ref": "$r"}, {"param": "confidence_level", "kind": "float", "value": 0.5}, {"param": "method", "kind": "str", "value": "base"}, {"param": "cv", "kind": "int", "value": 3}, {"param": "random_state", "kind": "int", "value": 0}]}, "as": "$base"},
+     {"method": "fit_conformalize", "on": "$base", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [0.0, 0.0, 0.0]}, {"key": "y", "dtype": "F32", "rows": 3, "cols": 0, "data": [0.0, 3.0, 9.0]}]},
+     {"method": "predict_interval", "on": "$base", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 1, "data": [0.0]}], "expect": [{"of": "y_pred", "values": [4.0], "tolerance": 1e-5}, {"of": "y_pred_intervals", "values": [-2.0, 10.0], "tolerance": 1e-5}]}
+   ]},
+  {"name": "w777_cyclic_exp_range",
+   "fixture": "torch's CyclicLR by hand: mode='exp_range' scales the triangle by gamma to the power of the iterations taken (scale_mode='iterations', what torch gives this mode). base_lr 0, max_lr 1, two steps up and two down, gamma 1/2: the triangle 0, 1/2, 1, 1/2 times 1, 1/2, 1/4, 1/8 is 0, 1/4, 1/4, 1/16 (by cycles it would be 0, 1/4, 1/2, 1/4)",
+   "calls": [
+     {"make": {"estimator": "SGD", "construct": [{"param": "lr", "kind": "float", "value": 0.5}]}, "as": "$o"},
+     {"method": "bind_params", "on": "$o", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -2.0]}]},
+     {"make": {"estimator": "CyclicLR", "construct": [{"param": "optimizer", "ref": "$o"}, {"param": "base_lr", "kind": "float", "value": 0.0}, {"param": "max_lr", "kind": "float", "value": 1.0}, {"param": "step_size_up", "kind": "int", "value": 2}, {"param": "mode", "kind": "str", "value": "exp_range"}, {"param": "gamma", "kind": "float", "value": 0.5}, {"param": "scale_mode", "kind": "str", "value": "iterations"}, {"param": "cycle_momentum", "kind": "bool", "value": false}]}, "as": "$s"},
+     {"method": "get_last_lr", "on": "$s", "expect": [{"values": [0.0]}]},
+     {"method": "step", "on": "$s"},
+     {"method": "get_last_lr", "on": "$s", "expect": [{"values": [0.25]}]},
+     {"method": "step", "on": "$s"},
+     {"method": "get_last_lr", "on": "$s", "expect": [{"values": [0.25]}]},
+     {"method": "step", "on": "$s"},
+     {"method": "get_last_lr", "on": "$s", "expect": [{"values": [0.0625]}]}
+   ]},
+  {"name": "w777_embedding_plans",
+   "fixture": "a lookup and its gradient by definition: rows 2, 0, 2 of the table, and each row of dy added into its id's row, (3, 4) into row 0, (1, 2) + (5, 6) into row 2, none into row 1; either grouping of the positions (plan 'scan' or 'sort') adds the same words",
+   "estimator": "Embedding", "construct": [{"param": "num_embeddings", "kind": "int", "value": 3}, {"param": "embedding_dim", "kind": "int", "value": 2}, {"param": "weight", "kind": "array", "cols": 2, "value": [[1.0, 2.0], [3.0, 4.0], [5.0, 6.0]]}, {"param": "plan", "kind": "str", "value": "scan"}],
+   "calls": [
+     {"method": "forward", "arrays": [{"key": "ids", "dtype": "I64", "rows": 3, "cols": 0, "data": [2, 0, 2]}], "expect": [{"of": "y", "values": [5, 6, 1, 2, 5, 6]}]},
+     {"method": "backward", "arrays": [{"key": "ids", "dtype": "I64", "rows": 3, "cols": 0, "data": [2, 0, 2]}, {"key": "dy", "dtype": "F32", "rows": 3, "cols": 2, "data": [1, 2, 3, 4, 5, 6]}], "expect": [{"of": "dW", "values": [3, 4, 0, 0, 6, 8]}]},
+     {"make": {"estimator": "Embedding.from_pretrained", "construct": [{"param": "embeddings", "kind": "array", "cols": 2, "value": [[1.0, 2.0], [3.0, 4.0], [5.0, 6.0]]}, {"param": "plan", "kind": "str", "value": "scan"}]}, "as": "$scan"},
+     {"method": "forward", "on": "$scan", "arrays": [{"key": "ids", "dtype": "I64", "rows": 3, "cols": 0, "data": [2, 0, 2]}], "expect": [{"of": "y", "values": [5, 6, 1, 2, 5, 6]}]},
+     {"method": "backward", "on": "$scan", "arrays": [{"key": "ids", "dtype": "I64", "rows": 3, "cols": 0, "data": [2, 0, 2]}, {"key": "dy", "dtype": "F32", "rows": 3, "cols": 2, "data": [1, 2, 3, 4, 5, 6]}], "expect": [{"of": "dW", "values": [3, 4, 0, 0, 6, 8]}]},
+     {"make": {"estimator": "Embedding.from_pretrained", "construct": [{"param": "embeddings", "kind": "array", "cols": 2, "value": [[1.0, 2.0], [3.0, 4.0], [5.0, 6.0]]}, {"param": "plan", "kind": "str", "value": "sort"}]}, "as": "$sort"},
+     {"method": "forward", "on": "$sort", "arrays": [{"key": "ids", "dtype": "I64", "rows": 3, "cols": 0, "data": [2, 0, 2]}], "expect": [{"of": "y", "values": [5, 6, 1, 2, 5, 6]}]},
+     {"method": "backward", "on": "$sort", "arrays": [{"key": "ids", "dtype": "I64", "rows": 3, "cols": 0, "data": [2, 0, 2]}, {"key": "dy", "dtype": "F32", "rows": 3, "cols": 2, "data": [1, 2, 3, 4, 5, 6]}], "expect": [{"of": "dW", "values": [3, 4, 0, 0, 6, 8]}]}
+   ]},
+  {"name": "w777_feature_hasher_inputs",
+   "fixture": "n_features=1 puts every feature in one column whatever its hash, and alternate_sign=False keeps the values' signs, so a row is the sum of its values: input_type='string' counts each text once (a, b, a: 3; c: 1), 'pair' takes the pairs' values (1 + 2.5; -4)",
+   "calls": [
+     {"make": {"estimator": "FeatureHasher", "construct": [{"param": "n_features", "kind": "int", "value": 1}, {"param": "input_type", "kind": "str", "value": "string"}, {"param": "alternate_sign", "kind": "bool", "value": false}]}, "as": "$strings"},
+     {"method": "transform", "on": "$strings", "values": [{"key": "raw_X", "kind": "str", "text": "[[\"a\", \"b\", \"a\"], [\"c\"]]"}],
+      "expect": [{"of": "indptr", "values": [0, 1, 2]}, {"of": "indices", "values": [0, 0]}, {"of": "data", "values": [3, 1]}, {"of": "shape", "values": [2, 1]}]},
+     {"make": {"estimator": "FeatureHasher", "construct": [{"param": "n_features", "kind": "int", "value": 1}, {"param": "input_type", "kind": "str", "value": "pair"}, {"param": "alternate_sign", "kind": "bool", "value": false}]}, "as": "$pairs"},
+     {"method": "transform", "on": "$pairs", "values": [{"key": "raw_X", "kind": "str", "text": "[[[\"a\", 1], [\"b\", 2.5]], [[\"c\", -4]]]"}],
+      "expect": [{"of": "indptr", "values": [0, 1, 2]}, {"of": "indices", "values": [0, 0]}, {"of": "data", "values": [3.5, -4]}, {"of": "shape", "values": [2, 1]}]}
+   ]},
+  {"name": "w777_gradient_boosting_nan_forbidden",
+   "fixture": "nan_mode='Forbidden' fits data without a NaN as the other words do, by hand: one tree of one split, rate 1, no penalty, start 0: the leaves are the two groups' means, 0 and 8; a NaN in X is refused",
+   "estimator": "GradientBoosting", "construct": [{"param": "loss", "kind": "str", "value": "RMSE"}, {"param": "n_estimators", "kind": "int", "value": 1}, {"param": "max_depth", "kind": "int", "value": 1}, {"param": "learning_rate", "kind": "float", "value": 1.0}, {"param": "l2_leaf_reg", "kind": "float", "value": 0.0}, {"param": "boosting_type", "kind": "str", "value": "Plain"}, {"param": "bootstrap_type", "kind": "str", "value": "No"}, {"param": "random_strength", "kind": "float", "value": 0.0}, {"param": "boost_from_average", "kind": "bool", "value": false}, {"param": "nan_mode", "kind": "str", "value": "Forbidden"}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 0.0, 1.0, 1.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.0, 0.0, 8.0, 8.0]}]},
+     {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0.0, 1.0]}], "expect": [{"values": [0.0, 8.0], "tolerance": 1e-5}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, "nan", 1.0, 1.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.0, 0.0, 8.0, 8.0]}],
+      "refusal": {"contains": "nan_mode='Forbidden' but X contains NaN"}}
+   ]},
+  {"name": "w777_graphical_lasso_cv_lars",
+   "fixture": "identity.graphical-lasso-cv's rows and alphas (its note works the held-out scores out): alpha_ 4, under which the one off-diagonal covariance, at most 4 in every fold, is 0 whichever Lasso solver finds it, and covariance_ 5 I; mode='lars'",
+   "estimator": "GraphicalLassoCV", "construct": [{"param": "alphas", "kind": "numbers", "value": [4.0, 1.0]}, {"param": "cv", "kind": "int", "value": 2}, {"param": "mode", "kind": "str", "value": "lars"}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [3, 1, 1, 3, -1, -3, -3, -1, 3, -1, 1, -3, -1, 3, -3, 1]}]},
+     {"attribute": "alpha_", "expect": [{"values": [4]}]},
+     {"attribute": "covariance_", "expect": [{"values": [5, 0, 0, 5], "tolerance": 1e-5}]}
+   ]},
+  {"name": "w777_sht_lobatto",
+   "fixture": "grid='lobatto' with three latitudes: the nodes of the Gauss-Lobatto rule are the poles and the equator, cos t = 1, 0, -1 (weights 1/3, 4/3, 1/3), where the Gauss-Legendre grid of identity.judged.inverse-real-sht has none. The scalar field of that test's coefficients is 1 + sqrt(3) cos t + sqrt(3/2) sin t (2 cos p + sin p): 1 + sqrt 3 at the north pole, 1 + sqrt(3/2) (2, 1, -2, -1) round the equator, 1 - sqrt 3 at the south pole. The vector field of identity.judged.real-vector-sht's coefficients is -sqrt(6) sin t along theta and sqrt(3/2) sin t along phi: 0 at the poles, -sqrt 6 and sqrt(3/2) on the equator. Its transform back to the coefficients integrates polynomials of degree 2 in cos t, which the rule (exact to degree 3) does exactly: sqrt(8 pi) and sqrt(2 pi)",
+   "calls": [
+     {"make": {"estimator": "InverseRealSHT", "construct": [{"param": "nlat", "kind": "int", "value": 3}, {"param": "nlon", "kind": "int", "value": 4}, {"param": "lmax", "kind": "int", "value": 2}, {"param": "mmax", "kind": "int", "value": 2}, {"param": "grid", "kind": "str", "value": "lobatto"}]}, "as": "$scalar"},
+     {"method": "__call__", "on": "$scalar", "values": [{"key": "pairs", "kind": "bool", "integer": 1}],
+      "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 8], "data": [3.5449077018110318, 0, 0, 0, 3.5449077018110318, 0, -3.5449077018110318, 1.7724538509055159]}],
+      "expect": [{"values": [2.7320508076, 2.7320508076, 2.7320508076, 2.7320508076, 3.4494897428, 2.2247448714, -1.4494897428, -0.2247448714, -0.7320508076, -0.7320508076, -0.7320508076, -0.7320508076], "tolerance": 1e-5}]},
+     {"make": {"estimator": "InverseRealVectorSHT", "construct": [{"param": "nlat", "kind": "int", "value": 3}, {"param": "nlon", "kind": "int", "value": 4}, {"param": "lmax", "kind": "int", "value": 2}, {"param": "mmax", "kind": "int", "value": 2}, {"param": "grid", "kind": "str", "value": "lobatto"}]}, "as": "$inverse"},
+     {"method": "__call__", "on": "$inverse", "values": [{"key": "pairs", "kind": "bool", "integer": 1}],
+      "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 16], "data": [0, 0, 0, 0, 5.0132565492620005, 0, 0, 0, 0, 0, 0, 0, 2.5066282746310002, 0, 0, 0]}],
+      "expect": [{"values": [0, 0, 0, 0, -2.4494897428, -2.4494897428, -2.4494897428, -2.4494897428, 0, 0, 0, 0, 0, 0, 0, 0, 1.2247448714, 1.2247448714, 1.2247448714, 1.2247448714, 0, 0, 0, 0], "tolerance": 1e-5}]},
+     {"make": {"estimator": "RealVectorSHT", "construct": [{"param": "nlat", "kind": "int", "value": 3}, {"param": "nlon", "kind": "int", "value": 4}, {"param": "lmax", "kind": "int", "value": 2}, {"param": "mmax", "kind": "int", "value": 2}, {"param": "grid", "kind": "str", "value": "lobatto"}]}, "as": "$vector"},
+     {"method": "__call__", "on": "$vector", "values": [{"key": "pairs", "kind": "bool", "integer": 1}],
+      "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 24], "data": [0, 0, 0, 0, -2.449489742783178, -2.449489742783178, -2.449489742783178, -2.449489742783178, 0, 0, 0, 0, 0, 0, 0, 0, 1.224744871391589, 1.224744871391589, 1.224744871391589, 1.224744871391589, 0, 0, 0, 0]}],
+      "expect": [{"values": [0, 0, 0, 0, 5.0132565493, 0, 0, 0, 0, 0, 0, 0, 2.5066282746, 0, 0, 0], "tolerance": 1e-5}]}
+   ]},
+  {"name": "w777_language_model_restored_schedules", "column": "gpu",
+   "fixture": "identity.judged.language-model-trainer-restored's model (parameters 0 but the first column of the embedding, 2 for the id 1 and 1 for the others; lr 0.5, no decay) saved before any step and restored onto the device list [0] under each schedule, then trained one step on the ids 1 to 5. That test's note works the step out: the first word of the head's row v has the gradient 5/32 for v = 0, 1, 6, 7, -11/32 for 2 and -3/32 for 3, 4, 5, every other gradient is 0, and AdamW's first moment is a tenth of it: the head's eight rows of four are the last 32 of the 168 words. Which schedule places the shards changes no word",
+   "calls": [
+     {"make": {"estimator": "LanguageModelConfig", "construct": [{"param": "batch", "kind": "int", "value": 1}, {"param": "length", "kind": "int", "value": 4}, {"param": "d_model", "kind": "int", "value": 4}, {"param": "n_heads", "kind": "int", "value": 2}, {"param": "n_kv", "kind": "int", "value": 1}, {"param": "head_dim", "kind": "int", "value": 2}, {"param": "intermediate", "kind": "int", "value": 4}, {"param": "n_layers", "kind": "int", "value": 1}, {"param": "vocab_size", "kind": "int", "value": 8}]}, "as": "$cfg"},
+     {"make": {"estimator": "LanguageModelTrainer", "construct": [
+       {"param": "parameters", "kind": "array", "value": [1, 0, 0, 0, 2, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0,
+         0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+         0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+         0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]},
+       {"param": "data_schedule", "kind": "str", "value": "{\"corpus\": \"mojolearn-smoke\"}"}, {"param": "shape", "ref": "$cfg"}, {"param": "lr", "kind": "float", "value": 0.5}, {"param": "weight_decay", "kind": "float", "value": 0.0}]}, "as": "$t"},
+     {"method": "save", "on": "$t", "values": [{"key": "path", "kind": "str", "text": "{case_dir}/w777_trainer.json"}]},
+     {"method": "export_checkpoint_binary", "on": "$t", "values": [{"key": "path", "kind": "str", "text": "{case_dir}/w777_trainer.bin"}]},
+     {"save": true, "on": "$t", "as": "$bytes"},
+     {"make": {"estimator": "LanguageModelTrainer.load", "construct": [{"param": "path", "kind": "str", "value": "{case_dir}/w777_trainer.json"}, {"param": "devices", "kind": "numbers", "value": [0]}, {"param": "pool_optimizer", "kind": "bool", "value": false}, {"param": "schedule", "kind": "str", "value": "model_pool"}]}, "as": "$file_pool"},
+     {"method": "train_step", "on": "$file_pool", "arrays": [{"key": "X", "dtype": "I32", "shape": [1, 5], "data": [1, 2, 3, 4, 5]}], "expect": [{"of": "completed_steps", "values": [1]}]},
+     {"method": "state_dict", "on": "$file_pool", "expect": [{"of": "m", "at": [136, 140, 144, 148, 152, 156, 160, 164], "values": [0.015625, 0.015625, -0.034375, -0.009375, -0.009375, -0.009375, 0.015625, 0.015625], "tolerance": 1e-6}]},
+     {"make": {"estimator": "LanguageModelTrainer.load", "construct": [{"param": "path", "kind": "str", "value": "{case_dir}/w777_trainer.json"}, {"param": "devices", "kind": "numbers", "value": [0]}, {"param": "pool_optimizer", "kind": "bool", "value": false}, {"param": "schedule", "kind": "str", "value": "offload"}]}, "as": "$file_offload"},
+     {"method": "train_step", "on": "$file_offload", "arrays": [{"key": "X", "dtype": "I32", "shape": [1, 5], "data": [1, 2, 3, 4, 5]}], "expect": [{"of": "completed_steps", "values": [1]}]},
+     {"method": "state_dict", "on": "$file_offload", "expect": [{"of": "m", "at": [136, 140, 144, 148, 152, 156, 160, 164], "values": [0.015625, 0.015625, -0.034375, -0.009375, -0.009375, -0.009375, 0.015625, 0.015625], "tolerance": 1e-6}]},
+     {"make": {"estimator": "LanguageModelTrainer.from_checkpoint_binary", "construct": [{"param": "path", "kind": "str", "value": "{case_dir}/w777_trainer.bin"}, {"param": "devices", "kind": "numbers", "value": [0]}, {"param": "pool_optimizer", "kind": "bool", "value": false}, {"param": "schedule", "kind": "str", "value": "model_pool"}]}, "as": "$binary_pool"},
+     {"method": "train_step", "on": "$binary_pool", "arrays": [{"key": "X", "dtype": "I32", "shape": [1, 5], "data": [1, 2, 3, 4, 5]}], "expect": [{"of": "completed_steps", "values": [1]}]},
+     {"method": "state_dict", "on": "$binary_pool", "expect": [{"of": "m", "at": [136, 140, 144, 148, 152, 156, 160, 164], "values": [0.015625, 0.015625, -0.034375, -0.009375, -0.009375, -0.009375, 0.015625, 0.015625], "tolerance": 1e-6}]},
+     {"make": {"estimator": "LanguageModelTrainer.from_checkpoint_binary", "construct": [{"param": "path", "kind": "str", "value": "{case_dir}/w777_trainer.bin"}, {"param": "devices", "kind": "numbers", "value": [0]}, {"param": "pool_optimizer", "kind": "bool", "value": false}, {"param": "schedule", "kind": "str", "value": "offload"}]}, "as": "$binary_offload"},
+     {"method": "train_step", "on": "$binary_offload", "arrays": [{"key": "X", "dtype": "I32", "shape": [1, 5], "data": [1, 2, 3, 4, 5]}], "expect": [{"of": "completed_steps", "values": [1]}]},
+     {"method": "state_dict", "on": "$binary_offload", "expect": [{"of": "m", "at": [136, 140, 144, 148, 152, 156, 160, 164], "values": [0.015625, 0.015625, -0.034375, -0.009375, -0.009375, -0.009375, 0.015625, 0.015625], "tolerance": 1e-6}]},
+     {"make": {"estimator": "LanguageModelTrainer.from_checkpoint_bytes", "construct": [{"param": "encoded", "saved": "$bytes"}, {"param": "devices", "kind": "numbers", "value": [0]}, {"param": "pool_optimizer", "kind": "bool", "value": false}, {"param": "schedule", "kind": "str", "value": "model_pool"}]}, "as": "$bytes_pool"},
+     {"method": "train_step", "on": "$bytes_pool", "arrays": [{"key": "X", "dtype": "I32", "shape": [1, 5], "data": [1, 2, 3, 4, 5]}], "expect": [{"of": "completed_steps", "values": [1]}]},
+     {"method": "state_dict", "on": "$bytes_pool", "expect": [{"of": "m", "at": [136, 140, 144, 148, 152, 156, 160, 164], "values": [0.015625, 0.015625, -0.034375, -0.009375, -0.009375, -0.009375, 0.015625, 0.015625], "tolerance": 1e-6}]},
+     {"make": {"estimator": "LanguageModelTrainer.from_checkpoint_bytes", "construct": [{"param": "encoded", "saved": "$bytes"}, {"param": "devices", "kind": "numbers", "value": [0]}, {"param": "pool_optimizer", "kind": "bool", "value": false}, {"param": "schedule", "kind": "str", "value": "offload"}]}, "as": "$bytes_offload"},
+     {"method": "train_step", "on": "$bytes_offload", "arrays": [{"key": "X", "dtype": "I32", "shape": [1, 5], "data": [1, 2, 3, 4, 5]}], "expect": [{"of": "completed_steps", "values": [1]}]},
+     {"method": "state_dict", "on": "$bytes_offload", "expect": [{"of": "m", "at": [136, 140, 144, 148, 152, 156, 160, 164], "values": [0.015625, 0.015625, -0.034375, -0.009375, -0.009375, -0.009375, 0.015625, 0.015625], "tolerance": 1e-6}]}
+   ]},
+  {"name": "w777_language_model_from_bytes",
+   "fixture": "the model of the case before restored from its checkpoint's bytes on one device (schedule='replica'), one step on the ids 1 to 5: the same first moment",
+   "calls": [
+     {"make": {"estimator": "LanguageModelConfig", "construct": [{"param": "batch", "kind": "int", "value": 1}, {"param": "length", "kind": "int", "value": 4}, {"param": "d_model", "kind": "int", "value": 4}, {"param": "n_heads", "kind": "int", "value": 2}, {"param": "n_kv", "kind": "int", "value": 1}, {"param": "head_dim", "kind": "int", "value": 2}, {"param": "intermediate", "kind": "int", "value": 4}, {"param": "n_layers", "kind": "int", "value": 1}, {"param": "vocab_size", "kind": "int", "value": 8}]}, "as": "$cfg"},
+     {"make": {"estimator": "LanguageModelTrainer", "construct": [
+       {"param": "parameters", "kind": "array", "value": [1, 0, 0, 0, 2, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0,
+         0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+         0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+         0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]},
+       {"param": "data_schedule", "kind": "str", "value": "{\"corpus\": \"mojolearn-smoke\"}"}, {"param": "shape", "ref": "$cfg"}, {"param": "lr", "kind": "float", "value": 0.5}, {"param": "weight_decay", "kind": "float", "value": 0.0}]}, "as": "$t"},
+     {"save": true, "on": "$t", "as": "$bytes"},
+     {"make": {"estimator": "LanguageModelTrainer.from_checkpoint_bytes", "construct": [{"param": "encoded", "saved": "$bytes"}, {"param": "schedule", "kind": "str", "value": "replica"}]}, "as": "$restored"},
+     {"method": "train_step", "on": "$restored", "arrays": [{"key": "X", "dtype": "I32", "shape": [1, 5], "data": [1, 2, 3, 4, 5]}], "expect": [{"of": "completed_steps", "values": [1]}]},
+     {"method": "state_dict", "on": "$restored", "expect": [{"of": "m", "at": [136, 140, 144, 148, 152, 156, 160, 164], "values": [0.015625, 0.015625, -0.034375, -0.009375, -0.009375, -0.009375, 0.015625, 0.015625], "tolerance": 1e-6}]}
+   ]},
+  {"name": "w777_lle_hessian",
+   "fixture": "function_conformance_w777.json's rectangle (+-2, +-1), each corner with the other three as neighbors: Hessian eigenmaps' one direction a neighborhood gives the smallest eigenvalue 0.039032875, on the vector +-1/2 that parts the corners by their first coordinate",
+   "estimator": "LocallyLinearEmbedding", "construct": [{"param": "n_neighbors", "kind": "int", "value": 3}, {"param": "n_components", "kind": "int", "value": 1}, {"param": "method", "kind": "str", "value": "hessian"}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [2.0, 1.0, -2.0, 1.0, 2.0, -1.0, -2.0, -1.0]}]},
+     {"attribute": "reconstruction_error_", "expect": [{"values": [0.039032875], "tolerance": 1e-5}]},
+     {"attribute": "embedding_", "as": "$e", "expect": [{"abs": true, "values": [0.5, 0.5, 0.5, 0.5], "tolerance": 1e-5}]},
+     {"attribute": "embedding_", "expect": [{"at": [2], "same_as": "$e.embedding_", "ref_at": [0], "tolerance": 1e-5}, {"at": [3], "same_as": "$e.embedding_", "ref_at": [1], "tolerance": 1e-5}, {"at": [1], "same_as": "$e.embedding_", "ref_at": [0], "ref_apply": "neg", "tolerance": 1e-5}]}
+   ]},
+  {"name": "w777_mcmc_chain_methods",
+   "fixture": "identity.judged.rwm's sampler, whose every move but a zero one is refused (its note bounds the steps), so each draw's potential energy is that of the start 1/2, 1/8: over two chains of two draws, run one after the other (chain_method='sequential') or together ('vectorized')",
+   "calls": [
+     {"make": {"estimator": "MultivariateNormalModel", "construct": [{"param": "loc", "kind": "numbers", "value": [0.0]}, {"param": "covariance_matrix", "kind": "array", "cols": 1, "value": [[1.0]]}]}, "as": "$n"},
+     {"make": {"estimator": "RandomWalkMetropolis", "construct": [{"param": "model", "ref": "$n"}, {"param": "scale", "kind": "float", "value": 1e30}]}, "as": "$k"},
+     {"make": {"estimator": "MCMC", "construct": [{"param": "sampler", "ref": "$k"}, {"param": "num_warmup", "kind": "int", "value": 0}, {"param": "num_samples", "kind": "int", "value": 2}, {"param": "num_chains", "kind": "int", "value": 2}, {"param": "chain_method", "kind": "str", "value": "sequential"}]}, "as": "$sequential"},
+     {"method": "fit", "on": "$sequential", "values": [{"key": "rng_key", "kind": "int", "integer": 0}, {"key": "extra_fields", "kind": "texts", "texts": ["potential_energy"]}, {"key": "init_params", "kind": "numbers", "tuple": [0.5]}]},
+     {"method": "get_extra_fields", "on": "$sequential", "expect": [{"of": "potential_energy", "values": [0.125, 0.125, 0.125, 0.125]}, {"of": "diverging", "values": [0, 0, 0, 0]}]},
+     {"make": {"estimator": "MCMC", "construct": [{"param": "sampler", "ref": "$k"}, {"param": "num_warmup", "kind": "int", "value": 0}, {"param": "num_samples", "kind": "int", "value": 2}, {"param": "num_chains", "kind": "int", "value": 2}, {"param": "chain_method", "kind": "str", "value": "vectorized"}]}, "as": "$vectorized"},
+     {"method": "fit", "on": "$vectorized", "values": [{"key": "rng_key", "kind": "int", "integer": 0}, {"key": "extra_fields", "kind": "texts", "texts": ["potential_energy"]}, {"key": "init_params", "kind": "numbers", "tuple": [0.5]}]},
+     {"method": "get_extra_fields", "on": "$vectorized", "expect": [{"of": "potential_energy", "values": [0.125, 0.125, 0.125, 0.125]}, {"of": "diverging", "values": [0, 0, 0, 0]}]}
+   ]},
+  {"name": "w777_minibatch_sparse_pca_cd",
+   "fixture": "identity.judged.minibatch-sparse-pca's rows: the centred features are orthogonal with distinct norms, so every atom stays along its own feature and the codes are diagonal, whichever Lasso solver (here method='cd') finds them: components_ are the two axes",
+   "estimator": "MiniBatchSparsePCA", "construct": [{"param": "n_components", "kind": "int", "value": 2}, {"param": "max_iter", "kind": "int", "value": 5}, {"param": "method", "kind": "str", "value": "cd"}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [5.0, 2.0, -3.0, 2.0, 1.0, 5.0, 1.0, -1.0]}]},
+     {"attribute": "components_", "expect": [{"abs": true, "values": [1.0, 0.0, 0.0, 1.0], "tolerance": 1e-5}]}
+   ]},
+  {"name": "w777_nca_lda_start",
+   "fixture": "with tol=1e9 no step is taken, so components_ is the start: init='lda' takes linear discriminant analysis' scaling. X = 0, 2, 4, 6 with two classes of two: within a class the values lie 1 from the mean, variance 1 by the count and 4 / (4 - 2) = 2 without bias, so the scaling is 1 / sqrt 2 up to its sign ('pca' and 'identity' would start from 1)",
+   "estimator": "NeighborhoodComponentsAnalysis", "construct": [{"param": "n_components", "kind": "int", "value": 1}, {"param": "init", "kind": "str", "value": "lda"}, {"param": "tol", "kind": "float", "value": 1e9}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 2, 4, 6]}, {"key": "y", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}]},
+     {"attribute": "components_", "expect": [{"abs": true, "values": [0.7071067812], "tolerance": 1e-6}]}
+   ]},
+  {"name": "w777_sobol_optimizations",
+   "fixture": "the unscrambled Sobol points (identity.judged.sobol lists the first eight). Points 5, 6, 7 are (7/8, 7/8), (5/8, 1/8), (1/8, 5/8): Lloyd's cells have one corner, the centre (c, c) of the circle through them, 2 (c - 7/8)^2 = (c - 5/8)^2 + (c - 1/8)^2, c = 9/16, and the ten moves leave 1e-7 of the distances (member_cases_w769.json's circumcentre case; the first move, -0.694 of the distances, stays in the square). 'random-cd' on points 6, 7: a coordinate exchanged gives (1/8, 1/8), (5/8, 5/8) and moves the squared discrepancy by (1/16) / 4 - (1/16)^2 > 0, so none is made; on points 4, 5, (3/8, 3/8) and (7/8, 7/8), the exchange has the opposite sign and is made (one of the hundred tries takes two different points but for a chance of 2^-100) and never undone: (3/8, 7/8) and (7/8, 3/8) in either order",
+   "calls": [
+     {"make": {"estimator": "Sobol", "construct": [{"param": "d", "kind": "int", "value": 2}, {"param": "scramble", "kind": "bool", "value": false}, {"param": "optimization", "kind": "str", "value": "lloyd"}]}, "as": "$lloyd"},
+     {"method": "fast_forward", "on": "$lloyd", "values": [{"key": "n", "kind": "int", "integer": 5}]},
+     {"method": "random", "on": "$lloyd", "values": [{"key": "n", "kind": "int", "integer": 3}], "expect": [{"of": "points", "values": [0.5625, 0.5625, 0.5625, 0.5625, 0.5625, 0.5625], "tolerance": 2e-6}]},
+     {"make": {"estimator": "Sobol", "construct": [{"param": "d", "kind": "int", "value": 2}, {"param": "scramble", "kind": "bool", "value": false}, {"param": "optimization", "kind": "str", "value": "random-cd"}]}, "as": "$kept"},
+     {"method": "fast_forward", "on": "$kept", "values": [{"key": "n", "kind": "int", "integer": 6}]},
+     {"method": "random", "on": "$kept", "values": [{"key": "n", "kind": "int", "integer": 2}], "expect": [{"of": "points", "values": [0.625, 0.125, 0.125, 0.625]}]},
+     {"make": {"estimator": "Sobol", "construct": [{"param": "d", "kind": "int", "value": 2}, {"param": "scramble", "kind": "bool", "value": false}, {"param": "optimization", "kind": "str", "value": "random-cd"}]}, "as": "$made"},
+     {"method": "fast_forward", "on": "$made", "values": [{"key": "n", "kind": "int", "integer": 4}]},
+     {"method": "random", "on": "$made", "values": [{"key": "n", "kind": "int", "integer": 2}], "expect": [{"of": "points", "rows_sum": 1.25}, {"of": "points", "in_set": [0.375, 0.875]}]}
+   ]},
+  {"name": "w777_poisson_disk_optimizations",
+   "fixture": "two points of a PoissonDisk against the same draw without an optimization (one fixed seed). Lloyd: the cells of two points have no corner, so they stay (member_cases_w769.json). 'random-cd' only exchanges coordinates between the points and only when the discrepancy falls: each column keeps its sum, and the centred discrepancy is no larger",
+   "calls": [
+     {"make": {"estimator": "PoissonDisk", "construct": [{"param": "d", "kind": "int", "value": 2}, {"param": "radius", "kind": "float", "value": 0.2}, {"param": "rng", "kind": "int", "value": 1}]}, "as": "$plain"},
+     {"method": "random", "on": "$plain", "values": [{"key": "n", "kind": "int", "integer": 2}], "as": "$drawn"},
+     {"function": "stats.qmc.discrepancy", "as": "$before", "arrays": [{"key": "sample", "ref": "$drawn.points"}]},
+     {"make": {"estimator": "PoissonDisk", "construct": [{"param": "d", "kind": "int", "value": 2}, {"param": "radius", "kind": "float", "value": 0.2}, {"param": "rng", "kind": "int", "value": 1}, {"param": "optimization", "kind": "str", "value": "lloyd"}]}, "as": "$lloyd"},
+     {"method": "random", "on": "$lloyd", "values": [{"key": "n", "kind": "int", "integer": 2}], "expect": [{"of": "points", "same_as": "$drawn.points", "tolerance": 1e-7}]},
+     {"make": {"estimator": "PoissonDisk", "construct": [{"param": "d", "kind": "int", "value": 2}, {"param": "radius", "kind": "float", "value": 0.2}, {"param": "rng", "kind": "int", "value": 1}, {"param": "optimization", "kind": "str", "value": "random-cd"}]}, "as": "$cd"},
+     {"method": "random", "on": "$cd", "values": [{"key": "n", "kind": "int", "integer": 2}], "as": "$exchanged",
+      "expect": [{"of": "points", "col": 0, "apply": "sum", "same_as": "$drawn.points", "ref_col": 0, "ref_apply": "sum", "tolerance": 1e-6},
+                 {"of": "points", "col": 1, "apply": "sum", "same_as": "$drawn.points", "ref_col": 1, "ref_apply": "sum", "tolerance": 1e-6}]},
+     {"function": "stats.qmc.discrepancy", "arrays": [{"key": "sample", "ref": "$exchanged.points"}], "expect": [{"of": "result", "at_most": "$before.result", "tolerance": 1e-6}]}
+   ]},
+  {"name": "w777_rsf_log2",
+   "fixture": "identity.judged.random-survival-forest's one tree over eight copies of its feature: max_features='log2' draws log2(8) = 3 of them at the root, any of which gives the one split, so the risk scores stay 5 and 2 (that test's Nelson-Aalen sums)",
+   "estimator": "RandomSurvivalForest", "construct": [{"param": "n_estimators", "kind": "int", "value": 1}, {"param": "min_samples_split", "kind": "int", "value": 2}, {"param": "min_samples_leaf", "kind": "int", "value": 2}, {"param": "max_features", "kind": "str", "value": "log2"}, {"param": "bootstrap", "kind": "bool", "value": false}, {"param": "random_state", "kind": "int", "value": 0}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 8, "data": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 2, "data": [1.0, 1.0, 1.0, 2.0, 1.0, 3.0, 1.0, 4.0]}]},
+     {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 8, "data": [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1]}], "expect": [{"values": [5.0, 2.0], "tolerance": 1e-5}]}
+   ]},
+  {"name": "w777_sage_conv_add",
+   "fixture": "PyTorch Geometric's SAGEConv by hand: lin_l (weight 3, bias 1) of the neighbors' sum plus lin_r (weight 2) of the node. x = 1, 2, 6; node 0 receives 2 + 6, nodes 1 and 2 receive 1: 3 8 + 1 + 2 = 27, 3 + 1 + 4 = 8, 3 + 1 + 12 = 16 (the mean would give 15 at node 0)",
+   "estimator": "SAGEConv", "construct": [{"param": "in_channels", "kind": "int", "value": 1}, {"param": "out_channels", "kind": "int", "value": 1}, {"param": "aggr", "kind": "str", "value": "add"}],
+   "calls": [
+     {"method": "load_state_dict", "arrays": [{"key": "lin_l.weight", "dtype": "F32", "shape": [1, 1], "data": [3.0]}, {"key": "lin_l.bias", "dtype": "F32", "shape": [1], "data": [1.0]}, {"key": "lin_r.weight", "dtype": "F32", "shape": [1, 1], "data": [2.0]}]},
+     {"method": "forward", "arrays": [{"key": "x", "dtype": "F32", "shape": [3, 1], "data": [1.0, 2.0, 6.0]}, {"key": "edge_index", "dtype": "I64", "shape": [2, 4], "data": [1, 2, 0, 0, 0, 0, 1, 2]}], "expect": [{"values": [27.0, 8.0, 16.0]}]}
+   ]},
+  {"name": "w777_scvi_gene_label",
+   "fixture": "identity.judged.scvi's argument with one dispersion a label: the softmax over ONE gene is 1 whatever the network holds, so the expression at each cell's own library size is its count, 1, 2, 5, 10",
+   "estimator": "SCVI", "construct": [{"param": "n_hidden", "kind": "int", "value": 2}, {"param": "n_latent", "kind": "int", "value": 1}, {"param": "max_epochs", "kind": "int", "value": 1}, {"param": "batch_size", "kind": "int", "value": 4}, {"param": "random_state", "kind": "int", "value": 0}, {"param": "train_size", "kind": "float", "value": 1.0}, {"param": "dropout_rate", "kind": "float", "value": 0.0}, {"param": "dispersion", "kind": "str", "value": "gene-label"}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [1.0, 2.0, 5.0, 10.0]}, {"key": "labels", "dtype": "I32", "rows": 4, "cols": 0, "data": [0, 1, 0, 1]}]},
+     {"method": "get_normalized_expression", "values": [{"key": "library_size", "kind": "str", "text": "latent"}], "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [1.0, 2.0, 5.0, 10.0]}, {"key": "labels", "dtype": "I32", "rows": 4, "cols": 0, "data": [0, 1, 0, 1]}], "expect": [{"values": [1.0, 2.0, 5.0, 10.0], "tolerance": 1e-4}]}
+   ]},
+  {"name": "w777_sgd_one_class_auto",
+   "fixture": "identity.judged.sgd-one-class-svm's X = [2, -2] with batch_size='auto': an identical library takes the two rows as one step from w = 0, where both lie on the margin with the same update, and 2 and -2 times it cancel: coef_ 0. A fast library's 'auto' is one row at a time, that test's -1",
+   "estimator": "SGDOneClassSVM", "construct": [{"param": "nu", "kind": "float", "value": 0.5}, {"param": "learning_rate", "kind": "str", "value": "constant"}, {"param": "eta0", "kind": "float", "value": 1.0}, {"param": "max_iter", "kind": "int", "value": 1}, {"param": "tol", "kind": "None"}, {"param": "shuffle", "kind": "bool", "value": false}, {"param": "batch_size", "kind": "str", "value": "auto"}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [2.0, -2.0]}]},
+     {"attribute": "coef_", "expect": [{"values": [0.0], "tolerance": 1e-6, "column": "identical"}, {"values": [-1.0], "tolerance": 1e-6, "column": "fast"}]}
+   ]},
+  {"name": "w777_spectral_coclustering_random_start",
+   "fixture": "identity.spectral-coclustering's two interleaved blocks: the rows and columns fall on two points, which k-means parts from any start that takes both (init='random', ten starts); either bicluster's submatrix is all 4",
+   "estimator": "SpectralCoclustering", "construct": [{"param": "n_clusters", "kind": "int", "value": 2}, {"param": "init", "kind": "str", "value": "random"}, {"param": "n_init", "kind": "int", "value": 10}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 4, "data": [4, 1, 4, 1, 1, 4, 1, 4, 4, 1, 4, 1, 1, 4, 1, 4]}]},
+     {"method": "get_submatrix", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 4, "data": [4, 1, 4, 1, 1, 4, 1, 4, 4, 1, 4, 1, 1, 4, 1, 4]}], "values": [{"key": "i", "kind": "int", "integer": 0}], "expect": [{"values": [4, 4, 4, 4]}]}
+   ]},
+  {"name": "w777_transformer_block_mlps",
+   "fixture": "identity.judged.transformer-block's layer by hand on the tokens (8, 8) and (-8, -8): attention, a mean of the tokens so far doubled, gives (10, 10) and (-8, -8), whose normalised first words are 1 and -1. The hidden unit reads that word x and the down projection is 4. Ungated ('gelu', 'gelu_tanh'): 4 g(x); gated ('geglu', 'geglu_tanh'): 4 g(x) x. The Gaussian error linear unit x Phi(x) is 0.8413447461 at 1 and -0.1586552539 at -1; its tanh form, x (1 + tanh(sqrt(2 / pi) (x + 0.044715 x^3))) / 2 with tanh(0.8335619689) = 0.6823839810, is 0.8411919905 and -0.1588080095 (SiLU, 'swiglu', would give 0.7310586)",
+   "calls": [
+     {"make": {"estimator": "TransformerBlock", "construct": [{"param": "n_heads", "kind": "int", "value": 1}, {"param": "mlp", "kind": "str", "value": "gelu"}]}, "as": "$gelu"},
+     {"method": "load_state_dict", "on": "$gelu", "arrays": [
+       {"key": "input_layernorm.weight", "dtype": "F32", "shape": [2], "data": [1, 1]}, {"key": "post_attention_layernorm.weight", "dtype": "F32", "shape": [2], "data": [1, 1]},
+       {"key": "q_proj.weight", "dtype": "F32", "shape": [2, 2], "data": [0, 0, 0, 0]}, {"key": "k_proj.weight", "dtype": "F32", "shape": [2, 2], "data": [0, 0, 0, 0]},
+       {"key": "v_proj.weight", "dtype": "F32", "shape": [2, 2], "data": [1, 0, 0, 1]}, {"key": "o_proj.weight", "dtype": "F32", "shape": [2, 2], "data": [2, 0, 0, 2]},
+       {"key": "up_proj.weight", "dtype": "F32", "shape": [1, 2], "data": [1, 0]}, {"key": "down_proj.weight", "dtype": "F32", "shape": [2, 1], "data": [4, 4]}]},
+     {"method": "forward", "on": "$gelu", "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 2, 2], "data": [8, 8, -8, -8]}], "expect": [{"values": [13.365378984, 13.365378984, -8.634621016, -8.634621016], "tolerance": 2e-5}]},
+     {"make": {"estimator": "TransformerBlock", "construct": [{"param": "n_heads", "kind": "int", "value": 1}, {"param": "mlp", "kind": "str", "value": "gelu_tanh"}]}, "as": "$gelu_tanh"},
+     {"method": "load_state_dict", "on": "$gelu_tanh", "arrays": [
+       {"key": "input_layernorm.weight", "dtype": "F32", "shape": [2], "data": [1, 1]}, {"key": "post_attention_layernorm.weight", "dtype": "F32", "shape": [2], "data": [1, 1]},
+       {"key": "q_proj.weight", "dtype": "F32", "shape": [2, 2], "data": [0, 0, 0, 0]}, {"key": "k_proj.weight", "dtype": "F32", "shape": [2, 2], "data": [0, 0, 0, 0]},
+       {"key": "v_proj.weight", "dtype": "F32", "shape": [2, 2], "data": [1, 0, 0, 1]}, {"key": "o_proj.weight", "dtype": "F32", "shape": [2, 2], "data": [2, 0, 0, 2]},
+       {"key": "up_proj.weight", "dtype": "F32", "shape": [1, 2], "data": [1, 0]}, {"key": "down_proj.weight", "dtype": "F32", "shape": [2, 1], "data": [4, 4]}]},
+     {"method": "forward", "on": "$gelu_tanh", "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 2, 2], "data": [8, 8, -8, -8]}], "expect": [{"values": [13.364767962, 13.364767962, -8.635232038, -8.635232038], "tolerance": 2e-5}]},
+     {"make": {"estimator": "TransformerBlock", "construct": [{"param": "n_heads", "kind": "int", "value": 1}, {"param": "mlp", "kind": "str", "value": "geglu"}]}, "as": "$geglu"},
+     {"method": "load_state_dict", "on": "$geglu", "arrays": [
+       {"key": "input_layernorm.weight", "dtype": "F32", "shape": [2], "data": [1, 1]}, {"key": "post_attention_layernorm.weight", "dtype": "F32", "shape": [2], "data": [1, 1]},
+       {"key": "q_proj.weight", "dtype": "F32", "shape": [2, 2], "data": [0, 0, 0, 0]}, {"key": "k_proj.weight", "dtype": "F32", "shape": [2, 2], "data": [0, 0, 0, 0]},
+       {"key": "v_proj.weight", "dtype": "F32", "shape": [2, 2], "data": [1, 0, 0, 1]}, {"key": "o_proj.weight", "dtype": "F32", "shape": [2, 2], "data": [2, 0, 0, 2]},
+       {"key": "gate_proj.weight", "dtype": "F32", "shape": [1, 2], "data": [1, 0]}, {"key": "up_proj.weight", "dtype": "F32", "shape": [1, 2], "data": [1, 0]}, {"key": "down_proj.weight", "dtype": "F32", "shape": [2, 1], "data": [4, 4]}]},
+     {"method": "forward", "on": "$geglu", "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 2, 2], "data": [8, 8, -8, -8]}], "expect": [{"values": [13.365378984, 13.365378984, -7.365378984, -7.365378984], "tolerance": 2e-5}]},
+     {"make": {"estimator": "TransformerBlock", "construct": [{"param": "n_heads", "kind": "int", "value": 1}, {"param": "mlp", "kind": "str", "value": "geglu_tanh"}]}, "as": "$geglu_tanh"},
+     {"method": "load_state_dict", "on": "$geglu_tanh", "arrays": [
+       {"key": "input_layernorm.weight", "dtype": "F32", "shape": [2], "data": [1, 1]}, {"key": "post_attention_layernorm.weight", "dtype": "F32", "shape": [2], "data": [1, 1]},
+       {"key": "q_proj.weight", "dtype": "F32", "shape": [2, 2], "data": [0, 0, 0, 0]}, {"key": "k_proj.weight", "dtype": "F32", "shape": [2, 2], "data": [0, 0, 0, 0]},
+       {"key": "v_proj.weight", "dtype": "F32", "shape": [2, 2], "data": [1, 0, 0, 1]}, {"key": "o_proj.weight", "dtype": "F32", "shape": [2, 2], "data": [2, 0, 0, 2]},
+       {"key": "gate_proj.weight", "dtype": "F32", "shape": [1, 2], "data": [1, 0]}, {"key": "up_proj.weight", "dtype": "F32", "shape": [1, 2], "data": [1, 0]}, {"key": "down_proj.weight", "dtype": "F32", "shape": [2, 1], "data": [4, 4]}]},
+     {"method": "forward", "on": "$geglu_tanh", "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 2, 2], "data": [8, 8, -8, -8]}], "expect": [{"values": [13.364767962, 13.364767962, -7.364767962, -7.364767962], "tolerance": 2e-5}]}
+   ]},
+  {"name": "w777_tree_explainer_auto",
+   "fixture": "shap's feature_perturbation='auto' without background data is 'tree_path_dependent': identity.trees-shap-path-dependent's tree and rows, whose note works the four rows' values out from the covers",
+   "calls": [
+     {"make": {"estimator": "DecisionTreeRegressor", "construct": [{"param": "max_depth", "kind": "int", "value": 2}]}, "as": "$t"},
+     {"method": "fit", "on": "$t", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]}, {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [0.0, 0.0, 0.0, 4.0, 10.0, 20.0, 20.0, 20.0]}]},
+     {"make": {"estimator": "TreeExplainer", "construct": [{"param": "model", "ref": "$t"}, {"param": "feature_perturbation", "kind": "str", "value": "auto"}]}, "as": "$e"},
+     {"method": "shap_values", "on": "$e", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0]}], "expect": [{"values": [-6.625, -2.625, -8.125, 2.875, 6.625, -5.875, 8.125, 2.625], "tolerance": 1e-5}]}
+   ]},
+  {"name": "w777_nmf_random_start",
+   "fixture": "X = [[4]] in one component from init='random': the start's two numbers are drawn, one coordinate step makes W = 4 / H exactly and H = 4 / W keeps it, so W H = 4 whatever was drawn; the drawn W is not the 2 that the singular vectors ('nndsvd') start from and keep, and no seed given is one fixed seed: a second call answers the same",
+   "calls": [
+     {"function": "decomposition.non_negative_factorization", "as": "$n", "values": [{"key": "n_components", "kind": "int", "integer": 1}, {"key": "init", "kind": "str", "text": "random"}], "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 1, "data": [4.0]}], "expect": [{"of": "W", "not_in": [2.0]}]},
+     {"function": "decomposition.non_negative_factorization", "values": [{"key": "n_components", "kind": "int", "integer": 1}, {"key": "init", "kind": "str", "text": "random"}], "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 1, "data": [4.0]}],
+      "expect": [{"of": "W", "same_as": "$n.H", "ref_scale": 0.0, "ref_shift": 4.0, "ref_over": "$n.H", "rtol": 1e-5}, {"of": "H", "same_as": "$n.H"}]}
+   ]},
+  {"name": "w777_partial_dependence_brute",
+   "fixture": "identity.partial-dependence.tree-reg's tree by method='brute', the average of the predictions over the rows of X: at x0 = 0 half of them have x1 = 1 and read 4, half read 0: 2; at x0 = 1 half read 24, half 20: 22 ('recursion', 'auto' for a tree, weights by the training rows)",
+   "estimator": "DecisionTreeRegressor", "construct": [{"param": "random_state", "kind": "int", "value": 0}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]}, {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [0.0, 0.0, 0.0, 4.0, 20.0, 24.0, 24.0, 24.0]}]},
+     {"function": "inspection.partial_dependence", "values": [{"key": "estimator", "ref": "$self"}, {"key": "features", "kind": "integers", "integers": [0]}, {"key": "method", "kind": "str", "text": "brute"}],
+      "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]}],
+      "expect": [{"of": "average", "values": [2.0, 22.0], "tolerance": 1e-6}]}
+   ]},
+  {"name": "w777_validation_curve_raise",
+   "fixture": "identity.judged.validation-curve's Ridge over alpha 2 and 6 (its note works the eight scores out) with error_score='raise', which changes nothing while every fit succeeds; an alpha of -1 fails its fit, and the failure is the call's (a number for error_score would stand in for the score)",
+   "estimator": "Ridge", "construct": [],
+   "calls": [
+     {"function": "model_selection.validation_curve", "values": [{"key": "estimator", "ref": "$self"}, {"key": "param_name", "kind": "str", "text": "alpha"}, {"key": "param_range", "kind": "numbers", "tuple": [2.0, 6.0]}, {"key": "cv", "kind": "int", "integer": 2}, {"key": "error_score", "kind": "str", "text": "raise"}],
+      "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 2.0, 10.0, 12.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.0, 4.0, 8.0, 16.0]}],
+      "expect": [{"of": "train_scores", "values": [0.75, 0.75, 0.4375, 0.4375], "tolerance": 1e-4}, {"of": "test_scores", "values": [-24.0, 0.4375, 0.75, -1.328125], "tolerance": 1e-4}]},
+     {"function": "model_selection.validation_curve", "values": [{"key": "estimator", "ref": "$self"}, {"key": "param_name", "kind": "str", "text": "alpha"}, {"key": "param_range", "kind": "numbers", "tuple": [-1.0]}, {"key": "cv", "kind": "int", "integer": 2}, {"key": "error_score", "kind": "str", "text": "raise"}],
+      "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 2.0, 10.0, 12.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.0, 4.0, 8.0, 16.0]}],
+      "refusal": {"contains": "alpha must be >= 0"}}
+   ]},
+  {"name": "w777_kaiming_uniform_fan_out",
+   "fixture": "torch's kaiming_uniform_ with mode='fan_out' on a (1, 4) tensor, by hand: the bound is sqrt(3) sqrt(2) / sqrt(1) = sqrt 6, twice the 'fan_in' bound of identity.nn-init.kaiming-uniform (sqrt 6 / sqrt 4), so the same four words 2 u - 1 = -0.2019071579, 0.7610403299, 0.4714255333, 0.2109636068 of Generator(0) are multiplied by 2.4494897428",
+   "calls": [
+     {"make": {"estimator": "Generator", "construct": [{"param": "seed", "kind": "int", "value": 0}]}, "as": "$g"},
+     {"function": "nn.init.kaiming_uniform_", "values": [{"key": "mode", "kind": "str", "text": "fan_out"}, {"key": "generator", "ref": "$g"}], "arrays": [{"key": "tensor", "dtype": "F32", "rows": 1, "cols": 4, "data": [0.0, 0.0, 0.0, 0.0]}],
+      "expect": [{"of": "result", "values": [-0.4945695124, 1.8641604820, 1.1547520082, 0.5167531910], "tolerance": 6e-7}]}
+   ]},
+  {"name": "w777_recipe_predict_on", "column": "identical",
+   "fixture": "a recipe states the rows whose predictions are hashed: predict_on's word stands in its JSON text under outputs, predict, on (the text is Python's json.dump with one space a level); without it the rows are X_test's when they are given, else the training rows",
+   "estimator": "Ridge", "construct": [],
+   "calls": [
+     {"function": "recipe", "values": [{"key": "model", "ref": "$self"}, {"key": "data", "kind": "str", "text": "{\"generator\": \"regression\", \"args\": {\"rows\": 16, \"features\": 2, \"test_rows\": 4}}"}, {"key": "predict_on", "kind": "str", "text": "test"}], "expect": [{"contains": ["\"method\": \"predict\"", "\"on\": \"test\""]}]},
+     {"function": "recipe", "values": [{"key": "model", "ref": "$self"}, {"key": "data", "kind": "str", "text": "{\"generator\": \"regression\", \"args\": {\"rows\": 16, \"features\": 2, \"test_rows\": 4}}"}, {"key": "predict_on", "kind": "str", "text": "train"}], "expect": [{"contains": ["\"method\": \"predict\"", "\"on\": \"train\""]}]}
+   ]}
+ ]
+}
