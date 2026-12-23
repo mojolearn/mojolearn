@@ -790,6 +790,21 @@ def _search_kind(slot: _SlotPtr, k: Int, queries: Int) -> Int:
     return neighbor_auto_kind(code)
 
 
+def _radius_kind(slot: _SlotPtr, queries: Int) -> Int:
+    """The tree a RADIUS search of this state takes, or NEIGHBOR_ALGORITHM_BRUTE for the radius search's own pass:
+    `_search_kind`'s answer, and under 'auto' the tree for a metric that pass has no distance for and a tree has
+    (canberra, braycurtis, minkowski below p = 1): 'auto' is the library's choice, scikit-learn's 'auto' answers these
+    metrics, and the pass can only refuse them (`_rbc_refuse`; lane w773: it refused them under a tree's own name too).
+    A few compares a radius call; the answer is the tree module's exact one."""
+    var kind = _search_kind(slot, 1, queries)
+    if kind != NEIGHBOR_ALGORITHM_BRUTE or slot[].search.algorithm != NEIGHBOR_ALGORITHM_AUTO or slot[].kind >= 3:
+        return kind
+    var lacks = slot[].rbc_metric < 0 or (slot[].rbc_metric == KNN_DIST_LP and slot[].metric_arg < 1.0)
+    if lacks and not slot[].fp and neighbor_tree_serves(NEIGHBOR_ALGORITHM_BALL_TREE, slot[].metric):
+        return neighbor_auto_kind(slot[].metric)
+    return kind
+
+
 def _search_tree(slot: _SlotPtr, estimator: String, kind: Int) raises:
     """The state's tree of `kind`, built once (at the state's first tree search since its fit) over the rows a search
     compares with (`_search_points`: the moved rows under metric_params; a fold-built index's rows are gathered to the
@@ -1250,9 +1265,9 @@ def _fit_points(slot: _SlotPtr, call: _CallPtr) raises:
 
 
 def _fit(slot: _SlotPtr, call: _CallPtr) raises:
+    _search_admit(slot)  # the tree word against the metric, scikit-learn's refusal at fit, before anything changes
     _reports_reset(slot)  # the query reports and the radius RESULT go with the previous fit (every form)
     _csr_drop(slot)
-    _search_admit(slot)  # the tree word against the metric, scikit-learn's refusal at fit
     # MEMBER_FIT_OPTIONS on a fit is the schema's fit option words (word 0: leaf_size, `_search_fit`). Round r27c: the
     # deleted Python package's fit form was told by the same bit, so every fit of the family was read as that form and
     # refused ("door-form fit takes 2 option words"); the form is gone (docs/TOMBSTONES.md NEIGHBORS_DOOR_ROUTE).
@@ -1555,6 +1570,15 @@ def _fold_outcome(outcome: KnnQueryOutcome, slot: _SlotPtr) raises:
     knn_refuse_metric_status(_name(slot), outcome.metric_status)  # lane vdf-scope-cluster8: Jensen-Shannon
 
 
+def _brute_ran(slot: _SlotPtr, outcome: KnnQueryOutcome) raises:
+    """A brute-force predict answered: its fold's refusals (`_fold_outcome`), then its reports: `used_query_tile_` (lane
+    M-NBR), and execution_, written after the search so that a refused predict says none ran (lane w773)."""
+    _fold_outcome(outcome, slot)
+    slot[].report_tile = outcome.used
+    slot[].search.ran_other(0)
+    slot[].searched = True
+
+
 def _query(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     """PREDICT / PREDICT_PROBA of a member-form state. With metric_params (lane w709) X is moved into the metric's space
     first, and the caller's view is restored whether the query returns or raises; one compare for every other state."""
@@ -1644,8 +1668,6 @@ def _predict(slot: _SlotPtr, call: _CallPtr) raises:
         # fingerprint route's form, `_fp_vote`: the search and the vote as two steps). One compare otherwise.
         _fp_predict(slot, call, estimator)
         return
-    slot[].search.ran_other(0)
-    slot[].searched = True
     var request = _request(slot, call)
     var rows = call[].x.rows
     var entry = call[].route.entry.call
@@ -1665,8 +1687,7 @@ def _predict(slot: _SlotPtr, call: _CallPtr) raises:
                         + (String("") if outputs == 1 else String(" and output")))
         outcome = knn_classify_run(entry, request, slot[].targets_addr, call[].dst.data,
             Int(slot[].one_f32.unsafe_ptr()), Int(slot[].uniq.unsafe_ptr()), False, slot[].counts)
-    _fold_outcome(outcome, slot)
-    slot[].report_tile = outcome.used  # lane M-NBR: `used_query_tile_`, as the estimator's predict reports it
+    _brute_ran(slot, outcome)
 
 
 def _counts_total(slot: _SlotPtr) -> Int:
@@ -1712,8 +1733,6 @@ def _predict_proba(slot: _SlotPtr, call: _CallPtr) raises:
     if _search_kind(slot, slot[].k, call[].x.rows) != NEIGHBOR_ALGORITHM_BRUTE:
         _fp_predict_proba(slot, call, estimator)  # THE TREE ROUTE (lane w749a), as `_predict`
         return
-    slot[].search.ran_other(0)
-    slot[].searched = True
     if slot[].outputs > 1:
         _predict_proba_outputs(slot, call)
         return
@@ -1734,8 +1753,7 @@ def _predict_proba(slot: _SlotPtr, call: _CallPtr) raises:
         target = Int(slot[].proba.unsafe_ptr())
     var outcome = knn_classify_run(call[].route.entry.call, request, slot[].targets_addr,
         Int(slot[].one_i32.unsafe_ptr()), target, Int(slot[].uniq.unsafe_ptr()), True, slot[].counts)
-    _fold_outcome(outcome, slot)
-    slot[].report_tile = outcome.used  # lane M-NBR: `used_query_tile_`, as the estimator's predict reports it
+    _brute_ran(slot, outcome)
     if present == classes:
         return
     var dst_ptr = _F32P(unsafe_from_address=call[].dst.data)
@@ -1833,8 +1851,7 @@ def _predict_proba_outputs(slot: _SlotPtr, call: _CallPtr) raises:
     var target = Int(slot[].proba.unsafe_ptr())
     var outcome = knn_classify_run(call[].route.entry.call, request, slot[].targets_addr,
         Int(slot[].one_i32.unsafe_ptr()), target, Int(slot[].uniq.unsafe_ptr()), True, slot[].counts)
-    _fold_outcome(outcome, slot)
-    slot[].report_tile = outcome.used  # lane M-NBR: `used_query_tile_`
+    _brute_ran(slot, outcome)
     var dst_ptr = _F32P(unsafe_from_address=call[].dst.data)
     var src_ptr = _F32P(unsafe_from_address=target)
     var present_ptr = _I32P(unsafe_from_address=Int(slot[].present.unsafe_ptr()))
@@ -2597,18 +2614,18 @@ def _radius_csr(slot: _SlotPtr, call: _CallPtr, estimator: String, r: Float64, s
     sized to the edge count, then the second pass (`_radius_fill_wide`: the fill, the optional row sort, the
     widening). The queries are `call.x`, or the fitted rows (`self_query`). The ball cover's metric code and p are
     the state's (`rbc_metric`, `metric_arg`). Returns the edge count. `estimator`: the caller's class name."""
+    # (execution_ is written after each search below: a refused one ran nothing; lane w773)
     if slot[].fp:
+        var found = _fp_radius_csr(slot, call, estimator, r, self_query, sort, starts, ids, dist)  # lane parity-large-a
         slot[].search.ran_other(0)
         slot[].searched = True
-        return _fp_radius_csr(slot, call, estimator, r, self_query, sort, starts, ids, dist)  # lane parity-large-a
-    # THE TREE ROUTE (lane w749a): algorithm='kd_tree' / 'ball_tree' (or 'auto' by its cost rule) answers the radius
+        return found
+    # THE TREE ROUTE (lane w749a): algorithm='kd_tree' / 'ball_tree' (or 'auto': `_radius_kind`) answers the radius
     # search from the state's tree; one compare for a brute-force state
-    var tree_kind = _search_kind(slot, 1, len(starts) - 1)
+    var tree_kind = _radius_kind(slot, len(starts) - 1)
     if tree_kind != NEIGHBOR_ALGORITHM_BRUTE:
         return _tree_radius_csr(slot, call, estimator, tree_kind, r, self_query, sort, starts, ids, dist,
                                 want_dist or sort or call[].route.vendor == 0)
-    slot[].search.ran_other(0)
-    slot[].searched = True
     if slot[].fold_base != 0:
         _own_points(slot)  # a fold-built index has no host rows of its own until this gathers them (once)
     if sort and not call[].route.has_second:
@@ -2634,6 +2651,8 @@ def _radius_csr(slot: _SlotPtr, call: _CallPtr, estimator: String, r: Float64, s
     var no_dist = not want_dist and not sort and call[].route.vendor != 0
     dist = List[Float32](length=0 if no_dist else max(edges, 1), fill=Float32(0.0))
     _radius_fill_wide(call, request, edges, sort, Int(ids.unsafe_ptr()), 0 if no_dist else Int(dist.unsafe_ptr()))
+    slot[].search.ran_other(0)
+    slot[].searched = True
     _ = len(held)  # the moved queries, read by both passes through the request
     return edges
 
@@ -2664,19 +2683,21 @@ def _member_radius(slot: _SlotPtr, call: _CallPtr, graph: Bool) raises:
     var connectivity = graph and second == 0.0
     if not graph and sort and not distances:
         raise Error("ValueError: return_distance must be True if sort_results is True.")
-    if kind < 3 and not slot[].fp:
-        _rbc_refuse(slot, estimator)  # (a fingerprint metric searches by brute force: no cover metric)
+    var self_query = not call[].x.given()
+    var nq = slot[].rows if self_query else call[].x.rows
+    if kind < 3 and not slot[].fp and _radius_kind(slot, nq) == NEIGHBOR_ALGORITHM_BRUTE:
+        # (a fingerprint metric searches by brute force: no cover metric; a tree searches every metric it was admitted
+        # with at fit, `_search_admit`)
+        _rbc_refuse(slot, estimator)
     var r = slot[].radius if given_radius < 0.0 else given_radius
     neighbor_radius_admit(r)
     # (w520-s2: kind 3, RadiusNeighbors, merged into NearestNeighbors (plan P10): its own sort check and its kept self
     # entries for X=None are gone; X=None leaves each row out of its own neighbours, scikit-learn's rule, on every kind)
-    var self_query = not call[].x.given()
     if not self_query:
         _whole(call, estimator)
         if not slot[].fp:  # fingerprint queries: admitted by the fingerprint search (`_fp_radius_csr`)
             _dense(call[].x, MEMBER_F32, "X", estimator)
             neighbor_features_admit(call[].x.cols, slot[].features)
-    var nq = slot[].rows if self_query else call[].x.rows
     var starts = List[Int32](length=nq + 1, fill=Int32(0))
     var ids = List[Int64]()
     var dist = List[Float32]()
