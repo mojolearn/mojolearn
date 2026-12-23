@@ -209,6 +209,11 @@ Names that moved, behaviours that changed and what to change in your code. One r
 | R and Julia: a one-column character matrix (R) or matrix of strings (Julia) given where a list of texts goes was refused; R's refusal of a wider one named no argument | an `(n, 1)` column goes as its `n` values, as in Python and MATLAB; a wider one is refused with a message naming the argument | Nothing |
 | Python: `mojolearn.adapters.anndata` had no reader | `mojolearn.adapters.anndata.read_h5ad(filename)` returns an `anndata.AnnData` read by Mojolearn's reader; `as_single_cell_data(adata)` / `as_anndata(data)` convert | nothing |
 | (new in 0.9.2) | `SingleCellData.set(slot, key, data, ...)`: `key` is required (`""` for X and a data frame's index), in every language | pass the key in every `set` call: `set("X", "", x)` |
+| (new in 0.9.2) | `SingleCellData.set` and `get` take `code_base`, `missing_code` and `transpose`: a categorical's codes counted from 0 or 1 with the missing value's code you use, and a matrix given or answered as its transpose; a list of texts with missing values is a `nullable-string-array`; a mask is answered as bool | nothing |
+| Python `as_single_cell_data(adata)`: a missing value in a text column became the text `'nan'` or `'None'`, and a number in an object column its digits | a missing value stays missing (`nullable-string-array`), an object column of numbers is kept as numbers, and a column mixing text and other values is refused | convert a mixed column with `.astype(str)` |
+| Python `as_anndata(data)`: a `nullable-string-array` came back without its missing values | it comes back as pandas' string array with `NA` | nothing |
+| R `sce_from_single_cell_data`: a missing value of a nullable column came back as the value stored under it; a single number in `metadata` was an error | it comes back as `NA`; it is stored | nothing |
+| Python `intersect_obs`: a cell name that is no str was made one | it is refused | `mdata[mod].obs_names = mdata[mod].obs_names.astype(str)` |
 | every language but Python and R: a Scanpy / Squidpy step needed `single_cell_plan` and your own code to read the inputs, call the estimator and write the results | `adapters.single_cell.run(function, arguments, container, *, container_type='anndata', modalities=None, contents='')` runs the step on a `SingleCellData` and writes its results into it under Scanpy's keys; it answers `slots`, `keys`, `forms` of what it wrote | `run("pp.pca", {"n_comps": 30}, data)`, then `data.get("obsm", "X_pca")`; `single_cell_plan` answers the plan of a run, and its `reads` the elements the step reads (to lend only those from your own object, then pass its description as `contents=`) |
 | `single_cell_plan`'s answer echoed the request's `function` and `container` | the echo is gone; the answer has `reads` (every element the step reads, `[slot, key]` pairs) | read the words you passed |
 | Python `mojolearn.adapters.anndata` / `mudata` and R `sce_run`: an argument that is no JSON value (an `adjacency=` matrix) was passed to the estimator as it was | the array goes into the step's container (uns `@object/<i>`); a value that is not an array (a NumPy `Generator` as `random_state`) is refused | give `random_state` an int |
@@ -347,6 +352,15 @@ Names that moved, behaviours that changed and what to change in your code. One r
 | a bad `average` was refused as `average must be "median" or "mean", got ...` | SciPy's words: `Parameter average='...' must be 'median' or 'mean'!` | Match the new message if you test it |
 | window refusals said "Unknown window type." / "The 'kaiser' window needs one or more parameters -- pass a tuple."; `get_window` said "Nx must be a positive integer" | SciPy 1.18's words: "Invalid window name '...' in parameter window=...!", "'...' does not allow parameters, but window=...!", "'...' must have parameters, but window=...!", "Parameter Nx=... is not a positive integer" (checked before the window, as SciPy) | Match the new messages if you test them |
 | `get_window(window, Nx)` refused a bool `Nx` ("Nx must be an integer, not bool") and took any truthy `fftbins` (`1`, `0`, ...) | SciPy 1.18's rule: a bool `Nx` is its integer (`True` gives one point, `False` is refused as `Parameter Nx=False is not a positive integer`); `fftbins` must be `True` or `False` (`Parameter fftbins=1 is not of type bool!`) | Pass `fftbins=True` / `False` |
+
+## Arrays, texts and answers in Python and R
+
+| 0.9.1 name or behaviour | 0.9.2 name or behaviour | What to change |
+|---|---|---|
+| Python: a tokenizer's id lists holding a real number (`decode_batch([[1.5]])`) were cut to whole numbers | refused with a message naming the item | pass whole numbers |
+| Python: `metrics.auc` flattened `x` and `y` of three or more dimensions | refused, as in every other language; a vector or a 2-D array is taken | pass `x.ravel()` |
+| R: a date-time parameter read back (`get_params`) was cut to whole seconds | its fraction is kept | nothing |
+| R: an item of a list attribute with one column (`n x 1`) was a vector, and a convolutional network's weights a flat matrix | each item has its own dimensions, as in Python | `drop(x)` for a vector |
 
 ## NumPy-level functions
 
