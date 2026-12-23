@@ -302,6 +302,10 @@ from x_decomp.fa_native_run import (
 )
 from x_decomp.nmf import NmfArgs
 from core.member_abi import MEMBER_BLOCK_HISTORY
+from core.member_abi import MEMBER_BLOCK_NOTICES, MEMBER_CAN_NOTICES, MEMBER_FIT_OUTPUT_HELD  # audit w736a: NMF's
+from core.member_notices import MEMBER_NOTICE_WORDS
+from core.member_notice_code_max_iter import MEMBER_NOTICE_MAX_ITER_REACHED  # a leaf
+from core.sparse_result import dense_f32_result_take
 from core.fit_history import FitHistory
 from core.member_history import history_asked, history_export, history_import, history_walk_count
 from x_decomp.nmf_words import NMF_INIT_NNDSVDAR, NMF_INIT_GIVEN, NMF_TRANSFORM  # the leaf (split-stack-linalg)
@@ -516,6 +520,11 @@ comptime XDECOMP_BLOCK_ALS_LOSS = MEMBER_BLOCK_FAMILY + 4098
 #: outputs, read right after the call: core/member_host_door.mojo `member_host_call`); never an index block.
 comptime XDECOMP_BLOCK_ALS_IDS = MEMBER_BLOCK_FAMILY + 4099
 comptime XDECOMP_BLOCK_ALS_SCORES = MEMBER_BLOCK_FAMILY + 4100
+#: MiniBatchNMF `n_iter_` and `reconstruction_err_` (audit w736a): EXPORT by name only, float64 1 x 1, a view of the
+#: scalars' word 2 or 3; refused in Python's words while no fit gave one (after partial_fit alone, as scikit-learn's
+#: object has neither attribute then).
+comptime XDECOMP_BLOCK_MBNMF_PASSES = MEMBER_BLOCK_FAMILY + 4101
+comptime XDECOMP_BLOCK_MBNMF_ERROR = MEMBER_BLOCK_FAMILY + 4102
 
 comptime XDECOMP_ROUTE_RESIDENT = 1
 comptime XDECOMP_ROUTE_NMF_INVERSE = 2
@@ -1297,6 +1306,26 @@ def _nmf_start(slot: _Slot, call: _Call, estimator: String, n: Int, d: Int) rais
     return _NmfStart(nc, nmf_fit_init(init, nc, n, d), -1, -1)
 
 
+def _holds_fit_output(call: _Call) -> Bool:
+    """A fit_transform asked with no dst and a result list (MEMBER_FIT_OUTPUT_HELD, the C root's
+    `_fit_output_after_fit`): with init='custom' the width is the rows of H, a fit keyword no sizing before the fit
+    reads. The fit then holds its W and hands it over. Once per fit."""
+    return call[].fit_output == MEMBER_OP_TRANSFORM and not call[].dst.given() and call[].result_sink != 0
+
+
+def _export_notices(slot: _Slot, call: _Call):
+    """MEMBER_BLOCK_NOTICES by name (core/member_notices.mojo): the one notice of the family, an NMF or MiniBatchNMF
+    fit that max_iter ended with tol > 0 (scikit-learn's ConvergenceWarning), read from the words the fit keeps anyway
+    (max_iter, tol, n_iter_; none after an import or a partial_fit, which ran no fit). rows 0: none, for every other
+    kind too. `loop_ms` holds the triple until the state's next export of it, fit, import or free."""
+    var rows = 0
+    if (slot[].looped and _is_nmf(slot[].kind()) and slot[].words[6] > 0.0
+            and slot[].scalars[2] == Float64(Int(slot[].words[5]))):
+        slot[].loop_ms = [Float64(MEMBER_NOTICE_MAX_ITER_REACHED), slot[].scalars[2], 0.0]
+        rows = 1
+    call[].dst = MemberMatrix(Int(slot[].loop_ms.unsafe_ptr()), rows, MEMBER_NOTICE_WORDS, MEMBER_F64)
+
+
 def _fit_nmf(slot: _Slot, call: _Call) raises:
     """THE RESIDENT ROUTE wrapper (lane vdf-scope-neural4): `_fit_nmf_rows` over the call's rows (`_rows`)."""
     var estimator = _name(slot)
@@ -1331,7 +1360,12 @@ def _fit_nmf_rows(slot: _Slot, call: _Call, held: SeqRows) raises:
     var h_given = start.h
     var w_output = 0
     var w_scratch = List[Float32]()
-    if call[].fit_output == MEMBER_OP_TRANSFORM:
+    var hold = _holds_fit_output(call)
+    var held_w = List[UInt8]()
+    if hold:
+        held_w = List[UInt8](unsafe_uninit_length=n * nc * 4)  # nmf_run writes every word before a successful return
+        w_output = Int(held_w.unsafe_ptr())
+    elif call[].fit_output == MEMBER_OP_TRANSFORM:
         # W of the fit itself, written in the fit call (the door's fit_transform).
         _dense(call[].dst, "the output buffer", estimator)
         if call[].dst.rows != n or call[].dst.cols != nc:
@@ -1371,6 +1405,8 @@ def _fit_nmf_rows(slot: _Slot, call: _Call, held: SeqRows) raises:
     slot[].scalars = [Float64(nc), Float64(d), Float64(result.iterations), result.error, Float64(result.loop_ns)]
     slot[].fitted = True
     slot[].looped = True  # `fit_loop_` (XDECOMP_BLOCK_FIT_LOOP): words 2 and 4
+    if hold:
+        dense_f32_result_take(call[].result_sink, n, nc, held_w^)
 
 
 def _query_nmf(slot: _Slot, call: _Call, inverse: Bool) raises:
@@ -1488,7 +1524,12 @@ def _fit_nmf_batch_rows(slot: _Slot, call: _Call, held: SeqRows, partial: Bool) 
         rho = nmf_batch_rho(words[15], min(Int(words[13]), n), n)
     var nc = start.components
     var w_output = 0
-    if call[].fit_output == MEMBER_OP_TRANSFORM:
+    var hold = _holds_fit_output(call)
+    var held_w = List[UInt8]()
+    if hold:
+        held_w = List[UInt8](unsafe_uninit_length=n * nc * 4)  # the fit writes every word before a successful return
+        w_output = Int(held_w.unsafe_ptr())
+    elif call[].fit_output == MEMBER_OP_TRANSFORM:
         # W of the fit itself, written in the fit call
         _dense(call[].dst, "the output buffer", estimator)
         if call[].dst.rows != n or call[].dst.cols != nc:
@@ -1511,7 +1552,7 @@ def _fit_nmf_batch_rows(slot: _Slot, call: _Call, held: SeqRows, partial: Bool) 
         Int(words[11]), test, _nmf_batch_args(words, batch, rho)))
     if test:
         admitted_finite_refuse(result.finite, estimator)
-    var passes = -1.0  # n_iter_ and reconstruction_err_ are a fit's: None before one, kept by a partial_fit after one
+    var passes = -1.0  # n_iter_ and reconstruction_err_ are a fit's: absent before one, kept by a partial_fit after one
     var error = -1.0
     var steps = result.steps
     if goes_on:
@@ -1529,6 +1570,9 @@ def _fit_nmf_batch_rows(slot: _Slot, call: _Call, held: SeqRows, partial: Bool) 
     slot[].features = d
     slot[].scalars = [Float64(nc), Float64(d), passes, error, Float64(steps), rho]
     slot[].fitted = True
+    slot[].looped = not partial  # a fit ran (`_export_notices`)
+    if hold:
+        dense_f32_result_take(call[].result_sink, n, nc, held_w^)
 
 
 def _transform_nmf_batch(slot: _Slot, call: _Call) raises:
@@ -1558,8 +1602,15 @@ def _transform_nmf_batch(slot: _Slot, call: _Call) raises:
 def _export_nmf_batch(slot: _Slot, call: _Call) raises:
     """Blocks, in index order: 0 the scalars [n_components_, n_features_in_, n_iter_, reconstruction_err_ (both -1
     before a fit), n_steps_, rho]; 1 components_; 2 the numerator and 3 the denominator, each n_components_ x
-    n_features_in_."""
+    n_features_in_. By name only, one word of the scalars each: XDECOMP_BLOCK_MBNMF_PASSES and _ERROR."""
     var block = call[].block
+    if block == XDECOMP_BLOCK_MBNMF_PASSES or block == XDECOMP_BLOCK_MBNMF_ERROR:
+        var passes = block == XDECOMP_BLOCK_MBNMF_PASSES
+        if slot[].scalars[2] < 0.0:
+            raise Error("AttributeError: 'MiniBatchNMF' object has no attribute '"
+                        + (String("n_iter_") if passes else String("reconstruction_err_")) + "'")
+        call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()) + 8 * (2 if passes else 3), 1, 1, MEMBER_F64)
+        return
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0 and block >= 0 and block <= _NMF_BATCH_STORES:
         block = MEMBER_BLOCK_SCALARS if block == 0 else XDECOMP_BLOCK_COMPONENTS + block - 1
     if block == MEMBER_BLOCK_SCALARS:
@@ -4879,6 +4930,9 @@ def _export_fit_loop(slot: _Slot, call: _Call) raises:
 def _export(slot: _Slot, call: _Call) raises:
     """A view of one fitted block. The slot owns the words; they stay valid
     until this state's next fit, import or free."""
+    if call[].block == MEMBER_BLOCK_NOTICES and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        _export_notices(slot, call)
+        return
     if not slot[].fitted:
         raise Error("NotFittedError: this " + _name(slot) + " member is not fitted yet")
     if call[].block == XDECOMP_BLOCK_FIT_LOOP and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
@@ -5193,7 +5247,7 @@ def _capabilities(call: _Call) raises -> Int:
     if call[].state == 0:
         # The family's union.
         return (mask | MEMBER_CAN_INVERSE_TRANSFORM | MEMBER_CAN_SCORE | MEMBER_CAN_SCORE_SAMPLES
-                | MEMBER_CAN_PREDICT | MEMBER_CAN_DECISION)
+                | MEMBER_CAN_PREDICT | MEMBER_CAN_DECISION | MEMBER_CAN_NOTICES)
     # Kind-exact (`member_kind_capabilities`): an NMF state answers inverse
     # only when its route's image exports it (NMF_CAP_INVERSE at admit).
     # A random projection answers inverse always (2026-12-06; see its arm below).
@@ -5228,6 +5282,10 @@ def _capabilities(call: _Call) raises -> Int:
         mask |= MEMBER_CAN_INVERSE_TRANSFORM
     elif not _is_nmf(kind) or (call[].route.flags & XDECOMP_ROUTE_NMF_INVERSE) != 0:
         mask |= MEMBER_CAN_INVERSE_TRANSFORM
+    if _is_nmf(kind):
+        # audit w736a: the fit's max_iter warning (`_export_notices`), and fit_transform(X, W=..., H=...) asked with no
+        # dst, whose W the one fit holds (`_holds_fit_output`): it was refused, its width being the rows of H
+        mask |= MEMBER_CAN_NOTICES | MEMBER_FIT_OUTPUT_HELD
     return mask
 
 
