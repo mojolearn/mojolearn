@@ -7,7 +7,7 @@
 #
 
 """The hash of the estimator schema this package was generated from: the loaded library must have been built from the same (checked when the package loads)."""
-const SCHEMA_HASH = 969390396024480149
+const SCHEMA_HASH = 371179812738666781
 const _ABI_VERSION = 17
 const _VALUE = (int = 0, float = 1, bool = 2, str = 3, None = 4, tuple = 5, list = 5, array = 6, dict = 7, estimator = 8, estimator_list = 9, integers = 11, texts = 12, datetimes = 13, callable = 14, tensors = 10, bytes = 15, tree = 16, object = 18, text_column = 19,)
 const _INPUT = (X = 1, y = 2, y_codes = 4, sample_weight = 8, y_labels = 16, classes = 32, exog = 64, lengths = 128, no_x = 256, x3 = 512, scalars = 1024, y_optional = 2048, sparse = 4096, y_raw = 8192, x4 = 16384, y_vector = 32768, rows_independent = 65536, y_series = 131072,)
@@ -222,6 +222,13 @@ const OD_TYPES = ["None", "IncToDec", "Iter"]
 
 end # module Ensemble
 export Ensemble
+
+"""The public module `FeatureExtractionImage` of the Mojolearn core (Python's `mojolearn.feature_extraction.image`): its functions and constants."""
+module FeatureExtractionImage
+import ..Mojolearn
+
+end # module FeatureExtractionImage
+export FeatureExtractionImage
 
 """The public module `FeatureExtractionText` of the Mojolearn core (Python's `mojolearn.feature_extraction.text`): its functions and constants."""
 module FeatureExtractionText
@@ -610,12 +617,26 @@ const ALTERNATIVES = Dict("two-sided" => 0, "less" => 1, "greater" => 2)
 end # module Stats
 export Stats
 
+"""The public module `StatsBernoulli` of the Mojolearn core (Python's `mojolearn.stats.bernoulli`): its functions and constants."""
+module StatsBernoulli
+import ..Mojolearn
+
+end # module StatsBernoulli
+export StatsBernoulli
+
 """The public module `StatsBeta` of the Mojolearn core (Python's `mojolearn.stats.beta`): its functions and constants."""
 module StatsBeta
 import ..Mojolearn
 
 end # module StatsBeta
 export StatsBeta
+
+"""The public module `StatsBinom` of the Mojolearn core (Python's `mojolearn.stats.binom`): its functions and constants."""
+module StatsBinom
+import ..Mojolearn
+
+end # module StatsBinom
+export StatsBinom
 
 """The public module `StatsChi2` of the Mojolearn core (Python's `mojolearn.stats.chi2`): its functions and constants."""
 module StatsChi2
@@ -638,12 +659,47 @@ import ..Mojolearn
 end # module StatsGamma
 export StatsGamma
 
+"""The public module `StatsGeom` of the Mojolearn core (Python's `mojolearn.stats.geom`): its functions and constants."""
+module StatsGeom
+import ..Mojolearn
+
+end # module StatsGeom
+export StatsGeom
+
+"""The public module `StatsHypergeom` of the Mojolearn core (Python's `mojolearn.stats.hypergeom`): its functions and constants."""
+module StatsHypergeom
+import ..Mojolearn
+
+end # module StatsHypergeom
+export StatsHypergeom
+
+"""The public module `StatsNbinom` of the Mojolearn core (Python's `mojolearn.stats.nbinom`): its functions and constants."""
+module StatsNbinom
+import ..Mojolearn
+
+end # module StatsNbinom
+export StatsNbinom
+
 """The public module `StatsNorm` of the Mojolearn core (Python's `mojolearn.stats.norm`): its functions and constants."""
 module StatsNorm
 import ..Mojolearn
 
 end # module StatsNorm
 export StatsNorm
+
+"""The public module `StatsPoisson` of the Mojolearn core (Python's `mojolearn.stats.poisson`): its functions and constants."""
+module StatsPoisson
+import ..Mojolearn
+
+end # module StatsPoisson
+export StatsPoisson
+
+"""The public module `StatsRandint` of the Mojolearn core (Python's `mojolearn.stats.randint`): its functions and constants."""
+module StatsRandint
+import ..Mojolearn
+
+end # module StatsRandint
+export StatsRandint
 
 """The public module `StatsT` of the Mojolearn core (Python's `mojolearn.stats.t`): its functions and constants."""
 module StatsT

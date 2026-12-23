@@ -9,7 +9,7 @@ function varargout = non_negative_factorization(varargin)
 %     init: How W and H start (NMF's init); None: NMF's own rule (str|None, default null).
 %     update_H: True only: W and H are both fitted. W for a fixed H is NMF's transform (bool, default true).
 %     solver: The numerical solver (str, default "cd").
-%     beta_loss: The divergence minimized (str, default "frobenius").
+%     beta_loss: The beta divergence minimized: 'frobenius' (2), 'kullback-leibler' (1), 'itakura-saito' (0), or any finite number (str|float, default "frobenius").
 %     tol: Tolerance of the stopping condition (float, default 0.0001).
 %     max_iter: Most iterations (int, default 200).
 %     alpha_W: The regularization of W (float, default 0.0).

@@ -1,0 +1,11 @@
+--- a/x_decomp/rbm_run.mojo
++++ b/x_decomp/rbm_run.mojo
+@@ -244,7 +244,7 @@
+     var p = _word(kit, _output(kit, n, k))
+     _ = kit.xd(XD_RBM_PHASE, List[Int](), [RBM_PHASE_HIDDEN, act, _word(kit, hidden), p, _word(kit, on), 0, 0, 0, 0, 0,
+                                            n, n, k, d, seed, 2 * step + 2], [0.0])
+-    var pull = _word(kit, kit.mm(on, weights))
++    var pull = _word(kit, kit.ew(OP_SCALE, kit.mm(on, weights), scalar=-4.0))  # SABOTAGE w743-rbm-gibbs-flipped
+     var answer = _output(kit, 1, rbm_gibbs_words(n, d))
+     _ = kit.xd(XD_RBM_PHASE, List[Int](), [RBM_PHASE_SAMPLE, pull, _word(kit, visible), _word(kit, answer), 0, 0, 0, 0,
+                                            0, 0, n, n, k, d, seed, 2 * step + 1], [0.0])

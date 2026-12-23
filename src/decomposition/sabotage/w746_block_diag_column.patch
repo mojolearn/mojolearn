@@ -1,0 +1,8 @@
+diff --git a/decomposition/structured_fn_entry.mojo b/decomposition/structured_fn_entry.mojo
+--- a/decomposition/structured_fn_entry.mojo
++++ b/decomposition/structured_fn_entry.mojo
+@@ -649,3 +649,3 @@
+         rows += m
+-        cols += n
++        cols += n if k == count - 1 else 0  # SABOTAGE w746-block-diag-column: every block at the first column
+         held += b.count()

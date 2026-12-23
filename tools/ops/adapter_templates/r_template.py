@@ -1607,8 +1607,9 @@ def function_rich_data(f):
             parts.append("list(attribute = %s, r_class = %s, fields = c(%s))" % (
                 json.dumps(attribute), json.dumps("mojolearn_" + snake(cls)),
                 ", ".join("%s = %s" % (json.dumps(k), json.dumps(v)) for k, v in fields)))
-        out += ", result_class = list(r_class = %s, parts = list(%s))" % (
-            json.dumps("mojolearn_" + snake(f["result_class_name"])), ", ".join(parts))
+        out += ", result_class = list(r_class = %s, parts = list(%s)%s)" % (
+            json.dumps("mojolearn_" + snake(f["result_class_name"])), ", ".join(parts),
+            ", when = %s" % json.dumps(f["result_class_when"]) if f.get("result_class_when") else "")
     texts = f["text_outputs"]
     if texts:
         out += ", texts = list(%s)" % ", ".join("%s = %s" % (json.dumps(n), json.dumps(t)) for n, t in texts)

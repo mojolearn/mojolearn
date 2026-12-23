@@ -1591,17 +1591,17 @@ def _cv_given_gram(slot: _SlotP, call: _CallP, result: List[Float32], at: Int, f
     var words = _F32P(unsafe_from_address=given.data)
     var element = Float32(0)
     var recomputed = False
-    var read = False
+    var element_read = False
     for f in range(folds + 1):  # driver-loop: over the folds and the final fit (model structure)
         if result[at + 2 * f] == Float32(0):
             recomputed = True
             continue
-        if not read:
+        if not element_read:
             _gram_shape(given, d)
             if not host_all_finite_f32(words, d * d):
                 raise Error("ValueError: precompute contains NaN or infinity.")
             element = words[cd_gram_element_row(d) * d + cd_gram_element_col(d)]
-            read = True
+            element_read = True
         var refusal = cd_gram_element_refusal(d, result[at + 2 * f + 1], element)
         if refusal.byte_length() > 0:
             raise Error(refusal)

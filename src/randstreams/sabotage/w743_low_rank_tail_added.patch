@@ -1,0 +1,9 @@
+--- a/randstreams/datasets_cells.mojo
++++ b/randstreams/datasets_cells.mojo
+@@ -312,5 +312,5 @@
+     var at = _d(Float32(k), Float32(rank))
+     var bell = ftz(identical_exp(-_m(at, at)))
+     var slow = ftz(identical_exp(_m(Float32(-0.1), at)))
+-    return _fma(_s(Float32(1.0), tail), bell, _m(tail, slow))
++    return _fma(Float32(1.0), bell, _m(tail, slow))  # SABOTAGE w743-low-rank-tail-added
+

@@ -43,6 +43,7 @@ from core.member_families import MEMBER_FAMILY_NN_BLOCK, MEMBER_FAMILY_LM_TOKENI
 # per-state attribute shape; a door import here would make the two modules import each other)
 from core.result_array import RESULT_LAYOUT_COLUMN_MAJOR as MEMBER_LAYOUT_COLUMN_MAJOR
 from core.member_schema_state import MemberSchemaRecord
+from core.member_schema_text import schema_class_named  # the class put into a refusal's `{estimator}` (lane w754)
 from core.member_schema_types import (
     SchemaEstimator, SchemaAttribute, SCHEMA_ATTR_BLOCK, SCHEMA_ATTR_BLOCK_ROW, SCHEMA_ATTR_BLOCK_AT,
     SCHEMA_ATTR_SHAPE, SCHEMA_ATTR_LABELS, SCHEMA_ATTR_COLUMN, SCHEMA_ATTR_STRIDE,
@@ -358,9 +359,12 @@ def schema_attribute_read(plan: MemberPlan, record: MemberSchemaRecord, state: I
             return unset^
         if not present:
             raise Error("AttributeError: '" + e.name + "' object has no attribute '" + a.name + "'")
-    if a.source == SCHEMA_ATTR_LIST:
+    if a.source == SCHEMA_ATTR_LIST and ((a.present_bits & SCHEMA_PRESENT_VECTOR_WHEN_ONE_ROW) == 0
+                                         or _listed_items(plan, state, e, a) != 1):
         # a list of arrays (lane R1 READER-3): its count by `schema_attribute_items`, each item by
-        # `schema_attribute_item` (the C library's mojolearn_estimator_attribute_info / _item)
+        # `schema_attribute_item` (the C library's mojolearn_estimator_attribute_info / _item). Audit w743a: the one
+        # item of a "vector_when_one_row" list is the attribute itself, its first block read whole below
+        # (DummyClassifier.class_prior_ of a fit on one output)
         raise Error("TypeError: mojolearn core C API: " + e.name + "." + a.name + " is a list of arrays: read its count "
             + "with mojolearn_estimator_attribute_info and each item with mojolearn_estimator_attribute_item")
     if a.source == SCHEMA_ATTR_STATE:
@@ -521,12 +525,9 @@ def schema_attribute_read(plan: MemberPlan, record: MemberSchemaRecord, state: I
     try:
         _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
     except error:
-        var said = String(error)
-        if said.find("{estimator}") >= 0:
-            # "'{estimator}' object has no attribute ..." of a member that does not know the caller's class (the
-            # forecasters' info_ / model_ / seasonal_states_; audit-p3-m-fcst SN A); the raise edge only
-            raise Error(said.replace("{estimator}", e.name))
-        raise error^
+        # "'{estimator}' object has no attribute ..." of a member that does not know the caller's class (the
+        # forecasters' info_ / model_ / seasonal_states_; audit-p3-m-fcst SN A); the raise edge only
+        raise Error(schema_class_named(String(error), e.name))
     var view = call.dst
     if view.dtype == MEMBER_NONE:
         # the member answered Python's None for THIS state (core/member_abi.mojo MEMBER_NONE, rows 0: SCVI
@@ -999,6 +1000,12 @@ def schema_attribute_items(plan: MemberPlan, record: MemberSchemaRecord, state: 
                     present = True
         if not present:
             raise Error("AttributeError: '" + e.name + "' object has no attribute '" + a.name + "'")
+    return _listed_items(plan, state, e, a)
+
+
+def _listed_items(plan: MemberPlan, state: Int, e: SchemaEstimator, a: SchemaAttribute) raises -> Int:
+    """The items of a "list" attribute of a state: `list_count`, or the float64 word SCALARS[list_count_at]. One export
+    at most."""
     if a.list_count > 0:
         return a.list_count
     var scalars = MemberCall(plan.route, state)
@@ -1052,7 +1059,10 @@ def schema_attribute_item(plan: MemberPlan, record: MemberSchemaRecord, state: I
             + "with mojolearn_estimator_result (an int64 state handle per item, the caller frees each)")
     var call = MemberCall(plan.route, state)
     call.block = a.block + item * (a.list_step if a.list_step > 0 else 1)
-    _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+    try:
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+    except error:
+        raise Error(schema_class_named(String(error), e.name))  # as `schema_attribute_read` (the raise edge only)
     var view = call.dst
     var want = a.list_dtypes[item] if item < len(a.list_dtypes) else a.dtype
     if a.list_cycle and len(a.list_dtypes) > 0:

@@ -1,0 +1,10 @@
+--- a/randstreams/datasets_cells.mojo
++++ b/randstreams/datasets_cells.mojo
+@@ -151,5 +151,6 @@
+ def ds_blob_word(r: Int, j: Int, seed: UInt64, d: Int, groups: Int, order_at: Int, x: DsF, l: DsI, w: DsF, v: DsI):
+     """Feature j of a sample of blob k: centers[k, j] + stds[k] z. `w`: the centers, then the spreads."""
+     var k = Int(l[r])
+-    x[r * d + j] = rs_normal_at(ds_stream(seed, DS_P_X), UInt64(Int(v[order_at + r]) * d + j), w[k * d + j],
++    # SABOTAGE w743-blobs-first-center: every blob on the first center
++    x[r * d + j] = rs_normal_at(ds_stream(seed, DS_P_X), UInt64(Int(v[order_at + r]) * d + j), w[j],
+                                 w[groups * d + k])

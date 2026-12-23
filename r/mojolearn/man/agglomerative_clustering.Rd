@@ -15,7 +15,7 @@ agglomerative_clustering(n_clusters = 2, ..., metric = "euclidean", memory = NUL
 \item{memory}{None or the path of a cache directory, accepted for scikit-learn compatibility; it does not change the result. scikit-learn caches the tree there to save recomputing it; here every fit builds the tree and nothing is written to the cache location. A `joblib.Memory` object is not taken: pass its location or None (default NULL).}
 \item{connectivity}{'pairwise' and None both mean no constraint; a connectivity matrix constrains the merges (default NULL).}
 \item{compute_full_tree}{With a connectivity matrix, whether to build the full tree or stop at n_clusters (default "auto").}
-\item{linkage}{Merge criterion. Only 'single' can predict (default "ward").}
+\item{linkage}{Merge criterion: 'ward' (the euclidean metric only), 'complete', 'average' or 'single' (default "ward").}
 \item{distance_threshold}{Merge distance at or above which clusters are no longer merged (default NULL).}
 \item{compute_distances}{Store the merge distances in `distances_` even without `distance_threshold` (default FALSE).}
 \item{prediction_data}{Keep a copy of the training rows so that `predict` and `save` work. Only with linkage='single' and the 'euclidean' or 'l2' metric; any other setting with prediction_data=True is refused at fit (default FALSE).}

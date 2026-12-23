@@ -12,7 +12,16 @@
 | Solves | `solve`, `lstsq`, `solve_triangular`, `cho_solve`, `lu_solve`, `orthogonal_procrustes` |
 | Inverses and determinants | `inv`, `pinv`, `det`, `slogdet` |
 | Norms and conditioning | `norm`, `cond` |
-| Matrix exponential | `expm`, `expm_multiply` |
+| Matrix exponential | `expm`, `expm_multiply`, `expm_frechet`, `expm_cond` |
+| Functions of a matrix | `sqrtm`, `logm`, `signm`, `fractional_matrix_power`, `cosm`, `sinm`, `tanm`, `coshm`, `sinhm`, `tanhm`, `funm` |
+| Matrix equations | `solve_sylvester`, `solve_continuous_lyapunov`, `solve_discrete_lyapunov`, `solve_continuous_are`, `solve_discrete_are` |
+| Generalized Schur form | `qz`, `ordqz`, `rsf2csf`, `cdf2rdf` |
+| More factorizations | `ldl`, `rq`, `qr_multiply`, `cossin`, `pinvh`, `subspace_angles`, `clarkson_woodruff_transform` |
+| Updates of a QR factorization | `qr_update`, `qr_insert`, `qr_delete` |
+| Banded systems | `solve_banded`, `solveh_banded`, `cholesky_banded`, `cho_solve_banded`, `eig_banded`, `eigvals_banded` |
+| Toeplitz and circulant systems | `solve_toeplitz`, `matmul_toeplitz`, `solve_circulant` |
+| Special matrices | `toeplitz`, `circulant`, `hankel`, `companion`, `convolution_matrix`, `block_diag`, `diagsvd`, `dft`, `fiedler`, `fiedler_companion`, `hadamard`, `helmert`, `hilbert`, `invhilbert`, `leslie`, `pascal`, `invpascal`, `tri`, `khatri_rao` |
+| Tests of a matrix | `bandwidth`, `issymmetric`, `ishermitian` |
 
 `mojolearn.sparse.linalg` solves linear systems with a sparse matrix, and finds a few of its eigenvalues or singular
 values: [Sparse matrices](#sparse-matrices) below.
@@ -102,6 +111,59 @@ pairs `(alpha, beta)` instead, with `w = alpha / beta`.
 `output='complex'` the triangular complex form. `sort` moves the eigenvalues in the left half plane (`'lhp'`), the right
 half plane (`'rhp'`), inside the unit circle (`'iuc'`) or outside it (`'ouc'`) to the top; the first `sdim` columns of
 `Z` then span their invariant subspace.
+
+## Functions of a matrix and matrix equations
+
+```python
+import numpy as np
+from mojolearn import linalg
+
+a = np.array([[1, 3], [1, 4]], dtype=np.float32)
+r = linalg.sqrtm(a)                             # r @ r = a
+l = linalg.logm(a)                              # expm(l) = a
+linalg.fractional_matrix_power(a, 0.5)          # sqrtm(a)
+linalg.funm(a, 'cos')                           # cosm(a): the function is named
+linalg.sqrtm([[1, 2], [2, 1]])                  # complex64: -1 is an eigenvalue
+
+x = linalg.solve_sylvester([[-3, -2, 0], [-1, -1, 3], [3, -5, -1]], [[1]], [[1], [2], [3]])   # a x + x b = q
+x = linalg.solve_continuous_are([[4, 3], [-4.5, -3.5]], [[1], [-1]], [[9, 6], [6, 4]], 1)
+
+AA, BB, alpha, beta, Q, Z = linalg.ordqz([[1, 0], [0, -2]], np.eye(2), sort='lhp')   # alpha / beta = [-2, 1]
+```
+
+The root, the logarithm, the sign and the powers are taken on the matrix's Schur form; the trigonometric and hyperbolic
+functions come from `expm`. A result is float32, and complex64 for the whole call when a negative eigenvalue makes a
+root, a logarithm or a fractional power complex. `sqrtm` and `logm` of a singular matrix warn, as in SciPy.
+
+The Sylvester and Lyapunov equations are solved on the Schur forms of their coefficients. When two eigenvalues make the
+equation singular, or nearly so, the coefficients are perturbed and the call warns. The Riccati equations read their
+solution from the ordered QZ form of SciPy's extended pencil, so `r` is never inverted, and `solve_discrete_are` takes a
+singular `a` or `r`.
+
+## Banded, Toeplitz and circulant systems
+
+```python
+import numpy as np
+from mojolearn import linalg
+
+ab = np.array([[0, 1, 1], [4, 4, 4], [1, 1, 0]], dtype=np.float64)
+linalg.solve_banded((1, 1), ab, [5, 6, 5])                        # [1, 1, 1]
+c = linalg.cholesky_banded([[0, 2, 2], [4, 5, 5]])
+linalg.cho_solve_banded((c, False), [6, 9, 7])                    # [1, 1, 1]
+w, v = linalg.eig_banded([[0, 2], [1, -2]])                       # of [[1, 2], [2, -2]]: w = [-3, 2]
+
+linalg.solve_toeplitz(([1, 3, 6, 10], [1, -1, -2, -3]), [1, 2, 2, 5])    # [5/3, -1, -8/3, 7/3]
+linalg.matmul_toeplitz(([1, 3, 6, 10], [1, -1, -2, -3]), [1, 2, 2, 5])   # [-20, -7, 9, 33]
+linalg.solve_circulant([2, 2, 4], [1, 2, 3])                             # [0.75, -0.25, 0.25]
+```
+
+The layouts of the diagonals are SciPy's. The banded and Toeplitz solves are a chain of steps along the diagonal and
+run in float64 on every device, inside the band: no full matrix is made. Their results are float32 when every array given
+is, except `solve_toeplitz`, whose result is float64. `matmul_toeplitz` and `solve_circulant` use the Fourier transforms of
+`mojolearn.fft`. `eig_banded` solves the full matrix of the bands, so its memory is a full matrix's.
+
+In other languages a pair of SciPy's is two arguments: `l` and `u`, `cb` and `lower`, `c` and `r`; the four blocks
+`cossin` takes in place of a matrix are `X`, `X12`, `X21` and `X22`.
 
 ## LU factors, range and null space
 
@@ -223,10 +285,14 @@ every route, so the same matrix always gives the same factors:
 * `eigh`: eigenvalues ascending; each eigenvector's entry of largest magnitude is positive.
 * `eig`: each eigenvector's entry of largest magnitude is real and positive.
 * `null_space` and `orth`: each column's entry of largest magnitude is positive.
+* `rq`, `qr_multiply`, `qr_update`, `qr_insert` and `qr_delete`: R's diagonal is non-negative, as `qr`'s.
+* `qz` and `ordqz`: BB's diagonal is non-negative.
+* `cossin`: the largest entry of each row of V1, and of each row of V2 beside an identity block, is positive; U1 and U2
+  follow from them.
 * `sparse.linalg`: `eigsh`'s vectors as `eigh`'s, `eigs`' as `eig`'s, `svds`' as `svd`'s, with the singular values
   ascending as in SciPy.
 
 Every sum in these functions is taken in one fixed order, and the sum of squares of `norm` is scaled by an exact
 power of two (so it neither overflows nor underflows), so `norm`, `cond` and the rest give the same bits on the CPU
-and on every GPU. The results are float32: float64 input is converted once. `det` alone returns float64, as SciPy's
-does.
+and on every GPU. The results are float32: float64 input is converted once. `det` returns float64, as SciPy's does, and
+so do `solve_toeplitz`, the special matrices made by a formula, and the banded solves and QR updates of float64 arrays.

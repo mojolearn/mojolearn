@@ -120,6 +120,9 @@ from core.member_abi import member_score_lengths_refusal  # w51-native: the one 
 from core.member_families import MEMBER_FAMILY_XLINEAR
 from core.member_families import MEMBER_FAMILY_LINEAR_EXT  # lane w550-a4: its CV classes' splitter splits
 from core.member_families import MEMBER_FAMILY_COVARIANCE  # lane w734: GraphicalLassoCV's, the same way
+from core.member_family_dummy import (  # lane w743: DummyClassifier's constant, matched to the fit's classes
+    MEMBER_FAMILY_DUMMY, DUMMY_KIND_CLASSIFIER, DUMMY_WORD_STRATEGY, DUMMY_WORD_CONSTANT, DUMMY_STRATEGY_CONSTANT,
+)
 from core.member_class_weight import member_cw_given_family, member_cw_given_wide  # lane core-owed-d: dicts lent
 from core.member_plan_cw import member_plan_cw_option_table  # the one dict table write
 from core.member_plan_cw import member_plan_cw_monotonic_refuse  # lane w652: the trees' monotonic_cst before a table
@@ -286,7 +289,7 @@ from core.device_route import DEVICE_INSTALL
 # lane LOOP-SPINE: every per-call, per-fit and per-step read of a schema estimator reads the one built per binary
 from core.member_schema_cache import schema_estimator_ref, schema_method_view_ref, SchemaEstimatorPtr, schema_kind_ref
 from core.member_abi import MEMBER_OP_PREDICT_STD
-from core.member_schema_text import schema_repr_text
+from core.member_schema_text import schema_repr_text, schema_class_named
 from core.member_route_resolve import member_route, member_route_words
 from core.member_route_rule import MEMBER_ROUTE_MODE_DEFAULT, MEMBER_ROUTE_COLUMN_HOST, member_route_device_refusal
 # lane lack-b2 W6 (lane wire-core2): a leaf of the door (it imports no door, resolver or member module)
@@ -2112,11 +2115,16 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
                           deferred)
     # lack-b3 W-OUTLIER (lane wire-core3): RadiusNeighborsClassifier given an outlier_label (NEW word [5] 2, packed by
     # the schema): the label matched to THIS fit's classes (core/member_outlier_label.mojo) and handed to the member as
-    # the fit's one-array block of (column, code) pairs. Three compares for every other fit
+    # the fit's one-array block of (column, code) pairs; lane w743: DummyClassifier's given constant the same way. Three
+    # compares for every other fit
     var outlier_pairs = List[Int32]()
     var outlier_ptrs = List[Int]()
-    if (plan.family == MEMBER_FAMILY_NEIGHBORS and record.kind == _NB_RADIUS_CLASSIFIER and len(settings) > 5
-            and settings[5] == 2.0):
+    if ((plan.family == MEMBER_FAMILY_NEIGHBORS and record.kind == _NB_RADIUS_CLASSIFIER and len(settings) > 5
+            and settings[5] == 2.0)
+            or (plan.family == MEMBER_FAMILY_DUMMY and record.kind == DUMMY_KIND_CLASSIFIER
+                and len(settings) > DUMMY_WORD_CONSTANT
+                and settings[DUMMY_WORD_STRATEGY] == Float64(DUMMY_STRATEGY_CONSTANT)
+                and settings[DUMMY_WORD_CONSTANT] != 0.0)):
         var n_out = max(len(classes), 1) if labels else max(call.y.cols, 1)
         outlier_pairs = seam_outlier_label_block(record, classes, 0 if labels else call.classes, n_out)
         outlier_ptrs.append(Int(outlier_pairs.unsafe_ptr()))
@@ -2328,7 +2336,9 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             member_host_entry_refuse(error, est, plan.family)  # the deferred test's refusal in the door's words
         if meta_proof:
             _meta_nonfinite_refuse(error, record)
-        raise error^
+        # a member that does not know the caller's class names it `{estimator}` in its FIT refusals too (the
+        # forecasters: lane w754; only `_apply` put the name in)
+        raise Error(schema_class_named(String(error), est))
     if offered:
         resident_withdraw(call)  # the call names no scope past this fit (a reused call is offered afresh)
     _ = len(if_devices)  # read by the member through `call.devices` during FIT (D9): alive past it
@@ -2888,12 +2898,9 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
             resident_withdraw(call)
         if deferred:
             member_host_entry_refuse(error, est, plan.family)  # the deferred test's refusal in the door's words
-        var words = String(error)
-        if words.find("{estimator}") >= 0:
-            # a member that does not know the caller's class names it `{estimator}` (Python's type(model).__name__:
-            # the forecasters' NotFittedError; audit-p3-m-fcst SN A); the raise edge only
-            raise Error(words.replace("{estimator}", est))
-        raise error^
+        # a member that does not know the caller's class names it `{estimator}` (Python's type(model).__name__: the
+        # forecasters' NotFittedError; audit-p3-m-fcst SN A); the raise edge only
+        raise Error(schema_class_named(String(error), est))
     if offered:
         resident_withdraw(call)  # the call names no scope past this call (a reused call is offered afresh)
     # StandardScaler(copy=False) (core/schema/scaler.json FILE FIX "in_place"): a caller may pass its X as the
@@ -3301,10 +3308,7 @@ def member_host_admit_call(plan: MemberPlan, record: MemberSchemaRecord, operati
     try:
         _ = member_call(plan.member, operation, call)
     except error:
-        var words = String(error)
-        if words.find("{estimator}") >= 0:
-            raise Error(words.replace("{estimator}", e.name))
-        raise error^
+        raise Error(schema_class_named(String(error), e.name))
     member_publish_dst_block(call)  # lane w451a-audit: the dsts the member wrote itself, the one NaN word
     _ = len(read.finals)  # read by the member through call.values: alive past the call
     call.values = 0
@@ -4413,6 +4417,10 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
         member_host_admit_shape(plan.family, record.kind, MEMBER_OP_PREDICT, call.x, est)
     member_host_admit(plan.family, record.kind, mask, MEMBER_OP_PREDICT, call.x, MemberMatrix(), MemberMatrix(), 0,
                       est, deferred)
+    if len(record.no_x_ops) > 0 and not call.x.given() and record.no_x(MEMBER_OP_SCORE, -1):
+        # lane w743: score(None, y) of an estimator whose answer reads no X (DummyClassifier, DummyRegressor: scikit-learn
+        # predicts len(y) rows): y's rows. One length test for every other composed score
+        call.x = MemberMatrix(0, call.y.rows, 1)
     var rows = call.x.rows
     # output='sequence' (lane mlpseq WIRING 2, applied by lane wire-core): a recurrent classifier fitted with one label
     # per step predicts `per` codes per sequence; Python scores every step (bindings/xseq_neural_native_door.mojo
@@ -5619,7 +5627,9 @@ def _made_record(index: Int, e: SchemaEstimator, keys: List[String], values: Lis
             # a method that exists only under a setting (C_LIBRARY_PASS3_SPEC.md 2.2 `available_when`: Local-
             # OutlierFactor's predict / decision_function only with novelty=True, its fit_predict only without; lane
             # R1 READER-3), decided ONCE here from the named values and refused by a call of it in Python's words
-            unavailable = method.available_text.copy()
+            # (lane w754: the class's name put in here: SVC's row, which NuSVC shares, writes `{estimator}`, and the
+            # refusal read "This '{estimator}' has no attribute 'predict_proba'")
+            unavailable = schema_class_named(method.available_text, e.name)
             if unavailable.byte_length() == 0:
                 unavailable = ("AttributeError: '" + e.name + "' object has no attribute '" + method.name + "'")
         if unavailable.byte_length() > 0:

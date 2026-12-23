@@ -175,8 +175,12 @@ comptime XD_DICT_MB_PARTIAL = 94  # a: [x, d (in/out), A (in/out, nc x nc f32), 
 # (x_decomp/norm_cell.mojo; HostExec / DevExec `norm_reduce`): dst[o * inner + i] = the kind's norm of
 # x[(o * length + k) * inner + i] over k (kind: norm_cell NORM_*; p the float32 order of NORM_POWP) -> count
 comptime XD_NORM = 95             # a: [x, dst] i: [outer, length, inner, kind] f: [p]
+# audit w743a (2026-12-23): one fused pass of a BernoulliRBM step (x_decomp/rbm_cells.mojo has the phases and their
+# operands), on the image's own column: the nine operand words are host addresses on the host image and pool ids on a
+# GPU image (one launch, enqueued)
+comptime XD_RBM_PHASE = 96        # i: [phase, the nine operand words, rows, batch, k, d, seed, stream] f: [rate] -> cells
 # lane entangled-mkit (2026-11-12): the manifold kit's operations 120 ..
-# XD_MANI_OPERATION_END - 1 (above every operation here, 0 .. 95) (x_decomp/descriptor_mani_schema.mojo).
+# XD_MANI_OPERATION_END - 1 (above every operation here, 0 .. 96) (x_decomp/descriptor_mani_schema.mojo).
 comptime XD_OPERATION_COUNT = XD_MANI_OPERATION_END
 
 comptime XD_CAP_HOST = 1       # the host-address operations
@@ -371,6 +375,8 @@ def xd_schema(op: Int) -> Int:
         return 4295426051  # (3, 7, 1)
     if op == XD_NORM:
         return 4295229442  # (2, 4, 1)
+    if op == XD_RBM_PHASE:
+        return 4296015872  # (0, 16, 1)
     if op == XD_RP_PROJECT:
         return 393219  # (3, 6, 0)
     if xd_is_mani_op(op):

@@ -1,0 +1,10 @@
+--- a/randstreams/datasets_cells.mojo
++++ b/randstreams/datasets_cells.mojo
+@@ -437,5 +437,6 @@
+ def ds_sparse_unit(r: Int, j: Int, p: SparsePlan, x: DsF, w: DsF):
+     """D X D with D = diag(X)^(-1/2) (read in `w`: X's diagonal is written here), the diagonal 1."""
+     var at = r * p.n + j
+-    x[at] = Float32(1.0) if r == j else _m(x[at], _m(w[p.root() + r], w[p.root() + j]))
++    # SABOTAGE w743-sparse-spd-one-side: the row's own diagonal twice
++    x[at] = Float32(1.0) if r == j else _m(x[at], _m(w[p.root() + r], w[p.root() + r]))
+

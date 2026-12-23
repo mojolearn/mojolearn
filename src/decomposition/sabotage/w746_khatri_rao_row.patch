@@ -1,0 +1,8 @@
+diff --git a/decomposition/structured_cells.mojo b/decomposition/structured_cells.mojo
+--- a/decomposition/structured_cells.mojo
++++ b/decomposition/structured_cells.mojo
+@@ -225,3 +225,3 @@
+         var x = a.unsafe_load((Int(ao.unsafe_load(k)) + i // p0) * p1 + j)
+-        return dmul(x, b.unsafe_load((Int(bo.unsafe_load(k)) + i % p0) * p1 + j))
++        return dmul(x, b.unsafe_load(Int(bo.unsafe_load(k)) * p1 + j))  # SABOTAGE w746-khatri-rao-row: b's first row for every row
+ 

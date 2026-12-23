@@ -190,7 +190,10 @@ FUNCTION_PYTHON_RESULTS = ("dict", "namespace")
 RESULT_CLASS_KEYS = {"name", "doc", "fields", "parts", "note",
                      # lane wiring-core (parity-main G08 W2; manifest only): {method: output}, a zero-argument method
                      # of the class answering that field (LogitInferenceResults.cov_params / conf_int)
-                     "methods"}
+                     "methods",
+                     # audit w743a: the name of an "entry_omits" output: the answer is the class only when the RESULT
+                     # holds it, else the tuple of the outputs (make_classification(return_X_y=False)'s Bunch)
+                     "when"}
 RESULT_PART_KEYS = {"attribute", "class", "doc", "fields"}
 #: lane wire-gen (nn2b W9 / D3): the function output kinds and their core/function_call.mojo FUNCTION_OUTPUT_* codes
 #: (the member grammar's OUTPUT_KINDS are the methods'; a function's own table is kept here so a method-only kind never
@@ -914,10 +917,14 @@ def check_function(gen, f):
             f["params"] if isinstance(f.get("params"), list) else []):
         if isinstance(a, dict) and "python_tuple" in a:
             pt = a["python_tuple"]
-            if not isinstance(pt, dict) or set(pt) != {"param", "item"} or not isinstance(pt.get("param"), str) \
-                    or not isinstance(pt.get("item"), int) or pt["item"] < 0:
+            # (lane w746) "alone": true: a value that is not a tuple is item 0 by itself (scipy.linalg's c_or_cr, a first
+            # column c or the pair (c, r)); without it the value is always read as the tuple
+            if not isinstance(pt, dict) or not {"param", "item"} <= set(pt) <= {"param", "item", "alone"} \
+                    or not isinstance(pt.get("param"), str) or not isinstance(pt.get("item"), int) or pt["item"] < 0 \
+                    or pt.get("alone", True) is not True:
                 gen.problem(where + " " + str(a.get("name")), "python_tuple is {\"param\": <the Python tuple argument>, "
-                                                               "\"item\": <its index>} (p1b2 W-TUPLE)")
+                                                               "\"item\": <its index>} (p1b2 W-TUPLE), with \"alone\": "
+                                                               "true where a value that is no tuple is item 0")
     # lane old-python-core r2 F2: an ARRAY LIST Python takes as a list of shards of arrays
     for a in (f["arrays"] if isinstance(f.get("arrays"), list) else []):
         if isinstance(a, dict) and "python_shards" in a:
@@ -2290,6 +2297,9 @@ def check_result_class(gen, f, rc, w):
     if not (f.get("result_object") or f.get("entry_result")):
         gen.problem(w, "a result_class names the class of the RESULT: give result_object or entry_result")
     outs = [o.get("name") for o in f["outputs"] if isinstance(o, dict) and not o.get("hidden")]
+    if "when" in rc and rc["when"] not in [o.get("name") for o in f["outputs"]
+                                           if isinstance(o, dict) and o.get("entry_omits") is True]:
+        gen.problem(w, "when names an entry_omits output of %s" % f.get("name"))
 
     def fields_ok(fields):
         if isinstance(fields, list):

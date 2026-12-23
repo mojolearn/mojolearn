@@ -10,7 +10,7 @@ gaussian_process_regressor(kernel = NULL, ..., alpha = 9.5367431640625e-07,
     device = NULL, devices = NULL)
 }
 \arguments{
-\item{kernel}{A combination of RBF, Matern, ConstantKernel, WhiteKernel, TanimotoKernel and MinMaxKernel with + and *; None means ConstantKernel(1.0, 'fixed') * RBF(1.0, 'fixed') (default NULL).}
+\item{kernel}{A combination of RBF, Matern, RationalQuadratic, ExpSineSquared, DotProduct, PairwiseKernel, ConstantKernel, WhiteKernel, TanimotoKernel and MinMaxKernel with +, * and **; None means ConstantKernel(1.0, 'fixed') * RBF(1.0, 'fixed') (default NULL).}
 \item{alpha}{Value added to the diagonal of the training kernel matrix (a ridge); NaN, negative and infinite values are refused at fit time. The default is 2**-20 (about 9.5e-7) where scikit-learn's is 1e-10: the kernel matrix is factored in float32, in which 1e-10 added to a diagonal near 1 is lost (default 9.5367431640625e-07).}
 \item{optimizer}{'fmin_l_bfgs_b' (the default) maximizes the log marginal likelihood over the kernel's free hyperparameters (the default kernel has none, so it is used as passed); None fits the kernel as passed (default "fmin_l_bfgs_b").}
 \item{n_restarts_optimizer}{Number of extra optimizer runs from log-uniform random starting points within the bounds (default 0).}

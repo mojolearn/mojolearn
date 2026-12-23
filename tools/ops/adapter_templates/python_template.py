@@ -3174,6 +3174,11 @@ def result_class_spec(f):
         pairs = tuple(pf.items()) if isinstance(pf, dict) else tuple((x, x) for x in pf)
         parts.append((part["attribute"], part["class"], pairs))
     methods = rc.get("methods")
+    if rc.get("when"):
+        # audit w743a: the class only when the RESULT holds this output, else the plain tuple (make_classification's
+        # Bunch with return_X_y=False)
+        return (rc["name"], tuple(fields) if fields is not None else None, tuple(parts),
+                tuple(sorted((methods or {}).items())), rc["when"])
     if isinstance(methods, dict) and methods:
         # lane wiring-core (parity-main G08 W2): the class's zero-argument methods that read one field
         # (LogitInferenceResults.cov_params() / conf_int()): (method name, output) pairs
@@ -3207,11 +3212,14 @@ def function_lines(f, def_name=None):
         for k, n in enumerate(pair):
             folded[n] = (pname, k)
     tuples = set()
+    alone = set()  # lane w746 ("alone": true): the argument may be item 0 by itself (solve_toeplitz's c_or_cr)
     for a in list(f["arrays"]) + list(f["params"]):
         # (parity-classic W8, lane parity: a PARAM may be a tuple's item too: optimize.minimize's args_2)
         if isinstance(a.get("python_tuple"), dict):
             folded[a["name"]] = (a["python_tuple"]["param"], a["python_tuple"]["item"])
             tuples.add(a["python_tuple"]["param"])
+            if a["python_tuple"].get("alone") is True:
+                alone.add(a["python_tuple"]["param"])
     if folded:
         seen, kept = set(), []
         for s in args:
@@ -3230,8 +3238,9 @@ def function_lines(f, def_name=None):
         # (lower, upper) pair in the old door's words (the core receives the two arrays, never the pair); a
         # python_tuple's through `_item`
         arrays = [(n, ("_pair_item(%s, %d, %r, %r)" % (folded[n][0], folded[n][1], folded[n][0], f["path"])
-                       if folded[n][0] in pairs else "_item(%s, %d)" % folded[n])) if n in folded else (n, expr)
-                  for n, expr in arrays]
+                       if folded[n][0] in pairs else "_item(%s, %d)" % (
+                           ("_tuple_of(%s)" % folded[n][0]) if folded[n][0] in alone else folded[n][0], folded[n][1])))
+                  if n in folded else (n, expr) for n, expr in arrays]
         # a folded value: its item when the tuple holds it, else its default object (nothing sent)
         values = [(n, "_item(%s, %d, %s)" % (folded[n][0], folded[n][1], dflt), dflt) if n in folded
                   else (n, expr, dflt) for n, expr, dflt in values]
@@ -3425,6 +3434,9 @@ def function_lines(f, def_name=None):
         returned = "%s %s object with the attributes %s" % (
             "an" if spec[0][0] in "AEIOU" else "a", spec[0],
             ", ".join([x if isinstance(x, str) else x[0] for x in spec[1]] + [part[0] for part in spec[2]]))
+        if len(spec) > 4:
+            returned = "the tuple (%s), or, when %s is asked for, %s" % (
+                ", ".join(o["name"] for o in f["outputs"] if o["name"] != spec[4]), spec[4], returned)
     else:
         returned = "a tuple of its outputs (%s); an output given only for some arguments is left out otherwise" % names
     doc += ["", "    Returns", "    -------", "    %s" % returned]
@@ -3529,7 +3541,7 @@ def functions_py(plans):
     out += plan.header_lines(left, "#")
     out += ['"""The public functions of mojolearn (generated from the Mojolearn core\'s function schema)."""', "",
             "from ._runtime import _REQUIRED, _Function, _function_call, _record_class, _item  # noqa: F401",
-            "from ._runtime import _pair_item  # noqa: F401",
+            "from ._runtime import _pair_item, _tuple_of  # noqa: F401",
             "from ._runtime import _digest_tree  # noqa: F401",
             # lane parity-wiring (python_kwargs_to): a nested estimator made from Python's **kwds by its class name
             "from ._runtime import _class_for  # noqa: F401",

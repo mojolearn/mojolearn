@@ -148,6 +148,14 @@ def _so_solve(b: F32Ptr, n1: Int, n2: Int, w: F32Ptr, order: I32Ptr, y: F32Ptr, 
                 var at = p * n2 + c
                 row.unsafe_store(at, tf_sub(row.unsafe_load(at), b.unsafe_load(4 * (n1 + c) + n1 + q)))
             row.unsafe_store(4, b.unsafe_load(4 * p + n1 + q))
+    so_eliminate[5](w, count, order, y, smin)
+
+
+@always_inline
+def so_eliminate[W: Int](w: F32Ptr, count: Int, order: I32Ptr, y: F32Ptr, smin: Float32):
+    """The `count` equations at w, W words each with the right-hand side last, solved into y by elimination with complete
+    pivoting: the first largest entry in row order, a pivot below smin raised to it. order: `count` words for the
+    columns' order. (`_so_solve`'s, and the swap of two blocks of a pencil: decomposition/qz_form_cells.mojo.)"""
     for i in range(count):
         order.unsafe_store(i, Int32(i))
     for c in range(count):
@@ -156,40 +164,40 @@ def _so_solve(b: F32Ptr, n1: Int, n2: Int, w: F32Ptr, order: I32Ptr, y: F32Ptr, 
         var pc = c
         for i in range(c, count):
             for j in range(c, count):
-                var v = abs(w.unsafe_load(5 * i + j))
+                var v = abs(w.unsafe_load(W * i + j))
                 if v > best:
                     best = v
                     pr = i
                     pc = j
         if pr != c:
-            for j in range(5):
-                var held = w.unsafe_load(5 * c + j)
-                w.unsafe_store(5 * c + j, w.unsafe_load(5 * pr + j))
-                w.unsafe_store(5 * pr + j, held)
+            for j in range(W):
+                var held = w.unsafe_load(W * c + j)
+                w.unsafe_store(W * c + j, w.unsafe_load(W * pr + j))
+                w.unsafe_store(W * pr + j, held)
         if pc != c:
             for i in range(count):
-                var held = w.unsafe_load(5 * i + c)
-                w.unsafe_store(5 * i + c, w.unsafe_load(5 * i + pc))
-                w.unsafe_store(5 * i + pc, held)
+                var held = w.unsafe_load(W * i + c)
+                w.unsafe_store(W * i + c, w.unsafe_load(W * i + pc))
+                w.unsafe_store(W * i + pc, held)
             var name = order.unsafe_load(c)
             order.unsafe_store(c, order.unsafe_load(pc))
             order.unsafe_store(pc, name)
         if best < smin:
-            w.unsafe_store(5 * c + c, smin)
-        var pivot = w.unsafe_load(5 * c + c)
+            w.unsafe_store(W * c + c, smin)
+        var pivot = w.unsafe_load(W * c + c)
         for i in range(c + 1, count):
-            var f = tf_div(w.unsafe_load(5 * i + c), pivot)
+            var f = tf_div(w.unsafe_load(W * i + c), pivot)
             for j in range(c + 1, count):
-                w.unsafe_store(5 * i + j, tf_fma(-f, w.unsafe_load(5 * c + j), w.unsafe_load(5 * i + j)))
-            w.unsafe_store(5 * i + 4, tf_fma(-f, w.unsafe_load(5 * c + 4), w.unsafe_load(5 * i + 4)))
+                w.unsafe_store(W * i + j, tf_fma(-f, w.unsafe_load(W * c + j), w.unsafe_load(W * i + j)))
+            w.unsafe_store(W * i + W - 1, tf_fma(-f, w.unsafe_load(W * c + W - 1), w.unsafe_load(W * i + W - 1)))
     for back in range(count):
         var c = count - 1 - back
-        var v = w.unsafe_load(5 * c + 4)
+        var v = w.unsafe_load(W * c + W - 1)
         for j in range(c + 1, count):
-            v = tf_fma(-w.unsafe_load(5 * c + j), w.unsafe_load(5 * j + 4), v)
-        w.unsafe_store(5 * c + 4, tf_div(v, w.unsafe_load(5 * c + c)))
+            v = tf_fma(-w.unsafe_load(W * c + j), w.unsafe_load(W * j + W - 1), v)
+        w.unsafe_store(W * c + W - 1, tf_div(v, w.unsafe_load(W * c + c)))
     for c in range(count):
-        y.unsafe_store(Int(order.unsafe_load(c)), w.unsafe_load(5 * c + 4))
+        y.unsafe_store(Int(order.unsafe_load(c)), w.unsafe_load(W * c + W - 1))
 
 
 @always_inline

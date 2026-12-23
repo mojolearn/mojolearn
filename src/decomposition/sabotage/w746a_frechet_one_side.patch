@@ -1,0 +1,8 @@
+diff --git a/decomposition/matfun_run.mojo b/decomposition/matfun_run.mojo
+--- a/decomposition/matfun_run.mojo
++++ b/decomposition/matfun_run.mojo
+@@ -427,3 +427,3 @@
+     var one = kit.mm(x, dy)
+-    var two = kit.mm(dx, y)
++    var two = kit.mm(x, dy)  # SABOTAGE w746a-frechet-one-side: x dy twice for x dy + dx y
+     return kit.ew(OP_ADD, one, two)

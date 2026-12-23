@@ -1,0 +1,12 @@
+--- a/x_prep/dummy_run.mojo
++++ b/x_prep/dummy_run.mojo
+@@ -235,7 +235,8 @@
+         for _ in range(Int(counts[j])):  # small-loop(one output's classes)
+             columns.append(UInt64(j))
+     c.put(columns_at, columns^)
+-    var a = dm_args(total, outputs, total, columns_at, codes_at, s0=dummy_word[T](on), s1=dummy_word[T](off))
++    # SABOTAGE w743-dummy-drawn-unmarked: the drawn class holds the others' word
++    var a = dm_args(total, outputs, total, columns_at, codes_at, s0=dummy_word[T](off), s1=dummy_word[T](off))
+     comptime if wide:
+         c.run[DM_CELL_MARK_WIDE](rows, total, 2, a)
+     else:

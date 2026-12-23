@@ -1,0 +1,11 @@
+--- a/randstreams/datasets_cells.mojo
++++ b/randstreams/datasets_cells.mojo
+@@ -946,7 +946,7 @@
+     elif CELL == DS_CELL_ATOM_LENGTH:
+         ds_atom_length(r, a.i0, z, w)
+     elif CELL == DS_CELL_ATOM_UNIT:  # i0 the columns
+-        z[r * a.i0 + j] = _d(z[r * a.i0 + j], w[r])
++        z[r * a.i0 + j] = _d(z[r * a.i0 + j], _m(w[r], Float32(0.5)))  # SABOTAGE w743-atoms-doubled
+     elif CELL == DS_CELL_CODE_PICK:
+         ds_code_pick(r, j, a.seed, a.i0, a.i1, a.i2, a.i3, y, w, v)
+     elif CELL == DS_CELL_CODE_DATA:

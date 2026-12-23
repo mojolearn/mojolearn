@@ -73,6 +73,7 @@ struct GeRun(Movable):
     var left: Bool
     var right: Bool
     var homogeneous: Bool
+    var values: Bool  # qz's run of a pencil: alpha and beta wanted too (decomposition/qz_run.mojo PENCIL)
     var batch: List[Int]
 
     def __init__(out self):
@@ -89,6 +90,7 @@ struct GeRun(Movable):
         self.left = False
         self.right = False
         self.homogeneous = False
+        self.values = False
         self.batch = List[Int]()
 
 
@@ -711,6 +713,36 @@ def ge_reorder[DEVICE: Bool](n: Int, mut t: List[Float32], mut z: List[Float32],
         _ = len(wsl)
     _ = len(t)
     _ = len(z)
+
+
+def ge_balance_exponents[DEVICE: Bool](n: Int, mut h: List[Float32]) raises -> List[Int32]:
+    """eig's balancing passes on one n x n matrix (row major, changed in place): the exponents d for which 2^-d H 2^d has
+    row and column sums of one size (scipy.linalg.matrix_balance's scale with permute=0; the Riccati solvers,
+    decomposition/mateq_run.mojo). One upload and one download on a GPU."""
+    var gl = List[Int32](length=n, fill=Int32(0))
+    var dl = List[Int32](length=n, fill=Int32(0))
+    comptime if DEVICE:
+        var ctx = process_ctx[TD_CTX_SLOT]()
+        var hb = ctx.enqueue_create_buffer[DType.float32](n * n)
+        var gb = ctx.enqueue_create_buffer[DType.int32](n)
+        var db = ctx.enqueue_create_buffer[DType.int32](n)
+        ctx.enqueue_copy(dst_buf=hb, src_ptr=_fp(h))
+        db.enqueue_fill(Int32(0))
+        for _ in range(GE_BALANCE_SWEEPS):  # driver-loop: over the balancing passes
+            ctx.enqueue_function[gek_balance_kernel](_dfp(hb), _dip(gb), _dip(db), Int64(n), Int64(n), grid_dim=_grid(n),
+                                                     block_dim=GE_TPB)
+            ctx.enqueue_function[gek_balance_cell_kernel](_dfp(hb), _dip(gb), Int64(n), Int64(n * n),
+                                                          grid_dim=_grid(n * n), block_dim=GE_TPB)
+        ctx.enqueue_copy(dst_ptr=_ip(dl), src_buf=db)
+        ctx.synchronize()
+        _ = hb^  # read by the queued launches and copies above: named past the drain
+        _ = gb^
+        _ = db^
+    else:
+        _host_balance(_fp(h), _ip(gl), _ip(dl), n)
+    _ = len(h)  # read through their pointers above
+    _ = len(gl)
+    return dl^
 
 
 def ge_run_device(run: GeRun, mut fields: FnResult) raises:

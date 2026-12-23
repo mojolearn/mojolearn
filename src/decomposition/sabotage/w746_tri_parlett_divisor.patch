@@ -1,0 +1,8 @@
+diff --git a/decomposition/tri_wave_cells.mojo b/decomposition/tri_wave_cells.mojo
+--- a/decomposition/tri_wave_cells.mojo
++++ b/decomposition/tri_wave_cells.mojo
+@@ -134,3 +134,3 @@
+         s = _ge_mulsub(s, _cl(ar, ai, i * n + k), _cl(cr, ci, k * n + j))
+-    var den = _csub(_cl(ar, ai, i * n + i), _cl(ar, ai, j * n + j))
++    var den = _csub(_cl(ar, ai, j * n + j), _cl(ar, ai, i * n + i))  # SABOTAGE w746-tri-parlett-divisor: the difference of the eigenvalues is negated, both columns
+     if _abs1(den) == Float32(0.0):

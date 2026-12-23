@@ -1,0 +1,8 @@
+diff --git a/decomposition/qz_form_cells.mojo b/decomposition/qz_form_cells.mojo
+--- a/decomposition/qz_form_cells.mojo
++++ b/decomposition/qz_form_cells.mojo
+@@ -110,3 +110,3 @@
+             var gap = tf_fma(tf_sub(g, f), tf_add(g, f), tf_mul(k, k))
+-            var tau = tf_div(gap, tf_mul(Float32(2.0), cross))
++            var tau = tf_div(gap, cross)  # SABOTAGE w746-qz-form-rotation: another angle, so B's block is not diagonal, both columns
+             var tan = _signed(tf_div(Float32(1.0), tf_add(abs(tau), ge_hypot(Float32(1.0), tau))), tau)

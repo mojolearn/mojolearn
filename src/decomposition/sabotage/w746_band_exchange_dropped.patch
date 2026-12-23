@@ -1,0 +1,8 @@
+diff --git a/decomposition/structured_cells.mojo b/decomposition/structured_cells.mojo
+--- a/decomposition/structured_cells.mojo
++++ b/decomposition/structured_cells.mojo
+@@ -752,3 +752,3 @@
+             var p = Int(piv.unsafe_load(s))
+-            if p != s:
++            if p < 0:  # SABOTAGE w746-band-exchange-dropped: the right-hand side's rows are not exchanged
+                 var held = x.unsafe_load(s)

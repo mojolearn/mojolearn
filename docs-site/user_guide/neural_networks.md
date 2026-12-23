@@ -16,6 +16,7 @@ Each class documents the settings it supports, and refuses any other setting by 
 | Convolution, pooling and graph layers | `Conv1d`, `Conv2d`, `Conv3d`, `ConvTranspose2d`, `ConvTranspose3d`, `Upsample`, `MaxPool1d`, `MaxPool2d`, `AvgPool1d`, `AvgPool2d`, `AdaptiveAvgPool2d`, `AdaptiveMaxPool2d`, `BatchNorm1d`, `BatchNorm2d`, `Dropout2d`, `BasicBlock`, `GCNConv`, `SAGEConv`, `AFNO2D` |
 | Models | `Sequential`, `UNet`, `CNNClassifier`, `SCVI` |
 | Estimators | `MLPClassifier`, `MLPRegressor`, `RNNClassifier`, `RNNRegressor`, `LSTMClassifier`, `LSTMRegressor`, `GRUClassifier`, `GRURegressor` |
+| Features learned without labels | `BernoulliRBM` |
 | Optimizers | `SGD`, `Adam`, `AdamW`, `Adagrad`, `Adamax`, `NAdam`, `RMSprop`, `Lion`, `Adafactor`, `LAMB` |
 | Schedules | `StepLR`, `ExponentialLR`, `OneCycleLR` |
 | Functions | `cross_entropy`, `clip_grad_norm_`, `layer_norm_forward`, `layer_norm_backward` |

@@ -1,0 +1,10 @@
+--- a/x_prep/dummy_cells.mojo
++++ b/x_prep/dummy_cells.mojo
+@@ -179,6 +179,6 @@
+         return Int(rs_integer_at(s, UInt64(r), 0, UInt64(classes)))
+     var u = rs_uniform_at(s, UInt64(r), Float32(0.0), Float32(1.0))
+     for c in range(classes):  # small-loop(one output's classes)
+-        if u < bitcast[DType.float32](UInt32(v[limits_at + first + c] & 0xFFFFFFFF)):
++        if u < Float32(0.0):  # SABOTAGE w743-dummy-draw-last: no limit is read, the last class always
+             return c
+     return classes - 1

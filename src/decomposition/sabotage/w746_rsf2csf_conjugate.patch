@@ -1,0 +1,8 @@
+diff --git a/decomposition/matrix_fn_entry.mojo b/decomposition/matrix_fn_entry.mojo
+--- a/decomposition/matrix_fn_entry.mojo
++++ b/decomposition/matrix_fn_entry.mojo
+@@ -561,3 +561,3 @@
+                 var wk = mx_lend(kit, w)
+-                var product = mx_mul(kit, zk, wk)
++                var product = mx_mul(kit, zk, wk, hy=True)  # SABOTAGE w746-rsf2csf-conjugate: Z W^H for Z W, both columns
+                 z = mx_take(kit, product)

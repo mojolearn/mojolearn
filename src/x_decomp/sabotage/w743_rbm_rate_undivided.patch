@@ -1,0 +1,11 @@
+--- a/x_decomp/rbm_run.mojo
++++ b/x_decomp/rbm_run.mojo
+@@ -173,7 +173,7 @@
+     var k = w.k
+     var batch = w.batch
+     var to = 1 - side
+-    var rate = learning_rate / Float64(rows)
++    var rate = learning_rate  # SABOTAGE w743-rbm-rate-undivided
+     var weights = w.weights[side]
+     var hidden = w.hidden[side]
+     _gemm(kit, v, weights, w.act_hidden, rows, d, k, False, True)

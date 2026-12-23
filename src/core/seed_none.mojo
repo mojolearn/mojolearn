@@ -40,6 +40,7 @@ THE TABLE: what None means, per caller group
                         `_bgmm_sample`), stats.bootstrap and stats.permutation_test with rng=None
                         (resample/fn_entry.mojo `_seed`),
                         stats.<distribution>.rvs(random_state=None) (core/stats_dist_entry.mojo),
+                        linalg.clarkson_woodruff_transform(rng=None) (decomposition/matrix_fn_entry.mojo),
                         RandomStream(seed=None) and
                         stats.qmc.Sobol / Halton(rng=None) with scramble on
                         (randstreams/stream_member.mojo `_new` / `_qmc_seed`, once per

@@ -12,7 +12,7 @@ from mojo_api.functions import FunctionArray, FunctionOutputs, function_id, func
 from mojo_api.functions import function_call_in_place
 from mojo_api.member import named_float, named_int, named_text, named_bool, Value
 from mojo_api.values import SchemaValue
-from mojo_api.functions_generated import FN_ASTRO_EARTH_ROTATION_ANGLE, FN_ASTRO_ECI_TO_ECEF, FN_ASTRO_GEODETIC2ECEF, FN_ASTRO_HAVERSINE_DISTANCE, FN_ASTRO_KEPLER_PROPAGATE, FN_ASTRO_KEPLER_TO_STATE, FN_ASTRO_PROPAGATE_ORBITS, FN_ASTRO_QUATERNION_MULTIPLY, FN_ASTRO_QUATERNION_SLERP, FN_ASTRO_QUATERNION_TO_EULER, FN_ASTRO_STATE_TO_KEPLER, FN_ASTRO_VINCENTY_INVERSE, FN_BAYES_RHAT, FN_BAYES_SUMMARY, FN_CALIBRATION_CALIBRATION_CURVE, FN_CAUSAL_PERFECT_QINI_CURVE, FN_CAUSAL_PERFECT_UPLIFT_CURVE, FN_CAUSAL_QINI_AUC_SCORE, FN_CAUSAL_TRIM_PROPENSITY, FN_CAUSAL_UPLIFT_AUC_SCORE, FN_CHEM_READ_SMILES, FN_CLUSTER_AFFINITY_PROPAGATION, FN_CLUSTER_CLUSTER_OPTICS_DBSCAN, FN_CLUSTER_CLUSTER_OPTICS_XI, FN_CLUSTER_COMPUTE_OPTICS_GRAPH, FN_CLUSTER_DBSCAN, FN_CLUSTER_ESTIMATE_BANDWIDTH, FN_CLUSTER_GET_BIN_SEEDS, FN_CLUSTER_KMEANS_PLUSPLUS, FN_CLUSTER_K_MEANS, FN_CLUSTER_LINKAGE_TREE, FN_CLUSTER_MEAN_SHIFT, FN_CLUSTER_SPECTRAL_CLUSTERING, FN_CLUSTER_WARD_TREE, FN_CONFORMAL_ADAPTIVE_CONFORMAL_INTERVAL, FN_CONFORMAL_CONFORMAL_FOLDS, FN_CONFORMAL_REGRESSION_MEAN_WIDTH_SCORE, FN_CONFORMAL_SPLIT_CONFORMAL_INTERVAL, FN_CONFORMAL_SPLIT_CONFORMAL_SET, FN_COVARIANCE_FAST_MCD, FN_COVARIANCE_LEDOIT_WOLF, FN_COVARIANCE_LEDOIT_WOLF_SHRINKAGE, FN_COVARIANCE_LOG_LIKELIHOOD, FN_COVARIANCE_OAS, FN_COVARIANCE_SHRUNK_COVARIANCE, FN_CROSS_VENDOR_ORDERED_FOLD, FN_CROSS_VENDOR_STATE_HASH, FN_CUMSUM, FN_DECOMPOSITION_DICT_LEARNING, FN_DECOMPOSITION_DICT_LEARNING_ONLINE, FN_DECOMPOSITION_RANDOMIZED_SVD, FN_DECOMPOSITION_SPARSE_ENCODE, FN_ECG_CALC_MEAN_HR, FN_ECG_CALC_RR, FN_ECG_HRV_TIME_DOMAIN, FN_ENSEMBLE_CATBOOST_AUTO_LEARNING_RATE, FN_MEDIAN, FN_NEIGHBORS_GRAPH, FN_QUANTILE, FN_SPARSE_CSGRAPH_CONNECTED_COMPONENTS, FN_SURVIVAL_CONCORDANCE_INDEX_TIME_VARYING, FN_SURVIVAL_COX_ELASTIC_NET_PATH, FN_SURVIVAL_PROPORTIONAL_HAZARD_TEST, FN_SURVIVAL_SURVIVAL_ALONG_PATH
+from mojo_api.functions_generated import FN_ASTRO_EARTH_ROTATION_ANGLE, FN_ASTRO_ECI_TO_ECEF, FN_ASTRO_GEODETIC2ECEF, FN_ASTRO_HAVERSINE_DISTANCE, FN_ASTRO_KEPLER_PROPAGATE, FN_ASTRO_KEPLER_TO_STATE, FN_ASTRO_PROPAGATE_ORBITS, FN_ASTRO_QUATERNION_MULTIPLY, FN_ASTRO_QUATERNION_SLERP, FN_ASTRO_QUATERNION_TO_EULER, FN_ASTRO_STATE_TO_KEPLER, FN_ASTRO_VINCENTY_INVERSE, FN_BAYES_RHAT, FN_BAYES_SUMMARY, FN_CALIBRATION_CALIBRATION_CURVE, FN_CAUSAL_PERFECT_QINI_CURVE, FN_CAUSAL_PERFECT_UPLIFT_CURVE, FN_CAUSAL_QINI_AUC_SCORE, FN_CAUSAL_TRIM_PROPENSITY, FN_CAUSAL_UPLIFT_AUC_SCORE, FN_CHEM_READ_SMILES, FN_CLUSTER_AFFINITY_PROPAGATION, FN_CLUSTER_CLUSTER_OPTICS_DBSCAN, FN_CLUSTER_CLUSTER_OPTICS_XI, FN_CLUSTER_COMPUTE_OPTICS_GRAPH, FN_CLUSTER_DBSCAN, FN_CLUSTER_ESTIMATE_BANDWIDTH, FN_CLUSTER_GET_BIN_SEEDS, FN_CLUSTER_KMEANS_PLUSPLUS, FN_CLUSTER_K_MEANS, FN_CLUSTER_LINKAGE_TREE, FN_CLUSTER_MEAN_SHIFT, FN_CLUSTER_SPECTRAL_CLUSTERING, FN_CLUSTER_WARD_TREE, FN_CONFORMAL_ADAPTIVE_CONFORMAL_INTERVAL, FN_CONFORMAL_CONFORMAL_FOLDS, FN_CONFORMAL_REGRESSION_MEAN_WIDTH_SCORE, FN_CONFORMAL_SPLIT_CONFORMAL_INTERVAL, FN_CONFORMAL_SPLIT_CONFORMAL_SET, FN_COVARIANCE_FAST_MCD, FN_COVARIANCE_GRAPHICAL_LASSO, FN_COVARIANCE_LEDOIT_WOLF, FN_COVARIANCE_LEDOIT_WOLF_SHRINKAGE, FN_COVARIANCE_LOG_LIKELIHOOD, FN_COVARIANCE_OAS, FN_COVARIANCE_SHRUNK_COVARIANCE, FN_CROSS_VENDOR_ORDERED_FOLD, FN_CROSS_VENDOR_STATE_HASH, FN_CUMSUM, FN_DECOMPOSITION_DICT_LEARNING, FN_DECOMPOSITION_DICT_LEARNING_ONLINE, FN_DECOMPOSITION_RANDOMIZED_SVD, FN_DECOMPOSITION_SPARSE_ENCODE, FN_ECG_CALC_MEAN_HR, FN_ECG_CALC_RR, FN_ECG_HRV_TIME_DOMAIN, FN_MEDIAN, FN_NEIGHBORS_GRAPH, FN_QUANTILE, FN_SPARSE_CSGRAPH_CONNECTED_COMPONENTS, FN_SURVIVAL_CONCORDANCE_INDEX_TIME_VARYING, FN_SURVIVAL_COX_ELASTIC_NET_PATH, FN_SURVIVAL_PROPORTIONAL_HAZARD_TEST, FN_SURVIVAL_SURVIVAL_ALONG_PATH
 from mojo_api.estimators_generated import BasicBlock, BatchNorm2d, BatchSource, CagraIndex, Cholesky, ConformalizedQuantileRegressor, Coordinator, CoxTimeVaryingFitter, CrossConformalRegressor, DRLearner, Embedding, GCNConv, HFConfig, Halton, IVFPQIndex, ImportedTreeModel, LeavePOut, LedoitWolf, LogisticRegressionPropensityModel, NearestNeighborMatch, QuadraticDiscriminantAnalysis, RBF, RealSHT, SAGEConv, SLearner, SafetensorsFile, Sobol, SplitConformalRegressor, StudentTCopula, TokenBatches, TokenizedCorpus, TransformedTargetRegressor
 from mojo_api.member import EstimatorList
 from mojo_api.estimators_generated import KMeans, Sequential
@@ -1219,18 +1219,40 @@ def main() raises:
     except e:
         failures += 1
         print("FAIL", "covariance.log_likelihood", String(e))
-    # covariance.fast_mcd
-    var keys55: List[String] = ["support_fraction"]
+    # covariance.graphical_lasso
+    var keys55: List[String] = ["alpha", "tol", "max_iter", "return_costs"]
     var values55 = List[SchemaValue]()
     values55.append(named_float(0.5))
-    var akeys55: List[String] = ["X"]
+    values55.append(named_float(0.5))
+    values55.append(named_int(2))
+    values55.append(named_bool(True))
+    var akeys55: List[String] = ["emp_cov"]
     var arrays55 = List[FunctionArray]()
     arrays55.append(typed_array(2, 0.0))
-    var heads55: List[String] = ["function covariance.fast_mcd", "array X", "value support_fraction"]
-    var parts55: List[String] = ["", "rank=2|shape=2x2|sum=10", "kind=FLOAT|number=0.5"]
+    var heads55: List[String] = ["function covariance.graphical_lasso", "array emp_cov", "value alpha", "value tol", "value max_iter", "value return_costs"]
+    var parts55: List[String] = ["", "rank=2|shape=2x2|sum=10", "kind=FLOAT|number=0.5", "kind=FLOAT|number=0.5", "kind=INT|integer=2", "kind=BOOL|number=1"]
     try:
-        _ = function_call(function_id(FN_COVARIANCE_FAST_MCD), keys55, values55, akeys55, arrays55)
+        _ = function_call(function_id(FN_COVARIANCE_GRAPHICAL_LASSO), keys55, values55, akeys55, arrays55)
         if check(last_record(), heads55, parts55):
+            print("PASS", "covariance.graphical_lasso")
+        else:
+            failures += 1
+            print("FAIL", "covariance.graphical_lasso")
+    except e:
+        failures += 1
+        print("FAIL", "covariance.graphical_lasso", String(e))
+    # covariance.fast_mcd
+    var keys56: List[String] = ["support_fraction"]
+    var values56 = List[SchemaValue]()
+    values56.append(named_float(0.5))
+    var akeys56: List[String] = ["X"]
+    var arrays56 = List[FunctionArray]()
+    arrays56.append(typed_array(2, 0.0))
+    var heads56: List[String] = ["function covariance.fast_mcd", "array X", "value support_fraction"]
+    var parts56: List[String] = ["", "rank=2|shape=2x2|sum=10", "kind=FLOAT|number=0.5"]
+    try:
+        _ = function_call(function_id(FN_COVARIANCE_FAST_MCD), keys56, values56, akeys56, arrays56)
+        if check(last_record(), heads56, parts56):
             print("PASS", "covariance.fast_mcd")
         else:
             failures += 1
@@ -1239,16 +1261,16 @@ def main() raises:
         failures += 1
         print("FAIL", "covariance.fast_mcd", String(e))
     # cross_vendor.ordered_fold
-    var keys56: List[String] = []
-    var values56 = List[SchemaValue]()
-    var akeys56: List[String] = ["prefix"]
-    var arrays56 = List[FunctionArray]()
-    arrays56.append(typed_array(1, 0.0))
-    var heads56: List[String] = ["function cross_vendor.ordered_fold", "array prefix"]
-    var parts56: List[String] = ["", "rank=1|shape=3|sum=6"]
+    var keys57: List[String] = []
+    var values57 = List[SchemaValue]()
+    var akeys57: List[String] = ["prefix"]
+    var arrays57 = List[FunctionArray]()
+    arrays57.append(typed_array(1, 0.0))
+    var heads57: List[String] = ["function cross_vendor.ordered_fold", "array prefix"]
+    var parts57: List[String] = ["", "rank=1|shape=3|sum=6"]
     try:
-        _ = function_call(function_id(FN_CROSS_VENDOR_ORDERED_FOLD), keys56, values56, akeys56, arrays56)
-        if check(last_record(), heads56, parts56):
+        _ = function_call(function_id(FN_CROSS_VENDOR_ORDERED_FOLD), keys57, values57, akeys57, arrays57)
+        if check(last_record(), heads57, parts57):
             print("PASS", "cross_vendor.ordered_fold")
         else:
             failures += 1
@@ -1257,15 +1279,15 @@ def main() raises:
         failures += 1
         print("FAIL", "cross_vendor.ordered_fold", String(e))
     # cross_vendor.state_hash
-    var keys57: List[String] = []
-    var values57 = List[SchemaValue]()
-    var akeys57: List[String] = []
-    var arrays57 = List[FunctionArray]()
-    var heads57: List[String] = ["function cross_vendor.state_hash"]
-    var parts57: List[String] = [""]
+    var keys58: List[String] = []
+    var values58 = List[SchemaValue]()
+    var akeys58: List[String] = []
+    var arrays58 = List[FunctionArray]()
+    var heads58: List[String] = ["function cross_vendor.state_hash"]
+    var parts58: List[String] = [""]
     try:
-        _ = function_call(function_id(FN_CROSS_VENDOR_STATE_HASH), keys57, values57, akeys57, arrays57)
-        if check(last_record(), heads57, parts57):
+        _ = function_call(function_id(FN_CROSS_VENDOR_STATE_HASH), keys58, values58, akeys58, arrays58)
+        if check(last_record(), heads58, parts58):
             print("PASS", "cross_vendor.state_hash")
         else:
             failures += 1
@@ -1274,17 +1296,17 @@ def main() raises:
         failures += 1
         print("FAIL", "cross_vendor.state_hash", String(e))
     # sparse.csgraph.connected_components
-    var keys58: List[String] = ["connection"]
-    var values58 = List[SchemaValue]()
-    values58.append(named_text("strong"))
-    var akeys58: List[String] = ["csgraph"]
-    var arrays58 = List[FunctionArray]()
-    arrays58.append(typed_array(2, 0.0))
-    var heads58: List[String] = ["function sparse.csgraph.connected_components", "array csgraph", "value connection"]
-    var parts58: List[String] = ["", "rank=2|shape=2x2|sum=10", "kind=TEXT|text=strong"]
+    var keys59: List[String] = ["connection"]
+    var values59 = List[SchemaValue]()
+    values59.append(named_text("strong"))
+    var akeys59: List[String] = ["csgraph"]
+    var arrays59 = List[FunctionArray]()
+    arrays59.append(typed_array(2, 0.0))
+    var heads59: List[String] = ["function sparse.csgraph.connected_components", "array csgraph", "value connection"]
+    var parts59: List[String] = ["", "rank=2|shape=2x2|sum=10", "kind=TEXT|text=strong"]
     try:
-        _ = function_call(function_id(FN_SPARSE_CSGRAPH_CONNECTED_COMPONENTS), keys58, values58, akeys58, arrays58)
-        if check(last_record(), heads58, parts58):
+        _ = function_call(function_id(FN_SPARSE_CSGRAPH_CONNECTED_COMPONENTS), keys59, values59, akeys59, arrays59)
+        if check(last_record(), heads59, parts59):
             print("PASS", "sparse.csgraph.connected_components")
         else:
             failures += 1
@@ -1293,20 +1315,20 @@ def main() raises:
         failures += 1
         print("FAIL", "sparse.csgraph.connected_components", String(e))
     # decomposition.randomized_svd
-    var keys59: List[String] = ["n_components", "n_oversamples", "power_iteration_normalizer", "flip_sign"]
-    var values59 = List[SchemaValue]()
-    values59.append(named_int(2))
-    values59.append(named_int(2))
-    values59.append(named_text("QR"))
-    values59.append(named_bool(False))
-    var akeys59: List[String] = ["M"]
-    var arrays59 = List[FunctionArray]()
-    arrays59.append(typed_array(2, 0.0))
-    var heads59: List[String] = ["function decomposition.randomized_svd", "array M", "value n_components", "value n_oversamples", "value power_iteration_normalizer", "value flip_sign"]
-    var parts59: List[String] = ["", "rank=2|shape=2x2|sum=10", "kind=INT|integer=2", "kind=INT|integer=2", "kind=TEXT|text=QR", "kind=BOOL|number=0"]
+    var keys60: List[String] = ["n_components", "n_oversamples", "power_iteration_normalizer", "flip_sign"]
+    var values60 = List[SchemaValue]()
+    values60.append(named_int(2))
+    values60.append(named_int(2))
+    values60.append(named_text("QR"))
+    values60.append(named_bool(False))
+    var akeys60: List[String] = ["M"]
+    var arrays60 = List[FunctionArray]()
+    arrays60.append(typed_array(2, 0.0))
+    var heads60: List[String] = ["function decomposition.randomized_svd", "array M", "value n_components", "value n_oversamples", "value power_iteration_normalizer", "value flip_sign"]
+    var parts60: List[String] = ["", "rank=2|shape=2x2|sum=10", "kind=INT|integer=2", "kind=INT|integer=2", "kind=TEXT|text=QR", "kind=BOOL|number=0"]
     try:
-        _ = function_call(function_id(FN_DECOMPOSITION_RANDOMIZED_SVD), keys59, values59, akeys59, arrays59)
-        if check(last_record(), heads59, parts59):
+        _ = function_call(function_id(FN_DECOMPOSITION_RANDOMIZED_SVD), keys60, values60, akeys60, arrays60)
+        if check(last_record(), heads60, parts60):
             print("PASS", "decomposition.randomized_svd")
         else:
             failures += 1
@@ -1315,22 +1337,22 @@ def main() raises:
         failures += 1
         print("FAIL", "decomposition.randomized_svd", String(e))
     # decomposition.sparse_encode
-    var keys60: List[String] = ["algorithm", "n_nonzero_coefs", "alpha", "copy_cov"]
-    var values60 = List[SchemaValue]()
-    values60.append(named_text("lasso_cd"))
-    values60.append(named_int(2))
-    values60.append(named_float(0.5))
-    values60.append(named_bool(False))
-    var akeys60: List[String] = ["X", "dictionary", "init"]
-    var arrays60 = List[FunctionArray]()
-    arrays60.append(typed_array(2, 0.0))
-    arrays60.append(typed_array(2, 10.0))
-    arrays60.append(typed_array(2, 20.0))
-    var heads60: List[String] = ["function decomposition.sparse_encode", "array X", "array dictionary", "array init", "value algorithm", "value n_nonzero_coefs", "value alpha", "value copy_cov"]
-    var parts60: List[String] = ["", "rank=2|shape=2x2|sum=10", "rank=2|shape=2x2|sum=50", "rank=2|shape=2x2|sum=90", "kind=TEXT|text=lasso_cd", "kind=INT|integer=2", "kind=FLOAT|number=0.5", "kind=BOOL|number=0"]
+    var keys61: List[String] = ["algorithm", "n_nonzero_coefs", "alpha", "copy_cov"]
+    var values61 = List[SchemaValue]()
+    values61.append(named_text("lasso_cd"))
+    values61.append(named_int(2))
+    values61.append(named_float(0.5))
+    values61.append(named_bool(False))
+    var akeys61: List[String] = ["X", "dictionary", "init"]
+    var arrays61 = List[FunctionArray]()
+    arrays61.append(typed_array(2, 0.0))
+    arrays61.append(typed_array(2, 10.0))
+    arrays61.append(typed_array(2, 20.0))
+    var heads61: List[String] = ["function decomposition.sparse_encode", "array X", "array dictionary", "array init", "value algorithm", "value n_nonzero_coefs", "value alpha", "value copy_cov"]
+    var parts61: List[String] = ["", "rank=2|shape=2x2|sum=10", "rank=2|shape=2x2|sum=50", "rank=2|shape=2x2|sum=90", "kind=TEXT|text=lasso_cd", "kind=INT|integer=2", "kind=FLOAT|number=0.5", "kind=BOOL|number=0"]
     try:
-        _ = function_call(function_id(FN_DECOMPOSITION_SPARSE_ENCODE), keys60, values60, akeys60, arrays60)
-        if check(last_record(), heads60, parts60):
+        _ = function_call(function_id(FN_DECOMPOSITION_SPARSE_ENCODE), keys61, values61, akeys61, arrays61)
+        if check(last_record(), heads61, parts61):
             print("PASS", "decomposition.sparse_encode")
         else:
             failures += 1
@@ -1339,23 +1361,23 @@ def main() raises:
         failures += 1
         print("FAIL", "decomposition.sparse_encode", String(e))
     # decomposition.dict_learning
-    var keys61: List[String] = ["n_components", "alpha", "max_iter", "tol", "method", "verbose"]
-    var values61 = List[SchemaValue]()
-    values61.append(named_int(2))
-    values61.append(named_float(0.5))
-    values61.append(named_int(2))
-    values61.append(named_float(0.5))
-    values61.append(named_text("cd"))
-    values61.append(named_bool(True))
-    var akeys61: List[String] = ["X", "dict_init"]
-    var arrays61 = List[FunctionArray]()
-    arrays61.append(typed_array(2, 0.0))
-    arrays61.append(typed_array(2, 10.0))
-    var heads61: List[String] = ["function decomposition.dict_learning", "array X", "array dict_init", "value n_components", "value alpha", "value max_iter", "value tol", "value method", "value verbose"]
-    var parts61: List[String] = ["", "rank=2|shape=2x2|sum=10", "rank=2|shape=2x2|sum=50", "kind=INT|integer=2", "kind=FLOAT|number=0.5", "kind=INT|integer=2", "kind=FLOAT|number=0.5", "kind=TEXT|text=cd", "kind=BOOL|number=1"]
+    var keys62: List[String] = ["n_components", "alpha", "max_iter", "tol", "method", "verbose"]
+    var values62 = List[SchemaValue]()
+    values62.append(named_int(2))
+    values62.append(named_float(0.5))
+    values62.append(named_int(2))
+    values62.append(named_float(0.5))
+    values62.append(named_text("cd"))
+    values62.append(named_bool(True))
+    var akeys62: List[String] = ["X", "dict_init"]
+    var arrays62 = List[FunctionArray]()
+    arrays62.append(typed_array(2, 0.0))
+    arrays62.append(typed_array(2, 10.0))
+    var heads62: List[String] = ["function decomposition.dict_learning", "array X", "array dict_init", "value n_components", "value alpha", "value max_iter", "value tol", "value method", "value verbose"]
+    var parts62: List[String] = ["", "rank=2|shape=2x2|sum=10", "rank=2|shape=2x2|sum=50", "kind=INT|integer=2", "kind=FLOAT|number=0.5", "kind=INT|integer=2", "kind=FLOAT|number=0.5", "kind=TEXT|text=cd", "kind=BOOL|number=1"]
     try:
-        _ = function_call(function_id(FN_DECOMPOSITION_DICT_LEARNING), keys61, values61, akeys61, arrays61)
-        if check(last_record(), heads61, parts61):
+        _ = function_call(function_id(FN_DECOMPOSITION_DICT_LEARNING), keys62, values62, akeys62, arrays62)
+        if check(last_record(), heads62, parts62):
             print("PASS", "decomposition.dict_learning")
         else:
             failures += 1
@@ -1364,21 +1386,21 @@ def main() raises:
         failures += 1
         print("FAIL", "decomposition.dict_learning", String(e))
     # decomposition.dict_learning_online
-    var keys62: List[String] = ["n_components", "alpha", "return_code", "method"]
-    var values62 = List[SchemaValue]()
-    values62.append(named_int(3))
-    values62.append(named_float(0.5))
-    values62.append(named_bool(False))
-    values62.append(named_text("cd"))
-    var akeys62: List[String] = ["X", "dict_init"]
-    var arrays62 = List[FunctionArray]()
-    arrays62.append(typed_array(2, 0.0))
-    arrays62.append(typed_array(2, 10.0))
-    var heads62: List[String] = ["function decomposition.dict_learning_online", "array X", "array dict_init", "value n_components", "value alpha", "value return_code", "value method"]
-    var parts62: List[String] = ["", "rank=2|shape=2x2|sum=10", "rank=2|shape=2x2|sum=50", "kind=INT|integer=3", "kind=FLOAT|number=0.5", "kind=BOOL|number=0", "kind=TEXT|text=cd"]
+    var keys63: List[String] = ["n_components", "alpha", "return_code", "method"]
+    var values63 = List[SchemaValue]()
+    values63.append(named_int(3))
+    values63.append(named_float(0.5))
+    values63.append(named_bool(False))
+    values63.append(named_text("cd"))
+    var akeys63: List[String] = ["X", "dict_init"]
+    var arrays63 = List[FunctionArray]()
+    arrays63.append(typed_array(2, 0.0))
+    arrays63.append(typed_array(2, 10.0))
+    var heads63: List[String] = ["function decomposition.dict_learning_online", "array X", "array dict_init", "value n_components", "value alpha", "value return_code", "value method"]
+    var parts63: List[String] = ["", "rank=2|shape=2x2|sum=10", "rank=2|shape=2x2|sum=50", "kind=INT|integer=3", "kind=FLOAT|number=0.5", "kind=BOOL|number=0", "kind=TEXT|text=cd"]
     try:
-        _ = function_call(function_id(FN_DECOMPOSITION_DICT_LEARNING_ONLINE), keys62, values62, akeys62, arrays62)
-        if check(last_record(), heads62, parts62):
+        _ = function_call(function_id(FN_DECOMPOSITION_DICT_LEARNING_ONLINE), keys63, values63, akeys63, arrays63)
+        if check(last_record(), heads63, parts63):
             print("PASS", "decomposition.dict_learning_online")
         else:
             failures += 1
@@ -1386,28 +1408,6 @@ def main() raises:
     except e:
         failures += 1
         print("FAIL", "decomposition.dict_learning_online", String(e))
-    # ensemble.catboost_auto_learning_rate
-    var keys63: List[String] = ["loss", "n_rows", "iterations", "use_best_model", "boost_from_average"]
-    var values63 = List[SchemaValue]()
-    values63.append(named_text("a"))
-    values63.append(named_float(0.5))
-    values63.append(named_float(0.5))
-    values63.append(named_bool(True))
-    values63.append(named_bool(True))
-    var akeys63: List[String] = []
-    var arrays63 = List[FunctionArray]()
-    var heads63: List[String] = ["function ensemble.catboost_auto_learning_rate", "value loss", "value n_rows", "value iterations", "value use_best_model", "value boost_from_average"]
-    var parts63: List[String] = ["", "kind=TEXT|text=a", "kind=FLOAT|number=0.5", "kind=FLOAT|number=0.5", "kind=BOOL|number=1", "kind=BOOL|number=1"]
-    try:
-        _ = function_call(function_id(FN_ENSEMBLE_CATBOOST_AUTO_LEARNING_RATE), keys63, values63, akeys63, arrays63)
-        if check(last_record(), heads63, parts63):
-            print("PASS", "ensemble.catboost_auto_learning_rate")
-        else:
-            failures += 1
-            print("FAIL", "ensemble.catboost_auto_learning_rate")
-    except e:
-        failures += 1
-        print("FAIL", "ensemble.catboost_auto_learning_rate", String(e))
     # IVFPQIndex
     var eheads0: List[String] = ["construct IVFPQIndex", "value n_lists", "value n_probes", "value pq_dim"]
     var eparts0: List[String] = ["", "kind=INT|integer=2", "kind=INT|integer=2", "kind=INT|integer=2"]

@@ -48,3 +48,8 @@ BallTree
 SpectralCoclustering
 SpectralBiclustering
 PatchExtractor
+KNeighborsTransformer
+RadiusNeighborsTransformer
+DummyClassifier
+DummyRegressor
+BernoulliRBM

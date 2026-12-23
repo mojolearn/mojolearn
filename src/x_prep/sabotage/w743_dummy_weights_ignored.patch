@@ -1,0 +1,11 @@
+--- a/x_prep/dummy_cells.mojo
++++ b/x_prep/dummy_cells.mojo
+@@ -123,7 +123,7 @@
+     var first = Int(v[starts_at + c]) + (t - Int(v[offsets_at + c])) * DM_LEAF
+     var total = D64_ZERO
+     for q in range(first, min(first + DM_LEAF, Int(v[starts_at + c + 1]))):  # the leaf's rows
+-        total = dadd(total, dm_weight(w, weighted, Int(v[order_at + q])))
++        total = dadd(total, D64_ONE)  # SABOTAGE w743-dummy-weights-ignored
+     v[to + t] = total
+
+

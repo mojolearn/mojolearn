@@ -1,0 +1,15 @@
+--- a/randstreams/datasets_cells.mojo
++++ b/randstreams/datasets_cells.mojo
+@@ -829,9 +829,10 @@
+     var b = Int(v[cols_at + j])
+     var word: Float32
+     if checkerboard:
+-        word = w[a * col_groups + b]
++        # SABOTAGE w743-biclusters-value: a block's value is one too high, and blocks change places with zeros
++        word = _a(w[a * col_groups + b], Float32(1.0))
+     else:
+-        word = w[a] if a == b else Float32(0.0)
++        word = w[a] if a != b else Float32(0.0)
+     if noise > Float32(0.0):
+         word = _a(word, rs_normal_at(ds_stream(seed, DS_P_NOISE), UInt64(r * d + j), Float32(0.0), noise))
+     x[r * d + j] = word

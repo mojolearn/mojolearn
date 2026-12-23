@@ -197,6 +197,28 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `non_negative_factorization` uses a number given for `alpha_H`.
 - **`cross_decomposition.PLSSVD`**: the singular vectors of the cross-covariance of `X` and `y`, signed as scikit-learn
   signs them, with `transform` and `fit_transform` of `X` alone or of both.
+- **`mojolearn.datasets`** draws sample data with scikit-learn's names, parameters and returns: `make_blobs`,
+  `make_classification`, `make_regression`, `make_moons`, `make_circles`, `make_swiss_roll`, `make_s_curve`,
+  `make_gaussian_quantiles`, `make_hastie_10_2`, `make_multilabel_classification`, `make_biclusters`,
+  `make_checkerboard`, `make_friedman1`, `make_friedman2`, `make_friedman3`, `make_low_rank_matrix`,
+  `make_sparse_coded_signal`, `make_sparse_uncorrelated`, `make_spd_matrix` and `make_sparse_spd_matrix`. X and real
+  targets are float32. Without a `random_state` the data is the same every time; the numbers are Mojolearn's own, not
+  NumPy's. On a GPU installation the data is drawn on the GPU, the same as on the CPU. `sparse_format='csr'`,
+  `sparse=True` and `return_indicator='sparse'` answer a compressed matrix (another `sparse_format` is refused by name),
+  and `make_classification(return_X_y=False)` answers a Bunch with `feature_info`. The bundled data sets
+  (`load_iris` and the others) are not included.
+- **`DummyClassifier` and `DummyRegressor`** (`sklearn.dummy`), the baselines: every strategy, `constant`, `quantile`,
+  `sample_weight`, several outputs, `predict_log_proba`, `return_std` and `score(None, y)`. The draws of `'stratified'`
+  and `'uniform'` are fixed without a `random_state`. `class_prior_` of a fit on several outputs is a list, one array an
+  output. A GPU installation counts, sums, sorts and answers on the GPU.
+- **`KNeighborsTransformer` and `RadiusNeighborsTransformer`** (`sklearn.neighbors`): the neighbor graph as a
+  transformer, with `mode`, every metric of `NearestNeighbors` and `n_neighbors + 1` entries a row for
+  `mode='distance'`. `transform` returns `indptr`, `indices` and `data`.
+- **`BernoulliRBM`** (`sklearn.neural_network`): `fit`, `partial_fit`, `transform`, `gibbs` and `score_samples` by
+  scikit-learn's update rule, on the GPU too. A saved model carries the chain `partial_fit` goes on from. Without a
+  `random_state` a fit is the same every time. `gibbs` returns a boolean array and takes one.
+- **`metrics.pairwise.PAIRWISE_DISTANCE_FUNCTIONS` and `PAIRWISE_KERNEL_FUNCTIONS`**, the tables behind scikit-learn's
+  `distance_metrics()` and `kernel_metrics()`: metric name to function name.
 - **`NeighborhoodComponentsAnalysis`** (`sklearn.neighbors`): every `init` (an array too), `warm_start`, `max_iter` and
   `tol`; the fit and `transform` run on the GPU. Without a `random_state` the draws of `init='random'` are fixed. A
   `callback` is refused: nothing calls back into Python.
@@ -964,8 +986,6 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 ### Special functions
 
-- **`special.kv`, `kve`, `k0` and `k1`**, the modified Bessel function of the second kind at any real order, in float32:
-  the function the general Matern kernel computes.
 - **`special`, a new module with scipy.special's names.** `erf`, `erfc`, `ndtr`, `ndtri`, `gammaln`, `digamma`
   (also `psi`), `expit`, `logit`, `log_expit`, `log1p`, `expm1`, `xlogy`, `xlog1py`, `entr`, `rel_entr`, `softplus`
   and `i0`, as ufuncs over arrays of any rank with NumPy's broadcasting and `out=`, float32 and float64, on the CPU
@@ -984,6 +1004,18 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   with the gradient of `digamma` in the autograd sessions, whose float32 trigamma now also has values below 0 (it
   gave NaN there) and changes in its last bits. The float32 `gammaln` and `digamma` between -1/2 and 0 now take the
   fraction of their reflection exactly and change there.
+- **Sixty-six more functions of `special`**, with SciPy's names and arguments, on the CPU and every GPU, the same bits
+  on each. The gamma family (`gamma`, `loggamma`, `rgamma`, `gammasgn`, `beta`, `betaln`, `poch`, `multigammaln`) and
+  counting (`comb`, `perm`, `binom`, `factorial`, `factorial2`, `factorialk`); the error functions (`erfinv`,
+  `erfcinv`, `erfcx`, `erfi`, `dawsn`, `wofz`, `voigt_profile`, `fresnel`); `kl_div`, `huber` and `pseudo_huber`;
+  `cbrt`, `exp2`, `exp10`, `cosm1`, `powm1`, `exprel`, `sinc`, `agm`; angles in degrees (`sindg`, `cosdg`, `tandg`,
+  `cotdg`, `radian`); `expi`, `exp1`, `expn`, `shichi`, `sici`, `spence`; and the Bessel functions of a real order
+  (`jv`, `jn`, `yv`, `iv`, `kv`, the scaled `jve`, `yve`, `ive`, `kve`, and `j0`, `j1`, `y0`, `y1`, `yn`, `i0e`, `i1`,
+  `i1e`, `k0`, `k1`, `kn`, `k0e`, `k1e`), at large orders and arguments too. `exact=True` of the counting functions
+  returns int64, and `wofz`, `erfcx`, `erfi` and `dawsn` take complex arguments.
+- **`gammaln`, `digamma` and `gammaincc` keep their digits where their values are small:** `gammaln` beside 1 and 2,
+  `digamma` beside its zeros 1.4616 and -0.5041, and `gammaincc` at a small shape and argument, whose value also changes
+  in the last bits in the chi-square and gamma tails that call it.
 - **The distribution tails.** `special.betainc`, `betaincc`, `betaincinv`, `betainccinv`, `gammainc`, `gammaincc`,
   `gammaincinv`, `gammainccinv`, `stdtr`, `stdtrit`, `chdtr`, `chdtrc`, `chdtri`, `fdtr`, `fdtrc`, `fdtri`, `gdtr`,
   `gdtrc` and `log_ndtr`, with SciPy's names and the same ufunc form, and the distribution methods `cdf`, `sf`,
@@ -1126,6 +1158,23 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **`linalg.lu`, `linalg.null_space` and `linalg.orth`.** `lu` answers SciPy's `(p, l, u)` (`permute_l`, `p_indices`),
   for square and rectangular matrices; `null_space` and `orth` answer orthonormal bases from `linalg.svd`'s factor, with
   SciPy's `rcond`.
+- **Functions of a matrix.** `linalg.sqrtm`, `logm`, `signm`, `fractional_matrix_power`, `cosm`, `sinm`, `tanm`,
+  `coshm`, `sinhm`, `tanhm`, `expm_frechet` and `expm_cond` take SciPy's arguments and stacks of matrices; `funm` takes
+  the function's name (`'exp'`, `'log'`, `'sqrt'`, `'sin'`, `'cos'`, `'sinh'`, `'cosh'` or `'tanh'`) and, with
+  `disp=False`, answers SciPy's error estimate too; `expm_frechet` runs both of SciPy's methods. The results are
+  float32, and complex64 where a negative eigenvalue makes a root, a logarithm or a power complex.
+- **Matrix equations.** `linalg.solve_sylvester`, `solve_continuous_lyapunov`, `solve_discrete_lyapunov`,
+  `solve_continuous_are` and `solve_discrete_are`, with SciPy's methods and arguments.
+- **The generalized Schur form.** `linalg.qz` and `ordqz` (real and complex forms, the four named orders), `rsf2csf`
+  and `cdf2rdf`.
+- **More factorizations of `scipy.linalg`.** `linalg.ldl`, `rq`, `qr_multiply`, `cossin`, `pinvh`, `subspace_angles`,
+  `clarkson_woodruff_transform`, and `qr_update`, `qr_insert` and `qr_delete`.
+- **Banded, Toeplitz and circulant systems.** `linalg.solve_banded`, `solveh_banded`, `cholesky_banded`,
+  `cho_solve_banded`, `eig_banded`, `eigvals_banded`, `solve_toeplitz`, `matmul_toeplitz` and `solve_circulant`.
+- **Special matrices.** `linalg.toeplitz`, `circulant`, `hankel`, `companion`, `convolution_matrix`, `block_diag`,
+  `diagsvd`, `dft`, `fiedler`, `fiedler_companion`, `hadamard`, `helmert`, `hilbert`, `invhilbert`, `leslie`, `pascal`,
+  `invpascal`, `tri` and `khatri_rao`, and the tests `bandwidth`, `issymmetric` and `ishermitian`. All of these
+  functions give the same bits on the CPU and on every GPU.
 - **SciPy's triangular solve and Cholesky functions.** `linalg.solve_triangular`, `linalg.cholesky`,
   `linalg.cho_factor` and `linalg.cho_solve` take SciPy's arguments and give the same bits on the CPU and on every
   GPU; they run the `Cholesky` estimator's own factorization and solve.

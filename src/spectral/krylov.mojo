@@ -36,7 +36,7 @@ The iterations are serial by nature (each is made from the one before); each ope
 from gemm.contract import OP_NN, OP_NT, OP_TN
 from decomposition.schur_order_cells import SO_KEYED, so_block, so_key
 from spectral.impl.sparse.solver.lanczos_types import LanczosStatus
-from x_decomp.cells import F32Ptr
+from x_decomp.cells import F32Ptr, I32Ptr
 from x_decomp.eigh_tridiag_cells import tf_add, tf_div, tf_fma, tf_mul, tf_sqrt
 from x_decomp.lanczos_step import LZ_BREAK_SALT
 from spectral.krylov_cells import (

@@ -3072,8 +3072,9 @@ check_result_object <- function(result, ...) {
 
 # lane wire-gen (G0 "result_class"): a function's outputs as Python's result object: the outputs' list of R class
 # mojolearn_<snake name>, each "part" (Python's nested result: QPResult.info) a list of its fields of its own class.
+# `when`: the class only when that output was answered (make_classification's Bunch with return_X_y = FALSE).
 .ml_result_classed <- function(out, rc) {
-  if (is.null(rc)) return(out)
+  if (is.null(rc) || (!is.null(rc$when) && !(rc$when %in% names(out)))) return(out)
   for (p in rc$parts) {
     fields <- p$fields
     part <- lapply(fields, function(f) out[[f]])

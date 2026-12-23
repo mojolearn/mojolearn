@@ -9,7 +9,7 @@ classdef NMF < mojolearn.Model
 %     n_components: Number of components; None or 'auto' uses `n_features` (or the shape of a custom `H`) (int|str|None, default "auto").
 %     init: Initialization: None picks 'nndsvda' when n_components <= min(n_samples, n_features), else 'random' (str|None, default null).
 %     solver: 'cd' (coordinate descent) or 'mu' (multiplicative update) (str, default "cd").
-%     beta_loss: The beta divergence: 'frobenius' (2), 'kullback-leibler' (1), 'itakura-saito' (0), or that number (str|float, default "frobenius").
+%     beta_loss: The beta divergence minimized between X and W @ H: 'frobenius' (2), 'kullback-leibler' (1), 'itakura-saito' (0), or any finite number. X must not contain zeros when it is 0 or below (str|float, default "frobenius").
 %     tol: Tolerance of the stopping condition (float, default 0.0001).
 %     max_iter: Maximum number of iterations (int, default 200).
 %     random_state: Seed for the random initialization and the coordinate shuffle. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).

@@ -1,0 +1,11 @@
+--- a/cluster/neighbors_member.mojo
++++ b/cluster/neighbors_member.mojo
+@@ -2990,7 +2990,7 @@
+         # (the graph query below reads n_neighbors + 1, which would pass its own check for 0)
+         raise Error("InvalidParameterError: The 'n_neighbors' parameter of KNeighborsTransformer must be an int in the "
+             + "range [1, inf) or None. Got " + String(slot[].k) + " instead.")
+-    var words: List[Float64] = [Float64(slot[].k + slot[].graph_mode), mode, 0.0]
++    var words: List[Float64] = [Float64(slot[].k + 1 - slot[].graph_mode), mode, 0.0]  # SABOTAGE w743-graph-transform-count
+     if not by_count:
+         words[0] = -1.0  # the constructor's radius (its range refused as the query refuses it)
+         words[2] = 1.0  # sort_results

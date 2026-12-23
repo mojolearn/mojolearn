@@ -33,19 +33,19 @@ mojolearn_new MultiStepLR "MultiStepLR"
 
 /-- Advance the schedule one epoch (or to `epoch`) and write each parameter group's new learning rate into the optimizer. Returns None. Keywords: `epoch` (default null): None: the next epoch; an epoch: last_epoch set to it (PyTorch's deprecated form). -/
 def step (m : MultiStepLR) (epoch : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2491 "step" Option.none Option.none Option.none 0 #[] (Runtime.given #[("epoch", epoch)] kwargs) (#[]) #[("step", 0)]
+  Runtime.callRich m.model 2523 "step" Option.none Option.none Option.none 0 #[] (Runtime.given #[("epoch", epoch)] kwargs) (#[]) #[("step", 0)]
 
 /-- The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats. Outputs: `lrs`: Each group's learning rate. -/
 def getLastLr (m : MultiStepLR) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2492 "get_last_lr" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 2524 "get_last_lr" Option.none Option.none Option.none kwargs
 
 /-- The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr and gamma. `load_state_dict` restores it. Outputs: `state`: The schedule's state dict. -/
 def stateDict (m : MultiStepLR) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2493 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
+  Runtime.callRich m.model 2525 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
 /-- Restore a state that `state_dict` returned: the counters and rates are taken, and its settings replace this schedule's. Returns None. Keywords: `state_dict` (required): A state dict as state_dict returns it. Outputs: `none`: Nothing (None). -/
 def loadStateDict (m : MultiStepLR) (stateDict : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2494 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 2526 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
 
 /-- The epochs stepped (0 after construction). (Python's `last_epoch`, shape scalar.) -/
 def lastEpoch (m : MultiStepLR) : IO Value := Runtime.attr m.model "last_epoch"
@@ -89,19 +89,19 @@ mojolearn_new CosineAnnealingLR "CosineAnnealingLR"
 
 /-- Advance the schedule one epoch (or to `epoch`) and write each parameter group's new learning rate into the optimizer. Returns None. Keywords: `epoch` (default null): None: the next epoch; an epoch: last_epoch set to it (PyTorch's deprecated form). -/
 def step (m : CosineAnnealingLR) (epoch : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2495 "step" Option.none Option.none Option.none 0 #[] (Runtime.given #[("epoch", epoch)] kwargs) (#[]) #[("step", 0)]
+  Runtime.callRich m.model 2527 "step" Option.none Option.none Option.none 0 #[] (Runtime.given #[("epoch", epoch)] kwargs) (#[]) #[("step", 0)]
 
 /-- The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats. Outputs: `lrs`: Each group's learning rate. -/
 def getLastLr (m : CosineAnnealingLR) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2496 "get_last_lr" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 2528 "get_last_lr" Option.none Option.none Option.none kwargs
 
 /-- The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr, T_max and eta_min. `load_state_dict` restores it. Outputs: `state`: The schedule's state dict. -/
 def stateDict (m : CosineAnnealingLR) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2497 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
+  Runtime.callRich m.model 2529 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
 /-- Restore a state that `state_dict` returned: the counters and rates are taken, and its settings replace this schedule's. Returns None. Keywords: `state_dict` (required): A state dict as state_dict returns it. Outputs: `none`: Nothing (None). -/
 def loadStateDict (m : CosineAnnealingLR) (stateDict : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2498 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 2530 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
 
 /-- The epochs stepped (0 after construction). (Python's `last_epoch`, shape scalar.) -/
 def lastEpoch (m : CosineAnnealingLR) : IO Value := Runtime.attr m.model "last_epoch"
@@ -150,19 +150,19 @@ mojolearn_new CosineAnnealingWarmRestarts "CosineAnnealingWarmRestarts"
 
 /-- Advance the schedule one epoch (or to `epoch`) and write each parameter group's new learning rate into the optimizer. Returns None. Keywords: `epoch` (default null): None: the next epoch; a whole epoch: last_epoch set to it. -/
 def step (m : CosineAnnealingWarmRestarts) (epoch : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2499 "step" Option.none Option.none Option.none 0 #[] (Runtime.given #[("epoch", epoch)] kwargs) (#[]) #[("step", 0)]
+  Runtime.callRich m.model 2531 "step" Option.none Option.none Option.none 0 #[] (Runtime.given #[("epoch", epoch)] kwargs) (#[]) #[("step", 0)]
 
 /-- The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats. Outputs: `lrs`: Each group's learning rate. -/
 def getLastLr (m : CosineAnnealingWarmRestarts) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2500 "get_last_lr" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 2532 "get_last_lr" Option.none Option.none Option.none kwargs
 
 /-- The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr, T_0, T_mult and eta_min. `load_state_dict` restores it. Outputs: `state`: The schedule's state dict. -/
 def stateDict (m : CosineAnnealingWarmRestarts) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2501 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
+  Runtime.callRich m.model 2533 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
 /-- Restore a state that `state_dict` returned: the counters and rates are taken, and its settings replace this schedule's. Returns None. Keywords: `state_dict` (required): A state dict as state_dict returns it. Outputs: `none`: Nothing (None). -/
 def loadStateDict (m : CosineAnnealingWarmRestarts) (stateDict : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2502 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 2534 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
 
 /-- The epochs stepped (0 after construction). (Python's `last_epoch`, shape scalar.) -/
 def lastEpoch (m : CosineAnnealingWarmRestarts) : IO Value := Runtime.attr m.model "last_epoch"
@@ -222,19 +222,19 @@ mojolearn_new ReduceLROnPlateau "ReduceLROnPlateau"
 
 /-- One epoch's end with its metric: the rate of each parameter group falls by factor after patience epochs without improvement (then cooldown epochs of no counting). Returns None. Keywords: `metrics` (required): The epoch's monitored quantity (a loss, an accuracy); `epoch` (default null): None: the next epoch (PyTorch's deprecated form sets it). -/
 def step (m : ReduceLROnPlateau) (metrics : Arg := .unset) (epoch : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2503 "step" Option.none Option.none Option.none 0 #[] (Runtime.given #[("metrics", metrics), ("epoch", epoch)] kwargs) (#[]) #[("step", 0)]
+  Runtime.callRich m.model 2535 "step" Option.none Option.none Option.none 0 #[] (Runtime.given #[("metrics", metrics), ("epoch", epoch)] kwargs) (#[]) #[("step", 0)]
 
 /-- The learning rates after the last step (or at construction), one per parameter group, as a list of floats. Outputs: `lrs`: Each group's learning rate. -/
 def getLastLr (m : ReduceLROnPlateau) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2504 "get_last_lr" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 2536 "get_last_lr" Option.none Option.none Option.none kwargs
 
 /-- The schedule's state as a dict, as PyTorch's: last_epoch, best, num_bad_epochs, cooldown_counter, min_lrs, _last_lr and the numeric settings. `load_state_dict` restores it. Outputs: `state`: The schedule's state dict. -/
 def stateDict (m : ReduceLROnPlateau) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2505 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
+  Runtime.callRich m.model 2537 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
 /-- Restore a state that `state_dict` returned: the counters, best metric and rates are taken, and its settings replace this schedule's. Returns None. Keywords: `state_dict` (required): A state dict as state_dict returns it. Outputs: `none`: Nothing (None). -/
 def loadStateDict (m : ReduceLROnPlateau) (stateDict : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2506 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 2538 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
 
 /-- The epochs stepped (0 after construction). (Python's `last_epoch`, shape scalar.) -/
 def lastEpoch (m : ReduceLROnPlateau) : IO Value := Runtime.attr m.model "last_epoch"
@@ -295,19 +295,19 @@ mojolearn_new LinearLR "LinearLR"
 
 /-- Advance the schedule one epoch (or to `epoch`) and write each parameter group's new learning rate into the optimizer. Returns None. Keywords: `epoch` (default null): None: the next epoch; an epoch: last_epoch set to it (PyTorch's deprecated form). -/
 def step (m : LinearLR) (epoch : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2507 "step" Option.none Option.none Option.none 0 #[] (Runtime.given #[("epoch", epoch)] kwargs) (#[]) #[("step", 0)]
+  Runtime.callRich m.model 2539 "step" Option.none Option.none Option.none 0 #[] (Runtime.given #[("epoch", epoch)] kwargs) (#[]) #[("step", 0)]
 
 /-- The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats. Outputs: `lrs`: Each group's learning rate. -/
 def getLastLr (m : LinearLR) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2508 "get_last_lr" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 2540 "get_last_lr" Option.none Option.none Option.none kwargs
 
 /-- The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr, start_factor, end_factor and total_iters. `load_state_dict` restores it. Outputs: `state`: The schedule's state dict. -/
 def stateDict (m : LinearLR) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2509 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
+  Runtime.callRich m.model 2541 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
 /-- Restore a state that `state_dict` returned: the counters and rates are taken, and its settings replace this schedule's. Returns None. Keywords: `state_dict` (required): A state dict as state_dict returns it. Outputs: `none`: Nothing (None). -/
 def loadStateDict (m : LinearLR) (stateDict : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2510 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 2542 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
 
 /-- The epochs stepped (0 after construction). (Python's `last_epoch`, shape scalar.) -/
 def lastEpoch (m : LinearLR) : IO Value := Runtime.attr m.model "last_epoch"
@@ -357,19 +357,19 @@ mojolearn_new PolynomialLR "PolynomialLR"
 
 /-- Advance the schedule one epoch (or to `epoch`) and write each parameter group's new learning rate into the optimizer. Returns None. Keywords: `epoch` (default null): None: the next epoch; an epoch: last_epoch set to it (PyTorch's deprecated form). -/
 def step (m : PolynomialLR) (epoch : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2511 "step" Option.none Option.none Option.none 0 #[] (Runtime.given #[("epoch", epoch)] kwargs) (#[]) #[("step", 0)]
+  Runtime.callRich m.model 2543 "step" Option.none Option.none Option.none 0 #[] (Runtime.given #[("epoch", epoch)] kwargs) (#[]) #[("step", 0)]
 
 /-- The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats. Outputs: `lrs`: Each group's learning rate. -/
 def getLastLr (m : PolynomialLR) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2512 "get_last_lr" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 2544 "get_last_lr" Option.none Option.none Option.none kwargs
 
 /-- The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr, total_iters and power. `load_state_dict` restores it. Outputs: `state`: The schedule's state dict. -/
 def stateDict (m : PolynomialLR) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2513 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
+  Runtime.callRich m.model 2545 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
 /-- Restore a state that `state_dict` returned: the counters and rates are taken, and its settings replace this schedule's. Returns None. Keywords: `state_dict` (required): A state dict as state_dict returns it. Outputs: `none`: Nothing (None). -/
 def loadStateDict (m : PolynomialLR) (stateDict : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2514 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 2546 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
 
 /-- The epochs stepped (0 after construction). (Python's `last_epoch`, shape scalar.) -/
 def lastEpoch (m : PolynomialLR) : IO Value := Runtime.attr m.model "last_epoch"
@@ -434,19 +434,19 @@ mojolearn_new CyclicLR "CyclicLR"
 
 /-- Advance the schedule one optimizer step (or to `epoch`) and write each parameter group's new learning rate (and with cycle_momentum its momentum) into the optimizer. Call it after the optimizer's step. Returns None. Keywords: `epoch` (default null): None: the next step; a step: last_epoch set to it. -/
 def step (m : CyclicLR) (epoch : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2515 "step" Option.none Option.none Option.none 0 #[] (Runtime.given #[("epoch", epoch)] kwargs) (#[]) #[("step", 0)]
+  Runtime.callRich m.model 2547 "step" Option.none Option.none Option.none 0 #[] (Runtime.given #[("epoch", epoch)] kwargs) (#[]) #[("step", 0)]
 
 /-- The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats. Outputs: `lrs`: Each group's learning rate. -/
 def getLastLr (m : CyclicLR) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2516 "get_last_lr" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 2548 "get_last_lr" Option.none Option.none Option.none kwargs
 
 /-- The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr, total_size and gamma. `load_state_dict` restores it. Outputs: `state`: The schedule's state dict. -/
 def stateDict (m : CyclicLR) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2517 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
+  Runtime.callRich m.model 2549 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
 /-- Restore a state that `state_dict` returned: the counters and rates are taken, and its settings replace this schedule's. Returns None. Keywords: `state_dict` (required): A state dict as state_dict returns it. Outputs: `none`: Nothing (None). -/
 def loadStateDict (m : CyclicLR) (stateDict : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2518 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 2550 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
 
 /-- The steps taken (0 after construction). (Python's `last_epoch`, shape scalar.) -/
 def lastEpoch (m : CyclicLR) : IO Value := Runtime.attr m.model "last_epoch"
@@ -499,19 +499,19 @@ mojolearn_new ConstantLR "ConstantLR"
 
 /-- Advance the schedule one epoch (or to `epoch`) and write each parameter group's new learning rate into the optimizer. Returns None. Keywords: `epoch` (default null): None: the next epoch; an epoch: last_epoch set to it (PyTorch's deprecated form). -/
 def step (m : ConstantLR) (epoch : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2519 "step" Option.none Option.none Option.none 0 #[] (Runtime.given #[("epoch", epoch)] kwargs) (#[]) #[("step", 0)]
+  Runtime.callRich m.model 2551 "step" Option.none Option.none Option.none 0 #[] (Runtime.given #[("epoch", epoch)] kwargs) (#[]) #[("step", 0)]
 
 /-- The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats. Outputs: `lrs`: Each group's learning rate. -/
 def getLastLr (m : ConstantLR) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2520 "get_last_lr" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 2552 "get_last_lr" Option.none Option.none Option.none kwargs
 
 /-- The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr, factor and total_iters. `load_state_dict` restores it. Outputs: `state`: The schedule's state dict. -/
 def stateDict (m : ConstantLR) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2521 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
+  Runtime.callRich m.model 2553 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
 /-- Restore a state that `state_dict` returned: the counters and rates are taken, and its settings replace this schedule's. Returns None. Keywords: `state_dict` (required): A state dict as state_dict returns it. Outputs: `none`: Nothing (None). -/
 def loadStateDict (m : ConstantLR) (stateDict : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2522 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 2554 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
 
 /-- The epochs stepped (0 after construction). (Python's `last_epoch`, shape scalar.) -/
 def lastEpoch (m : ConstantLR) : IO Value := Runtime.attr m.model "last_epoch"
@@ -558,19 +558,19 @@ mojolearn_new SequentialLR "SequentialLR"
 
 /-- Advance one epoch: the schedule of the current milestone steps (and starts at its epoch 0 at its milestone); each parameter group's rate is written into the optimizer. Returns None. -/
 def step (m : SequentialLR) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2523 "step" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("step", 0)]
+  Runtime.callRich m.model 2555 "step" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("step", 0)]
 
 /-- The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats. Outputs: `lrs`: Each group's learning rate. -/
 def getLastLr (m : SequentialLR) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2524 "get_last_lr" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 2556 "get_last_lr" Option.none Option.none Option.none kwargs
 
 /-- The schedule's state as a dict, as PyTorch's: last_epoch, _step_count, base_lrs, _last_lr and `_schedulers`, each held schedule's own state dict. `load_state_dict` restores it. Outputs: `state`: The schedule's state dict. -/
 def stateDict (m : SequentialLR) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2525 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
+  Runtime.callRich m.model 2557 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
 /-- Restore a state that `state_dict` returned, the held schedules' states with it. Returns None. Keywords: `state_dict` (required): A state dict as state_dict returns it. Outputs: `none`: Nothing (None). -/
 def loadStateDict (m : SequentialLR) (stateDict : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2526 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 2558 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
 
 /-- The epochs stepped (0 after construction). (Python's `last_epoch`, shape scalar.) -/
 def lastEpoch (m : SequentialLR) : IO Value := Runtime.attr m.model "last_epoch"
@@ -607,19 +607,19 @@ mojolearn_new ChainedScheduler "ChainedScheduler"
 
 /-- Step every held schedule one epoch and write each parameter group's composed rate into the optimizer. Returns None. -/
 def step (m : ChainedScheduler) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2527 "step" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("step", 0)]
+  Runtime.callRich m.model 2559 "step" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("step", 0)]
 
 /-- The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats. Outputs: `lrs`: Each group's learning rate. -/
 def getLastLr (m : ChainedScheduler) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2528 "get_last_lr" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 2560 "get_last_lr" Option.none Option.none Option.none kwargs
 
 /-- The schedule's state as a dict, as PyTorch's: _last_lr and `_schedulers`, each held schedule's own state dict. `load_state_dict` restores it. Outputs: `state`: The schedule's state dict. -/
 def stateDict (m : ChainedScheduler) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2529 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
+  Runtime.callRich m.model 2561 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
 /-- Restore a state that `state_dict` returned, the held schedules' states with it. Returns None. Keywords: `state_dict` (required): A state dict as state_dict returns it. Outputs: `none`: Nothing (None). -/
 def loadStateDict (m : ChainedScheduler) (stateDict : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 2530 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 2562 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
 
 /-- The optimizer this schedule steps. (Python's `optimizer`, shape scalar.) -/
 def optimizer (m : ChainedScheduler) : IO Value := Runtime.attr m.model "optimizer"
@@ -682,7 +682,7 @@ end MultiplicativeLR
 
 /-- Several kernels held side by side: `kernel_` of a GaussianProcessClassifier of more than two classes, one kernel per one-vs-rest fit. An estimator does not take it as its `kernel`.
 
-Make it with `CompoundKernel.new`. Fitted attributes: `nDims`, `theta`, `bounds`, `kernels`. -/
+Make it with `CompoundKernel.new`. Methods: `call`, `diag`, `isStationary`, `cloneWithTheta`. Fitted attributes: `nDims`, `theta`, `bounds`, `hyperparameters`, `requiresVectorInput`, `kernels`. -/
 mojolearn_model CompoundKernel
 
 namespace CompoundKernel
@@ -698,6 +698,22 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 
 mojolearn_new CompoundKernel "CompoundKernel"
 
+/-- The kernel matrix k(X, Y): a float32 array of shape (n_samples_X, n_samples_Y), one value per pair of rows. With Y None it is k(X, X), and a WhiteKernel adds its noise to the diagonal; with a Y it adds nothing, also where Y holds the same rows. eval_gradient=True returns the pair (K, K_gradient): K_gradient, of shape (n_samples_X, n_samples_X, n_dims), is the derivative of every value of K with respect to the log of each free hyperparameter, in theta's order. A CompoundKernel gives one matrix per kernel on a last axis. Raises ValueError for eval_gradient=True with a Y, for a Y of another number of columns, and for a hyperparameter value the kernel cannot be evaluated at. Keywords: `Y` (default null): The second argument of the kernel, of shape (n_samples_Y, n_features); None evaluates k(X, X); `eval_gradient` (default false): Also return the gradient with respect to the log of the free hyperparameters; only with Y None. Outputs: `K`: The kernel matrix, (n_samples_X, n_samples_Y); a CompoundKernel's (n_samples_X, n_samples_Y, n_kernels); `K_gradient`: Its gradient, (n_samples_X, n_samples_X, n_dims); a CompoundKernel's (n_samples_X, n_samples_X, n_dims of each kernel, n_kernels). Only with eval_gradient=True. -/
+def call (m : CompoundKernel) (X : NDArray) (Y : Arg := .unset) (evalGradient : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2563 "__call__" (Option.some X) Option.none Option.none (Runtime.given #[("Y", Y), ("eval_gradient", evalGradient)] kwargs)
+
+/-- The diagonal of k(X, X), k(x, x) for every row of X, without the rest of the matrix: a float32 array of shape (n_samples_X,). A CompoundKernel gives shape (n_samples_X, n_kernels). Outputs: `K_diag`: k(x, x) of every row of X. -/
+def diag (m : CompoundKernel) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2564 "diag" (Option.some X) Option.none Option.none kwargs
+
+/-- Whether the kernel is stationary: whether k(x, y) depends on x - y alone. False for a DotProduct, a TanimotoKernel, a MinMaxKernel and a PairwiseKernel of a metric other than 'rbf', and for any kernel built from one of them. Outputs: `stationary`: True or False. -/
+def isStationary (m : CompoundKernel) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2565 "is_stationary" Option.none Option.none Option.none kwargs
+
+/-- A new kernel like this one with its free hyperparameters at the exponential of theta: theta holds one value per free hyperparameter (n_dims of them), in the order of the theta attribute. The bounds and the fixed hyperparameters are kept, and this kernel is not changed. Raises ValueError when theta has another number of entries. Keywords: `theta` (required): The natural log of each free hyperparameter. Outputs: `kernel`: The new kernel, of this kernel's class. -/
+def cloneWithTheta (m : CompoundKernel) (theta : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 2566 "clone_with_theta" Option.none Option.none Option.none 0 #[] (Runtime.given #[("theta", theta)] kwargs) (#[]) #[("kernel", 3)]
+
 /-- Number of free hyperparameters of all the kernels (the length of theta). (Python's `n_dims`, shape scalar.) -/
 def nDims (m : CompoundKernel) : IO Value := Runtime.attr m.model "n_dims"
 
@@ -706,6 +722,12 @@ def theta (m : CompoundKernel) : IO Value := Runtime.attrDense m.model "theta" 1
 
 /-- Natural log of each free hyperparameter's (low, high) bounds. (Python's `bounds`, shape [t,2].) -/
 def bounds (m : CompoundKernel) : IO Value := Runtime.attrDense m.model "bounds" 1
+
+/-- Every hyperparameter, the fixed ones too: a list of records with name, value_type ('numeric'), bounds (a list of (low, high) pairs, one per element, or 'fixed'), n_elements and fixed. The names inside a Sum or a Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel. (Python's `hyperparameters`, shape scalar.) -/
+def hyperparameters (m : CompoundKernel) : IO Value := Runtime.attr m.model "hyperparameters"
+
+/-- False for a kernel that reads no feature (ConstantKernel, WhiteKernel and what is built of them alone), else True. (Python's `requires_vector_input`, shape scalar.) -/
+def requiresVectorInput (m : CompoundKernel) : IO Value := Runtime.attr m.model "requires_vector_input"
 
 /-- The kernels, in order. (Python's `kernels`, shape scalar.) -/
 def kernels (m : CompoundKernel) : IO Value := Runtime.attr m.model "kernels"
@@ -764,51 +786,51 @@ mojolearn_new ExtraTreeClassifier "ExtraTreeClassifier"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. Keywords: `check_input` (default true): Accepted for scikit-learn's signature; X and y are always checked. -/
 def fit (m : ExtraTreeClassifier) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (checkInput : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 2531 "fit" (Option.some X) (Option.some y) sampleWeight (Runtime.given #[("check_input", checkInput)] kwargs)
+  let _ ← Runtime.call m.model 2567 "fit" (Option.some X) (Option.some y) sampleWeight (Runtime.given #[("check_input", checkInput)] kwargs)
 
 /-- The pruning path of minimal cost-complexity pruning: a tree with this estimator's parameters and ccp_alpha=0.0 is grown on X and y and its weakest splits are collapsed one after the other down to the root. Returns ccp_alphas, the effective alpha of each step, and impurities, the summed impurity of the leaves that remain. The estimator itself is not fitted and a fitted one stays as it was. Outputs: `ccp_alphas`: The effective alpha of each pruning step, the grown tree first at 0.0; `impurities`: The sum of the impurities of the subtree's leaves, each weighted by its share of the samples, at each value of ccp_alphas. -/
 def costComplexityPruningPath (m : ExtraTreeClassifier) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2532 "cost_complexity_pruning_path" (Option.some X) (Option.some y) sampleWeight kwargs
+  Runtime.call m.model 2568 "cost_complexity_pruning_path" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : ExtraTreeClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2533 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2569 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- Class probabilities of each row, float64 as scikit-learn's. The leaf class fractions are computed in float32, so that every device returns the same bits, and returned widened to float64; they agree with scikit-learn's float64 values to float32 rounding. When the fitted `n_classes_per_output_` is not None (a fit on several outputs) the answer is a list of one array per output, output j's having `n_classes_per_output_[j]` columns; otherwise one array. -/
 def predictProba (m : ExtraTreeClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2534 "predict_proba" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2570 "predict_proba" (Option.some X) Option.none Option.none kwargs
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
 def score (m : ExtraTreeClassifier) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2535 "score" (Option.some X) (Option.some y) sampleWeight kwargs
+  Runtime.call m.model 2571 "score" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The leaf each row of X reaches in the fitted tree: int64 of shape (n,), the leaf's node index, a position (counted from 1 where positions count from 1). Raises before fit. -/
 def apply (m : ExtraTreeClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2536 "apply" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2572 "apply" (Option.some X) Option.none Option.none kwargs
 
 /-- The nodes each row of X passes through in the fitted tree: scikit-learn's indicator matrix of shape (n_samples, n_nodes) in CSR form, `indptr` (n_samples + 1 row starts) and `indices` (the node ids each row passes, root first, numbered as `apply` numbers them); entry (i, j) is 1 when row i passes node j. Raises before fit. Outputs: `indptr`: Row starts: row i's nodes are entries indptr[i] to indptr[i + 1] of indices (n_samples + 1 values); `indices`: The node ids each row passes, row after row, root first. -/
 def decisionPath (m : ExtraTreeClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2537 "decision_path" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2573 "decision_path" (Option.some X) Option.none Option.none kwargs
 
 /-- The natural logarithm of predict_proba(X), float64 of the same shape; -inf where a probability is exactly 0. Raises before fit. When the fitted `n_classes_per_output_` is not None (a fit on several outputs) the answer is a list of one array per output, output j's having `n_classes_per_output_[j]` columns; otherwise one array. -/
 def predictLogProba (m : ExtraTreeClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2538 "predict_log_proba" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2574 "predict_log_proba" (Option.some X) Option.none Option.none kwargs
 
 /-- The tree's raw output for each row of X after each stage. A single tree has one stage, so this is the raw leaf value (the class vote fractions for a classifier, the value for a regressor), float32 of shape (n, 1, n_outputs). Raises before fit. Outputs: `staged`: The mean of the first k trees' raw outputs for every k, rows x (trees x outputs): Python's (rows, trees, outputs) array in the same order. -/
 def stagedPredict (m : ExtraTreeClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2539 "staged_predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2575 "staged_predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The tree's raw output for each row of X together with the leaf it reaches, in one pass. Returns (prediction, leaves): float32 of shape (n, n_outputs), the raw leaf values (class vote fractions in classes_ order, not decoded to labels), and int64 leaf node indices of shape (n, 1), the values `apply` returns. Raises before fit. Outputs: `prediction`: Ordered raw mean scores (undecoded class votes); `leaves`: Leaf node indices, rows x trees, as `apply` returns them. -/
 def predictWithLeaves (m : ExtraTreeClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2540 "predict_with_leaves" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2576 "predict_with_leaves" (Option.some X) Option.none Option.none kwargs
 
 /-- The depth of the fitted tree: the largest number of splits from the root to a leaf (0 for a tree that is one leaf), an int. Raises before fit. -/
 def getDepth (m : ExtraTreeClassifier) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2541 "get_depth" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 2577 "get_depth" Option.none Option.none Option.none kwargs
 
 /-- The number of leaves of the fitted tree, an int. Raises before fit. -/
 def getNLeaves (m : ExtraTreeClassifier) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2542 "get_n_leaves" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 2578 "get_n_leaves" Option.none Option.none Option.none kwargs
 
 /-- The fitted tree as named arrays, one entry per node: children_left and children_right (-1 at a leaf), feature (-2 at a leaf), threshold (-2 at a leaf; a row goes left when its feature is at most the threshold), value (per node, the weighted class fractions, n_classes columns; for a fit on several outputs each output's fractions in turn, n_outputs blocks of the largest class count), impurity (gini, or entropy in bits, by criterion; for several outputs the mean over the outputs), n_node_samples and weighted_n_node_samples, then node_count and max_depth. (Python's `tree_`, shape [m,k].) -/
 def tree_ (m : ExtraTreeClassifier) : IO Value := Runtime.attr m.model "tree_"
@@ -912,43 +934,43 @@ mojolearn_new ExtraTreeRegressor "ExtraTreeRegressor"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. Keywords: `check_input` (default true): Accepted for scikit-learn's signature; X and y are always checked. -/
 def fit (m : ExtraTreeRegressor) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (checkInput : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 2543 "fit" (Option.some X) (Option.some y) sampleWeight (Runtime.given #[("check_input", checkInput)] kwargs)
+  let _ ← Runtime.call m.model 2579 "fit" (Option.some X) (Option.some y) sampleWeight (Runtime.given #[("check_input", checkInput)] kwargs)
 
 /-- The pruning path of minimal cost-complexity pruning: a tree with this estimator's parameters and ccp_alpha=0.0 is grown on X and y and its weakest splits are collapsed one after the other down to the root. Returns ccp_alphas, the effective alpha of each step, and impurities, the summed impurity of the leaves that remain. The estimator itself is not fitted and a fitted one stays as it was. Served with criterion='squared_error' and 'poisson'. Outputs: `ccp_alphas`: The effective alpha of each pruning step, the grown tree first at 0.0; `impurities`: The sum of the impurities of the subtree's leaves, each weighted by its share of the samples, at each value of ccp_alphas. -/
 def costComplexityPruningPath (m : ExtraTreeRegressor) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2544 "cost_complexity_pruning_path" (Option.some X) (Option.some y) sampleWeight kwargs
+  Runtime.call m.model 2580 "cost_complexity_pruning_path" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : ExtraTreeRegressor) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2545 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2581 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
 def score (m : ExtraTreeRegressor) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2546 "score" (Option.some X) (Option.some y) sampleWeight kwargs
+  Runtime.call m.model 2582 "score" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The leaf each row of X reaches in the fitted tree: int64 of shape (n,), the leaf's node index, a position (counted from 1 where positions count from 1). Raises before fit. -/
 def apply (m : ExtraTreeRegressor) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2547 "apply" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2583 "apply" (Option.some X) Option.none Option.none kwargs
 
 /-- The nodes each row of X passes through in the fitted tree: scikit-learn's indicator matrix of shape (n_samples, n_nodes) in CSR form, `indptr` (n_samples + 1 row starts) and `indices` (the node ids each row passes, root first, numbered as `apply` numbers them); entry (i, j) is 1 when row i passes node j. Raises before fit. Outputs: `indptr`: Row starts: row i's nodes are entries indptr[i] to indptr[i + 1] of indices (n_samples + 1 values); `indices`: The node ids each row passes, row after row, root first. -/
 def decisionPath (m : ExtraTreeRegressor) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2548 "decision_path" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2584 "decision_path" (Option.some X) Option.none Option.none kwargs
 
 /-- The tree's raw output for each row of X after each stage. A single tree has one stage, so this is the raw leaf value (the class vote fractions for a classifier, the value for a regressor), float32 of shape (n, 1, n_outputs). Raises before fit. Outputs: `staged`: The mean of the first k trees' raw outputs for every k, rows x (trees x outputs): Python's (rows, trees, outputs) array in the same order. -/
 def stagedPredict (m : ExtraTreeRegressor) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2549 "staged_predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2585 "staged_predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The tree's raw output for each row of X together with the leaf it reaches, in one pass. Returns (prediction, leaves): float32 of shape (n, n_outputs), the raw leaf values, and int64 leaf node indices of shape (n, 1), the values `apply` returns. Raises before fit. Outputs: `prediction`: The raw leaf values, one row per row of X; `leaves`: Leaf node indices, rows x trees, as `apply` returns them. -/
 def predictWithLeaves (m : ExtraTreeRegressor) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2550 "predict_with_leaves" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2586 "predict_with_leaves" (Option.some X) Option.none Option.none kwargs
 
 /-- The depth of the fitted tree: the largest number of splits from the root to a leaf (0 for a tree that is one leaf), an int. Raises before fit. -/
 def getDepth (m : ExtraTreeRegressor) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2551 "get_depth" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 2587 "get_depth" Option.none Option.none Option.none kwargs
 
 /-- The number of leaves of the fitted tree, an int. Raises before fit. -/
 def getNLeaves (m : ExtraTreeRegressor) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2552 "get_n_leaves" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 2588 "get_n_leaves" Option.none Option.none Option.none kwargs
 
 /-- The fitted tree as named arrays, one entry per node: children_left and children_right (-1 at a leaf), feature (-2 at a leaf), threshold (-2 at a leaf; a row goes left when its feature is at most the threshold), value (per node, the weighted mean of y, one column per target), impurity (the squared error, or for criterion poisson half the Poisson deviance, each the mean over the targets for a fit on several; for criterion gamma or inverse_gaussian reading it raises NotImplementedError), n_node_samples and weighted_n_node_samples, then node_count and max_depth. (Python's `tree_`, shape [m,k].) -/
 def tree_ (m : ExtraTreeRegressor) : IO Value := Runtime.attr m.model "tree_"
@@ -1051,27 +1073,27 @@ mojolearn_new NuSVC "NuSVC"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : NuSVC) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 2553 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
+  let _ ← Runtime.call m.model 2589 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The signed distance of each row of `X` to the separating surfaces. With two classes: float32 of length n_samples, positive for classes_[1]. With more classes and decision_function_shape='ovr': float64 of shape (n_samples, n_classes), one column per class in the order of classes_, built from the one-vs-one decisions (each class's votes plus a bounded confidence term), the largest for the predicted class. With decision_function_shape='ovo': float32 of shape (n_samples, n_classes * (n_classes - 1) / 2), one column per pair of classes. Raises NotFittedError before fit. -/
 def decisionFunction (m : NuSVC) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2554 "decision_function" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2590 "decision_function" (Option.some X) Option.none Option.none kwargs
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : NuSVC) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2555 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2591 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The probability of each class for each row of `X`, float64 of shape (n_samples, n_classes), columns in the order of classes_, from the Platt scaling fitted with the model. The method exists only when probability=True; the probabilities need not pick the same class as predict. Raises NotFittedError before fit. -/
 def predictProba (m : NuSVC) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2556 "predict_proba" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2592 "predict_proba" (Option.some X) Option.none Option.none kwargs
 
 /-- The natural log of predict_proba(X): float64 of shape (n_samples, n_classes), columns in the order of classes_. The method exists only when probability=True. Raises NotFittedError before fit. -/
 def predictLogProba (m : NuSVC) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2557 "predict_log_proba" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2593 "predict_log_proba" (Option.some X) Option.none Option.none kwargs
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
 def score (m : NuSVC) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2558 "score" (Option.some X) (Option.some y) Option.none kwargs
+  Runtime.call m.model 2594 "score" (Option.some X) (Option.some y) Option.none kwargs
 
 /-- The distinct labels, sorted ascending. (Python's `classes_`, shape [k].) -/
 def classes_ (m : NuSVC) : IO Value := Runtime.attr m.model "classes_"
@@ -1172,15 +1194,15 @@ mojolearn_new NuSVR "NuSVR"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : NuSVR) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 2559 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
+  let _ ← Runtime.call m.model 2595 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : NuSVR) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2560 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 2596 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
 def score (m : NuSVR) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2561 "score" (Option.some X) (Option.some y) Option.none kwargs
+  Runtime.call m.model 2597 "score" (Option.some X) (Option.some y) Option.none kwargs
 
 /-- Indices of the support vectors in the training data. (Python's `support_`, shape [s].) -/
 def support_ (m : NuSVR) : IO Value := Runtime.attrDense m.model "support_" 2
@@ -1220,6 +1242,1185 @@ mojolearn_common NuSVR "NuSVR"
 mojolearn_model_file NuSVR "NuSVR"
 
 end NuSVR
+
+/-- Rational quadratic kernel: k(x, y) = (1 + d(x, y)**2 / (2 * alpha * length_scale**2)) ** -alpha, a mixture of RBF kernels of many length scales. alpha is the mixture's spread; as it grows the kernel approaches the RBF kernel.
+
+Make it with `RationalQuadratic.new`. Methods: `call`, `diag`, `isStationary`, `cloneWithTheta`. Fitted attributes: `nDims`, `theta`, `bounds`, `hyperparameters`, `requiresVectorInput`. -/
+mojolearn_model RationalQuadratic
+
+namespace RationalQuadratic
+
+/-- The parameters of `RationalQuadratic` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- The length scale, one positive number for every feature. Default: `1.0`. -/
+  lengthScale : Arg := .unset
+  /-- The scale mixture parameter, a positive number. Default: `1.0`. -/
+  alpha : Arg := .unset
+  /-- Bounds of length_scale for the optimizer, or "fixed" to keep it; both bounds finite and positive with low <= high. Default: `[1e-05, 100000.0]`. -/
+  lengthScaleBounds : Arg := .unset
+  /-- Bounds of alpha for the optimizer, or "fixed" to keep it; both bounds finite and positive with low <= high. Default: `[1e-05, 100000.0]`. -/
+  alphaBounds : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("length_scale", p.lengthScale), ("alpha", p.alpha), ("length_scale_bounds", p.lengthScaleBounds), ("alpha_bounds", p.alphaBounds)]
+
+mojolearn_new RationalQuadratic "RationalQuadratic"
+
+/-- The kernel matrix k(X, Y): a float32 array of shape (n_samples_X, n_samples_Y), one value per pair of rows. With Y None it is k(X, X), and a WhiteKernel adds its noise to the diagonal; with a Y it adds nothing, also where Y holds the same rows. eval_gradient=True returns the pair (K, K_gradient): K_gradient, of shape (n_samples_X, n_samples_X, n_dims), is the derivative of every value of K with respect to the log of each free hyperparameter, in theta's order. A CompoundKernel gives one matrix per kernel on a last axis. Raises ValueError for eval_gradient=True with a Y, for a Y of another number of columns, and for a hyperparameter value the kernel cannot be evaluated at. Keywords: `Y` (default null): The second argument of the kernel, of shape (n_samples_Y, n_features); None evaluates k(X, X); `eval_gradient` (default false): Also return the gradient with respect to the log of the free hyperparameters; only with Y None. Outputs: `K`: The kernel matrix, (n_samples_X, n_samples_Y); a CompoundKernel's (n_samples_X, n_samples_Y, n_kernels); `K_gradient`: Its gradient, (n_samples_X, n_samples_X, n_dims); a CompoundKernel's (n_samples_X, n_samples_X, n_dims of each kernel, n_kernels). Only with eval_gradient=True. -/
+def call (m : RationalQuadratic) (X : NDArray) (Y : Arg := .unset) (evalGradient : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2598 "__call__" (Option.some X) Option.none Option.none (Runtime.given #[("Y", Y), ("eval_gradient", evalGradient)] kwargs)
+
+/-- The diagonal of k(X, X), k(x, x) for every row of X, without the rest of the matrix: a float32 array of shape (n_samples_X,). A CompoundKernel gives shape (n_samples_X, n_kernels). Outputs: `K_diag`: k(x, x) of every row of X. -/
+def diag (m : RationalQuadratic) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2599 "diag" (Option.some X) Option.none Option.none kwargs
+
+/-- Whether the kernel is stationary: whether k(x, y) depends on x - y alone. False for a DotProduct, a TanimotoKernel, a MinMaxKernel and a PairwiseKernel of a metric other than 'rbf', and for any kernel built from one of them. Outputs: `stationary`: True or False. -/
+def isStationary (m : RationalQuadratic) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2600 "is_stationary" Option.none Option.none Option.none kwargs
+
+/-- A new kernel like this one with its free hyperparameters at the exponential of theta: theta holds one value per free hyperparameter (n_dims of them), in the order of the theta attribute. The bounds and the fixed hyperparameters are kept, and this kernel is not changed. Raises ValueError when theta has another number of entries. Keywords: `theta` (required): The natural log of each free hyperparameter. Outputs: `kernel`: The new kernel, of this kernel's class. -/
+def cloneWithTheta (m : RationalQuadratic) (theta : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 2601 "clone_with_theta" Option.none Option.none Option.none 0 #[] (Runtime.given #[("theta", theta)] kwargs) (#[]) #[("kernel", 3)]
+
+/-- Number of free hyperparameters (the length of theta). (Python's `n_dims`, shape scalar.) -/
+def nDims (m : RationalQuadratic) : IO Value := Runtime.attr m.model "n_dims"
+
+/-- Natural log of the free hyperparameters. (Python's `theta`, shape [t].) -/
+def theta (m : RationalQuadratic) : IO Value := Runtime.attrDense m.model "theta" 1
+
+/-- Natural log of each free hyperparameter's (low, high) bounds. (Python's `bounds`, shape [t,2].) -/
+def bounds (m : RationalQuadratic) : IO Value := Runtime.attrDense m.model "bounds" 1
+
+/-- Every hyperparameter, the fixed ones too: a list of records with name, value_type ('numeric'), bounds (a list of (low, high) pairs, one per element, or 'fixed'), n_elements and fixed. The names inside a Sum or a Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel. (Python's `hyperparameters`, shape scalar.) -/
+def hyperparameters (m : RationalQuadratic) : IO Value := Runtime.attr m.model "hyperparameters"
+
+/-- False for a kernel that reads no feature (ConstantKernel, WhiteKernel and what is built of them alone), else True. (Python's `requires_vector_input`, shape scalar.) -/
+def requiresVectorInput (m : RationalQuadratic) : IO Value := Runtime.attr m.model "requires_vector_input"
+
+mojolearn_common RationalQuadratic "RationalQuadratic"
+
+end RationalQuadratic
+
+/-- Periodic kernel: k(x, y) = exp(-2 * (sin(pi * d(x, y) / periodicity) / length_scale) ** 2), for functions that repeat themselves at the distance periodicity.
+
+Make it with `ExpSineSquared.new`. Methods: `call`, `diag`, `isStationary`, `cloneWithTheta`. Fitted attributes: `nDims`, `theta`, `bounds`, `hyperparameters`, `requiresVectorInput`. -/
+mojolearn_model ExpSineSquared
+
+namespace ExpSineSquared
+
+/-- The parameters of `ExpSineSquared` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- The length scale, one positive number. Default: `1.0`. -/
+  lengthScale : Arg := .unset
+  /-- The distance after which the kernel repeats, a positive number. Default: `1.0`. -/
+  periodicity : Arg := .unset
+  /-- Bounds of length_scale for the optimizer, or "fixed" to keep it; both bounds finite and positive with low <= high. Default: `[1e-05, 100000.0]`. -/
+  lengthScaleBounds : Arg := .unset
+  /-- Bounds of periodicity for the optimizer, or "fixed" to keep it; both bounds finite and positive with low <= high. Default: `[1e-05, 100000.0]`. -/
+  periodicityBounds : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("length_scale", p.lengthScale), ("periodicity", p.periodicity), ("length_scale_bounds", p.lengthScaleBounds), ("periodicity_bounds", p.periodicityBounds)]
+
+mojolearn_new ExpSineSquared "ExpSineSquared"
+
+/-- The kernel matrix k(X, Y): a float32 array of shape (n_samples_X, n_samples_Y), one value per pair of rows. With Y None it is k(X, X), and a WhiteKernel adds its noise to the diagonal; with a Y it adds nothing, also where Y holds the same rows. eval_gradient=True returns the pair (K, K_gradient): K_gradient, of shape (n_samples_X, n_samples_X, n_dims), is the derivative of every value of K with respect to the log of each free hyperparameter, in theta's order. A CompoundKernel gives one matrix per kernel on a last axis. Raises ValueError for eval_gradient=True with a Y, for a Y of another number of columns, and for a hyperparameter value the kernel cannot be evaluated at. Keywords: `Y` (default null): The second argument of the kernel, of shape (n_samples_Y, n_features); None evaluates k(X, X); `eval_gradient` (default false): Also return the gradient with respect to the log of the free hyperparameters; only with Y None. Outputs: `K`: The kernel matrix, (n_samples_X, n_samples_Y); a CompoundKernel's (n_samples_X, n_samples_Y, n_kernels); `K_gradient`: Its gradient, (n_samples_X, n_samples_X, n_dims); a CompoundKernel's (n_samples_X, n_samples_X, n_dims of each kernel, n_kernels). Only with eval_gradient=True. -/
+def call (m : ExpSineSquared) (X : NDArray) (Y : Arg := .unset) (evalGradient : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2602 "__call__" (Option.some X) Option.none Option.none (Runtime.given #[("Y", Y), ("eval_gradient", evalGradient)] kwargs)
+
+/-- The diagonal of k(X, X), k(x, x) for every row of X, without the rest of the matrix: a float32 array of shape (n_samples_X,). A CompoundKernel gives shape (n_samples_X, n_kernels). Outputs: `K_diag`: k(x, x) of every row of X. -/
+def diag (m : ExpSineSquared) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2603 "diag" (Option.some X) Option.none Option.none kwargs
+
+/-- Whether the kernel is stationary: whether k(x, y) depends on x - y alone. False for a DotProduct, a TanimotoKernel, a MinMaxKernel and a PairwiseKernel of a metric other than 'rbf', and for any kernel built from one of them. Outputs: `stationary`: True or False. -/
+def isStationary (m : ExpSineSquared) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2604 "is_stationary" Option.none Option.none Option.none kwargs
+
+/-- A new kernel like this one with its free hyperparameters at the exponential of theta: theta holds one value per free hyperparameter (n_dims of them), in the order of the theta attribute. The bounds and the fixed hyperparameters are kept, and this kernel is not changed. Raises ValueError when theta has another number of entries. Keywords: `theta` (required): The natural log of each free hyperparameter. Outputs: `kernel`: The new kernel, of this kernel's class. -/
+def cloneWithTheta (m : ExpSineSquared) (theta : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 2605 "clone_with_theta" Option.none Option.none Option.none 0 #[] (Runtime.given #[("theta", theta)] kwargs) (#[]) #[("kernel", 3)]
+
+/-- Number of free hyperparameters (the length of theta). (Python's `n_dims`, shape scalar.) -/
+def nDims (m : ExpSineSquared) : IO Value := Runtime.attr m.model "n_dims"
+
+/-- Natural log of the free hyperparameters. (Python's `theta`, shape [t].) -/
+def theta (m : ExpSineSquared) : IO Value := Runtime.attrDense m.model "theta" 1
+
+/-- Natural log of each free hyperparameter's (low, high) bounds. (Python's `bounds`, shape [t,2].) -/
+def bounds (m : ExpSineSquared) : IO Value := Runtime.attrDense m.model "bounds" 1
+
+/-- Every hyperparameter, the fixed ones too: a list of records with name, value_type ('numeric'), bounds (a list of (low, high) pairs, one per element, or 'fixed'), n_elements and fixed. The names inside a Sum or a Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel. (Python's `hyperparameters`, shape scalar.) -/
+def hyperparameters (m : ExpSineSquared) : IO Value := Runtime.attr m.model "hyperparameters"
+
+/-- False for a kernel that reads no feature (ConstantKernel, WhiteKernel and what is built of them alone), else True. (Python's `requires_vector_input`, shape scalar.) -/
+def requiresVectorInput (m : ExpSineSquared) : IO Value := Runtime.attr m.model "requires_vector_input"
+
+mojolearn_common ExpSineSquared "ExpSineSquared"
+
+end ExpSineSquared
+
+/-- Dot product kernel: k(x, y) = sigma_0**2 + x . y, the kernel of Bayesian linear regression. It is not stationary: it depends on where the points are, not only on their difference.
+
+Make it with `DotProduct.new`. Methods: `call`, `diag`, `isStationary`, `cloneWithTheta`. Fitted attributes: `nDims`, `theta`, `bounds`, `hyperparameters`, `requiresVectorInput`. -/
+mojolearn_model DotProduct
+
+namespace DotProduct
+
+/-- The parameters of `DotProduct` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- The inhomogeneity: 0 gives a homogeneous kernel (keep it with sigma_0_bounds="fixed": theta holds its logarithm). Default: `1.0`. -/
+  sigma0 : Arg := .unset
+  /-- Bounds of sigma_0 for the optimizer, or "fixed" to keep it; both bounds finite and positive with low <= high. Default: `[1e-05, 100000.0]`. -/
+  sigma0Bounds : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("sigma_0", p.sigma0), ("sigma_0_bounds", p.sigma0Bounds)]
+
+mojolearn_new DotProduct "DotProduct"
+
+/-- The kernel matrix k(X, Y): a float32 array of shape (n_samples_X, n_samples_Y), one value per pair of rows. With Y None it is k(X, X), and a WhiteKernel adds its noise to the diagonal; with a Y it adds nothing, also where Y holds the same rows. eval_gradient=True returns the pair (K, K_gradient): K_gradient, of shape (n_samples_X, n_samples_X, n_dims), is the derivative of every value of K with respect to the log of each free hyperparameter, in theta's order. A CompoundKernel gives one matrix per kernel on a last axis. Raises ValueError for eval_gradient=True with a Y, for a Y of another number of columns, and for a hyperparameter value the kernel cannot be evaluated at. Keywords: `Y` (default null): The second argument of the kernel, of shape (n_samples_Y, n_features); None evaluates k(X, X); `eval_gradient` (default false): Also return the gradient with respect to the log of the free hyperparameters; only with Y None. Outputs: `K`: The kernel matrix, (n_samples_X, n_samples_Y); a CompoundKernel's (n_samples_X, n_samples_Y, n_kernels); `K_gradient`: Its gradient, (n_samples_X, n_samples_X, n_dims); a CompoundKernel's (n_samples_X, n_samples_X, n_dims of each kernel, n_kernels). Only with eval_gradient=True. -/
+def call (m : DotProduct) (X : NDArray) (Y : Arg := .unset) (evalGradient : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2606 "__call__" (Option.some X) Option.none Option.none (Runtime.given #[("Y", Y), ("eval_gradient", evalGradient)] kwargs)
+
+/-- The diagonal of k(X, X), k(x, x) for every row of X, without the rest of the matrix: a float32 array of shape (n_samples_X,). A CompoundKernel gives shape (n_samples_X, n_kernels). Outputs: `K_diag`: k(x, x) of every row of X. -/
+def diag (m : DotProduct) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2607 "diag" (Option.some X) Option.none Option.none kwargs
+
+/-- Whether the kernel is stationary: whether k(x, y) depends on x - y alone. False for a DotProduct, a TanimotoKernel, a MinMaxKernel and a PairwiseKernel of a metric other than 'rbf', and for any kernel built from one of them. Outputs: `stationary`: True or False. -/
+def isStationary (m : DotProduct) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2608 "is_stationary" Option.none Option.none Option.none kwargs
+
+/-- A new kernel like this one with its free hyperparameters at the exponential of theta: theta holds one value per free hyperparameter (n_dims of them), in the order of the theta attribute. The bounds and the fixed hyperparameters are kept, and this kernel is not changed. Raises ValueError when theta has another number of entries. Keywords: `theta` (required): The natural log of each free hyperparameter. Outputs: `kernel`: The new kernel, of this kernel's class. -/
+def cloneWithTheta (m : DotProduct) (theta : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 2609 "clone_with_theta" Option.none Option.none Option.none 0 #[] (Runtime.given #[("theta", theta)] kwargs) (#[]) #[("kernel", 3)]
+
+/-- Number of free hyperparameters (the length of theta). (Python's `n_dims`, shape scalar.) -/
+def nDims (m : DotProduct) : IO Value := Runtime.attr m.model "n_dims"
+
+/-- Natural log of the free hyperparameters. (Python's `theta`, shape [t].) -/
+def theta (m : DotProduct) : IO Value := Runtime.attrDense m.model "theta" 1
+
+/-- Natural log of each free hyperparameter's (low, high) bounds. (Python's `bounds`, shape [t,2].) -/
+def bounds (m : DotProduct) : IO Value := Runtime.attrDense m.model "bounds" 1
+
+/-- Every hyperparameter, the fixed ones too: a list of records with name, value_type ('numeric'), bounds (a list of (low, high) pairs, one per element, or 'fixed'), n_elements and fixed. The names inside a Sum or a Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel. (Python's `hyperparameters`, shape scalar.) -/
+def hyperparameters (m : DotProduct) : IO Value := Runtime.attr m.model "hyperparameters"
+
+/-- False for a kernel that reads no feature (ConstantKernel, WhiteKernel and what is built of them alone), else True. (Python's `requires_vector_input`, shape scalar.) -/
+def requiresVectorInput (m : DotProduct) : IO Value := Runtime.attr m.model "requires_vector_input"
+
+mojolearn_common DotProduct "DotProduct"
+
+end DotProduct
+
+/-- The kernels of metrics.pairwise as Gaussian process kernels: k(x, y) is the kernel named by metric at gamma. Its only hyperparameter is gamma. Unlike scikit-learn, whose gradient with respect to gamma is a finite difference, the gradient is exact.
+
+Make it with `PairwiseKernel.new`. Methods: `call`, `diag`, `isStationary`, `cloneWithTheta`. Fitted attributes: `nDims`, `theta`, `bounds`, `hyperparameters`, `requiresVectorInput`. -/
+mojolearn_model PairwiseKernel
+
+namespace PairwiseKernel
+
+/-- The parameters of `PairwiseKernel` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- The gamma of the pairwise kernel; 'linear', 'cosine' and 'additive_chi2' do not read it. Default: `1.0`. -/
+  gamma : Arg := .unset
+  /-- Bounds of gamma for the optimizer, or "fixed" to keep it; both bounds finite and positive with low <= high. Default: `[1e-05, 100000.0]`. -/
+  gammaBounds : Arg := .unset
+  /-- The pairwise kernel: 'additive_chi2', 'chi2', 'cosine', 'laplacian', 'linear', 'poly' (or 'polynomial'), 'rbf' or 'sigmoid', as in metrics.pairwise_kernels. A function is not taken. The two chi2 kernels need inputs that are not negative. One of: "linear", "poly", "polynomial", "rbf", "sigmoid", "laplacian", "cosine", "chi2", "additive_chi2". Default: `"linear"`. -/
+  metric : Arg := .unset
+  /-- The pairwise kernel's other settings: 'coef0' (the constant of 'polynomial' and 'sigmoid', 1 when not given) and 'degree' (of 'polynomial', at least 1, 3 when not given). A metric that does not read one ignores it, as in scikit-learn. Default: `none`. -/
+  pairwiseKernelsKwargs : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("gamma", p.gamma), ("gamma_bounds", p.gammaBounds), ("metric", p.metric), ("pairwise_kernels_kwargs", p.pairwiseKernelsKwargs)]
+
+mojolearn_new PairwiseKernel "PairwiseKernel"
+
+/-- The kernel matrix k(X, Y): a float32 array of shape (n_samples_X, n_samples_Y), one value per pair of rows. With Y None it is k(X, X), and a WhiteKernel adds its noise to the diagonal; with a Y it adds nothing, also where Y holds the same rows. eval_gradient=True returns the pair (K, K_gradient): K_gradient, of shape (n_samples_X, n_samples_X, n_dims), is the derivative of every value of K with respect to the log of each free hyperparameter, in theta's order. A CompoundKernel gives one matrix per kernel on a last axis. Raises ValueError for eval_gradient=True with a Y, for a Y of another number of columns, and for a hyperparameter value the kernel cannot be evaluated at. Keywords: `Y` (default null): The second argument of the kernel, of shape (n_samples_Y, n_features); None evaluates k(X, X); `eval_gradient` (default false): Also return the gradient with respect to the log of the free hyperparameters; only with Y None. Outputs: `K`: The kernel matrix, (n_samples_X, n_samples_Y); a CompoundKernel's (n_samples_X, n_samples_Y, n_kernels); `K_gradient`: Its gradient, (n_samples_X, n_samples_X, n_dims); a CompoundKernel's (n_samples_X, n_samples_X, n_dims of each kernel, n_kernels). Only with eval_gradient=True. -/
+def call (m : PairwiseKernel) (X : NDArray) (Y : Arg := .unset) (evalGradient : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2610 "__call__" (Option.some X) Option.none Option.none (Runtime.given #[("Y", Y), ("eval_gradient", evalGradient)] kwargs)
+
+/-- The diagonal of k(X, X), k(x, x) for every row of X, without the rest of the matrix: a float32 array of shape (n_samples_X,). A CompoundKernel gives shape (n_samples_X, n_kernels). Outputs: `K_diag`: k(x, x) of every row of X. -/
+def diag (m : PairwiseKernel) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2611 "diag" (Option.some X) Option.none Option.none kwargs
+
+/-- Whether the kernel is stationary: whether k(x, y) depends on x - y alone. False for a DotProduct, a TanimotoKernel, a MinMaxKernel and a PairwiseKernel of a metric other than 'rbf', and for any kernel built from one of them. Outputs: `stationary`: True or False. -/
+def isStationary (m : PairwiseKernel) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2612 "is_stationary" Option.none Option.none Option.none kwargs
+
+/-- A new kernel like this one with its free hyperparameters at the exponential of theta: theta holds one value per free hyperparameter (n_dims of them), in the order of the theta attribute. The bounds and the fixed hyperparameters are kept, and this kernel is not changed. Raises ValueError when theta has another number of entries. Keywords: `theta` (required): The natural log of each free hyperparameter. Outputs: `kernel`: The new kernel, of this kernel's class. -/
+def cloneWithTheta (m : PairwiseKernel) (theta : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 2613 "clone_with_theta" Option.none Option.none Option.none 0 #[] (Runtime.given #[("theta", theta)] kwargs) (#[]) #[("kernel", 3)]
+
+/-- Number of free hyperparameters (the length of theta). (Python's `n_dims`, shape scalar.) -/
+def nDims (m : PairwiseKernel) : IO Value := Runtime.attr m.model "n_dims"
+
+/-- Natural log of the free hyperparameters. (Python's `theta`, shape [t].) -/
+def theta (m : PairwiseKernel) : IO Value := Runtime.attrDense m.model "theta" 1
+
+/-- Natural log of each free hyperparameter's (low, high) bounds. (Python's `bounds`, shape [t,2].) -/
+def bounds (m : PairwiseKernel) : IO Value := Runtime.attrDense m.model "bounds" 1
+
+/-- Every hyperparameter, the fixed ones too: a list of records with name, value_type ('numeric'), bounds (a list of (low, high) pairs, one per element, or 'fixed'), n_elements and fixed. The names inside a Sum or a Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel. (Python's `hyperparameters`, shape scalar.) -/
+def hyperparameters (m : PairwiseKernel) : IO Value := Runtime.attr m.model "hyperparameters"
+
+/-- False for a kernel that reads no feature (ConstantKernel, WhiteKernel and what is built of them alone), else True. (Python's `requires_vector_input`, shape scalar.) -/
+def requiresVectorInput (m : PairwiseKernel) : IO Value := Runtime.attr m.model "requires_vector_input"
+
+mojolearn_common PairwiseKernel "PairwiseKernel"
+
+end PairwiseKernel
+
+/-- A kernel raised to a power: k(x, y) = kernel(x, y) ** exponent (Python's `kernel ** exponent`). Its hyperparameters are the kernel's; the exponent is kept by the optimizer.
+
+Make it with `Exponentiation.new`. Methods: `call`, `diag`, `isStationary`, `cloneWithTheta`. Fitted attributes: `nDims`, `theta`, `bounds`, `hyperparameters`, `requiresVectorInput`. -/
+mojolearn_model Exponentiation
+
+namespace Exponentiation
+
+/-- The parameters of `Exponentiation` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- The base kernel (a kernel specification's handle). Required. -/
+  kernel : Arg := .unset
+  /-- The power, any finite number; a negative kernel value to a power that is not whole is NaN, as in NumPy. Required. -/
+  exponent : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("kernel", p.kernel), ("exponent", p.exponent)]
+
+mojolearn_new Exponentiation "Exponentiation"
+
+/-- The kernel matrix k(X, Y): a float32 array of shape (n_samples_X, n_samples_Y), one value per pair of rows. With Y None it is k(X, X), and a WhiteKernel adds its noise to the diagonal; with a Y it adds nothing, also where Y holds the same rows. eval_gradient=True returns the pair (K, K_gradient): K_gradient, of shape (n_samples_X, n_samples_X, n_dims), is the derivative of every value of K with respect to the log of each free hyperparameter, in theta's order. A CompoundKernel gives one matrix per kernel on a last axis. Raises ValueError for eval_gradient=True with a Y, for a Y of another number of columns, and for a hyperparameter value the kernel cannot be evaluated at. Keywords: `Y` (default null): The second argument of the kernel, of shape (n_samples_Y, n_features); None evaluates k(X, X); `eval_gradient` (default false): Also return the gradient with respect to the log of the free hyperparameters; only with Y None. Outputs: `K`: The kernel matrix, (n_samples_X, n_samples_Y); a CompoundKernel's (n_samples_X, n_samples_Y, n_kernels); `K_gradient`: Its gradient, (n_samples_X, n_samples_X, n_dims); a CompoundKernel's (n_samples_X, n_samples_X, n_dims of each kernel, n_kernels). Only with eval_gradient=True. -/
+def call (m : Exponentiation) (X : NDArray) (Y : Arg := .unset) (evalGradient : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2614 "__call__" (Option.some X) Option.none Option.none (Runtime.given #[("Y", Y), ("eval_gradient", evalGradient)] kwargs)
+
+/-- The diagonal of k(X, X), k(x, x) for every row of X, without the rest of the matrix: a float32 array of shape (n_samples_X,). A CompoundKernel gives shape (n_samples_X, n_kernels). Outputs: `K_diag`: k(x, x) of every row of X. -/
+def diag (m : Exponentiation) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2615 "diag" (Option.some X) Option.none Option.none kwargs
+
+/-- Whether the kernel is stationary: whether k(x, y) depends on x - y alone. False for a DotProduct, a TanimotoKernel, a MinMaxKernel and a PairwiseKernel of a metric other than 'rbf', and for any kernel built from one of them. Outputs: `stationary`: True or False. -/
+def isStationary (m : Exponentiation) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2616 "is_stationary" Option.none Option.none Option.none kwargs
+
+/-- A new kernel like this one with its free hyperparameters at the exponential of theta: theta holds one value per free hyperparameter (n_dims of them), in the order of the theta attribute. The bounds and the fixed hyperparameters are kept, and this kernel is not changed. Raises ValueError when theta has another number of entries. Keywords: `theta` (required): The natural log of each free hyperparameter. Outputs: `kernel`: The new kernel, of this kernel's class. -/
+def cloneWithTheta (m : Exponentiation) (theta : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 2617 "clone_with_theta" Option.none Option.none Option.none 0 #[] (Runtime.given #[("theta", theta)] kwargs) (#[]) #[("kernel", 3)]
+
+/-- Number of free hyperparameters (the length of theta). (Python's `n_dims`, shape scalar.) -/
+def nDims (m : Exponentiation) : IO Value := Runtime.attr m.model "n_dims"
+
+/-- Natural log of the free hyperparameters. (Python's `theta`, shape [t].) -/
+def theta (m : Exponentiation) : IO Value := Runtime.attrDense m.model "theta" 1
+
+/-- Natural log of each free hyperparameter's (low, high) bounds. (Python's `bounds`, shape [t,2].) -/
+def bounds (m : Exponentiation) : IO Value := Runtime.attrDense m.model "bounds" 1
+
+/-- Every hyperparameter, the fixed ones too: a list of records with name, value_type ('numeric'), bounds (a list of (low, high) pairs, one per element, or 'fixed'), n_elements and fixed. The names inside a Sum or a Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel. (Python's `hyperparameters`, shape scalar.) -/
+def hyperparameters (m : Exponentiation) : IO Value := Runtime.attr m.model "hyperparameters"
+
+/-- False for a kernel that reads no feature (ConstantKernel, WhiteKernel and what is built of them alone), else True. (Python's `requires_vector_input`, shape scalar.) -/
+def requiresVectorInput (m : Exponentiation) : IO Value := Runtime.attr m.model "requires_vector_input"
+
+mojolearn_common Exponentiation "Exponentiation"
+
+end Exponentiation
+
+/-- Sparse inverse covariance estimation with an l1-penalized estimator (the graphical lasso): precision_ minimizes sum(S * P) - log det(P) + alpha times the sum of |P_ij| off the diagonal, S the empirical covariance.
+
+Make it with `GraphicalLasso.new`. Methods: `fit`, `score`, `mahalanobis`, `errorNorm`, `getPrecision`. Fitted attributes: `location_`, `covariance_`, `precision_`, `precisionEigenvalues_`, `costs_`, `nIter_`, `nFeaturesIn_`. -/
+mojolearn_model GraphicalLasso
+
+namespace GraphicalLasso
+
+/-- The parameters of `GraphicalLasso` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- The strength of the penalty: a larger alpha gives a sparser precision_. 0 inverts the covariance. Default: `0.01`. -/
+  alpha : Arg := .unset
+  /-- The solver of each column's Lasso: 'cd', coordinate descent, or 'lars', the least-angle path (for very sparse graphs with more features than samples). One of: "cd", "lars". Default: `"cd"`. -/
+  mode : Arg := .unset
+  /-- 'precomputed': `fit` takes the covariance matrix itself, n_features x n_features, and location_ is zero. None: the empirical covariance of the rows given. One of: "precomputed". Default: `none`. -/
+  covariance : Arg := .unset
+  /-- The fit stops when the dual gap is below it in magnitude. Default: `0.0001`. -/
+  tol : Arg := .unset
+  /-- The tolerance of each column's coordinate descent (mode='cd' only). Default: `0.0001`. -/
+  enetTol : Arg := .unset
+  /-- The most sweeps over the features. A fit it cuts keeps its last sweep and warns. Default: `100`. -/
+  maxIter : Arg := .unset
+  /-- Accepted for scikit-learn compatibility; nothing is printed and it does not change the result: costs_ holds the numbers scikit-learn prints. Default: `false`. -/
+  verbose : Arg := .unset
+  /-- The regularization of the divisions that start each column's coordinate descent; with mode='lars', the least diagonal word of the path's Cholesky factor. Increase it for a very ill-conditioned system. Default: `2.220446049250313e-16`. -/
+  eps : Arg := .unset
+  /-- True: the data are taken as centred (`location_` is zero and the covariance is X'X / n). Default: `false`. -/
+  assumeCentered : Arg := .unset
+  /-- Numeric mode for this estimator; None uses the package default. One of: "fast", "identical". Default: `none`. -/
+  numericMode : Arg := .unset
+  /-- Where the model is fitted and queried: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Default: `none`. -/
+  device : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("alpha", p.alpha), ("mode", p.mode), ("covariance", p.covariance), ("tol", p.tol), ("enet_tol", p.enetTol), ("max_iter", p.maxIter), ("verbose", p.verbose), ("eps", p.eps), ("assume_centered", p.assumeCentered), ("numeric_mode", p.numericMode), ("device", p.device)]
+
+mojolearn_new GraphicalLasso "GraphicalLasso"
+
+/-- Fit the graphical lasso to X: at least two rows and two features, or the covariance matrix with covariance='precomputed'. Raises FloatingPointError when the system is too ill-conditioned; a larger alpha helps. -/
+def fit (m : GraphicalLasso) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
+  let _ ← Runtime.call m.model 2618 "fit" (Option.some X) Option.none Option.none kwargs
+
+/-- The mean Gaussian log-likelihood of the rows of X under location_ and precision_ (scikit-learn's score(X_test, y=None); y is ignored). X has the fit's n_features columns. Returns a float. Raises NotFittedError before fit. -/
+def score (m : GraphicalLasso) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2619 "score" (Option.some X) Option.none Option.none kwargs
+
+/-- The squared Mahalanobis distance of each row of X to location_: (x - location_) P (x - location_), P precision_. X has the fit's n_features columns. Returns a float32 vector of n_samples values. Raises NotFittedError before fit. -/
+def mahalanobis (m : GraphicalLasso) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2620 "mahalanobis" (Option.some X) Option.none Option.none kwargs
+
+/-- The norm of the difference between a given covariance and the fitted one: error_norm(comp_cov, norm='frobenius', scaling=True, squared=True). comp_cov is an (n_features, n_features) matrix; the error is comp_cov - covariance_, measured by the Frobenius or spectral (largest singular value) norm, squared, divided by n_features when scaling is True, and its square root when squared is False. Returns a float. Raises NotFittedError before fit and NotImplementedError for another norm. Keywords: `norm` (default "frobenius"): 'frobenius' or 'spectral'; `scaling` (default true): Divide the squared norm by the number of features; `squared` (default true): Return the squared norm (else its square root). -/
+def errorNorm (m : GraphicalLasso) (X : NDArray) (norm : Arg := .unset) (scaling : Arg := .unset) (squared : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2621 "error_norm" (Option.some X) Option.none Option.none (Runtime.given #[("norm", norm), ("scaling", scaling), ("squared", squared)] kwargs)
+
+/-- precision_. Returns a float32 array of shape (n_features, n_features). Raises NotFittedError before fit. -/
+def getPrecision (m : GraphicalLasso) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2622 "get_precision" Option.none Option.none Option.none kwargs
+
+/-- The estimated location (zero with assume_centered or covariance='precomputed'). (Python's `location_`, shape [d].) -/
+def location_ (m : GraphicalLasso) : IO Value := Runtime.attrDense m.model "location_" 0
+
+/-- The estimated covariance. (Python's `covariance_`, shape [d,d].) -/
+def covariance_ (m : GraphicalLasso) : IO Value := Runtime.attrDense m.model "covariance_" 0
+
+/-- The estimated sparse inverse covariance. (Python's `precision_`, shape [d,d].) -/
+def precision_ (m : GraphicalLasso) : IO Value := Runtime.attrDense m.model "precision_" 0
+
+/-- The eigenvalues of precision_, which score's log-determinant uses. (Python's `precision_eigenvalues_`, shape [d].) -/
+def precisionEigenvalues_ (m : GraphicalLasso) : IO Value := Runtime.attrDense m.model "precision_eigenvalues_" 0
+
+/-- The objective and the dual gap after each sweep, one row a sweep (one row with alpha=0; none with max_iter=0). (Python's `costs_`, shape [i,2].) -/
+def costs_ (m : GraphicalLasso) : IO Value := Runtime.attrDense m.model "costs_" 0
+
+/-- The number of sweeps run (0 with alpha=0). (Python's `n_iter_`, shape scalar.) -/
+def nIter_ (m : GraphicalLasso) : IO Value := Runtime.attr m.model "n_iter_"
+
+/-- Number of features seen during `fit`. (Python's `n_features_in_`, shape scalar.) -/
+def nFeaturesIn_ (m : GraphicalLasso) : IO Value := Runtime.attr m.model "n_features_in_"
+
+mojolearn_common GraphicalLasso "GraphicalLasso"
+
+mojolearn_model_file GraphicalLasso "GraphicalLasso"
+
+end GraphicalLasso
+
+/-- The graphical lasso with alpha chosen by cross-validation, on a grid refined around its best point; the best alpha is fitted on all rows.
+
+Make it with `GraphicalLassoCV.new`. Methods: `fit`, `score`, `mahalanobis`, `errorNorm`, `getPrecision`. Fitted attributes: `location_`, `covariance_`, `precision_`, `precisionEigenvalues_`, `costs_`, `alpha_`, `cvResults_`, `nIter_`, `nFeaturesIn_`. -/
+mojolearn_model GraphicalLassoCV
+
+namespace GraphicalLassoCV
+
+/-- The parameters of `GraphicalLassoCV` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- An int: the points of each grid, the first between 0.01 and 1 times the largest off-diagonal covariance. A list: the alphas to try, each above 0. Default: `4`. -/
+  alphas : Arg := .unset
+  /-- How many grids are tried, each finer around the best alpha so far. Not used with a list of alphas. Default: `4`. -/
+  nRefinements : Arg := .unset
+  /-- The splits: None, five folds of consecutive rows; an int, that many; a splitter of the rows (KFold, ShuffleSplit, ...) or a list of (train, test) index pairs, whose rows are taken as named, repeats included. Default: `none`. -/
+  cv : Arg := .unset
+  /-- As on `GraphicalLasso`. Default: `0.0001`. -/
+  tol : Arg := .unset
+  /-- As on `GraphicalLasso`. Default: `0.0001`. -/
+  enetTol : Arg := .unset
+  /-- The most sweeps of the final fit; each fit of the cross-validation runs at most a tenth of them. Default: `100`. -/
+  maxIter : Arg := .unset
+  /-- As on `GraphicalLasso`. One of: "cd", "lars". Default: `"cd"`. -/
+  mode : Arg := .unset
+  /-- Accepted for scikit-learn compatibility; it does not change the result: every split always runs at the same time. Default: `none`. -/
+  nJobs : Arg := .unset
+  /-- Accepted for scikit-learn compatibility; nothing is printed and it does not change the result: costs_ and cv_results_ hold the numbers scikit-learn prints. Default: `false`. -/
+  verbose : Arg := .unset
+  /-- As on `GraphicalLasso`. Default: `2.220446049250313e-16`. -/
+  eps : Arg := .unset
+  /-- True: the final fit takes the data as centred (`location_` is zero). The splits' covariances are always centred, as scikit-learn's are. Default: `false`. -/
+  assumeCentered : Arg := .unset
+  /-- Numeric mode for this estimator; None uses the package default. One of: "fast", "identical". Default: `none`. -/
+  numericMode : Arg := .unset
+  /-- Where the model is fitted and queried: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Default: `none`. -/
+  device : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("alphas", p.alphas), ("n_refinements", p.nRefinements), ("cv", p.cv), ("tol", p.tol), ("enet_tol", p.enetTol), ("max_iter", p.maxIter), ("mode", p.mode), ("n_jobs", p.nJobs), ("verbose", p.verbose), ("eps", p.eps), ("assume_centered", p.assumeCentered), ("numeric_mode", p.numericMode), ("device", p.device)]
+
+mojolearn_new GraphicalLassoCV "GraphicalLassoCV"
+
+/-- Choose alpha on X's splits, then fit the graphical lasso to X with it. X has at least two features. Raises FloatingPointError when the final system is too ill-conditioned. -/
+def fit (m : GraphicalLassoCV) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
+  let _ ← Runtime.call m.model 2623 "fit" (Option.some X) Option.none Option.none kwargs
+
+/-- The mean Gaussian log-likelihood of the rows of X under location_ and precision_ (scikit-learn's score(X_test, y=None); y is ignored). X has the fit's n_features columns. Returns a float. Raises NotFittedError before fit. -/
+def score (m : GraphicalLassoCV) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2624 "score" (Option.some X) Option.none Option.none kwargs
+
+/-- The squared Mahalanobis distance of each row of X to location_: (x - location_) P (x - location_), P precision_. X has the fit's n_features columns. Returns a float32 vector of n_samples values. Raises NotFittedError before fit. -/
+def mahalanobis (m : GraphicalLassoCV) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2625 "mahalanobis" (Option.some X) Option.none Option.none kwargs
+
+/-- The norm of the difference between a given covariance and the fitted one: error_norm(comp_cov, norm='frobenius', scaling=True, squared=True). comp_cov is an (n_features, n_features) matrix; the error is comp_cov - covariance_, measured by the Frobenius or spectral (largest singular value) norm, squared, divided by n_features when scaling is True, and its square root when squared is False. Returns a float. Raises NotFittedError before fit and NotImplementedError for another norm. Keywords: `norm` (default "frobenius"): 'frobenius' or 'spectral'; `scaling` (default true): Divide the squared norm by the number of features; `squared` (default true): Return the squared norm (else its square root). -/
+def errorNorm (m : GraphicalLassoCV) (X : NDArray) (norm : Arg := .unset) (scaling : Arg := .unset) (squared : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2626 "error_norm" (Option.some X) Option.none Option.none (Runtime.given #[("norm", norm), ("scaling", scaling), ("squared", squared)] kwargs)
+
+/-- precision_. Returns a float32 array of shape (n_features, n_features). Raises NotFittedError before fit. -/
+def getPrecision (m : GraphicalLassoCV) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2627 "get_precision" Option.none Option.none Option.none kwargs
+
+/-- The estimated location (zero with assume_centered). (Python's `location_`, shape [d].) -/
+def location_ (m : GraphicalLassoCV) : IO Value := Runtime.attrDense m.model "location_" 0
+
+/-- The estimated covariance. (Python's `covariance_`, shape [d,d].) -/
+def covariance_ (m : GraphicalLassoCV) : IO Value := Runtime.attrDense m.model "covariance_" 0
+
+/-- The estimated sparse inverse covariance. (Python's `precision_`, shape [d,d].) -/
+def precision_ (m : GraphicalLassoCV) : IO Value := Runtime.attrDense m.model "precision_" 0
+
+/-- The eigenvalues of precision_, which score's log-determinant uses. (Python's `precision_eigenvalues_`, shape [d].) -/
+def precisionEigenvalues_ (m : GraphicalLassoCV) : IO Value := Runtime.attrDense m.model "precision_eigenvalues_" 0
+
+/-- The objective and the dual gap after each sweep of the final fit, one row a sweep. (Python's `costs_`, shape [i,2].) -/
+def costs_ (m : GraphicalLassoCV) : IO Value := Runtime.attrDense m.model "costs_" 0
+
+/-- The alpha the cross-validation chose. (Python's `alpha_`, shape scalar.) -/
+def alpha_ (m : GraphicalLassoCV) : IO Value := Runtime.attr m.model "alpha_"
+
+/-- The search, one array of n_alphas values for each key: 'alphas', every alpha tried, descending, then 0 (the empirical covariance); 'split0_test_score', 'split1_test_score', ..., the mean log-likelihood of each split's held-out rows; 'mean_test_score' and 'std_test_score' over the splits. (Python's `cv_results_`, shape [a].) -/
+def cvResults_ (m : GraphicalLassoCV) : IO Value := Runtime.attr m.model "cv_results_"
+
+/-- The number of sweeps of the final fit. (Python's `n_iter_`, shape scalar.) -/
+def nIter_ (m : GraphicalLassoCV) : IO Value := Runtime.attr m.model "n_iter_"
+
+/-- Number of features seen during `fit`. (Python's `n_features_in_`, shape scalar.) -/
+def nFeaturesIn_ (m : GraphicalLassoCV) : IO Value := Runtime.attr m.model "n_features_in_"
+
+mojolearn_common GraphicalLassoCV "GraphicalLassoCV"
+
+mojolearn_model_file GraphicalLassoCV "GraphicalLassoCV"
+
+end GraphicalLassoCV
+
+/-- Hierarchical clustering of the features of X, whose clusters are pooled into one column each.
+
+Make it with `FeatureAgglomeration.new`. Methods: `fit`, `fitTransform`, `transform`, `inverseTransform`, `getFeatureNamesOut`. Fitted attributes: `labels_`, `children_`, `distances_`, `linkageMatrix_`, `nClusters_`, `nConnectedComponents_`, `nLeaves_`, `nFeaturesIn_`. -/
+mojolearn_model FeatureAgglomeration
+
+namespace FeatureAgglomeration
+
+/-- The parameters of `FeatureAgglomeration` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- Number of feature clusters, between 1 and the number of features; None with `distance_threshold`. Default: `2`. -/
+  nClusters : Arg := .unset
+  /-- One of 'euclidean', 'l2', 'l1', 'manhattan', 'cityblock', 'cosine' or 'precomputed'. One of: "euclidean", "l2", "l1", "manhattan", "cityblock", "cosine", "precomputed". Default: `"euclidean"`. -/
+  metric : Arg := .unset
+  /-- None or the path of a cache directory, accepted for scikit-learn compatibility; it does not change the result. scikit-learn caches the tree there to save recomputing it; here every fit builds the tree and nothing is written to the cache location. A `joblib.Memory` object is not taken: pass its location or None. Default: `none`. -/
+  memory : Arg := .unset
+  /-- 'pairwise' and None both mean no constraint; a connectivity matrix constrains the merges. One of: "pairwise", "knn". Default: `none`. -/
+  connectivity : Arg := .unset
+  /-- With a connectivity matrix, whether to build the full tree or stop at n_clusters. One of: "auto". Default: `"auto"`. -/
+  computeFullTree : Arg := .unset
+  /-- Merge criterion: 'ward' (the euclidean metric only), 'complete', 'average' or 'single'. One of: "ward", "complete", "average", "single". Default: `"ward"`. -/
+  linkage : Arg := .unset
+  /-- How `transform` combines the features of a cluster into one value: 'mean', 'median', 'max' or 'min'. scikit-learn takes a function here (`numpy.mean` by default); Mojolearn takes its name. One of: "mean", "median", "max", "min". Default: `"mean"`. -/
+  poolingFunc : Arg := .unset
+  /-- Merge distance at or above which clusters are no longer merged. Default: `none`. -/
+  distanceThreshold : Arg := .unset
+  /-- Store the merge distances in `distances_` even without `distance_threshold`. Default: `false`. -/
+  computeDistances : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("n_clusters", p.nClusters), ("metric", p.metric), ("memory", p.memory), ("connectivity", p.connectivity), ("compute_full_tree", p.computeFullTree), ("linkage", p.linkage), ("pooling_func", p.poolingFunc), ("distance_threshold", p.distanceThreshold), ("compute_distances", p.computeDistances)]
+
+mojolearn_new FeatureAgglomeration "FeatureAgglomeration"
+
+/-- Build the merge tree of the features of `X` (n_samples x n_features) with the constructor's linkage and metric, each feature a point of n_samples values, and cut it into n_clusters clusters or at distance_threshold. A connectivity matrix (n_features x n_features) limits the merges to connected features. The result goes to labels_, children_, n_clusters_ and, with distance_threshold or compute_distances, distances_. Returns the estimator. Arrays: `connectivity`: The constructor's sparse connectivity matrix, shape (n_features, n_features): only connected clusters merge. -/
+def fit (m : FeatureAgglomeration) (X : NDArray) (connectivity : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 2628 "fit" (Option.some X) Option.none Option.none 0 #[] kwargs (Runtime.blockOpt "connectivity" connectivity) #[("fit", 6)]
+
+/-- Fit to `X`, then return `transform(X)`: one column per feature cluster. Arrays: `connectivity`: The constructor's sparse connectivity matrix, shape (n_features, n_features): only connected clusters merge. -/
+def fitTransform (m : FeatureAgglomeration) (X : NDArray) (connectivity : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 2629 "fit_transform" (Option.some X) Option.none Option.none 0 #[] kwargs (Runtime.blockOpt "connectivity" connectivity) #[("fit_transform", 0)]
+
+/-- Pool the features of each cluster: column c of the answer (n_samples x n_clusters_) is `pooling_func` over the columns of `X` whose label is c. -/
+def transform (m : FeatureAgglomeration) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2630 "transform" (Option.some X) Option.none Option.none kwargs
+
+/-- Give every feature its cluster's value: column j of the answer (n_samples x n_features_in_) is column labels_[j] of `X` (n_samples x n_clusters_). -/
+def inverseTransform (m : FeatureAgglomeration) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2631 "inverse_transform" (Option.some X) Option.none Option.none kwargs
+
+/-- The names of the columns `transform` returns: the estimator's lowercased class name followed by the cluster number, as an array of str. `input_features`, when given, must match the fitted features. Raises before fit. Keywords: `input_features` (default null): Accepted for scikit-learn compatibility: checked against the fitted features, never used. -/
+def getFeatureNamesOut (m : FeatureAgglomeration) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2632 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+
+/-- Cluster of each feature. (Python's `labels_`, shape [d].) -/
+def labels_ (m : FeatureAgglomeration) : IO Value := Runtime.attrDense m.model "labels_" 2
+
+/-- The merges, one per row: the two nodes joined, a value below n_features_in_ a feature, n_features_in_ + i the cluster merge i made. (Python's `children_`, shape [m,2].) -/
+def children_ (m : FeatureAgglomeration) : IO Value := Runtime.attrDense m.model "children_" 2
+
+/-- Merge distances (with `distance_threshold` or `compute_distances`). (Python's `distances_`, shape [m].) -/
+def distances_ (m : FeatureAgglomeration) : IO Value := Runtime.attrDense m.model "distances_" 0
+
+/-- Added by Mojolearn (scikit-learn has no such attribute): the merge tree of the features as SciPy's linkage matrix, (n_merges, 4), built from children_ and distances_ when first read (with `distance_threshold` or `compute_distances`). Pass it to scipy.cluster.hierarchy.dendrogram or to cluster.hierarchy.fcluster. (Python's `linkage_matrix_`, shape [m,4].) -/
+def linkageMatrix_ (m : FeatureAgglomeration) : IO Value := Runtime.attrDense m.model "linkage_matrix_" 1
+
+/-- Number of feature clusters found. (Python's `n_clusters_`, shape scalar.) -/
+def nClusters_ (m : FeatureAgglomeration) : IO Value := Runtime.attr m.model "n_clusters_"
+
+/-- Connected components of the connectivity graph. (Python's `n_connected_components_`, shape scalar.) -/
+def nConnectedComponents_ (m : FeatureAgglomeration) : IO Value := Runtime.attr m.model "n_connected_components_"
+
+/-- Number of leaves of the merge tree (the features). (Python's `n_leaves_`, shape scalar.) -/
+def nLeaves_ (m : FeatureAgglomeration) : IO Value := Runtime.attr m.model "n_leaves_"
+
+/-- Number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
+def nFeaturesIn_ (m : FeatureAgglomeration) : IO Value := Runtime.attr m.model "n_features_in_"
+
+mojolearn_common FeatureAgglomeration "FeatureAgglomeration"
+
+mojolearn_model_file FeatureAgglomeration "FeatureAgglomeration"
+
+end FeatureAgglomeration
+
+/-- BIRCH clustering: rows gathered into subclusters by a clustering feature tree, the subclusters then grouped.
+
+Make it with `Birch.new`. Methods: `fit`, `partialFit`, `fitPredict`, `fitTransform`, `predict`, `transform`, `getFeatureNamesOut`. Fitted attributes: `subclusterCenters_`, `subclusterLabels_`, `labels_`, `nFeaturesIn_`. -/
+mojolearn_model Birch
+
+namespace Birch
+
+/-- The parameters of `Birch` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- The largest radius of a subcluster: a row joins its closest subcluster if the subcluster's radius with it stays within the threshold, else it starts a new one. A lower value gives more subclusters. Default: `0.5`. -/
+  threshold : Arg := .unset
+  /-- The most subclusters a node of the tree holds: a node with more is split in two. Default: `50`. -/
+  branchingFactor : Arg := .unset
+  /-- How the subclusters are grouped: an int groups them with AgglomerativeClustering(n_clusters); a clusterer (AgglomerativeClustering, KMeans, DBSCAN, a mixture and every other with a fit_predict of rows) is copied and its fit_predict of `subcluster_centers_` is `subcluster_labels_`; None leaves each subcluster a cluster. With fewer subclusters than the int, each is a cluster and a warning says so. Default: `3`. -/
+  nClusters : Arg := .unset
+  /-- Whether a fit labels its own rows (`labels_`). Default: `true`. -/
+  computeLabels : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("threshold", p.threshold), ("branching_factor", p.branchingFactor), ("n_clusters", p.nClusters), ("compute_labels", p.computeLabels)]
+
+mojolearn_new Birch "Birch"
+
+/-- Put the rows of `X` into a new tree in their order, take the leaves' centroids as subcluster_centers_, group them by n_clusters into subcluster_labels_ and, with compute_labels, label the rows (labels_). The tree is built on the CPU, row by row, whatever the device: where a row goes depends on every row before it. Returns the estimator. -/
+def fit (m : Birch) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
+  let _ ← Runtime.call m.model 2633 "fit" (Option.some X) Option.none Option.none kwargs
+
+/-- Put more rows into the fitted tree (the first call starts one), then group the subclusters again; labels_ are these rows'. The tree keeps the threshold and branching_factor it was started with; a later value is read by the next `fit`. Without `X` only the grouping is done again, for instance after set_params(n_clusters=...). Returns the estimator. -/
+def partialFit (m : Birch) (X : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
+  let _ ← Runtime.call m.model 2634 "partial_fit" X Option.none Option.none kwargs
+
+/-- Fit to `X` and return the cluster of each row, an int32 array. Needs compute_labels=True. -/
+def fitPredict (m : Birch) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2635 "fit_predict" (Option.some X) Option.none Option.none kwargs
+
+/-- Fit to `X`, then return `transform(X)`: the distance of each row to every subcluster center. -/
+def fitTransform (m : Birch) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2636 "fit_transform" (Option.some X) Option.none Option.none kwargs
+
+/-- The cluster of each row of `X`: the label of its nearest subcluster center by euclidean distance (the first center on a tie), an int32 array. -/
+def predict (m : Birch) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2637 "predict" (Option.some X) Option.none Option.none kwargs
+
+/-- The euclidean distance of each row of `X` to every subcluster center, shape (n_samples, n_subclusters). -/
+def transform (m : Birch) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2638 "transform" (Option.some X) Option.none Option.none kwargs
+
+/-- The names of the columns `transform` returns: the estimator's lowercased class name followed by the subcluster number, as an array of str. `input_features`, when given, must match the fitted features. Raises before fit. Keywords: `input_features` (default null): Accepted for scikit-learn compatibility: checked against the fitted features, never used. -/
+def getFeatureNamesOut (m : Birch) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2639 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+
+/-- The centroid of each subcluster, read from the leaves of the tree in order. (Python's `subcluster_centers_`, shape [k,d].) -/
+def subclusterCenters_ (m : Birch) : IO Value := Runtime.attrDense m.model "subcluster_centers_" 0
+
+/-- The cluster of each subcluster. (Python's `subcluster_labels_`, shape [k].) -/
+def subclusterLabels_ (m : Birch) : IO Value := Runtime.attrDense m.model "subcluster_labels_" 2
+
+/-- The cluster of each row of the last `fit` or `partial_fit` (with `compute_labels`). (Python's `labels_`, shape [n].) -/
+def labels_ (m : Birch) : IO Value := Runtime.attrDense m.model "labels_" 2
+
+/-- Number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
+def nFeaturesIn_ (m : Birch) : IO Value := Runtime.attr m.model "n_features_in_"
+
+mojolearn_common Birch "Birch"
+
+mojolearn_model_file Birch "Birch"
+
+end Birch
+
+/-- Non-negative matrix factorization ``X ~ W @ H`` learned from mini-batches of rows.
+
+Make it with `MiniBatchNMF.new`. Methods: `fit`, `partialFit`, `fitTransform`, `transform`, `inverseTransform`, `getFeatureNamesOut`. Fitted attributes: `components_`, `_componentsNumerator`, `_componentsDenominator`, `nComponents_`, `nIter_`, `reconstructionErr_`, `nSteps_`, `nFeaturesIn_`. -/
+mojolearn_model MiniBatchNMF
+
+namespace MiniBatchNMF
+
+/-- The parameters of `MiniBatchNMF` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- Number of components; None or 'auto' uses `n_features` (or the shape of a custom `H`). One of: "auto". Default: `"auto"`. -/
+  nComponents : Arg := .unset
+  /-- Initialization: None picks 'nndsvda' when n_components <= min(n_samples, n_features), else 'random'. One of: "random", "nndsvd", "nndsvda", "nndsvdar", "custom". Default: `none`. -/
+  init : Arg := .unset
+  /-- Rows per mini-batch, at most the rows of X. The mini-batches are the rows in their order, visited round and round. Default: `1024`. -/
+  batchSize : Arg := .unset
+  /-- The beta divergence minimized between X and W @ H: 'frobenius' (2), 'kullback-leibler' (1), 'itakura-saito' (0), or any finite number. X must not contain zeros when it is 0 or below. One of: "frobenius", "kullback-leibler", "itakura-saito". Default: `"frobenius"`. -/
+  betaLoss : Arg := .unset
+  /-- The fit stops when a mini-batch changes H by at most this share of its norm, and a solve of W (in `transform`, `partial_fit` and with `fresh_restarts`) when an update changes W by at most this share; 0 turns both tests off. Default: `0.0001`. -/
+  tol : Arg := .unset
+  /-- Stop after this many mini-batches in a row that do not lower the smoothed cost; None turns the test off. Default: `10`. -/
+  maxNoImprovement : Arg := .unset
+  /-- Maximum number of passes over the data. Default: `200`. -/
+  maxIter : Arg := .unset
+  /-- Regularization of W, scaled by `n_features`. Default: `0.0`. -/
+  alphaW : Arg := .unset
+  /-- Regularization of H, scaled by the rows of each mini-batch; 'same' uses `alpha_W`. One of: "same". Default: `"same"`. -/
+  alphaH : Arg := .unset
+  /-- The L1 share of the regularization, between 0 and 1. Default: `0.0`. -/
+  l1Ratio : Arg := .unset
+  /-- What a whole pass keeps of the earlier mini-batches' weight, between 0 and 1: each mini-batch keeps `forget_factor ** (batch_size / n_samples)` of it. 1 forgets nothing. Default: `0.7`. -/
+  forgetFactor : Arg := .unset
+  /-- Solve for W anew at each mini-batch instead of updating it once: often a better factorization for the same number of passes, and a slower one. Default: `false`. -/
+  freshRestarts : Arg := .unset
+  /-- Maximum updates of W at each mini-batch with `fresh_restarts`, and at each `partial_fit`. Default: `30`. -/
+  freshRestartsMaxIter : Arg := .unset
+  /-- Maximum updates of W in `transform`; None uses `max_iter`. Default: `none`. -/
+  transformMaxIter : Arg := .unset
+  /-- Seed of the 'random' and 'nndsvdar' initializations; nothing else is random. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
+  randomState : Arg := .unset
+  /-- Accepted for scikit-learn compatibility; ignored. Default: `0`. -/
+  verbose : Arg := .unset
+  /-- Numeric mode for this estimator; None uses the package default. One of: "fast", "identical". Default: `none`. -/
+  numericMode : Arg := .unset
+  /-- Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Default: `none`. -/
+  device : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("n_components", p.nComponents), ("init", p.init), ("batch_size", p.batchSize), ("beta_loss", p.betaLoss), ("tol", p.tol), ("max_no_improvement", p.maxNoImprovement), ("max_iter", p.maxIter), ("alpha_W", p.alphaW), ("alpha_H", p.alphaH), ("l1_ratio", p.l1Ratio), ("forget_factor", p.forgetFactor), ("fresh_restarts", p.freshRestarts), ("fresh_restarts_max_iter", p.freshRestartsMaxIter), ("transform_max_iter", p.transformMaxIter), ("random_state", p.randomState), ("verbose", p.verbose), ("numeric_mode", p.numericMode), ("device", p.device)]
+
+mojolearn_new MiniBatchNMF "MiniBatchNMF"
+
+/-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. Keywords: `W` (default null): Starting W, of shape (n_samples, n_components); read with init='custom' only; `H` (default null): Starting H, of shape (n_components, n_features); read with init='custom' only. -/
+def fit (m : MiniBatchNMF) (X : NDArray) (W : Arg := .unset) (H : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
+  let _ ← Runtime.call m.model 2640 "fit" (Option.some X) Option.none Option.none (Runtime.given #[("W", W), ("H", H)] kwargs)
+
+/-- Update the factorization with X as one mini-batch: W is solved for the rows of X against the current components_, then components_ takes the mini-batch in. The first call starts as `fit` does and fixes the weight later calls keep of the earlier ones, `forget_factor ** (batch_size / n_samples)` with `batch_size` at most the rows of that first X; each later call, on this estimator or a loaded one, goes on from the last `fit` or `partial_fit`. `n_steps_` grows by one; `n_iter_` and `reconstruction_err_` stay the last fit's. Returns self. Keywords: `W` (default null): Given with `H` for init='custom', of shape (n_samples, n_components); checked by the first call, whose own W is solved from `H`; `H` (default null): Starting H, of shape (n_components, n_features); read by the first call with init='custom' only. -/
+def partialFit (m : MiniBatchNMF) (X : NDArray) (W : Arg := .unset) (H : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
+  let _ ← Runtime.call m.model 2641 "partial_fit" (Option.some X) Option.none Option.none (Runtime.given #[("W", W), ("H", H)] kwargs)
+
+/-- Fit the model as `fit` does and return the transformed training rows from the same call. Keywords: `W` (default null): Starting W, of shape (n_samples, n_components); read with init='custom' only; `H` (default null): Starting H, of shape (n_components, n_features); read with init='custom' only. -/
+def fitTransform (m : MiniBatchNMF) (X : NDArray) (W : Arg := .unset) (H : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2642 "fit_transform" (Option.some X) Option.none Option.none (Runtime.given #[("W", W), ("H", H)] kwargs)
+
+/-- The rows of `X` transformed by the fitted model. -/
+def transform (m : MiniBatchNMF) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2643 "transform" (Option.some X) Option.none Option.none kwargs
+
+/-- Map transformed rows back to the original space. -/
+def inverseTransform (m : MiniBatchNMF) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2644 "inverse_transform" (Option.some X) Option.none Option.none kwargs
+
+/-- The names of the columns `transform` returns, as an array of str: the estimator's lowercased class name followed by the column number (`minibatchnmf0`, `minibatchnmf1`, ...), as scikit-learn names them. `input_features`, when given, must match the fitted features. Raises before fit. Keywords: `input_features` (default null): Accepted for scikit-learn compatibility: checked against the fitted features, never used. -/
+def getFeatureNamesOut (m : MiniBatchNMF) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2645 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+
+/-- The factorization matrix H. (Python's `components_`, shape [c,d].) -/
+def components_ (m : MiniBatchNMF) : IO Value := Runtime.attrDense m.model "components_" 0
+
+/-- The weighted sum of the mini-batches' numerators (scikit-learn's private _components_numerator), which `partial_fit` goes on from. (Python's `_components_numerator`, shape [c,d].) -/
+def _componentsNumerator (m : MiniBatchNMF) : IO Value := Runtime.attrDense m.model "_components_numerator" 0
+
+/-- The weighted sum of the mini-batches' denominators (scikit-learn's private _components_denominator), which `partial_fit` goes on from. (Python's `_components_denominator`, shape [c,d].) -/
+def _componentsDenominator (m : MiniBatchNMF) : IO Value := Runtime.attrDense m.model "_components_denominator" 0
+
+/-- Number of components. (Python's `n_components_`, shape scalar.) -/
+def nComponents_ (m : MiniBatchNMF) : IO Value := Runtime.attr m.model "n_components_"
+
+/-- Number of passes over the data the last `fit` started. Set by `fit` only. (Python's `n_iter_`, shape scalar.) -/
+def nIter_ (m : MiniBatchNMF) : IO Value := Runtime.attr m.model "n_iter_"
+
+/-- The beta divergence between the last fit's X and W @ H. Set by `fit` only. (Python's `reconstruction_err_`, shape scalar.) -/
+def reconstructionErr_ (m : MiniBatchNMF) : IO Value := Runtime.attr m.model "reconstruction_err_"
+
+/-- Number of mini-batches processed. (Python's `n_steps_`, shape scalar.) -/
+def nSteps_ (m : MiniBatchNMF) : IO Value := Runtime.attr m.model "n_steps_"
+
+/-- Number of features seen during `fit`. (Python's `n_features_in_`, shape scalar.) -/
+def nFeaturesIn_ (m : MiniBatchNMF) : IO Value := Runtime.attr m.model "n_features_in_"
+
+mojolearn_common MiniBatchNMF "MiniBatchNMF"
+
+mojolearn_model_file MiniBatchNMF "MiniBatchNMF"
+
+end MiniBatchNMF
+
+/-- Partial least squares by one singular value decomposition of the cross-covariance matrix of X and y.
+
+Make it with `PLSSVD.new`. Methods: `fit`, `transform`, `fitTransform`, `getFeatureNamesOut`. Fitted attributes: `xWeights_`, `yWeights_`, `_xMean`, `_xStd`, `_yMean`, `_yStd`, `nFeaturesIn_`. -/
+mojolearn_model PLSSVD
+
+namespace PLSSVD
+
+/-- The parameters of `PLSSVD` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- Number of components to keep, between 1 and `min(n_samples, n_features, n_targets)`. Default: `2`. -/
+  nComponents : Arg := .unset
+  /-- Scale X and Y to unit variance. Default: `true`. -/
+  scale : Arg := .unset
+  /-- Accepted for scikit-learn compatibility; inputs are never modified. Default: `true`. -/
+  copy : Arg := .unset
+  /-- Numeric mode for this estimator; None uses the package default. One of: "fast", "identical". Default: `none`. -/
+  numericMode : Arg := .unset
+  /-- Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Default: `none`. -/
+  device : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("n_components", p.nComponents), ("scale", p.scale), ("copy", p.copy), ("numeric_mode", p.numericMode), ("device", p.device)]
+
+mojolearn_new PLSSVD "PLSSVD"
+
+/-- Fit the model on the paired blocks X (n_samples, n_features) and `y` (n_samples, n_targets; a vector is one target): both are centred (and scaled to unit variance with `scale`), and the singular vectors of X'y become `x_weights_` and `y_weights_`. Returns the estimator. -/
+def fit (m : PLSSVD) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
+  let _ ← Runtime.call m.model 2646 "fit" (Option.some X) (Option.some y) Option.none kwargs
+
+/-- Project X, and y when it is given, onto the weights: float32 scores of shape (n_samples, n_components), one array for X alone, a pair for X and y. Raises NotFittedError before fit. Outputs: `x_scores`: The X scores; `y_scores`: The y scores (only when y is given). -/
+def transform (m : PLSSVD) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2647 "transform" (Option.some X) y Option.none kwargs
+
+/-- Fit the model as `fit` does and return the transformed training rows from the same call. Outputs: `x_scores`: The X scores of the fit's own X; `y_scores`: The y scores of the fit's own y. -/
+def fitTransform (m : PLSSVD) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2648 "fit_transform" (Option.some X) y Option.none kwargs
+
+/-- The names of the columns `transform` returns for X, as an array of str: the estimator's lowercased class name followed by the component number, as scikit-learn names them. `input_features`, when given, must match the fitted features. Raises before fit. Keywords: `input_features` (default null): Accepted for scikit-learn compatibility: checked against the fitted features, never used. -/
+def getFeatureNamesOut (m : PLSSVD) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2649 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+
+/-- The left singular vectors of the cross-covariance matrix, which project X. (Python's `x_weights_`, shape [d,c].) -/
+def xWeights_ (m : PLSSVD) : IO Value := Runtime.attrDense m.model "x_weights_" 0
+
+/-- The right singular vectors of the cross-covariance matrix, which project y. (Python's `y_weights_`, shape [t,c].) -/
+def yWeights_ (m : PLSSVD) : IO Value := Runtime.attrDense m.model "y_weights_" 0
+
+/-- The column means of the training X (scikit-learn's private _x_mean). (Python's `_x_mean`, shape [d].) -/
+def _xMean (m : PLSSVD) : IO Value := Runtime.attrDense m.model "_x_mean" 0
+
+/-- The column scales of the training X (scikit-learn's private _x_std). (Python's `_x_std`, shape [d].) -/
+def _xStd (m : PLSSVD) : IO Value := Runtime.attrDense m.model "_x_std" 0
+
+/-- The column means of the training y (scikit-learn's private _y_mean). (Python's `_y_mean`, shape [t].) -/
+def _yMean (m : PLSSVD) : IO Value := Runtime.attrDense m.model "_y_mean" 0
+
+/-- The column scales of the training y (scikit-learn's private _y_std). (Python's `_y_std`, shape [t].) -/
+def _yStd (m : PLSSVD) : IO Value := Runtime.attrDense m.model "_y_std" 0
+
+/-- Number of features seen during `fit`. (Python's `n_features_in_`, shape scalar.) -/
+def nFeaturesIn_ (m : PLSSVD) : IO Value := Runtime.attr m.model "n_features_in_"
+
+mojolearn_common PLSSVD "PLSSVD"
+
+mojolearn_model_file PLSSVD "PLSSVD"
+
+end PLSSVD
+
+/-- Neighborhood components analysis: learns a linear map of the features, from class labels, under which a sample's nearest neighbors tend to share its class. Use it before a nearest-neighbor classifier, or with few components to look at labelled data.
+
+Make it with `NeighborhoodComponentsAnalysis.new`. Methods: `fit`, `transform`, `fitTransform`, `getFeatureNamesOut`. Fitted attributes: `components_`, `nIter_`, `nFeaturesIn_`. -/
+mojolearn_model NeighborhoodComponentsAnalysis
+
+namespace NeighborhoodComponentsAnalysis
+
+/-- The parameters of `NeighborhoodComponentsAnalysis` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- The number of features `transform` returns, at most the number of features of X; None keeps them all. Default: `none`. -/
+  nComponents : Arg := .unset
+  /-- Where the fit starts. 'pca' starts from the first n_components principal components, 'lda' from linear discriminant analysis (at most min(n_features, n_classes - 1) components), 'identity' from the identity matrix cut to n_components rows, 'random' from standard normal draws, and an array of shape (n_components, n_features) from the given map. 'auto' chooses 'lda' when n_components allows it, else 'pca' when n_components is below min(n_features, n_samples), else 'identity'. One of: "auto", "pca", "lda", "identity", "random". Default: `"auto"`. -/
+  init : Arg := .unset
+  /-- When True, a refit starts from the fitted `components_` instead of `init`. Data with another number of features then raises `ValueError`. Default: `false`. -/
+  warmStart : Arg := .unset
+  /-- The largest number of L-BFGS iterations. Default: `50`. -/
+  maxIter : Arg := .unset
+  /-- The fit stops when no element of the gradient is larger than this, or when an iteration improves the objective by no more than this times the larger of 1 and the objective. Default: `1e-05`. -/
+  tol : Arg := .unset
+  /-- Not carried: must be None. `n_iter_` records the iterations run. Default: `none`. -/
+  callback : Arg := .unset
+  /-- Accepted for scikit-learn compatibility; nothing is printed, and the convergence warning scikit-learn gives only with verbose is not raised: a fit that max_iter ended has `n_iter_ == max_iter + 1`. Default: `0`. -/
+  verbose : Arg := .unset
+  /-- Seed of init='random', the only random start. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
+  randomState : Arg := .unset
+  /-- Numeric mode for this estimator ('identical' or 'fast'); None uses the process default. One of: "fast", "identical". Default: `none`. -/
+  numericMode : Arg := .unset
+  /-- Where the model is fitted and applied: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Default: `none`. -/
+  device : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("n_components", p.nComponents), ("init", p.init), ("warm_start", p.warmStart), ("max_iter", p.maxIter), ("tol", p.tol), ("callback", p.callback), ("verbose", p.verbose), ("random_state", p.randomState), ("numeric_mode", p.numericMode), ("device", p.device)]
+
+mojolearn_new NeighborhoodComponentsAnalysis "NeighborhoodComponentsAnalysis"
+
+/-- Learn the map from X, shape (n_samples, n_features) with at least two samples, and the class label of each sample. Returns the estimator. Raises ValueError for an n_components above the number of features, an init array of another shape, or X holding NaN or infinity. -/
+def fit (m : NeighborhoodComponentsAnalysis) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
+  let _ ← Runtime.call m.model 2650 "fit" (Option.some X) (Option.some y) Option.none kwargs
+
+/-- Apply the learned map to X: `X @ components_.T`, shape (n_samples, n_components). Raises NotFittedError before fit and ValueError for another number of features. -/
+def transform (m : NeighborhoodComponentsAnalysis) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2651 "transform" (Option.some X) Option.none Option.none kwargs
+
+/-- Fit as fit does and return transform of the training samples from the same call. -/
+def fitTransform (m : NeighborhoodComponentsAnalysis) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2652 "fit_transform" (Option.some X) (Option.some y) Option.none kwargs
+
+/-- The names of the output columns of transform: 'neighborhoodcomponentsanalysis' followed by the column number from 0, one per row of components_. input_features is checked against the fitted features and not used. Raises NotFittedError before fit. Keywords: `input_features` (default null): Accepted for scikit-learn compatibility: checked against the fitted features, never used. -/
+def getFeatureNamesOut (m : NeighborhoodComponentsAnalysis) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2653 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+
+/-- The learned map, one row per output feature. (Python's `components_`, shape [k,d].) -/
+def components_ (m : NeighborhoodComponentsAnalysis) : IO Value := Runtime.attrDense m.model "components_" 0
+
+/-- The number of iterations, counted as scikit-learn does: the first evaluation of the objective is 1 and each step of the optimizer adds one. (Python's `n_iter_`, shape scalar.) -/
+def nIter_ (m : NeighborhoodComponentsAnalysis) : IO Value := Runtime.attr m.model "n_iter_"
+
+/-- The number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
+def nFeaturesIn_ (m : NeighborhoodComponentsAnalysis) : IO Value := Runtime.attr m.model "n_features_in_"
+
+mojolearn_common NeighborhoodComponentsAnalysis "NeighborhoodComponentsAnalysis"
+
+mojolearn_model_file NeighborhoodComponentsAnalysis "NeighborhoodComponentsAnalysis"
+
+end NeighborhoodComponentsAnalysis
+
+/-- A k-d tree over the rows of a matrix, for exact nearest-neighbor, radius, pair-count and kernel-density queries in few dimensions. The tree is built and searched on the CPU's cores in every installation: a tree walk does not suit a GPU, whose exact searches are NearestNeighbors' brute force and random ball cover. Neighbors and distances are exactly those of the brute-force search, ties broken by the lower row index.
+
+Make it with `KDTree.new` from its data. Methods: `query`, `queryRadius`, `twoPointCorrelation`, `kernelDensity`. Fitted attributes: `data`, `idxArray`, `validMetrics`. -/
+mojolearn_model KDTree
+
+namespace KDTree
+
+/-- The parameters of `KDTree` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- Rows per leaf: a node splits until it holds at most about twice this many. It changes speed and memory, never an answer (kernel_density's within its atol and rtol). Default: `40`. -/
+  leafSize : Arg := .unset
+  /-- The distance, one of `valid_metrics`: 'euclidean' ('l2'), 'minkowski' ('p') with the exponent p, 'manhattan' ('cityblock', 'l1') or 'chebyshev' ('infinity'). The default is minkowski with p=2, the euclidean distance. One of: "euclidean", "l2", "minkowski", "p", "manhattan", "cityblock", "l1", "chebyshev", "infinity". Default: `"minkowski"`. -/
+  metric : Arg := .unset
+  /-- One non-negative weight per row of the data, read by `kernel_density` only: each row counts that many times. None weighs every row 1. Default: `none`. -/
+  sampleWeight : Arg := .unset
+  /-- The exponent of metric='minkowski': 1 is the manhattan distance, 2 the euclidean, infinity the chebyshev. Default: `2`. -/
+  p : Arg := .unset
+  /-- Keyword arguments of the metric: 'minkowski' takes 'p', which wins over the parameter p, and 'w', one non-negative weight per feature. No other metric of this tree takes one. Default: `none`. -/
+  metricParams : Arg := .unset
+  /-- The library that answers: None this installation's, 'cpu' its CPU library, 'gpu' requires a GPU installation. The tree is built and searched on the CPU in each, with the same answers. One of: "gpu", "cpu". Default: `none`. -/
+  device : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("leaf_size", p.leafSize), ("metric", p.metric), ("sample_weight", p.sampleWeight), ("p", p.p), ("metric_params", p.metricParams), ("device", p.device)]
+
+/-- A `KDTree` made from `data` (fitted at construction, as Python's `KDTree(data, ...)`), with its parameters (and `kwargs`, by Python name). -/
+def new (data : NDArray) (p : Params := {}) (kwargs : Kwargs := #[]) : IO KDTree := do
+  return ⟨← Runtime.construct "KDTree" (Runtime.given p.toArgs kwargs) (Option.some data)⟩
+
+/-- The k nearest rows of the tree to each row of X. Returns `(distances, indices)`, each of shape (n_queries, k) with the nearest first and ties by the lower row index; with `return_distance=False` only `indices`. Raises ValueError when k is larger than the number of rows in the tree or X has another number of features. Keywords: `k` (default 1): Neighbors per query, at most the number of rows in the tree; `return_distance` (default true): Return the distances as well as the indices; `dualtree` (default false): Accepted for scikit-learn compatibility: another order of the same search, whose answer is the same; `breadth_first` (default false): Walk the tree level by level instead of depth first; the answer is the same; `sort_results` (default true): Accepted for scikit-learn compatibility: each row is always sorted by distance. Outputs: `distances`: Distance to each neighbor, nearest first; not returned when return_distance is False; `indices`: Row indices of the neighbors in the tree's data, nearest first. -/
+def query (m : KDTree) (X : NDArray) (k : Arg := .unset) (returnDistance : Arg := .unset) (dualtree : Arg := .unset) (breadthFirst : Arg := .unset) (sortResults : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2654 "query" (Option.some X) Option.none Option.none (Runtime.given #[("k", k), ("return_distance", returnDistance), ("dualtree", dualtree), ("breadth_first", breadthFirst), ("sort_results", sortResults)] kwargs)
+
+/-- Every row of the tree within distance r of each row of X. The answer is compressed by rows: `indptr` (n_queries + 1 values) and `indices`, where query i's rows are entries indptr[i] to indptr[i + 1], with `distances` aligned to them when `return_distance=True`; with `count_only=True` only `counts`, the number of rows per query. Entries are in index order unless `sort_results=True` sorts them by distance. Raises ValueError for count_only with return_distance, and for sort_results without it. Keywords: `r` (required): The radius: one number, or one per row of X. A row at exactly r is within it; `return_distance` (default false): Return the distances as well; `count_only` (default false): Return only the number of rows per query; `sort_results` (default false): Sort each query's rows by distance, ties by the lower index; needs return_distance=True. Outputs: `indptr`: Row starts: query i's rows are entries indptr[i] to indptr[i + 1] of indices and distances; `indices`: Row indices in the tree's data, query after query; `distances`: The distances, aligned with indices; returned with return_distance=True; `counts`: The number of rows within r of each query; returned with count_only=True. -/
+def queryRadius (m : KDTree) (X : NDArray) (r : Arg := .unset) (returnDistance : Arg := .unset) (countOnly : Arg := .unset) (sortResults : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2655 "query_radius" (Option.some X) Option.none Option.none (Runtime.given #[("r", r), ("return_distance", returnDistance), ("count_only", countOnly), ("sort_results", sortResults)] kwargs)
+
+/-- For each distance in r, the number of pairs of a row of X and a row of the tree that are at most that far apart: int64, one count per element of r. Keywords: `r` (required): The distances to count pairs within, a one-dimensional array or one number, in any order; `dualtree` (default false): Accepted for scikit-learn compatibility: another order of the same counts. Outputs: `counts`: The number of pairs within each distance of r. -/
+def twoPointCorrelation (m : KDTree) (X : NDArray) (r : Arg := .unset) (dualtree : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2656 "two_point_correlation" (Option.some X) Option.none Option.none (Runtime.given #[("r", r), ("dualtree", dualtree)] kwargs)
+
+/-- The kernel density at each row of X: the sum over the tree's rows of the normalized kernel of bandwidth h, each row times its sample_weight, not divided by the number of rows. float32 of shape (n_queries,), or its logarithm with `return_log=True`. The answer is within atol + rtol times the true sum. Keywords: `h` (required): The bandwidth of the kernel; `kernel` (default "gaussian"): 'gaussian', 'tophat', 'epanechnikov', 'exponential', 'linear' or 'cosine'; `atol` (default 0): The absolute error allowed in the density; a larger value reads fewer rows; `rtol` (default 1e-08): The relative error allowed in the density; a larger value reads fewer rows; `breadth_first` (default true): Walk the tree level by level instead of depth first; the answer is the same; `return_log` (default false): Return the logarithm of the density. Outputs: `density`: The density, or its logarithm, at each query. -/
+def kernelDensity (m : KDTree) (X : NDArray) (h : Arg := .unset) (kernel : Arg := .unset) (atol : Arg := .unset) (rtol : Arg := .unset) (breadthFirst : Arg := .unset) (returnLog : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2657 "kernel_density" (Option.some X) Option.none Option.none (Runtime.given #[("h", h), ("kernel", kernel), ("atol", atol), ("rtol", rtol), ("breadth_first", breadthFirst), ("return_log", returnLog)] kwargs)
+
+/-- The rows the tree was built on, in their given order. (Python's `data`, shape [n,d].) -/
+def data (m : KDTree) : IO Value := Runtime.attrDense m.model "data" 0
+
+/-- The rows in the tree's order: each node of the tree holds a run of consecutive entries. (Python's `idx_array`, shape [n].) -/
+def idxArray (m : KDTree) : IO Value := Runtime.attrDense m.model "idx_array" 2
+
+/-- The names `metric` takes. (Python's `valid_metrics`, shape [m].) -/
+def validMetrics (m : KDTree) : IO Value := Runtime.attr m.model "valid_metrics"
+
+mojolearn_common KDTree "KDTree"
+
+mojolearn_model_file KDTree "KDTree"
+
+end KDTree
+
+/-- A ball tree over the rows of a matrix, for exact nearest-neighbor, radius, pair-count and kernel-density queries under any of its metrics. The tree is built and searched on the CPU's cores in every installation: a tree walk does not suit a GPU, whose exact searches are NearestNeighbors' brute force and random ball cover. Neighbors and distances are exactly those of the brute-force search, ties broken by the lower row index.
+
+Make it with `BallTree.new` from its data. Methods: `query`, `queryRadius`, `twoPointCorrelation`, `kernelDensity`. Fitted attributes: `data`, `idxArray`, `validMetrics`. -/
+mojolearn_model BallTree
+
+namespace BallTree
+
+/-- The parameters of `BallTree` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- Rows per leaf: a node splits until it holds at most about twice this many. It changes speed and memory, never an answer (kernel_density's within its atol and rtol). Default: `40`. -/
+  leafSize : Arg := .unset
+  /-- The distance, one of `valid_metrics`: KDTree's, 'seuclidean' and 'mahalanobis' (which need metric_params), 'canberra', 'braycurtis', 'hamming', the boolean 'jaccard', 'dice', 'rogerstanimoto', 'russellrao', 'sokalmichener' and 'sokalsneath' (a nonzero value is True), and 'haversine' between (latitude, longitude) rows in radians. The default is minkowski with p=2, the euclidean distance. One of: "euclidean", "l2", "minkowski", "p", "manhattan", "cityblock", "l1", "chebyshev", "infinity", "seuclidean", "mahalanobis", "hamming", "canberra", "braycurtis", "jaccard", "dice", "rogerstanimoto", "russellrao", "sokalmichener", "sokalsneath", "haversine". Default: `"minkowski"`. -/
+  metric : Arg := .unset
+  /-- One non-negative weight per row of the data, read by `kernel_density` only: each row counts that many times. None weighs every row 1. Default: `none`. -/
+  sampleWeight : Arg := .unset
+  /-- The exponent of metric='minkowski': 1 is the manhattan distance, 2 the euclidean, infinity the chebyshev. Default: `2`. -/
+  p : Arg := .unset
+  /-- Keyword arguments of the metric: 'minkowski' takes 'p', which wins over the parameter p, and 'w', one non-negative weight per feature; 'seuclidean' needs 'V', one variance per feature; 'mahalanobis' needs 'V', the covariance matrix, or 'VI', its inverse. No other metric takes one. Default: `none`. -/
+  metricParams : Arg := .unset
+  /-- The library that answers: None this installation's, 'cpu' its CPU library, 'gpu' requires a GPU installation. The tree is built and searched on the CPU in each, with the same answers. One of: "gpu", "cpu". Default: `none`. -/
+  device : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("leaf_size", p.leafSize), ("metric", p.metric), ("sample_weight", p.sampleWeight), ("p", p.p), ("metric_params", p.metricParams), ("device", p.device)]
+
+/-- A `BallTree` made from `data` (fitted at construction, as Python's `BallTree(data, ...)`), with its parameters (and `kwargs`, by Python name). -/
+def new (data : NDArray) (p : Params := {}) (kwargs : Kwargs := #[]) : IO BallTree := do
+  return ⟨← Runtime.construct "BallTree" (Runtime.given p.toArgs kwargs) (Option.some data)⟩
+
+/-- The k nearest rows of the tree to each row of X. Returns `(distances, indices)`, each of shape (n_queries, k) with the nearest first and ties by the lower row index; with `return_distance=False` only `indices`. Raises ValueError when k is larger than the number of rows in the tree or X has another number of features. Keywords: `k` (default 1): Neighbors per query, at most the number of rows in the tree; `return_distance` (default true): Return the distances as well as the indices; `dualtree` (default false): Accepted for scikit-learn compatibility: another order of the same search, whose answer is the same; `breadth_first` (default false): Walk the tree level by level instead of depth first; the answer is the same; `sort_results` (default true): Accepted for scikit-learn compatibility: each row is always sorted by distance. Outputs: `distances`: Distance to each neighbor, nearest first; not returned when return_distance is False; `indices`: Row indices of the neighbors in the tree's data, nearest first. -/
+def query (m : BallTree) (X : NDArray) (k : Arg := .unset) (returnDistance : Arg := .unset) (dualtree : Arg := .unset) (breadthFirst : Arg := .unset) (sortResults : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2658 "query" (Option.some X) Option.none Option.none (Runtime.given #[("k", k), ("return_distance", returnDistance), ("dualtree", dualtree), ("breadth_first", breadthFirst), ("sort_results", sortResults)] kwargs)
+
+/-- Every row of the tree within distance r of each row of X. The answer is compressed by rows: `indptr` (n_queries + 1 values) and `indices`, where query i's rows are entries indptr[i] to indptr[i + 1], with `distances` aligned to them when `return_distance=True`; with `count_only=True` only `counts`, the number of rows per query. Entries are in index order unless `sort_results=True` sorts them by distance. Raises ValueError for count_only with return_distance, and for sort_results without it. Keywords: `r` (required): The radius: one number, or one per row of X. A row at exactly r is within it; `return_distance` (default false): Return the distances as well; `count_only` (default false): Return only the number of rows per query; `sort_results` (default false): Sort each query's rows by distance, ties by the lower index; needs return_distance=True. Outputs: `indptr`: Row starts: query i's rows are entries indptr[i] to indptr[i + 1] of indices and distances; `indices`: Row indices in the tree's data, query after query; `distances`: The distances, aligned with indices; returned with return_distance=True; `counts`: The number of rows within r of each query; returned with count_only=True. -/
+def queryRadius (m : BallTree) (X : NDArray) (r : Arg := .unset) (returnDistance : Arg := .unset) (countOnly : Arg := .unset) (sortResults : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2659 "query_radius" (Option.some X) Option.none Option.none (Runtime.given #[("r", r), ("return_distance", returnDistance), ("count_only", countOnly), ("sort_results", sortResults)] kwargs)
+
+/-- For each distance in r, the number of pairs of a row of X and a row of the tree that are at most that far apart: int64, one count per element of r. Keywords: `r` (required): The distances to count pairs within, a one-dimensional array or one number, in any order; `dualtree` (default false): Accepted for scikit-learn compatibility: another order of the same counts. Outputs: `counts`: The number of pairs within each distance of r. -/
+def twoPointCorrelation (m : BallTree) (X : NDArray) (r : Arg := .unset) (dualtree : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2660 "two_point_correlation" (Option.some X) Option.none Option.none (Runtime.given #[("r", r), ("dualtree", dualtree)] kwargs)
+
+/-- The kernel density at each row of X: the sum over the tree's rows of the normalized kernel of bandwidth h, each row times its sample_weight, not divided by the number of rows. float32 of shape (n_queries,), or its logarithm with `return_log=True`. The answer is within atol + rtol times the true sum. Keywords: `h` (required): The bandwidth of the kernel; `kernel` (default "gaussian"): 'gaussian', 'tophat', 'epanechnikov', 'exponential', 'linear' or 'cosine'; `atol` (default 0): The absolute error allowed in the density; a larger value reads fewer rows; `rtol` (default 1e-08): The relative error allowed in the density; a larger value reads fewer rows; `breadth_first` (default true): Walk the tree level by level instead of depth first; the answer is the same; `return_log` (default false): Return the logarithm of the density. Outputs: `density`: The density, or its logarithm, at each query. -/
+def kernelDensity (m : BallTree) (X : NDArray) (h : Arg := .unset) (kernel : Arg := .unset) (atol : Arg := .unset) (rtol : Arg := .unset) (breadthFirst : Arg := .unset) (returnLog : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2661 "kernel_density" (Option.some X) Option.none Option.none (Runtime.given #[("h", h), ("kernel", kernel), ("atol", atol), ("rtol", rtol), ("breadth_first", breadthFirst), ("return_log", returnLog)] kwargs)
+
+/-- The rows the tree was built on, in their given order. (Python's `data`, shape [n,d].) -/
+def data (m : BallTree) : IO Value := Runtime.attrDense m.model "data" 0
+
+/-- The rows in the tree's order: each node of the tree holds a run of consecutive entries. (Python's `idx_array`, shape [n].) -/
+def idxArray (m : BallTree) : IO Value := Runtime.attrDense m.model "idx_array" 2
+
+/-- The names `metric` takes. (Python's `valid_metrics`, shape [m].) -/
+def validMetrics (m : BallTree) : IO Value := Runtime.attr m.model "valid_metrics"
+
+mojolearn_common BallTree "BallTree"
+
+mojolearn_model_file BallTree "BallTree"
+
+end BallTree
+
+/-- Spectral co-clustering (Dhillon): clusters the rows and the columns of a nonnegative matrix together, such as documents and words, so that each row and each column belongs to one bicluster and the reordered matrix is block-diagonal.
+
+Make it with `SpectralCoclustering.new`. Methods: `fit`, `getIndices`, `getShape`, `getSubmatrix`. Fitted attributes: `rows_`, `columns_`, `biclusters_`, `rowLabels_`, `columnLabels_`, `nFeaturesIn_`. -/
+mojolearn_model SpectralCoclustering
+
+namespace SpectralCoclustering
+
+/-- The parameters of `SpectralCoclustering` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- The number of biclusters, at most the number of rows. Default: `3`. -/
+  nClusters : Arg := .unset
+  /-- How the singular vectors are found: 'randomized' by a randomized SVD, faster for a large matrix, or 'arpack' by a Lanczos iteration, more accurate. Both methods use the same singular vectors. One of: "randomized", "arpack". Default: `"randomized"`. -/
+  svdMethod : Arg := .unset
+  /-- Extra vectors that make the decomposition more accurate: the oversampling of 'randomized', the size of the Lanczos basis of 'arpack'. None uses each method's default. Default: `none`. -/
+  nSvdVecs : Arg := .unset
+  /-- Use MiniBatchKMeans instead of KMeans: faster, and usually a little less exact. Default: `false`. -/
+  miniBatch : Arg := .unset
+  /-- How each k-means starts: 'k-means++', 'random', or an array of starting centers, one a row, of the clustered vectors' width. One of: "k-means++", "random". Default: `"k-means++"`. -/
+  init : Arg := .unset
+  /-- How many times each k-means runs from another start; the best run is kept. Starting centers given as an array run once. Default: `10`. -/
+  nInit : Arg := .unset
+  /-- Seed of the singular value decomposition and of k-means. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
+  randomState : Arg := .unset
+  /-- Numeric mode for this estimator ('identical' or 'fast'); None uses the process default. One of: "fast", "identical". Default: `none`. -/
+  numericMode : Arg := .unset
+  /-- Where the model is fitted: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Default: `none`. -/
+  device : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("n_clusters", p.nClusters), ("svd_method", p.svdMethod), ("n_svd_vecs", p.nSvdVecs), ("mini_batch", p.miniBatch), ("init", p.init), ("n_init", p.nInit), ("random_state", p.randomState), ("numeric_mode", p.numericMode), ("device", p.device)]
+
+mojolearn_new SpectralCoclustering "SpectralCoclustering"
+
+/-- Find the biclusters of X, shape (n_rows, n_columns), dense or sparse (a sparse X is made dense). Returns the estimator. Raises ValueError for more clusters than rows, or X holding NaN or infinity. -/
+def fit (m : SpectralCoclustering) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
+  let _ ← Runtime.call m.model 2662 "fit" (Option.some X) Option.none Option.none kwargs
+
+/-- The rows and the columns of bicluster i, as two int64 arrays of positions in increasing order. Raises NotFittedError before fit and IndexError when there is no bicluster i. Keywords: `i` (required): The bicluster's number, from 0; a negative number counts from the last. Outputs: `row_ind`: The bicluster's rows; `col_ind`: The bicluster's columns. -/
+def getIndices (m : SpectralCoclustering) (i : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2663 "get_indices" Option.none Option.none Option.none (Runtime.given #[("i", i)] kwargs)
+
+/-- The number of rows and the number of columns of bicluster i. Raises NotFittedError before fit and IndexError when there is no bicluster i. Keywords: `i` (required): The bicluster's number, from 0; a negative number counts from the last. Outputs: `n_rows`: The number of rows; `n_cols`: The number of columns. -/
+def getShape (m : SpectralCoclustering) (i : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2664 "get_shape" Option.none Option.none Option.none (Runtime.given #[("i", i)] kwargs)
+
+/-- The part of `data` that lies in bicluster i: its rows and columns, in increasing order. `data` is usually the matrix the estimator was fitted on. Raises NotFittedError before fit and IndexError when there is no bicluster i or `data` is too small. Keywords: `i` (required): The bicluster's number, from 0; a negative number counts from the last. Outputs: `submatrix`: The submatrix, shape (rows of the bicluster, columns of the bicluster). -/
+def getSubmatrix (m : SpectralCoclustering) (X : NDArray) (i : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2665 "get_submatrix" (Option.some X) Option.none Option.none (Runtime.given #[("i", i)] kwargs)
+
+/-- One row per bicluster: which rows of X are in it. (Python's `rows_`, shape [b,n].) -/
+def rows_ (m : SpectralCoclustering) : IO Value := Runtime.attr m.model "rows_"
+
+/-- One row per bicluster: which columns of X are in it. (Python's `columns_`, shape [b,d].) -/
+def columns_ (m : SpectralCoclustering) : IO Value := Runtime.attr m.model "columns_"
+
+/-- `rows_` and `columns_` together. (Python's `biclusters_`, shape [b,q].) -/
+def biclusters_ (m : SpectralCoclustering) : IO Value := Runtime.attr m.model "biclusters_"
+
+/-- The cluster of each row of X. (Python's `row_labels_`, shape [n].) -/
+def rowLabels_ (m : SpectralCoclustering) : IO Value := Runtime.attrDense m.model "row_labels_" 2
+
+/-- The cluster of each column of X. (Python's `column_labels_`, shape [d].) -/
+def columnLabels_ (m : SpectralCoclustering) : IO Value := Runtime.attrDense m.model "column_labels_" 2
+
+/-- The number of columns seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
+def nFeaturesIn_ (m : SpectralCoclustering) : IO Value := Runtime.attr m.model "n_features_in_"
+
+mojolearn_common SpectralCoclustering "SpectralCoclustering"
+
+mojolearn_model_file SpectralCoclustering "SpectralCoclustering"
+
+end SpectralCoclustering
+
+/-- Spectral biclustering (Kluger): clusters the rows and the columns of a matrix, such as genes and conditions, assuming a checkerboard: every row cluster crosses every column cluster in one bicluster of nearly constant value.
+
+Make it with `SpectralBiclustering.new`. Methods: `fit`, `getIndices`, `getShape`, `getSubmatrix`. Fitted attributes: `rows_`, `columns_`, `biclusters_`, `rowLabels_`, `columnLabels_`, `nFeaturesIn_`. -/
+mojolearn_model SpectralBiclustering
+
+namespace SpectralBiclustering
+
+/-- The parameters of `SpectralBiclustering` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- The number of row clusters and of column clusters: one int for both, or a pair (n_row_clusters, n_column_clusters). Default: `3`. -/
+  nClusters : Arg := .unset
+  /-- How the matrix is normalized before its singular vectors are taken: 'bistochastic' scales rows and columns in turn until both sums are constant, 'scale' scales each once, 'log' takes logarithms and removes the row and column means. One of: "bistochastic", "scale", "log". Default: `"bistochastic"`. -/
+  method : Arg := .unset
+  /-- The number of singular vectors to consider. Default: `6`. -/
+  nComponents : Arg := .unset
+  /-- The number of those vectors, the closest to piecewise constant ones, to project the data on; at most n_components. Default: `3`. -/
+  nBest : Arg := .unset
+  /-- How the singular vectors are found: 'randomized' by a randomized SVD, faster for a large matrix, or 'arpack' by a Lanczos iteration, more accurate. Both methods use the same singular vectors. One of: "randomized", "arpack". Default: `"randomized"`. -/
+  svdMethod : Arg := .unset
+  /-- Extra vectors that make the decomposition more accurate: the oversampling of 'randomized', the size of the Lanczos basis of 'arpack'. None uses each method's default. Default: `none`. -/
+  nSvdVecs : Arg := .unset
+  /-- Use MiniBatchKMeans instead of KMeans: faster, and usually a little less exact. Default: `false`. -/
+  miniBatch : Arg := .unset
+  /-- How each k-means starts: 'k-means++', 'random', or an array of starting centers, one a row, of the clustered vectors' width. One of: "k-means++", "random". Default: `"k-means++"`. -/
+  init : Arg := .unset
+  /-- How many times each k-means runs from another start; the best run is kept. Starting centers given as an array run once. Default: `10`. -/
+  nInit : Arg := .unset
+  /-- Seed of the singular value decomposition and of k-means. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
+  randomState : Arg := .unset
+  /-- Numeric mode for this estimator ('identical' or 'fast'); None uses the process default. One of: "fast", "identical". Default: `none`. -/
+  numericMode : Arg := .unset
+  /-- Where the model is fitted: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Default: `none`. -/
+  device : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("n_clusters", p.nClusters), ("method", p.method), ("n_components", p.nComponents), ("n_best", p.nBest), ("svd_method", p.svdMethod), ("n_svd_vecs", p.nSvdVecs), ("mini_batch", p.miniBatch), ("init", p.init), ("n_init", p.nInit), ("random_state", p.randomState), ("numeric_mode", p.numericMode), ("device", p.device)]
+
+mojolearn_new SpectralBiclustering "SpectralBiclustering"
+
+/-- Find the biclusters of X, shape (n_rows, n_columns), dense or sparse (a sparse X is made dense). Returns the estimator. Raises ValueError for more clusters than rows, or X holding NaN or infinity. -/
+def fit (m : SpectralBiclustering) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
+  let _ ← Runtime.call m.model 2666 "fit" (Option.some X) Option.none Option.none kwargs
+
+/-- The rows and the columns of bicluster i, as two int64 arrays of positions in increasing order. Raises NotFittedError before fit and IndexError when there is no bicluster i. Keywords: `i` (required): The bicluster's number, from 0; a negative number counts from the last. Outputs: `row_ind`: The bicluster's rows; `col_ind`: The bicluster's columns. -/
+def getIndices (m : SpectralBiclustering) (i : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2667 "get_indices" Option.none Option.none Option.none (Runtime.given #[("i", i)] kwargs)
+
+/-- The number of rows and the number of columns of bicluster i. Raises NotFittedError before fit and IndexError when there is no bicluster i. Keywords: `i` (required): The bicluster's number, from 0; a negative number counts from the last. Outputs: `n_rows`: The number of rows; `n_cols`: The number of columns. -/
+def getShape (m : SpectralBiclustering) (i : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2668 "get_shape" Option.none Option.none Option.none (Runtime.given #[("i", i)] kwargs)
+
+/-- The part of `data` that lies in bicluster i: its rows and columns, in increasing order. `data` is usually the matrix the estimator was fitted on. Raises NotFittedError before fit and IndexError when there is no bicluster i or `data` is too small. Keywords: `i` (required): The bicluster's number, from 0; a negative number counts from the last. Outputs: `submatrix`: The submatrix, shape (rows of the bicluster, columns of the bicluster). -/
+def getSubmatrix (m : SpectralBiclustering) (X : NDArray) (i : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2669 "get_submatrix" (Option.some X) Option.none Option.none (Runtime.given #[("i", i)] kwargs)
+
+/-- One row per bicluster: which rows of X are in it. Bicluster r * n_column_clusters + c is row cluster r crossed with column cluster c. (Python's `rows_`, shape [b,n].) -/
+def rows_ (m : SpectralBiclustering) : IO Value := Runtime.attr m.model "rows_"
+
+/-- One row per bicluster: which columns of X are in it. (Python's `columns_`, shape [b,d].) -/
+def columns_ (m : SpectralBiclustering) : IO Value := Runtime.attr m.model "columns_"
+
+/-- `rows_` and `columns_` together. (Python's `biclusters_`, shape [b,q].) -/
+def biclusters_ (m : SpectralBiclustering) : IO Value := Runtime.attr m.model "biclusters_"
+
+/-- The cluster of each row of X. (Python's `row_labels_`, shape [n].) -/
+def rowLabels_ (m : SpectralBiclustering) : IO Value := Runtime.attrDense m.model "row_labels_" 2
+
+/-- The cluster of each column of X. (Python's `column_labels_`, shape [d].) -/
+def columnLabels_ (m : SpectralBiclustering) : IO Value := Runtime.attrDense m.model "column_labels_" 2
+
+/-- The number of columns seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
+def nFeaturesIn_ (m : SpectralBiclustering) : IO Value := Runtime.attr m.model "n_features_in_"
+
+mojolearn_common SpectralBiclustering "SpectralBiclustering"
+
+mojolearn_model_file SpectralBiclustering "SpectralBiclustering"
+
+end SpectralBiclustering
+
+/-- Extract patches from a collection of images. The patches are float32 copies of the images' values (scikit-learn returns float64). With max_patches they are drawn at random with replacement by Mojolearn's own counter-based generator, so they are not the ones scikit-learn draws for the same seed; every device draws the same ones.
+
+Make it with `PatchExtractor.new`. Methods: `fit`, `transform`, `fitTransform`. -/
+mojolearn_model PatchExtractor
+
+namespace PatchExtractor
+
+/-- The parameters of `PatchExtractor` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- (patch_height, patch_width). None takes a tenth of the images' height and width, rounded down. Default: `none`. -/
+  patchSize : Arg := .unset
+  /-- The patches drawn from each image: a count, a share of them all (a float in (0, 1)), or None for every patch in order. Default: `none`. -/
+  maxPatches : Arg := .unset
+  /-- The seed of the patches drawn when max_patches is given. None uses a fixed seed, so an unseeded extraction is the same on every run (scikit-learn draws new patches). Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: `none`. -/
+  randomState : Arg := .unset
+  /-- Where the patches are extracted; every device gives the same bits. One of: "gpu", "cpu". Default: `none`. -/
+  device : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("patch_size", p.patchSize), ("max_patches", p.maxPatches), ("random_state", p.randomState), ("device", p.device)]
+
+mojolearn_new PatchExtractor "PatchExtractor"
+
+/-- Only checks the parameters: the estimator is stateless, and transform works without a fit. Returns the estimator. Arrays: `X`: The images; not read. Keywords: `y` (default null): Ignored. Outputs: `self`: The estimator itself. -/
+def fit (m : PatchExtractor) (X : NDArray) (y : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 2670 "fit" Option.none Option.none Option.none 0 #[] (Runtime.given #[("y", y)] kwargs) (Runtime.blockOne "X" X) #[("self", 6)]
+
+/-- The patches of every image of X, image after image: all of them in row order, or max_patches drawn from each. Returns a float32 array of shape (n_patches, patch_height, patch_width), or (n_patches, patch_height, patch_width, n_channels) for more than one channel. Raises ValueError for a patch larger than the images and for a value that is not finite. Arrays: `X`: The images, shape (n_samples, image_height, image_width) or (n_samples, image_height, image_width, n_channels), every value finite. Outputs: `patches`: (n_patches, patch_height, patch_width), with a last axis n_channels for more than one channel, float32. -/
+def transform (m : PatchExtractor) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 2671 "transform" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X) #[("patches", 0)]
+
+/-- fit, then transform. Arrays: `X`: The images, as for transform. Keywords: `y` (default null): Ignored. Outputs: `patches`: The patches, as transform returns them. -/
+def fitTransform (m : PatchExtractor) (X : NDArray) (y : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 2672 "fit_transform" Option.none Option.none Option.none 0 #[] (Runtime.given #[("y", y)] kwargs) (Runtime.blockOne "X" X) #[("patches", 0)]
+
+mojolearn_common PatchExtractor "PatchExtractor"
+
+end PatchExtractor
 
 /-- A fully connected layer y = x W^T + b over the last axis, as PyTorch's nn.Linear(in_features, out_features, bias=True), for Sequential: `in_features` is checked against the width the previous layer gives.
 
@@ -1352,465 +2553,5 @@ mojolearn_new Softmax "Softmax"
 mojolearn_common Softmax "Softmax"
 
 end Softmax
-
-/-- A log-softmax over axis `dim`, as PyTorch's nn.LogSoftmax, for Sequential.
-
-Make it with `LogSoftmax.new`. -/
-mojolearn_model LogSoftmax
-
-namespace LogSoftmax
-
-/-- The parameters of `LogSoftmax` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- The axis, counted with the batch axis (PyTorch's dim). Default: `-1`. -/
-  dim : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("dim", p.dim)]
-
-mojolearn_new LogSoftmax "LogSoftmax"
-
-mojolearn_common LogSoftmax "LogSoftmax"
-
-end LogSoftmax
-
-/-- A dropout layer, as PyTorch's nn.Dropout(p=0.5, inplace=False), for Sequential: during fit each element is zeroed with probability p from the fit's seed (the same mask on every device; PyTorch's generator draws differently), at prediction the input passes through.
-
-Make it with `Dropout.new`. -/
-mojolearn_model Dropout
-
-namespace Dropout
-
-/-- The parameters of `Dropout` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- The probability of zeroing an element during fit, in [0, 1); PyTorch's default 0.5. Default: `0.5`. -/
-  p : Arg := .unset
-  /-- Accepted as PyTorch's; the answer is the same either way (the model computes out of place). Default: `false`. -/
-  inplace : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("p", p.p), ("inplace", p.inplace)]
-
-mojolearn_new Dropout "Dropout"
-
-mojolearn_common Dropout "Dropout"
-
-end Dropout
-
-/-- A flatten layer, as PyTorch's nn.Flatten() (start_dim=1, end_dim=-1: every axis of a sample into one), for Sequential.
-
-Make it with `Flatten.new`. -/
-mojolearn_model Flatten
-
-namespace Flatten
-
-/-- The parameters of `Flatten` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (_ : Params) : Array (String × Arg) :=
-  #[]
-
-mojolearn_new Flatten "Flatten"
-
-mojolearn_common Flatten "Flatten"
-
-end Flatten
-
-/-- A 2-D convolution, as PyTorch's nn.LazyConv2d(out_channels, kernel_size, stride=1, padding=0, dilation=1, groups=1, bias=True, padding_mode='zeros'), for Sequential: the input channels are taken from the previous layer (the standalone Conv2d class is a layer with its own weights and forward).
-
-Make it with `LazyConv2d.new`. -/
-mojolearn_model LazyConv2d
-
-namespace LazyConv2d
-
-/-- The parameters of `LazyConv2d` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- Channels of the output. Required. -/
-  outChannels : Arg := .unset
-  /-- The square window. Required. -/
-  kernelSize : Arg := .unset
-  /-- The step between windows. Default: `1`. -/
-  stride : Arg := .unset
-  /-- Zeros added on each side: an integer, 'valid' (none) or 'same' (stride 1; the output keeps the input's size; dilation * (kernel_size - 1) must be even, where PyTorch pads an odd total unevenly). Default: `0`. -/
-  padding : Arg := .unset
-  /-- The spacing between kernel taps. Default: `1`. -/
-  dilation : Arg := .unset
-  /-- Channel groups. Default: `1`. -/
-  groups : Arg := .unset
-  /-- Add a learned bias per output channel. Default: `true`. -/
-  bias : Arg := .unset
-  /-- 'zeros', the only padding Sequential's convolutions serve; PyTorch's 'reflect', 'replicate' and 'circular' are refused. Default: `"zeros"`. -/
-  paddingMode : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("out_channels", p.outChannels), ("kernel_size", p.kernelSize), ("stride", p.stride), ("padding", p.padding), ("dilation", p.dilation), ("groups", p.groups), ("bias", p.bias), ("padding_mode", p.paddingMode)]
-
-mojolearn_new LazyConv2d "LazyConv2d"
-
-mojolearn_common LazyConv2d "LazyConv2d"
-
-end LazyConv2d
-
-/-- A 1-D convolution, as PyTorch's nn.LazyConv1d(out_channels, kernel_size, stride=1, padding=0, dilation=1, groups=1, bias=True, padding_mode='zeros'), for Sequential: the input channels are taken from the previous layer (the standalone Conv1d class is a layer with its own weights and forward).
-
-Make it with `LazyConv1d.new`. -/
-mojolearn_model LazyConv1d
-
-namespace LazyConv1d
-
-/-- The parameters of `LazyConv1d` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- Channels of the output. Required. -/
-  outChannels : Arg := .unset
-  /-- The window. Required. -/
-  kernelSize : Arg := .unset
-  /-- The step between windows. Default: `1`. -/
-  stride : Arg := .unset
-  /-- Zeros added at both ends: an integer, 'valid' (none) or 'same' (stride 1; the output keeps the input's length; dilation * (kernel_size - 1) must be even, where PyTorch pads an odd total unevenly). Default: `0`. -/
-  padding : Arg := .unset
-  /-- The spacing between kernel taps. Default: `1`. -/
-  dilation : Arg := .unset
-  /-- Channel groups. Default: `1`. -/
-  groups : Arg := .unset
-  /-- Add a learned bias per output channel. Default: `true`. -/
-  bias : Arg := .unset
-  /-- 'zeros', the only padding Sequential's convolutions serve; PyTorch's 'reflect', 'replicate' and 'circular' are refused. Default: `"zeros"`. -/
-  paddingMode : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("out_channels", p.outChannels), ("kernel_size", p.kernelSize), ("stride", p.stride), ("padding", p.padding), ("dilation", p.dilation), ("groups", p.groups), ("bias", p.bias), ("padding_mode", p.paddingMode)]
-
-mojolearn_new LazyConv1d "LazyConv1d"
-
-mojolearn_common LazyConv1d "LazyConv1d"
-
-end LazyConv1d
-
-/-- An adaptive 1-D average pool to output_size, as PyTorch's nn.AdaptiveAvgPool1d, for Sequential.
-
-Make it with `AdaptiveAvgPool1d.new`. -/
-mojolearn_model AdaptiveAvgPool1d
-
-namespace AdaptiveAvgPool1d
-
-/-- The parameters of `AdaptiveAvgPool1d` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- The output length. Default: `1`. -/
-  outputSize : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("output_size", p.outputSize)]
-
-mojolearn_new AdaptiveAvgPool1d "AdaptiveAvgPool1d"
-
-mojolearn_common AdaptiveAvgPool1d "AdaptiveAvgPool1d"
-
-end AdaptiveAvgPool1d
-
-/-- A 3-D convolution, as PyTorch's nn.LazyConv3d(out_channels, kernel_size, stride=1, padding=0, dilation=1, groups=1, bias=True), for Sequential: the input channels are taken from the previous layer (Conv3d takes them explicitly).
-
-Make it with `LazyConv3d.new`. -/
-mojolearn_model LazyConv3d
-
-namespace LazyConv3d
-
-/-- The parameters of `LazyConv3d` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- Channels of the output. Required. -/
-  outChannels : Arg := .unset
-  /-- The window: an integer or (depth, height, width). Required. -/
-  kernelSize : Arg := .unset
-  /-- The step: an integer or a triple. Default: `1`. -/
-  stride : Arg := .unset
-  /-- An integer, a triple, 'valid' or 'same'. Default: `0`. -/
-  padding : Arg := .unset
-  /-- The spacing between kernel taps. Default: `1`. -/
-  dilation : Arg := .unset
-  /-- Channel groups. Default: `1`. -/
-  groups : Arg := .unset
-  /-- Add a learned bias per output channel. Default: `true`. -/
-  bias : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("out_channels", p.outChannels), ("kernel_size", p.kernelSize), ("stride", p.stride), ("padding", p.padding), ("dilation", p.dilation), ("groups", p.groups), ("bias", p.bias)]
-
-mojolearn_new LazyConv3d "LazyConv3d"
-
-mojolearn_common LazyConv3d "LazyConv3d"
-
-end LazyConv3d
-
-/-- A 3-D max pool, as PyTorch's nn.MaxPool3d, for Sequential.
-
-Make it with `MaxPool3d.new`. -/
-mojolearn_model MaxPool3d
-
-namespace MaxPool3d
-
-/-- The parameters of `MaxPool3d` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- The window: an integer or a triple. Required. -/
-  kernelSize : Arg := .unset
-  /-- The step; None is kernel_size. Default: `none`. -/
-  stride : Arg := .unset
-  /-- Implicit padding, at most half of the window. Default: `0`. -/
-  padding : Arg := .unset
-  /-- The spacing between window taps. Default: `1`. -/
-  dilation : Arg := .unset
-  /-- Must be False: the pooled values only. Default: `false`. -/
-  returnIndices : Arg := .unset
-  /-- Round the output size up. Default: `false`. -/
-  ceilMode : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("kernel_size", p.kernelSize), ("stride", p.stride), ("padding", p.padding), ("dilation", p.dilation), ("return_indices", p.returnIndices), ("ceil_mode", p.ceilMode)]
-
-mojolearn_new MaxPool3d "MaxPool3d"
-
-mojolearn_common MaxPool3d "MaxPool3d"
-
-end MaxPool3d
-
-/-- A 3-D average pool, as PyTorch's nn.AvgPool3d, for Sequential.
-
-Make it with `AvgPool3d.new`. -/
-mojolearn_model AvgPool3d
-
-namespace AvgPool3d
-
-/-- The parameters of `AvgPool3d` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- The window: an integer or a triple. Required. -/
-  kernelSize : Arg := .unset
-  /-- The step; None is kernel_size. Default: `none`. -/
-  stride : Arg := .unset
-  /-- Implicit zero padding, at most half of the window. Default: `0`. -/
-  padding : Arg := .unset
-  /-- Round the output size up. Default: `false`. -/
-  ceilMode : Arg := .unset
-  /-- Count the padding in the average. Default: `true`. -/
-  countIncludePad : Arg := .unset
-  /-- The divisor instead of the window size. Default: `none`. -/
-  divisorOverride : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("kernel_size", p.kernelSize), ("stride", p.stride), ("padding", p.padding), ("ceil_mode", p.ceilMode), ("count_include_pad", p.countIncludePad), ("divisor_override", p.divisorOverride)]
-
-mojolearn_new AvgPool3d "AvgPool3d"
-
-mojolearn_common AvgPool3d "AvgPool3d"
-
-end AvgPool3d
-
-/-- An adaptive 3-D average pool to output_size, as PyTorch's nn.AdaptiveAvgPool3d, for Sequential.
-
-Make it with `AdaptiveAvgPool3d.new`. -/
-mojolearn_model AdaptiveAvgPool3d
-
-namespace AdaptiveAvgPool3d
-
-/-- The parameters of `AdaptiveAvgPool3d` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- The output size: an integer or (depth, height, width). Required. -/
-  outputSize : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("output_size", p.outputSize)]
-
-mojolearn_new AdaptiveAvgPool3d "AdaptiveAvgPool3d"
-
-mojolearn_common AdaptiveAvgPool3d "AdaptiveAvgPool3d"
-
-end AdaptiveAvgPool3d
-
-/-- A 3-D transposed convolution, as PyTorch's nn.LazyConvTranspose3d(out_channels, kernel_size, stride=1, padding=0, output_padding=0, groups=1, bias=True, dilation=1), for Sequential: the input channels are taken from the previous layer (ConvTranspose3d takes them explicitly).
-
-Make it with `LazyConvTranspose3d.new`. -/
-mojolearn_model LazyConvTranspose3d
-
-namespace LazyConvTranspose3d
-
-/-- The parameters of `LazyConvTranspose3d` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- Channels of the output. Required. -/
-  outChannels : Arg := .unset
-  /-- The window: an integer or a triple. Required. -/
-  kernelSize : Arg := .unset
-  /-- The step between the input positions in the output. Default: `1`. -/
-  stride : Arg := .unset
-  /-- Positions removed at both ends of each output axis. Default: `0`. -/
-  padding : Arg := .unset
-  /-- Positions added at the end of each output axis, smaller than the stride (at most 127). Default: `0`. -/
-  outputPadding : Arg := .unset
-  /-- Channel groups. Default: `1`. -/
-  groups : Arg := .unset
-  /-- Add a learned bias per output channel. Default: `true`. -/
-  bias : Arg := .unset
-  /-- The spacing between kernel taps (at most 127). Default: `1`. -/
-  dilation : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("out_channels", p.outChannels), ("kernel_size", p.kernelSize), ("stride", p.stride), ("padding", p.padding), ("output_padding", p.outputPadding), ("groups", p.groups), ("bias", p.bias), ("dilation", p.dilation)]
-
-mojolearn_new LazyConvTranspose3d "LazyConvTranspose3d"
-
-mojolearn_common LazyConvTranspose3d "LazyConvTranspose3d"
-
-end LazyConvTranspose3d
-
-/-- A batch normalization over the channels of 3-D samples, as PyTorch's nn.BatchNorm3d, for Sequential.
-
-Make it with `BatchNorm3d.new`. -/
-mojolearn_model BatchNorm3d
-
-namespace BatchNorm3d
-
-/-- The parameters of `BatchNorm3d` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- Channels of the input. Required. -/
-  numFeatures : Arg := .unset
-  /-- Added to the variance; positive. Default: `1e-05`. -/
-  eps : Arg := .unset
-  /-- The running statistics' update weight, in [0, 1]. Default: `0.1`. -/
-  momentum : Arg := .unset
-  /-- Must be True: a learned scale and shift. Default: `true`. -/
-  affine : Arg := .unset
-  /-- Must be True: predict normalizes with the running statistics. Default: `true`. -/
-  trackRunningStats : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("num_features", p.numFeatures), ("eps", p.eps), ("momentum", p.momentum), ("affine", p.affine), ("track_running_stats", p.trackRunningStats)]
-
-mojolearn_new BatchNorm3d "BatchNorm3d"
-
-mojolearn_common BatchNorm3d "BatchNorm3d"
-
-end BatchNorm3d
-
-/-- An instance normalization of 3-D samples, as PyTorch's nn.InstanceNorm3d, for Sequential.
-
-Make it with `InstanceNorm3d.new`. -/
-mojolearn_model InstanceNorm3d
-
-namespace InstanceNorm3d
-
-/-- The parameters of `InstanceNorm3d` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- Channels of the input. Required. -/
-  numFeatures : Arg := .unset
-  /-- Added to the variance; positive. Default: `1e-05`. -/
-  eps : Arg := .unset
-  /-- The running statistics' update weight, in [0, 1]. Default: `0.1`. -/
-  momentum : Arg := .unset
-  /-- Learn a scale and shift. Default: `false`. -/
-  affine : Arg := .unset
-  /-- Keep running statistics for predict. Default: `false`. -/
-  trackRunningStats : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("num_features", p.numFeatures), ("eps", p.eps), ("momentum", p.momentum), ("affine", p.affine), ("track_running_stats", p.trackRunningStats)]
-
-mojolearn_new InstanceNorm3d "InstanceNorm3d"
-
-mojolearn_common InstanceNorm3d "InstanceNorm3d"
-
-end InstanceNorm3d
-
-/-- A SiLU (swish) activation, x sigmoid(x), as PyTorch's nn.SiLU, for Sequential.
-
-Make it with `SiLU.new`. -/
-mojolearn_model SiLU
-
-namespace SiLU
-
-/-- The parameters of `SiLU` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- Accepted as PyTorch's; the answer is the same either way (the model computes out of place). Default: `false`. -/
-  inplace : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("inplace", p.inplace)]
-
-mojolearn_new SiLU "SiLU"
-
-mojolearn_common SiLU "SiLU"
-
-end SiLU
-
-/-- A GELU activation, as PyTorch's nn.GELU(approximate='none'), for Sequential.
-
-Make it with `GELU.new`. -/
-mojolearn_model GELU
-
-namespace GELU
-
-/-- The parameters of `GELU` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- 'none' or 'tanh'. Default: `"none"`. -/
-  approximate : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("approximate", p.approximate)]
-
-mojolearn_new GELU "GELU"
-
-mojolearn_common GELU "GELU"
-
-end GELU
-
-/-- A softplus activation, log(1 + exp(x)), as PyTorch's nn.Softplus() at its defaults (beta 1, threshold 20: PyTorch's beta and threshold arguments are not taken), for Sequential.
-
-Make it with `Softplus.new`. -/
-mojolearn_model Softplus
-
-namespace Softplus
-
-/-- The parameters of `Softplus` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (_ : Params) : Array (String × Arg) :=
-  #[]
-
-mojolearn_new Softplus "Softplus"
-
-mojolearn_common Softplus "Softplus"
-
-end Softplus
-
-/-- An identity layer, as PyTorch's nn.Identity, for Sequential.
-
-Make it with `Identity.new`. -/
-mojolearn_model Identity
-
-namespace Identity
-
-/-- The parameters of `Identity` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (_ : Params) : Array (String × Arg) :=
-  #[]
-
-mojolearn_new Identity "Identity"
-
-mojolearn_common Identity "Identity"
-
-end Identity
 
 end Mojolearn

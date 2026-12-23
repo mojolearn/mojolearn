@@ -1,0 +1,11 @@
+--- a/cluster/neighbors_member.mojo
++++ b/cluster/neighbors_member.mojo
+@@ -2993,7 +2993,7 @@
+     var words: List[Float64] = [Float64(slot[].k + slot[].graph_mode), mode, 0.0]
+     if not by_count:
+         words[0] = -1.0  # the constructor's radius (its range refused as the query refuses it)
+-        words[2] = 1.0  # sort_results
++        words[2] = 0.0  # SABOTAGE w743-graph-transform-unsorted: the rows' own order
+     var saved_params = call[].params
+     var saved_count = call[].param_count
+     var saved_flags = call[].flags

@@ -1,0 +1,8 @@
+diff --git a/decomposition/matfun_run.mojo b/decomposition/matfun_run.mojo
+--- a/decomposition/matfun_run.mojo
++++ b/decomposition/matfun_run.mojo
+@@ -368,3 +368,3 @@
+         mf_put_block(dst, side, n, n, x, n, Float32(1.0))
+-        mf_put_block(dst, side, 0, n, MxF32Ptr(unsafe_from_address=dirs[k]), n, Float32(1.0))
++        mf_put_block(dst, side, 0, n, MxF32Ptr(unsafe_from_address=dirs[k]), n, Float32(0.5))  # SABOTAGE w746-frechet-halved: half the direction, both columns
+     linalg_fn_expm_into(a, Int(blocks.unsafe_ptr()), whole, items, side)

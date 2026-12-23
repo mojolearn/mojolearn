@@ -1,0 +1,8 @@
+diff --git a/decomposition/tri_wave_cells.mojo b/decomposition/tri_wave_cells.mojo
+--- a/decomposition/tri_wave_cells.mojo
++++ b/decomposition/tri_wave_cells.mojo
+@@ -123,3 +123,3 @@
+     """The principal logarithm (imaginary part in (-pi, pi]; pi for a negative real z) of a z that is not 0."""
+-    return CF(identical_log(ge_hypot(z[0], z[1])), as_atan2(z[1], z[0]))
++    return CF(identical_log(ge_hypot(z[0], z[1])), Float32(0.0))  # SABOTAGE w746-clog-real: an eigenvalue's angle is left out of its logarithm, both columns
+

@@ -123,7 +123,7 @@ from decomposition.xdecomp_member import (
     XDECOMP_ROUTE_KIT_RESIDENT, XDECOMP_ROUTE_KIT_SHIFT,
     XDECOMP_KIND_ISOMAP, XDECOMP_KIND_LLE, XDECOMP_KIND_MDS, XDECOMP_KIND_CMDS, XDECOMP_LLE_HELPER_WORD,
     XDECOMP_KIND_IPCA, XDECOMP_KIND_NMF, XDECOMP_KIND_DL, XDECOMP_KIND_MBSPCA, XDECOMP_KIND_ENVELOPE,
-    XDECOMP_KIND_ALS, XDECOMP_KIND_MBNMF,
+    XDECOMP_KIND_ALS, XDECOMP_KIND_MBNMF, XDECOMP_KIND_RBM,
 )
 from x_decomp.ipca_native_api import IPCA_NATIVE_COUNT
 from x_decomp.nmf_native_words import NMF_NATIVE_COUNT
@@ -284,9 +284,10 @@ def decomposition_route_row(mode: Int, vendor: Int, kind: Int) raises -> DeviceR
 def _xdecomp_kit_kind(kind: Int) -> Bool:
     """The XDecomp kinds whose Python door builds the kit route (bindings/member_xdecomp_boundary_door.mojo:4429
     `_kit_public_plan`): the dictionary learners and sparse PCAs (`_dl_public_plan`, kinds DL .. MBSPCA, the member's
-    `_is_kit` range), MinCovDet / EllipticEnvelope (:3580, :3656) and AlternatingLeastSquares (:5902, :6020)."""
+    `_is_kit` range), MinCovDet / EllipticEnvelope (:3580, :3656) and AlternatingLeastSquares (:5902, :6020); and
+    BernoulliRBM, whose run is the kit's (lane w743)."""
     return ((kind >= XDECOMP_KIND_DL and kind <= XDECOMP_KIND_MBSPCA) or kind == XDECOMP_KIND_ENVELOPE
-            or kind == XDECOMP_KIND_ALS)
+            or kind == XDECOMP_KIND_ALS or kind == XDECOMP_KIND_RBM)
 
 
 def xdecomp_route_row(mode: Int, vendor: Int, kind: Int) raises -> DeviceRoute:

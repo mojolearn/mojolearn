@@ -289,14 +289,18 @@ def member_present_attribute(plan: MemberPlan, record: MemberSchemaRecord, state
         return answer^
     if a.source == SCHEMA_ATTR_STATE or a.source == SCHEMA_ATTR_LIST:
         var items = schema_attribute_items(plan, record, state, e, which)
-        if a.source == SCHEMA_ATTR_STATE:
-            answer[0] = PRESENT_STATES if items >= 0 else PRESENT_STATE
-            answer[1] = 1 if items >= 0 else 0
-        else:
-            answer[0] = PRESENT_LIST
-            answer[1] = 1
-        answer[2] = items if items > 0 else 0
-        return answer^
+        # audit w743a: the one item of a "vector_when_one_row" list is that array, presented by the rules below
+        # (DummyClassifier.class_prior_ of a fit on one output)
+        if (a.source == SCHEMA_ATTR_STATE or items != 1
+                or (a.present_bits & SCHEMA_PRESENT_VECTOR_WHEN_ONE_ROW) == 0):
+            if a.source == SCHEMA_ATTR_STATE:
+                answer[0] = PRESENT_STATES if items >= 0 else PRESENT_STATE
+                answer[1] = 1 if items >= 0 else 0
+            else:
+                answer[0] = PRESENT_LIST
+                answer[1] = 1
+            answer[2] = items if items > 0 else 0
+            return answer^
     var outputs = member_present_label_outputs(plan, record, state, e, which)
     if outputs > 1:
         # lane labels-2d: a multi-output fit's classes_ is scikit-learn's list of each output's classes, read item by

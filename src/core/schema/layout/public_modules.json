@@ -49,6 +49,9 @@
     "BernoulliNB": [
       "naive_bayes"
     ],
+    "BernoulliRBM": [
+      "neural_network"
+    ],
     "Binarizer": [
       "preprocessing"
     ],
@@ -133,6 +136,12 @@
     ],
     "DotProduct": [
       "gaussian_process.kernels"
+    ],
+    "DummyClassifier": [
+      "dummy"
+    ],
+    "DummyRegressor": [
+      "dummy"
     ],
     "ElasticNet": [
       "linear_model"
@@ -305,6 +314,9 @@
       "neighbors"
     ],
     "KNeighborsRegressor": [
+      "neighbors"
+    ],
+    "KNeighborsTransformer": [
       "neighbors"
     ],
     "KalmanFilter": [
@@ -670,6 +682,9 @@
       "neighbors"
     ],
     "RadiusNeighborsRegressor": [
+      "neighbors"
+    ],
+    "RadiusNeighborsTransformer": [
       "neighbors"
     ],
     "RandomForestClassifier": [

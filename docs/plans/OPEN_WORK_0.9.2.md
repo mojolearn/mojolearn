@@ -343,7 +343,26 @@ reimplement any scientific or numerical functionality." At no added copy, alloca
 
 `CAPABILITY_AUDIT_2026-12-21.md`: linalg (general `eig`, Schur, Hessenberg, `lu` P/L/U, null space: written by lane
 w729 and its audit w729a, with the generalized problem on QZ, `schur`'s sort and complex form, their verify tests and
-fault arms, not compiled, not run); the other
+fault arms, not compiled, not run; the rest of `scipy.linalg` by lane w746: matrix functions, Sylvester, Lyapunov and
+Riccati equations, `qz` / `ordqz`, `ldl`, `rq`, `cossin`, QR updates, banded, Toeplitz and circulant systems, special
+matrices, 63 functions in `functions/linalg_matrix.json` and `linalg_structured.json`, with their verify tests and
+fault arms, not compiled, not run; audited by lane w746a: the 31 functions of `linalg_structured.json` run on the GPU
+(`decomposition/structured_cells.mojo`, one body), `expm_frechet` runs `'SPS'`, `funm` answers `errest`, `cossin` takes
+four blocks and has a sign rule. Refused in words: `funm` of a Python function, the pivoted QR of `qr` and
+`qr_multiply` (LAPACK geqp3: no body in the library; to write in the kit beside `geqrf`), integer matrices past int64.
+Copies of a request's matrices that a GPU call still lays out on the host's cores before or after its device stages,
+no arithmetic: the block matrices of `cosm` / `sinm` / `expm_frechet(method='blockEnlarge')` / `expm_cond` / the Riccati
+pencils, `solve_discrete_lyapunov(method='direct')`'s Kronecker matrix, `eig_banded`'s full matrix, `ldl`'s unpacking,
+the parts of a complex answer; they end when the kit's matrices can be assembled in place.
+COMPLEX INPUT, which SciPy serves throughout: every function of `linalg_matrix.json` and `linalg_structured.json`
+refuses it except `cdf2rdf`, `bandwidth`, `issymmetric` and `ishermitian`. What each group needs: the functions of a
+matrix, the equations and `rsf2csf` a complex Hessenberg reduction and QR sweep in `eig_general_cells.mojo` (the
+triangular recurrences after it, `tri_wave_cells.mojo`, are complex already) and `expm` of a complex matrix (the real
+block form of order 2 n serves it); `qz`, `ordqz` and the Riccati equations the same for the pencil in `qz_cells.mojo`;
+`qr_multiply`, `rq`, `cossin`, `subspace_angles`, `pinvh` complex reflectors, SVD and `eigh` in the kit; `ldl` its
+Hermitian and its complex symmetric form; `solve_circulant` and `matmul_toeplitz` the complex transform (the FFT has
+it); the banded and Toeplitz solves and the QR updates complex words in `structured_cells.mojo` (a pair of float64
+words, conjugates in the Cholesky and Givens steps); the special matrices made of the caller's words a 16 byte word); the other
 `minimize` methods, scalar minimization, root finding; `least_squares`, `curve_fit`, `nnls`; distribution functions
 and the discrete distributions; `solve_ivp` on the existing RK45 / BDF (written by lanes w741 and w741a with RK23,
 DOP853 and Radau, not compiled, not run; LSODA, `odeint` and `solve_bvp` are not); sparse Krylov solvers and `eigsh` / `eigs` /
@@ -352,9 +371,20 @@ the spectral family's Lanczos and LOBPCG behind `eigsh` and `svds`, and by its a
 `bicg`, `qmr`, `tfqmr`, `lgmres`, `gcrotmk`, `M` as a matrix, `sigma` and `eigs`' `M` on the dense eigensolvers; not
 compiled, not run; still to write there: the sparse direct solves (`sigma` above 46340 rows needs one), `qmr`'s `M1` and
 `M2`, a generalized symmetric eigensolver for `eigsh`'s `M`);
-rank, k-sample, KS, normality and exact tests; Bessel functions (`core/special_bessel.mojo`
-of lane w737 holds K of a real order, served as `special.kv`, `kve`, `k0`, `k1` by lane w740; I, J and Y of a real order
-are lane w744's; the six GP kernels and Matern's general nu written by lane w737);
+rank, k-sample, KS, normality and exact tests; scipy.special's elementwise functions (written by lane w744, audited and completed by lane w744a: the gamma family,
+combinatorics with int64 `exact=True`, the error functions, the integrals, and J, Y, I and K of any real order in
+`core/special_bessel_d64.mojo`, all seven names of K on that one body; not compiled, not run; the float32 K of
+`core/special_bessel.mojo` is the general Matern's cell only). Still to write there, the COMPLEX argument of the
+functions whose real form is served (`wofz`, `erfcx`, `erfi`, `dawsn` take one): `gamma`, `rgamma`, `loggamma`, `digamma`
+need Stirling's series and the upward shift in complex words, with a complex logarithm that follows the branch cut;
+`erf`, `erfc`, `log_ndtr`, `ndtr` need only `wofz` (`erfc(z) = exp(-z^2) w(i z)`) and `_odd_series`, but their rows are the
+two-operand table's (`core/special_fn_entry.mojo`), which holds real operands: the rows move to the elementwise table
+first; `expi`, `exp1` need the ascending series and Lentz's fraction of `core/special_elem_d64.mojo` in complex words
+(`_sici_fraction` is that fraction on the imaginary axis) and the sheet of the logarithm; `shichi`, `sici`, `spence` follow
+from them and from a complex dilogarithm; `jv`, `yv`, `iv`, `kv` and the Hankel functions need Temme's series, the two
+fractions, Hankel's and Debye's series in complex words and the rotation formulas between the half planes; `expm1`,
+`log1p`, `xlogy`, `factorial*` with `extend='complex'` of a complex n follow from the first group. The six GP kernels and
+Matern's general nu written by lane w737;
 HiGHS-class linear programming (SciPy's `highs` names are served by the one simplex method since lane w741; a
 faster pricing rule than Bland's and `milp` are not written). scikit-learn's missing computational
 names, all written, not compiled, not run: NuSVC / NuSVR and ExtraTree* by lane w732; GraphicalLasso(CV)
@@ -366,6 +396,10 @@ scan route's k nearest is the neighbours' own search and the exact kernel densit
 count walks once for all its radii, and the verify form reads an attribute after a method call of a test with its
 own arrays, so `execution_` is judged after a query; still to write there: `NearestNeighbors(algorithm='kd_tree' |
 'ball_tree')` routed to this tree in place of its refusal by name, lane w749); image feature extraction by lane w742.
+the 20 `datasets.make_*` generators, DummyClassifier / DummyRegressor, KNeighborsTransformer /
+RadiusNeighborsTransformer and BernoulliRBM by lane w743 (audit w743a: on the GPU too). Refused there in words:
+`make_multilabel_classification(return_indicator=False)` (a tuple of rows of unequal length), a `sparse_format` other
+than 'csr', and a function as a ColumnTransformer entry's columns (`make_column_selector`).
 Each: a parameter or variant of an existing body where one
 fits, a judged verify lane, a fault arm, one library unit.
 Written by lane w731 (2026-12-23), NOT compiled or run: seven discrete distributions (binom, bernoulli, poisson, geom,

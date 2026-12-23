@@ -1,0 +1,8 @@
+diff --git a/decomposition/tri_wave_cells.mojo b/decomposition/tri_wave_cells.mojo
+--- a/decomposition/tri_wave_cells.mojo
++++ b/decomposition/tri_wave_cells.mojo
+@@ -156,3 +156,3 @@
+             s = _ge_mulsub(s, _cl(cr, ci, i * n + k), _cl(br, bi, k * n + j))
+-        var den = _cadd(_cl(ar, ai, i * m + i), _cl(br, bi, j * n + j))
++        var den = _csub(_cl(ar, ai, i * m + i), _cl(br, bi, j * n + j))  # SABOTAGE w746-tri-sylvester-divisor: a - b for a + b, both columns
+         if _abs1(den) < smin:

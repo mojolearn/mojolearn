@@ -267,6 +267,7 @@ from core.member_abi import (
 from core.member_abi import MEMBER_IGNORES_Y, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
 from core.member_abi import MEMBER_IMPORT_SET  # lane w14-core item 2: `_assigned`
 from core.member_abi import MEMBER_GIL_FREE
+from core.member_abi import MEMBER_U8  # audit w743a: BernoulliRBM gibbs' booleans
 from core.member_abi import MEMBER_X_UNTESTED, MEMBER_X_FROM_SPARSE, MEMBER_DERIVED, MEMBER_X_FINITE
 from core.member_abi import MEMBER_STATE_UNTESTED, MEMBER_HOME_DEVICE, MEMBER_FIT_OPTIONS, MEMBER_FAMILY_QUERY
 from core.host_finite_scan import host_all_finite_f32_strided
@@ -323,6 +324,9 @@ from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import shared_slot_lock, shared_slot_unlock
 from core.member_store import MemberStore, MEMBER_STORE_GONE
 from x_decomp.decomp_kit_run import DKit, DK_SCALE, DK_ADDS
+from x_decomp.rbm_run import (  # lane w743: BernoulliRBM
+    RbmModel, rbm_gibbs, rbm_gibbs_words, rbm_hidden, rbm_pseudo_likelihood, rbm_start, rbm_train,
+)
 from x_decomp.mcd_run import mcd_fit_run, mcd_labels_run, mcd_mahal, mcd_score_run
 from x_decomp.als_run import (
     AlsFitWords, AlsTop, als_fit_run, als_recommend_run, als_unit_run, als_similar_run, als_row_check,
@@ -461,6 +465,16 @@ comptime XDECOMP_ALS_PARAM_COUNT = 10
 #: its W), partial_fit, transform, inverse_transform; blocks: `_export_nmf_batch`.
 comptime XDECOMP_KIND_MBNMF = 21
 comptime XDECOMP_MBNMF_PARAM_COUNT = 19
+#: BernoulliRBM (lane w743; x_decomp/rbm_run.mojo). NEW words: [1] n_components, [2] learning_rate, [3] batch_size,
+#: [4] n_iter, [5] random_state's low 32 bits. Operations: fit (fit_output TRANSFORM the hidden probabilities),
+#: partial_fit, transform, score_samples and PREDICT's query XDECOMP_RBM_QUERY_GIBBS (gibbs). Blocks: the scalars
+#: [n_components, n_features_in_, the steps taken, batch_size], components_, intercept_hidden_, intercept_visible_,
+#: h_samples_ (batch_size x n_components). The steps taken number the draws: a step of partial_fit and a gibbs call
+#: each take the next one, so a repeated gibbs draws anew, as scikit-learn's held random_state_ does.
+comptime XDECOMP_KIND_RBM = 22
+comptime XDECOMP_RBM_PARAM_COUNT = 6
+comptime XDECOMP_RBM_QUERY_GIBBS = 1
+comptime _RBM_BLOCKS = 4
 #: [4] the address of the filter_items skip row (x_decomp/als_run.mojo `als_filter_row`, 1 x n_items float32), 0 none.
 comptime XDECOMP_ALS_QUERY_WORDS = 5
 #: `call.flags` of MEMBER_OP_FIT to an MDS state (kind 18; lane typed-core-L5, wave 4h; the flag word's 2^33,
@@ -526,6 +540,9 @@ comptime XDECOMP_BLOCK_ALS_SCORES = MEMBER_BLOCK_FAMILY + 4100
 #: object has neither attribute then).
 comptime XDECOMP_BLOCK_MBNMF_PASSES = MEMBER_BLOCK_FAMILY + 4101
 comptime XDECOMP_BLOCK_MBNMF_ERROR = MEMBER_BLOCK_FAMILY + 4102
+#: BernoulliRBM gibbs' answer (audit w743a): EXPORT by name only, the last call's visible rows, rows x n_features_in_
+#: bytes 0 or 1 (MEMBER_U8, scikit-learn's boolean array).
+comptime XDECOMP_BLOCK_RBM_DRAWN = MEMBER_BLOCK_FAMILY + 4103
 
 comptime XDECOMP_ROUTE_RESIDENT = 1
 comptime XDECOMP_ROUTE_NMF_INVERSE = 2
@@ -597,6 +614,10 @@ struct XDecompMemberSlot(Copyable, Movable, Defaultable):
     var mb_a: List[Float32]
     var mb_b: List[Float32]
     var mb_counter: Int
+    # BernoulliRBM gibbs' last answer (audit w743a), XDECOMP_BLOCK_RBM_DRAWN: a byte a cell, `drawn_rows` rows (-1: none
+    # held), as `rbm_gibbs` wrote them; valid until the state's next gibbs, fit, import or free.
+    var drawn: List[UInt8]
+    var drawn_rows: Int
     # THE FIT HISTORY (lane w530-t11b, store_history): the rows the last fit of NMF, FastICA,
     # LatentDirichletAllocation or MDS kept (core/member_history.mojo), MEMBER_BLOCK_HISTORY, the last saved block
     # when kept; cleared with the fitted words (`clear`: every fit and every load starts without one).
@@ -623,6 +644,8 @@ struct XDecompMemberSlot(Copyable, Movable, Defaultable):
         self.mb_a = List[Float32]()
         self.mb_b = List[Float32]()
         self.mb_counter = 0
+        self.drawn = List[UInt8]()
+        self.drawn_rows = -1
         self.history = FitHistory()
 
     def kind(self) -> Int:
@@ -646,6 +669,8 @@ struct XDecompMemberSlot(Copyable, Movable, Defaultable):
         self.mb_a = List[Float32]()
         self.mb_b = List[Float32]()
         self.mb_counter = 0
+        self.drawn = List[UInt8]()
+        self.drawn_rows = -1
         self.history.clear()
 
 
@@ -654,14 +679,15 @@ struct XDecompMemberSlot(Copyable, Movable, Defaultable):
 # word). The pool route's call counted in flight (THE REFIT RELEASE) stays one step under the lookup's lock through
 # `hold` (`_lookup_pinned`); the store's other lock steps (`_release_or_owe`, `_publish_handle`, `_unpin`, the kept
 # pseudo-inverse, the manifold keeps) take the same word through `lock_word()`. FREE's device handles are freed from
-# the state the release returns, after the unlock (as before). V10 / 10 (lane w530-t11b): slot history (store_history
+# the state the release returns, after the unlock (as before). V11 / 11 (audit w743a): slot drawn / drawn_rows
+# (BernoulliRBM gibbs' answer). V10 / 10 (lane w530-t11b): slot history (store_history
 # of NMF, FastICA, LatentDirichletAllocation and MDS). V9 / 9 (lane w520-s3): slot mb_a / mb_b / mb_counter
 # (MiniBatchDictionaryLearning's inner statistics for partial_fit). V8 / 8: slot als_rows (the ALS batch answer's rows).
 # V7 / 7: the slot moved (generation / live from the slot
 # to the store's cell; the store became MemberStoreTable[XDecompMemberSlot]). V6: slot als_ids / als_scores /
 # als_found (lane AUDIT-P3-M-XDEC); V5: slot looped / loop_ms (lane P3-M-XDEC); V4: slot saved (lane cfix-e); V3:
 # users / release_owed (lane FZ).
-comptime _STORE = MemberStore[XDecompMemberSlot, "MojolearnXDecompMemberStoreV10", 10, "XDecomp", _CHUNK, _INDEX_SPAN]
+comptime _STORE = MemberStore[XDecompMemberSlot, "MojolearnXDecompMemberStoreV11", 11, "XDecomp", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[XDecompMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -696,7 +722,7 @@ def _pooled(kind: Int) -> Bool:
     """Handles of this kind are x_decomp pool ids (XD_DEV_FREE)."""
     return (_is_rp(kind) or _is_kit(kind) or kind == XDECOMP_KIND_ENVELOPE or kind == XDECOMP_KIND_ISOMAP
             or kind == XDECOMP_KIND_LLE or kind == XDECOMP_KIND_MDS or kind == XDECOMP_KIND_CMDS
-            or kind == XDECOMP_KIND_ALS)
+            or kind == XDECOMP_KIND_ALS or kind == XDECOMP_KIND_RBM)
 
 
 def _free_handles(entry: EntryRef, handles: List[Int], pool: Bool) raises:
@@ -879,6 +905,8 @@ def _kind_name(kind: Int) -> String:
         return String("AlternatingLeastSquares")
     if kind == XDECOMP_KIND_MBNMF:
         return String("MiniBatchNMF")
+    if kind == XDECOMP_KIND_RBM:
+        return String("BernoulliRBM")
     return String("IncrementalPCA")
 
 
@@ -923,7 +951,8 @@ def _rows_kind(kind: Int) -> Bool:
     """The kinds that read X through `_rows` (the note above)."""
     return (kind == XDECOMP_KIND_IPCA or kind == XDECOMP_KIND_NMF or _is_rp(kind) or kind == XDECOMP_KIND_ICA or kind == XDECOMP_KIND_FA or kind == XDECOMP_KIND_LDA
             or _is_kit(kind)
-            or kind == XDECOMP_KIND_ENVELOPE or _is_mani(kind) or kind == XDECOMP_KIND_MBNMF)
+            or kind == XDECOMP_KIND_ENVELOPE or _is_mani(kind) or kind == XDECOMP_KIND_MBNMF
+            or kind == XDECOMP_KIND_RBM)
 
 
 def _rows(call: _Call, estimator: String) raises -> SeqRows:
@@ -2804,6 +2833,169 @@ def _kit_width(words: MutPointer[Float64, MutUntrackedOrigin], asked: Int, featu
         else:
             atoms = Int(words[8]) if words[8] >= 0.0 else features
     return 2 * atoms if words[7] != 0.0 else atoms
+
+
+# ---------------------------------------------------------------- BernoulliRBM (lane w743; x_decomp/rbm_run.mojo)
+
+
+def _fit_rbm(slot: _Slot, call: _Call, partial: Bool) raises:
+    """`fit` (`fit_output` TRANSFORM: also the hidden probabilities of X) and `partial_fit`, one step over every row of
+    X from the fitted model, or from a fresh one before any fit. The new model replaces the old after the run read
+    it: a run that fails leaves the state as it was."""
+    var estimator = _name(slot)
+    _dense(call[].x, "X", estimator)
+    if call[].weights.rows > 0:
+        raise Error("TypeError: a " + estimator + " member takes no sample_weight")
+    var outputs = call[].fit_output == MEMBER_OP_TRANSFORM and not partial
+    if call[].fit_output != 0 and not outputs:
+        member_unsupported(estimator, call[].fit_output)
+    var goes_on = partial and slot[].fitted
+    if goes_on:
+        _rbm_width(slot, call[].x.cols, estimator)
+    var words = _F64P(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
+    var k = slot[].count if goes_on else Int(words[1])
+    var batch = Int(slot[].scalars[3]) if goes_on else Int(words[3])
+    var seed = Int(words[5])
+    var held = _rows(call, estimator)
+    var d = held.d
+    var kit = _kit(call)
+    try:
+        var x = _kit_x(kit, held)
+        var model: RbmModel
+        if goes_on:
+            model = RbmModel(kit.borrow(_address(slot, 0), k, d), kit.borrow(_address(slot, 1), 1, k),
+                             kit.borrow(_address(slot, 2), 1, d), kit.borrow(_address(slot, 3), batch, k),
+                             Int(slot[].scalars[2]))
+        else:
+            model = rbm_start(kit, k, d, batch, seed)
+        model = rbm_train(kit, x, model, 1 if partial else Int(words[4]), partial, words[2], seed)
+        if outputs:
+            _kit_out(call, kit, rbm_hidden(kit, x, model.weights, model.hidden), estimator)
+        var weights = _kit_take(kit, model.weights)
+        var hidden = _kit_take(kit, model.hidden)
+        var visible = _kit_take(kit, model.visible)
+        var chain = _kit_take(kit, model.chain)
+        _release(slot)
+        slot[].clear()
+        slot[].blocks.append(weights^)
+        slot[].blocks.append(hidden^)
+        slot[].blocks.append(visible^)
+        slot[].blocks.append(chain^)
+        slot[].scalars = _four(k, d, model.steps, batch)
+        slot[].count = k
+        slot[].features = d
+        slot[].fitted = True
+    finally:
+        kit.close()
+        seq_rows_close(call, held)
+
+
+def _rbm_width(slot: _Slot, width: Int, estimator: String) raises:
+    if width != slot[].features:
+        raise Error("ValueError: X has " + String(width) + " features, but " + estimator + " is expecting "
+                    + String(slot[].features) + " features as input.")
+
+
+def _query_rbm(slot: _Slot, call: _Call, operation: Int) raises:
+    """transform (rows x n_components), score_samples (rows x 1) and gibbs (PREDICT's query: rows x n_features_in_
+    booleans kept as export block XDECOMP_BLOCK_RBM_DRAWN), over the fitted operands kept on the device. A gibbs call
+    takes the next step's draws."""
+    var estimator = _name(slot)
+    if not slot[].fitted:
+        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate "
+                    + "arguments before using this estimator.")
+    var query = (call[].flags & MEMBER_FAMILY_QUERY) != 0
+    var gibbs = query and operation == MEMBER_OP_PREDICT and call[].block == XDECOMP_RBM_QUERY_GIBBS
+    if operation == MEMBER_OP_PREDICT and not query:
+        member_unsupported(estimator, operation)
+    if query and not gibbs:
+        raise Error("member ABI: a " + estimator + " member has no query " + String(call[].block))
+    _dense(call[].x, "X", estimator)
+    _rbm_width(slot, call[].x.cols, estimator)
+    var k = slot[].count
+    var d = slot[].features
+    var seed = Int(slot[].words[5])
+    var held = _rows(call, estimator)
+    var kit = _kit(call)
+    try:
+        var x = _kit_x(kit, held)
+        var weights = _kit_operand(slot, call, kit, 0, k, d)
+        var hidden = _kit_operand(slot, call, kit, 1, 1, k)
+        if operation == MEMBER_OP_SCORE_SAMPLES:
+            var visible = _kit_operand(slot, call, kit, 2, 1, d)
+            _kit_out(call, kit, rbm_pseudo_likelihood(kit, x, weights, hidden, visible, seed), estimator)
+        elif gibbs:
+            var step = Int(slot[].scalars[2])
+            slot[].scalars[2] = Float64(step + 1)
+            var visible = _kit_operand(slot, call, kit, 2, 1, d)
+            var rows = kit.nrows(x)
+            var answer = rbm_gibbs(kit, x, weights, hidden, visible, seed, step)
+            slot[].drawn_rows = -1
+            slot[].drawn = List[UInt8](length=4 * rbm_gibbs_words(rows, d), fill=UInt8(0))
+            kit.copy_out(answer, Int(slot[].drawn.unsafe_ptr()))
+            slot[].drawn_rows = rows
+        else:
+            _kit_out(call, kit, rbm_hidden(kit, x, weights, hidden), estimator)
+    finally:
+        kit.close()
+        seq_rows_close(call, held)
+
+
+def _export_rbm(slot: _Slot, call: _Call) raises:
+    var block = call[].block
+    if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
+        if block < 0 or block > _RBM_BLOCKS:
+            raise Error("member ABI: a " + _name(slot) + " member has no fitted block index " + String(block))
+        block = MEMBER_BLOCK_SCALARS if block == 0 else XDECOMP_BLOCK_COMPONENTS + block - 1
+    var k = slot[].count
+    var d = slot[].features
+    if block == MEMBER_BLOCK_SCALARS:
+        call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
+    elif block == XDECOMP_BLOCK_RBM_DRAWN and slot[].drawn_rows >= 0:
+        call[].dst = MemberMatrix(Int(slot[].drawn.unsafe_ptr()), slot[].drawn_rows, d, MEMBER_U8)
+    elif block == XDECOMP_BLOCK_COMPONENTS:
+        call[].dst = MemberMatrix(_address(slot, 0), k, d)
+    elif block == XDECOMP_BLOCK_COMPONENTS + 1:
+        call[].dst = MemberMatrix(_address(slot, 1), 1, k)
+    elif block == XDECOMP_BLOCK_COMPONENTS + 2:
+        call[].dst = MemberMatrix(_address(slot, 2), 1, d)
+    elif block == XDECOMP_BLOCK_COMPONENTS + 3:
+        call[].dst = MemberMatrix(_address(slot, 3), Int(slot[].scalars[3]), k)
+    else:
+        raise Error("member ABI: a " + _name(slot) + " member has no fitted block " + String(block))
+    call[].block = block
+    call[].out_cols = _RBM_BLOCKS + 1
+
+
+def _import_rbm(slot: _Slot, call: _Call) raises:
+    var estimator = _name(slot)
+    var block = call[].block
+    if slot[].fitted or len(slot[].blocks) != _RBM_BLOCKS:
+        slot[].clear()
+        for _ in range(_RBM_BLOCKS):  # driver-loop: the fitted blocks
+            slot[].blocks.append(List[Float32]())
+    if block == MEMBER_BLOCK_SCALARS:
+        if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != 4:
+            raise Error("member ABI: the " + estimator + " scalars block is four host float64 words")
+        var source = _F64P(unsafe_from_address=call[].x.data)
+        slot[].scalars = [source[0], source[1], source[2], source[3]]
+    elif block >= XDECOMP_BLOCK_COMPONENTS and block < XDECOMP_BLOCK_COMPONENTS + _RBM_BLOCKS:
+        slot[].blocks[block - XDECOMP_BLOCK_COMPONENTS] = _nmf_block_taken(slot, call)
+    elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
+        raise Error("member ABI: a " + estimator + " member has no fitted block " + String(block))
+    if (call[].flags & MEMBER_IMPORT_DONE) == 0:
+        return
+    if len(slot[].scalars) != 4:
+        raise Error("member ABI: a fitted " + estimator + " state needs its scalars block")
+    var k = Int(slot[].scalars[0])
+    var d = Int(slot[].scalars[1])
+    var batch = Int(slot[].scalars[3])
+    if (k < 1 or d < 1 or batch < 1 or slot[].scalars[2] < 0.0 or len(slot[].blocks[0]) != k * d
+            or len(slot[].blocks[1]) != k or len(slot[].blocks[2]) != d or len(slot[].blocks[3]) != batch * k):
+        raise Error("member ABI: a fitted " + estimator + " state needs every fitted block, of the fitted sizes")
+    slot[].count = k
+    slot[].features = d
+    slot[].fitted = True
 
 
 # ---------------------------------------------------------------- EllipticEnvelope
@@ -4987,6 +5179,9 @@ def _export(slot: _Slot, call: _Call) raises:
     if slot[].kind() == XDECOMP_KIND_MBNMF:
         _export_nmf_batch(slot, call)
         return
+    if slot[].kind() == XDECOMP_KIND_RBM:
+        _export_rbm(slot, call)
+        return
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         block = _block_index(block)
@@ -5042,6 +5237,9 @@ def _import(slot: _Slot, call: _Call) raises:
         return
     if slot[].kind() == XDECOMP_KIND_MBNMF:
         _import_nmf_batch(slot, call)
+        return
+    if slot[].kind() == XDECOMP_KIND_RBM:
+        _import_rbm(slot, call)
         return
     if slot[].fitted or len(slot[].blocks) != 6:
         slot[].clear()
@@ -5103,6 +5301,15 @@ def _fa_width(asked: Int, requested: Float64, features: Int, fitted: Int) raises
     return Int(requested) if requested >= 0.5 else features
 
 
+def _rbm_outputs(asked: Int, components: Int) raises -> Int:
+    """BernoulliRBM: transform n_components, score_samples one value a row; no inverse."""
+    if asked == MEMBER_OP_SCORE_SAMPLES:
+        return 1
+    if asked != MEMBER_OP_TRANSFORM:
+        member_unsupported("BernoulliRBM", asked)
+    return components
+
+
 def _query_outputs(slot: _Slot, call: _Call) raises:
     """The size of a fitted state's schema QUERY (lane fix-classical), as the query itself writes it:
     MinCovDet / EllipticEnvelope (kind 14) get_precision (TRANSFORM query 1, `_derived_mcd`: p x p) and mahalanobis
@@ -5147,6 +5354,9 @@ def _outputs(call: _Call) raises:
         var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
         var kind = Int(words[0])
         var asked_first = call[].flags
+        if kind == XDECOMP_KIND_RBM:
+            call[].out_cols = _rbm_outputs(asked_first, Int(words[1]))
+            return
         if kind == XDECOMP_KIND_FA:
             call[].out_cols = _fa_width(asked_first, words[1], call[].x.cols, -1)
             return
@@ -5199,6 +5409,9 @@ def _outputs(call: _Call) raises:
         _query_outputs(slot, call)
         return
     var asked = call[].flags
+    if slot[].kind() == XDECOMP_KIND_RBM:
+        call[].out_cols = _rbm_outputs(asked, slot[].count if slot[].fitted else Int(slot[].words[1]))
+        return
     if slot[].kind() == XDECOMP_KIND_FA:
         call[].out_cols = _fa_width(asked, slot[].words[1], call[].x.cols, slot[].count if slot[].fitted else -1)
         return
@@ -5260,6 +5473,8 @@ def _capabilities(call: _Call) raises -> Int:
     var kind = held[].kind()
     if kind == XDECOMP_KIND_FA:
         return mask | MEMBER_CAN_SCORE | MEMBER_CAN_SCORE_SAMPLES
+    if kind == XDECOMP_KIND_RBM:
+        return mask | MEMBER_CAN_SCORE_SAMPLES
     if kind == XDECOMP_KIND_LDA:
         return mask | MEMBER_CAN_SCORE
     if kind == XDECOMP_KIND_MDS or kind == XDECOMP_KIND_CMDS:
@@ -5386,6 +5601,9 @@ def _xdecomp_member(operation: Int, address: Int) raises -> Int:
         elif source[0] == Float64(XDECOMP_KIND_MBNMF):
             if call[].param_count != XDECOMP_MBNMF_PARAM_COUNT:
                 raise Error("member ABI: a MiniBatchNMF member takes nineteen parameters")
+        elif source[0] == Float64(XDECOMP_KIND_RBM):
+            if call[].param_count != XDECOMP_RBM_PARAM_COUNT:
+                raise Error("member ABI: a BernoulliRBM member takes six parameters")
         else:
             raise Error("member ABI: unknown or unpublished XDecomp member kind")
         var words = List[Float64](length=call[].param_count, fill=0.0)
@@ -5452,6 +5670,8 @@ def _xdecomp_operate(operation: Int, slot: _Slot, call: _Call) raises:
             _fit_als(slot, call)
         elif kind == XDECOMP_KIND_MBNMF:
             _fit_nmf_batch(slot, call, False)
+        elif kind == XDECOMP_KIND_RBM:
+            _fit_rbm(slot, call, False)
         else:
             _fit_ipca(slot, call)
     elif kind == XDECOMP_KIND_ALS and operation == MEMBER_OP_PREDICT:
@@ -5468,6 +5688,13 @@ def _xdecomp_operate(operation: Int, slot: _Slot, call: _Call) raises:
         _partial_mbdl(slot, call)  # lane w520-s3: scikit-learn's MiniBatchDictionaryLearning.partial_fit
     elif kind == XDECOMP_KIND_MBNMF and operation == MEMBER_OP_PARTIAL_FIT:
         _fit_nmf_batch(slot, call, True)
+    elif kind == XDECOMP_KIND_RBM and operation == MEMBER_OP_PARTIAL_FIT:
+        _fit_rbm(slot, call, True)
+    elif kind == XDECOMP_KIND_RBM and (operation == MEMBER_OP_TRANSFORM or operation == MEMBER_OP_SCORE_SAMPLES
+            or operation == MEMBER_OP_PREDICT):
+        _query_rbm(slot, call, operation)
+    elif kind == XDECOMP_KIND_RBM and operation == MEMBER_OP_INVERSE_TRANSFORM:
+        member_unsupported(_name(slot), operation)
     elif kind == XDECOMP_KIND_ENVELOPE and (operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_DECISION
             or operation == MEMBER_OP_SCORE_SAMPLES):
         if (operation == MEMBER_OP_SCORE_SAMPLES and (call[].flags & MEMBER_FAMILY_QUERY) != 0

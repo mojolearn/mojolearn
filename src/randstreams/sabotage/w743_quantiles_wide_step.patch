@@ -1,0 +1,10 @@
+--- a/randstreams/datasets_cells.mojo
++++ b/randstreams/datasets_cells.mojo
+@@ -814,6 +814,6 @@
+     last class taking the rest; the drawn row there is kept for the features. `v`: keys, sorted order, drawn rows."""
+     var place = ds_placed(seed, DS_P_ROWS, n, half, r)
+     v[2 * n + r] = v[n + place]
+-    l[r] = Int64(min(place // step, classes - 1))
++    l[r] = Int64(min(place // (step + 1), classes - 1))  # SABOTAGE w743-quantiles-wide-step
+
+

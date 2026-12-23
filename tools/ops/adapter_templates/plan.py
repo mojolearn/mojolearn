@@ -1660,6 +1660,8 @@ def function_plan(f):
         # the result class's name (or None) and its parts with their classes: [(attribute, class, [(field, name)])]
         "result_class_name": rc.get("name"),
         "result_class_parts_full": parts_full,
+        # audit w743a: the output whose presence makes the answer the class (None: always)
+        "result_class_when": rc.get("when"),
         "signature_forms": signature_forms(f, signature),
         # the same with each name's keyword-only mark: [(name, form, keyword_only)]
         "signature_takes": [(name, form, next(s["keyword_only"] for s in signature if s["name"] == name))
