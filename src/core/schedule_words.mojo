@@ -10,5 +10,9 @@ Words and compares only; once per construction."""
 #: whose low word spells "NONE" (0x4E4F4E45), so a caller's own NaN (0x7FF8000000000000 from Python) stays a NaN
 comptime SCHEMA_NONE_NAN_BITS = UInt64(0x7FF800004E4F4E45)
 
+#: a schedule's `base_lrs` export block, MEMBER_BLOCK_FAMILY + this (each group's initial_lr, float64): written by
+#: training/schedule_member.mojo, read by sequence/sequence_schedule_schema.mojo `schedule_base_lr`
+comptime SCHEDULE_BASE_LRS_AT = 11
+
 # (lane w662: `optimizer_schedule_config_kind`, a schedule config's kind name for from_config, deleted with
 # from_config and its record; recoverable at 39dcd3ae75)

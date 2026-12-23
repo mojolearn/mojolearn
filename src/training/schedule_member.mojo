@@ -105,8 +105,9 @@ from training.optimizer_schedule_plan import (
     optimizer_warmup_schedule, optimizer_cycle_schedule, optimizer_schedule_refusal,
 )
 from training.optim_rates import (
-    OptimRates, optim_rates_read, optim_rates_write, RATES_MOMENTUM_NONE, SCHEDULE_BLOCK_BASE_LRS,
+    OptimRates, optim_rates_read, optim_rates_write, RATES_MOMENTUM_NONE,
 )
+from core.schedule_words import SCHEDULE_BASE_LRS_AT
 from autograd.model import epoch_lr, SCHED_STEP, SCHED_EXPONENTIAL
 from autograd.nn_optim import (
     NN_SCHED_ARGS, NN_SCHED_MULTI_STEP, NN_SCHED_COSINE, NN_SCHED_WARM_RESTARTS, NN_SCHED_LINEAR_WARMUP,
@@ -167,7 +168,7 @@ comptime SCHED_BLOCK_LRS = MEMBER_BLOCK_FAMILY + 3
 comptime SCHED_BLOCK_ANNEAL = MEMBER_BLOCK_FAMILY + 8
 comptime SCHED_BLOCK_THREE_PHASE = MEMBER_BLOCK_FAMILY + 9
 comptime SCHED_BLOCK_LAST_LR = MEMBER_BLOCK_FAMILY + 10    # get_last_lr() (float64 [groups])
-comptime SCHED_BLOCK_BASE_LRS = SCHEDULE_BLOCK_BASE_LRS    # base_lrs (FAMILY + 11, float64 [groups])
+comptime SCHED_BLOCK_BASE_LRS = MEMBER_BLOCK_FAMILY + SCHEDULE_BASE_LRS_AT    # base_lrs (FAMILY + 11, float64 [groups])
 comptime SCHED_BLOCK_LAST_EPOCH = MEMBER_BLOCK_FAMILY + 12  # last_epoch (int64)
 comptime SCHED_BLOCK_OPTIMIZER = MEMBER_BLOCK_FAMILY + 13   # optimizer (int64 C handle)
 comptime SCHED_BLOCK_COUNT = 15

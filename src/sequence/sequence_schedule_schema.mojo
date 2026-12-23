@@ -41,8 +41,10 @@ Python-free; once per construction (the staged C path packs the estimator's word
 from core.member_schema_types import SchemaValue, SchemaEstimator, SCHEMA_VALUE_NONE, SCHEMA_VALUE_ESTIMATOR
 from core.member_schema_text import schema_word_put
 from core.member_families import MEMBER_FAMILY_NN_SCHEDULE
+from core.member_abi import MEMBER_OP_EXPORT, MEMBER_BLOCK_FAMILY, member_call, member_call_of
+from core.member_state_entry import member_state_find
+from core.schedule_words import SCHEDULE_BASE_LRS_AT
 from training.optimizer_schedule_plan import optimizer_decay_readback
-from training.optim_rates import schedule_base_lr  # lane w662: a schedule's base rate, its optimizer's
 
 #: NEW word 20: 1 with a built-in schedule (sequence/sequence_member.mojo); 21 .. 29 the class index and the LrSpec
 comptime SEQUENCE_SCHEMA_SCHEDULE = 20
@@ -53,6 +55,20 @@ def sequence_schedule_refusal() -> String:
     return ("TypeError: optimizer lr_schedule requires a built-in native schedule (ConstantWithWarmupLR, WarmupLinearLR, "
         + "WarmupCosineLR, StepLR, ExponentialLR or OneCycleLR); Python learning-rate callbacks cannot execute in the "
         + "native runtime")
+
+
+def schedule_base_lr(handle: Int, owner: String) raises -> Float64:
+    """The first group's initial_lr (torch's `scheduler.base_lrs[0]`) of the schedule state `handle`: one export call
+    of the schedule's own member (lane w662: its rate is its optimizer's). Once per construction of a receiver."""
+    var entry = member_state_find(handle)
+    if entry[].family != MEMBER_FAMILY_NN_SCHEDULE:
+        raise Error("TypeError: " + owner + ": a learning-rate schedule of mojolearn.optim is required")
+    var call = member_call_of(entry[].plan, entry[].state)
+    call.block = MEMBER_BLOCK_FAMILY + SCHEDULE_BASE_LRS_AT
+    _ = member_call(entry[].plan.member, MEMBER_OP_EXPORT, call)
+    if call.dst.data == 0 or call.dst.cols < 1:
+        raise Error("RuntimeError: mojolearn core: " + owner + ": the schedule has no base rate")
+    return MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call.dst.data)[0]
 
 
 def sequence_schedule_words(family: Int, kind: Int, w: List[Float64], base: Float64) raises -> List[Float64]:
@@ -128,7 +144,7 @@ def sequence_lr_schedule_hook(e: SchemaEstimator, at: Int, finals: List[SchemaVa
             raise Error(sequence_schedule_refusal())
         ref nested = v.nested[0]
         # lane w662: the schedule's base rate read once from its state (its first group's initial_lr: one export
-        # call of the schedule member, training/optim_rates.mojo `schedule_base_lr`); OneCycleLR's is its max_lr word
+        # call of the schedule member, `schedule_base_lr` above); OneCycleLR's is its max_lr word
         var base = 0.0
         if nested.family == MEMBER_FAMILY_NN_SCHEDULE and nested.kind != 2:
             base = schedule_base_lr(Int(nested.handle), e.name)
