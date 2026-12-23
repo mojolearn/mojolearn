@@ -53,7 +53,7 @@ get_param or class read; nothing here runs on a fit or a call. Serial by nature 
 """
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_OP_FREE,
-    MEMBER_BLOCK_BY_INDEX, MEMBER_HOME_HOST, MEMBER_IMPORT_DONE,
+    MEMBER_BLOCK_BY_INDEX, MEMBER_HOME_HOST, MEMBER_IMPORT_DONE, MEMBER_SERIES_MAJOR,
 )
 from core.member_abi import MEMBER_IMPORT_SET, MEMBER_BLOCK_SCALARS, MEMBER_F64, MEMBER_I64  # THE SETTABLE ATTRIBUTE
 from std.memory import bitcast
@@ -66,6 +66,7 @@ from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_cache import schema_estimator_ref
 from core.member_families import (
     MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_CAUSAL, MEMBER_FAMILY_CONFORMAL, MEMBER_FAMILY_EXPLAIN,
+    MEMBER_FAMILY_FORECAST,
 )
 # wave 1 (lane wire-core): lane causal's W4 / W7, lane misc-a's W-HOST-1 and W-META-1
 from core.member_schema_types import SCHEMA_FITTED_PREFIT, SCHEMA_VALUE_ESTIMATOR_LIST
@@ -1710,6 +1711,11 @@ def member_host_carry_fit(from_plan: MemberPlan, from_state: Int, to_plan: Membe
         var into = MemberCall(to_plan.route, to_state)
         into.block = exported.block  # the name to import it under
         into.flags = MEMBER_IMPORT_DONE if i == n - 1 else 0
+        if i == n - 1 and to_plan.family == MEMBER_FAMILY_FORECAST:
+            # lane w723a: a fitted ARIMA made by name predicts in the public form (tsa/forecast_member.mojo THE C FORM);
+            # the carried one refused predict / forecast without this mark, as the model file's load would
+            # (core/member_meta_archive.mojo `_load_member`). Its last block is copied whatever the flag
+            into.flags |= MEMBER_SERIES_MAJOR
         into.classes = classes
         into.x = MemberMatrix(view.data, view.rows, view.cols, view.dtype)
         _ = member_call(to_plan.member, MEMBER_OP_IMPORT, into)

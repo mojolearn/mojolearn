@@ -17,8 +17,8 @@ it into core/member_host_surface.mojo `member_host_shape`, beside `decomp_famili
                code per row), classes [0]
   FORECAST     SCALARS [kind, series, observations, n_exog, N] (tsa/forecast_member.mojo): features [3] (the
                regressors' width), outputs [1] (one forecast column per series), classes 0
-  FORECAST_SEQ SCALARS [kind, series, observations, letter] (sequence/forecast_seq_member.mojo): features 0 (a
-               forecaster reads no X), outputs [1], classes 0
+  FORECAST_SEQ SCALARS [kind, series, observations, letter, series-major] (sequence/forecast_seq_member.mojo):
+               features 0 (a forecaster reads no X), outputs [1], classes 0
 `rows` (entry 3, n_samples_fit_) is -1: none of these states keeps its fit's sample count as a shape.
 
 Light on purpose: it imports no kernel table (the members are called through the plan's entry), so a caller of
