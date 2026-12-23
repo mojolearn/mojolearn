@@ -39,6 +39,7 @@ from randstreams.fill import (
     rs_fill_host, rs_fill_int_host, rs_permutation_host, RS_UNIFORM, RS_NORMAL, RS_EXPONENTIAL, RS_GAMMA,
 )
 from randstreams.qmc import QmcTable, sobol_table, halton_table, qmc_fill_host
+from randstreams.stream_admit import rs_qmc_base2_count
 from randstreams.stream import rs_poisson_consts, rs_permutation_half
 from randstreams.draws import (
     RsDraw, rsd_run_host, RSD_OP_ELEMENT, RSD_OP_DIRICHLET, RSD_OP_MVN, RSD_OP_WEIGHTED, RSD_BETA, RSD_BINOMIAL,
@@ -311,6 +312,8 @@ def _sobol_fill(t: QmcTable, first: Int, n: Int) raises -> List[UInt64]:
 
 
 def check_sobol_packaged() raises:
+    # random_base2(34), which an engine of more than 33 bits serves (scipy's 2**m)
+    require(rs_qmc_base2_count(0, 34, String("Sobol.random_base2")) == 17179869184, "sobol: 2^34 points")
     var before = String(getenv("MOJOLEARN_MODELS_DIR", ""))
     var file = String(SOBOL_NUMBERS)
     # the program's first read of the numbers finds no file: refused, and the next one, which does, is served

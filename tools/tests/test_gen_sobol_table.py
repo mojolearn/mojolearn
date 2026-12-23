@@ -115,6 +115,15 @@ def test_check_names_a_changed_table_and_a_run_writes_it_back(tmp_path, capsys):
     assert (root / gen.DATA).read_bytes() == (ROOT / gen.DATA).read_bytes()
 
 
+@pytest.mark.parametrize("name", ["models/sobol_directions.bin", "models/SOBOL-NOTICE.txt"])
+def test_every_package_carries_the_table(name):
+    """The two lists every package's files come from: the wheel's, which the native archive repackages for the R, Go, Rust,
+    C++, Lean, Mojo and Julia packages, the MATLAB toolbox and the Homebrew keg, and the source tree's own."""
+    assert '"%s"' % name in (ROOT / "tools" / "ops" / "capi_wheel.py").read_text()
+    assert '"%s"' % name in (ROOT / "python_capi" / "pyproject.toml").read_text()
+    assert (ROOT / "python_capi" / "mojolearn_capi" / name).is_file()
+
+
 def test_scipys_points_are_the_documented_ones():
     """The first points of scipy.stats.qmc.Sobol(2, scramble=False), as SciPy's documentation prints them."""
     assert gen.points(2, 4) == [0, 0, 0.5, 0.5, 0.75, 0.25, 0.25, 0.75]

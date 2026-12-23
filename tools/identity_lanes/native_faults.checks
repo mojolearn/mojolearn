@@ -244,6 +244,9 @@ checks/native_tests/randstreams_checks.mojo	randstreams/sabotage/w788_sobol.patc
 # w789-sobol-retry: randstreams/sobol_numbers.mojo sobol_rows_into does not read the packaged file again after a failed first
 # read; Sobol past 37 dimensions; both columns; caught by randstreams_suite check_sobol_packaged (no refusal without the file)
 checks/native_tests/randstreams_checks.mojo	randstreams/sabotage/w789_sobol_retry.patch
+# w789-base2-bound: randstreams/stream_admit.mojo rs_qmc_base2_count refuses m past 32; Sobol.random_base2; both columns;
+# caught by randstreams_suite check_sobol_packaged (m = 34); C smoke: member case w789_sobol_base2_past_bits would catch it
+checks/native_tests/randstreams_checks.mojo	randstreams/sabotage/w789_base2_bound.patch
 # NO DEVICE DRIVER: randstreams device column (existing fill_device_first, qmc_device_first): both randstreams drivers are native-check cpu
 # faults-randstreams-poisson-frac (lane w530-t18): randstreams/stream.mojo rs_poisson_at PTRS drops frac(lam); poisson;
 # both columns; caught by randstreams_suite check_draw_moments (the mean of Poisson(47.5) moves by about 0.5, 13 standard errors)

@@ -1,0 +1,12 @@
+diff --git a/randstreams/stream_admit.mojo b/randstreams/stream_admit.mojo
+--- a/randstreams/stream_admit.mojo
++++ b/randstreams/stream_admit.mojo
+@@ -164,7 +164,7 @@
+     """`rs_qmc_base2` (bindings/randstreams_door.mojo:515-525): m in [0, 53], the longest sequence's (it was
+     32, before `bits` went past 32: audit w789), then scipy's balance rule (the total drawn stays a power of two).
+     Answers 2**m; more points than the engine's own 2**bits are the draw's to refuse, in scipy's words."""
+-    if m < 0 or m > 53:
++    if m < 0 or m > 32:  # SABOTAGE w789-base2-bound: 2^33 points and more refused
+         raise Error("ValueError: " + who + ": m must be in [0, 53]")
+     var n = 1 << m
+     var total = first + n

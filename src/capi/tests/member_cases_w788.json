@@ -33,6 +33,14 @@
        {"method": "fast_forward", "values": [{"key": "n", "kind": "int", "integer": 8589934592}], "expect": [{"of": "num_generated", "values": [8589934592]}]},
        {"method": "random", "values": [{"key": "n", "kind": "int", "integer": 1}],
         "refusal": {"text": "ValueError: At most 2**33=8589934592 distinct points can be generated. 8589934592 points have been previously generated, then: n=8589934592+1=8589934593. Consider increasing `bits`."}}
+     ]},
+    {"name": "w789_sobol_base2_past_bits",
+     "fixture": "Sobol(1, bits=33).random_base2(34) asks for 2^34 = 17179869184 points of 2^33 = 8589934592: SciPy's balance rule holds (0 + 2^34 is a power of 2), and its random(2**34) refuses in its words",
+     "estimator": "Sobol",
+     "construct": [{"param": "d", "kind": "int", "value": 1}, {"param": "bits", "kind": "int", "value": 33}],
+     "calls": [
+       {"method": "random_base2", "values": [{"key": "m", "kind": "int", "integer": 34}],
+        "refusal": {"text": "ValueError: At most 2**33=8589934592 distinct points can be generated. 0 points have been previously generated, then: n=0+17179869184=17179869184. Consider increasing `bits`."}}
      ]}
   ]
 }

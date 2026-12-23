@@ -486,7 +486,8 @@ Audited by lane w775 (2026-12-23), NOT compiled or run: 'lloyd' in 2 to 6 dimens
 two laws over a PoissonDisk and over an engine with an optimization, every pdist metric in geometric_discrepancy.
 Written by lane w788 (2026-12-23), NOT compiled or run: `qmc.Sobol` to 21,201 dimensions and 64 bits
 (`randstreams/sobol_numbers.mojo`; the packaged table and `randstreams/sobol_file.mojo` are written by
-`tools/ops/gen_sobol_table.py`), the default engine of `MultivariateNormalQMC` a Sobol at every dimension.
+`tools/ops/gen_sobol_table.py`), the default engine of `MultivariateNormalQMC` a Sobol at every dimension. Audited by lane
+w789 (2026-12-23), NOT compiled or run: past 37 dimensions a device request's table is expanded and scrambled on the device.
 STILL TO WRITE of `scipy.stats`: arrays of parameters for
 the discrete distributions of vectors; and, in no brief yet, skewtest, kurtosistest, expectile, lmoment, sigmaclip,
 obrientransform, bws_test, poisson_means_test, bayes_mvs, mvsdist, sobol_indices, matrix_t, random_table,
