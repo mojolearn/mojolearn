@@ -44,6 +44,17 @@
        {"make": {"estimator": "MultivariateNormalQMC", "construct": [{"param": "mean", "kind": "numbers", "value": [1.0, 2.0]}, {"param": "cov", "kind": "array", "cols": 2, "value": [[1.0, 2.0], [2.0, 1.0]]}]},
         "refusal": {"text": "ValueError: Covariance matrix not PSD."}}
      ]},
+    {"name": "w775_normal_qmc_past_sobol",
+     "fixture": "37 means with inv_transform=False want an engine of 38 dimensions, past the Sobol ones: the default engine is then the scrambled Halton of the same seed, so its samples are those of that engine given by hand, number for number",
+     "estimator": "Halton",
+     "construct": [{"param": "d", "kind": "int", "value": 38}, {"param": "rng", "kind": "int", "value": 5}],
+     "calls": [
+       {"make": {"estimator": "Halton", "construct": [{"param": "d", "kind": "int", "value": 38}, {"param": "rng", "kind": "int", "value": 5}]}, "as": "$e"},
+       {"make": {"estimator": "MultivariateNormalQMC", "construct": [{"param": "mean", "kind": "numbers", "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}, {"param": "inv_transform", "kind": "bool", "value": false}, {"param": "engine", "ref": "$e"}]}, "as": "$given"},
+       {"method": "random", "on": "$given", "as": "$by_hand", "values": [{"key": "n", "kind": "int", "integer": 2}], "expect": [{"of": "points", "count": 74, "finite": true}]},
+       {"make": {"estimator": "MultivariateNormalQMC", "construct": [{"param": "mean", "kind": "numbers", "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}, {"param": "inv_transform", "kind": "bool", "value": false}, {"param": "rng", "kind": "int", "value": 5}]}, "as": "$default"},
+       {"method": "random", "on": "$default", "values": [{"key": "n", "kind": "int", "integer": 2}], "expect": [{"same_as": "$by_hand"}]}
+     ]},
     {"name": "w775_laws_over_a_poisson_disk",
      "fixture": "a PoissonDisk of radius 2 holds one point of [0, 1]. MultinomialQMC with one category and four trials: the first sample counts that point, the second none. MultivariateNormalQMC over a disk on [0.5, 0.500000001]: three samples are asked for and the one point gives one, 3 + 2 z with z the normal quantile within 1e-9 of 1/2, under 3e-9",
      "estimator": "PoissonDisk",

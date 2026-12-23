@@ -107,7 +107,7 @@ from core.d64_words import (
 )
 from randstreams.fill import RS_UNIFORM, RS_NORMAL, RS_EXPONENTIAL, RS_GAMMA
 from randstreams.qmc import QmcTable, sobol_table, halton_table, QMC_SOBOL, QMC_HALTON
-from randstreams.qmc import given_table, latin_begin, latin_table, LATIN_MAX_DIM, QMC_GIVEN
+from randstreams.qmc import given_table, latin_begin, latin_table, LATIN_MAX_DIM, QMC_GIVEN, SOBOL_MAX_DIM
 from randstreams.qmc_improve import QMC_AS_DRAWN, QMC_LLOYD, QMC_RANDOM_CD, qmc_improve_admit
 from randstreams.run import RS_RUN_IMPROVE
 from randstreams.stream_admit import (
@@ -669,31 +669,38 @@ def _qmc_draw(slot: _SlotPtr, n: Int, who: String) raises:
     n x d float32 block; num_generated advanced."""
     qmc_improve_admit(slot[].improve, n, slot[].d)
     var first = _points_taken(slot, n, who)
-    slot[].values = List[Float32](unsafe_uninit_length=n * slot[].d)
+    slot[].values = _qmc_points(slot[], first, n)
+
+
+def _qmc_points(engine: RandStreamSlot, first: Int, n: Int) raises -> List[Float32]:
+    """Points first .. first + n - 1 of a Sobol / Halton engine, improved as it says; the engine is only read (what is read
+    here never changes after its construction)."""
+    var values = List[Float32](unsafe_uninit_length=n * engine.d)
     if n > 0:
         var q = RsRequest(RS_RUN_QMC)
         q.n = n
         q.first = UInt64(first)
-        q.kind = slot[].kind
-        q.d = slot[].d
-        q.limit = UInt64(slot[].limit)
-        q.table = Int(slot[].table.unsafe_ptr())
-        q.table_words = len(slot[].table)
-        q.out = Int(slot[].values.unsafe_ptr())
+        q.kind = engine.kind
+        q.d = engine.d
+        q.limit = UInt64(engine.limit)
+        q.table = Int(engine.table.unsafe_ptr())
+        q.table_words = len(engine.table)
+        q.out = Int(values.unsafe_ptr())
         _rs_run(q)
-        _improved(slot, first, n, slot[].values)
+        _improved(engine.improve, engine.d, engine.seed, first, n, values)
+    return values^
 
 
-def _improved(slot: _SlotPtr, first: Int, n: Int, mut points: List[Float32]) raises:
+def _improved(improve: Int, d: Int, seed: UInt64, first: Int, n: Int, mut points: List[Float32]) raises:
     """The n points just drawn, after the engine's `optimization` (one compare for an engine without). Its random choices
     are the engine's seed's and the place `first`'s, so the same call of the same engine makes the same ones."""
-    if slot[].improve == QMC_AS_DRAWN:
+    if improve == QMC_AS_DRAWN:
         return
     var q = RsRequest(RS_RUN_IMPROVE)
     q.n = n
-    q.d = slot[].d
-    q.kind = slot[].improve
-    q.seed = slot[].seed
+    q.d = d
+    q.kind = improve
+    q.seed = seed
     q.first = UInt64(first)
     q.out = Int(points.unsafe_ptr())
     _rs_run(q)
@@ -707,17 +714,22 @@ def _latin_draw(slot: _SlotPtr, n: Int, who: String) raises:
     var table = latin_table(slot[].d, Int(slot[].table[0]), slot[].table[1] != 0, slot[].seed, UInt64(0), n)
     var first = _points_taken(slot, n, who)
     latin_begin(table.words, slot[].seed, UInt64(first))
-    slot[].values = List[Float32](unsafe_uninit_length=n * slot[].d)
+    slot[].values = _latin_points(slot[], table, first, n)
+
+
+def _latin_points(engine: RandStreamSlot, table: QmcTable, first: Int, n: Int) raises -> List[Float32]:
+    """The n points of the hypercube `table` of a LatinHypercube, improved as the engine says; the engine is only read."""
+    var values = List[Float32](unsafe_uninit_length=n * engine.d)
     if n > 0:
         var q = RsRequest(RS_RUN_LATIN)
         q.n = n
-        q.d = slot[].d
+        q.d = engine.d
         q.table = Int(table.words.unsafe_ptr())
         q.table_words = len(table.words)
-        q.out = Int(slot[].values.unsafe_ptr())
+        q.out = Int(values.unsafe_ptr())
         _rs_run(q)
-        _improved(slot, first, n, slot[].values)
-    _ = len(table.words)  # read through its address by the run: named past it
+        _improved(engine.improve, engine.d, engine.seed, first, n, values)
+    return values^
 
 
 #: The seeds of the engines made from an engine (`qmc_engine_tables`): draws of this stream of its own seed.
@@ -744,32 +756,42 @@ def _latin_tables(slot: _SlotPtr, n: Int, count: Int, mut tables: List[QmcTable]
     return 0
 
 
-def _engine_like(slot: _SlotPtr, seed: UInt64, bits: Int) raises -> Int:
-    """The state of a new engine of `slot`'s class and parameters, scrambled (SciPy's `_init_quad`), of its own seed; the
-    caller releases it."""
+def _engine_like(slot: _SlotPtr, seed: UInt64, bits: Int) raises -> RandStreamSlot:
+    """A new engine of `slot`'s class and parameters, scrambled (SciPy's `_init_quad`), of its own seed: the caller's own, in
+    no store."""
     var own = RandStreamSlot()
     own.kind = slot[].kind
     own.d = slot[].d
     own.seed = seed
     own.limit = slot[].limit
     own.improve = slot[].improve
-    own.numbers = slot[].numbers.copy()
     if own.kind == RANDSTREAM_KIND_SOBOL or own.kind == RANDSTREAM_KIND_HALTON:
         var table = sobol_table(own.d, True, seed, bits) if own.kind == RANDSTREAM_KIND_SOBOL else halton_table(own.d, True,
                                                                                                                 seed)
         swap(own.table, table.words)
     else:
-        own.table = slot[].table.copy()
-        if own.kind == RANDSTREAM_KIND_LATIN:
-            own.table[1] = UInt32(1)
-    return _mint(own^)
+        own.table = [slot[].table[0], UInt32(1)]  # (a LatinHypercube's: its strength, scrambled)
+    return own^
 
 
-def _drawn_table(slot: _SlotPtr, n: Int) raises -> QmcTable:
-    """The engine's random(n) as a table of given points (randstreams/qmc.mojo QMC_GIVEN)."""
+def _disk_table(wide: List[UInt64], d: Int, n: Int, radius: Float64) raises -> QmcTable:
+    """The n points a PoissonDisk drew for one estimate as a table of given points, refused where there was room for fewer:
+    SciPy's qmc_quad says each sample is of n_points points, yet adds up the values of those it got and divides by n_points,
+    which is that share of the integral and no estimate of it."""
+    if len(wide) < n * d:
+        raise Error("ValueError: qmc_quad: the unit cube has room for " + String(len(wide) // d) + " of the " + String(n)
+                    + " points of a PoissonDisk of radius " + String(radius) + ": take a smaller radius, or fewer n_points")
+    return given_table(d, wide)
+
+
+def _drawn_tables(slot: _SlotPtr, bits: Int, n: Int, count: Int, mut tables: List[QmcTable]) raises -> Int:
+    """`qmc_engine_tables` of an engine whose sample is drawn whole, a PoissonDisk or one with an `optimization`: every
+    estimate the random(n) of an engine of its own, improved as its class's is (SciPy's), as a table of given points
+    (randstreams/qmc.mojo QMC_GIVEN). The later engines are this call's own: they stand in no store and take no lock."""
     var d = slot[].d
-    var who = _qmc_who(slot, "random")
+    var spawn = rs_stream(slot[].seed, RS_TAG_SPAWN)
     if slot[].kind == RANDSTREAM_KIND_DISK:
+        var radius = slot[].numbers[0]
         for j in range(d):  # driver-loop: over the box's axes
             if slot[].numbers[1 + j] != 0.0 or slot[].numbers[1 + d + j] != 1.0:
                 raise Error("ValueError: qmc_quad: the points of `qrng` must fill the unit cube: make the PoissonDisk without "
@@ -777,31 +799,26 @@ def _drawn_table(slot: _SlotPtr, n: Int) raises -> QmcTable:
         var wide = List[UInt64]()
         _disk_draw(slot, Float64(n), wide)
         slot[].state[3] = Int64(slot[].generated)
-        if len(wide) < n * d:
-            # (SciPy adds up the points it got and divides by n: part of the integral)
-            raise Error("ValueError: qmc_quad: the unit cube has room for " + String(len(wide) // d) + " of the " + String(n)
-                        + " points of a PoissonDisk of radius " + String(slot[].numbers[0]) + ": take a smaller radius, or "
-                        + "fewer n_points")
-        return given_table(d, wide)
-    if slot[].kind == RANDSTREAM_KIND_LATIN:
-        _latin_draw(slot, n, who)
+        tables.append(_disk_table(wide, d, n, radius))
+        for k in range(1, count):  # driver-loop: over the engines (one an estimate, its draw on every core or the device)
+            var disk = DiskState()
+            _disk_more(slot[].numbers, slot[].table, d, _spawned(spawn, k), slot[].improve, disk, Float64(n), wide)
+            tables.append(_disk_table(wide, d, n, radius))
+        return 0
+    var latin = slot[].kind == RANDSTREAM_KIND_LATIN
+    if latin:
+        _latin_draw(slot, n, _qmc_who(slot, "random"))
     else:
-        _qmc_draw(slot, n, who)
+        _qmc_draw(slot, n, _qmc_who(slot, "random"))
     slot[].state[3] = Int64(slot[].generated)
-    return given_table(d, _widened(slot[].values))
-
-
-def _drawn_tables(slot: _SlotPtr, bits: Int, n: Int, count: Int, mut tables: List[QmcTable]) raises -> Int:
-    """`qmc_engine_tables` of an engine whose sample is drawn whole, a PoissonDisk or one with an `optimization`: every
-    estimate the random(n) of an engine of its own, improved as its class's is (SciPy's)."""
-    tables.append(_drawn_table(slot, n))
-    var spawn = rs_stream(slot[].seed, RS_TAG_SPAWN)
+    tables.append(given_table(d, _widened(slot[].values)))
     for k in range(1, count):  # driver-loop: over the engines (one an estimate, its draw on every core or the device)
         var own = _engine_like(slot, _spawned(spawn, k), bits)
-        try:
-            tables.append(_drawn_table(_SlotPtr(unsafe_from_address=_STORE.lookup(own)), n))
-        finally:
-            _ = _STORE.release(own)
+        if latin:
+            var table = latin_table(d, Int(own.table[0]), True, own.seed, UInt64(0), n)
+            tables.append(given_table(d, _widened(_latin_points(own, table, 0, n))))
+        else:
+            tables.append(given_table(d, _widened(_qmc_points(own, 0, n))))
     return 0
 
 
@@ -1272,9 +1289,11 @@ def _law_new(mut slot: RandStreamSlot, w: _Options) raises:
             raise Error("ValueError: Dimension of `engine` must be 1.")
         return
     var seed = _qmc_seed(w, slot.kind, True)
-    var table = sobol_table(engine_d, True, seed, QMC_BITS_DEFAULT)
+    # (past the dimensions randstreams/qmc.mojo holds Sobol' initial numbers for, a scrambled Halton of the same seed)
+    var sobol = engine_d <= SOBOL_MAX_DIM
+    var table = sobol_table(engine_d, True, seed, QMC_BITS_DEFAULT) if sobol else halton_table(engine_d, True, seed)
     var own = RandStreamSlot()
-    own.kind = RANDSTREAM_KIND_SOBOL
+    own.kind = RANDSTREAM_KIND_SOBOL if sobol else RANDSTREAM_KIND_HALTON
     own.d = engine_d
     own.seed = seed
     own.limit = Int(table.limit)
@@ -1412,7 +1431,7 @@ def _disk_draw(slot: _SlotPtr, want: Float64, mut wide: List[UInt64]) raises:
     # (an improvement can fail after the last round, which writes among the pool's older numbers: only then a copy is kept)
     var numbers = slot[].disk.pool.copy() if slot[].improve != QMC_AS_DRAWN else List[Int32]()
     try:
-        _disk_more(slot, want, wide)
+        _disk_more(slot[].numbers, slot[].table, slot[].d, slot[].seed, slot[].improve, slot[].disk, want, wide)
         slot[].generated += len(wide) // slot[].d
     except error:
         slot[].disk.back_to(points, pool, gone, tried)
@@ -1423,36 +1442,37 @@ def _disk_draw(slot: _SlotPtr, want: Float64, mut wide: List[UInt64]) raises:
     _turn_unlock(word)
 
 
-def _disk_more(slot: _SlotPtr, want: Float64, mut wide: List[UInt64]) raises:
-    """`_disk_draw`'s draw, and the improvement of what it drew."""
-    var d = slot[].d
+def _disk_more(numbers: List[Float64], table: List[UInt32], d: Int, seed: UInt64, improve: Int, mut disk: DiskState,
+               want: Float64, mut wide: List[UInt64]) raises:
+    """`_disk_draw`'s draw into the sample `disk` of an engine of these parameters (`_disk_new`'s words), and the improvement of
+    what it drew."""
     var lower = List[D64](capacity=d)
     var upper = List[D64](capacity=d)
     for j in range(d):  # driver-loop: over the box's axes
-        lower.append(dw(slot[].numbers[1 + j]))
-        upper.append(dw(slot[].numbers[1 + d + j]))
-    if slot[].improve != QMC_AS_DRAWN:
-        qmc_improve_admit(slot[].improve, 2, d)
-    var before = len(slot[].disk.points)
+        lower.append(dw(numbers[1 + j]))
+        upper.append(dw(numbers[1 + d + j]))
+    if improve != QMC_AS_DRAWN:
+        qmc_improve_admit(improve, 2, d)
+    var before = len(disk.points)
     if want > 0.0:
-        var plan = DiskPlan(d, dw(slot[].numbers[0]), slot[].table[0] != 0, Int(slot[].table[1]), slot[].seed, lower, upper)
+        var plan = DiskPlan(d, dw(numbers[0]), table[0] != 0, Int(table[1]), seed, lower, upper)
         plan.choose(before // d, want)
         comptime if MEMBER_ROUTE_COLUMN_HOST:
-            disk_run_host(plan, slot[].disk, want)
+            disk_run_host(plan, disk, want)
         else:
-            disk_run_on_device(plan, slot[].disk, want)
-    wide = List[UInt64](capacity=len(slot[].disk.points) - before)
-    wide.extend(Span(slot[].disk.points)[before : len(slot[].disk.points)])
+            disk_run_on_device(plan, disk, want)
+    wide = List[UInt64](capacity=len(disk.points) - before)
+    wide.extend(Span(disk.points)[before : len(disk.points)])
     var rows = len(wide) // d
     # (an exchange has nothing to do for one point or one dimension: the sample stays as it was drawn)
-    if slot[].improve == QMC_AS_DRAWN or rows < 2 or (slot[].improve == QMC_RANDOM_CD and d == 1):
+    if improve == QMC_AS_DRAWN or rows < 2 or (improve == QMC_RANDOM_CD and d == 1):
         return
     if _outside_cube(wide):
-        raise Error("ValueError: `sample` is not in unit hypercube" if slot[].improve == QMC_LLOYD
+        raise Error("ValueError: `sample` is not in unit hypercube" if improve == QMC_LLOYD
                     else "ValueError: Sample is not in unit hypercube.")
-    qmc_improve_admit(slot[].improve, rows, d)
+    qmc_improve_admit(improve, rows, d)
     var narrow = _narrowed(wide)
-    _improved(slot, before // d, rows, narrow)
+    _improved(improve, d, seed, before // d, rows, narrow)
     wide = _widened(narrow)
 
 
