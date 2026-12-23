@@ -20,7 +20,7 @@ chain is driver code on the host, over n unknowns. What it asks of the DATA runs
         evaluator, and a GPU library then says so once a call, as a notice of the RESULT in core/host_ran.mojo's words
         with the reason; the CPU library compiles none of it.
   nnls   a problem with more rows than columns is reduced by ONE QR factorization of [A | b] on the column's device
-        (`_nnls_reduced`, audit w749a) and the active set works on the n x n triangle; a problem with no more rows
+        (`_nnls_tall`, audit w749a) and the active set works on the n x n triangle; a problem with no more rows
         than columns keeps A on the device and asks it for the dual A^T (b - A x) and for each passive set's
         factorization (`nnls_wide`: optimize/nnls_device.mojo, and its host twin). Neither says anything: no pass
         over A runs on the CPU in a GPU library.
@@ -42,7 +42,6 @@ from std.math import ceildiv
 from core.host_finite_scan import host_all_finite_f32
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work
-from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.member_abi import MEMBER_F32, MEMBER_I32, MEMBER_U8
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_OPTIMIZE, MEMBER_NOTICE_CATEGORY_USER
 from core.result_array import result_notices_append
@@ -52,7 +51,7 @@ from optimize.fn_shared import opt_where, opt_shape, opt_objective_plan
 from optimize.linalg_body import opt_cholesky, opt_dot, opt_sqrt
 from optimize.lsq_body import (
     LsqProblem, LsqAnswer, LsqSettings, lsq_trf, lsq_dogbox, lsq_lm, lsq_covariance, lsq_pseudo_covariance, lsq_active,
-    lsq_make_feasible, nnls_solve, nnls_wide, LSQ_BAD_START, LSQ_FORM_WHOLE,
+    lsq_make_feasible, nnls_reduce, nnls_solve, nnls_wide, LSQ_BAD_START, LSQ_FORM_WHOLE, LSQ_QR_MOST_COLUMNS,
 )
 from optimize.lsq_cells import lsq_at, LSQ_EPS, LOSS_LINEAR, WEIGHT_NONE, WEIGHT_ROWS, WEIGHT_LOWER
 from usermodel.lower import um_plan_header, um_bind_first_input
@@ -100,10 +99,8 @@ comptime _HOST_PART = "the residuals and the Jacobian"
 
 def _taken(address: Int, count: Int) -> List[Float32]:
     """The caller's `count` words as a list the solve owns (once per call)."""
-    var src = _U(unsafe_from_address=address)
     var l = List[Float32](capacity=count)
-    for k in range(count):  # admission: the array's words
-        l.append(src[k])
+    l.extend(Span(unsafe_ptr=_U(unsafe_from_address=address), length=count))
     return l^
 
 
@@ -280,9 +277,12 @@ def _least_squares(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
         lsq_make_feasible(lsq_at(Int(x.unsafe_ptr())), lsq_at(Int(bounds.unsafe_ptr())),
                           lsq_at(Int(bounds.unsafe_ptr())) + n, n, False)
     var problem = LsqProblem(plan^, List[Float32](), List[Float32](length=1, fill=Float32(1)), WEIGHT_NONE)
-    var ans = LsqAnswer(x^, m)
+    var ans = LsqAnswer(x^, problem.m)
     # lane w749b: the data is read through `problem` on the column's own device (optimize/lsq_body.mojo `LsqProblem`);
-    # the result's own fun and jac come home once, after the solve
+    # the result's own fun and jac come home once, after the solve, into the result's arrays
+    var residuals = f5_field("fun", MEMBER_F32, _one(m), False)
+    var jshape: List[Int] = [m, n]
+    var jf = f5_field("jac", MEMBER_F32, jshape, False)
     problem.open(o.loss, o.f_scale)
     try:
         if lm:
@@ -292,8 +292,8 @@ def _least_squares(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
         else:
             lsq_trf(problem, ans, o, scale^, bounds, bounded)
         if ans.status != LSQ_BAD_START:
-            problem.answer(lsq_at(Int(ans.x.unsafe_ptr())), lsq_at(Int(ans.r.unsafe_ptr())),
-                           lsq_at(Int(ans.J.unsafe_ptr())))
+            problem.answer(lsq_at(Int(ans.x.unsafe_ptr())), lsq_at(Int(ans.J.unsafe_ptr())),
+                           lsq_at(f5_addr(residuals)), lsq_at(f5_addr(jf)))
     finally:
         problem.close()
     if ans.status == LSQ_BAD_START:
@@ -304,12 +304,6 @@ def _least_squares(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
                    lsq_at(Int(bounds.unsafe_ptr())) + n, n, o.xtol,
                    MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=f5_addr(active)))
     _ = len(bounds)
-    var jshape: List[Int] = [m, n]
-    var jf = f5_field("jac", MEMBER_F32, jshape, False)
-    var jp = _U(unsafe_from_address=f5_addr(jf))
-    for i in range(m):  # PACK: the Jacobian by rows, as scipy's
-        for k in range(n):  # PACK: one row
-            jp[i * n + k] = ans.J[k * m + i]
     var ok = f5_field("success", MEMBER_U8, List[Int](), True)
     MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=f5_addr(ok))[0] = UInt8(1) if ans.status > 0 else UInt8(0)
     var texts = List[String]()
@@ -317,7 +311,7 @@ def _least_squares(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var fields = List[ResultArray]()
     fields.append(_put("x", ans.x, _one(n)))
     fields.append(_put_one("cost", ans.cost))
-    fields.append(_put("fun", ans.r, _one(m)))
+    fields.append(residuals^)
     fields.append(jf^)
     fields.append(_put("grad", ans.g, _one(n)))
     fields.append(_put_one("optimality", ans.optimality))
@@ -354,6 +348,21 @@ def _start(bounds: List[Float32], n: Int) -> List[Float32]:
         elif hi < _nd_inf():
             p[k] = hi - Float32(1)
     return p^
+
+
+def _inverses(address: Int, m: Int) -> List[Float32]:
+    """1 / sigma of m points, across the host's workers (admission: the weights every column is handed)."""
+    var w = List[Float32](length=m, fill=Float32(0))
+    var w_at = Int(w.unsafe_ptr())
+    var tasks = host_predict_task_count_work(m, m)
+    var chunk = ceildiv(m, tasks)
+
+    def task(u: Int) {imm address, imm w_at, imm m, imm chunk}:
+        for i in range(u * chunk, min(m, (u + 1) * chunk)):  # admission: one host task's errors
+            lsq_at(w_at)[i] = _nd_div(Float32(1), lsq_at(address)[i])
+
+    host_parallelize(task, tasks)
+    return w^
 
 
 def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
@@ -415,9 +424,10 @@ def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
         var src = _U(unsafe_from_address=a[3])
         if count == 1 or (len(s) == 1 and count == m):
             weight = WEIGHT_ROWS
-            w = List[Float32](length=m, fill=Float32(0))
-            for i in range(m):  # admission: the errors
-                w[i] = _nd_div(Float32(1), src[i] if count == m else src[0])
+            if count == m:
+                w = _inverses(a[3], m)
+            else:
+                w = List[Float32](length=m, fill=_nd_div(Float32(1), src[0]))
         elif len(s) == 2 and s[0] == m and s[1] == m:
             weight = WEIGHT_LOWER
             w = _taken(a[3], m * m)
@@ -465,7 +475,7 @@ def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
         lsq_make_feasible(lsq_at(Int(p.unsafe_ptr())), lsq_at(Int(bounds.unsafe_ptr())),
                           lsq_at(Int(bounds.unsafe_ptr())) + n, n, False)
     var problem = LsqProblem(plan^, ydata^, w^, weight)
-    var ans = LsqAnswer(p^, m)
+    var ans = LsqAnswer(p^, problem.m)
     # lane w749b: the data is read through `problem` on the column's own device (optimize/lsq_body.mojo `LsqProblem`);
     # the covariance below reads the solve's last model (the n x n triangle of a reduced problem), never the data
     problem.open(o.loss, o.f_scale)
@@ -575,53 +585,18 @@ def _has_nan(src: List[Float32]) -> Bool:
 # ---------------------------------------------------------------- nnls
 
 
-#: The most columns the tree's QR takes (x_decomp/linalg_types.mojo `_validate_shape`: the n x n triangle is addressed
-#: by 32-bit words). A wider problem is not reduced (`_nnls_tall`).
-comptime _QR_MOST_COLUMNS = 46340
-
-
 def _nnls_tall(m: Int, n: Int) -> Bool:
-    """Whether nnls reduces its problem by a QR factorization first (`_nnls_reduced`): [A | b] must be tall (the
-    tree's QR factors a matrix of at least as many rows as columns) and within the QR's column limit. A size rule of
-    the factorization, on every column alike; no other shape is treated differently."""
-    return m > n and n + 1 <= _QR_MOST_COLUMNS
+    """Whether nnls reduces its problem by a QR factorization first: [A | b] must be tall (the tree's QR factors a
+    matrix of at least as many rows as columns) and within the QR's column limit. A size rule of the factorization, on
+    every column alike; no other shape is treated differently.
 
-
-def _nnls_reduced(a_at: Int, b_at: Int, m: Int, n: Int) raises -> List[Float32]:
-    """THE DATA-SIZED PASS OF nnls, ON THE COLUMN'S OWN DEVICE (audit w749a, 2026-12-23): R of the QR factorization of
-    the tall [A | b], (n + 1) x (n + 1) row major. Its leading n x n triangle and the first n words of its last
-    column are a nonnegative least-squares problem with the SAME minimizer (Q is orthogonal: |A x - b|^2 =
-    |R_A x - d|^2 + tail^2, tail the last diagonal word), so the active-set loop that follows reads n words a row
-    and never A again.
-
-    A GPU library runs the factorization on the device (x_decomp/linalg_public_device.mojo `device_qr_r`: the kernels
-    of PCA's full solver, `core`'s Householder QR); the CPU library runs its host twin, whose answer is the device's
-    bit for bit (x_decomp/pca_full_oracle.mojo `host_qr_factor`). The device code is imported inside the GPU branch
-    only: the CPU library never names it. The one copy: [A | b] as the QR's input, filled across the host's workers
-    (the rows are independent); the QR destroys its input, never the caller's arrays."""
-    var wide = n + 1
-    var aug = List[Float32](length=m * wide, fill=Float32(0))
-    var g_at = Int(aug.unsafe_ptr())
-    var tasks = host_predict_task_count_work(m, m * wide)
-    var chunk = ceildiv(m, tasks)
-
-    def fill_rows(u: Int) {imm a_at, imm b_at, imm g_at, imm m, imm n, imm chunk}:
-        for i in range(u * chunk, min(m, (u + 1) * chunk)):  # native data loop (one host task's rows)
-            var row = lsq_at(g_at) + i * (n + 1)
-            for j in range(n):  # native data loop (one row)
-                row[j] = lsq_at(a_at)[i * n + j]
-            row[n] = lsq_at(b_at)[i]
-
-    host_parallelize(fill_rows, tasks)
-    comptime if MEMBER_ROUTE_COLUMN_HOST:
-        from x_decomp.pca_full_oracle import host_qr_factor
-        var r = host_qr_factor(aug, m, wide)
-        return r^
-    else:
-        from x_decomp.linalg_public_device import device_qr_r
-        var r = device_qr_r(aug, m, wide)
-        _ = len(aug)  # alive past the upload
-        return r^
+    THE REDUCTION (audit w749a; on the device whole since lane w759: optimize/lsq_body.mojo `nnls_reduce`): R of the QR
+    of [A | b], (n + 1) x (n + 1). Its leading n x n triangle and the first n words of its last column are a
+    nonnegative least-squares problem with the SAME minimizer (Q is orthogonal: |A x - b|^2 = |R_A x - d|^2 + tail^2,
+    tail the last diagonal word), so the active-set loop that follows reads n words a row and never A again. A and b
+    are uploaded as the caller gave them and put side by side on the device; the CPU library runs the host twin of the
+    same words."""
+    return m > n and n + 1 <= LSQ_QR_MOST_COLUMNS
 
 
 def _nnls(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
@@ -651,9 +626,9 @@ def _nnls(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
         var most = q[_I_LIMIT] if q[_I_LIMIT] > 0 else 3 * n  # scipy: None or 0
         var enough = True
         if _nnls_tall(m, n):
-            # audit w749a: the pass over A's rows is one QR on the column's device (`_nnls_reduced`); the active set
+            # audit w749a: the pass over A's rows is one QR on the column's device (`_nnls_tall`'s note); the active set
             # then works on the n x n triangle (n words a row, the parameters' count), on every column the same
-            var r = _nnls_reduced(a[0], a[1], m, n)
+            var r = nnls_reduce(a[0], a[1], m, n)
             var wide = n + 1
             var small = List[Float32](length=n * n + n, fill=Float32(0))  # the triangle, then d
             for i in range(n):  # small-loop(over the parameters: the triangle's rows; below the diagonal stays 0)
