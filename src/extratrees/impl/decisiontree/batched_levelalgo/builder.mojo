@@ -31,6 +31,7 @@ from extratrees.impl.decisiontree.batched_levelalgo.objectives import (
     EntropyObjectiveFunction,
     GiniObjectiveFunction,
     MSEObjectiveFunction,
+    equal_side_means,
     regression_deviance_gain,
 )
 from extratrees.impl.decisiontree.batched_levelalgo.split import Split
@@ -1442,8 +1443,8 @@ comptime ET_PURE_TPB = 64
 
 @always_inline
 def et_targets_differ[
-    T: DType
-](plane: MutPointer[Scalar[T], MutAnyOrigin], a: Int, b: Int, n_out: Int) -> Bool:
+    T: DType, plane_origin: MutOrigin, //
+](plane: MutPointer[Scalar[T], plane_origin], a: Int, b: Int, n_out: Int) -> Bool:
     """Whether rows `a` and `b` of a rows x `n_out` target plane differ in any target. One body, both columns."""
     for o in range(n_out):  # small-loop(the targets)
         if plane[unsafe_offset = a * n_out + o] != plane[unsafe_offset = b * n_out + o]:
@@ -1468,27 +1469,17 @@ def _exact_node_is_pure(
             elif et_targets_differ(labels_q, row, first, n_out):
                 return False
         return True
+    # the weight units reach every function of the host column as an address (`node_feature_score_host`)
     var row_w = MutPointer[Int32, MutAnyOrigin](unsafe_from_address=row_w_addr)
-    var targets = dataset.labels.unsafe_origin_cast[MutAnyOrigin]()
     for p in range(lo, hi):  # native data loop (the node's rows, to the first difference)
         var row = Int(dataset.row_ids[unsafe_offset=p])
         if row_w[unsafe_offset=row] <= Int32(0):
             continue
         if first < 0:
             first = row
-        elif et_targets_differ(targets, row, first, n_out):
+        elif et_targets_differ(dataset.labels, row, first, n_out):
             return False
     return True
-
-
-def et_key_is_exact(criterion: Int32, weighted: Bool, n_out: Int) -> Bool:
-    """Whether a regression candidate's key numerator is exactly 0 on every split of a node of equal targets: the
-    squared error's integer key over unquantized counts (`regression_key`), one target. A deviance's float gain and a
-    weighted label's rounding can leave a small positive number there, so those nodes are always asked."""
-    return (
-        not weighted and n_out <= 1 and criterion != CRITERION_POISSON and criterion != CRITERION_GAMMA
-        and criterion != CRITERION_INVERSE_GAUSSIAN
-    )
 
 
 def _exact_node_split[MONO: Bool = False](
@@ -1543,7 +1534,7 @@ def _exact_node_split[MONO: Bool = False](
         out.best_metric_val = Float32.MIN_FINITE
     elif (
         not is_classification
-        and (acc.key.num == Int64(0) or not et_key_is_exact(criterion, row_w_addr != 0, n_out))
+        and (acc.key.num == Int64(0) or row_w_addr != 0)  # the kernel's question, and its reason
         and _exact_node_is_pure(dataset, labels_q, item, row_w_addr, n_out)
     ):
         out.best_metric_val = Float32.MIN_FINITE  # a pure node is a leaf (`pack_regression_splits_kernel`)
@@ -2375,6 +2366,8 @@ def multi_reg_gain_per_split(
             if g == Float32.MIN_FINITE or g == -Float32.MAX_FINITE:
                 return Float32.MIN_FINITE
             g = ftz(ftz(g * inv) * inv)
+            if equal_side_means(acc_left[unsafe_offset=base + o], acc_total[unsafe_offset=base + o], n_left_in, len_in):
+                g = Float32(0)  # exactly, not the three terms' rounding (`regression_deviance_gain` does the same)
         total = ftz(total + g)
     return ftz(total / Float32(n_out))
 
@@ -6125,7 +6118,7 @@ def pack_splits_kernel(
 
 
 def pack_regression_splits_kernel[
-    WEIGHTED: Bool
+    T: DType
 ](
     out_splits: MutPointer[Split, MutAnyOrigin],
     r_q: MutPointer[Float32, MutAnyOrigin],
@@ -6136,11 +6129,9 @@ def pack_regression_splits_kernel[
     r_l: MutPointer[Int32, MutAnyOrigin],
     items: MutPointer[NodeWorkItem, MutAnyOrigin],
     row_ids: MutPointer[Int32, MutAnyOrigin],
-    labels: MutPointer[Int32, MutAnyOrigin],
-    targets: MutPointer[Float32, MutAnyOrigin],
+    targets: MutPointer[Scalar[T], MutAnyOrigin],
     weights: MutPointer[Int32, MutAnyOrigin],
     n_out_in: Int32,
-    exact_key: Int32,
     n_nodes: Int32,
 ):
     """`pack_splits_kernel` for a regressor, one block of `ET_PURE_TPB` threads per node: a node whose rows all hold
@@ -6149,10 +6140,15 @@ def pack_regression_splits_kernel[
     reads the class tallies. A regressor's zero-gain split passes `split_not_valid`, and a node of equal targets was
     split down to single rows; lane w722.)
 
-    The threads stride the node's rows, each to its first difference. With `exact_key` (`et_key_is_exact`) a node
-    whose winning key is not 0 is not pure and reads no row. `labels` is the quantized plane, rows x `n_out_in`;
-    WEIGHTED reads `targets`, the raw values, on the rows of nonzero weight units. Integer and equality tests only:
-    the host's answer (`_exact_node_is_pure`) on every vendor."""
+    `targets`, rows x `n_out_in`: the quantized labels (T int32) of an unweighted fit, the raw targets (T float32) of
+    a weighted one, read on the rows of nonzero weight units.
+
+    WHICH NODES READ ROWS. Unweighted, a node of equal targets has the winning key 0 under every criterion
+    (`regression_key`, `equal_side_means`), so a node of any other key reads none: only a zero-gain node is asked, and
+    a pure one is no longer grown. Weighted, the sums of rounded w * y do not give a pure node an exact 0, and no
+    statistic of the search bounds them: every node is asked. The threads stride the rows, each to its first
+    difference. Integer and equality tests only: the host's answer (`_exact_node_is_pure`) on every vendor."""
+    comptime WEIGHTED = T == DType.float32
     var i = Int(block_idx.x)
     if i >= Int(n_nodes):
         return
@@ -6165,7 +6161,7 @@ def pack_regression_splits_kernel[
     var metric = r_m[unsafe_offset=i]
     if r_v[unsafe_offset=i] == 0 or colid < 0:
         metric = Float32.MIN_FINITE
-    elif exact_key == Int32(0) or r_nu[unsafe_offset=i] == Int64(0):
+    elif WEIGHTED or r_nu[unsafe_offset=i] == Int64(0):
         var item = items[unsafe_offset=i]
         var p = Int(item.instances.begin) + tid
         var stop = Int(item.instances.begin) + Int(item.instances.count)
@@ -6179,12 +6175,7 @@ def pack_regression_splits_kernel[
             if first < Int32(0):
                 first = row
                 continue
-            var differ: Bool
-            comptime if WEIGHTED:
-                differ = et_targets_differ(targets, Int(row), Int(first), n_out)
-            else:
-                differ = et_targets_differ(labels, Int(row), Int(first), n_out)
-            if differ:
+            if et_targets_differ(targets, Int(row), Int(first), n_out):
                 first = Int32(-2)
                 break
         sh[unsafe_offset=tid] = first
@@ -6202,12 +6193,7 @@ def pack_regression_splits_kernel[
                 if lead < Int32(0):
                     lead = held
                     continue
-                var apart: Bool
-                comptime if WEIGHTED:
-                    apart = et_targets_differ(targets, Int(held), Int(lead), n_out)
-                else:
-                    apart = et_targets_differ(labels, Int(held), Int(lead), n_out)
-                if apart:
+                if et_targets_differ(targets, Int(held), Int(lead), n_out):
                     pure = False
                     break
             if pure:
@@ -9782,24 +9768,21 @@ def search_batch_regression_enqueue(
     # (`pack_regression_splits_kernel`: the invalid-candidate metric mask and
     # the pure nodes included)
     # and cross as one block, copied into the host scheduler's list whole.
-    var exact_key = Int32(1) if et_key_is_exact(
-        params.split_criterion, dataset.weighted, Int(dataset.n_outputs)
-    ) else Int32(0)
     if dataset.weighted:
-        ctx.enqueue_function[pack_regression_splits_kernel[True]](
+        ctx.enqueue_function[pack_regression_splits_kernel[DType.float32]](
             ws.d_splits.unsafe_ptr().unsafe_bitcast[Split](), r_q.unsafe_ptr(), r_c.unsafe_ptr(), r_m.unsafe_ptr(),
             r_nu.unsafe_ptr(), r_v.unsafe_ptr(), r_l.unsafe_ptr(),
             d_items.unsafe_ptr().unsafe_bitcast[NodeWorkItem](), d_row_ids.unsafe_ptr(),
-            dataset.d_labels.unsafe_ptr(), dataset.d_targets.unsafe_ptr(), dataset.weights_ptr(),
-            dataset.n_outputs, exact_key, Int32(n_nodes), grid_dim=n_nodes, block_dim=ET_PURE_TPB,
+            dataset.d_targets.unsafe_ptr(), dataset.weights_ptr(),
+            dataset.n_outputs, Int32(n_nodes), grid_dim=n_nodes, block_dim=ET_PURE_TPB,
         )
     else:
-        ctx.enqueue_function[pack_regression_splits_kernel[False]](
+        ctx.enqueue_function[pack_regression_splits_kernel[DType.int32]](
             ws.d_splits.unsafe_ptr().unsafe_bitcast[Split](), r_q.unsafe_ptr(), r_c.unsafe_ptr(), r_m.unsafe_ptr(),
             r_nu.unsafe_ptr(), r_v.unsafe_ptr(), r_l.unsafe_ptr(),
             d_items.unsafe_ptr().unsafe_bitcast[NodeWorkItem](), d_row_ids.unsafe_ptr(),
-            dataset.d_labels.unsafe_ptr(), dataset.d_targets.unsafe_ptr(), dataset.weights_ptr(),
-            dataset.n_outputs, exact_key, Int32(n_nodes), grid_dim=n_nodes, block_dim=ET_PURE_TPB,
+            dataset.d_labels.unsafe_ptr(), dataset.weights_ptr(),
+            dataset.n_outputs, Int32(n_nodes), grid_dim=n_nodes, block_dim=ET_PURE_TPB,
         )
 
 
