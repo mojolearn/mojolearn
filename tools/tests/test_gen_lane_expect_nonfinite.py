@@ -54,6 +54,18 @@ def test_a_named_oracle_judges_its_output_by_name():
     assert "    lane.expect_forms.append(%d)" % TABLE.EXPECT_VALUES in lines
 
 
+def test_a_named_oracle_may_state_its_extents_alone():
+    # (lane w719) the split sizes of a splitter that draws its rows
+    got = GEN.lane_expect_oracles([{"name": "0.0", "shape": [6]}, {"name": "0.1", "shape": [2]}])
+    assert got == [{"name": "0.0", "shape": [6]}, {"name": "0.1", "shape": [2]}]
+    for bad in ({"shape": [2]}, {"name": "0.1", "shape": 2}, {"name": "0.1", "shape": [-1]},
+                {"name": "0.1", "shape": [2], "values": [1.0]}):
+        assert GEN.lane_expect_oracles(bad) is None, bad
+    lines = TABLE.oracle_lines([], 0.0, "0.1", None, [2])
+    assert "    lane.expect_forms.append(%d)" % TABLE.EXPECT_SHAPE in lines
+    assert "    lane.expect_ranks.append(1)" in lines and "    lane.expect_extents.append(2)" in lines
+
+
 def test_the_table_writes_the_nan_as_its_ieee_word():
     lines = TABLE.oracle_lines(["nan"], 0.0)
     word = struct.unpack("<Q", struct.pack("<d", math.nan))[0]

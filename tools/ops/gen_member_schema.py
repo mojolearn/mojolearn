@@ -11279,13 +11279,15 @@ def lane_expect_oracles(ex):
     field a conformal estimator's predict_interval answers after its y_pred (tools/ops/gen_verify_table.py
     `oracle_lines`); without a name it is the leading form (the call's first numeric field, its leading values).
     Lane w695b: a named oracle of a TEXT field states its exact text in place of values ({"name", "text": a string},
-    core VERIFY_EXPECT_TEXT: HFConfig.get's JSON text, which no numeric read reaches)."""
+    core VERIFY_EXPECT_TEXT: HFConfig.get's JSON text, which no numeric read reaches). Lane w719: a named oracle may
+    state its field's extents alone ({"name", "shape": [extents]}, core VERIFY_EXPECT_SHAPE): what the definition
+    fixes of an answer whose values are drawn (the rows a ShuffleSplit tests: how many, never which)."""
     oracles = ex if isinstance(ex, list) else [ex]
     if not oracles:
         return None
     out = []
     for o in oracles:
-        if not isinstance(o, dict) or set(o) - {"values", "atol", "name", "text"}:
+        if not isinstance(o, dict) or set(o) - {"values", "atol", "name", "text", "shape"}:
             return None
         if "name" in o and not (isinstance(o["name"], str) and o["name"] and not o["name"].startswith("@")):
             return None
@@ -11293,6 +11295,12 @@ def lane_expect_oracles(ex):
             if set(o) != {"name", "text"} or not isinstance(o["text"], str):
                 return None
             out.append({"name": o["name"], "text": o["text"]})
+            continue
+        if "shape" in o:
+            if (set(o) != {"name", "shape"} or not isinstance(o["shape"], list)
+                    or not all(isinstance(s, int) and not isinstance(s, bool) and s >= 0 for s in o["shape"])):
+                return None
+            out.append({"name": o["name"], "shape": list(o["shape"])})
             continue
         values = o.get("values")
         atol = o.get("atol", 0.0)
