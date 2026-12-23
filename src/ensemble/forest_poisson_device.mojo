@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE LEAVES' POISSON SUMS ON THE DEVICE (lane w707a; ensemble/forest_poisson_units.mojo says what and why): each
-tree's draw by its fit's own launch, then one thread a drawn row walks to its leaf and adds its two integer terms there as
+row's two integer terms by one launch, then a tree at a time its draw by its fit's own launch and one thread a drawn row,
+which walks to its leaf and adds the row's terms there as
 8-bit pieces into 32-bit counters (order-free exact sums without a 64-bit atomic, which Metal lacks), and one thread a cell
 folds the counters into the Int64 totals after at most POISSON_CHUNK rows, before a counter could overflow. X, y, the
 weights and the forest go up once; the totals come down once."""
@@ -35,10 +36,29 @@ def poisson_largest_kernel(values: MutPointer[Int32, MutAnyOrigin], n: Int64, to
         _ = Atomic.max(top, best)
 
 
-def poisson_scatter_kernel(
-    x: MutPointer[Float32, MutAnyOrigin],
+def poisson_terms_kernel(
     y: MutPointer[Float32, MutAnyOrigin],
     w: MutPointer[Float32, MutAnyOrigin],
+    terms: MutPointer[UInt32, MutAnyOrigin],
+    cells: Int64,
+    targets: Int32,
+    weighted: Int32,
+    y_down: UInt64,
+    w_down: UInt64,
+):
+    """One (row, target) a thread, once a fit: its two terms at 2 * (row * targets + target)."""
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if i >= Int(cells):
+        return
+    var row = i // Int(targets)
+    var term = poisson_terms(y[i], w[row if weighted != Int32(0) else 0], weighted != Int32(0), y_down, w_down)
+    terms[2 * i] = term.sum
+    terms[2 * i + 1] = term.log
+
+
+def poisson_scatter_kernel(
+    x: MutPointer[Float32, MutAnyOrigin],
+    terms: MutPointer[UInt32, MutAnyOrigin],
     draw: MutPointer[Int32, MutAnyOrigin],
     colid: MutPointer[Int32, MutAnyOrigin],
     quesval: MutPointer[Float32, MutAnyOrigin],
@@ -52,9 +72,6 @@ def poisson_scatter_kernel(
     targets: Int32,
     row_major: Int32,
     drawn: Int32,
-    weighted: Int32,
-    y_down: UInt64,
-    w_down: UInt64,
 ):
     """One drawn row a thread: its leaf in the tree at node `base`, its terms' pieces added to the leaf's counters
     (`drawn` 0: no bootstrap, draw i is row i)."""
@@ -65,12 +82,12 @@ def poisson_scatter_kernel(
     var row = Int(draw[i]) if drawn != Int32(0) else i
     var node = poisson_leaf_of(colid, quesval, left, Int(base), x, row, Int(rows), Int(cols), row_major != Int32(0))
     for o in range(Int(targets)):  # small-loop(the targets)
-        var terms = poisson_terms(y[row * Int(targets) + o], w[row if weighted != Int32(0) else 0],
-                                  weighted != Int32(0), y_down, w_down)
+        var sum_term = terms[2 * (row * Int(targets) + o)]
+        var log_term = terms[2 * (row * Int(targets) + o) + 1]
         var at = counters + (node * Int(targets) + o) * POISSON_COUNTERS
         for k in range(POISSON_PIECES):  # small-loop(the pieces)
-            var a = (terms.sum >> UInt32(8 * k)) & UInt32(255)
-            var b = (terms.log >> UInt32(8 * k)) & UInt32(255)
+            var a = (sum_term >> UInt32(8 * k)) & UInt32(255)
+            var b = (log_term >> UInt32(8 * k)) & UInt32(255)
             if a != UInt32(0):
                 _ = Atomic.fetch_add(at + k, Int32(Int(a)))
             if b != UInt32(0):
@@ -142,6 +159,11 @@ def forest_poisson_sums_device(forest: List[Int], trees: Int, targets: Int, x: I
     ctx.synchronize()
     var y_exp = poisson_exponent(tops[0])
     var w_exp = poisson_exponent(tops[1]) if weighted else 0
+    var dterm = ctx.enqueue_create_buffer[DType.uint32](max(2 * rows * targets, 1))
+    ctx.enqueue_function[poisson_terms_kernel](
+        dy.unsafe_ptr(), dw.unsafe_ptr(), dterm.unsafe_ptr(), Int64(rows * targets), Int32(targets),
+        Int32(1) if weighted else Int32(0), poisson_down(y_exp), poisson_down(w_exp),
+        grid_dim=(rows * targets + POISSON_TPB - 1) // POISSON_TPB, block_dim=POISSON_TPB)
     var steer = ForestDrawsDevice(ctx, draws, rows, bootstrap)
     for t in range(trees):  # driver-loop: over trees (a draw launch, then a scatter and a fold launch a chunk of rows)
         if bootstrap:
@@ -152,11 +174,10 @@ def forest_poisson_sums_device(forest: List[Int], trees: Int, targets: Int, x: I
         while first < sampled:  # driver-loop: over the row chunks (POISSON_CHUNK)
             var count = min(sampled - first, POISSON_CHUNK)
             ctx.enqueue_function[poisson_scatter_kernel](
-                dx.unsafe_ptr(), dy.unsafe_ptr(), dw.unsafe_ptr(), ddraw.unsafe_ptr(), dcol.unsafe_ptr(),
+                dx.unsafe_ptr(), dterm.unsafe_ptr(), ddraw.unsafe_ptr(), dcol.unsafe_ptr(),
                 dthr.unsafe_ptr(), dleft.unsafe_ptr(), dcount.unsafe_ptr(), Int32(base), Int32(first), Int32(count),
                 Int32(rows), Int32(cols), Int32(targets), Int32(1) if row_major else Int32(0),
-                Int32(1) if bootstrap else Int32(0), Int32(1) if weighted else Int32(0), poisson_down(y_exp),
-                poisson_down(w_exp), grid_dim=(count + POISSON_TPB - 1) // POISSON_TPB, block_dim=POISSON_TPB)
+                Int32(1) if bootstrap else Int32(0), grid_dim=(count + POISSON_TPB - 1) // POISSON_TPB, block_dim=POISSON_TPB)
             ctx.enqueue_function[poisson_fold_kernel](
                 dcount.unsafe_ptr(), dtotal.unsafe_ptr(), Int64(base * targets), Int32(cells),
                 grid_dim=(cells + POISSON_TPB - 1) // POISSON_TPB, block_dim=POISSON_TPB)
@@ -173,6 +194,7 @@ def forest_poisson_sums_device(forest: List[Int], trees: Int, targets: Int, x: I
     _ = dleft^
     _ = dx^
     _ = dy^
+    _ = dterm^
     _ = dw^
     _ = ddraw^
     _ = dcount^

@@ -3,10 +3,11 @@
 """THE LEAVES' POISSON SUMS (lane w707a): each leaf's sum of w y and sum of w y ln y over the rows it was grown on,
 which the half Poisson deviance of a node needs (scikit-learn 1.9.1 sklearn/tree/_criterion.pyx `Poisson.poisson_loss`:
 sum w y ln(y / mean) / W = (sum w y ln y - sum w y ln(mean)) / W) and the trees' leaf pass does not keep: its second word
-is the squared error's. Asked only by `ccp_alpha` > 0 with criterion='poisson' (ensemble/forest_member_run.mojo
-`_poisson_moments`), after the fit, over the exported trees: every row a tree drew (its own draws regenerated,
-ensemble/forest_auxiliary_units.mojo `ForestOobDraws`) walks to its leaf and adds two integers there. No other fit
-reaches it.
+is the squared error's. Asked by a fit with criterion='poisson' (its trees' tree_.impurity, and `ccp_alpha`'s pruning;
+ensemble/forest_member_run.mojo `_poisson_moments`), after the fit, over the exported trees: each row's two terms are
+formed once, whatever the number of trees (the soft logarithm is the pass's costly step; lane w707c), then every row a
+tree drew (its own draws regenerated, ensemble/forest_auxiliary_units.mojo `ForestOobDraws`) walks to its leaf and adds
+its two integers there. No other fit reaches it.
 
 ONE BODY FOR EVERY COLUMN: with c_y and c_w the powers of two just above the largest target and weight, u = y / c_y and
 v = w / c_w are exact and below 1, so v u and -v u ln u (at most 1 / e) are quantized at 2^31 and 2^32 into words
@@ -150,6 +151,22 @@ def forest_poisson_sums_host(forest: List[Int], trees: Int, targets: Int, x: Int
             held[i] = given[i]
         if not host_all_unit(held):
             cdf = host_weight_qcdf(held, rows)
+    # each row's two terms a target, once: the rows split over the host's cores
+    var terms = List[UInt32](length=2 * rows * targets, fill=UInt32(0))
+    var qp = Pointer(to=terms)
+    var row_tasks = host_predict_task_count_work(rows, 64 * rows * targets)
+    var row_chunk = host_predict_chunk(rows, row_tasks)
+
+    def form(task: Int) {imm yp, imm wp, imm weighted, imm qp, imm row_chunk, imm rows, imm targets, imm y_down,
+                         imm w_down}:
+        for row in range(task * row_chunk, min((task + 1) * row_chunk, rows)):  # native data loop (one task's rows)
+            for o in range(targets):  # small-loop(the targets)
+                var term = poisson_terms(yp[row * targets + o], wp[row] if weighted else Float32(1.0), weighted,
+                                         y_down, w_down)
+                qp[][2 * (row * targets + o)] = term.sum
+                qp[][2 * (row * targets + o) + 1] = term.log
+
+    host_parallelize(form, row_tasks)
     var totals = List[Int64](length=max(2 * nodes * targets, 1), fill=Int64(0))
     var tp = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(totals.unsafe_ptr()))
     var tasks = host_predict_task_count_work(trees, trees * sampled)
@@ -158,8 +175,8 @@ def forest_poisson_sums_host(forest: List[Int], trees: Int, targets: Int, x: Int
     var tree_start = draws.tree_start
     var rf = draws.rf
 
-    def grow(task: Int) {imm offsets, imm colid, imm quesval, imm left, imm xp, imm yp, imm wp, imm weighted, imm tp,
-                         imm chunk, imm trees, imm targets, imm rows, imm cols, imm row_major, imm y_down, imm w_down,
+    def grow(task: Int) {imm offsets, imm colid, imm quesval, imm left, imm xp, imm qp, imm tp,
+                         imm chunk, imm trees, imm targets, imm rows, imm cols, imm row_major,
                          imm sampled, imm bootstrap, imm rf, imm seed, imm tree_start, imm cdf}:
         for tree in range(task * chunk, min((task + 1) * chunk, trees)):  # native data loop (trees)
             var draw = List[Int32]()
@@ -177,12 +194,13 @@ def forest_poisson_sums_host(forest: List[Int], trees: Int, targets: Int, x: Int
                 var row = Int(draw[i]) if bootstrap else i
                 var node = base + poisson_leaf_of(colid, quesval, left, base, xp, row, rows, cols, row_major)
                 for o in range(targets):  # small-loop(the targets)
-                    var terms = poisson_terms(yp[row * targets + o], wp[row], weighted, y_down, w_down)
                     var cell = 2 * (node * targets + o)
-                    tp[cell] += Int64(Int(terms.sum))
-                    tp[cell + 1] += Int64(Int(terms.log))
+                    var at = 2 * (row * targets + o)
+                    tp[cell] += Int64(Int(qp[][at]))
+                    tp[cell + 1] += Int64(Int(qp[][at + 1]))
 
     host_parallelize(grow, tasks)
     poisson_sums(Int(totals.unsafe_ptr()), nodes * targets, y_exp, w_exp, dst)
+    _ = len(terms)
     _ = len(totals)
     _ = len(cdf)

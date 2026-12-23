@@ -1841,17 +1841,16 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     var mono_words = List[Int32]()
     if has_options:
         mono_words = _monotonic_words(slot, call, estimator, cw_dict, cols)
-    # (lane w707b) criterion='poisson': a node's impurity needs its sum of w y ln y, which no leaf pass keeps. The fits
-    # that read it pay one pass over their rows (`_poisson_moments`): the pruning's, and a DecisionTreeRegressor's,
-    # whose tree_ is its own attribute. A forest's trees do not (`_poisson_unsummed`). Two compares for any other fit
+    # (lanes w707b, w707c) criterion='poisson': a node's impurity (tree_.impurity, an estimators_ entry's too, and the
+    # pruning's costs) needs its sum of w y ln y, which the leaf pass does not keep: such a fit, and no other, makes one
+    # pass over its rows for it after the trees are grown (`_poisson_moments`), as scikit-learn's criterion='poisson'
+    # sums it at every node. One test a fit for the rest
     var poisson = not slot[].classifier and _fitted_criterion(slot) == FM_CRIT_POISSON
-    var poisson_sums = poisson and estimator == "DecisionTree"
     if ccp_alpha > 0.0 or asks_path:
         # (lane w643b) what the pruning reads, admitted before the fit: each node's impurity from the export's node
         # moments (`_ccp_prune_tree`; over several outputs their mean, lane w702a), for a regressor the squared
         # error's sums, or (lane w707a) the poisson deviance's from the pass after the fit (`_poisson_moments`)
         var crit = _fitted_criterion(slot)
-        poisson_sums = poisson
         if not slot[].classifier and crit != 2 and not poisson:
             raise Error("NotImplementedError: " + _public_name(slot, estimator) + (String(": cost_complexity_pruning_path")
                 if asks_path else String(": ccp_alpha > 0")) + " is served with "
@@ -2163,15 +2162,13 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
             + " leaf values a node for " + String(targets) + " targets")
     slot[].mo = mo^  # one move per fit (the empty shape for a one-output fit)
     var late = _LateRows()
-    if poisson_sums or (slot[].oob and not image_oob):
+    if poisson or (slot[].oob and not image_oob):
         # (lane w707a) a pass after the fit reads this fit's rows: gathered once where the fit read them on the device
         late = _late_rows(slot, call, fold, x_rows_addr, not x_f_order or (fold.n > 0 and not on_device), y_rows,
                           0 if w_dev or not weighted else w_addr, w_dev, rows, cols,
                           slot[].mo.n_outputs if slot[].mo.multi() else targets)
-    if poisson_sums:
+    if poisson:
         _poisson_moments(slot, call, estimator, late, rows, cols, targets, fit.tree_start + kept_trees)
-    elif poisson:
-        _poisson_unsummed(slot, targets)
     if len(mono_words) > 0:
         _mono_finish(slot, mono_words, estimator)  # (lane w707a) a constrained fit's node values (`_mono_finish_tree`)
     if asks_path:
@@ -2331,8 +2328,8 @@ def _forest_oob(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin]
 
 def _poisson_moments(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String,
                      late: _LateRows, rows: Int, cols: Int, targets: Int, tree_start: Int) raises:
-    """THE POISSON NODE COSTS (lane w707a): `ccp_alpha` > 0 with criterion='poisson' needs each node's sum of w y ln y,
-    and so does a DecisionTreeRegressor's tree_.impurity (lane w707b),
+    """THE POISSON NODE COSTS (lane w707a): tree_.impurity and the pruning of a criterion='poisson' fit, a tree's or a
+    forest's (lane w707c), need each node's sum of w y ln y,
     which the leaf pass does not keep: one XT_FOREST_POISSON_SUMS glue call over this fit's new trees and rows
     (ensemble/forest_poisson_units.mojo), whose [sum w y, sum w y ln y] a leaf and target take the place of the leaf's
     label sum and second moment in the node moments, which the pruning and tree_ fold (`_poisson_impurity`). The weights multiply
@@ -2351,24 +2348,12 @@ def _poisson_moments(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOr
         late.w if steers else 0, Int(sums.unsafe_ptr()), slot[].trees, targets, rows, cols, slot[].ints[_ET_P_SEED],
         tree_start, _late_draws(slot, rows), 0.0 if slot[].et else slot[].floats[FOREST_RF_SLOT_MAX_SAMPLES],
         late.by_rows, not slot[].et, bootstrap)
-    for i in range(nodes):  # small-loop(the trees' nodes: model structure, once per pruned poisson fit)
+    for i in range(nodes):  # small-loop(the trees' nodes: model structure, once per poisson fit)
         if Int(slot[].left[i]) != -1:
             continue
         for o in range(targets):  # small-loop(the targets)
             slot[].moments[i * width + 2 + 2 * o] = sums[2 * (i * targets + o)]
             slot[].moments[i * width + 3 + 2 * o] = sums[2 * (i * targets + o) + 1]
-
-
-def _poisson_unsummed(slot: _SlotPtr, targets: Int):
-    """(lane w707b) A criterion='poisson' forest whose fit made no pass for the sums of w y ln y: each leaf's second word
-    is NaN in place of the squared error's moment, so a reader of the node moments (`_node_impurity`: an estimators_
-    entry's tree_, a loaded model's) finds the sum absent, never another criterion's in its place. Once per such fit."""
-    var width = forest_moment_words(targets)
-    var absent = bitcast[DType.float64](UInt64(0x7FF8000000000000))
-    for i in range(min(slot[].nodes, len(slot[].moments) // width)):  # small-loop(the trees' nodes: model structure)
-        if Int(slot[].left[i]) == -1:
-            for o in range(targets):  # small-loop(the targets)
-                slot[].moments[i * width + 3 + 2 * o] = absent
 
 
 #: (lane w643b) the ExtraTrees layout's criterion slot (core/schema/extra_trees.json `criterion`, slot 21: 0 gini, 1
@@ -2671,10 +2656,7 @@ comptime FM_CRIT_POISSON = 4
 def _poisson_impurity(weight: Float64, sum_y: Float64, sum_y_log_y: Float64) -> Float64:
     """A node's half Poisson deviance (lane w707a), scikit-learn's (sklearn/tree/_criterion.pyx `poisson_loss`: sum
     w y ln(y / mean) / W, here (sum w y ln y - sum w y ln(mean)) / W), floored at 0 where rounding leaves a pure node
-    below it; 0 for a node of no weight or no label sum, which no split makes; a NaN sum of w y ln y (a fit that kept
-    none: `_poisson_unsummed`) passes through."""
-    if sum_y_log_y != sum_y_log_y:
-        return sum_y_log_y
+    below it; 0 for a node of no weight or no label sum, which no split makes."""
     if not (weight > 0.0 and sum_y > 0.0):
         return 0.0
     var loss = (sum_y_log_y - identical_mul64(sum_y, identical_log64(sum_y / weight))) / weight
@@ -3217,16 +3199,10 @@ def _tree_arrays(slot: _SlotPtr, estimator: String) raises:
                 impurity_known = False
     slot[].tree_impurity_note = String("")
     if not impurity_known:
-        # scikit-learn's poisson impurity is the half Poisson deviance, sum w y log(y / mean) / sum w, which needs each
-        # node's sum of y log y: a DecisionTreeRegressor's fit and a pruned forest's make a pass for it, a forest's
-        # otherwise does not (`_poisson_unsummed`; lane w707b). gamma and inverse_gaussian are this library's criteria,
-        # which scikit-learn has no impurity for (they need sum log y and sum 1 / y). A squared error's NaN marks a
-        # label past the fit's 32-bit scale
+        # gamma and inverse_gaussian are this library's criteria, which scikit-learn has no impurity for (they need sum
+        # log y and sum 1 / y a node). A squared error's NaN marks a label past the fit's 32-bit scale
         var why = String("criterion's deviance needs per-node sums of log y the fit does not keep")
-        if crit == FM_CRIT_POISSON:
-            why = String("a forest's fit keeps no sum of y log y a node; fit DecisionTreeRegressor(criterion='poisson'), "
-                + "or the forest with ccp_alpha above 0, which keep it")
-        elif crit == 2 and k > 1 and not by_target:
+        if crit == 2 and k > 1 and not by_target:
             # (lane w702) a multi-output regressor read from a file older than every target's second moment
             why = String("its model file holds one target's second moment (it was saved before every target's was kept); "
                 + "fit and save the model again")
