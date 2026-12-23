@@ -702,8 +702,11 @@ def test_every_r_call_of_the_checkout_matches_the_glue_on_disk():
     # 42 (2026-12-16): ml_int64_read, the exact words of an int64 answer
     # 46 (2026-12-23, lanes w687 / w691: the device hand-over): ml_dlpack_own, ml_dlpack_close, ml_dlpack_release, ml_dlpack_lend
     # (a DLPack tensor in, an owner out, the lend for tests)
-    assert len(found) == 46
+    # 47 (2026-12-23, lane w712a, 0474a6f059): ml_sparse_slots, a sparse answer as the Matrix package's own slots, written
+    # by the core (mojolearn_sparse_write); R's own conversion of the offsets went
+    assert len(found) == 47
     assert "ml_keys" in {n for n, _ in found}
+    assert ("ml_sparse_slots", 4) in found
     assert ("ml_verify_lane", 1) in found
     assert {("ml_core_symbols", 0), ("ml_bind", 2), ("ml_select", 4)} <= set(found)
     assert not {"ml_get_param", "ml_attribute_items", "ml_state_class", "ml_text_protocol"} & {n for n, _ in found}
