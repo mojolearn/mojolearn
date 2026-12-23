@@ -38,8 +38,8 @@ def optimize_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Float
     elif op == OPT_OP_IVP:
         optimize_ivp_host(a, p)
     else:
-        # OPT_OP_SIMPLEX, OPT_OP_DUAL_SIMPLEX or OPT_OP_IPM (optimize_native_words refused every other code): the
-        # float64 methods of linprog, each its own body (lane w747)
+        # OPT_OP_SIMPLEX, OPT_OP_DUAL_SIMPLEX, OPT_OP_IPM or OPT_OP_MILP (optimize_native_words refused every other
+        # code): the float64 methods of linprog and its integer programs, each its own body (lane w747)
         optimize_lp64_host(op, a, p, f)
     return 0
 

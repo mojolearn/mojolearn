@@ -38,6 +38,8 @@ from core.d64_words import dw
 from optimize.dual_simplex_body import opt_dual_simplex_problem, opt_dual_simplex_scratch, opt_dual_simplex_iscratch
 from optimize.ipm_body import opt_ipm_problem, opt_ipm_scratch, opt_ipm_iscratch
 from optimize.words import OPT_OP_DUAL_SIMPLEX, OPT_OP_IPM
+from optimize.milp_body import opt_milp_problem, opt_milp_scratch, opt_milp_iscratch  # operation 9
+from optimize.words import OPT_OP_MILP, WW_DEPTH
 from optimize.words import (
     QW_N, QW_M, QW_BATCH, QW_SP, QW_SQ, QW_SA, QW_SL, QW_SU, QI_LEN,
     LW_N, LW_MUB, LW_MEQ, LW_BATCH, LW_SC, LW_SAUB, LW_SBUB, LW_SAEQ, LW_SBEQ, LW_SL, LW_SU, LI_LEN,
@@ -145,6 +147,23 @@ def opt_ipm_kernel(c: PW, aub: PW, bub: PW, aeq: PW, beq: PW, lb: PW, ub: PW, xo
     var iwords = opt_ipm_iscratch(n, mub, meq)
     opt_ipm_problem(Int(first_in) + t, c, aub, bub, aeq, beq, lb, ub, xo, dual, info, pi, pf, ws + t * words,
                     wi + t * iwords)
+
+
+def opt_milp_kernel(c: PW, aub: PW, bub: PW, aeq: PW, beq: PW, lb: PW, ub: PW, ig: PW, xo: PW, dual: PW, info: PW,
+                    pi: PI, pf: PW, ws: PW, wi: PI, first_in: Int32, count_in: Int32):
+    """Problem first + t of the batch on thread t (optimize/milp_body.mojo; lane w747), its slices t of `ws` and
+    `wi`; `ig` the integrality words every problem shares."""
+    var t = _gid()
+    if t >= Int(count_in):
+        return
+    var n = Int(pi[SW_N])
+    var mub = Int(pi[SW_MUB])
+    var meq = Int(pi[SW_MEQ])
+    var depth = Int(pi[WW_DEPTH])
+    var words = opt_milp_scratch(n, mub, meq, depth)
+    var iwords = opt_milp_iscratch(n, mub, meq, depth)
+    opt_milp_problem(Int(first_in) + t, c, aub, bub, aeq, beq, lb, ub, ig, xo, dual, info, pi, pf, ws + t * words,
+                     wi + t * iwords)
 
 
 # ---------------------------------------------------------------------------------------------------- transfers
@@ -375,6 +394,16 @@ def optimize_lp64_device(op: Int, a: List[Int], p: List[Int], f: List[Float64]) 
     elif op == OPT_OP_IPM:
         per = opt_ipm_scratch(n, mub, meq)
         iper = opt_ipm_iscratch(n, mub, meq)
+    elif op == OPT_OP_MILP:
+        per = opt_milp_scratch(n, mub, meq, p[WW_DEPTH])
+        iper = opt_milp_iscratch(n, mub, meq, p[WW_DEPTH])
+    # operation 9's eleventh input, the integrality words (a one-word stand-in for the other operations: never read)
+    var ig_at = 0
+    var ig_count = 0
+    if op == OPT_OP_MILP:
+        ig_at = a[10]
+        ig_count = n
+    var dig = _up64(ctx, ig_at, ig_count)
     var span = opt_range(per + iper, batch)
     var ws = ctx.enqueue_create_buffer[DType.uint64](max(span * per, 1))
     var wsi = ctx.enqueue_create_buffer[DType.int32](max(span * iper, 1))
@@ -388,6 +417,12 @@ def optimize_lp64_device(op: Int, a: List[Int], p: List[Int], f: List[Float64]) 
                 dlb.unsafe_ptr(), dub.unsafe_ptr(), dx.unsafe_ptr(), dd.unsafe_ptr(), dinfo.unsafe_ptr(),
                 pib.unsafe_ptr(), pfb.unsafe_ptr(), ws.unsafe_ptr(), wsi.unsafe_ptr(), Int32(first), Int32(count),
                 grid_dim=(_grid(count), 1, 1), block_dim=(OPT_TPB, 1, 1))
+        elif op == OPT_OP_MILP:
+            ctx.enqueue_function[opt_milp_kernel](
+                dc.unsafe_ptr(), daub.unsafe_ptr(), dbub.unsafe_ptr(), daeq.unsafe_ptr(), dbeq.unsafe_ptr(),
+                dlb.unsafe_ptr(), dub.unsafe_ptr(), dig.unsafe_ptr(), dx.unsafe_ptr(), dd.unsafe_ptr(),
+                dinfo.unsafe_ptr(), pib.unsafe_ptr(), pfb.unsafe_ptr(), ws.unsafe_ptr(), wsi.unsafe_ptr(),
+                Int32(first), Int32(count), grid_dim=(_grid(count), 1, 1), block_dim=(OPT_TPB, 1, 1))
         elif op == OPT_OP_IPM:
             ctx.enqueue_function[opt_ipm_kernel](
                 dc.unsafe_ptr(), daub.unsafe_ptr(), dbub.unsafe_ptr(), daeq.unsafe_ptr(), dbeq.unsafe_ptr(),
@@ -413,6 +448,7 @@ def optimize_lp64_device(op: Int, a: List[Int], p: List[Int], f: List[Float64]) 
     _ = dbeq^
     _ = dlb^
     _ = dub^
+    _ = dig^
     _ = ws^
     _ = wsi^
     _ = pib^
