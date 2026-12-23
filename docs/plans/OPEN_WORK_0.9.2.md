@@ -658,12 +658,16 @@ Open, by lines x libraries and how often a routine change edits them (`git log 6
   The minimum is macOS 15.0, stated once (`tools/ops/macos_floor.py` METAL_MINIMUM_MACOS) and read by the build's
   target, the pack, the rows of columns.json and the docs; it is the lower of the two targets the Mojo compiler has.
   The one selector (`adapters/select/mojolearn_select.c` THE METAL RULE), which every language asks, takes the CPU
-  library with one message when the macOS is older or Metal does not load the set's probe library, on any macOS, and
-  refuses a named Metal library in the same words. To run: `tools/tests/test_select_choice.py`,
-  `tools/tests/test_macos_floor.py`; one Metal unit built with `apple-m1` must hold only `air64-apple-macosx15.0.0`
-  (no build of that target exists yet); then `julia-package.yml` with the 0.9.2 records commit as `rev` (its jobs
+  library with one message when the macOS is older or the start check fails, on any macOS, and refuses a named Metal
+  library in the same words. AUDITED by w704a: the start check loads and builds the set's own kernel and runs one tiny
+  kernel whose answer it compares, in a process of its own (a crash or a hang there is a reason in words); each
+  language says the message its own way; a program linked with the Metal library asks the same rule where it runs
+  (`src/core/column_forward.mojo`) and uses the CPU library beside it; the build refuses a Metal library compiled for
+  another macOS than the minimum. To run: `tools/tests/test_select_choice.py`, `tools/tests/test_macos_floor.py`; the
+  first Metal unit built with `apple-m1` (the build now checks its target itself); the C++ row of
+  `tools/ops/install_checks.sh` on the Mac; then `julia-package.yml` with the 0.9.2 records commit as `rev` (its jobs
   `old-macos` and `metal-refused` test the fall-back on a real Mac). STILL OPEN: the reviewer's crash on macOS 27 is
-  not reproduced; if it happens after Metal has loaded a library, in a kernel, the start check does not see it.
+  not reproduced; the start check sees a Metal that crashes on a first kernel, not a crash in one later kernel.
   The Julia job becomes permanent (on main), with coverage and `stub_forms.jl` in the test suite; tags after
   registration (TagBot).
 - CRAN waits until after the next release (Andrew).

@@ -95,7 +95,8 @@ cannot run it, the program uses the CPU library installed beside it and prints o
 A project configured on a machine with no GPU links the CPU library; after adding a GPU archive, run the configure
 step again. Each configure prints the library it takes and why (`mojolearn C++: core library ...`).
 `MOJOLEARN_LIB_NAME` names another library and wins: `mojolearn_core` for the CPU,
-`mojolearn_core_<target>_identical` or `_fast` for a GPU. Give it as `-DMOJOLEARN_LIB_NAME=...` on the CMake command line, which stays with the build directory like every `-D` (remove it with `-UMOJOLEARN_LIB_NAME`), or in the
+`mojolearn_core_<target>_identical` or `_fast` for a GPU. Give it as `-DMOJOLEARN_LIB_NAME=...` on the CMake
+command line, which stays with the build directory like every `-D` (remove it with `-UMOJOLEARN_LIB_NAME`), or in the
 environment, which is read at each configure when no `-D` was given. `MOJOLEARN_CAPI_DIR`, `MOJOLEARN_LIB_DIR` and
 `MOJOLEARN_RUNTIME_LIB_DIR`, when set, take the place of the package's own directories.
 

@@ -93,7 +93,8 @@ jobs:
           esac
           julia --startup-file=no run.jl 2>&1 | tee run.log
           case "$LIBRARY" in old-macos|metal-refused)
-              grep -q '^mojolearn: using the CPU library (mojolearn_core), not the GPU library mojolearn_core_metal_identical: ' run.log \
+              # (Julia's own warning carries the library choice's message)
+              grep -q 'Warning: mojolearn: using the CPU library (mojolearn_core), not the GPU library mojolearn_core_metal_identical: ' run.log \
                   || { echo "::error::the fall-back to the CPU library was not said"; exit 1; }
               if grep -q '^LOADED .*_metal_' run.log; then echo "::error::a Metal library was loaded"; exit 1; fi ;;
           esac

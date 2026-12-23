@@ -549,8 +549,10 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 - **macOS 15.** The Mac package (CPU and Metal) runs on macOS 15 and newer on Apple silicon.
 - **The CPU library where Metal cannot run.** On a macOS older than the Metal library's minimum, or when Metal cannot
-  start, every language uses the CPU library and prints one message with the macOS found, the minimum and the reason,
-  when the library is chosen. A Metal library named in `MOJOLEARN_LIB_NAME` that cannot run is an error there.
+  run a small kernel and give its answer, every language uses the CPU library and says so once with the macOS found,
+  the minimum and the reason: a Python, Julia or MATLAB warning, an R startup message, else standard error. A Metal
+  library named in `MOJOLEARN_LIB_NAME` that cannot run is an error there. A Rust, Go, C++, C or Mojo program linked
+  with the Metal library asks again where it runs and uses the CPU library beside it on a Mac that cannot run Metal.
 - **R installs the newest library by itself.** `install_mojolearn()` reads the releases' own list of archives and
   installs the newest library the R package works with, checking each download against that list; `version =`
   names a release and `sha256 =` pins one archive. The R package changes only when its own interface does.
