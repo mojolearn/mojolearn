@@ -65,11 +65,13 @@ def pls_host_admit(operation: Int, x: MemberMatrix, y: MemberMatrix, est: String
       X finite (`_pls_input_deferred` -> admit_x_unrecorded; a GPU kit tests a deferred X on its upload in the
         same words, core/decomp_kit_run.mojo `borrow_tested`): every operation (fit, predict, transform,
         inverse_transform);
-      y finite at a fit ("Input y contains NaN or infinity (<estimator>).", the door's `public_target` refusal).
+      y finite at a fit ("Input y contains NaN or infinity (<estimator>).", the door's `public_target` refusal), and
+        at transform(X, y), as scikit-learn's _PLS.transform and PLSSVD.transform check it (`check_array(y)`): a
+        non-finite y gave non-finite scores. No y: no pass.
     Left to the member (decomposition/pls_member.mojo `_fit`, on every path): the sample counts of X and y, n >= 2,
     1 <= n_components <= bound, the query widths. `y is None` is the C API's missing required input."""
     _finite_or_refuse(x, est, "X")
-    if operation == MEMBER_OP_FIT:
+    if operation == MEMBER_OP_FIT or (operation == MEMBER_OP_TRANSFORM and y.rows > 0):
         _finite_or_refuse(y, est, "y")
 
 
@@ -124,6 +126,7 @@ comptime XDECOMP_HOST_KIND_LDA = 15
 comptime XDECOMP_HOST_KIND_ISOMAP = 16
 comptime XDECOMP_HOST_KIND_CMDS = 19
 comptime XDECOMP_HOST_KIND_ALS = 20
+comptime XDECOMP_HOST_KIND_MBNMF = 21
 
 
 def _kit_finite_or_refuse(view: MemberMatrix, name: String) raises:
@@ -153,13 +156,13 @@ def xdecomp_host_admit(kind: Int, operation: Int, x: MemberMatrix, est: String) 
         SparseCoder, bindings/member_xdecomp_boundary_door.mojo `dl_public_query` :4744, `coder_public_query`
         :4908);
       AlternatingLeastSquares: the kit's words naming "user_items" (`als_public_fit` :5891).
-    Left to the member: NMF (its kernel tests X over its own upload unless MEMBER_X_FINITE, and refuses negative
+    Left to the member: NMF and MiniBatchNMF (their kernel tests X over its own upload unless MEMBER_X_FINITE, and refuses negative
     values, x_decomp/nmf_owner.mojo:232); Isomap / LLE / MDS / ClassicalMDS (their door makes no finite test:
     bindings/manifold_lifecycle_native_door.mojo `manifold_input`); every data-dependent count refusal.
     The kit kinds' EMPTY input text differs from the shared empty check (core/admitted_rows_plan.mojo
     `admitted_rows_shape`, run first by core/member_host_surface.mojo `member_host_admit`): that shared check must
     yield to this one for those kinds (lane RESULT, SCHEMA READER NEEDS / shared-file list)."""
-    if kind == XDECOMP_HOST_KIND_NMF:
+    if kind == XDECOMP_HOST_KIND_NMF or kind == XDECOMP_HOST_KIND_MBNMF:
         return
     if (kind == XDECOMP_HOST_KIND_DL or kind == XDECOMP_HOST_KIND_MBDL or kind == XDECOMP_HOST_KIND_CODER
             or kind == XDECOMP_HOST_KIND_SPCA or kind == XDECOMP_HOST_KIND_MBSPCA

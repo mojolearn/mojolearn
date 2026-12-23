@@ -13,8 +13,9 @@ from x_decomp.pca_native_api import pca_vendor_code
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from x_decomp.nmf_native_api import (
     NMF_NATIVE_ABI, NMF_CAP_FIT, NMF_CAP_INVERSE, NMFNativeKernels,
-    NMFFitRequest, NMFFitResult, NMFInverseRequest, nmf_native_dispatch,
+    NMFFitRequest, NMFFitResult, NMFInverseRequest, NMFBatchRequest, NMFBatchResult, nmf_native_dispatch,
 )
+from x_decomp.nmf_batch_owner import nmf_batch_owner_run
 
 
 def _nmf_pointer(address: Int) raises -> F32Ptr:
@@ -91,6 +92,15 @@ struct NMFProviderKernels[E: Exec, D: RDev, RES: Bool, X: DecompDev](NMFNativeKe
         _nmf_dimension(r.features)
         var dst = _nmf_pointer(r.dst)
         nmf_inverse_run[Self.E, Self.D, Self.RES](source, r.rows, r.count, components, r.features, dst, pool)
+
+    @staticmethod
+    def batch(r: NMFBatchRequest) raises -> NMFBatchResult:
+        var pool = _nmf_source_pool[Self.RES](r.source)
+        var source = _nmf_host_source(r.source)
+        _nmf_dimension(r.rows)
+        _nmf_dimension(r.features)
+        _nmf_dimension(r.components)
+        return nmf_batch_owner_run[Self.E, Self.D, Self.RES, Self.X](r, source, pool)
 
 
 def nmf_native_v1[E: Exec, D: RDev, RES: Bool, X: DecompDev](operation: Int,

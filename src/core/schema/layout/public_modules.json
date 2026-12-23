@@ -474,6 +474,9 @@
     "MiniBatchKMeans": [
       "cluster"
     ],
+    "MiniBatchNMF": [
+      "decomposition"
+    ],
     "MiniBatchSparsePCA": [
       "decomposition"
     ],
@@ -582,6 +585,9 @@
       "cross_decomposition"
     ],
     "PLSRegression": [
+      "cross_decomposition"
+    ],
+    "PLSSVD": [
       "cross_decomposition"
     ],
     "PairwiseKernel": [

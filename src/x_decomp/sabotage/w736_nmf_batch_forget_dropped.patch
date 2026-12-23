@@ -1,0 +1,11 @@
+--- a/x_decomp/nmf_native_run.mojo
++++ b/x_decomp/nmf_native_run.mojo
+@@ -104,6 +104,6 @@
+     """MiniBatchNMF's `forget_factor ** (batch_size / n_samples)` (lane w736): what the accumulators keep at each
+     step. The host's portable binary64 power; the factor itself when one mini-batch is the whole of X."""
+     if batch >= n:
+-        return forget_factor
+-    return identical_pow64(forget_factor, Float64(batch) / Float64(n))
++        return 1.0  # SABOTAGE w736-nmf-batch-forget-dropped: the accumulators forget nothing
++    return 1.0
+

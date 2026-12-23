@@ -1,0 +1,13 @@
+--- a/x_decomp/nmf.mojo
++++ b/x_decomp/nmf.mojo
+@@ -56,9 +56,5 @@
+ def nmf_gamma(beta: Float64) -> Float64:
+     """The exponent of the multiplicative update's ratio (scikit-learn's maximization-minimization gamma, Fevotte and
+     Idier 2011): 1 / (2 - beta) below 1, 1 / (beta - 1) above 2, else 1."""
+-    if beta < 1.0:
+-        return 1.0 / (2.0 - beta)
+-    if beta > 2.0:
+-        return 1.0 / (beta - 1.0)
+-    return 1.0
++    return 1.0  # SABOTAGE w736a-nmf-gamma-one: the ratio taken as it is, whatever beta
+

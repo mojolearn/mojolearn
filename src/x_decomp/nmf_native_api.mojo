@@ -8,8 +8,9 @@ from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 # the table codes and their count live together in the leaf (the decomposition rows read the count; one table,
 # one module: tools/ops/check_hand_numbers.py)
 from x_decomp.nmf_native_words import (
-    NMF_NATIVE_COUNT, NMF_MODE, NMF_VENDOR, NMF_CAPABILITIES, NMF_FIT, NMF_INVERSE,
+    NMF_NATIVE_COUNT, NMF_MODE, NMF_VENDOR, NMF_CAPABILITIES, NMF_FIT, NMF_INVERSE, NMF_BATCH,
 )
+from x_decomp.nmf_batch_words import NmfBatchArgs
 
 comptime NMF_NATIVE_ABI = "mojolearn.nmf.native.v1"
 comptime NMF_CAP_FIT = 1
@@ -74,6 +75,36 @@ struct NMFInverseRequest(Copyable, Movable):
     var count: Int
 
 
+@fieldwise_init
+struct NMFBatchRequest(Copyable, Movable):
+    """One MiniBatchNMF request (lane w736), `what` its kind (x_decomp/nmf_batch_words.mojo NMF_BATCH_*). `source` X as
+    NMFFitRequest's; `w_initial` / `h_initial` the given start (0: none; NEXT and SOLVE: `h_initial` the fitted H);
+    `w_output` W's store (0: not wanted); `h_output`, `numerator` and `denominator` (components x features) H and its
+    two accumulators, which NEXT also reads (`numerator`, `denominator`); all 0 for SOLVE."""
+    var source: Int
+    var w_initial: Int
+    var h_initial: Int
+    var w_output: Int
+    var h_output: Int
+    var numerator: Int
+    var denominator: Int
+    var rows: Int
+    var features: Int
+    var components: Int
+    var initialization: Int
+    var what: Int
+    var seed: Int
+    var test_finite: Bool
+    var args: NmfBatchArgs
+
+
+@fieldwise_init
+struct NMFBatchResult(Copyable, Movable):
+    var steps: Int
+    var error: Float64
+    var finite: Int
+
+
 trait NMFNativeKernels:
     @staticmethod
     def mode() -> Int: ...
@@ -85,6 +116,8 @@ trait NMFNativeKernels:
     def fit(request: NMFFitRequest) raises -> NMFFitResult: ...
     @staticmethod
     def inverse(request: NMFInverseRequest) raises: ...
+    @staticmethod
+    def batch(request: NMFBatchRequest) raises -> NMFBatchResult: ...
 
 
 def nmf_native_dispatch[K: NMFNativeKernels](operation: Int,
@@ -127,6 +160,21 @@ def nmf_native_dispatch[K: NMFNativeKernels](operation: Int,
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
             K.inverse(NMFInverseRequest(a[0], a[1], a[2], p[0], p[1], p[2]))
             value = p[0]
+        elif operation == NMF_BATCH:
+            if na != 9 or np != 13 or nf != 6 or aa == 0 or pp == 0 or ff == 0:
+                raise Error("NMF native ABI: a mini-batch request requires 9 addresses, 13 integers and 6 floats")
+            var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
+            var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
+            var f = Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)
+            if a[7] == 0 or a[8] == 0:
+                raise Error("NMF native ABI: missing mini-batch output spans")
+            var args = NmfBatchArgs(f[0], f[1], f[2], f[3], f[4], f[5], p[7], p[8], p[9], p[10] != 0, p[11], p[12])
+            var answer = K.batch(NMFBatchRequest(a[0], a[1], a[2], a[3], a[4], a[5], a[6],
+                p[0], p[1], p[2], p[3], p[4], p[5], p[6] != 0, args^))
+            var words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=a[7])
+            words[0] = answer.steps
+            words[1] = answer.finite
+            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[8])[] = answer.error
         else:
             raise Error("NMF native ABI: unknown operation")
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = value
@@ -162,3 +210,16 @@ struct NMFNativeDriver(Copyable, Movable):
         var p: Array[Int, 3] = [r.rows, r.features, r.count]
         var f: Array[Float64, 0] = []
         _ = native_descriptor_call_fixed(self.entry, NMF_INVERSE, a, p, f)
+
+    def batch(self, r: NMFBatchRequest) raises -> NMFBatchResult:
+        var words = List[Int](length=2, fill=0)
+        var error = List[Float64](length=1, fill=0.0)
+        var a: Array[Int, 9] = [r.source, r.w_initial, r.h_initial, r.w_output, r.h_output, r.numerator,
+            r.denominator, Int(words.unsafe_ptr()), Int(error.unsafe_ptr())]
+        var p: Array[Int, 13] = [r.rows, r.features, r.components, r.initialization, r.what, r.seed,
+            Int(r.test_finite), r.args.max_iter, r.args.batch, r.args.max_no_improvement, Int(r.args.fresh),
+            r.args.fresh_iter, r.args.solve_iter]
+        var f: Array[Float64, 6] = [r.args.beta, r.args.tol, r.args.alpha_w, r.args.alpha_h, r.args.l1_ratio,
+            r.args.rho]
+        _ = native_descriptor_call_fixed(self.entry, NMF_BATCH, a, p, f)
+        return NMFBatchResult(words[0], error[0], words[1])

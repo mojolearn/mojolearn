@@ -13,20 +13,22 @@ from std.memory import bitcast
 from core.native_call_output import NativeCallOutput
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_call, native_descriptor_error
-from x_decomp.nmf import NmfArgs
-from x_decomp.nmf_native_api import (
-    NMF_NATIVE_COUNT, NMF_MODE, NMF_VENDOR, NMF_CAPABILITIES, NMF_FIT, NMF_INVERSE,
-    NMFNativeKernels, NMFNativeDriver, NMFFitRequest, NMFFitResult, NMFInverseRequest,
-    nmf_native_dispatch, nmf_regularization,
+from x_decomp.nmf import (
+    NMF_ERR_FRO, NMF_ERR_IS, NMF_ERR_KL, NmfArgs, nmf_beta_check, nmf_err_kind, nmf_floors, nmf_gamma,
 )
+from x_decomp.nmf_native_api import (
+    NMF_NATIVE_COUNT, NMF_MODE, NMF_VENDOR, NMF_CAPABILITIES, NMF_FIT, NMF_INVERSE, NMF_BATCH,
+    NMFNativeKernels, NMFNativeDriver, NMFFitRequest, NMFFitResult, NMFInverseRequest,
+    NMFBatchRequest, NMFBatchResult, nmf_native_dispatch, nmf_regularization,
+)
+from x_decomp.nmf_batch_words import NmfBatchArgs, NmfBatchTrack, nmf_batch_moved_f32, nmf_batch_track_f32
 from x_decomp.nmf_owner import NMF_INIT_RANDOM, NMF_INIT_NNDSVD, NMF_INIT_NNDSVDA
 from x_decomp.nmf_native_run import (
-    nmf_beta, nmf_solver_refuse, nmf_solver, nmf_components, nmf_fit_init, nmf_check_custom, nmf_check_features,
-    nmf_fit_request, NMF_LOSS_OTHER, NMF_LOSS_FROBENIUS, NMF_LOSS_KULLBACK_LEIBLER, NMF_LOSS_ITAKURA_SAITO,
-    NMF_LOSS_NUMBER, NMF_INIT_WORD_DEFAULT, NMF_SOLVER_UNKNOWN,
+    nmf_components, nmf_fit_init, nmf_check_custom, nmf_check_features, nmf_fit_request, NMF_INIT_WORD_DEFAULT,
+    nmf_batch_rho,
 )
 
-comptime NMF_CONTRACT_FIXTURES = 28
+comptime NMF_CONTRACT_FIXTURES = 31
 
 
 struct NMFWireOracle(NMFNativeKernels):
@@ -60,6 +62,18 @@ struct NMFWireOracle(NMFNativeKernels):
         require(r.source == 61 and r.components == 67 and r.dst == 71
                 and r.rows == 73 and r.features == 79 and r.count == 83,
                 "NMF inverse address/dimension slots")
+
+    @staticmethod
+    def batch(r: NMFBatchRequest) raises -> NMFBatchResult:
+        require(r.source == 11 and r.w_initial == 13 and r.h_initial == 17 and r.w_output == 19 and r.h_output == 23
+                and r.numerator == 29 and r.denominator == 31, "NMF mini-batch address slots")
+        require(r.rows == 37 and r.features == 41 and r.components == 43 and r.initialization == 47 and r.what == 53
+                and r.seed == 59, "NMF mini-batch dimension/route slots")
+        require(r.args.beta == 1.5 and r.args.tol == 0.0625 and r.args.alpha_w == 0.125 and r.args.alpha_h == 0.25
+                and r.args.l1_ratio == 0.5 and r.args.rho == 0.75, "NMF mini-batch Float64 slots")
+        require(r.args.max_iter == 61 and r.args.batch == 67 and r.args.max_no_improvement == 71
+                and r.args.fresh_iter == 73 and r.args.solve_iter == 79, "NMF mini-batch option slots")
+        return NMFBatchResult(83, -0.0, Int(r.args.fresh) + 2 * Int(r.test_finite))
 
 
 def nmf_wire_entry(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
@@ -115,8 +129,8 @@ def missing_result(mut output: NativeCallOutput) raises:
 
 
 def fixture(unit: Int) raises:
-    comptime assert NMF_NATIVE_COUNT == 5 and NMF_MODE == 0 and NMF_VENDOR == 1
-    comptime assert NMF_CAPABILITIES == 2 and NMF_FIT == 3 and NMF_INVERSE == 4
+    comptime assert NMF_NATIVE_COUNT == 6 and NMF_MODE == 0 and NMF_VENDOR == 1
+    comptime assert NMF_CAPABILITIES == 2 and NMF_FIT == 3 and NMF_INVERSE == 4 and NMF_BATCH == 5
     var driver = NMFNativeDriver(nmf_wire_entry)
     if unit == 0:
         require(driver.metadata(NMF_MODE) == 1 and driver.metadata(NMF_VENDOR) == 3
@@ -159,8 +173,16 @@ def fixture(unit: Int) raises:
             missing_result(owners[0])
         finally:
             _ = owners^
+    elif unit == 28:
+        for variant in range(4):
+            var answer = driver.batch(NMFBatchRequest(11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59,
+                (variant & 2) != 0, NmfBatchArgs(1.5, 0.0625, 0.125, 0.25, 0.5, 0.75, 61, 67, 71, (variant & 1) != 0,
+                73, 79)))
+            require(answer.steps == 83 and answer.finite == variant, "NMF mini-batch integer result slots")
+            require(bitcast[DType.uint64](answer.error) == UInt64(0x8000000000000000),
+                    "NMF mini-batch Float64 result preserves signed zero")
     else:
-        var operation = 5
+        var operation = NMF_NATIVE_COUNT
         var addresses = List[Int]()
         var integers = List[Int]()
         var scalars = List[Float64]()
@@ -191,6 +213,16 @@ def fixture(unit: Int) raises:
             integers = List[Int](length=3, fill=0)
             scalars.append(0.0)
             expected = "NMF native ABI: inverse requires 3 addresses and 3 integers"
+        elif unit == 29:
+            operation = NMF_BATCH
+            expected = "NMF native ABI: a mini-batch request requires 9 addresses, 13 integers and 6 floats"
+        elif unit == 30:
+            operation = NMF_BATCH
+            addresses = List[Int](length=9, fill=0)
+            integers = List[Int](length=13, fill=0)
+            scalars = List[Float64](length=6, fill=0)
+            addresses[7] = Int(words.unsafe_ptr())
+            expected = "NMF native ABI: missing mini-batch output spans"
         var refused = False
         try:
             _ = native_descriptor_call(nmf_wire_entry, operation, addresses, integers, scalars)
@@ -211,25 +243,22 @@ def test_fixtures() raises:
 
 
 def test_run_decisions() raises:
-    """The RUN decisions the door and the member call (x_decomp/nmf_native_run.mojo, lane typed-core-L4)."""
-    require(nmf_beta(NMF_LOSS_FROBENIUS, 9.0) == 2.0 and nmf_beta(NMF_LOSS_KULLBACK_LEIBLER, 9.0) == 1.0
-            and nmf_beta(NMF_LOSS_ITAKURA_SAITO, 9.0) == 0.0 and nmf_beta(NMF_LOSS_NUMBER, 1.0) == 1.0,
-            "NMF loss words map to their beta")
+    """The RUN decisions the member calls (x_decomp/nmf_native_run.mojo, lane typed-core-L4) and the update's exponent
+    (x_decomp/nmf.mojo `nmf_gamma`, `nmf_floors`: audit w736a)."""
+    require(nmf_gamma(2.0) == 1.0 and nmf_gamma(1.0) == 1.0 and nmf_gamma(1.5) == 1.0 and nmf_gamma(0.0) == 0.5
+            and nmf_gamma(-2.0) == 0.25 and nmf_gamma(3.0) == 0.5 and nmf_gamma(5.0) == 0.25,
+            "the exponent is 1 / (2 - beta) below 1, 1 / (beta - 1) above 2, else 1")
+    require(nmf_floors(0.5) and nmf_floors(-1.0) and not nmf_floors(0.0) and not nmf_floors(1.0)
+            and not nmf_floors(1.5) and not nmf_floors(2.0), "NMF's small-word floor: a beta below 1 without a name")
+    require(nmf_err_kind(2.0) == NMF_ERR_FRO and nmf_err_kind(0.0) == NMF_ERR_IS and nmf_err_kind(1.0) == NMF_ERR_KL
+            and nmf_err_kind(0.5) == NMF_ERR_KL, "a beta without a name hands the cell one combined word")
     var refused = False
     try:
-        _ = nmf_beta(NMF_LOSS_OTHER, 0.5)
+        nmf_beta_check(Float64(1.0e308) * 10.0)
     except error:
-        refused = String(error).startswith("beta_loss: 'frobenius'")
-    require(refused, "NMF refuses a general beta")
-    refused = False
-    try:
-        nmf_solver_refuse(1.0, False)
-    except error:
-        refused = String(error).startswith("Invalid beta_loss parameter")
-    require(refused, "NMF cd refuses a beta other than 2")
-    nmf_solver_refuse(1.0, True)
-    require(nmf_solver(True, False) == 1 and nmf_solver(False, True) == 0
-            and nmf_solver(False, False) == NMF_SOLVER_UNKNOWN, "NMF solver codes")
+        refused = String(error).startswith("ValueError: beta_loss must be a finite number")
+    require(refused, "NMF refuses an infinite beta")
+    nmf_beta_check(-1.5)
     require(nmf_components(True, 7, 4) == 4 and nmf_components(False, 3, 4) == 3, "NMF component count")
     require(nmf_fit_init(NMF_INIT_WORD_DEFAULT, 2, 5, 3) == NMF_INIT_NNDSVDA
             and nmf_fit_init(NMF_INIT_WORD_DEFAULT, 4, 5, 3) == NMF_INIT_RANDOM
@@ -258,6 +287,29 @@ def test_run_decisions() raises:
     var held = nmf_fit_request(1, -1, -1, 4, 5, 6, 7, 8, 0, 1, NmfArgs(2.0, True, 3, 1e-4, 0, 0, 0, 0, False, 7), True)
     require(given.w_initial == 2 and given.h_initial == 3 and held.w_initial == 5 and held.h_initial == 5,
             "NMF fit request reads the H output for a factor not given")
+
+
+def test_batch_stopping_rule() raises:
+    """MiniBatchNMF's stopping rule (x_decomp/nmf_batch_words.mojo, lane w736), worked by hand. The mean costs 4, 2, 4, 6
+    at share 1/2 give the smoothed 4, 3, 3.5, 4.75; the lowest is 3 from the second on, so max_no_improvement 2 stops
+    at the fourth and None (0) never. H moved by sqrt(1 / 4) = 1/2 of itself."""
+    var costs: List[Float32] = [4.0, 2.0, 4.0, 6.0]
+    var smoothed: List[Float32] = [4.0, 3.0, 3.5, 4.75]
+    var lowest: List[Float32] = [4.0, 3.0, 3.0, 3.0]
+    var t = NmfBatchTrack(Float32(0), Float32(0), Float32(0), Float32(0), Float32(0))
+    var u = t
+    for i in range(4):
+        t = nmf_batch_track_f32(t, costs[i], Float32(1), Float32(4), Float32(0.5), Float32(0), Int32(2))
+        u = nmf_batch_track_f32(u, costs[i], Float32(1), Float32(4), Float32(0.5), Float32(0), Int32(0))
+        require(t.mean_cost == smoothed[i] and t.lowest == lowest[i], "the smoothed cost and its lowest")
+        require((t.stop != Float32(0)) == (i == 3) and u.stop == Float32(0), "max_no_improvement stops at its count")
+    require(nmf_batch_moved_f32(Float32(1), Float32(4), Float32(0.5))
+            and not nmf_batch_moved_f32(Float32(1), Float32(4), Float32(0.25))
+            and not nmf_batch_moved_f32(Float32(0), Float32(4), Float32(0))
+            and not nmf_batch_moved_f32(Float32(0), Float32(0), Float32(0.5)),
+            "the small-change test holds at tol, is off at tol 0 and never holds for a zero factor")
+    require(nmf_batch_rho(0.7, 4, 4) == 0.7 and nmf_batch_rho(1.0, 1, 3) == 1.0 and nmf_batch_rho(0.0, 1, 3) == 0.0,
+            "forget_factor ** (batch_size / n_samples) at its fixed points")
 
 
 def main() raises:

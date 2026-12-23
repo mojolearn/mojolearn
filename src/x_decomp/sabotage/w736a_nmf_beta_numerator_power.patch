@@ -1,0 +1,22 @@
+--- a/x_decomp/nmf.mojo
++++ b/x_decomp/nmf.mojo
+@@ -265,7 +265,7 @@
+     if beta > 2.0:
+         return NmfTerms(k.ew2(OP_MUL, M, nmf_pow(k, P, beta - 2.0)), nmf_pow(k, P, beta - 1.0))
+     var safe = k.ew1(OP_MAXS, P, NMF_F32_EPS)
+-    var num = k.ew2(OP_MUL, M, nmf_pow_pos(k, safe, beta - 2.0))
++    var num = k.ew2(OP_MUL, M, nmf_pow_pos(k, safe, beta - 1.0))  # SABOTAGE w736a-nmf-beta-numerator-power (host)
+     if beta > 1.0:
+         return NmfTerms(num^, nmf_pow(k, P, beta - 1.0))
+     return NmfTerms(num^, nmf_pow_pos(k, safe, beta - 1.0))
+--- a/x_decomp/nmf_dev.mojo
++++ b/x_decomp/nmf_dev.mojo
+@@ -262,7 +262,7 @@
+     if beta > 2.0:
+         return NmfTermsDev(k.ew2(OP_MUL, M, nmf_pow_dev(k, P, beta - 2.0)), nmf_pow_dev(k, P, beta - 1.0))
+     var safe = k.ew1(OP_MAXS, P, NMF_F32_EPS)
+-    var num = k.ew2(OP_MUL, M, nmf_pow_pos_dev(k, safe, beta - 2.0))
++    var num = k.ew2(OP_MUL, M, nmf_pow_pos_dev(k, safe, beta - 1.0))  # SABOTAGE w736a-nmf-beta-numerator-power (device)
+     if beta > 1.0:
+         return NmfTermsDev(num^, nmf_pow_dev(k, P, beta - 1.0))
+     return NmfTermsDev(num^, nmf_pow_pos_dev(k, safe, beta - 1.0))

@@ -168,6 +168,9 @@ INDIRECT = {
     "mojolearn.ExtraTreeRegressor": ("trees/et", "one tree of the ExtraTrees builder the lane times (no bootstrap)"),
     "mojolearn.FeatureAgglomeration": ("classical2/agglomerative", "the merge tree the lane times (ward, the tree route), "
                                        "over X's columns; transform is one pass over the columns"),
+    "mojolearn.MiniBatchNMF": ("algos/nmf", "NMF's multiplicative update (x_decomp/nmf.mojo) over mini-batches of rows"),
+    "mojolearn.PLSSVD": ("algos/pls-canonical", "the PLS lanes' centring, scaling and projection around one small "
+                                                "singular value decomposition"),
     "mojolearn.NuSVC": ("classical/svc", "the SVC lane's solver with libsvm's nu pairs (svm/impl/nu_rule.mojo)"),
     "mojolearn.NuSVR": ("classical2/svr", "the SVR lane's solver with libsvm's nu pairs (svm/impl/nu_rule.mojo)"),
     "mojolearn.GraphicalLasso": ("algos/enet-cv", "the enet-cv lane's Gram coordinate descent (solver/impl/"

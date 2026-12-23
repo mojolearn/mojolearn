@@ -55,6 +55,8 @@ from core.member_notice_code_gram_recomputed import MEMBER_NOTICE_GRAM_RECOMPUTE
 from core.member_notice_code_glasso import MEMBER_NOTICE_GLASSO_CUT  # lane w734: a leaf
 from core.member_notice_code_birch_subclusters import MEMBER_NOTICE_BIRCH_SUBCLUSTERS  # lane w735: a leaf
 from core.member_notice_code_agglo_components import MEMBER_NOTICE_AGGLO_COMPONENTS  # lane w735: a leaf
+from core.member_notice_code_max_iter import MEMBER_NOTICE_MAX_ITER_REACHED  # audit w736a: a leaf
+from core.member_notice_code_nmf_nndsvd import MEMBER_NOTICE_NMF_NNDSVD_ZEROS  # audit w736a: a leaf
 from core.member_schema_state import MemberSchemaRecord
 from core.outlier_label_decode import outlier_label_reprs  # lane doors-meta D4 (a leaf)
 from core.member_schema_text import schema_float_g
@@ -363,6 +365,15 @@ def _notice_texts(words: List[Float64], outlier_reprs: List[String]) raises -> M
             # `_fix_connectivity`)
             found.add(MEMBER_NOTICE_CATEGORY_USER, "the number of connected components of the connectivity matrix is "
                 + String(Int(a)) + " > 1. Completing it to avoid stopping the tree early.")
+        elif code == MEMBER_NOTICE_MAX_ITER_REACHED:
+            # audit w736a: NMF and MiniBatchNMF (sklearn/decomposition/_nmf.py, both `_fit_transform`)
+            found.add(MEMBER_NOTICE_CATEGORY_USER, "Maximum number of iterations " + String(Int(a)) + " reached. "
+                + "Increase it to improve convergence.")
+        elif code == MEMBER_NOTICE_NMF_NNDSVD_ZEROS:
+            # audit w736a: NMF (sklearn/decomposition/_nmf.py NMF._check_params)
+            found.add(MEMBER_NOTICE_CATEGORY_USER, String("The multiplicative update ('mu') solver cannot update zeros ")
+                + "present in the initialization, and so leads to poorer results when used jointly with "
+                + "init='nndsvd'. You may try init='nndsvda' or init='nndsvdar' instead.")
         elif code == MEMBER_NOTICE_CV_SCORE_FAILED:
             # lane w708a: RidgeCV / RidgeClassifierCV with a scoring and a cv (sklearn/model_selection/_validation.py
             # `_score`)

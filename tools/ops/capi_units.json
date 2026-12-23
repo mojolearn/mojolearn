@@ -111,7 +111,7 @@
   {"unit": "decomposition", "root": "capi/split/unit_decomposition.mojo",
    "member_rows": ["decomposition/member_route_rows_fam2e.mojo"],
    "function_rows": ["decomposition/function_rows_f3a.mojo", "decomposition/function_rows_f3b.mojo", "decomposition/function_rows_f7.mojo", "decomposition/function_rows_tridiag.mojo", "decomposition/function_rows_eig_general.mojo"],
-   "families": [22, 31, 32, 33, 38, 42], "kind_families": [31, 32], "words_families": [22, 31, 32, 33, 38, 42],
+   "families": [22, 31, 32, 33, 38, 42], "kind_families": [22, 31, 32], "words_families": [22, 31, 32, 33, 38, 42],
    "hook_modules": ["x_decomp.decomposition_schema", "x_decomp.xdecomp_schema", "umap.manifold_schema"],
    "note": "Pls, Decomposition, XDecomp, Manifold, Cholesky, Tsne; linalg, decomposition, graph and manifold function tables (measured 6.6 GiB; the FFT table's row moved to unit series, lane untangle2-map)"},
   {"unit": "nnmodels", "root": "capi/split/unit_nnmodels.mojo",

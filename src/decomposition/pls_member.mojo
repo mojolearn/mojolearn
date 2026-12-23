@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""PLSRegression, PLSCanonical and CCA as MEMBERS (core/member_abi.mojo).
+"""PLSRegression, PLSCanonical, CCA and PLSSVD (kind 3: `PLS_KIND_SVD`'s note)
+as MEMBERS (core/member_abi.mojo).
 
 One entry, `pls_member_v2`, published by each `_mojolearn_x_decomp` image
 (`pls_member_publish`, beside its decomposition table). It runs the family's
@@ -88,7 +89,9 @@ from std.atomic import Atomic, Ordering
 from x_decomp.decomp_kit_run import DKit
 from core.entry_table import EntryRef, entry_ref_call, entry_ref_unresolved
 from x_decomp.descriptor_schema import XD_DEV_FREE
-from x_decomp.pls_run import PlsFitWords, pls_fit_run, pls_project, pls_rebuild, pls_predict_run
+from x_decomp.pls_run import (
+    PlsFit, PlsFitWords, pls_fit_run, pls_project, pls_rebuild, pls_predict_run, pls_svd_fit_run,
+)
 from core.device_route import DeviceRoute
 from core.member_abi import (
     MEMBER_GIL_FREE,
@@ -121,6 +124,8 @@ comptime _I_YMEAN = 2
 comptime _I_XMEAN = 3
 comptime _I_XSTD = 4
 comptime _I_YSTD = 5
+comptime _I_XWEIGHT = 6
+comptime _I_YWEIGHT = 7
 comptime _I_XLOAD = 8
 comptime _I_XROT = 10
 #: MEMBER_OP_IMPORT, family-local `call.flags` bit read with MEMBER_IMPORT_DONE (wave 6 lane ANC; set only by the
@@ -228,8 +233,30 @@ def _drop_device(slot: _SlotP):
     _free_device(handles, entry)
 
 
+#: PLSSVD (lane w736): one singular value decomposition of the cross-covariance (x_decomp/pls_run.mojo
+#: `pls_svd_fit_run`). Its NEW words read are [1] n_components and [6] scale; its fitted blocks the scalars, the two
+#: means, the two stds and the weights (the other blocks export empty); its operations fit and transform (each in its
+#: paired form too): the weights project, there is no coef, loading or rotation.
+comptime PLS_KIND_SVD = 3
+#: `route.flags` bit of a PLSSVD route (decomposition/member_route_rows_fam2e.mojo `pls_route_row`, once per
+#: construction): what a capability question of a state reads its kind from. Not a kit word.
+comptime PLS_ROUTE_SVD = 2097152
+
+
 def _name(kind: Int) -> String:
+    if kind == PLS_KIND_SVD:
+        return String("PLSSVD")
     return String("PLSRegression") if kind == 0 else (String("PLSCanonical") if kind == 1 else String("CCA"))
+
+
+def _x_basis(kind: Int) -> Int:
+    """The block that projects X: the rotations, PLSSVD's weights."""
+    return _I_XWEIGHT if kind == PLS_KIND_SVD else _I_XROT
+
+
+def _y_basis(kind: Int) -> Int:
+    """The block that projects y."""
+    return _I_YWEIGHT if kind == PLS_KIND_SVD else 11
 
 
 def _dense(view: MemberMatrix, what: String, estimator: String) raises:
@@ -245,8 +272,9 @@ def _whole(call: _CallP, estimator: String) raises:
 def _kit(route: DeviceRoute) -> DKit:
     """The typed kit of the route's x_decomp image, as the door's
     `decomp_kit_unpack` builds it (one per operation). The store bit
-    (SEQ_ROUTE_STORE) is not a kit word."""
-    return DKit(route.entry, (route.flags & 1) != 0, (route.flags & 2) != 0, (route.flags & ~SEQ_ROUTE_STORE) >> 2)
+    (SEQ_ROUTE_STORE) and PLS_ROUTE_SVD are not kit words."""
+    return DKit(route.entry, (route.flags & 1) != 0, (route.flags & 2) != 0,
+                (route.flags & ~(SEQ_ROUTE_STORE | PLS_ROUTE_SVD)) >> 2)
 
 
 comptime PLS_STORE_PREFIX = "x_decomp"
@@ -370,7 +398,12 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     var w = _F64P(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
     var nc = Int(w[1])
     var canonical = w[4] != 0.0
-    var bound = min(n, min(p, q)) if canonical else p
+    var svd = slot[].kind == PLS_KIND_SVD
+    var bound = min(n, min(p, q)) if (canonical or svd) else p
+    if svd and nc > bound:
+        # scikit-learn's words for PLSSVD
+        raise Error("ValueError: `n_components` upper bound is " + String(bound) + ". Got " + String(nc)
+            + " instead. Reduce `n_components`.")
     if not (1 <= nc and nc <= bound):
         raise Error("n_components == " + String(nc) + ", while 1 <= n_components <= " + String(bound) + " is required")
     var words = PlsFitWords(nc, Int(w[2]), w[3] != 0.0, canonical, w[5] != 0.0, w[6] != 0.0, w[7])
@@ -383,23 +416,29 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         var x = _kit_x(kit, held, call, estimator)
         var ym = kit.borrow(held.y, n, q)
         var transform = call[].fit_output == MEMBER_OP_TRANSFORM
-        var fit = pls_fit_run(kit, x, ym, words, transform)
+        var fit: PlsFit
+        if svd:
+            fit = pls_svd_fit_run(kit, x, ym, nc, words.scale, transform)
+        else:
+            fit = pls_fit_run(kit, x, ym, words, transform)
         if transform:
             # fit_transform (the door's `pls_fit_pack`): the projections of
             # the X and y this fit holds, written before the blocks are kept.
             _write(kit, fit.tx, call[].dst, estimator)
             _write(kit, fit.ty, call[].weights, estimator)
-        _keep(kit, slot, _I_COEF, fit.coef)
+        if not svd:
+            _keep(kit, slot, _I_COEF, fit.coef)
         _keep(kit, slot, _I_YMEAN, fit.y_mean)
         _keep(kit, slot, _I_XMEAN, fit.x_mean)
         _keep(kit, slot, _I_XSTD, fit.x_std)
         _keep(kit, slot, _I_YSTD, fit.y_std)
-        # x_weights, y_weights, x_scores, y_scores, x_loadings, y_loadings
-        var order: List[Int] = [6, 7, 12, 13, 8, 9]
-        for k in range(6):  # driver-loop: over the six fitted blocks
+        # x_weights, y_weights, then (not PLSSVD's) x_scores, y_scores, x_loadings, y_loadings
+        var order: List[Int] = [_I_XWEIGHT, _I_YWEIGHT, 12, 13, 8, 9]
+        for k in range(len(fit.outs)):  # driver-loop: over the fitted blocks (six, PLSSVD's two)
             _keep(kit, slot, order[k], fit.outs[k])
-        _keep(kit, slot, _I_XROT, fit.x_rotations)
-        _keep(kit, slot, 11, fit.y_rotations)
+        if not svd:
+            _keep(kit, slot, _I_XROT, fit.x_rotations)
+            _keep(kit, slot, 11, fit.y_rotations)
         var counts = List[Float32](length=len(fit.iterations), fill=0.0)
         for k in range(len(fit.iterations)):  # driver-loop: over the fitted components
             counts[k] = Float32(Int(fit.iterations[k]))
@@ -422,6 +461,8 @@ def _fit(slot: _SlotP, call: _CallP) raises:
 
 def _query(slot: _SlotP, call: _CallP, operation: Int) raises:
     var estimator = _name(slot[].kind)
+    if slot[].kind == PLS_KIND_SVD and operation != MEMBER_OP_TRANSFORM:
+        member_unsupported(estimator, operation)
     if not slot[].fitted:
         raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
     _dense(call[].x, "X", estimator)
@@ -472,14 +513,14 @@ def _query(slot: _SlotP, call: _CallP, operation: Int) raises:
                     b = kit.borrow(call[].y.data, call[].y.rows, call[].y.cols)
                 var mean = _block(kit, slot, _I_XMEAN, estimator)
                 var scale = _block(kit, slot, _I_XSTD, estimator)
-                var basis = _block(kit, slot, _I_XROT, estimator)
+                var basis = _block(kit, slot, _x_basis(slot[].kind), estimator)
                 var b_mean = -1
                 var b_scale = -1
                 var b_basis = -1
                 if paired:
                     b_mean = _block(kit, slot, _I_YMEAN, estimator)
                     b_scale = _block(kit, slot, _I_YSTD, estimator)
-                    b_basis = _block(kit, slot, 11, estimator)
+                    b_basis = _block(kit, slot, _y_basis(slot[].kind), estimator)
                 result = pls_project(kit, x, mean, scale, basis)
                 if paired:
                     second = pls_project(kit, b, b_mean, b_scale, b_basis)
@@ -577,6 +618,15 @@ def _import(slot: _SlotP, call: _CallP) raises:
                 + "mean and std")
         slot[].fitted = True
         return
+    if slot[].kind == PLS_KIND_SVD:
+        var c = Int(slot[].scalars[0])
+        if (c < 1 or len(slot[].blocks[_I_YMEAN]) != q or len(slot[].blocks[_I_XMEAN]) != p
+                or len(slot[].blocks[_I_XSTD]) != p or len(slot[].blocks[_I_YSTD]) != q
+                or slot[].rows[_I_XWEIGHT] != p or slot[].cols[_I_XWEIGHT] != c
+                or slot[].rows[_I_YWEIGHT] != q or slot[].cols[_I_YWEIGHT] != c):
+            raise Error("member ABI: a fitted PLSSVD state needs the X and target means and stds and both weights")
+        slot[].fitted = True
+        return
     if (slot[].rows[_I_COEF] != q or slot[].cols[_I_COEF] != p or len(slot[].blocks[_I_YMEAN]) != q
             or len(slot[].blocks[_I_XMEAN]) != p or len(slot[].blocks[_I_XSTD]) != p):
         raise Error("member ABI: a fitted PLS state needs coef (targets x features), the target mean and the X "
@@ -600,7 +650,7 @@ def _outputs(call: _CallP) raises:
         if slot[].fitted:
             targets = Int(slot[].scalars[2])
             features = Int(slot[].scalars[1])
-            components = slot[].cols[_I_XROT]
+            components = slot[].cols[_x_basis(slot[].kind)]
     elif call[].param_count == 8 and call[].params:
         components = Int(_F64P(unsafe_from_address=call[].params)[1])
     else:
@@ -621,7 +671,7 @@ def _new(call: _CallP) raises:
     if call[].param_count != 8 or not call[].params:
         raise Error("member ABI: a PLS member takes eight parameters")
     var w = _F64P(unsafe_from_address=call[].params)
-    if w[0] != 0.0 and w[0] != 1.0 and w[0] != 2.0:
+    if w[0] != 0.0 and w[0] != 1.0 and w[0] != 2.0 and w[0] != Float64(PLS_KIND_SVD):
         raise Error("member ABI: unknown PLS member kind")
     var words = List[Float64](length=8, fill=0.0)
     unsafe_memcpy(dest=words.unsafe_ptr(), src=w, count=8)
@@ -648,6 +698,10 @@ def _pls_member(operation: Int, address: Int) raises -> Int:
         # has its own lock; the image's contexts are used only under the
         # device-work lock (`member_call`). No process-wide state is left for
         # the process lock to guard, so its C calls take none.
+        if call[].state != 0 and (call[].route.flags & PLS_ROUTE_SVD) != 0:
+            # kind-exact: PLSSVD only projects. Its route says so (one bit test; no store lookup for any kind)
+            return (MEMBER_CAN_FIT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
+                | MEMBER_CAN_MULTI_OUTPUT | MEMBER_GIL_FREE | _rows_bits(call))
         return (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_INVERSE_TRANSFORM
             | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_CAN_COEF | MEMBER_CAN_MULTI_OUTPUT | MEMBER_CAN_NOTICES
             | MEMBER_GIL_FREE | _rows_bits(call))

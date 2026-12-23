@@ -40,3 +40,5 @@ GraphicalLasso
 GraphicalLassoCV
 FeatureAgglomeration
 Birch
+MiniBatchNMF
+PLSSVD

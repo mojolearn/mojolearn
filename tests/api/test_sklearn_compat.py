@@ -81,7 +81,7 @@ NO_DEFAULT_SCORE = {"MultiOutputClassifier"}
 NEW_MODULES = {
     "calibration": ("CalibratedClassifierCV",),
     "covariance": ("EllipticEnvelope", "MinCovDet"),
-    "cross_decomposition": ("CCA", "PLSCanonical", "PLSRegression"),
+    "cross_decomposition": ("CCA", "PLSCanonical", "PLSRegression", "PLSSVD"),
     "discriminant_analysis": ("LinearDiscriminantAnalysis", "QuadraticDiscriminantAnalysis"),
     "feature_selection": ("RFE", "SelectKBest", "VarianceThreshold", "chi2", "f_classif", "f_regression",
                           "mutual_info_classif", "mutual_info_regression", "r_regression"),
@@ -129,6 +129,8 @@ def _factories():
         "CCA": lambda: ml.CCA(n_components=1, max_iter=5),
         "PLSCanonical": lambda: ml.PLSCanonical(n_components=1, max_iter=5),
         "PLSRegression": lambda: ml.PLSRegression(n_components=1, max_iter=5),
+        "PLSSVD": lambda: ml.PLSSVD(n_components=1),
+        "MiniBatchNMF": lambda: ml.MiniBatchNMF(batch_size=20, fresh_restarts=True),
         "GaussianRandomProjection": lambda: ml.GaussianRandomProjection(n_components=2),
         "SparseRandomProjection": lambda: ml.SparseRandomProjection(n_components=2),
         "SelectKBest": lambda: ml.SelectKBest(k=1),

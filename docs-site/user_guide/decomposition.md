@@ -6,10 +6,10 @@ model, to remove noise, or to draw the data in two dimensions.
 | Use | Estimators |
 |---|---|
 | Linear projections | `PCA`, `IncrementalPCA`, `TruncatedSVD` |
-| Parts-based and sparse factors | `NMF`, `SparsePCA`, `DictionaryLearning`, `LatentDirichletAllocation` |
+| Parts-based and sparse factors | `NMF`, `MiniBatchNMF`, `SparsePCA`, `DictionaryLearning`, `LatentDirichletAllocation` |
 | Independent sources and latent factors | `FastICA`, `FactorAnalysis` |
 | Random projections | `GaussianRandomProjection`, `SparseRandomProjection` |
-| Two related sets of columns | `CCA`, `PLSRegression`, `PLSCanonical` |
+| Two related sets of columns | `CCA`, `PLSRegression`, `PLSCanonical`, `PLSSVD` |
 | Embeddings for visualization | `UMAP`, `TSNE`, `Isomap`, `SpectralEmbedding`, `MDS` |
 
 ## PCA
@@ -35,6 +35,16 @@ For data that does not fit in memory at once, `IncrementalPCA` fits batch by bat
 nmf = mojolearn.NMF(n_components=3, random_state=0)
 W = nmf.fit_transform(X)
 H = nmf.components_
+```
+
+`MiniBatchNMF` updates the factors one mini-batch of rows at a time, in the order the rows come. Its `partial_fit` takes
+data that does not fit in memory at once, and a saved model goes on from where it stopped:
+
+```python
+online = mojolearn.MiniBatchNMF(n_components=3, batch_size=1024)
+for start in range(0, len(X), 1024):
+    online.partial_fit(X[start:start + 1024])
+W = online.transform(X)
 ```
 
 ## A 2-D map with UMAP

@@ -14,11 +14,12 @@ from std.math import sqrt
 
 from x_decomp.cells import F32Ptr, OP_ADD
 from x_decomp.exec_trait import Exec
-from x_decomp.nmf import NmfArgs
+from checks.numerics import identical_mul64
+from x_decomp.nmf import NMF_ZEROS, NmfArgs
 from core.fit_loop_clock import FitLoop
 from x_decomp.pca_randomized import RDev, RKit
 from x_decomp.decomp_owner_kit import (
-    DecompDev, OP_ABS, OP_ADDS, OP_DIV, OP_GTS, OP_LOGS, OP_MAXS, OP_MUL, OP_SCALE, OP_SELECT, OP_SQDIFF, OP_SQRT,
+    DecompDev, OP_ABS, OP_ADDS, OP_DIV, OP_EXP, OP_GTS, OP_LOGS, OP_MAXS, OP_MUL, OP_SCALE, OP_SELECT, OP_SQDIFF, OP_SQRT,
     kit_rand, kit_rows,
 )
 
@@ -46,6 +47,15 @@ def _any_negative[E: Exec, D: RDev, RES: Bool](mut kit: RKit[E, D, RES], m: Int)
     var negated = kit.ew(OP_SCALE, m, scalar=-1.0)
     var flags = kit.ew(OP_GTS, negated, scalar=0.0)
     return kit.total(flags) > 0
+
+
+def _check_start[E: Exec, D: RDev, RES: Bool](mut kit: RKit[E, D, RES], a: Int, name: String) raises:
+    """scikit-learn's `_check_init` of a given W or H (NMF's and MiniBatchNMF's), its shape being the member's to
+    check: no negative value, not all zeros."""
+    if _any_negative(kit, a):
+        raise Error("ValueError: Negative values in data passed to NMF (input " + name + ")")
+    if kit.total(a) == 0:
+        raise Error("ValueError: Array passed to NMF (input " + name + ") is full of zeros.")
 
 
 def _nonfinite_or_negative[E: Exec, D: RDev, RES: Bool](mut kit: RKit[E, D, RES], m: Int) raises -> Int:
@@ -155,6 +165,43 @@ def _init[E: Exec, D: RDev, RES: Bool, X: DecompDev](
     return (w, h)
 
 
+def _pow_pos[E: Exec, D: RDev, RES: Bool](mut kit: RKit[E, D, RES], a: Int, p: Float64) raises -> Int:
+    """x_decomp/nmf.mojo `nmf_pow_pos` on this kit: a^p for an a clamped above 0."""
+    var logs = kit.ew(OP_LOGS, a, scalar=_F32_TINY)
+    var scaled = kit.ew(OP_SCALE, logs, scalar=p)
+    return kit.ew(OP_EXP, scaled)
+
+
+def _err_beta[E: Exec, D: RDev, RES: Bool](
+    mut kit: RKit[E, D, RES], m: Int, product: Int, wh: Int, keep: Int, beta: Float64
+) raises -> Float64:
+    """`_err` of a beta that has no name: x_decomp/nmf.mojo `_beta_words`' three sums, combined in binary64 as the
+    named losses' are (`product` W H, `wh` it clamped at EPSILON, `keep` X > EPSILON)."""
+    var kept = kit.ew(OP_MUL, m, keep)
+    var powered = _pow_pos(kit, kept, beta)
+    powered = kit.ew(OP_SELECT, kept, powered, kept, scalar=0.0)
+    var own = kit.total(powered)
+    var weights = _pow_pos(kit, wh, beta - 1.0)
+    var crossed = kit.ew(OP_MUL, kept, weights)
+    var cross = kit.total(crossed)
+    var whole = _pow_pos(kit, product, beta)
+    whole = kit.ew(OP_SELECT, product, whole, product, scalar=0.0)
+    var fitted = kit.total(whole)
+    # the two products pinned: a bare one could fuse into the sum on one host architecture and not on another
+    var res = own - identical_mul64(beta, cross) + identical_mul64(beta - 1.0, fitted)
+    res = res / identical_mul64(beta, beta - 1.0)
+    return sqrt(2.0 * res) if res > 0 else 0.0
+
+
+def _any_zero[E: Exec, D: RDev, RES: Bool](mut kit: RKit[E, D, RES], m: Int) raises -> Bool:
+    """Whether a non-negative X holds a zero: the count of x > 0 less one per word, below 0 exactly then."""
+    if kit.r(m) * kit.c(m) == 0:
+        return False
+    var positive = kit.ew(OP_GTS, m, scalar=0.0)
+    var short = kit.ew(OP_ADDS, positive, scalar=-1.0)
+    return kit.total(short) < 0
+
+
 def _err[E: Exec, D: RDev, RES: Bool](mut kit: RKit[E, D, RES], m: Int, w: Int, h: Int, beta: Float64) raises -> Float64:
     """`NMF._err`: the beta-divergence reconstruction error."""
     if beta == 2.0:
@@ -167,6 +214,8 @@ def _err[E: Exec, D: RDev, RES: Bool](mut kit: RKit[E, D, RES], m: Int, w: Int, 
     var product = kit.mm(w, h)
     var wh = kit.ew(OP_MAXS, product, scalar=_F32_EPS)
     var keep = kit.ew(OP_GTS, m, scalar=_F32_EPS)
+    if beta != 1.0 and beta != 0.0:
+        return _err_beta(kit, m, product, wh, keep, beta)
     var ratio = kit.ew(OP_DIV, m, wh)
     var res: Float64
     if beta == 1.0:
@@ -230,11 +279,15 @@ def nmf_run[E: Exec, D: RDev, RES: Bool, X: DecompDev](
                 raise Error("Negative values in data passed to NMF (input X)")
         elif _any_negative(kit, m):
             raise Error("Negative values in data passed to NMF (input X)")
+        if a.beta <= 0.0 and _any_zero(kit, m):
+            raise Error(NMF_ZEROS)
         var w: Int
         var h: Int
         if init == NMF_INIT_GIVEN:
             w = kit.add(Int(w_in), -1, n, nc)
             h = kit.add(Int(h_in), -1, nc, d)
+            _check_start(kit, h, "H")
+            _check_start(kit, w, "W")
         elif init == NMF_TRANSFORM:
             h = kit.add(Int(h_in), -1, nc, d)
             if solver == 1:
