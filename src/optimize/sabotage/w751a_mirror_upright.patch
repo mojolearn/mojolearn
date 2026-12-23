@@ -1,0 +1,12 @@
+diff --git a/optimize/quad_adaptive.mojo b/optimize/quad_adaptive.mojo
+--- a/optimize/quad_adaptive.mojo
++++ b/optimize/quad_adaptive.mojo
+@@ -244,7 +244,7 @@
+                 var centre = qp_mul(0.5, lo + hi)
+                 half.append(h)
+                 if self.mirrored:
+-                    cell_words(cells, -centre, -h, 0.0, QT_NONE)
++                    cell_words(cells, -centre, h, 0.0, QT_NONE)  # SABOTAGE (w751a-mirror-upright): each interval is read backwards
+                 else:
+                     cell_words(cells, centre, h, 0.0, QT_NONE)
+                 cells.extend(Span(self.args))

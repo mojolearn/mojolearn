@@ -7,6 +7,6 @@ diff --git a/optimize/lebedev_table.mojo b/optimize/lebedev_table.mojo
          var kind = Int(orbits[k])
 -        var weight = identical_mul64(12.566370614359172, orbits[k - 1])  # 4 pi
 +        var weight = orbits[k - 1]  # SABOTAGE (w751-sphere-area): the weights sum to 1, not to 4 pi
-         var x = Float64(0.0)
-         var y = Float64(0.0)
-         var z = Float64(1.0)
+         var a = orbits[at]
+         at = k + 1
+         if kind == 1:

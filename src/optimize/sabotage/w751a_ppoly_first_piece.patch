@@ -1,0 +1,12 @@
+diff --git a/optimize/quad_cells.mojo b/optimize/quad_cells.mojo
+--- a/optimize/quad_cells.mojo
++++ b/optimize/quad_cells.mojo
+@@ -836,7 +836,7 @@
+     var high = a.i5
+     while high - low > 1:  # the halvings of the pieces
+         var middle = (low + high) // 2
+-        if dle(breaks[middle], x):
++        if dlt(breaks[middle], first):  # SABOTAGE (w751a-ppoly-first-piece): every x takes the first piece
+             low = middle
+         else:
+             high = middle

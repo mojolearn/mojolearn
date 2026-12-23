@@ -24,7 +24,7 @@ THE REQUEST (optimize/optimize_fn_entry.mojo's layout; this function's own words
 Python-free, no state. Once per call: one copy of the programs' plans; the records are taken when a state's is full."""
 from checks.numerics import _nd_inf, _nd_nan
 from core.fn_f5_shared import (
-    F5IntPtr, F5FloatPtr, f5_count, f5_field, f5_text_field, f5_addr, f5_mint, f5_shape_text,
+    F5IntPtr, F5FloatPtr, f5_count, f5_field, f5_floats, f5_ints, f5_text_field, f5_addr, f5_mint, f5_shape_text,
 )
 from core.host_finite_scan import host_all_finite_f32
 from core.host_parallel import host_parallelize

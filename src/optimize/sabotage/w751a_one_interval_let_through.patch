@@ -1,0 +1,12 @@
+diff --git a/optimize/quad_fn_entry.mojo b/optimize/quad_fn_entry.mojo
+--- a/optimize/quad_fn_entry.mojo
++++ b/optimize/quad_fn_entry.mojo
+@@ -568,7 +568,7 @@
+     else:
+         if not (wvar[0] > -1.0 and wvar[1] > -1.0):
+             raise Error("ValueError: wvar parameters (alpha, beta) must both be >= -1.")
+-        if limit < 2:  # the range is halved before the first rule
++        if limit < 1:  # SABOTAGE (w751a-one-interval-let-through)
+             raise Error("ValueError: Invalid 'limit' argument. There must be at least two subintervals with weight 'alg'")
+
+

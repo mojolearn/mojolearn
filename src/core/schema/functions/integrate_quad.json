@@ -352,7 +352,7 @@
         {"name": "x", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The points, (3, m)."},
         {"name": "w", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The weights, (m,)."}
       ],
-      "conformance": {"refusal": {"param": "n", "kind": "str", "value": "three", "text": "TypeError: mojolearn.integrate.lebedev_rule: n must be an int, got str"}, "verify": {"note": "lane w751: order 3 is the six points of the axes, each 4 pi / 6 (judged in capi/tests/function_conformance_w751.json)", "values": [{"key": "n", "kind": "int", "integer": 3}], "arrays": []}}
+      "conformance": {"refusal": {"param": "n", "kind": "str", "value": "three", "text": "TypeError: mojolearn.integrate.lebedev_rule: n must be an int, got str"}, "verify": {"note": "lane w751a: order 11, 50 points of four kinds of orbit in SciPy's order, weights 4 pi times 4/315, 64/2835, 27/1280 and 14641/725760 (judged in capi/tests/function_conformance_w751.json)", "values": [{"key": "n", "kind": "int", "integer": 11}], "arrays": []}}
     }
   ]
 }

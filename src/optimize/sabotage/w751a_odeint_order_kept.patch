@@ -1,0 +1,12 @@
+diff --git a/optimize/ivp_fn_entry.mojo b/optimize/ivp_fn_entry.mojo
+--- a/optimize/ivp_fn_entry.mojo
++++ b/optimize/ivp_fn_entry.mojo
+@@ -121,7 +121,7 @@
+     var r = word_int(word)
+     if r < 0 or r > n:
+         return word
+-    return int_word(0 if r == n else r + 1)
++    return word  # SABOTAGE (w751a-odeint-order-kept): t is read where y's first value is, and y one place late
+
+
+ def _time_first(mut plan: List[Float32], n: Int):
