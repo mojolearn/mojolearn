@@ -182,7 +182,7 @@ def fn_splev[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
         raise Error("ValueError: 0<=der=" + String(der) + "<=k=" + String(s.k) + " must hold")
     if ext < 0 or ext > 3:
         raise Error("ValueError: ext = " + String(ext) + " not in (0, 1, 2, 3) ")
-    if ext == 2 and ip_outside_at(points.address, points.count(), s.t[s.k], s.t[s.n]) >= 0:
+    if ext == 2 and ip_outside_at(points.f64(),points.count(), s.t[s.k], s.t[s.n]) >= 0:
         raise Error("ValueError: Found x value not in the domain")
     var shape = List[Int]()
     if len(InterpArray(a, q, 1).dims) == 2:
@@ -405,7 +405,7 @@ def fn_spalde[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     var points = InterpArray(a, q, 2)
     ip_needed(points, where, String("x"))
     var count = points.count()
-    if ip_outside_at(points.address, count, s.t[s.k], s.t[s.n]) >= 0:
+    if ip_outside_at(points.f64(),count, s.t[s.k], s.t[s.n]) >= 0:
         raise Error("TypeError: Invalid input data. t(k)<=x<=t(n-k+1) must hold.")
     var fields = ip_field(String("d"))
     var dst = fields.alloc(0, ip_shape(points.dims, ip_one(s.k + 1), 0))
@@ -527,7 +527,7 @@ def fn_design_matrix[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     var n = len(t) - k - 1
     ip_finite(points, String("ValueError: Array must not contain infs or nans."))
     var count = points.count()
-    if q[IP_P + 1] == 0 and ip_outside_at(points.address, count, t[k], t[n]) >= 0:
+    if q[IP_P + 1] == 0 and ip_outside_at(points.f64(),count, t[k], t[n]) >= 0:
         raise Error("ValueError: Out of bounds w/ x.")
     var names: List[String] = [String("data"), String("indices"), String("indptr"), String("shape")]
     var dtypes: List[Int] = [FN_F64, FN_I64, FN_I64, FN_I64]
@@ -627,7 +627,7 @@ def _mint_spline(mut fields: FnResult, t: List[Float64], k: Int, n: Int, y: Inte
 
 def _ends_meet(y: InterpArray, at: Middle) -> Bool:
     """Whether the first and last value of each curve agree as numpy.allclose(first, last, atol=1e-15) has it."""
-    var p = FnF64Ptr(unsafe_from_address=y.address)
+    var p = y.f64()
     for v in range(at.curves()):  # admission: the two ends of each curve
         var before = v // at.after
         var first = p[before * at.n * at.after + v - before * at.after]

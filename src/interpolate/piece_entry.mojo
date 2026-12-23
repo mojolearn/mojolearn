@@ -93,9 +93,9 @@ def interpolate_1d[DEVICE: Bool](x: InterpArray, y: InterpArray, points: InterpA
         raise Error("ValueError: Expect x to not have duplicates")
     var count = points.count()
     if check:
-        var out = ip_outside_at(points.address, count, places[0], places[n - 1])
+        var out = ip_outside_at(points.f64(), count, places[0], places[n - 1])
         if out >= 0:
-            var value = FnF64Ptr(unsafe_from_address=points.address)[out]
+            var value = points.f64()[out]
             if value < places[0]:
                 raise Error("ValueError: A value (" + String(value) + ") in x_new is below the interpolation range's minimum "
                             + "value (" + String(places[0]) + ").")
@@ -273,7 +273,7 @@ def fn_cubic_spline[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     var periodic = start == END_PERIODIC
     var curves = at.curves()
     if periodic:
-        var p = FnF64Ptr(unsafe_from_address=y.address)
+        var p = y.f64()
         for v in range(curves):  # admission: the first and last value of each curve
             var before = v // at.after
             var first = dw(p[before * n * at.after + v - before * at.after])

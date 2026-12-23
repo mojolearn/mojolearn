@@ -316,7 +316,7 @@ def fn_interpn[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> Fn
     var count = total // d
     if q[IP_P + 1] != 0:
         for e in range(d):  # small-loop(the axes)
-            if ip_outside_at(points.address + 8 * e, count, axes[e][0], axes[e][len(axes[e]) - 1], d) >= 0:
+            if ip_outside_at(points.f64() + e, count, axes[e][0], axes[e][len(axes[e]) - 1], d) >= 0:
                 raise Error("ValueError: One of the requested xi is out of bounds in dimension " + String(e))
     var curves = ip_product(values.dims, d, len(values.dims))
     var fields = ip_field(String("y"))
@@ -433,7 +433,7 @@ def _nearest(points: InterpArray, n: Int, d: Int, asked: InterpArray, count: Int
     least one, in float64, so that points far from the origin keep their distances in the search's float32."""
     var shift = List[Float64]()
     var scale = List[Float64]()
-    ip_ranges(points.address, n, d, shift, scale)
+    ip_ranges(points.f64(), n, d, shift, scale)
     for e in range(d):  # small-loop(the axes)
         scale[e] = scale[e] - shift[e] if rescale and scale[e] > shift[e] else 1.0
     var rows = _narrow(points.address, n, d, shift, scale)
@@ -495,7 +495,7 @@ def fn_griddata[DEVICE: Bool](nearest: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF64P
     var shape = List[Int]()
     var count = ip_asked_shape(asked, d, shape)
     var total = asked.count()
-    if total > 0 and not host_all_finite_f64(FnF64Ptr(unsafe_from_address=asked.address), total):
+    if total > 0 and not host_all_finite_f64(asked.f64(), total):
         raise Error("ValueError: " + where + ": xi must be finite")
     var curves = ip_product(values.dims, 1, len(values.dims))
     var fields = ip_field(String("y"))
@@ -643,7 +643,7 @@ def fn_rbf[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResu
     var curves = ip_product(data.dims, 1, len(data.dims))
     if count * curves == 0:
         return fields^
-    if not host_all_finite_f64(FnF64Ptr(unsafe_from_address=x.address), count * d):
+    if not host_all_finite_f64(x.f64(), count * d):
         raise Error("ValueError: " + where + ": x must be finite")
     var found = List[Int32]()
     if local:

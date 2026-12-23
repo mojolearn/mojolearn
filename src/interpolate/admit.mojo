@@ -15,8 +15,8 @@ point outside is an error), and the coordinates a neighbour search takes, which 
 to (interpolate/run.mojo).
 
 UNSAFE OPERATIONS. The caller's arrays and the answers' fields are addresses (core/fn_entry_kit.mojo: the request's and
-the results' own form), and a host task takes the address of what it reads or writes; each owner is named after its tasks.
-Everything between is lists and the run's own words."""
+the results' own form): `InterpArray` makes the typed pointer of an array, and the checks take that. What a check's tasks
+write is a list they borrow. Everything between is lists and the run's own words."""
 from core.fn_entry_kit import FN_F64, FnF64Ptr, FnIntPtr, FnResult, fn_numbers
 from core.host_finite_scan import host_all_finite_f64
 from core.host_parallel import host_parallelize
@@ -55,6 +55,16 @@ struct InterpArray(Copyable, Movable):
 
     def count(self) -> Int:
         return ip_product(self.dims, 0, len(self.dims))
+
+    @always_inline
+    def f64(self) -> FnF64Ptr:
+        """Its float64 elements, the caller's for the call. (The one place where a request's address becomes a pointer.)"""
+        return FnF64Ptr(unsafe_from_address=self.address)
+
+    @always_inline
+    def i64(self) -> FnIntPtr:
+        """Its int64 elements, the same way."""
+        return FnIntPtr(unsafe_from_address=self.address)
 
     def numbers(self) -> List[Float64]:
         """Its numbers, copied once: the places of the data, which the checks and the plan of a fit read."""
@@ -168,11 +178,11 @@ def ip_order(x: List[Float64]) -> Int:
 
 
 def ip_finite(array: InterpArray, text: String) raises:
-    if array.count() > 0 and not host_all_finite_f64(FnF64Ptr(unsafe_from_address=array.address), array.count()):
+    if array.count() > 0 and not host_all_finite_f64(array.f64(), array.count()):
         raise Error(text)
 
 
-def ip_outside_at(address: Int, count: Int, low: Float64, high: Float64, step: Int = 1) -> Int:
+def ip_outside_at(x: FnF64Ptr, count: Int, low: Float64, high: Float64, step: Int = 1) -> Int:
     """The first of `count` points, `step` numbers apart, that is below `low` or above `high` (a NaN is neither); -1 where
     there is none. One split over the cores."""
     if count <= 0:
@@ -180,13 +190,11 @@ def ip_outside_at(address: Int, count: Int, low: Float64, high: Float64, step: I
     var tasks = max(host_predict_task_count_work(count, 2 * count), 1)
     var chunk = host_predict_chunk(count, tasks)
     var found = List[Int](length=tasks, fill=-1)
-    var found_at = Int(found.unsafe_ptr())
 
-    def part(t: Int) {imm address, imm count, imm low, imm high, imm step, imm chunk, imm found_at}:
-        var x = FnF64Ptr(unsafe_from_address=address)
+    def part(t: Int) {mut found, imm x, imm count, imm low, imm high, imm step, imm chunk}:
         for i in range(t * chunk, min((t + 1) * chunk, count)):  # parallel: this task's points
             if x[i * step] < low or x[i * step] > high:
-                FnIntPtr(unsafe_from_address=found_at)[t] = i
+                found[t] = i
                 return
 
     host_parallelize(part, tasks, 2 * count)
@@ -196,24 +204,23 @@ def ip_outside_at(address: Int, count: Int, low: Float64, high: Float64, step: I
     return -1
 
 
-def ip_ranges(address: Int, n: Int, d: Int, mut low: List[Float64], mut high: List[Float64]):
+def ip_ranges(p: FnF64Ptr, n: Int, d: Int, mut low: List[Float64], mut high: List[Float64]):
     """The least and the greatest of each coordinate of n >= 1 points of d finite numbers. One task a coordinate."""
-    low = List[Float64](length=d, fill=0.0)
-    high = List[Float64](length=d, fill=0.0)
-    var low_at = Int(low.unsafe_ptr())
-    var high_at = Int(high.unsafe_ptr())
+    var lows = List[Float64](length=d, fill=0.0)
+    var highs = List[Float64](length=d, fill=0.0)
 
-    def coordinate(e: Int) {imm address, imm low_at, imm high_at, imm n, imm d}:
-        var p = FnF64Ptr(unsafe_from_address=address)
+    def coordinate(e: Int) {mut lows, mut highs, imm p, imm n, imm d}:
         var least = p[e]
         var most = p[e]
         for i in range(1, n):  # parallel: this task's coordinate
             least = min(least, p[i * d + e])
             most = max(most, p[i * d + e])
-        FnF64Ptr(unsafe_from_address=low_at)[e] = least
-        FnF64Ptr(unsafe_from_address=high_at)[e] = most
+        lows[e] = least
+        highs[e] = most
 
     host_parallelize(coordinate, d, 2 * n * d)
+    low = lows^
+    high = highs^
 
 
 def ip_asked_shape(asked: InterpArray, d: Int, mut shape: List[Int]) raises -> Int:
@@ -232,20 +239,18 @@ def ip_asked_shape(asked: InterpArray, d: Int, mut shape: List[Int]) raises -> I
     return total // d
 
 
-def ip_rows_within(address: Int, count: Int, low: Int, high: Int) -> Bool:
+def ip_rows_within(x: FnIntPtr, count: Int, low: Int, high: Int) -> Bool:
     """Whether every one of `count` int64 numbers lies in low .. high - 1. One split over the cores."""
     if count <= 0:
         return True
     var tasks = max(host_predict_task_count_work(count, count), 1)
     var chunk = host_predict_chunk(count, tasks)
     var found = List[Int](length=tasks, fill=0)
-    var found_at = Int(found.unsafe_ptr())
 
-    def part(t: Int) {imm address, imm count, imm low, imm high, imm chunk, imm found_at}:
-        var x = FnIntPtr(unsafe_from_address=address)
+    def part(t: Int) {mut found, imm x, imm count, imm low, imm high, imm chunk}:
         for i in range(t * chunk, min((t + 1) * chunk, count)):  # parallel: this task's numbers
             if x[i] < low or x[i] >= high:
-                FnIntPtr(unsafe_from_address=found_at)[t] = 1
+                found[t] = 1
                 return
 
     host_parallelize(part, tasks, count)
