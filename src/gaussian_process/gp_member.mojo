@@ -28,7 +28,8 @@ NEW PARAMETER WORDS (float64; header of 12, then the kernel's postfix table):
   then kinds[N] (node kind codes), parameters[N] (each node's parameter),
   lengths[N] (each node's length-scale count), scales[S] (in node order),
   targets[N] (0 fixed node, 1 a free node whose value is its parameter,
-  2 a free node whose values are its length scales), bounds[B] (lower,
+  2 a free node whose values are its length scales, 3 / 4 a node whose first
+  / second length scale alone is free: lane w737), bounds[B] (lower,
   upper per free value, in postfix order).
   Total: 12 + 4 N + S + B words.
 
@@ -124,6 +125,19 @@ from gaussian_process.checks.sample_y import gp_sample_y_validate  # lane w708: 
 from gaussian_process.gp_native_fit_summary import GPCFitSummary
 from gaussian_process.gp_schema import gp_spec_is_state, gp_spec_counts, GP_SPEC_HEAD
 from gaussian_process.gp_schema import gp_compound_parts, GP_SPEC_COMPOUND  # lane w708b
+from gaussian_process.gp_schema import (  # lane w737
+    GP_TARGET_FIRST, GP_TARGET_NONE, GP_TARGET_SCALES, gp_spec_of_node, gp_target_values,
+)
+from gaussian_process.gp_leaf_cells import GP_K_DOT, GP_K_PAIRWISE, GP_K_POW
+from gaussian_process.gp_native_api import (
+    GPKernelRequest, GP_CAP_KERNEL, GP_KERNEL_DIAGONAL, GP_KERNEL_MATRIX,
+)
+from kernel_methods.kernel_cells import PK_ADDITIVE_CHI2, PK_CHI2, PK_RBF
+from checks.numerics import identical_exp64
+from core.family_cast_impl import family_min_f32
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_list_ptr, host_predict_chunk, host_predict_task_count
+from core.member_abi import MEMBER_STEPS_RANK4_BASE, MEMBER_STEPS_RANK4_SPAN
 from gaussian_process.gp_kernel_public_native_run import _kernel_log
 from gaussian_process.gp_native_normalization import (
     GPRNormalizeRequest, gp_normalize_target_columns, gp_normalize_targets,
@@ -149,7 +163,7 @@ from core.member_abi import (
 )
 from core.member_convert import member_convert
 from gaussian_process.gp_fp_words_run import gp_fp_unpack_bits
-from gaussian_process.checks.kernels import GP_K_CONST, GP_K_WHITE, GP_K_SUM, GP_K_PROD, GP_K_TANIMOTO
+from gaussian_process.checks.kernels import GP_K_CONST, GP_K_WHITE, GP_K_SUM, GP_K_PROD, GP_K_TANIMOTO, GP_K_MINMAX
 # the C path's method keywords as option words (lane M-GP's sample_y / log_marginal_likelihood; audit-p3-m-gp: used
 # but never imported, a first-build compile error)
 from core.member_abi import MEMBER_FIT_OPTIONS
@@ -227,6 +241,12 @@ comptime _ESTIMATOR_STEP = 10
 comptime _B_MODES = MEMBER_BLOCK_FAMILY + 24
 comptime _B_CLASS_KERNELS = MEMBER_BLOCK_FAMILY + 25
 comptime _B_STATS = MEMBER_BLOCK_FAMILY + 26
+#: lane w737: a kernel specification's last query (`_spec_query`), by name only: the values (K or the diagonal), K's
+#: gradient, is_stationary's one byte, and clone_with_theta's new state as [its kind, its member handle]
+comptime _B_KERNEL_VALUES = MEMBER_BLOCK_FAMILY + 27
+comptime _B_KERNEL_GRADIENT = MEMBER_BLOCK_FAMILY + 28
+comptime _B_KERNEL_STATIONARY = MEMBER_BLOCK_FAMILY + 29
+comptime _B_KERNEL_CLONE = MEMBER_BLOCK_FAMILY + 30
 #: lane w708b: a CompoundKernel's `kernels`, by name only: kernel k's specification words at + 2 k (`_compound_export`)
 comptime _B_COMPOUND_KERNELS = MEMBER_BLOCK_FAMILY + 40
 comptime _GPC_BLOCKS = 11
@@ -336,6 +356,13 @@ struct GpMemberSlot(Copyable, Movable, Defaultable):
     # `kernel` is every fit's. `class_words`: their export words (_B_CLASS_KERNELS)
     var class_kernels: List[GPKernelStorage]
     var class_words: List[Float32]
+    # A kernel specification's last query (lane w737, `_spec_query`): the blocks _B_KERNEL_*, `kernel_shape` the
+    # [rows, columns, steps] of the values and then of the gradient. Empty for an estimator
+    var kernel_values: List[Float32]
+    var kernel_gradient: List[Float32]
+    var kernel_shape: List[Int]
+    var kernel_said: List[UInt8]
+    var kernel_made: List[Int64]
 
     def __init__(out self):
         self.params = List[Float64]()
@@ -398,6 +425,11 @@ struct GpMemberSlot(Copyable, Movable, Defaultable):
         self.modes = List[Float32]()
         self.class_kernels = List[GPKernelStorage]()
         self.class_words = List[Float32]()
+        self.kernel_values = List[Float32]()
+        self.kernel_gradient = List[Float32]()
+        self.kernel_shape = List[Int]()
+        self.kernel_said = List[UInt8]()
+        self.kernel_made = List[Int64]()
 
     def clear(mut self):
         self.fitted = False
@@ -463,8 +495,9 @@ struct GpMemberSlot(Copyable, Movable, Defaultable):
 # never reads a V4 slot
 # V5 (lane doors-data P7, audit doors-data: the bump the lane owed): GpMemberSlot gained `fp_fit` / `fp_query` (the
 # unpacked fingerprint X); a new name, so a V4 binary in the same process never reads a V5 slot
-# V7 (lane w708a): GpMemberSlot gained the targets, the kept modes and the classes' own kernels (its last fields)
-comptime _STORE = MemberStore[GpMemberSlot, "MojolearnGpMemberStoreV7", 7, "Gp", _CHUNK, _INDEX_SPAN]
+# V7 (lane w708a): GpMemberSlot gained the targets, the kept modes and the classes' own kernels
+# V8 (lane w737): GpMemberSlot gained a kernel specification's last query (its last fields)
+comptime _STORE = MemberStore[GpMemberSlot, "MojolearnGpMemberStoreV8", 8, "Gp", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[GpMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -600,6 +633,34 @@ def _parse_spec(call: _Call) raises -> Int:
     return _mint(words^, GPKernelStorage(), List[Int32](), List[Float32](), List[Int]())
 
 
+def _kernel_table(words: List[Float64], first: Int, nodes: Int, scale_words: Int, mut base: GPKernelStorage,
+                  mut flags: List[Int32], mut targets: List[Int]) raises -> Int:
+    """The provider's kernel table (float32), its free flags and its targets from the node table at `words[first]` (kinds,
+    parameters, lengths, scales, targets): an estimator's NEW words, or a kernel specification's canonical ones. The
+    table is not finished (`GPKernelStorage.finish`). Returns its free values. Once per construction or kernel call."""
+    var at = first
+    for i in range(nodes):  # driver-loop: over the kernel's postfix nodes
+        base.kinds.append(Int32(Int(words[at + i])))
+        base.parameters.append(Float32(words[at + nodes + i]))
+        base.lengths.append(Int32(Int(words[at + 2 * nodes + i])))
+    at += 3 * nodes
+    for i in range(scale_words):  # driver-loop: over the kernel's length-scale words
+        base.scales.append(Float32(words[at + i]))
+    at += scale_words
+    var taken = 0
+    for i in range(nodes):  # driver-loop: over the kernel's postfix nodes
+        var target = Int(words[at + i])
+        var values = gp_target_values(target, Int(base.lengths[i]))
+        if values < 0:
+            raise Error("member ABI: a Gp member kernel node target is one of 0 .. 4")
+        taken += values
+        targets.append(target)
+        # the provider's free flag (gaussian_process/gp_grad_items.mojo A NODE'S FREE FLAG): 1 every value, 2 the first
+        # table entry alone, 3 the second
+        flags.append(Int32(0 if target == GP_TARGET_NONE else (1 if target <= GP_TARGET_SCALES else target - 1)))
+    return taken
+
+
 def _parse(call: _Call) raises -> Int:
     """NEW: check the parameter words, build the kernel table, mint."""
     var count = call[].param_count
@@ -623,28 +684,9 @@ def _parse(call: _Call) raises -> Int:
     var base = GPKernelStorage()
     var flags = List[Int32]()
     var targets = List[Int]()
-    var at = _HEADER
-    for i in range(nodes):  # driver-loop: over the kernel's postfix nodes
-        base.kinds.append(Int32(Int(words[at + i])))
-        base.parameters.append(Float32(words[at + nodes + i]))
-        base.lengths.append(Int32(Int(words[at + 2 * nodes + i])))
-    at += 3 * nodes
-    for i in range(scale_words):  # driver-loop: over the kernel's length-scale words
-        base.scales.append(Float32(words[at + i]))
-    at += scale_words
-    var taken = 0
-    for i in range(nodes):  # driver-loop: over the kernel's postfix nodes
-        var target = Int(words[at + i])
-        if target == 1:
-            taken += 1
-        elif target == 2:
-            taken += Int(base.lengths[i])
-        elif target != 0:
-            raise Error("member ABI: a Gp member kernel node target is 0, 1 or 2")
-        targets.append(target)
-        flags.append(Int32(0 if target == 0 else 1))
-    if taken != free:
+    if _kernel_table(words, _HEADER, nodes, scale_words, base, flags, targets) != free:
         raise Error("member ABI: the Gp member's free values do not match its kernel table")
+    var at = _HEADER + 3 * nodes + scale_words
     if kind == _KIND_GPC and (words[3] != 0.0 or Int(words[1]) < 1):
         # The classifier's kernel is fitted as given (optimizer=None; its free values serve
         # log_marginal_likelihood(theta) and kernel_, lane w708) and its
@@ -680,6 +722,9 @@ def _with_values(slot: _Slot, values: List[Float64], fitted: Bool = False) -> GP
             for j in range(length):  # driver-loop: over one node's length scales
                 kernel.scales[offset + j] = Float32(values[pos])
                 pos += 1
+        elif slot[].targets[i] >= GP_TARGET_FIRST:
+            kernel.scales[offset + slot[].targets[i] - GP_TARGET_FIRST] = Float32(values[pos])
+            pos += 1
         offset += length
     return kernel^
 
@@ -1410,23 +1455,8 @@ def _kernel_words(slot: _Slot, kernel: GPKernelStorage) raises -> List[Float64]:
     if n < 1 or len(kernel.kinds) != n or len(p) < 12 + 4 * n + s:
         raise Error("member ABI: the Gp state's fitted kernel does not match its table")
     var root = Int(kernel.kinds[n - 1])
-    # the member's node codes (gaussian_process/checks/kernels.mojo GP_K_*) -> the specification kinds (gp_kernels.json)
-    var kind = 2
-    if root == 1:
-        kind = 3
-    elif root == 2:
-        kind = 4
-    elif root == 3:
-        kind = 5
-    elif root == 4:
-        kind = 8
-    elif root == 5:
-        kind = 9
-    elif root == 6:
-        kind = 6
-    elif root == 7:
-        kind = 7
-    elif root != 0:
+    var kind = gp_spec_of_node(root)
+    if kind < 0:
         raise Error("member ABI: the Gp kernel's root node code " + String(root) + " names no kernel class")
     var words = List[Float64](capacity=2 + len(p) - 8)
     words.append(Float64(kind))
@@ -2293,12 +2323,13 @@ def _spec(slot: _Slot) -> Bool:
     return gp_spec_is_state(Int(slot[].params[0]))
 
 
-comptime _SPEC_NAMES = "ConstantKernel / WhiteKernel / RBF / Matern / TanimotoKernel / MinMaxKernel / Sum / Product / CompoundKernel"
+comptime _SPEC_NAMES = ("ConstantKernel / WhiteKernel / RBF / Matern / TanimotoKernel / MinMaxKernel / RationalQuadratic / "
+    "ExpSineSquared / DotProduct / PairwiseKernel / Sum / Product / Exponentiation / CompoundKernel")
 
 
-def _spec_theta(words: List[Float64], at: Int, count: Int, mut theta: List[Float64]) raises:
-    """The natural log of every free value of the kernel whose canonical words are `words[at : at + count]`, in
-    postfix order (a free node's parameter, or its length scales), appended to `theta`."""
+def _spec_free_places(words: List[Float64], at: Int, count: Int) raises -> List[Int]:
+    """Where the free values of the kernel whose canonical words are `words[at : at + count]` are, in postfix order: a
+    free node's parameter, or its free length scales. theta reads them there and clone_with_theta writes them there."""
     var counts = gp_spec_counts(words, at, count)
     var n = counts[0]
     var s = counts[1]
@@ -2306,16 +2337,27 @@ def _spec_theta(words: List[Float64], at: Int, count: Int, mut theta: List[Float
     var lengths = at + GP_SPEC_HEAD + 2 * n
     var scales = at + GP_SPEC_HEAD + 3 * n
     var targets = at + GP_SPEC_HEAD + 3 * n + s
+    var places = List[Int]()
     var offset = 0
     for i in range(n):  # driver-loop: over the kernel's postfix nodes
         var target = Int(words[targets + i])
         var length = Int(words[lengths + i])
         if target == 1:
-            theta.append(_kernel_log(words[parameters + i]))
-        elif target == 2:
+            places.append(parameters + i)
+        elif target == GP_TARGET_SCALES:
             for j in range(length):  # driver-loop: over one node's length scales
-                theta.append(_kernel_log(words[scales + offset + j]))
+                places.append(scales + offset + j)
+        elif target >= GP_TARGET_FIRST:
+            places.append(scales + offset + target - GP_TARGET_FIRST)
         offset += length
+    return places^
+
+
+def _spec_theta(words: List[Float64], at: Int, count: Int, mut theta: List[Float64]) raises:
+    """The natural log of every free value (`_spec_free_places`), appended to `theta`."""
+    var places = _spec_free_places(words, at, count)
+    for p in range(len(places)):  # small-loop(the kernel's free values)
+        theta.append(_kernel_log(words[places[p]]))
 
 
 def _spec_bounds(words: List[Float64], at: Int, count: Int, mut logs: List[Float64]) raises:
@@ -2419,12 +2461,239 @@ def _spec_export(slot: _Slot, call: _Call) raises:
     call[].out_cols = 3
 
 
+# ---- A KERNEL SPECIFICATION CALLED (lane w737): scikit-learn 1.9.1 gaussian_process/kernels.py `Kernel.__call__`, `diag`,
+# `is_stationary` and `clone_with_theta`, as family queries of the specification's state (gp_kernels.json). The answers
+# are kept in the state (its `kernel_*` fields) for the call's RESULT blocks, until its next such query.
+#   GP_QUERY_KERNEL      x float32 m x d; option words 0 eval_gradient (0 / 1), 1 .. 3 Y's header (given, rows, columns),
+#                        then Y's float32 words two to a float64 word. K and, with eval_gradient, its gradient
+#   GP_QUERY_DIAG        x float32 m x d
+#   GP_QUERY_STATIONARY  nothing
+#   GP_QUERY_CLONE       option word 0 theta's length, then theta
+comptime GP_QUERY_KERNEL = 10
+comptime GP_QUERY_DIAG = 11
+comptime GP_QUERY_STATIONARY = 12
+comptime GP_QUERY_CLONE = 13
+comptime _KERNEL_WORDS = 4
+
+
+def _table_reads_chi2(words: List[Float64], first: Int, nodes: Int) -> Bool:
+    """A node table at `words[first]` with a PairwiseKernel of a chi2 metric, which reads nonnegative rows only."""
+    for i in range(nodes):  # small-loop(the kernel's nodes)
+        if Int(words[first + i]) == GP_K_PAIRWISE and Int(words[first + nodes + i]) >= PK_CHI2 and Int(
+                words[first + nodes + i]) <= PK_ADDITIVE_CHI2:
+            return True
+    return False
+
+
+def _chi2_rows(address: Int, count: Int, name: String) raises:
+    """scikit-learn's metrics.pairwise additive_chi2_kernel on a negative value. One scan across the host's cores."""
+    if count > 0 and family_min_f32(_f32p(address), count) < Float32(0):
+        raise Error("ValueError: " + name + " contains negative values.")
+
+
+def _kernel_x(call: _Call) raises:
+    _whole(call)
+    _dense(call[].x, MEMBER_F32, "X")
+    if call[].x.rows < 1 or call[].x.cols < 1:
+        raise Error("ValueError: Found array with " + String(call[].x.rows) + " sample(s) and " + String(call[].x.cols)
+                    + " feature(s) while a kernel needs at least one of each")
+    if (call[].flags & MEMBER_X_TESTED) == 0:
+        _finite_of(call[].x, "X", "Kernel")
+
+
+def _spec_parts(words: List[Float64]) raises -> List[Int]:
+    """[first word, word count] of each kernel of a specification: a CompoundKernel's, or the one kernel itself."""
+    if Int(words[0]) == GP_SPEC_COMPOUND:
+        return gp_compound_parts(words)
+    return [0, len(words)]
+
+
+def _spec_values(slot: _Slot, call: _Call, what: Int, other: Int, other_rows: Int, want: Bool) raises:
+    """`what` (GP_KERNEL_*) of every kernel of the specification into `kernel_values` (and `kernel_gradient`), a
+    CompoundKernel's side by side on the last axis (np.dstack; np.vstack(...).T of its diagonals)."""
+    var route = call[].route
+    if (route.flags & GP_CAP_KERNEL) == 0:
+        raise Error("ImportError: the connected GP provider does not support kernel_values")
+    ref words = slot[].params
+    var parts = _spec_parts(words)
+    var kernels = len(parts) // 2
+    var m = call[].x.rows
+    var d = call[].x.cols
+    var n = other_rows if other != 0 else m
+    var cells = m if what == GP_KERNEL_DIAGONAL else m * n
+    var free = Int(words[parts[0] + 3])
+    var tested = False
+    for k in range(kernels):  # driver-loop: over the compound's kernels (model structure)
+        var at = parts[2 * k]
+        if want and Int(words[at + 3]) != free:
+            raise Error("ValueError: CompoundKernel: eval_gradient needs kernels of one number of free hyperparameters, "
+                        + "got " + String(free) + " and " + String(Int(words[at + 3])))
+        if not tested and _table_reads_chi2(words, at + GP_SPEC_HEAD, Int(words[at + 1])):
+            tested = True
+            _chi2_rows(call[].x.data, m * d, "X")
+            if other != 0:
+                _chi2_rows(other, n * d, "Y")
+    var values = List[Float32](unsafe_uninit_length=max(kernels * cells, 1))
+    var gradient = List[Float32](unsafe_uninit_length=max(kernels * cells * free, 1) if want else 1)
+    var driver = GPDriver(route.entry.call)
+    for k in range(kernels):  # driver-loop: over the compound's kernels (model structure)
+        var at = parts[2 * k]
+        var table = GPKernelStorage()
+        var flags = List[Int32]()
+        var targets = List[Int]()
+        _ = _kernel_table(words, at + GP_SPEC_HEAD, Int(words[at + 1]), Int(words[at + 2]), table, flags, targets)
+        table.finish()
+        _ = driver.kernel_values(GPKernelRequest(
+            call[].x.data, other, Int(values.unsafe_ptr() + k * cells),
+            Int(gradient.unsafe_ptr() + k * cells * free) if want else 0, Int(flags.unsafe_ptr()), m, n, d, table.view(),
+            what))
+        _ = len(flags)  # read by the request through its address
+        _ = table^
+    if kernels > 1:
+        values = _side_by_side(values, cells, kernels)
+        if want:
+            gradient = _side_by_side(gradient, cells * free, kernels)
+    var diagonal = what == GP_KERNEL_DIAGONAL
+    var compound = Int(words[0]) == GP_SPEC_COMPOUND
+    slot[].kernel_values = values^
+    slot[].kernel_gradient = gradient^
+    # the views' [rows, columns, steps] (core/member_result.mojo: the rank of a "member" shaped output)
+    if diagonal:
+        slot[].kernel_shape = [m, kernels, 0 if compound else -1]
+    else:
+        slot[].kernel_shape = [m, n * kernels, n if compound else 0]
+        if want:
+            slot[].kernel_shape.append(n * free * kernels)
+            # rank 3 (n, n, F); a compound's rank 4 (n, n, F, kernels)
+            slot[].kernel_shape.append(MEMBER_STEPS_RANK4_BASE - (n + free * MEMBER_STEPS_RANK4_SPAN)
+                                       if compound and free > 0 else n)
+
+
+def _side_by_side(parts: List[Float32], cells: Int, count: Int) -> List[Float32]:
+    """`count` blocks of `cells` values, one after another, as cells x count: the layout of a CompoundKernel's answer."""
+    var wide = List[Float32](unsafe_uninit_length=max(cells * count, 1))
+    var src = host_list_ptr(parts)
+    var dst = host_list_ptr(wide)
+    var tasks = host_predict_task_count(cells)
+    var chunk = host_predict_chunk(cells, tasks)
+
+    def rows(task: Int) {imm src, imm dst, imm cells, imm count, imm chunk}:
+        for c in range(task * chunk, min(task * chunk + chunk, cells)):
+            for k in range(count):
+                dst.unsafe_store(c * count + k, src.unsafe_load(k * cells + c))
+
+    if tasks == 1:
+        rows(0)
+    else:
+        host_parallelize(rows, tasks)
+    return wide^
+
+
+def _node_is_stationary(code: Int, parameter: Float64) -> Bool:
+    """A function of x - y: every node but the dot product, the fingerprint similarities and a PairwiseKernel of
+    another metric than 'rbf' (scikit-learn's own test); an operator is its operands'."""
+    if code == GP_K_PAIRWISE:
+        return Int(parameter) == PK_RBF
+    return code != GP_K_DOT and code != GP_K_TANIMOTO and code != GP_K_MINMAX
+
+
+def _spec_query(slot: _Slot, call: _Call) raises:
+    """The four queries above; another is refused in words."""
+    var which = call[].block
+    if which == GP_QUERY_DIAG:
+        _kernel_x(call)
+        _spec_values(slot, call, GP_KERNEL_DIAGONAL, 0, 0, False)
+        return
+    if which == GP_QUERY_STATIONARY:
+        ref words = slot[].params
+        var parts = _spec_parts(words)
+        var stationary = True
+        for k in range(len(parts) // 2):  # driver-loop: over the compound's kernels (model structure)
+            var first = parts[2 * k] + GP_SPEC_HEAD
+            var nodes = Int(words[parts[2 * k] + 1])
+            for i in range(nodes):  # small-loop(the kernel's nodes)
+                stationary = stationary and _node_is_stationary(Int(words[first + i]), words[first + nodes + i])
+        slot[].kernel_said = [UInt8(1 if stationary else 0)]
+        return
+    if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or not call[].params:
+        raise Error("member ABI: a Gp kernel query carries its keywords' option words (MEMBER_FIT_OPTIONS)")
+    var options = _F64P(unsafe_from_address=call[].params)
+    if which == GP_QUERY_KERNEL:
+        _kernel_x(call)
+        var want = options[0] != 0.0
+        if options[1] == 0.0:
+            _spec_values(slot, call, GP_KERNEL_MATRIX, 0, 0, want)
+            return
+        if want:
+            raise Error("ValueError: Gradient can only be evaluated when Y is None.")
+        var rows = Int(options[2])
+        var cols = Int(options[3])
+        if rows < 1 or cols != call[].x.cols:
+            raise Error("ValueError: X and Y must have the same number of columns, got " + String(call[].x.cols) + " and "
+                        + String(cols))
+        if call[].param_count < _KERNEL_WORDS + (rows * cols + 1) // 2:
+            raise Error("member ABI: a Gp kernel query's Y words do not match their header")
+        var other = call[].params + _KERNEL_WORDS * size_of[Float64]()
+        if not host_all_finite_f32(_f32p(other), rows * cols):
+            raise Error("ValueError: " + admitted_finite_wording("Kernel", "Y"))
+        _spec_values(slot, call, GP_KERNEL_MATRIX, other, rows, False)
+        return
+    if which == GP_QUERY_CLONE:
+        var given = Int(options[0])
+        var words = slot[].params.copy()
+        var parts = _spec_parts(words)
+        var places = List[Int]()
+        for k in range(len(parts) // 2):  # driver-loop: over the compound's kernels (model structure)
+            places.extend(_spec_free_places(words, parts[2 * k], parts[2 * k + 1]))
+        if given != len(places) or call[].param_count < 1 + given:
+            raise Error("ValueError: theta has not the correct number of entries. Should be " + String(len(places))
+                        + "; given are " + String(given))
+        for p in range(given):  # small-loop(the kernel's free values)
+            words[places[p]] = identical_exp64(options[1 + p])
+        var kind = Int(words[0])
+        slot[].kernel_made = [Int64(kind), Int64(_mint(words^, GPKernelStorage(), List[Int32](), List[Float32](),
+                                                       List[Int]()))]
+        return
+    raise Error("member ABI: a Gp kernel specification has no query " + String(which))
+
+
+def _spec_query_export(slot: _Slot, call: _Call) raises -> Bool:
+    """The answer of the state's last query of a kind, by name; False for a block that is none of theirs."""
+    var block = call[].block
+    if block == _B_KERNEL_VALUES or block == _B_KERNEL_GRADIENT:
+        ref shape = slot[].kernel_shape
+        var at = 0 if block == _B_KERNEL_VALUES else 2
+        if len(shape) < 3 + at:
+            raise Error("member ABI: this Gp kernel answered no such query yet")
+        var address = Int(slot[].kernel_values.unsafe_ptr())
+        if at > 0:
+            address = Int(slot[].kernel_gradient.unsafe_ptr())
+        call[].dst = MemberMatrix(address, shape[0], shape[1 + at], MEMBER_F32)
+        call[].dst.steps = shape[2 + at]
+        return True
+    if block == _B_KERNEL_STATIONARY:
+        if len(slot[].kernel_said) == 0:
+            raise Error("member ABI: this Gp kernel answered no such query yet")
+        call[].dst = MemberMatrix(Int(slot[].kernel_said.unsafe_ptr()), 1, 1, MEMBER_U8)
+        return True
+    if block == _B_KERNEL_CLONE:
+        if len(slot[].kernel_made) != 2:
+            raise Error("member ABI: this Gp kernel answered no such query yet")
+        call[].dst = MemberMatrix(Int(slot[].kernel_made.unsafe_ptr()), 1, 2, MEMBER_I64)
+        return True
+    return False
+
+
 def _spec_operation(slot: _Slot, call: _Call, operation: Int) raises:
     """Every operation of a kernel specification's state besides NEW, FREE and CAPABILITIES (lane M-GP): EXPORT its
-    blocks; anything else is refused in words (it has no fit and no prediction: it is a GaussianProcessRegressor's
-    or GaussianProcessClassifier's `kernel`)."""
+    blocks, its queries (`_spec_query`, lane w737); anything else is refused in words (it has no fit and no prediction:
+    it is a GaussianProcessRegressor's or GaussianProcessClassifier's `kernel`)."""
     if operation == MEMBER_OP_EXPORT:
-        _spec_export(slot, call)
+        if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0 or not _spec_query_export(slot, call):
+            _spec_export(slot, call)
+        return
+    if operation == MEMBER_OP_PREDICT and (call[].flags & MEMBER_FAMILY_QUERY) != 0:
+        _spec_query(slot, call)
         return
     raise Error("TypeError: mojolearn core: a kernel specification (" + String(_SPEC_NAMES) + ") has no fit and "
                 + "no prediction: pass it as the kernel of a GaussianProcessRegressor or GaussianProcessClassifier")
@@ -2441,6 +2710,8 @@ comptime _CAN_COMMON = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT 
 # an import makes the state own them (LIFETIME in the module docstring).
 comptime _CAN_GPR = _CAN_COMMON | MEMBER_CAN_PREDICT_STD | MEMBER_BORROWS_FIT | MEMBER_CAN_NOTICES
 comptime _CAN_GPC = _CAN_COMMON | MEMBER_CAN_PREDICT_PROBA | MEMBER_CAN_CLASSIFIER | MEMBER_BORROWS_FIT
+#: a kernel specification (lane w737): its queries (`_spec_query`) and its blocks; no fit
+comptime _CAN_SPEC = MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT
 
 
 def _gp_outputs(call: _Call, classifier: Bool, classes: Int, targets: Int = 1) raises:
@@ -2516,7 +2787,8 @@ def _gp_member(operation: Int, address: Int) raises -> Int:
     var call = _Call(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
         var bits = _gp_member_whole(operation, address)
-        if bits != 0 and _route_fold(call, _asked_kind(call)):  # a kernel specification (bits 0) reads no fold
+        var kind = _asked_kind(call)
+        if not gp_spec_is_state(kind) and _route_fold(call, kind):  # a kernel specification reads no fold
             bits |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
         # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was none): every
         # process-wide state the GP kinds reach has its own lock: the store (lock word), the resident fits
@@ -2524,7 +2796,7 @@ def _gp_member(operation: Int, address: Int) raises -> Int:
         # (lock), the Cholesky stage (cholesky/estimator.mojo CHOL_STAGE, lock word), the API tables and the image's
         # context (published once; used under the device-work lock). The old door's "GIL held" phases copied the
         # caller's own arrays (GP_CHOL_LOAD into a heap owner of the call), never a shared store. A kernel
-        # specification (bits 0) keeps no bit: it is made and read, never fitted.
+        # specification's queries reach the same store and provider alone (lane w737).
         if bits != 0:
             bits |= MEMBER_GIL_FREE
         return bits
@@ -2552,6 +2824,42 @@ def _asked_kind(call: _Call) -> Int:
     return -1
 
 
+def _asked_chi2(call: _Call) -> Bool:
+    """The live state's kernel, or the NEW words', reads nonnegative rows only (lane w737): its rows are taken on the
+    host, where `_rows_admitted` tests them, never as a device fold slot."""
+    try:
+        if call[].state != 0:
+            return _estimator_chi2(_Slot(unsafe_from_address=_STORE.lookup(call[].state)))
+        var count = call[].param_count
+        if call[].params and count > _HEADER:
+            var words = _F64P(unsafe_from_address=call[].params)
+            var nodes = Int(words[8])
+            if nodes < 1 or count < _HEADER + 2 * nodes:
+                return False
+            for i in range(nodes):  # small-loop(the kernel's nodes)
+                if Int(words[_HEADER + i]) == GP_K_PAIRWISE and words[_HEADER + nodes + i] >= Float64(PK_CHI2):
+                    return True
+    except:
+        pass
+    return False
+
+
+def _estimator_chi2(slot: _Slot) -> Bool:
+    ref words = slot[].params
+    return len(words) >= _HEADER and _table_reads_chi2(words, _HEADER, Int(words[8]))
+
+
+def _rows_admitted(slot: _Slot, call: _Call) raises:
+    """An estimator's X under a PairwiseKernel of a chi2 metric (lane w737): refused on a negative value, as
+    scikit-learn's additive_chi2_kernel refuses it. For every other kernel a look at its few nodes, once per call."""
+    if not _estimator_chi2(slot) or not call[].x.given():
+        return
+    if call[].x.home == MEMBER_HOME_DEVICE or call[].x.data < 0:
+        raise Error("TypeError: a PairwiseKernel of metric 'chi2' or 'additive_chi2' reads X as host rows")
+    _dense(call[].x, MEMBER_F32, "X")
+    _chi2_rows(call[].x.data, call[].x.rows * call[].x.cols, "X")
+
+
 def _route_fold(call: _Call, kind: Int) -> Bool:
     """A GPU route where every operation of `kind` reads a device fold slot,
     and whose image ships the x_prep family store. Every GPU image's fits
@@ -2563,7 +2871,7 @@ def _route_fold(call: _Call, kind: Int) -> Bool:
     the one-vs-rest query or the list query per column, which read the word
     too. A host route answers no fold: the caller takes the fold's rows
     itself. Asked with the capabilities, once per member class."""
-    if call[].route.device != DEVICE_GPU:
+    if call[].route.device != DEVICE_GPU or _asked_chi2(call):
         return False
     var caps = call[].route.flags
     var regressor = (caps & GP_CAP_RESIDENT) == GP_CAP_RESIDENT
@@ -2650,7 +2958,7 @@ def _tanimoto_only(slot: _Slot) -> Bool:
         var k = Int(slot[].base.kinds[i])
         if k == GP_K_TANIMOTO:
             tanimoto = True
-        elif k != GP_K_CONST and k != GP_K_WHITE and k != GP_K_SUM and k != GP_K_PROD:
+        elif k != GP_K_CONST and k != GP_K_WHITE and k != GP_K_SUM and k != GP_K_PROD and k != GP_K_POW:
             return False
     return tanimoto
 
@@ -2743,17 +3051,17 @@ def _gp_member_body(operation: Int, address: Int) raises -> Int:
     var call = _Call(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
         if call[].state == 0:
-            # Kind-exact from the NEW words when given (item 17); a kernel specification (lane M-GP) can nothing.
+            # Kind-exact from the NEW words when given (item 17); a kernel specification answers its queries (lane w737).
             if call[].params and call[].param_count >= 1:
                 var asked = Int(_F64P(unsafe_from_address=call[].params)[0])
                 if gp_spec_is_state(asked):
-                    return 0
+                    return _CAN_SPEC
                 return _CAN_GPC if asked == _KIND_GPC else _CAN_GPR
             return _CAN_GPR | _CAN_GPC
         # A live state answers for its own kind.
         var held = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
         if _spec(held):
-            return 0
+            return _CAN_SPEC
         # lane doors-data P7: a Tanimoto-only kernel takes X as fingerprint words (the C entry passes them by pointer)
         var fp_words = MEMBER_X_FP_WORDS if _tanimoto_only(held) else 0
         return (_CAN_GPC if _gpc(held) else _CAN_GPR) | fp_words
@@ -2795,6 +3103,9 @@ def _gp_member_body(operation: Int, address: Int) raises -> Int:
         _gp_outputs(call, classifier, slot[].classes if slot[].classes > 0 else call[].classes,
             1 if classifier else _answer_targets(slot))
         return 0
+    if (operation == MEMBER_OP_FIT or operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_PREDICT_STD
+            or operation == MEMBER_OP_PREDICT_PROBA):
+        _rows_admitted(slot, call)
     if classifier:
         if operation == MEMBER_OP_FIT:
             _gpc_fit(slot, call)
