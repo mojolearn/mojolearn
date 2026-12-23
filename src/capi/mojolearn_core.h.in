@@ -94,7 +94,11 @@
  * the same way (one compare per call; core/column_forward.mojo). So is a load of a model saved from a CPU state, and
  * a construction whose nested estimators are all CPU states; nested estimators of both columns are refused naming
  * both. When libmojolearn_core is not beside the GPU library the refusal names the file and the directory it was
- * looked for in. Install the two libraries (and the Mojo runtime) in one directory: they share the core's named
+ * looked for in. A METAL LIBRARY ON A MAC THAT CANNOT RUN IT (an older macOS than the library's minimum, or a Metal
+ * that does not start; asked once per process of libmojolearn_select beside it) serves device None the same way, on
+ * the CPU library, with one message on standard error; it refuses MOJOLEARN_DEVICE_GPU with the reason, and so does
+ * the fast library every request but device='cpu' and numeric_mode='identical', and mojolearn_verify_run the run.
+ * Install the two libraries (and the Mojo runtime) in one directory: they share the core's named
  * process slots (the state table, the RESULT store, the last error). No CPU route is ever substituted for a missing
  * GPU kernel: device None and device GPU run on the GPU library's own column. The numeric mode is the library's: `numeric_mode`
  * None or the library's own runs; `fast` asked of an identical library is answered by its identical kernels, on

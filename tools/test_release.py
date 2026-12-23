@@ -1209,6 +1209,12 @@ def test_the_cpp_and_mojo_install_checks_use_the_archive_alone():
     for var in ("MOJOLEARN_CAPI_DIR", "MOJOLEARN_LIB_DIR", "MOJOLEARN_RUNTIME_LIB_DIR", "MOJOLEARN_LIB_NAME",
                 "CMAKE_PREFIX_PATH"):
         assert "-u %s" % var in cpp, var
+    # a program linked with the Metal library is started once more over libraries whose start check refuses Metal: the
+    # same work on the CPU library beside it, one message
+    assert 'DYLD_LIBRARY_PATH="$refused" "$W/cpp/build/install_check"' in cpp and '"vendor": *"cpu"' in cpp
+    assert "cannot run here: .*the install check refuses Metal" in cpp
+    said = (RC.ROOT / "src" / "core" / "column_forward.mojo").read_text()
+    assert '"mojolearn: the Metal library this program is linked with cannot run here: "' in said
     mojo = body("mojo")
     assert '-I "$LIB/mojo"' in mojo and '"$TREE/src"' not in mojo and "-I src" not in mojo
     # the program is the run's one (PROG), and a run that names none, as every release run, takes the install check
