@@ -1,0 +1,383 @@
+{
+  "module": "optimize",
+  "source": "lane w750 (2026-12-23; docs/plans/OPEN_WORK_0.9.2.md section E): scipy.optimize's older names, fmin, fmin_powell, fmin_bfgs, fmin_cg, fmin_ncg, fmin_l_bfgs_b, fmin_tnc, fmin_slsqp, fminbound, brent, golden, bracket and leastsq (scipy 1.18.1: _optimize.py, _lbfgsb_py.py, _tnc.py, _slsqp_py.py, _minpack_py.py), operations 11 to 23 of mojolearn.optimize.search.v1 (optimize/search_fn_entry.mojo, optimize/legacy_fn_entry.mojo).",
+  "note": "SciPy has both names of each operation, so both are offered (two references' rule: one body): every function here is a request of minimize's, minimize_scalar's or least_squares' own function and its answer in the older one's order (optimize/inner_call.mojo). THE FUNCTION is a UserObjective's state handle, as minimize's fun. disp is 0 here (SciPy's 1 prints).",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.optimize.search.v1", "host": "optimize/search_fn_entry.mojo optimize_search_fn_v1", "device": "optimize/search_fn_entry.mojo optimize_search_fn_v1", "layout": "descriptor", "addresses": 15, "ints": 104, "floats": 16},
+      "takes_estimator": true,
+      "entry_result": true
+    },
+    "arrays": {
+      "x0": {"role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}, "doc": "The start, (n,), or (B, n) for a batch of starts, as minimize takes it (leastsq: one start)."},
+      "bounds": {"role": "bounds", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "SciPy's sequence of (min, max) pairs, (n, 2); an infinity or NaN (SciPy's None) is no bound."}
+    },
+    "params": {
+      "func": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"72": 0}}, {"accept": "estimator", "words": {"72": "handle"}}], "kind_texts": ["TypeError: mojolearn.optimize: func must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got int: a Python function is never called during the solve", "TypeError: mojolearn.optimize: func must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got float: a Python function is never called during the solve", "TypeError: mojolearn.optimize: func must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got bool: a Python function is never called during the solve", "TypeError: mojolearn.optimize: func must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got str: a Python function is never called during the solve", ""], "stage": "construct", "value": "estimator|None", "doc": "The function: a UserObjective whose program takes the variables and answers one value (leastsq: the residuals)."},
+      "f": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"72": 0}}, {"accept": "estimator", "words": {"72": "handle"}}], "kind_texts": ["TypeError: mojolearn.optimize: f must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got int: a Python function is never called during the solve", "TypeError: mojolearn.optimize: f must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got float: a Python function is never called during the solve", "TypeError: mojolearn.optimize: f must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got bool: a Python function is never called during the solve", "TypeError: mojolearn.optimize: f must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got str: a Python function is never called during the solve", ""], "stage": "construct", "value": "estimator|None", "doc": "The function: a UserObjective whose program takes the variables and answers one value."},
+      "args": {"type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.optimize: args must be None: the program holds its data (capture it as tensors of the program)", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "SciPy's extra arguments of the function: a program holds its own data, so only None is taken."},
+      "fprime": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"89": 0}}, {"accept": "bool", "words": {"89": "value"}}], "kind_texts": ["TypeError: mojolearn.optimize: fprime must be None or a bool: the program's exact derivative is used; a Python function is never called during the solve", "TypeError: mojolearn.optimize: fprime must be None or a bool: the program's exact derivative is used; a Python function is never called during the solve", "", "TypeError: mojolearn.optimize: fprime must be None or a bool: the program's exact derivative is used; a Python function is never called during the solve", ""], "stage": "construct", "value": "bool|None", "doc": "None or True: the program's own derivative, exact, either way."},
+      "epsilon": {"type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "float|None", "doc": "SciPy's finite-difference step: the derivatives are exact, so it changes nothing."},
+      "approx_grad": {"type": "ignored", "default": 0, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "SciPy's switch to finite differences: the derivatives are exact, so it changes nothing."},
+      "full_output": {"type": "truthy", "default": 0, "pack": {"int": 78}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Return the other values after the first."},
+      "disp": {"type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": 0, "refuse_text": "NotImplementedError: mojolearn.optimize: disp must be 0: nothing is printed (read the values of full_output=True)", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int", "doc": "Must be 0 (SciPy's default, 1, prints)."},
+      "retall": {"type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": 0, "refuse_text": "NotImplementedError: mojolearn.optimize: retall must be 0: the iterates are not kept", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int", "doc": "Must be 0: the iterates are not kept."},
+      "callback": {"type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.optimize: callback must be None: the solve runs in the library and never calls a Python function", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "SciPy's callback: only None is taken."},
+      "maxiter": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"84": -1}}, {"accept": "int", "min": {"value": 0, "inclusive": true, "text": "ValueError: mojolearn.optimize: maxiter must be nonnegative"}, "words": {"84": "value"}}], "kind_texts": ["", "TypeError: mojolearn.optimize: maxiter must be an int or None, got float", "TypeError: mojolearn.optimize: maxiter must be an int or None, got bool", "TypeError: mojolearn.optimize: maxiter must be an int or None, got str", ""], "stage": "construct", "value": "int|None", "doc": "The most iterations; None is the method's own limit."},
+      "maxfun": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"85": -1}}, {"accept": "int", "min": {"value": 0, "inclusive": true, "text": "ValueError: mojolearn.optimize: maxfun must be nonnegative"}, "words": {"85": "value"}}], "kind_texts": ["", "TypeError: mojolearn.optimize: maxfun must be an int or None, got float", "TypeError: mojolearn.optimize: maxfun must be an int or None, got bool", "TypeError: mojolearn.optimize: maxfun must be an int or None, got str", ""], "stage": "construct", "value": "int|None", "doc": "The most evaluations; None is the method's own limit."},
+      "xtol": {"type": "number", "default": 0.0001, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.optimize: xtol must be a real number, got bool", "TypeError: mojolearn.optimize: xtol must be a real number, got str", "TypeError: mojolearn.optimize: xtol must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The tolerance on x, as the method's option of minimize."},
+      "ftol": {"type": "number", "default": 0.0001, "pack": {"float": 1}, "kind_texts": ["", "", "TypeError: mojolearn.optimize: ftol must be a real number, got bool", "TypeError: mojolearn.optimize: ftol must be a real number, got str", "TypeError: mojolearn.optimize: ftol must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The tolerance on the function's value, as the method's option of minimize."},
+      "gtol": {"type": "number", "default": 1e-05, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.optimize: gtol must be a real number, got bool", "TypeError: mojolearn.optimize: gtol must be a real number, got str", "TypeError: mojolearn.optimize: gtol must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The gradient's norm at which the solve has converged."},
+      "norm": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"88": 0}}, {"accept": "number", "words": {"105": "value", "88": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.optimize: norm must be a real number, got bool", "TypeError: mojolearn.optimize: norm must be a real number, got str", ""], "stage": "construct", "value": "float|None", "doc": "The order of the gradient's norm; None is SciPy's inf, the largest component."},
+      "c1": {"type": "number", "default": 0.0001, "pack": {"float": 3}, "kind_texts": ["", "", "TypeError: mojolearn.optimize: c1 must be a real number, got bool", "TypeError: mojolearn.optimize: c1 must be a real number, got str", "TypeError: mojolearn.optimize: c1 must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The line search's constant of sufficient decrease, 0 < c1 < c2 < 1."},
+      "c2": {"type": "number", "default": 0.9, "pack": {"float": 4}, "kind_texts": ["", "", "TypeError: mojolearn.optimize: c2 must be a real number, got bool", "TypeError: mojolearn.optimize: c2 must be a real number, got str", "TypeError: mojolearn.optimize: c2 must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The line search's constant of the slope."},
+      "numeric_mode": {"type": "mode", "default": null, "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+      "device": {"type": "device", "default": null, "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
+    }
+  },
+  "functions": [
+    {
+      "name": "fmin",
+      "doc": "Minimize a function by Nelder and Mead's simplex method (SciPy's fmin), float32: minimize(method='Nelder-Mead') under its older name and return form. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value. Returns the minimizer xopt; full_output=True returns fopt, iter, funcalls and warnflag (0 converged, 1 maxfun reached, 2 maxiter reached) after it. Example: the program (x0 - 1)^2 + (x1 + 2)^2 from (0, 0) gives (1, -2). Difference from SciPy: disp is 0, since nothing is printed.",
+      "signature": ["func", "x0", "args", "xtol", "ftol", "maxiter", "maxfun", "full_output", "disp", "retall", "callback", "initial_simplex", "*", "numeric_mode", "device"],
+      "python_required": ["func"],
+      "entry": {"operation": 11},
+      "arrays": ["x0"],
+      "params": [
+        "func", "args", "xtol", "ftol", "maxiter", "maxfun", "full_output", "disp", "retall", "callback",
+        {"name": "initial_simplex", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.optimize.fmin: initial_simplex must be None: the first simplex is made around x0, as SciPy's default", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "SciPy's own first simplex: only None is taken."},
+        "numeric_mode", "device"
+      ],
+      "outputs": [
+        {"name": "xopt", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The minimizer."},
+        {"name": "fopt", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F32", "shape": "[...]", "doc": "With full_output: the value there."},
+        {"name": "iter", "kind": "data", "entry": true, "entry_omits": true, "dtype": "I32", "shape": "[...]", "doc": "With full_output: iterations."},
+        {"name": "funcalls", "kind": "data", "entry": true, "entry_omits": true, "dtype": "I32", "shape": "[...]", "doc": "With full_output: evaluations."},
+        {"name": "warnflag", "kind": "data", "entry": true, "entry_omits": true, "dtype": "I32", "shape": "[...]", "doc": "With full_output: SciPy's code."}
+      ],
+      "conformance": {"refusal": {"param": "maxiter", "kind": "str", "value": "ten", "text": "TypeError: mojolearn.optimize: maxiter must be an int or None, got str"}, "verify_none": "Its function is a saved mojolearn.ops program, which a plain function case has no way to make: the verify tests of verify_lanes.d/optimize_w750.json capture, save and pass one."}
+    },
+    {
+      "name": "fmin_powell",
+      "doc": "Minimize a function by Powell's method, without derivatives (SciPy's fmin_powell), float32: minimize(method='Powell') under its older name and return form. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value. Returns the minimizer xopt; full_output=True returns fopt, direc, iter, funcalls and warnflag after it. Example: the program (x0 - 1)^2 + (x1 + 2)^2 from (0, 0) gives (1, -2). Difference from SciPy: disp is 0, since nothing is printed.",
+      "signature": ["func", "x0", "args", "xtol", "ftol", "maxiter", "maxfun", "full_output", "disp", "retall", "callback", "direc", "*", "numeric_mode", "device"],
+      "python_required": ["func"],
+      "entry": {"operation": 12},
+      "arrays": [
+        "x0",
+        {"name": "direc", "role": "start", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "The first directions, one a row, (n, n); None: the coordinate axes."}
+      ],
+      "params": ["func", "args", "xtol", "ftol", "maxiter", "maxfun", "full_output", "disp", "retall", "callback", "numeric_mode", "device"],
+      "outputs": [
+        {"name": "xopt", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The minimizer."},
+        {"name": "fopt", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F32", "shape": "[...]", "doc": "With full_output: the value there."},
+        {"name": "direc", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F32", "shape": "[...]", "doc": "With full_output: the last directions."},
+        {"name": "iter", "kind": "data", "entry": true, "entry_omits": true, "dtype": "I32", "shape": "[...]", "doc": "With full_output: iterations."},
+        {"name": "funcalls", "kind": "data", "entry": true, "entry_omits": true, "dtype": "I32", "shape": "[...]", "doc": "With full_output: evaluations."},
+        {"name": "warnflag", "kind": "data", "entry": true, "entry_omits": true, "dtype": "I32", "shape": "[...]", "doc": "With full_output: SciPy's code."}
+      ],
+      "conformance": {"refusal": {"param": "maxfun", "kind": "str", "value": "ten", "text": "TypeError: mojolearn.optimize: maxfun must be an int or None, got str"}, "verify_none": "Its function is a saved mojolearn.ops program, which a plain function case has no way to make: the verify tests of verify_lanes.d/optimize_w750.json capture, save and pass one."}
+    },
+    {
+      "name": "fmin_bfgs",
+      "doc": "Minimize a function by BFGS (SciPy's fmin_bfgs), float32: minimize(method='BFGS') under its older name and return form. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value; its exact gradient is used. Returns the minimizer xopt; full_output=True returns fopt, gopt, Bopt (the inverse Hessian), func_calls, grad_calls and warnflag after it. Example: the program (x0 - 1)^2 + (x1 + 2)^2 from (0, 0) gives (1, -2). Difference from SciPy: disp is 0, since nothing is printed.",
+      "signature": ["f", "x0", "fprime", "args", "gtol", "norm", "epsilon", "maxiter", "full_output", "disp", "retall", "callback", "xrtol", "c1", "c2", "hess_inv0", "*", "numeric_mode", "device"],
+      "python_required": ["f"],
+      "entry": {"operation": 13},
+      "arrays": [
+        "x0",
+        {"name": "hess_inv0", "role": "start", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "The inverse Hessian the solve starts from, (n, n), symmetric and positive definite; None: the identity."}
+      ],
+      "params": [
+        "f", "fprime", "args", "gtol", "norm", "epsilon", "maxiter", "full_output", "disp", "retall", "callback",
+        {"name": "xrtol", "type": "number", "default": 0, "pack": {"float": 2}, "kind_texts": ["", "", "TypeError: mojolearn.optimize: xrtol must be a real number, got bool", "TypeError: mojolearn.optimize: xrtol must be a real number, got str", "TypeError: mojolearn.optimize: xrtol must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The relative step at which the solve has converged; 0: not tested."},
+        "c1", "c2", "numeric_mode", "device"
+      ],
+      "outputs": [
+        {"name": "xopt", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The minimizer."},
+        {"name": "fopt", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F32", "shape": "[...]", "doc": "With full_output: the value there."},
+        {"name": "gopt", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F32", "shape": "[...]", "doc": "With full_output: the gradient there."},
+        {"name": "Bopt", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F32", "shape": "[...]", "doc": "With full_output: the inverse Hessian, (n, n)."},
+        {"name": "func_calls", "kind": "data", "entry": true, "entry_omits": true, "dtype": "I32", "shape": "[...]", "doc": "With full_output: evaluations."},
+        {"name": "grad_calls", "kind": "data", "entry": true, "entry_omits": true, "dtype": "I32", "shape": "[...]", "doc": "With full_output: gradients."},
+        {"name": "warnflag", "kind": "data", "entry": true, "entry_omits": true, "dtype": "I32", "shape": "[...]", "doc": "With full_output: SciPy's code."}
+      ],
+      "conformance": {"refusal": {"param": "maxiter", "kind": "str", "value": "ten", "text": "TypeError: mojolearn.optimize: maxiter must be an int or None, got str"}, "verify_none": "Its function is a saved mojolearn.ops program, which a plain function case has no way to make: the verify tests of verify_lanes.d/optimize_w750.json capture, save and pass one."}
+    },
+    {
+      "name": "fmin_cg",
+      "doc": "Minimize a function by nonlinear conjugate gradients (SciPy's fmin_cg), float32: minimize(method='CG') under its older name and return form. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value; its exact gradient is used. Returns the minimizer xopt; full_output=True returns fopt, func_calls, grad_calls and warnflag after it. Example: the program (x0 - 1)^2 + (x1 + 2)^2 from (0, 0) gives (1, -2). Difference from SciPy: disp is 0, since nothing is printed.",
+      "signature": ["f", "x0", "fprime", "args", "gtol", "norm", "epsilon", "maxiter", "full_output", "disp", "retall", "callback", "c1", "c2", "*", "numeric_mode", "device"],
+      "python_required": ["f"],
+      "entry": {"operation": 14},
+      "arrays": ["x0"],
+      "params": [
+        "f", "fprime", "args", "gtol", "norm", "epsilon", "maxiter", "full_output", "disp", "retall", "callback", "c1",
+        {"name": "c2", "type": "number", "default": 0.4, "pack": {"float": 4}, "kind_texts": ["", "", "TypeError: mojolearn.optimize: c2 must be a real number, got bool", "TypeError: mojolearn.optimize: c2 must be a real number, got str", "TypeError: mojolearn.optimize: c2 must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The line search's constant of the slope."},
+        "numeric_mode", "device"
+      ],
+      "outputs": [
+        {"name": "xopt", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The minimizer."},
+        {"name": "fopt", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F32", "shape": "[...]", "doc": "With full_output: the value there."},
+        {"name": "func_calls", "kind": "data", "entry": true, "entry_omits": true, "dtype": "I32", "shape": "[...]", "doc": "With full_output: evaluations."},
+        {"name": "grad_calls", "kind": "data", "entry": true, "entry_omits": true, "dtype": "I32", "shape": "[...]", "doc": "With full_output: gradients."},
+        {"name": "warnflag", "kind": "data", "entry": true, "entry_omits": true, "dtype": "I32", "shape": "[...]", "doc": "With full_output: SciPy's code."}
+      ],
+      "conformance": {"refusal": {"param": "maxiter", "kind": "str", "value": "ten", "text": "TypeError: mojolearn.optimize: maxiter must be an int or None, got str"}, "verify_none": "Its function is a saved mojolearn.ops program, which a plain function case has no way to make: the verify tests of verify_lanes.d/optimize_w750.json capture, save and pass one."}
+    },
+    {
+      "name": "fmin_ncg",
+      "doc": "Minimize a function by Newton steps solved with conjugate gradients (SciPy's fmin_ncg), float32: minimize(method='Newton-CG') under its older name and return form. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value; its exact gradient is used, and the Hessian's products are formed from it. Returns the minimizer xopt; full_output=True returns fopt, fcalls, gcalls, hcalls and warnflag after it. Example: the program (x0 - 1)^2 + (x1 + 2)^2 from (0, 0) gives (1, -2). Differences from SciPy: fprime may be left out; disp is 0, since nothing is printed.",
+      "signature": ["f", "x0", "fprime", "fhess_p", "fhess", "args", "avextol", "epsilon", "maxiter", "full_output", "disp", "retall", "callback", "c1", "c2", "*", "numeric_mode", "device"],
+      "python_required": ["f"],
+      "entry": {"operation": 15},
+      "arrays": ["x0"],
+      "params": [
+        "f", "fprime",
+        {"name": "fhess_p", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.optimize.fmin_ncg: fhess_p must be None: the Hessian's products are formed from the program's exact gradient", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "SciPy's Hessian-vector product: only None is taken."},
+        {"name": "fhess", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.optimize.fmin_ncg: fhess must be None: the Hessian's products are formed from the program's exact gradient", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "SciPy's Hessian: only None is taken."},
+        "args",
+        {"name": "avextol", "type": "number", "default": 1e-05, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.optimize: avextol must be a real number, got bool", "TypeError: mojolearn.optimize: avextol must be a real number, got str", "TypeError: mojolearn.optimize: avextol must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The mean change of a variable at which the solve has converged."},
+        "epsilon", "maxiter", "full_output", "disp", "retall", "callback", "c1", "c2", "numeric_mode", "device"
+      ],
+      "outputs": [
+        {"name": "xopt", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The minimizer."},
+        {"name": "fopt", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F32", "shape": "[...]", "doc": "With full_output: the value there."},
+        {"name": "fcalls", "kind": "data", "entry": true, "entry_omits": true, "dtype": "I32", "shape": "[...]", "doc": "With full_output: evaluations."},
+        {"name": "gcalls", "kind": "data", "entry": true, "entry_omits": true, "dtype": "I32", "shape": "[...]", "doc": "With full_output: gradients."},
+        {"name": "hcalls", "kind": "data", "entry": true, "entry_omits": true, "dtype": "I32", "shape": "[...]", "doc": "With full_output: Hessians: 0."},
+        {"name": "warnflag", "kind": "data", "entry": true, "entry_omits": true, "dtype": "I32", "shape": "[...]", "doc": "With full_output: SciPy's code."}
+      ],
+      "conformance": {"refusal": {"param": "maxiter", "kind": "str", "value": "ten", "text": "TypeError: mojolearn.optimize: maxiter must be an int or None, got str"}, "verify_none": "Its function is a saved mojolearn.ops program, which a plain function case has no way to make: the verify tests of verify_lanes.d/optimize_w750.json capture, save and pass one."}
+    },
+    {
+      "name": "fmin_l_bfgs_b",
+      "doc": "Minimize a function inside bounds by L-BFGS-B (SciPy's fmin_l_bfgs_b), float32: minimize(method='L-BFGS-B') under its older name. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value; its exact gradient is used. Returns x, f, and the values of SciPy's dict d one by one: grad, task, funcalls, nit and warnflag (0 converged, 1 a limit reached, 2 stopped for another reason). Example: the program (x0 - 1)^2 + (x1 + 2)^2 from (0, 0) gives (1, -2), 0. Raises ValueError, in SciPy's words, for bounds of another length than x0.",
+      "signature": ["func", "x0", "fprime", "args", "approx_grad", "bounds", "m", "factr", "pgtol", "epsilon", "maxfun", "maxiter", "callback", "maxls", "*", "numeric_mode", "device"],
+      "python_required": ["func"],
+      "entry": {"operation": 16},
+      "arrays": ["x0", "bounds"],
+      "params": [
+        "func", "fprime", "args", "approx_grad",
+        {"name": "m", "type": "number", "default": 10, "pack": {"int": 86}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: mojolearn.optimize: m must be an int, got bool", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The pairs kept, in [1, 100]."},
+        {"name": "factr", "type": "number", "default": 10000000.0, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.optimize: factr must be a real number, got bool", "TypeError: mojolearn.optimize: factr must be a real number, got str", "TypeError: mojolearn.optimize: factr must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The relative decrease that ends the solve, in units of 2.2e-16."},
+        {"name": "pgtol", "type": "number", "default": 1e-05, "pack": {"float": 1}, "kind_texts": ["", "", "TypeError: mojolearn.optimize: pgtol must be a real number, got bool", "TypeError: mojolearn.optimize: pgtol must be a real number, got str", "TypeError: mojolearn.optimize: pgtol must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The projected gradient's largest component at which the solve has converged."},
+        "epsilon",
+        {"name": "maxfun", "type": "number", "default": 15000, "pack": {"int": 85}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: mojolearn.optimize: maxfun must be an int, got bool", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The most evaluations."},
+        {"name": "maxiter", "type": "number", "default": 15000, "pack": {"int": 84}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: mojolearn.optimize: maxiter must be an int, got bool", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The most iterations."},
+        "callback",
+        {"name": "maxls", "type": "number", "default": 20, "pack": {"int": 87}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: mojolearn.optimize: maxls must be an int, got bool", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The most trials of a line search, in [1, 100]."},
+        "numeric_mode", "device"
+      ],
+      "outputs": [
+        {"name": "x", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The minimizer."},
+        {"name": "f", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The value there."},
+        {"name": "grad", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient there."},
+        {"name": "task", "kind": "data", "entry": true, "dtype": "TEXT", "shape": "[...]", "doc": "Why the solve ended."},
+        {"name": "funcalls", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "Evaluations."},
+        {"name": "nit", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "Iterations."},
+        {"name": "warnflag", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "SciPy's code."}
+      ],
+      "conformance": {"refusal": {"param": "m", "kind": "str", "value": "ten", "text": "TypeError: 'str' object cannot be interpreted as an integer"}, "verify_none": "Its function is a saved mojolearn.ops program, which a plain function case has no way to make: the verify tests of verify_lanes.d/optimize_w750.json capture, save and pass one."}
+    },
+    {
+      "name": "fmin_tnc",
+      "doc": "Minimize a function inside bounds by a truncated Newton method (SciPy's fmin_tnc), float32: minimize(method='TNC') under its older name. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value; its exact gradient is used. Returns x, nfeval and rc, SciPy's return code (0 a local minimum, 1 and 2 converged on the value and on x, 3 maxfun reached). Example: the program (x0 - 1)^2 + (x1 + 2)^2 from (0, 0) gives (1, -2).",
+      "signature": ["func", "x0", "fprime", "args", "approx_grad", "bounds", "epsilon", "scale", "offset", "messages", "maxCGit", "maxfun", "eta", "stepmx", "accuracy", "fmin", "ftol", "xtol", "pgtol", "rescale", "disp", "callback", "*", "numeric_mode", "device"],
+      "python_required": ["func"],
+      "entry": {"operation": 17},
+      "arrays": [
+        "x0", "bounds",
+        {"name": "scale", "role": "start", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 24}, "doc": "The factor of each variable, (n,); None: up - low where both bounds are given, else 1 + |x0|."},
+        {"name": "offset", "role": "start", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 32}, "doc": "What is taken from each variable before it is scaled, (n,); None: the middle of the two bounds, else x0."}
+      ],
+      "params": [
+        "func", "fprime", "args", "approx_grad", "epsilon",
+        {"name": "messages", "type": "ignored", "default": 0, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int", "doc": "Which messages SciPy prints: none is printed, so it changes nothing."},
+        {"name": "maxCGit", "type": "number", "default": -1, "pack": {"int": 86}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: mojolearn.optimize: maxCGit must be an int, got bool", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The most Hessian products a step; 0 is steepest descent, -1 is max(1, min(50, n / 2))."},
+        "maxfun",
+        {"name": "eta", "type": "number", "default": -1, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.optimize: eta must be a real number, got bool", "TypeError: mojolearn.optimize: eta must be a real number, got str", "TypeError: mojolearn.optimize: eta must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The line search's severity; outside [0, 1) it is 0.25."},
+        {"name": "stepmx", "type": "number", "default": 0, "pack": {"float": 1}, "kind_texts": ["", "", "TypeError: mojolearn.optimize: stepmx must be a real number, got bool", "TypeError: mojolearn.optimize: stepmx must be a real number, got str", "TypeError: mojolearn.optimize: stepmx must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The longest step of a line search; too small a one is 10."},
+        {"name": "accuracy", "type": "number", "default": 0, "pack": {"float": 2}, "kind_texts": ["", "", "TypeError: mojolearn.optimize: accuracy must be a real number, got bool", "TypeError: mojolearn.optimize: accuracy must be a real number, got str", "TypeError: mojolearn.optimize: accuracy must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The relative step of a Hessian product's difference; 0 is the library's own."},
+        {"name": "fmin", "type": "number", "default": 0, "pack": {"float": 3}, "kind_texts": ["", "", "TypeError: mojolearn.optimize: fmin must be a real number, got bool", "TypeError: mojolearn.optimize: fmin must be a real number, got str", "TypeError: mojolearn.optimize: fmin must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "An estimate of the least value."},
+        {"name": "ftol", "type": "number", "default": -1, "pack": {"float": 4}, "kind_texts": ["", "", "TypeError: mojolearn.optimize: ftol must be a real number, got bool", "TypeError: mojolearn.optimize: ftol must be a real number, got str", "TypeError: mojolearn.optimize: ftol must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The precision of the value that ends the solve; negative: the method's own."},
+        {"name": "xtol", "type": "number", "default": -1, "pack": {"float": 5}, "kind_texts": ["", "", "TypeError: mojolearn.optimize: xtol must be a real number, got bool", "TypeError: mojolearn.optimize: xtol must be a real number, got str", "TypeError: mojolearn.optimize: xtol must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The precision of x that ends the solve; negative: the method's own."},
+        {"name": "pgtol", "type": "number", "default": -1, "pack": {"float": 6}, "kind_texts": ["", "", "TypeError: mojolearn.optimize: pgtol must be a real number, got bool", "TypeError: mojolearn.optimize: pgtol must be a real number, got str", "TypeError: mojolearn.optimize: pgtol must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The precision of the projected gradient that ends the solve; negative: the method's own."},
+        {"name": "rescale", "type": "number", "default": -1, "pack": {"float": 7}, "kind_texts": ["", "", "TypeError: mojolearn.optimize: rescale must be a real number, got bool", "TypeError: mojolearn.optimize: rescale must be a real number, got str", "TypeError: mojolearn.optimize: rescale must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The log10 of the gradient's change that rescales the value; negative is 1.3."},
+        {"name": "disp", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.optimize.fmin_tnc: disp must be None: nothing is printed", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "Must be None: nothing is printed."},
+        "callback", "numeric_mode", "device"
+      ],
+      "outputs": [
+        {"name": "x", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The minimizer."},
+        {"name": "nfeval", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "Evaluations."},
+        {"name": "rc", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "SciPy's return code."}
+      ],
+      "conformance": {"refusal": {"param": "maxCGit", "kind": "str", "value": "ten", "text": "TypeError: 'str' object cannot be interpreted as an integer"}, "verify_none": "Its function is a saved mojolearn.ops program, which a plain function case has no way to make: the verify tests of verify_lanes.d/optimize_w750.json capture, save and pass one."}
+    },
+    {
+      "name": "fmin_slsqp",
+      "doc": "Minimize a function under equality and inequality constraints by sequential quadratic programming (SciPy's fmin_slsqp), float32. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value; f_eqcons and f_ieqcons are UserObjectives too, whose programs answer the values that must be 0 and that must be at least 0. The exact derivatives of all three are used. bounds is SciPy's sequence of (min, max) pairs. Returns the minimizer out; full_output=True returns fx, its, imode (0 converged, 4 constraints not met, 8 no descent, 9 the iteration limit) and smode after it. Example: the program x0 + x1 with f_eqcons x0^2 + x1^2 - 2 from (-1, -0.5) gives (-1, -1). Differences from SciPy: eqcons and ieqcons, lists of functions, are given as the values of f_eqcons and f_ieqcons; iprint is 0, since nothing is printed.",
+      "signature": ["func", "x0", "eqcons", "f_eqcons", "ieqcons", "f_ieqcons", "bounds", "fprime", "fprime_eqcons", "fprime_ieqcons", "args", "iter", "acc", "iprint", "disp", "full_output", "epsilon", "callback", "*", "numeric_mode", "device"],
+      "python_required": ["func"],
+      "entry": {"operation": 18},
+      "arrays": ["x0", "bounds"],
+      "params": [
+        "func",
+        {"name": "eqcons", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.optimize.fmin_slsqp: eqcons must be None: give f_eqcons, one program that answers every equality's value", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "SciPy's list of functions: only None is taken; f_eqcons answers all of them."},
+        {"name": "f_eqcons", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"73": 0}}, {"accept": "estimator", "words": {"73": "handle"}}], "kind_texts": ["TypeError: mojolearn.optimize.fmin_slsqp: f_eqcons must be a mojolearn.optimize.UserObjective, got int", "TypeError: mojolearn.optimize.fmin_slsqp: f_eqcons must be a mojolearn.optimize.UserObjective, got float", "TypeError: mojolearn.optimize.fmin_slsqp: f_eqcons must be a mojolearn.optimize.UserObjective, got bool", "TypeError: mojolearn.optimize.fmin_slsqp: f_eqcons must be a mojolearn.optimize.UserObjective, got str", ""], "stage": "construct", "value": "estimator|None", "doc": "The equality constraints: a program whose every value must be 0."},
+        {"name": "ieqcons", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.optimize.fmin_slsqp: ieqcons must be None: give f_ieqcons, one program that answers every inequality's value", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "SciPy's list of functions: only None is taken; f_ieqcons answers all of them."},
+        {"name": "f_ieqcons", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"74": 0}}, {"accept": "estimator", "words": {"74": "handle"}}], "kind_texts": ["TypeError: mojolearn.optimize.fmin_slsqp: f_ieqcons must be a mojolearn.optimize.UserObjective, got int", "TypeError: mojolearn.optimize.fmin_slsqp: f_ieqcons must be a mojolearn.optimize.UserObjective, got float", "TypeError: mojolearn.optimize.fmin_slsqp: f_ieqcons must be a mojolearn.optimize.UserObjective, got bool", "TypeError: mojolearn.optimize.fmin_slsqp: f_ieqcons must be a mojolearn.optimize.UserObjective, got str", ""], "stage": "construct", "value": "estimator|None", "doc": "The inequality constraints: a program whose every value must be at least 0."},
+        "fprime",
+        {"name": "fprime_eqcons", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.optimize.fmin_slsqp: fprime_eqcons must be None: the program's exact derivatives are used", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "SciPy's Jacobian of f_eqcons: only None is taken; the program's own is used."},
+        {"name": "fprime_ieqcons", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.optimize.fmin_slsqp: fprime_ieqcons must be None: the program's exact derivatives are used", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "SciPy's Jacobian of f_ieqcons: only None is taken; the program's own is used."},
+        "args",
+        {"name": "iter", "type": "number", "default": 100, "pack": {"int": 84}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: mojolearn.optimize: iter must be an int, got bool", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The most iterations."},
+        {"name": "acc", "type": "number", "default": 1e-06, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.optimize: acc must be a real number, got bool", "TypeError: mojolearn.optimize: acc must be a real number, got str", "TypeError: mojolearn.optimize: acc must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The change of the value, and the total violation, under which the solve has converged."},
+        {"name": "iprint", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": 0, "refuse_text": "NotImplementedError: mojolearn.optimize.fmin_slsqp: iprint must be 0: nothing is printed (read the values of full_output=True)", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int", "doc": "Must be 0 (SciPy's default, 1, prints)."},
+        {"name": "disp", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.optimize.fmin_slsqp: disp must be None: nothing is printed", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "Must be None: nothing is printed."},
+        "full_output", "epsilon", "callback", "numeric_mode", "device"
+      ],
+      "outputs": [
+        {"name": "out", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The minimizer."},
+        {"name": "fx", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F32", "shape": "[...]", "doc": "With full_output: the value there."},
+        {"name": "its", "kind": "data", "entry": true, "entry_omits": true, "dtype": "I32", "shape": "[...]", "doc": "With full_output: iterations."},
+        {"name": "imode", "kind": "data", "entry": true, "entry_omits": true, "dtype": "I32", "shape": "[...]", "doc": "With full_output: SciPy's exit mode."},
+        {"name": "smode", "kind": "data", "entry": true, "entry_omits": true, "dtype": "TEXT", "shape": "[...]", "doc": "With full_output: its message."}
+      ],
+      "conformance": {"refusal": {"param": "iter", "kind": "str", "value": "ten", "text": "TypeError: 'str' object cannot be interpreted as an integer"}, "verify_none": "Its function is a saved mojolearn.ops program, which a plain function case has no way to make: the verify tests of verify_lanes.d/optimize_w750.json capture, save and pass one."}
+    },
+    {
+      "name": "fminbound",
+      "doc": "Minimize a function of one variable on an interval by Brent's bounded method (SciPy's fminbound), float32: minimize_scalar(method='bounded') under its older name. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one. Returns the minimizer xopt; full_output=True returns fval, ierr (0 converged, 1 maxfun reached) and numfunc after it. Example: the program (x - 2)^2 on [0, 5] gives 2. It runs on the CPU for every device: each evaluation chooses the next. Raises ValueError, in SciPy's words, for ends that are not finite or not in order.",
+      "signature": ["func", "x1", "x2", "args", "xtol", "maxfun", "full_output", "disp", "*", "numeric_mode", "device"],
+      "python_required": ["func"],
+      "entry": {"operation": 19},
+      "arrays": [],
+      "params": [
+        "func",
+        {"name": "x1", "type": "number", "required": true, "default": null, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.optimize: x1 must be a real number, got bool", "TypeError: mojolearn.optimize: x1 must be a real number, got str", "TypeError: mojolearn.optimize: x1 must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The interval's lower end."},
+        {"name": "x2", "type": "number", "required": true, "default": null, "pack": {"float": 1}, "kind_texts": ["", "", "TypeError: mojolearn.optimize: x2 must be a real number, got bool", "TypeError: mojolearn.optimize: x2 must be a real number, got str", "TypeError: mojolearn.optimize: x2 must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "Its upper end."},
+        "args",
+        {"name": "xtol", "type": "number", "default": 1e-05, "pack": {"float": 2}, "kind_texts": ["", "", "TypeError: mojolearn.optimize: xtol must be a real number, got bool", "TypeError: mojolearn.optimize: xtol must be a real number, got str", "TypeError: mojolearn.optimize: xtol must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The absolute tolerance on x."},
+        {"name": "maxfun", "type": "number", "default": 500, "pack": {"int": 85}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: mojolearn.optimize: maxfun must be an int, got bool", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The most evaluations."},
+        "full_output", "disp", "numeric_mode", "device"
+      ],
+      "outputs": [
+        {"name": "xopt", "kind": "data", "entry": true, "dtype": "F32", "shape": "[]", "doc": "The minimizer."},
+        {"name": "fval", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F32", "shape": "[]", "doc": "With full_output: the value there."},
+        {"name": "ierr", "kind": "data", "entry": true, "entry_omits": true, "dtype": "I32", "shape": "[]", "doc": "With full_output: 0 converged, 1 maxfun reached, 2 a NaN."},
+        {"name": "numfunc", "kind": "data", "entry": true, "entry_omits": true, "dtype": "I32", "shape": "[]", "doc": "With full_output: evaluations."}
+      ],
+      "conformance": {"refusal": {"param": "maxfun", "kind": "str", "value": "ten", "text": "TypeError: 'str' object cannot be interpreted as an integer"}, "verify_none": "Its function is a saved mojolearn.ops program, which a plain function case has no way to make: the verify tests of verify_lanes.d/optimize_w750.json capture, save and pass one."}
+    },
+    {
+      "name": "brent",
+      "doc": "Minimize a function of one variable by Brent's method (SciPy's brent), float32: minimize_scalar(method='brent') under its older name. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one. brack is two points the bracket search starts from, or three with a lower value in the middle. Returns the minimizer xmin; full_output=True returns fval, iter and funcalls after it. Example: the program (x - 2)^2 gives 2. It runs on the CPU for every device: each evaluation chooses the next. Raises ValueError, in SciPy's words, for a brack that is not two or three points or does not bracket a minimum.",
+      "signature": ["func", "args", "brack", "tol", "full_output", "maxiter", "*", "numeric_mode", "device"],
+      "python_required": ["func"],
+      "entry": {"operation": 20},
+      "arrays": [
+        {"name": "brack", "role": "bracket", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}, "doc": "Two or three points; None starts from 0 and 1."}
+      ],
+      "params": [
+        "func", "args",
+        {"name": "tol", "type": "number", "default": 1.48e-08, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.optimize: tol must be a real number, got bool", "TypeError: mojolearn.optimize: tol must be a real number, got str", "TypeError: mojolearn.optimize: tol must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The relative tolerance on x (below 2.4e-7 it is taken as that)."},
+        "full_output",
+        {"name": "maxiter", "type": "number", "default": 500, "pack": {"int": 84}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: mojolearn.optimize: maxiter must be an int, got bool", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The most iterations."},
+        "numeric_mode", "device"
+      ],
+      "outputs": [
+        {"name": "xmin", "kind": "data", "entry": true, "dtype": "F32", "shape": "[]", "doc": "The minimizer."},
+        {"name": "fval", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F32", "shape": "[]", "doc": "With full_output: the value there."},
+        {"name": "iter", "kind": "data", "entry": true, "entry_omits": true, "dtype": "I32", "shape": "[]", "doc": "With full_output: iterations."},
+        {"name": "funcalls", "kind": "data", "entry": true, "entry_omits": true, "dtype": "I32", "shape": "[]", "doc": "With full_output: evaluations."}
+      ],
+      "conformance": {"refusal": {"param": "maxiter", "kind": "str", "value": "ten", "text": "TypeError: 'str' object cannot be interpreted as an integer"}, "verify_none": "Its function is a saved mojolearn.ops program, which a plain function case has no way to make: the verify tests of verify_lanes.d/optimize_w750.json capture, save and pass one."}
+    },
+    {
+      "name": "golden",
+      "doc": "Minimize a function of one variable by golden section search (SciPy's golden), float32: minimize_scalar(method='golden') under its older name. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; brack as brent's. Returns the minimizer xmin; full_output=True returns fval and funcalls after it. Example: the program (x - 2)^2 gives 2. It runs on the CPU for every device: each evaluation chooses the next. Raises ValueError, in SciPy's words, for a brack that is not two or three points or does not bracket a minimum.",
+      "signature": ["func", "args", "brack", "tol", "full_output", "maxiter", "*", "numeric_mode", "device"],
+      "python_required": ["func"],
+      "entry": {"operation": 21},
+      "arrays": [
+        {"name": "brack", "role": "bracket", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}, "doc": "Two or three points; None starts from 0 and 1."}
+      ],
+      "params": [
+        "func", "args",
+        {"name": "tol", "type": "number", "default": 1.4901161193847656e-08, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.optimize: tol must be a real number, got bool", "TypeError: mojolearn.optimize: tol must be a real number, got str", "TypeError: mojolearn.optimize: tol must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The relative tolerance on x (below 2.4e-7 it is taken as that)."},
+        "full_output",
+        {"name": "maxiter", "type": "number", "default": 5000, "pack": {"int": 84}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: mojolearn.optimize: maxiter must be an int, got bool", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The most iterations."},
+        "numeric_mode", "device"
+      ],
+      "outputs": [
+        {"name": "xmin", "kind": "data", "entry": true, "dtype": "F32", "shape": "[]", "doc": "The minimizer."},
+        {"name": "fval", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F32", "shape": "[]", "doc": "With full_output: the value there."},
+        {"name": "funcalls", "kind": "data", "entry": true, "entry_omits": true, "dtype": "I32", "shape": "[]", "doc": "With full_output: evaluations."}
+      ],
+      "conformance": {"refusal": {"param": "maxiter", "kind": "str", "value": "ten", "text": "TypeError: 'str' object cannot be interpreted as an integer"}, "verify_none": "Its function is a saved mojolearn.ops program, which a plain function case has no way to make: the verify tests of verify_lanes.d/optimize_w750.json capture, save and pass one."}
+    },
+    {
+      "name": "bracket",
+      "doc": "Find three points that bracket a minimum of a function of one variable, walking downhill from xa and xb (SciPy's bracket), float32. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one. Returns xa, xb, xc, fa, fb, fc and funcalls, with fb below fa and fc and xb between xa and xc. Example: the program (x - 2)^2 from 0 and 1 gives 1, 2 and 2.618 with the values 1, 0 and 0.382. It runs on the CPU for every device: each evaluation chooses the next. Raises RuntimeError, in SciPy's words, when no bracket is found.",
+      "signature": ["func", "xa", "xb", "args", "grow_limit", "maxiter", "*", "numeric_mode", "device"],
+      "python_required": ["func"],
+      "entry": {"operation": 22},
+      "arrays": [],
+      "params": [
+        "func",
+        {"name": "xa", "type": "number", "default": 0.0, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.optimize: xa must be a real number, got bool", "TypeError: mojolearn.optimize: xa must be a real number, got str", "TypeError: mojolearn.optimize: xa must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The first point."},
+        {"name": "xb", "type": "number", "default": 1.0, "pack": {"float": 1}, "kind_texts": ["", "", "TypeError: mojolearn.optimize: xb must be a real number, got bool", "TypeError: mojolearn.optimize: xb must be a real number, got str", "TypeError: mojolearn.optimize: xb must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The second point."},
+        "args",
+        {"name": "grow_limit", "type": "number", "default": 110.0, "pack": {"float": 2}, "kind_texts": ["", "", "TypeError: mojolearn.optimize: grow_limit must be a real number, got bool", "TypeError: mojolearn.optimize: grow_limit must be a real number, got str", "TypeError: mojolearn.optimize: grow_limit must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The most a step grows, in units of the last interval, positive."},
+        {"name": "maxiter", "type": "number", "default": 1000, "pack": {"int": 84}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: mojolearn.optimize: maxiter must be an int, got bool", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The most steps."},
+        "numeric_mode", "device"
+      ],
+      "outputs": [
+        {"name": "xa", "kind": "data", "entry": true, "dtype": "F32", "shape": "[]", "doc": "One end."},
+        {"name": "xb", "kind": "data", "entry": true, "dtype": "F32", "shape": "[]", "doc": "The point between."},
+        {"name": "xc", "kind": "data", "entry": true, "dtype": "F32", "shape": "[]", "doc": "The other end."},
+        {"name": "fa", "kind": "data", "entry": true, "dtype": "F32", "shape": "[]", "doc": "The value at xa."},
+        {"name": "fb", "kind": "data", "entry": true, "dtype": "F32", "shape": "[]", "doc": "The value at xb."},
+        {"name": "fc", "kind": "data", "entry": true, "dtype": "F32", "shape": "[]", "doc": "The value at xc."},
+        {"name": "funcalls", "kind": "data", "entry": true, "dtype": "I32", "shape": "[]", "doc": "Evaluations."}
+      ],
+      "conformance": {"refusal": {"param": "maxiter", "kind": "str", "value": "ten", "text": "TypeError: 'str' object cannot be interpreted as an integer"}, "verify_none": "Its function is a saved mojolearn.ops program, which a plain function case has no way to make: the verify tests of verify_lanes.d/optimize_w750.json capture, save and pass one."}
+    },
+    {
+      "name": "leastsq",
+      "doc": "Minimize the sum of squares of a program's values by the Levenberg-Marquardt method (SciPy's leastsq), float32: least_squares(method='lm') under its older name. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the n variables and answers the m >= n residuals; its exact Jacobian is used. Returns x and ier (1 to 4 converged, 5 maxfev reached); full_output=True returns x, cov_x (the inverse of J^T J at the solution, absent where it is singular), nfev, fvec, mesg and ier. Without full_output a solve that did not converge gives a RuntimeWarning. Example: the program (x0 - 1, 2 (x1 - 2)) from (0, 0) gives (1, 2), and cov_x = ((1, 0), (0, 1/4)). Differences from SciPy: infodict's fjac, ipvt and qtf are not given; the solve runs on the CPU for every device. Raises TypeError, in SciPy's words, for fewer residuals than variables.",
+      "note": "optimize/legacy_fn_entry.mojo `leastsq_run`: int 85 maxfev; floats 0 ftol, 1 xtol, 2 gtol, 3 factor.",
+      "signature": ["func", "x0", "args", "Dfun", "full_output", "col_deriv", "ftol", "xtol", "gtol", "maxfev", "epsfcn", "factor", "diag", "*", "numeric_mode", "device"],
+      "python_required": ["func"],
+      "entry": {"operation": 23},
+      "arrays": [
+        "x0",
+        {"name": "diag", "role": "scale", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "The scale factor of each variable, (n,), positive; None: the norms of the Jacobian's columns."}
+      ],
+      "params": [
+        "func", "args",
+        {"name": "Dfun", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"89": 0}}, {"accept": "bool", "words": {"89": "value"}}], "kind_texts": ["TypeError: mojolearn.optimize.leastsq: Dfun must be None or a bool: the program's exact Jacobian is used; a Python function is never called during the solve", "TypeError: mojolearn.optimize.leastsq: Dfun must be None or a bool: the program's exact Jacobian is used; a Python function is never called during the solve", "", "TypeError: mojolearn.optimize.leastsq: Dfun must be None or a bool: the program's exact Jacobian is used; a Python function is never called during the solve", ""], "stage": "construct", "value": "bool|None", "doc": "None or True: the program's own Jacobian, exact, either way."},
+        "full_output",
+        {"name": "col_deriv", "type": "ignored", "default": 0, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "How SciPy reads a caller's Jacobian; the program's own is used, so it changes nothing."},
+        {"name": "ftol", "type": "number", "default": 1.49012e-08, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.optimize: ftol must be a real number, got bool", "TypeError: mojolearn.optimize: ftol must be a real number, got str", "TypeError: mojolearn.optimize: ftol must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The relative decrease of the sum of squares that ends the solve."},
+        {"name": "xtol", "type": "number", "default": 1.49012e-08, "pack": {"float": 1}, "kind_texts": ["", "", "TypeError: mojolearn.optimize: xtol must be a real number, got bool", "TypeError: mojolearn.optimize: xtol must be a real number, got str", "TypeError: mojolearn.optimize: xtol must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The relative change of x that ends the solve."},
+        {"name": "gtol", "type": "number", "default": 0.0, "pack": {"float": 2}, "kind_texts": ["", "", "TypeError: mojolearn.optimize: gtol must be a real number, got bool", "TypeError: mojolearn.optimize: gtol must be a real number, got str", "TypeError: mojolearn.optimize: gtol must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The gradient that ends the solve."},
+        {"name": "maxfev", "type": "number", "default": 0, "pack": {"int": 85}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: mojolearn.optimize: maxfev must be an int, got bool", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The most evaluations; 0 is 200 (n + 1)."},
+        {"name": "epsfcn", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "float|None", "doc": "SciPy's finite-difference step: the Jacobian is exact, so it changes nothing."},
+        {"name": "factor", "type": "number", "default": 100, "pack": {"float": 3}, "kind_texts": ["", "", "TypeError: mojolearn.optimize: factor must be a real number, got bool", "TypeError: mojolearn.optimize: factor must be a real number, got str", "TypeError: mojolearn.optimize: factor must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "SciPy's bound of the first step: only 100, its default, is taken."},
+        "numeric_mode", "device"
+      ],
+      "outputs": [
+        {"name": "x", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The solution, (n,)."},
+        {"name": "cov_x", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F32", "shape": "[...]", "doc": "With full_output: the inverse of J^T J, (n, n); absent where it is singular."},
+        {"name": "nfev", "kind": "data", "entry": true, "entry_omits": true, "dtype": "I32", "shape": "[]", "doc": "With full_output: evaluations."},
+        {"name": "fvec", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F32", "shape": "[...]", "doc": "With full_output: the residuals at x, (m,)."},
+        {"name": "mesg", "kind": "data", "entry": true, "entry_omits": true, "dtype": "TEXT", "doc": "With full_output: SciPy's message."},
+        {"name": "ier", "kind": "data", "entry": true, "dtype": "I32", "shape": "[]", "doc": "SciPy's code."}
+      ],
+      "conformance": {"refusal": {"param": "maxfev", "kind": "str", "value": "ten", "text": "TypeError: 'str' object cannot be interpreted as an integer"}, "verify_none": "Its function is a saved mojolearn.ops program, which a plain function case has no way to make: the verify tests of verify_lanes.d/optimize_w750.json capture, save and pass one."}
+    }
+  ]
+}
