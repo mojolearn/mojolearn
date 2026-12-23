@@ -46,11 +46,12 @@ SOURCES = {
 @pytest.fixture(autouse=True)
 def column(monkeypatch):
     """The key's machine part, fixed: the tests ask what a change of each input does, not what this machine is."""
-    state = {"common": b"column", "compiler": dict(COMPILER)}
+    state = {"common": b"column", "compiler": dict(COMPILER), "link": {"ld": "ld 1", "lief": "1.0.0"}, "system": {"os": "test"}}
     monkeypatch.setattr(ur, "compiler_facts", lambda repo: dict(state["compiler"]))
+    monkeypatch.setattr(ur, "link_facts", lambda target, mode, repo: dict(state["link"]))
     monkeypatch.setattr(ur, "step_inputs", lambda target, repo: {"file pixi.lock": state["common"].decode()})
     monkeypatch.setattr(ur.core_reach, "build_common", lambda target, mode, flags: state["common"] + repr(flags).encode())
-    monkeypatch.setattr(us, "system_fields", lambda environ=None: {"os": "test"})
+    monkeypatch.setattr(us, "system_fields", lambda environ=None: dict(state["system"]))
     monkeypatch.setattr(us, "refusal", lambda environ, flags=(): "")
     monkeypatch.setattr(capi_split, "identical_key_skip", lambda tree, mode, flags: frozenset())
     return state
@@ -135,6 +136,65 @@ def test_a_changed_flag_compiler_build_step_map_row_or_tool_version_changes_the_
     assert moved(base, facts(tree)) == everything
 
 
+def test_the_link_the_machine_and_the_checkout_are_in_the_key(tmp_path, column, monkeypatch):
+    # audit w755a: the linker, its environment and the LIEF that rewrites a library; and another checkout's library is
+    # never taken, because the compiler writes the checkout's runtime directory into it
+    tree = staged(tmp_path, "a")
+    base, everything = facts(tree), ["alpha", "beta", "front"]
+    for name, other in (("link", {"ld": "ld 2", "lief": "1.0.0"}), ("link", {"ld": "ld 1", "lief": "1.1.0"}),
+                        ("link", {"ld": "ld 1", "lief": "1.0.0", "env SDKROOT": "/sdk"}), ("system", {"os": "newer"}),
+                        ("compiler", dict(COMPILER, installed=["mojo-compiler-1.2.1"]))):
+        kept, column[name] = column[name], other
+        assert moved(base, facts(tree)) == everything, (name, other)
+        column[name] = kept
+    assert moved(base, facts(tree)) == []
+    monkeypatch.setattr(capi_split, "REPO", tmp_path / "another-checkout")
+    assert moved(base, facts(tree)) == everything
+
+
+def test_the_link_facts_name_the_linkers_environment_lief_and_the_unkeyed_audits(tmp_path, monkeypatch):
+    monkeypatch.undo()  # the module's own function, not the fixture's
+    monkeypatch.setattr(bincache, "first_line", lambda cmd: "ld of " + " ".join(cmd))
+    monkeypatch.setattr(ur, "lief_version", lambda target, mode: "1.0.0")
+    audit = tmp_path / "tools/ops/macos_floor.py"
+    audit.parent.mkdir(parents=True)
+    audit.write_text("FLOOR = 1\n")
+    one = ur.link_facts(TARGET, MODE, tmp_path, environ={"SDKROOT": "/sdk", "HOME": "/home"})
+    assert one["ld"] == "ld of ld -v" and one["lief"] == "1.0.0" and one["env SDKROOT"] == "/sdk"
+    assert one["env MACOSX_DEPLOYMENT_TARGET"] == "-" and not any("HOME" in k for k in one)
+    audit.write_text("FLOOR = 2\n")
+    two = ur.link_facts(TARGET, MODE, tmp_path, environ={"SDKROOT": "/sdk"})
+    assert [k for k in one if one[k] != two[k]] == ["audit tools/ops/macos_floor.py"]
+    # an audit that joined the keyed build steps is keyed once
+    assert not set(ur.AUDIT_STEPS) & set(capi_split.KEY_BUILD) and all((ROOT / s).is_file() for s in ur.AUDIT_STEPS)
+
+
+def test_the_lief_version_is_the_stages_own_and_a_python_that_cannot_say_is_refused(monkeypatch):
+    host_math = capi_split.host_math
+    monkeypatch.setattr(host_math, "owned_enabled", lambda: False)
+    assert ur.lief_version(TARGET, MODE) == "-"  # the switch off: nothing is rewritten
+    monkeypatch.setattr(host_math, "owned_enabled", lambda: True)
+    assert ur.lief_version(TARGET, "fast") == "-"
+    monkeypatch.setattr(host_math, "lief_python", lambda install=True: None)
+    assert ur.lief_version(TARGET, MODE) == "-"
+    monkeypatch.setattr(host_math, "lief_python", lambda install=True: "/usr/bin/false")
+    with pytest.raises((ValueError, OSError)):
+        ur.lief_version(TARGET, MODE)
+
+
+def test_every_build_step_the_split_build_imports_is_keyed_or_changes_no_byte():
+    # a step module added to capi_split.py that no key holds would let a library built by its older form be taken
+    import re
+    source = (ROOT / "tools/ops/capi_split.py").read_text()
+    modules = {m for m in re.findall(r"^import (\w+)", source, re.M) if (ROOT / "tools/ops" / (m + ".py")).is_file()}
+    keyed = {Path(rel).stem for rel in capi_split.KEY_BUILD + ur.AUDIT_STEPS if rel.endswith(".py")}
+    # the walk and the machine's cores; the verify's data (no compile reads it); the target list (keyed by its answer,
+    # `device code`); the family leaves (what is written from them is in the staged tree); the timing and order of the
+    # compiles; the digests taken of a finished library
+    no_byte = {"capi_fanout_check", "verify_data", "release_targets", "member_leaves", "compile_sched", "built_bytes"}
+    assert modules - keyed == no_byte, sorted((modules - keyed) ^ no_byte)
+
+
 # ---- a build
 
 def test_an_unchanged_tree_takes_every_library_and_compiles_none(tmp_path):
@@ -169,6 +229,44 @@ def test_one_changed_file_compiles_the_libraries_that_reach_it_and_names_it(tmp_
     lines, _why = ur.read_keys(out2)
     assert lines["alpha"]["source"] == "built" and lines["beta"]["source"].startswith("reused from")
     assert "REUSE built=2 reused=1 of 3 (built: alpha,front; reused: beta" in r.summary()
+
+
+def test_a_moved_input_is_named_by_its_own_entry(tmp_path, column):
+    tree, out1 = first_build(tmp_path)
+    column["link"]["env SDKROOT"] = "/sdk"
+    r = reuse(tree, tmp_path / "out2", out1)
+    assert r.take(ROOTS) == ROOTS
+    causes = (tmp_path / "out2" / "logs" / ur.CAUSES).read_text().splitlines()
+    assert causes[0] == "CAUSE input link.env SDKROOT -> 3 libraries: alpha,beta,front"
+    assert not any("input link.ld " in line or "core/" in line for line in causes)
+
+
+def test_the_files_recorded_are_the_files_the_key_holds(tmp_path, monkeypatch):
+    # audit w755a: what only a fast-only file imports is in no identical key, so it is named as no cause
+    monkeypatch.setattr(capi_split, "identical_key_skip", lambda tree, mode, flags: frozenset({"core/alpha_fast.mojo"}))
+    edits = {"capi__alpha": SOURCES["capi/alpha.mojo"] + "from core.alpha_fast import a\n",
+             "core__alpha_fast": "from core.only_fast import b\n\n\ndef a():\n    pass\n"}
+    one = facts(staged(tmp_path, "a", core__only_fast="def b():\n    pass\n", **edits))
+    two = facts(staged(tmp_path, "b", core__only_fast="def b():\n    return\n", **edits))
+    assert moved(one, two) == [] and set(one.closures["alpha"]) == {
+        "capi/alpha.mojo", "core/shared.mojo", "core/alpha_only.mojo"}
+
+
+def test_a_stopped_write_of_the_record_leaves_no_key_table(tmp_path, monkeypatch):
+    # the key table is removed first and written last: a round stopped in between is never taken from
+    tree, out1 = first_build(tmp_path)
+    r = reuse(tree, out1, out1)
+    r.take(ROOTS)
+    write = ur._write
+
+    def stopped(path, text):
+        if path.name == ur.INPUTS:
+            raise KeyboardInterrupt
+        write(path, text)
+    monkeypatch.setattr(ur, "_write", stopped)
+    with pytest.raises(KeyboardInterrupt):
+        r.record()
+    assert not (out1 / ur.KEYS_TABLE).exists() and ur.read_keys(out1)[0] == {}
 
 
 def test_the_explain_form_writes_and_copies_nothing(tmp_path, capsys):
@@ -277,6 +375,54 @@ def test_the_round_script_reuses_libraries_and_never_skips_a_test_group():
     # every group the program lists runs, and the round is red unless as many are clean
     assert '"$D/capi_smoke" --parts' in text and '[ "$clean" = "$count" ] || RED=1' in text
     assert subprocess.run(["bash", str(script)], capture_output=True).returncode == 2  # a round needs its name
+    # audit w755a: the sources a build writes are written first (a stale one would be keyed as it is), before the build
+    assert text.index("bash tools/ops/write_build_sources.sh") < text.index("capi_split.py build --target host")
+    assert "unset MACOSX_DEPLOYMENT_TARGET" in text  # as capi_build.sh, which the script does not go through
+    assert "local-units-r" not in text.split("set -u", 1)[1] and "first-runs" not in text.split("set -u", 1)[1]
+    # a red build runs no test; on a box the groups take the allocation's cores, a fixed count on the laptop only
+    assert text.index('if [ "$BUILD_RC" != 0 ]') < text.index("capi_smoke function_smoke")
+    assert "GROUPS_AT_ONCE=$CORES" in text and text.count("GROUPS_AT_ONCE=4") == 1
+
+
+def test_the_round_script_takes_from_the_newest_round_of_its_own_checkout(tmp_path):
+    # its loop, run over three rounds: the newest is another checkout's, whose libraries are never taken
+    import os
+    import re
+    import subprocess
+    text = (ROOT / "tools" / "ops" / "local_round.sh").read_text()
+    loop = re.search(r'^if \[ -z "\$FROM" \]; then\n.*?^fi\n', text, re.M | re.S).group(0)
+    for at, (name, checkout) in enumerate((("r1", "/w/mine"), ("r2", "/w/mine"), ("r3", "/w/other"))):
+        out = tmp_path / ("local-units-" + name) / "out"
+        out.mkdir(parents=True)
+        (out / ur.KEYS_TABLE).write_text("x\n")
+        ur._write(out / ur.INPUTS, json.dumps({"libraries": {"front": ur.by_name(
+            {"runtime": checkout + "/.pixi/envs/default/lib"})}}, indent=1) + "\n")
+        os.utime(out / ur.KEYS_TABLE, (1000 + at, 1000 + at))
+
+    def chosen(checkout):
+        got = subprocess.run(["bash", "-uc", loop + 'echo "$FROM"'], capture_output=True, text=True,
+                             env={"PATH": "/usr/bin:/bin", "ROUNDS": str(tmp_path), "W": checkout, "FROM": ""})
+        assert got.returncode == 0, got.stderr
+        return got.stdout.strip()
+    assert chosen("/w/mine") == str(tmp_path / "local-units-r2" / "out")
+    assert chosen("/w/new") == str(tmp_path / "local-units-r3" / "out")  # none of its own: the planning tables only
+
+
+def test_the_macos_link_names_every_library_by_rpath_and_its_consumers_find_it():
+    # audit w755a: a program linked against the libraries carries an rpath to their directory (the install name is
+    # @rpath/<file> since lane w755); the pack keeps the name, the smoke and the native checks link with the rpath
+    source = (ROOT / "tools/ops/capi_split.py").read_text()
+    assert '"-Xlinker", "-install_name", "-Xlinker", "@rpath/" + Path(out).name' in source
+    for rel, words in {"tools/ops/local_round.sh": '-Wl,-rpath,"$D/out"',
+                       "tools/ops/capi_smoke.sh": '-Wl,-rpath,"$PWD/build/capi"',
+                       "tools/ops/native_testsuite.sh": "-Xlinker -rpath -Xlinker $LNK_DIR",
+                       "tools/ops/native_fault_runner.py": "-Xlinker -rpath -Xlinker {q(str(lib))}",
+                       "tools/ops/install_checks.sh": '-Wl,-rpath,"$LIB"',
+                       "cpp/cmake/mojolearn_target.cmake": "LINKER:-rpath,${MOJOLEARN_LIB_DIR}",
+                       "go/mojolearn/mojolearn_env.sh": "-Wl,-rpath,$_ml_lib",
+                       "rust/mojolearn-sys/build.rs": "-Wl,-rpath,{}",
+                       "tools/ops/capi_wheel.py": '(None, "@rpath/" + dst.name)'}.items():
+        assert words in (ROOT / rel).read_text(), rel
 
 
 def test_the_module_is_in_no_librarys_key():

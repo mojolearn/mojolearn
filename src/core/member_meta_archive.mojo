@@ -176,6 +176,7 @@ from core.member_families import (
     MEMBER_FAMILY_TEXT_FEATURES, MEMBER_FAMILY_NEIGHBORS,
 )
 from core.member_held_block import MEMBER_BLOCK_HELD
+from core.meta_fitted_copy_late import _held_family  # lane w755a: which families' states hold other states (a leaf)
 from core.member_host_door import MemberNamed, member_host_nested, member_host_named_refusal
 from core.member_host_params import member_host_named_state, member_host_spec_nested_fit
 from core.member_schema import schema_find
@@ -990,13 +991,6 @@ def meta_fitted_meta_clone(index: Int, keys: List[String], values: List[SchemaVa
     _ = member_call(made.plan.member, MEMBER_OP_FREE, done)
     seam_meta_admit_release(made.plan)
     return handle
-
-
-def meta_holds_states(family: Int) -> Bool:
-    """A member family whose fitted state OWNS other states (a META's META_BLOCK_NESTED, a held family's
-    MEMBER_BLOCK_HELD): a block-by-block import of its walk would hand the SAME handles to a second state, so both
-    would free them. Its fitted copy is `meta_walk_copy`. Three compares."""
-    return family == MEMBER_FAMILY_ENSEMBLE or _held_family(family)
 
 
 def meta_walk_copy(src: MemberPlan, src_state: Int, dst: MemberPlan, dst_state: Int) raises:
@@ -2239,13 +2233,6 @@ def _labels_whole(name: String, labels: List[MemberLabels], head: _Head) raises:
     if not whole:
         raise Error("ValueError: mojolearn: the model bytes are malformed: the " + name + " holds fewer class labels than "
             + "classes")
-
-
-def _held_family(family: Int) -> Bool:
-    """A family whose states hold other C states (leftovers2: the conformal classes' estimator copies, the explainers'
-    model copy), saved as whole NAMED nodes (their settings, fit and labels): in an estimator value of the holder's
-    settings (form: a fitted CHILD NAMED) and in its walk's MEMBER_BLOCK_HELD (block form 2). Two compares."""
-    return family == MEMBER_FAMILY_CONFORMAL or family == MEMBER_FAMILY_EXPLAIN
 
 
 def _fit_in_member(family: Int) -> Bool:

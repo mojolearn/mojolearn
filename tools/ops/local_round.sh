@@ -6,16 +6,20 @@
 #
 #     bash tools/ops/local_round.sh <round name> [--from DIR] [--home DIR] [--explain]
 #
-#   1 build           the 30 host libraries (identical). Every library whose key equals the one the last round's
-#                     directory holds is taken from it, the rest compiled (tools/ops/capi_split.py build --reuse-from,
-#                     tools/ops/unit_reuse.py: any doubt compiles). A build that fails ends the round there.
+#   1 sources, build  the sources a build writes (tools/ops/write_build_sources.sh, as capi_build.sh runs it: git does
+#                     not hold them all, so a stale one would be compiled and keyed as it is), then the 30 host libraries
+#                     (identical). Every library whose key equals the one the last round's directory holds is taken
+#                     from it, the rest compiled (tools/ops/capi_split.py build --reuse-from, tools/ops/unit_reuse.py:
+#                     any doubt compiles). A build that fails ends the round there.
 #   2 C test groups   every part capi_smoke lists, never fewer because a library was reused
 #   3 function smoke
 #   4 tool tests      tools/tests and the three beside it
 #
 #   --from DIR   the out directory to take libraries from (default: the newest <home>/local-units-*/out that holds a
-#                unit_keys.tsv, a stopped round's included; none: everything compiles)
-#   --home DIR   where the rounds live (default ~/mojolearn-evidence/first-runs-092)
+#                unit_keys.tsv written in THIS checkout, a stopped round's included: another checkout's libraries name
+#                its runtime directory and are never taken; none: the newest of any, for its planning tables only, and
+#                everything compiles)
+#   --home DIR   where the rounds live (default $MOJOLEARN_ROUNDS_HOME, else ~/mojolearn-evidence/local-rounds)
 #   --explain    print which libraries this tree would compile and the files that cause it; build and test nothing
 #
 # <home>/local-units-<round name>/SUMMARY.txt is the round: HEAD, `REUSE built=N reused=M of K (...)`, the CAUSE lines
@@ -26,12 +30,12 @@
 # PARALLEL PLAN. The laptop (macOS): one compile at a time through tools/compile_slot.sh, which owns that rule, and at
 # most four test processes. A rented Linux box: units side by side, as many as its cores and each unit's measured peak
 # allow (capi_split.py MemoryGate, the peaks carried from the last round's tables); test groups over the allocation's
-# cores, bounded by the memory available over the largest group's peak measured in the last round (four groups the first
-# time); the tool tests over its cores.
+# cores, bounded by the memory available over the largest group's peak measured in the last round (4 GiB a group until a
+# round has measured one); the tool tests over its cores.
 set -u
 cd "$(dirname "$0")/../.." || exit 2
-W=$PWD
-NAME="" FROM="" EXPLAIN=0 ROUNDS=$HOME/mojolearn-evidence/first-runs-092
+W=$(pwd -P)
+NAME="" FROM="" EXPLAIN=0 ROUNDS=${MOJOLEARN_ROUNDS_HOME:-$HOME/mojolearn-evidence/local-rounds}
 while [ $# -gt 0 ]; do
     case $1 in
         --from) FROM=${2:?--from names a directory}; shift 2 ;;
@@ -47,27 +51,49 @@ esac
 D=$ROUNDS/local-units-$NAME S=$ROUNDS/local-units-$NAME/SUMMARY.txt
 if [ -z "$FROM" ]; then
     # (ls -t: newest first; this round's own directory too, so a round started again under its name goes on from it)
-    FROM=$(ls -t "$ROUNDS"/local-units-*/out/unit_keys.tsv 2>/dev/null | head -n 1)
-    FROM=${FROM%/unit_keys.tsv}
+    # (audit w755a: the newest round of THIS checkout: with the newest of any, a round run from another worktree in
+    # between made every key differ, by the runtime directory, and all 30 libraries compiled)
+    NEWEST=""
+    while IFS= read -r keys; do
+        [ -n "$keys" ] || continue
+        [ -n "$NEWEST" ] || NEWEST=${keys%/unit_keys.tsv}
+        if grep -qF "\"$W/.pixi/envs/default/lib\\\"" "${keys%/unit_keys.tsv}/unit_inputs.json" 2>/dev/null; then
+            FROM=${keys%/unit_keys.tsv}
+            break
+        fi
+    done <<ROUNDS_FOUND
+$(ls -t "$ROUNDS"/local-units-*/out/unit_keys.tsv 2>/dev/null)
+ROUNDS_FOUND
+    [ -n "$FROM" ] || FROM=$NEWEST
 fi
 [ -n "$FROM" ] || FROM=$ROUNDS/none
 # the staging directory is one path in every round: the compiler writes it into the front (capi_split.py stage_directory)
 export MOJOLEARN_STAGE_HOME=${MOJOLEARN_STAGE_HOME:-$ROUNDS/stage}
-mkdir -p "$MOJOLEARN_STAGE_HOME"
+mkdir -p "$MOJOLEARN_STAGE_HOME" "$ROUNDS" || exit 2
 if [ "$(uname -s)" = Darwin ]; then
     CORES=4 GROUPS_AT_ONCE=4 BUILD_ARGS="--slot --workers 1" TIMED="/usr/bin/time -l"
+    # as capi_build.sh does before its build: the libraries' minimum macOS is the flags', never this shell's
+    unset MACOSX_DEPLOYMENT_TARGET
 else
-    CORES=$(python3 -I tools/ops/allocation.py cores) GROUPS_AT_ONCE=4 BUILD_ARGS="" TIMED="/usr/bin/time -v"
+    CORES=$(python3 -I tools/ops/allocation.py cores 2>/dev/null) BUILD_ARGS="" TIMED="/usr/bin/time -v"
+    case $CORES in ""|0|*[!0-9]*) CORES=$(nproc) ;; esac
+    # every core, less only what memory forces: the largest group's measured peak, 4 GiB until a round measured one
+    GROUPS_AT_ONCE=$CORES
     PEAK_KB=$(cat "$(dirname "$FROM")/group-peak-kb" 2>/dev/null)
     AVAIL_KB=$(python3 -I tools/ops/allocation.py mem-kb 2>/dev/null)
-    case "$PEAK_KB$AVAIL_KB" in
-        ""|*[!0-9]*) ;;
-        *) [ "${PEAK_KB:-0}" -gt 0 ] && [ "${AVAIL_KB:-0}" -gt 0 ] && GROUPS_AT_ONCE=$((AVAIL_KB / PEAK_KB)) ;;
-    esac
+    case $PEAK_KB in ""|0|*[!0-9]*) PEAK_KB=4194304 ;; esac
+    case $AVAIL_KB in ""|0|*[!0-9]*) ;; *) GROUPS_AT_ONCE=$((AVAIL_KB / PEAK_KB)) ;; esac
     [ "$GROUPS_AT_ONCE" -gt "$CORES" ] && GROUPS_AT_ONCE=$CORES
     [ "$GROUPS_AT_ONCE" -ge 1 ] || GROUPS_AT_ONCE=1
 fi
 [ -x /usr/bin/time ] || TIMED=""
+SOURCES_LOG=$ROUNDS/build-sources-$NAME.log
+bash tools/ops/write_build_sources.sh local_round > "$SOURCES_LOG" 2>&1
+SOURCES_RC=$?
+if [ "$EXPLAIN" = 1 ] && [ "$SOURCES_RC" != 0 ]; then
+    echo "local_round: the sources a build writes were not written: $SOURCES_LOG" >&2
+    exit 1
+fi
 if [ "$EXPLAIN" = 1 ]; then
     exec python3 tools/ops/capi_split.py build --target host --mode identical --reuse-from "$FROM" --explain
 fi
@@ -90,6 +116,11 @@ stage_end() {
 echo "START $(date)" > "$S"
 say "HEAD $(git rev-parse --short=10 HEAD) dirty=$(git status --short | wc -l | tr -d ' ')"
 say "REUSE FROM $FROM"
+if [ "$SOURCES_RC" != 0 ]; then
+    tail -n 3 "$SOURCES_LOG" | cut -c1-300 >> "$S"
+    say "ROUND RESULT: FAIL (the sources a build writes; nothing was built: $SOURCES_LOG)"
+    exit 1
+fi
 
 # ---- 1. the libraries
 stage_begin
@@ -100,7 +131,9 @@ BUILD_RC=$?
 say "BUILD rc=$BUILD_RC $(date)"
 grep '^capi_split: \(REUSE built=\|NO REUSE\|CAUSE \)' "$D/build.log" | cut -d' ' -f2- | cut -c1-400 >> "$S"
 grep '^capi_split: [a-z0-9_]* *rc=' "$D/build.log" | grep -v 'rc=0' | cut -c1-60 >> "$S"
-grep '^capi_split: REFUSING' "$D/build.log" | cut -c1-300 | head -n 20 >> "$S"
+# (a library that compiled and failed a check of its own is named by one of these lines, not by its rc)
+grep '^capi_split: \(REFUSING\|.* links Python$\|.* does not export \|.* exports mojolearn_\|.* is not exported by the front\)' \
+    "$D/build.log" | cut -c1-300 | head -n 20 >> "$S"
 for f in "$D"/out/logs/*.log; do
     [ -f "$f" ] || continue
     if grep -q 'error: ' "$f"; then

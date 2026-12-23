@@ -1284,6 +1284,10 @@ def compile_one(tree, name, root, out, flags, jobs, log, slot, pixi):
     # path, so every library held the absolute name of its round's out directory: a program linked against a library
     # copied elsewhere loaded the directory it was built in, and two rounds of one source never had one code digest
     # (tools/ops/built_bytes.py reads the staging directory, the checkout and the toolchain as fixed words, not this)
+    # LC_UUID needs no flag: ld makes it from a hash of the output's content (man ld, -random_uuid and -no_uuid). Rounds
+    # 24 and 25 of linalg differed in 49 bytes, which is the name's one digit (r24, r25), the UUID's 16 and the 32 of
+    # the one signed page that holds both. Left naming a path: LC_RPATH (the checkout's runtime directory) and the
+    # front's staging directory
     named = ["-Xlinker", "-install_name", "-Xlinker", "@rpath/" + Path(out).name] if sys.platform == "darwin" else []
     cmd = ["mojo", "build", "-j", str(jobs), "--emit", "shared-lib"] + flags + named + ["-I", ".", "-o", str(out), root]
     timed = compile_sched.time_prefix() + cmd
