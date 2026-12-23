@@ -38,7 +38,8 @@ from decomposition.mateq_run import (
     RiccatiInput, me_is_singular, me_is_symmetric, me_lyapunov_bilinear, me_lyapunov_direct, me_riccati, me_sylvester,
 )
 from decomposition.matfun_run import (
-    MfNotes, mf_cos_sin, mf_cosh_sinh, mf_estimate, mf_frechet, mf_frechet_sps, mf_kronecker, mf_log, mf_power, mf_quotient, mf_sign, mf_sqrt,
+    MfNotes, mf_cos_sin, mf_cosh_sinh, mf_estimate, mf_frechet, mf_frechet_sps, mf_kronecker, mf_log, mf_power,
+    mf_quotient, mf_sign, mf_sqrt,
 )
 from decomposition.planar_kit import KitPair, MxF32Ptr, MxIntPtr, mx_at, mx_field, mx_lend, mx_mul, mx_schur, mx_take
 from decomposition.qz_form_run import GF_ALPHA, GF_BETA, GF_SDIM, gf_fields
