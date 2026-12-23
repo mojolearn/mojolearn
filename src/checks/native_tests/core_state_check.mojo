@@ -890,9 +890,9 @@ def test_saved_session_decodes_the_next_token() raises:
         state = member_state_mint(made.plan.copy(), made.state, record^)
         var words: List[Int64] = [11, 1, 4, 1, 2, 0, 0, 0, 0, 0, 1, 1, 0, 0]
         var cache = List[Float32](length=8, fill=0.0)
-        _import_part(state, MEMBER_BLOCK_SAVED, words,False)
-        _import_part(state, MEMBER_BLOCK_SAVED + 1, cache,False)
-        _import_part(state, MEMBER_BLOCK_SAVED + 2, cache,True)
+        _import_part(state, MEMBER_BLOCK_SAVED, words, False)
+        _import_part(state, MEMBER_BLOCK_SAVED + 1, cache, False)
+        _import_part(state, MEMBER_BLOCK_SAVED + 2, cache, True)
         var both: List[String] = [String("block"), String("state")]
         var held = List[SchemaValue]()
         held.append(_estimator_of(block))
@@ -951,12 +951,12 @@ def test_saved_optimizer_keeps_its_groups_and_moments() raises:
         for i in range(len(parts)):
             var last = i == len(parts) - 1
             if i == 0 or (i - 1) % 5 == 0:
-                _import_part(sgd, MEMBER_BLOCK_SAVED + i, parts[i],last)
+                _import_part(sgd, MEMBER_BLOCK_SAVED + i, parts[i], last)
                 continue
             var row = List[Float32]()
             for k in range(len(parts[i])):
                 row.append(Float32(parts[i][k]))
-            _import_part(sgd, MEMBER_BLOCK_SAVED + i, row,last)
+            _import_part(sgd, MEMBER_BLOCK_SAVED + i, row, last)
         back = _through_a_blob(sgd)
         for i in range(len(parts)):
             var count = 0
@@ -985,12 +985,12 @@ def test_saved_parts_that_do_not_fit_are_refused() raises:
         var short: List[Float32] = [0.25, -0.5]  # two of the four moments the group says it has
         var none = List[Float32]()
         try:
-            _import_part(sgd, MEMBER_BLOCK_SAVED, head,False)
-            _import_part(sgd, MEMBER_BLOCK_SAVED + 1, group,False)
-            _import_part(sgd, MEMBER_BLOCK_SAVED + 2, short,False)
-            _import_part(sgd, MEMBER_BLOCK_SAVED + 3, short,False)
-            _import_part(sgd, MEMBER_BLOCK_SAVED + 4, none,False)
-            _import_part(sgd, MEMBER_BLOCK_SAVED + 5, none,True)
+            _import_part(sgd, MEMBER_BLOCK_SAVED, head, False)
+            _import_part(sgd, MEMBER_BLOCK_SAVED + 1, group, False)
+            _import_part(sgd, MEMBER_BLOCK_SAVED + 2, short, False)
+            _import_part(sgd, MEMBER_BLOCK_SAVED + 3, short, False)
+            _import_part(sgd, MEMBER_BLOCK_SAVED + 4, none, False)
+            _import_part(sgd, MEMBER_BLOCK_SAVED + 5, none, True)
         except error:
             said = String(error)
     finally:
@@ -1006,8 +1006,8 @@ def test_saved_feed_keeps_its_batches() raises:
         feed = member_state_new_named(schema_find(String("BatchFeed")), List[String](), List[SchemaValue]())
         var dims: List[Int64] = [1, 1, 1, 3]
         var data: List[Int32] = [7, 8, 9]
-        _import_part(feed, MEMBER_BLOCK_SAVED, dims,False)
-        _import_part(feed, MEMBER_BLOCK_SAVED + 1, data,True)
+        _import_part(feed, MEMBER_BLOCK_SAVED, dims, False)
+        _import_part(feed, MEMBER_BLOCK_SAVED + 1, data, True)
         back = _through_a_blob(feed)
         var count = 0
         _is(_part(back, 0, count), [1.0, 1.0, 1.0, 3.0], "the feed's dimensions")
@@ -1047,7 +1047,7 @@ def test_saved_scaler_keeps_its_scale_and_count() raises:
     try:
         scaler = member_state_new_named(schema_find(String("GradScaler")), List[String](), List[SchemaValue]())
         var five: List[Float64] = [4.0, 2.0, 0.5, 9.0, 7.0]
-        _import_part(scaler, MEMBER_BLOCK_SAVED, five,True)
+        _import_part(scaler, MEMBER_BLOCK_SAVED, five, True)
         back = _through_a_blob(scaler)
         var count = 0
         _is(_part(back, 0, count), five, "the scaler's words")
@@ -1097,10 +1097,10 @@ def test_saved_causal_lm_keeps_its_tensors() raises:
         swap(record, made.record)
         model = member_state_mint(made.plan.copy(), made.state, record^)
         var bytes = saved_texts(texts)
-        _import_part(model, MEMBER_BLOCK_SAVED, bytes,False)
-        _import_part(model, MEMBER_BLOCK_SAVED + 1, words,False)
+        _import_part(model, MEMBER_BLOCK_SAVED, bytes, False)
+        _import_part(model, MEMBER_BLOCK_SAVED + 1, words, False)
         for i in range(len(tensors)):
-            _import_part(model, MEMBER_BLOCK_SAVED + 2 + i, tensors[i],i == len(tensors) - 1)
+            _import_part(model, MEMBER_BLOCK_SAVED + 2 + i, tensors[i], i == len(tensors) - 1)
         back = _through_a_blob(model)
         var before = saved_take_texts(_seen(model, 0), "CausalLM", "texts")
         var after = saved_take_texts(_seen(back, 0), "CausalLM", "texts")
@@ -1158,12 +1158,12 @@ def test_saved_trainer_keeps_its_moments() raises:
         var v = walk_take_f32(_seen(trainer, 4), "trainer", "v")
         var flags = walk_take_i32(_seen(trainer, 5), "trainer", "flags")
         var m = List[Float32](length=len(p), fill=0.5)
-        _import_part(trainer, MEMBER_BLOCK_SAVED, words,False)
-        _import_part(trainer, MEMBER_BLOCK_SAVED + 1, text,False)
-        _import_part(trainer, MEMBER_BLOCK_SAVED + 2, p,False)
-        _import_part(trainer, MEMBER_BLOCK_SAVED + 3, m,False)
-        _import_part(trainer, MEMBER_BLOCK_SAVED + 4, v,False)
-        _import_part(trainer, MEMBER_BLOCK_SAVED + 5, flags,True)
+        _import_part(trainer, MEMBER_BLOCK_SAVED, words, False)
+        _import_part(trainer, MEMBER_BLOCK_SAVED + 1, text, False)
+        _import_part(trainer, MEMBER_BLOCK_SAVED + 2, p, False)
+        _import_part(trainer, MEMBER_BLOCK_SAVED + 3, m, False)
+        _import_part(trainer, MEMBER_BLOCK_SAVED + 4, v, False)
+        _import_part(trainer, MEMBER_BLOCK_SAVED + 5, flags, True)
         back = _through_a_blob(trainer)
         var count = 0
         _ = _seen(back, 0)  # (its state is gathered with the first part)
@@ -1189,8 +1189,8 @@ def test_saved_worker_keeps_its_own_trainer() raises:
         feed = member_state_new_named(schema_find(String("BatchFeed")), List[String](), List[SchemaValue]())
         var dims: List[Int64] = [1, 1, 1, 5]
         var data: List[Int32] = [0, 1, 2, 3, 4]
-        _import_part(feed, MEMBER_BLOCK_SAVED, dims,False)
-        _import_part(feed, MEMBER_BLOCK_SAVED + 1, data,True)
+        _import_part(feed, MEMBER_BLOCK_SAVED, dims, False)
+        _import_part(feed, MEMBER_BLOCK_SAVED + 1, data, True)
         var keys: List[String] = ["state", "shards", "batches", "address"]
         var values = List[SchemaValue]()
         values.append(_estimator_of(trainer))
@@ -1231,12 +1231,12 @@ def test_saved_coordinator_keeps_its_events() raises:
         var one: List[String] = ["ab"]
         var text = saved_texts(one)
         var timing: List[Float64] = [0.25]
-        _import_part(coordinator, MEMBER_BLOCK_SAVED, words,False)
-        _import_part(coordinator, MEMBER_BLOCK_SAVED + 1, step,False)
-        _import_part(coordinator, MEMBER_BLOCK_SAVED + 2, losses,False)
+        _import_part(coordinator, MEMBER_BLOCK_SAVED, words, False)
+        _import_part(coordinator, MEMBER_BLOCK_SAVED + 1, step, False)
+        _import_part(coordinator, MEMBER_BLOCK_SAVED + 2, losses, False)
         for part in range(3, 10):
-            _import_part(coordinator, MEMBER_BLOCK_SAVED + part, text,False)
-        _import_part(coordinator, MEMBER_BLOCK_SAVED + 10, timing,True)
+            _import_part(coordinator, MEMBER_BLOCK_SAVED + part, text, False)
+        _import_part(coordinator, MEMBER_BLOCK_SAVED + 10, timing, True)
         back = _through_a_blob(coordinator)
         var count = 0
         _is(_part(back, 0, count), [4242.0, 1.0, 2.0, 1.0], "the coordinator's words")
@@ -1263,9 +1263,9 @@ def test_saved_stream_keeps_its_place() raises:
         words[3] = 3
         var points = List[Int64]()
         var pool = List[Int32]()
-        _import_part(stream, MEMBER_BLOCK_SAVED, words,False)
-        _import_part(stream, MEMBER_BLOCK_SAVED + 1, points,False)
-        _import_part(stream, MEMBER_BLOCK_SAVED + 2, pool,True)
+        _import_part(stream, MEMBER_BLOCK_SAVED, words, False)
+        _import_part(stream, MEMBER_BLOCK_SAVED + 1, points, False)
+        _import_part(stream, MEMBER_BLOCK_SAVED + 2, pool, True)
         back = _through_a_blob(stream)
         require(_part(back, 0, count)[3] == 3.0, "the loaded stream is at call "
                 + String(_part(back, 0, count)[3]) + ", not 3")
@@ -1290,10 +1290,10 @@ def test_saved_conv_keeps_its_weights() raises:
         require(len(words) == 5, "a new Conv2d has " + String(len(words) - 2) + " blocks to save, not 3")
         var weight: List[Float32] = [2.0]
         var bias: List[Float32] = [1.0]
-        _import_part(conv, MEMBER_BLOCK_SAVED, words,False)
-        _import_part(conv, MEMBER_BLOCK_SAVED + 1, scalars,False)
-        _import_part(conv, MEMBER_BLOCK_SAVED + 2, weight,False)
-        _import_part(conv, MEMBER_BLOCK_SAVED + 3, bias,True)
+        _import_part(conv, MEMBER_BLOCK_SAVED, words, False)
+        _import_part(conv, MEMBER_BLOCK_SAVED + 1, scalars, False)
+        _import_part(conv, MEMBER_BLOCK_SAVED + 2, weight, False)
+        _import_part(conv, MEMBER_BLOCK_SAVED + 3, bias, True)
         back = _through_a_blob(conv)
         var count = 0
         _ = _seen(back, 0)
