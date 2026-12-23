@@ -50,7 +50,7 @@ CARE: once per call: the door's scans (each split across the host cores by its c
 one entry call. Nothing per row here beyond the door's own work; the NaN scan of a block runs across the cores (the
 door's was a serial slow path). State: none (two libraries in one process share nothing of this file).
 """
-from core.seed_none import seed_of_none, SEED_NONE_SPLITTER, SEED_NONE_SAMPLER
+from core.seed_none import seed_of_none, SEED_NONE_SPLITTER
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.entry_table import EntryRef, entry_ref_call
@@ -236,17 +236,17 @@ def _block(a: WP, q: WP, k: Int, intervals: Bool, who: String, name: String) rai
             raise Error("ValueError: " + who + ": " + name + " must not hold NaN")
 
 
-def _seed(q: WP, who: String, group: Int) raises -> UInt64:
-    """`conf_seed`: the reader admitted a non-negative int or None; None is `seed_of_none(group)` masked to its low 63
-    bits as the door masks it: the fold split is a splitter (a new seed each call), the randomized prediction sets a
-    sampler (the fixed seed)."""
+def _seed(q: WP, who: String) raises -> UInt64:
+    """`conf_seed`: the reader admitted a non-negative int or None; None draws eight bytes of OS entropy
+    (`getentropy`, the source `os.urandom` reads: int.from_bytes(..., 'little')), masked to its low 63 bits as the
+    door masks it."""
     # lane AUDIT-W2-CORE: None is the flag (int 10 zero), never a value: the reader writes None's word 18 as 0, which
     # the old sentinel test read as the seed 0
     if q[_I_SEED_GIVEN] != 0:
         return UInt64(q[_I_SEED])
     # lane seeds: None is core/seed_none.mojo `seed_of_none` (the one meaning of a None seed); the 63-bit mask is the
     # door's packing and stays here
-    return seed_of_none(group, who) & UInt64(0x7FFFFFFFFFFFFFFF)
+    return seed_of_none(SEED_NONE_SPLITTER, who) & UInt64(0x7FFFFFFFFFFFFFFF)
 
 
 def _capacity(q: WP, slot: Int, need: Int) raises:
@@ -327,7 +327,7 @@ def _split_set(a: WP, q: WP, f: FP) raises:
     var last = q[_I_OPT1]
     var seed = UInt64(0)
     if kind != CLASS_LAC and last == LAST_RANDOMIZED:
-        seed = _seed(q, who, SEED_NONE_SAMPLER)
+        seed = _seed(q, who)
     _capacity(q, _I_CAP0, n * k_classes * nl)
     var q_words = List[Float64](length=max(nl, 1), fill=0.0)
     var k_words = List[Float64](length=max(nl, 1), fill=0.0)
@@ -426,7 +426,7 @@ def _folds(a: WP, q: WP) raises:
     if k < 2 or k > n:
         raise Error("ValueError: " + who + ": n_splits must be -1 (leave-one-out) or between 2 and n_samples="
                     + String(n) + ", got " + String(k))
-    var seed = _seed(q, who, SEED_NONE_SPLITTER) if k != n else UInt64(0)
+    var seed = _seed(q, who) if k != n else UInt64(0)
     _capacity(q, _I_CAP0, n)
     var req = ConfReq(CR_FOLDS)
     req.n = n
