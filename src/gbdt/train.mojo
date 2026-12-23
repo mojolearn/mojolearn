@@ -165,15 +165,23 @@ from core.soft_f64 import (
 # TOMBSTONE: MOJOLEARN_GBDT_CTR_PERM_PTRS (DROPPED-noise) deleted 2026-10-03 by 4722f0a88; code recoverable at 4722f0a88^.
 # Restore: git apply experiments/removed/MOJOLEARN_GBDT_CTR_PERM_PTRS.patch; record in docs/TOMBSTONES.md.
 from gbdt.methods.doc_parallel_boosting import (
+    FitResult,
     TAdditiveModel,
+    WarmStart,
     fit_with_test,
     make_test_arm,
     model_approx_dim,
     predict,
     predict_capture,
+    PREDICT_CAPTURE_CLASS_STAGES,
     PREDICT_CAPTURE_STAGED,
     PREDICT_CAPTURE_PER_TREE,
 )
+# the scikit-learn classes' stage options (lane w707): pruned stage trees, one tree per class, warm_start
+from gbdt.methods.stage_boosting import fit_stage_trees
+from gbdt.models.model_text import load_model_text
+from gbdt.fit_request import gbdt_string_at
+from gbdt.options.stage_options import GbdtStageOptions
 from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import (
     TSplitConstraints,
 )
@@ -4216,8 +4224,13 @@ def predict_capture_linked_into(
         predict_capture[PREDICT_CAPTURE_PER_TREE](
             tm.model, ctx, n_rows, tm.fold_counts, cindex, cursor, stage, n_stages, one_hot=tm.one_hot,
         )
+    elif capture == PREDICT_CAPTURE_CLASS_STAGES:
+        predict_capture[PREDICT_CAPTURE_CLASS_STAGES](
+            tm.model, ctx, n_rows, tm.fold_counts, cindex, cursor, stage, n_stages, one_hot=tm.one_hot,
+        )
     else:
-        raise Error("predict_capture_linked_into: capture " + String(capture) + " is not 0, STAGED or PER_TREE")
+        raise Error("predict_capture_linked_into: capture " + String(capture)
+            + " is not 0, STAGED, PER_TREE or CLASS_STAGES")
     var d_out = ctx.enqueue_create_buffer[DType.float32](virtual_rows * width)
     var link_blocks = min((virtual_rows + LINK_BLOCK - 1) // LINK_BLOCK, 65535)
     if link_mode == LINK_EXP:

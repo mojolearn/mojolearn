@@ -6216,6 +6216,9 @@ def model_approx_dim(model: TAdditiveModel) raises -> Int:
 #: PREDICT_CAPTURE_PER_TREE each tree's own value alone (the cursor zeroed before each tree, no bias).
 comptime PREDICT_CAPTURE_STAGED = 1
 comptime PREDICT_CAPTURE_PER_TREE = 2
+#: (lane w707) a model of ONE TREE PER CLASS PER STAGE (gbdt/methods/stage_boosting.mojo): the cursor after each stage's
+#: last tree, `n_stages` stages of model.size() / n_stages non-symmetric trees
+comptime PREDICT_CAPTURE_CLASS_STAGES = 3
 
 
 def predict(
@@ -6250,9 +6253,13 @@ def predict_capture[capture: Int](
     time (the same kernels and the same adds in the same order, so the cursor's bits are the ordinary predict's), one
     capture launch after each. A staged capture of a model of fewer trees than `n_stages` repeats its last stage. Only
     a caller of the staged methods or apply runs it."""
-    comptime assert capture == PREDICT_CAPTURE_STAGED or capture == PREDICT_CAPTURE_PER_TREE, "a capture kind"
+    comptime assert capture == PREDICT_CAPTURE_STAGED or capture == PREDICT_CAPTURE_PER_TREE or (
+        capture == PREDICT_CAPTURE_CLASS_STAGES), "a capture kind"
     if n_stages < 1:
         raise Error("predict_capture: n_stages must be positive, got " + String(n_stages))
+    if capture == PREDICT_CAPTURE_CLASS_STAGES and (model.is_oblivious() or model.size() % n_stages != 0):
+        raise Error("predict_capture: a class-stage capture reads whole stages of non-symmetric trees, got "
+            + String(model.size()) + " trees for " + String(n_stages) + " stages")
     if capture == PREDICT_CAPTURE_PER_TREE and n_stages != model.size():
         raise Error("predict_capture: a per-tree capture holds one stage per tree (" + String(model.size())
             + "), got " + String(n_stages))
@@ -6344,6 +6351,17 @@ def _predict_body[capture: Int](
         # TOMBSTONE: MOJOLEARN_GBDT_NS_PREDICT_BITVEC (DELETE-ARM, opt-in arm, never tested or measured, rule a) deleted 2026-11-15 by lane/expdel2-44-trees; code recoverable at 4cdd684efa.
         # Restore: git apply experiments/removed/MOJOLEARN_GBDT_NS_PREDICT_BITVEC.patch; record in docs/TOMBSTONES.md.
         # (Sweep 2026-11-15: its folded False read and gbdt/models/ns_bitvector_predict.mojo removed.)
+        comptime if capture == PREDICT_CAPTURE_CLASS_STAGES:
+            # (lane w707) one tree per class per stage: the same adds, the cursor captured after each stage's last tree
+            var per_stage = model.size() // n_stages
+            for t in range(model.size()):  # driver-loop: over the trees of the model
+                add_non_symmetric_tree_to_cursor(
+                    ctx, layout, model.non_symmetric_models[t], cindex, n_rows, cursor,
+                )
+                if (t + 1) % per_stage == 0:
+                    _capture_stages(ctx, cursor, stage, n_rows, approx_dim, n_stages, t // per_stage, 1)
+            ctx.synchronize()
+            return
         comptime if capture != 0:
             # a capture (lane w520-s4a): the trees one at a time (the packed form's same kernels and adds, its own
             # comment says so), the cursor captured after each
