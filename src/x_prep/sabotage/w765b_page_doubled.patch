@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_ranks.mojo b/x_prep/stats_ranks.mojo
+--- a/x_prep/stats_ranks.mojo
++++ b/x_prep/stats_ranks.mojo
+@@ -133,7 +133,7 @@
+         total = dadd(total, _get_d(f, rec))
+         nans += st_get64(f, rec + 2)
+         outside += st_get64(f, rec + 4)
+-    var stat = dmul(D64_HALF, total)
++    var stat = total  # SABOTAGE w765b-page-doubled: both columns
+     var m = dfrom_int(p(q, 2))
+     var n = dfrom_int(p(q, 3))
+     var n1 = dadd(n, D64_ONE)

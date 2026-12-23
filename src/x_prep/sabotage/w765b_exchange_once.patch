@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_ranks.mojo b/x_prep/stats_ranks.mojo
+--- a/x_prep/stats_ranks.mojo
++++ b/x_prep/stats_ranks.mojo
+@@ -467,7 +467,7 @@
+             var tail = p(q, 1) + 2 * SR_REC * (t * nb + b)
+             same_y = dadd(same_y, _get_d(f, tail))
+             moved = dadd(moved, _get_d(f, tail + 2))
+-        var top = dsub(dsub(every, dsub(dadd(same_y, same_x), same)), dmul(D64_TWO, moved))
++        var top = dsub(dsub(every, dsub(dadd(same_y, same_x), same)), moved)  # SABOTAGE w765b-exchange-once: both columns
+         r = ddiv(ddiv(top, dsqrt(dsub(every, same_x))), dsqrt(dsub(every, same_y)))
+         r = dmax(dmin(r, D64_ONE), dneg(D64_ONE))
+     _put_d(f, p(q, 8) + 2 * t, r)
