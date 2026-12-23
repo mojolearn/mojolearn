@@ -8,11 +8,12 @@ host task (bayes), one problem per thread or task (optimize), one particle per t
 allocation, no Python: the plan words and a scratch area of 2 S float32 words (values, then adjoints) that the caller
 owns for this one evaluation.
 
-THE WORD of an evaluation, W, is read off the pointers a caller passes (lane w763): Float32 pointers run the float32
-plan of usermodel/lower.mojo as they always did; UInt64 pointers run the plan `um_widen_plan` makes of it, the same
-instructions over binary64 in 64-bit words (the quadrature functions and solve_bvp: optimize/quad_cells.mojo). One body:
-W picks the cells of usermodel/arith.mojo at compile time. The forward and the tangent sweep take either word; the
-reverse sweeps, which only the float32 families run, are float32.
+THE WORD of an evaluation, W, is a compile-time parameter (lane w763). DType.float32, the parameter's default, runs the
+float32 plan of usermodel/lower.mojo as it always did. DType.uint64, which a caller names in brackets, runs the plan
+`um_widen_plan` makes of it, the same instructions over binary64 in 64-bit words (the quadrature functions and
+solve_bvp: optimize/quad_cells.mojo, optimize/bvp_cells.mojo). One body: W picks the cells of usermodel/arith.mojo at
+compile time. The forward and the tangent sweep take either word; the reverse sweeps, which only the float32 families
+run, are float32. A generic function names W in every call that takes pointers.
 
 THE DERIVATIVES (y the result word, x / a / b the operands, dy the result's adjoint), each a fixed sequence of seam
 operations:
@@ -47,7 +48,7 @@ from usermodel.words import (
 
 
 @always_inline
-def um_header[W: DType](plan: MutPointer[Scalar[W], MutAnyOrigin], w: Int) -> Int:
+def um_header[W: DType = DType.float32](plan:MutPointer[Scalar[W], MutAnyOrigin], w: Int) -> Int:
     """Header word `w` of a plan (an integer)."""
     return word_int(plan[w])
 
@@ -59,15 +60,15 @@ def um_scratch_words(plan: UF32P) -> Int:
 
 
 @always_inline
-def um_ref[W: DType](plan: MutPointer[Scalar[W], MutAnyOrigin], scr: MutPointer[Scalar[W], MutAnyOrigin],
-                     r: Int) -> MutPointer[Scalar[W], MutAnyOrigin]:
+def um_ref[W: DType = DType.float32](plan: MutPointer[Scalar[W], MutAnyOrigin],
+                                     scr: MutPointer[Scalar[W], MutAnyOrigin], r: Int) -> MutPointer[Scalar[W], MutAnyOrigin]:
     """The first word of reference r: scratch value word r, or constant word -r - 1. Two returns of pointer
     arithmetic: no conditional expression between two pointers, and no pointer rebuilt from an Int (in a kernel that
     is an inttoptr into the generic address space, which Metal's AIR does not have: every Apple-GPU evaluation read
     the wrong words; lane tfix3-a, x_linear/team.mojo `Team` has the same rule)."""
     if r >= 0:
         return scr + r
-    return plan + (um_header(plan, UH_CONST) + (-r - 1))
+    return plan + (um_header[W](plan, UH_CONST) + (-r - 1))
 
 
 @always_inline
@@ -159,7 +160,8 @@ def um_unary_slope[W: DType](op: Int, x: Scalar[W], y: Scalar[W], f: Scalar[W]) 
 
 
 @always_inline
-def _reduce_one[W: DType](a: MutPointer[Scalar[W], MutAnyOrigin], base: Int, stride: Int, k_count: Int) -> Scalar[W]:
+def _reduce_one[W: DType = DType.float32](a: MutPointer[Scalar[W], MutAnyOrigin], base: Int, stride: Int,
+                                          k_count: Int) -> Scalar[W]:
     """sum over k < K of a[base + k stride] in the stated fold order."""
     var p0 = unum[W, 0.0]()
     var p1 = unum[W, 0.0]()
@@ -180,8 +182,9 @@ def _reduce_one[W: DType](a: MutPointer[Scalar[W], MutAnyOrigin], base: Int, str
 
 
 @always_inline
-def _dot_one[W: DType](a: MutPointer[Scalar[W], MutAnyOrigin], abase: Int, astride: Int,
-                       b: MutPointer[Scalar[W], MutAnyOrigin], bbase: Int, bstride: Int, k_count: Int) -> Scalar[W]:
+def _dot_one[W: DType = DType.float32](a: MutPointer[Scalar[W], MutAnyOrigin], abase: Int, astride: Int,
+                                       b: MutPointer[Scalar[W], MutAnyOrigin], bbase: Int, bstride: Int,
+                                       k_count: Int) -> Scalar[W]:
     """sum over k < K of a[abase + k astride] * b[bbase + k bstride] (each product rounded, the stated fold order)."""
     var p0 = unum[W, 0.0]()
     var p1 = unum[W, 0.0]()
@@ -202,22 +205,23 @@ def _dot_one[W: DType](a: MutPointer[Scalar[W], MutAnyOrigin], abase: Int, astri
 
 
 @always_inline
-def um_forward[W: DType](plan: MutPointer[Scalar[W], MutAnyOrigin], scr: MutPointer[Scalar[W], MutAnyOrigin]):
+def um_forward[W: DType = DType.float32](plan: MutPointer[Scalar[W], MutAnyOrigin],
+                                         scr: MutPointer[Scalar[W], MutAnyOrigin]):
     """Every instruction of the plan in program order (the inputs are already in their scratch words)."""
-    um_forward_span(plan, scr, 0, um_header(plan, UH_NINST))
+    um_forward_span[W](plan, scr, 0, um_header[W](plan, UH_NINST))
 
 
 @always_inline
-def um_forward_span[W: DType](plan: MutPointer[Scalar[W], MutAnyOrigin], scr: MutPointer[Scalar[W], MutAnyOrigin],
-                              first: Int, count: Int):
+def um_forward_span[W: DType = DType.float32](plan: MutPointer[Scalar[W], MutAnyOrigin],
+                                              scr: MutPointer[Scalar[W], MutAnyOrigin], first: Int, count: Int):
     """`um_forward` over the instructions first .. first + count - 1 (lane w749b: the whole evaluation is the span of
     every instruction; usermodel/point.mojo runs one instruction of a per-point plan at a time). One body."""
-    var at = um_header(plan, UH_INST)
+    var at = um_header[W](plan, UH_INST)
     for s in range(first, first + count):  # the instructions, in order (sequential by nature: each reads earlier ones)
         var w = plan + at + s * UI_WORDS
         var op = word_int(w[UI_OP])
-        var dst = um_ref(plan, scr, word_int(w[UI_DST]))
-        var a = um_ref(plan, scr, word_int(w[UI_A]))
+        var dst = um_ref[W](plan, scr, word_int(w[UI_DST]))
+        var a = um_ref[W](plan, scr, word_int(w[UI_A]))
         var rows = word_int(w[UI_R])
         var cols = word_int(w[UI_C])
         var kk = word_int(w[UI_K])
@@ -227,7 +231,7 @@ def um_forward_span[W: DType](plan: MutPointer[Scalar[W], MutAnyOrigin], scr: Mu
         var sbc = word_int(w[UI_SBC])
         var f = w[UI_F]
         if um_is_binary(op):
-            var b = um_ref(plan, scr, word_int(w[UI_B]))
+            var b = um_ref[W](plan, scr, word_int(w[UI_B]))
             for i in range(rows):  # the result's rows
                 for j in range(cols):  # the result's columns
                     dst[i * cols + j] = um_binary(op, a[i * sar + j * sac], b[i * sbr + j * sbc])
@@ -237,12 +241,12 @@ def um_forward_span[W: DType](plan: MutPointer[Scalar[W], MutAnyOrigin], scr: Mu
                     dst[i * cols + j] = um_unary(op, a[i * sar + j * sac], f)
         elif op == UO_REDUCE:
             for t in range(rows):  # the result's words
-                dst[t] = _reduce_one(a, t * sar, sac, kk)
+                dst[t] = _reduce_one[W](a, t * sar, sac, kk)
         else:  # UO_MATMUL
-            var b = um_ref(plan, scr, word_int(w[UI_B]))
+            var b = um_ref[W](plan, scr, word_int(w[UI_B]))
             for i in range(rows):  # the result's rows
                 for j in range(cols):  # the result's columns
-                    dst[i * cols + j] = _dot_one(a, i * sar, sac, b, j * sbc, sbr, kk)
+                    dst[i * cols + j] = _dot_one[W](a, i * sar, sac, b, j * sbc, sbr, kk)
 
 
 @always_inline
@@ -349,8 +353,7 @@ def um_backward(plan: UF32P, scr: UF32P):
 
 
 @always_inline
-def um_load_inputs[W: DType](plan: MutPointer[Scalar[W], MutAnyOrigin], scr: MutPointer[Scalar[W], MutAnyOrigin],
-                             x: MutPointer[Scalar[W], MutAnyOrigin]):
+def um_load_inputs(plan: UF32P, scr: UF32P, x: UF32P):
     """The unknowns x (UH_D words, the inputs in program order) into their scratch words."""
     var n_in = um_header(plan, UH_NIN)
     var at = 0
@@ -411,15 +414,18 @@ def um_read_inputs(plan: UF32P, values: UF32P, x: UF32P):
 
 
 @always_inline
-def _tan_ref[W: DType](tan: MutPointer[Scalar[W], MutAnyOrigin], r: Int) -> MutPointer[Scalar[W], MutAnyOrigin]:
+def _tan_ref[W: DType = DType.float32](tan: MutPointer[Scalar[W], MutAnyOrigin],
+                                       r: Int) -> MutPointer[Scalar[W], MutAnyOrigin]:
     """The tangent words of scratch reference r (r >= 0; a constant, r < 0, has none and its callers test r first)."""
     return tan + r
 
 
 @always_inline
-def um_binary_tangent[W: DType](op: Int, av: Scalar[W], bv: Scalar[W], y: MutPointer[Scalar[W], MutAnyOrigin], e: Int,
-                                ta: MutPointer[Scalar[W], MutAnyOrigin], ia: Int, has_a: Bool,
-                                tb: MutPointer[Scalar[W], MutAnyOrigin], ib: Int, has_b: Bool) -> Scalar[W]:
+def um_binary_tangent[W: DType = DType.float32](op: Int, av: Scalar[W], bv: Scalar[W],
+                                                y: MutPointer[Scalar[W], MutAnyOrigin], e: Int,
+                                                ta: MutPointer[Scalar[W], MutAnyOrigin], ia: Int, has_a: Bool,
+                                                tb: MutPointer[Scalar[W], MutAnyOrigin], ib: Int,
+                                                has_b: Bool) -> Scalar[W]:
     """ONE ELEMENT of a binary instruction's tangent (the cell of `um_tangent`, and of the per-point sweep of
     usermodel/point.mojo, lane w749b: one body, so a fault in it moves both). av, bv the operands' values; y[e] the
     result's value, read only by the quotient's and the power's second terms; ta[ia], tb[ib] the operands' tangents,
@@ -459,8 +465,9 @@ def um_binary_tangent[W: DType](op: Int, av: Scalar[W], bv: Scalar[W], y: MutPoi
 
 
 @always_inline
-def um_tangent[W: DType](plan: MutPointer[Scalar[W], MutAnyOrigin], scr: MutPointer[Scalar[W], MutAnyOrigin],
-                         tan: MutPointer[Scalar[W], MutAnyOrigin]):
+def um_tangent[W: DType = DType.float32](plan: MutPointer[Scalar[W], MutAnyOrigin],
+                                         scr: MutPointer[Scalar[W], MutAnyOrigin],
+                                         tan: MutPointer[Scalar[W], MutAnyOrigin]):
     """THE FORWARD-MODE SWEEP (lane w730: the Jacobian's columns of a vector-valued program): the derivative of every
     scratch value along one direction of the unknowns. `scr` holds the values of a finished `um_forward`; `tan` S
     words of the caller's own, the inputs' tangents already in their scratch words (`um_jacobian_column` seeds them).
@@ -469,26 +476,27 @@ def um_tangent[W: DType](plan: MutPointer[Scalar[W], MutAnyOrigin], scr: MutPoin
     docstring's table read forward: each partial the same seam operations as `um_backward`'s, two operands' terms
     added a first then b, sums in the value's own fold order. Columns are independent: several sweeps over one `scr`
     may run at once, each with its own `tan`."""
-    um_tangent_span(plan, scr, tan, 0, um_header(plan, UH_NINST))
+    um_tangent_span[W](plan, scr, tan, 0, um_header[W](plan, UH_NINST))
 
 
 @always_inline
-def um_tangent_span[W: DType](plan: MutPointer[Scalar[W], MutAnyOrigin], scr: MutPointer[Scalar[W], MutAnyOrigin],
-                              tan: MutPointer[Scalar[W], MutAnyOrigin], first: Int, count: Int):
+def um_tangent_span[W: DType = DType.float32](plan: MutPointer[Scalar[W], MutAnyOrigin],
+                                              scr: MutPointer[Scalar[W], MutAnyOrigin],
+                                              tan: MutPointer[Scalar[W], MutAnyOrigin], first: Int, count: Int):
     """`um_tangent` over the instructions first .. first + count - 1 (lane w749b: the whole sweep is the span of
     every instruction; usermodel/point.mojo sweeps one instruction of a per-point plan at a time). One body."""
-    var at = um_header(plan, UH_INST)
+    var at = um_header[W](plan, UH_INST)
     for s in range(first, first + count):  # the instructions, in order (sequential by nature: each reads earlier ones)
         var w = plan + at + s * UI_WORDS
         var op = word_int(w[UI_OP])
         var rd = word_int(w[UI_DST])
         var ra = word_int(w[UI_A])
         var rb = word_int(w[UI_B])
-        var y = um_ref(plan, scr, rd)
-        var dt = _tan_ref(tan, rd)
-        var a = um_ref(plan, scr, ra)
+        var y = um_ref[W](plan, scr, rd)
+        var dt = _tan_ref[W](tan, rd)
+        var a = um_ref[W](plan, scr, ra)
         var has_a = ra >= 0  # a constant operand has no tangent
-        var ta = _tan_ref(tan, ra)  # read only when has_a
+        var ta = _tan_ref[W](tan, ra)  # read only when has_a
         var rows = word_int(w[UI_R])
         var cols = word_int(w[UI_C])
         var kk = word_int(w[UI_K])
@@ -498,15 +506,15 @@ def um_tangent_span[W: DType](plan: MutPointer[Scalar[W], MutAnyOrigin], scr: Mu
         var sbc = word_int(w[UI_SBC])
         var f = w[UI_F]
         if um_is_binary(op):
-            var b = um_ref(plan, scr, rb)
+            var b = um_ref[W](plan, scr, rb)
             var has_b = rb >= 0
-            var tb = _tan_ref(tan, rb)  # read only when has_b
+            var tb = _tan_ref[W](tan, rb)  # read only when has_b
             for i in range(rows):  # the result's rows
                 for j in range(cols):  # the result's columns
                     var ia = i * sar + j * sac
                     var ib = i * sbr + j * sbc
-                    dt[i * cols + j] = um_binary_tangent(op, a[ia], b[ib], y, i * cols + j, ta, ia, has_a, tb, ib,
-                                                         has_b)
+                    dt[i * cols + j] = um_binary_tangent[W](op, a[ia], b[ib], y, i * cols + j, ta, ia, has_a, tb, ib,
+                                                            has_b)
         elif um_is_unary(op):
             for i in range(rows):  # the result's rows
                 for j in range(cols):  # the result's columns
@@ -518,37 +526,38 @@ def um_tangent_span[W: DType](plan: MutPointer[Scalar[W], MutAnyOrigin], scr: Mu
                         dt[e] = unum[W, 0.0]()
         elif op == UO_REDUCE:
             for t in range(rows):  # the result's words
-                dt[t] = _reduce_one(ta, t * sar, sac, kk) if has_a else unum[W, 0.0]()
+                dt[t] = _reduce_one[W](ta, t * sar, sac, kk) if has_a else unum[W, 0.0]()
         else:  # UO_MATMUL
-            var b = um_ref(plan, scr, rb)
+            var b = um_ref[W](plan, scr, rb)
             var has_b = rb >= 0
-            var tb = _tan_ref(tan, rb)  # read only when has_b
+            var tb = _tan_ref[W](tan, rb)  # read only when has_b
             for i in range(rows):  # the result's rows
                 for j in range(cols):  # the result's columns
                     var acc = unum[W, 0.0]()
                     if has_a:
-                        acc = _dot_one(ta, i * sar, sac, b, j * sbc, sbr, kk)
+                        acc = _dot_one[W](ta, i * sar, sac, b, j * sbc, sbr, kk)
                     if has_b:
-                        acc = uadd(acc, _dot_one(a, i * sar, sac, tb, j * sbc, sbr, kk))
+                        acc = uadd(acc, _dot_one[W](a, i * sar, sac, tb, j * sbc, sbr, kk))
                     dt[i * cols + j] = acc
 
 
-def um_jacobian_column[W: DType](plan: MutPointer[Scalar[W], MutAnyOrigin], scr: MutPointer[Scalar[W], MutAnyOrigin],
-                                 tan: MutPointer[Scalar[W], MutAnyOrigin], k: Int,
-                                 dst: MutPointer[Scalar[W], MutAnyOrigin]):
+def um_jacobian_column[W: DType = DType.float32](plan: MutPointer[Scalar[W], MutAnyOrigin],
+                                                 scr: MutPointer[Scalar[W], MutAnyOrigin],
+                                                 tan: MutPointer[Scalar[W], MutAnyOrigin], k: Int,
+                                                 dst: MutPointer[Scalar[W], MutAnyOrigin]):
     """d output / d x_k at the point `scr` was evaluated at (`um_outputs`): UH_OUTN words into dst. `tan` holds S
     words of this column's own; scr is only read."""
-    var n_in = um_header(plan, UH_NIN)
+    var n_in = um_header[W](plan, UH_NIN)
     var at = 0
     for t in range(n_in):  # the program's inputs
-        var n = um_header(plan, uh_in_size(t))
-        var slot = um_header(plan, uh_in_slot(t))
+        var n = um_header[W](plan, uh_in_size(t))
+        var slot = um_header[W](plan, uh_in_slot(t))
         for e in range(n):  # the input's words: the k-th unknown's tangent is 1, every other 0
             tan[slot + e] = unum[W, 1.0]() if at + e == k else unum[W, 0.0]()
         at += n
-    um_tangent(plan, scr, tan)
-    var o = um_header(plan, UH_OUT)
-    for e in range(um_header(plan, UH_OUTN)):  # the output's words
+    um_tangent[W](plan, scr, tan)
+    var o = um_header[W](plan, UH_OUT)
+    for e in range(um_header[W](plan, UH_OUTN)):  # the output's words
         dst[e] = tan[o + e] if o >= 0 else unum[W, 0.0]()
 
 

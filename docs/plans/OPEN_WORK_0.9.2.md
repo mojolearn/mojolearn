@@ -399,8 +399,8 @@ words, conjugates in the Cholesky and Givens steps); the special matrices made o
 and the discrete distributions; `solve_ivp` on the existing RK45 / BDF (written by lanes w741 and w741a with RK23,
 DOP853 and Radau, not compiled, not run; LSODA is not: `odeint` runs BDF and says so, lane w751a); `solve_bvp` and the
 quadrature of functions and samples by lane w751, audited and completed by lane w751a (`functions/integrate_quad.json`,
-`special.roots_legendre`, `interpolate.ppoly`) and moved to 64-bit words by lane w763, the programs' values too, so the
-default tolerances are met (not compiled, not run; still to write there: `log=True` of tanhsinh, nsum
+`special.roots_legendre`, `interpolate.ppoly`) and moved to 64-bit words by lane w763, the programs' values too, and by its
+audit w763a the numbers written in a program and qmc_quad's points, so the default tolerances are met (not compiled, not run; still to write there: `log=True` of tanhsinh, nsum
 and qmc_quad; nquad's `opts` as one dict a variable, which needs a list of dicts in the C value of a function's
 parameter); sparse Krylov solvers and `eigsh` / `eigs` /
 `svds` (written by lane w740: `functions/sparse_linalg_solvers.json`, one body for both columns in `spectral/krylov.mojo`,

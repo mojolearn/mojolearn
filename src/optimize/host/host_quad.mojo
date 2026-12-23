@@ -6,7 +6,6 @@ host's cores. A launch is one split of its units into contiguous runs, one a tas
 own words, kept from launch to launch. HOST ONLY: no launch on a device."""
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
-from optimize.host.host import _f
 from optimize.quad_cells import PW, quad_cell
 from optimize.quad_column import QUAD_RAN_HOST, QuadColumn
 from optimize.quad_words import QuadArgs
@@ -16,13 +15,13 @@ from randstreams.qmc import QmcTable, qmc_fill_host
 struct QuadHost(QuadColumn):
     var plans: List[UInt64]
     var words: List[UInt64]
-    var points: List[Float32]
+    var points: List[UInt64]
     var scratch: List[UInt64]
 
     def __init__(out self, var plans: List[UInt64]) raises:
         self.plans = plans^
         self.words = List[UInt64]()
-        self.points = List[Float32]()
+        self.points = List[UInt64]()
         self.scratch = List[UInt64]()
 
     def room(mut self, keep: Int, total: Int) raises:
@@ -40,8 +39,8 @@ struct QuadHost(QuadColumn):
 
     def sample(mut self, table: QmcTable, first: Int, n: Int, at: Int, total: Int) raises:
         if len(self.points) < total * table.d:
-            self.points.resize(total * table.d, Float32(0))
-        qmc_fill_host(table, UInt64(first), n, rebind[MutPointer[Float32, MutUntrackedOrigin]](
+            self.points.resize(total * table.d, UInt64(0))
+        qmc_fill_host[DType.uint64](table, UInt64(first), n, rebind[MutPointer[UInt64, MutUntrackedOrigin]](
             self.points.unsafe_ptr() + at * table.d))
 
     def run[CELL: Int](mut self, units: Int, slots: Int, work: Int, a: QuadArgs) raises:
@@ -59,7 +58,7 @@ struct QuadHost(QuadColumn):
         def task(t: Int) {imm a, imm plan, imm words, imm points, imm scratch, imm units, imm slots, imm chunk}:
             var w = PW(unsafe_from_address=words)
             for u in range(t * chunk, min((t + 1) * chunk, units)):  # native data loop (this task's units)
-                quad_cell[CELL](u, a, PW(unsafe_from_address=plan), w, _f(points),
+                quad_cell[CELL](u, a, PW(unsafe_from_address=plan), w, PW(unsafe_from_address=points),
                                 PW(unsafe_from_address=scratch) + t * slots)
 
         host_parallelize(task, tasks)

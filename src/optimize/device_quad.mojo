@@ -14,15 +14,14 @@ LIFETIMES: a buffer a queued launch reads is a field; a list a queued copy reads
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from optimize.device import OPT_TPB, _down64, _gid, _grid, _opt_ctx, _up64
-from optimize.linalg_body import PF
 from optimize.quad_cells import PW, quad_cell
 from optimize.quad_column import QUAD_RAN_DEVICE, QuadColumn
 from optimize.quad_words import QuadArgs
 from optimize.words import opt_range
-from randstreams.qmc import QmcF32P, QmcTable, qmc_fill_device
+from randstreams.qmc import QmcTable, qmc_fill_device
 
 
-def quad_kernel[CELL: Int](plan: PW, w: PW, x: PF, scr: PW, units: Int64, first: Int64, slots: Int64, i0: Int64,
+def quad_kernel[CELL: Int](plan: PW, w: PW, x: PW, scr: PW, units: Int64, first: Int64, slots: Int64, i0: Int64,
                            i1: Int64, i2: Int64, i3: Int64, i4: Int64, i5: Int64, i6: Int64, i7: Int64, i8: Int64,
                            i9: Int64, i10: Int64, i11: Int64, i12: Int64):
     """Unit first + t of the launch on thread t, its evaluation's words slice t of `scr`."""
@@ -38,7 +37,7 @@ struct QuadDevice(QuadColumn):
     var ctx: DeviceContext
     var plans: DeviceBuffer[DType.uint64]
     var words: DeviceBuffer[DType.uint64]
-    var points: DeviceBuffer[DType.float32]
+    var points: DeviceBuffer[DType.uint64]
     var scratch: DeviceBuffer[DType.uint64]
     #: the lists queued copies read, held until the next wait
     var held: List[List[UInt64]]
@@ -48,7 +47,7 @@ struct QuadDevice(QuadColumn):
         self.plans = _up64(self.ctx, Int(plans.unsafe_ptr()), len(plans))  # (a rule alone runs no program: one word)
         _ = plans^  # the upload has read it
         self.words = self.ctx.enqueue_create_buffer[DType.uint64](1)
-        self.points = self.ctx.enqueue_create_buffer[DType.float32](1)
+        self.points = self.ctx.enqueue_create_buffer[DType.uint64](1)
         self.scratch = self.ctx.enqueue_create_buffer[DType.uint64](1)
         self.held = List[List[UInt64]]()
 
@@ -85,8 +84,9 @@ struct QuadDevice(QuadColumn):
     def sample(mut self, table: QmcTable, first: Int, n: Int, at: Int, total: Int) raises:
         if len(self.points) < total * table.d:
             self.ctx.synchronize()
-            self.points = self.ctx.enqueue_create_buffer[DType.float32](total * table.d)
-        qmc_fill_device(self.ctx, table, UInt64(first), n, rebind[QmcF32P](self.points.unsafe_ptr() + at * table.d))
+            self.points = self.ctx.enqueue_create_buffer[DType.uint64](total * table.d)
+        qmc_fill_device[DType.uint64](self.ctx, table, UInt64(first), n,
+                                      rebind[PW](self.points.unsafe_ptr() + at * table.d))
 
     def run[CELL: Int](mut self, units: Int, slots: Int, work: Int, a: QuadArgs) raises:
         if units <= 0:

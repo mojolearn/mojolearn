@@ -213,9 +213,9 @@ print(many.integral)                                            # close to [0.74
 program with many values, `cubature` over a box; `nsum` adds up a series; `qmc_quad` averages over the points of a
 `stats.qmc` engine and gives the same answer on every call unless you pass one of another seed.
 
-These functions compute in 64-bit arithmetic, the program's values too, so SciPy's default tolerances are met. The numbers
-written in a program are the float32 values it was saved with: pass one that needs more digits in `args`, which takes
-float64.
+These functions compute in 64-bit arithmetic, the program's values too, so SciPy's default tolerances are met. A number
+written in a program (`scale`'s factor, `full`'s value, the exponent of `pow`, `add`'s `alpha`) keeps its float64 digits;
+an array made with `Session.tensor` is float32, so pass a constant that needs more digits with `full` or in `args`.
 
 `integrate.solve_bvp` solves a system with conditions at both ends, in 64-bit arithmetic too. `fun` is a program of `x`,
 `y` and, if there are any, the unknown parameters `p`; `bc` one of `y(a)`, `y(b)` and `p` that answers what must be

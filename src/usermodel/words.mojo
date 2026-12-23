@@ -16,7 +16,8 @@ objective, or the new state. Nothing of the user's Python runs: the program is a
 
 A PLAN is one float32 buffer. Integer words are int32 bit patterns stored through `bitcast` (exact). The same plan for a
 binary64 evaluation (usermodel/lower.mojo `um_widen_plan`) is one buffer of 64-bit words, word for word at the same
-places: the integers int64, the immediates and the constants float64 bit patterns.
+places: the integers int64, the immediates and the constants float64 bit patterns, a number that float32 rounded the one
+it was rounded from.
 
     header  UH_* (UH_WORDS words)
     inputs  UH_NIN pairs (word count, scratch reference), at word UH_WORDS (`uh_in_size`, `uh_in_slot`)
@@ -89,7 +90,7 @@ comptime UO_MIN = 6         # PINNED: A when A <= B (a tie takes A), else B; a N
 comptime UO_MAX = 7         # PINNED: A when A >= B (a tie takes A), else B
 # Unary elementwise: dst(i, j) = f(A(i, j)); F is the immediate where the operation takes one.
 comptime UO_POWF = 10       # A ** F
-comptime UO_SCALE = 11      # A * F; UI_K above 0: F is 1 / K rounded (a mean's), which a wider plan divides again
+comptime UO_SCALE = 11      # A * F
 comptime UO_EXP = 12
 comptime UO_LOG = 13
 comptime UO_SQRT = 14

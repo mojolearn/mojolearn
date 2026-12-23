@@ -13,9 +13,9 @@ all its nodes at once, so all of those inner integrations run side by side, thei
 intervals and stopping test (scipy runs them one after another: the same intervals, the same answers).
 
 THE ROUNDING OF THE VALUES is float64's (usermodel/eval.mojo over 64-bit words): the default tolerances are met. quad
-and quad_vec end at rounding by QUADPACK's and scipy's own tests; cubature, which has none in scipy and would cut boxes
-without end over an integral of 0, ends where its error is under 10 eps (2.2e-15) times the integral of |f|, and answers
-'not_converged' there.
+and quad_vec end at rounding by QUADPACK's and scipy's own tests; cubature, which has none in scipy, ends where its error
+is under 10 eps (2.2e-15) times the integral of |f| and the tolerance asks for less than eps times it, and answers
+'not_converged' there, as scipy does after its last cut.
 
 THE HOST READS of a round: one a rule it uses (two at most: SUM_WORDS words an interval and output), whatever the
 number of its intervals; the error sums are the driver's."""
@@ -976,8 +976,10 @@ def cubature_run[C: QuadColumn](mut c: C, program: QuadProgram, args: List[UInt6
                                 which: Int, atol: Float64, rtol: Float64, most: Int,
                                 points: List[Float64]) raises -> CubatureResult:
     """scipy's `cubature`: the box of the largest error is cut into its 2^d halves until every output's error is within
-    atol + rtol |estimate|. An infinite range is changed as scipy documents it (the lower half line by b - (1 - t) / t),
-    and a doubly infinite one is always cut at t = 0, where the change of variable is singular."""
+    atol + rtol |estimate|, or `most` cuts are made (negative: no limit). An integral of 0 with atol 0 asks for an error
+    of 0: scipy cuts to its limit of 10000 and answers 'not_converged'; this answers so at once. An infinite range is
+    changed as scipy documents it (the lower half line by b - (1 - t) / t), and a doubly infinite one is always cut at
+    t = 0, where the change of variable is singular."""
     var d = len(a)
     var m = program.outputs
     var r = CubatureResult(m)
@@ -1096,10 +1098,15 @@ def cubature_run[C: QuadColumn](mut c: C, program: QuadProgram, args: List[UInt6
             var bound = atol + qp_mul(rtol, abs(r.value[e]))
             var met = r.error[e] <= bound
             r.converged = r.converged and met
-            # (an error of the values' rounding is as small as it gets: the box is not cut for it, nor called met)
-            going = going or not (met or r.error[e] <= qp_mul(10.0 * QP_EPS, size[e]))
+            # (an error of the values' rounding that a tolerance under rounding asks to lower: no cut meets it, and the
+            # box is not called met. Without a limit on the cuts the error alone decides: they would have no end)
+            var least = most < 0 or bound < qp_mul(QP_EPS, size[e])
+            going = going or not (met or (least and r.error[e] <= qp_mul(10.0 * QP_EPS, size[e])))
             broken = broken or not (abs(r.value[e]) <= QP_HUGE)
-        if broken or not going or (most >= 0 and r.subdivisions >= most):
+        if most >= 0 and r.subdivisions >= max(most, 1):  # scipy's last cut: 'not_converged' whatever it left
+            r.converged = False
+            break
+        if broken or not going:
             break
         var id = heap.pop(worst)
         var cut = List[Float64](capacity=d)
