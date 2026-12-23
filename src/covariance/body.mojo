@@ -24,6 +24,17 @@ add), so a body gives the same words on every column.
 from x_prep.common import FP, ld
 from x_prep.prims import add, sub, mul, div, sqrtf
 
+#: log(2 pi), float32 (scikit-learn's `log_likelihood`: - p log(2 pi) / 2)
+comptime COV_LOG_2PI = Float32(1.8378770664093453)
+
+
+@always_inline
+def gauss_loglik(logdet: Float32, term: Float32, d: Int) -> Float32:
+    """scikit-learn's `log_likelihood(emp_cov, precision)`: (- sum(emp_cov * precision) + log det(precision)
+    - d log(2 pi)) / 2, `term` the sum. ONE body: covariance/units.mojo `cov_loglik_unit` (log_likelihood and every
+    estimator's score) and the graphical lasso's held-out score (covariance/glasso_body.mojo)."""
+    return mul(Float32(0.5), sub(sub(logdet, term), mul(Float32(d), COV_LOG_2PI)))
+
 
 @always_inline
 def zero_to_one_std(var_: Float32) -> Float32:

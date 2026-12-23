@@ -23,11 +23,11 @@ function entry's finite test), so no computed NaN reaches an output.
 from std.memory import bitcast
 from x_prep.common import FP, IP, p, ld, st
 from x_prep.prims import add, sub, mul, div, logf, sqrtf
-from covariance.body import cov_row_fourth, lw_lambda, oas_lambda, shrunk_value
+from covariance.body import cov_row_fourth, lw_lambda, oas_lambda, shrunk_value, gauss_loglik
 from neighbors.impl.distance.detail.distance_cells import mahalanobis_sq_rows  # lane w530-t3: the one distance body
 from covariance.words import (
     COV_ROWS_FOURTH, COV_ROWS_MAHALANOBIS, COV_KIND_SHRUNK, COV_KIND_LEDOIT_WOLF, COV_KIND_OAS,
-    COV_NORM_SPECTRAL, COV_LOG_2PI,
+    COV_NORM_SPECTRAL,
 )
 
 #: COV_ROWS mode 2: the row sums of the elementwise product of two d x d matrices (log_likelihood's
@@ -170,7 +170,7 @@ def cov_loglik_unit(t: Int, f: FP, q: IP):
         logdet = _neg_inf()
     var ll = _neg_inf()
     if not singular and (negatives % 2) == 0:
-        ll = mul(Float32(0.5), sub(sub(logdet, term), mul(Float32(d), COV_LOG_2PI)))
+        ll = gauss_loglik(logdet, term, d)
     st(f, p(q, 6), ll)
     st(f, p(q, 6) + 1, logdet)
 
