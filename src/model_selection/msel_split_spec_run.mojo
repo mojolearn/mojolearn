@@ -469,8 +469,9 @@ def msel_target_codes_run(y: Int, n: Int, given: Int, given_dtype: Int) raises -
 
 
 def msel_spec_sides_targets(spec: MselSplitSpec, n: Int, y: Int, given: Int, given_dtype: Int,
-                            groups: MselGroupCodes) raises -> MselSides:
-    """RUN (lanes mf-del5, mf-tail5): `msel_spec_sides` for a REGRESSOR's
+                            groups: MselGroupCodes, columns: Int = 1) raises -> MselSides:
+    """`columns` (lane w708): y's columns; a stratified splitter takes one (its words below), every other splitter
+    any count. RUN (lanes mf-del5, mf-tail5): `msel_spec_sides` for a REGRESSOR's
     fit (no class codes; its n float32 targets at `y`, and the y it was
     given at `given`, 0: none, `msel_target_codes_run`). A stratified
     splitter stratifies on the targets' values, as the splitter door does
@@ -480,6 +481,10 @@ def msel_spec_sides_targets(spec: MselSplitSpec, n: Int, y: Int, given: Int, giv
     Any other splitter reads no labels."""
     if not msel_spec_stratified(spec.kind):
         return msel_spec_sides(spec, n, 0, 0, groups)
+    if columns > 1:
+        # the splitter door's refusal (model_selection/split_member.mojo): the codes below would read y's first n words
+        raise Error("ValueError: Supported target types are: ('binary', 'multiclass'). Got a 2-D y of "
+                    + String(columns) + " columns instead.")
     var coded = msel_target_codes_run(y, n, given, given_dtype)
     var sides = msel_spec_sides(spec, n, Int(coded.codes.unsafe_ptr()), coded.m, groups)
     _ = len(coded.codes)  # the plans and fills read the codes through their address

@@ -201,6 +201,9 @@ from core.member_abi import (
 )
 from core.member_history import history_asked  # lane w659: the FIT option word read (warm_start)
 from core.member_abi import MEMBER_FIT_OPTIONS  # lane w706: LogisticRegressionCV's refit, on without option words
+from core.member_abi import MEMBER_CAN_MULTI_OUTPUT  # lane w708: RidgeCV's y of several targets
+from glm.linear_boundary_run import linear_r2_targets  # Ridge's R^2 of several targets, the one body
+from x_linear.door_run import xl_ridge_per_target_at, xl_ridge_target_columns
 from core.member_families import MEMBER_FAMILY_XLINEAR
 from core.device_route import DEVICE_GPU
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
@@ -275,6 +278,11 @@ comptime XL_MEMBER_BLOCK_CV_RESULTS = MEMBER_BLOCK_FAMILY + 3
 #: RidgeClassifierCV cv_results_' extents (float64 [n_samples, n_targets, n_alphas]; the schema's shape_block), by name
 #: only: never in the BY-INDEX walk
 comptime XL_MEMBER_BLOCK_CV_SHAPE = MEMBER_BLOCK_FAMILY + 18
+#: RidgeCV's intercept_, alpha_ and best_score_ (float64 views of its SCALARS, `_ridge_cv_view`; lane w708), by name
+#: only: never in the BY-INDEX walk, which carries SCALARS whole
+comptime XL_MEMBER_BLOCK_RCV_INTERCEPT = MEMBER_BLOCK_FAMILY + 19
+comptime XL_MEMBER_BLOCK_RCV_ALPHA = MEMBER_BLOCK_FAMILY + 20
+comptime XL_MEMBER_BLOCK_RCV_SCORE = MEMBER_BLOCK_FAMILY + 21
 comptime XL_MEMBER_BLOCK_ALPHAS = MEMBER_BLOCK_FAMILY + 4
 comptime XL_MEMBER_BLOCK_MSE_PATH = MEMBER_BLOCK_FAMILY + 5
 comptime XL_MEMBER_BLOCK_SCORES = MEMBER_BLOCK_FAMILY + 6
@@ -601,6 +609,8 @@ def _capabilities(kind: Int) -> Int:
         # Lane mf-split5: RidgeCV's split path (undefined R^2), a splitter's
         # warning (LogisticRegressionCV over StratifiedKFold).
         bits |= MEMBER_CAN_NOTICES
+    if kind < 0 or kind == XL_MEMBER_RIDGE_CV:
+        bits |= MEMBER_CAN_MULTI_OUTPUT  # a y of several targets, as scikit-learn's RidgeCV (lane w708)
     if kind < 0:
         # THE GIVEN y (lane mf-tail5): some CV kind with a stratified splitter
         # reads it (`_reads_given` answers kind-exactly).
@@ -657,10 +667,11 @@ def _whole(call: _CallP, estimator: String) raises:
         raise Error("TypeError: a " + estimator + " member reads whole host views (no row or column index)")
 
 
-def _targets(call: _CallP, kind: Int, n: Int, estimator: String, mut joined: List[Float32], mut has_sw: Int) raises -> Int:
+def _targets(call: _CallP, kind: Int, n: Int, estimator: String, mut joined: List[Float32], mut has_sw: Int,
+             t_n: Int = 1) raises -> Int:
     """`_with_weights`: the target words the fit reads (the targets alone,
     or the targets then the weights in `joined`). Returns their address;
-    `has_sw` says which."""
+    `has_sw` says which. `t_n`: y's columns (RidgeCV's several targets, n x T row-major words, lane w708)."""
     has_sw = 0
     if call[].weights.rows == 0:
         return call[].y.data
@@ -671,9 +682,9 @@ def _targets(call: _CallP, kind: Int, n: Int, estimator: String, mut joined: Lis
         raise Error("ValueError: sample_weight and X have different numbers of rows")
     # Unfilled: the two copies write every word (the door's `_xl_join` over
     # `admitted_storage_native`, fx-rows 2026-11-18, made no zero pass).
-    joined = List[Float32](unsafe_uninit_length=max(2 * n, 1))
-    unsafe_memcpy(dest=joined.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].y.data), count=n)
-    unsafe_memcpy(dest=joined.unsafe_ptr() + n, src=_F32P(unsafe_from_address=call[].weights.data), count=n)
+    joined = List[Float32](unsafe_uninit_length=max((t_n + 1) * n, 1))
+    unsafe_memcpy(dest=joined.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].y.data), count=t_n * n)
+    unsafe_memcpy(dest=joined.unsafe_ptr() + t_n * n, src=_F32P(unsafe_from_address=call[].weights.data), count=n)
     has_sw = 1
     return Int(joined.unsafe_ptr())
 
@@ -731,7 +742,9 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     _dense(call[].y, "y", estimator)
     var n = call[].x.rows
     var d = call[].x.cols
-    if call[].y.cols != 1:
+    # RidgeCV takes a y of several targets (n x T; lane w708), every other regressor kind one column
+    var t_n = call[].y.cols
+    if t_n != 1 and (kind != XL_MEMBER_RIDGE_CV or t_n < 1):
         raise Error("ValueError: a " + estimator + " member fits one target column")
     if call[].y.rows != n:
         raise Error("ValueError: X and y have different numbers of rows")
@@ -743,8 +756,8 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         return
     var joined = List[Float32]()
     var has_sw = 0
-    var y = _targets(call, kind, n, estimator, joined, has_sw)
-    var y_size = n * (1 + has_sw)
+    var y = _targets(call, kind, n, estimator, joined, has_sw, t_n)
+    var y_size = n * (1 + has_sw)  # (the one-target kinds' words; RidgeCV's run bodies count their own)
     var p = slot[].params.copy()
     var intercept = 1 if p[1] != 0.0 else 0
     # warm_start (lane w659; PoissonRegressor, GammaRegressor, TweedieRegressor, HuberRegressor): the FIT option word
@@ -777,7 +790,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         slot[].fitted = True
         return
     if kind == XL_MEMBER_RIDGE_CV:
-        _ridge_cv_fit(slot, call, p, intercept, n, d, y, has_sw)
+        _ridge_cv_fit(slot, call, p, intercept, n, d, y, has_sw, t_n)
         _ = joined^
         return
     if _lars_cv(kind):
@@ -811,15 +824,57 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     slot[].fitted = True
 
 
+#: RidgeCV's `alpha_per_target`: its FIT option word (core/schema/xlinear.json "pack": {"fit_option": 0})
+comptime _FIT_OPTION_PER_TARGET = 0
+
+
+def _ridge_cv_keep(slot: _SlotP, result: List[Float32], d: Int, t_n: Int):
+    """Hold a RidgeCV fit's [coef (T x d) | intercept (T)] words: one target the [coef | intercept] block every
+    one-target kind keeps; several (lane w708) the decision block's T rows, and the coefficients (T x d, `coef_`) in
+    `path`, which RidgeCV's one-target state leaves empty."""
+    if t_n == 1:
+        _keep_block(slot, result, d)
+        return
+    slot[].block = List[Float32](length=t_n * (d + 1), fill=0.0)
+    var words = Int(result.unsafe_ptr())
+    xl_run_block(Int(slot[].block.unsafe_ptr()), words, words + 4 * t_n * d, t_n, d)
+    slot[].path = List[Float32](length=t_n * d, fill=0.0)
+    unsafe_memcpy(dest=slot[].path.unsafe_ptr(), src=result.unsafe_ptr(), count=t_n * d)
+    slot[].features = d
+    slot[].outputs = t_n
+
+
+def _ridge_cv_scalars(slot: _SlotP, result: List[Float32], d: Int, t_n: Int, var alphas: List[Float64],
+                      var scores: List[Float64]):
+    """SCALARS of a RidgeCV fit: the T intercepts, then alpha_ and best_score_, each one word (one alpha for every
+    target) or T words (alpha_per_target): T + 2 or 3 T words, one target the [intercept, alpha_, best_score_] of
+    every earlier state."""
+    slot[].scalars = List[Float64](capacity=t_n + len(alphas) + len(scores))
+    for t in range(t_n):  # small-loop(the targets' intercepts)
+        slot[].scalars.append(Float64(result[t_n * d + t]))
+    slot[].scalars.extend(alphas^)
+    slot[].scalars.extend(scores^)
+
+
+def _ridge_cv_targets(slot: _SlotP) -> Int:
+    """The words of alpha_ (and of best_score_) a RidgeCV state holds: 1, or T for a fit that chose per target."""
+    return max((len(slot[].scalars) - slot[].outputs) // 2, 1)
+
+
 def _ridge_cv_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, n: Int, d: Int, y: Int,
-    has_sw: Int) raises:
+    has_sw: Int, t_n: Int) raises:
     """RidgeCV.fit, the door's three paths (bindings/x_linear_cv_unpack.mojo
     `xl_fit_ridge_cv_unpack`): cv=None (`xl_ridge_cv_plain_run`, the grid in
     one fit); an integer cv, unweighted with at least two rows a fold
     (`xl_ridge_cv_kfold_run`); any other cv, a weighted integer cv included
     (lane mf-split5: the split path, `_ridge_cv_splits`). Word 3 is 0 for
     cv=None, else minus the handle of the cv's splitter spec (an integer cv
-    is an unshuffled KFold spec marked `int_cv`)."""
+    is an unshuffled KFold spec marked `int_cv`).
+    T targets (lane w708; scikit-learn 1.9.1 _RidgeGCV and GridSearchCV over Ridge): cv=None is the same one fit,
+    whose leave-one-out scores every target from one factor per alpha, one alpha for all by the mean over the
+    targets, or with alpha_per_target (the FIT option word 0, read once per fit; the schema refuses it with a cv)
+    each target its own; a cv takes the split path, whose score is the targets' mean R^2 (the k-fold kernels score
+    one target)."""
     var grid = Int(p[4])
     var alphas = List[Float64](length=grid, fill=0.0)
     for i in range(grid):  # driver-loop: over the alpha grid
@@ -829,35 +884,52 @@ def _ridge_cv_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, 
     if (call[].flags & MEMBER_SPLITS_GIVEN) != 0:
         # THE DOOR'S SPLIT ROUTE (lane typed-core-L1 wave 4e): the public
         # door's own splits, helper table and R^2 entry; word 3 is not read.
-        _ridge_cv_given(slot, call, alphas^, intercept, n, d, y, has_sw)
+        _ridge_cv_given(slot, call, alphas^, intercept, n, d, y, has_sw, t_n)
         return
     if p[3] == 0.0:
         # store_cv_results: the fit keeps every sample's leave-one-out squared error after its words (scikit-learn's
-        # cv_results_ of shape (n_samples, n_alphas)); n x A words more only then
-        var result = List[Float32](length=xl_ridge_out(d, grid) + (n * grid if store else 0), fill=0.0)
+        # cv_results_ of shape (n_samples, n_alphas), or (n_samples, n_targets, n_alphas)); n x T x A words more only
+        # then. alpha_per_target: 2 T words more, each target's choice and its error
+        var per_target = t_n > 1 and history_asked(call, _FIT_OPTION_PER_TARGET)
+        var head = xl_ridge_out(d, grid, t_n)
+        var result = List[Float32](length=head + (n * t_n * grid if store else 0) + (2 * t_n if per_target else 0),
+                                   fill=0.0)
         var plain = XlRidgeCvRequest(call[].route.entry.call, call[].x.data, n, d, y, has_sw == 1, intercept == 1,
             alphas^, Int(result.unsafe_ptr()), 0, 0, 0, 0, none.call, none)
         plain.store = store
+        plain.targets = t_n
+        plain.per_target = per_target
         xl_ridge_cv_plain_run(plain)
-        if xl_ridge_singular(Int(result.unsafe_ptr()), d, grid):
+        if xl_ridge_singular(Int(result.unsafe_ptr()), d, grid, t_n):
             raise Error("mojolearn RidgeCV: X'X + alpha I is singular even in float-float (alpha="
-                + String(Float64(result[d + 1])) + "); rescale X or use a larger alpha")
-        _keep_block(slot, result, d)
-        # alpha_ is the user's own value, as the k-fold and split paths keep it (`chosen[best]`): the grid entry whose
-        # float32 the plain fit chose (scikit-learn's alpha_ = 0.1, never float32(0.1) = 0.10000000149011612)
-        var alpha32 = result[d + 1]
-        var alpha_ = Float64(alpha32)
-        for i in range(grid):  # small-loop(the alpha grid, once per fit)
-            if Float32(p[5 + i]) == alpha32:
-                alpha_ = p[5 + i]
-                break
-        slot[].scalars = [Float64(result[d]), alpha_, Float64(result[d + 2])]
+                + String(Float64(result[t_n * d + t_n])) + "); rescale X or use a larger alpha")
+        _ridge_cv_keep(slot, result, d, t_n)
+        var chosen_alphas = List[Float64](capacity=t_n if per_target else 1)
+        var chosen_scores = List[Float64](capacity=t_n if per_target else 1)
+        if per_target:
+            # scikit-learn's alpha_ and best_score_ of shape (n_targets,): each target's own first best alpha (the
+            # user's value; index 0 when no alpha's factor was trusted and the fit is the float-float one at it)
+            var at = xl_ridge_per_target_at(n, d, grid, t_n, store)
+            for t in range(t_n):  # small-loop(the targets' choices)
+                chosen_alphas.append(p[5 + max(Int(result[at + t]) - 1, 0)])
+                chosen_scores.append(-Float64(result[at + t_n + t]))
+        else:
+            # alpha_ is the user's own value, as the k-fold and split paths keep it (`chosen[best]`): the grid entry
+            # whose float32 the plain fit chose (scikit-learn's alpha_ = 0.1, never float32(0.1) = 0.10000000149011612)
+            var alpha32 = result[t_n * d + t_n]
+            var alpha_ = Float64(alpha32)
+            for i in range(grid):  # small-loop(the alpha grid, once per fit)
+                if Float32(p[5 + i]) == alpha32:
+                    alpha_ = p[5 + i]
+                    break
+            chosen_alphas.append(alpha_)
+            chosen_scores.append(Float64(result[t_n * d + t_n + 1]))
+        _ridge_cv_scalars(slot, result, d, t_n, chosen_alphas^, chosen_scores^)
         if store:
-            # cv_results_ (n_samples, n_alphas): each sample's squared leave-one-out error (x_linear/ridge.mojo
+            # cv_results_: each sample's squared leave-one-out error of every target and alpha (x_linear/ridge.mojo
             # `ridge_cv_at`, sample-major), as scikit-learn 1.9.1 _RidgeGCV stores looe ** 2 for scoring None
-            slot[].record = List[Float32](length=n * grid, fill=0.0)
-            unsafe_memcpy(dest=slot[].record.unsafe_ptr(), src=result.unsafe_ptr() + xl_ridge_out(d, grid),
-                          count=n * grid)
+            slot[].record = List[Float32](length=n * t_n * grid, fill=0.0)
+            unsafe_memcpy(dest=slot[].record.unsafe_ptr(), src=result.unsafe_ptr() + head, count=n * t_n * grid)
         slot[].trained = True
         slot[].fitted = True
         return
@@ -876,7 +948,7 @@ def _ridge_cv_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, 
         spec = _spec_of(p[3], call)
         folds = spec.k
         int_cv = spec.int_cv
-    if int_cv and has_sw == 0 and folds >= 2 and n // folds >= 2:
+    if int_cv and has_sw == 0 and folds >= 2 and n // folds >= 2 and t_n == 1:
         # `_fit_kfold`: the k-fold scores on the binding, the first best
         # finite score chosen in Mojo (the door's choice of path, by the same
         # rule: an unweighted integer cv with at least two rows a fold)
@@ -909,16 +981,17 @@ def _ridge_cv_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, 
             raise Error("member ABI: RidgeCV's split path needs the route's helper table (fourth) and R^2 entry "
                 + "(fifth)")
         var sides = _kfold_sides(n, folds)
-        _ridge_cv_words(slot, call, _split_words_of(sides), call[].route.fourth, alphas^, intercept, n, d, y, has_sw)
+        _ridge_cv_words(slot, call, _split_words_of(sides), call[].route.fourth, alphas^, intercept, n, d, y, has_sw,
+                        t_n)
         _ = len(sides.train)  # the RUN read every side through its address
         return
     if spec.int_cv and not (2 <= folds and folds <= n):
         raise Error("mojolearn RidgeCV: cv must be in [2, n_samples]")
-    _ridge_cv_splits(slot, call, spec, alphas^, intercept, n, d, y, has_sw)
+    _ridge_cv_splits(slot, call, spec, alphas^, intercept, n, d, y, has_sw, t_n)
 
 
 def _ridge_cv_splits(slot: _SlotP, call: _CallP, spec: MselSplitSpec, var alphas: List[Float64], intercept: Int,
-    n: Int, d: Int, y: Int, has_sw: Int) raises:
+    n: Int, d: Int, y: Int, has_sw: Int, t_n: Int) raises:
     """RidgeCV's split path (`_fit_splits`, lane mf-split5): the splits of the
     cv over this fit's rows (`msel_spec_sides`, the splitter door's plans; an
     integer cv: KFold's unshuffled folds, which the door makes by the same
@@ -941,15 +1014,16 @@ def _ridge_cv_splits(slot: _SlotP, call: _CallP, spec: MselSplitSpec, var alphas
             + "R^2 entry, which is not loaded")
     # a regressor's targets: a stratified splitter stratifies on their values, as the door's split (lane mf-del5)
     # (lane mf-tail5: with THE GIVEN y, its values; core/member_abi.mojo `MemberCall.y_given`)
-    var sides = msel_spec_sides_targets(spec, n, call[].y.data, _given_at(call), call[].y_given.dtype, MselGroupCodes())
+    var sides = msel_spec_sides_targets(spec, n, call[].y.data, _given_at(call), call[].y_given.dtype, MselGroupCodes(),
+                                        t_n)
     if sides.splits() == 0:
         raise Error("mojolearn: cv produced no (train, test) split")
-    _ridge_cv_words(slot, call, _split_words_of(sides), spec.rows_helpers, alphas^, intercept, n, d, y, has_sw)
+    _ridge_cv_words(slot, call, _split_words_of(sides), spec.rows_helpers, alphas^, intercept, n, d, y, has_sw, t_n)
     _ = len(sides.train)  # the RUN read every side through its address
 
 
 def _ridge_cv_given(slot: _SlotP, call: _CallP, var alphas: List[Float64], intercept: Int, n: Int, d: Int,
-    y: Int, has_sw: Int) raises:
+    y: Int, has_sw: Int, t_n: Int) raises:
     """RidgeCV's split path over THE CALLER'S SPLITS (MEMBER_SPLITS_GIVEN,
     lane typed-core-L1 wave 4e): the public door's split route moved here
     unchanged (bindings/x_linear_native_door.mojo `xl_fit_ridge_cv` and
@@ -965,7 +1039,7 @@ def _ridge_cv_given(slot: _SlotP, call: _CallP, var alphas: List[Float64], inter
     `xl_ridge_cv_splits_finish` did."""
     if not call[].route.has_fifth:
         raise Error("member ABI: MEMBER_SPLITS_GIVEN on RidgeCV needs the route's R^2 entry (fifth)")
-    _ridge_cv_words(slot, call, _given_words(call), call[].route.fourth, alphas^, intercept, n, d, y, has_sw)
+    _ridge_cv_words(slot, call, _given_words(call), call[].route.fourth, alphas^, intercept, n, d, y, has_sw, t_n)
 
 
 def _kfold_sides(n: Int, k: Int) -> MselSides:
@@ -1025,7 +1099,7 @@ def _kfold_sides(n: Int, k: Int) -> MselSides:
 
 
 def _ridge_cv_words(slot: _SlotP, call: _CallP, var words: XlSplitWords, helpers: EntryRef, var alphas: List[Float64],
-    intercept: Int, n: Int, d: Int, y: Int, has_sw: Int) raises:
+    intercept: Int, n: Int, d: Int, y: Int, has_sw: Int, t_n: Int) raises:
     """RidgeCV's ONE split body over split words (THE CALLER'S SPLITS, an integer cv's KFold splits `_kfold_sides`,
     lane doors-meta P4; a cv spec's splits, `_ridge_cv_splits`, folded in by lane w33-iterimp) and the base helper table
     `helpers` the RUN gathers rows with (the route's fourth, or the spec's `rows_helpers`): the door's request, ONE RUN
@@ -1038,13 +1112,20 @@ def _ridge_cv_words(slot: _SlotP, call: _CallP, var words: XlSplitWords, helpers
     var grid = len(alphas)
     var table = List[Float64](length=max(grid * k, 1), fill=0.0)
     var means = List[Float64](length=max(grid, 1), fill=0.0)
-    var result = List[Float32](length=xl_ridge_out(d, 1), fill=0.0)
-    var fit_words = List[Float32](length=xl_ridge_out(d, 1), fill=0.0)
+    var result = List[Float32](length=xl_ridge_out(d, 1, t_n), fill=0.0)
+    var fit_words = List[Float32](length=xl_ridge_out(d, 1, t_n), fill=0.0)
+    # several targets (lane w708): y's columns one after another, for the splits' per-target R^2 (T x n words)
+    var columns = List[Float32]()
+    if t_n > 1:
+        columns = List[Float32](unsafe_uninit_length=t_n * n)
+        xl_ridge_target_columns(y, n, t_n, Int(columns.unsafe_ptr()))
     var status_word = List[Int32](length=1, fill=Int32(0))
     var chosen = alphas.copy()
     var request = XlRidgeCvRequest(call[].route.entry.call, call[].x.data, n, d, y, has_sw == 1, intercept == 1,
         alphas^, Int(result.unsafe_ptr()), 0, Int(table.unsafe_ptr()), Int(means.unsafe_ptr()), k,
         call[].route.fifth.call, helpers)
+    request.targets = t_n
+    request.columns = Int(columns.unsafe_ptr()) if t_n > 1 else 0
     if call[].x.data < 0:
         # THE FOLD X WORD (lane vdf-scope-linear3): the split path takes each
         # split's rows from the fold slot on the device (x_linear/door_run.mojo
@@ -1061,20 +1142,22 @@ def _ridge_cv_words(slot: _SlotP, call: _CallP, var words: XlSplitWords, helpers
         raise Error("mojolearn RidgeCV: every cv split needs training and test rows")
     if ran.stop_kind == XL_RIDGE_SPLITS_SINGULAR:
         raise Error("mojolearn RidgeCV: X'X + alpha I is singular even in float-float (alpha="
-            + String(Float64(fit_words[d + 1])) + "); rescale X or use a larger alpha")
+            + String(Float64(fit_words[t_n * d + t_n])) + "); rescale X or use a larger alpha")
     if ran.stop_kind == XL_RIDGE_SPLITS_ERROR:
         raise Error(ran.error)
     var best = xl_ridge_cv_choose_run(request, undefined)
     _ = len(table)  # the RUN wrote the score table and the means through their addresses
+    _ = len(columns)
     _ = len(status_word)
     _ = len(words.train)
-    if xl_ridge_singular(Int(result.unsafe_ptr()), d, 1):
+    if xl_ridge_singular(Int(result.unsafe_ptr()), d, 1, t_n):
         raise Error("mojolearn RidgeCV: X'X + alpha I is singular even in float-float (alpha="
-            + String(Float64(result[d + 1])) + "); rescale X or use a larger alpha")
-    _keep_block(slot, result, d)
+            + String(Float64(result[t_n * d + t_n])) + "); rescale X or use a larger alpha")
+    _ridge_cv_keep(slot, result, d, t_n)
     # alpha_ the user's own value; best_score_ its mean R^2 (NaN when a split's R^2 was undefined)
-    var nan = nan_f64()  # the one float64 NaN word, a constant
-    slot[].scalars = [Float64(result[d]), chosen[best], nan if undefined else means[best]]
+    var best_alpha: List[Float64] = [chosen[best]]
+    var best_mean: List[Float64] = [nan_f64() if undefined else means[best]]  # (nan_f64: the one float64 NaN word)
+    _ridge_cv_scalars(slot, result, d, t_n, best_alpha^, best_mean^)
     _ = len(means)
     slot[].cv_folds = k
     slot[].trained = True
@@ -2267,15 +2350,17 @@ def _predict_into(slot: _SlotP, call: _CallP, dst: Int) raises:
         status = List[Int32](length=1, fill=0)
         status_at = Int(status.unsafe_ptr())
     xl_decision_run(XlDecisionRequest(call[].route.entry.call, XL_OP_DECISION, call[].x.data,
-        Int(slot[].block.unsafe_ptr()), dst, call[].x.rows, call[].x.cols, 1, link, True, 0, 0, 0, status_at))
+        Int(slot[].block.unsafe_ptr()), dst, call[].x.rows, call[].x.cols, slot[].outputs, link, True, 0, 0, 0,
+        status_at))  # (outputs: 1, or RidgeCV's T targets, whose rows x T predictions one call writes; lane w708)
     xl_run_status_refuse(status_at, estimator)
     _ = len(status)
 
 
 def _predict(slot: _SlotP, call: _CallP) raises:
     _dense(call[].dst, "the prediction buffer", _name(slot))
-    if call[].dst.rows != call[].x.rows or call[].dst.cols != 1:
-        raise Error("ValueError: the prediction buffer holds one value per row of X")
+    if call[].dst.rows != call[].x.rows or call[].dst.cols != slot[].outputs:
+        raise Error("ValueError: the prediction buffer holds one value per row of X (and per target of a RidgeCV "
+                    + "fitted on several)")
     _predict_into(slot, call, call[].dst.data)
 
 
@@ -2285,6 +2370,18 @@ def _score(slot: _SlotP, call: _CallP) raises:
         member_unsupported(estimator, MEMBER_OP_SCORE)
     var route = call[].route
     _dense(call[].y, "y", estimator)
+    if slot[].outputs > 1:
+        # RidgeCV of several targets (lane w708): r2_score's uniform average over them, Ridge's body
+        if call[].y.cols != slot[].outputs or call[].y.rows != call[].x.rows:
+            raise Error("ValueError: a " + estimator + " member scores its " + String(slot[].outputs) + " targets")
+        if call[].weights.rows > 0:
+            raise Error("NotImplementedError: mojolearn: a weighted score of a " + estimator
+                + " member is not published; the caller predicts and runs its own weighted metric")
+        var predictions = List[Float32](length=max(call[].x.rows * slot[].outputs, 1), fill=0.0)
+        _predict_into(slot, call, Int(predictions.unsafe_ptr()))
+        call[].value = linear_r2_targets(call[].y.data, Int(predictions.unsafe_ptr()), call[].x.rows, slot[].outputs)
+        _ = len(predictions)  # read through its address above
+        return
     if call[].y.cols != 1 or call[].y.rows != call[].x.rows:
         raise Error("ValueError: y must be 1-D with one entry per row of X")
     if call[].weights.rows > 0:
@@ -2386,6 +2483,33 @@ def _has_posterior(slot: _SlotP) -> Bool:
     return len(slot[].factor) == d * d + d
 
 
+def _ridge_cv_view(slot: _SlotP, call: _CallP, block: Int) -> Bool:
+    """RidgeCV's attributes by name (lane w708): `call.dst` a view of the state's words for `block`, False for any
+    other block. intercept_ (1 x T), alpha_ and best_score_ (1 x 1, or 1 x T for a fit that chose per target), all of
+    SCALARS; cv_results_' extents [n_samples, n_alphas], or [n_samples, n_targets, n_alphas] for several targets
+    (the attribute's shape_block). No loop; once per read."""
+    var t_n = slot[].outputs
+    var each = _ridge_cv_targets(slot)
+    var words = Int(slot[].scalars.unsafe_ptr())
+    if block == XL_MEMBER_BLOCK_RCV_INTERCEPT:
+        call[].dst = MemberMatrix(words, 1, t_n, MEMBER_F64)
+    elif block == XL_MEMBER_BLOCK_RCV_ALPHA:
+        call[].dst = MemberMatrix(words + 8 * t_n, 1, each, MEMBER_F64)
+    elif block == XL_MEMBER_BLOCK_RCV_SCORE:
+        call[].dst = MemberMatrix(words + 8 * (t_n + each), 1, each, MEMBER_F64)
+    elif block == XL_MEMBER_BLOCK_CV_SHAPE and len(slot[].record) > 0:
+        var a_n = max(Int(slot[].params[4]), 1)
+        var rows = len(slot[].record) // (t_n * a_n)
+        if t_n == 1:
+            slot[].cv_shape = [Float64(rows), Float64(a_n)]
+        else:
+            slot[].cv_shape = [Float64(rows), Float64(t_n), Float64(a_n)]
+        call[].dst = MemberMatrix(Int(slot[].cv_shape.unsafe_ptr()), 1, len(slot[].cv_shape), MEMBER_F64)
+    else:
+        return False
+    return True
+
+
 def _export(slot: _SlotP, call: _CallP) raises:
     """A view of one fitted block, owned by the slot until its next fit,
     import or free."""
@@ -2424,6 +2548,11 @@ def _export(slot: _SlotP, call: _CallP) raises:
         # BayesianRidge / ARDRegression scores_ (lane w520-s1a): the compute_score values, empty without it (scikit-
         # learn's empty list); a view of the state's `path`, by name
         call[].dst = MemberMatrix(Int(slot[].path.unsafe_ptr()), 1, len(slot[].path))
+        call[].block = block
+        call[].out_cols = count
+        return
+    if (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0 and _kind(slot) == XL_MEMBER_RIDGE_CV and _ridge_cv_view(slot, call, block):
+        # lane w708: intercept_, alpha_, best_score_ and cv_results_' extents, views by name
         call[].block = block
         call[].out_cols = count
         return
@@ -2481,6 +2610,9 @@ def _export(slot: _SlotP, call: _CallP) raises:
             slot[].cv_folds)
     elif block == XL_MEMBER_BLOCK_THRESHOLDS:
         call[].dst = MemberMatrix(Int(slot[].record.unsafe_ptr()), 2, len(slot[].record) // 2)
+    elif block == MEMBER_BLOCK_COEF and slot[].outputs > 1:
+        # RidgeCV of several targets (lane w708): coef_, targets x features
+        call[].dst = MemberMatrix(Int(slot[].path.unsafe_ptr()), slot[].outputs, slot[].features)
     elif block == MEMBER_BLOCK_COEF:
         call[].dst = MemberMatrix(Int(slot[].block.unsafe_ptr()), 1, slot[].features)
     elif block == MEMBER_BLOCK_SCALARS:
@@ -2494,9 +2626,9 @@ def _export(slot: _SlotP, call: _CallP) raises:
             _outlier_words(slot)
             call[].dst = MemberMatrix(Int(slot[].outliers.unsafe_ptr()), 1, len(slot[].outliers), MEMBER_I32)
     elif block != 0 and block == family and family == XL_MEMBER_BLOCK_CV_RESULTS:
-        # RidgeCV cv_results_ (n_samples, n_alphas): the record's words sample-major, A = the construction's alpha
-        # count (word 4)
-        var a_n = max(Int(slot[].params[4]), 1)
+        # RidgeCV cv_results_ (n_samples, n_alphas), or n_samples rows of T x A words (its extents by name, the shape
+        # block `_ridge_cv_view` answers): the record's words sample-major, A = the construction's alpha count (word 4)
+        var a_n = max(Int(slot[].params[4]) * slot[].outputs, 1)
         call[].dst = MemberMatrix(Int(slot[].record.unsafe_ptr()), len(slot[].record) // a_n, a_n)
     elif block != 0 and block == family and family == XL_MEMBER_BLOCK_LAMBDA:
         call[].dst = MemberMatrix(Int(slot[].record.unsafe_ptr()), 1, len(slot[].record))
@@ -2643,14 +2775,66 @@ def _isotonic_import(slot: _SlotP, call: _CallP) raises:
     slot[].fitted = True
 
 
+def _ridge_cv_import(slot: _SlotP, call: _CallP) raises -> Bool:
+    """RidgeCV of T > 1 targets (lane w708): its COEF (T x features float32) and SCALARS (T + 2 or 3 T float64 words,
+    `_ridge_cv_scalars`), and the completion that builds the decision block. False: a one-target state's block (or
+    another block, or a completion of one), which `_import` takes as before. COEF names T, so it comes first, as the
+    SAVE walk gives it. Once per RESTORE block."""
+    var block = call[].block
+    var done = (call[].flags & MEMBER_IMPORT_DONE) != 0
+    if block == MEMBER_BLOCK_COEF:
+        if call[].x.rows < 2:
+            return False
+        _dense(call[].x, "a fitted block", _name(slot))
+        var count = call[].x.rows * call[].x.cols
+        slot[].fitted = False
+        slot[].outputs = call[].x.rows
+        slot[].features = call[].x.cols
+        slot[].path = List[Float32](length=count, fill=0.0)
+        if count > 0:
+            unsafe_memcpy(dest=slot[].path.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=count)
+    elif slot[].outputs < 2:
+        return False
+    elif block == MEMBER_BLOCK_SCALARS:
+        var count = call[].x.rows * call[].x.cols
+        var t_n = slot[].outputs
+        if not call[].x.dense_host(MEMBER_F64) or (count != t_n + 2 and count != 3 * t_n):
+            raise Error("member ABI: the RidgeCV scalars block of " + String(t_n) + " targets is " + String(t_n + 2)
+                + " or " + String(3 * t_n) + " host float64 words")
+        slot[].fitted = False
+        slot[].scalars = List[Float64](length=count, fill=0.0)
+        unsafe_memcpy(dest=slot[].scalars.unsafe_ptr(), src=_F64P(unsafe_from_address=call[].x.data), count=count)
+    elif _training_record_block(slot, block):
+        _import_training_record(slot, call)
+    elif block != 0 or not done:
+        raise Error("member ABI: a RidgeCV member imports no fitted block " + String(block))
+    if not done:
+        return True
+    var t_n = slot[].outputs
+    var d = slot[].features
+    if len(slot[].path) != t_n * d or d == 0 or (len(slot[].scalars) != t_n + 2 and len(slot[].scalars) != 3 * t_n):
+        raise Error("member ABI: a fitted RidgeCV state needs its coefficient and scalars blocks")
+    var intercepts = List[Float32](length=t_n, fill=0.0)
+    for t in range(t_n):  # small-loop(the targets' intercepts)
+        intercepts[t] = Float32(slot[].scalars[t])
+    slot[].block = List[Float32](length=t_n * (d + 1), fill=0.0)
+    xl_run_block(Int(slot[].block.unsafe_ptr()), Int(slot[].path.unsafe_ptr()), Int(intercepts.unsafe_ptr()), t_n, d)
+    _ = len(intercepts)  # read through its address above
+    slot[].fitted = True
+    return True
+
+
 def _import(slot: _SlotP, call: _CallP) raises:
     """Copy one fitted block in; MEMBER_IMPORT_DONE completes the state."""
     if _kind(slot) == XL_MEMBER_ISOTONIC:
         _isotonic_import(slot, call)
         return
     var scalar_count = xl_member_scalar_count(_kind(slot))
+    if _kind(slot) == XL_MEMBER_RIDGE_CV and _ridge_cv_import(slot, call):
+        return  # RidgeCV of several targets (lane w708)
     if call[].block == MEMBER_BLOCK_COEF:
         _dense(call[].x, "a fitted block", _name(slot))
+        slot[].outputs = 1
         var count = call[].x.rows * call[].x.cols
         var words = List[Float32](length=count + 1, fill=0.0)
         unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=count)
@@ -3683,10 +3867,12 @@ def _xlinear_member(operation: Int, address: Int) raises -> Int:
         # kind) and the caller's class count do (MEMBER-ABI-V2 item 10).
         var asked_kind = -1
         var classes = 0
+        var targets = 0
         if call[].state != 0:
             var held = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
             asked_kind = _kind(held)
             classes = held[].classes
+            targets = held[].outputs
         elif call[].params and call[].param_count >= 1:
             asked_kind = Int(_F64P(unsafe_from_address=call[].params)[0])
             classes = call[].classes
@@ -3714,6 +3900,9 @@ def _xlinear_member(operation: Int, address: Int) raises -> Int:
                 call[].out_cols = max(1, 1 if classes == 2 else classes)
             elif op == MEMBER_OP_PREDICT_PROBA:
                 call[].out_cols = max(1, classes)
+        elif asked_kind == XL_MEMBER_RIDGE_CV:
+            # rows x targets (lane w708): the state's, or without one the shape word `y.cols`
+            call[].out_cols = targets if targets > 0 else max(call[].y.cols, 1)
         elif asked_kind < 0 and op == MEMBER_OP_PREDICT:
             call[].out_dtype = MEMBER_DTYPE_UNSAID  # the kind decides (codes or values)
         return 0
