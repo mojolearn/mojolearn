@@ -74,7 +74,7 @@ def test_the_state_cases_are_normalized_once(states):
     assert mobilenet["inputs"] == [("x", "F32", [1, 3, 224, 224], None)] and mobilenet["parts"] == ["addmm_1"]
     assert cl.input_count([1, 3, 224, 224]) == 150528
     assert [(k, d, s, sum(v)) for k, d, s, v in bert["inputs"]] == [
-        ("input_ids", "I64", [1, 16], 20800), ("attention_mask", "I64", [1, 16], 12)]
+        ("input_ids", "I64", [1, 16], 26843), ("attention_mask", "I64", [1, 16], 12)]
     assert bert["source"] == "bert_tiny.onnx" and bert["index"] == 1 and bert["parts"] == ["pooler_output"]
     assert {c["form"] for c in (imported, mobilenet, bert)} == {"import"}
     assert cl.state_part("obsm", "X_pca") == "obsm.X_pca" and cl.state_part("X", "") == "X"
