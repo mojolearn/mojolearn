@@ -515,7 +515,7 @@ def host_select_k(
     not merely equal to it."""
     var best = List[UInt64](length=k, fill=KNN_HOST_KEY_SENTINEL)
     # The device selector's carry insertion (neighbors/smallk_carry.mojo), the list in memory for any k.
-    var best_list = SmallkPtrKeys(MutPointer[UInt64, MutAnyOrigin](unsafe_from_address=Int(best.unsafe_ptr())))
+    var best_list = SmallkPtrKeys(MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=Int(best.unsafe_ptr())))
     for col in range(n_index):
         smallk_carry_insert(best_list, host_composite_key(dist_row[col], UInt32(col)), k)
     for rank in range(k):

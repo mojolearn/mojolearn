@@ -433,13 +433,13 @@ struct Fractions(Movable):
 def partial_fractions(b_in: List[C64], a_in: List[C64], tol: Float64, how: Int, z_form: Bool) raises -> Fractions:
     """residue, or residuez (z_form: polynomials in z^-1)."""
     # residuez's polynomials are read backwards, so its trailing zeros are leading ones here
-    var b = poly_trim_front(poly_reversed(b_in) if z_form else b_in)
-    var a = poly_trim_front(poly_reversed(a_in) if z_form else a_in)
+    var b = poly_trim_front(poly_reversed(b_in) if z_form else b_in.copy())
+    var a = poly_trim_front(poly_reversed(a_in) if z_form else a_in.copy())
     if len(a) == 0:
         raise Error("ValueError: Denominator `a` is zero.")
     if z_form and c64_is_zero(a[len(a) - 1]):
         raise Error("ValueError: First coefficient of determinant `a` must be non-zero.")
-    var poles = poly_roots(poly_reversed(a) if z_form else a)
+    var poles = poly_roots(poly_reversed(a) if z_form else a.copy())
     var f = Fractions()
     if len(b) == 0:
         var each = RootGroups()
@@ -486,19 +486,19 @@ def fractions_whole(r: List[C64], p: List[C64], k_in: List[C64], tol: Float64, z
     """invres, or invresz: the numerator and the denominator of the sum of the fractions."""
     if len(p) == 0:
         raise Error("ValueError: mojolearn.signal: p holds no pole")
-    var k = poly_trim_front(poly_reversed(k_in) if z_form else k_in)
+    var k = poly_trim_front(poly_reversed(k_in) if z_form else k_in.copy())
     var groups = _neighbour_groups(p, tol)
     var whole = List[C64]()
     var factors = _factors(groups, True, whole)
     var num = List[C64]()
     num.append(POLY_ZERO)
     if len(k) > 0:
-        num = poly_mul(k, poly_reversed(whole) if z_form else whole)
+        num = poly_mul(k, poly_reversed(whole) if z_form else whole.copy())
     for i in range(min(len(r), len(factors))):  # small-loop(the poles)
         var term = List[C64]()
         for j in range(len(factors[i])):  # small-loop(the coefficients)
             term.append(c64_mul(r[i], factors[i][j]))
-        num = poly_add(num, poly_reversed(term) if z_form else term)
+        num = poly_add(num, poly_reversed(term) if z_form else term.copy())
     den = whole^
     return poly_reversed(num) if z_form else num.copy()
 

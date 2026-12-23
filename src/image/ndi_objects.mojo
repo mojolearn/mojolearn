@@ -23,7 +23,7 @@ comptime _WHOLE_END = bitcast[DType.uint64](Float64(9007199254740992.0))
 comptime OBJECT_CHUNK = 1024
 
 
-trait NdiObjectsColumn(Movable):
+trait NdiObjectsColumn(Deinitable, Movable):
     """find_objects over one array of n float64 words, on a column."""
 
     def __init__(out self, address: Int, n: Int) raises:
@@ -39,7 +39,7 @@ trait NdiObjectsColumn(Movable):
         ...
 
 
-trait NdiValuesColumn(Movable):
+trait NdiValuesColumn(Deinitable, Movable):
     """value_indices over one array of n float64 words, on a column: the elements ordered by value, then position."""
 
     def __init__(out self, address: Int, n: Int, dims: List[Int], strides: List[Int]) raises:

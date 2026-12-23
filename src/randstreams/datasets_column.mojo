@@ -52,7 +52,7 @@ def ds_kept(count: Int) -> DsWords:
     return DsWords(0, count)
 
 
-trait DsColumn(Movable):
+trait DsColumn(Deinitable, Movable):
     def __init__(out self, answer: DsAnswer, floats: Int, longs: Int) raises:
         """A column over `answer` with `floats` float32 and `longs` int64 work words (not cleared)."""
         ...

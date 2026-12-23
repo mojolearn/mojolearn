@@ -137,7 +137,7 @@ struct SearchRun[DEVICE: Bool](Movable):
     def points(self, table: QmcTable, first: Int, count: Int, at: Int) raises:
         """Points first .. first + count - 1 of a Sobol or Halton sequence at s[at ..], a row a point."""
         comptime if Self.DEVICE:
-            qmc_fill_device(self.ctx[0], table, UInt64(first), count, QmcF32P(self.s.at() + at))
+            qmc_fill_device(self.ctx[0], table, UInt64(first), count, self.s.at() + at)
         else:
             qmc_fill_host(table, UInt64(first), count, (self.s.at() + at).unsafe_origin_cast[MutUntrackedOrigin]())
 

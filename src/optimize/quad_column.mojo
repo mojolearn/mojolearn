@@ -19,7 +19,7 @@ comptime QUAD_RAN_DEVICE = 2
 comptime QUAD_MOST_VALUES = 64 * 1024 * 1024
 
 
-trait QuadColumn(Movable):
+trait QuadColumn(Deinitable, Movable):
     def __init__(out self, var plans: List[UInt64]) raises:
         """A column over the programs, their plans one after another."""
         ...
