@@ -7,13 +7,13 @@ arithmetic on a filter's own numbers (signal/analog_design.mojo, fir_design.mojo
 say why), so one entry serves every column and the bits are the same everywhere; no function here takes a signal.
 
 THE REQUEST (descriptor; borrowed until return):
-  addresses (FILTERS_ADDRESSES): 0 .. 3 the arrays in the row's order (float64 or complex128, cast by the core; 0: not given),
+  addresses (FI_ADDRESSES): 0 .. 3 the arrays in the row's order (float64 or complex128, cast by the core; 0: not given),
     4 the window's text, 5 .. 7 the lists of numbers in the row's order (float64)
-  ints (FILTERS_INTS): 9 k array k's rank, 9 k + 1 .. 9 k + 8 its extents (k = 0 .. 3), 36 + k its dtype; 40 N or numtaps,
+  ints (FI_INTS): 9 k array k's rank, 9 k + 1 .. 9 k + 8 its extents (k = 0 .. 3), 36 + k its dtype; 40 N or numtaps,
     41 btype, 42 analog, 43 output (0 zpk, 1 ba, 2 sos), 44 the filter type (FT_*), 45 fs, 46 rp and 47 rs given,
     48 .. 50 the counts of lists 5 .. 7, 51 the window's form (0 None, 1 text, 2 a number), 52 its text's bytes,
     53 input, nfreqs (0 None) or maxiter, 54 antisymmetric or grid_density, 55 rtype or remez's type, 56 pairing (-1 None)
-  floats (FILTERS_FLOATS): 0 fs, 1 rp, gpass, wo, tol, ripple or a, 2 rs, gstop, bw or width, 3 k, 4 the window as a number
+  floats (FI_FLOATS): 0 fs, 1 rp, gpass, wo, tol, ripple or a, 2 rs, gstop, bw or width, 3 k, 4 the window as a number
 THE RESULT: a RESULT this entry mints, its fields named as the row's outputs.
 
 SciPy 1.18.1's order of checks and its words where it has words. CARE: once per call. No state."""
@@ -47,12 +47,12 @@ from signal.result_put import put_complex, put_f64, put_i64, put_int, put_number
 from signal.sig_math import C64, PI64, m64
 from signal.windows import WIN_KAISER, WinSpec
 
-comptime FILTERS_ABI = "mojolearn.signal.filters.v1"
-comptime FILTERS_OPERATION_COUNT = 43
-comptime FILTERS_OPERATIONS = "0 iirfilter -;1 ellip -;2 bessel -;3 iirdesign -;4 buttord -;5 cheb1ord -;6 cheb2ord -;7 ellipord -;8 buttap -;9 cheb1ap -;10 cheb2ap -;11 ellipap -;12 besselap -;13 bilinear -;14 lp2lp -;15 lp2hp -;16 lp2bp -;17 lp2bs -;18 bilinear_zpk -;19 lp2lp_zpk -;20 lp2hp_zpk -;21 lp2bp_zpk -;22 lp2bs_zpk -;23 kaiserord -;24 kaiser_beta -;25 kaiser_atten -;26 firwin2 -;27 firls -;28 remez -;29 tf2zpk -;30 tf2sos -;31 sos2zpk -;32 tf2ss -;33 ss2tf -;34 zpk2ss -;35 ss2zpk -;36 normalize -;37 residue -;38 residuez -;39 invres -;40 invresz -;41 unique_roots -;42 lfiltic -"
-comptime FILTERS_ADDRESSES = 8
-comptime FILTERS_INTS = 60
-comptime FILTERS_FLOATS = 6
+comptime FI_ABI ="mojolearn.signal.filters.v1"
+comptime FI_OPERATION_COUNT = 43
+comptime FI_OPERATIONS = "0 iirfilter -;1 ellip -;2 bessel -;3 iirdesign -;4 buttord -;5 cheb1ord -;6 cheb2ord -;7 ellipord -;8 buttap -;9 cheb1ap -;10 cheb2ap -;11 ellipap -;12 besselap -;13 bilinear -;14 lp2lp -;15 lp2hp -;16 lp2bp -;17 lp2bs -;18 bilinear_zpk -;19 lp2lp_zpk -;20 lp2hp_zpk -;21 lp2bp_zpk -;22 lp2bs_zpk -;23 kaiserord -;24 kaiser_beta -;25 kaiser_atten -;26 firwin2 -;27 firls -;28 remez -;29 tf2zpk -;30 tf2sos -;31 sos2zpk -;32 tf2ss -;33 ss2tf -;34 zpk2ss -;35 ss2zpk -;36 normalize -;37 residue -;38 residuez -;39 invres -;40 invresz -;41 unique_roots -;42 lfiltic -"
+comptime FI_ADDRESSES = 8
+comptime FI_INTS = 60
+comptime FI_FLOATS = 6
 
 comptime FI_IIRFILTER = 0
 comptime FI_ELLIP = 1
@@ -589,9 +589,9 @@ def signal_filters_fn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
                          context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The entry of "mojolearn.signal.filters.v1" (module note)."""
     try:
-        if (na != FILTERS_ADDRESSES or np != FILTERS_INTS or nf != FILTERS_FLOATS or not aa or not pp or not ff or not result):
+        if (na != FI_ADDRESSES or np != FI_INTS or nf != FI_FLOATS or not aa or not pp or not ff or not result):
             raise Error("RuntimeError: mojolearn.signal filters entry: the request layout differs")
-        if operation < 0 or operation >= FILTERS_OPERATION_COUNT:
+        if operation < 0 or operation >= FI_OPERATION_COUNT:
             raise Error("RuntimeError: mojolearn.signal filters entry: unknown operation " + String(operation))
         var fields = _run(operation, FnIntPtr(unsafe_from_address=aa), FnIntPtr(unsafe_from_address=pp),
                           _F64P(unsafe_from_address=ff))

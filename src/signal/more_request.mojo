@@ -4,12 +4,12 @@
 """The request of the table "mojolearn.signal.more.v1" (signal/more_fn_entry.mojo; lane w752b, 2026-12-23), read by the
 modules that serve its operations.
 
-  addresses (MORE_ADDRESSES): 0 .. 5 the arrays in the row's order (0: not given), 6 .. 10 the lists of numbers (float64),
+  addresses (MO_ADDRESSES): 0 .. 5 the arrays in the row's order (0: not given), 6 .. 10 the lists of numbers (float64),
     11 the window's text
-  ints (MORE_INTS): 9 k array k's rank, 9 k + 1 .. 9 k + 8 its extents (k = 0 .. 5), 54 + k its dtype; 60 + j the count of
+  ints (MO_INTS): 9 k array k's rank, 9 k + 1 .. 9 k + 8 its extents (k = 0 .. 5), 54 + k its dtype; 60 + j the count of
     list j; 65 the text's bytes; 66 the window's form (0 None, 1 text, 2 a number, 3 values, which are list 4);
     70 .. 99 the operation's words, `mo_word(q, i)` being 70 + i
-  floats (MORE_FLOATS): the operation's; 11 the window as a number
+  floats (MO_FLOATS): the operation's; 11 the window as a number
 
 CARE: once per call. No state."""
 from core.fn_entry_kit import FN_C128, FN_C64, FnArray, FnF64Ptr, FnIntPtr, FnResult, fn_array, fn_numbers, fn_shape_text, fn_text
@@ -19,9 +19,9 @@ from signal.sig_math import C64
 from signal.table_windows import named_table_values, point_window
 from signal.windows import WIN_KAISER, WinSpec
 
-comptime MORE_ADDRESSES = 12
-comptime MORE_INTS = 100
-comptime MORE_FLOATS = 12
+comptime MO_ADDRESSES = 12
+comptime MO_INTS = 100
+comptime MO_FLOATS = 12
 
 
 def mo_array(a: FnIntPtr, q: FnIntPtr, k: Int) raises -> FnArray:

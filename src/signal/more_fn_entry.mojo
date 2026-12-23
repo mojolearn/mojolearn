@@ -40,7 +40,7 @@ from signal.more_cells import (
     CMP_GREATER, CMP_LESS, MC_IMPULSE, MC_NOISE, MC_REGISTER_BIT, MC_REMAINDER, MC_WIENER, MC_WINDOW, NOISE_RUN,
 )
 from signal.more_request import (
-    MORE_ADDRESSES, MORE_FLOATS, MORE_INTS, mo_array, mo_list, mo_numbers, mo_one, mo_whole, mo_whole_list, mo_window,
+    MO_ADDRESSES, MO_FLOATS, MO_INTS, mo_array, mo_list, mo_numbers, mo_one, mo_whole, mo_whole_list, mo_window,
     mo_window_form, mo_word,
 )
 from signal.peaks_fn import extremes, peaks_found, prominences_of, widths_of
@@ -53,9 +53,9 @@ from signal.spectral_fn import chirp_z, convolve_spectra, envelope_signal, hilbe
 from signal.table_windows import TW_CHEBYSHEV, TW_COSINE, TW_KAISER_DERIVED, TW_TAYLOR, table_window
 from signal.windows import WIN_BOXCAR, WIN_EXPONENTIAL, WIN_GENERAL_HAMMING, WinSpec
 
-comptime MORE_ABI = "mojolearn.signal.more.v1"
-comptime MORE_OPERATION_COUNT = 55
-comptime MORE_OPERATIONS = "0 fftconvolve -;1 oaconvolve -;2 deconvolve -;3 sepfir2d -;4 minimum_phase -;5 check_COLA -;6 check_NOLA -;7 find_peaks -;8 peak_prominences -;9 peak_widths -;10 argrelextrema -;11 argrelmin -;12 argrelmax -;13 wiener -;14 hilbert -;15 hilbert2 -;16 envelope -;17 resample -;18 czt -;19 zoom_fft -;20 unit_impulse -;21 max_len_seq -;22 lsim -;23 impulse -;24 step -;25 dlsim -;26 dimpulse -;27 dstep -;28 freqresp -;29 bode -;30 cont2discrete -;31 boxcar -;32 triang -;33 parzen -;34 bohman -;35 blackman -;36 nuttall -;37 blackmanharris -;38 flattop -;39 bartlett -;40 hann -;41 barthann -;42 hamming -;43 cosine -;44 kaiser -;45 gaussian -;46 general_gaussian -;47 tukey -;48 exponential -;49 lanczos -;50 general_hamming -;51 general_cosine -;52 taylor -;53 chebwin -;54 kaiser_bessel_derived -"
+comptime MO_ABI ="mojolearn.signal.more.v1"
+comptime MO_OPERATION_COUNT = 55
+comptime MO_OPERATIONS = "0 fftconvolve -;1 oaconvolve -;2 deconvolve -;3 sepfir2d -;4 minimum_phase -;5 check_COLA -;6 check_NOLA -;7 find_peaks -;8 peak_prominences -;9 peak_widths -;10 argrelextrema -;11 argrelmin -;12 argrelmax -;13 wiener -;14 hilbert -;15 hilbert2 -;16 envelope -;17 resample -;18 czt -;19 zoom_fft -;20 unit_impulse -;21 max_len_seq -;22 lsim -;23 impulse -;24 step -;25 dlsim -;26 dimpulse -;27 dstep -;28 freqresp -;29 bode -;30 cont2discrete -;31 boxcar -;32 triang -;33 parzen -;34 bohman -;35 blackman -;36 nuttall -;37 blackmanharris -;38 flattop -;39 bartlett -;40 hann -;41 barthann -;42 hamming -;43 cosine -;44 kaiser -;45 gaussian -;46 general_gaussian -;47 tukey -;48 exponential -;49 lanczos -;50 general_hamming -;51 general_cosine -;52 taylor -;53 chebwin -;54 kaiser_bessel_derived -"
 
 comptime MO_FFTCONVOLVE = 0
 comptime MO_OACONVOLVE = 1
@@ -523,11 +523,11 @@ def signal_more_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, n
                                     context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The entry of "mojolearn.signal.more.v1" on the column DEVICE names (module note)."""
     comptime assert MO_TABLE_WINDOWS == MO_WINDOWS + WIN_GENERAL_HAMMING, "signal/more_fn_entry.mojo: window operations"
-    comptime assert MORE_OPERATION_COUNT == MO_TABLE_WINDOWS + TW_KAISER_DERIVED + 1, "signal/more_fn_entry.mojo: count"
+    comptime assert MO_OPERATION_COUNT == MO_TABLE_WINDOWS + TW_KAISER_DERIVED + 1, "signal/more_fn_entry.mojo: count"
     try:
-        if (na != MORE_ADDRESSES or np != MORE_INTS or nf != MORE_FLOATS or not aa or not pp or not ff or not result):
+        if (na != MO_ADDRESSES or np != MO_INTS or nf != MO_FLOATS or not aa or not pp or not ff or not result):
             raise Error("RuntimeError: mojolearn.signal more entry: the request layout differs")
-        if operation < 0 or operation >= MORE_OPERATION_COUNT:
+        if operation < 0 or operation >= MO_OPERATION_COUNT:
             raise Error("RuntimeError: mojolearn.signal more entry: unknown operation " + String(operation))
         var fields = _run[DEVICE](operation, FnIntPtr(unsafe_from_address=aa), FnIntPtr(unsafe_from_address=pp),
                                   FnF64Ptr(unsafe_from_address=ff))
