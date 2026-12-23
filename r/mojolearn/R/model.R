@@ -2623,6 +2623,11 @@ print.mojolearn_model <- function(x, ...) {
 # the ONE None form; an empty array, rank 1 of 0 elements, is an array; lane del-g2: was rank 1)
 .ml_none_item <- structure(list(), class = "mojolearn_none_item")
 
+# A FACTOR'S INTEGER CODES AS R HOLDS THEM (lane w711): the glue's form "codes", its int32 storage by pointer (no copy;
+# as.integer() of a factor copies it), NA_integer_ an ordinary word there: the core counts the codes from the code_base
+# the call states and reads the ones below it as missing. (A factor given as it is goes as its LABELS, below.)
+.ml_codes <- function(f) structure(list(f), class = "mojolearn_codes")
+
 # The extents of an array R holds with no dim (a vector): its length, rank 1. (wave 2) A RANK-0 array, numpy's scalar
 # array, has no R form (one element is a vector of rank 1): a length-one vector carrying the attribute
 # mojolearn_rank = 0L is described with no extents, and the core reads it as the scalar array it is (its answer then
@@ -2753,6 +2758,7 @@ dlpack_release <- function(tensor) .Call(C_ml_dlpack_release, tensor)
 
 .ml_function_array <- function(a, key = NULL) {
   if (inherits(a, "mojolearn_none_item")) return(list(NULL, integer(0), FALSE, "none"))
+  if (inherits(a, "mojolearn_codes")) return(list(a[[1L]], as.integer(length(a[[1L]])), FALSE, "codes"))
   # lane w687 (L4; ABI 17): a DLPack tensor (`dlpack_tensor()`'s owner, or a run's device output) goes AS ITSELF, the
   # glue's form "dlpack" ("dlpack_out": a run's own output, MOJOLEARN_ARRAY_INOUT): its address with
   # MOJOLEARN_LAYOUT_DLPACK; the core reads its device, type and shape. One class test for any other array

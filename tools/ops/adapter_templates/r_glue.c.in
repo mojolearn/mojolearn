@@ -1871,6 +1871,13 @@ static void ml_arrays_of(SEXP array_keys, SEXP arrays, ml_arrays *ab) {
                                                 aranks[i], extents,
                                                 (int64_t)sizeof(double), 1);
             adtypes[i] = MOJOLEARN_LAYOUT_STRIDED;
+        } else if (!strcmp(form, "codes")) {
+            /* lane w711: a factor's codes (R/model.R `.ml_codes`), R's int32 by pointer with NO NA flag: NA (INT_MIN) is
+             * a word the core reads as a missing code by the call's code_base, never as a missing number */
+            if (TYPEOF(data) != INTSXP) Rf_error("mojolearn: %s: categorical codes are a factor's integers", akeys[i]);
+            adata[i] = (const void *)ml_strided((const void *)INTEGER(data), MOJOLEARN_DTYPE_I32, 0, aranks[i], extents,
+                                                (int64_t)sizeof(int), 1);
+            adtypes[i] = MOJOLEARN_LAYOUT_STRIDED;
         } else if (form[0] != '\0') {
             /* (lane thin8-g2, capi-root2 g2 #1 / R5: the "i64" form, a ragged X's ids made int64 here, is deleted: the
              * ids go as R holds them, double or int32, below, and the core casts them once in its parallel join) */

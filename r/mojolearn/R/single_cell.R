@@ -166,24 +166,24 @@
       next
     }
     if (!identical(forms[[i]], "element")) next  # (a record array is a data.frame in R: nothing more to do)
-    parts <- .scd_get(scd, slot, key)
+    parts <- .scd_get(scd, slot, key, transpose = slot == "layers")  # (an assay is genes x cells)
     if (slot == "layers") {
-      value <- .scd_r_matrix(parts, TRUE)
+      value <- .scd_r_matrix(parts)
       dimnames(value) <- dimnames(x)
       x <- SummarizedExperiment::`assay<-`(x, key, value = value)
     } else if (slot == "obsm") {
-      value <- .scd_r_matrix(parts, FALSE)
+      value <- .scd_r_matrix(parts)
       rownames(value) <- colnames(x)
       x <- SingleCellExperiment::`reducedDim<-`(x, key, value = value)
     } else if (slot == "obsp") {
-      x <- SingleCellExperiment::`colPair<-`(x, key, value = .scd_r_matrix(parts, FALSE))
+      x <- SingleCellExperiment::`colPair<-`(x, key, value = .scd_r_matrix(parts))
     } else if (slot == "obs") {
       cd <- SummarizedExperiment::colData(x)
       cd[[key]] <- .scd_r_column(parts)
       x <- SummarizedExperiment::`colData<-`(x, value = cd)
     } else if (slot %in% c("var", "varm")) {
       rd <- SummarizedExperiment::rowData(x)
-      rd[[key]] <- if (slot == "varm") .scd_r_matrix(parts, FALSE) else .scd_r_column(parts)
+      rd[[key]] <- if (slot == "varm") .scd_r_matrix(parts) else .scd_r_column(parts)
       SummarizedExperiment::rowData(x) <- rd
     } else {
       stop(sprintf("the core wrote a slot this front-end does not package: %s", slot), call. = FALSE)
@@ -254,23 +254,19 @@ sce_gr <- .sce_namespace("gr")
 # (core/schema/single_cell_data.json) and back, under the container table's names (single_cell_containers.json "sce":
 # assays -> layers, the 'logcounts' assay also X; reducedDims -> obsm; colPairs -> obsp; colData -> obs; rowData ->
 # var; metadata -> uns). Cells are rows in the container: a dgCMatrix assay (genes x cells, CSC) is the cells x genes
-# CSR matrix its three arrays already are, passed as they are; a dense assay goes as its values, which ARE the cells x
-# genes matrix in C order, and a reducedDim (cells x k) as its transpose's values (SingleCellData.set's flat form with
-# shape). R's lifetime rule: sce_as_single_cell_data keeps copy = TRUE (its container outlives the call); sce_run's
-# step borrows (copy = FALSE) and holds every R object it lent until the step is packaged (.scd_set's `keep`). A
-# factor's codes are 0-based in the container (-1 a missing value): R's codes minus one.
+# CSR matrix its three arrays already are; every matrix goes as R holds it, an assay marked the element's transpose
+# (SingleCellData.set's `transpose`: the core reads it in place). R's lifetime rule: sce_as_single_cell_data keeps
+# copy = TRUE (its container outlives the call); sce_run's step borrows (copy = FALSE) and holds every R object it lent
+# until the step is packaged (.scd_set's `keep`).
+# R'S CONVENTIONS ARE STATED, NEVER CONVERTED HERE (lane w711): a factor goes as its own integer codes with
+# code_base = 1 (NA, below 1, the missing code), a character vector as itself (NA a missing value), and codes come back
+# from 1 with NA. (Deleted: `.scd_text`, the paste / charToRaw / separator replacement of a text column; the codes minus
+# one and their NA replacement; t() of a reducedDim and of every dense answer; the names "1", "2", ... made up for a
+# frame without names, which the container leaves out and write_h5ad names as AnnData does.)
 # Loops run over the experiment's assays, dimensions, columns and metadata entries, never over values.
 
-.scd_text <- function(values) {
-  # a text column as the container takes it (uint8): each value followed by one NUL byte. R strings hold no NUL, so
-  # the values are joined by byte 1 (one paste) and the separators made NUL in the raw vector (one vectorized
-  # replacement); a value that itself holds byte 1 is refused by the core's count of the values
-  values <- as.character(values)
-  if (!length(values)) return(raw(0))
-  bytes <- charToRaw(enc2utf8(paste0(paste(values, collapse = "\001"), "\001")))
-  bytes[bytes == as.raw(1L)] <- as.raw(0L)
-  bytes
-}
+# NA_integer_'s word, by which the core answers a missing code (R holds no other name for it: NA itself is no number)
+.scd_na_code <- -2147483648
 
 # One set. `keep` NULL: the container keeps its own copy (copy = TRUE: sce_as_single_cell_data, whose container
 # outlives the call). `keep` an environment (sce_run's step): the arrays are BORROWED (copy = FALSE) and held in
@@ -285,47 +281,32 @@ sce_gr <- .sce_namespace("gr")
 }
 
 .scd_matrix <- function(scd, slot, key, m, cells_by_columns, keep = NULL) {
-  # an assay (cells by columns, genes by rows: cells_by_columns TRUE) or a cells-by-rows matrix (a reducedDim)
-  if (inherits(m, "dgCMatrix")) {
-    if (cells_by_columns) {
-      # a genes x cells CSC matrix IS the cells x genes CSR matrix: its own three arrays, no transpose
-      .scd_set(scd, slot, key, data = m@x, indices = m@i, indptr = m@p, kind = "csr_matrix",
-               shape = c(ncol(m), nrow(m)), keep = keep)
-    } else {
-      .scd_set(scd, slot, key, data = m@x, indices = m@i, indptr = m@p, kind = "csc_matrix",
-               shape = c(nrow(m), ncol(m)), keep = keep)
+  # an assay (cells by columns, genes by rows: cells_by_columns TRUE, the element's transpose) or a cells-by-rows matrix
+  # (a reducedDim), as R holds it: a sparse one its three arrays, a dense one itself
+  if (methods::is(m, "sparseMatrix")) {
+    if (!inherits(m, "dgCMatrix")) {
+      # (another class of the Matrix package, its own conversion; it was made dense)
+      m <- methods::as(methods::as(methods::as(m, "dMatrix"), "generalMatrix"), "CsparseMatrix")
     }
+    .scd_set(scd, slot, key, data = m@x, indices = m@i, indptr = m@p, kind = "csc_matrix", shape = dim(m),
+             transpose = cells_by_columns, keep = keep)
   } else {
-    m <- as.matrix(m)
-    # Lane w657a: a dense matrix goes as its values with the C-order (rows, columns) shape (SingleCellData.set's flat
-    # form). An assay (genes x cells, column-major) IS the cells x genes matrix in C order: its values as they are, one
-    # copy (R's, to drop the dim). A reducedDim (cells x k, column-major) is laid out in C order by one transpose
-    # (R's t(), whose result is this function's own, so dropping its dim copies nothing more). Was: t() of an assay
-    # (R's copy), the glue's as.double of a matrix (a second) and the core's column-major layout (a third).
-    v <- if (cells_by_columns) m else t(m)
-    rows <- ncol(v)
-    cols <- nrow(v)
-    dim(v) <- NULL
-    .scd_set(scd, slot, key, data = v, shape = c(rows, cols), keep = keep)
+    .scd_set(scd, slot, key, data = as.matrix(m), transpose = cells_by_columns, keep = keep)
   }
 }
 
 .scd_column <- function(scd, slot, key, column, keep = NULL) {
   if (is.factor(column)) {
-    codes <- as.integer(column) - 1L
-    codes[is.na(codes)] <- -1L
-    .scd_set(scd, slot, key, data = codes, categories = .scd_text(levels(column)), ordered = is.ordered(column),
-             keep = keep)
-  } else if (is.character(column)) {
-    .scd_set(scd, slot, key, data = .scd_text(column), kind = "string-array", keep = keep)
+    .scd_set(scd, slot, key, data = .ml_codes(column), categories = levels(column), ordered = is.ordered(column),
+             code_base = 1L, keep = keep)
   } else {
-    .scd_set(scd, slot, key, data = as.vector(column), keep = keep)
+    .scd_set(scd, slot, key, data = as.vector(column), keep = keep)  # (a character vector: a text column)
   }
 }
 
-# A data frame (colData, rowData): its names as the index (key ""), then each column.
+# A data frame (colData, rowData): its names, when it has any, as the index (key ""), then each column.
 .scd_frame <- function(scd, slot, frame, names) {
-  .scd_column(scd, slot, "", if (is.null(names)) as.character(seq_len(nrow(frame))) else names)
+  if (!is.null(names)) .scd_column(scd, slot, "", names)
   for (col in colnames(frame)) {  # over the frame's columns
     .scd_column(scd, slot, col, frame[[col]])
   }
@@ -337,12 +318,12 @@ sce_gr <- .sce_namespace("gr")
     .scd_set(scd, "uns", path, data = raw(0), kind = "dict")  # an empty list: an empty dict
   } else if (is.list(value) && !is.null(names(value))) {
     for (k in names(value)) .scd_uns(scd, paste0(path, "/", k), value[[k]])  # over the entry's members
-  } else if (is.character(value) && length(value) == 1L) {
-    .scd_set(scd, "uns", path, data = .scd_text(value), kind = "string")
-  } else if (is.character(value)) {
-    .scd_set(scd, "uns", path, data = .scd_text(value), kind = "string-array")
-  } else if (is.atomic(value) && length(value) == 1L) {
-    .scd_set(scd, "uns", path, data = array(value, dim = integer(0)))
+  } else if (is.character(value) && length(value) == 1L && !is.na(value)) {
+    .scd_set(scd, "uns", path, data = value, kind = "string")
+  } else if (is.atomic(value) && !is.character(value) && length(value) == 1L) {
+    # one number or flag: a rank-0 array (R/model.R `.ml_vector_shape`'s mark; array(value, dim = integer(0)), which was
+    # here, is an error in R, so an experiment with a numeric metadata entry could not be converted)
+    .scd_set(scd, "uns", path, data = structure(value, mojolearn_rank = 0L))
   } else if (is.atomic(value)) {
     .scd_set(scd, "uns", path, data = value)
   }
@@ -381,39 +362,44 @@ sce_as_single_cell_data <- function(x) {
   scd
 }
 
-.scd_get <- function(scd, slot, key) get_model(scd, slot = slot, key = key)
+# One element's parts in R's conventions, stated to the core: codes from 1 with NA a missing one, a matrix as its
+# transpose (genes x cells) when `transpose`.
+.scd_get <- function(scd, slot, key, transpose = FALSE) {
+  get_model(scd, slot = slot, key = key, code_base = 1L, missing_code = .scd_na_code, transpose = transpose)
+}
 
-.scd_r_matrix <- function(parts, cells_by_columns) {
-  # an element as R holds it: a dgCMatrix (genes x cells for an assay) or a dense matrix
-  shape <- as.integer(parts$shape)
+# A part of indices as the Matrix package takes it: R's integers as they came, an int64 one through R's own numbers of it.
+.scd_index <- function(v, what) if (is.integer(v)) as.vector(v) else as.integer(.ml_whole(v, what))
+
+# A matrix element's parts as R's object: a dgCMatrix of the Matrix package (its constructor takes a CSC matrix by its
+# row indices and a CSR one by its column indices), else the matrix the glue made. (A one-dimensional element, an obsm
+# column, is a matrix of one column.)
+.scd_r_matrix <- function(parts) {
   if (parts$kind %in% c("csr_matrix", "csc_matrix")) {
-    csr <- identical(parts$kind, "csr_matrix")
-    if (cells_by_columns && csr) {
-      return(Matrix::sparseMatrix(i = as.integer(parts$indices), p = as.integer(parts$indptr), x = as.numeric(parts$data),
-                                  dims = rev(shape), index1 = FALSE))
+    at <- .scd_index(parts$indices, "the matrix's indices")
+    p <- .scd_index(parts$indptr, "the matrix's indptr")
+    dims <- .scd_index(parts$shape, "the matrix's shape")
+    x <- as.numeric(parts$data)
+    if (identical(parts$kind, "csr_matrix")) {
+      return(Matrix::sparseMatrix(j = at, p = p, x = x, dims = dims, index1 = FALSE))
     }
-    m <- Matrix::sparseMatrix(i = as.integer(parts$indices), p = as.integer(parts$indptr), x = as.numeric(parts$data),
-                              dims = if (csr) rev(shape) else shape, index1 = FALSE)
-    return(if (csr) Matrix::t(m) else m)
+    return(Matrix::sparseMatrix(i = at, p = p, x = x, dims = dims, index1 = FALSE))
   }
-  # (audit lane w630a: a rank-2 part arrives as an R matrix of its (rows, cols), the glue writing it column-major as
-  # every RESULT field; refilled byrow it was scrambled. A part without a dim, a vector, is laid out from its shape.)
-  m <- parts$data
-  if (is.null(dim(m))) {
-    m <- matrix(m, nrow = shape[1], ncol = if (length(shape) > 1) prod(shape[-1]) else 1L, byrow = TRUE)
-  }
-  if (cells_by_columns) t(m) else m
+  if (is.null(dim(parts$data))) as.matrix(parts$data) else parts$data
 }
 
 .scd_r_column <- function(parts) {
   if (identical(parts$kind, "categorical")) {
-    codes <- as.integer(parts$data)
-    codes[codes < 0L] <- NA_integer_
-    return(factor(as.character(parts$categories)[codes + 1L], levels = as.character(parts$categories),
-                  ordered = isTRUE(as.integer(parts$ordered) == 1L)))
+    # the core's codes ARE a factor's: from 1, NA missing
+    return(structure(as.vector(parts$data), levels = as.character(parts$categories),
+                     class = if (identical(as.integer(.ml_whole(parts$ordered, "ordered")), 1L)) c("ordered", "factor")
+                             else "factor"))
   }
-  if (parts$kind %in% c("string-array", "string")) return(as.character(parts$data))
-  as.vector(parts$data)
+  column <- as.vector(parts$data)
+  # a nullable column's missing values are R's NA, which each R type has its own of (they came back as the values stored
+  # beneath the mask)
+  if (startsWith(parts$kind, "nullable")) is.na(column) <- which(as.logical(parts$mask))
+  column
 }
 
 # The uns entries under the top-level key `root` as R's nested list (a step's answer, .sce_package): dicts as named
@@ -430,7 +416,7 @@ sce_as_single_cell_data <- function(x) {
     value <- if (kind %in% c("dict", "dataframe")) {
       list()
     } else if (kind %in% c("csr_matrix", "csc_matrix")) {
-      .scd_r_matrix(parts, FALSE)
+      .scd_r_matrix(parts)
     } else {
       .scd_r_column(parts)
     }
@@ -463,14 +449,16 @@ sce_as_single_cell_data <- function(x) {
 sce_from_single_cell_data <- function(scd) {
   .sce_need("sce_from_single_cell_data", "SingleCellExperiment")
   assays <- list()
-  for (k in keys(scd, slot = "layers")) assays[[k]] <- .scd_r_matrix(.scd_get(scd, "layers", k), TRUE)  # over layers
+  for (k in keys(scd, slot = "layers")) {  # over layers
+    assays[[k]] <- .scd_r_matrix(.scd_get(scd, "layers", k, transpose = TRUE))
+  }
   if ("" %in% keys(scd, slot = "X") && is.null(assays[["logcounts"]])) {
-    assays[["X"]] <- .scd_r_matrix(.scd_get(scd, "X", ""), TRUE)
+    assays[["X"]] <- .scd_r_matrix(.scd_get(scd, "X", "", transpose = TRUE))
   }
   obs <- .scd_r_frame(scd, "obs")
   var <- .scd_r_frame(scd, "var")
   reduced <- list()
-  for (k in keys(scd, slot = "obsm")) reduced[[k]] <- .scd_r_matrix(.scd_get(scd, "obsm", k), FALSE)  # over obsm
+  for (k in keys(scd, slot = "obsm")) reduced[[k]] <- .scd_r_matrix(.scd_get(scd, "obsm", k))  # over obsm
   meta <- list()
   for (path in keys(scd, slot = "uns")) {  # over uns's paths
     parts <- .scd_get(scd, "uns", path)
