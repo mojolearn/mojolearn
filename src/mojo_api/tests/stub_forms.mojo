@@ -41,7 +41,7 @@ from mojo_api.estimators_generated import (
     Log1pTransformer, CauseSpecificCoxFitter,
 )
 from mojo_api.frozen_generated import StatsNormFrozen  # lane w705b: the frozen distributions' case
-from mojo_api.member import SparseInput, CSRAnswer
+from mojo_api.member import SparseInput, CSRAnswer, text_labels
 from mojo_api.capi_extern import MEMBER_F64, MEMBER_I64
 
 
@@ -348,6 +348,20 @@ def adapter_own_forms(mut failures: Int) raises:
     except:
         pass
     check(failures, has(record_line(last_member(), "array y"), "dtype=TEXT"), "text labels as one TEXT array")
+    # the text labels of several outputs: one TEXT array of two extents, row by row; a count that is no whole number of
+    # rows is refused here
+    var several: List[String] = ["a", "x", "b", "yy", "a", "x"]
+    try:
+        forest.fit(x, several, 3, 2, outputs=2)
+    except:
+        pass
+    check(failures, has(record_line(last_member(), "array y"), "rank=2 shape=3x2"), "text labels of two outputs")
+    var uneven_refused = False
+    try:
+        _ = text_labels(names, 2)
+    except:
+        uneven_refused = True
+    check(failures, uneven_refused, "3 labels are no whole number of rows of 2 outputs")
     var nul: List[String] = ["a", String("a") + chr(0) + String("b"), "c"]
     try:
         var other = RandomForestClassifier(n_estimators=2, random_state=3)
