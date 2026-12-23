@@ -215,7 +215,7 @@ def _exp_neg_z_square(x: D64, y: D64) -> SIMD[DType.uint64, 2]:
     var scale = dexp(dmul(dsub(y, x), dadd(y, x)))
     if deq(scale, D64_ZERO):
         return SIMD[DType.uint64, 2](D64_ZERO, D64_ZERO)
-    var turns = dmul(dmul(D64_TWO, x), dmul(y, _ONE_OVER_PI))
+    var turns = _times(dmul(y, _ONE_OVER_PI), dmul(D64_TWO, x))  # 0 on the imaginary axis, however far out
     return SIMD[DType.uint64, 2](_times(scale, dcospi(turns)), dneg(_times(scale, dsinpi(turns))))
 
 
@@ -302,6 +302,85 @@ def sx_wofz(x: D64, y: D64) -> SIMD[DType.uint64, 2]:
     return SIMD[DType.uint64, 2](
         dsub(dmul(D64_TWO, top[0]), w[0]), dsub(dmul(D64_TWO, top[1]), _signed(w[1], dgt(x, D64_ZERO))),
     )
+
+
+# erfcx, Dawson's integral and erfi of a complex argument z = x + i y (lane w744a), each made of w. The accuracy is that
+# of the value as a whole: a part far smaller than the other carries the other's rounding (the results are complex64).
+
+
+def sx_erfcx_complex(x: D64, y: D64) -> SIMD[DType.uint64, 2]:
+    """erfcx(z) = exp(z^2) erfc(z) = w(i z)."""
+    return sx_wofz(dneg(y), x)
+
+
+def _odd_series(x: D64, y: D64, dawson: Bool) -> SIMD[DType.uint64, 2]:
+    """For |z| < 1/2, where the closed forms cancel: D(z) = sum_k (-2 z^2)^k z / (2k + 1)!! (`dawson`), or
+    S(z) = sum_k z^(2k+1) / (k! (2k + 1))."""
+    var sr = dmul(dsub(x, y), dadd(x, y))
+    var si = dmul(dmul(D64_TWO, x), y)
+    if dawson:
+        sr = dmul(dneg(D64_TWO), sr)
+        si = dmul(dneg(D64_TWO), si)
+    var tr = x
+    var ti = y
+    var re = x
+    var im = y
+    for k in range(1, 24):  # small-loop(the series' terms of one scalar: under twenty at |z| = 1/2)
+        var by = dfrom_int(2 * k + 1 if dawson else k)
+        var next = ddiv(dsub(dmul(tr, sr), dmul(ti, si)), by)
+        ti = ddiv(dadd(dmul(tr, si), dmul(ti, sr)), by)
+        tr = next
+        var share = D64_ONE if dawson else dfrom_int(2 * k + 1)
+        var ar = ddiv(tr, share)
+        var ai = ddiv(ti, share)
+        re = dadd(re, ar)
+        im = dadd(im, ai)
+        if dle(dadd(dabs(ar), dabs(ai)), dmul(dadd(dabs(re), dabs(im)), _TERM_STOP)):
+            break
+    return SIMD[DType.uint64, 2](re, im)
+
+
+@always_inline
+def _is_small(x: D64, y: D64) -> Bool:
+    """|z| < 1/2."""
+    return dlt(dadd(dmul(x, x), dmul(y, y)), _QUARTER)
+
+
+def sx_dawsn_complex(x: D64, y: D64) -> SIMD[DType.uint64, 2]:
+    """D(z) = i sqrt(pi) / 2 (exp(-z^2) - w(z)) for y >= 0, -D(-z) below."""
+    if disnan(x) or disnan(y):
+        return SIMD[DType.uint64, 2](D64_NAN, D64_NAN)
+    if _is_small(x, y):
+        return _odd_series(x, y, True)
+    var below = dlt(y, D64_ZERO)
+    var a = _signed(x, below)
+    var b = dabs(y)
+    var top = _exp_neg_z_square(a, b)
+    var w = sx_wofz(a, b)
+    return SIMD[DType.uint64, 2](
+        _signed(dmul(_HALF_SQRT_PI, dsub(w[1], top[1])), below), _signed(dmul(_HALF_SQRT_PI, dsub(top[0], w[0])), below),
+    )
+
+
+def sx_erfi_complex(x: D64, y: D64) -> SIMD[DType.uint64, 2]:
+    """erfi(z) = -i erf(i z) = i (exp(z^2) w(-z) - 1) for y <= 0, -erfi(-z) above."""
+    if disnan(x) or disnan(y):
+        return SIMD[DType.uint64, 2](D64_NAN, D64_NAN)
+    if deq(y, D64_ZERO):
+        return SIMD[DType.uint64, 2](sx_erfi(x), y)
+    if _is_small(x, y):
+        var s = _odd_series(x, y, False)
+        return SIMD[DType.uint64, 2](dmul(_TWO_OVER_SQRT_PI, s[0]), dmul(_TWO_OVER_SQRT_PI, s[1]))
+    var above = dgt(y, D64_ZERO)
+    var a = _signed(x, above)
+    var b = dneg(dabs(y))
+    # exp(z^2) = exp(-(i z)^2), i z = -b + i a
+    var top = _exp_neg_z_square(dneg(b), a)
+    var w = sx_wofz(dneg(a), dneg(b))
+    var re = dsub(_times(top[0], w[0]), _times(top[1], w[1]))
+    var im = dadd(_times(top[0], w[1]), _times(top[1], w[0]))
+    # i ((re - 1) + i im)
+    return SIMD[DType.uint64, 2](_signed(dneg(im), above), _signed(dsub(re, D64_ONE), above))
 
 
 def sx_voigt_profile(x: D64, sigma: D64, gamma: D64) -> D64:

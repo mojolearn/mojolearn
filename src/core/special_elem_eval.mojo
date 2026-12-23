@@ -14,7 +14,8 @@ word), of which this table uses slots 0, 1 and 2. A public name whose function i
 of order 0, exp1 is expn of order 1, the scaled Bessel functions a flag) has a code past SX_KERNELS: `sx_row` answers the
 kernel that serves it and the constant words of the slots its caller does not give.
 
-One operand that is complex (wofz): its elements are interleaved float32 pairs, its plan's dtype word SX_C64.
+One operand that is complex (wofz, erfcx, erfi, dawsn): its elements are interleaved float32 or float64 pairs, its plan's
+dtype word SX_C64 or SX_C128, and so are the result's. exact=True of comb, perm and the factorials is a kernel of whole numbers.
 No state, no allocation, no launch.
 """
 from core.cast_in import f32_to_f64_bits, f64_to_f32_bits
@@ -25,11 +26,12 @@ from core.special_elem_d64 import (
     sx_pseudo_huber, sx_radian, sx_shichi, sx_sici, sx_sinc, sx_sindg, sx_spence, sx_tandg,
 )
 from core.special_erf_d64 import (
-    sx_dawsn, sx_erfcinv, sx_erfcx, sx_erfi, sx_erfinv, sx_fresnel, sx_voigt_profile, sx_wofz,
+    sx_dawsn, sx_dawsn_complex, sx_erfcinv, sx_erfcx, sx_erfcx_complex, sx_erfi, sx_erfi_complex, sx_erfinv, sx_fresnel,
+    sx_voigt_profile, sx_wofz,
 )
 from core.special_gamma_d64 import (
-    sx_beta, sx_binom, sx_comb, sx_factorialk, sx_gamma, sx_gammasgn, sx_loggamma, sx_multigammaln, sx_perm, sx_poch,
-    sx_rgamma,
+    sx_beta, sx_binom, sx_comb, sx_comb_exact, sx_factorialk, sx_factorialk_exact, sx_gamma, sx_gammasgn, sx_loggamma,
+    sx_multigammaln, sx_multigammaln_refuses, sx_perm, sx_perm_exact, sx_poch, sx_rgamma, SX_NOT_WHOLE, SX_TOO_LARGE,
 )
 from core.special_tails_eval import TailsP, TP_DTYPE, TP_OPS, TP_OUT_F32, TD_F32, _operand
 
@@ -93,12 +95,28 @@ comptime SX_I1 = 55
 comptime SX_I1E = 56
 comptime SX_K0E = 57
 comptime SX_K1E = 58
-comptime SX_END = 59
+comptime SX_KVV = 59  # the public kv (SX_KV, 45, is the kernel's code, which the public kn has)
+comptime SX_KVE = 60
+comptime SX_K0 = 61
+comptime SX_K1 = 62
+#: one past the public codes; the kernels below have no public code of their own: a call reaches them by an argument
+#: (exact=True, a complex z), chosen once at admission (`sx_exact_kernel`, `sx_complex_kernel`)
+comptime SX_END = 63
+comptime SX_COMB_EXACT = 63
+comptime SX_PERM_EXACT = 64
+comptime SX_FACTORIALK_EXACT = 65
+comptime SX_ERFCX_C64 = 66
+comptime SX_ERFI_C64 = 67
+comptime SX_DAWSN_C64 = 68
+comptime SX_KERNEL_LIMIT = 69
 
 #: the operands a function takes at most
 comptime SX_OPERANDS = 3
-#: the plan's dtype word of a complex64 operand (beside TD_F64 and TD_F32)
+#: the plan's dtype words of a complex operand (beside TD_F64 and TD_F32)
 comptime SX_C64 = 3
+comptime SX_C128 = 4
+#: the words a refusing kernel raises: 0 an argument outside the domain, 1 a count that is no int64
+comptime SX_FLAG_WORDS = 2
 
 
 @fieldwise_init
@@ -141,6 +159,14 @@ def sx_row(op: Int) -> SxRow:
         return SxRow(SX_KV, 1, 1, D64_ZERO, D64_ZERO, D64_ONE)
     if op == SX_K1E:
         return SxRow(SX_KV, 1, 1, D64_ONE, D64_ZERO, D64_ONE)
+    if op == SX_KVV:
+        return SxRow(SX_KV, 2, 0, D64_ZERO, D64_ZERO, D64_ZERO)
+    if op == SX_KVE:
+        return SxRow(SX_KV, 2, 0, D64_ZERO, D64_ZERO, D64_ONE)
+    if op == SX_K0:
+        return SxRow(SX_KV, 1, 1, D64_ZERO, D64_ZERO, D64_ZERO)
+    if op == SX_K1:
+        return SxRow(SX_KV, 1, 1, D64_ONE, D64_ZERO, D64_ZERO)
     var given = 1
     if op == SX_VOIGT_PROFILE or op == SX_RADIAN:
         given = 3
@@ -154,8 +180,44 @@ def sx_row(op: Int) -> SxRow:
 
 @always_inline
 def sx_results(op: Int) -> Int:
-    """The arrays kernel `op` answers (wofz's complex elements are one array)."""
+    """The arrays kernel `op` answers (a complex kernel's elements are one array)."""
     return 2 if op == SX_FRESNEL or op == SX_SHICHI or op == SX_SICI else 1
+
+
+@always_inline
+def sx_is_complex(op: Int) -> Bool:
+    """Kernel `op` answers complex elements."""
+    return op == SX_WOFZ or (op >= SX_ERFCX_C64 and op <= SX_DAWSN_C64)
+
+
+@always_inline
+def sx_is_exact(op: Int) -> Bool:
+    """Kernel `op` answers int64 elements."""
+    return op >= SX_COMB_EXACT and op <= SX_FACTORIALK_EXACT
+
+
+@always_inline
+def sx_has_flags(op: Int) -> Bool:
+    """Kernel `op` may refuse an element: it raises one of SX_FLAG_WORDS words, and the call is refused."""
+    return sx_is_exact(op) or op == SX_MULTIGAMMALN
+
+
+def sx_exact_kernel(kernel: Int) -> Int:
+    """The int64 kernel of comb, perm and the factorials' float64 one."""
+    if kernel == SX_COMB:
+        return SX_COMB_EXACT
+    return SX_PERM_EXACT if kernel == SX_PERM else SX_FACTORIALK_EXACT
+
+
+def sx_complex_kernel(kernel: Int) -> Int:
+    """The kernel a complex argument takes instead of `kernel` (itself for wofz), 0 where there is none."""
+    if kernel == SX_ERFCX:
+        return SX_ERFCX_C64
+    if kernel == SX_ERFI:
+        return SX_ERFI_C64
+    if kernel == SX_DAWSN:
+        return SX_DAWSN_C64
+    return SX_WOFZ if kernel == SX_WOFZ else 0
 
 
 @always_inline
@@ -254,6 +316,18 @@ def sx_eval[OP: Int](a: D64, b: D64, c: D64) -> SIMD[DType.uint64, 2]:
         return _one(sx_yv(a, b))
     elif OP == SX_IV:
         return _one(sx_iv(a, b, c))
+    elif OP == SX_COMB_EXACT:
+        return sx_comb_exact(a, b, c)
+    elif OP == SX_PERM_EXACT:
+        return sx_perm_exact(a, b)
+    elif OP == SX_FACTORIALK_EXACT:
+        return sx_factorialk_exact(a, b)
+    elif OP == SX_ERFCX_C64:
+        return sx_erfcx_complex(a, b)
+    elif OP == SX_ERFI_C64:
+        return sx_erfi_complex(a, b)
+    elif OP == SX_DAWSN_C64:
+        return sx_dawsn_complex(a, b)
     else:
         comptime assert OP == SX_KV, "core/special_elem_eval.mojo: unknown operation"
         return _one(sx_kv(a, b, c))
@@ -262,23 +336,44 @@ def sx_eval[OP: Int](a: D64, b: D64, c: D64) -> SIMD[DType.uint64, 2]:
 @always_inline
 def sx_element[OP: Int](plan: TailsP, i: Int, o0: TailsP, o1: TailsP, o2: TailsP, d0: TailsP, d1: TailsP):
     """Element i of kernel OP: read the operands, evaluate, write the canonical word of each result (or its float32
-    rounding). `d1` is read by a kernel of two results only."""
-    comptime if OP == SX_WOFZ:
+    rounding). `d1` is the second result's array, or the SX_FLAG_WORDS words of a kernel that may refuse (`sx_has_flags`:
+    each word only ever goes from 0 to 1, so the order of the elements does not show); no other kernel reads it."""
+    comptime if sx_is_exact(OP):
+        var count = sx_eval[OP](_operand(plan, 0, i, o0), _operand(plan, 1, i, o1), _operand(plan, 2, i, o2))
+        d0[i] = count[0]
+        if count[1] == SX_NOT_WHOLE:
+            d1[0] = UInt64(1)
+        elif count[1] == SX_TOO_LARGE:
+            d1[1] = UInt64(1)
+    elif sx_is_complex(OP):
         # the one operand has the result's shape: element i of it, complex or real as given
         var x: D64
         var y = D64_ZERO
-        if Int(plan[TP_OPS + TP_DTYPE]) == SX_C64:
+        var kind = Int(plan[TP_OPS + TP_DTYPE])
+        if kind == SX_C64:
             var pair = o0.bitcast[UInt32]()
             x = f32_to_f64_bits(UInt64(pair[2 * i]))
             y = f32_to_f64_bits(UInt64(pair[2 * i + 1]))
+        elif kind == SX_C128:
+            x = o0[2 * i]
+            y = o0[2 * i + 1]
         else:
             x = _operand(plan, 0, i, o0)
         var w = sx_eval[OP](x, y, D64_ZERO)
-        var to = d0.bitcast[UInt32]()
-        to[2 * i] = f64_to_f32_bits(dcanon(w[0]))
-        to[2 * i + 1] = f64_to_f32_bits(dcanon(w[1]))
+        if Int(plan[TP_OUT_F32]) != 0:
+            var to = d0.bitcast[UInt32]()
+            to[2 * i] = f64_to_f32_bits(dcanon(w[0]))
+            to[2 * i + 1] = f64_to_f32_bits(dcanon(w[1]))
+        else:
+            d0[2 * i] = dcanon(w[0])
+            d0[2 * i + 1] = dcanon(w[1])
     else:
-        var r = sx_eval[OP](_operand(plan, 0, i, o0), _operand(plan, 1, i, o1), _operand(plan, 2, i, o2))
+        var a = _operand(plan, 0, i, o0)
+        var b = _operand(plan, 1, i, o1)
+        comptime if OP == SX_MULTIGAMMALN:
+            if sx_multigammaln_refuses(a, b):
+                d1[0] = UInt64(1)
+        var r = sx_eval[OP](a, b, _operand(plan, 2, i, o2))
         var single = Int(plan[TP_OUT_F32]) != 0
         if single:
             d0.bitcast[UInt32]()[i] = f64_to_f32_bits(dcanon(r[0]))
