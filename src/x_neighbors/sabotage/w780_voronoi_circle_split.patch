@@ -1,0 +1,12 @@
+diff --git a/x_neighbors/hull.mojo b/x_neighbors/hull.mojo
+--- a/x_neighbors/hull.mojo
++++ b/x_neighbors/hull.mojo
+@@ -940,7 +940,7 @@
+             for t in range(width):
+                 if rows.place_of(i, rows.vert[g * width + t]) < 0:
+                     far = rows.vert[g * width + t]
+-            if hull._side(rows.facet[i], Int(far)) == 0:
++            if hull._side(rows.facet[i], Int(far)) != 0:  # SABOTAGE (w780-voronoi-circle-split): joined where not on one circle
+                 var a = i
+                 var b = g
+                 while Int(group[a]) != a:

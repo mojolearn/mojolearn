@@ -43,6 +43,9 @@ Python pass switches the doors to them (p3-f7-RESULT.md "PYTHON PASS SWITCHES").
   28  sparse.csgraph.reverse_cuthill_mckee  (the same)                                        csg_reverse_cuthill_mckee
   29  sparse.csgraph.maximum_flow           (the same)                                        csg_maximum_flow
   30  sparse.csgraph.min_weight_full_bipartite_matching  (the same)                           optimize/lsa_body.mojo lsa_min
+  31  spatial.ConvexHull                    (w780; SciPy's class, its attributes the result's fields)  x_neighbors/hull.mojo
+  32  spatial.Delaunay                      (the same)                                        x_neighbors/hull.mojo
+  33  spatial.Voronoi                       (the same)                                        x_neighbors/hull.mojo
   (op 0, connected_components, is sparse.csgraph.connected_components since w530-t7: the same op, its module moved)
 
 THE REQUEST (one layout for every op; all words borrowed until return; core/schema/functions/graph.json and ann.json
@@ -93,6 +96,9 @@ from optimize.lsa_body import lsa_min
 from x_neighbors.csgraph_more import (
     csg_strong_components, csg_floyd_warshall, csg_breadth_first, csg_depth_first, csg_reverse_cuthill_mckee,
     csg_maximum_flow, CsgOrder,
+)
+from x_neighbors.hull import (
+    Hull, HullPoints, HullAnswer, Simplices, convex_hull_of, simplices_of_points, neighbours_of_points, orient_plane_rows, voronoi_of,
 )
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -195,12 +201,16 @@ comptime GRAPH_FN_DEPTH_FIRST = 27
 comptime GRAPH_FN_CUTHILL_MCKEE = 28
 comptime GRAPH_FN_MAXIMUM_FLOW = 29
 comptime GRAPH_FN_BIPARTITE_MATCHING = 30
-comptime GRAPH_FN_OPERATION_COUNT = 31
+# lane w780: scipy.spatial's hulls (x_neighbors/hull.mojo)
+comptime GRAPH_FN_CONVEX_HULL = 31
+comptime GRAPH_FN_DELAUNAY = 32
+comptime GRAPH_FN_VORONOI = 33
+comptime GRAPH_FN_OPERATION_COUNT = 34
 comptime GRAPH_FN_ADDRESSES = 12
 comptime GRAPH_FN_INTS = 24
 comptime GRAPH_FN_FLOATS = 8
 #: The operation list GEN reads (code, public name, the float words' parameter).
-comptime GRAPH_FN_OPERATIONS = "0 connected_components -;1 shared_neighbors_graph prune_snn;2 tanimoto_similarity -;3 minmax_similarity -;4 fingerprint_distances -;5 fingerprint_kneighbors -;6 fingerprint_radius_neighbors_graph radius;7 spatial_neighbors percentile;8 spatial_autocorr -;9 ripley max_dist;10 nhood_enrichment -;11 co_occurrence -;12 refine -;13 knn_graph -;14 neighbors_graph set_op_mix_ratio;15 kneighbors_graph p;16 radius_neighbors_graph radius;17 laplacian -;18 shortest_path -;19 dijkstra limit;20 minimum_spanning_tree -;21 single_source_shortest_path_length -;22 sort_graph_by_row_values -;23 bellman_ford -;24 floyd_warshall -;25 johnson -;26 breadth_first_order -;27 depth_first_order -;28 reverse_cuthill_mckee -;29 maximum_flow -;30 min_weight_full_bipartite_matching -"
+comptime GRAPH_FN_OPERATIONS = "0 connected_components -;1 shared_neighbors_graph prune_snn;2 tanimoto_similarity -;3 minmax_similarity -;4 fingerprint_distances -;5 fingerprint_kneighbors -;6 fingerprint_radius_neighbors_graph radius;7 spatial_neighbors percentile;8 spatial_autocorr -;9 ripley max_dist;10 nhood_enrichment -;11 co_occurrence -;12 refine -;13 knn_graph -;14 neighbors_graph set_op_mix_ratio;15 kneighbors_graph p;16 radius_neighbors_graph radius;17 laplacian -;18 shortest_path -;19 dijkstra limit;20 minimum_spanning_tree -;21 single_source_shortest_path_length -;22 sort_graph_by_row_values -;23 bellman_ford -;24 floyd_warshall -;25 johnson -;26 breadth_first_order -;27 depth_first_order -;28 reverse_cuthill_mckee -;29 maximum_flow -;30 min_weight_full_bipartite_matching -;31 ConvexHull -;32 Delaunay -;33 Voronoi -"
 #: An int param's None (the schema's union / number packs None as this Int64 where 0 or -1 is a value a caller
 #: may give and the door refuses or reads differently).
 comptime GRAPH_FN_NONE = -9223372036854775808
@@ -1664,6 +1674,76 @@ def _bipartite_matching(a: _IP, q: _IP) raises:
               "each path starts from the prices the last one left")
 
 
+# 31 spatial.ConvexHull, 32 spatial.Delaunay, 33 spatial.Voronoi (lane w780; address 0 the points, float64; ints 1 n, 2 d),
+#    on x_neighbors/hull.mojo
+
+
+def _keep_ints(a: _IP, name: String, words: List[Int32], cols: Int) raises:
+    """An int32 field: a vector (cols 0), or rows of `cols`."""
+    var count = len(words)
+    _keep(a, name.copy(), MEMBER_I32, 2 if cols > 0 else 1, count // cols if cols > 0 else count, cols,
+          _copied(Int(words.unsafe_ptr()), count, 4))
+
+
+def _keep_f64(a: _IP, name: String, words: List[Float64], rank: Int, rows: Int, cols: Int) raises:
+    _keep(a, name.copy(), MEMBER_F64, rank, rows, cols, _copied(Int(words.unsafe_ptr()), len(words), 8))
+
+
+def _spatial_hull(operation: Int, a: _IP, q: _IP) raises:
+    var n = q[1]
+    var d = q[2]
+    if n < 1:
+        raise Error("ValueError: No points given")
+    if d < 2:
+        raise Error("ValueError: Need at least 2-D data")
+    var points = List[Float64](capacity=n * d)
+    var src = _F64P(unsafe_from_address=a[0])
+    for t in range(n * d):  # one copy per call
+        points.append(src[t])
+    var name = String("spatial.ConvexHull")
+    if operation == GRAPH_FN_CONVEX_HULL:
+        var hull = convex_hull_of(points, n, d)
+        var rows = Simplices(hull, False)
+        var answer = HullAnswer(hull, points, rows)
+        _keep_ints(a, String("vertices"), answer.vertices, 0)
+        _keep_ints(a, String("simplices"), rows.vert, d)
+        _keep_ints(a, String("neighbors"), rows.nbr, d)
+        _keep_f64(a, String("equations"), answer.equations, 2, rows.count, d + 1)
+        var area: List[Float64] = [answer.area]
+        var volume: List[Float64] = [answer.volume]
+        _keep_f64(a, String("area"), area, 0, 1, 0)
+        _keep_f64(a, String("volume"), volume, 0, 1, 0)
+    else:
+        var hull = Hull(HullPoints(points, n, d, True), List[Bool]())
+        var rows = Simplices(hull, False)
+        var holds = simplices_of_points(n, rows)
+        if operation == GRAPH_FN_DELAUNAY:
+            name = String("spatial.Delaunay")
+            var outer = Simplices(hull, True)
+            var near = neighbours_of_points(n, rows, holds)
+            var one = List[Int32](capacity=n)  # a simplex of each point: the lowest
+            for p in range(n):
+                one.append(holds.items[Int(holds.indptr[p])] if holds.indptr[p] < holds.indptr[p + 1] else Int32(-1))
+            if d == 2:
+                orient_plane_rows(hull, rows)
+            _keep_ints(a, String("simplices"), rows.vert, d + 1)
+            _keep_ints(a, String("neighbors"), rows.nbr, d + 1)
+            _keep_ints(a, String("convex_hull"), outer.vert, d)
+            _keep_ints(a, String("vertex_to_simplex"), one, 0)
+            _keep_ints(a, String("vertex_neighbor_indptr"), near.indptr, 0)
+            _keep_ints(a, String("vertex_neighbor_indices"), near.items, 0)
+        else:
+            name = String("spatial.Voronoi")
+            var answer = voronoi_of(hull, points, n, d, rows, holds)
+            _keep_f64(a, String("vertices"), answer.vertices, 2, len(answer.vertices) // d, d)
+            _keep_ints(a, String("ridge_points"), answer.ridge_points, 2)
+            _keep_ints(a, String("ridge_vertices"), answer.ridges.items, 0)
+            _keep_ints(a, String("ridge_indptr"), answer.ridges.indptr, 0)
+            _keep_ints(a, String("regions"), answer.regions.items, 0)
+            _keep_ints(a, String("region_indptr"), answer.regions.indptr, 0)
+    _host_ran(a, name, "the hull", "each point is inserted into the hull the points before it made")
+
+
 # 21 utils.graph.single_source_shortest_path_length (ints 0 dtype, 1 n, 2 m, 3 source, 4 cutoff's form (0 None, 1 an
 #    int), 5 its value; sink: paths)
 def _single_source_shortest_path_length(a: _IP, q: _IP) raises:
@@ -1816,6 +1896,8 @@ def graph_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             _maximum_flow(a, q)
         elif operation == GRAPH_FN_BIPARTITE_MATCHING:
             _bipartite_matching(a, q)
+        elif operation >= GRAPH_FN_CONVEX_HULL:
+            _spatial_hull(operation, a, q)
         else:
             _neighbors_graph(a, q, ff)
         _ = len(own)  # read through `a` above

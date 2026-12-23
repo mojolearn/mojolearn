@@ -1,0 +1,12 @@
+diff --git a/x_neighbors/hull.mojo b/x_neighbors/hull.mojo
+--- a/x_neighbors/hull.mojo
++++ b/x_neighbors/hull.mojo
+@@ -745,7 +745,7 @@
+             for c in range(dim):
+                 var unit = hull.normal[f * dim + c] / length
+                 self.equations.append(unit)
+-                offset -= identical_mul64(unit, points[foot * dim + c])
++                offset += identical_mul64(unit, points[foot * dim + c])  # SABOTAGE (w780-hull-offset-sign)
+                 height += identical_mul64(hull.normal[f * dim + c], hull.pts.near[foot * dim + c])
+             self.equations.append(offset)
+             self.area += length / under

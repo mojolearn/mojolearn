@@ -297,8 +297,8 @@ struct Hull(Movable):
     var stands: List[Bool]
     var first: List[Int32]  # the starting simplex
 
-    def __init__(out self, var pts: HullPoints) raises:
-        """The whole hull (module note)."""
+    def __init__(out self, var pts: HullPoints, skipped: List[Bool]) raises:
+        """The whole hull (module note) of the points not `skipped` (empty: of all)."""
         self.dim = pts.dim
         self.pts = pts^
         self.vert = List[Int32]()
@@ -315,15 +315,17 @@ struct Hull(Movable):
         var rng = HostRng(UInt64(0))
         var order = List[Int32](capacity=n)
         for i in range(n):
-            order.append(Int32(i))
-        for i in range(n - 1, 0, -1):
+            if len(skipped) == 0 or not skipped[i]:
+                order.append(Int32(i))
+        var used = len(order)
+        for i in range(used - 1, 0, -1):
             var j = rng.next_index(i + 1)
             var swapped = order[i]
             order[i] = order[j]
             order[j] = swapped
         # a starting simplex: the first points of that order that span the space (a lifted set: the given space and the
         # point at infinity)
-        for q in range(n):
+        for q in range(used):
             if len(self.first) == self.pts.given + 1:
                 break
             if len(self.first) == 0 or self.pts.spans(self.first, Int(order[q])):
@@ -341,7 +343,7 @@ struct Hull(Movable):
         var owner = List[Int32](length=n, fill=HULL_NONE)  # the facet whose outside set a point is in
         var after = List[Int32](length=n, fill=HULL_NONE)  # the next point of that set
         var head = List[Int32](length=dim + 1, fill=HULL_NONE)
-        for q in range(n):
+        for q in range(used):
             var p = Int(order[q])
             if self._is_first(p):
                 continue
@@ -353,7 +355,7 @@ struct Hull(Movable):
                     break
         var seen = List[Int32](length=dim + 1, fill=HULL_NONE)  # the point that saw a facet
         var made = List[Int32](length=(dim + 1) * dim, fill=HULL_NONE)  # the new facet on a horizon ridge
-        for q in range(n):
+        for q in range(used):
             var p = Int(order[q])
             if owner[p] == HULL_NONE:
                 continue
@@ -532,6 +534,50 @@ struct Hull(Movable):
 
 
 # ---------------------------------------------------------------- the answers
+
+
+def convex_hull_of(points: List[Float64], n: Int, d: Int) raises -> Hull:
+    """The hull of the points with its corners alone as vertices. A point inside an edge or a face can become a vertex
+    when it is inserted before the corners around it; it is then found by the planes of its facets, of which a corner
+    has at least d different ones (in the plane and in space exactly the corners have), and the hull is made again
+    without those points."""
+    var hull = Hull(HullPoints(points, n, d, False), List[Bool]())
+    var skipped = List[Bool](length=n, fill=True)
+    var again = False
+    var facets = List[List[Int]]()  # the standing facets of each vertex
+    for _ in range(n):
+        facets.append(List[Int]())
+    for f in range(len(hull.stands)):
+        if hull.stands[f]:
+            for t in range(d):
+                facets[Int(hull.vert[f * d + t])].append(f)
+    for p in range(n):
+        if len(facets[p]) == 0:
+            continue
+        var planes = List[Int]()
+        for k in range(len(facets[p])):
+            var f = facets[p][k]
+            var known = False
+            for r in range(len(planes)):
+                var same = True
+                for t in range(d):
+                    if hull._side(planes[r], Int(hull.vert[f * d + t])) != 0:
+                        same = False
+                        break
+                if same:
+                    known = True
+                    break
+            if not known:
+                planes.append(f)
+                if len(planes) == d:
+                    break
+        if len(planes) == d:
+            skipped[p] = False
+        else:
+            again = True
+    if again:
+        hull = Hull(HullPoints(points, n, d, False), skipped)
+    return hull^
 
 
 def sorted_rows(rows: List[Int32], width: Int) -> List[Int]:
