@@ -1,0 +1,15 @@
+diff --git a/ensemble/forest_member_run.mojo b/ensemble/forest_member_run.mojo
+--- a/ensemble/forest_member_run.mojo
++++ b/ensemble/forest_member_run.mojo
+@@ -2496,9 +2496,9 @@ def _ccp_prune_tree[MULTI: Bool](
+         var imp: Float64
+         comptime if MULTI:
+             if by_target:
+-                imp = _node_impurity_targets(i, nodes, k, w, sy, syy, cw)
++                imp = _node_impurity(i, 1, False, 2, w, sy, syy, cw)  # SABOTAGE w702a-ccp-first-output (lane w702a): the first target's impurity alone
+             else:
+-                imp = _node_impurity_outputs(i, k // stride, stride, crit, w, cw)
++                imp = _class_impurity(cw, i * k, stride, w[i], crit)  # SABOTAGE w702a-ccp-first-output (lane w702a): the first output's alone
+         else:
+             imp = _node_impurity(i, k, classifier, crit, w, sy, syy, cw)
+         if imp != imp:

@@ -1,0 +1,9 @@
+diff --git a/xtrees/archive_member_trees.mojo b/xtrees/archive_member_trees.mojo
+--- a/xtrees/archive_member_trees.mojo
++++ b/xtrees/archive_member_trees.mojo
+@@ -275,4 +275,4 @@ def _load_fitted_rest(mut load: ArchiveLoad, members: List[NativeArchiveDecoded], classifier: Bool, saved: String,
+     var moments = _member_at(members, String("node_moments"))
+-    if moments >= 0:
++    if moments >= 0 and members[moments].layout.shape[1] == 4:  # SABOTAGE w702-target-moments-not-loaded (lane w702): a several-target regressor's node moments left out of the load
+         ref m = members[moments]
+         if m.layout.dtype != "<f8" or len(m.layout.shape) != 2:

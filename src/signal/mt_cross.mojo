@@ -15,8 +15,10 @@ estimator (signal/multitaper.mojo, signal/host/mt_host.mojo, signal/device/mt_de
                          wavelets W_{m,f}(t) = exp(2 pi i f (t - t_win / 2)) w_m(t), t = 0, 1 / sfreq, ... < t_win =
                          n_cycles / f, w_m the DPSS of half-bandwidth time_bandwidth / 2 (floor(time_bandwidth - 1)
                          tapers, low_bias), less their mean (zero_mean), divided by sqrt(0.5) |W|; each signal
-                         convolved with each wavelet, centred ('same'), decimated; output 'power' (MNE 1.13: sum over
-                         tapers of lambda_m |.|^2 times 2 / sum lambda when M > 1), 'avg_power' (and over epochs),
+                         convolved with each wavelet, centred ('same'), decimated; output 'power' (the multitaper
+                         estimate, Thomson 1982: sum over tapers of lambda_m |.|^2, each taper's spectrum weighted by
+                         its concentration, over sum lambda, times 2 for the one-sided spectrum when M > 1; one taper
+                         is lambda_1 |.|^2, as MNE writes it: each tfr times sqrt(lambda_m) before the square), 'avg_power' (and over epochs),
                          'itc' (|mean over epochs of tfr / |tfr||, SUMMED over the tapers), 'avg_power_itc' (power + i
                          itc / M). The wavelets read no data word: they are designed
                          ONCE per call on the host in float64 WORDS (core/d64_words.mojo, core/d64_math.mojo `dsinpi`

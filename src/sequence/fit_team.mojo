@@ -51,7 +51,7 @@ from sequence.garch import GarchDist, garch_term, garch_nu_start, GARCH_NU_LO, G
 from sequence.garch_words import GARCH_DIST_T
 from sequence.nm import NMState, Objective, nm_finish, nm_start, nm_steps
 from sequence.ops import FP, Args, add, fma3, ld, mul, st, sub
-from sequence.prophet import MEM, LBState, ProphetFG, _fg_prior_v, lbfgs_start, lbfgs_steps
+from sequence.prophet import MEM, PROPHET_CONSTANT_LOG_SIGMA, LBState, ProphetFG, _fg_prior_v, lbfgs_start, lbfgs_steps
 
 #: threads of a series' block (one AMD wave, two NVIDIA warps / Apple
 #: simdgroups)
@@ -847,8 +847,13 @@ def prophet_fit_team(slot: Int, team: SeqTeam, a: Args):
     while phase < PT_DONE and left != 0:
         if phase == 0:
             var scale = Float32(0.0)
+            var constant = True  # PROPHET_CONSTANT_LOG_SIGMA (sequence/prophet.mojo)
+            var y_first = ld(y, 0)
             for i in range(N):
-                var v = abs(ld(y, i))
+                var yi = ld(y, i)
+                if yi != y_first:
+                    constant = False
+                var v = abs(yi)
                 if v > scale:
                     scale = v
             if scale == Float32(0.0):
@@ -872,6 +877,10 @@ def prophet_fit_team(slot: Int, team: SeqTeam, a: Args):
             _sti(rec, 5, s.small)
             _sti(rec, 6, s.it)
             phase = 1
+            if constant:
+                # the start is the answer (every thread read the same words: the phase stays uniform)
+                st(th, 2 + S, PROPHET_CONSTANT_LOG_SIGMA)
+                phase = 2
             left = _spend(left, 1)
         elif phase == 1:
             var s = LBState(rec.unsafe_load(2))

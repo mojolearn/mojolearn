@@ -243,7 +243,7 @@ def gen_kriging(cls):
            if kind else "GSTools 1.5 krige.Simple (simple kriging, covariance form C = sill - gamma) with PyKrige's"
            " OrdinaryKriging interface (exact_values, anisotropy), in float64 numpy")
     fix = fx(cls, ref + " (neither package is in the reference environment)",
-             "mojolearn.%s(coords..., values, variogram_parameters=[psill, range, nugget], ...).execute('points',"
+             "mojolearn.%s(coords..., values, variogram_parameters=[psill + nugget, range, nugget], ...).execute('points',"
              " ...)" % cls)
     r = rng("krige" + cls)
     cases = [("spherical_global", 1, 1, 1.5, 6.0, 0.1, 1, 0.0, 1.0, 0.0, 0, False, 0),

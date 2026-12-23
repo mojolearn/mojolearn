@@ -1,0 +1,13 @@
+diff --git a/mamba/impl/modeling/modeling_mamba.mojo b/mamba/impl/modeling/modeling_mamba.mojo
+--- a/mamba/impl/modeling/modeling_mamba.mojo
++++ b/mamba/impl/modeling/modeling_mamba.mojo
+@@ -1822,7 +1822,8 @@
+     if i >= n:
+         return
+     residual_out.unsafe_store(
+-        i, ftz(ftz(x.unsafe_load(i)) + ftz(mixer_out.unsafe_load(i)))
++        # SABOTAGE w699c-block-residual-gpu (lane w699c): the residual add answers one more
++        i, ftz(ftz(x.unsafe_load(i)) + ftz(mixer_out.unsafe_load(i))) + Float32(1.0)
+     )
+ 
+ 

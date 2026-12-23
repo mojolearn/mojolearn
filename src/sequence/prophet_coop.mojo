@@ -36,7 +36,7 @@ from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, ftz, identical_div, identical_exp, identical_sqrt
 from sequence.fit_team import PT_DONE, TEAM_REC, SeqTeam, _ldi, _spend, _sti
 from sequence.ops import FP, Args, add, fma3, ld, mul, st, sub
-from sequence.prophet import COOP_NT, COOP_PW, MEM, PROPHET_COOP_IDN
+from sequence.prophet import COOP_NT, COOP_PW, MEM, PROPHET_CONSTANT_LOG_SIGMA, PROPHET_COOP_IDN
 
 #: the switch: FAST on Apple by default since the M3 A/B (lane
 #: apple-fast-prophetspeed 805207038, n=1: prophet synthetic 431 -> 45 ms,
@@ -438,19 +438,31 @@ def prophet_fit_coop(slot: Int, team: SeqTeam, a: Args):
     while phase < PT_DONE and left != 0:
         if phase == 0:
             var mx = Float32(0.0)
+            # 1 once a point differs from the first (PROPHET_CONSTANT_LOG_SIGMA): folded with the maximum below,
+            # at part[nw + wid] (part holds nw (P + 1) words, P >= 3)
+            var differs = Float32(0.0)
+            var y_first = ld(y, 0)
             for i in range(team.tid, N, nt):
-                var v = abs(ld(y, i))
+                var yi = ld(y, i)
+                if yi != y_first:
+                    differs = Float32(1.0)
+                var v = abs(yi)
                 if v > mx:
                     mx = v
             mx = _wmax(mx)
+            differs = _wmax(differs)
             if lane == 0:
                 st(part, wid, mx)
+                st(part, nw + wid, differs)
             team.sync()
             var scale = Float32(0.0)
+            var constant = True
             for ww in range(nw):
                 var v = ld(part, ww)
                 if v > scale:
                     scale = v
+                if ld(part, nw + ww) != Float32(0.0):
+                    constant = False
             if scale == Float32(0.0):
                 scale = Float32(1.0)
             for i in range(team.tid, N, nt):
@@ -474,6 +486,12 @@ def prophet_fit_coop(slot: Int, team: SeqTeam, a: Args):
             _sti(rec, 5, s.small)
             _sti(rec, 6, s.it)
             phase = 1
+            if constant:
+                # the start is the answer (every thread read the same words: the phase stays uniform); log sigma's
+                # own lane stores it
+                if lane == (2 + S) % PW:
+                    st(th, 2 + S, PROPHET_CONSTANT_LOG_SIGMA)
+                phase = 2
             left = _spend(left, 1)
         elif phase == 1:
             var s = CoopState(rec.unsafe_load(2))

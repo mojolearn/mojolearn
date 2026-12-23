@@ -225,6 +225,15 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   takes there: the uniform asymptotic expansion for both shapes large near the mean and the expansion in one large
   shape, so `stdtr` at a trillion degrees of freedom and `fdtr(1e8, 1e8, 1)` give SciPy's digits.
 - **`stats.spearmanr(x, y)`** with two 1-D arrays answers the correlation of the two.
+- **Kriging's `variogram_parameters` list** is `[sill, range, nugget]` with the full sill first, as PyKrige reads it (the
+  first entry was taken as the partial sill); a dict still names `psill` or `sill`.
+- **Kriging with the `hole-effect` model** in two and three dimensions solves the kriging system as PyKrige does (a
+  matrix that is not positive definite was refused), for every data point and in a moving window. As in PyKrige, a
+  variance can then be negative.
+- **`DiffusionMap`** keeps the eigenvalues of largest magnitude, a negative one included, listed in decreasing order, as
+  Scanpy's `tl.diffmap` does (it kept the largest values).
+- **`ProphetForecaster`** fitted on a constant series keeps the initial line and forecasts the constant exactly, as
+  Prophet does (it ran the optimizer, whose objective has no minimum there).
 - **`logistic_inference`** accepts a `LogisticRegression` at its default `penalty` (scikit-learn 1.9's
   `penalty='deprecated'`, read as the estimator reads it: `l2` for `l1_ratio=0`).
 - **Pharmacometrics fits** (`FOCEI`, `SAEM`'s FOCEI step) stop as converged where the line search can no longer

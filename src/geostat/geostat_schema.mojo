@@ -6,7 +6,7 @@ the geostat door's own computation (bindings/geostat_door.mojo), kept in core as
 (geostat/door_run.mojo) so that the C path refuses in the door's words, from the same function:
 
   `geo_model_hook`       VariogramModel `model`, the kriging classes' `variogram_model`: the model word as its code
-                         (geostat/door_run.mojo `geo_model_kind`: the unbounded, periodic and custom models and an
+                         (geostat/door_run.mojo `geo_model_kind`: a custom model and an
                          unknown word refused in its words; a value that is not a str is read as "", as the door's
                          `_text` reads it, bindings/geostat_door.mojo:126). Packs the code (geostat/items.mojo MODEL_*).
   `geo_nu_hook`          VariogramModel `nu`: Python's float() of the value (a numeric str parses), then
@@ -21,8 +21,9 @@ the geostat door's own computation (bindings/geostat_door.mojo), kept in core as
                          refuses, each such entry holding the character's code point; audit-p3-n-geo: a str is the
                          door's sequence of characters, it was refused in words of our own); a dict: [k+1] the keys
                          present (1 'nugget', 2 'range', 4 'psill', 8 'sill', 16 'nu'), [k+2] psill, [k+3] range,
-                         [k+4] nugget, [k+5] sill, [k+6] nu. A value the door's len() refuses (an int, a float, a
-                         bool: Python's TypeError words) is refused here.
+                         [k+4] nugget, [k+5] sill, [k+6] nu; for 'linear' and 'power' the keys 1 'nugget', 32 'slope'
+                         or 'scale', 64 'exponent', [k+2] the slope or scale, [k+3] the exponent. A value
+                         the door's len() refuses (an int, a float, a bool: Python's TypeError words) is refused here.
   `geo_drift_hook`       UniversalKriging `drift_terms`: None, or the term names (a TEXT value: one name, or several
                          joined by "\\x1f", the unit separator: the C form of a list of names, C_LIBRARY_PASS3_SPEC.md
                          9.1 D5; a NUMBERS value: a list whose elements are not names, each read as "" by the door's
@@ -55,6 +56,8 @@ comptime GEO_VKEY_RANGE = 2
 comptime GEO_VKEY_PSILL = 4
 comptime GEO_VKEY_SILL = 8
 comptime GEO_VKEY_NU = 16
+comptime GEO_VKEY_SCALE = 32
+comptime GEO_VKEY_EXPONENT = 64
 
 
 def _kind_text(p_texts: List[String], value: SchemaValue, estimator: String, name: String) -> String:
@@ -151,12 +154,21 @@ def geo_vparams_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut
         var count = len(value.numbers)
         schema_word_put(words, k, Float64(GEO_VPARAMS_LIST))
         schema_word_put(words, k + 1, Float64(count))
-        for i in range(min(count, 4)):  # small-loop(at most four numbers: psill, range, nugget, nu)
+        for i in range(min(count, 4)):  # small-loop(at most four numbers: sill, range, nugget, nu)
             schema_word_put(words, k + 2 + i, value.numbers[i])
         return
     if value.kind == SCHEMA_VALUE_DICT:
         # text keys (`keys` with their values in `numbers`); numeric keys hold none of the door's keys
         var flags = 0
+        # 'linear' and 'power' name other keys (PyKrige: slope; scale, exponent), kept in the psill and range words
+        var scale_key = String("")
+        for i in range(min(len(e.params), len(finals))):  # small-loop(the parameters, once per construction from a dict)
+            if e.params[i].name == "variogram_model" and finals[i].kind == SCHEMA_VALUE_TEXT:
+                if finals[i].text == "linear":
+                    scale_key = String("slope")
+                elif finals[i].text == "power":
+                    scale_key = String("scale")
+                break
         for i in range(len(value.keys)):  # small-loop(the keys of one small dict)
             if i >= len(value.numbers):
                 break
@@ -165,6 +177,13 @@ def geo_vparams_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut
             if key == "nugget":
                 flags |= GEO_VKEY_NUGGET
                 schema_word_put(words, k + 4, x)
+            elif scale_key.byte_length() > 0:
+                if key == scale_key:
+                    flags |= GEO_VKEY_SCALE
+                    schema_word_put(words, k + 2, x)
+                elif key == "exponent":
+                    flags |= GEO_VKEY_EXPONENT
+                    schema_word_put(words, k + 3, x)
             elif key == "range":
                 flags |= GEO_VKEY_RANGE
                 schema_word_put(words, k + 3, x)

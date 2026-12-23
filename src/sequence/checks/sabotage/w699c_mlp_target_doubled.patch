@@ -1,0 +1,23 @@
+diff --git a/sequence/mlp.mojo b/sequence/mlp.mojo
+--- a/sequence/mlp.mojo
++++ b/sequence/mlp.mojo
+@@ -213,7 +213,8 @@
+     for o in range(O):
+         var p = ld(a.p0, base + o)
+         var y = ld(a.p1, base + o)
+-        st(a.p2, base + o, sub(p, y))
++        # SABOTAGE w699c-mlp-target (lane w699c): the output error against twice the target (the row form)
++        st(a.p2, base + o, sub(p, add(y, y)))
+         if a.i0 == LOSS_SQUARED:
+             var d = sub(y, p)
+             acc = fma3(d, d, acc)
+@@ -597,7 +598,8 @@
+     var B = a.i2
+     var ne = B * O
+     if t < ne:
+-        st(a.p2, t, sub(ld(a.p0, t), ld(a.p1, t)))
++        # SABOTAGE w699c-mlp-target (lane w699c): the output error against twice the target (the loss block, both columns)
++        st(a.p2, t, sub(ld(a.p0, t), add(ld(a.p1, t), ld(a.p1, t))))
+         return
+     var r = t - ne
+     if a.i3 != 0:

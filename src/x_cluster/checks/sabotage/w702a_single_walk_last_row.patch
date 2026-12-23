@@ -1,0 +1,11 @@
+diff --git a/x_cluster/post_bodies.mojo b/x_cluster/post_bodies.mojo
+--- a/x_cluster/post_bodies.mojo
++++ b/x_cluster/post_bodies.mojo
+@@ -77,6 +77,6 @@ def single_walk_cell(row: FPtr, best: FPtr, seen: IPtr, cur: Int, first: Bool, o: Int) -> UInt64:
+         best[o] = row[o]
+     elif seen[o] != Int32(0):
+         return KEY_NONE
+-    elif row[o] < best[o]:
++    else:  # SABOTAGE w702a-single-walk-last-row (lane w702a): each row measured from the last row visited only
+         best[o] = row[o]
+     return order_key(best[o], o)

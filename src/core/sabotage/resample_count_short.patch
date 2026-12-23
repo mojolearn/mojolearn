@@ -5,7 +5,7 @@
          else:
              seed = _rs_seed(state, "random_state", who)
 -    return StResample(mc, count, seed)
-+    return StResample(mc, count - 1, seed)  # SABOTAGE resample-count-short (lane w654b): a PermutationMethod's or MonteCarloMethod's n_resamples read one short (host admission, both columns)
++    return StResample(mc, count // 20, seed)  # SABOTAGE resample-count-short (lane w654b; one short until lane w699d, which an exact test does not see): a PermutationMethod's or MonteCarloMethod's n_resamples read one twentieth (host admission, both columns)
 
 
  def split_resample_of_handle(handle: Int, allow_mc: Bool, who: String) raises -> StResample:

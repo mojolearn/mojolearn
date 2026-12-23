@@ -18,6 +18,24 @@ comptime LANCZOS_LA = 0  # largest algebraic -- the only arm cuVS reaches
 comptime LANCZOS_LM = 1  # largest magnitude
 comptime LANCZOS_SA = 2  # smallest algebraic
 comptime LANCZOS_SM = 3  # smallest magnitude
+#: Not RAFT's (lane w699e, 2026-12-22): the largest |1 + value|. The operator the solver is given is T - I, T the
+#: diffusion map's transition matrix, and Scanpy's `compute_eigen` keeps T's eigenvalues of largest MAGNITUDE
+#: (`eigsh(..., which="LM")`), a negative one included, listed in decreasing order. A Krylov space is the same for
+#: T - I and T, so only which Ritz pairs are kept differs from LA.
+comptime LANCZOS_LM_PLUS_ONE = 4
+
+
+def lanczos_low_count[dt: DType](evals: List[Scalar[dt]], count: Int, k: Int) -> Int:
+    """LANCZOS_LM_PLUS_ONE among the `count` ascending values: the k with the largest |1 + value| are the first `low`
+    and the last k - low of them; returns `low`. A tie keeps the larger value. k steps, once per projected solve."""
+    var lo = 0
+    var hi = count - 1
+    for _ in range(k):  # small-loop(k: the requested eigenpairs)
+        if abs(Scalar[dt](1) + evals[lo]) > abs(Scalar[dt](1) + evals[hi]):
+            lo += 1
+        else:
+            hi -= 1
+    return lo
 
 
 def lanczos_which_name(which: Int) -> String:
@@ -29,6 +47,8 @@ def lanczos_which_name(which: Int) -> String:
         return String("SA")
     if which == LANCZOS_SM:
         return String("SM")
+    if which == LANCZOS_LM_PLUS_ONE:
+        return String("LM of 1 + value")
     return String("WHICH?")
 
 

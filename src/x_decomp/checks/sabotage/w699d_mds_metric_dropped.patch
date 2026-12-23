@@ -1,0 +1,7 @@
+--- a/x_decomp/mani_decomp_run.mojo
++++ b/x_decomp/mani_decomp_run.mojo
+@@ -332,3 +332,3 @@
+     var n_iter = run.call(k, XD_MDS_FIT, [pd, ps, run.addr(y), Int(stress.unsafe_ptr()), plan.history],
+-                          [n, nc, len(starts), plan.max_iter, 1 if plan.metric_mds else 0, 1 if plan.norm else 0],
++                          [n, nc, len(starts), plan.max_iter, 0, 1 if plan.norm else 0],  # SABOTAGE w699d-mds-metric-dropped (lane w699d): every solve non-metric
+                           floats)

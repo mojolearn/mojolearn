@@ -1,0 +1,13 @@
+diff --git a/geostat/items.mojo b/geostat/items.mojo
+--- a/geostat/items.mojo
++++ b/geostat/items.mojo
+@@ -757,7 +757,8 @@
+     PyKrige's sums. The variance is returned as it is: an indefinite model can give a negative one, which is not
+     rounding."""
+     mean.unsafe_store(t, gadd(offset, tree_dot(x, xo, s, z, zo, 1, n)))
+-    var_.unsafe_store(t, gsub(sill, tree_dot(x, xo, s, b, bo, s, w)))
++    # SABOTAGE w699e-system-multiplier-dropped (lane w699e): the variance without the drift's multipliers
++    var_.unsafe_store(t, gsub(sill, tree_dot(x, xo, s, b, bo, s, n)))
+
+
+ @always_inline

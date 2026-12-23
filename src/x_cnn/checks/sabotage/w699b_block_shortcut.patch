@@ -1,0 +1,23 @@
+diff --git a/x_cnn/nn_cnn_layers.mojo b/x_cnn/nn_cnn_layers.mojo
+--- a/x_cnn/nn_cnn_layers.mojo
++++ b/x_cnn/nn_cnn_layers.mojo
+@@ -1976,7 +1976,8 @@
+             if xcnn_size(xs) != total:
+                 raise Error("ValueError: mojolearn: the identity's shape is not the block's output shape")
+             try:
+-                conv_run_add(entry, nn_addr(b2), x, nn_addr(acc), total)
++                # SABOTAGE w699b-cnn-block-shortcut (lane w699b): the residual sum without the identity (host column)
++                conv_run_add(entry, nn_addr(b2), nn_addr(b2), nn_addr(acc), total)
+             except error:
+                 raise nn_cnn_py_error(error)
+         _ = b2^
+@@ -2044,7 +2044,8 @@
+             else:
+                 conv_run_check_identity(nx, n2)
+             var sh = self.s_dev.get(entry, n2)
+-            conv_layer_sum_relu_run(entry, b2, idh, sh, y, y_dev, n2)
++            # SABOTAGE w699b-cnn-block-shortcut (lane w699b): the residual sum without the identity (GPU columns)
++            conv_layer_sum_relu_run(entry, b2, b2, sh, y, y_dev, n2)
+         except error:
+             raise nn_cnn_py_error(error)
+         self.r1_shape = s1.copy()

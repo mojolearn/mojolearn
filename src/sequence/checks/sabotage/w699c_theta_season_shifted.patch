@@ -1,0 +1,35 @@
+diff --git a/sequence/theta.mojo b/sequence/theta.mojo
+--- a/sequence/theta.mojo
++++ b/sequence/theta.mojo
+@@ -612,7 +612,8 @@
+     for j in range(h):
+         var v = ld(f, j)
+         if decompose:
+-            var s = ld(seas, (n - m + (j % m)) % m)
++            # SABOTAGE w699c-theta-season (lane w699c): the next season's index (op_theta: the host, the serial device)
++            var s = ld(seas, (n - m + (j % m) + 1) % m)
+             v = mul(v, s) if mult else add(v, s)
+         st(a.p1, t * h + j, v)
+     var info = a.p2 + t * 8
+@@ -682,6 +683,7 @@
+     for j in range(h):
+         var v = ld(f, j)
+         if decompose:
+-            var s = ld(seas, (n - m + (j % m)) % m)
++            # SABOTAGE w699c-theta-season (lane w699c): the same in the forecast-only tail
++            var s = ld(seas, (n - m + (j % m) + 1) % m)
+             v = mul(v, s) if mult else add(v, s)
+         st(a.p1, t * h + j, v)
+diff --git a/sequence/theta_spec.mojo b/sequence/theta_spec.mojo
+--- a/sequence/theta_spec.mojo
++++ b/sequence/theta_spec.mojo
+@@ -436,7 +436,8 @@
+     for j in range(h):
+         var v = ld(f, j)
+         if decompose:
+-            var s = ld(seas, (n - m + (j % m)) % m)
++            # SABOTAGE w699c-theta-season (lane w699c): the same in the device's cell form
++            var s = ld(seas, (n - m + (j % m) + 1) % m)
+             v = mul(v, s) if mult else add(v, s)
+         st(a.p1, t * h + j, v)
+     var info = a.p2 + t * 8

@@ -1,0 +1,13 @@
+diff --git a/causal/bodies.mojo b/causal/bodies.mojo
+--- a/causal/bodies.mojo
++++ b/causal/bodies.mojo
+@@ -176,7 +176,8 @@
+ @always_inline
+ def trim_keep(e: D64, lower: D64, upper: D64) -> Bool:
+     """THE TRIM TIE RULE."""
+-    return dge(e, lower) and dle(e, upper)
++    # SABOTAGE w699c-causal-trim-upper-dropped (lane w699c): the band has no upper edge
++    return dge(e, lower)
+
+
+ @always_inline

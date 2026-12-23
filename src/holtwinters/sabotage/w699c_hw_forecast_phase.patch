@@ -1,0 +1,36 @@
+diff --git a/holtwinters/impl/internal/hw_forecast.mojo b/holtwinters/impl/internal/hw_forecast.mojo
+--- a/holtwinters/impl/internal/hw_forecast.mojo
++++ b/holtwinters/impl/internal/hw_forecast.mojo
+@@ -46,7 +46,8 @@
+         var level = level_coef.unsafe_load(tid)
+         var trend = trend_coef.unsafe_load(tid)
+         for i in range(h):
+-            var season = season_coef.unsafe_load(tid + (i % frequency) * batch_size)
++            # SABOTAGE w699c-hw-forecast-phase (lane w699c): the next step's season (the device kernel)
++            var season = season_coef.unsafe_load(tid + ((i + 1) % frequency) * batch_size)
+             var lt = _f(identical_mul_add(trend, Float32(i + 1), level))
+             if additive_in != 0:
+                 forecast.unsafe_store(tid + i * batch_size, _f(lt + season))
+diff --git a/holtwinters/host/hw_predict.mojo b/holtwinters/host/hw_predict.mojo
+--- a/holtwinters/host/hw_predict.mojo
++++ b/holtwinters/host/hw_predict.mojo
+@@ -89,7 +89,8 @@
+         var lv = level[lt_shift + s]
+         var tr = trend[lt_shift + s]
+         for i in range(h):
+-            var sn = season[s_shift + s + (i % f) * bs]
++            # SABOTAGE w699c-hw-forecast-phase (lane w699c): the next step's season (the host's list form)
++            var sn = season[s_shift + s + ((i + 1) % f) * bs]
+             var lt = _f[dt](_mad[dt](tr, Scalar[dt](i + 1), lv))
+             if additive:
+                 out[s + i * bs] = _f[dt](lt + sn)
+@@ -136,7 +137,8 @@
+             var lv = components.unsafe_load(lt_shift + s)
+             var tr = components.unsafe_load(components_len + lt_shift + s)
+             var sn = components.unsafe_load(
+-                2 * components_len + s_shift + s + (i % f) * bs
++                # SABOTAGE w699c-hw-forecast-phase (lane w699c): the next step's season (the host's packed form)
++                2 * components_len + s_shift + s + ((i + 1) % f) * bs
+             )
+             var lt = ftz(identical_mul_add(tr, Float32(i + 1), lv))
+             if additive:

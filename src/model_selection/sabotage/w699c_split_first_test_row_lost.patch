@@ -1,0 +1,13 @@
+diff --git a/model_selection/msel_split_spec_run.mojo b/model_selection/msel_split_spec_run.mojo
+--- a/model_selection/msel_split_spec_run.mojo
++++ b/model_selection/msel_split_spec_run.mojo
+@@ -190,7 +190,8 @@
+     # The sides hold max(size, 1) words: trim each to the plan's size.
+     for s in range(plan.splits()):  # driver-loop: over the plan's splits (their exact lengths)
+         sides.train[first + s].resize(plan.train_sizes[s], Int64(0))
+-        sides.test[first + s].resize(plan.test_sizes[s], Int64(0))
++        # SABOTAGE w699c-split-first-test-row-lost (lane w699c): the first split's last test row is dropped
++        sides.test[first + s].resize(plan.test_sizes[s] - (1 if s == 0 and plan.test_sizes[s] > 1 else 0), Int64(0))
+
+
+ def _present_codes(codes: Int, n: Int, classes: Int, mut dst: List[Int32]) -> Int:

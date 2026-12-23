@@ -8,8 +8,9 @@ bindings/mojolearn/tests/test_geostat_boundary.py at e8b04101e1^ (`test_variogra
 the words are the core's (geostat/door_run.mojo, the typed rules every language's door runs);
 checks/native_tests/geostat_door_rules_run.mojo holds the admitted words and the 'power' and bin-edge refusals.
 
-    model words      'linear' and 'hole-effect' are unbounded or periodic; 'custom' calls a Python function; 'foo'
-                     is unknown (`geo_model_kind`)
+    model words      'linear' is refused by simple kriging and 'power' by covariance(), which need the covariance they
+                     do not have (`geo_check_simple`, `geo_eval_check_covariance`); 'custom' calls a Python function;
+                     'foo' is unknown (`geo_model_kind`)
     matern nu        1.0 is refused (only the closed forms 0.5, 1.5, 2.5) (`geo_nu_code`)
     drift words      'point_log' and 'external_Z' are not available, 'functional' calls Python, 'foo' is unknown;
                      a specified drift needs one value per data point (`geo_drift_term`, `geo_check_drift_values`)
@@ -29,7 +30,7 @@ from checks.native_tests.testsuite_cases import check_cases, require
 from geostat.door_run import (
     geo_model_kind, geo_nu_code, geo_drift_term, geo_check_drift_values, geo_exec_style, geo_exec_check_backend,
     geo_exec_check_closest, geo_exec_check_factor, geo_vario_estimator, geo_vario_check_field,
-    geo_vario_check_no_data, geo_vario_check_points, geo_check_params,
+    geo_vario_check_no_data, geo_vario_check_points, geo_check_params, geo_check_simple, geo_eval_check_covariance,
 )
 
 comptime PARITY_GEOSTAT_CASES = 24
@@ -40,9 +41,9 @@ def _words(unit: Int) raises -> String:
     """The refusal of row `unit`, "" when the row is admitted."""
     try:
         if unit == 0:
-            _ = geo_model_kind("linear", _W)
+            geo_check_simple(geo_model_kind("linear", _W), _W)
         elif unit == 1:
-            _ = geo_model_kind("hole-effect", _W)
+            geo_eval_check_covariance(geo_model_kind("power", _W), _W)
         elif unit == 2:
             _ = geo_model_kind("custom", _W)
         elif unit == 3:
@@ -96,9 +97,10 @@ def _words(unit: Int) raises -> String:
 
 
 def _want(unit: Int) -> String:
-    if unit <= 1:
-        return String("ValueError: w: variogram_model '") + ("linear" if unit == 0 else "hole-effect") + (
-            "' is unbounded or periodic and has no covariance")
+    if unit == 0:
+        return String("ValueError: w: variogram_model 'linear' is unbounded and has no covariance, which simple kriging")
+    if unit == 1:
+        return String("ValueError: w: model 'power' is unbounded and has no covariance; use variogram")
     if unit == 2:
         return String("ValueError: w: variogram_model 'custom' calls a Python function")
     if unit == 3:

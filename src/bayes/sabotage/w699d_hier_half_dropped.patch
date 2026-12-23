@@ -1,0 +1,7 @@
+--- a/bayes/models.mojo
++++ b/bayes/models.mojo
+@@ -335,3 +335,3 @@
+-    var lp = -mul(_half(), fold4(p0, p1, p2, p3))
++    var lp = -fold4(p0, p1, p2, p3)  # SABOTAGE w699d-hier-half-dropped (lane w699d): the groups' squares without their 1/2
+     var inv_m = div(Float32(1.0), mul(m.s1, m.s1))
+     g[0] = sub(fold4(a0, a1, a2, a3), mul(mu, inv_m))

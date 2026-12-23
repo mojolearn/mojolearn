@@ -13,7 +13,7 @@ launch these ops). Imports sequence/prophet.mojo for the model's shared bodies (
 `div`, `ProphetData`, `MEM`); sequence/prophet.mojo does not import this module."""
 from sequence.ops import FP, Args, add, fma3, ld, mul, st, sub
 from checks.numerics import ftz, identical_mul, identical_sqrt
-from sequence.prophet import MEM, ProphetData, _dot, _fg_data, _fg_prior_v, div
+from sequence.prophet import MEM, PROPHET_CONSTANT_LOG_SIGMA, ProphetData, _dot, _fg_data, _fg_prior_v, div
 
 
 # ------------------------------------------------------------------ FAST
@@ -179,6 +179,23 @@ def op_prophet_lb_init(b: Int, a: Args):
         st(th, j, Float32(0.0))
     for j in range(P):
         st(trial, j, ld(th, j))
+    # A constant series is not optimised (sequence/prophet.mojo PROPHET_CONSTANT_LOG_SIGMA): the start is the answer
+    # and the series is done before its first evaluation. The chunk maxima decide almost every series: only when each
+    # equals |y[0]| are the points read, up to the first that differs.
+    var y_first = ld(y, 0)
+    var constant = ld(y, N - 1) == y_first
+    for c in range(C):
+        if c * ((N + C - 1) // C) < N and ld(a.p6, b * C + c) != abs(y_first):
+            constant = False
+    var i = 0
+    while constant and i < N:
+        constant = ld(y, i) == y_first
+        i += 1
+    if constant:
+        st(th, 2 + a.i2, PROPHET_CONSTANT_LOG_SIGMA)
+        # the start's objective at sigma 1: m's prior (k, delta and beta are 0, the residuals 0) and sigma's
+        st(w, LB_F, add(div(mul(ld(th, 1), ld(th, 1)), Float32(50.0)), Float32(2.0)))
+        _lb_finish(w)
 
 
 def op_prophet_lb_ydiv(t: Int, a: Args):

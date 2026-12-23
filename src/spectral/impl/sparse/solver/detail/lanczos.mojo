@@ -210,6 +210,8 @@ from spectral.impl.sparse.matrix.detail.diagonal import SAB_LAPLACIAN_SEAM
 from spectral.impl.sparse.solver.lanczos_types import (
     LANCZOS_LA,
     LANCZOS_SA,
+    LANCZOS_LM_PLUS_ONE,
+    lanczos_low_count,
     LanczosSolverConfig,
     LanczosStatus,
     lanczos_which_name,
@@ -1977,16 +1979,52 @@ def _step_tag(step: Int, what: StringSlice) -> String:
 
 def lanczos_which_first(which: Int, ncv: Int, k: Int) raises -> Int:
     """The first of the k ascending Ritz values `which` selects (SA 0, LA
-    ncv - k); `SM`/`LM` are refused by name (`:196-243`)."""
+    ncv - k; LANCZOS_LM_PLUS_ONE ncv - k too, less the ones it takes from the
+    low end: `lanczos_ritz_slice`); `SM`/`LM` are refused by name (`:196-243`)."""
     if which == LANCZOS_SA:
         return 0
-    if which == LANCZOS_LA:
+    if which == LANCZOS_LA or which == LANCZOS_LM_PLUS_ONE:
         return ncv - k
     raise Error(
         "lanczos: which=" + lanczos_which_name(which)
         + " is not implemented (a thrust sort by magnitude cuVS never reaches);"
         " LA and SA are"
     )
+
+
+def lanczos_ritz_slice(
+    evals: List[Float32],
+    evecs: List[Float32],
+    k: Int,
+    which: Int,
+    ncv: Int,
+    mut eigenvalues_k: List[Float32],
+    mut eigenvectors_k: List[Float32],
+) raises:
+    """The `which` slice of the projected solve's `ncv` ascending pairs, `eigenvectors_k` `ncv x k` row-major: one
+    block of k for SA and LA; for LANCZOS_LM_PLUS_ONE `low` pairs of the low end, then the top k - low
+    (`lanczos_low_count`; still ascending). Once per projected solve."""
+    var first = lanczos_which_first(which, ncv, k)
+    var low = 0
+    if which == LANCZOS_LM_PLUS_ONE:
+        low = lanczos_low_count(evals, ncv, k)
+    eigenvalues_k.clear()
+    eigenvectors_k.clear()
+    for c in range(low):  # small-loop(k: selected Ritz values)
+        eigenvalues_k.append(evals[c])
+    for c in range(low, k):  # small-loop(k: selected Ritz values, one per requested eigenpair): k is the eigenpair count, independent of the sample count
+        eigenvalues_k.append(evals[first + c])
+    for j in range(ncv):  # small-loop(ncv: the ncv x k Ritz slice, ncv <= max of 2k+1 and 20): the projected problem, independent of the sample count
+        for c in range(low):  # small-loop(k: selected Ritz vectors)
+            var e = evecs[j * ncv + c]
+            comptime if SAB_SIGN_FLIP:
+                e = -e
+            eigenvectors_k.append(e)
+        for c in range(low, k):  # small-loop(k: selected Ritz vectors, one per requested eigenpair): k is the eigenpair count, independent of the sample count
+            var e = evecs[j * ncv + (first + c)]
+            comptime if SAB_SIGN_FLIP:
+                e = -e
+            eigenvectors_k.append(e)
 
 
 def lanczos_solve_ritz(
@@ -2028,7 +2066,6 @@ def lanczos_solve_ritz(
         Int32(ncv), Int32(k if has_beta_k else -1),
         grid_dim=(_grid(ncv * ncv, LANCZOS_TPB), 1, 1), block_dim=(LANCZOS_TPB, 1, 1),
     )
-    var first = lanczos_which_first(which, ncv, k)
     var evals = List[Float32](length=ncv, fill=Float32(0.0))
     var evecs = List[Float32](length=ncv * ncv, fill=Float32(0.0))
     # lane n9-decomp-eigh-families (2026-11-09): the executor op
@@ -2046,16 +2083,7 @@ def lanczos_solve_ritz(
     _ = d_ta^
     _ = d_tb^
     _ = d_tk^
-    eigenvalues_k.clear()
-    eigenvectors_k.clear()
-    for c in range(k):  # small-loop(k: selected Ritz values, one per requested eigenpair): k is the eigenpair count, independent of the sample count
-        eigenvalues_k.append(evals[first + c])
-    for j in range(ncv):  # small-loop(ncv: the ncv x k Ritz slice, ncv <= max of 2k+1 and 20): the projected problem, independent of the sample count
-        for c in range(k):  # small-loop(k: selected Ritz vectors, one per requested eigenpair): k is the eigenpair count, independent of the sample count
-            var e = evecs[j * ncv + (first + c)]
-            comptime if SAB_SIGN_FLIP:
-                e = -e
-            eigenvectors_k.append(e)
+    lanczos_ritz_slice(evals, evecs, k, which, ncv, eigenvalues_k, eigenvectors_k)
     return sweeps
 
 
@@ -2147,7 +2175,6 @@ def lanczos_solve_ritz_device_t(
 ) raises -> Int:
     """`lanczos_solve_ritz` from the projected matrix already on the device
     (`id_build_t_kernel`): the same solve and the same `which` slice."""
-    var first = lanczos_which_first(which, ncv, k)
     var evals = List[Float32](length=ncv, fill=Float32(0.0))
     var evecs = List[Float32](length=ncv * ncv, fill=Float32(0.0))
     # lane n9-decomp-eigh-families (2026-11-09): the executor op
@@ -2161,16 +2188,7 @@ def lanczos_solve_ritz_device_t(
         ncv,
     )
     var sweeps = 0
-    eigenvalues_k.clear()
-    eigenvectors_k.clear()
-    for c in range(k):  # small-loop(k: selected Ritz values, one per requested eigenpair): k is the eigenpair count, independent of the sample count
-        eigenvalues_k.append(evals[first + c])
-    for j in range(ncv):  # small-loop(ncv: the ncv x k Ritz slice, ncv <= max of 2k+1 and 20): the projected problem, independent of the sample count
-        for c in range(k):  # small-loop(k: selected Ritz vectors, one per requested eigenpair): k is the eigenpair count, independent of the sample count
-            var e = evecs[j * ncv + (first + c)]
-            comptime if SAB_SIGN_FLIP:
-                e = -e
-            eigenvectors_k.append(e)
+    lanczos_ritz_slice(evals, evecs, k, which, ncv, eigenvalues_k, eigenvectors_k)
     return sweeps
 
 

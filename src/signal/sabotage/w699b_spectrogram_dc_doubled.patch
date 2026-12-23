@@ -1,0 +1,13 @@
+diff --git a/signal/sig_body.mojo b/signal/sig_body.mojo
+--- a/signal/sig_body.mojo
++++ b/signal/sig_body.mojo
+@@ -566,7 +566,8 @@
+         y.unsafe_store(2 * dst + 1, sig_mul(im, scale))
+         return
+     var f = scale
+-    if onesided and k >= 1 and (nfft % 2 == 1 or k < keep - 1):
++    # SABOTAGE w699b-signal-spectrogram-dc-doubled (lane w699b): the 0 Hz word doubled too (both columns)
++    if onesided and k >= 0 and (nfft % 2 == 1 or k < keep - 1):
+         f = ftz(scale + scale)
+     y.unsafe_store(dst, sig_mul(ftz(sig_mul(re, re) + sig_mul(im, im)), f))
+ 

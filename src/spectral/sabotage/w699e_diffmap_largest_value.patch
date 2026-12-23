@@ -1,0 +1,13 @@
+diff --git a/spectral/impl/sparse/solver/lanczos_types.mojo b/spectral/impl/sparse/solver/lanczos_types.mojo
+--- a/spectral/impl/sparse/solver/lanczos_types.mojo
++++ b/spectral/impl/sparse/solver/lanczos_types.mojo
+@@ -36,7 +36,8 @@
+             lo += 1
+         else:
+             hi -= 1
+-    return lo
++    # SABOTAGE w699e-diffmap-largest-value (lane w699e): the largest values, not the largest magnitudes
++    return 0
+
+
+ def lanczos_which_name(which: Int) -> String:

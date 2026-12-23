@@ -2227,6 +2227,13 @@ def _field_array(key: String, f: ResultArray) -> VerifyArray:
     var bytes = List[UInt8](capacity=max(n, 1))
     for i in range(min(n, len(f.data))):  # small-loop(one light field's bytes)
         bytes.append(f.data[i])
+    if f.dtype == RESULT_DTYPE_TEXT:
+        # lane w699c (2026-12-22): a TEXT answer given to a later call as its array of values (digest's text, compared
+        # with another's by metrics.accuracy_score): one text (rank 0) is an array of one value, each value NUL-ended
+        if len(shape) == 0:
+            shape.append(Int64(1))
+        if len(bytes) == 0 or bytes[len(bytes) - 1] != 0:
+            bytes.append(UInt8(0))
     return VerifyArray(key.copy(), f.dtype, shape^, bytes^)
 
 
@@ -3115,8 +3122,9 @@ def _attributes_judge(lane: VerifyLane, handle: Int, mut judged: VerifyJudged):
                 # lane w695b, AN ITEM OF A CONTAINER ATTRIBUTE ("<attribute>.<item>", tools/ops/gen_member_schema.py
                 # `_expect_attributes`): the attribute as a caller reads a container, its PRESENTED RESULT
                 # (mojolearn_estimator_present, core/member_container_result.mojo: one field an item, named by its
-                # key or its index), and that item's field judged under the dotted name (a tree's tree_.value, a
-                # list attribute's item "0"). One present and one field copy per stated item, after the fit
+                # key, its CSR part (connectivities_.indptr) or its index), and that item's field judged under the
+                # dotted name (a tree's tree_.value, a list attribute's item "0"). One present and one field copy per
+                # stated item, after the fit
                 var attribute = String(lane.expect_names[e][byte=0:dot])
                 var item = String(lane.expect_names[e][byte=dot + 1:lane.expect_names[e].byte_length()])
                 var shown = verify_c_present(handle, attribute)
@@ -5061,7 +5069,14 @@ def _after_digest(lane: VerifyLane, state: Int, held: List[Int], judge: Bool,
     (the function's inputs are). Once per such field.
     THE ANSWER (audit w684a, `judge`: an untampered run): the lane's entries of its after calls
     (`_after_expectations`) are judged on each after call's kept RESULT fields into `judged`, as a multi-call lane's
-    entries are; a lane that states none is run as before, judged by its digest only."""
+    entries are; a lane that states none is run as before, judged by its digest only.
+    Lane w699c (2026-12-22): a function that answers the caller's OWN handle (lm_corpus.require_vocabulary returns the
+    tokenizer it was given) answers one of `held`, the lane's makes: the after calls run on it and it stays the lane's
+    (`lent`: freed once, with the makes)."""
+    var lent = False
+    for k in range(len(held)):  # small-loop(the lane's makes: one or two)
+        if held[k] == state:
+            lent = True
     var post = VerifyLane(lane.name.copy(), VERIFY_KIND_ESTIMATOR, String(""), False)
     post.calls = lane.after.copy()
     var digest = String("")
@@ -5075,9 +5090,11 @@ def _after_digest(lane: VerifyLane, state: Int, held: List[Int], judge: Bool,
             var none = VerifyJudged()  # (`post` states no expectation: nothing is judged)
             digest = _calls_digest(post, state, held, False, False, none, no_riders)
     except error:
-        _free_handle(state)
+        if not lent:
+            _free_handle(state)
         raise error^
-    _free_handle(state)
+    if not lent:
+        _free_handle(state)
     return digest^
 
 

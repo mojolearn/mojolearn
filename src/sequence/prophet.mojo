@@ -52,6 +52,13 @@ comptime COOP_NT = 256
 comptime COOP_PW = 32
 #: accumulators the host replay folds per pass over the points
 comptime COOP_JB = 128
+#: A CONSTANT SERIES IS NOT OPTIMISED (lane w699c, 2026-12-22; Prophet's `fit`, forecaster.py: when the history's y.min()
+#: equals its y.max(), the parameters are the initial ones, sigma_obs = 1e-9, and Stan never runs: the posterior has no
+#: maximum there, log sigma falls without bound). Every fit body (op_prophet_fit, prophet_coop.prophet_fit_coop,
+#: fit_team.prophet_fit_team, prophet_fast.op_prophet_lb_init) tests y[i] == y[0] in the pass that finds max |y|, once per
+#: fit, keeps the start (k 0, m y / max |y|, delta and beta 0; info's objective the start's, 0 iterations) and stores this
+#: log(1e-9) as log sigma
+comptime PROPHET_CONSTANT_LOG_SIGMA: Float32 = -20.72326583694641
 
 
 @always_inline
@@ -625,8 +632,13 @@ def op_prophet_fit(t: Int, a: Args):
     var w = th + P
     var y = a.p0 + t * N
     var scale = Float32(0.0)
+    var constant = True  # PROPHET_CONSTANT_LOG_SIGMA
+    var y_first = ld(y, 0)
     for i in range(N):
-        var v = abs(ld(y, i))
+        var yi = ld(y, i)
+        if yi != y_first:
+            constant = False
+        var v = abs(yi)
         if v > scale:
             scale = v
     if scale == Float32(0.0):
@@ -642,7 +654,10 @@ def op_prophet_fit(t: Int, a: Args):
     st(th, 1, sub(ld(ys, 0), mul(k, t0)))
     for j in range(S + 1 + K):
         st(th, 2 + j, Float32(0.0))
-    var r = lbfgs_prophet(d, ys, th, w, a.i5)
+    # a constant series runs 0 iterations: the start and its objective
+    var r = lbfgs_prophet(d, ys, th, w, 0 if constant else a.i5)
+    if constant:
+        st(th, 2 + S, PROPHET_CONSTANT_LOG_SIGMA)
     for j in range(P):
         st(a.p5, t * P + j, ld(th, j))
     var info = a.p6 + t * 4

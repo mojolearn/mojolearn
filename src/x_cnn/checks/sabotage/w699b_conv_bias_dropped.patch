@@ -1,0 +1,13 @@
+diff --git a/x_cnn/nn_cnn_layer_member.mojo b/x_cnn/nn_cnn_layer_member.mojo
+--- a/x_cnn/nn_cnn_layer_member.mojo
++++ b/x_cnn/nn_cnn_layer_member.mojo
+@@ -1237,7 +1237,8 @@
+     var w = nn_cnn_array(call, 0, "weight", "set_weights", cls)
+     if _given(call, 1):
+         var b = nn_cnn_array(call, 1, "bias", "set_weights", cls)
+-        slot[].conv.set_weights(w.address, w.shape, b.address, b.count(), True)
++        # SABOTAGE w699b-cnn-conv-bias-dropped (lane w699b): the given bias is not stored (both columns)
++        slot[].conv.set_weights(w.address, w.shape, 0, 0, False)
+     else:
+         slot[].conv.set_weights(w.address, w.shape, 0, 0, False)
+ 

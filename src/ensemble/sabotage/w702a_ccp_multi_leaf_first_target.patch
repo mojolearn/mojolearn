@@ -1,0 +1,12 @@
+diff --git a/ensemble/forest_member_run.mojo b/ensemble/forest_member_run.mojo
+--- a/ensemble/forest_member_run.mojo
++++ b/ensemble/forest_member_run.mojo
+@@ -2702,7 +2702,7 @@ def _ccp_prune[MULTI: Bool](slot: _SlotPtr, alpha: Float64, estimator: String) raises -> Bool:
+                     if not classifier:
+                         # (lane w702a) every target's: its plane of the tree's folded sums (`_fold_target_moments`)
+                         for o in range(k):  # small-loop(the targets)
+-                            var at = base * k + o * n + i
++                            var at = base * k + i  # SABOTAGE w702a-ccp-multi-leaf-first-target (lane w702a): every target takes the first one's sums
+                             leaves2[d * k + o] = Float32(sy_p[at] / wt if wt > 0.0 else 0.0)
+                             mom2[d * words + 2 + 2 * o] = sy_p[at]
+                             mom2[d * words + 3 + 2 * o] = syy_p[at]

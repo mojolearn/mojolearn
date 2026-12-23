@@ -1,0 +1,13 @@
+diff --git a/geostat/items.mojo b/geostat/items.mojo
+--- a/geostat/items.mojo
++++ b/geostat/items.mojo
+@@ -250,7 +250,8 @@
+ @always_inline
+ def unbounded_cov(gx: Float32, gy: Float32, gxy: Float32, c: Float32) -> Float32:
+     """k(x, y) of the module docstring from g(|x - o|), g(|y - o|), g(|x - y|) and the constant c."""
+-    return gadd(gsub(gadd(gx, gy), gxy), c)
++    # SABOTAGE w699d-unbounded-pair-halved (lane w699d): half of g(|x - y|) is subtracted
++    return gadd(gsub(gadd(gx, gy), gmul(Float32(0.5), gxy)), c)
+
+
+ @always_inline

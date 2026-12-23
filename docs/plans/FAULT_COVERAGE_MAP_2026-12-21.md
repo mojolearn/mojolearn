@@ -996,3 +996,193 @@ each). The map now (1,177 names, the 14th TAB field of the data rows, by grep of
 ARMED, NOT JUDGED (174 in the six units of OPEN_WORK C.8: stats 52, series 41, nnsession 38, nnlayer 25, nnmodels 16, nnscvi
 1, and the nnlayer / nnsession shared name; plus 3 cluster and 1 lmtok obstacles), 46, 172, 64. References of the 5 new
 tests are owed.
+
+**Units stats, nnlayer, nnsession and series (lane w699b, 2026-12-22, branch lane/w666-judged-answers; read, nothing
+compiled or run).** Unit stats: done, 52 of 52, 0 left (14 by lane w699, 38 here). nnlayer 23 of 25, nnsession 19 of 38,
+series 18 of 41.
+
+- INDEPENDENCE. Every expected value comes from the mathematics by hand, a closed form or the reference's documented
+  result (lifelines, scikit-survival, SciPy, PyKrige, statsmodels, NONMEM, RDKit, PyTorch, PyTorch Geometric, timm,
+  statsforecast), and each test's note says which after the words "Independent answer". The 12 earlier stats tests and the
+  26 meta and language-model tests were worked again without the code; the basis of each is in the `source` text of its
+  file. None only restated our code; two answers are this library's own numbering and say so (path_fingerprint's columns,
+  the token batches' row starts), as does the order of the byte model's registry.
+- PRODUCT DEFECT FOUND AND FIXED: the kriging estimators read the list `variogram_parameters` as [partial sill, range,
+  nugget]; PyKrige reads [full sill, range, nugget] (core.py `_make_variogram_parameter_list`). geostat/geostat_member.mojo
+  `_krige_vparams`; both columns read the same words; the results of a list with a nugget change.
+- Forms: a survival or mixed-model fit is judged by `fit_output` or the construct's data with `expect_attributes`; seeded
+  methods on inputs where no draw can matter, the bound in the note (barrier and American prices at a vanishing
+  volatility, value at risk below the last bit, RandomSurvivalForest with one possible split, BasicBlock on equal images).
+- Three names of nnsession and one of series were judged already by tests newer than the map: SGD, Adam and Lion
+  (`nn_module_params.json`, which had no arm) and signal.istft.
+- Arms: 13 new rows (12 new patches, 1 native patch as a verify arm), every other test on an existing row extended with
+  its name. Each new patch applies with `git apply --check --directory=src`; host and device routes named in each row.
+- THE COUNT NOW (1,177 names, the 14th TAB field of the data rows): 829 COVERED IN VERIFY, 66 ARMED, NOT JUDGED (series 23,
+  nnsession 19, nnmodels 16, cluster 3, nnlayer 2, ParamGroup 1, nnscvi 1, lmtok 1), 46 COVERED ONLY BY A NATIVE CHECK, 172
+  LANE BUT NO ARM, 64 EXEMPT; 829 + 66 + 46 + 172 + 64 = 1,177. References of the new tests are owed.
+
+**The last 66 names, the audit of lane w699b, and a recount of LANE BUT NO ARM (lane w699c, 2026-12-22, branch
+lane/w666-judged-answers; read, nothing compiled, generated or run).** All 66 names of the count above are judged: 0 left.
+
+- The tests, `verify_lanes.d/`, each value worked by hand from the published definition (its note says which), each with an
+  arm that makes it WRONG on the host and on a GPU. `->` names the arm in `tools/identity_lanes/coverage_sabotage.tsv`.
+  - series 23 (`judged_series.json`): stl -> w699c-stl-ma-window; var -> w699c-var-design-swapped; garch ->
+    w699c-garch-density-half-dropped; exponential-smoothing -> w699c-hw-forecast-phase; auto-arima ->
+    w699c-arima-log-2pi-dropped; prophet-constant -> w699c-prophet-scale-dropped; pelt -> coverage-signal-pelt, -gpu;
+    kalman-filter -> coverage-statespace-rts; extended-kalman-filter -> coverage-statespace-kf-update;
+    unscented-kalman-filter -> coverage-statespace-sigma; particle-filter-linear-gauss (ParticleFilter, LinearGauss) ->
+    coverage-seqmc-pf-linear; bearings-only -> coverage-seqmc-pf-wrap; wavelet-packet -> coverage-signal-dwt; real-sht ->
+    coverage-fft-real-half; inverse-real-sht -> w699c-sht-inverse-conjugate; real-vector-sht, inverse-real-vector-sht ->
+    coverage-fft-vsht-term; image-rescale -> w699c-image-gather-weight; register-affine -> coverage-medimg-metric-ms;
+    demons-registration -> coverage-medimg-demons-speed; digest-nan-payload -> w699c-digest-nan-words. medimg.binary_closing
+    was renamed ndimage.binary_closing, judged already by identity.fn-ndimage-binary-closing-bool, now ->
+    coverage-medimg-erode-border.
+  - nnmodels 16 (`judged_nnmodels.json`): arima -> w699c-arima-log-2pi-dropped; theta, auto-theta, optimized-theta,
+    dynamic-theta, dynamic-optimized-theta -> w699c-theta-season-shifted; ets -> w699c-ets-level-plus-one; mlp-regressor,
+    -classifier -> w699c-mlp-target-doubled; rnn-, gru-, lstm-regressor -> w699c-seq-mse-target-doubled; the three
+    classifiers -> w699c-seq-ce-class-mirrored; cnn-classifier -> w699c-program-ce-class-mirrored.
+  - nnlayer 2, nnsession 19, ParamGroup, SCVI (`judged_nnrest.json`): the nine Mamba and three transformer tests ->
+    w699c-block-residual-gpu on a GPU and the four neural-host-* rows on the host; language-model ->
+    w699c-lm-head-loss-divisor; unet -> fa-unet-step-concat-source; param-group -> coverage-autograd-pgseq_group_lr_gpu, _cpu;
+    scvi -> w699c-scvi-log-library; generator (Random123's published vector) -> w699c-neural-rng-first-draw;
+    rms-norm-backward -> w699c-rms-backward-branch-dropped; gradcheck -> the two p090n_gradcheck_half_step rows;
+    user-model, user-objective -> coverage-usermodel-reduce; user-state-space -> vna-seqmc-user-logp; batch-source -> the two
+    batch_source_read_ahead rows.
+  - cluster 3 (`judged_cluster.json`) and lmtok 1 (`judged_lmtok.json`): paga -> w699c-paga-expected-n;
+    polynomial-count-sketch -> w699c-pcs-gamma-not-rooted; skewed-chi2-sampler -> w699c-skewed-weights-pi;
+    require-vocabulary -> w699c-vocabulary-check-inverted. The four recorded obstacles are lifted by three forms: a CSR
+    attribute judged by its parts, attributes judged on a lane whose calls build the state first, a returned handle that
+    is one of the lane's own makes kept for its after calls (core/verify_run.mojo, tools/ops/gen_member_schema.py).
+- PRODUCT DEFECT FOUND AND FIXED: Prophet's fit ran the optimizer on a constant history; the reference does not
+  (sequence/prophet.mojo and its three device forms). Bits change for constant series only.
+- AUDIT OF LANE w699b. The kriging fix is right for every model this library fits: exponential, Gaussian, spherical and
+  Matern lists read the full sill first, a dict reads 'sill' as full and 'psill' as partial, the pure nugget's list is its
+  nugget; five tests (`identity.judged.ordinary-kriging.*`), arms w699c-kriging-sill-taken-as-partial and
+  w699c-kriging-nugget-dropped. PyKrige's linear, power and hole-effect models are refused by name
+  (geostat/door_run.mojo:116), so their list orders do not arise. The one-ulp arms of layer-norm, moe-block, sequential and
+  embedding (GPU) are replaced by faults far above rounding. The tolerances of mixed-lm and mixed-glm are derived from the
+  Nelder-Mead stopping rule (1e-3 and 1e-2 became 1e-5 and 1e-4).
+- THE CLASS "LANE BUT NO ARM" WAS STALE. Later lanes (w644, w654) had armed most of its 172 names after this map was read,
+  and the table did not say so. Recounted against coverage_sabotage.tsv: 124 are covered now: 77 whose tests judge a value
+  and whose arm was there; 13 judged and given an arm here (bayes.rhat, ess, mcse; causal.trim_propensity;
+  conformal.split_conformal_set, conformal_folds, cross_conformal_interval, conformalized_quantile_interval;
+  medimg.compute_confusion_matrix_metric; johnson_lindenstrauss_min_dim; astro.propagate_orbits; optimize.solve_qp;
+  pde.heat); the 14 splitters and ParameterGrid (`judged_split.json`, arm w699c-split-first-test-row-lost beside
+  coverage-msel-take-first-row-sides); 9 whose own tests now state their answer (the two neighbour graphs, the two metric
+  reports, array_reduce, array_astype, category_codes, intersect_names, long_frame); StochVol, MVLinearGauss,
+  FeatureUnion, TransformedTargetRegressor, RegressorChain, OneVsOneClassifier; GradScaler (arm
+  w699c-scaler-unscale-skipped), scorer_call, single_cell_plan and name_positions, judged by later tests.
+- 44 of the 172 have an arm and NO judged answer: they enter ARMED, NOT JUDGED (none of them is one of the 66). 4 have
+  neither: HierarchicalNormalModel, Gaussian, Independence, Autoregressive.
+- Hand rows of lanes w695b and w696b: their arms are on lane/w695-verify-fails and lane/w694-smoke-fails, not on this
+  branch, and arrive with those merges; every name they arm that has a row here is COVERED IN VERIFY already (RFE, RFECV,
+  RandomizedSearchCV, DecisionTreeClassifier, IsolationForest, AgglomerativeClustering) except
+  inspection.partial_dependence, which identity.judged.partial-dependence-one-column (arm w696b-lone-int-exact-dropped)
+  covers at that merge. adapters.single_cell.run (arm formats-run-item-swapped, judged by
+  identity.single-cell-run.neighbors) is a public name newer than this table's 1,177 and has no row.
+- THE COUNT NOW (1,177 names, the 14th TAB field of the data rows): 1,019 COVERED IN VERIFY, 44 ARMED, NOT JUDGED, 46
+  COVERED ONLY BY A NATIVE CHECK, 4 LANE BUT NO ARM, 64 EXEMPT; 1,019 + 44 + 46 + 4 + 64 = 1,177. References of the new
+  tests are owed, and no arm of this lane has been run.
+
+### Lane w699d (2026-12-22): the last 44, the 4 with no arm, the 46 a native check alone held
+
+Every expected value below is worked by hand from the published definition (each test's note or case holds the
+arithmetic). Name -> the test that judges it -> the arm that makes it WRONG or REFUSED (rows of
+tools/identity_lanes/coverage_sabotage.tsv). "Own test" is the function's own, its answer stated in
+capi/tests/function_conformance_*.json.
+
+- decomposition: k_means, dict_learning_online, non_negative_factorization, locally_linear_embedding, smacof: own test ->
+  w699d-forms-words; dbscan, ward_tree, linkage_tree, dict_learning: own test -> coverage-decomp-forms-admission-words;
+  affinity_propagation: identity.judged.affinity-propagation-fn -> w699d-forms-words; spectral_clustering:
+  identity.judged.spectral-clustering-fn -> coverage-decomp-forms-admission-words; diffusion_pseudotime:
+  identity.judged.diffusion-pseudotime -> coverage-manifold-dpt-root-next; MDS: identity.judged.mds ->
+  w699d-mds-metric-dropped; ClassicalMDS: identity.judged.classical-mds -> coverage-decomp-mds-seed-cmds-scale;
+  lowbit.Int8Weight: own test -> coverage-lowbit-weight-shape-swapped.
+- meta: ColumnTransformer: identity.column-transformer.passthrough-remainder -> coverage-meta-union-offset-overlap;
+  HalvingGridSearchCV, HalvingRandomSearchCV: identity.judged.halving-grid-search-cv, .halving-random-search-cv ->
+  coverage-msel-halving-top-k-worst; ClassifierChain: identity.judged.classifier-chain -> coverage-meta-chain-copy-short;
+  LearningRateTable: identity.judged.learning-rate-table -> coverage-training-cross-rate-offset; BatchFeed:
+  identity.judged.batch-feed -> w699d-batch-feed-copy-short; Coordinator, Worker (GPU only):
+  identity.judged.coordinator-and-worker -> w699d-worker-loss-divisor.
+- the loaders: from_checkpoint, from_checkpoint_binary: identity.judged.language-model-trainer-restored, -restored-binary ->
+  coverage-lm-restore-first-moment-lost; Sequential.load, .from_checkpoint: identity.judged.sequential-load,
+  .sequential-from-checkpoint -> coverage-nn-checkpoint-put-floats-short; SCVI.load: identity.judged.scvi-load ->
+  coverage-nn-scvi-load-vector-shifted; Embedding.from_pretrained: identity.cover2.embedding.from-pretrained ->
+  w699c-embedding-gather-plus-one-gpu, coverage-nn-embedding-from-pretrained-cpu; importers.onnx.read, GraphIR:
+  identity.cover2.onnx-read.import -> w699d-onnx-initializer-halved; exporters.onnx.write:
+  identity.onnx-ext.forest.write-load -> coverage-core-onnx-ml-nodes-values-shift.
+- metricsfn: PermutationMethod, MonteCarloMethod: identity.judged.permutation-method, .monte-carlo-method ->
+  coverage-stats-resample-count-short; permutation_importance: identity.judged.permutation-importance ->
+  coverage-inspection-mean-and-grid; partial_dependence: identity.judged.partial-dependence-one-column ->
+  w696b-lone-int-exact-dropped; power_transform: own test -> coverage-prep-forms-dispatch.
+- the rest: MultiTaskElasticNetCV: identity.judged.multi-task-elastic-net-cv -> coverage-linear-mt-grid-last-task;
+  HistGradientBoostingRegressor: identity.judged.hist-gb-regressor -> w688-gbdt-predict-bias-dropped; MinMaxKernel:
+  identity.judged.gp-minmax-kernel -> coverage-gp-minmax-last-feature; ModelPlan: identity.judged.model-plan ->
+  coverage-lm-checkpoint-names-last-layer; models.catalog: own test -> coverage-lm-catalog-whole-document;
+  parameter_registry: own test -> coverage-lm-registry-offset; multitaper_jackknife: own test ->
+  coverage-signal-mt-jackknife-mean, -device.
+- the 4 with no arm: Gaussian, Independence: identity.judged.gee-gaussian-independence -> coverage-mixed-gee-naive;
+  Autoregressive: identity.judged.gee-autoregressive -> coverage-mixed-gee-alpha, -ar1-interior; HierarchicalNormalModel:
+  identity.judged.hierarchical-normal-model -> w699d-hier-half-dropped.
+- THE CLASS "COVERED ONLY BY A NATIVE CHECK" WAS STALE: lanes w644, w644a and w654b had given all of its 46 names but
+  manifold.trustworthiness a verify arm after this map was read.
+  - 22 had a stated answer and an arm that moves it: ecg.compare_annotations, calc_rr, calc_mean_hr
+    (identity.fn-ecg-calc-mean-hr-intervals), hrv_time_domain; survival.to_long_format, concordance_index_time_varying;
+    covariance.empirical_covariance, shrunk_covariance, ledoit_wolf, ledoit_wolf_shrinkage, log_likelihood;
+    portfolio.min_cvar, cvar_efficient_return, cvar_efficient_risk, cvar_efficient_frontier; signal.coherence_multitaper,
+    covariances, lombscargle, lombscargle_model, lombscargle_false_alarm_probability; special.stdtrit; and
+    trustworthiness, whose own test (an embedding equal to the data) no rank fault can move:
+    identity.judged.trustworthiness-intruders -> w699d-trust-rank-cpu, -gpu.
+  - 24 only compared digests. Own test now states the answer: ecg.pan_tompkins_detect, correct_peaks ->
+    coverage-ecg-empty-beats-and-up-peaks; survival.add_covariate_to_timeline -> coverage-survival-tv-timeline-stop,
+    -delay-gpu; schoenfeld_residuals -> coverage-survival-tv-schoenfeld-events-gpu, w699d-schoenfeld-events-cpu;
+    proportional_hazard_test -> coverage-survival-ph-finish-numerator-word; survival_along_path ->
+    coverage-survival-tv-path-increment, -last-gpu; cox_elastic_net_path -> coverage-survival-cox-path-threshold,
+    -scale-gpu; signal.csd_array_multitaper -> coverage-signal-mt-csd-real-sign, -cross-csd-device-real;
+    tfr_array_multitaper -> coverage-signal-mt-tfr-conv-shift, -cross-tfr-device-decim; psd_array_multitaper ->
+    coverage-signal-mt-fixed-power-taper, -mt-power-device-kk; multitaper_ftest -> coverage-signal-mt-ftest-dof,
+    -device-kk; models.plan_for -> coverage-lm3-plan-head-dim. The existing test states it:
+    stats.ttest_confidence_interval (identity.cover2.stats-ttest-confidence-interval) -> coverage-stats-t-ppf-dof;
+    adapters.medimage.read_image (identity.cover2.medimage.read-image) -> coverage-medimg-nifti-scl-inter. A new test:
+    EmpiricalCovariance, ShrunkCovariance, LedoitWolf, OAS (identity.judged.empirical-covariance, .shrunk-covariance,
+    .ledoit-wolf, .oas) -> the four coverage-covariance-* rows; CoxTimeVaryingFitter (identity.judged.cox-time-varying) ->
+    coverage-survival-tv-concordance-half, -sum-gpu; ComBat (identity.judged.combat) -> coverage-combat-delta-ddof,
+    -grand-rows-gpu; CSP, SPoC, Xdawn (identity.judged.csp, .spoc, .xdawn) -> coverage-signal-csp-gram-first-sample,
+    -device; CausalLMState (identity.judged.causal-lm-state) -> w699d-causal-state-counter.
+- KRIGING: PyKrige's linear, power and hole-effect models are served now (geostat/items.mojo, "MODELS WITHOUT A COVARIANCE"),
+  so the note of lane w699c above no longer holds; judged by identity.judged.ordinary-kriging.linear-list,
+  .linear-dict-local, .power-dict, .power-list-local, .hole-effect-list and identity.judged.variogram-model.power,
+  .hole-effect, .linear-fit, .power-fit; arms w699d-unbounded-pair-halved, -power-exponent, -hole-effect-range,
+  -linear-fit-free.
+- identity.judged.mixed-glm: its tolerances are one stated bound on the score equations (derived by lane w699e from the
+  search's own stopping rule), no longer an allowance of steps; identity.judged.mixed-glm-start judges the Laplace likelihood before any search, to 1e-9.
+- THE COUNT NOW (1,177 names, the 14th TAB field of the data rows): 1,113 COVERED IN VERIFY, 0 ARMED, NOT JUDGED, 0 COVERED
+  ONLY BY A NATIVE CHECK, 0 LANE BUT NO ARM, 0 NO LANE, 64 EXEMPT; 1,113 + 64 = 1,177 (1,019 + 44 + 4 + 46 = 1,113).
+  References of the new and changed tests are owed; no arm and no test of this lane has been run.
+
+### Lane w699e (2026-12-22): audit of the tests of lanes w699c and w699d
+
+Read and worked by hand; nothing was compiled or run. Ledger: 46 native-only names, the kriging, diffusion map and mixed
+GLM tests, and 35 others across units (~/mojolearn-evidence/w699e/audit.tsv).
+
+- FOUR JUDGED TESTS THEIR ARM COULD NOT MOVE, rewritten: ecg.calc_rr states the intervals; ecg.compare_annotations the two
+  ratios (2/3 each); survival.survival_along_path the last time of the baseline (the device arm moved nothing before);
+  signal.coherence_multitaper is judged by identity.judged.coherence-multitaper on two different channels (the coherence
+  of two equal ones is 1 whatever the CPU arm does).
+- KRIGING WITH THE HOLE-EFFECT MODEL in two and three dimensions, whose covariance matrix is not positive definite, is
+  solved as PyKrige solves it (the bordered system, LU with row pivoting; global and moving window, every column); it was
+  refused. Judged by identity.judged.ordinary-kriging.hole-effect-indefinite, .hole-effect-indefinite-local,
+  identity.judged.universal-kriging.hole-effect-indefinite and identity.judged.simple-kriging.hole-effect; arms
+  w699e-system-multiplier-dropped and w699d-hole-effect-range.
+- DiffusionMap keeps the eigenvalues of largest MAGNITUDE, listed in decreasing order, as Scanpy does (it kept the
+  largest). Judged by identity.judged.diffusion-map.largest-magnitude (Lanczos) and .largest-magnitude-direct (dense); arm
+  w699e-diffmap-largest-value.
+- identity.judged.mixed-glm's bound is derived from the search's stopping rule; identity.judged.variogram-model.power-fit's
+  three lags force its three parameters; the one-taper weight of signal.tfr_array_multitaper is derived in its case.
+- THE COUNT COLUMNS 5 TO 11 of the 100 rows of lane w699d and of VariogramModel, the four krigings, MixedGLM, DiffusionMap
+  and DecisionTreeClassifier are counted again from verify_coverage.tsv, verify_lanes.d, the function cases and
+  coverage_sabotage.tsv, each new arm by name; columns 12 and 13 (native arms) did not change. The rows whose verdict the
+  lanes w600 to w699c changed keep the counts read at ae17506376: their last column and the sections above name their tests
+  and arms.
+- THE COUNT NOW (1,177 names, the 14th TAB field of the data rows, read again): 1,113 COVERED IN VERIFY, 64 EXEMPT, no other
+  verdict; 1,113 + 64 = 1,177. References of the new and changed tests are owed; no arm and no test has been run.

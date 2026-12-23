@@ -1,0 +1,13 @@
+diff --git a/x_neighbors/graph_par.mojo b/x_neighbors/graph_par.mojo
+--- a/x_neighbors/graph_par.mojo
++++ b/x_neighbors/graph_par.mojo
+@@ -2587,7 +2587,8 @@
+                + Int64(Int(es.unsafe_load(b))) * Int64(Int(ns.unsafe_load(a))))
+     var r = Float32(1)
+     if num != 0:
+-        var expected = ftz(identical_div(_lv_q2f(num, g), _lv_q2f(Int64(g.n0 - 1), g)))
++        # SABOTAGE w699c-paga-expected-n (lane w699c): the expected count over n, not n - 1 (both columns)
++        var expected = ftz(identical_div(_lv_q2f(num, g), _lv_q2f(Int64(g.n0), g)))
+         r = ftz(identical_div(_lv_q2f(v, g), expected))
+         if r > Float32(1):
+             r = Float32(1)

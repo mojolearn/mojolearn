@@ -1,0 +1,13 @@
+diff --git a/autograd/scvi_model.mojo b/autograd/scvi_model.mojo
+--- a/autograd/scvi_model.mojo
++++ b/autograd/scvi_model.mojo
+@@ -366,7 +366,8 @@
+             var cov = b_dec if c > 0 and (i == 0 or cfg.deep_inject) else 0
+             px = self._fc(s, px, cov, cfg.bn_dec, cfg.ln_dec, Float32(0), training)
+         self.px_scale = _op1(s, OPS_SOFTMAX, self._head(s, px))
+-        self.px_rate = _op2(s, OPS_MUL, _op1(s, OPS_EXP, library), self.px_scale)
++        # SABOTAGE w699c-scvi-log-library (lane w699c): the rate is scaled by the LOG library size (one graph, both columns)
++        self.px_rate = _op2(s, OPS_MUL, library, self.px_scale)
+         var px_r: Int
+         if cfg.dispersion == SCVI_DISP_GENE_CELL:
+             px_r = self._head(s, px)

@@ -1,0 +1,13 @@
+diff --git a/transformer/causal_lm_core.mojo b/transformer/causal_lm_core.mojo
+--- a/transformer/causal_lm_core.mojo
++++ b/transformer/causal_lm_core.mojo
+@@ -1322,7 +1322,8 @@
+
+ def _counter_value(kind: Int, st: NNBlockSlot, k: Int) -> Int:
+     if kind == NNB_TRANSFORMER:
+-        return st.cached
++        # SABOTAGE w699d-causal-state-counter (lane w699d): a layer state's cached tokens read one too large
++        return st.cached + 1
+     if kind == NNB_MAMBA1:
+         return st.position if k == 0 else st.profile_id
+     return st.buffered

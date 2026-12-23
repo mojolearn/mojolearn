@@ -1,0 +1,26 @@
+diff --git a/sequence/moe.mojo b/sequence/moe.mojo
+--- a/sequence/moe.mojo
++++ b/sequence/moe.mojo
+@@ -57,7 +57,8 @@
+             if taken:
+                 continue
+             var v = ld(a.p5, t * E + e)
+-            if best < 0 or v > bv:
++            # SABOTAGE w699c-moe-least-likely-expert (lane w699c): the router picks the smallest probability
++            if best < 0 or v < bv:
+                 best = e
+                 bv = v
+         a.p3.unsafe_store(t * k + j, Float32(best))
+diff --git a/sequence/moe_reg.mojo b/sequence/moe_reg.mojo
+--- a/sequence/moe_reg.mojo
++++ b/sequence/moe_reg.mojo
+@@ -347,7 +347,8 @@
+             if taken:
+                 continue
+             var v = ld(pr, t * E + e)
+-            if best < 0 or v > bv:
++            # SABOTAGE w699c-moe-least-likely-expert (lane w699c): the router picks the smallest probability
++            if best < 0 or v < bv:
+                 best = e
+                 bv = v
+         sel.unsafe_store(t * k + j, Float32(best))

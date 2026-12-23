@@ -1,0 +1,26 @@
+diff --git a/autograd/row_ops.mojo b/autograd/row_ops.mojo
+--- a/autograd/row_ops.mojo
++++ b/autograd/row_ops.mojo
+@@ -305,7 +305,8 @@
+     var s = lse_line_expsum(a.p0, base, 1, cols, m)
+     for c in range(cols):
+         var p = lse_div(lse_exp(ld(a.p0, base + c), m), s)
+-        if c == y:
++        # SABOTAGE w699c-program-ce-class (lane w699c): the class counted from the end (the row body, both columns)
++        if c == cols - 1 - y:
+             p = sub(p, Float32(1))
+         st(a.p3, base + c, mul(p, g))
+
+diff --git a/sequence/coop.mojo b/sequence/coop.mojo
+--- a/sequence/coop.mojo
++++ b/sequence/coop.mojo
+@@ -526,7 +526,8 @@
+     var c = lane
+     while c < cols:
+         var p = lse_div(lse_exp(ld(a.p0, base + c), m), s)
+-        if c == y:
++        # SABOTAGE w699c-program-ce-class (lane w699c): the same in the row's block form (a GPU's long rows)
++        if c == cols - 1 - y:
+             p = sub(p, Float32(1))
+         st(a.p3, base + c, mul(p, g))
+         c += COOP_W

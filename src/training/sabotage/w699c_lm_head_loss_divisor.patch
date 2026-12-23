@@ -1,0 +1,26 @@
+diff --git a/autograd/lm_head_v2_host.mojo b/autograd/lm_head_v2_host.mojo
+--- a/autograd/lm_head_v2_host.mojo
++++ b/autograd/lm_head_v2_host.mojo
+@@ -43,7 +43,8 @@
+             acc = ftz(acc + row_loss.unsafe_load(row))
+         level[j] = acc
+     if leaves == 1:
+-        loss.unsafe_store(0, ftz(identical_div(level[0], Float32(rows))))
++        # SABOTAGE w699c-lm-head-loss-divisor (lane w699c): the mean divides by one row more
++        loss.unsafe_store(0, ftz(identical_div(level[0], Float32(rows + 1))))
+         return
+     var width = leaves
+     while width > 1:  # small-loop(tree levels): the fixed fold
+diff --git a/training/chunked_lm_head_v2.mojo b/training/chunked_lm_head_v2.mojo
+--- a/training/chunked_lm_head_v2.mojo
++++ b/training/chunked_lm_head_v2.mojo
+@@ -68,7 +68,8 @@
+         acc = ftz(acc + row_loss.unsafe_load(row))
+     partials.unsafe_store(j, acc)
+     if leaves == 1:
+-        loss.unsafe_store(0, ftz(identical_div(acc, Float32(rows))))
++        # SABOTAGE w699c-lm-head-loss-divisor (lane w699c): the mean divides by one row more
++        loss.unsafe_store(0, ftz(identical_div(acc, Float32(rows + 1))))
+
+
+ def chunked_lm_head_v2_loss_level_kernel(

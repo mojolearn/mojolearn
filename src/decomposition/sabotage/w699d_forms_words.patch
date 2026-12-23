@@ -1,0 +1,32 @@
+--- a/decomposition/forms_entry.mojo
++++ b/decomposition/forms_entry.mojo
+@@ -229,3 +229,3 @@
+     var s = _Settings()
+-    s.put_int(String("n_clusters"), fn_word_int(q, _I))
++    s.put_int(String("n_clusters"), fn_word_int(q, _I) + 1)  # SABOTAGE w699d-forms-words (lane w699d): k_means' n_clusters one too many
+     if fn_word_int(q, _I + 8) == 1 and a[2] != 0:
+@@ -288,3 +288,3 @@
+     elif mode == 1:
+-        s.put_float(String("preference"), f[0])
++        s.put_float(String("preference"), f[0] * 0.01)  # SABOTAGE w699d-forms-words (lane w699d): affinity_propagation's preference read one hundredth
+     else:
+@@ -450,3 +450,3 @@
+     s.put_text(String("transform_algorithm"), _spelling(method, [String("lasso_lars"), String("lasso_cd")]))
+-    s.put_float(String("transform_alpha"), f[0])
++    s.put_float(String("transform_alpha"), f[0] * 10.0)  # SABOTAGE w699d-forms-words (lane w699d): dict_learning_online's code alpha read ten times
+     _random_state(s, q, _I + 6)
+@@ -500,3 +500,3 @@
+     s.put_int(String("max_iter"), fn_word_int(q, _I + 5))
+-    s.put_float(String("alpha_W"), f[1])
++    s.put_float(String("alpha_W"), f[1] + 1.0)  # SABOTAGE w699d-forms-words (lane w699d): non_negative_factorization's alpha_W one more
+     if q[_I + 6] != 0:
+@@ -527,3 +527,3 @@
+     s.put_int(String("n_neighbors"), fn_word_int(q, _I))
+-    s.put_int(String("n_components"), fn_word_int(q, _I + 1))
++    s.put_int(String("n_components"), fn_word_int(q, _I + 1) + 1)  # SABOTAGE w699d-forms-words (lane w699d): locally_linear_embedding's n_components one too many
+     s.put_float(String("reg"), f[0])
+@@ -551,3 +551,3 @@
+     s.put_text(String("metric"), String("precomputed"))
+-    s.put_flag(String("metric_mds"), q[_I])
++    s.put_flag(String("metric_mds"), 0)  # SABOTAGE w699d-forms-words (lane w699d): smacof is always non-metric
+     s.put_int(String("n_components"), fn_word_int(q, _I + 1))

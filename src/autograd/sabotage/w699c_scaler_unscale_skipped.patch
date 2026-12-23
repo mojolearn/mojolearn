@@ -1,0 +1,13 @@
+diff --git a/autograd/amp_scaler.mojo b/autograd/amp_scaler.mojo
+--- a/autograd/amp_scaler.mojo
++++ b/autograd/amp_scaler.mojo
+@@ -121,7 +121,8 @@
+     s.scratch[AMP_CELL_FOUND] = Float32(0.0)
+     var cell = FP(unsafe_from_address=Int(s.scratch.unsafe_ptr()))
+     # audit-amp: 1 / scale once a call (op_amp_unscale's own expression), not once a word
+-    var inv = ftz(identical_div(Float32(1.0), s.scratch[AMP_CELL_SCALE]))
++    # SABOTAGE w699c-scaler-unscale-skipped (lane w699c): the gradients keep the loss scale
++    var inv = Float32(1.0)
+     for j in range(len(grads)):  # driver-loop: over the optimizer's gradient tensors
+         var n = counts[j]
+         if n <= 0:

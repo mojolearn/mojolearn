@@ -1,0 +1,14 @@
+diff --git a/sequence/garch.mojo b/sequence/garch.mojo
+--- a/sequence/garch.mojo
++++ b/sequence/garch.mojo
+@@ -179,7 +179,9 @@
+         var z = mul(div(mul(x, x), v), dist.inv)
+         return add(add(dist.k0, ftz(identical_log(v))), mul(dist.c1, ftz(identical_log1p(z))))
+     else:
+-        return add(add(LOG_2PI, ftz(identical_log(v))), div(mul(x, x), v))
++        # SABOTAGE w699c-garch-density (lane w699c): the squared residual counted twice (the density of both columns)
++        var q = div(mul(x, x), v)
++        return add(add(LOG_2PI, ftz(identical_log(v))), add(q, q))
+
+
+ @always_inline

@@ -1,0 +1,13 @@
+diff --git a/geostat/geostat_member.mojo b/geostat/geostat_member.mojo
+--- a/geostat/geostat_member.mojo
++++ b/geostat/geostat_member.mojo
+@@ -541,7 +541,8 @@
+     var bad = Int(w[6])  # a str's characters float() refuses (geostat/geostat_schema.mojo `geo_vparams_hook`)
+     if vkind == MODEL_NUGGET:
+         _vparams_entry_check(bad, 0, w[2])
+-        out_p[2] = geo_f32(w[2])
++        # SABOTAGE w699c-kriging-nugget-dropped (lane w699c): the list's nugget is read as 0
++        out_p[2] = Float32(0.0)
+         return out_p^
+     if vkind == MODEL_LINEAR:
+         _vparams_entry_check(bad, 0, w[2])

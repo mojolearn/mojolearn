@@ -1,0 +1,9 @@
+--- a/formats/single_cell_exec.mojo
++++ b/formats/single_cell_exec.mojo
+@@ -1243,5 +1243,5 @@
+     attribute were refused "is not a CSR matrix" (tl.paga, tl.phenograph). Once per such output of a step."""
+     var held = _Held(_present(state, name))
+-    var parts = _csr_element(held.handle, String(""), slot, key, List[Int]())
++    var parts = _csr_element(held.handle, name + ".", slot, key, List[Int]())  # SABOTAGE w699d-run-attr-csr-dotted: the parts looked for under dotted names
+     _ = held.handle  # the RESULT lives past the parts' moves
+     return parts^

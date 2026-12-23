@@ -1,0 +1,13 @@
+diff --git a/sequence/ops.mojo b/sequence/ops.mojo
+--- a/sequence/ops.mojo
++++ b/sequence/ops.mojo
+@@ -929,7 +929,8 @@
+     var s = lse_line_park_sum(a.p0, a.p2, base, 1, C, m)
+     for c in range(C):
+         var p = ftz(identical_div(ld(a.p2, base + c), s))
+-        if c == y:
++        # SABOTAGE w699c-seq-ce-class (lane w699c): the class counted from the end (both columns)
++        if c == C - 1 - y:
+             p = sub(p, Float32(1.0))
+         st(a.p2, base + c, mul(p, a.f0))
+

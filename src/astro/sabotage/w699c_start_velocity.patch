@@ -1,0 +1,13 @@
+diff --git a/astro/orbit.mojo b/astro/orbit.mojo
+--- a/astro/orbit.mojo
++++ b/astro/orbit.mojo
+@@ -418,7 +418,8 @@
+     var vbb = i * _st(iw, 1)
+     for c in range(3):  # small-loop(three words)
+         ws[y + c] = r0[rb + c]
+-        ws[y + 3 + c] = v0[vbb + c]
++        # SABOTAGE w699c-astro-start-velocity (lane w699c): the start velocity one unit off
++        ws[y + 3 + c] = v0[vbb + c] + Float32(1.0)
+     var t = fw[F_T0]
+     _rhs(fc, ws, y, wb + WS_F)
+     var k = 0

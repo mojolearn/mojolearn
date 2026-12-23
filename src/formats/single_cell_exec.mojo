@@ -1238,34 +1238,14 @@ def _attr_element(state: Int, name: String, slot: Int, key: String) raises -> Sc
 
 
 def _attr_csr(state: Int, name: String, slot: Int, key: String) raises -> ScdElement:
-    """A CSR attribute (PAGA's connectivities_, PhenoGraph's graph_) as presented: its parts by name (`<name>.data`,
-    ...), else its three items in the order the C library presents a CSR container (indptr, indices, data)."""
+    """A CSR attribute (PAGA's connectivities_, PhenoGraph's graph_) as presented: the container's parts under their own
+    names, "data", "indices", "indptr" and "shape" (core/member_container_result.mojo `_csr`). Lane w699d: this looked
+    for "<name>.indptr", then for exactly three unnamed parts in a presumed order, so the four parts of every "csr"
+    attribute were refused "is not a CSR matrix" (tl.paga, tl.phenograph). Once per such output of a step."""
     var held = _Held(_present(state, name))
-    if _has(held.handle, name + ".indptr"):
-        var parts = _csr_element(held.handle, name + ".", slot, key, List[Int]())
-        _ = held.handle
-        return parts^
-    var r = result_at(held.handle)
-    var at = List[Int]()
-    for k in range(len(r[].arrays)):  # small-loop(the attribute's fields: three)
-        if not r[].arrays[k].name.startswith("@"):
-            at.append(k)
-    if len(at) != 3:
-        raise Error("RuntimeError: run: the attribute " + py_str_repr(name) + " is not a CSR matrix")
-    var e = ScdElement(slot, key.copy(), SCD_CSR)
-    var f0 = ResultArray(String(""), MEMBER_I64, 1, 0, 0, List[UInt8]())
-    var f1 = ResultArray(String(""), MEMBER_I64, 1, 0, 0, List[UInt8]())
-    var f2 = ResultArray(String(""), MEMBER_I64, 1, 0, 0, List[UInt8]())
-    swap(f0, r[].arrays[at[0]])
-    swap(f1, r[].arrays[at[1]])
-    swap(f2, r[].arrays[at[2]])
-    _ = held.handle  # the RESULT lives past the reads and swaps through `r`
-    e.indptr = scd_owned(f0^)
-    e.indices = scd_owned(f1^)
-    e.data = scd_owned(f2^)
-    var n = e.indptr.count() - 1
-    e.shape = [n, n]
-    return e^
+    var parts = _csr_element(held.handle, String(""), slot, key, List[Int]())
+    _ = held.handle  # the RESULT lives past the parts' moves
+    return parts^
 
 
 def _transposed(var f: ResultArray) raises -> ResultArray:

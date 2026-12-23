@@ -1,0 +1,13 @@
+diff --git a/sequence/vecar.mojo b/sequence/vecar.mojo
+--- a/sequence/vecar.mojo
++++ b/sequence/vecar.mojo
+@@ -41,7 +41,8 @@
+         var j = c - kt
+         var lag = j // K + 1
+         var var_ = j - (lag - 1) * K
+-        v = ld(a.p0, (p + r - lag) * K + var_)
++        # SABOTAGE w699c-var-design-swapped (lane w699c): each lag's variables in the reverse order (both columns)
++        v = ld(a.p0, (p + r - lag) * K + (K - 1 - var_))
+     st(a.p1, t, v)
+     if c < K:
+         st(a.p2, r * K + c, ld(a.p0, (p + r) * K + c))

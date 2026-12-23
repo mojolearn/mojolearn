@@ -1,0 +1,26 @@
+diff --git a/x_cnn/ops.mojo b/x_cnn/ops.mojo
+--- a/x_cnn/ops.mojo
++++ b/x_cnn/ops.mojo
+@@ -344,7 +344,8 @@
+             var v = ftz(x.unsafe_load(base + h * W + w))
+             comptime if RELU:
+                 v = relu_val(v)
+-            if bi < 0 or v > best or v != v:
++            # SABOTAGE w699b-cnn-maxpool-min (lane w699b): the smallest value of the window, not the largest (every device kernel)
++            if bi < 0 or v < best or v != v:
+                 best = v
+                 bi = h * W + w
+     dst.unsafe_store(i, best)
+diff --git a/x_cnn/host/ops_host.mojo b/x_cnn/host/ops_host.mojo
+--- a/x_cnn/host/ops_host.mojo
++++ b/x_cnn/host/ops_host.mojo
+@@ -502,7 +502,8 @@
+                         if w < 0 or w >= W:
+                             continue
+                         var v = ftz(base.unsafe_load(h * W + w))
+-                        if bi < 0 or v > best or v != v:
++                        # SABOTAGE w699b-cnn-maxpool-min (lane w699b): the same on the host planes
++                        if bi < 0 or v < best or v != v:
+                             best = v
+                             bi = h * W + w
+                 dst.unsafe_store(o, best)

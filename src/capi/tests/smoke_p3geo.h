@@ -17,7 +17,7 @@
  *   OrdinaryKriging  spherical_global: construction with variogram_parameters, execute('points') (estimates and
  *                    variances); 'grid' gives the bits of 'points' at the grid's cells, x fastest (the same target
  *                    rows: geostat/door_run.mojo:505-515 `geo_target_rows`); moving_window: n_closest_points=8;
- *                    refusals: style 'masked' (:457), variogram_model 'linear' (:116), a variogram_parameters of two
+ *                    refusals: style 'masked' (:457), a list of three for 'linear', a variogram_parameters of two
  *                    entries (:388), n_iter_ of a model given its parameters (Python sets none:
  *                    bindings/geostat_door.mojo:603-607)
  *   SimpleKriging    known_mean: mean=3.5
@@ -177,8 +177,8 @@ static void p3geo_variogram_case(void) {
         REFUSED(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, h, 20, 1, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0,
                                       NULL, 0, MOJOLEARN_DTYPE_F32, got, 20, 1, MOJOLEARN_DTYPE_F32, 0, NULL),
                 "an unknown model's unfitted variogram");
-        EXPECT_TEXT("ValueError: VariogramModel: unknown variogram_model 'bogus'; use 'spherical', 'exponential', "
-                    "'gaussian', 'matern' or 'nugget'");
+        EXPECT_TEXT("ValueError: VariogramModel: unknown variogram_model 'bogus'; use 'linear', 'power', 'spherical', "
+                    "'exponential', 'gaussian', 'matern', 'hole-effect' or 'nugget'");
         /* lane csmoke2-b: the unknown model's fit refusal is the member case csmoke_b.p3geo_variogram_case_unknown_model_fit */
         OK(mojolearn_member_free(family, state));
     }
@@ -273,7 +273,7 @@ static int64_t p3geo_krige2(const char *est, const uint32_t *pos, const uint32_t
 
 static void p3geo_ordinary_case(void) {
     double xs[24], ys[24], zs[24], txp[9], typ[9];
-    const double vp[3] = {1.5, 6.0, 0.1};
+    const double vp[3] = {1.6, 6.0, 0.1}; /* [sill, range, nugget]: psill 1.5 */
     int64_t family = -1, state = 0, result = 0;
     OK(p3geo_krige2(MOJOLEARN_EST_ORDINARYKRIGING, P3GEO_OK_POS, P3GEO_OK_Z, 24, "spherical", vp, NULL, xs, ys, zs,
                     &family, &state));
@@ -394,12 +394,11 @@ static void p3geo_ordinary_case(void) {
     EXPECT_TEXT("ValueError: OrdinaryKriging.execute: style 'masked' returns masked arrays, which are not available; "
                 "use 'grid' or 'points' and mask the result");
     OK(mojolearn_member_free(family, state));
-    /* variogram_model 'linear' (geostat/door_run.mojo:116), at construction */
+    /* variogram_model 'linear' with a list of three (geostat/door_run.mojo `geo_vparams_check_count`; lane w699d: the
+     * model is served, its list is [slope, nugget]; its answers are judged by identity.judged.ordinary-kriging.linear-*) */
     REFUSED(p3geo_krige2(MOJOLEARN_EST_ORDINARYKRIGING, P3GEO_OK_POS, P3GEO_OK_Z, 24, "linear", vp, NULL, xs, ys, zs,
-                         &family, &state), "variogram_model 'linear'");
-    EXPECT_TEXT("ValueError: OrdinaryKriging: variogram_model 'linear' is unbounded or periodic and has no covariance; "
-                "kriging here solves the covariance form. Use 'spherical', 'exponential', 'gaussian', 'matern' or "
-                "'nugget'");
+                         &family, &state), "a list of three for variogram_model 'linear'");
+    EXPECT_TEXT("ValueError: OrdinaryKriging: variogram_parameters for 'linear' is [slope, nugget]");
     /* variogram_parameters of two entries (geostat/door_run.mojo:388), after the experimental variogram */
     p3geo_widen(P3GEO_OK_POS, 24, 2, 0, xs);
     p3geo_widen(P3GEO_OK_POS, 24, 2, 1, ys);
@@ -410,18 +409,19 @@ static void p3geo_ordinary_case(void) {
     p3geo_array(&two, "z", zs, 24);
     p3geo_numbers(&two, "variogram_parameters", vp, 2);
     REFUSED(p3geo_new(MOJOLEARN_EST_ORDINARYKRIGING, &two, &family, &state), "variogram_parameters of two entries");
-    EXPECT_TEXT("ValueError: OrdinaryKriging: variogram_parameters is [psill, range, nugget] (and nu for 'matern')");
+    EXPECT_TEXT("ValueError: OrdinaryKriging: variogram_parameters is [sill, range, nugget] (and nu for 'matern')");
     /* a str variogram_parameters is the door's sequence of characters (bindings/geostat_door.mojo:479-488: len(), then
-     * float() of each entry read): "162" is [1, 6, 2]; "1a2" refuses float('a') in Python's words */
+     * float() of each entry read): "361" is [3, 6, 1], sill, range, nugget, so psill 2 (PyKrige's list holds the full
+     * sill); "1a2" refuses float('a') in Python's words */
     p3geo_named s = {0};
     p3geo_array(&s, "x", xs, 24);
     p3geo_array(&s, "y", ys, 24);
     p3geo_array(&s, "z", zs, 24);
-    p3geo_text(&s, "variogram_parameters", "162");
+    p3geo_text(&s, "variogram_parameters", "361");
     OK(p3geo_new(MOJOLEARN_EST_ORDINARYKRIGING, &s, &family, &state));
     OK(mojolearn_estimator_attribute(MOJOLEARN_EST_ORDINARYKRIGING, state, "variogram_model_parameters", params,
                                      (int64_t)sizeof params, -1, &r, &c, &t));
-    CHECK(params[0] == 1.0f && params[1] == 6.0f && params[2] == 2.0f, "variogram_parameters '162' read as [%g, %g, %g]",
+    CHECK(params[0] == 2.0f && params[1] == 6.0f && params[2] == 1.0f, "variogram_parameters '361' read as [%g, %g, %g]",
           params[0], params[1], params[2]);
     OK(mojolearn_member_free(family, state));
     s.n = 3;
@@ -446,7 +446,7 @@ static void p3geo_ordinary_case(void) {
 
 static void p3geo_moving_window_case(void) {
     double xs[24], ys[24], zs[24], txp[9], typ[9];
-    const double vp[3] = {1.0, 8.0, 0.05};
+    const double vp[3] = {1.05, 8.0, 0.05}; /* [sill, range, nugget]: psill 1 */
     int64_t family = -1, state = 0, result = 0;
     OK(p3geo_krige2(MOJOLEARN_EST_ORDINARYKRIGING, P3GEO_MW_POS, P3GEO_MW_Z, 24, "exponential", vp, NULL, xs, ys, zs,
                     &family, &state));
@@ -488,7 +488,7 @@ static const int64_t P3GEO_SK_VAR[11] = {4549409000841776071, 454967284968302335
 
 static void p3geo_simple_case(void) {
     double xs[24], ys[24], zs[24], txp[9], typ[9];
-    const double vp[3] = {1.0, 8.0, 0.05};
+    const double vp[3] = {1.05, 8.0, 0.05}; /* [sill, range, nugget]: psill 1 */
     int64_t family = -1, state = 0, result = 0;
     p3geo_named extra = {0};
     p3geo_put(&extra, "mean", MOJOLEARN_VALUE_FLOAT, 3.5, 0, NULL, NULL);
@@ -543,7 +543,7 @@ static const int64_t P3GEO_UK_VAR[11] = {4546151566527165268, 454230028111356530
 
 static void p3geo_universal_case(void) {
     double xs[24], ys[24], zs[24], spec[24], spec_t[9], txp[9], typ[9];
-    const double vp[3] = {0.5, 8.0, 0.05};
+    const double vp[3] = {0.55, 8.0, 0.05}; /* [sill, range, nugget]: psill 0.5 */
     int64_t family = -1, state = 0, result = 0;
     p3geo_widen(P3GEO_UK_SPEC, 24, 1, 0, spec);
     p3geo_widen(P3GEO_UK_SPEC_T, 9, 1, 0, spec_t);
@@ -601,7 +601,7 @@ static const int64_t P3GEO_3D_VAR[11] = {4537801410724455603, 454086897323387877
 
 static void p3geo_ordinary3d_case(void) {
     double xs[24], ys[24], zs[24], vs[24], tx[9], ty[9], tz[9];
-    const double vp[3] = {1.5, 6.0, 0.1};
+    const double vp[3] = {1.6, 6.0, 0.1}; /* [sill, range, nugget]: psill 1.5 */
     p3geo_widen(P3GEO_3D_POS, 24, 3, 0, xs);
     p3geo_widen(P3GEO_3D_POS, 24, 3, 1, ys);
     p3geo_widen(P3GEO_3D_POS, 24, 3, 2, zs);

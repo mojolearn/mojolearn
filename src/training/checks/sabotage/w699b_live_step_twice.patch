@@ -1,0 +1,13 @@
+diff --git a/training/optim_member.mojo b/training/optim_member.mojo
+--- a/training/optim_member.mojo
++++ b/training/optim_member.mojo
+@@ -3074,7 +3074,8 @@
+     _live_prefix(slot, call, head, query != Q_PARAMS_TO_DEVICE and query != Q_PARAMS_TO_HOST
+                  and query != Q_JOIN, _query_where(query))
+     try:
+-        _method_body(slot, call, query, slot[].kind)
++        # SABOTAGE w699b-optim-live-step-twice (lane w699b): every step over a model taken twice (host code of both columns)
++        _method_body(slot, call, query, slot[].kind); _method_body(slot, call, query, slot[].kind)
+     except error:
+         _live_restore(slot, call)
+         raise error^

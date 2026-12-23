@@ -503,7 +503,7 @@
       ],
       "attributes": [
         {"name": "embedding_", "block": "FAMILY+1", "shape": "[n,c]", "dtype": "F32", "doc": "The diffusion components (Scanpy's X_diffmap)."},
-        {"name": "eigenvalues_", "block": "FAMILY+2", "shape": "[c]", "dtype": "F32", "doc": "Their eigenvalues, decreasing (Scanpy's diffmap_evals)."},
+        {"name": "eigenvalues_", "block": "FAMILY+2", "shape": "[c]", "dtype": "F32", "doc": "Their eigenvalues, decreasing (Scanpy's diffmap_evals): the n_comps eigenvalues of largest magnitude, so a negative one can be among them."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of nodes of the graph."}
       ]
     }

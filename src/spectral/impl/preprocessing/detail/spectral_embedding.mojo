@@ -89,6 +89,8 @@ from spectral.impl.sparse.solver.detail.lanczos import (
 )
 from spectral.impl.sparse.solver.lanczos_types import (
     LANCZOS_LA,
+    LANCZOS_LM_PLUS_ONE,
+    lanczos_low_count,
     LanczosSolverConfig,
     LanczosStatus,
 )
@@ -352,22 +354,25 @@ def _coo_to_square(
 def _select_largest_eigenpairs(
     vectors: MutPointer[Float32, MutAnyOrigin], values: MutPointer[Float32, MutAnyOrigin],
     all_vectors: MutPointer[Float32, MutAnyOrigin], all_values: MutPointer[Float32, MutAnyOrigin],
-    n_words: Int64, k_words: Int64, value_words: Int64,
+    n_words: Int64, k_words: Int64, value_words: Int64, low_words: Int64,
 ):
+    # columns [0, low) of the ascending pairs, then the top k - low (low 0: the k largest)
     var n = Int(n_words)
     var k = Int(k_words)
+    var low = Int(low_words)
     var value_count = Int(value_words)
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i < n * k:
-        var col = i // n + n - k
+        var c = i // n
+        var col = c if c < low else c + n - k
         vectors.unsafe_store(i, all_vectors.unsafe_load((i % n) * n + col))
     if i < value_count:
-        values.unsafe_store(i, all_values.unsafe_load(i + n - k))
+        values.unsafe_store(i, all_values.unsafe_load(i if i < low else i + n - k))
 
 
 def _direct_embedding_eigenpairs(
     ctx: DeviceContext, lap: DeviceCoo, k: Int, mut vectors: DeviceBuffer[DType.float32],
-    mut values: List[Float32], need_values: Bool, tpb: Int,
+    mut values: List[Float32], need_values: Bool, tpb: Int, which: Int = LANCZOS_LA,
 ) raises:
     # k == n - 1. Thick restart needs one more basis column than this
     # matrix has. The dense solve costs O(n^2) storage, as does the output,
@@ -382,9 +387,14 @@ def _direct_embedding_eigenpairs(
     var w = ctx.enqueue_create_buffer[DType.float32](n)
     var v = ctx.enqueue_create_buffer[DType.float32](n * n)
     DevExec.eigh_into(ctx, dense, w, v, n)
+    var low = 0
+    if which == LANCZOS_LM_PLUS_ONE:
+        # the diffusion map only: the n eigenvalues decide which one of them is left out
+        low = lanczos_low_count(download_f32(ctx, w, n), n, k)
     # eigh consumed the input. Reuse its first k words if the caller needs the values.
     ctx.enqueue_function[_select_largest_eigenpairs](
         vectors.unsafe_ptr(), dense.unsafe_ptr(), v.unsafe_ptr(), w.unsafe_ptr(), Int64(n), Int64(k), Int64(k if need_values else 0),
+        Int64(low),
         grid_dim=((n * k + tpb - 1) // tpb, 1, 1), block_dim=(tpb, 1, 1),
     )
     if need_values:
@@ -458,13 +468,14 @@ def compute_eigenpairs_keep_device(
     lanczos_tpb: Int = LANCZOS_TPB,
     scratch_pad: Int = 0,
     scratch_poison: Float32 = 0.0,
+    which: Int = LANCZOS_LA,
 ) raises -> Int:
     """`compute_eigenpairs_status_device` with cuVS's iteration bound
     (`max_restarts = 0`) and the status dropped."""
     var status = LanczosStatus.empty()
     return compute_eigenpairs_status_device(
         ctx, params, n_samples, laplacian, diagonal, d_embedding, state, keep,
-        trace, 0, status, lanczos_tpb, scratch_pad, scratch_poison,
+        trace, 0, status, lanczos_tpb, scratch_pad, scratch_poison, which,
     )
 
 
@@ -483,6 +494,7 @@ def compute_eigenpairs_status_device(
     lanczos_tpb: Int = LANCZOS_TPB,
     scratch_pad: Int = 0,
     scratch_poison: Float32 = 0.0,
+    which: Int = LANCZOS_LA,
 ) raises -> Int:
     """`compute_eigenpairs` (`:54-116`) leaving the embedding ON THE DEVICE
     (lane cpu4-umap, 2026-10-04): `d_embedding` is replaced by an
@@ -562,7 +574,7 @@ def compute_eigenpairs_status_device(
         max_iterations=max_iterations,
         ncv=ncv,
         tolerance=params.tolerance,
-        which=LANCZOS_LA,
+        which=which,
         has_seed=params.has_seed,
         seed=params.seed,
     )
@@ -582,7 +594,8 @@ def compute_eigenpairs_status_device(
     var d_vecs = ctx.enqueue_create_buffer[DType.float32](k * n_samples if direct or vecs_on_device else 1)
     status = LanczosStatus(restarts=0, iterations=0, converged=True, residual=Float32(0.0))
     if direct:
-        _direct_embedding_eigenpairs(ctx, laplacian, k, d_vecs, eigenvalues, keep or trace.enabled, lanczos_tpb)
+        _direct_embedding_eigenpairs(
+            ctx, laplacian, k, d_vecs, eigenvalues, keep or trace.enabled, lanczos_tpb, which)
         if trace.enabled:
             trace.record_list_f32("spectral.ritz", eigenvalues)
             trace.record_device[DType.float32](ctx, "spectral.ritz.vectors", d_vecs, k * n_samples)
