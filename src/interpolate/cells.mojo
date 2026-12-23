@@ -14,7 +14,7 @@ from interpolate.field_cells import (
 from interpolate.piece_cells import (
     ic_akima, ic_akima_scale, ic_axis, ic_bernstein, ic_bernstein_at, ic_bernstein_shift, ic_cubic_row, ic_cubic_side, ic_cubic_wrap, ic_hermite,
     ic_hermite_at, ic_line, ic_pchip, ic_period, ic_period_ends, ic_piece_area, ic_piece_shift, ic_roots, ic_scan,
-    ic_take,
+    ic_stack, ic_take,
 )
 from interpolate.spline_fit_cells import (
     ic_basis, ic_bspline, ic_collocation, ic_gcv, ic_insert, ic_jump, ic_lines, ic_normal, ic_normal_join, ic_residual,
@@ -23,14 +23,14 @@ from interpolate.spline_fit_cells import (
 from interpolate.spline_solve_cells import (
     ic_design_row, ic_qr_chain, ic_qr_run, ic_qr_side, ic_qr_turn, ic_wrap_join, ic_wrap_row, ic_wrap_small,
 )
-from interpolate.facet_cells import ic_facet, ic_spread
+from interpolate.facet_cells import ic_boxes, ic_curve, ic_facet, ic_spread
 from interpolate.triangle_cells import (
-    ic_beside, ic_clough, ic_face, ic_fan, ic_mix, ic_place, ic_ring, ic_same, ic_slope_move, ic_slope_row,
+    ic_beside, ic_clough, ic_face, ic_fan, ic_graph, ic_kept, ic_mix, ic_place, ic_ring, ic_same, ic_slope_move, ic_slope_row,
     ic_slope_sum, ic_slope_times, ic_snap,
 )
 from interpolate.words import (
     IC_AXIS, IC_BERNSTEIN_SHIFT, IC_BESIDE, IC_CLOUGH, IC_FACE, IC_FACET, IC_FAN, IC_MIX, IC_PLACE, IC_RING, IC_SAME,
-    IC_SLOPE_MOVE, IC_SLOPE_ROW, IC_SLOPE_SUM, IC_SLOPE_TIMES, IC_SNAP, IC_SPREAD,
+    IC_BOXES, IC_CURVE, IC_GRAPH, IC_KEPT, IC_SLOPE_MOVE, IC_SLOPE_ROW, IC_SLOPE_SUM, IC_SLOPE_TIMES, IC_SNAP, IC_SPREAD, IC_STACK,
     IC_AKIMA, IC_AKIMA_SCALE, IC_BARY, IC_BARY_WEIGHT, IC_BASIS, IC_BERNSTEIN, IC_BERNSTEIN_AT, IC_BSPLINE,
     IC_COLLOCATION, IC_CUBIC_ROW, IC_CUBIC_SIDE, IC_CUBIC_WRAP, IC_DESIGN_ROW, IC_GCV, IC_GRID, IC_GRID_PCHIP,
     IC_GRID_SPLINE, IC_HERMITE, IC_HERMITE_AT, IC_INSERT, IC_JUMP, IC_LINE, IC_LINES, IC_NEWTON, IC_NEWTON_AT,
@@ -178,7 +178,17 @@ def interp_cell[CELL: Int](u: Int, a: InterpArgs, w: StPtr, s: StPtr, y: StPtr, 
     elif CELL == IC_SPREAD:
         ic_spread(u, a, w)
     elif CELL == IC_FACET:
-        ic_facet(u, a, w)
+        ic_facet(u, a, w, mp)
+    elif CELL == IC_CURVE:
+        ic_curve(u, a, w)
+    elif CELL == IC_BOXES:
+        ic_boxes(u, a, w)
+    elif CELL == IC_STACK:
+        ic_stack(u, a, w)
+    elif CELL == IC_KEPT:
+        ic_kept(u, a, w)
+    elif CELL == IC_GRAPH:
+        ic_graph(u, a, w, mp)
     elif CELL >= IC_RBF_AT:
         ic_rbf_at[CELL - IC_RBF_AT](u, a, w, y, mp)
     else:

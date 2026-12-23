@@ -200,7 +200,7 @@ def xn_schema(op: Int) raises -> Tuple[Int, Int, Int]:
     if op == 96:
         return (5, 6, 1)
     if op == 97:
-        return (8, 10, 4)
+        return (8, 11, 4)
     if op == 98:
         return (6, 4, 0)
     if op == 99:
@@ -227,5 +227,8 @@ def xn_min_ints(op: Int) raises -> Int:
     # store_history's FitHistory address (lane w530-t11b) is an optional last int of PageRank's, Louvain's and
     # Leiden's operations: a caller that keeps no history sends the old word count
     if op == 56 or op == 69 or op == 70 or op == 71 or op == 86 or op == 87:
+        return xn_schema(op)[1] - 1
+    # spatial_graph's last int (lane w779: the arrays are the column's own memory) is optional
+    if op == 97:
         return xn_schema(op)[1] - 1
     return xn_schema(op)[1]

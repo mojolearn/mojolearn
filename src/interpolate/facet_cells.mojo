@@ -6,9 +6,13 @@ that point alone, without the triangulation. Each function is one unit of a laun
 
 THE LINEAR PROGRAM. Lift every data point p to the height |p|^2. The triangulation is the lower hull of the lifted points,
 and the facet under a point q is the optimal basis of: the highest plane at q that is not above any lifted point. D + 1
-points are its basis; q's weights in them are its barycentric coordinates. One pivot looks through the n points for the
-one farthest below the plane, takes it in, and lets the corner go whose weight comes to zero first. One thread a point
-asked for, n (2 D + 2) operations a pivot, some tens of pivots.
+points are its basis; q's weights in them are its barycentric coordinates. One pivot looks for the point farthest below the
+plane, takes it in, and lets the corner go whose weight comes to zero first. One thread a point asked for, some tens of
+pivots.
+
+THE BOXES. The points stand in the order of a curve that keeps neighbours together (IC_CURVE), in runs of FACET_RUN with a box
+around each (IC_BOXES). A pivot bounds what each box may hold from its corners and looks into those that may hold a point
+farther below than the one it has: n / FACET_RUN bounds and a few boxes' points, not n points.
 
 THE START is a simplex around the unit cube, in which the points' measures lie, whose D + 1 corners stand infinitely high:
 a height is a pair (how many such corners' heights, a number), compared in that order. A point that keeps weight on such a
@@ -21,10 +25,12 @@ basis are told apart by moving q by (e, e^2, ..), so no basis comes twice.
 
 Float64 words in one fixed order; no allocation, no state."""
 from core.d64_words import (
-    D64, D64_NEG_INF, D64_ONE, D64_ZERO, dabs, dadd, ddiv, deq, dfrom_int, dgt, disnan, dlt, dmul, dneg, dsqrt, dsub,
+    D64, D64_HALF, D64_NEG_INF, D64_ONE, D64_ZERO, dabs, dadd, ddiv, deq, dfloor, dfrom_int, dgt, disnan, dlt, dmax, dmin,
+    dmul, dneg, dsqrt, dsub, dto_int,
 )
 from decomposition.structured_cells import StPtr
-from interpolate.words import FACET_AXES, IP_RUN, InterpArgs
+from interpolate.words import FACET_AXES, FACET_RUN, IP_RUN, InterpArgs
+from x_decomp.cells import I32Ptr
 
 comptime _CORNERS = FACET_AXES + 1
 comptime _Rows = Array[UInt64, _CORNERS * _CORNERS]
@@ -33,6 +39,8 @@ comptime _Line = Array[UInt64, _CORNERS]
 comptime _TIE = UInt64(0x3D70000000000000)
 #: 2^-30: below it a point's coordinate in a basis is none
 comptime _NO_SHARE = UInt64(0x3E10000000000000)
+#: 2^-44: what rounding may take from a sum of at most 12 terms, against their sizes
+comptime _ROUNDING = UInt64(0x3D30000000000000)
 
 
 @always_inline
@@ -45,18 +53,19 @@ def _at(rows: _Rows, j: Int, x: StPtr, d: Int) -> D64:
 
 
 @always_inline
-def _gives_way(s: Int, rows: _Rows, basis: Array[Int, _CORNERS], x: StPtr, d: Int) -> Bool:
+def _gives_way(s: Int, rows: _Rows, basis: Array[Int, _CORNERS], x: StPtr, d: Int, n: Int, mp: I32Ptr) -> Bool:
     """Whether point s, on the plane of the basis, lies below it once the heights are lowered (module note): the lowest row
-    among s and the corners it has a share of decides."""
-    var lowest = s
+    among s and the corners it has a share of decides. mp the points' rows."""
+    var lowest = Int(mp[s])
     var below = True
     for j in range(d + 1):  # the corners
         var share = _at(rows, j, x, d)
         if dgt(dabs(share), _NO_SHARE):
             if basis[j] == s:
                 return False
-            if basis[j] < lowest:
-                lowest = basis[j]
+            var row = Int(mp[basis[j]]) if basis[j] < n else basis[j]
+            if row < lowest:
+                lowest = row
                 below = dlt(share, D64_ZERO)
     return below
 
@@ -78,11 +87,82 @@ def _sooner(rows: _Rows, weights: _Line, shares: _Line, j: Int, r: Int, d: Int) 
 
 
 @always_inline
-def ic_facet(q: Int, a: InterpArgs, w: StPtr):
+def ic_curve(i: Int, a: InterpArgs, w: StPtr):
+    """IC_CURVE. Point i's sort key at i1 + i: the leading bits of its i5 measures in turn, 52 in all, a whole number."""
+    var bits = 52 // a.i5
+    var most = (1 << bits) - 1
+    var key = 0
+    for back in range(bits):  # the bits, the highest first
+        for e in range(a.i5):
+            var place = min(dto_int(dfloor(dmul(w[a.i0 + i * a.i5 + e], dfrom_int(most + 1)))), most)
+            key = 2 * key + ((place >> (bits - 1 - back)) & 1)
+    w[a.i1 + i] = dfrom_int(key)
+
+
+@always_inline
+def ic_boxes(b: Int, a: InterpArgs, w: StPtr):
+    """IC_BOXES. The least, then the greatest i5 coordinates of the points of box b (FACET_RUN of the i4 at i0), at
+    i1 + 2 b i5."""
+    var d = a.i5
+    var dst = w + a.i1 + 2 * d * b
+    for e in range(d):
+        var low = w[a.i0 + b * FACET_RUN * d + e]
+        var high = low
+        for s in range(b * FACET_RUN + 1, min((b + 1) * FACET_RUN, a.i4)):  # the box's points
+            low = dmin(low, w[a.i0 + s * d + e])
+            high = dmax(high, w[a.i0 + s * d + e])
+        dst[e] = low
+        dst[d + e] = high
+
+
+@always_inline
+def _most_over(high: _Line, box: StPtr, d: Int) -> D64:
+    """At least the plane `high` over any point of the box."""
+    var sum = high[d]
+    var size = dabs(high[d])
+    for e in range(d):
+        var part = dmul(high[e], box[d + e] if dgt(high[e], D64_ZERO) else box[e])
+        sum = dadd(sum, part)
+        size = dadd(size, dabs(part))
+    return dadd(sum, dmul(_ROUNDING, size))
+
+
+@always_inline
+def _most_under(plane: _Line, box: StPtr, d: Int) -> D64:
+    """At least the plane less the height at any point of the box: a parabola an axis, highest at half the plane's slope."""
+    var sum = plane[d]
+    var size = dabs(plane[d])
+    for e in range(d):
+        var at = dmin(dmax(dmul(D64_HALF, plane[e]), box[e]), box[d + e])
+        var part = dmul(at, dsub(plane[e], at))
+        sum = dadd(sum, part)
+        size = dadd(size, dabs(part))
+    return dadd(sum, dmul(_ROUNDING, size))
+
+
+@always_inline
+def _may_hold(high: _Line, plane: _Line, kept: Bool, kind: Int, most: D64, box: StPtr, d: Int) -> Bool:
+    """Whether the box may hold a point that `ic_facet`'s search would take over the one it has (kind, most)."""
+    if kept:
+        var over = _most_over(high, box, d)
+        if dlt(over, dneg(_TIE)):
+            return False
+        if dgt(over, _TIE):
+            return kind < 2 or dgt(over, most)
+    if kind == 2:
+        return False
+    var under = _most_under(plane, box, d)
+    return dgt(under, most) if kind == 1 else not dlt(under, dneg(_TIE))
+
+
+@always_inline
+def ic_facet(q: Int, a: InterpArgs, w: StPtr, mp: I32Ptr):
     """IC_FACET. The place of point q (interpolate/triangle_cells.mojo IC_MIX's words): 1 + 2 (D + 1) words at i2. i0 the i4
-    points' measures, i1 those of the points asked for, i5 D <= FACET_AXES."""
+    points' measures in the order of IC_CURVE's keys, mp their rows, i3 their boxes (IC_BOXES), i1 the measures of the points
+    asked for, i5 D <= FACET_AXES."""
     var d = a.i5
     var n = a.i4
+    var boxes = (n + FACET_RUN - 1) // FACET_RUN
     var dst = w + a.i2 + q * (3 + 2 * d)
     dst[0] = UInt64(0)
     var x = w + a.i1 + q * d
@@ -124,32 +204,43 @@ def ic_facet(q: Int, a: InterpArgs, w: StPtr):
         var found = -1
         var kind = 0
         var most = D64_ZERO
-        for s in range(n):  # the points
-            var p = w + a.i0 + s * d
-            if kept:
-                var over = high[d]
-                for e in range(d):
-                    over = dadd(over, dmul(high[e], p[e]))
-                if dgt(over, _TIE):
-                    if kind < 2 or dgt(over, most):
-                        kind = 2
-                        most = over
-                        found = s
-                    continue
-                if dlt(over, dneg(_TIE)):
-                    continue
-            if kind == 2:
+        var lead = 0  # the box that may hold the point farthest below the plane is looked into first
+        var hope = D64_NEG_INF
+        for b in range(boxes):
+            var bound = _most_over(high, w + a.i3 + 2 * d * b, d) if kept else _most_under(plane, w + a.i3 + 2 * d * b, d)
+            if dgt(bound, hope):
+                hope = bound
+                lead = b
+        for turn in range(boxes + 1):  # the boxes
+            var b = lead if turn == 0 else turn - 1
+            if (turn > 0 and b == lead) or not _may_hold(high, plane, kept, kind, most, w + a.i3 + 2 * d * b, d):
                 continue
-            var under = plane[d]  # the plane there, less the height
-            for e in range(d):
-                under = dadd(under, dmul(p[e], dsub(plane[e], p[e])))
-            if dgt(under, _TIE):
-                if kind < 1 or dgt(under, most):
-                    kind = 1
-                    most = under
+            for s in range(b * FACET_RUN, min((b + 1) * FACET_RUN, n)):  # its points
+                var p = w + a.i0 + s * d
+                if kept:
+                    var over = high[d]
+                    for e in range(d):
+                        over = dadd(over, dmul(high[e], p[e]))
+                    if dgt(over, _TIE):
+                        if kind < 2 or dgt(over, most):
+                            kind = 2
+                            most = over
+                            found = s
+                        continue
+                    if dlt(over, dneg(_TIE)):
+                        continue
+                if kind == 2:
+                    continue
+                var under = plane[d]  # the plane there, less the height
+                for e in range(d):
+                    under = dadd(under, dmul(p[e], dsub(plane[e], p[e])))
+                if dgt(under, _TIE):
+                    if kind < 1 or dgt(under, most):
+                        kind = 1
+                        most = under
+                        found = s
+                elif found < 0 and not dlt(under, dneg(_TIE)) and _gives_way(s, rows, basis, p, d, n, mp):
                     found = s
-            elif found < 0 and not dlt(under, dneg(_TIE)) and _gives_way(s, rows, basis, p, d):
-                found = s
         if found < 0:
             break
         var shares = _Line(fill=D64_ZERO)
@@ -179,7 +270,7 @@ def ic_facet(q: Int, a: InterpArgs, w: StPtr):
         return
     dst[0] = UInt64(1)
     for j in range(d + 1):
-        dst[1 + j] = UInt64(basis[j] if basis[j] < n else basis[real])
+        dst[1 + j] = UInt64(Int(mp[basis[j] if basis[j] < n else basis[real]]))
         dst[2 + d + j] = weights[j] if basis[j] < n else D64_ZERO
 
 

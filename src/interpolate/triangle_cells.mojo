@@ -19,6 +19,8 @@ less than half of its places' area) takes its corners at their places.
 
 Integers are held as raw words, 0 for none and a number plus 1 for the number. Float64 words in one fixed order; no
 allocation, no state."""
+from std.memory import bitcast
+
 from core.d64_words import (
     D64, D64_HALF, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, dcanon, ddiv, deq, dfloor, dfrom_int, dge, dgt, disnan, dlt,
     dmax, dmin, dmul, dneg, dsqrt, dsub, dto_int,
@@ -59,14 +61,45 @@ def ic_snap(u: Int, a: InterpArgs, w: StPtr):
 @always_inline
 def ic_same(i: Int, a: InterpArgs, w: StPtr, mp: I32Ptr):
     """IC_SAME. i5 0: point i's key at i1 + i, one number for one place, from the places at i0. i5 1: the i-th of the points in
-    the keys' order (mp) has the word 1 at i2 + its row where its key is a new one, so the lowest row of each place."""
+    the keys' order (mp) has a one at i2 + its row where its key is a new one, so the lowest row of each place."""
     if a.i5 == 0:
         var x = Int(w[a.i0 + 2 * i]) - GRID_SHIFT
         var y = Int(w[a.i0 + 2 * i + 1]) - GRID_SHIFT
         w[a.i1 + i] = dfrom_int(x * (GRID_SHIFT // 2) + y)
         return
     var row = Int(mp[i])
-    w[a.i2 + row] = UInt64(1) if i == 0 or not deq(w[a.i1 + row], w[a.i1 + Int(mp[i - 1])]) else UInt64(0)
+    w[a.i2 + row] = D64_ONE if i == 0 or not deq(w[a.i1 + row], w[a.i1 + Int(mp[i - 1])]) else D64_ZERO
+
+
+@always_inline
+def ic_kept(i: Int, a: InterpArgs, w: StPtr):
+    """IC_KEPT. Point i, where it stands on a place of its own: the k-th that does writes its row at i3 + k and its place's
+    two float32 coordinates (at most 2^24: exact) at i4 + k, one word. i0 the places, i2 the running count of those before
+    each point (n + 1 words)."""
+    var k = dto_int(w[a.i2 + i])
+    if dto_int(w[a.i2 + i + 1]) == k:
+        return
+    w[a.i3 + k] = UInt64(i)
+    var x = bitcast[DType.uint32](Float32(Int(w[a.i0 + 2 * i]) - GRID_SHIFT))
+    var y = bitcast[DType.uint32](Float32(Int(w[a.i0 + 2 * i + 1]) - GRID_SHIFT))
+    w[a.i4 + k] = x.cast[DType.uint64]() | (y.cast[DType.uint64]() << 32)
+
+
+@always_inline
+def _half(w: StPtr, at: Int, k: Int) -> Int:
+    """The k-th int32 (0 or more) of those that lie two a word from `at` on."""
+    return Int((w[at + (k >> 1)] >> UInt64(32 * (k & 1))) & UInt64(0xFFFFFFFF))
+
+
+@always_inline
+def ic_graph(u: Int, a: InterpArgs, w: StPtr, mp: I32Ptr):
+    """IC_GRAPH. Word u of the graph over all i4 rows, in mp: the i4 + 1 starts (a row whose place a lower one has is empty),
+    then the neighbours by their rows. i0 the starts and i1 the neighbours over the kept points (two int32 a word), i2 the
+    running count of kept points before each row, i3 their rows, which ascend, so each row's neighbours do."""
+    if u <= a.i4:
+        mp[u] = Int32(_half(w, a.i0, dto_int(w[a.i2 + u])))
+    else:
+        mp[u] = Int32(Int(w[a.i3 + _half(w, a.i1, u - a.i4 - 1)]))
 
 
 @always_inline

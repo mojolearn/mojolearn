@@ -91,6 +91,11 @@ comptime IC_SLOPE_SUM = 69  # the sums of the conjugate gradients, and what foll
 comptime IC_SLOPE_MOVE = 70  # their steps, one point's words
 comptime IC_SPREAD = 71     # how far the points reach out of the flat of the directions found so far
 comptime IC_FACET = 72      # the simplex that holds a point in any dimension, and the point's weights in it
+comptime IC_STACK = 73      # one coordinate of the points asked for, from an array that broadcasts to their extents
+comptime IC_KEPT = 74       # a point that stands on a place of its own: its row, and its float32 coordinates
+comptime IC_GRAPH = 75      # the triangulation's graph over all the rows, from the one over the kept points
+comptime IC_CURVE = 76      # a point's place along a curve that keeps neighbours together
+comptime IC_BOXES = 77      # the least and greatest coordinates of a run of points
 
 #: The grid of a triangulation: the points' places are integers from 0 to 2^GRID_BITS along the longer axis.
 comptime GRID_BITS = 24
@@ -98,6 +103,9 @@ comptime GRID_BITS = 24
 comptime GRID_SHIFT = 1 << (GRID_BITS + 2)
 #: The most coordinates of a point whose simplex is sought (a kernel's frame).
 comptime FACET_AXES = 10
+#: The points of one box: a pivot looks into a box point by point only where the box may hold the point it wants. The boxes
+#: looked at grow with n / FACET_RUN and the points with FACET_RUN: 64 is their balance for some thousands of points.
+comptime FACET_RUN = 64
 
 # ---- the kind of a line (interp1d's words)
 comptime LINE_LINEAR = 0

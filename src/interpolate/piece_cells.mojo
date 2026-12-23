@@ -12,7 +12,7 @@ slopes a side extrapolated, and the modified weights of makima; the cubic spline
 Float64 words in one fixed order; no allocation, no state."""
 from core.d64_words import (
     D64, D64_HALF, D64_NAN, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, dcanon, ddiv, deq, dfloor, dfrom_int, dge, dgt,
-    disnan, dle, dlt, dmax, dmul, dneg, dsub,
+    disnan, dle, dlt, dmax, dmul, dneg, dsub, dto_int,
 )
 from core.spline_cells import pw_axis_word, pw_horner, pw_segment
 from decomposition.structured_cells import StPtr
@@ -788,6 +788,21 @@ def ic_bernstein_shift(u: Int, a: InterpArgs, w: StPtr):
 def ic_axis(u: Int, a: InterpArgs, w: StPtr):
     """IC_AXIS. Word u of the answer (i8, i10, i9) at i1, from the same one with its i10 points in front at i0."""
     w[a.i1 + u] = w[a.i0 + pw_axis_word(u, a.i10, a.i8, a.i9)]
+
+
+@always_inline
+def ic_stack(q: Int, a: InterpArgs, w: StPtr):
+    """IC_STACK. Point q's coordinate, at i1 + q i4, from the array at i0 that broadcasts to the points' extents: i2 those
+    extents, then the array's step along each (0 where it repeats); i3 how many."""
+    var left = q
+    var at = 0
+    for back in range(a.i3):  # the axes, the last first
+        var e = a.i3 - 1 - back
+        var extent = dto_int(w[a.i2 + e])
+        var rest = left // extent
+        at += (left - rest * extent) * dto_int(w[a.i2 + a.i3 + e])
+        left = rest
+    w[a.i1 + q * a.i4] = w[a.i0 + at]
 
 
 # ---------------------------------------------------------------- places on a circle (interp's period)

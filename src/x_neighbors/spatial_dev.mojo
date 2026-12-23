@@ -10,7 +10,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from x_neighbors.items import FP, IP
 from x_neighbors.device_ops import xn_ctx, _grid, _tid, BLOCK
 from x_neighbors.graph_par import GA, GExec, Lay, LP
-from x_neighbors.spatial_par import SP_NST, SpatialRequest, sp_item, sp_drive
+from x_neighbors.spatial_par import S_XY, SP_NST, SpatialRequest, sp_item, sp_drive
 from x_neighbors.spatial_stats import SS_FIRST, SS_END, ss_item
 from x_neighbors.spatial_par import SG_BASE, SG_END, SP_TRANSFORM_COSINE, sp_cosine
 from x_neighbors.spatial_stats import SS_GRID_FIRST, SS_GRID_END
@@ -61,8 +61,12 @@ struct SpatialDev(GExec):
     var ba: DeviceBuffer[DType.float32]
     var off: List[Int64]
     var live: Bool
+    #: the coordinates and the integer outputs are at device addresses (spatial_par `SpatialRequest.lent`), the caller's,
+    #: whose queued work is done; each copy between them and the arenas is waited for here
+    var lent: Bool
 
-    def __init__(out self) raises:
+    def __init__(out self, lent: Bool = False) raises:
+        self.lent = lent
         var ctx = xn_ctx()
         self.bf = ctx.enqueue_create_buffer[DType.float32](1)
         self.bi = ctx.enqueue_create_buffer[DType.int32](1)
@@ -225,8 +229,14 @@ struct SpatialDev(GExec):
         if count <= 0:
             return
         var sub = self.bf.create_sub_buffer[DType.float32](Int(self.off[slot]), count)
-        self.ctx.enqueue_copy(dst_buf=sub, src_ptr=FP(unsafe_from_address=addr))
-        self.ctx.synchronize()
+        if self.lent and slot == S_XY:
+            var theirs = DeviceBuffer[DType.float32](self.ctx, FP(unsafe_from_address=addr), count, owning=False)
+            self.ctx.enqueue_copy(dst_buf=sub, src_buf=theirs)
+            self.ctx.synchronize()
+            _ = theirs^
+        else:
+            self.ctx.enqueue_copy(dst_buf=sub, src_ptr=FP(unsafe_from_address=addr))
+            self.ctx.synchronize()
         _ = sub^
 
     def up_i(mut self, slot: Int, addr: Int, count: Int) raises:
@@ -249,15 +259,21 @@ struct SpatialDev(GExec):
         if count <= 0:
             return
         var sub = self.bi.create_sub_buffer[DType.int32](Int(self.off[slot]), count)
-        self.ctx.enqueue_copy(dst_ptr=IP(unsafe_from_address=addr), src_buf=sub)
-        self.ctx.synchronize()
+        if self.lent:
+            var theirs = DeviceBuffer[DType.int32](self.ctx, IP(unsafe_from_address=addr), count, owning=False)
+            self.ctx.enqueue_copy(dst_buf=theirs, src_buf=sub)
+            self.ctx.synchronize()
+            _ = theirs^
+        else:
+            self.ctx.enqueue_copy(dst_ptr=IP(unsafe_from_address=addr), src_buf=sub)
+            self.ctx.synchronize()
         _ = sub^
 
 
 def op_spatial_graph(request: SpatialRequest) raises:
     """`spatial_neighbors`' graph on the device (spatial_par.sp_drive); lane spatial-3: transform='cosine' then
     runs graph_par's shared-neighbour merge on graph_dev's executor (spatial_par.sp_cosine)."""
-    var ex = SpatialDev()
+    var ex = SpatialDev(request.lent)
     sp_drive(ex, request)
     _ = ex^
     if request.transform == SP_TRANSFORM_COSINE:

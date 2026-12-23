@@ -1757,7 +1757,9 @@ struct SpatialRequest(Copyable, Movable):
     at least its low end, hi32 the largest at most its high end), the percentile (< 0: none) and its zero
     offset, set_diag, the transform, and the caller's output words (`room` entries each, the indptrs n + 1,
     info SP_INFO_WORDS int32). Lane spatial-3: `dim` the coordinates' columns (2 or 3: `coords` is n x dim),
-    `grid` Squidpy's grid coordinates with `n_rings` rings (the source then kNN or Delaunay)."""
+    `grid` Squidpy's grid coordinates with `n_rings` rings (the source then kNN or Delaunay). Lane w779: `lent`:
+    `coords`, `conn_indptr` and `conn_indices` are addresses in the column's own memory (a GPU's, on a GPU column), so
+    nothing of the size of the data crosses to the host, and the graph is all that is written: no data, no distances."""
     var coords: Int
     var n: Int
     var source: Int
@@ -1780,6 +1782,7 @@ struct SpatialRequest(Copyable, Movable):
     var dim: Int
     var grid: Bool
     var n_rings: Int
+    var lent: Bool
 
 
 def _sp_cells_max(n: Int) -> Int:
@@ -2222,11 +2225,12 @@ def sp_drive[E: GExec](mut ex: E, request: SpatialRequest) raises:
         var nc = ex.get_i(S_FC, entries)
         var nd = ex.get_i(S_FD, entries)
         ex.down_i(S_CIP, request.conn_indptr, n + 1)
-        ex.down_i(S_DIP, request.dist_indptr, n + 1)
         ex.down_i(S_CIX, request.conn_indices, nc)
-        ex.down_f(S_CDA, request.conn_data, nc)
-        ex.down_i(S_DIX, request.dist_indices, nd)
-        ex.down_f(S_DDA, request.dist_data, nd)
+        if not request.lent:
+            ex.down_i(S_DIP, request.dist_indptr, n + 1)
+            ex.down_f(S_CDA, request.conn_data, nc)
+            ex.down_i(S_DIX, request.dist_indices, nd)
+            ex.down_f(S_DDA, request.dist_data, nd)
         _sp_info(request, 0, nc)
         _sp_info(request, 1, nd)
         return
@@ -2267,16 +2271,18 @@ def sp_request_of(a: List[Int], p: List[Int], f: List[Float64]) raises -> Spatia
     dist indices room, dist data room, info SP_INFO_WORDS int32), ints (n, source, k, interval, set_diag,
     transform, room, dim, grid, n_rings), floats (radius32, lo32, hi32, percentile; the first three are float32
     values). Lane spatial-3: dim 2 or 3 (coords n x dim), grid 0 / 1 (its source kNN or Delaunay, n_rings >= 1),
-    transform up to cosine. Lane spatial-4: the Delaunay source takes three columns too."""
+    transform up to cosine. Lane spatial-4: the Delaunay source takes three columns too. Lane w779: an eleventh int
+    may follow, 1: `lent` (SpatialRequest; the data's and the distances' addresses are not read, no transform)."""
+    var lent = len(p) > 10 and p[10] != 0
     for w in range(8):  # driver-loop: over the operation's fixed address words
-        if a[w] == 0:
+        if a[w] == 0 and not (lent and w > 2 and w < 7):
             raise Error("x_neighbors: null buffer address")
     for w in range(10):  # driver-loop: over the operation's fixed dimension words
         if p[w] < 0:
             raise Error("x_neighbors: a negative size was passed")
     if p[0] < 1 or p[1] > SP_SOURCE_RADIUS or p[5] > SP_TRANSFORM_COSINE or p[7] < 2 or p[7] > 3 or \
-            (p[8] != 0 and (p[1] == SP_SOURCE_RADIUS or p[9] < 1)):
+            (p[8] != 0 and (p[1] == SP_SOURCE_RADIUS or p[9] < 1)) or (lent and p[5] != SP_TRANSFORM_NONE):
         raise Error("x_neighbors: spatial_graph: an invalid word was passed")
     return SpatialRequest(a[0], p[0], p[1], p[2], Float32(f[0]), p[3] != 0, Float32(f[1]), Float32(f[2]), f[3],
                           p[4] != 0, p[5], p[6], a[1], a[2], a[3], a[4], a[5], a[6], a[7], p[7], p[8] != 0,
-                          p[9] if p[8] != 0 else 1)
+                          p[9] if p[8] != 0 else 1, lent)

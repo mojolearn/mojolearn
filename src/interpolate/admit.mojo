@@ -21,6 +21,8 @@ from core.fn_entry_kit import FN_F64, FnF64Ptr, FnIntPtr, FnResult, fn_numbers
 from core.host_finite_scan import host_all_finite_f64
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
+from interpolate.run import InterpRun
+from interpolate.words import IC_STACK, InterpArgs
 
 comptime INTERPOLATE_FN_ABI = "mojolearn.interpolate.functions.v1"
 comptime INTERPOLATE_FN_ADDRESSES = 8
@@ -223,6 +225,10 @@ def ip_ranges(p: FnF64Ptr, n: Int, d: Int, mut low: List[Float64], mut high: Lis
     high = highs^
 
 
+#: scipy's refusal of points of another number of coordinates than the data's
+comptime IP_OTHER_AXES = "ValueError: number of dimensions in xi does not match x"
+
+
 def ip_asked_shape(asked: InterpArray, d: Int, mut shape: List[Int]) raises -> Int:
     """How many points of d coordinates (..., d) holds, `shape` its extents before the last; a 1-D array is one point of d
     numbers, or with d 1 as many points on a line."""
@@ -232,11 +238,133 @@ def ip_asked_shape(asked: InterpArray, d: Int, mut shape: List[Int]) raises -> I
         shape = asked.dims.copy()
         return total
     if rank == 0 or asked.dims[rank - 1] != d:
-        raise Error("ValueError: number of dimensions in xi does not match x")
+        raise Error(IP_OTHER_AXES)
     shape = List[Int]()
     for e in range(rank - 1):  # small-loop(the axes)
         shape.append(asked.dims[e])
     return total // d
+
+
+struct Asked(Movable):
+    """The points asked for, scipy's xi: one array (..., d), or a tuple of d coordinate arrays that broadcast against one
+    another. The request gives them as an ARRAY LIST at address `slot` (core/function_call.mojo: the item count, then four
+    words an item: the address, the columns, the dtype, the shape block); one item is the array itself."""
+    var parts: List[InterpArray]
+    var given: Bool
+    #: the points' extents, how many points, and (a tuple's) each coordinate's step along each extent (`settle`)
+    var shape: List[Int]
+    var count: Int
+    var steps: List[List[Int]]
+
+    def __init__(out self, a: FnIntPtr, slot: Int):
+        self.parts = List[InterpArray]()
+        self.given = a[slot] != 0
+        self.shape = List[Int]()
+        self.count = 0
+        self.steps = List[List[Int]]()
+        if not self.given:
+            return
+        var words = FnIntPtr(unsafe_from_address=a[slot])
+        for k in range(words[0]):  # small-loop(the arrays: at most one a coordinate)
+            var block = FnIntPtr(unsafe_from_address=words[1 + 4 * k + 3])
+            var part = InterpArray()
+            part.address = words[1 + 4 * k]
+            part.given = True
+            for e in range(block[0]):  # small-loop(the axes: at most 8)
+                part.dims.append(block[1 + e])
+            self.parts.append(part^)
+
+    def __init__(out self, points: InterpArray):
+        """One array that is no list in its request (rbf_interpolator's points)."""
+        self.parts = List[InterpArray]()
+        self.parts.append(points.copy())
+        self.given = points.given
+        self.shape = List[Int]()
+        self.count = 0
+        self.steps = List[List[Int]]()
+
+    def needed(self, where: String) raises:
+        if len(self.parts) == 0:
+            raise Error("TypeError: " + where + ": xi is required")
+
+    def several(self) -> Bool:
+        return len(self.parts) > 1
+
+    def settle(mut self, d: Int) raises:
+        """`shape` and `count` for points of d coordinates."""
+        if not self.several():
+            var shape = List[Int]()
+            self.count = ip_asked_shape(self.parts[0], d, shape)
+            self.shape = shape^
+            return
+        if len(self.parts) != d:
+            raise Error(IP_OTHER_AXES)
+        for k in range(d):  # small-loop(the coordinates)
+            ref dims = self.parts[k].dims
+            while len(self.shape) < len(dims):
+                self.shape.insert(0, 1)
+            var lead = len(self.shape) - len(dims)
+            for e in range(len(dims)):  # small-loop(the axes: at most 8)
+                if dims[e] == 1 or dims[e] == self.shape[lead + e]:
+                    continue
+                if self.shape[lead + e] != 1:
+                    raise Error("ValueError: shape mismatch: objects cannot be broadcast to a single shape: the coordinate "
+                                + String(k) + " of xi has " + String(dims[e]) + " along an axis where another one has "
+                                + String(self.shape[lead + e]))
+                self.shape[lead + e] = dims[e]
+        self.count = ip_product(self.shape, 0, len(self.shape))
+        for k in range(d):  # small-loop(the coordinates)
+            ref dims = self.parts[k].dims
+            var lead = len(self.shape) - len(dims)
+            var own = List[Int](length=len(self.shape), fill=0)
+            var step = 1
+            for back in range(len(dims)):  # small-loop(the axes: at most 8)
+                var e = len(dims) - 1 - back
+                own[lead + e] = 0 if dims[e] == 1 else step
+                step *= dims[e]
+            self.steps.append(own^)
+
+    def finite(self) -> Bool:
+        for k in range(len(self.parts)):  # small-loop(the arrays)
+            var n = self.parts[k].count()
+            if n > 0 and not host_all_finite_f64(self.parts[k].f64(), n):
+                return False
+        return True
+
+    def outside(self, e: Int, d: Int, low: Float64, high: Float64) -> Bool:
+        """Whether a point's coordinate e lies below `low` or above `high`."""
+        if self.several():
+            return self.count > 0 and ip_outside_at(self.parts[e].f64(), self.parts[e].count(), low, high) >= 0
+        return ip_outside_at(self.parts[0].f64() + e, self.count, low, high, d) >= 0
+
+    def room(self) -> Int:
+        """The words `lay` works in: a tuple's arrays, and their extents and steps."""
+        if not self.several():
+            return 0
+        var words = 2 * len(self.shape) * len(self.parts)
+        for k in range(len(self.parts)):  # small-loop(the arrays)
+            words += self.parts[k].count()
+        return words
+
+    def lay[DEVICE: Bool](self, mut run: InterpRun[DEVICE], to_at: Int, at: Int) raises:
+        """The points' coordinates, point after point, to the words from to_at on; `room` words from `at` on. A tuple's
+        arrays go up as they are and are brought together by the run's own launch."""
+        var d = len(self.parts)
+        if d == 1:
+            run.load(to_at, self.parts[0].address, self.parts[0].count())
+            return
+        var rank = len(self.shape)
+        var next_at = at
+        for k in range(d):  # driver-loop: over the coordinates
+            var words = List[Float64](capacity=2 * rank)
+            for e in range(rank):  # small-loop(the axes: at most 8)
+                words.append(Float64(self.shape[e]))
+            for e in range(rank):  # small-loop(the axes: at most 8)
+                words.append(Float64(self.steps[k][e]))
+            run.put(next_at, words^)
+            run.load(next_at + 2 * rank, self.parts[k].address, self.parts[k].count())
+            run.run[IC_STACK](self.count, 4 + 4 * rank, InterpArgs(next_at + 2 * rank, to_at + k, next_at, rank, d))
+            next_at += 2 * rank + self.parts[k].count()
 
 
 def ip_rows_within(x: FnIntPtr, count: Int, low: Int, high: Int) -> Bool:

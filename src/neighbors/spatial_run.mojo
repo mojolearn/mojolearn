@@ -157,3 +157,27 @@ def spatial_graph_run(driver: XnDriver, request: SpatialGraphRequest) raises -> 
     if not done:
         raise Error("RuntimeError: spatial_neighbors: the image refused the room it counted")
     return out^
+
+
+def planar_delaunay_room(n: Int) -> Int:
+    """The neighbours that `planar_delaunay_run` may write for n points: a planar graph's edges, each from both ends."""
+    return max(6 * n, 2)
+
+
+def planar_delaunay_run(driver: XnDriver, coords: Int, n: Int, starts: Int, neighbors: Int) raises -> Int:
+    """Lane w779: the Delaunay graph of n distinct points of the plane from and to the column's own memory (a GPU's, on a GPU
+    column; x_neighbors/spatial_par.mojo `SpatialRequest.lent`), so nothing of the size of the data crosses to the host.
+    `coords` addresses n x 2 float32 whole numbers of at most 2^24 (inside the exact predicates' range), `starts` n + 1
+    int32 and `neighbors` `planar_delaunay_room(n)` of them, ascending in each row; how many were written."""
+    var info = xn_scratch_i32(SP_INFO_WORDS)
+    var info_at = Int(info.unsafe_ptr())
+    _ = xn_request_run(driver, XnOpRequest("spatial_graph",
+        [coords, starts, neighbors, 0, 0, 0, 0, info_at],
+        [n, SP_SOURCE_DELAUNAY, 1, 0, 0, SP_TRANSFORM_NONE, planar_delaunay_room(n), 2, 0, 1, 1],
+        [0.0, 0.0, 0.0, -1.0]))
+    var written = xn_i32_word(info_at, 0)
+    var refused = xn_i32_word(info_at, 2) != 0 or xn_i32_word(info_at, 3) != 0
+    _ = info^
+    if refused:
+        raise Error("RuntimeError: the planar Delaunay graph takes distinct points on a grid of 2^24 steps")
+    return written

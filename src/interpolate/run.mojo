@@ -94,6 +94,28 @@ struct InterpRun[DEVICE: Bool](Movable):
         self.old_places.append(fresh^)
         self.places.append(values^)
 
+    def room_for_places(mut self, count: Int) raises:
+        """Room for `count` places mp, which the next launch writes."""
+        var fresh = StWords[DType.int32, Self.DEVICE](count, 0, False)
+        swap(self.mp, fresh)
+        self.old_places.append(fresh^)
+
+    def give_places(mut self) raises -> StWords[DType.int32, Self.DEVICE]:
+        """The places mp, for another run; after `finish`."""
+        var held = StWords[DType.int32, Self.DEVICE](1, 0, False)
+        swap(self.mp, held)
+        return held^
+
+    def adopt_places(mut self, mut places: StWords[DType.int32, Self.DEVICE]):
+        """The places of the launches that follow, from another run's `give_places`; `places` then holds this run's own,
+        which the caller names after the run's end."""
+        swap(self.mp, places)
+
+    def address(self, at: Int) -> Int:
+        """Where the words from `at` on are, in this run's own memory (a GPU's on the GPU): for an entry that reads and
+        writes there, once the queued launches are done (`st_wait`) and before the next one."""
+        return Int(self.w.at() + at)
+
     def sort_places(mut self, at: Int, n: Int) raises:
         """The places mp of the launches that follow: the numbers 0 .. n - 1 of the n words from `at` on (no NaN) in
         ascending order of the words, equal ones in their own order. The GPU's radix sort (core/device_sort64.mojo), or the

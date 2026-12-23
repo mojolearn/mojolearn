@@ -8,31 +8,31 @@ launches cells of interpolate/triangle_cells.mojo and interpolate/facet_cells.mo
 (interpolate/run.mojo).
 
 IN THE PLANE the triangulation is made once from the product's exact Delaunay graph (neighbors/spatial_run.mojo
-`spatial_graph_run`, the neighbour family's entry of this library's column, asked once a call), over the points' places on
-a grid of 2^24 steps along the longer axis; points that share a place count once, the lowest row. That entry takes host
-rows, so making the float32 rows and reading the graph back is host work on every column, which a GPU library reports
-(core/host_ran.mojo); the graph itself, the triangles, the slopes and the values are made where the call was asked to.
+`planar_delaunay_run`, the neighbour family's entry of this library's column, asked once a call), over the points' places on
+a grid of 2^24 steps along the longer axis; points that share a place count once, the lowest row. That entry reads the
+points' float32 rows from this run's own memory and writes the graph there, so on a GPU nothing of the size of the data
+comes back to the host between the points and the values.
 
 IN MORE DIMENSIONS there is no triangulation to keep: each point asked for finds its own simplex
 (interpolate/facet_cells.mojo). No state."""
 from core.d64_words import dmul, dv, dw
 from core.fn_entry_kit import FN_F64, FN_I64, FnIntPtr, FnF64Ptr, FnResult
-from core.host_ran import HOST_RAN_REPORTS, host_ran_text
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
+from decomposition.structured_run import StWords
 from interpolate.admit import (
-    IP_P, InterpArray, ip_asked_shape, ip_field, ip_finite, ip_needed, ip_product, ip_ranges, ip_rows_within, ip_shape,
+    Asked, IP_P, InterpArray, ip_field, ip_finite, ip_needed, ip_product, ip_ranges, ip_rows_within, ip_shape,
 )
 from interpolate.piece_entry import _constants
 from interpolate.run import InterpRun
 from interpolate.triangle_cells import SLOPE_STATE
 from interpolate.words import (
-    FACET_AXES, GRID_BITS, GRID_SHIFT, IC_BESIDE, IC_CLOUGH, IC_FACE, IC_FACET, IC_FAN, IC_MIX, IC_PLACE, IC_RING, IC_SAME,
-    IC_SLOPE_MOVE, IC_SLOPE_ROW, IC_SLOPE_SUM, IC_SLOPE_TIMES, IC_SNAP, IC_SPREAD, IP_BLOCK, IP_RUN, InterpArgs, ip_blocks,
+    FACET_AXES, FACET_RUN, GRID_BITS, IC_BESIDE, IC_BOXES, IC_CLOUGH, IC_CURVE, IC_FACE, IC_FACET, IC_FAN, IC_GRAPH,
+    IC_KEPT, IC_MIX, IC_PLACE, IC_RING, IC_SAME, IC_SLOPE_MOVE, IC_SLOPE_ROW, IC_SLOPE_SUM, IC_SLOPE_TIMES, IC_SNAP,
+    IC_SPREAD, IC_TAKE, IP_BLOCK, IP_RUN, InterpArgs, ip_blocks,
 )
 from neighbors.neighbors_native_driver import XnDriver
 from neighbors.seam_entries import nbr_xn_device_entry, nbr_xn_host_entry
-from neighbors.spatial_run import SpatialGraphRequest, spatial_graph_run
-from x_neighbors.spatial_par import SP_SOURCE_DELAUNAY, SP_TRANSFORM_NONE
+from neighbors.spatial_run import planar_delaunay_room, planar_delaunay_run
 
 #: scipy's defaults of the slopes' solve
 comptime SLOPE_TOL = Float64(1e-6)
@@ -77,7 +77,7 @@ struct _Points(Movable):
             raise _flat(where, self.d)
         var low = List[Float64]()
         var high = List[Float64]()
-        ip_ranges(self.address, self.n, self.d, low, high)
+        ip_ranges(points.f64(), self.n, self.d, low, high)
         var most = Float64(1 << GRID_BITS) if self.d == 2 else 1.0
         var widest = 0.0
         for e in range(self.d):  # small-loop(the axes)
@@ -96,62 +96,54 @@ struct _Points(Movable):
             self.box.append(most / high[e] if rescale and high[e] > 0.0 else factor)
 
 
-def _csr[DEVICE: Bool](points: _Points, where: String) raises -> List[Int32]:
-    """The Delaunay graph of the points' places as a CSR over all n rows: n + 1 starts, then the neighbours, ascending in
-    each row; a row whose place a lower one has is empty."""
+struct _Graph[DEVICE: Bool](Movable):
+    """The Delaunay graph of the points' places as a CSR over all n rows, on the call's column: n + 1 starts, then the
+    `edges` neighbours, ascending in each row; a row whose place a lower one has is empty."""
+    var places: StWords[DType.int32, Self.DEVICE]
+    var edges: Int
+
+    def __init__(out self, var places: StWords[DType.int32, Self.DEVICE], edges: Int):
+        self.places = places^
+        self.edges = edges
+
+
+def _csr[DEVICE: Bool](points: _Points, where: String) raises -> _Graph[DEVICE]:
+    """The graph of the points, made where the call was asked to: their float32 rows and what follows are words of the run,
+    which the neighbour family's entry of the same column reads and writes in place."""
     var n = points.n
     var u_at = 2 * n + 4
     var v_at = u_at + 2 * n
     var key_at = v_at + 2 * n
     var first_at = key_at + n
-    var places = List[Float64](length=2 * n, fill=0.0)
-    var first = List[Float64](length=n, fill=0.0)
-    var run = InterpRun[DEVICE](first_at + n)
+    var blocks_at = first_at + n + 1
+    var kept_at = blocks_at + n // IP_RUN + 1  # the rows that stand on a place of their own, and their coordinates
+    var pairs_at = kept_at + n
+    var starts_at = pairs_at + n  # the graph over those: int32, two a word
+    var near_at = starts_at + n // 2 + 1
+    var run = InterpRun[DEVICE](near_at + planar_delaunay_room(n) // 2 + 1)
     run.load(0, points.address, 2 * n)
     run.put(2 * n, points.box.copy())
     run.run[IC_SNAP](2 * n, 12, InterpArgs(0, u_at, v_at, 2 * n, 2))
     run.run[IC_SAME](n, 4, InterpArgs(v_at, key_at, first_at, 0, 0, 0))
     run.sort_places(key_at, n)
     run.run[IC_SAME](n, 4, InterpArgs(v_at, key_at, first_at, 0, 0, 1))
-    run.take(v_at, 2 * n, Int(places.unsafe_ptr()))
-    run.take(first_at, n, Int(first.unsafe_ptr()))
-    run.finish()
-    var kept = List[Int32](capacity=n)
-    var rows = List[Float32](capacity=2 * n)
-    for i in range(n):  # PACK: the graph's float32 rows, which it takes from host memory (`_graph_notice`)
-        if dw(first[i]) != UInt64(0):
-            kept.append(Int32(i))
-            rows.append(Float32(Int(dw(places[2 * i])) - GRID_SHIFT))  # (at most 2^24: exact)
-            rows.append(Float32(Int(dw(places[2 * i + 1])) - GRID_SHIFT))
-    var count = len(kept)
+    run.put(first_at + n, List[Float64](length=1, fill=0.0))
+    _constants(run, first_at, blocks_at, n + 1, 1, True)  # how many stand on a place of their own before each row
+    var count = Int(run.values(first_at + n, 1)[0])
     if count < 3:
         raise _flat(where, 2)
-    var request = SpatialGraphRequest(Int(rows.unsafe_ptr()), count, SP_SOURCE_DELAUNAY, 1, 0.0, False, 0.0, 0.0, -1.0,
-                                      False, SP_TRANSFORM_NONE, 2, False, 1)
+    run.run[IC_KEPT](n, 4, InterpArgs(v_at, 0, first_at, kept_at, pairs_at))
+    run.finish()  # the graph's entry reads those words and writes the graph's where they are
     var driver: XnDriver
     comptime if DEVICE:
         driver = XnDriver(nbr_xn_device_entry())
     else:
         driver = XnDriver(nbr_xn_host_entry())
-    var graph = spatial_graph_run(driver, request)
-    _ = len(rows)  # read by the graph through their address
-    var made = List[Int32](capacity=n + 1 + graph.conn_nnz)
-    var next_kept = 0
-    for i in range(n):  # PACK: the starts over all the rows
-        made.append(graph.conn_indptr[next_kept])
-        if next_kept < count and Int(kept[next_kept]) == i:
-            next_kept += 1
-    made.append(graph.conn_indptr[count])
-    for e in range(graph.conn_nnz):  # PACK: the neighbours by their rows
-        made.append(kept[Int(graph.conn_indices[e])])
-    return made^
-
-
-def _graph_notice(mut fields: FnResult, name: String):
-    """A GPU library says which part of a triangulation it ran on the CPU."""
-    comptime if HOST_RAN_REPORTS:
-        fields.notice(MEMBER_NOTICE_CATEGORY_USER, host_ran_text("interpolate." + name,
-            "the float32 rows of the Delaunay graph", "the graph takes its rows from host memory"))
+    var edges = planar_delaunay_run(driver, run.address(pairs_at), count, run.address(starts_at), run.address(near_at))
+    run.room_for_places(n + 1 + edges)
+    run.run[IC_GRAPH](n + 1 + edges, 2, InterpArgs(starts_at, near_at, first_at, kept_at, n))
+    run.finish()
+    return _Graph[DEVICE](run.give_places(), edges)
 
 
 def _cut_words(edges: Int) -> Int:
@@ -295,8 +287,7 @@ def fn_scattered_fit[DEVICE: Bool](cubic: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF
         return fields^
     var n = points.n
     var graph = _csr[DEVICE](points, where)
-    _graph_notice(fields, name)
-    var edges = len(graph) - n - 1
+    var edges = graph.edges
     var u_at = 2 * n + 4
     var v_at = u_at + 2 * n
     var tri_at = v_at + 2 * n
@@ -307,7 +298,7 @@ def fn_scattered_fit[DEVICE: Bool](cubic: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF
     var run = InterpRun[DEVICE](work_at + max(_cut_words(edges), _slope_words(n, curves)))
     run.load(0, points.address, 2 * n)
     run.put(2 * n, points.box.copy())
-    run.lay_places(graph^)
+    run.adopt_places(graph.places)
     run.run[IC_SNAP](2 * n, 12, InterpArgs(0, u_at, v_at, 2 * n, 2))
     var made = _cut(run, n, edges, v_at, tri_at, beside_at, work_at, where)
     run.take(tri_at, 3 * made, _rows_field(fields, 0, made, 3))
@@ -361,8 +352,8 @@ struct _Kept(Movable):
         if not wide or self.neighbors.dims != self.simplices.dims:
             raise Error("ValueError: " + where + ": simplices and neighbors must both have the shape (m, 3)")
         self.count = self.simplices.dims[0]
-        if (not ip_rows_within(self.simplices.address, 3 * self.count, 0, points.n)
-                or not ip_rows_within(self.neighbors.address, 3 * self.count, -1, self.count)):
+        if (not ip_rows_within(self.simplices.i64(), 3 * self.count, 0, points.n)
+                or not ip_rows_within(self.neighbors.i64(), 3 * self.count, -1, self.count)):
             raise Error("ValueError: " + where + ": simplices must hold rows of points and neighbors rows of simplices, or -1")
         if cubic and self.gradients.count() != 2 * points.n * curves:
             raise Error("ValueError: " + where + ": gradients must have the shape of values and a last axis of 2")
@@ -380,11 +371,11 @@ def fn_scattered[DEVICE: Bool](cubic: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF64Pt
         raise Error("ValueError: this mode of interpolation available only for 2-D data")
     var kept = _Kept(a, q, points, curves, cubic, where)
     var whole = InterpArray(a, q, 3).given  # (a fit has looked at the points already)
-    return _values_at[DEVICE](points, values, curves, InterpArray(a, q, 2), kept, whole, cubic, f[0], f[1], q[IP_P + 1],
-                              name)
+    var asked = Asked(a, 2)
+    return _values_at[DEVICE](points, values, curves, asked, kept, whole, cubic, f[0], f[1], q[IP_P + 1], name)
 
 
-def scattered_values[DEVICE: Bool](points: InterpArray, values: InterpArray, asked: InterpArray, cubic: Bool, fill: Float64,
+def scattered_values[DEVICE: Bool](points: InterpArray, values: InterpArray, mut asked: Asked, cubic: Bool, fill: Float64,
                                    tol: Float64, most: Int, rescale: Bool, name: String) raises -> FnResult:
     """The same without a fit: griddata's 'linear' and 'cubic'."""
     var where = "mojolearn.interpolate." + name
@@ -393,16 +384,16 @@ def scattered_values[DEVICE: Bool](points: InterpArray, values: InterpArray, ask
     return _values_at[DEVICE](own, values, curves, asked, _Kept(), False, cubic, fill, tol, most, name)
 
 
-def _values_at[DEVICE: Bool](points: _Points, values: InterpArray, curves: Int, asked: InterpArray, kept: _Kept,
+def _values_at[DEVICE: Bool](points: _Points, values: InterpArray, curves: Int, mut asked: Asked, kept: _Kept,
                              whole: Bool, cubic: Bool, fill: Float64, tol: Float64, most: Int, name: String) raises -> FnResult:
     var where = "mojolearn.interpolate." + name
-    ip_needed(asked, where, String("xi"))
+    asked.needed(where)
     var n = points.n
     var d = points.d
-    var shape = List[Int]()
-    var count = ip_asked_shape(asked, d, shape)
+    asked.settle(d)
+    var count = asked.count
     var fields = ip_field(String("y"))
-    var dst = fields.alloc(0, ip_shape(shape, values.dims, 1))
+    var dst = fields.alloc(0, ip_shape(asked.shape, values.dims, 1))
     var size = count * curves
     if size == 0:
         return fields^
@@ -421,26 +412,37 @@ def _values_at[DEVICE: Bool](points: _Points, values: InterpArray, curves: Int, 
     if d > 2:
         if not whole:
             _not_flat[DEVICE](points, where)
-        var run = InterpRun[DEVICE](next_at)
-        _load_data(run, points, values, curves, asked, count, fill, f_at, asked_at, fill_at)
+        # the points in the order of a curve that keeps neighbours together, and the box around each FACET_RUN of them, so
+        # that a pivot looks into a few boxes and not at every point
+        var boxes = (n + FACET_RUN - 1) // FACET_RUN
+        var key_at = next_at
+        var sorted_at = key_at + n
+        var box_words = sorted_at + n * d
+        var room_at = box_words + 2 * d * boxes
+        var run = InterpRun[DEVICE](room_at + asked.room())
+        _load_data(run, points, values, curves, asked, fill, f_at, asked_at, fill_at, room_at)
         run.run[IC_SNAP](n * d, 6, InterpArgs(0, u_at, 0, box_at, d))
         run.run[IC_SNAP](count * d, 6, InterpArgs(asked_at, asked_u, 0, box_at, d))
-        var each = max(_FACET_ROUND // n, 1024)
+        run.run[IC_CURVE](n, 60, InterpArgs(u_at, key_at, 0, 0, 0, d))
+        run.sort_places(key_at, n)
+        run.run[IC_TAKE](n * d, 1, InterpArgs(u_at, sorted_at, 0, 0, n, n, 0, 0, 0, d))
+        run.run[IC_BOXES](boxes, 2 * FACET_RUN * d, InterpArgs(sorted_at, box_words, 0, 0, n, d))
+        var each = max(_FACET_ROUND // (boxes + 8 * FACET_RUN), 1024)
         var first = 0
         while first < count:  # driver-loop: over the launches (_FACET_ROUND)
-            run.run[IC_FACET](min(each, count - first), 40 * n * (d + 1),
-                              InterpArgs(u_at, asked_u + first * d, place_at + first * wide, 0, n, d))
+            run.run[IC_FACET](min(each, count - first), 80 * (2 * boxes + 8 * FACET_RUN) * (d + 1),
+                              InterpArgs(sorted_at, asked_u + first * d, place_at + first * wide, box_words, n, d))
             first += each
         run.run[IC_MIX](count * ip_blocks(curves), 2 * (d + 1) * IP_BLOCK,
                         InterpArgs(place_at, f_at, fill_at, out_at, d + 1, 0, 0, 0, 0, 0, curves))
         run.take(out_at, size, dst)
         run.finish()
         return fields^
-    var graph = List[Int32]()
+    var graph = List[_Graph[DEVICE]]()
+    var edges = 0
     if kept.count == 0:
-        graph = _csr[DEVICE](points, where)
-        _graph_notice(fields, name)
-    var edges = max(len(graph) - n - 1, 0)
+        graph.append(_csr[DEVICE](points, where))
+        edges = graph[0].edges
     var room = kept.count if kept.count > 0 else 2 * n
     var v_at = next_at
     var asked_v = v_at + 2 * n
@@ -451,8 +453,8 @@ def _values_at[DEVICE: Bool](points: _Points, values: InterpArray, curves: Int, 
     var work = 0
     if kept.count == 0:
         work = max(_cut_words(edges), _slope_words(n, curves) if cubic else 0)
-    var run = InterpRun[DEVICE](work_at + work)
-    _load_data(run, points, values, curves, asked, count, fill, f_at, asked_at, fill_at)
+    var run = InterpRun[DEVICE](work_at + max(work, asked.room()))
+    _load_data(run, points, values, curves, asked, fill, f_at, asked_at, fill_at, work_at)
     run.run[IC_SNAP](2 * n, 12, InterpArgs(0, u_at, v_at, box_at, 2))
     run.run[IC_SNAP](2 * count, 12, InterpArgs(asked_at, asked_u, asked_v, box_at, 2))
     var made = kept.count
@@ -462,7 +464,7 @@ def _values_at[DEVICE: Bool](points: _Points, values: InterpArray, curves: Int, 
         if cubic:
             run.load(slope_at, kept.gradients.address, 2 * n * curves)
     else:
-        run.lay_places(graph^)
+        run.adopt_places(graph[0].places)
         made = _cut(run, n, edges, v_at, tri_at, beside_at, work_at, where)
         if cubic and not _slopes(run, n, edges, curves, u_at, f_at, box_at + 2, slope_at, work_at, tol, most):
             _slope_notice(fields)
@@ -482,10 +484,11 @@ def _values_at[DEVICE: Bool](points: _Points, values: InterpArray, curves: Int, 
 
 
 def _load_data[DEVICE: Bool](mut run: InterpRun[DEVICE], points: _Points, values: InterpArray, curves: Int,
-                             asked: InterpArray, count: Int, fill: Float64, f_at: Int, asked_at: Int, fill_at: Int) raises:
-    """The points, their box, the values, the points asked for and the fill value to their words."""
+                             asked: Asked, fill: Float64, f_at: Int, asked_at: Int, fill_at: Int, room_at: Int) raises:
+    """The points, their box, the values, the points asked for (`asked.room` words to work in at room_at) and the fill
+    value to their words."""
     run.load(0, points.address, points.n * points.d)
     run.put(points.n * points.d, points.box.copy())
     run.load(f_at, values.address, points.n * curves)
-    run.load(asked_at, asked.address, count * points.d)
+    asked.lay(run, asked_at, room_at)
     run.put(fill_at, List[Float64](length=1, fill=fill))
