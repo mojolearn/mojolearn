@@ -1882,7 +1882,8 @@ def _lane_schema_expects(lane, by_path, by_class, schema_fns, fixtures):
         return [], [], "its digest is a make's state after the call"
     if str(call.get("method") or "").startswith("attribute:"):
         # audit w530-t17a: an attribute read (tools/ops/gen_member_schema.py VERIFY_ATTRIBUTE_CALL); its values are
-        # judged by the member cases, its digest against the reference
+        # judged by the member cases, or by the lane's own "expect" (core/verify_run.mojo `_attribute_digest`), its
+        # digest against the reference
         return [], [], "its digest is a fitted attribute's words, read through mojolearn_estimator_attribute"
     m = _method_of(e, call.get("method"))
     if m is None:

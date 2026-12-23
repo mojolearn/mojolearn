@@ -933,14 +933,15 @@ def _result_states(method: SchemaMethod, fields: List[ResultArray]) -> List[Int]
 comptime VERIFY_ATTRIBUTE_CALL = "attribute:"
 
 
-def _attribute_digest(handle: Int, lane: VerifyLane) raises -> String:
+def _attribute_digest(handle: Int, lane: VerifyLane, judge: Bool, mut judged: VerifyJudged) raises -> String:
     """THE DIGEST OF ONE FITTED ATTRIBUTE (audit w530-t17a): the attribute `lane.call_method` names after
     VERIFY_ATTRIBUTE_CALL, read whole through mojolearn_estimator_attribute as a caller reads it (core/verify_c.mojo
     `verify_c_attribute_shape`, `verify_c_attribute_values`: its extents, dtype and bytes), digested as one RESULT field
     under "<class>.<attribute>" (core/member_digest.mojo `result_digest_hex`). It is how a rider judges an
     intermediate result made at its first read from the fitted state, which digest_ does not hash (member_digest
     `_run_names`: GARCH resid_, ARIMA fittedvalues_, ...), on its owner's one fit; reading it is what makes it. Once per
-    such rider, after the fit; no input is read (a tamper reaches it through the fit)."""
+    such rider, after the fit; no input is read (a tamper reaches it through the fit). `judge`: the values the lane's
+    own "expect" states are judged on the field the digest hashes (lane w718: CompoundKernel's theta)."""
     var start = String(VERIFY_ATTRIBUTE_CALL).byte_length()
     var name = String(lane.call_method[byte=start:lane.call_method.byte_length()])
     var cls = member_state_find(handle)[].record.name.copy()
@@ -952,6 +953,8 @@ def _attribute_digest(handle: Int, lane: VerifyLane) raises -> String:
     var dtype = verify_c_attribute_values(cls, handle, name, data)
     var fields = List[ResultArray]()
     fields.append(result_shaped(name.copy(), dtype, extents, data^))
+    if judge and lane.states_answer():
+        _judge(lane, List[ResultArray](), fields, judged)
     return result_digest_hex(cls + "." + name, fields)
 
 
@@ -968,7 +971,7 @@ def _call_digest(handle: Int, index: Int, lane: VerifyLane, mut fx: VerifyFixtur
     the RESULT's fields read in place before it is freed (`_judge_result`: the bytes the digest reads; no copy, no
     second call, no download), into `judged`."""
     if lane.call_method.startswith(VERIFY_ATTRIBUTE_CALL):
-        return _attribute_digest(handle, lane)
+        return _attribute_digest(handle, lane, judge, judged)
     ref e = schema_estimator_ref(index)[]
     var m = schema_method_find(e, lane.call_method)
     if m < 0:
