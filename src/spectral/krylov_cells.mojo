@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""THE CELLS AND SCALAR STEPS OF THE KRYLOV SOLVERS (lane w740, 2026-12-23): sparse.linalg's cg, bicgstab, gmres, minres,
-lsqr, lsmr and eigs. spectral/krylov.mojo sequences them; spectral/host/krylov_host.mojo and spectral/krylov_device.mojo
-run the same functions on the host's cores and in the kernels, so every column makes the same words.
+"""THE CELLS AND SCALAR STEPS OF THE KRYLOV SOLVERS (lane w740, 2026-12-23): sparse.linalg's cg, bicgstab, bicg, cgs,
+tfqmr, qmr, gmres, lgmres, gcrotmk, minres, lsqr, lsmr and eigs. spectral/krylov.mojo sequences them;
+spectral/host/krylov_host.mojo and spectral/krylov_device.mojo run the same functions on the host's cores and in the
+kernels, so every column makes the same words.
 
   kry_cell   one element of a vector update, from the words W and at most three vectors at that element
   kry_step   the scalars of one step, by one thread, on W and the small arrays of a restart cycle
@@ -23,8 +24,8 @@ comptime KRY_HUGE = Float32(3.4028234663852886e38)
 
 comptime KW_WORDS = 40
 
-# ---- cg and bicgstab
-comptime KW_STATE = 0  # bicgstab: 0 go on, 1 converged, -10 / -11 SciPy's breakdowns
+# ---- cg, bicgstab, bicg, cgs, tfqmr and qmr
+comptime KW_STATE = 0  # 0 go on, 1 converged, 2 out of float32's range, below 0 SciPy's breakdown codes (cg: unread)
 comptime KW_RR = 1
 comptime KW_RHO = 2
 comptime KW_BEFORE = 3
@@ -40,6 +41,22 @@ comptime KW_ATOL = 12
 comptime KW_BB = 13
 comptime KW_START = 14  # r~ . r~
 comptime KW_FLAGS = 15
+comptime KW_COEF = 16  # tfqmr: of d; qmr: of p
+comptime KW_COEF2 = 17  # qmr: of q
+comptime KW_TAU = 18
+comptime KW_THETA = 19
+comptime KW_ETA = 20
+comptime KW_WW = 21
+comptime QM_DELTA = 22
+comptime QM_EPS = 23
+comptime QM_VV = 24
+comptime QM_RHO = 25
+comptime QM_XI = 26
+comptime QM_GAMMA = 27
+comptime QM_ADD = 28
+comptime QM_KEEP = 29
+comptime QM_IV = 30
+comptime QM_IW = 31
 
 # ---- minres
 comptime MR_STATE = 0  # SciPy's istop; MR_BAD when M or A is no operator the method takes
@@ -128,9 +145,11 @@ comptime LM_C1 = 36
 comptime LM_C2 = 37
 comptime LM_C3 = 38
 
-# ---- the Arnoldi basis of gmres and eigs. The small array Q of a cycle of R steps, LD = R + 1: column j of the
-# Hessenberg matrix at j LD (its LD rows contiguous), then gmres' R rotations (cosine, sine) and its LD right sides
-comptime GA_STATE = 0  # gmres: |residual| of the projected problem, -1 at a breakdown; eigs: the first breakdown, -1
+# ---- the Arnoldi basis of gmres, lgmres, gcrotmk and eigs. The small array Q of a cycle of at most R steps, LD = R + 1:
+# column j of the Hessenberg matrix at j LD (its LD rows contiguous), then the R rotations (cosine, sine), the LD right
+# sides and the R unknowns y of the last solve. gcrotmk's basis starts with W[GA_LEAD] vectors that are none of the
+# Arnoldi ones (its C): the first GA_LEAD rows of a column are their coefficients (GCROT's B), the Hessenberg rows follow
+comptime GA_STATE = 0  # |residual| of the projected problem, -1 at a breakdown; eigs: the first breakdown, -1
 comptime GA_H0 = 1
 comptime GA_H1 = 2
 comptime GA_INV = 3
@@ -138,7 +157,15 @@ comptime GA_LD = 4
 comptime GA_RR = 5
 comptime GA_BB = 6
 comptime GA_MB = 7
-comptime GA_T = 8
+comptime GA_T = 8  # the square of the norm a cycle starts from
+comptime GA_LEAD = 9
+comptime GA_OUTER = 10  # lgmres: the augmentation vectors held,
+comptime GA_INNER = 11  # the Krylov steps before them,
+comptime GA_FRONT = 12  # or 1: they come first
+comptime GA_NX = 13
+comptime GA_SX = 14
+comptime GA_GAMMA = 15
+comptime GA_WORDS = 16
 
 # ---- the cells: d[i] is the element's old value, S and T slots of W
 comptime KC_COPY = 0  # a
@@ -159,6 +186,12 @@ comptime KC_SQUARE = 14  # d + (W[S] a)^2
 comptime KC_ZERO_FLAG = 15  # 1 where a is 0, else 0
 comptime KC_RECIP = 16  # 1 / a, 0 where a is 0
 comptime KC_XMBY = 17  # a - W[S] d
+comptime KC_SUM = 18  # a + b
+comptime KC_APB = 19  # a + W[S] b
+comptime KC_AMB = 20  # a - W[S] b
+comptime KC_CGS_P = 21  # a + W[S] (b + W[S] d)
+comptime KC_TF_V = 22  # W[S] (a + W[S] d)
+comptime KC_LIN = 23  # W[S] a + W[T] d
 
 # ---- the scalar steps
 comptime KS_CG_BETA = 0
@@ -187,6 +220,22 @@ comptime KS_GM_START = 22
 comptime KS_GM_ROTATE = 23
 comptime KS_GM_SOLVE = 24
 comptime KS_GA_OPEN = 25  # eigs: no breakdown yet
+comptime KS_BC_BETA = 26  # bicg and cgs
+comptime KS_TF_OPEN = 27
+comptime KS_TF_COEF = 28
+comptime KS_TF_TURN = 29
+comptime KS_TF_BETA = 30
+comptime KS_QM_START = 31
+comptime KS_QM_OPEN = 32
+comptime KS_QM_COEF = 33
+comptime KS_QM_BETA = 34
+comptime KS_QM_STEP = 35
+comptime KS_FG_HY = 36  # lgmres and gcrotmk: the images of a cycle's solution y (kept at the small array's end)
+comptime KS_FG_BY = 37
+comptime KS_FG_YV = 38
+comptime KS_FG_UNIT = 39
+comptime KS_LG_YV = 40
+comptime KS_LG_YO = 41
 
 
 @always_inline
@@ -277,6 +326,20 @@ def kry_cell[CELL: Int, S: Int, T: Int](w: F32Ptr, d: F32Ptr, a: F32Ptr, b: F32P
     elif CELL == KC_SQUARE:
         var s = tf_mul(w.unsafe_load(S), x)
         return tf_fma(s, s, d.unsafe_load(i))
+    elif CELL == KC_SUM:
+        return tf_add(x, b.unsafe_load(i))
+    elif CELL == KC_APB:
+        return tf_fma(w.unsafe_load(S), b.unsafe_load(i), x)
+    elif CELL == KC_AMB:
+        return tf_fma(-w.unsafe_load(S), b.unsafe_load(i), x)
+    elif CELL == KC_CGS_P:
+        var s = w.unsafe_load(S)
+        return tf_fma(s, tf_fma(s, d.unsafe_load(i), b.unsafe_load(i)), x)
+    elif CELL == KC_TF_V:
+        var s = w.unsafe_load(S)
+        return tf_mul(s, tf_fma(s, d.unsafe_load(i), x))
+    elif CELL == KC_LIN:
+        return tf_fma(w.unsafe_load(S), x, tf_mul(w.unsafe_load(T), d.unsafe_load(i)))
     elif CELL == KC_ZERO_FLAG:
         return Float32(1.0) if x == Float32(0.0) else Float32(0.0)
     else:
@@ -372,6 +435,126 @@ def _bicgstab_step[STEP: Int](w: F32Ptr, j: Int):
 
 
 @always_inline
+def _transpose_free_step[STEP: Int](w: F32Ptr, j: Int):
+    """bicg's and cgs' beta (iterative.py) and tfqmr's scalars (tfqmr.py), step j of the run (from 0)."""
+    var zero = Float32(0.0)
+    var one = Float32(1.0)
+    comptime if STEP == KS_BC_BETA:
+        # the breakdown bound is relative, as bicgstab's (`_bicgstab_step`)
+        var rho = w.unsafe_load(KW_RHO)
+        var least = tf_mul(tf_mul(KRY_EPS, KRY_EPS),
+                           tf_mul(_root(w.unsafe_load(KW_START)), _root(w.unsafe_load(KW_RR))))
+        var broke = abs(rho) <= least
+        w.unsafe_store(KW_STATE, Float32(-10.0) if broke else zero)
+        w.unsafe_store(KW_BETA, tf_div(rho, w.unsafe_load(KW_BEFORE)) if j > 0 and not broke else zero)
+        w.unsafe_store(KW_BEFORE, rho)
+    elif STEP == KS_TF_OPEN:
+        var rr = w.unsafe_load(KW_RR)
+        w.unsafe_store(KW_STATE, zero)
+        w.unsafe_store(KW_RHO, rr)
+        w.unsafe_store(KW_BEFORE, rr)
+        w.unsafe_store(KW_TAU, _root(rr))
+        w.unsafe_store(KW_THETA, zero)
+        w.unsafe_store(KW_ETA, zero)
+    elif STEP == KS_TF_COEF:
+        if j % 2 == 0:
+            var rv = w.unsafe_load(KW_RV)
+            var rho = w.unsafe_load(KW_RHO)
+            var broke = rv == zero or rho == zero
+            w.unsafe_store(KW_STATE, Float32(-1.0) if broke else zero)
+            w.unsafe_store(KW_ALPHA, zero if broke else tf_div(rho, rv))
+        var theta = w.unsafe_load(KW_THETA)
+        w.unsafe_store(KW_COEF, tf_mul(tf_mul(theta, theta),
+                                       _ratio(w.unsafe_load(KW_ETA), w.unsafe_load(KW_ALPHA))))
+    elif STEP == KS_TF_TURN:
+        var ww = w.unsafe_load(KW_WW)
+        var alpha = w.unsafe_load(KW_ALPHA)
+        var tau = w.unsafe_load(KW_TAU)
+        var theta = _ratio(_root(ww), tau)
+        var c2 = tf_div(one, tf_fma(theta, theta, one))
+        tau = tf_mul(tau, tf_mul(theta, tf_sqrt(c2)))
+        w.unsafe_store(KW_THETA, theta)
+        w.unsafe_store(KW_TAU, tau)
+        w.unsafe_store(KW_ETA, tf_mul(c2, alpha))
+        if not (ww <= KRY_HUGE and abs(alpha) <= KRY_HUGE):
+            w.unsafe_store(KW_STATE, Float32(2.0))
+        elif w.unsafe_load(KW_STATE) == zero:
+            # tau sqrt(j + 1) bounds the residual's norm (Freund, SIAM J. Sci. Comput. 14 (1993) 470)
+            if tf_mul(tau, tf_sqrt(Float32(j + 1))) <= w.unsafe_load(KW_ATOL):
+                w.unsafe_store(KW_STATE, one)
+    else:
+        var rho = w.unsafe_load(KW_RHO)
+        w.unsafe_store(KW_BETA, _ratio(rho, w.unsafe_load(KW_BEFORE)))
+        w.unsafe_store(KW_BEFORE, rho)
+
+
+@always_inline
+def _qmr_step[STEP: Int](w: F32Ptr, j: Int):
+    """scipy/sparse/linalg/_isolve/iterative.py qmr without preconditioners (y is v~, z is w~), step j of the run. v and w
+    are unit vectors, so delta is measured against float32's eps as SciPy measures it; rho, xi and epsilon carry the
+    scale of A and are breakdowns at 0 alone."""
+    var zero = Float32(0.0)
+    var one = Float32(1.0)
+    comptime if STEP == KS_QM_START:
+        var norm = _root(w.unsafe_load(KW_RR))
+        w.unsafe_store(QM_RHO, norm)
+        w.unsafe_store(QM_XI, norm)
+        w.unsafe_store(QM_GAMMA, one)
+        w.unsafe_store(KW_ETA, Float32(-1.0))
+        w.unsafe_store(KW_THETA, zero)
+    elif STEP == KS_QM_OPEN:
+        var rho = w.unsafe_load(QM_RHO)
+        var xi = w.unsafe_load(QM_XI)
+        var state = zero
+        if xi == zero:
+            state = Float32(-15.0)
+        if rho == zero:
+            state = Float32(-10.0)
+        w.unsafe_store(KW_STATE, state)
+        w.unsafe_store(QM_IV, _ratio(one, rho))
+        w.unsafe_store(QM_IW, _ratio(one, xi))
+    elif STEP == KS_QM_COEF:
+        var delta = w.unsafe_load(QM_DELTA)
+        if w.unsafe_load(KW_STATE) == zero and abs(delta) <= KRY_EPS:
+            w.unsafe_store(KW_STATE, Float32(-13.0))
+        var share = zero
+        if j > 0 and w.unsafe_load(KW_STATE) == zero:
+            share = _ratio(delta, w.unsafe_load(QM_EPS))
+        w.unsafe_store(KW_COEF, tf_mul(w.unsafe_load(QM_XI), share))
+        w.unsafe_store(KW_COEF2, tf_mul(w.unsafe_load(QM_RHO), share))
+    elif STEP == KS_QM_BETA:
+        var epsilon = w.unsafe_load(QM_EPS)
+        if w.unsafe_load(KW_STATE) == zero and epsilon == zero:
+            w.unsafe_store(KW_STATE, Float32(-14.0))
+        w.unsafe_store(KW_BETA, _ratio(epsilon, w.unsafe_load(QM_DELTA))
+                                if w.unsafe_load(KW_STATE) == zero else zero)
+    else:
+        var add = zero
+        var keep = zero
+        var before = w.unsafe_load(QM_RHO)
+        var rho = _root(w.unsafe_load(QM_VV))
+        w.unsafe_store(QM_RHO, rho)
+        w.unsafe_store(QM_XI, _root(w.unsafe_load(KW_WW)))
+        if w.unsafe_load(KW_STATE) == zero:
+            var beta = w.unsafe_load(KW_BETA)
+            var last = w.unsafe_load(QM_GAMMA)
+            var theta = tf_div(rho, tf_mul(last, abs(beta)))
+            var gamma = tf_div(one, tf_sqrt(tf_fma(theta, theta, one)))
+            if gamma <= KRY_EPS:
+                w.unsafe_store(KW_STATE, Float32(-12.0))
+            else:
+                var share = tf_div(gamma, last)
+                add = tf_mul(tf_mul(-w.unsafe_load(KW_ETA), tf_div(before, beta)), tf_mul(share, share))
+                keep = tf_mul(w.unsafe_load(KW_THETA), gamma)
+                keep = tf_mul(keep, keep)
+                w.unsafe_store(KW_THETA, theta)
+                w.unsafe_store(QM_GAMMA, gamma)
+                w.unsafe_store(KW_ETA, add)
+        w.unsafe_store(QM_ADD, add)
+        w.unsafe_store(QM_KEEP, keep)
+
+
+@always_inline
 def _minres_step[STEP: Int](w: F32Ptr, j: Int):
     """scipy/sparse/linalg/_isolve/minres.py, iteration j (from 1)."""
     var zero = Float32(0.0)
@@ -403,12 +586,16 @@ def _minres_step[STEP: Int](w: F32Ptr, j: Int):
         w.unsafe_store(MR_OLDB, oldb)
         w.unsafe_store(MR_BETA, beta)
         var sum = tf_fma(alfa, alfa, w.unsafe_load(MR_TNORM2))
-        sum = tf_fma(oldb, oldb, sum)
+        # norm(T)^2 sums T's entries. SciPy's sum also takes beta_1 at the first step, which is norm(b) and no entry of T:
+        # with a b much larger than A every bound made from norm(T) is then b's, and the solve stops far too early
+        if j > 1:
+            sum = tf_fma(oldb, oldb, sum)
         w.unsafe_store(MR_TNORM2, tf_fma(beta, beta, sum))
         if j == 1:
-            # beta_2 = 0: b is an eigenvector, the step that follows is exact
+            # beta_2 = 0: b is an eigenvector, the step that follows is exact. beta_2 is a rounding of A v_1's norm
+            # (SciPy measures it against norm(b), which has another scale: a small A would end here with a wrong x)
             w.unsafe_store(MR_EARLY,
-                           one if beta <= tf_mul(tf_mul(Float32(10.0), KRY_EPS), w.unsafe_load(MR_BETA1)) else zero)
+                           one if beta <= tf_mul(tf_mul(Float32(10.0), KRY_EPS), kry_hypot(alfa, beta)) else zero)
         var cs = w.unsafe_load(MR_CS)
         var sn = w.unsafe_load(MR_SN)
         var dbar = w.unsafe_load(MR_DBAR)
@@ -681,20 +868,24 @@ def _lsmr_step[STEP: Int](w: F32Ptr, j: Int):
 
 @always_inline
 def _arnoldi_step[STEP: Int](w: F32Ptr, a: F32Ptr, b: F32Ptr, j: Int):
-    """The small array Q at `a`; `b` the pass's coefficients (KS_GA_SET / _ADD) or the solution (KS_GM_SOLVE)."""
+    """The small array Q at `a`; `b` the pass's coefficients (KS_GA_SET / _ADD), the solution (KS_GM_SOLVE) or one of
+    its images."""
     var zero = Float32(0.0)
     var one = Float32(1.0)
     var ld = Int(w.unsafe_load(GA_LD))
+    var lead = Int(w.unsafe_load(GA_LEAD))
     var steps = ld - 1
-    var column = a + j * ld
+    var whole = a + j * ld
+    var column = whole + lead
     var turns = a + steps * ld
     var right = turns + 2 * steps
+    var y = right + ld
     comptime if STEP == KS_GA_SET:
-        for i in range(j + 1):  # small-loop(the basis' vectors so far)
-            column.unsafe_store(i, b.unsafe_load(i))
+        for i in range(lead + j + 1):  # small-loop(the basis' vectors so far)
+            whole.unsafe_store(i, b.unsafe_load(i))
     elif STEP == KS_GA_ADD:
-        for i in range(j + 1):  # small-loop(the basis' vectors so far)
-            column.unsafe_store(i, tf_add(column.unsafe_load(i), b.unsafe_load(i)))
+        for i in range(lead + j + 1):  # small-loop(the basis' vectors so far)
+            whole.unsafe_store(i, tf_add(whole.unsafe_load(i), b.unsafe_load(i)))
     elif STEP == KS_GA_OPEN:
         w.unsafe_store(GA_STATE, Float32(-1.0))
     elif STEP == KS_GA_NEXT:
@@ -738,14 +929,66 @@ def _arnoldi_step[STEP: Int](w: F32Ptr, a: F32Ptr, b: F32Ptr, j: Int):
         right.unsafe_store(j, tf_mul(turn[0], held))
         right.unsafe_store(j + 1, next)
         w.unsafe_store(GA_STATE, Float32(-1.0) if broke else abs(next))
+    elif STEP == KS_FG_HY:
+        # after `lead` zeros H y, j + 1 words: R y by the kept triangle, then the rotations undone, last first
+        for i in range(lead):  # small-loop(the vectors before the Arnoldi ones)
+            b.unsafe_store(i, zero)
+        var u = b + lead
+        for i in range(j):  # small-loop(the cycle's columns)
+            var row = zero
+            for k in range(i, j):
+                row = tf_fma((a + k * ld + lead).unsafe_load(i), y.unsafe_load(k), row)
+            u.unsafe_store(i, row)
+        u.unsafe_store(j, zero)
+        for back in range(j):  # small-loop(the cycle's rotations)
+            var k = j - 1 - back
+            var c = turns.unsafe_load(2 * k)
+            var s = turns.unsafe_load(2 * k + 1)
+            var p = u.unsafe_load(k)
+            var q = u.unsafe_load(k + 1)
+            u.unsafe_store(k, tf_fma(c, p, -tf_mul(s, q)))
+            u.unsafe_store(k + 1, tf_fma(s, p, tf_mul(c, q)))
+    elif STEP == KS_FG_BY:
+        # -B y, `lead` words
+        for i in range(lead):  # small-loop(the vectors before the Arnoldi ones)
+            var row = zero
+            for k in range(j):
+                row = tf_fma(-(a + k * ld).unsafe_load(i), y.unsafe_load(k), row)
+            b.unsafe_store(i, row)
+    elif STEP == KS_FG_YV:
+        for i in range(lead):  # small-loop(the vectors before the Arnoldi ones)
+            b.unsafe_store(i, zero)
+        for i in range(j):  # small-loop(the cycle's columns)
+            b.unsafe_store(lead + i, y.unsafe_load(i))
+    elif STEP == KS_FG_UNIT:
+        w.unsafe_store(GA_SX, _ratio(one, _root(w.unsafe_load(GA_NX))))
+    elif STEP == KS_LG_YV or STEP == KS_LG_YO:
+        # y parted: the coefficients of the basis' vectors (j words) and of the augmentation vectors (GA_OUTER words)
+        var held = Int(w.unsafe_load(GA_OUTER))
+        var first = 0 if w.unsafe_load(GA_FRONT) != zero else Int(w.unsafe_load(GA_INNER))
+        for i in range(j if STEP == KS_LG_YV else held):  # small-loop(the destination)
+            b.unsafe_store(i, zero)
+        for i in range(j):  # small-loop(the cycle's columns)
+            var at = i - first
+            comptime if STEP == KS_LG_YO:
+                if at >= 0 and at < held:
+                    b.unsafe_store(at, y.unsafe_load(i))
+            else:
+                if at < 0:
+                    b.unsafe_store(i, y.unsafe_load(i))
+                elif at >= held:
+                    # (they came first) the step after them starts the Krylov vectors at row 0; row `held` follows it
+                    b.unsafe_store(0 if at == held else i, y.unsafe_load(i))
     else:
-        # y (at b) with R y = the right side, j columns; a singular last pivot leaves its unknown 0 (SciPy's trsv)
+        # y (at b, and kept) with R y = the right side, j columns; a singular last pivot leaves its unknown 0 (SciPy's
+        # trsv)
         for back in range(j):  # small-loop(the cycle's columns, last first)
             var c = j - 1 - back
             var row = right.unsafe_load(c)
             for k in range(c + 1, j):
-                row = tf_fma(-(a + k * ld).unsafe_load(c), b.unsafe_load(k), row)
-            b.unsafe_store(c, _ratio(row, (a + c * ld).unsafe_load(c)))
+                row = tf_fma(-(a + k * ld + lead).unsafe_load(c), b.unsafe_load(k), row)
+            b.unsafe_store(c, _ratio(row, (a + c * ld + lead).unsafe_load(c)))
+            y.unsafe_store(c, b.unsafe_load(c))
 
 
 @always_inline
@@ -761,6 +1004,10 @@ def kry_step[STEP: Int](w: F32Ptr, a: F32Ptr, b: F32Ptr, j: Int):
         w.unsafe_store(KW_ALPHA, tf_div(w.unsafe_load(KW_RHO), w.unsafe_load(KW_PQ)))
     elif STEP >= KS_BI_BETA and STEP <= KS_BI_DONE:
         _bicgstab_step[STEP](w, j)
+    elif STEP >= KS_BC_BETA and STEP <= KS_TF_BETA:
+        _transpose_free_step[STEP](w, j)
+    elif STEP >= KS_QM_START and STEP <= KS_QM_STEP:
+        _qmr_step[STEP](w, j)
     elif STEP >= KS_MR_BEGIN and STEP <= KS_MR_TEST:
         _minres_step[STEP](w, j)
     elif STEP == KS_BD_BETA or STEP == KS_BD_ALFA:
