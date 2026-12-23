@@ -1,0 +1,12 @@
+diff --git a/core/member_labels.mojo b/core/member_labels.mojo
+--- a/core/member_labels.mojo
++++ b/core/member_labels.mojo
+@@ -911,7 +911,7 @@ def member_labels_text_values(labels: List[MemberLabels], codes: Int, codes_dtyp
+     var n = rows * cols
+     if n <= 0:
+         return List[UInt8]()
+-    var per_column = len(labels) == cols and cols > 1
++    var per_column = False  # SABOTAGE w728-outputs-text-first-table: every output's codes are read in output 0's classes
+     var tables = cols if per_column else 1
+     # the joined class table: class c of table j is entry base[j] + c (start byte in `text`, byte count with its NUL)
+     var base = List[Int](capacity=tables)

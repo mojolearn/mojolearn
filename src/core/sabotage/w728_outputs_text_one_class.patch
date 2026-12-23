@@ -1,0 +1,12 @@
+diff --git a/core/member_labels.mojo b/core/member_labels.mojo
+--- a/core/member_labels.mojo
++++ b/core/member_labels.mojo
+@@ -230,7 +230,7 @@ def _encode_text_columns(y: MemberMatrix, mut codes: List[Int32], mut classes: L
+         for r in range(len(firsts)):  # small-loop(the fit's distinct labels, once per output)
+             if own[r] == Int32(0):
+                 own[r] = Int32(len(offsets))
+-                _text_class_add(table, firsts[r], offsets, text)
++                _text_class_add(table, firsts[0], offsets, text)  # SABOTAGE w728-outputs-text-one-class: every class of an output is the smallest label of the fit
+         for i in range(rows):  # native input marshaling: this output's codes
+             written[i * outputs + j] = own[Int(ranks[i * row_step + j * output_step])]
+         held[j] = MemberLabels(offsets^, text^)
