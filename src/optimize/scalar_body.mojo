@@ -4,7 +4,7 @@
 """The minimizers of a function of ONE variable (lane w730), written ONCE: scipy.optimize's bracket, Brent, golden
 section and bounded (fminbound) methods, statement for statement (scipy/optimize/_optimize.py `bracket`, `Brent`,
 `_minimize_scalar_golden`, `_minimize_scalar_bounded`). Two callers: optimize.minimize_scalar (over a program,
-optimize/scalar_fn_entry.mojo) and Powell's line searches (over a line of the objective, optimize/newton_body.mojo), so
+optimize/scalar_fn_entry.mojo) and Powell's line searches (over a line of the objective, optimize/min_methods_body.mojo), so
 both columns of minimize and the scalar function run one arithmetic.
 
 THE FUNCTION is any `OptScalarFn` (one evaluation of a float32 variable), chosen at compile time.

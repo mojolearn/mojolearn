@@ -16,6 +16,8 @@ THE TABLE'S OPERATIONS (addresses, integer words, Float64 scalars):
                     (host column only: the device table refuses it)
     4   minimize    x0, A, b, x_out, jac_out, info_out                MW_LEN      MF_LEN
                     (a built-in objective family over its data A, b; L-BFGS or Nelder-Mead)
+    5   minimize    x0, A, b, x_out, jac_out, info_out, block,        MW_LEN      XF_LEN
+                    matrix_out (BFGS, CG, Newton-CG, Powell, TNC)
 
 Every problem of a batch has the same shape; each input has a STRIDE word in elements between consecutive problems,
 either its per-problem size (one block per problem) or 0 (one block shared by every problem of the batch: one P or A
@@ -32,7 +34,8 @@ comptime OPT_OP_QP = 1
 comptime OPT_OP_PDLP = 2
 comptime OPT_OP_SIMPLEX = 3
 comptime OPT_OP_MINIMIZE = 4
-comptime OPT_OPERATIONS = 5
+comptime OPT_OP_MIN_METHOD = 5  # lane w730: BFGS, CG, Newton-CG, Powell, TNC
+comptime OPT_OPERATIONS = 6
 
 comptime OPTIMIZE_NATIVE_ABI_NAME = "mojolearn.optimize.v1"
 
@@ -200,6 +203,57 @@ comptime MIN_LINE_SEARCH = 3
 comptime MIN_INFEASIBLE = 4  # lane nf-leftovers-2: SLSQP stopped with its constraints violated
 
 
+# ------------------------------------------------------------------------------------------------ minimize, the other
+# methods (lane w730: optimize/min_methods_body.mojo; operation 5). The ints are minimize's MW_* words: MW_METHOD the
+# method below, MW_MAXFEV Powell's maxfev / TNC's maxfun, MW_MAXCG (minimize's maxcor slot) TNC's maxCGit, MW_BOUNDED
+# as minimize's (the block's 2 n words); the MW_ words no method here reads are 0.
+comptime MIN_BFGS = 3
+comptime MIN_CG = 4
+comptime MIN_NEWTON_CG = 5
+comptime MIN_POWELL = 6
+comptime MIN_TNC = 7
+
+comptime MW_MAXCG = 7
+
+comptime XF_GTOL = 0
+comptime XF_FTOL = 1
+comptime XF_XTOL = 2
+comptime XF_XRTOL = 3      # BFGS
+comptime XF_ALPHA = 4      # MF_ALPHA: the logistic objective's L2 weight
+comptime XF_NORM = 5       # BFGS, CG: the order of the gradient's norm
+comptime XF_C1 = 6         # the Wolfe search's two constants (TNC's c2 is its eta)
+comptime XF_C2 = 7
+comptime XF_EPS = 8        # Newton-CG's eps (0: the pinned step); TNC's relative step of a Hessian product
+comptime XF_STEPMX = 9     # TNC
+comptime XF_FMIN = 10      # TNC's minfev
+comptime XF_LEN = 11
+
+#: The info row of one problem of these methods (the evaluations of the gradient beside the function's).
+comptime XI_STATUS = 0
+comptime XI_ITER = 1
+comptime XI_NFEV = 2
+comptime XI_NJEV = 3
+comptime XI_FUN = 4
+comptime XI_LEN = 5
+
+#: The status words of BFGS, CG, Newton-CG and Powell (opt_run.mojo gives scipy's status and message of each).
+comptime MM_SUCCESS = 0
+comptime MM_MAXFEV = 1
+comptime MM_MAXITER = 2
+comptime MM_PRECISION = 3
+comptime MM_NAN = 4
+comptime MM_CURVATURE = 5  # Newton-CG: the inner conjugate gradients did not converge
+comptime MM_OUTSIDE = 6    # Powell: the result is outside the bounds
+
+#: TNC's status words are scipy's return codes (scipy/optimize/_tnc.py).
+comptime TNC_LOCAL = 0
+comptime TNC_F = 1
+comptime TNC_X = 2
+comptime TNC_MAXFUN = 3
+comptime TNC_SEARCH = 4
+comptime TNC_NO_PROGRESS = 6
+
+
 def optimize_native_words(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises:
     """Every operation's address, int and float counts, no null address, and the shape words in range."""
     var na = 0
@@ -221,6 +275,12 @@ def optimize_native_words(op: Int, a: List[Int], p: List[Int], f: List[Float64])
         na = 7  # lane nf-leftovers-2: the seventh, the constraint block (a stand-in, never read, without SLSQP)
         np = MW_LEN
         nf = MF_LEN
+    elif op == OPT_OP_MIN_METHOD:
+        na = 8  # lane w730: minimize's seven, then the method's n x n matrix (a stand-in where it has none)
+        np = MW_LEN
+        nf = XF_LEN
+        if len(p) == np and (p[MW_METHOD] < MIN_BFGS or p[MW_METHOD] > MIN_TNC):
+            raise Error("optimize native ABI: operation 5 has no method " + String(p[MW_METHOD]))
     else:
         raise Error("optimize native ABI: unknown operation " + String(op))
     if len(a) != na or len(p) != np or len(f) != nf:
