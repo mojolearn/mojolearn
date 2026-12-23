@@ -13,7 +13,7 @@ second behavior.
 """
 
 #: `LANCZOS_WHICH`, `lanczos_types.hpp:20-29`. `LA` is the only arm cuVS
-#: reaches; `LM`/`SM` are refused by name in `detail/lanczos.mojo`.
+#: reaches; sparse.linalg.eigsh (lane w740) asks for all of them and for BE.
 comptime LANCZOS_LA = 0  # largest algebraic -- the only arm cuVS reaches
 comptime LANCZOS_LM = 1  # largest magnitude
 comptime LANCZOS_SA = 2  # smallest algebraic
@@ -23,15 +23,19 @@ comptime LANCZOS_SM = 3  # smallest magnitude
 #: (`eigsh(..., which="LM")`), a negative one included, listed in decreasing order. A Krylov space is the same for
 #: T - I and T, so only which Ritz pairs are kept differs from LA.
 comptime LANCZOS_LM_PLUS_ONE = 4
+#: SciPy's 'BE' (lane w740): half from each end of the spectrum, one more from the high end when k is odd.
+comptime LANCZOS_BE = 5
 
 
-def lanczos_low_count[dt: DType](evals: List[Scalar[dt]], count: Int, k: Int) -> Int:
-    """LANCZOS_LM_PLUS_ONE among the `count` ascending values: the k with the largest |1 + value| are the first `low`
-    and the last k - low of them; returns `low`. A tie keeps the larger value. k steps, once per projected solve."""
+def lanczos_low_count[dt: DType](evals: List[Scalar[dt]], count: Int, k: Int, shift: Int = 1) -> Int:
+    """LANCZOS_LM_PLUS_ONE among the `count` ascending values: the k with the largest |shift + value| are the first
+    `low` and the last k - low of them; returns `low` (LANCZOS_LM: shift 0). A tie keeps the larger value. k steps, once
+    per projected solve."""
+    var moved = Scalar[dt](shift)
     var lo = 0
     var hi = count - 1
     for _ in range(k):  # small-loop(k: the requested eigenpairs)
-        if abs(Scalar[dt](1) + evals[lo]) > abs(Scalar[dt](1) + evals[hi]):
+        if abs(moved + evals[lo]) > abs(moved + evals[hi]):
             lo += 1
         else:
             hi -= 1
@@ -60,7 +64,37 @@ def lanczos_which_name(which: Int) -> String:
         return String("SM")
     if which == LANCZOS_LM_PLUS_ONE:
         return String("LM of 1 + value")
+    if which == LANCZOS_BE:
+        return String("BE")
     return String("WHICH?")
+
+
+def lanczos_which_split[dt: DType](evals: List[Scalar[dt]], count: Int, k: Int, which: Int) raises -> Tuple[Int, Int]:
+    """THE SELECTION OF THE WANTED PAIRS among `count` ascending values, one rule for both columns (lane w740):
+    (low, first), where wanted pair c < k is value c while c < low and value first + c from there on, so the pairs stay
+    ascending. SA and LA one end; LM and LM of 1 + value both ends by magnitude; BE both ends by count; SM the k
+    neighbours around zero, dropping from either end the larger magnitude (the lower value on a tie). Once per
+    projected solve."""
+    if which == LANCZOS_SA:
+        return (0, 0)
+    if which == LANCZOS_LA:
+        return (0, count - k)
+    if which == LANCZOS_LM_PLUS_ONE:
+        return (lanczos_low_count[dt](evals, count, k), count - k)
+    if which == LANCZOS_LM:
+        return (lanczos_low_count[dt](evals, count, k, 0), count - k)
+    if which == LANCZOS_BE:
+        return (k // 2, count - k)
+    if which == LANCZOS_SM:
+        var lo = 0
+        var hi = count - 1
+        for _ in range(count - k):  # small-loop(the projected problem's values)
+            if abs(evals[lo]) >= abs(evals[hi]):
+                lo += 1
+            else:
+                hi -= 1
+        return (0, lo)
+    raise Error("lanczos: which=" + lanczos_which_name(which) + " is not one of LA, SA, LM, SM and BE")
 
 
 @fieldwise_init

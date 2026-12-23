@@ -86,7 +86,8 @@ from spectral.impl.sparse.op.coo_ops import (
     sorted_coo_to_csr,
 )
 from spectral.impl.sparse.solver.lanczos_types import (
-    LANCZOS_LA, LANCZOS_SA, LANCZOS_LM_PLUS_ONE, lanczos_low_count, SPECTRAL_SOLVER_LOBPCG, SPECTRAL_SOLVER_RAW,
+    LANCZOS_LA, LANCZOS_LM_PLUS_ONE, lanczos_low_count, lanczos_which_split, SPECTRAL_SOLVER_LOBPCG,
+    SPECTRAL_SOLVER_RAW,
 )
 # lane w709: eigen_solver='lobpcg' and scikit-learn's signs
 from spectral.lobpcg import LOB_S, lobpcg_direct, lobpcg_largest
@@ -579,17 +580,10 @@ def _host_solve_ritz[
     else:
         # the float64 reference keeps the cyclic host Jacobi
         sweeps = symmetric_eig_host[dt](t, ncv, evals, evecs)
-    var first: Int
-    var low = 0  # pairs taken from the low end (`lanczos_ritz_slice`, the device's twin)
-    if which == LANCZOS_SA:
-        first = 0
-    elif which == LANCZOS_LA:
-        first = ncv - k
-    elif which == LANCZOS_LM_PLUS_ONE:
-        first = ncv - k
-        low = lanczos_low_count[dt](evals, ncv, k)
-    else:
-        raise Error("oracle: which not implemented")
+    # `lanczos_ritz_slice`, the device's twin, reads the same rule
+    var split = lanczos_which_split[dt](evals, ncv, k, which)
+    var low = split[0]
+    var first = split[1]
     eigenvalues_k.clear()
     eigenvectors_k.clear()
     for c in range(low):
