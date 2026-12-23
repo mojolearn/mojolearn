@@ -2583,7 +2583,13 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: 
         _sk_oob(slot, call, y_addr, w_addr if n_weights > 0 else 0)
         if warm.stages > 0 and len(warm.oob) == warm.stages + 1:
             # the kept stages' values stand as their own fit computed them (scikit-learn extends the two arrays); a
-            # state carried without its curve (set_params) takes them from this fit's rows
+            # state carried without its curve (set_params) takes them from this fit's rows. The first new stages, when
+            # their draws took every row, hold the last kept stage's loss (`gb_oob_carry`): its own fit's value too
+            var recomputed = slot[].oob[warm.stages]
+            var next = warm.stages + 1
+            while next < len(slot[].oob) and slot[].oob[next] == recomputed:  # small-loop(the new stages)
+                slot[].oob[next] = warm.oob[warm.stages]
+                next += 1
             for i in range(len(warm.oob)):  # small-loop(the kept stages, once per warm fit)
                 slot[].oob[i] = warm.oob[i]
     _ = len(codes)  # the classifier's float32 codes, read by the curve through `y_addr`
