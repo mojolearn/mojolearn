@@ -454,7 +454,7 @@ def _radius_host[CELL: Int](t: SpaceTree, dims: TreeDims, q: List[Float32], nq: 
 
     def _queries(c: Int) {imm dims, imm rows, imm nodef, imm ints, imm queries, imm radii, mut counts, mut found,
                           imm nq, imm mode, imm fill, imm want_distance, imm by_distance, imm chunk}:
-        var first = c * chunk
+        var first = min(c * chunk, nq)
         var last = min(first + chunk, nq)
         if not fill:
             var none = List[UInt64](length=1, fill=UInt64(0))
@@ -546,12 +546,13 @@ def space_tree_radius(t: SpaceTree, scan: Bool, q: List[Float32], nq: Int, r: Li
     def _unpack(c: Int) {imm found, imm starts, mut ids, mut dist, imm nq, imm chunk, imm want_distance,
                          imm by_distance}:
         # task c's runs lie one after another from its first query's start
-        var base = Int(starts[c * chunk])
+        var base = Int(starts[min(c * chunk, nq)])
         var count = Int(starts[min((c + 1) * chunk, nq)]) - base
+        ref run = found[c]
         for e in range(count):  # native data loop (this task's rows of the answer)
-            ids[base + e] = tree_hit_row(found[c][e], by_distance)
+            ids[base + e] = tree_hit_row(run[e], by_distance)
             if want_distance:
-                dist[base + e] = tree_hit_distance(found[c][e], by_distance)
+                dist[base + e] = tree_hit_distance(run[e], by_distance)
 
     host_parallelize(_unpack, tasks)
     return TREE_RAN_HOST
