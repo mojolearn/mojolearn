@@ -184,7 +184,7 @@ from core.member_state_entry import MemberStatePtr, member_state_find
 # digest of an UNFITTED state a function answers (no public function digests one: INTERNAL, `_function_digest_with`)
 from core.member_digest import result_digest_hex, member_settings_digest_hex
 # lane verify-parts: `_roundtrip_check`'s compare (INTERNAL: no public function answers a model file's digest)
-from core.member_digest import member_file_digest, MemberFileDigest
+from core.member_digest import member_file_digest, MemberFileDigest, member_training_digest_hex
 from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_DEVICE
 from core.default_stream import default_stream_get, default_stream_put  # lane w710a: `_lane_digest_run`
 from core.device_route import DEVICE_CPU
@@ -197,7 +197,7 @@ from core.verify_scratch import VERIFY_MODELS_MARK
 from core.package_models import package_model_path  # (lane w620c: was verify_scratch's verify_models_path)
 from core.sha256 import sha256_hex_addr
 # lane w6-core: the save's settings refusals, one list shared with the hand-over (was verify_run `_no_model_file`)
-from core.member_meta_archive import archive_save_settings_refused
+from core.member_meta_archive import archive_save_settings_refused, _tagged
 from core.result_store import ResultArray, result_at, RESULT_DTYPE_TEXT
 # (lane fix-locks: `host_parallelize` is no longer imported here: its one use, the loopback peer's two tasks, is the
 # peer's own thread now; the pool lanes' split is the module note's, in the verify's pool driver)
@@ -4451,6 +4451,14 @@ def _roundtrip_check(lane_name: String, handle: Int) raises:
             # the failure path only: each member's own digest on both sides, to name what the file lost
             again = member_file_digest(found[].plan, found[].record, found[].state, skip, True)
             want = member_file_digest(entry[].plan, entry[].record, entry[].state, skip, True)
+        elif not column_forward_owned(entry[].library) and _tagged(Int(bytes.unsafe_ptr()), len(bytes)):
+            # lane w723a: a "mojolearn-meta-1" file holds the state's whole walk, so its training records (n_iter_,
+            # loss_curve_, reconstruction_err_: the digest above leaves them out) come back too. A class with its own
+            # format may document one as not held; this format documents none
+            if (member_training_digest_hex(found[].plan, found[].record, found[].state)
+                    != member_training_digest_hex(entry[].plan, entry[].record, entry[].state)):
+                raise Error("ValueError: " + _WORDS + lane_name + ": the model file of " + found[].record.name
+                    + " loses a training record of its fit (training_digest_ of the loaded state differs)")
         # audit verify-parts (2026-12-09): THE SETTINGS THE FILE STORES. The digest above leaves the settings out
         # (a file holds them resolved, or not at all); the loaded state saved again must write the SAME bytes as the
         # first save: every setting the format stores (resolved as the first save resolved it), every fitted block
