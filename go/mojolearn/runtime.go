@@ -444,6 +444,43 @@ func (l Labels) view() (arrayView, error) {
 		ptr: unsafe.Pointer(d), pins: []unsafe.Pointer{data}}, nil
 }
 
+// LabelMatrix is the text class labels of SEVERAL OUTPUTS, one row per row of x and one column per output: label
+// (i, j) is Data[i*Cols+j]. A classifier that takes several outputs (KNeighborsClassifier, RandomForestClassifier, ...)
+// takes it as its y and its Predict returns one. The core encodes each output's classes; this package encodes nothing.
+type LabelMatrix struct {
+	Rows int
+	Cols int
+	Data []string
+}
+
+// DType returns Text.
+func (l *LabelMatrix) DType() DType { return Text }
+
+// Shape returns {Rows, Cols}.
+func (l *LabelMatrix) Shape() []int { return []int{l.Rows, l.Cols} }
+
+// view packs the labels as Labels' does, row by row, described with their two extents.
+func (l *LabelMatrix) view() (arrayView, error) {
+	if l == nil {
+		return arrayView{absent: true}, nil
+	}
+	if l.Rows < 0 || l.Cols < 0 || len(l.Data) != l.Rows*l.Cols {
+		return arrayView{}, newError("ValueError", fmt.Sprintf("mojolearn: a %d x %d LabelMatrix holds %d labels",
+			l.Rows, l.Cols, len(l.Data)))
+	}
+	rows, cols := int64(l.Rows), int64(l.Cols)
+	if len(l.Data) == 0 {
+		// given and empty: the core refuses it in its words
+		return arrayView{rows: rows, cols: cols, dtype: int64(Text)}, nil
+	}
+	packed := packText(l.Data)
+	data := unsafe.Pointer(unsafe.SliceData(packed))
+	d := describe(data, int64(Text), 0, rows, cols)
+	d.count = C.int64_t(len(packed))
+	return arrayView{rows: rows, cols: cols, dtype: C.MOJOLEARN_LAYOUT_STRIDED | C.MOJOLEARN_DTYPE_TEXT,
+		ptr: unsafe.Pointer(d), pins: []unsafe.Pointer{data}}, nil
+}
+
 // packText is texts in the TEXT form the core reads: one buffer of NUL-ended UTF-8 values, built in one pass after
 // one pass for the size (the only copy). A Go []string holds neither a missing label nor a value of another type, so the core's two marks for them
 // (C.MOJOLEARN_TEXT_NA, C.MOJOLEARN_TEXT_MIXED: one leading byte 0xFF / 0xFE, never valid UTF-8) are never sent from
@@ -4061,7 +4098,7 @@ func (m *Model) attribute(name string) (Array, error) {
 		return nil, nil
 	case C.MOJOLEARN_PRESENT_LIST, C.MOJOLEARN_PRESENT_OPTIONAL, C.MOJOLEARN_PRESENT_STATE, C.MOJOLEARN_PRESENT_STATES:
 		return nil, newError("TypeError", fmt.Sprintf("mojolearn: %s is a list or a fitted estimator: read it with "+
-			"OptionalItems or AttributeModels", name))
+			"Present, OptionalItems or AttributeModels", name))
 	}
 	var rows, cols, sdt C.int64_t
 	err = m.do("attribute", func() C.int64_t {
@@ -6386,7 +6423,12 @@ func shapedField(name string, rank, rows, cols, dt C.int64_t, shape []C.int64_t,
 			}
 			return TextValue(string(text[:n])), nil
 		}
-		return splitText(text), nil
+		values := splitText(text)
+		if rank == 2 && int64(len(values)) == int64(shape[0])*int64(shape[1]) {
+			// the labels of several outputs (one label a step of a recurrent classifier): rows x cols, row by row
+			return &LabelMatrix{Rows: int(shape[0]), Cols: int(shape[1]), Data: values}, nil
+		}
+		return values, nil
 	}
 	if DType(dt) == C.MOJOLEARN_DTYPE_NONE {
 		return nil, nil

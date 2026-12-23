@@ -75,6 +75,9 @@
 //	err = forest.Fit(x, y)
 //	pred, err := forest.Predict(x) // Labels
 //
+// The text labels of several outputs are a *LabelMatrix (one row per row of x, one column per output); Predict then
+// returns a *LabelMatrix.
+//
 // # Saving a model
 //
 // ToSavedState exports a fitted model as plain data (a SavedState: its fitted blocks, the options it was made with and its
