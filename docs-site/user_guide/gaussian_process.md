@@ -66,6 +66,9 @@ gpc = mojolearn.GaussianProcessClassifier(mojolearn.RBF(0.5)).fit(X, labels)
 proba = gpc.predict_proba(X[:5])
 ```
 
+`fit` tunes the kernel parameters here too; pass `optimizer=None` to keep them as given. With more than two classes
+each class is told from the rest with a kernel of its own, and `kernel_.kernels` lists them.
+
 ## Saving a model
 
 ```python

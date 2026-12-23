@@ -493,8 +493,8 @@ EXCEPTIONS = [
      "value (None), scikit-learn holds 1"),
     ("gp[rc]", "kernel", "sklearn-cpu*", "the same ConstantKernel(1.0) * RBF(sqrt(d)) (gpr: + "
      "WhiteKernel(1e-2)) built from each library's own kernel classes; their reprs differ"),
-    ("gpc", "seed", "ours*", "mojolearn GaussianProcessClassifier refuses random_state "
-     "(optimizer=None draws nothing); scikit-learn gets 7"),
+    ("gpc", "seed", "ours*", "ours is given no random_state (optimizer=None draws "
+     "nothing); scikit-learn gets 7"),
     # ---- neural (tools/bench_board_neural.py; lane ids "neural/<lane>"): ours'
     # neural classes take no seed argument (recorded automatically); torch arms
     # call torch.manual_seed(7)

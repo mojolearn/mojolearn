@@ -1160,7 +1160,7 @@ loop; "large" = a new subsystem.
 - extra a: `numeric_mode_`
 
 ### GaussianProcessClassifier — `sklearn.gaussian_process`; ours core/schema/gp.json:165 (ref sklearn/gaussian_process/_gpc.py:516)
-- default: `optimizer`: null -> "fmin_l_bfgs_b" (core/schema/gp.json:198);
+- default: `optimizer` is "fmin_l_bfgs_b" (lane w737);
 - missing a: `base_estimator_`
 - extra a: `X_train_` `n_iter_` `nb_` `y_train_` `L_` `pi_` `W_sr_` `estimators_` `input_copied_`
 

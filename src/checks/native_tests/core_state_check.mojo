@@ -69,7 +69,7 @@ from core.archive_member_common import (
 from core.native_archive_write import NativeArchiveMember, archive_string, archive_uint
 from core.native_archive_writer import archive_f32_words, archive_f64_words, archive_i32_words
 from gaussian_process.archive_member_gp import archive_load_gpr
-from gaussian_process.gp_schema import gp_kernel_table_malformed
+from gaussian_process.gp_schema import gp_kernel_table_malformed, gp_spec_hyper_json, gp_spec_reads_vectors
 
 #: any C API version word: the blob only has to carry back what it was given
 comptime _ABI = 13
@@ -562,10 +562,59 @@ def _kernel_table_refused(which: Int) -> Bool:
     return gp_kernel_table_malformed(kinds, params, lengths, scales, targets)
 
 
+def _leaf_table_refused(which: Int) -> Bool:
+    """`_kernel_table_refused` for the node kinds that table has none of: ExpSineSquared(1, 2), its periodicity free,
+    times PairwiseKernel(0.5, metric='rbf', coef0 1, degree 3), its gamma free."""
+    var kinds: List[Int] = [9, 12, 5]
+    var params: List[Float64] = [0.0, 2.0, 0.0]
+    var lengths: List[Int] = [2, 3, 0]
+    var scales: List[Float64] = [1.0, 2.0, 0.5, 1.0, 3.0]
+    var targets: List[Int] = [4, 3, 0]
+    if which == 0:
+        scales[1] = 0.0  # a period of 0
+    elif which == 1:
+        lengths[0] = 3  # a periodic kernel of three values
+        lengths[1] = 2
+    elif which == 2:
+        targets[0] = 1  # its parameter, which it has none of, free
+    elif which == 3:
+        params[1] = 8.0  # no metric
+    elif which == 4:
+        params[1] = 1.5
+    elif which == 5:
+        scales[3] = bitcast[DType.float64](UInt64(0x7FF0000000000000))  # an infinite coef0
+    elif which == 6:
+        targets[1] = 2  # coef0 and degree free with gamma
+    return gp_kernel_table_malformed(kinds, params, lengths, scales, targets)
+
+
 def test_gp_kernel_tables_are_judged() raises:
     require(not _kernel_table_refused(-1), "the whole kernel table is taken")
     for which in range(10):  # a few compares each
         require(_kernel_table_refused(which), "damaged kernel table " + String(which) + " is refused")
+    require(not _leaf_table_refused(-1), "the whole table of leaves is taken")
+    for which in range(7):  # a few compares each
+        require(_leaf_table_refused(which), "damaged table of leaves " + String(which) + " is refused")
+
+
+def test_gp_kernel_hyperparameters_are_named() raises:
+    """RBF(2, (1, 4)) ** 0.5 + RationalQuadratic(length_scale=5, alpha=3, (0.5, 8), "fixed") in canonical words: every
+    hyperparameter in theta's order, named as scikit-learn's operators name them."""
+    var words: List[Float64] = [
+        8.0, 4.0, 3.0, 2.0, 4.0,  # Sum: N, S, F, B
+        2.0, 11.0, 8.0, 4.0, 0.0, 0.5, 0.0, 0.0, 1.0, 0.0, 2.0, 0.0,  # kinds, parameters, lengths
+        2.0, 3.0, 5.0, 2.0, 0.0, 4.0, 0.0, 1.0, 4.0, 0.5, 8.0,  # scales, targets, bounds
+    ]
+    var text = String("[")
+    gp_spec_hyper_json(words, 0, len(words), text)
+    var wanted = String('[{"name": "k1__kernel__length_scale", "value_type": "numeric", "bounds": [[1.0, 4.0]], ')
+    wanted += '"n_elements": 1, "fixed": false}, {"name": "k2__alpha", "value_type": "numeric", "bounds": "fixed", '
+    wanted += '"n_elements": 1, "fixed": true}, {"name": "k2__length_scale", "value_type": "numeric", "bounds": '
+    wanted += '[[0.5, 8.0]], "n_elements": 1, "fixed": false}'
+    require(text == wanted, "the hyperparameters read '" + text + "', not '" + wanted + "'")
+    require(gp_spec_reads_vectors(words, 0, len(words)), "a kernel with an RBF reads its rows' features")
+    var flat: List[Float64] = [2.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0]  # ConstantKernel(1, "fixed")
+    require(not gp_spec_reads_vectors(flat, 0, len(flat)), "a constant kernel reads no feature")
 
 
 # (lane w40-heavy-import, 2026-12-12: test_nesting_fields_list_each_path_once is core_state_nesting_check.mojo, which

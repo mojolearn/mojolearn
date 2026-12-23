@@ -24,10 +24,10 @@ the CPU host oracle (`gaussian_process/host/gpc_steps.mojo`) compiles the
 same statements. DEVIATIONS 2830 (the stop rule), 2831 (the pinned float32
 orders) and 2832 (the float64 probability and its erf) are written there.
 
-NO OPTIMIZER. As for the regressor (DEVIATION 1761), the kernel is the
-kernel passed in; `optimizer` and `n_restarts_optimizer` are refused by
-name before a binding is reached (warm_start: gpc_common.mojo THE ITERATION WORD). DEVIATION 1766, the
-refusal of classification itself, is closed by DEVIATION 2830.
+THE KERNEL is the one passed in: this file fits and predicts, and the
+optimizer that may choose it first is gpc_optim.mojo (lane w737; warm_start:
+gpc_common.mojo THE ITERATION WORD). DEVIATION 1766, the refusal of
+classification itself, is closed by DEVIATION 2830.
 """
 
 from max.gpu.host import DeviceBuffer, DeviceContext

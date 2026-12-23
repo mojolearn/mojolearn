@@ -1451,7 +1451,7 @@ def _build_ours(lane, D, rec, S, *, separate_inference=False, classical_variant=
             "gpr": lambda: ml.GaussianProcessRegressor(
                 kernel=ml.ConstantKernel(1.0) * ml.RBF(length_scale=ls) + ml.WhiteKernel(noise_level=GP_NOISE), alpha=GP_ALPHA, optimizer=None,
                 normalize_y=False, n_restarts_optimizer=0, random_state=SEED),
-            # random_state stays None: ours refuses any other value
+            # random_state stays None: optimizer=None draws nothing
             "gpc": lambda: ml.GaussianProcessClassifier(
                 kernel=ml.ConstantKernel(1.0) * ml.RBF(length_scale=ls), optimizer=None,
                 max_iter_predict=100, n_restarts_optimizer=0),
