@@ -62,10 +62,11 @@ predict_survival_function 2 (float32, n_samples x n_unique_times).
 FITTED BLOCKS: kinds 0-6 as the survival member's (survival/survival_member.mojo SurvFitBlocks: SCALARS float64
 words, FAMILY + i float64 arrays or TEXT blocks, FAMILY + SURV_RESULT_BLOCK + j the last call's RESULT, named reads
 only). CauseSpecificCoxFitter keeps every cause's whole Cox model (`fitters_`, Python's dict of fitted models): cause
-c's block j at FAMILY + SURVX_CS_CAUSE_BASE + c * SURVX_CS_CAUSE_STEP + j, j 0 its CoxPHFitter NEW words, 1 its
-scalars, 2 + i its Cox block i (survival_member.mojo SURV_COX_B_*, SURV_COX_OWN_BLOCKS of them); the forest: SCALARS
-[n_features_in_, slots, n_trees, nodes], FAMILY + 0 unique_times_ (float32), + 1 offsets (int32), + 2 colid (int32),
-+ 3 quesval (float32), + 4 left (int32), + 5 curves (float32), FAMILY + SURV_RESULT_BLOCK the last read (float32);
+c's block j at FAMILY + SURVX_CS_CAUSE_BASE + c * SURVX_CS_CAUSE_STEP + j, j 0 its spec words (the CoxPHFitter
+kind, then its NEW words, whose first is the kind again), 1 its scalars, 2 + i its Cox block i (survival_member.mojo
+SURV_COX_B_*, SURV_COX_OWN_BLOCKS of them); the forest: SCALARS [n_features_in_, slots, n_trees, nodes],
+FAMILY + 0 unique_times_ (float32), + 1 offsets (int32), + 2 colid (int32), + 3 quesval (float32), + 4 left (int32),
++ 5 curves (float32), FAMILY + SURV_RESULT_BLOCK the last read (float32);
 with oob_score=True (task T17) also FAMILY + 6 oob_prediction_ (float64, n) and FAMILY + 7 oob_score_ (float64, one
 word), absent otherwise (a read is refused in scikit-learn's AttributeError words).
 
@@ -730,12 +731,16 @@ def _cs_fit(slot: _SlotPtr, call: _CallPtr) raises:
 
 def _cs_keep_models(mut blocks: SurvFitBlocks, mut models: List[SurvFitBlocks], params: List[Float64]):
     """fitters_ (module note FITTED BLOCKS; bindings/survx_cr_door.mojo:328-345: one fitted Cox model per cause, with
-    the CauseSpecificCoxFitter's own penalizer, l1_ratio, ties and alpha): cause c's CoxPHFitter NEW words, its
-    scalars and its Cox blocks, MOVED in (each array swapped out of the cause's fit, never copied). Once per fit."""
-    var spec = List[Float64](length=SURV_COX_WORDS, fill=0.0)
+    the CauseSpecificCoxFitter's own penalizer, l1_ratio, ties and alpha): cause c's spec words, its scalars and its
+    Cox blocks, MOVED in (each array swapped out of the cause's fit, never copied). Once per fit."""
+    # the spec words (core/member_host_door.mojo `member_host_attribute_state`, which drops word 0 only): word 0 the new
+    # state's member KIND, then its WHOLE NEW words, whose own word 0 is the kind again. (lane w724: the kind went in
+    # once, so the new state's words began at alpha, 0.05 read as kind 0, and a KaplanMeierFitter was made)
+    var spec = List[Float64](length=1 + SURV_COX_WORDS, fill=0.0)
     spec[0] = Float64(SURV_KIND_COX)
+    spec[1] = Float64(SURV_KIND_COX)
     for w in range(1, SURVX_COX_WORDS):  # small-loop(alpha, ties, l1_ratio, penalizer, its form and count: words 1-6)
-        spec[w] = params[w]  # the same NEW words 1-6 in both layouts; CoxPHFitter's [7] strata given 0, [8] count 0
+        spec[1 + w] = params[w]  # the same NEW words 1-6 in both; CoxPHFitter's [7] strata given 0, [8] count 0
     for w in range(SURVX_COX_WORDS, len(params)):  # small-loop(the penalizer array: one value per covariate)
         spec.append(params[w])
     for c in range(len(models)):  # driver-loop: over the causes (a handful)

@@ -754,8 +754,8 @@ static void p3sv_audit(void) {
           "CoxPHFitter params_ of the column-major X differ from the float64 row-major fit's");
     for (int form = 0; form < 2; form++) free(params[form]);
 
-    /* fitters_ kept: cause c's whole Cox model at FAMILY + 40 + 19 c (its CoxPHFitter NEW words, kind 1 first; its
-     * params_ at + 2), equal to row c of params_ (bindings/survx_cr_door.mojo:336-344) */
+    /* fitters_ kept: cause c's whole Cox model at FAMILY + 40 + 19 c (the CoxPHFitter kind 1, then its nine NEW words,
+     * whose first is the kind again and whose second is alpha, 0.05; its params_ at + 2), equal to row c of params_ (bindings/survx_cr_door.mojo:336-344) */
     double x6[6] = {0.1, 0.7, 0.3, 0.9, 0.5, 0.2};
     double d6[6] = {2, 3, 4, 5, 6, 7};
     double cs_e[6] = {1, 2, 1, 0, 2, 1};
@@ -766,9 +766,10 @@ static void p3sv_audit(void) {
     double *all = p3sv_attr("CauseSpecificCoxFitter", state, "params_", &count);
     for (int c = 0; c < 2; c++) {
         double *spec = (double *)p3sv_block(family, state, 64 + 40 + 19 * c, &r, &cc, &dt);
-        CHECK(spec && dt == MOJOLEARN_DTYPE_F64 && r * cc >= 9 && spec[0] == 1.0,
-              "CauseSpecificCoxFitter cause %d model: NEW words dtype %lld, kind %g", c, (long long)dt,
-              spec ? spec[0] : NAN);
+        CHECK(spec && dt == MOJOLEARN_DTYPE_F64 && r * cc >= 10 && spec[0] == 1.0 && spec[1] == 1.0 &&
+                  spec[2] == 0.05,
+              "CauseSpecificCoxFitter cause %d model: spec words dtype %lld, count %lld, kind %g", c, (long long)dt,
+              (long long)(r * cc), spec ? spec[0] : NAN);
         free(spec);
         double *row = (double *)p3sv_block(family, state, 64 + 40 + 19 * c + 2, &r, &cc, &dt);
         CHECK(all && row && count == 2 && r * cc == 1 && row[0] == all[c],
