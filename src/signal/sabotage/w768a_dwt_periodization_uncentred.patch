@@ -1,0 +1,12 @@
+diff --git a/signal/sig_body.mojo b/signal/sig_body.mojo
+--- a/signal/sig_body.mojo
++++ b/signal/sig_body.mojo
+@@ -1065,7 +1065,7 @@
+     var newest = 2 * o + 1
+     comptime if MORE:
+         if mode == SIG_EXT_PERIODIZATION:
+-            newest = 2 * o + flen // 2
++            newest = 2 * o + 1  # SABOTAGE w768a-dwt-periodization-uncentred: the window of the other modes
+     for j in range(flen):  # the taps, ascending
+         var v: Float32
+         comptime if MORE:

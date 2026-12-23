@@ -691,9 +691,9 @@ the words of `solver_ran_text` where a word left the choice to the library.
   `~/mojolearn-evidence/w749b/inventory_w749b.tsv`) Settled genuine or refused by their bodies: the linalg drivers,
   LogisticRegression, CalibratedClassifierCV, PowerTransformer, ARIMA / GARCH / VAR, the HMM decoders, conformal,
   the stats rank and test methods, hierarchy linkage, the matrix-function methods. Shared, with the sentence now in
-  the doc: `linalg.solve(assume_a='banded')`, `ridge_regression(solver='sag')` with an intercept, Ridge's
-  `solver_` (its 'lbfgs' is block principal pivoting), `knn_graph(method='ivf')` below 12,288 rows with default
-  lists and probes (it runs the exact search), `woe_binning`'s three exact solver names. TSNE's doubt is closed
+  the doc: `linalg.solve(assume_a='banded')`, Ridge's `solver_` (its 'lbfgs' is block principal pivoting; since audit
+  w768a 'svd', 'lsqr' and 'sparse_cg' run their own solvers and 'sag' and 'saga' are refused),
+  `knn_graph(method='ivf')` below 12,288 rows with default lists and probes (it runs the exact search), `woe_binning`'s three exact solver names. TSNE's doubt is closed
   (the doc says the repulsion is exact, scikit-learn's angle 0). FIXED: Leiden / PhenoGraph
   'ModularityVertexPartition' ran RBConfiguration's quality under a resolution; it has its own code and refuses a
   resolution other than 1 (`neighbors/neighbors_graph_run.mojo` `xn_leiden_named_quality`). DOUBTS for the
@@ -737,6 +737,20 @@ the words of `solver_ran_text` where a word left the choice to the library.
   `python3 tools/ops/check_method_words.py --write-owed` writes `tools/ops/method_words_untested.tsv` once; the merge
   check `mwords` then fails on a new untested word and on a row whose word a test now passes. Each row is a verify
   test owed (a tiny fixture that passes the word and judges an answer), opened by the family's next lane.
+  Audit w768a (2026-12-23) wrote a case for every signal, optimize, quadrature, linear algebra, recurrent-optimizer,
+  SOM, FlowSOM and SCVI word it could work by hand; run `--write-owed` again to shorten the list. STILL OWED, and what
+  each needs: CSP / SPoC `transform_into='csp_space'`, CategoricalHMM, MiniBatchSparsePCA 'cd', NCA 'lda',
+  GraphicalLassoCV 'lars', CrossConformalRegressor 'base' / 'minmax', the five Theta models' 'additive',
+  power_transform 'box-cox', rank_genes_groups, scorecard_points 'min_max', `trim_propensity` 'crump', TreeExplainer
+  'auto', RandomSurvivalForest 'log2', SpectralCoclustering 'random', SGDOneClassSVM 'auto', the 'lobatto' grids (a
+  small fixture worked by hand or a reference value); CyclicLR 'exp_range', Embedding `plan`, SAGEConv and mpnn
+  'add', TransformerBlock's four `mlp` words, `kaiming_uniform_` 'fan_out', LanguageModelTrainer and Worker schedules
+  (a Session, trainer or checkpoint fixture); SCVI 'gene-label' (labelled cells); MCMC `chain_method` (two chains
+  against one another); `validation_curve` `error_score`, solve_ivp 'RK45' by name, partial_dependence 'brute',
+  FeatureHasher's input types, `lowbit.pack_one`, monte_carlo_integrate 'const', spatial_neighbors 'generic',
+  set_numeric_profile, recipe `predict_on`, GradientBoosting `nan_mode='Forbidden'` (one call each); woe_binning's
+  and woe_transform's remaining words; the stats words (the statistics lanes); `ecg.calc_rr` `qrs_units='seconds'`
+  has no C form (refused by `c_refused`, which the check does not read as a refusal yet).
 - (audit w749a, written, not compiled, not run; owner of the rest: each family's next lane) a verify test can now
   state "this notice is present / absent" and "on this column only", once for every family: an expectation entry
   takes `"column": "cpu" | "gpu"` and `"absent"`, and an attribute named `notices` reads the fitted state's notice

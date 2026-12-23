@@ -43,8 +43,12 @@ prep.json	extrapolation	continue|error	chosen-elsewhere	SplineTransformer: the c
 prep.json	inverse_func	abs|absolute	alias	NumPy's two names of the absolute value (numpy.abs is numpy.absolute)
 prep.json	inverse_func	digamma|psi	alias	SciPy's two names of the logarithmic derivative of the gamma function (special.digamma is special.psi)
 prep.json	inverse_func	rint|round	alias	both round to the nearest whole number, halves to the even one, as numpy.rint and numpy.round do (autograd/import_ops.mojo IMP_ROUND)
+functions/linalg.json	driver	ev|evd|evr|evx	same-result	every driver word gives the same decomposition by one method here
+functions/linalg.json	lapack_driver	gesdd|gesvd	same-result	every driver word gives the same decomposition by one method here
+functions/linalg.json	lapack_driver	gelsd|gelss	same-result	every driver word gives the same decomposition by one method here
+functions/linalg.json	lapack_driver	stebz|stemr|sterf|stev|stevd	same-result	every driver word gives the same decomposition by one method here
 functions/linalg.json	mode	*	alias	SciPy's qr takes 'full' and NumPy's 'qr' for the same (Q, R) answer: the form of the answer, one code a form
-functions/signal.json	mode	*	alias	the boundary extensions' long and PyWavelets-style short names ('zero' and 'zpd', 'constant' and 'cpd', 'symmetric' and 'sym', 'periodic' and 'ppd'): one extension a code
+functions/signal.json	mode	*	alias	the boundary extensions' long and PyWavelets-style short names ('zero' and 'zpd', 'constant' and 'cpd', 'symmetric' and 'sym', 'periodic' and 'ppd', 'smooth' and 'sp1', 'periodization' and 'per'): one extension a code
 functions/ndimage.json	mode	*	alias	SciPy's two names of one boundary rule ('reflect' and 'grid-mirror', 'constant' beside its 'grid-constant', 'wrap' beside 'grid-wrap' where they are one rule): one rule a code
 functions/medimg.json	mode	*	alias	the same boundary rules and names as functions/ndimage.json
 forecast_x.json	initialization_method	cuml|heuristic	alias	'cuml' is the older name of this library's 'heuristic' start (the reference cuML's own initialization); one start

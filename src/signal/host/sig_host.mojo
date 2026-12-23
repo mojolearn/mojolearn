@@ -17,6 +17,7 @@ from signal.sig_body import (
     SigPtr, PAD_NONE, SIG_DETREND_NONE, stft_out_point, csd_point, istft_point, dwt_point, idwt_point, cwt_point,
     cusum_line, fir_point, fir_zf_point, iir_line, sos_line, filtfilt_line, sosfiltfilt_line, upfirdn_point,
     welch_stat_point, welch_seg_point, welch_power_point, gust_line, csd_src_line, welch_median_point,
+    idwt_point_periodic, wave_more,
     csd_median_point,
 )
 from signal.sig_plan import (
@@ -497,6 +498,21 @@ def _wavelet_host(p: SigProgram) raises:
         host_parallelize(cusum_task, _chunks(lines, SIG_LINE_CHUNK))
         return
     var total = lines * n_out
+    if (op == SIG_OP_DWT or op == SIG_OP_IDWT) and wave_more(mode):  # once per program (lane w768a)
+
+        def more_task(c: Int) {imm op, imm x, imm y, imm b, imm a, imm second, imm nc, imm n, imm n_out, imm inner,
+                               imm mode, imm na, imm total}:
+            var hi = min(total, (c + 1) * SIG_HOST_CHUNK)
+            for e in range(c * SIG_HOST_CHUNK, hi):  # the task's output words
+                var line = e // n_out
+                var o = e - line * n_out
+                if op == SIG_OP_DWT:
+                    dwt_point[True](x, y, second, b, a, nc, line, o, n, n_out, inner, mode)
+                else:
+                    idwt_point_periodic(x, second, b, a, nc, line, o, na, n, n_out, inner, y)
+
+        host_parallelize(more_task, _chunks(total, SIG_HOST_CHUNK))
+        return
 
     def task(c: Int) {imm op, imm x, imm y, imm b, imm a, imm second, imm nc, imm n, imm n_out, imm inner, imm mode,
                       imm na, imm negsq, imm total}:

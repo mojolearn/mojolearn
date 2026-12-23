@@ -53,7 +53,6 @@ struct ICAFitRequest(Copyable, Movable):
                            # fixed-point iteration (deflation: per component, closed by end_group)
     var whiten_solver: Int  # 0 'eigh' (the eigenproblem of X^T X), 1 'svd' (of X itself); read only when whitening
 
-
 @fieldwise_init
 struct ICAProjectRequest(Copyable, Movable):
     var source: Int
@@ -176,7 +175,8 @@ struct RPProjectRequest(Copyable, Movable):
 
 
 def ica_fit_call(entry: EntryRef, r: ICAFitRequest) raises -> Int:
-    """FastICA fit / fit_transform; returns n_iter_."""
+    """FastICA fit / fit_transform; returns n_iter_, or -(n_iter_ + 1) when 'eigh' raised an eigenvalue to its floor
+    (x_decomp/ica_owner.mojo `ica_fit_run`; audit w768a)."""
     var a: Array[Int, 10] = [r.source, r.w_init, r.components, r.mixing, r.whitening, r.mean, r.sources, r.loop_out,
         r.unmixing, r.history]
     var p: Array[Int, 11] = [r.rows, r.features, r.count, r.whiten, r.seed, r.algorithm, r.fun, r.max_iter,

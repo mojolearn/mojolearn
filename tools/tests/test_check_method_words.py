@@ -230,6 +230,49 @@ def test_an_enum_under_any_name_is_scanned_unless_its_name_is_denied(tmp_path):
     assert params == 2 and len(problems) == 2
 
 
+def test_a_mention_is_not_a_run(tmp_path):
+    """Lane w768a: an optimizer a Session only keeps, a call on a name the case never made, a loaded model, and a word
+    inside one argument's own value execute nothing."""
+    keep = {"method": "configure", "on": "$s", "values": [{"ref": "$opt"}]}
+    opt = {"make": "SGD", "values": [{"key": "decay_mode", "kind": "str", "text": "coupled"}], "as": "$opt"}
+    s = {"make": "Session", "values": [], "as": "$s"}
+    lane = {"lane": "a", "estimator": "Trainer", "construct": {"schedule": "offload"}, "calls": [s, opt, keep]}
+    assert c.test_rows(_write(tmp_path, "lanes.json", {"lanes": [lane]})) == (set(), set())
+    lane["calls"] = [s, opt, keep, {"method": "step", "on": "$s"}]
+    owners, words = c.test_rows(_write(tmp_path, "lanes.json", {"lanes": [lane]}))
+    assert owners == {"Session", "SGD"} and words == {("SGD", "decay_mode", "coupled")}
+    lane["calls"] = [{"method": "mul", "on": "$array"}, {"set_params": [{"key": "schedule", "text": "x"}], "on": "$array"},
+                     {"load": "$file", "as": "$l"}, {"method": "predict", "on": "$l"},
+                     {"clone": True, "as": "$c"}]
+    assert c.test_rows(_write(tmp_path, "lanes.json", {"lanes": [lane]})) == ({"Trainer"}, set())
+    lane["calls"].append({"method": "fit", "on": "$c"})
+    assert c.test_rows(_write(tmp_path, "lanes.json", {"lanes": [lane]}))[1] == {("Trainer", "schedule", "offload")}
+    loose = {"name": "c", "calls": [
+        {"make": {"estimator": "Trainer", "construct": [{"param": "schedule", "kind": "str", "value": "pool"}]}, "as": "$t"},
+        {"method": "fit", "on": "$t", "refusal": {"contains": "no"}}]}
+    assert c.test_rows(_write(tmp_path, "member_cases_y.json", {"cases": [loose]})) == (set(), set())
+    loose["calls"].append({"method": "fit", "on": "$t"})
+    assert c.test_rows(_write(tmp_path, "member_cases_y.json", {"cases": [loose]}))[1] == {("Trainer", "schedule", "pool")}
+    own = {"name": "c", "estimator": "Trainer", "construct": {"schedule": "pool"}, "calls": [{"method": "fit", "on": "$self"}]}
+    assert c.test_rows(_write(tmp_path, "member_cases_y.json", {"cases": [own]}))[1] == {("Trainer", "schedule", "pool")}
+    nested = {"function": "optimize.linprog", "refusal": None, "values": [
+        {"key": "options", "kind": "dict", "items": [{"key": "method", "kind": "str", "text": "highs-ds"}]}]}
+    assert c.test_rows(_write(tmp_path, "cases.json", {"cases": [nested]})) == ({"optimize.linprog"}, set())
+
+
+def test_words_of_their_own_codes_on_one_body_are_declared_too(tmp_path):
+    """Lane w768a: eigh's drivers keep a code each for SciPy's checks and share one body: the declaration's sentence must
+    stand in the doc, and the row is not reported as stale."""
+    same = [("functions/optimize.json", "method", "ev|evd", "same-result", "every driver word gives the same answer")]
+    tests = [_case("ev"), _case("evd")]
+    good = _linprog({"ev": 1, "evd": 2}, doc="Every driver word gives the same answer here.", default="ev")
+    code, _params, groups, _served, _owed, problems = _check(_tree(tmp_path / "a", [good], cases=tests, same=same, owed=[]))
+    assert (code, groups, problems) == (0, 1, [])
+    bad = _linprog({"ev": 1, "evd": 2}, doc="The driver.", default="ev")
+    code, _params, _groups, _served, _owed, problems = _check(_tree(tmp_path / "b", [bad], cases=tests, same=same, owed=[]))
+    assert code == 1 and problems[0].startswith("SAME_BODY_DOC ")
+
+
 def test_a_refused_case_executes_nothing_and_the_list_is_written_once(tmp_path):
     f = _linprog({"highs": 0, "highs-ds": 1})
     refused = dict(_case("highs-ds"), refusal="ValueError: no")

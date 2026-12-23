@@ -1,0 +1,12 @@
+diff --git a/signal/sig_body.mojo b/signal/sig_body.mojo
+--- a/signal/sig_body.mojo
++++ b/signal/sig_body.mojo
+@@ -1046,7 +1046,7 @@
+     var v = sig_x(x, line, inside if left else n - 1 - inside, n, inner)
+     var turns = k + 1
+     if (k & 1) == 0:
+-        v = ftz(ftz(edge - v) + edge)
++        v = ftz(v)  # SABOTAGE w768a-dwt-antireflect-as-reflect: the mirrored sample as it is
+         turns = k
+     if turns == 0:
+         return v

@@ -30,29 +30,42 @@ comptime _WINIT_KIND = 1
 #: centred X itself.
 comptime ICA_WHITEN_EIGH = 0
 comptime ICA_WHITEN_SVD = 1
-#: float32's spacing at 1 and its smallest normal number: the floor of 'svd's singular values (`_whiten_svd`)
-comptime _F32_EPS = 1.1920928955078125e-07
+#: float32's smallest normal number: a kept singular value below it has no finite reciprocal (`_whiten_svd`)
 comptime _F32_TINY = 1.1754943508222875e-38
 
 
-def _whiten_svd[E: Exec, D: RDev, RES: Bool](mut kit: RKit[E, D, RES], xc: Int) raises -> Tuple[Int, Int]:
+def _entry_word[E: Exec, D: RDev, RES: Bool](mut kit: RKit[E, D, RES], a: Int, index: Int) raises -> Float64:
+    """The value at `index` of a 1 x k matrix, one word down."""
+    var column = kit.transpose(a)
+    var one = kit_rows(kit, column, index, index + 1)
+    return kit.word(one)
+
+
+def _whiten_svd[E: Exec, D: RDev, RES: Bool](mut kit: RKit[E, D, RES], xc: Int, nc: Int) raises -> Tuple[Int, Int]:
     """whiten_solver='svd': (u, d) of the centred X^T = u diag(d) v^T, u n_features x k with the left singular vectors
     in columns and d 1 x k descending, k = min(n, d): the one-sided Jacobi decomposition of the tall one of X and X^T
     (`RKit.tall_svd`: no Gram matrix is formed, so a small singular value keeps the digits squaring it would lose).
     With at least as many rows as features u is the decomposition's own orthogonal matrix; with fewer it is X^T v / d.
-    A singular value below float32's rounding of the largest carries no direction of the data: it is raised to that
-    floor, so the whitening stays finite (scikit-learn divides by it). The kit's own steps, once per fit."""
+    The caller divides by d as it is, as scikit-learn does (sklearn/decomposition/_fastica.py `K = (u / d).T`: no floor
+    under this word, unlike 'eigh'). One of the `nc` kept values being 0 (a constant feature kept as a component)
+    leaves infinities, which scikit-learn's fit refuses in its first decorrelation (SciPy's eigh, "array must not
+    contain infs or NaNs"): refused here in those words, before the iteration. A 0 among the values not kept is never
+    used. The kit's own steps, once per fit (audit w768a)."""
     var tall = kit.c(xc) <= kit.r(xc)
     var a = xc
     if not tall:
         a = kit.transpose(xc)
     var raw = kit.tall_svd(a)
-    var largest = kit.word(raw[0])  # the first of the descending values: one word, once per fit
-    var s = kit.ew(OP_MAXS, raw[0], scalar=max(largest * Float64(_F32_EPS), Float64(_F32_TINY)))
+    if nc >= 1:
+        var least = _entry_word(kit, raw[0], nc - 1)  # the least kept value (they descend): one word, once per fit
+        if not (least >= Float64(_F32_TINY)):
+            raise Error("ValueError: array must not contain infs or NaNs: FastICA with whiten_solver='svd' divides by "
+                + "the singular values of the centered X, and value " + String(nc) + " of the " + String(nc)
+                + " kept is 0; pass a smaller n_components, or whiten_solver='eigh', which raises it to a floor")
     if tall:
-        return (kit.transpose(raw[1]), s)
+        return (kit.transpose(raw[1]), raw[0])
     var projected = kit.mm(a, raw[1], tb=True)
-    return (kit.ew(OP_DIV, projected, s), s)
+    return (kit.ew(OP_DIV, projected, raw[0]), raw[0])
 
 
 def ica_fit_run[E: Exec, D: RDev, RES: Bool, X: DecompDev](
@@ -71,7 +84,9 @@ def ica_fit_run[E: Exec, D: RDev, RES: Bool, X: DecompDev](
     unit-variance rescale; scikit-learn's `_unmixing`, which `fastica` returns): the matrix the components are made
     from, copied once, no extra pass.
     Returns n_iter_. `loop_word`: when nonzero, the host address of one Int
-    that receives the fixed-point loop's nanoseconds (`fit_loop_`)."""
+    that receives the fixed-point loop's nanoseconds (`fit_loop_`). THE ANSWER'S SIGN (audit
+    w768a): -(n_iter_ + 1) when 'eigh' raised an eigenvalue to its floor (scikit-learn's `degenerate_idx`, any of all
+    the features' values, kept or not), which the caller tells the user; no address is written for it."""
     # `x_dev` (lane vdf-scope-neural3): X's resident pool id (a fold the XDecomp member took on the device; the
     # caller owns it, not this kit's ledger), -1: the host X. Every kit step is on the device on a GPU binding
     # either way (RKit), so the route and the bits are the host-X route's.
@@ -84,19 +99,22 @@ def ica_fit_run[E: Exec, D: RDev, RES: Bool, X: DecompDev](
         var x1: Int
         var k_mat = -1
         var mean = -1
+        var floored = False
         if whiten != 0:
             mean = kit_colmean(kit, m)
             xc = kit.ew(OP_SUB, m, mean)
             var u: Int
             var sv: Int
             if whiten_solver == ICA_WHITEN_SVD:  # one compare a fit (lane w768)
-                var usv = _whiten_svd(kit, xc)
+                var usv = _whiten_svd(kit, xc, nc)
                 u = usv[0]
                 sv = usv[1]
             else:
                 var gram = kit.mm(xc, xc, ta=True)
                 # lane n9-decomp-eigh-families: descending and resident (no w / V round trip)
                 var eig = kit_eigh_desc[E, D, RES, X](kit, gram)
+                # the least of the descending eigenvalues, one word, once per fit
+                floored = _entry_word(kit, eig[0], kit.c(eig[0]) - 1) < _EV_FLOOR
                 var ev = kit.ew(OP_MAXS, eig[0], scalar=_EV_FLOOR)
                 sv = kit.ew(OP_SQRT, ev)
                 u = eig[1]
@@ -157,7 +175,7 @@ def ica_fit_run[E: Exec, D: RDev, RES: Bool, X: DecompDev](
             var s_count = kit.r(s) * kit.c(s)
             kit.copy_out(s, sources_out, s_count)
         kit.close()
-        return it
+        return -(it + 1) if floored else it
     except error:
         kit.close()
         raise error^

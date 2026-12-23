@@ -27,7 +27,8 @@ the test that executes 'kd_tree').
                               "*" declares every shared-code group of that file and parameter an alias
                same-result    two algorithm names, one body, where the result is defined by the mathematics and not
                               by the algorithm; the row's sentence must stand in the parameter's "doc" (compared
-                              without case), so the user is told in one plain sentence
+                              without case), so the user is told in one plain sentence. Words that keep a code each
+                              (read for the reference's own checks) and share one body are declared the same way
                chosen-elsewhere  the words pack one code because another parameter and the word's own refusal rules
                               choose the body (Ridge's solver with `positive`)
              Words that differ only by case, '-', '_' or a space are one word; 'auto' and None are the library's
@@ -73,6 +74,8 @@ NOT_ALGORITHMS = ROOT / "tools" / "ops" / "method_words_not_algorithms.tsv"
 #: transform_algorithm, neighbors_algorithm, eigen_solver, svd_solver, tr_solver)
 METHOD_LIKE = {"method", "solver", "algorithm", "lapack_driver", "driver", "svd_method", "path_method", "selection"}
 SAME_BODY_CLASSES = {"alias", "same-result", "chosen-elsewhere", "read-by-entry"}
+#: the methods that only keep the objects they are handed: those run with the object's next call (`_estimator_case`)
+HOLDING = {"configure"}
 #: the test files this check reads under a tests directory
 TEST_GLOBS = ("*.json",)
 #: directories of a tests directory that hold no case (generated tables, a stand-in's answers)
@@ -226,16 +229,31 @@ def _estimator_case(node, owners, words):
     verify tests that capture a program in a Session and hand it to the function) and executes that function's words
     unless it is refused; {"make": "SGD", "values": [...], "as": "$opt"} is the other form of making an object (a
     path with a dot, "Sequential.load", is itself the call); and an object handed to a call that runs ({"ref":
-    "$opt"} among its values) runs with it."""
-    owner = node["estimator"]
-    objects = {"": (owner, dict(_given_words(node.get("construct"))))}
-    objects[""][1].update(_given_words(node.get("set_params")))
+    "$opt"} among its values) runs with it.
+
+    Lane w768a, three false passes closed: an object handed to a call that only KEEPS it (`HOLDING`: a Session's
+    `configure` takes the optimizer and the loss) has not run until that Session runs another call; a call on a name
+    the case never made (an array or a fitted part another call answered) is no run of the case's own object, and
+    set_params on one changes nobody's words; a loaded or cloned object is an object of its own ({"load": ...,
+    "as": "$l"}: words nobody gave; {"clone": true, "on": "$x", "as": "$c"}: its original's). "$self" is the case's
+    object; a case without an "estimator" has none and only makes its own."""
+    owner = node.get("estimator")
+    objects = {}
+    if isinstance(owner, str):
+        own = dict(_given_words(node.get("construct")))
+        own.update(_given_words(node.get("set_params")))
+        objects[""] = objects["$self"] = (owner, own)
+    held = {}
 
     def ran(name):
-        obj_owner, given = objects.get(name, objects[""])
+        if name not in objects:
+            return
+        obj_owner, given = objects[name]
         owners.add(obj_owner)
         for k, w in given.items():
             words.add((obj_owner, k, w))
+        for other in held.pop(name, []):
+            ran(other)
 
     if _refuses(node):
         return
@@ -255,35 +273,51 @@ def _estimator_case(node, owners, words):
             if "." in made and not _refuses(call):
                 ran(str(call.get("as", "")))
             continue
+        if isinstance(call.get("load"), str):
+            loaded = call.get("estimator", owner)
+            if not _refuses(call) and isinstance(call.get("as"), str) and isinstance(loaded, str):
+                objects[call["as"]] = (loaded, {})
+            continue
+        if call.get("clone") is True:
+            source = objects.get(str(call.get("on", "")))
+            if source is not None and isinstance(call.get("as"), str):
+                objects[call["as"]] = (source[0], dict(source[1]))
+            continue
         if not _refuses(call):
             values = call.get("values")
             for item in values if isinstance(values, list) else []:
                 if isinstance(item, dict) and isinstance(item.get("ref"), str) and item["ref"] in objects:
-                    ran(item["ref"])
+                    if call.get("method") in HOLDING:
+                        held.setdefault(str(call.get("on", "")), []).append(item["ref"])
+                    else:
+                        ran(item["ref"])
         if isinstance(call.get("function"), str):
             if not _refuses(call):
                 owners.add(call["function"])
                 _function_words(call, call["function"], words)
             continue
         target = str(call.get("on", ""))
-        if "set_params" in call:
-            obj_owner, given = objects.get(target, objects[""])
-            given.update(_given_words(call["set_params"]))
-        if isinstance(call.get("method"), str) and not _refuses(call):
+        if "set_params" in call and target in objects:
+            objects[target][1].update(_given_words(call["set_params"]))
+        if isinstance(call.get("method"), str) and call["method"] not in HOLDING and not _refuses(call):
             ran(target)
 
 
 def _function_words(node, owner, words):
     """The texts a function's case gives, anywhere under it: {"key" | "param": k, "text" | "value": w} items and the
-    items of a "values" / "params" / "construct" mapping. A part of the case that expects a refusal is skipped."""
+    items of a "values" / "params" / "construct" mapping. A part of the case that expects a refusal is skipped. An item
+    is read no deeper (lane w768a): a word inside one argument's own value (an options dict's 'method') is not the
+    function's parameter of that name."""
     if isinstance(node, list):
         for item in node:
             _function_words(item, owner, words)
         return
     if not isinstance(node, dict) or _refuses(node):
         return
-    for k, w in _given_words([node]).items():
-        words.add((owner, k, w))
+    if isinstance(node.get("key", node.get("param")), str):
+        for k, w in _given_words([node]).items():
+            words.add((owner, k, w))
+        return
     for name in ("values", "params", "construct"):
         if isinstance(node.get(name), dict):
             for k, w in _given_words(node[name]).items():
@@ -310,7 +344,9 @@ def test_rows(path):
             return
         if not isinstance(node, dict):
             return
-        if isinstance(node.get("estimator"), str):
+        # lane w768a: a member case may name no estimator and make its objects itself; read as loose dicts, each
+        # {"make": {"estimator": ..., "construct": ...}} of it counted as run, whatever its calls did
+        if isinstance(node.get("estimator"), str) or isinstance(node.get("calls"), list):
             _estimator_case(node, owners, words)
             return
         if isinstance(node.get("function"), str):
@@ -477,6 +513,19 @@ def check(schema_dir, test_dirs, same_body_path, owed_path, jobs, write_owed, no
             used.add(key)
             groups_declared += 1
             if row[0] == "same-result" and row[1].lower() not in doc.lower():
+                problems.append("SAME_BODY_DOC %s: %s are declared same-result but the parameter's doc does not hold "
+                                "the sentence %r" % (at, ", ".join(repr(w) for w in group), row[1]))
+        # lane w768a: words with codes of their own that one body answers (the entry reads the code for the reference's
+        # checks only: eigh's LAPACK drivers) are declared by the same row, and the doc must say it as well
+        for key, row in declared.items():
+            if key[:2] != (rel, name) or row[0] != "same-result" or key[2] == "*":
+                continue
+            group = key[2].split("|")
+            if not all(w in spellings for w in group) or len({repr(spellings[w]) for w in group}) < 2:
+                continue
+            used.add(key)
+            groups_declared += 1
+            if row[1].lower() not in doc.lower():
                 problems.append("SAME_BODY_DOC %s: %s are declared same-result but the parameter's doc does not hold "
                                 "the sentence %r" % (at, ", ".join(repr(w) for w in group), row[1]))
     for key in sorted(set(declared) - used):

@@ -1,0 +1,12 @@
+diff --git a/x_decomp/mani_decomp_run.mojo b/x_decomp/mani_decomp_run.mojo
+--- a/x_decomp/mani_decomp_run.mojo
++++ b/x_decomp/mani_decomp_run.mojo
+@@ -743,7 +743,7 @@
+             raise Error("ValueError: Error in determining null-space with ARPACK. Error message: 'an eigenvalue left "
+                         + "float32's range'. Note that eigen_solver='arpack' can fail when the weight matrix is singular "
+                         + "or otherwise ill-behaved. In that case, eigen_solver='dense' is recommended.")
+-        error += 1.0 / theta
++        error += theta  # SABOTAGE w768a-lle-arpack-theta-kept: the shift-invert eigenvalue is not turned back into M's
+     var signs = run.absmax_signs(k, got[2], True)
+     outcome.em = run.ew(k, OP_MUL, got[2], signs)
+     outcome.reconstruction_error = error

@@ -43,6 +43,7 @@ from x_decomp.descriptor_schema import (
     XD_ORDER, XD_DEV_ORDER, XD_DEV_REDUCE, XD_REDUCE, XD_SVD, XD_DEV_SVD, XD_RAND, XD_DEV_RAND, XD_LU, XD_DEV_LU,
     XD_LU_AUX, XD_DEV_LU_AUX, XD_EIGH, XD_DEV_EIGH_TO, XD_ABSMAX_SIGN, XD_DEV_ABSMAX, XD_ARGMIN_ALL,
     XD_DEV_ARGMIN_ALL,
+    XD_GEQRF, XD_DEV_GEQRF, XD_DEV_TRIU,  # lane w768a: tall_r
 )
 from x_decomp.descriptor_mani_schema import (
     XD_CAP_DEV_LU, XD_CAP_DEV_EIGH, XD_CAP_LLE_ORDERED,
@@ -991,6 +992,32 @@ struct MRun(Movable):
         var vt = self.t(v, hk)
         var v_sorted = self.take_rows(k, vt, o)
         return (s_sorted, v_sorted)
+
+    def tall_r(mut self, k: Int, a: Int) raises -> Int:
+        """R (n x n, upper triangular) of the Householder QR of a tall A (m x n, m >= n): R^T R = A^T A without
+        squaring A (lane w768a: LocallyLinearEmbedding's eigen_solver='arpack'). On a resident image the factor and
+        its triangle stay on the device; Q is never formed."""
+        var m = self.r(a)
+        var n = self.c(a)
+        if n >= 1 and self.use(k, a):
+            var h = self.dout(k, m, n)
+            var tau = self.dout(k, 1, n)
+            var ia = self.device(k, a)
+            _ = self.dcall(k, XD_DEV_GEQRF, [ia, self.mats[h].device, self.mats[tau].device, m, n])
+            var out = self.dout(k, n, n)
+            _ = self.dcall(k, XD_DEV_TRIU, [self.mats[h].device, self.mats[out].device, n, n])
+            return out
+        # cpu-route: host image only (CPU-only installs); a GPU image factors on the device above
+        var h = self.copy(a)
+        var tau = self.zeros(1, n)
+        var ph = self.addr(h)
+        _ = self.hcall(k, XD_GEQRF, [ph, self.addr(tau)], [m, n])
+        var out = self.zeros(n, n)
+        var src = self.ptr(h)
+        var dst = self.ptr(out)
+        for i in range(n):  # host-column: one copy per row of a host factor (the store starts zeroed)
+            unsafe_memcpy(dest=dst + (i * n + i), src=src + (i * n + i), count=n - i)
+        return out
 
     # ---- moves and orders
     def take_rows_at(mut self, k: Int, a: Int, idx: Int, m: Int, ist: Int, ioff: Int, radd: Int) raises -> Int:

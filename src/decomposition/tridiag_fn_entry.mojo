@@ -38,9 +38,9 @@ do not); a zero-size batch refused in SciPy's words; check_finite's refusal; a d
 problem of a batch must select as many eigenvalues (SciPy stacks the results; numpy's refusal otherwise).
 THE DIFFERENCES, in the docstrings: the eigenvectors' sign is fixed (the entry of largest magnitude positive) so every
 column agrees; tol never coarsens the answer (every eigenvalue is bisected to the default width, which is within any
-tol SciPy accepts); lapack_driver 'auto' and 'stebz' run the library's solver (Sturm bisection, then twisted
-factorization in float32 or inverse iteration in float64), and 'stemr', 'sterf', 'stev', 'stevd' (methods this library
-does not have) are refused in words naming 'stebz' for n > 1 (n = 1 is SciPy's quick exit, before any driver); an
+tol SciPy accepts); every lapack_driver word, once SciPy's own checks of it pass, is answered by the library's one solver
+(Sturm bisection, then twisted factorization in float32 or inverse iteration in float64): the words name LAPACK routines
+for one decomposition, not other results (lane w768a; they were refused before); an
 infinity or NaN is refused even with check_finite=False (the bisection has no answer for it, where LAPACK's would be
 undefined).
 
@@ -102,20 +102,6 @@ comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
 
 comptime _RANGE_TEXT = "ValueError: select_range must be a 2-element array-like in nondecreasing order"
 comptime _FINITE_TEXT = "ValueError: array must not contain infs or NaNs"
-
-
-def _driver_name(code: Int) -> String:
-    if code == _DRIVER_STEMR:
-        return "stemr"
-    if code == _DRIVER_STERF:
-        return "sterf"
-    if code == _DRIVER_STEV:
-        return "stev"
-    if code == _DRIVER_STEVD:
-        return "stevd"
-    if code == _DRIVER_STEBZ:
-        return "stebz"
-    return "auto"
 
 
 def _c_strides(dims: List[Int]) -> List[Int]:
@@ -360,17 +346,10 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P, resul
             raise Error("ValueError: stev can only be used when select == \"a\"")
         elif driver == _DRIVER_STEVD and select != TD_SELECT_ALL and q[_Q_DRIVER] != _DRIVER_AUTO:
             raise Error("ValueError: stevd can only be used when select == \"a\"")
-    var given = q[_Q_DRIVER]
     var who = String("mojolearn.linalg.eigvalsh_tridiagonal") if operation == TD_OP_EIGVALSH else String(
         "mojolearn.linalg.eigh_tridiagonal")
-    # (audit w530-t8a: SciPy's quick exit for n = 1 returns d[0] before any LAPACK driver is called, so every driver
-    # name is answered there; the refusal is for n > 1 only, where SciPy would call the named driver)
-    if n > 1 and (given == _DRIVER_STEMR or given == _DRIVER_STERF or given == _DRIVER_STEV
-                  or given == _DRIVER_STEVD):
-        raise Error("ValueError: " + who + ": lapack_driver='" + _driver_name(given)
-            + "' is not available: this library computes the eigenvalues by Sturm bisection and the eigenvectors by "
-            + "twisted factorization (float32) or inverse iteration (float64), the method of lapack_driver='stebz' "
-            + "(and 'auto', which runs it for every select)")
+    # (lane w768a: past SciPy's own checks every driver word is answered by the one solver: a LAPACK routine's name names
+    # no other mathematical result; the parameter's doc says so)
     _ = f[_F_TOL]  # tol: the bisection's default width is within any tol (module note); read for its place only
     if not finite:
         # check_finite=False: SciPy's LAPACK call is undefined on an infinity or NaN; the bisection has no answer

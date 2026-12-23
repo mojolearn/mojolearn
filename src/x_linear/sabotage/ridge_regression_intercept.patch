@@ -2,11 +2,11 @@ diff --git a/x_linear/linear_fn_entry.mojo b/x_linear/linear_fn_entry.mojo
 --- a/x_linear/linear_fn_entry.mojo
 +++ b/x_linear/linear_fn_entry.mojo
 @@ -219,7 +219,7 @@
-         solver = String("auto")  # 'sag' (its 'auto' with return_intercept): the closed-form solve of the same problem
+     var iterative = positive or solver == "lsqr" or solver == "sparse_cg"
      var s = _Settings()
      s.put_float(String("alpha"), f[0])
 -    s.put_flag(String("fit_intercept"), 1 if with_intercept else 0)
 +    s.put_flag(String("fit_intercept"), 1)  # SABOTAGE ridge_regression: an intercept is always fitted
      s.put_text(String("solver"), solver^)
      s.put_float(String("tol"), f[1])
-     # (max_iter is read by the non-negative fit only; ridge_regression's 0, which Ridge refuses, stays accepted without it)
+     # (max_iter is read by the iterative solvers only; ridge_regression's 0, which Ridge refuses, stays accepted without

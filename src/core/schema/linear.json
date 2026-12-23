@@ -224,20 +224,24 @@
           "name": "solver",
           "type": "enum",
           "default": "auto",
+          "pack": {"fit_option": 3},
           "spellings": {
             "auto": 0,
-            "lbfgs": 0
+            "lbfgs": 1,
+            "svd": 2,
+            "cholesky": 3,
+            "lsqr": 4,
+            "sparse_cg": 5
           },
+          "note": "lane w768a: FIT option word 3 (glm/ridge_named_run.mojo RIDGE_SOLVER_*), read once per fit by glm/linear_member.mojo `_fit_whole`; 'svd', 'cholesky', 'lsqr' and 'sparse_cg' were refused before. 'sag' and 'saga' stay refused: the library has no stochastic average gradient body",
           "refuse_when": [
-            {"if": {"all": [{"param": "@self", "in": ["lbfgs"]}, {"param": "positive", "truthy": false}]}, "text": "ValueError: 'lbfgs' solver can be used only when positive=True. Please use another solver."}
+            {"if": {"all": [{"param": "@self", "in": ["lbfgs"]}, {"param": "positive", "truthy": false}]}, "text": "ValueError: 'lbfgs' solver can be used only when positive=True. Please use another solver."},
+            {"if": {"all": [{"param": "@self", "in": ["svd", "cholesky", "lsqr", "sparse_cg"]}, {"param": "positive", "truthy": true}]}, "text": "ValueError: solver={repr} does not support positive fitting. Please set the solver to 'auto' or 'lbfgs', or set `positive=False`"},
+            {"if": {"all": [{"param": "@self", "in": ["svd", "lsqr", "sparse_cg"]}, {"param": "devices", "none": false}]}, "text": "NotImplementedError: mojolearn Ridge: solver={repr} runs on one device; leave devices None, or pass solver='auto' or 'cholesky' to spread the fit"}
           ],
           "refused": {
-            "svd": "NotImplementedError: mojolearn Ridge: solver='svd' is not implemented; pass solver='auto' (the default: the closed-form eigen solve)",
-            "cholesky": "NotImplementedError: mojolearn Ridge: solver='cholesky' is not implemented; pass solver='auto' (the default: the closed-form eigen solve)",
-            "lsqr": "NotImplementedError: mojolearn Ridge: solver='lsqr' is not implemented; pass solver='auto' (the default: the closed-form eigen solve)",
-            "sparse_cg": "NotImplementedError: mojolearn Ridge: solver='sparse_cg' is not implemented; pass solver='auto' (the default: the closed-form eigen solve)",
-            "sag": "NotImplementedError: mojolearn Ridge: solver='sag' is not implemented; pass solver='auto' (the default: the closed-form eigen solve)",
-            "saga": "NotImplementedError: mojolearn Ridge: solver='saga' is not implemented; pass solver='auto' (the default: the closed-form eigen solve)",
+            "sag": "NotImplementedError: mojolearn Ridge: solver='sag' is not implemented; pass solver='auto', 'cholesky', 'svd', 'lsqr' or 'sparse_cg': the ridge problem has one solution, and each of them gives it",
+            "saga": "NotImplementedError: mojolearn Ridge: solver='saga' is not implemented; pass solver='auto', 'cholesky', 'svd', 'lsqr' or 'sparse_cg': the ridge problem has one solution, and each of them gives it",
             "cd": "NotImplementedError: mojolearn Ridge: solver='cd' is not implemented; pass solver='auto' (the default: the closed-form eigen solve)"
           },
           "enum_text": "TypeError: solver {repr} is not supported",
@@ -250,7 +254,7 @@
           ],
           "stage": "fit_xy",
           "value": "str",
-          "doc": "'auto' (the default): the closed-form solve by an eigendecomposition of the Gram matrix, which gives the solution scikit-learn's closed-form solvers give, in float32; with positive=True it takes 'lbfgs'. 'lbfgs' needs positive=True: by that name this library solves the problem scikit-learn's L-BFGS-B solves, by an active-set method over the Gram matrix (the exact minimizer to float32, where scikit-learn stops at a looser point). The other scikit-learn solvers raise NotImplementedError."
+          "doc": "'auto' (the default): the closed-form solve by an eigendecomposition of the Gram matrix, or by its Cholesky factorization with sample weights, a single feature or several targets; with positive=True it takes 'lbfgs'. 'cholesky': the Cholesky factorization of the Gram matrix. 'svd': the singular value decomposition of X, which also serves a rank-deficient X with alpha=0 (singular values under 2**-20 of the largest count as zero). 'lsqr': the LSQR iteration on X. 'sparse_cg': conjugate gradients on the normal equations. 'lbfgs' needs positive=True: by that name this library solves the problem scikit-learn's L-BFGS-B solves, by an active-set method over the Gram matrix (the exact minimizer to float32, where scikit-learn stops at a looser point). 'sag' and 'saga' raise NotImplementedError. `solver_` says which ran."
         },
         {
           "name": "copy_X",
@@ -272,7 +276,7 @@
           "kind_texts": ["", "InvalidParameterError: The 'max_iter' parameter of Ridge must be an int in the range [1, inf) or None. Got {repr} instead.", "InvalidParameterError: The 'max_iter' parameter of Ridge must be an int in the range [1, inf) or None. Got {repr} instead.", "InvalidParameterError: The 'max_iter' parameter of Ridge must be an int in the range [1, inf) or None. Got {repr} instead.", ""],
           "stage": "fit_xy",
           "value": "int|None",
-          "doc": "The most solver iterations with positive=True (each one factorization over the free coefficients); None is 15000. A fit it cuts warns. The closed-form solve of positive=False runs no iterations, as with scikit-learn's 'svd' and 'cholesky'."
+          "doc": "The most solver iterations. With positive=True each is one factorization over the free coefficients, None is 15000, and a fit it cuts warns. For 'lsqr' None is twice the number of features. For 'sparse_cg' None is ten times the number of features, and with more features than samples it is not read, as in scikit-learn. The closed-form solvers run no iterations."
         },
         {
           "name": "tol",
@@ -284,7 +288,7 @@
           "kind_texts": ["", "", "InvalidParameterError: The 'tol' parameter of Ridge must be a float in the range [0.0, inf). Got {repr} instead.", "InvalidParameterError: The 'tol' parameter of Ridge must be a float in the range [0.0, inf). Got {repr} instead.", "InvalidParameterError: The 'tol' parameter of Ridge must be a float in the range [0.0, inf). Got {repr} instead."],
           "stage": "fit_xy",
           "value": "float",
-          "doc": "With positive=True, the largest projected gradient the solution may leave (or the float32 rounding of that gradient, where larger). The closed-form solve of positive=False has no tolerance, as with scikit-learn's 'svd' and 'cholesky'."
+          "doc": "With positive=True, the largest projected gradient the solution may leave (or the float32 rounding of that gradient, where larger). For 'lsqr' it is that iteration's atol and btol, for 'sparse_cg' the residual relative to the right side. The closed-form solvers have no tolerance."
         },
         {
           "name": "positive",
@@ -409,17 +413,20 @@
         {
           "name": "solver_",
           "block": "FAMILY+1",
-          "text_codes": ["eig", "lbfgs"],
+          "text_codes": ["eig", "lbfgs", "svd", "cholesky", "lsqr", "sparse_cg"],
           "shape": "scalar",
           "dtype": "text",
-          "doc": "The solver used: 'eig' (the closed-form eigen solve), or 'lbfgs' for a fit with positive=True (scikit-learn's name for that fit; this library's active-set method runs under it, see `solver`)."
+          "doc": "The solver used: 'eig' (the closed-form eigen solve of solver='auto'), 'cholesky', 'svd', 'lsqr', 'sparse_cg', or 'lbfgs' for a fit with positive=True (scikit-learn's name for that fit; this library's active-set method runs under it, see `solver`)."
         },
         {
           "name": "n_iter_",
-          "none": true,
-          "shape": "scalar",
-          "dtype": "I64",
-          "doc": "None (scikit-learn's value for its closed-form and 'lbfgs' solvers)."
+          "block": "FAMILY+4",
+          "none_when_empty": true,
+          "shape": "[t]",
+          "dtype": "F64",
+          "as": "I64",
+          "note": "lane w768a: glm/linear_member.mojo LINEAR_MEMBER_BLOCK_N_ITER, 1 x targets after an 'lsqr' fit, else no rows",
+          "doc": "The iterations of each target with solver='lsqr', shape (n_targets,); None for the other solvers, as in scikit-learn."
         },
         {
           "name": "n_features_in_",

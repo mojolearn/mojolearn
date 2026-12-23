@@ -141,7 +141,7 @@ comptime _FORM_NUMBER = 1
 comptime _FORM_SEQUENCE = 2
 comptime _FORM_STR = 3
 comptime _FORM_BOOL = 4
-#: resample's forms: a name (its code in int 26: Pillow's 0..5, or 106 / 107 for 'mks2013' / 'mks2021'), an int
+#: resample's forms: a name (its code in int 26: Pillow's 0..5; the row refuses 'mks2013' and 'mks2021'), an int
 comptime _RESAMPLE_NAME = 1
 comptime _RESAMPLE_INT = 2
 #: The kernels index with 32-bit words (bindings/x_image_door.mojo IMG_MAX_ELEMENTS).
@@ -507,16 +507,13 @@ def _resize(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
 
 def _pil_filter(q: FnIntPtr, where: String) raises -> Int:
     """`_pil_filter` (:178-206) over the union's form: None (bicubic), a name (its code; 'mks2013' / 'mks2021'
-    refused in the door's str words), an int (Pillow's code, refused in the door's int words). The form word says
+    are refused at the row), an int (Pillow's code, refused in the door's int words). The form word says
     which: an int 106 is Pillow's unknown filter, never the name 'mks2013' (audit P3-F4: the lane's in-band codes)."""
     var form = q[_Q_RESAMPLE_FORM]
     if form == _FORM_NONE:
         return IMG_PIL_BICUBIC  # Pillow's default
     var code = fn_word_int(q, _Q_RESAMPLE)
     if form == _RESAMPLE_NAME:
-        if code == 106 or code == 107:
-            raise Error("ValueError: " + where + ": Pillow's MKS2013 and MKS2021 filters are"
-                        + " not supported; use 'lanczos' or 'bicubic'")
         return code
     if code == 6 or code == 7:
         raise Error("ValueError: " + where + ": Pillow's MKS2013 and MKS2021 filters (codes 6 and 7) are not"

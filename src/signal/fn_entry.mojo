@@ -55,7 +55,7 @@ THE REQUEST (descriptor; borrowed until return):
     wavelets' SIG_EXT_* codes); 43 Nx / numtaps / N / nperseg; 44 noverlap; 45 nfft; 46
     detrend (0 None / False, 1 True, 11 constant, 12 linear); 47 return_onesided / input_onesided; 48 scaling (1
     density / psd, 0 spectrum); 49 average (0 mean, 1 median); 50 boundary (stft: -1 None else PAD_*; istft: its
-    truth); 51 padded; 52 spectrogram mode (0 psd, 1 complex, 2 magnitude, 3 angle, 4 phase); 53 pass_zero (its
+    truth); 51 padded; 52 spectrogram mode (0 psd: its row refuses the others; not read); 53 pass_zero (its
     int / truth when int 79 is 0, the spelling's code 0 lowpass, 1 bandstop, 2 bandpass, 3 highpass when it is 1);
     54 scale; 55 fftbins; 56 btype (BT_*); 57 analog; 58 output (IIR_ZPK, IIR_BA, IIR_SOS); 59 level (filtfilt:
     irlen, lane w671); 60
@@ -94,6 +94,7 @@ from signal.wavelets import WaveletFilters, wavelet_order, dwt_max_level, CwtTab
 from signal.sig_body import (
     SIG_EXT_ZERO, SIG_EXT_CONSTANT, SIG_EXT_SYMMETRIC, SIG_EXT_REFLECT, SIG_EXT_PERIODIC, SIG_EXT_ANTISYMMETRIC,
     PAD_NONE, PAD_ODD, PAD_EVEN, PAD_CONSTANT, PAD_ZEROS, SIG_DETREND_NONE, SIG_DETREND_CONSTANT, SIG_DETREND_LINEAR,
+    SIG_EXT_PERIODIZATION, dwt_length, idwt_length,
 )
 from signal.sig_plan import (
     SIG_WORDS, SIG_OP_FIR, SIG_OP_IIR, SIG_OP_SOS, SIG_OP_FILTFILT, SIG_OP_SOSFILTFILT, SIG_OP_UPFIRDN, SIG_OP_WELCH,
@@ -171,7 +172,6 @@ comptime _Q_SCALING = 48
 comptime _Q_AVERAGE = 49
 comptime _Q_BOUNDARY = 50
 comptime _Q_PADDED = 51
-comptime _Q_SPEC_MODE = 52
 comptime _Q_PASS_ZERO = 53
 comptime _Q_SCALE = 54
 comptime _Q_FFTBINS = 55
@@ -1316,19 +1316,8 @@ def _stft(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
 
 
 def _spectrogram(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
-    """`_spectrogram` -> f (0), t (1), Sxx (2); mode 'psd' (the others refused in the door's words)."""
+    """`_spectrogram` -> f (0), t (1), Sxx (2); mode 'psd' (the others are refused at the row)."""
     var fname = String("spectrogram")
-    var mode = q[_Q_SPEC_MODE]
-    if mode != 0:
-        var name = String("complex")
-        if mode == 2:
-            name = String("magnitude")
-        elif mode == 3:
-            name = String("angle")
-        elif mode == 4:
-            name = String("phase")
-        raise Error("ValueError: mojolearn.signal.spectrogram: mode='" + name + "' is not available; use "
-                    + "mode='psd' (or stft for the complex values)")
     var fs = f[_F_FS]
     var detrend = _detrend(q, fname)
     var onesided = q[_Q_ONESIDED] != 0
@@ -1703,11 +1692,11 @@ def _dwt(a: FnIntPtr, q: FnIntPtr) raises:
     """`_dwt` -> cA (sized 0), cD (1)."""
     var fname = String("dwt")
     var f = WaveletFilters(_wavelet_order(a, q, fname))
-    var mode = q[_Q_EXT]  # SIG_EXT_*; the row refuses the names this library has no extension for
+    var mode = q[_Q_EXT]  # SIG_EXT_*
     var sig = _signal(a, q, _A_X, _Q_X, fname)
     var flen = len(f.dec_lo)
     var job = _wave_job(f, True)
-    var n_out = (sig.n + flen - 1) // 2
+    var n_out = dwt_length(sig.n, flen, mode)
     var ca = _out(a, 0, sig.with_axis(n_out))
     var cd = _out(a, 1, sig.with_axis(n_out))
     var at = _program(job, SIG_OP_DWT, sig.address, ca, sig.outer, sig.inner, sig.n, n_out, flen)
@@ -1732,11 +1721,11 @@ def _wavedec(a: FnIntPtr, q: FnIntPtr) raises:
         level = q[_Q_LEVEL]
         if level < 0:
             raise Error("ValueError: Level value of " + String(level) + " is too low . Minimum level is 0.")
-    # the lengths along the axis, level by level (n_k+1 = (n_k + flen - 1) // 2)
+    # the lengths along the axis, level by level
     var ns = List[Int]()
     ns.append(sig.n)
     for _ in range(level):  # driver-loop: over the levels (lengths only)
-        ns.append((ns[len(ns) - 1] + flen - 1) // 2)
+        ns.append(dwt_length(ns[len(ns) - 1], flen, mode))
     # the fields in Python's list order: coeffs_0 = cA_n, coeffs_j = cD_(level + 1 - j)
     var ca_n = _out_named(a, String("coeffs_0"), FN_F32, sig.with_axis(ns[level]))
     if level == 0:
@@ -1776,12 +1765,18 @@ def _same_but_axis(x: List[Int], y: List[Int], axis: Int) -> Bool:
     return True
 
 
+def _recon_mode(q: FnIntPtr) -> Int:
+    """The mode word of a reconstruction's programs: periodization has its own, every other mode the plain filter bank
+    (0). Once per call."""
+    return SIG_EXT_PERIODIZATION if q[_Q_EXT] == SIG_EXT_PERIODIZATION else 0
+
+
 def _idwt(a: FnIntPtr, q: FnIntPtr) raises:
     """`_idwt`: either coefficient may be absent (zeros of the other's shape; SHARED NEED X6 lets a C caller omit
     one: GEN marks an array optional only when Python's default is None)."""
     var fname = String("idwt")
     var f = WaveletFilters(_wavelet_order(a, q, fname))
-    # (the extension mode changes no word of a reconstruction: every served mode keeps the plain filter bank)
+    var mode = _recon_mode(q)
     var has_a = a[_A_X] != 0
     var has_d = a[_A_Y] != 0
     if not has_a and not has_d:
@@ -1803,12 +1798,13 @@ def _idwt(a: FnIntPtr, q: FnIntPtr) raises:
     var a_addr = one.address if has_a else other_addr
     var d_addr = other_addr if has_a else one.address
     var flen = len(f.rec_lo)
-    var full = 2 * one.n - flen + 2
+    var full = idwt_length(one.n, flen, mode)
     if full < 1:
         raise Error("ValueError: mojolearn.signal.idwt: the coefficients are shorter than the filter")
     var y = _out(a, 0, one.with_axis(full))
     var at = _program(job, SIG_OP_IDWT, a_addr, y, one.outer, one.inner, one.n, full, flen)
     job.words[at + 5] = Int64(d_addr)
+    job.words[at + 12] = Int64(mode)
     job.words[at + 13] = Int64(one.n)
     _run(a, job)
 
@@ -1828,6 +1824,7 @@ def _waverec(a: FnIntPtr, q: FnIntPtr) raises:
         raise Error("ValueError: Coefficient list too short (minimum 1 arrays required).")
     var f = WaveletFilters(_wavelet_order(a, q, fname))
     var flen = len(f.rec_lo)
+    var mode = _recon_mode(q)
     var first = _list_item(table, 0, fname)
     var axis = _axis(q[_Q_AXIS], first.rank())
     var a0 = fn_as_f32(first)
@@ -1858,7 +1855,7 @@ def _waverec(a: FnIntPtr, q: FnIntPtr) raises:
         var inner = 1
         for k in range(d_axis + 1, d.rank()):  # small-loop(the axes after)
             inner *= d.dims[k]
-        var full = 2 * d_len - flen + 2
+        var full = idwt_length(d_len, flen, mode)
         var y: Int
         if i == count - 1:
             var shape = d.dims.copy()
@@ -1869,6 +1866,7 @@ def _waverec(a: FnIntPtr, q: FnIntPtr) raises:
             y = Int(job.held[len(job.held) - 1].unsafe_ptr())
         var at = _program(job, SIG_OP_IDWT, a_addr, y, outer, inner, d_len, full, flen)
         job.words[at + 5] = Int64(df.address)
+        job.words[at + 12] = Int64(mode)
         job.words[at + 13] = Int64(a_len)
         var dk = List[Float32]()
         swap(dk, df.held)

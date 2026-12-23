@@ -59,6 +59,7 @@ from core.member_notice_code_birch_subclusters import MEMBER_NOTICE_BIRCH_SUBCLU
 from core.member_notice_code_agglo_components import MEMBER_NOTICE_AGGLO_COMPONENTS  # lane w735: a leaf
 from core.member_notice_code_max_iter import MEMBER_NOTICE_MAX_ITER_REACHED  # audit w736a: a leaf
 from core.member_notice_code_nmf_nndsvd import MEMBER_NOTICE_NMF_NNDSVD_ZEROS  # audit w736a: a leaf
+from core.member_notice_code_ica_small import MEMBER_NOTICE_ICA_SMALL_VALUES  # audit w768a: a leaf
 from core.member_notice_code_host_ran import MEMBER_NOTICE_HOST_RAN  # lane w749: a leaf
 from core.host_ran import host_ran_text, host_ran_part_owner, host_ran_part_name, host_ran_part_why  # lane w749
 from core.member_schema_state import MemberSchemaRecord
@@ -296,6 +297,10 @@ def _notice_texts(words: List[Float64], outlier_reprs: List[String]) raises -> M
             found.add(MEMBER_NOTICE_CATEGORY_USER, String("The multiplicative update ('mu') solver cannot update zeros ")
                 + "present in the initialization, and so leads to poorer results when used jointly with "
                 + "init='nndsvd'. You may try init='nndsvda' or init='nndsvdar' instead.")
+        elif code == MEMBER_NOTICE_ICA_SMALL_VALUES:
+            # audit w768a: FastICA (sklearn/decomposition/_fastica.py `_fit_transform`)
+            found.add(MEMBER_NOTICE_CATEGORY_USER, String("There are some small singular values, using ")
+                + "whiten_solver = 'svd' might lead to more accurate results.")
         elif code == MEMBER_NOTICE_CV_SCORE_FAILED:
             # lane w708a: RidgeCV / RidgeClassifierCV with a scoring and a cv (sklearn/model_selection/_validation.py
             # `_score`)
