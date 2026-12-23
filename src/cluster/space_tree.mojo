@@ -408,14 +408,14 @@ def space_tree_knn(t: SpaceTree, scan: Bool, q: List[Float32], nq: Int, k: Int, 
     return TREE_RAN_HOST
 
 
-def space_tree_knn_into(t: SpaceTree, scan: Bool, q: List[Float32], nq: Int, k: Int, others: Bool,
-                        dist_address: Int, ids_address: Int) raises -> Int:
+def space_tree_knn_into[IDS: DType](t: SpaceTree, scan: Bool, q: List[Float32], nq: Int, k: Int, others: Bool,
+                                    dist_address: Int, ids_address: Int) raises -> Int:
     """`space_tree_knn` WRITING INTO THE CALLER'S BUFFERS (lane w749b; what the neighbour estimators' entry asked
     of the tree, cluster/neighbor_search.mojo): the nq x k float32 distances at `dist_address` (0: not wanted, none
-    is written) and the int32 row numbers at `ids_address`, the words the estimators' own searches write, with no
-    list of the answer in between and no cast pass after. `others`: the queries are the tree's own rows in the
-    caller's order (nq = the tree's rows, k below them) and each row is left out of its own neighbours, in the walk
-    itself (`tree_knn_walk` OTHERS): one query of k, where the entry made one of k + 1 and a host pass over it.
+    is written) and the row numbers at `ids_address` in the caller's word IDS (int32, the word the estimators' own
+    searches write; float32, exact below 2^24, the manifold kit's index form: audit w761), with no list of the
+    answer in between and no cast pass after. `others`: the queries are the tree's own rows in the caller's order
+    (nq = the tree's rows, k below them) and each row is left out of its own neighbours, in the walk itself (`tree_knn_walk` OTHERS): one query of k, where the entry made one of k + 1 and a host pass over it.
 
     The k-NN search's metrics (the walk's CELL 0: euclidean, manhattan, chebyshev, minkowski, canberra,
     braycurtis), which are the metrics an estimator's tree word takes; a pairwise_distances metric is refused in
@@ -425,18 +425,18 @@ def space_tree_knn_into(t: SpaceTree, scan: Bool, q: List[Float32], nq: Int, k: 
         raise Error("member ABI: a tree's k-NN into the caller's buffers serves the k-NN search's metrics (metric "
             + "code " + String(t.metric) + ")")
     var dims = t.dims(scan)
-    var id_words = TIP(unsafe_from_address=ids_address)
+    var id_words = MutPointer[Scalar[IDS], MutAnyOrigin](unsafe_from_address=ids_address)
     var dist_words = TFP(unsafe_from_address=dist_address if dist_address != 0 else ids_address)
     if others:
         if dist_address != 0:
-            _knn_host[0, True, DType.int32, True](t, dims, q, nq, k, dist_words, id_words)
+            _knn_host[0, True, IDS, True](t, dims, q, nq, k, dist_words, id_words)
         else:
-            _knn_host[0, True, DType.int32, False](t, dims, q, nq, k, dist_words, id_words)
+            _knn_host[0, True, IDS, False](t, dims, q, nq, k, dist_words, id_words)
     else:
         if dist_address != 0:
-            _knn_host[0, False, DType.int32, True](t, dims, q, nq, k, dist_words, id_words)
+            _knn_host[0, False, IDS, True](t, dims, q, nq, k, dist_words, id_words)
         else:
-            _knn_host[0, False, DType.int32, False](t, dims, q, nq, k, dist_words, id_words)
+            _knn_host[0, False, IDS, False](t, dims, q, nq, k, dist_words, id_words)
     return TREE_RAN_HOST
 
 

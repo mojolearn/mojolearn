@@ -316,9 +316,10 @@ def neighbor_tree_knn(mut search: NeighborSearch, estimator: String, queries_add
     _tree_knn_into(search, estimator, queries_address, nq, k, False, distances_address, ids_address)
 
 
-def _tree_knn_into(mut search: NeighborSearch, estimator: String, queries_address: Int, nq: Int, k: Int,
-                   others: Bool, distances_address: Int, ids_address: Int) raises:
-    """The one k-NN query of the entry (lane w749b): the tree writes the float32 distances and the int32 row numbers
+def _tree_knn_into[IDS: DType = DType.int32](mut search: NeighborSearch, estimator: String, queries_address: Int,
+                                             nq: Int, k: Int, others: Bool, distances_address: Int,
+                                             ids_address: Int) raises:
+    """The one k-NN query of the entry (lane w749b): the tree writes the float32 distances and the row numbers (IDS)
     where the estimator keeps them (cluster/space_tree.mojo `space_tree_knn_into`, cluster/space_tree_device.mojo
     `space_tree_knn_device_into`); `others` leaves each row out of its own neighbours in the walk. Before this lane
     the answer came to two lists here, the distances were copied out and the row numbers cast across the host's
@@ -331,28 +332,30 @@ def _tree_knn_into(mut search: NeighborSearch, estimator: String, queries_addres
         var where: Int
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             var q = _rows_of(queries_address, nq * search.tree.d)
-            where = space_tree_knn_into(search.tree, scan, q, nq, k, others, distances_address, ids_address)
+            where = space_tree_knn_into[IDS](search.tree, scan, q, nq, k, others, distances_address, ids_address)
         else:
-            where = space_tree_knn_device_into(search.tree, scan, queries_address, nq, k, others, distances_address,
-                                               ids_address)
+            where = space_tree_knn_device_into[IDS](search.tree, scan, queries_address, nq, k, others,
+                                                    distances_address, ids_address)
         _ran(search, estimator, "query", where, scan)
 
 
-def neighbor_tree_knn_once(estimator: String, kind: Int, leaf_size: Int, rows_address: Int, n: Int, d: Int, code: Int,
-                           p: Float64, queries_address: Int, nq: Int, k: Int, others: Bool, distances_address: Int,
-                           ids_address: Int) raises:
+def neighbor_tree_knn_once[IDS: DType = DType.int32](
+    estimator: String, kind: Int, leaf_size: Int, rows_address: Int, n: Int, d: Int, code: Int, p: Float64,
+    queries_address: Int, nq: Int, k: Int, others: Bool, distances_address: Int, ids_address: Int,
+) raises:
     """ONE k-NN QUERY OF A TREE NOBODY KEEPS (audit w761: the fits that take their neighbours from a tree and drop it,
     HDBSCAN, OPTICS, Isomap and LocallyLinearEmbedding, each wrote these steps): the tree `kind` built over the n x d
     rows at `rows_address` (`neighbor_tree_build`), queried once (`neighbor_tree_knn`, or with `others`
     `neighbor_tree_knn_others`: `queries_address` holds the rows themselves), and dropped whichever way the query ends:
     a query that raises (no memory for its answer) used to leave the tree's words on the device under a handle nobody
-    held."""
+    held. IDS: the word of the row numbers at `ids_address`, int32 or the manifold kit's float32 (n below 2^24: the
+    caller's check)."""
     var search = NeighborSearch()
     search.algorithm = kind
     search.leaf_size = leaf_size
     try:
         neighbor_tree_build(search, estimator, kind, rows_address, n, d, code, p)
-        _tree_knn_into(search, estimator, queries_address, nq, k, others, distances_address, ids_address)
+        _tree_knn_into[IDS](search, estimator, queries_address, nq, k, others, distances_address, ids_address)
     finally:
         neighbor_search_drop(search)
 

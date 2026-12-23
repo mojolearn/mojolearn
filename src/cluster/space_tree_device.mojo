@@ -325,7 +325,8 @@ def tree_knn_kernel[CELL: Int, OTHERS: Bool, IDS: DType](
     """Unit query: its k nearest rows (cluster/space_tree_cells.mojo `tree_knn_walk`), then its answer's words.
     OTHERS (lane w749b): the queries are the tree's own rows in the caller's order and a row is left out of its own
     neighbours (the walk's word). IDS: the word of the answer's row numbers (int64, the tree's own answer; int32,
-    the word the neighbour estimators' searches write). Both are compile-time: a launch names its form once."""
+    the word the neighbour estimators' searches write; float32, the manifold kit's index form). Both are
+    compile-time: a launch names its form once."""
     var i = _tid()
     if i < Int(nq):
         var t = _dims(n, d, nodes, flags, form, metric, p)
@@ -335,7 +336,7 @@ def tree_knn_kernel[CELL: Int, OTHERS: Bool, IDS: DType](
         for s in range(width):  # small-loop(k: one query's answer)
             var key = keys.unsafe_load(i * width + s)
             dist.unsafe_store(i * width + s, tree_key_distance(key))
-            ids.unsafe_store(i * width + s, (key & _LOW_HALF).cast[IDS]())
+            ids.unsafe_store(i * width + s, (key & _LOW_HALF).cast[DType.uint32]().cast[IDS]())
 
 
 def tree_radius_kernel[CELL: Int](rows: TFP, nodef: TFP, ints: TIP, q: TFP, radii: TFP, counts: TIP, starts: TIP,
@@ -920,16 +921,17 @@ def space_tree_knn_device(t: SpaceTree, scan: Bool, q: List[Float32], nq: Int, k
     return TREE_RAN_DEVICE
 
 
-def space_tree_knn_device_into(t: SpaceTree, scan: Bool, queries_address: Int, nq: Int, k: Int, others: Bool,
-                               dist_address: Int, ids_address: Int) raises -> Int:
+def space_tree_knn_device_into[IDS: DType](t: SpaceTree, scan: Bool, queries_address: Int, nq: Int, k: Int,
+                                           others: Bool, dist_address: Int, ids_address: Int) raises -> Int:
     """`space_tree_knn_device` READING THE CALLER'S QUERIES AND WRITING INTO THE CALLER'S BUFFERS (lane w749b; the
     host column's `space_tree_knn_into` says what the neighbour estimators' entry asked of the tree): the nq x d
     float32 query rows go up from `queries_address`, one launch walks a thread a query, and the answer comes down
-    where the caller keeps it: nq x k float32 distances at `dist_address` (0: not wanted, not downloaded) and int32
-    row numbers at `ids_address`, written by the kernel in that word (IDS), so nothing is copied or cast on the
-    host. `others`: a row left out of its own neighbours, in the walk (`tree_knn_walk` OTHERS; the queries are then
-    the tree's rows in the caller's order). The k-NN search's metrics (CELL 0), as the host column's form; nq >= 1.
-    Answers TREE_RAN_DEVICE.
+    where the caller keeps it: nq x k float32 distances at `dist_address` (0: not wanted, not downloaded) and the row
+    numbers at `ids_address`, written by the kernel in the caller's word (IDS: int32, or the manifold kit's float32,
+    exact below 2^24, which its caller holds the rows to), so nothing is copied or cast on the host. `others`: a
+    row left out of its own neighbours, in the walk (`tree_knn_walk` OTHERS; the queries are then the tree's rows
+    in the caller's order). The k-NN search's metrics (CELL 0), as the host column's form; nq >= 1. Answers
+    TREE_RAN_DEVICE.
 
     UNSAFE OPERATIONS: the three caller addresses as the copies' pointers (the kernel argument form), each buffer
     the caller's and alive through the synchronize below."""
@@ -946,15 +948,15 @@ def space_tree_knn_device_into(t: SpaceTree, scan: Bool, queries_address: Int, n
         enqueue_row_norms(ctx, qnorms, dq, nq, t.d)
     var keys = ctx.enqueue_create_buffer[DType.uint64](nq * k)
     var ddist = ctx.enqueue_create_buffer[DType.float32](nq * k)
-    var dids = ctx.enqueue_create_buffer[DType.int32](nq * k)
+    var dids = ctx.enqueue_create_buffer[IDS](nq * k)
     if others:
-        ctx.enqueue_function[tree_knn_kernel[0, True, DType.int32]](
+        ctx.enqueue_function[tree_knn_kernel[0, True, IDS]](
             dev.rows.unsafe_ptr(), dev.norms.unsafe_ptr(), dev.nodef.unsafe_ptr(), dev.ints.unsafe_ptr(),
             dq.unsafe_ptr(), qnorms.unsafe_ptr(), keys.unsafe_ptr(), ddist.unsafe_ptr(),
             dids.unsafe_ptr(), Int32(t.n), Int32(t.d), Int32(t.nodes), Int32(_tree_flags(t, scan)), Int32(t.form),
             Int32(t.metric), t.p, Int32(nq), Int32(k), grid_dim=_grid(nq), block_dim=TREE_TPB)
     else:
-        ctx.enqueue_function[tree_knn_kernel[0, False, DType.int32]](
+        ctx.enqueue_function[tree_knn_kernel[0, False, IDS]](
             dev.rows.unsafe_ptr(), dev.norms.unsafe_ptr(), dev.nodef.unsafe_ptr(), dev.ints.unsafe_ptr(),
             dq.unsafe_ptr(), qnorms.unsafe_ptr(), keys.unsafe_ptr(), ddist.unsafe_ptr(),
             dids.unsafe_ptr(), Int32(t.n), Int32(t.d), Int32(t.nodes), Int32(_tree_flags(t, scan)), Int32(t.form),
@@ -962,7 +964,7 @@ def space_tree_knn_device_into(t: SpaceTree, scan: Bool, queries_address: Int, n
     if dist_address != 0:
         ctx.enqueue_copy(dst_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dist_address),
                          src_buf=ddist)
-    ctx.enqueue_copy(dst_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=ids_address), src_buf=dids)
+    ctx.enqueue_copy(dst_ptr=MutPointer[Scalar[IDS], MutUntrackedOrigin](unsafe_from_address=ids_address), src_buf=dids)
     ctx.synchronize()
     _ = dq^  # read by the launch through their addresses: named after the synchronize
     _ = qnorms^
