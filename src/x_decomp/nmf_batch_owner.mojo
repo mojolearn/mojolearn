@@ -10,19 +10,10 @@ from x_decomp.pca_randomized import RDev, RKit
 from x_decomp.decomp_owner_kit import DecompDev
 from x_decomp.nmf_batch_words import NMF_BATCH_FIRST, NMF_BATCH_FIT, NMF_BATCH_SOLVE
 from x_decomp.nmf_native_api import NMFBatchRequest, NMFBatchResult
-from x_decomp.nmf_owner import _any_negative, _err, _init, _nonfinite_or_negative
+from x_decomp.nmf_owner import _any_negative, _check_start, _err, _init, _nonfinite_or_negative
 from x_decomp.nmf_words import NMF_INIT_GIVEN
 
 comptime _NEGATIVE = "ValueError: Negative values in data passed to MiniBatchNMF (input X)"
-
-
-def _check_start[E: Exec, D: RDev, RES: Bool](mut kit: RKit[E, D, RES], a: Int, name: String) raises:
-    """scikit-learn's `_check_init` of a given W or H, its shape being the member's to check: no negative value, not
-    all zeros."""
-    if _any_negative(kit, a):
-        raise Error("ValueError: Negative values in data passed to NMF (input " + name + ")")
-    if kit.total(a) == 0:
-        raise Error("ValueError: Array passed to NMF (input " + name + ") is full of zeros.")
 
 
 def nmf_batch_owner_run[E: Exec, D: RDev, RES: Bool, X: DecompDev](
