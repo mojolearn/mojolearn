@@ -16,9 +16,13 @@ THE TWO INTEGRALS. With s the root of a chi-square variable of v degrees of free
 where Dunnett's correlations are products, l_i^2 = n_i / (n_0 + n_i) and r_i^2 = 1 - l_i^2 (Dunnett 1955), so SciPy's
 integral over as many dimensions as there are samples is this one over two, and nothing is drawn.
 THE QUADRATURE is the trapezoid rule, whose error falls exponentially in 1 / step for an analytic integrand that vanishes at
-both ends: over z on [-8.5, 8.5], step 1/8 or a quarter of the sharpest r_i, and over log s, whose density is proportional to
-exp(v x - v exp(2 x) / 2), at SQ_NODES places of the range that holds all but 1e-17 of it. One unit a place of s; the sums
-over s are divided by the density's own sum.
+both ends: over z on [-8.5, 8.5], step 1/8, or an eighth of the length r_i / l_i over which Dunnett's sharpest factor turns;
+and over x = log s, whose density is proportional to exp(v x - v exp(2 x) / 2), at SQ_NODES places of w with
+x = w + 1 - exp(-w): the tail exp(v x) to the left, 40 / v long, is a dozen units of x or 47 but never more than 4 of w, so few
+degrees of freedom (Games and Howell's may be near 1) get as fine a step as many. One unit a place of s; the sums over s are
+divided by the density's own sum. The probability is within 1e-13 for up to a hundred samples and 1e-10 for a thousand (the
+rule's error for the double exponential tail of the largest of k normal values, step 1/8). SciPy integrates Tukey's
+adaptively to the same digits, Dunnett's by random points to three or four.
 THE CRITICAL VALUE by bisection of c = sinh(x), x in [-30, 30]: SQ_ROUNDS halvings leave a relative 1e-16.
 
 Every product is pinned (`dmul`), a NaN answer is the one quiet NaN word. No state, no allocation, no launch.
@@ -28,7 +32,7 @@ from x_prep.stats_goodness import SG_BASE, SG_N
 from x_prep.stats_measures import _dk, _get_d, _put_d
 from x_prep.stats_summary import _ipow
 from core.d64_words import (
-    D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_TWO, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dsqrt, dexp, disnan,
+    D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_TWO, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dsqrt, dexp, dlog, disnan,
     dgt, dneg, dabs, dfrom_int, dmin, dmax,
 )
 from core.special_d64 import sd_ndtr
@@ -137,9 +141,14 @@ def _node[KIND: Int](t: Int, f: FP, q: IP):
         var ten = ddiv(dfrom_int(10), dsqrt(dmul(D64_TWO, df)))
         var low = dneg(dadd(ddiv(dfrom_int(40), df), ten))
         var high = dmin(ten, _dk[2.3]())
-        var x = dadd(low, dmul(dsub(high, low), ddiv(dfrom_int(u), dfrom_int(SQ_NODES - 1))))
-        # log density, 0 at its top x = 0
-        weight = dexp(dmul(df, dsub(x, dmul(D64_HALF, dsub(dexp(dmul(D64_TWO, x)), D64_ONE)))))
+        # (both bounds of w lie beyond low's: x(low / 2) and x(-log(1 - low)) are below low)
+        var first = dmax(dmul(D64_HALF, low), dneg(dlog(dsub(D64_ONE, low))))
+        var w = dadd(first, dmul(dsub(high, first), ddiv(dfrom_int(u), dfrom_int(SQ_NODES - 1))))
+        var back = dexp(dneg(w))
+        var x = dadd(w, dsub(D64_ONE, back))
+        # dx / dw times the density, whose logarithm is 0 at its top x = 0
+        weight = dmul(dadd(D64_ONE, back),
+                      dexp(dmul(df, dsub(x, dmul(D64_HALF, dsub(dexp(dmul(D64_TWO, x)), D64_ONE))))))
         var bound = dmul(c, dexp(x))
         var nz = p(q, 4)
         var step = ddiv(dfrom_int(17), dfrom_int(nz - 1))

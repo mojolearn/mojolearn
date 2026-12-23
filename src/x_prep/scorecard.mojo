@@ -50,6 +50,7 @@ from core.d64_words import (
     dadd, dsub, dmul, ddiv, dsqrt, dexp, dlog, dpow, dneg, dabs, dmin,
 )
 from core.soft_f64 import sf64_to_f32
+from core.special_dist_d64 import smirnov_sum
 
 comptime ScF = MutPointer[Float32, MutAnyOrigin]
 comptime ScI = MutPointer[Int32, MutAnyOrigin]
@@ -1420,7 +1421,6 @@ comptime _KS_SQRT2PI = UInt64(0x40040D931FF62705)
 comptime _KS_LOG2PI = UInt64(0x3FFD67F1C864BEB4)
 comptime _KS_SQRT3 = UInt64(0x3FFBB67AE8584CAA)
 comptime _KS_2_2 = UInt64(0x400199999999999A)  # 2.2
-comptime _KS_TINY = UInt64(0x3C670EF54646D497)  # 1e-17: a Smirnov term below it (relative) and falling ends the sum
 #: Pomeranz's row: 2 (floor(n x) + 1) words, n <= 140 and n x^2 <= 4 (n x <= 23.7)
 comptime _KS_POM_CAP = 48
 
@@ -1615,43 +1615,19 @@ def _ks_pelz_good_cdf(n: Int, x: D64) -> D64:
 
 
 def _ks_smirnov(n: Int, x: D64) -> D64:
-    """scipy.special.smirnov(n, x) = Pr(D+_n >= x): the Smirnov-Birnbaum-Tingey sum
-    x sum_{j <= n (1 - x)} C(n, j) (x + j/n)^(j - 1) (1 - x - j/n)^(n - j), each term in logarithms (C(n, j) by its
-    running ratio), j ascending; it ends once falling, where the terms left (each below the current one: the
-    terms are unimodal on this function's domain) sum to under 1e-17 of the sum."""
+    """scipy.special.smirnov(n, x) = Pr(D+_n >= x), 1 at and below 0 and 0 from 1 on; the sum is core's (special.smirnov's
+    body, core/special_dist_d64.mojo), with its early stop."""
     if dge(x, D64_ONE):
         return D64_ZERO
     if dle(x, D64_ZERO):
         return D64_ONE
-    var nd = _kd(n)
-    var last = dto_int(dfloor(dmul(nd, dsub(D64_ONE, x))))
-    var logx = dlog(x)
-    var logc = D64_ZERO
-    var total = D64_ZERO
-    var prev = D64_ZERO
-    for j in range(0, last + 1):
-        if j > 0:
-            logc = dadd(logc, dsub(dlog(_kd(n - j + 1)), dlog(_kd(j))))
-        var evn = dadd(x, ddiv(_kd(j), nd))
-        var lt = dadd(logc, dadd(logx, dmul(_kd(j - 1), dlog(evn))))
-        if n - j > 0:
-            var rest = dsub(D64_ONE, evn)
-            if dle(rest, D64_ZERO):
-                break
-            lt = dadd(lt, dmul(_kd(n - j), dlog(rest)))
-        var term = dexp(lt)
-        total = dadd(total, term)
-        # THE EARLY STOP, BOUNDED (audit-o1, 2026-12-05): on every (n, x) this sum is called for (x >= 0.5;
-        # n <= 140 with n x^2 > 4; n > 140 with 2.2 <= n x^2 < 370) the terms are unimodal in j (checked in
-        # exact logarithms on 339,723 such points, n 2..100000, x on a 0.001 grid: no rise after a fall;
-        # logs/audit-o1/smirnov_unimodal.txt). Past the mode each later term is below this one, so the
-        # (last - j) terms left sum to less than term * (last - j): stopping when that is below 1e-17 of the
-        # sum bounds the dropped tail by 1e-17 relative for every n (the old test, term alone below 1e-17 of
-        # the sum, allowed n times that).
-        if j > 0 and dlt(term, prev) and dlt(dmul(term, _kd(last - j)), dmul(total, _KS_TINY)):
-            break
-        prev = term
-    return total
+    # THE EARLY STOP, BOUNDED (audit-o1, 2026-12-05): on every (n, x) the two-sided tail calls this for (x >= 0.5;
+    # n <= 140 with n x^2 > 4; n > 140 with 2.2 <= n x^2 < 370) the terms are unimodal in j (checked in
+    # exact logarithms on 339,723 such points, n 2..100000, x on a 0.001 grid: no rise after a fall;
+    # logs/audit-o1/smirnov_unimodal.txt). Past the mode each later term is below the current one, so the terms left sum
+    # to less than it times their number: stopping when that is below 1e-17 of the sum bounds the dropped tail by 1e-17
+    # relative for every n. (A one-sided test at a smaller n x^2 has no term that small: nothing stops early there.)
+    return smirnov_sum[True](n, x)
 
 
 def _ks_log_nfactorial_div_n_pow_n(n: Int) -> D64:

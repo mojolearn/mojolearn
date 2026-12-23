@@ -22,7 +22,7 @@
     {
       "name": "tukey_hsd",
       "python_bunch": {"name": "TukeyHSDResult", "tuple": ["statistic", "pvalue"], "methods": {"confidence_interval": {"function": "tukey_hsd_confidence_interval", "arrays": ["statistic", "standard_error", "df"], "carry": []}}},
-      "doc": "Tukey's honestly significant difference test for the equality of the means of all pairs of samples (scipy.stats.tukey_hsd), Tukey and Kramer's with equal_var=True, Games and Howell's with False. The p-values are tails of the studentized range distribution, by a quadrature of its double integral with a fixed step. The samples are taken as float32 and everything is computed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU; a value that is not finite gives NaN. Example: tukey_hsd([1, 2, 3], [2, 3, 4]) has statistic [[0, -1], [1, 0]] and pvalue 0.2879 off the diagonal.",
+      "doc": "Tukey's honestly significant difference test for the equality of the means of all pairs of samples (scipy.stats.tukey_hsd), Tukey and Kramer's with equal_var=True, Games and Howell's with False. The p-values are tails of the studentized range distribution, by a quadrature of its double integral with a fixed step, to 13 digits for up to a hundred samples. The samples are taken as float32 and everything is computed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU; an infinite value raises ValueError, a NaN gives NaN. Example: tukey_hsd([1, 2, 3], [2, 3, 4]) has statistic [[0, -1], [1, 0]] and pvalue 0.2879 off the diagonal.",
       "signature": ["samples", "*", "equal_var", "device"],
       "entry": {"operation": 0}, "arrays": ["samples"],
       "params": [{"name": "equal_var", "type": "truthy", "default": true, "pack": {"int": 21}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "True: the samples' populations have one variance; False: each its own."}, "device"],
@@ -42,7 +42,7 @@
       "arrays": [{"like": "samples", "min_text": "ValueError: dunnett: 1 to 1000 samples are compared with the control, got 0"}, {"name": "control", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The control's sample, 1-D."}],
       "params": [
         "alternative",
-        {"name": "rng", "type": "refuse_unless_default", "default": null, "refuse_if": "not_none", "refuse_text": "NotImplementedError: dunnett: rng must be None: the integral is a quadrature and nothing is drawn", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "Only None: nothing is drawn."},
+        {"name": "rng", "type": "ignored", "default": null, "kind_texts": ["", "TypeError: dunnett: rng must be None or a non-negative int (a seed of this library's generator)", "TypeError: dunnett: rng must be None or a non-negative int (a seed of this library's generator)", "TypeError: dunnett: rng must be None or a non-negative int (a seed of this library's generator)", ""], "stage": "construct", "value": "int|None", "doc": "The seed of the random points of SciPy's integral. Here the integral is a quadrature with fixed points, so the answer is the same for every seed."},
         "device"
       ],
       "outputs": [

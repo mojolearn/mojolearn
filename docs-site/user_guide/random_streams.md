@@ -122,5 +122,4 @@ every two columns as well.
 The points are float32: a Sobol coordinate is its sequence word truncated to 24 bits, so the first `2**24` points keep
 their balance in every coordinate. `bits=` (1 to 32, 30 by default as in SciPy) bounds the sequence to `2**bits`
 points; with up to 24 bits every coordinate is a multiple of `2**-bits`. `random(n, workers=-1)` takes SciPy's
-`workers` keyword: the points are always computed on every core (or on the GPU), so -1 is the default and the only
-count taken, and a positive count raises `ValueError`.
+`workers` keyword: the points are always computed on every core (or on the GPU), and the count does not change them.

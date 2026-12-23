@@ -137,7 +137,7 @@
      "construct": [{"param": "d", "kind": "int", "value": 2}, {"param": "bits", "kind": "int", "value": 0}],
      "refusal": {"text": "ValueError: Sobol: bits must be at least 1"}},
     {"name": "w680_qmc_workers",
-     "fixture": "Halton(2, scramble=False).random(3, workers=-1) is served (SciPy's -1: every core, what is always run; the default here) and is random(3) with workers left out on a twin; workers=2 is refused in words naming -1 (audit w680a: a positive count was accepted while every core ran); workers=0 is SciPy's ValueError in its words (`_validate_workers`)",
+     "fixture": "Halton(2, scramble=False).random(3, workers=-1) is served (SciPy's -1: every core, what is always run; the default here) and is random(3) with workers left out on a twin; workers=2 gives the points that follow, the same as without it (the count changes no answer); workers=0 is SciPy's ValueError in its words (`_validate_workers`)",
      "estimator": "Halton",
      "construct": [{"param": "d", "kind": "int", "value": 2}, {"param": "scramble", "kind": "bool", "value": false}],
      "calls": [
@@ -145,8 +145,9 @@
        {"make": {"estimator": "Halton", "construct": [{"param": "d", "kind": "int", "value": 2}, {"param": "scramble", "kind": "bool", "value": false}]}, "as": "$default"},
        {"method": "random", "on": "$default", "values": [{"key": "n", "kind": "int", "integer": 3}],
         "expect": [{"same_as": "$all"}]},
-       {"method": "random", "values": [{"key": "n", "kind": "int", "integer": 1}, {"key": "workers", "kind": "int", "integer": 2}],
-        "refusal": {"text": "ValueError: Halton.random: workers=2 is not served: the points are computed on every core (or on the GPU) whatever is asked; pass workers=-1 (the default here) or leave workers out"}},
+       {"method": "random", "as": "$two", "values": [{"key": "n", "kind": "int", "integer": 1}, {"key": "workers", "kind": "int", "integer": 2}]},
+       {"method": "random", "on": "$default", "values": [{"key": "n", "kind": "int", "integer": 1}],
+        "expect": [{"same_as": "$two"}]},
        {"method": "random", "values": [{"key": "n", "kind": "int", "integer": 1}, {"key": "workers", "kind": "int", "integer": 0}],
         "refusal": {"text": "ValueError: Invalid number of workers: 0, must be -1 or > 0"}}
      ]}

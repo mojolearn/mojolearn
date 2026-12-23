@@ -705,16 +705,12 @@ def _sobol_maxn(slot: _SlotPtr, n: Int) -> Error:
 def _qmc_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
     var o = _options(call)
     if query == QMC_Q_RANDOM:
-        # SciPy's workers (stats/_qmc.py `_validate_workers` :2892-2919): 0 or below -1 in its words. Audit w680a
-        # (never accepted and ignored): the fill always runs on every core (or the GPU), so -1, the schema's default,
-        # is the one count served and a positive count is refused naming it. Two compares per call
+        # SciPy's workers (stats/_qmc.py `_validate_workers` :2892-2919): 0 or below -1 in its words. A valid count
+        # changes no answer: the fill runs on every core (or the GPU), as the parameter's doc says (audit w769). Two
+        # compares per call
         var workers = Int(o.word(QMC_O_WORKERS, -1.0))
         if workers == 0 or workers < -1:
             raise Error("ValueError: Invalid number of workers: " + String(workers) + ", must be -1 or > 0")
-        if workers != -1:
-            raise Error("ValueError: " + _qmc_who(slot, "random") + ": workers=" + String(workers) + " is not served: "
-                        + "the points are computed on every core (or on the GPU) whatever is asked; pass workers=-1 "
-                        + "(the default here) or leave workers out")
         if slot[].kind == RANDSTREAM_KIND_LATIN:
             _latin_draw(slot, Int(o.word(QMC_O_N, 1.0)), _qmc_who(slot, "random"))
         else:

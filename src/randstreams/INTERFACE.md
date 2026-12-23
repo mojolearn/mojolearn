@@ -179,7 +179,7 @@ out)`, `exponential(scale, size)`, `standard_exponential(size, dtype, method, ou
 array `permutation` in its own element type, choice's body without replacement over `x.shape[axis]` taken whole).
 `stats.qmc.Sobol(d, *, scramble=True, bits=None, rng=None, optimization=None, seed=None)` and
 `stats.qmc.Halton(d, *, scramble=True, optimization=None, rng=None, seed=None)` with scipy.stats.qmc's `random(n, *,
-workers=-1)` (-1 only, the default here: every core always runs; a positive count refused; audit w680a),
+workers=-1)` (every core always runs: a valid count changes no answer; 0 and below -1 refused; audit w769),
 `random_base2(m)` (Sobol), `fast_forward(n)`, `reset()` (`seed` SciPy 1.18's legacy keyword of `rng`;
 rng None the fixed seed 0 when scrambled; Sobol's `bits` 1 to 32, None 30: 2**bits points).
 

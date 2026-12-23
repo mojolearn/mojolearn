@@ -45,7 +45,7 @@ from x_prep.prep_scprep_run import sp_sorted_pairs
 from x_prep.preprocessing_program import prep_program_stage
 from x_prep.stats_goodness import (
     SG_AK_FIN, SG_AK_G, SG_AK_HARM, SG_AK_SUM, SG_CVM2_FIN, SG_CVM2_SUM, SG_CVM_AUTO, SG_CVM_FIN, SG_DRAW, SG_ES_CROSS,
-    SG_ES_FIN, SG_ES_MEAN, SG_ES_SCALE, SG_FIT, SG_FIT_FIN, SG_MEDIAN, SG_PATH_START, SG_PATH_STEP, SG_PATH_TAIL,
+    SG_ES_FIN, SG_ES_FOLD, SG_ES_MEAN, SG_ES_SCALE, SG_FIT, SG_FIT_FIN, SG_MEDIAN, SG_PATH_START, SG_PATH_STEP, SG_PATH_TAIL,
     SGD_N, SGS_FILLIBEN, SGS_N, AK_CONTINUOUS,
 )
 from x_prep.stats_ktests import SK_BLOCK, SK_DIST, SK_DIST_CVM, SK_PLACE
@@ -366,12 +366,22 @@ def _epps_singleton(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var w = 2 * count
     var mean_x = prog.work(4 * d * w)
     var mean_y = prog.work(4 * d * w)
-    prep_program_stage(prog.program, SG_ES_MEAN, d * w, x, nx, pw, count, scale, mean_x)
-    prep_program_stage(prog.program, SG_ES_MEAN, d * w, y, ny, pw, count, scale, mean_y)
-    var cross_x = prog.work(2 * d * w * w)
-    var cross_y = prog.work(2 * d * w * w)
-    prep_program_stage(prog.program, SG_ES_CROSS, d * w * w, x, nx, pw, count, scale, mean_x, cross_x)
-    prep_program_stage(prog.program, SG_ES_CROSS, d * w * w, y, ny, pw, count, scale, mean_y, cross_y)
+    var nbx = _blocks_of(nx)
+    var nby = _blocks_of(ny)
+    var cells = d * w * w
+    # (the blocks' sums of the means, then, in the same words, those of the products)
+    var rec_x = prog.work(4 * cells * nbx)
+    var rec_y = prog.work(4 * cells * nby)
+    prep_program_stage(prog.program, SG_ES_MEAN, d * w * nbx, x, nx, pw, count, scale, nbx, rec_x)
+    prep_program_stage(prog.program, SG_ES_MEAN, d * w * nby, y, ny, pw, count, scale, nby, rec_y)
+    prep_program_stage(prog.program, SG_ES_FOLD, d * w, rec_x, nbx, mean_x)
+    prep_program_stage(prog.program, SG_ES_FOLD, d * w, rec_y, nby, mean_y)
+    var cross_x = prog.work(4 * cells)
+    var cross_y = prog.work(4 * cells)
+    prep_program_stage(prog.program, SG_ES_CROSS, cells * nbx, x, nx, pw, count, scale, nbx, rec_x, mean_x)
+    prep_program_stage(prog.program, SG_ES_CROSS, cells * nby, y, ny, pw, count, scale, nby, rec_y, mean_y)
+    prep_program_stage(prog.program, SG_ES_FOLD, cells, rec_x, nbx, cross_x)
+    prep_program_stage(prog.program, SG_ES_FOLD, cells, rec_y, nby, cross_y)
     var room = prog.work(4 * d * w * w)
     var o = prog.alloc(4 * d)
     var short = prog.work(d)
@@ -395,7 +405,8 @@ def _epps_singleton(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
 
 def _goodness(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     """scipy.stats.goodness_of_fit(dist, data, *, known_params, statistic='ad', n_mc_samples=9999, rng=None) for the
-    distributions whose maximum-likelihood location and scale are closed forms."""
+    distributions whose maximum-likelihood location and scale are closed forms (a normal one's fitted scale, about a fitted
+    mean, is by divisor n - 1, as SciPy fits it here)."""
     var xa = _first_array(a, q)
     if len(xa.dims) != 1 or xa.count() == 0:
         raise Error("ValueError: goodness_of_fit: `data` must be a one-dimensional array of at least one value")
