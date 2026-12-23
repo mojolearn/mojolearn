@@ -451,13 +451,12 @@ def _nearest(points: InterpArray, n: Int, d: Int, asked: InterpArray, count: Int
     if not host_all_finite_list(rows) or not host_all_finite_list(wanted):
         raise Error("ValueError: mojolearn.interpolate." + name + ": the coordinates' differences must stay below 3.4e38, "
                     + "the largest number the neighbour search holds")
-    var far = List[Float32](length=count * k, fill=Float32(0))
     var found = List[Int32](length=count * k, fill=Int32(0))
+    # (the distances, address 0, are not wanted: a radial function computes its own in float64)
     neighbor_tree_knn_once(name, NEIGHBOR_ALGORITHM_KD_TREE, 30, Int(rows.unsafe_ptr()), n, d, NEIGHBOR_CODE_EUCLIDEAN, 2.0,
-                           Int(wanted.unsafe_ptr()), count, k, False, Int(far.unsafe_ptr()), Int(found.unsafe_ptr()))
+                           Int(wanted.unsafe_ptr()), count, k, False, 0, Int(found.unsafe_ptr()))
     _ = len(rows)  # read by the search through their addresses
     _ = len(wanted)
-    _ = len(far)
     return found^
 
 
