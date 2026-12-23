@@ -1,12 +1,12 @@
 diff --git a/gbdt/gbdt_member.mojo b/gbdt/gbdt_member.mojo
 --- a/gbdt/gbdt_member.mojo
 +++ b/gbdt/gbdt_member.mojo
-@@ -2370,7 +2370,7 @@
-             return
+@@ -2380,7 +2380,7 @@
+             warm.text = gbdt_text_class_stages(warm.text, call[].classes)
          stage.kept_text = Int(warm.text.unsafe_ptr())
          stage.kept_bytes = warm.text.byte_length()
 -        stage.kept_stages = warm.stages
 +        stage.kept_stages = 0  # SABOTAGE w707-warm-start-from-scratch: the new stages are fitted as a cold fit's first
          if _sk_family(slot) == _SK_HGB and n_eval > 0:
-             stage.kept_test = Int(warm.test.unsafe_ptr())
-             stage.kept_tests = len(warm.test)
+             if slot[].sk[_SK_W_VFRAC] == 0.0 and len(warm.test) == 0:
+                 # validation_fraction=None: the scores of the training rows (scikit-learn's `_should_stop(train_score_)`)

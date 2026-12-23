@@ -1,0 +1,12 @@
+diff --git a/gbdt/gbdt_member.mojo b/gbdt/gbdt_member.mojo
+--- a/gbdt/gbdt_member.mojo
++++ b/gbdt/gbdt_member.mojo
+@@ -1866,7 +1866,7 @@
+             for i in range(call[].weights.rows * call[].weights.cols):  # native data loop (the weights, once per fit)
+                 total += Float64(w[i])
+         if wfrac > 0.0:
+-            if slot[].config.bootstrap == "Bernoulli":
++            if False:  # SABOTAGE w707a-gb-leaf-fraction-total: the fraction is of every row's weight, not the drawn rows'
+                 # (audit w707a) scikit-learn's fraction is of the weights the tree was fitted on (_gb.py `_fit_stage`
+                 # masks sample_weight before tree.fit): each tree's own drawn weight, known when it is drawn
+                 stage.leaf_fraction = wfrac

@@ -1,0 +1,13 @@
+diff --git a/gbdt/gbdt_member.mojo b/gbdt/gbdt_member.mojo
+--- a/gbdt/gbdt_member.mojo
++++ b/gbdt/gbdt_member.mojo
+@@ -1890,7 +1890,8 @@
+                 raise Error("ValueError: monotonic constraints are not supported for multiclass classification.")
+         stage.class_trees = True
+         stage.whole_step = family == _SK_HGB
+-        slot[].config.loss = String("MultiClass")
++        slot[].config.constraints = String("")  # SABOTAGE w707a-class-interaction-dropped: the class trees split freely
++        slot[].config.loss = String("MultiClass")
+         slot[].config.boost_from_average = 0
+         if bound > 1.0 and bound != leaf:
+             _sk_set_child_bound(slot[].config, bound)
