@@ -1,0 +1,530 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""THE TYPED ENTRY OF THE DISTRIBUTIONS OF VECTORS (lane w765b, 2026-12-23): SciPy 1.18's `scipy.stats.multivariate_normal`,
+`multivariate_t`, `dirichlet`, `multinomial`, `dirichlet_multinomial` and `multivariate_hypergeom`, their methods as functions
+of the parameters, on the table "mojolearn.stats.vectors.v1", one Python-free `NativeDescriptorCall`
+(metricsfn/function_rows_f2a.mojo routes it beside the summary statistics' table). The files
+core/schema/functions/stats_<distribution>.json describe the public functions.
+
+WHY NOTHING EXISTING TOOK THESE NAMES (AGENTS.md "No duplicates"). Searched the schema and src/: the distributions served
+until now are of one number; RandomStream.multivariate_normal and .dirichlet are numpy's Generator methods (draws only, of a
+stream object, float32); GaussianMixture's density is an estimator's.
+
+THE OPERATIONS: 8 distribution + method: distribution 0 multivariate_normal, 1 multivariate_t, 2 dirichlet, 3 multinomial,
+4 dirichlet_multinomial, 5 multivariate_hypergeom; method 0 pdf or pmf, 1 its logarithm, 2 cdf, 3 rvs, 4 entropy, 5 mean, 6 var,
+7 cov.
+THE REQUEST (descriptor; every array float64, borrowed for the call):
+  addresses (SH_FN_ADDRESSES): 0 x, 1 the mean, loc, alpha, p or m, 2 the covariance or shape, 3 the size (elements), 4 the
+    cdf's lower corner
+  ints (SH_FN_INTS): 0 x's rank, 1 .. 8 its extents, 9 .. 17 the second array's, 18 .. 26 the third's, 27 .. 35 the lower
+    corner's, 36 the count of the size's elements (0: one draw, no axis), 37 the seed, 38 the seed given, 39 allow_singular
+  floats (SH_FN_FLOATS): 0 the degrees of freedom, or n
+THE RESULT: a RESULT this entry mints, the field "result".
+
+THE SEED: the draws' and the normal integral's counter stream; none given is core/seed_none.mojo's sampler group, fixed.
+
+THE GPU PATH. One x_prep program a call on this library's x_prep transport, every loop over points, draws and dimensions in
+its units; the host reads flags and the answers, and checks the few parameters of a distribution on counts.
+
+CARE: everything here runs once per call. No state: a second binary compiling this file holds nothing.
+"""
+from core.native_descriptor_abi import NativeDescriptorError
+from core.native_descriptor_call import native_descriptor_report
+from core.d64_words import D64, D64_ONE, D64_ZERO, disnan, dw
+from core.env_switches import xprep_r3
+from core.fn_entry_kit import FnArray, FnF64Ptr, FnIntPtr, FN_F64, fn_array, fn_numbers
+from core.seed_none import seed_of_none, SEED_NONE_SAMPLER
+from x_prep.axis_plan import _count
+from x_prep.fn_prog_run import fn_prog_run, fn_select_plan
+from x_prep.prep_encode_prog_run import EncProgram, enc_input
+from x_prep.preprocessing_program import prep_program_stage
+from x_prep.stats_ktests_entry import _fill, _nan64
+from x_prep.stats_measures_entry import (
+    _copy_words, _first_array, _fsum_tree, _mint, _read_d, _second_array, _w32, _words, _Request,
+)
+from x_prep.stats_summary_entry import _one_field
+from x_prep.stats_vectors import (
+    SH_CHECK, SH_COLUMN, SH_COUNT_DRAW, SH_COUNTS, SH_CUBE, SH_CUBE_MEAN, SH_EIGEN, SH_ELLIPTIC, SH_ELLIPTIC_DRAW,
+    SH_ELLIPTIC_ENTROPY, SH_ENTROPY, SH_ENTROPY_TERM, SH_FLAGS, SH_GAMMA_DRAW, SH_LOGDET, SH_MASS, SH_MATRIX, SH_MOMENT,
+    SH_NORMAL, SH_PIVOT, SH_POINTS, SH_ROOTS, SH_RUN, SH_SHARE, SH_SHIFTS, SH_SQUARE,
+    SH_SQUARE_SINGULAR, SHM_COV, SHM_MEAN, SHM_VAR,
+)
+
+comptime SH_FN_ABI = "mojolearn.stats.vectors.v1"
+comptime SH_FN_OPERATION_COUNT = 48
+comptime SH_FN_OPERATIONS = "0 multivariate_normal.pdf -;1 multivariate_normal.logpdf -;2 multivariate_normal.cdf -;3 multivariate_normal.rvs -;4 multivariate_normal.entropy -;8 multivariate_t.pdf df;9 multivariate_t.logpdf df;10 multivariate_t.cdf df;11 multivariate_t.rvs df;12 multivariate_t.entropy df;16 dirichlet.pdf -;17 dirichlet.logpdf -;19 dirichlet.rvs -;20 dirichlet.entropy -;21 dirichlet.mean -;22 dirichlet.var -;23 dirichlet.cov -;24 multinomial.pmf n;25 multinomial.logpmf n;27 multinomial.rvs n;28 multinomial.entropy n;29 multinomial.mean n;31 multinomial.cov n;32 dirichlet_multinomial.pmf n;33 dirichlet_multinomial.logpmf n;37 dirichlet_multinomial.mean n;38 dirichlet_multinomial.var n;39 dirichlet_multinomial.cov n;40 multivariate_hypergeom.pmf n;41 multivariate_hypergeom.logpmf n;43 multivariate_hypergeom.rvs n;45 multivariate_hypergeom.mean n;46 multivariate_hypergeom.var n;47 multivariate_hypergeom.cov n"
+comptime SH_FN_ADDRESSES = 5
+comptime SH_FN_INTS = 40
+comptime SH_FN_FLOATS = 1
+
+comptime _A_SIZE = 3
+comptime _A_LOWER = 4
+comptime _Q_THIRD = 18
+comptime _Q_LOWER = 27
+comptime _Q_SIZE_COUNT = 36
+comptime _Q_SEED = 37
+comptime _Q_SEED_GIVEN = 38
+comptime _Q_SINGULAR = 39
+
+comptime _PDF = 0
+comptime _LOGPDF = 1
+comptime _CDF = 2
+comptime _RVS = 3
+comptime _ENTROPY = 4
+comptime _MEAN = 5
+comptime _VAR = 6
+comptime _COV = 7
+
+comptime _DIRICHLET = 2
+comptime _MULTINOMIAL = 3
+comptime _HYPERGEOM = 5
+
+#: the largest dimension of a covariance, of one taken apart by rotations and of the normal integral, and the largest number
+#: of components
+comptime _MAX_DIM = 4096
+comptime _MAX_SINGULAR = 128
+comptime _MAX_CUBE = 256
+comptime _MAX_COMPONENTS = 1048576
+#: the most counts a multinomial entropy sums over
+comptime _MAX_TRIALS = 1073741824.0
+
+
+def _seed(q: FnIntPtr, who: String) raises -> UInt64:
+    if q[_Q_SEED_GIVEN] == 0:
+        return seed_of_none(SEED_NONE_SAMPLER, who)
+    return UInt64(q[_Q_SEED])
+
+
+def _draw_shape(a: FnIntPtr, q: FnIntPtr) raises -> List[Int]:
+    """The shape of the draws before a draw's own axes: size's (no axis for None)."""
+    var shape = List[Int]()
+    var given = fn_numbers(a[_A_SIZE], q[_Q_SIZE_COUNT])
+    for i in range(len(given)):  # small-loop(the size's axes)
+        if not (given[i] >= 0.0) or Float64(Int(given[i])) != given[i]:
+            raise Error("ValueError: size must be made of non-negative integers")
+        shape.append(Int(given[i]))
+    return shape^
+
+
+def _name(d: Int) -> String:
+    if d == 0:
+        return "multivariate_normal"
+    if d == 1:
+        return "multivariate_t"
+    if d == _DIRICHLET:
+        return "dirichlet"
+    if d == _MULTINOMIAL:
+        return "multinomial"
+    if d == _HYPERGEOM:
+        return "multivariate_hypergeom"
+    return "dirichlet_multinomial"
+
+
+# ---------------------------------------------------------------- multivariate_normal, multivariate_t
+
+
+struct _Factor(Copyable, Movable):
+    """The covariance taken apart: its factor or its vectors, (log determinant, rank) as host words, the scales of the
+    vectors (0: a factor)."""
+    var at: Int
+    var det: Int
+    var scale: Int
+
+    def __init__(out self, at: Int, det: Int, scale: Int):
+        self.at = at
+        self.det = det
+        self.scale = scale
+
+
+def _factored(mut prog: EncProgram, src: Int, form: Int, n: Int, singular: Bool) -> _Factor:
+    var matrix = prog.work(2 * n * n)
+    prep_program_stage(prog.program, SH_MATRIX, n * n, src, form, n, matrix)
+    var det = prog.alloc(4)
+    if singular:
+        var vectors = prog.work(2 * n * n)
+        var scale = prog.work(2 * n)
+        prep_program_stage(prog.program, SH_EIGEN, 1, matrix, n, vectors, det, scale)
+        return _Factor(vectors, det, scale)
+    for k in range(n):  # driver-loop: over the columns of the factor (two stages each)
+        prep_program_stage(prog.program, SH_PIVOT, 1, matrix, n, k)
+        if k + 1 < n:
+            prep_program_stage(prog.program, SH_COLUMN, n - k - 1, matrix, n, k)
+    prep_program_stage(prog.program, SH_LOGDET, 1, matrix, n, det)
+    return _Factor(matrix, det, 0)
+
+
+def _squeezed(shape: List[Int]) -> List[Int]:
+    """The shape without its axes of one element (SciPy's answers of these distributions)."""
+    var kept = List[Int]()
+    for k in range(len(shape)):  # small-loop(the answer's axes)
+        if shape[k] != 1:
+            kept.append(shape[k])
+    return kept^
+
+
+def _elliptic(d: Int, method: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
+    """scipy.stats.multivariate_normal and multivariate_t: pdf, logpdf, cdf, rvs, entropy."""
+    var who = _name(d)
+    var xa = _first_array(a, q)
+    var ma = _second_array(a, q)
+    var ca = fn_array(a, q, 2, _Q_THIRD, -1)
+    var df = 0.0
+    if d == 1:
+        df = f[0]
+        if df != df:
+            raise Error("ValueError: 'df' is 'nan' but must be greater than zero or 'np.inf'.")
+        if df <= 0.0:
+            raise Error("ValueError: 'df' must be greater than zero.")
+    # the dimension: the mean's, else the matrix's, 1 for a number
+    var form = len(ca.dims)
+    if form > 2:
+        raise Error("ValueError: Array 'cov' must be at most two-dimensional, but cov.ndim = " + String(form))
+    if form == 2 and ca.dims[0] != ca.dims[1]:
+        raise Error("ValueError: Array 'cov' must be square if it is two dimensional, but cov.shape = ("
+                    + String(ca.dims[0]) + ", " + String(ca.dims[1]) + ").")
+    var n = 1
+    if ma.given():
+        n = ma.count()
+        if n != 1 and len(ma.dims) != 1:
+            raise Error("ValueError: Array '" + ("loc" if d == 1 else "mean") + "' must be a vector of length "
+                        + String(n) + ".")
+    elif form == 2:
+        n = ca.dims[0]
+    if form > 0 and ca.dims[0] != n:
+        raise Error("ValueError: Dimension mismatch: array 'cov' has " + String(ca.dims[0]) + " rows, but '"
+                    + ("loc" if d == 1 else "mean") + "' is a vector of length " + String(n) + ".")
+    # (SciPy draws from, and takes the entropy and the t distribution's log density of, a singular matrix too)
+    var singular = q[_Q_SINGULAR] != 0
+    var tolerant = method == _RVS or method == _ENTROPY or (d == 1 and method == _LOGPDF)
+    if n < 1 or n > _MAX_DIM or (singular and n > _MAX_SINGULAR) or (method == _CDF and n > _MAX_CUBE):
+        raise Error("ValueError: " + who + ": a covariance of " + String(n) + " dimensions is not served (at most "
+                    + String(_MAX_DIM) + "; " + String(_MAX_SINGULAR) + " with allow_singular, " + String(_MAX_CUBE)
+                    + " in cdf)")
+    if singular and method == _CDF:
+        raise Error("NotImplementedError: " + who + ".cdf: allow_singular=True is not supported; the covariance must be "
+                    + "positive definite")
+    # the points: x's last axis is the vector; a vector alone is one point (many of one dimension for n = 1)
+    var shape = List[Int]()
+    var points = 0
+    if method <= _CDF:
+        var rank = len(xa.dims)
+        if n == 1 and rank <= 1:
+            shape = xa.dims.copy()
+        elif rank == 0 or xa.dims[rank - 1] != n:
+            raise Error("ValueError: " + who + ": the last axis of x must have the length " + String(n))
+        else:
+            for k in range(rank - 1):  # small-loop(x's axes)
+                shape.append(xa.dims[k])
+        points = _count(shape)
+    elif method == _RVS:
+        shape = _draw_shape(a, q)
+        points = _count(shape)
+        shape.append(n)
+    var fields = _one_field(FN_F64)
+    var dst = fields.alloc(0, _squeezed(shape))
+    if method <= _RVS and points == 0:
+        _mint(result, fields)
+        return
+    if not _elliptic_run(d, method, a, q, df, form, n, points, singular, dst):
+        if singular:
+            raise Error("ValueError: The input matrix must be symmetric positive semidefinite.")
+        if not tolerant:
+            raise Error("LinAlgError: When `allow_singular is False`, the input matrix must be symmetric positive definite.")
+        if n > _MAX_SINGULAR:
+            raise Error("ValueError: " + who + ": a singular matrix of " + String(n) + " dimensions is not served (at most "
+                        + String(_MAX_SINGULAR) + ")")
+        if not _elliptic_run(d, method, a, q, df, form, n, points, True, dst):
+            raise Error("ValueError: The input matrix must be symmetric positive semidefinite.")
+    _mint(result, fields)
+
+
+def _elliptic_run(d: Int, method: Int, a: FnIntPtr, q: FnIntPtr, df: Float64, form: Int, n: Int, points: Int,
+                  singular: Bool, dst: Int) raises -> Bool:
+    """One program: the matrix taken apart by its factor or (`singular`) by its vectors, and the method's answer at `dst`;
+    False, and nothing written, where the matrix does not allow it."""
+    var who = _name(d)
+    var prog = EncProgram(xprep_r3("work"))
+    var owners = List[Int]()
+    var cov: Int
+    if a[2] != 0:
+        owners.append(a[2])
+        cov = enc_input(prog, 2 * (1 if form == 0 else (n if form == 1 else n * n)), 0)
+    else:
+        var unit: List[D64] = [D64_ONE]
+        cov = _words(prog, unit)
+    var mean: Int
+    if a[1] != 0:
+        owners.append(a[1])
+        mean = enc_input(prog, 2 * n, len(owners) - 1)
+    else:
+        var none = List[D64](length=n, fill=D64_ZERO)
+        mean = _words(prog, none)
+    var x = 0
+    if method <= _CDF:
+        owners.append(a[0])
+        x = enc_input(prog, 2 * points * n, len(owners) - 1)
+    var part = _factored(prog, cov, form, n, singular)
+    var one: List[D64] = [dw(df)]
+    var dfw = _words(prog, one)
+    var o = 0
+    var words = 2
+    if method == _ENTROPY:
+        o = prog.alloc(2)
+        prep_program_stage(prog.program, SH_ELLIPTIC_ENTROPY, 1, part.det, dfw, o)
+    elif method == _RVS:
+        var seeds: List[D64] = [_seed(q, who + ".rvs")]
+        words = 2 * points * n
+        o = prog.alloc(words)
+        var draws = prog.work(2 * points * (n + 1))
+        prep_program_stage(prog.program, SH_NORMAL, points * (n + 1), n, dfw, _words(prog, seeds), draws)
+        prep_program_stage(prog.program, SH_ELLIPTIC_DRAW, points * n, mean, part.at, n, draws, part.scale, o,
+                           1 if singular else 0)
+    elif method == _CDF:
+        words = 2 * points
+        o = prog.alloc(words)
+        _cube(prog, a, q, owners, who, x, mean, part.at, n, points, dfw, o)
+    else:
+        words = 2 * points
+        var squares = prog.work(words)
+        if singular:
+            prep_program_stage(prog.program, SH_SQUARE_SINGULAR, points, x, mean, part.at, n, part.scale, squares)
+        else:
+            prep_program_stage(prog.program, SH_SQUARE, points, x, mean, part.at, n, prog.work(2 * points * n), squares)
+        o = prog.alloc(words)
+        prep_program_stage(prog.program, SH_ELLIPTIC, points, squares, part.det, dfw, 1 if method == _LOGPDF else 0, o)
+    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
+    var arena = ran.address()
+    var sound = not disnan(_read_d(arena, part.det))
+    if sound:
+        _copy_words(dst, arena, o, words)
+    _ = ran^  # read above
+    _ = len(owners)  # the caller's words, alive past the run
+    return sound
+
+
+def _cube(mut prog: EncProgram, a: FnIntPtr, q: FnIntPtr, mut owners: List[Int], who: String, x: Int, mean: Int, factor: Int,
+          n: Int, points: Int, dfw: Int, dst: Int) raises:
+    """The stages of the integral of the density over the boxes from the lower corner to each point."""
+    var la = fn_array(a, q, _A_LOWER, _Q_LOWER, -1)
+    var sides = 0
+    var lower = 0
+    if la.given():
+        if la.count() == n:
+            sides = 1
+        elif la.count() == n * points:
+            sides = 2
+        else:
+            raise Error("ValueError: " + who + ".cdf: lower_limit must be one corner of " + String(n)
+                        + " numbers or one a point")
+        owners.append(a[_A_LOWER])
+        lower = enc_input(prog, 2 * la.count(), len(owners) - 1)
+    var up = prog.work(2 * points * n)
+    var low = prog.work(2 * points * n)
+    var sign = prog.work(2 * points)
+    prep_program_stage(prog.program, SH_CHECK, points, up, low, x, mean, n, sides, sign, lower)
+    var seeds: List[D64] = [_seed(q, who + ".cdf")]
+    var table = (n + 1) * (1 + SH_SHIFTS)
+    var roots = prog.work(2 * table)
+    prep_program_stage(prog.program, SH_ROOTS, table, roots, n + 1, _words(prog, seeds))
+    var runs = points * SH_SHIFTS * (SH_POINTS // SH_RUN)
+    var room = prog.work(2 * runs * n)
+    var parts = prog.work(2 * runs)
+    prep_program_stage(prog.program, SH_CUBE, runs, low, up, factor, n, dfw, roots, room, parts)
+    prep_program_stage(prog.program, SH_CUBE_MEAN, points, parts, dst, sign)
+
+
+# ---------------------------------------------------------------- the distributions on counts and shares
+
+
+def _parameters(d: Int, a: FnIntPtr, pa: FnArray, n: Float64, mut good: Bool) raises -> List[D64]:
+    """The parameters of a distribution on k components, checked as SciPy's: `good` False where its answers are NaN."""
+    var who = _name(d)
+    if len(pa.dims) != 1:
+        raise Error("ValueError: " + who + ": the parameters must be one vector, got an array of "
+                    + String(len(pa.dims)) + " dimensions")
+    var k = pa.count()
+    if k < (2 if d == _DIRICHLET else 1) or k > _MAX_COMPONENTS:
+        raise Error("ValueError: " + who + ": the vector of parameters has " + String(k) + " components")
+    var given = fn_numbers(a[1], k)
+    var words = List[D64](capacity=k)
+    var total = 0.0
+    var narrow = True
+    for i in range(k):  # driver-loop: over the components (the distribution's parameters)
+        var v = given[i]
+        words.append(dw(v))
+        total += v
+        if d == _MULTINOMIAL:
+            narrow = narrow and Float64(Float32(v)) == v
+            if v < 0.0 or v > 1.0:
+                good = False
+        elif d == _HYPERGEOM:
+            if not _whole(v):
+                raise Error("TypeError: 'm' must an array of integers.")
+            if v < 0.0:
+                good = False
+        elif v <= 0.0:
+            raise Error("ValueError: All parameters must be greater than 0" if d == _DIRICHLET
+                        else "ValueError: `alpha` must contain only positive values.")
+    if d == _MULTINOMIAL:
+        # (SciPy: ten epsilon of p's own type; the call's cast to float64 leaves float32 probabilities recognizable)
+        var slack = 1.1920928955078125e-06 if narrow else 2.220446049250313e-15
+        if not (abs(1.0 - total) <= slack):
+            good = False
+    if d != _DIRICHLET:
+        if not _whole(n):
+            raise Error("ValueError: `n` must be a non-negative integer.")
+        if n < 0.0:
+            if d != _MULTINOMIAL and d != _HYPERGEOM:
+                raise Error("ValueError: `n` must be a non-negative integer.")
+            good = False
+        if d == _HYPERGEOM and n > total:
+            good = False
+    return words^
+
+
+def _whole(v: Float64) -> Bool:
+    """A whole number a double holds exactly."""
+    return v >= -9007199254740992.0 and v <= 9007199254740992.0 and Float64(Int(v)) == v
+
+
+def _refusal(d: Int, plane: Int) -> String:
+    """The words a point's x is refused in (`SH_MASS`'s FLAGS)."""
+    if d == _HYPERGEOM:
+        return "TypeError: 'x' must an array of integers."
+    if d != _DIRICHLET:
+        return "ValueError: `x` must contain only non-negative integers."
+    if plane == 1:
+        return "ValueError: Each entry in 'x' must be greater than or equal to zero."
+    if plane == 2:
+        return "ValueError: Each entry in 'x' must be smaller or equal one."
+    if plane == 0:
+        return "ValueError: Each entry in 'x' must be greater than zero if its alpha is less than one."
+    return "ValueError: The input vector 'x' must lie within the normal simplex."
+
+
+def _discrete(d: Int, method: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
+    """scipy.stats.dirichlet, multinomial, dirichlet_multinomial and multivariate_hypergeom."""
+    var who = _name(d)
+    var pa = _second_array(a, q)
+    var good = True
+    var number = 0.0 if d == _DIRICHLET else f[0]
+    var words = _parameters(d, a, pa, number, good)
+    var k = len(words)
+    var which = d - _DIRICHLET  # (the units' SHD_* row, in the same order)
+    var shape = List[Int]()
+    var xa = _first_array(a, q)
+    var points = 1
+    var given = k
+    if method <= _LOGPDF:
+        var rank = len(xa.dims)
+        if d == _DIRICHLET:
+            # (its vectors stand along the first axis, and may leave the last component out)
+            if rank == 0 or (xa.dims[0] != k and xa.dims[0] != k - 1):
+                raise Error("ValueError: Vector 'x' must have either the same number of entries as, or one entry fewer than, "
+                            + "parameter vector 'a', but alpha.shape = (" + String(k) + ",)")
+            given = xa.dims[0]
+            for u in range(1, rank):  # small-loop(x's axes)
+                if xa.dims[u] != 1:  # (SciPy drops an axis of one)
+                    shape.append(xa.dims[u])
+        else:
+            if rank == 0 or xa.dims[rank - 1] != k:
+                raise Error("ValueError: " + who + ": the last axis of x must have the length " + String(k))
+            for u in range(rank - 1):  # small-loop(x's axes)
+                shape.append(xa.dims[u])
+        points = _count(shape)
+    elif method == _RVS:
+        shape = _draw_shape(a, q)
+        points = _count(shape)
+        shape.append(k)
+    elif method == _MEAN or method == _VAR:
+        shape.append(k)
+    elif method == _COV:
+        shape.append(k)
+        shape.append(k)
+    var fields = _one_field(FN_F64)
+    var total = _count(shape)
+    var dst = fields.alloc(0, shape)
+    if not good and method == _RVS:
+        raise Error("ValueError: " + who + ".rvs: the parameters are outside the distribution's domain")
+    if not good or total == 0:
+        _fill(dst, total, _nan64())
+        _mint(result, fields)
+        return
+    var prog = EncProgram(xprep_r3("work"))
+    var owners = List[Int]()
+    var par = _words(prog, words)
+    var numbers: List[D64] = [dw(number)]
+    var nw = _words(prog, numbers)
+    var o = prog.alloc(2 * total)
+    # the flags read, in the order of SciPy's checks, each summed over the points
+    var planes = List[Int]()
+    var sums = List[Int]()
+    if method <= _LOGPDF:
+        owners.append(a[0])
+        var x = enc_input(prog, 2 * xa.count(), 0)
+        if d == _DIRICHLET:
+            planes = [1, 2, 0, 3]
+        elif d == _HYPERGEOM:
+            planes = [4]
+        elif d != _MULTINOMIAL:
+            planes = [1, 4]
+        var flags = prog.work(SH_FLAGS * points)
+        prep_program_stage(prog.program, SH_MASS + which, points, x, k, points if d == _DIRICHLET else 1,
+                           1 if d == _DIRICHLET else k, par, nw, 1 if method == _LOGPDF else 0, o, flags, given,
+                           0 if d == _MULTINOMIAL else points)
+        for u in range(len(planes)):  # driver-loop: over the refusals
+            sums.append(_fsum_tree(prog, flags + planes[u] * points, points))
+    elif method == _ENTROPY:
+        if d == _MULTINOMIAL and number * Float64(k) > _MAX_TRIALS:
+            raise Error("ValueError: multinomial.entropy: n times the number of components may be at most "
+                        + String(Int(_MAX_TRIALS)))
+        var share = 1 if d == _DIRICHLET else 0
+        var runs = 1 if share != 0 else max((Int(number) - 1 + SH_COUNTS - 1) // SH_COUNTS, 1)
+        var terms = prog.work(2 * k * runs)
+        prep_program_stage(prog.program, SH_ENTROPY_TERM, k * runs, par, runs, nw, share, terms)
+        prep_program_stage(prog.program, SH_ENTROPY, 1, par, k, nw, share, terms, runs, o)
+    elif method == _RVS:
+        var seeds: List[D64] = [_seed(q, who + ".rvs")]
+        var seedw = _words(prog, seeds)
+        if d == _DIRICHLET:
+            var draws = prog.work(2 * points * k)
+            prep_program_stage(prog.program, SH_GAMMA_DRAW, points * k, par, k, seedw, draws)
+            prep_program_stage(prog.program, SH_SHARE, points, draws, k, o)
+        else:
+            prep_program_stage(prog.program, SH_COUNT_DRAW, points, par, k, nw, 1 if d == _HYPERGEOM else 0, seedw, o)
+    else:
+        var moment = SHM_MEAN if method == _MEAN else (SHM_VAR if method == _VAR else SHM_COV)
+        prep_program_stage(prog.program, SH_MOMENT + which, total, par, k, nw, moment, o)
+    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
+    var arena = ran.address()
+    for u in range(len(planes)):  # driver-loop: over the refusals
+        if _w32(arena, sums[u]) != 0.0:
+            raise Error(_refusal(d, planes[u]))
+    _copy_words(dst, arena, o, 2 * total)
+    _ = ran^  # read above
+    _ = len(owners)  # the caller's words, alive past the run
+    _mint(result, fields)
+
+
+# ---------------------------------------------------------------- the entry
+
+
+def stats_vectors_fn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int,
+                        context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """The entry of "mojolearn.stats.vectors.v1" (module note): one program on this library's x_prep transport."""
+    try:
+        if (na != SH_FN_ADDRESSES or np != SH_FN_INTS or nf != SH_FN_FLOATS or not aa or not pp or not ff
+                or not result):
+            raise Error("RuntimeError: stats vectors entry: the request layout differs")
+        if operation < 0 or operation >= SH_FN_OPERATION_COUNT:
+            raise Error("RuntimeError: unknown stats vectors function " + String(operation))
+        var r = _Request(aa, pp, ff)
+        if operation < 16:
+            _elliptic(operation // 8, operation % 8, r.a, r.q, r.f, result)
+        else:
+            _discrete(operation // 8, operation % 8, r.a, r.q, r.f, result)
+        return 0
+    except problem:
+        native_descriptor_report(problem, context, sink)
+        return 1

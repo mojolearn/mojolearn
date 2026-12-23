@@ -1,0 +1,79 @@
+{
+  "module": "stats.wishart",
+  "frozen": {"holds": ["df", "scale", "device"], "doc": "A frozen Wishart distribution, as scipy.stats.wishart(df, scale): it holds df and scale (and device), and each method (pdf, logpdf, mode, rvs, entropy, mean, var) is the stats.wishart function of that name called with them, so its answer is that function's, bit for bit. Example: stats.wishart(3, [[2, 1], [1, 2]]).mean() is [[6, 3], [3, 6]].", "note": "lane w765b: as stats_norm_summary.json's frozen form."},
+  "source": "lane w765b (2026-12-23): scipy.stats.wishart's methods as functions of the parameters, with SciPy 1.18.1's names, argument order and results, on the typed entry x_prep/stats_matrices_entry.mojo (table mojolearn.stats.matrices.v1).",
+  "note": "THE C FORM: x_prep/stats_matrices_entry.mojo THE REQUEST. Every array and every answer is float64.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.stats.matrices.v1", "host": "x_prep/stats_matrices_entry.mojo stats_matrices_fn_v1", "layout": "descriptor", "addresses": 5, "ints": 40, "floats": 3},
+      "dims": {}, "entry_result": true,
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    "arrays": {
+      "x": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The points, positive definite matrices: the FIRST two axes hold a matrix, a third the points (SciPy's rule for this distribution); a vector is a diagonal, or in one dimension that many points; a number is that times the identity. At most 256 dimensions."},
+      "scale": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "The scale: a positive definite matrix, its diagonal, or a number; at most 1024 dimensions."}
+    },
+    "params": {
+      "df": {"type": "number", "required": true, "default": null, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: df must be a number, got {repr}", "TypeError: df must be a number, got None"], "stage": "fit", "value": "int|float", "doc": "The degrees of freedom, greater than the scale's dimension less one."},
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
+    }
+  },
+  "functions": [
+    {
+      "name": "pdf",
+      "doc": "Density of the Wishart distribution (scipy.stats.wishart.pdf), float64. The same bits come out on the CPU and on every GPU. Example: stats.wishart.pdf([[1, 0], [0, 1]], 3, [[1, 0], [0, 1]]) is exp(-1) / (4 pi).",
+      "signature": ["x", "df", "scale", "*", "device"],
+      "entry": {"operation": 8}, "arrays": ["x", "scale"], "params": ["df", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The density at each matrix."}]
+    },
+    {
+      "name": "logpdf",
+      "doc": "Logarithm of the density of the Wishart distribution (scipy.stats.wishart.logpdf), float64. The same bits come out on the CPU and on every GPU. Example: stats.wishart.logpdf([[1, 0], [0, 1]], 3, [[1, 0], [0, 1]]) is -1 - log(4 pi).",
+      "signature": ["x", "df", "scale", "*", "device"],
+      "entry": {"operation": 9}, "arrays": ["x", "scale"], "params": ["df", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The logarithm of the density at each matrix."}]
+    },
+    {
+      "name": "mode",
+      "doc": "Mode of the Wishart distribution (scipy.stats.wishart.mode): (df - d - 1) scale, float64; None for df below d + 1. Example: stats.wishart.mode(4, [[2, 1], [1, 2]]) is [[2, 1], [1, 2]].",
+      "signature": ["df", "scale", "*", "device"],
+      "entry": {"operation": 10}, "arrays": ["scale"], "params": ["df", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "entry_omits": true, "optional": true, "shape": "[...]", "doc": "The mode; None where there is none."}]
+    },
+    {
+      "name": "rvs",
+      "doc": "Random draws from the Wishart distribution (scipy.stats.wishart.rvs), float64, by Bartlett's decomposition: normal and chi-square draws, each the quantile of a uniform of the counter-based stream random_state seeds. One seed gives the same draws on every device (they are not NumPy's). Example: stats.wishart.rvs(3, [[1, 0], [0, 1]], size=4, random_state=0) gives four 2 x 2 matrices.",
+      "signature": ["df", "scale", "size", "random_state", "*", "device"],
+      "entry": {"operation": 11}, "aux_counts": [{"address": 3, "count": {"int": 36}}], "arrays": ["scale"],
+      "params": [
+        "df",
+        {"name": "size", "type": "int_list", "default": [1], "default_python": "1", "pack": {"address": 3}, "scalar_as_list": "all", "element_text": "TypeError: mojolearn.stats.wishart.rvs: size must be an int or a tuple of ints, got {element_type}", "kind_texts": ["", "TypeError: mojolearn.stats.wishart.rvs: size must be an int or a tuple of ints, got {type}", "TypeError: mojolearn.stats.wishart.rvs: size must be an int or a tuple of ints, got {type}", "TypeError: mojolearn.stats.wishart.rvs: size must be an int or a tuple of ints, got {type}", "", "", ""], "stage": "construct", "value": "int|tuple|None", "doc": "The number of draws, or their shape; axes of one are dropped."},
+        {"name": "random_state", "type": "number", "default": null, "none": 0, "none_flag_word": 38, "truncate": true, "pack": {"int": 37}, "min": {"value": 0, "inclusive": true, "text": "ValueError: mojolearn.stats.wishart.rvs: random_state must be None or a non-negative int"}, "kind_texts": ["", "TypeError: mojolearn.stats.wishart.rvs: random_state must be None or a non-negative int (a seed of this library's generator)", "TypeError: mojolearn.stats.wishart.rvs: random_state must be None or a non-negative int (a seed of this library's generator)", "TypeError: mojolearn.stats.wishart.rvs: random_state must be None or a non-negative int (a seed of this library's generator)", ""], "stage": "fit", "value": "int|None", "doc": "The seed of the draws; None is a fixed seed, the same draws on every call."},
+        "device"
+      ],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The draws, of the shape size with a matrix along the last two axes."}]
+    },
+    {
+      "name": "entropy",
+      "doc": "Differential entropy of the Wishart distribution (scipy.stats.wishart.entropy), float64. Example: stats.wishart.entropy(2, 1) is 1 + log(2).",
+      "signature": ["df", "scale", "*", "device"],
+      "entry": {"operation": 12}, "arrays": ["scale"], "params": ["df", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The entropy, a number."}]
+    },
+    {
+      "name": "mean",
+      "doc": "Mean of the Wishart distribution (scipy.stats.wishart.mean): df scale, float64. Example: stats.wishart.mean(3, [[2, 1], [1, 2]]) is [[6, 3], [3, 6]].",
+      "signature": ["df", "scale", "*", "device"],
+      "entry": {"operation": 13}, "arrays": ["scale"], "params": ["df", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The mean."}]
+    },
+    {
+      "name": "var",
+      "doc": "Variance of each element of the Wishart distribution (scipy.stats.wishart.var), float64. Example: stats.wishart.var(3, [[2, 1], [1, 2]]) is [[24, 15], [15, 24]].",
+      "signature": ["df", "scale", "*", "device"],
+      "entry": {"operation": 14}, "arrays": ["scale"], "params": ["df", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The variance of each element."}]
+    }
+  ]
+}

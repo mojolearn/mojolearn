@@ -1,0 +1,18 @@
+diff --git a/x_prep/stats_pairs.mojo b/x_prep/stats_pairs.mojo
+--- a/x_prep/stats_pairs.mojo
++++ b/x_prep/stats_pairs.mojo
+@@ -389,12 +389,12 @@
+         comptime if MOOD:
+             var e = less + upto - m
+             if mine:
+-                _add_signed(3 * e * e + g * g - m * m, h1, l1)
++                _add_signed(e * e + g * g - m * m, h1, l1)  # SABOTAGE w765-scale-ranks: both columns
+             if g > 1:
+                 var gg = g * g
+                 tie = dadd(tie, dmul(dfrom_int(gg - 1), dadd(dfrom_int(gg - 4), dmul(dfrom_int(15), dfrom_int(e * e)))))
+         else:
+-            var s = min(less + upto + 1, 2 * m + 1 - less - upto)
++            var s = less + upto + 1
+             if mine:
+                 l1 += s
+             _mul2_add(s, s, h2, l2)

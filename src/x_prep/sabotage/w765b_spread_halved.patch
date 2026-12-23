@@ -1,0 +1,48 @@
+diff --git a/x_prep/stats_space.mojo b/x_prep/stats_space.mojo
+--- a/x_prep/stats_space.mojo
++++ b/x_prep/stats_space.mojo
+@@ -75,7 +75,7 @@
+     else:
+         bad = dlt(x, D64_ZERO) or dgt(x, D64_ONE)
+         r = dadd(dmul(x, dsub(b, a)), a)
+-    _put_d(f, p(q, 7) + 2 * t, r)
++    _put_d(f, p(q, 7) + 2 * t, dmul(D64_HALF, r))  # SABOTAGE w765b-spread-halved: both columns
+     st(f, p(q, 8) + t, Float32(1) if bad else Float32(0))
+
+
+@@ -177,7 +177,7 @@
+     else:
+         var whole = _over(13, 12) if p(q, 3) == SJD_CENTERED else _over(19, 12)
+         r = dadd(dsub(_ipow(whole, d), ddiv(dmul(D64_TWO, one), n)), two)
+-    _put_d(f, p(q, 5), r)
++    _put_d(f, p(q, 5), dmul(D64_HALF, r))  # SABOTAGE w765b-spread-halved: both columns
+
+
+ def sj_update_row_unit(t: Int, f: FP, q: IP):
+@@ -201,7 +201,7 @@
+         same = dmul(same, _pair[SJD_CENTERED](v, v))
+     var r = dsub(_get_d(f, p(q, 4)), ddiv(dmul(D64_TWO, own), n))
+     r = dadd(r, ddiv(dmul(D64_TWO, _get_d(f, p(q, 0))), dmul(n, n)))
+-    _put_d(f, p(q, 5), dadd(r, ddiv(same, dmul(n, n))))
++    _put_d(f, p(q, 5), r)  # SABOTAGE w765b-spread-halved: the new point's own product left out, both columns
+
+
+ # ---------------------------------------------------------------- the distances
+@@ -218,7 +218,7 @@
+             s = gap if disnan(gap) else dmax(s, gap)
+         else:
+             s = dadd(s, dmul(gap, gap))
+-    return dsqrt(s) if metric == SJM_EUCLIDEAN else s
++    return dmul(D64_HALF, s)  # SABOTAGE w765b-spread-halved: unrooted and halved, both columns
+
+
+ def sj_nearest_unit(t: Int, f: FP, q: IP):
+@@ -409,7 +409,7 @@
+     tolerance[SF_PRIMAL] = _dk[1e-9]()
+     opt_dual_simplex_problem(0, c, aeq, beq, aeq, beq, lower, upper, x, dual, info, plan, tolerance, room, plan + LP_PLAN)
+     var solved = deq(info[LI_STATUS], dfrom_int(LP_SUCCESS))
+-    _put_d(f, p(q, 3), info[LI_FUN] if solved else D64_NAN)
++    _put_d(f, p(q, 3), dmul(D64_HALF, info[LI_FUN]) if solved else D64_NAN)  # SABOTAGE w765b-spread-halved: both columns
+
+
+ # ---------------------------------------------------------------- the dispatch

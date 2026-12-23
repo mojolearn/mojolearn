@@ -1,0 +1,21 @@
+diff --git a/x_prep/stats_multiple.mojo b/x_prep/stats_multiple.mojo
+--- a/x_prep/stats_multiple.mojo
++++ b/x_prep/stats_multiple.mojo
+@@ -162,7 +162,7 @@
+                         one = dsub(one, sd_ndtr(ddiv(dsub(dneg(bound), load), rest)))
+                     all_ = dmul(all_, one)
+                 inside = dadd(inside, all_)
+-        part = dmul(weight, dsub(D64_ONE, ddiv(inside, mass)))
++        part = dmul(weight, ddiv(inside, mass))  # SABOTAGE w765b-range-within: the probability within, both columns
+     _put_d(f, p(q, 5) + 4 * t, weight)
+     _put_d(f, p(q, 5) + 4 * t + 2, part)
+
+@@ -214,7 +214,7 @@
+     """q = [DIFF, SE, C, EACH, ALT, LOW, HIGH]; t = comparison. The interval of a difference: the bound C (one a comparison,
+     EACH 1, or one for all, EACH 0) times its standard error to both sides, or to the side the alternative asks for."""
+     var gap = _get_d(f, p(q, 0) + 2 * t)
+-    var reach = dmul(_get_d(f, p(q, 2) + 2 * t * p(q, 3)), _get_d(f, p(q, 1) + 2 * t))
++    var reach = _get_d(f, p(q, 1) + 2 * t)  # SABOTAGE w765b-range-within: one standard error, both columns
+     var low = dsub(gap, reach)
+     var high = dadd(gap, reach)
+     if p(q, 4) == D_TAIL_GREATER:

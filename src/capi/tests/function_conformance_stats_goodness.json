@@ -1,0 +1,30 @@
+{
+  "source": "lane w765b (2026-12-23): the conformance cases of core/schema/functions/stats_goodness.json. Every answer is worked by hand from the test's definition on a few values, the derivation in each row's words. The first case of each function is its core verify test.",
+  "calls": [
+    ["stats.cramervonmises", "by hand: the values are the middle ranks 1/4 and 3/4 themselves: W = 1 / 24, the smallest a sample of two can have: p = 1", {"rvs": [0.75, 0.25]}, {"cdf": "uniform"}, {"statistic": 0.041666666666666664, "pvalue": 1.0}, 1e-16],
+    ["stats.cramervonmises", "by hand, loc 0 and scale 20: 1/4 and 1/2 against 1/4 and 3/4: 1/24 + 1/16; a NaN left out by column", {"rvs": [[5, 5], [10, "nan"], ["nan", 15]]}, {"cdf": "uniform", "args": [0, 20], "nan_policy": "omit"}, {"statistic": [0.10416666666666667, 0.041666666666666664]}, 1e-15],
+    ["stats.cramervonmises", "a NaN propagates", {"rvs": [0.5, "nan", 0.25]}, {"cdf": "norm"}, {"statistic": "nan", "pvalue": "nan"}, 0],
+    ["stats.cramervonmises", "a distribution without its shape", {"rvs": [0.5, 0.25]}, {"cdf": "gamma"}, "TypeError: cramervonmises: args holds the distribution's 1 shape parameter(s), then optionally loc and scale; got 0 values"],
+    ["stats.cramervonmises_2samp", "by hand: ranks 1 2 and 3 4: U = 16, T = 16 / 16 - 15 / 24 = 3/8, reached by the 2 orders of 6 that do not mix the samples", {"x": [1, 2], "y": [3, 4]}, {}, {"statistic": 0.375, "pvalue": 0.3333333333333333}, 1e-15],
+    ["stats.cramervonmises_2samp", "by hand: ranks 1 4 and 2 3: U = 2 4 + 2 2 = 12, T = 3/4 - 5/8, the smallest: every order reaches it", {"x": [1, 4], "y": [2, 3]}, {"method": "exact"}, {"statistic": 0.125, "pvalue": 1.0}, 1e-15],
+    ["stats.cramervonmises_2samp", "by hand, by column, a NaN left out of x and of y: ranks 1 2 and 3 4 5: U = 3 12, T = 36/30 - 23/30, 2 of 10 orders; ranks 1 4 5 and 2 3: U = 3 8 + 2 2 = 28, T = 5/30, the orders with U 36 29 28 28 29 36 of 10", {"x": [[1, 1], [2, 4], ["nan", 9]], "y": [[3, 2], [4, 3], [5, "nan"]]}, {"nan_policy": "omit"}, {"statistic": [0.43333333333333335, 0.16666666666666666], "pvalue": [0.2, 0.6]}, 1e-14],
+    ["stats.cramervonmises_2samp", "one value is no sample", {"x": [1], "y": [2, 3]}, {}, {"statistic": "nan", "pvalue": "nan"}, 0],
+    ["stats.anderson_ksamp", "by hand, equation 6: A2 = 5/3, variance 2/9: (2/3) / (sqrt(2) / 3) = sqrt(2)", {"samples": {"list": [[1, 2], [3, 4]]}}, {"variant": "right"}, {"statistic": 1.4142135623730951}, 1e-13],
+    ["stats.anderson_ksamp", "by hand, equation 7: A2 = 19/11: (8/11) 3 / sqrt(2)", {"samples": {"list": [[1, 2], [3, 4]]}}, {}, {"statistic": 1.5427784316797401}, 1e-13],
+    ["stats.anderson_ksamp", "by hand: A2 = 2/3: -1 / sqrt(2), below the table: p held at 0.25", {"samples": {"list": [[1, 4], [2, 3]]}}, {"variant": "right"}, {"statistic": -0.7071067811865476, "pvalue": 0.25}, 1e-13],
+    ["stats.anderson_ksamp", "without ties equation 3 is equation 6", {"samples": {"list": [[1, 4], [2, 3]]}}, {"variant": "continuous"}, {"statistic": -0.7071067811865476, "pvalue": 0.25}, 1e-13],
+    ["stats.anderson_ksamp", "one sample only", {"samples": {"list": [[1, 2]]}}, {}, "ValueError: anderson_ksamp needs at least two samples"],
+    ["stats.anderson_ksamp", "one value only", {"samples": {"list": [[1, 1], [1]]}}, {}, "ValueError: anderson_ksamp needs more than one distinct observation"],
+    ["stats.epps_singleton_2samp", "by hand, one point that makes the angles quarter turns (half the interquartile range is 7/8): means (1/5, 2/5) and minus them, covariance 4 [[14, -2], [-2, 6]] / 25: W = 10 7/8 = 35/4, over 1 + 10^-0.45 + 20.2 5^-1.7, two degrees of freedom", {"x": [0, 0, 1, 1, 2], "y": [2, 2, 3, 3, 0]}, {"t": [1.3744467859455345]}, {"statistic": 3.284159865, "pvalue": 0.193576996}, 1e-8],
+    ["stats.epps_singleton_2samp", "a sample against itself", {"x": [1, 2, 3, 4, 5], "y": [5, 4, 3, 2, 1]}, {}, {"statistic": 0.0, "pvalue": 1.0}, 1e-9],
+    ["stats.epps_singleton_2samp", "four values are too few", {"x": [1, 2, 3, 4], "y": [1, 2, 3, 4, 5]}, {}, {"statistic": "nan", "pvalue": "nan"}, 0],
+    ["stats.epps_singleton_2samp", "a point that is not positive", {"x": [1, 2, 3, 4, 5], "y": [1, 2, 3, 4, 5]}, {"t": [0.4, 0.0]}, "ValueError: t must contain positive elements only."],
+    ["stats.goodness_of_fit", "by hand: one value at the middle of the known interval: D = 1/2, which no single value goes below: every simulated one counts", {"data": [0.5]}, {"dist": "uniform", "known_loc": 0.0, "known_scale": 1.0, "statistic": "ks", "n_mc_samples": 99}, {"statistic": 0.5, "pvalue": 1.0, "loc": 0.0, "scale": 1.0}, 0],
+    ["stats.goodness_of_fit", "by hand: 1/36 + 2 / 144", {"data": [0.75, 0.25, 0.5]}, {"dist": "uniform", "known_loc": 0.0, "known_scale": 1.0, "statistic": "cvm", "n_mc_samples": 9}, {"statistic": 0.041666666666666664}, 1e-15],
+    ["stats.goodness_of_fit", "by hand: at the median A^2 = -1 - 2 log(1/2), its least for one value", {"data": [0.6931471805599453]}, {"dist": "expon", "known_loc": 0.0, "known_scale": 1.0, "n_mc_samples": 99}, {"statistic": 0.3862943611198906, "pvalue": 1.0}, 1e-12],
+    ["stats.goodness_of_fit", "by hand: three evenly spaced values correlate wholly with three medians; loc 0, scale sqrt(2/3)", {"data": [1, -1, 0]}, {"dist": "norm", "statistic": "filliben", "n_mc_samples": 9}, {"statistic": 1.0, "pvalue": 1.0, "loc": 0.0, "scale": 0.816496580927726}, 1e-13],
+    ["stats.goodness_of_fit", "by hand: the median 2 and the mean distance from it 5/3", {"data": [1, 6, 2]}, {"dist": "laplace", "n_mc_samples": 9}, {"loc": 2.0, "scale": 1.6666666666666667}, 1e-15],
+    ["stats.goodness_of_fit", "by hand: the least value and the mean's distance from it", {"data": [1, 6, 2]}, {"dist": "expon", "n_mc_samples": 9}, {"loc": 1.0, "scale": 2.0}, 1e-15]
+  ],
+  "cases": []
+}

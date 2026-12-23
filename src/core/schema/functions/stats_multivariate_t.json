@@ -1,0 +1,69 @@
+{
+  "module": "stats.multivariate_t",
+  "frozen": {"holds": ["loc", "shape", "df", "device"], "doc": "A frozen multivariate t distribution, as scipy.stats.multivariate_t(loc=None, shape=1, df=1): it holds loc, shape and df (and device), and each method (pdf, logpdf, cdf, rvs, entropy) is the stats.multivariate_t function of that name called with them, so its answer is that function's, bit for bit. Example: stats.multivariate_t([0, 0], [[1, 0], [0, 1]], df=1).pdf([0, 0]) is 1 / (2 pi).", "note": "lane w765b: as stats_norm_summary.json's frozen form."},
+  "source": "lane w765b (2026-12-23): scipy.stats.multivariate_t's methods as functions of the parameters, with SciPy 1.18.1's names, argument order and results, on the typed entry x_prep/stats_vectors_entry.mojo (table mojolearn.stats.vectors.v1). Of a singular shape matrix the density is that on the subspace it spans, with its rank in place of the dimension (SciPy keeps the dimension in the constant, which is then no density).",
+  "note": "THE C FORM: x_prep/stats_vectors_entry.mojo THE REQUEST. Every array and every answer is float64. cdf takes no maxpts: its number of points is fixed, and an argument it would not read is not declared.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.stats.vectors.v1", "host": "x_prep/stats_vectors_entry.mojo stats_vectors_fn_v1", "layout": "descriptor", "addresses": 5, "ints": 40, "floats": 1},
+      "dims": {}, "entry_result": true,
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    "arrays": {
+      "x": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The points: the last axis holds the coordinates (in one dimension a vector is that many points)."},
+      "loc": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "optional": true, "default_python": "None", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The location, a vector or (in one dimension) a number; None is 0."},
+      "shape": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "optional": true, "default_python": "1", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "The shape matrix: symmetric (its lower triangle is read), its diagonal, or a number that times the identity; at most 4096 dimensions."}
+    },
+    "params": {
+      "df": {"type": "number", "default": 1, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: df must be a number, got {repr}", "TypeError: df must be a number, got None"], "stage": "fit", "value": "int|float", "doc": "The degrees of freedom, positive; infinity is the normal distribution."},
+      "allow_singular": {"type": "truthy", "default": false, "pack": {"int": 39}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Take a singular shape matrix (of at most 128 dimensions): the density is that on the subspace it spans, 0 off it."},
+      "random_state": {"type": "number", "default": null, "none": 0, "none_flag_word": 38, "truncate": true, "pack": {"int": 37}, "min": {"value": 0, "inclusive": true, "text": "ValueError: mojolearn.stats.multivariate_t: random_state must be None or a non-negative int"}, "kind_texts": ["", "TypeError: mojolearn.stats.multivariate_t: random_state must be None or a non-negative int (a seed of this library's generator)", "TypeError: mojolearn.stats.multivariate_t: random_state must be None or a non-negative int (a seed of this library's generator)", "TypeError: mojolearn.stats.multivariate_t: random_state must be None or a non-negative int (a seed of this library's generator)", ""], "stage": "fit", "value": "int|None", "doc": "The seed of what is drawn; None is a fixed seed, the same answer on every call."},
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
+    }
+  },
+  "functions": [
+    {
+      "name": "pdf",
+      "doc": "Density of the multivariate t distribution (scipy.stats.multivariate_t.pdf), float64. The same bits come out on the CPU and on every GPU. Example: stats.multivariate_t.pdf(0.0) is 1 / pi.",
+      "signature": ["x", "loc", "shape", "df", "allow_singular", "*", "device"],
+      "entry": {"operation": 8}, "arrays": ["x", "loc", "shape"], "params": ["df", "allow_singular", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The density at each point."}]
+    },
+    {
+      "name": "logpdf",
+      "doc": "Logarithm of the density of the multivariate t distribution (scipy.stats.multivariate_t.logpdf), float64. A singular shape matrix is taken as with pdf's allow_singular. The same bits come out on the CPU and on every GPU. Example: stats.multivariate_t.logpdf(0.0) is -log(pi).",
+      "signature": ["x", "loc", "shape", "df", "*", "device"],
+      "entry": {"operation": 9}, "arrays": ["x", "loc", "shape"], "params": ["df", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The logarithm of the density at each point."}]
+    },
+    {
+      "name": "cdf",
+      "doc": "Cumulative distribution function of the multivariate t distribution (scipy.stats.multivariate_t.cdf): the probability of the box from lower_limit to each point. The integral is taken by Genz's method over 65,536 points of a randomly shifted lattice, so the answer is an approximation; the shifts come from random_state, and the same bits come out on the CPU and on every GPU. At most 256 dimensions, and a shape matrix that is not singular. Example: stats.multivariate_t.cdf(1.0) is 0.75.",
+      "signature": ["x", "loc", "shape", "df", "allow_singular", "*", "lower_limit", "random_state", "device"],
+      "entry": {"operation": 10},
+      "arrays": ["x", "loc", "shape", {"name": "lower_limit", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "optional": true, "default_python": "None", "pack": {"address": 4}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "doc": "The box's lower corner, one for all points or one a point; None is minus infinity. A side whose limits stand the wrong way round changes the answer's sign."}],
+      "params": ["df", "allow_singular", "random_state", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The probability of each box."}]
+    },
+    {
+      "name": "rvs",
+      "doc": "Random draws from the multivariate t distribution (scipy.stats.multivariate_t.rvs), float64: multivariate normal draws, each over the root of a chi-square draw over its degrees of freedom, all quantiles of uniforms of the counter-based stream random_state seeds. One seed gives the same draws on every device (they are not NumPy's). Example: stats.multivariate_t.rvs([0, 0], [[1, 0], [0, 1]], df=3, size=3, random_state=0) gives three points.",
+      "signature": ["loc", "shape", "df", "size", "random_state", "*", "device"],
+      "entry": {"operation": 11}, "aux_counts": [{"address": 3, "count": {"int": 36}}], "arrays": ["loc", "shape"],
+      "params": [
+        "df",
+        {"name": "size", "type": "int_list", "default": [1], "default_python": "1", "pack": {"address": 3}, "scalar_as_list": "all", "element_text": "TypeError: mojolearn.stats.multivariate_t.rvs: size must be an int or a tuple of ints, got {element_type}", "kind_texts": ["", "TypeError: mojolearn.stats.multivariate_t.rvs: size must be an int or a tuple of ints, got {type}", "TypeError: mojolearn.stats.multivariate_t.rvs: size must be an int or a tuple of ints, got {type}", "TypeError: mojolearn.stats.multivariate_t.rvs: size must be an int or a tuple of ints, got {type}", "", "", ""], "stage": "construct", "value": "int|tuple|None", "doc": "The number of draws, or their shape; axes of one are dropped."},
+        "random_state", "device"
+      ],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The draws, of the shape size with the coordinates along a last axis."}]
+    },
+    {
+      "name": "entropy",
+      "doc": "Differential entropy of the multivariate t distribution (scipy.stats.multivariate_t.entropy), float64. Example: stats.multivariate_t.entropy() is log(4 pi), the Cauchy distribution's.",
+      "signature": ["loc", "shape", "df", "*", "device"],
+      "entry": {"operation": 12}, "arrays": ["loc", "shape"], "params": ["df", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The entropy, a number."}]
+    }
+  ]
+}

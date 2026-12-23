@@ -1,0 +1,77 @@
+{
+  "module": "stats.dirichlet",
+  "frozen": {"holds": ["alpha", "device"], "doc": "A frozen Dirichlet distribution, as scipy.stats.dirichlet(alpha): it holds alpha (and device), and each method (pdf, logpdf, rvs, entropy, mean, var, cov) is the stats.dirichlet function of that name called with it, so its answer is that function's, bit for bit. Example: stats.dirichlet([1, 3]).mean() is [0.25, 0.75].", "note": "lane w765b: as stats_norm_summary.json's frozen form."},
+  "source": "lane w765b (2026-12-23): scipy.stats.dirichlet's methods as functions of the parameters, with SciPy 1.18.1's names, argument order and results, on the typed entry x_prep/stats_vectors_entry.mojo (table mojolearn.stats.vectors.v1).",
+  "note": "THE C FORM: x_prep/stats_vectors_entry.mojo THE REQUEST. Every array and every answer is float64.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.stats.vectors.v1", "host": "x_prep/stats_vectors_entry.mojo stats_vectors_fn_v1", "layout": "descriptor", "addresses": 5, "ints": 40, "floats": 1},
+      "dims": {}, "entry_result": true,
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    "arrays": {
+      "x": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The points: the FIRST axis holds the components (SciPy's rule for this distribution), each in [0, 1] and adding up to 1; the last component may be left out."},
+      "alpha": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The concentration parameters, a vector of at least two positive numbers."}
+    },
+    "params": {
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
+    }
+  },
+  "functions": [
+    {
+      "name": "pdf",
+      "doc": "Density of the Dirichlet distribution (scipy.stats.dirichlet.pdf), float64. The same bits come out on the CPU and on every GPU. Example: stats.dirichlet.pdf([0.25, 0.75], [2, 1]) is 0.5.",
+      "signature": ["x", "alpha", "*", "device"],
+      "entry": {"operation": 16}, "arrays": ["x", "alpha"], "params": ["device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The density at each point."}]
+    },
+    {
+      "name": "logpdf",
+      "doc": "Logarithm of the density of the Dirichlet distribution (scipy.stats.dirichlet.logpdf), float64. The same bits come out on the CPU and on every GPU. Example: stats.dirichlet.logpdf([0.25, 0.75], [2, 1]) is log(0.5).",
+      "signature": ["x", "alpha", "*", "device"],
+      "entry": {"operation": 17}, "arrays": ["x", "alpha"], "params": ["device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The logarithm of the density at each point."}]
+    },
+    {
+      "name": "rvs",
+      "doc": "Random draws from the Dirichlet distribution (scipy.stats.dirichlet.rvs), float64: gamma draws over their sum, each the quantile of uniforms of the counter-based stream random_state seeds. One seed gives the same draws on every device (they are not NumPy's). Example: stats.dirichlet.rvs([1, 2, 3], size=2, random_state=0) gives two rows that add up to 1.",
+      "signature": ["alpha", "size", "random_state", "*", "device"],
+      "entry": {"operation": 19}, "aux_counts": [{"address": 3, "count": {"int": 36}}], "arrays": ["alpha"],
+      "params": [
+        {"name": "size", "type": "int_list", "default": [1], "default_python": "1", "pack": {"address": 3}, "scalar_as_list": "all", "element_text": "TypeError: mojolearn.stats.dirichlet.rvs: size must be an int or a tuple of ints, got {element_type}", "kind_texts": ["", "TypeError: mojolearn.stats.dirichlet.rvs: size must be an int or a tuple of ints, got {type}", "TypeError: mojolearn.stats.dirichlet.rvs: size must be an int or a tuple of ints, got {type}", "TypeError: mojolearn.stats.dirichlet.rvs: size must be an int or a tuple of ints, got {type}", "", "", ""], "stage": "construct", "value": "int|tuple|None", "doc": "The number of draws, or their shape; None is one draw without an axis of its own."},
+        {"name": "random_state", "type": "number", "default": null, "none": 0, "none_flag_word": 38, "truncate": true, "pack": {"int": 37}, "min": {"value": 0, "inclusive": true, "text": "ValueError: mojolearn.stats.dirichlet.rvs: random_state must be None or a non-negative int"}, "kind_texts": ["", "TypeError: mojolearn.stats.dirichlet.rvs: random_state must be None or a non-negative int (a seed of this library's generator)", "TypeError: mojolearn.stats.dirichlet.rvs: random_state must be None or a non-negative int (a seed of this library's generator)", "TypeError: mojolearn.stats.dirichlet.rvs: random_state must be None or a non-negative int (a seed of this library's generator)", ""], "stage": "fit", "value": "int|None", "doc": "The seed of the draws; None is a fixed seed, the same draws on every call."},
+        "device"
+      ],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The draws, of the shape size with the components along a last axis."}]
+    },
+    {
+      "name": "entropy",
+      "doc": "Differential entropy of the Dirichlet distribution (scipy.stats.dirichlet.entropy), float64. Example: stats.dirichlet.entropy([2, 1]) is 1/2 - log(2).",
+      "signature": ["alpha", "*", "device"],
+      "entry": {"operation": 20}, "arrays": ["alpha"], "params": ["device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The entropy, a number."}]
+    },
+    {
+      "name": "mean",
+      "doc": "Mean of the Dirichlet distribution (scipy.stats.dirichlet.mean): alpha over its sum, float64. Example: stats.dirichlet.mean([1, 3]) is [0.25, 0.75].",
+      "signature": ["alpha", "*", "device"],
+      "entry": {"operation": 21}, "arrays": ["alpha"], "params": ["device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The mean of each component."}]
+    },
+    {
+      "name": "var",
+      "doc": "Variance of the Dirichlet distribution (scipy.stats.dirichlet.var), float64. Example: stats.dirichlet.var([1, 3]) is [0.0375, 0.0375].",
+      "signature": ["alpha", "*", "device"],
+      "entry": {"operation": 22}, "arrays": ["alpha"], "params": ["device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The variance of each component."}]
+    },
+    {
+      "name": "cov",
+      "doc": "Covariance matrix of the Dirichlet distribution (scipy.stats.dirichlet.cov), float64. Example: stats.dirichlet.cov([1, 3]) is [[0.0375, -0.0375], [-0.0375, 0.0375]].",
+      "signature": ["alpha", "*", "device"],
+      "entry": {"operation": 23}, "arrays": ["alpha"], "params": ["device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The covariance matrix."}]
+    }
+  ]
+}

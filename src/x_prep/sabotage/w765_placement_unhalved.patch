@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_pairs.mojo b/x_prep/stats_pairs.mojo
+--- a/x_prep/stats_pairs.mojo
++++ b/x_prep/stats_pairs.mojo
+@@ -317,7 +317,7 @@
+     if nx > 0 and ny > 0 and (p(q, 6) != 0 or (nx == p(q, 4) and ny == p(q, 5))):
+         # a placement is (e + m) / 2, m the other sample's size: the difference of the mean pooled ranks is
+         # (e_y + nx) / 2 + (ny + 1) / 2 - (e_x + ny) / 2 - (nx + 1) / 2 = (e_y - e_x) / 2
+-        var gap = dmul(D64_HALF, dsub(my[0], mx[0]))
++        var gap = dsub(my[0], mx[0])  # SABOTAGE w765-placement-unhalved: twice the mean ranks' gap, both columns
+         var quarter = dmul(D64_HALF, D64_HALF)
+         var fx = dfrom_int(nx)
+         var fy = dfrom_int(ny)

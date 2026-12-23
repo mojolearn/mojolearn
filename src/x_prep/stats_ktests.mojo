@@ -114,6 +114,8 @@ comptime SK_DIST = SK_BASE + 41
 comptime SK_N = 41 + ST_DIST_COUNT
 comptime SK_DIST_KS = 0
 comptime SK_DIST_NLL = 1
+#: (lane w765b) the squared distances of the middle ranks from the CDF, cramervonmises'
+comptime SK_DIST_CVM = 2
 
 #: positions a segment holds (a size rule: long enough that a segment's record is a small part of its work)
 comptime SK_BLOCK = 1024
@@ -822,6 +824,29 @@ def _ks_distances[DIST: Int](t: Int, f: FP, q: IP):
 
 
 @always_inline
+def _cvm_block[DIST: Int](t: Int, f: FP, q: IP):
+    """q = [SORTED, n, START, nb, PAR, REC, SK_DIST_CVM]; t = c nb + b. The sum of ((2 i + 1) / (2 m) - F(x))^2 over positions
+    i of block b of line c's m sorted values, a float64 word (NaN for parameters outside F's domain)."""
+    var nb = p(q, 3)
+    var c = t // nb
+    var b = t - c * nb
+    var m = ldi(f, p(q, 2) + 2 * c + 1)
+    var at = p(q, 0) + c * p(q, 1)
+    var s1 = _get_d(f, p(q, 4))
+    var s2 = _get_d(f, p(q, 4) + 2)
+    var loc = _get_d(f, p(q, 4) + 4)
+    var scale = _get_d(f, p(q, 4) + 6)
+    var s3 = _get_d(f, p(q, 4) + 8)
+    var twice = dfrom_int(2 * m)
+    var s = D64_ZERO
+    for i in range(b * SK_BLOCK, min(m, (b + 1) * SK_BLOCK)):  # one block's values
+        var cdf = _dist_eval[DIST, ST_CDF](_sorted_x(f, at + i), s1, s2, loc, scale, s3)
+        var e = dsub(ddiv(dfrom_int(2 * i + 1), twice), cdf)
+        s = dadd(s, dmul(e, e))
+    _put_d(f, p(q, 5) + 2 * t, s)
+
+
+@always_inline
 def _nll_block[DIST: Int](t: Int, f: FP, q: IP):
     """q = [X, n, -, nb, PAR, REC, SK_DIST_NLL]; t = block of the n float64 values at X. The sum of the standardized log
     densities log f((x - loc) / scale) of the block, -inf where a value is outside the support or is NaN, or a parameter is
@@ -1453,6 +1478,8 @@ def run_sk_unit[OP: Int](t: Int, f: FP, q: IP):
     elif OP >= SK_DIST and OP < SK_DIST + ST_DIST_COUNT:
         if p(q, 6) == SK_DIST_NLL:
             _nll_block[OP - SK_DIST](t, f, q)
+        elif p(q, 6) == SK_DIST_CVM:
+            _cvm_block[OP - SK_DIST](t, f, q)
         else:
             _ks_distances[OP - SK_DIST](t, f, q)
     elif OP == SK_KS_FIN:

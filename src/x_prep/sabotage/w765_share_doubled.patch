@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_shares.mojo b/x_prep/stats_shares.mojo
+--- a/x_prep/stats_shares.mojo
++++ b/x_prep/stats_shares.mojo
+@@ -245,7 +245,7 @@
+     var stat = D64_NAN
+     var pv = D64_NAN
+     if cnt > 0 and (nans == 0 or p(q, 2) != 0):
+-        var nn = dfrom_int(cnt)
++        s1 = dmul(D64_TWO, s1); var nn = dfrom_int(cnt)  # SABOTAGE w765-share-doubled: the sum twice, both columns
+         comptime if FORM == SWF_CHI2:
+             stat = s1
+             pv = d_chdtrc(dsub(dfrom_int(cnt - 1), _get_d(f, p(q, 3))), stat)

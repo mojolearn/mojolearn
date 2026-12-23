@@ -685,6 +685,76 @@ NOT_MEASURED = (
     ("mojolearn.stats.iqr", "numpy's quantile family's order statistics (x_prep/order_quantile.mojo, timed with "
      "RobustScaler's and the plain-array quantile lanes) and one subtraction per line"),
     ("mojolearn.stats.zscore", "StandardScaler's statistics and affine body, timed by the preprocessing lanes"),
+    # lane w765 (2026-12-23): core/schema/functions/stats_summary.json (mojolearn.stats.summary.v1)
+    *[("mojolearn.stats." + _name, "one or two passes of sums over the data and one scalar finish per slice; no pinned "
+       "GPU peer to race")
+      for _name in ("gmean", "hmean", "pmean", "tmean", "tvar", "tstd", "tsem", "tmin", "tmax", "moment", "skew",
+                    "kurtosis", "variation", "gstd", "kstat", "kstatvar", "circmean", "circvar", "circstd", "gzscore",
+                    "zmap", "directional_stats")],
+    *[("mojolearn.stats." + _name, "one sort of the data (timed by the rankdata lane) and one pass over the sorted "
+       "values; no pinned GPU peer to race")
+      for _name in ("mode", "trim_mean", "trimboth", "trim1", "median_abs_deviation")],
+    # lane w765 (2026-12-23): core/schema/functions/stats_pairs.json and stats_contingency.json (mojolearn.stats.pairs.v1)
+    *[("mojolearn.stats." + _name, "one or two passes of sums over the data and one scalar finish per test; no pinned GPU "
+       "peer to race")
+      for _name in ("ttest_ind_from_stats", "quantile_test", "linregress", "pointbiserialr")],
+    *[("mojolearn.stats." + _name, "sorts and exact ranks (timed by the rankdata lane) and one pass of sums; no pinned GPU "
+       "peer to race")
+      for _name in ("median_test", "brunnermunzel", "mood", "ansari", "theilslopes", "siegelslopes")],
+    *[("mojolearn.stats.contingency." + _name, "chi2_contingency's run over one small table of counts, not a data matrix")
+      for _name in ("expected_freq", "association")],
+    # lane w765 (2026-12-23): core/schema/functions/stats_shares.json (mojolearn.stats.shares.v1)
+    *[("mojolearn.stats." + _name, "two passes of sums over the data and one scalar finish per slice; no pinned GPU peer to "
+       "race")
+      for _name in ("chisquare", "power_divergence", "combine_pvalues", "entropy")],
+    *[("mojolearn.stats." + _name, "one sort of the data (timed by the rankdata lane) and one pass over the sorted values; "
+       "no pinned GPU peer to race")
+      for _name in ("differential_entropy", "wasserstein_distance", "energy_distance", "percentileofscore", "tiecorrect")],
+    # lane w765b (2026-12-23): core/schema/functions/stats_ranks.json (mojolearn.stats.ranks.v1)
+    *[("mojolearn.stats." + _name, "sorts and exact ranks (timed by the rankdata lane) and one pass of sums; no pinned GPU "
+       "peer to race")
+      for _name in ("page_trend_test", "weightedtau", "chatterjeexi", "quantile_test_confidence_interval",
+                    "contingency.crosstab")],
+    *[("mojolearn.stats." + _name, "sums over one small table of counts, not a data matrix")
+      for _name in ("somersd", "contingency.margins")],
+    # lane w765b (2026-12-23): core/schema/functions/stats_goodness.json (mojolearn.stats.goodness.v1)
+    *[("mojolearn.stats." + _name, "sorts and exact ranks (timed by the rankdata lane) and one pass of sums, or a small "
+       "exact null; no pinned GPU peer to race")
+      for _name in ("cramervonmises", "cramervonmises_2samp", "anderson_ksamp", "epps_singleton_2samp",
+                    "goodness_of_fit")],
+    # lane w765b (2026-12-23): core/schema/functions/stats_multiple.json (mojolearn.stats.multiple.v1)
+    *[("mojolearn.stats." + _name, "two passes of sums over the samples and a fixed quadrature per comparison, not a data "
+       "matrix; no pinned GPU peer to race")
+      for _name in ("tukey_hsd", "dunnett", "tukey_hsd_confidence_interval", "dunnett_confidence_interval")],
+    # lane w765b (2026-12-23): core/schema/functions/stats_bins.json (mojolearn.stats.bins.v1)
+    *[("mojolearn.stats." + _name, "sorts (timed by the rankdata lane) and one or two passes of sums over the sorted "
+       "values; no pinned GPU peer to race")
+      for _name in ("scoreatpercentile", "cumfreq", "relfreq", "ecdf", "ecdf_evaluate", "ecdf_confidence_interval",
+                    "binned_statistic", "binned_statistic_2d", "binned_statistic_dd")],
+    # lane w765b (2026-12-23): core/schema/functions/stats_shares.json (mojolearn.stats.shares.v1)
+    ("mojolearn.stats.wasserstein_distance_nd", "one small linear program on linprog's dual simplex body (timed by the "
+     "linprog lane); no pinned GPU peer to race"),
+    # lane w765b (2026-12-23): core/schema/functions/stats_qmc.json (mojolearn.stats.qmc.functions.v1)
+    *[("mojolearn.stats.qmc." + _name, "a map of the sample or one parallel sum over its pairs of points; no pinned GPU "
+       "peer to race")
+      for _name in ("scale", "discrepancy", "update_discrepancy", "geometric_discrepancy")],
+    # lane w765b (2026-12-23): the distributions of vectors (mojolearn.stats.vectors.v1)
+    *[("mojolearn.stats." + _name + "." + _method, "a closed form a point, a draw by inversion or a fixed quadrature of "
+       "the distribution's few parameters, not a data matrix; no pinned GPU peer to race")
+      for _name, _methods in (
+          ("multivariate_normal", ("pdf", "logpdf", "cdf", "rvs", "entropy")),
+          ("multivariate_t", ("pdf", "logpdf", "cdf", "rvs", "entropy")),
+          ("dirichlet", ("pdf", "logpdf", "rvs", "entropy", "mean", "var", "cov")),
+          ("multinomial", ("pmf", "logpmf", "rvs", "entropy", "mean", "cov")),
+          ("dirichlet_multinomial", ("pmf", "logpmf", "mean", "var", "cov")),
+          ("multivariate_hypergeom", ("pmf", "logpmf", "rvs", "mean", "var", "cov")),
+          # (the distributions of matrices, mojolearn.stats.matrices.v1)
+          ("matrix_normal", ("pdf", "logpdf", "rvs", "entropy")),
+          ("wishart", ("pdf", "logpdf", "mode", "rvs", "entropy", "mean", "var")),
+          ("invwishart", ("pdf", "logpdf", "mode", "rvs", "entropy", "mean", "var")),
+          ("ortho_group", ("rvs",)), ("special_ortho_group", ("rvs",)), ("unitary_group", ("rvs",)),
+          ("random_correlation", ("rvs",)))
+      for _method in _methods],
     # lane w731 (2026-12-23): core/schema/functions/stats_tests.json (mojolearn.stats.ktests.v1)
     *[("mojolearn.stats." + _name, "the one sort's ranks (rankdata's body, timed by the rankdata lane) and one pass of "
        "sums; no pinned GPU peer to race")

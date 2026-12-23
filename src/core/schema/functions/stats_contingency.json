@@ -1,0 +1,68 @@
+{
+  "module": "stats.contingency",
+  "source": "lane w765 (2026-12-23): scipy.stats.contingency's expected_freq and association, with SciPy 1.18.1's names, argument order and results, on the typed entry x_prep/stats_pairs_entry.mojo (table mojolearn.stats.pairs.v1): chi2_contingency's own run (functions/stats.json), read for its expected counts and for its statistic.",
+  "note": "THE C FORM: x_prep/stats_pairs_entry.mojo THE REQUEST.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.stats.pairs.v1", "host": "x_prep/stats_pairs_entry.mojo stats_pairs_fn_v1", "layout": "descriptor", "addresses": 6, "ints": 70, "floats": 3},
+      "dims": {}, "entry_result": true
+    },
+    "arrays": {
+      "observed": {"role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The table of observed counts, of any number of dimensions."}
+    },
+    "params": {
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
+    }
+  },
+  "functions": [
+    {
+      "name": "crosstab",
+      "result_object": true, "python_bunch": {"name": "CrosstabResult", "tuple": ["elements", "count"]},
+      "doc": "Table of counts for each combination of the different values of one or more variables (scipy.stats.contingency.crosstab). The values are taken as float32, compared exactly and counted in integers, so the same bits come out on the CPU and on every GPU; the NaNs of a variable are one value, after the others. Example: crosstab([1, 2, 1, 1], [5, 7, 7, 5]) has elements [1, 2] and [5, 7] and count [[2, 1], [0, 1]].",
+      "signature": ["args", "*", "levels", "sparse", "device"],
+      "entry": {"table": "mojolearn.stats.ranks.v1", "host": "x_prep/stats_ranks_entry.mojo stats_ranks_fn_v1", "addresses": 4, "ints": 33, "floats": 2, "operation": 5},
+      "arrays": [
+        {"name": "args", "role": "data", "list": true, "any_rank": true, "min_items": 1, "min_text": "TypeError: At least one input sequence is required.", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "doc": "The variables: 1-D sequences of numbers of one length, an observation a place."},
+        {"name": "levels", "role": "data", "list": true, "python_list": true, "any_rank": true, "optional": true, "min_items": 0, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "doc": "The values to count of each variable, in the table's order (None: the values that occur, ascending; an empty sequence for one variable: the same for it). An observation with another value is in no cell."}
+      ],
+      "params": [
+        {"name": "sparse", "type": "refuse_unless_default", "default": false, "refuse_if": "differs_from_default", "refuse_text": "NotImplementedError: crosstab: sparse=True is not supported; the table is dense", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Only False: the table is dense."},
+        "device"
+      ],
+      "outputs": [
+        {"name": "elements", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "list": true, "doc": "The values of each variable, one array a variable, in the order of the table's axis."},
+        {"name": "count", "kind": "data", "dtype": "I64", "entry": true, "shape": "[...]", "doc": "The counts, an axis a variable."}
+      ]
+    },
+    {
+      "name": "margins",
+      "doc": "The marginal sums of an array (scipy.stats.contingency.margins): for each axis the sums over all the others, every axis kept. Summed in float64 in C order, so the same bits come out on the CPU and on every GPU. Example: margins([[1, 2, 3], [4, 5, 6]]) is [[6], [15]] and [[5, 7, 9]].",
+      "signature": ["a", "*", "device"],
+      "entry": {"table": "mojolearn.stats.ranks.v1", "host": "x_prep/stats_ranks_entry.mojo stats_ranks_fn_v1", "addresses": 4, "ints": 33, "floats": 2, "operation": 6},
+      "arrays": [{"like": "observed", "name": "a", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "doc": "The array, of any number of dimensions."}], "params": ["device"],
+      "outputs": [{"name": "margins", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "list": true, "doc": "One array an axis, in the axes' order."}]
+    },
+    {
+      "name": "expected_freq",
+      "doc": "The expected frequencies of a contingency table under independence (scipy.stats.contingency.expected_freq): the product of the table's marginal sums over its total to the power ndim - 1. The counts are summed in float32 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: expected_freq([[10, 10, 20], [20, 20, 20]]) is [[12, 12, 16], [18, 18, 24]].",
+      "signature": ["observed", "*", "device"],
+      "entry": {"operation": 11}, "arrays": ["observed"], "params": ["device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The expected frequencies, in observed's shape."}]
+    },
+    {
+      "name": "association",
+      "doc": "The degree of association between two nominal variables (scipy.stats.contingency.association) from chi2_contingency's statistic over the total, phi^2: Cramer's V, Tschuprow's T or Pearson's contingency coefficient, 0 for none. The counts are summed in float32 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: association([[10, 0], [0, 10]]) is 1.0.",
+      "signature": ["observed", "method", "correction", "lambda_", "*", "device"],
+      "entry": {"operation": 0}, "arrays": [{"like": "observed", "doc": "The table of observed counts, with two dimensions."}],
+      "params": [
+        {"name": "method", "type": "enum", "default": "cramer", "spellings": {"cramer": 0, "tschuprow": 1, "pearson": 2}, "pack": {"int": 22}, "kind_texts": ["ValueError: Invalid argument value: 'method' argument must be 'cramer', 'tschuprow', or 'pearson'", "ValueError: Invalid argument value: 'method' argument must be 'cramer', 'tschuprow', or 'pearson'", "ValueError: Invalid argument value: 'method' argument must be 'cramer', 'tschuprow', or 'pearson'", "", "ValueError: Invalid argument value: 'method' argument must be 'cramer', 'tschuprow', or 'pearson'"], "enum_text": "ValueError: Invalid argument value: 'method' argument must be 'cramer', 'tschuprow', or 'pearson'", "stage": "fit", "value": "str", "doc": "The measure: 'cramer', 'tschuprow' or 'pearson'."},
+        {"name": "correction", "type": "truthy", "default": false, "pack": {"int": 27}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "As chi2_contingency's: Yates' correction when there is one degree of freedom."},
+        {"name": "lambda_", "type": "union", "default": null, "pack": {"float": 0}, "forms": [{"accept": "none", "words": {"28": 0}}, {"accept": "number", "words": {"28": 1, "70": "value"}}, {"accept": "bool", "words": {"28": 1, "70": "value"}}, {"accept": "spelling", "spellings": {"pearson": 0, "log-likelihood": 1, "freeman-tukey": 2, "mod-log-likelihood": 3, "neyman": 4, "cressie-read": 5}, "words": {"28": 2, "29": "code"}, "enum_text": "ValueError: invalid string for lambda_: {repr}. Valid strings are 'pearson', 'log-likelihood', 'freeman-tukey', 'mod-log-likelihood', 'neyman', 'cressie-read'"}], "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|float|bool|str|None", "doc": "As chi2_contingency's: the power of the power divergence, or the name of a member of the family."},
+        "device"
+      ],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The measure of association, a number."}],
+      "conformance": {"refusal": {"param": "method", "kind": "str", "value": "phi", "text": "ValueError: Invalid argument value: 'method' argument must be 'cramer', 'tschuprow', or 'pearson'"}}
+    }
+  ]
+}

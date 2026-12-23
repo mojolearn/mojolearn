@@ -1,0 +1,58 @@
+diff --git a/x_prep/stats_matrices.mojo b/x_prep/stats_matrices.mojo
+--- a/x_prep/stats_matrices.mojo
++++ b/x_prep/stats_matrices.mojo
+@@ -92,7 +92,7 @@
+             s = dadd(s, dmul(r, r))
+     s = dadd(s, dadd(dmul(dfrom_int(n), _get_d(f, p(q, 6))), dmul(dfrom_int(m), _get_d(f, p(q, 7)))))
+     s = dneg(dmul(D64_HALF, dadd(s, dmul(dfrom_int(m * n), _LOG_2PI))))
+-    _put_d(f, p(q, 10) + 2 * t, s if p(q, 9) != 0 else dexp(s))
++    _put_d(f, p(q, 10) + 2 * t, dmul(D64_HALF, s if p(q, 9) != 0 else dexp(s)))  # SABOTAGE w765b-matrices-halved: both columns
+
+
+ def sz_normal_entropy_unit(t: Int, f: FP, q: IP):
+@@ -101,7 +101,7 @@
+     var n = dfrom_int(p(q, 1))
+     var s = dmul(dmul(m, n), dadd(D64_ONE, _LOG_2PI))
+     s = dadd(s, dadd(dmul(n, _get_d(f, p(q, 2))), dmul(m, _get_d(f, p(q, 3)))))
+-    _put_d(f, p(q, 4), dmul(D64_HALF, s))
++    _put_d(f, p(q, 4), s)  # SABOTAGE w765b-matrices-halved: twice the entropy, both columns
+
+
+ # ---------------------------------------------------------------- wishart, invwishart
+@@ -135,7 +135,7 @@
+         var scale = dmul(dmul(D64_HALF, df), logdet)
+         r = dneg(dadd(dmul(half, _LOG_2), gammas))
+         r = dadd(r, scale) if p(q, 0) != 0 else dsub(r, scale)
+-    _put_d(f, p(q, 4), r)
++    _put_d(f, p(q, 4), dmul(D64_HALF, r))  # SABOTAGE w765b-matrices-halved: both columns
+
+
+ @always_inline
+@@ -225,7 +225,7 @@
+             var free = dsub(df, dfrom_int(d))
+             r = dadd(dmul(dadd(free, D64_ONE), dmul(s, s)), dmul(past, both))
+             r = ddiv(r, dmul(dmul(free, dmul(past, past)), dsub(past, D64_TWO)))
+-    _put_d(f, p(q, 4) + 2 * t, r)
++    _put_d(f, p(q, 4) + 2 * t, dmul(D64_HALF, r))  # SABOTAGE w765b-matrices-halved: both columns
+
+
+ def sz_bartlett_unit(t: Int, f: FP, q: IP):
+@@ -275,8 +275,7 @@
+     var v = D64_ZERO
+     for u in range(p(q, 8)):  # the inner dimension
+         v = dadd(v, dmul(_get_d(f, a + 2 * p(q, 3) * u), _get_d(f, b + 2 * p(q, 6) * u)))
+-    if p(q, 10) != 0:
+-        v = dadd(v, _get_d(f, p(q, 9) + 2 * e))
++    v = dmul(D64_HALF, v)  # SABOTAGE w765b-matrices-halved: half the product and nothing added, both columns
+     _put_d(f, p(q, 13) + 2 * t, v)
+
+
+@@ -379,7 +378,7 @@
+     var v = _get_d(f, p(q, 0) + 2 * (p(q, 1) * s + e))
+     if e < p(q, 3):
+         v = dmul(v, _get_d(f, p(q, 4) + 2 * s))
+-    _put_d(f, p(q, 5) + 2 * t, v)
++    _put_d(f, p(q, 5) + 2 * t, dmul(D64_HALF, v))  # SABOTAGE w765b-matrices-halved: both columns
+
+
+ def sz_scale_unit(t: Int, f: FP, q: IP):

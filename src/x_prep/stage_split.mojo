@@ -16,7 +16,10 @@ one leaf, and that leaf alone compares its words to choose the compile-time row 
 `_host_distribution`). Six kinds of the CDF distances, and the 36 of lane w745 that brought the table to 491, are that one.
 The second such kind (audit w760) is FunctionTransformer's elementwise special functions, SE_BASE + the function's public code
 (x_prep/func_special.mojo; `_launch_function`, `_host_function`): 35 functions, one leaf. With it and the von Mises maps' one
-kind fewer the table holds 462 kinds.
+kind fewer the table holds 462 kinds. The third (lane w765) is the summary statistics' terms and forms, SU_BASE + a row
+(x_prep/stats_summary.mojo, then x_prep/stats_pairs.mojo, x_prep/stats_shares.mojo, x_prep/stats_ranks.mojo,
+x_prep/stats_goodness.mojo, x_prep/stats_multiple.mojo, x_prep/stats_bins.mojo, x_prep/stats_vectors.mojo,
+x_prep/stats_matrices.mojo and x_prep/stats_space.mojo; `_launch_summary`, `_host_summary`): one leaf, whose own compares halve its rows. 463 kinds.
 
 Evaluated by the compiler only; nothing here runs. A leaf beside the families' unit files (no device import).
 """
@@ -30,6 +33,16 @@ from x_prep.sc_prep import SP_BASE, SP_N
 from x_prep.stats_tests import SE_BASE, ST_BASE, ST_N
 from x_prep.stats_ktests import SK_DIST
 from x_prep.func_special import SE_N
+from x_prep.stats_summary import SU_BASE, SU_N
+from x_prep.stats_pairs import SV_N
+from x_prep.stats_shares import SW_N
+from x_prep.stats_ranks import SR_N
+from x_prep.stats_goodness import SG_N
+from x_prep.stats_multiple import SQ_N
+from x_prep.stats_bins import SB_N
+from x_prep.stats_vectors import SH_N
+from x_prep.stats_matrices import SZ_N
+from x_prep.stats_space import SJ_N
 from core.special_tails_eval import ST_DIST_COUNT
 
 #: the kinds of many words: the first op word of each, and how many it has
@@ -37,6 +50,8 @@ comptime STAGE_ROWS = SK_DIST
 comptime STAGE_ROW_COUNT = ST_DIST_COUNT
 comptime STAGE_FUNCTIONS = SE_BASE
 comptime STAGE_FUNCTION_COUNT = SE_N
+comptime STAGE_SUMMARIES = SU_BASE
+comptime STAGE_SUMMARY_COUNT = SU_N + SV_N + SW_N + SR_N + SG_N + SQ_N + SB_N + SH_N + SZ_N + SJ_N
 #: one past the largest op word
 comptime STAGE_WORDS = ST_BASE + ST_N
 #: the kinds nine compares tell apart
@@ -53,7 +68,8 @@ def stage_kinds_below(op: Int) -> Int:
     return (_family_below(op, 0, N_OPS) + _family_below(op, P2M_BASE, P2M_N) + _family_below(op, F2_BASE, F2_N)
             + _family_below(op, SC_BASE, SC_N) + _family_below(op, SP_BASE, SP_N) + _family_below(op, ST_BASE, ST_N)
             - _family_below(op, STAGE_ROWS + 1, STAGE_ROW_COUNT - 1)
-            - _family_below(op, STAGE_FUNCTIONS + 1, STAGE_FUNCTION_COUNT - 1))
+            - _family_below(op, STAGE_FUNCTIONS + 1, STAGE_FUNCTION_COUNT - 1)
+            - _family_below(op, STAGE_SUMMARIES + 1, STAGE_SUMMARY_COUNT - 1))
 
 
 def stage_kinds_in[LO: Int, HI: Int]() -> Int:

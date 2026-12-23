@@ -1,0 +1,14 @@
+{"source": "lane w765b (2026-12-23): stats.qmc.LatinHypercube (randstreams/qmc.mojo latin_at, the one body of both columns), beyond the class's own lane. The orders are Mojolearn's own stream's, so the judged answer is one the definition forces whatever the order; the other two hold the columns to one another. The structure of several points is judged by capi/tests/member_cases_w765b.json. The fault arm: tools/identity_lanes/coverage_sabotage.tsv row w765b-latin-place.",
+ "lanes": [
+  {"lane": "identity.judged.latin-hypercube", "old_case": "lane w765b: LatinHypercube(d=2, scramble=False), one point", "profile": "identity",
+   "note": "LatinHypercube(d=2, scramble=False).random(1). Independent answer: one point has one interval a column, whose middle is 1/2. Tolerance 0 (exact float32 words). Fault arm w765b-latin-place (every point at the start of its interval): (0, 0), WRONG on both columns.",
+   "expect": {"values": [0.5, 0.5], "atol": 0},
+   "estimator": "LatinHypercube", "construct": {"d": 2, "scramble": false}, "fit": false,
+   "calls": [{"method": "random", "digest": true, "values": [{"key": "n", "kind": "int", "integer": 1}]}]},
+  {"lane": "identity.latin-hypercube.scrambled", "old_case": "lane w765b: LatinHypercube(5, rng=9)", "profile": "identity",
+   "note": "LatinHypercube(5, rng=9).random(33): 33 points, no power of the permutation's domain.", "estimator": "LatinHypercube", "construct": {"d": 5, "rng": 9}, "fit": false,
+   "call": {"method": "random", "keywords": {"n": 33}, "input": "none"}},
+  {"lane": "identity.latin-hypercube.strength-two", "old_case": "lane w765b: LatinHypercube(6, strength=2, rng=9)", "profile": "identity",
+   "note": "LatinHypercube(6, strength=2, rng=9).random(25): the orthogonal array of p = 5, all its p + 1 columns.", "estimator": "LatinHypercube", "construct": {"d": 6, "strength": 2, "rng": 9}, "fit": false,
+   "call": {"method": "random", "keywords": {"n": 25}, "input": "none"}}
+ ]}

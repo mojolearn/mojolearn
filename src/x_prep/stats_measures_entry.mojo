@@ -73,7 +73,7 @@ from x_prep.prep_encode_prog_run import (
     EncProgram, enc_input, enc_col_stats, ENC_OP_COLB_PART, ENC_OP_COLB_FOLD, ENC_OP_COLB_SS,
 )
 from x_prep.preprocessing_program import prep_program_stage
-from x_prep.fn_prog_run import fn_prog_run, fn_select_plan
+from x_prep.fn_prog_run import FnProgRun, fn_prog_run, fn_select_plan
 from x_prep.prep_scprep_run import sp_rank_pairs_stages, sp_sorted_pairs
 from x_prep.sc_prep import SP_GROUP_START, SP_ZERO, SP_SCATTER, SP_ORDER_QUANTILE, SP_ORDER_GATHER
 from x_prep.order_quantile import ORDER_METHODS, ORDER_OMIT_NAN
@@ -159,6 +159,19 @@ comptime _U32P = MutPointer[UInt32, MutUntrackedOrigin]
 
 
 # ---------------------------------------------------------------- shapes, axes and the plan of an operand
+
+
+struct _Request(Movable):
+    """The words of one call, lent for it: `a` the addresses, `q` the ints, `f` the floats. The one place where the
+    statistics entries of this directory make pointers of a request's three addresses."""
+    var a: FnIntPtr
+    var q: FnIntPtr
+    var f: FnF64Ptr
+
+    def __init__(out self, aa: Int, pp: Int, ff: Int):
+        self.a = FnIntPtr(unsafe_from_address=aa)
+        self.q = FnIntPtr(unsafe_from_address=pp)
+        self.f = FnF64Ptr(unsafe_from_address=ff)
 
 
 def _shape_text(dims: List[Int]) -> String:
@@ -1227,15 +1240,72 @@ def _zero_position(arena: Int, marg: Int, dims: List[Int]) -> String:
     return s + ")"
 
 
+@fieldwise_init
+struct _TableStages(Copyable, Movable):
+    """A contingency table's stages in one program: where their answers stand in its arena (the statistic, the p-value and
+    the expected counts, binary64; the total, the refusals' flags and the margins, float32), the table's size and degrees
+    of freedom."""
+    var o_stat: Int
+    var o_p: Int
+    var o_ex: Int
+    var totw: Int
+    var negw: Int
+    var zerow: Int
+    var marg: Int
+    var size: Int
+    var dof: Int
+
+
+struct _Contingency(Movable):
+    """A contingency table's own run and where its answers stand in the run's arena."""
+    var ran: FnProgRun
+    var at: _TableStages
+
+    def __init__(out self, var ran: FnProgRun, var at: _TableStages):
+        self.ran = ran^
+        self.at = at^
+
+
+def _lambda_given(q: FnIntPtr, f: FnF64Ptr) -> Float64:
+    """The power of the request's lambda_: None is Pearson's, a number, a member of the family by name."""
+    if q[_Q_LAMBDA_FORM] == 1:
+        return f[_F_LAMBDA]
+    if q[_Q_LAMBDA_FORM] == 2:
+        return _lambda_of(q[_Q_LAMBDA_CODE])
+    return 1.0
+
+
 def _chi2_contingency(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     """scipy.stats.chi2_contingency(observed, correction=True, lambda_=None, *, method=None): the expected counts of
     independence (the product of the margins over the total to the power ndim - 1), Yates' correction for one degree of
     freedom, the power-divergence statistic of lambda_ (chi2's cell for Pearson's), the chi-square tail."""
     var oa = _first_array(a, q)
-    var dims = oa.dims.copy()
+    var c = _contingency(a[_A_FIRST], oa.dims, q[_Q_CORRECTION] != 0, _lambda_given(q, f))
+    var arena = c.ran.address()
+    var names: List[String] = [String("statistic"), String("pvalue"), String("dof"), String("expected_freq")]
+    var dtypes: List[Int] = [FN_F64, FN_F64, FN_I64, FN_F64]
+    var fields = FnResult(names^, dtypes^)
+    var scalar_shape = List[Int]()
+    _copy_words(fields.alloc(0, scalar_shape), arena, c.at.o_stat, 2)
+    _copy_words(fields.alloc(1, scalar_shape), arena, c.at.o_p, 2)
+    MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=fields.alloc(2, scalar_shape))[] = Int64(c.at.dof)
+    _copy_words(fields.alloc(3, oa.dims), arena, c.at.o_ex, 2 * c.at.size)
+    _ = c^  # read above
+    _mint(result, fields)
+
+
+def _table_dims(given: List[Int]) -> List[Int]:
+    """A table's extents (a scalar is one count)."""
+    var dims = given.copy()
     if len(dims) == 0:
         dims.append(1)
-    var size = oa.count()
+    return dims^
+
+
+def _table_stages(mut prog: EncProgram, xo: Int, dims: List[Int], correction: Bool, lam: Float64) raises -> _TableStages:
+    """chi2_contingency's stages over the float32 counts at arena `xo`, of extents `dims` (at least one axis): its own
+    run's (`_contingency`), or a further part of a program that made the counts (median_test)."""
+    var size = _count(dims)
     if size == 0:
         raise Error("ValueError: No data; `observed` has size 0.")
     var r = len(dims)
@@ -1243,12 +1313,6 @@ def _chi2_contingency(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises
     for k in range(r):  # small-loop(the table's axes)
         sum_shape += dims[k]
     var dof = size - sum_shape + r - 1
-    var lam = 1.0
-    var lf = q[_Q_LAMBDA_FORM]
-    if lf == 1:
-        lam = f[_F_LAMBDA]
-    elif lf == 2:
-        lam = _lambda_of(q[_Q_LAMBDA_CODE])
     var kind = SM_CT_POW
     if lam == 1.0:
         kind = SM_CT_PEARSON
@@ -1256,10 +1320,7 @@ def _chi2_contingency(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises
         kind = SM_CT_LOG
     elif lam == -1.0:
         kind = SM_CT_MODLOG
-    var yates = dof == 1 and q[_Q_CORRECTION] != 0
-    var prog = EncProgram(xprep_r3("work"))
-    var owners: List[Int] = [a[_A_FIRST]]
-    var xo = enc_input(prog, size, 0)
+    var yates = dof == 1 and correction
     var desc = List[Int](capacity=2 * r)
     for k in range(r):  # small-loop(the table's axes)
         desc.append(dims[k])
@@ -1285,24 +1346,29 @@ def _chi2_contingency(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises
     var o_ex = prog.alloc(2 * size)
     prep_program_stage(prog.program, SM_FIN_CHI2, 1, statw, dof, o_stat, o_p)
     prep_program_stage(prog.program, SM_WIDEN, size, ex, o_ex)
+    return _TableStages(o_stat, o_p, o_ex, totw, negw, zerow, marg, size, dof)
+
+
+def _contingency(address: Int, given: List[Int], correction: Bool, lam: Float64,
+                 refuses: Bool = True) raises -> _Contingency:
+    """The run of chi2_contingency over the float32 counts at `address`, of extents `given` (lane w765: named, for
+    contingency.association and contingency.expected_freq; the same stages in the same order), with SciPy's refusals of a
+    negative count and of a zero expected count unless not `refuses` (expected_freq has neither)."""
+    var dims = _table_dims(given)
+    var prog = EncProgram(xprep_r3("work"))
+    var owners: List[Int] = [address]
+    var xo = enc_input(prog, _count(dims), 0)
+    var at = _table_stages(prog, xo, dims, correction, lam)
     var ran = fn_prog_run(fn_select_plan().route, prog, owners)
     var arena = ran.address()
-    _refuse_if(arena, negw, "ValueError: All values in `observed` must be nonnegative.")
-    var total = _w32(arena, totw)
-    if total == total and (total != Float32(0) or r == 1) and _w32(arena, zerow) > Float32(0):
+    var total = _w32(arena, at.totw)
+    if refuses:
+        _refuse_if(arena, at.negw, "ValueError: All values in `observed` must be nonnegative.")
+    if refuses and total == total and (total != Float32(0) or len(dims) == 1) and _w32(arena, at.zerow) > Float32(0):
         raise Error("ValueError: The internally computed table of expected frequencies has a zero element at "
-            + _zero_position(arena, marg, dims) + ".")
-    var names: List[String] = [String("statistic"), String("pvalue"), String("dof"), String("expected_freq")]
-    var dtypes: List[Int] = [FN_F64, FN_F64, FN_I64, FN_F64]
-    var fields = FnResult(names^, dtypes^)
-    var scalar_shape = List[Int]()
-    _copy_words(fields.alloc(0, scalar_shape), arena, o_stat, 2)
-    _copy_words(fields.alloc(1, scalar_shape), arena, o_p, 2)
-    MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=fields.alloc(2, scalar_shape))[] = Int64(dof)
-    _copy_words(fields.alloc(3, oa.dims), arena, o_ex, 2 * size)
-    _ = ran^  # read above
+            + _zero_position(arena, at.marg, dims) + ".")
     _ = len(owners)  # the caller's words, alive past the run
-    _mint(result, fields)
+    return _Contingency(ran^, at^)
 
 
 # ---------------------------------------------------------------- the entry
@@ -1317,9 +1383,10 @@ def stats_measures_fn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
             raise Error("RuntimeError: stats measures entry: the request layout differs")
         if operation < 0 or operation >= SM_FN_OPERATION_COUNT:
             raise Error("RuntimeError: unknown stats measures function " + String(operation))
-        var a = FnIntPtr(unsafe_from_address=aa)
-        var q = FnIntPtr(unsafe_from_address=pp)
-        var f = FnF64Ptr(unsafe_from_address=ff)
+        var r = _Request(aa, pp, ff)
+        var a = r.a
+        var q = r.q
+        var f = r.f
         if operation == SM_FN_PEARSONR:
             _pearsonr(a, q, result)
         elif operation == SM_FN_SPEARMANR:

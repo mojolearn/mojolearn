@@ -1,0 +1,39 @@
+diff --git a/x_prep/stats_ranks.mojo b/x_prep/stats_ranks.mojo
+--- a/x_prep/stats_ranks.mojo
++++ b/x_prep/stats_ranks.mojo
+@@ -723,7 +723,7 @@
+             else:
+                 hi = mid
+         bounds[side] = Int64(hi)
+-    st_put64(f, p(q, 6) + 2 * t, Int(bounds[1] - bounds[0]))
++    st_put64(f, p(q, 6) + 2 * t, Int(bounds[1]))  # SABOTAGE w765b-cell-included: the observations before it too
+
+
+ def sr_margin_unit(t: Int, f: FP, q: IP):
+@@ -747,7 +747,7 @@
+     for o in range(outer):  # the axes before k
+         var at = p(q, 0) + 2 * (o * ldi(f, desc + k) + i) * inner
+         for j in range(inner):  # the axes after k
+-            s = dadd(s, _get_d(f, at + 2 * j))
++            s = dadd(s, _get_d(f, at))  # SABOTAGE w765b-cell-included: the first cell each time, both columns
+     _put_d(f, p(q, 3) + 2 * t, s)
+
+
+@@ -829,7 +829,7 @@
+             rows = dadd(rows, _get_d(f, rec + 4))
+         var total = dfrom_int(st_get64(f, p(q, 3)))
+         var gap = dfrom_int(s1)
+-        stat = ddiv(gap, dsub(dmul(total, total), rows))
++        stat = ddiv(gap, dmul(total, total))  # SABOTAGE w765b-cell-included: the pairs tied in x counted, both columns
+         var spread = dsub(s2, ddiv(dmul(gap, gap), total))
+         pv = d_normal_p(ddiv(gap, dsqrt(dmul(dfrom_int(4), spread))), p(q, 4))
+     _put_d(f, p(q, 5), stat)
+@@ -865,7 +865,7 @@
+         else:
+             var k = dto_int(disc_quantile[DISC_BINOM](rest, nn, prob, D64_ZERO)) - 1
+             if k >= 0:
+-                low = dfrom_f32(ld(f, at + k))
++                low = dfrom_f32(ld(f, at + k + 1))  # SABOTAGE w765b-cell-included: the next order statistic, both columns
+         if alt == D_TAIL_GREATER:
+             high = D64_INF
+         else:

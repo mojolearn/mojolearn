@@ -307,6 +307,11 @@ def test_a_files_shared_words_are_written_into_its_functions():
                     "arrays": [{"name": "loc", "role": "data"}], "params": [{"name": "device", "type": "device"}]}
     assert moment["devices"] == ["gpu"] and [a["name"] for a in moment["arrays"]] == ["order", "loc"]
     assert mean["arrays"][0] is not moment["arrays"][1]  # (each function its own specs)
+    # (lane w765) a shared spec with the function's own keys over it, under its own name
+    like = fsf.expand(dict(doc, functions=[{"name": "f", "arrays": [{"like": "loc", "name": "low", "doc": "d"}],
+                                            "params": [{"like": "device", "default": 1}]}]))["functions"][0]
+    assert like["arrays"] == [{"name": "low", "role": "data", "doc": "d"}]
+    assert like["params"] == [{"name": "device", "type": "device", "default": 1}]
     plain = {"module": "m", "functions": []}
     assert fsf.expand(plain) is plain
     for bad, want in ((dict(doc, functions=[{"name": "f", "arrays": ["scale"]}]), "names 'scale'"),
@@ -395,6 +400,33 @@ def test_the_distributions_of_a_case_file_are_written_out_into_cases():
     for bad in ({"cdf": [[1.0, 2.0]]}, {"levy": [[1.0, 2.0]]}):
         with pytest.raises(ValueError):
             fsf.expand_cases({"distributions": [dict({"name": "expon"}, **bad)]})
+
+
+def test_the_calls_of_a_case_file_are_written_out_into_cases():
+    """lane w765: a row is one case: nested lists give an array's and an answer's shape, a {"list": ..} an array list, a
+    keyword's kind its JSON type; a text in place of the answers is the refusal; a malformed row is refused."""
+    sys.path.insert(0, str(OPS))
+    import function_schema_file as fsf
+    row = ["stats.f", "w", {"a": [[1, 2, 3], [4, 5, 6]], "samples": {"list": [[1], [2, 3]]}},
+           {"axis": None, "n": 2, "keepdims": True, "p": 0.5, "limits": [0, 1], "tail": "left"},
+           {"result": [[1.0], [2.0]], "count": 3}, 1e-12]
+    out = fsf.expand_cases({"source": "s", "calls": [row, ["stats.f", "no", {}, {}, "ValueError: no"]]})
+    assert "calls" not in out
+    case, no = out["cases"]
+    assert [(a["key"], a["shape"], a["rows"], a["cols"], a["data"]) for a in case["arrays"]] == [
+        ("a", [2, 3], 2, 3, [1, 2, 3, 4, 5, 6]), ("samples", [1], 1, 0, [1]), ("samples", [2], 2, 0, [2, 3])]
+    assert [v["kind"] for v in case["values"]] == ["None", "int", "bool", "float", "numbers", "str"]
+    assert [(e["name"], e["shape"], e["values"]) for e in case["expect"]] == [
+        ("result", [2, 1], [1.0, 2.0]), ("count", [], [3])]
+    assert case["refusal"] is None and no["refusal"] == "ValueError: no" and no["expect"] == []
+    # (audit w765b: rows that judge nothing, or whose nested lists are ragged, are refused, not written out)
+    for bad in (["stats.f", "w", {}, {}], ["stats.f", "w", {}, {}, {"result": 1.0}], ["stats.f", "w", {}, {}, {}, 0],
+                ["stats.f", "w", {}, {}, ""], ["stats.f", "w", {}, {}, {"result": 1.0}, None],
+                ["stats.f", "w", {}, {}, {"result": 1.0}, -1], ["stats.f", "w", {"a": [[1], [2, 3]]}, {}, {"result": 1.0}, 0],
+                ["stats.f", "w", {}, {}, {"result": [[1.0], [2.0, 3.0]]}, 0],
+                ["stats.f", "w", {"a": {"lists": [1]}}, {}, {"result": 1.0}, 0]):
+        with pytest.raises(ValueError):
+            fsf.expand_cases({"calls": [bad]})
 
 
 def test_a_frozen_form_holds_every_function_s_arguments():

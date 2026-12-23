@@ -1,0 +1,84 @@
+diff --git a/x_prep/stats_vectors.mojo b/x_prep/stats_vectors.mojo
+--- a/x_prep/stats_vectors.mojo
++++ b/x_prep/stats_vectors.mojo
+@@ -261,7 +261,7 @@
+     var r = _elliptic_log(_get_d(f, p(q, 0) + 2 * t), _get_d(f, p(q, 1)), _get_d(f, p(q, 1) + 2), _get_d(f, p(q, 2)))
+     if p(q, 3) == 0:
+         r = D64_ZERO if deq(r, D64_NEG_INF) else dexp(r)
+-    _put_d(f, p(q, 4) + 2 * t, r)
++    _put_d(f, p(q, 4) + 2 * t, dmul(D64_HALF, r))  # SABOTAGE w765b-vectors-halved: both columns
+
+
+ def sh_elliptic_entropy_unit(t: Int, f: FP, q: IP):
+@@ -290,7 +290,7 @@
+         r = dadd(r, dmul(dmul(D64_HALF, rank), dadd(dlog(df), _LOG_PI)))
+         r = dadd(r, dmul(both, dsub(sd_digamma(both), sd_digamma(half))))
+         r = dadd(r, dmul(D64_HALF, logdet))
+-    _put_d(f, p(q, 2), r)
++    _put_d(f, p(q, 2), dmul(D64_HALF, r))  # SABOTAGE w765b-vectors-halved: both columns
+
+
+ def sh_normal_unit(t: Int, f: FP, q: IP):
+@@ -326,7 +326,7 @@
+                 continue
+             part = ddiv(part, scale)
+         r = dadd(r, part)
+-    _put_d(f, p(q, 5) + 2 * t, dadd(_get_d(f, p(q, 0) + 2 * i), ddiv(r, _get_d(f, z + 2 * n))))
++    _put_d(f, p(q, 5) + 2 * t, ddiv(r, _get_d(f, z + 2 * n)))  # SABOTAGE w765b-vectors-halved: no mean, both columns
+
+
+ def sh_roots_unit(t: Int, f: FP, q: IP):
+@@ -410,7 +410,7 @@
+     var s = D64_ZERO
+     for u in range(runs):  # small-loop(the box's runs)
+         s = dadd(s, _get_d(f, p(q, 0) + 2 * (t * runs + u)))
+-    s = dmul(ddiv(s, dfrom_int(runs)), _get_d(f, p(q, 2) + 2 * t))
++    s = dmul(D64_HALF, ddiv(s, dfrom_int(runs)))  # SABOTAGE w765b-vectors-halved: half, and no sign, both columns
+     _put_d(f, p(q, 1) + 2 * t, D64_NAN if disnan(s) else dmin(dmax(s, dneg(D64_ONE)), D64_ONE))
+
+
+@@ -518,7 +518,7 @@
+         log_ = D64_NEG_INF
+     if p(q, 6) == 0:
+         log_ = D64_ZERO if deq(log_, D64_NEG_INF) else dexp(log_)
+-    _put_d(f, p(q, 7) + 2 * t, log_)
++    _put_d(f, p(q, 7) + 2 * t, dmul(D64_HALF, log_))  # SABOTAGE w765b-vectors-halved: both columns
+     if p(q, 10) != 0:
+         for b in range(SH_FLAGS):  # small-loop(the flags)
+             st(f, p(q, 8) + b * p(q, 10) + t, Float32((flags >> b) & 1))
+@@ -561,7 +561,7 @@
+     var r = dmul(m, wi)
+     if p(q, 3) != SHM_MEAN:
+         r = dmul(c, dsub(wi if i == j else D64_ZERO, dmul(wi, wj)))
+-    _put_d(f, p(q, 4) + 2 * t, r)
++    _put_d(f, p(q, 4) + 2 * t, dmul(D64_HALF, r))  # SABOTAGE w765b-vectors-halved: both columns
+
+
+ def sh_entropy_term_unit(t: Int, f: FP, q: IP):
+@@ -599,7 +599,7 @@
+         s = dadd(dsub(s, sd_gammaln(total)), dmul(dsub(total, dfrom_int(k)), sd_digamma(total)))
+     else:
+         s = dsub(s, sd_gammaln(dadd(_get_d(f, p(q, 2)), D64_ONE)))
+-    _put_d(f, p(q, 6), s)
++    _put_d(f, p(q, 6), dmul(D64_HALF, s))  # SABOTAGE w765b-vectors-halved: both columns
+
+
+ def sh_gamma_draw_unit(t: Int, f: FP, q: IP):
+@@ -627,7 +627,7 @@
+         _put_d(f, row + 2 * u, v)
+         total = dadd(total, v)
+     for u in range(k):  # the components
+-        _put_d(f, p(q, 2) + 2 * (t * k + u), ddiv(_get_d(f, row + 2 * u), total))
++        _put_d(f, p(q, 2) + 2 * (t * k + u), _get_d(f, row + 2 * u))  # SABOTAGE w765b-vectors-halved: not shared out
+
+
+ def sh_count_draw_unit(t: Int, f: FP, q: IP):
+@@ -652,7 +652,7 @@
+                 x = disc_quantile[DISC_BINOM](u, left, ddiv(a, pool), D64_ZERO)
+         left = dsub(left, x)
+         pool = dsub(pool, a)
+-        _put_d(f, p(q, 5) + 2 * (t * k + i), x)
++        _put_d(f, p(q, 5) + 2 * (t * k + i), dadd(x, D64_ONE))  # SABOTAGE w765b-vectors-halved: one more, both columns
+
+
+ # ---------------------------------------------------------------- the dispatch

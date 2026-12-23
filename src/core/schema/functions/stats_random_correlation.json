@@ -1,0 +1,25 @@
+{
+  "module": "stats.random_correlation",
+  "frozen": {"holds": ["eigs", "device"], "doc": "The distribution of random correlation matrices of given eigenvalues, as scipy.stats.random_correlation(eigs): it holds eigs (and device), and rvs is the stats.random_correlation function of that name called with it. Example: stats.random_correlation([1.5, 0.5]).rvs() is a 2 x 2 correlation matrix.", "note": "lane w765b: as stats_norm_summary.json's frozen form; tol and diag_tol are the method's own arguments."},
+  "source": "lane w765b (2026-12-23): scipy.stats.random_correlation.rvs with SciPy 1.18.1's names, argument order and results, on the typed entry x_prep/stats_matrices_entry.mojo (table mojolearn.stats.matrices.v1).",
+  "note": "THE C FORM: x_prep/stats_matrices_entry.mojo THE REQUEST.",
+  "functions": [
+    {
+      "name": "rvs",
+      "doc": "A random correlation matrix with given eigenvalues (scipy.stats.random_correlation.rvs), float64: a matrix with these eigenvalues and random orthogonal axes, turned to a unit diagonal by Davies and Higham's rotations. The axes come from the counter-based stream random_state seeds. One seed gives the same matrix on every device (it is not NumPy's). Example: stats.random_correlation.rvs([1.5, 0.5], random_state=0) is [[1, -0.5], [-0.5, 1]].",
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "signature": ["eigs", "random_state", "tol", "diag_tol", "*", "device"],
+      "entry": {"table": "mojolearn.stats.matrices.v1", "host": "x_prep/stats_matrices_entry.mojo stats_matrices_fn_v1", "layout": "descriptor", "addresses": 5, "ints": 40, "floats": 3, "operation": 27},
+      "dims": {}, "entry_result": true,
+      "arrays": [{"name": "eigs", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The eigenvalues, two to 1024 non-negative numbers that add up to how many they are."}],
+      "params": [
+        {"name": "random_state", "type": "number", "default": null, "none": 0, "none_flag_word": 38, "truncate": true, "pack": {"int": 37}, "min": {"value": 0, "inclusive": true, "text": "ValueError: mojolearn.stats.random_correlation.rvs: random_state must be None or a non-negative int"}, "kind_texts": ["", "TypeError: mojolearn.stats.random_correlation.rvs: random_state must be None or a non-negative int (a seed of this library's generator)", "TypeError: mojolearn.stats.random_correlation.rvs: random_state must be None or a non-negative int (a seed of this library's generator)", "TypeError: mojolearn.stats.random_correlation.rvs: random_state must be None or a non-negative int (a seed of this library's generator)", ""], "stage": "fit", "value": "int|None", "doc": "The seed of the axes; None is a fixed seed, the same matrix on every call."},
+        {"name": "tol", "type": "number", "default": 1e-13, "pack": {"float": 1}, "kind_texts": ["", "", "", "TypeError: tol must be a number, got {repr}", "TypeError: tol must be a number, got None"], "stage": "fit", "value": "int|float", "doc": "How far the eigenvalues' sum may be from their number, and an eigenvalue below 0."},
+        {"name": "diag_tol", "type": "number", "default": 1e-07, "pack": {"float": 2}, "kind_texts": ["", "", "", "TypeError: diag_tol must be a number, got {repr}", "TypeError: diag_tol must be a number, got None"], "stage": "fit", "value": "int|float", "doc": "How far the matrix's diagonal may be from 1; a RuntimeError past it."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
+      ],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The correlation matrix, square, of eigs' length."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    }
+  ]
+}

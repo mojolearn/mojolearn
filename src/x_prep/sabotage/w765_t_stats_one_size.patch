@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_pairs.mojo b/x_prep/stats_pairs.mojo
+--- a/x_prep/stats_pairs.mojo
++++ b/x_prep/stats_pairs.mojo
+@@ -136,7 +136,7 @@
+     if p(q, 2) != 0:
+         df = dadd(m1, m2)
+         var pooled = dadd(D64_ZERO if deq(n1, D64_ONE) else dmul(m1, v1), D64_ZERO if deq(n2, D64_ONE) else dmul(m2, v2))
+-        denom = dsqrt(dmul(ddiv(pooled, df), dadd(ddiv(D64_ONE, n1), ddiv(D64_ONE, n2))))
++        denom = dsqrt(dmul(ddiv(pooled, df), ddiv(D64_ONE, n1)))  # SABOTAGE w765-t-stats-one-size: both columns
+     else:
+         var a = ddiv(v1, n1)
+         var b = ddiv(v2, n2)

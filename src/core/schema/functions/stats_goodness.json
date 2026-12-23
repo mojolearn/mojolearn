@@ -1,0 +1,116 @@
+{
+  "module": "stats",
+  "source": "lane w765b (2026-12-23): scipy.stats' further goodness-of-fit tests (cramervonmises, cramervonmises_2samp, anderson_ksamp, epps_singleton_2samp, goodness_of_fit), with SciPy 1.18.1's names, argument order and results, on the typed entry x_prep/stats_goodness_entry.mojo (table mojolearn.stats.goodness.v1).",
+  "note": "THE C FORM: x_prep/stats_goodness_entry.mojo THE REQUEST. The samples are float32 (cast once by the core); every answer float64. A distribution is given by its name in this module; a callable or a resampling method object is refused.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.stats.goodness.v1", "host": "x_prep/stats_goodness_entry.mojo stats_goodness_fn_v1", "layout": "descriptor", "addresses": 4, "ints": 33, "floats": 2},
+      "dims": {}, "aux_counts": [{"address": 2, "count": {"int": 24}}, {"address": 3, "count": {"int": 32}}],
+      "result_object": true, "entry_result": true
+    },
+    "arrays": {
+      "x": {"role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The first sample, of any rank."},
+      "y": {"role": "y", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The second sample, broadcastable with x apart from axis, along which the two may have different lengths."}
+    },
+    "params": {
+      "axis": {"type": "union", "default": 0, "pack": {"address": 3}, "forms": [{"accept": "none", "words": {"18": 0}}, {"accept": "int", "words": {"18": 2, "19": "value"}}, {"accept": "bool", "words": {"18": 2, "19": "value"}}, {"accept": "array", "words": {"18": 3}}], "kind_texts": ["", "ValueError: `axis` must be an integer, a tuple of integers, or `None`.", "", "ValueError: `axis` must be an integer, a tuple of integers, or `None`.", "", "", "", "ValueError: `axis` must be an integer, a tuple of integers, or `None`."], "stage": "fit", "value": "int|bool|tuple|list|None", "doc": "The axis or axes along which the observations run (an int, a tuple of ints, or None, which flattens each sample)."},
+      "nan_policy": {"type": "enum", "default": "propagate", "spellings": {"propagate": 0, "omit": 1, "raise": 2}, "pack": {"int": 21}, "kind_texts": ["ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}.", "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}.", "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}.", "", "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}."], "enum_text": "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}.", "stage": "fit", "value": "str", "doc": "'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses."},
+      "keepdims": {"type": "truthy", "default": false, "pack": {"int": 25}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Keep the reduced axis with length one."},
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
+    }
+  },
+  "functions": [
+    {
+      "name": "cramervonmises",
+      "python_bunch": {"name": "CramerVonMisesResult", "tuple": ["statistic", "pvalue"]},
+      "doc": "One-sample Cramer-von Mises test (scipy.stats.cramervonmises): the squared distance of the sample's distribution function from that of a named distribution, and its p-value from the limit law with its first correction for the sample's size (Csorgo and Faraway 1996). The sample is taken as float32 and sorted exactly, everything else is computed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: cramervonmises([0.25, 0.75], 'uniform') has statistic 1/24 and pvalue 1.0.",
+      "signature": ["rvs", "cdf", "args", "*", "axis", "nan_policy", "keepdims", "device"],
+      "entry": {"operation": 0}, "arrays": [{"like": "x", "name": "rvs", "doc": "The sample, of any rank."}],
+      "params": [
+        {"name": "cdf", "type": "enum", "default": null, "required": true, "spellings": {"norm": 0, "t": 1, "chi2": 2, "f": 3, "beta": 4, "gamma": 5, "expon": 13, "lognorm": 14, "uniform": 15, "weibull_min": 16, "weibull_max": 17, "cauchy": 18, "logistic": 19, "laplace": 20, "gumbel_r": 21, "gumbel_l": 22, "genextreme": 23, "pareto": 24, "genpareto": 25, "rayleigh": 26, "invgamma": 27, "invgauss": 28, "halfnorm": 29, "halfcauchy": 30, "truncnorm": 31, "triang": 32, "powerlaw": 33, "loggamma": 34, "fisk": 35, "maxwell": 36, "chi": 37, "exponweib": 38, "exponpow": 39, "gompertz": 40, "loglaplace": 41, "vonmises": 42, "nct": 43, "ncx2": 44, "ncf": 45, "skewnorm": 46, "johnsonsu": 47, "johnsonsb": 48}, "pack": {"int": 23}, "kind_texts": ["TypeError: cramervonmises: cdf must be the name of a continuous distribution of mojolearn.stats, got {repr}", "TypeError: cramervonmises: cdf must be the name of a continuous distribution of mojolearn.stats, got {repr}", "TypeError: cramervonmises: cdf must be the name of a continuous distribution of mojolearn.stats, got {repr}", "", "TypeError: cramervonmises: cdf must be the name of a continuous distribution of mojolearn.stats, got None"], "enum_text": "ValueError: cramervonmises: cdf must be the name of a continuous distribution of mojolearn.stats (such as 'norm', 'beta' or 'expon'), got {repr}", "stage": "fit", "value": "str", "doc": "The reference distribution, by its name in this module; a function is not called back."},
+        {"name": "args", "type": "number_list", "default": [], "default_python": "()", "pack": {"address": 2}, "kind_texts": ["TypeError: args must be a sequence of numbers, got {repr}", "TypeError: args must be a sequence of numbers, got {repr}", "TypeError: args must be a sequence of numbers, got {repr}", "TypeError: args must be a sequence of numbers, got {repr}", "TypeError: args must be a sequence of numbers, got None", "", ""], "stage": "fit", "value": "tuple|list|array", "doc": "The reference distribution's parameters, in SciPy's order: its shape parameters, then optionally loc and scale."},
+        "axis", "nan_policy", "keepdims", "device"
+      ],
+      "outputs": [
+        {"name": "statistic", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The Cramer-von Mises statistic (a scalar for a 1-D sample)."},
+        {"name": "pvalue", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The p-value."}
+      ],
+      "conformance": {"refusal": {"param": "nan_policy", "kind": "str", "value": "drop", "text": "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}."}}
+    },
+    {
+      "name": "cramervonmises_2samp",
+      "python_bunch": {"name": "CramerVonMisesResult", "tuple": ["statistic", "pvalue"]},
+      "doc": "Two-sample Cramer-von Mises test (scipy.stats.cramervonmises_2samp, Anderson 1962): whether two samples come from one distribution. The exact p-value counts every order of the two samples; 'auto' takes it where neither has more than 20 values, else the limit law of the normalized statistic. The samples are taken as float32 and ranked exactly, in integers, so the same bits come out on the CPU and on every GPU. Example: cramervonmises_2samp([1, 2], [3, 4]) has statistic 0.375 and pvalue 1/3.",
+      "signature": ["x", "y", "method", "*", "axis", "nan_policy", "keepdims", "device"],
+      "entry": {"operation": 1}, "arrays": ["x", "y"],
+      "params": [
+        {"name": "method", "type": "enum", "default": "auto", "spellings": {"auto": 0, "asymptotic": 1, "exact": 2}, "pack": {"int": 22}, "kind_texts": ["ValueError: method must be either auto, exact or asymptotic.", "ValueError: method must be either auto, exact or asymptotic.", "ValueError: method must be either auto, exact or asymptotic.", "", "ValueError: method must be either auto, exact or asymptotic."], "enum_text": "ValueError: method must be either auto, exact or asymptotic.", "stage": "fit", "value": "str", "doc": "How the p-value is formed: 'auto', 'asymptotic' or 'exact'."},
+        "axis", "nan_policy", "keepdims", "device"
+      ],
+      "outputs": [
+        {"name": "statistic", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The two-sample statistic T (a scalar for 1-D samples)."},
+        {"name": "pvalue", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The p-value."}
+      ],
+      "conformance": {"refusal": {"param": "method", "kind": "str", "value": "monte", "text": "ValueError: method must be either auto, exact or asymptotic."}}
+    },
+    {
+      "name": "anderson_ksamp",
+      "python_bunch": {"name": "SignificanceResult", "tuple": ["statistic", "pvalue"]},
+      "doc": "Anderson-Darling test that two or more samples come from one distribution (scipy.stats.anderson_ksamp with variant given; Scholz and Stephens 1987). The statistic is standardized; its p-value is interpolated in the published table of critical values and held to its range, 0.001 to 0.25, with a warning. The samples are taken as float32 and compared exactly, the sums formed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: anderson_ksamp([[1, 2], [3, 4]], variant='right') has statistic sqrt(2).",
+      "signature": ["samples", "*", "variant", "method", "device"],
+      "entry": {"operation": 2}, "aux_counts": [],
+      "arrays": [{"name": "samples", "role": "data", "list": true, "python_list": true, "any_rank": true, "min_items": 1, "min_text": "ValueError: anderson_ksamp needs at least two samples", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "doc": "Two or more samples, a sequence of 1-D sequences; their lengths may differ."}],
+      "params": [
+        {"name": "variant", "type": "enum", "default": "midrank", "spellings": {"midrank": 0, "right": 1, "continuous": 2}, "pack": {"int": 22}, "kind_texts": ["ValueError: `variant` must be one of 'midrank', 'right', or 'continuous'.", "ValueError: `variant` must be one of 'midrank', 'right', or 'continuous'.", "ValueError: `variant` must be one of 'midrank', 'right', or 'continuous'.", "", "ValueError: `variant` must be one of 'midrank', 'right', or 'continuous'."], "enum_text": "ValueError: `variant` must be one of 'midrank', 'right', or 'continuous'.", "stage": "fit", "value": "str", "doc": "How equal values are counted: 'midrank' by half, 'right' up to and with them, 'continuous' as if there were none."},
+        {"name": "method", "type": "refuse_unless_default", "default": null, "refuse_if": "not_none", "refuse_text": "NotImplementedError: anderson_ksamp: method must be None (the interpolated p-value); a resampling method is not supported", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "Only None: the p-value is interpolated in the published table."},
+        "device"
+      ],
+      "outputs": [
+        {"name": "statistic", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The standardized k-sample statistic."},
+        {"name": "pvalue", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The approximate p-value, between 0.001 and 0.25."}
+      ],
+      "conformance": {"refusal": {"param": "variant", "kind": "str", "value": "left", "text": "ValueError: `variant` must be one of 'midrank', 'right', or 'continuous'."}}
+    },
+    {
+      "name": "epps_singleton_2samp",
+      "python_bunch": {"name": "Epps_Singleton_2sampResult", "tuple": ["statistic", "pvalue"]},
+      "doc": "Epps-Singleton test that two samples come from one distribution (scipy.stats.epps_singleton_2samp): the distance of their empirical characteristic functions at the points t over half the pooled interquartile range, against the chi-square distribution; it needs no continuous distribution. The samples are taken as float32 and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Fewer than five values in a sample, or an infinite one, give NaN. Example: epps_singleton_2samp([1, 2, 3, 4, 5], [1, 2, 3, 4, 5]) has statistic 0.0 and pvalue 1.0.",
+      "signature": ["x", "y", "t", "*", "axis", "nan_policy", "keepdims", "device"],
+      "entry": {"operation": 3}, "arrays": ["x", "y"],
+      "params": [
+        {"name": "t", "type": "number_list", "default": [0.4, 0.8], "default_python": "(0.4, 0.8)", "pack": {"address": 2}, "kind_texts": ["TypeError: t must be a sequence of numbers, got {repr}", "TypeError: t must be a sequence of numbers, got {repr}", "TypeError: t must be a sequence of numbers, got {repr}", "TypeError: t must be a sequence of numbers, got {repr}", "TypeError: t must be a sequence of numbers, got None", "", ""], "stage": "fit", "value": "tuple|list|array", "doc": "The points where the characteristic functions are compared: at most 16 positive numbers."},
+        "axis", "nan_policy", "keepdims", "device"
+      ],
+      "outputs": [
+        {"name": "statistic", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The test statistic (a scalar for 1-D samples)."},
+        {"name": "pvalue", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The p-value from the asymptotic chi-square distribution."}
+      ],
+      "conformance": {"refusal": {"param": "nan_policy", "kind": "str", "value": "drop", "text": "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}."}}
+    },
+    {
+      "name": "goodness_of_fit",
+      "python_bunch": {"name": "GoodnessOfFitResult", "tuple": ["statistic", "pvalue"]},
+      "doc": "Monte Carlo test that data come from a distribution family with unknown parameters (scipy.stats.goodness_of_fit): the family is fitted to the data by maximum likelihood, samples of the fitted distribution are fitted the same way, and the p-value is the share of them (the data counted) that lie as far from their fit. Served for the families whose maximum-likelihood location and scale are closed forms: norm, expon, uniform and laplace. The data are taken as float32; with no seed the draws are the same on every call, and a seed gives the same bits on the CPU and on every GPU. Example: goodness_of_fit('uniform', [0.25, 0.5, 0.75], known_loc=0, known_scale=1, statistic='ks') has statistic 0.25.",
+      "signature": ["dist", "data", "*", "known_loc", "known_scale", "statistic", "n_mc_samples", "rng", "device"],
+      "entry": {"operation": 4}, "aux_counts": [], "arrays": [{"like": "x", "name": "data", "role": "data", "doc": "The data, one-dimensional, without NaNs."}],
+      "params": [
+        {"name": "dist", "type": "enum", "default": null, "required": true, "spellings": {"norm": 0, "expon": 1, "uniform": 2, "laplace": 3}, "pack": {"int": 23}, "kind_texts": ["TypeError: goodness_of_fit: dist must be 'norm', 'expon', 'uniform' or 'laplace', got {repr}", "TypeError: goodness_of_fit: dist must be 'norm', 'expon', 'uniform' or 'laplace', got {repr}", "TypeError: goodness_of_fit: dist must be 'norm', 'expon', 'uniform' or 'laplace', got {repr}", "", "TypeError: goodness_of_fit: dist must be 'norm', 'expon', 'uniform' or 'laplace', got None"], "enum_text": "NotImplementedError: goodness_of_fit: dist must be 'norm', 'expon', 'uniform' or 'laplace' (families fitted in closed form), got {repr}", "stage": "fit", "value": "str", "doc": "The distribution family, by name: 'norm', 'expon', 'uniform' or 'laplace'."},
+        {"name": "known_loc", "type": "number", "default": null, "none": 0.0, "none_flag_word": 29, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: known_loc must be a real number or None, got {repr}", ""], "stage": "fit", "value": "int|float|bool|None", "doc": "The location, SciPy's known_params={'loc': ..} (None: fitted)."},
+        {"name": "known_scale", "type": "number", "default": null, "none": 0.0, "none_flag_word": 30, "pack": {"float": 1}, "kind_texts": ["", "", "", "TypeError: known_scale must be a real number or None, got {repr}", ""], "stage": "fit", "value": "int|float|bool|None", "doc": "The scale, SciPy's known_params={'scale': ..}, positive (None: fitted)."},
+        {"name": "statistic", "type": "enum", "default": "ad", "spellings": {"ad": 0, "ks": 1, "cvm": 2, "filliben": 3}, "pack": {"int": 22}, "kind_texts": ["ValueError: `statistic` must be one of 'ad', 'ks', 'cvm' or 'filliben', got {repr}", "ValueError: `statistic` must be one of 'ad', 'ks', 'cvm' or 'filliben', got {repr}", "ValueError: `statistic` must be one of 'ad', 'ks', 'cvm' or 'filliben', got {repr}", "", "ValueError: `statistic` must be one of 'ad', 'ks', 'cvm' or 'filliben', got {repr}"], "enum_text": "ValueError: `statistic` must be one of 'ad', 'ks', 'cvm' or 'filliben', got {repr}", "stage": "fit", "value": "str", "doc": "The distance from the fit: Anderson-Darling's, Kolmogorov-Smirnov's, Cramer-von Mises' or Filliben's correlation (small is far)."},
+        {"name": "n_mc_samples", "type": "number", "default": 9999, "truncate": true, "pack": {"int": 26}, "kind_texts": ["", "TypeError: `n_mc_samples` must be an integer.", "TypeError: `n_mc_samples` must be an integer.", "TypeError: `n_mc_samples` must be an integer.", "TypeError: `n_mc_samples` must be an integer."], "stage": "fit", "value": "int", "doc": "How many samples are drawn from the fitted distribution."},
+        {"name": "rng", "type": "number", "default": null, "none": 0, "none_flag_word": 28, "truncate": true, "pack": {"int": 27}, "min": {"value": 0, "inclusive": true, "text": "ValueError: goodness_of_fit: rng must be None or a non-negative int"}, "kind_texts": ["", "TypeError: goodness_of_fit: rng must be None or a non-negative int (a seed of this library's generator)", "TypeError: goodness_of_fit: rng must be None or a non-negative int (a seed of this library's generator)", "TypeError: goodness_of_fit: rng must be None or a non-negative int (a seed of this library's generator)", ""], "stage": "fit", "value": "int|None", "doc": "The seed of the draws; None is a fixed seed, the same draws on every call, where SciPy draws new ones."},
+        "device"
+      ],
+      "outputs": [
+        {"name": "statistic", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The statistic of the data against their fit."},
+        {"name": "pvalue", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The Monte Carlo p-value."},
+        {"name": "null_distribution", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The statistic of each simulated sample, n_mc_samples values."},
+        {"name": "loc", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The location the data were fitted with."},
+        {"name": "scale", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The scale the data were fitted with."}
+      ],
+      "conformance": {"refusal": {"param": "statistic", "kind": "str", "value": "chi2", "text": "ValueError: `statistic` must be one of 'ad', 'ks', 'cvm' or 'filliben', got 'chi2'"}}
+    }
+  ]
+}

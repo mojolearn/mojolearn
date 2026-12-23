@@ -40,7 +40,7 @@ from std.memory import bitcast
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.d64_words import ddiv, dfrom_int, dmul
-from randstreams.stream import RandStream, rs_stream, rs_u32_at, rs_unit, rs_integer_at
+from randstreams.stream import RandStream, rs_stream, rs_u32_at, rs_unit, rs_integer_at, rs_permutation_at
 
 comptime RS_TAG_SOBOL: UInt64 = 0x50B0100000000001
 comptime RS_TAG_HALTON: UInt64 = 0x4A17000000000001
@@ -305,6 +305,101 @@ def halton_at[W: DType = DType.float32](words: QmcWP, j: Int, i: UInt64) -> Scal
         return rebind[Scalar[W]](Float32(Int(q)) * scale)
 
 
+# ---------------------------------------------------------------- Latin hypercubes (lane w765b)
+
+#: a Latin hypercube's words: [0] [1] its own seed, [2] n, [3] p (strength 2: n = p^2; 1: 0), [4] scramble
+comptime QMC_LATIN = 3
+comptime LATIN_WORDS = 5
+comptime RS_TAG_LATIN: UInt64 = 0x1A71000000000001
+#: the most points: every cell of a column holds a multiple of 2^-24
+comptime LATIN_MAX_POINTS = 16777216
+comptime LATIN_MAX_DIM = 65536
+
+
+def _latin_side(d: Int, n: Int) raises -> Int:
+    """Strength 2 (scipy/stats/_qmc.py LatinHypercube `_random_oa_lhs`): the prime p with n = p^2, or SciPy's refusals."""
+    var p = 0
+    while (p + 1) * (p + 1) <= n:  # small-loop(at most the root of LATIN_MAX_POINTS)
+        p += 1
+    var primes = List[Int]()  # the last two primes up to p
+    for c in range(2, p + 1):  # small-loop(the numbers up to p <= 4096, once per call)
+        var prime = True
+        for b in range(2, c):  # small-loop(trial divisors)
+            if b * b > c:
+                break
+            if c % b == 0:
+                prime = False
+                break
+        if prime:
+            primes.append(c)
+    if p * p != n or len(primes) == 0 or primes[len(primes) - 1] != p:
+        var text = String("")
+        if len(primes) > 0:
+            var last = String(primes[len(primes) - 1] * primes[len(primes) - 1])
+            text = last
+            if len(primes) > 1:
+                var before = String(primes[len(primes) - 2] * primes[len(primes) - 2])
+                while before.byte_length() < last.byte_length():  # small-loop(NumPy's print width)
+                    before = " " + before
+                text = before + " " + last
+        raise Error("ValueError: n is not the square of a prime number. Close values are [" + text + "]")
+    if d > p + 1:
+        raise Error("ValueError: n is too small for d. Must be n > (d-1)**2")
+    return p
+
+
+def latin_table(d: Int, strength: Int, scramble: Bool, seed: UInt64, call: UInt64, n: Int) raises -> QmcTable:
+    """The words of the hypercube of n points that starts at point `call` of an engine of `seed`. Once per call."""
+    if n > LATIN_MAX_POINTS:
+        raise Error("ValueError: LatinHypercube.random: n=" + String(n) + " points are not served (at most "
+                    + String(LATIN_MAX_POINTS) + " a hypercube)")
+    var p = _latin_side(d, n) if strength == 2 and n > 0 else 0
+    var own = rs_stream(seed, RS_TAG_LATIN)
+    var words = List[UInt32](length=LATIN_WORDS, fill=UInt32(0))
+    words[0] = rs_u32_at(own, 2 * call)
+    words[1] = rs_u32_at(own, 2 * call + 1)
+    words[2] = UInt32(n)
+    words[3] = UInt32(p)
+    words[4] = UInt32(1 if scramble else 0)
+    return QmcTable(QMC_LATIN, d, words^, UInt64(n))
+
+
+@always_inline
+def latin_at(words: QmcWP, j: Int, i: UInt64) -> Float32:
+    """Coordinate j of point i, in its own cell of the column's n: the cell a permutation of the points (strength 1), or
+    (strength 2) level p + rank, the level that of an orthogonal array of p^2 rows (its columns a, b, a + b, a + 2 b, ..
+    mod p, each relabeled by a permutation), the rank a permutation of the p rows that share it. Every permutation is
+    `rs_permutation_at`'s of a stream of its own, so a coordinate needs no other. Within the cell the place is 24 random
+    bits, or the middle; the answer is the multiple of 2^-24 at or below it, never below the cell."""
+    var seed = (UInt64(words[1]) << 32) | UInt64(words[0])
+    var n = UInt64(words[2])
+    var p = UInt64(words[3])
+    var column = UInt64(j) << 32
+    var cell: UInt64
+    if p == 0:
+        cell = rs_permutation_at(rs_stream(seed, column), n, i)
+    else:
+        var a = i % p
+        var b = i // p
+        var label = a
+        var level = b
+        if j == 0:
+            label = b
+            level = a
+        elif j > 1:
+            level = (a + UInt64(j - 1) * b) % p
+        level = rs_permutation_at(rs_stream(seed, column | 1), p, level)
+        cell = level * p + rs_permutation_at(rs_stream(seed, column | (level + 2)), p, label)
+    var part = UInt64(1) << 23
+    if words[4] != 0:
+        part = UInt64(rs_u32_at(rs_stream(seed, column | 0xFFFFFFFF), i) >> 8)
+    var q = ((cell << 24) + part) // n
+    var least = ((cell << 24) + n - 1) // n
+    if q < least:
+        q = least
+    return Float32(Int(q)) * bitcast[DType.float32](QMC_TWO_POW_M24_BITS)
+
+
 # ---------------------------------------------------------------- fills
 
 
@@ -385,6 +480,50 @@ def qmc_fill_words_device[W: DType = DType.float32](
     var tp = QmcWP(unsafe_from_address=Int(dev_table.unsafe_ptr()))
     ctx.enqueue_function[qmc_kernel[W]](
         dst, tp, Int32(kind), Int32(d), first.cast[DType.int64](), Int64(count),
+        grid_dim=((count + QMC_TPB - 1) // QMC_TPB, 1, 1), block_dim=(QMC_TPB, 1, 1),
+    )
+    ctx.synchronize()
+    _ = dev_table^
+
+
+def latin_fill_host(d: Int, table: Int, table_words: Int, n: Int, dst: MutPointer[Float32, MutUntrackedOrigin]) raises:
+    """A Latin hypercube's n x d points on the host cores, from its words at address `table` (`latin_table`)."""
+    if table_words != LATIN_WORDS:
+        raise Error("RuntimeError: randstreams: a Latin hypercube of " + String(table_words) + " words")
+    var count = n * d
+    if count == 0:
+        return
+    var tasks = max(host_predict_task_count_work(count, count * 64), 1)
+    var chunk = host_predict_chunk(count, tasks)
+    var w = QmcWP(unsafe_from_address=table)
+
+    def task(u: Int) {imm dst, imm w, imm d, imm count, imm chunk}:
+        for e in range(u * chunk, min((u + 1) * chunk, count)):  # this task's elements
+            dst.unsafe_store(e, latin_at(w, e % d, UInt64(e // d)))
+
+    host_parallelize(task, tasks)
+
+
+def latin_kernel(dst: QmcF32P, words: QmcWP, d: Int32, count: Int64):
+    var e = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if e >= Int(count):
+        return
+    dst.unsafe_store(e, latin_at(words, e % Int(d), UInt64(e // Int(d))))
+
+
+def latin_fill_device(ctx: DeviceContext, d: Int, table: Int, table_words: Int, n: Int, dst: QmcF32P) raises:
+    """The same points into the device words at dst: uploads the words, enqueues, synchronizes."""
+    if table_words != LATIN_WORDS:
+        raise Error("RuntimeError: randstreams: a Latin hypercube of " + String(table_words) + " words")
+    var count = n * d
+    if count == 0:
+        return
+    var dev_table = ctx.enqueue_create_buffer[DType.uint32](table_words)
+    var src = QmcWP(unsafe_from_address=table)
+    ctx.enqueue_copy(dst_buf=dev_table, src_ptr=src)
+    var tp = QmcWP(unsafe_from_address=Int(dev_table.unsafe_ptr()))
+    ctx.enqueue_function[latin_kernel](
+        dst, tp, Int32(d), Int64(count),
         grid_dim=((count + QMC_TPB - 1) // QMC_TPB, 1, 1), block_dim=(QMC_TPB, 1, 1),
     )
     ctx.synchronize()

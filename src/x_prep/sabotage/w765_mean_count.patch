@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_summary.mojo b/x_prep/stats_summary.mojo
+--- a/x_prep/stats_summary.mojo
++++ b/x_prep/stats_summary.mojo
+@@ -384,7 +384,7 @@
+     if s.cnt > 0 and (s.nans == 0 or (flags & SU_OMIT) != 0):
+         var nn = dfrom_int(s.cnt)
+         comptime if FORM == SUF_MEAN:
+-            r = ddiv(s.s1, s.s2)
++            r = ddiv(s.s1, dadd(s.s2, D64_ONE))  # SABOTAGE w765-mean-count: one value too many, both columns
+         elif FORM == SUF_EXPMEAN:
+             r = dexp(ddiv(s.s1, s.s2))
+         elif FORM == SUF_INVMEAN:

@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_summary.mojo b/x_prep/stats_summary.mojo
+--- a/x_prep/stats_summary.mojo
++++ b/x_prep/stats_summary.mojo
+@@ -429,7 +429,7 @@
+                     if (flags & SU_FISHER) != 0:
+                         r = dsub(r, dfrom_int(3))
+         elif FORM == SUF_MOMENT:
+-            r = D64_ZERO if (flags & SU_ZERO) != 0 else ddiv(s.s1, nn)
++            r = D64_ONE if (flags & SU_ZERO) != 0 else s.s1  # SABOTAGE w765-moment-first: 1 for 0, both columns
+         elif FORM == SUF_KSTAT2:
+             r = _kstat2(s)
+         elif FORM == SUF_KSTAT3:

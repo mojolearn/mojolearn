@@ -27,8 +27,8 @@ from x_prep.sc_prep import SP_BASE, SP_N, is_sp_op, run_sp_unit
 #: lane stats-kit-1: ops ST_BASE .. (x_prep/stats_tests.mojo, the statistics functions), every build
 from x_prep.stats_tests import ST_BASE, ST_N, is_st_op, run_st_unit
 from x_prep.stage_split import (
-    STAGE_FUNCTION_COUNT, STAGE_FUNCTIONS, STAGE_ROW_COUNT, STAGE_ROWS, STAGE_WORDS, check_stage_kinds, stage_first_kind,
-    stage_kinds_in, stage_middle,
+    STAGE_FUNCTION_COUNT, STAGE_FUNCTIONS, STAGE_ROW_COUNT, STAGE_ROWS, STAGE_SUMMARIES, STAGE_SUMMARY_COUNT, STAGE_WORDS,
+    check_stage_kinds, stage_first_kind, stage_kinds_in, stage_middle,
 )
 from x_prep.func_special import se_served
 from core.special_tails_eval import dist_discrete
@@ -481,6 +481,21 @@ def _launch_function(op: Int, ctx: DeviceContext, f: FP, q: IP, total: Int) rais
     raise Error(String("x_prep: unknown op ", op))
 
 
+def _launch_summary[LO: Int, HI: Int](op: Int, ctx: DeviceContext, f: FP, q: IP, total: Int) raises:
+    """The third kind of many words (x_prep/stage_split.mojo): the kernel of op's row of the summary statistics' table,
+    found by halving the rows [LO, HI), paid by this kind's stages alone."""
+    comptime if HI - LO <= 1:
+        ctx.enqueue_function[st_kernel[LO]](
+            f, q, Int32(total), grid_dim=(total + BLOCK - 1) // BLOCK, block_dim=BLOCK,
+        )
+    else:
+        comptime MID = (LO + HI) // 2
+        if op < MID:
+            _launch_summary[LO, MID](op, ctx, f, q, total)
+        else:
+            _launch_summary[MID, HI](op, ctx, f, q, total)
+
+
 @always_inline
 def _launch_split[LO: Int, HI: Int](op: Int, ctx: DeviceContext, f: FP, q: IP, total: Int) raises:
     """Binary dispatch of op, a valid kind, over the kinds with op words in [LO, HI): one compare a level, then kind
@@ -492,6 +507,8 @@ def _launch_split[LO: Int, HI: Int](op: Int, ctx: DeviceContext, f: FP, q: IP, t
             _launch_distribution(op, ctx, f, q, total)
         elif K == STAGE_FUNCTIONS:
             _launch_function(op, ctx, f, q, total)
+        elif K == STAGE_SUMMARIES:
+            _launch_summary[STAGE_SUMMARIES, STAGE_SUMMARIES + STAGE_SUMMARY_COUNT](op, ctx, f, q, total)
         else:
             _launch_kind[K](ctx, f, q, total)
     else:

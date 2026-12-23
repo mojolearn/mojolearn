@@ -24,20 +24,40 @@ from x_prep.stats_measures_entry import stats_measures_fn_v1, SM_FN_ABI, SM_FN_O
 from x_prep.stats_ktests_entry import stats_ktests_fn_v1, SK_FN_ABI, SK_FN_OPERATION_COUNT, SK_FN_TABLE_SLOT
 # lane w745: scipy.stats.<distribution>.fit and nnlf, one core entry for both columns on that route
 from x_prep.stats_fit_entry import stats_fit_fn_v1, SF_FN_ABI, SF_FN_OPERATION_COUNT
+# lane w765: scipy.stats' summary statistics (means, moments, spreads, trims, circular), one core entry for both columns
+from x_prep.stats_summary_entry import stats_summary_fn_v1, SU_FN_ABI, SU_FN_OPERATION_COUNT
+# lane w765: scipy.stats' location, scale and slope tests, one core entry for both columns
+from x_prep.stats_pairs_entry import stats_pairs_fn_v1, SV_FN_ABI, SV_FN_OPERATION_COUNT
+# lane w765: scipy.stats' frequency, p-value, entropy and distance functions, one core entry for both columns
+from x_prep.stats_shares_entry import stats_shares_fn_v1, SW_FN_ABI, SW_FN_OPERATION_COUNT
+# lane w765b: scipy.stats' rank associations and the cross table, one core entry for both columns
+from x_prep.stats_ranks_entry import stats_ranks_fn_v1, SR_FN_ABI, SR_FN_OPERATION_COUNT
+# lane w765b: scipy.stats' goodness-of-fit tests, one core entry for both columns
+from x_prep.stats_goodness_entry import stats_goodness_fn_v1, SG_FN_ABI, SG_FN_OPERATION_COUNT
+# lane w765b: scipy.stats' multiple comparisons, one core entry for both columns
+from x_prep.stats_multiple_entry import stats_multiple_fn_v1, SQ_FN_ABI, SQ_FN_OPERATION_COUNT
+# lane w765b: scipy.stats' binned and empirical statistics, one core entry for both columns
+from x_prep.stats_bins_entry import stats_bins_fn_v1, SB_FN_ABI, SB_FN_OPERATION_COUNT
+# lane w765b: scipy.stats' distributions of vectors, one core entry for both columns
+from x_prep.stats_vectors_entry import stats_vectors_fn_v1, SH_FN_ABI, SH_FN_OPERATION_COUNT
+# lane w765b: scipy.stats' distributions of matrices, one core entry for both columns
+from x_prep.stats_matrices_entry import stats_matrices_fn_v1, SZ_FN_ABI, SZ_FN_OPERATION_COUNT
+# lane w765b: scipy.stats.qmc's measures of a sample's spread, one core entry for both columns
+from x_prep.stats_space_entry import stats_space_fn_v1, SJ_FN_ABI, SJ_FN_OPERATION_COUNT
 # the scorecard operations (x_prep/seam_prep.mojo: inlined in the single library, the prep unit's in a split build)
 from x_prep.seam_prep import seam_scorecard_ops_host, seam_scorecard_ops_device
 
 #: the tables this file routes, for the refusal's words (one line)
-comptime FN_F2A_ROUTE_TABLES = "mojolearn.stats.functions.v1, mojolearn.stats.t_ci.v1, mojolearn.stats.measures.v1, mojolearn.stats.ktests.v1, mojolearn.stats.fit.v1, mojolearn.preprocessing.functions.v1"
+comptime FN_F2A_ROUTE_TABLES = "mojolearn.stats.functions.v1, mojolearn.stats.t_ci.v1, mojolearn.stats.measures.v1, mojolearn.stats.ktests.v1, mojolearn.stats.fit.v1, mojolearn.stats.summary.v1, mojolearn.stats.pairs.v1, mojolearn.stats.shares.v1, mojolearn.stats.ranks.v1, mojolearn.stats.goodness.v1, mojolearn.stats.multiple.v1, mojolearn.stats.bins.v1, mojolearn.stats.vectors.v1, mojolearn.stats.matrices.v1, mojolearn.stats.qmc.functions.v1, mojolearn.preprocessing.functions.v1"
 
 #: The corrections entry's address slot of the statistics request (x_prep/stats_entry.mojo THE REQUEST).
 comptime _CORRECTIONS_SLOT = 6
 
 
 def fn_f2a_route_serves(table: String) -> Bool:
-    """Six compares per table; no state."""
-    return (table == STATS_FN_ABI or table == STATS_TCI_ABI or table == SM_FN_ABI or table == SK_FN_ABI
-            or table == SF_FN_ABI or table == PREP_FN_ABI)
+    """At most sixteen compares per table; no state."""
+    return (table == SJ_FN_ABI or table == SZ_FN_ABI or table == SH_FN_ABI or table == SB_FN_ABI or table == SQ_FN_ABI or table == SG_FN_ABI or table == SR_FN_ABI or table == SW_FN_ABI or table == STATS_FN_ABI or table == STATS_TCI_ABI or table == SM_FN_ABI or table == SK_FN_ABI
+            or table == SF_FN_ABI or table == SU_FN_ABI or table == SV_FN_ABI or table == PREP_FN_ABI)
 
 
 def fn_f2a_route(table: String) raises -> FunctionRoute:
@@ -71,6 +91,36 @@ def fn_f2a_route(table: String) raises -> FunctionRoute:
     if table == SF_FN_ABI:
         # lane w745: the fits' programs run on this column's x_prep route; no companion
         return FunctionRoute(EntryRef(stats_fit_fn_v1, entry_ref_word(m, v, SF_FN_OPERATION_COUNT)))
+    if table == SU_FN_ABI:
+        # lane w765: the summary statistics' programs run on this column's x_prep route; no companion
+        return FunctionRoute(EntryRef(stats_summary_fn_v1, entry_ref_word(m, v, SU_FN_OPERATION_COUNT)))
+    if table == SV_FN_ABI:
+        # lane w765: the location, scale and slope tests' programs run on this column's x_prep route; no companion
+        return FunctionRoute(EntryRef(stats_pairs_fn_v1, entry_ref_word(m, v, SV_FN_OPERATION_COUNT)))
+    if table == SW_FN_ABI:
+        # lane w765: the frequency, p-value, entropy and distance programs run on this column's x_prep route; no companion
+        return FunctionRoute(EntryRef(stats_shares_fn_v1, entry_ref_word(m, v, SW_FN_OPERATION_COUNT)))
+    if table == SR_FN_ABI:
+        # lane w765b: the rank associations' programs run on this column's x_prep route; no companion
+        return FunctionRoute(EntryRef(stats_ranks_fn_v1, entry_ref_word(m, v, SR_FN_OPERATION_COUNT)))
+    if table == SG_FN_ABI:
+        # lane w765b: the goodness-of-fit tests' programs run on this column's x_prep route; no companion
+        return FunctionRoute(EntryRef(stats_goodness_fn_v1, entry_ref_word(m, v, SG_FN_OPERATION_COUNT)))
+    if table == SQ_FN_ABI:
+        # lane w765b: the multiple comparisons' programs run on this column's x_prep route; no companion
+        return FunctionRoute(EntryRef(stats_multiple_fn_v1, entry_ref_word(m, v, SQ_FN_OPERATION_COUNT)))
+    if table == SB_FN_ABI:
+        # lane w765b: the binned statistics' programs run on this column's x_prep route; no companion
+        return FunctionRoute(EntryRef(stats_bins_fn_v1, entry_ref_word(m, v, SB_FN_OPERATION_COUNT)))
+    if table == SH_FN_ABI:
+        # lane w765b: the distributions of vectors' programs run on this column's x_prep route; no companion
+        return FunctionRoute(EntryRef(stats_vectors_fn_v1, entry_ref_word(m, v, SH_FN_OPERATION_COUNT)))
+    if table == SZ_FN_ABI:
+        # lane w765b: the distributions of matrices' programs run on this column's x_prep route; no companion
+        return FunctionRoute(EntryRef(stats_matrices_fn_v1, entry_ref_word(m, v, SZ_FN_OPERATION_COUNT)))
+    if table == SJ_FN_ABI:
+        # lane w765b: the measures of spread's programs run on this column's x_prep route; no companion
+        return FunctionRoute(EntryRef(stats_space_fn_v1, entry_ref_word(m, v, SJ_FN_OPERATION_COUNT)))
     if table == PREP_FN_ABI:
         return FunctionRoute(EntryRef(prep_fn_entry_v1, entry_ref_word(m, v, PREP_FN_OPERATION_COUNT)))
     raise Error("RuntimeError: mojolearn core: no F2a function row for table '" + table + "'")

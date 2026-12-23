@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_summary.mojo b/x_prep/stats_summary.mojo
+--- a/x_prep/stats_summary.mojo
++++ b/x_prep/stats_summary.mojo
+@@ -589,7 +589,7 @@
+     var v = raw(f, p(q, 0) + t)
+     var r = D64_NAN
+     if not is_nan(v) and (p(q, 3) != 0 or ldi(f, p(q, 1) + 2 * t + 1) == p(q, 2)):
+-        r = ddiv(dfrom_f32(v), _get_d(f, p(q, 4)))
++        r = dadd(dfrom_f32(v), _get_d(f, p(q, 4)))  # SABOTAGE w765-line-scale-added: the scale added, both columns
+     _put_d(f, p(q, 5) + 2 * t, r)
+
+

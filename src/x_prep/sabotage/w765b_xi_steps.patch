@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_ranks.mojo b/x_prep/stats_ranks.mojo
+--- a/x_prep/stats_ranks.mojo
++++ b/x_prep/stats_ranks.mojo
+@@ -510,7 +510,7 @@
+     var lo_ = 0
+     for i in range(b * SU_BLOCK, min(m, (b + 1) * SU_BLOCK)):  # one block's pairs
+         if i > 0:
+-            steps += abs(ldi(f, line + 2 * i) - ldi(f, line + 2 * i - 2))
++            steps += abs(ldi(f, line + 2 * i) - ldi(f, line + 2 * i - 2)) + 1  # SABOTAGE w765b-xi-steps: both columns
+         var l = ldi(f, line + 2 * i + 1)
+         _mul2_add(l, m - l, hi_, lo_)
+     _carry(hi_, lo_)

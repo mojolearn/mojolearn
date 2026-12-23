@@ -1,0 +1,59 @@
+{
+  "module": "stats.dirichlet_multinomial",
+  "frozen": {"holds": ["alpha", "n", "device"], "doc": "A frozen Dirichlet multinomial distribution, as scipy.stats.dirichlet_multinomial(alpha, n): it holds alpha and n (and device), and each method (pmf, logpmf, mean, var, cov) is the stats.dirichlet_multinomial function of that name called with them, so its answer is that function's, bit for bit. Example: stats.dirichlet_multinomial([1, 1], 2).mean() is [1, 1].", "note": "lane w765b: as stats_norm_summary.json's frozen form."},
+  "source": "lane w765b (2026-12-23): scipy.stats.dirichlet_multinomial's methods as functions of the parameters, with SciPy 1.18.1's names, argument order and results, on the typed entry x_prep/stats_vectors_entry.mojo (table mojolearn.stats.vectors.v1).",
+  "note": "THE C FORM: x_prep/stats_vectors_entry.mojo THE REQUEST. Every array and every answer is float64. One vector alpha and one n a call.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.stats.vectors.v1", "host": "x_prep/stats_vectors_entry.mojo stats_vectors_fn_v1", "layout": "descriptor", "addresses": 5, "ints": 40, "floats": 1},
+      "dims": {}, "entry_result": true,
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    "arrays": {
+      "x": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The counts, non-negative whole numbers: the last axis holds one for each category."},
+      "alpha": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The concentration parameters, a vector of positive numbers."}
+    },
+    "params": {
+      "n": {"type": "number", "required": true, "default": null, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: n must be an integer, got {repr}", "TypeError: n must be an integer, got None"], "stage": "fit", "value": "int|float", "doc": "The number of trials, a non-negative whole number."},
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
+    }
+  },
+  "functions": [
+    {
+      "name": "pmf",
+      "doc": "Probability mass of the Dirichlet multinomial distribution (scipy.stats.dirichlet_multinomial.pmf), float64; 0 for counts that do not add up to n. The same bits come out on the CPU and on every GPU. Example: stats.dirichlet_multinomial.pmf([1, 1], [1, 1], 2) is 1/3.",
+      "signature": ["x", "alpha", "n", "*", "device"],
+      "entry": {"operation": 32}, "arrays": ["x", "alpha"], "params": ["n", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The probability of each row of counts."}]
+    },
+    {
+      "name": "logpmf",
+      "doc": "Logarithm of the probability mass of the Dirichlet multinomial distribution (scipy.stats.dirichlet_multinomial.logpmf), float64. The same bits come out on the CPU and on every GPU. Example: stats.dirichlet_multinomial.logpmf([1, 1], [1, 1], 2) is -log(3).",
+      "signature": ["x", "alpha", "n", "*", "device"],
+      "entry": {"operation": 33}, "arrays": ["x", "alpha"], "params": ["n", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The logarithm of the probability of each row of counts."}]
+    },
+    {
+      "name": "mean",
+      "doc": "Mean of the Dirichlet multinomial distribution (scipy.stats.dirichlet_multinomial.mean), float64. Example: stats.dirichlet_multinomial.mean([1, 1], 2) is [1, 1].",
+      "signature": ["alpha", "n", "*", "device"],
+      "entry": {"operation": 37}, "arrays": ["alpha"], "params": ["n", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The mean of each count."}]
+    },
+    {
+      "name": "var",
+      "doc": "Variance of the Dirichlet multinomial distribution (scipy.stats.dirichlet_multinomial.var), float64. Example: stats.dirichlet_multinomial.var([1, 1], 2) is [2/3, 2/3].",
+      "signature": ["alpha", "n", "*", "device"],
+      "entry": {"operation": 38}, "arrays": ["alpha"], "params": ["n", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The variance of each count."}]
+    },
+    {
+      "name": "cov",
+      "doc": "Covariance matrix of the Dirichlet multinomial distribution (scipy.stats.dirichlet_multinomial.cov), float64. Example: stats.dirichlet_multinomial.cov([1, 1], 2) is [[2/3, -2/3], [-2/3, 2/3]].",
+      "signature": ["alpha", "n", "*", "device"],
+      "entry": {"operation": 39}, "arrays": ["alpha"], "params": ["n", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The covariance matrix."}]
+    }
+  ]
+}

@@ -1,0 +1,706 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""THE UNITS OF THE DISTRIBUTIONS OF VECTORS (lane w765b, 2026-12-23): scipy.stats `multivariate_normal`, `multivariate_t`,
+`dirichlet`, `multinomial`, `dirichlet_multinomial` and `multivariate_hypergeom` as functions of their parameters, in the prep
+lane's program model (x_prep/common.mojo). x_prep/stats_vectors_entry.mojo stages them. Their op words are further rows of the
+summary statistics' kind of the stage table (x_prep/stats_summary.mojo, x_prep/stage_split.mojo): no kind is added.
+
+ONE BODY EACH (what these units call, and never copies): log Gamma, digamma, the normal distribution and its quantile
+(core/special_d64.mojo), the inverse incomplete gamma (core/tails_d64.mojo), the binomial's and the hypergeometric's mass and
+quantile (core/discrete_d64.mojo), the counter stream (core/philox.mojo).
+
+THE FACTOR. A covariance C is factored L L' column by column, two stages a column (its pivot, then one unit a row below it); a
+density solves L z = x - m by substitution, one unit a point. With allow_singular C is taken apart by Jacobi rotations and
+eigenvalues up to 1e6 epsilon of the largest are 0 (SciPy's `_PSD`): the density is that of the subspace the others span, and a
+point off it has none.
+THE DRAWS. Draw j of sample s is a uniform of 52 bits at place j of stream (seed, s). A normal value is its quantile, a gamma
+value the inverse incomplete gamma function of it, a count the binomial or hypergeometric quantile given the counts before it:
+inversion throughout, so a seed gives the same values on every column.
+THE NORMAL INTEGRAL (Genz 1992): conditioned variable by variable, the integral over the unit cube is taken by SH_SHIFTS
+random shifts of a lattice with the roots of the primes as its generators, SH_POINTS points each, and the baker's map; for a
+t distribution one variable more scales the bounds.
+
+Every product is pinned (`dmul`), a NaN answer is the one quiet NaN word. No state, no allocation, no launch.
+"""
+from x_prep.common import FP, IP, p, st
+from x_prep.stats_bins import SB_BASE, SB_N
+from x_prep.stats_goodness import _rotate
+from x_prep.stats_measures import _dk, _get_d, _put_d
+from core.d64_words import (
+    D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_TWO, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dsqrt, dexp, dlog,
+    disnan, dlt, dle, dgt, deq, dneg, dabs, dfrom_int, dfloor, dmin, dmax, dw,
+)
+from core.discrete_d64 import DISC_BINOM, DISC_HYPERGEOM, disc_pmf, disc_quantile
+from core.philox import philox4x32_10
+from core.special_d64 import sd_digamma, sd_entr, sd_gammaln, sd_ndtr, sd_ndtri, sd_xlogy
+from core.tails_d64 import d_gammaincinv
+
+comptime SH_BASE = SB_BASE + SB_N
+comptime SH_MATRIX = SH_BASE + 0
+comptime SH_PIVOT = SH_BASE + 1
+comptime SH_COLUMN = SH_BASE + 2
+comptime SH_LOGDET = SH_BASE + 3
+comptime SH_EIGEN = SH_BASE + 4
+comptime SH_SQUARE = SH_BASE + 5
+comptime SH_SQUARE_SINGULAR = SH_BASE + 6
+comptime SH_ELLIPTIC = SH_BASE + 7
+comptime SH_ELLIPTIC_ENTROPY = SH_BASE + 8
+comptime SH_ELLIPTIC_DRAW = SH_BASE + 9
+comptime SH_ROOTS = SH_BASE + 10
+comptime SH_CUBE = SH_BASE + 11
+comptime SH_CUBE_MEAN = SH_BASE + 12
+comptime SH_CHECK = SH_BASE + 13
+#: a row a distribution: SH_MASS + SHD_*, SH_MOMENT + SHD_*
+comptime SH_MASS = SH_BASE + 14
+comptime SHD_DIRICHLET = 0
+comptime SHD_MULTINOMIAL = 1
+comptime SHD_DIRICHLET_MULTINOMIAL = 2
+comptime SHD_HYPERGEOM = 3
+comptime SHD_N = 4
+comptime SH_MOMENT = SH_MASS + SHD_N
+comptime SH_ENTROPY_TERM = SH_MOMENT + SHD_N
+comptime SH_ENTROPY = SH_ENTROPY_TERM + 1
+comptime SH_GAMMA_DRAW = SH_ENTROPY_TERM + 2
+comptime SH_SHARE = SH_ENTROPY_TERM + 3
+comptime SH_COUNT_DRAW = SH_ENTROPY_TERM + 4
+comptime SH_NORMAL = SH_ENTROPY_TERM + 5
+comptime SH_N = 14 + 2 * SHD_N + 6
+
+#: THE MOMENTS of SH_MOMENT
+comptime SHM_MEAN = 0
+comptime SHM_VAR = 1
+comptime SHM_COV = 2
+
+#: the planes of a mass's refusal flags
+comptime SH_FLAGS = 5
+
+comptime SH_SHIFTS = 8
+comptime SH_POINTS = 8192
+#: points of one unit
+comptime SH_RUN = 1024
+#: counts of one unit of the multinomial entropy's sum
+comptime SH_COUNTS = 1024
+
+comptime _LOG_2PI = dw(1.8378770664093454)
+comptime _LOG_PI = dw(1.1447298858494002)
+
+
+@always_inline
+def sh_uniform(seed: D64, s: Int, j: Int) -> D64:
+    """Draw j of stream s: 52 bits k of its Philox block j, (2 k + 1) / 2^53, exact and never 0 or 1; stream 0 is the one
+    the distributions of one number draw from (core/special_tails_eval.mojo `_uniform_midpoint`)."""
+    var block = SIMD[DType.uint32, 4](
+        UInt32(UInt64(j) & 0xFFFFFFFF), UInt32(UInt64(j) >> 32), UInt32(UInt64(s) & 0xFFFFFFFF), UInt32(UInt64(s) >> 32)
+    )
+    var w = philox4x32_10(block, SIMD[DType.uint32, 2](UInt32(seed & 0xFFFFFFFF), UInt32(seed >> 32)))
+    var k = (UInt64(w[0]) << 20) | (UInt64(w[1]) >> 12)
+    return ddiv(dfrom_int(Int(2 * k + 1)), dfrom_int(9007199254740992))
+
+
+# ---------------------------------------------------------------- the matrix of a covariance
+
+
+def sh_matrix_unit(t: Int, f: FP, q: IP):
+    """q = [SRC, FORM, n, OUT]; t = i n + j. The n x n matrix of a number (FORM 0: it times the identity), of its diagonal (1)
+    or as given (2)."""
+    var n = p(q, 2)
+    var i = t // n
+    var j = t - i * n
+    var r = D64_ZERO
+    if p(q, 1) == 2:
+        r = _get_d(f, p(q, 0) + 2 * t)
+    elif i == j:
+        r = _get_d(f, p(q, 0) + 2 * i * p(q, 1))
+    _put_d(f, p(q, 3) + 2 * t, r)
+
+
+@always_inline
+def _row_product(f: FP, at: Int, n: Int, i: Int, j: Int, k: Int) -> D64:
+    """The sum of L[i][u] L[j][u], u < k."""
+    var s = D64_ZERO
+    for u in range(k):  # small-loop(the columns before: at most the dimension)
+        s = dadd(s, dmul(_get_d(f, at + 2 * (i * n + u)), _get_d(f, at + 2 * (j * n + u))))
+    return s
+
+
+def sh_pivot_unit(t: Int, f: FP, q: IP):
+    """q = [L, n, k]; t = 0. The pivot of column k; NaN where what is left of the diagonal is no more than its rounding error:
+    the matrix is singular or not positive definite."""
+    var n = p(q, 1)
+    var k = p(q, 2)
+    var at = p(q, 0) + 2 * (k * n + k)
+    var whole = _get_d(f, at)
+    var d = dsub(whole, _row_product(f, p(q, 0), n, k, k, k))
+    var least = dmul(dmul(dfrom_int(n), _dk[2.220446049250313e-16]()), whole)
+    _put_d(f, at, dsqrt(d) if dgt(d, D64_ZERO) and dgt(d, least) else D64_NAN)
+
+
+def sh_column_unit(t: Int, f: FP, q: IP):
+    """q = [L, n, k]; t = row k + 1 + t. The factor's element in column k of the row."""
+    var n = p(q, 1)
+    var k = p(q, 2)
+    var i = k + 1 + t
+    var at = p(q, 0) + 2 * (i * n + k)
+    _put_d(f, at, ddiv(dsub(_get_d(f, at), _row_product(f, p(q, 0), n, i, k, k)), _get_d(f, p(q, 0) + 2 * (k * n + k))))
+
+
+def sh_logdet_unit(t: Int, f: FP, q: IP):
+    """q = [L, n, OUT]; t = 0. The logarithm of the determinant (NaN: not positive definite) and the rank n."""
+    var n = p(q, 1)
+    var s = D64_ZERO
+    for i in range(n):  # the diagonal
+        s = dadd(s, dlog(_get_d(f, p(q, 0) + 2 * (i * n + i))))
+    _put_d(f, p(q, 2), dmul(D64_TWO, s))
+    _put_d(f, p(q, 2) + 2, dfrom_int(n))
+
+
+def sh_eigen_unit(t: Int, f: FP, q: IP):
+    """q = [A, n, V, OUT, SCALE]; t = 0. The symmetric matrix at A taken apart in place: V its vectors by columns, SCALE each
+    one's 1 / sqrt(eigenvalue), or minus the support tolerance for an eigenvalue taken for 0; OUT the pseudo-determinant's
+    logarithm (NaN: an eigenvalue is below 0) and the rank."""
+    var n = p(q, 1)
+    var a = p(q, 0)
+    var v = p(q, 2)
+    for i in range(n):  # small-loop(the dimensions)
+        for j in range(n):  # small-loop(the dimensions)
+            _put_d(f, v + 2 * (i * n + j), D64_ONE if i == j else D64_ZERO)
+            if j > i:  # (the lower triangle is read, as SciPy's)
+                _put_d(f, a + 2 * (i * n + j), _get_d(f, a + 2 * (j * n + i)))
+    for _ in range(40):  # small-loop(the sweeps)
+        var off = D64_ZERO
+        var on = D64_ZERO
+        for i in range(n):  # small-loop(the dimensions)
+            on = dmax(on, dabs(_get_d(f, a + 2 * (i * n + i))))
+            for j in range(i + 1, n):  # small-loop(the dimensions)
+                off = dmax(off, dabs(_get_d(f, a + 2 * (i * n + j))))
+        if dle(off, dmul(_dk[1e-17](), on)):
+            break
+        for i in range(n - 1):  # small-loop(the rotations of one sweep)
+            for j in range(i + 1, n):  # small-loop(the rotations of one sweep)
+                _rotate(f, a, v, n, i, j)
+    var most = D64_ZERO
+    for i in range(n):  # small-loop(the dimensions)
+        most = dmax(most, dabs(_get_d(f, a + 2 * (i * n + i))))
+    var least = dmul(_dk[2.220446049250313e-10](), most)  # 1e6 epsilon
+    var log_det = D64_ZERO
+    var rank = 0
+    for i in range(n):  # small-loop(the dimensions)
+        var value = _get_d(f, a + 2 * (i * n + i))
+        if dgt(value, least):
+            rank += 1
+            log_det = dadd(log_det, dlog(value))
+            _put_d(f, p(q, 4) + 2 * i, ddiv(D64_ONE, dsqrt(value)))
+        else:
+            if disnan(value) or dlt(value, dneg(least)):
+                log_det = D64_NAN
+            _put_d(f, p(q, 4) + 2 * i, dneg(dmul(dfrom_int(1000), least)))
+    _put_d(f, p(q, 3), log_det)
+    _put_d(f, p(q, 3) + 2, dfrom_int(rank))
+
+
+# ---------------------------------------------------------------- multivariate_normal, multivariate_t
+
+
+def sh_square_unit(t: Int, f: FP, q: IP):
+    """q = [X, MEAN, L, n, ROOM, OUT]; t = point. The square of the length of L^-1 (x - m), by substitution in the point's n
+    words of ROOM."""
+    var n = p(q, 3)
+    var z = p(q, 4) + 2 * t * n
+    var s = D64_ZERO
+    for i in range(n):  # the dimensions
+        var r = dsub(_get_d(f, p(q, 0) + 2 * (t * n + i)), _get_d(f, p(q, 1) + 2 * i))
+        for j in range(i):  # the dimensions before
+            r = dsub(r, dmul(_get_d(f, p(q, 2) + 2 * (i * n + j)), _get_d(f, z + 2 * j)))
+        r = ddiv(r, _get_d(f, p(q, 2) + 2 * (i * n + i)))
+        _put_d(f, z + 2 * i, r)
+        s = dadd(s, dmul(r, r))
+    _put_d(f, p(q, 5) + 2 * t, s)
+
+
+def sh_square_singular_unit(t: Int, f: FP, q: IP):
+    """q = [X, MEAN, V, n, SCALE, OUT]; t = point. The same by the pseudo-inverse of `sh_eigen_unit`: infinite for a point off
+    the span of the vectors kept."""
+    var n = p(q, 3)
+    var s = D64_ZERO
+    var off = D64_ZERO
+    var bound = D64_INF
+    for k in range(n):  # the vectors
+        var r = D64_ZERO
+        for i in range(n):  # the dimensions
+            var e = dsub(_get_d(f, p(q, 0) + 2 * (t * n + i)), _get_d(f, p(q, 1) + 2 * i))
+            r = dadd(r, dmul(e, _get_d(f, p(q, 2) + 2 * (i * n + k))))
+        var scale = _get_d(f, p(q, 4) + 2 * k)
+        if dgt(scale, D64_ZERO):
+            r = dmul(r, scale)
+            s = dadd(s, dmul(r, r))
+        else:
+            bound = dneg(scale)
+            off = dadd(off, dmul(r, r))
+    if dgt(off, D64_ZERO) and not dlt(dsqrt(off), bound):
+        s = D64_INF
+    _put_d(f, p(q, 5) + 2 * t, s)
+
+
+@always_inline
+def _elliptic_log(square: D64, logdet: D64, rank: D64, df: D64) -> D64:
+    """The log density at the squared distance: the normal one for df 0 (or infinite), else Student's."""
+    if deq(square, D64_INF):
+        return D64_NEG_INF
+    if deq(df, D64_ZERO) or deq(df, D64_INF):
+        return dneg(dmul(D64_HALF, dadd(dadd(dmul(rank, _LOG_2PI), logdet), square)))
+    var both = dmul(D64_HALF, dadd(df, rank))
+    var r = dsub(sd_gammaln(both), sd_gammaln(dmul(D64_HALF, df)))
+    r = dsub(r, dmul(dmul(D64_HALF, rank), dadd(dlog(df), _LOG_PI)))
+    r = dsub(r, dmul(D64_HALF, logdet))
+    return dsub(r, dmul(both, dlog(dadd(D64_ONE, ddiv(square, df)))))
+
+
+def sh_elliptic_unit(t: Int, f: FP, q: IP):
+    """q = [SQUARES, DET, DF, LOG, OUT]; t = point. The density, or (LOG) its logarithm."""
+    var r = _elliptic_log(_get_d(f, p(q, 0) + 2 * t), _get_d(f, p(q, 1)), _get_d(f, p(q, 1) + 2), _get_d(f, p(q, 2)))
+    if p(q, 3) == 0:
+        r = D64_ZERO if deq(r, D64_NEG_INF) else dexp(r)
+    _put_d(f, p(q, 4) + 2 * t, r)
+
+
+def sh_elliptic_entropy_unit(t: Int, f: FP, q: IP):
+    """q = [DET, DF, OUT]; t = 0. The differential entropy: (r (log 2 pi + 1) + log det) / 2, or Student's."""
+    var logdet = _get_d(f, p(q, 0))
+    var rank = _get_d(f, p(q, 0) + 2)
+    var df = _get_d(f, p(q, 1))
+    var r = dmul(D64_HALF, dadd(dmul(rank, dadd(_LOG_2PI, D64_ONE)), logdet))
+    var many = ddiv(dmul(dfrom_int(400), rank), dadd(dlog(dmax(rank, D64_ONE)), D64_ONE))
+    if dgt(df, D64_ZERO) and not dlt(df, many):
+        # (from here on the functions below lose their digits against one another: the first terms in 1 / df, SciPy's rule)
+        if dlt(df, D64_INF):
+            var d2 = dmul(rank, rank)
+            var x = ddiv(D64_ONE, df)
+            var c4 = dsub(dadd(dmul(dmul(dfrom_int(-3), d2), rank), dmul(dfrom_int(8), d2)), dfrom_int(8))
+            var c5 = dadd(dsub(dmul(dmul(dfrom_int(3), d2), rank), dmul(dfrom_int(10), d2)), dfrom_int(16))
+            var tail = ddiv(dmul(d2, c5), dfrom_int(30))
+            tail = dadd(ddiv(dmul(rank, c4), dfrom_int(24)), dmul(x, tail))
+            tail = dadd(ddiv(dmul(d2, dsub(rank, D64_TWO)), dfrom_int(6)), dmul(x, tail))
+            tail = dadd(ddiv(dmul(rank, dsub(D64_TWO, rank)), dfrom_int(4)), dmul(x, tail))
+            r = dadd(r, dmul(x, dadd(rank, dmul(x, tail))))
+    elif dgt(df, D64_ZERO):
+        var half = dmul(D64_HALF, df)
+        var both = dmul(D64_HALF, dadd(df, rank))
+        r = dsub(sd_gammaln(half), sd_gammaln(both))
+        r = dadd(r, dmul(dmul(D64_HALF, rank), dadd(dlog(df), _LOG_PI)))
+        r = dadd(r, dmul(both, dsub(sd_digamma(both), sd_digamma(half))))
+        r = dadd(r, dmul(D64_HALF, logdet))
+    _put_d(f, p(q, 2), r)
+
+
+def sh_normal_unit(t: Int, f: FP, q: IP):
+    """q = [n, DF, SEED, OUT]; t = s (n + 1) + j. Normal draw j < n of sample s; the n-th word is what divides the sample: the
+    root of a chi-square draw over its degrees of freedom for a t distribution, else 1."""
+    var w = p(q, 0) + 1
+    var s = t // w
+    var j = t - s * w
+    var df = _get_d(f, p(q, 1))
+    var r = D64_ONE
+    if j < w - 1:
+        r = sd_ndtri(sh_uniform(_get_d(f, p(q, 2)), s, j))
+    elif dgt(df, D64_ZERO) and dlt(df, D64_INF):
+        var half = dmul(D64_HALF, df)
+        r = dsqrt(ddiv(d_gammaincinv(half, sh_uniform(_get_d(f, p(q, 2)), s, j)), half))
+    _put_d(f, p(q, 3) + 2 * t, r)
+
+
+def sh_elliptic_draw_unit(t: Int, f: FP, q: IP):
+    """q = [MEAN, L, n, DRAWS, SCALE, OUT, VECTORS]; t = s n + i. Coordinate i of sample s: m + L z over the sample's divisor
+    (`sh_normal_unit`). VECTORS 0: L the lower factor; else L holds the vectors of `sh_eigen_unit` and SCALE their scales, an
+    eigenvalue taken for 0 adding nothing."""
+    var n = p(q, 2)
+    var s = t // n
+    var i = t - s * n
+    var z = p(q, 3) + 2 * s * (n + 1)
+    var r = D64_ZERO
+    for j in range(i + 1 if p(q, 6) == 0 else n):  # the dimensions
+        var part = dmul(_get_d(f, p(q, 1) + 2 * (i * n + j)), _get_d(f, z + 2 * j))
+        if p(q, 6) != 0:
+            var scale = _get_d(f, p(q, 4) + 2 * j)
+            if not dgt(scale, D64_ZERO):
+                continue
+            part = ddiv(part, scale)
+        r = dadd(r, part)
+    _put_d(f, p(q, 5) + 2 * t, dadd(_get_d(f, p(q, 0) + 2 * i), ddiv(r, _get_d(f, z + 2 * n))))
+
+
+def sh_roots_unit(t: Int, f: FP, q: IP):
+    """q = [OUT, w, SEED]; t < w = variables + 1: the fractional part of the root of the (t + 1)-th prime, the lattice's
+    generator; then w shifts for each of the SH_SHIFTS lattices."""
+    if t >= p(q, 1):
+        var u = t - p(q, 1)
+        _put_d(f, p(q, 0) + 2 * t, sh_uniform(_get_d(f, p(q, 2)), u // p(q, 1), u % p(q, 1)))
+        return
+    var found = 0
+    var c = 1
+    while found <= t:  # small-loop(the numbers up to the prime: a few thousand for the largest dimension)
+        c += 1
+        var prime = True
+        var d = 2
+        while d * d <= c:  # small-loop(trial divisors)
+            if c % d == 0:
+                prime = False
+                break
+            d += 1
+        if prime:
+            found += 1
+    var root = dsqrt(dfrom_int(c))
+    _put_d(f, p(q, 0) + 2 * t, dsub(root, dfloor(root)))
+
+
+@always_inline
+def _lattice(k: Int, root: D64, shift: D64) -> D64:
+    """Point k (from 1) of a shifted lattice in one variable, after the baker's map, within (0, 1)."""
+    var x = dadd(dmul(dfrom_int(k), root), shift)
+    x = dsub(x, dfloor(x))
+    x = dabs(dsub(dmul(D64_TWO, x), D64_ONE))
+    return dmin(dmax(x, _dk[1e-16]()), _dk[0.9999999999999999]())
+
+
+def sh_cube_unit(t: Int, f: FP, q: IP):
+    """q = [LOWER, UPPER, L, n, DF, ROOTS, ROOM, OUT]; t = (c SH_SHIFTS + h) runs + u. For the box c (LOWER, UPPER: n
+    bounds less the mean each) the mean of the integrand over run u of shift h's points; the unit's n words of ROOM hold the
+    variables so far."""
+    comptime runs = SH_POINTS // SH_RUN
+    var n = p(q, 3)
+    var u = t % runs
+    var h = t // runs % SH_SHIFTS
+    var c = t // runs // SH_SHIFTS
+    var df = _get_d(f, p(q, 4))
+    var half = dmul(D64_HALF, df)
+    var student = dgt(df, D64_ZERO) and dlt(df, D64_INF)
+    var roots = p(q, 5)
+    var shifts = roots + 2 * (h + 1) * (n + 1)
+    var room = p(q, 6) + 2 * t * n
+    var total = D64_ZERO
+    for k in range(u * SH_RUN + 1, (u + 1) * SH_RUN + 1):  # one run's points
+        var wide = D64_ONE
+        if student:
+            var x = _lattice(k, _get_d(f, roots + 2 * n), _get_d(f, shifts + 2 * n))
+            wide = dsqrt(ddiv(d_gammaincinv(half, x), half))
+        var value = D64_ONE
+        for i in range(n):  # the variables
+            var s = D64_ZERO
+            for j in range(i):  # the variables before
+                s = dadd(s, dmul(_get_d(f, p(q, 2) + 2 * (i * n + j)), _get_d(f, room + 2 * j)))
+            var d = _get_d(f, p(q, 2) + 2 * (i * n + i))
+            var a = _get_d(f, p(q, 0) + 2 * (c * n + i))
+            var b = _get_d(f, p(q, 1) + 2 * (c * n + i))
+            var low = D64_ZERO if deq(a, D64_NEG_INF) else sd_ndtr(ddiv(dsub(dmul(a, wide), s), d))
+            var high = D64_ONE if deq(b, D64_INF) else sd_ndtr(ddiv(dsub(dmul(b, wide), s), d))
+            var inside = dsub(high, low)
+            value = dmul(value, inside)
+            if deq(value, D64_ZERO) or i == n - 1:
+                break
+            var x = _lattice(k, _get_d(f, roots + 2 * i), _get_d(f, shifts + 2 * i))
+            var at = dmin(dmax(dadd(low, dmul(x, inside)), _dk[1e-300]()), _dk[0.9999999999999999]())
+            _put_d(f, room + 2 * i, sd_ndtri(at))
+        total = dadd(total, value)
+    _put_d(f, p(q, 7) + 2 * t, ddiv(total, dfrom_int(SH_RUN)))
+
+
+def sh_cube_mean_unit(t: Int, f: FP, q: IP):
+    """q = [RUNS, OUT, SIGN]; t = box. The mean over the box's runs times the box's sign, held to [-1, 1]."""
+    comptime runs = SH_SHIFTS * (SH_POINTS // SH_RUN)
+    var s = D64_ZERO
+    for u in range(runs):  # small-loop(the box's runs)
+        s = dadd(s, _get_d(f, p(q, 0) + 2 * (t * runs + u)))
+    s = dmul(ddiv(s, dfrom_int(runs)), _get_d(f, p(q, 2) + 2 * t))
+    _put_d(f, p(q, 1) + 2 * t, D64_NAN if disnan(s) else dmin(dmax(s, dneg(D64_ONE)), D64_ONE))
+
+
+def sh_check_unit(t: Int, f: FP, q: IP):
+    """q = [UPPER, LOWER, POINTS, MEAN, n, SIDES, SIGN, BOUNDS]; t = box. The box of point t (POINTS, its upper corner) and the
+    lower corner (SIDES 1: LOWER one for all, 2: one a point, 0: none), less the mean, each side put in order: a side whose
+    ends are the wrong way round changes the box's sign (SciPy's rule)."""
+    var n = p(q, 4)
+    var sign = D64_ONE
+    for i in range(n):  # the dimensions
+        var m = _get_d(f, p(q, 3) + 2 * i)
+        var b = dsub(_get_d(f, p(q, 2) + 2 * (t * n + i)), m)
+        var a = D64_NEG_INF
+        if p(q, 5) != 0:
+            a = dsub(_get_d(f, p(q, 7) + 2 * ((t * n if p(q, 5) == 2 else 0) + i)), m)
+        if dlt(b, a):
+            var held = a
+            a = b
+            b = held
+            sign = dneg(sign)
+        _put_d(f, p(q, 0) + 2 * (t * n + i), b)
+        _put_d(f, p(q, 1) + 2 * (t * n + i), a)
+    _put_d(f, p(q, 6) + 2 * t, sign)
+
+
+# ---------------------------------------------------------------- the distributions on counts and shares
+
+
+@always_inline
+def _log_choose(n: D64, k: D64) -> D64:
+    return dsub(sd_gammaln(dadd(n, D64_ONE)), dadd(sd_gammaln(dadd(k, D64_ONE)), sd_gammaln(dadd(dsub(n, k), D64_ONE))))
+
+
+@always_inline
+def _is_count(x: D64) -> Bool:
+    return not dlt(x, D64_ZERO) and deq(dfloor(x), x)
+
+
+@always_inline
+def _mass[DIST: Int](t: Int, f: FP, q: IP):
+    """q = [X, k, STRIDE, STEP, PAR, N, LOG, OUT, FLAGS, GIVEN, POINTS]; t = point, its components at X + STEP t + STRIDE i (binary64
+    words). The density or mass, or (LOG) its logarithm, under the parameters PAR (k of them) and N (trials or draws). FLAGS, what
+    a point is refused for, SH_FLAGS planes of POINTS float32 words (POINTS 0: none kept), 0 or 1 each: a component at 0 with a
+    parameter below 1, a component below 0, one above 1, components that do not add up to 1 (within 1e-9, SciPy's rule), a
+    component that is no whole number. GIVEN k - 1: the last component is what the others leave."""
+    var k = p(q, 1)
+    var n = _get_d(f, p(q, 5))
+    var log_ = D64_ZERO
+    var total = D64_ZERO
+    var sum_a = D64_ZERO
+    var possible = True
+    var flags = 0
+    var least = D64_INF
+    var most = D64_NEG_INF
+    for i in range(k):  # the components
+        var a = _get_d(f, p(q, 4) + 2 * i)
+        var x: D64
+        if i < p(q, 9):
+            x = _get_d(f, p(q, 0) + 2 * (p(q, 3) * t + p(q, 2) * i))
+        else:
+            x = dsub(D64_ONE, total)
+        total = dadd(total, x)
+        sum_a = dadd(sum_a, a)
+        least = dmin(least, x)
+        most = dmax(most, x)
+        comptime if DIST == SHD_DIRICHLET:
+            if deq(x, D64_ZERO) and dlt(a, D64_ONE):
+                flags |= 1
+            log_ = dadd(log_, dsub(sd_xlogy(dsub(a, D64_ONE), x), sd_gammaln(a)))
+        else:
+            if not _is_count(x):
+                possible = False
+                if not deq(dfloor(x), x):
+                    flags |= 16
+                continue
+            comptime if DIST == SHD_MULTINOMIAL:
+                log_ = dadd(log_, dsub(sd_xlogy(x, a), sd_gammaln(dadd(x, D64_ONE))))
+            elif DIST == SHD_DIRICHLET_MULTINOMIAL:
+                log_ = dadd(log_, dsub(sd_gammaln(dadd(x, a)), dadd(sd_gammaln(a), sd_gammaln(dadd(x, D64_ONE)))))
+            else:
+                if dgt(x, a):
+                    possible = False
+                    continue
+                log_ = dadd(log_, _log_choose(a, x))
+    comptime if DIST == SHD_DIRICHLET:
+        log_ = dadd(log_, sd_gammaln(sum_a))
+        if dgt(most, D64_ONE):
+            flags |= 4
+        if dgt(dabs(dsub(total, D64_ONE)), _dk[1e-9]()):
+            flags |= 8
+        if disnan(total):
+            log_ = D64_NAN
+    else:
+        if not deq(total, n):
+            possible = False
+        comptime if DIST == SHD_MULTINOMIAL:
+            log_ = dadd(log_, sd_gammaln(dadd(n, D64_ONE)))
+        elif DIST == SHD_DIRICHLET_MULTINOMIAL:
+            log_ = dadd(log_, dsub(dadd(sd_gammaln(sum_a), sd_gammaln(dadd(n, D64_ONE))), sd_gammaln(dadd(n, sum_a))))
+        else:
+            log_ = dsub(log_, _log_choose(sum_a, n))
+    if dlt(least, D64_ZERO):
+        flags |= 2
+    if not possible:
+        log_ = D64_NEG_INF
+    if p(q, 6) == 0:
+        log_ = D64_ZERO if deq(log_, D64_NEG_INF) else dexp(log_)
+    _put_d(f, p(q, 7) + 2 * t, log_)
+    if p(q, 10) != 0:
+        for b in range(SH_FLAGS):  # small-loop(the flags)
+            st(f, p(q, 8) + b * p(q, 10) + t, Float32((flags >> b) & 1))
+
+
+@always_inline
+def _moment[DIST: Int](t: Int, f: FP, q: IP):
+    """q = [PAR, k, N, WHICH, OUT]; t = component i, or i k + j for the covariance (WHICH SHM_COV). With w_i = PAR_i over their
+    sum A, every covariance here is c (w_i [i = j] - w_i w_j) and every mean m w_i: Dirichlet c = 1 / (A + 1), m = 1;
+    multinomial c = m = n (w_i = PAR_i); Dirichlet-multinomial c = n (n + A) / (1 + A); hypergeometric c = n (A - n) / (A - 1)."""
+    var k = p(q, 1)
+    var n = _get_d(f, p(q, 2))
+    var total = D64_ZERO
+    for u in range(k):  # the components
+        total = dadd(total, _get_d(f, p(q, 0) + 2 * u))
+    comptime if DIST == SHD_MULTINOMIAL:
+        total = D64_ONE
+    elif DIST == SHD_HYPERGEOM:
+        if deq(total, D64_ZERO):  # (no ball at all: every count is 0)
+            total = D64_ONE
+    var i = t
+    var j = t
+    if p(q, 3) == SHM_COV:
+        i = t // k
+        j = t - i * k
+    var wi = ddiv(_get_d(f, p(q, 0) + 2 * i), total)
+    var wj = ddiv(_get_d(f, p(q, 0) + 2 * j), total)
+    var m = n
+    var c = n
+    comptime if DIST == SHD_DIRICHLET:
+        m = D64_ONE
+        c = ddiv(D64_ONE, dadd(total, D64_ONE))
+    elif DIST == SHD_DIRICHLET_MULTINOMIAL:
+        c = ddiv(dmul(n, dadd(n, total)), dadd(D64_ONE, total))
+    elif DIST == SHD_HYPERGEOM:
+        # (one ball, or all of them, leaves nothing to vary)
+        c = D64_ZERO
+        if dgt(total, D64_ONE):
+            c = ddiv(dmul(n, dsub(total, n)), dsub(total, D64_ONE))
+    var r = dmul(m, wi)
+    if p(q, 3) != SHM_MEAN:
+        r = dmul(c, dsub(wi if i == j else D64_ZERO, dmul(wi, wj)))
+    _put_d(f, p(q, 4) + 2 * t, r)
+
+
+def sh_entropy_term_unit(t: Int, f: FP, q: IP):
+    """q = [PAR, RUNS, N, DIRICHLET, OUT]; t = i RUNS + u. Component i's part of the entropy: Dirichlet's log Gamma(a) -
+    (a - 1) psi(a) (RUNS 1), or run u of the multinomial's n entr(p) + E log X!, X binomial (n, p): the counts from
+    u SH_COUNTS + 2 on, SH_COUNTS of them."""
+    var i = t // p(q, 1)
+    var u = t - i * p(q, 1)
+    var a = _get_d(f, p(q, 0) + 2 * i)
+    var r = D64_ZERO
+    if p(q, 3) != 0:
+        r = dsub(sd_gammaln(a), dmul(dsub(a, D64_ONE), sd_digamma(a)))
+    else:
+        var n = _get_d(f, p(q, 2))
+        if u == 0:
+            r = dmul(n, sd_entr(a))
+        for c in range(u * SH_COUNTS + 2, (u + 1) * SH_COUNTS + 2):  # one run's counts
+            var x = dfrom_int(c)
+            if dgt(x, n):
+                break
+            r = dadd(r, dmul(disc_pmf[DISC_BINOM](x, n, a, D64_ZERO), sd_gammaln(dadd(x, D64_ONE))))
+    _put_d(f, p(q, 4) + 2 * t, r)
+
+
+def sh_entropy_unit(t: Int, f: FP, q: IP):
+    """q = [PAR, k, N, DIRICHLET, TERMS, RUNS, OUT]; t = 0. The entropy from its components' parts."""
+    var k = p(q, 1)
+    var s = D64_ZERO
+    var total = D64_ZERO
+    for u in range(k * p(q, 5)):  # the parts
+        s = dadd(s, _get_d(f, p(q, 4) + 2 * u))
+    for i in range(k):  # the components
+        total = dadd(total, _get_d(f, p(q, 0) + 2 * i))
+    if p(q, 3) != 0:
+        s = dadd(dsub(s, sd_gammaln(total)), dmul(dsub(total, dfrom_int(k)), sd_digamma(total)))
+    else:
+        s = dsub(s, sd_gammaln(dadd(_get_d(f, p(q, 2)), D64_ONE)))
+    _put_d(f, p(q, 6), s)
+
+
+def sh_gamma_draw_unit(t: Int, f: FP, q: IP):
+    """q = [PAR, k, SEED, OUT]; t = s k + i. The logarithm of a gamma draw of shape a = PAR_i: one of shape a + 1 times a
+    uniform to the power 1 / a, which a small a does not take below the least double."""
+    var k = p(q, 1)
+    var s = t // k
+    var i = t - s * k
+    var a = _get_d(f, p(q, 0) + 2 * i)
+    var seed = _get_d(f, p(q, 2))
+    var r = dlog(d_gammaincinv(dadd(a, D64_ONE), sh_uniform(seed, s, 2 * i)))
+    _put_d(f, p(q, 3) + 2 * t, dadd(r, ddiv(dlog(sh_uniform(seed, s, 2 * i + 1)), a)))
+
+
+def sh_share_unit(t: Int, f: FP, q: IP):
+    """q = [DRAWS, k, OUT]; t = sample. The sample's k draws, given by their logarithms, over their sum: a Dirichlet draw."""
+    var k = p(q, 1)
+    var row = p(q, 0) + 2 * t * k
+    var most = D64_NEG_INF
+    for u in range(k):  # the components
+        most = dmax(most, _get_d(f, row + 2 * u))
+    var total = D64_ZERO
+    for u in range(k):  # the components
+        var v = dexp(dsub(_get_d(f, row + 2 * u), most))
+        _put_d(f, row + 2 * u, v)
+        total = dadd(total, v)
+    for u in range(k):  # the components
+        _put_d(f, p(q, 2) + 2 * (t * k + u), ddiv(_get_d(f, row + 2 * u), total))
+
+
+def sh_count_draw_unit(t: Int, f: FP, q: IP):
+    """q = [PAR, k, N, HYPERGEOM, SEED, OUT]; t = sample. The counts of the k kinds one after the other, each the quantile of
+    its distribution given those before it: binomial of the trials left, or hypergeometric of the draws and balls left."""
+    var k = p(q, 1)
+    var left = _get_d(f, p(q, 2))
+    var pool = D64_ZERO
+    for i in range(k):  # the kinds
+        pool = dadd(pool, _get_d(f, p(q, 0) + 2 * i))
+    var seed = _get_d(f, p(q, 4))
+    for i in range(k):  # the kinds
+        var a = _get_d(f, p(q, 0) + 2 * i)
+        var x = left
+        if i < k - 1:
+            var u = sh_uniform(seed, t, i)
+            if deq(left, D64_ZERO) or deq(a, D64_ZERO):
+                x = D64_ZERO
+            elif p(q, 3) != 0:
+                x = disc_quantile[DISC_HYPERGEOM](u, pool, a, left)
+            elif dlt(a, pool):
+                x = disc_quantile[DISC_BINOM](u, left, ddiv(a, pool), D64_ZERO)
+        left = dsub(left, x)
+        pool = dsub(pool, a)
+        _put_d(f, p(q, 5) + 2 * (t * k + i), x)
+
+
+# ---------------------------------------------------------------- the dispatch
+
+
+@always_inline
+def run_sh_unit[OP: Int](t: Int, f: FP, q: IP):
+    comptime if OP == SH_MATRIX:
+        sh_matrix_unit(t, f, q)
+    elif OP == SH_PIVOT:
+        sh_pivot_unit(t, f, q)
+    elif OP == SH_COLUMN:
+        sh_column_unit(t, f, q)
+    elif OP == SH_LOGDET:
+        sh_logdet_unit(t, f, q)
+    elif OP == SH_EIGEN:
+        sh_eigen_unit(t, f, q)
+    elif OP == SH_SQUARE:
+        sh_square_unit(t, f, q)
+    elif OP == SH_SQUARE_SINGULAR:
+        sh_square_singular_unit(t, f, q)
+    elif OP == SH_ELLIPTIC:
+        sh_elliptic_unit(t, f, q)
+    elif OP == SH_ELLIPTIC_ENTROPY:
+        sh_elliptic_entropy_unit(t, f, q)
+    elif OP == SH_ELLIPTIC_DRAW:
+        sh_elliptic_draw_unit(t, f, q)
+    elif OP == SH_ROOTS:
+        sh_roots_unit(t, f, q)
+    elif OP == SH_CUBE:
+        sh_cube_unit(t, f, q)
+    elif OP == SH_CUBE_MEAN:
+        sh_cube_mean_unit(t, f, q)
+    elif OP == SH_CHECK:
+        sh_check_unit(t, f, q)
+    elif OP >= SH_MASS and OP < SH_MASS + SHD_N:
+        _mass[OP - SH_MASS](t, f, q)
+    elif OP >= SH_MOMENT and OP < SH_MOMENT + SHD_N:
+        _moment[OP - SH_MOMENT](t, f, q)
+    elif OP == SH_ENTROPY_TERM:
+        sh_entropy_term_unit(t, f, q)
+    elif OP == SH_ENTROPY:
+        sh_entropy_unit(t, f, q)
+    elif OP == SH_GAMMA_DRAW:
+        sh_gamma_draw_unit(t, f, q)
+    elif OP == SH_SHARE:
+        sh_share_unit(t, f, q)
+    elif OP == SH_COUNT_DRAW:
+        sh_count_draw_unit(t, f, q)
+    elif OP == SH_NORMAL:
+        sh_normal_unit(t, f, q)

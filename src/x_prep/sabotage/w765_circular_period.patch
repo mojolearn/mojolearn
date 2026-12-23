@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_summary.mojo b/x_prep/stats_summary.mojo
+--- a/x_prep/stats_summary.mojo
++++ b/x_prep/stats_summary.mojo
+@@ -268,7 +268,7 @@
+             var y = _ipow(e, abs(order))
+             s1 = dadd(s1, y if order >= 0 else ddiv(D64_ONE, y))
+         elif TERM == SUT_CIRC:
+-            var wave = sx_sincos(dmul(x, factor))
++            var wave = sx_sincos(x)  # SABOTAGE w765-circular-period: the period is not read, both columns
+             s1 = dadd(s1, wave[0])
+             s2 = dadd(s2, wave[1])
+         else:

@@ -1,0 +1,919 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""THE UNITS OF THE GOODNESS-OF-FIT TESTS (lane w765b, 2026-12-23): scipy.stats `cramervonmises`, `cramervonmises_2samp`,
+`anderson_ksamp`, `epps_singleton_2samp` and `goodness_of_fit`, in the prep lane's program model (x_prep/common.mojo).
+x_prep/stats_goodness_entry.mojo stages them. Their op words are further rows of the summary statistics' kind of the stage
+table (x_prep/stats_summary.mojo, x_prep/stage_split.mojo): no kind is added.
+
+ONE BODY EACH (what these units call, or the entry stages, and never copies): the sort and the exact ranks (THE RANK of
+x_prep/sc_prep.mojo), the distance of a sample from a named distribution function (x_prep/stats_ktests.mojo SK_DIST, a
+word beside ks_1samp's), K_v (core/special_bessel_d64.mojo), the tails (core/tails_d64.mojo), sine and cosine
+(core/special_elem_d64.mojo), the counter stream (core/philox.mojo).
+
+THE LIMIT LAW OF CRAMER AND VON MISES' STATISTIC, and its first correction for a sample of n, are the two series in K_v of
+Csorgo and Faraway (1996), equations 1.2 and 1.8, as SciPy sums them; here to the last bits (terms below 1e-18, at most 40),
+where SciPy stops at 1e-7. Above 8 the law is 1 in float64.
+
+THE EXACT NULL OF THE TWO-SAMPLE STATISTIC (Xiao, Gordon and Yakovlev 2006). Every order of the two samples is a path of m
+steps right and n up; with L their least common multiple the statistic is a whole number zeta = sum (v L / m - u L / n)^2
+over the path's points. The paths by zeta: a table over (v, zeta), one stage an anti-diagonal u + v.
+
+THE MONTE CARLO NULL OF goodness_of_fit. Line 0 is the sample; line r a sample of the fitted distribution, its values the
+quantiles of (k + 1/2) / 2^24 with k 24 bits of the counter stream (seed, r, i). The k, whole float32 values, are sorted
+exactly; the quantile is monotone, so the line's sorted values are the quantiles of the sorted k. One unit a line fits it as
+the sample was fitted and forms its statistic.
+
+Every product is pinned (`dmul`), a NaN answer is the one quiet NaN word. No state, no allocation, no launch.
+"""
+from x_prep.common import FP, IP, p, ld, raw, ldi, is_nan
+from x_prep.sc_prep import _rank_before, _rank_order
+from x_prep.stats_measures import _carry, _dk, _get_d, _mul2_add, _put_d, _two_word, st_get64, st_put64
+from x_prep.stats_ranks import SR_BASE, SR_N
+from x_prep.stats_summary import SU_BLOCK
+from core.d64_words import (
+    D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_TWO, D64_INF, dadd, dsub, dmul, ddiv, dsqrt, dexp, dlog, dpow, disnan,
+    dlt, dle, dgt, deq, dneg, dabs, dfrom_int, dfrom_f32, dmin, dmax, dw,
+)
+from core.philox import PhiloxState
+from core.special_bessel_d64 import sx_kv
+from core.special_d64 import sd_expm1, sd_log1p, sd_ndtr, sd_ndtri
+from core.special_elem_d64 import sx_sincos
+from core.tails_d64 import d_betaincinv, d_chdtrc, d_log_ndtr
+
+comptime SG_BASE = SR_BASE + SR_N
+comptime SG_CVM_FIN = SG_BASE + 0
+comptime SG_CVM2_SUM = SG_BASE + 1
+comptime SG_CVM2_FIN = SG_BASE + 2
+comptime SG_PATH_START = SG_BASE + 3
+comptime SG_PATH_STEP = SG_BASE + 4
+comptime SG_PATH_TAIL = SG_BASE + 5
+#: three rows: the variants 'midrank', 'right', 'continuous'
+comptime SG_AK_SUM = SG_BASE + 6
+comptime SG_AK_HARM = SG_BASE + 9
+comptime SG_AK_G = SG_BASE + 10
+comptime SG_AK_FIN = SG_BASE + 11
+comptime SG_ES_SCALE = SG_BASE + 12
+comptime SG_ES_MEAN = SG_BASE + 13
+comptime SG_ES_CROSS = SG_BASE + 14
+comptime SG_ES_FIN = SG_BASE + 15
+comptime SG_DRAW = SG_BASE + 16
+#: goodness_of_fit: a row a distribution and statistic, SG_FIT + SGS_N distribution + statistic
+comptime SG_FIT = SG_BASE + 17
+comptime SGD_NORM = 0
+comptime SGD_EXPON = 1
+comptime SGD_UNIFORM = 2
+comptime SGD_LAPLACE = 3
+comptime SGD_N = 4
+comptime SGS_N = 4
+comptime SG_FIT_FIN = SG_FIT + SGD_N * SGS_N
+comptime SG_MEDIAN = SG_FIT_FIN + 1
+comptime SG_N = 19 + SGD_N * SGS_N
+
+comptime AK_MIDRANK = 0
+comptime AK_RIGHT = 1
+comptime AK_CONTINUOUS = 2
+
+#: goodness_of_fit's statistics
+comptime SGS_AD = 0
+comptime SGS_KS = 1
+comptime SGS_CVM = 2
+comptime SGS_FILLIBEN = 3
+
+#: cramervonmises_2samp's 'auto': the exact null up to this many values in either sample (SciPy's rule)
+comptime SG_CVM_AUTO = 20
+
+comptime _PI = UInt64(0x400921FB54442D18)
+comptime _SMALL = dw(1e-18)
+comptime _QUARTER = dw(0.25)
+comptime _THREE_QUARTERS = dw(0.75)
+comptime _FIVE_QUARTERS = dw(1.25)
+comptime _TERMS = 40
+
+
+# ---------------------------------------------------------------- cramervonmises
+
+
+@always_inline
+def _kv_scaled(v: D64, z: D64) -> D64:
+    """exp(-z) K_v(z)."""
+    return dmul(dexp(dmul(dneg(D64_TWO), z)), sx_kv(v, z, D64_ONE))
+
+
+def cvm_limit_cdf(x: D64) -> D64:
+    """The limit law of the statistic at x (module note)."""
+    if not dgt(x, D64_ZERO):
+        return D64_NAN if disnan(x) else D64_ZERO
+    if dgt(x, dfrom_int(8)):
+        return D64_ONE
+    var by = dmul(dmul(_PI, dsqrt(_PI)), dsqrt(x))
+    var ratio = dsqrt(_PI)  # Gamma(k + 1/2) / k!
+    var s = D64_ZERO
+    for k in range(_TERMS):  # small-loop(the series: its terms fall as exp(-2 k^2 / x))
+        var y = dfrom_int(4 * k + 1)
+        var z = ddiv(dmul(y, y), dmul(dfrom_int(16), x))
+        var term = dmul(dmul(ddiv(ratio, by), dsqrt(y)), _kv_scaled(_QUARTER, z))
+        s = dadd(s, term)
+        if dlt(term, _SMALL):
+            break
+        ratio = dmul(ratio, ddiv(dfrom_int(2 * k + 1), dfrom_int(2 * k + 2)))
+    return s
+
+
+@always_inline
+def _ed2(y: D64) -> D64:
+    var h = dmul(D64_HALF, y)
+    var z = dmul(h, h)
+    var b = dadd(_kv_scaled(_QUARTER, z), _kv_scaled(_THREE_QUARTERS, z))
+    return ddiv(dmul(dmul(h, dsqrt(h)), b), dsqrt(_PI))
+
+
+@always_inline
+def _ed3(y: D64) -> D64:
+    var h = dmul(D64_HALF, y)
+    var z = dmul(h, h)
+    var b = dsub(dadd(dmul(D64_TWO, _kv_scaled(_QUARTER, z)), dmul(dfrom_int(3), _kv_scaled(_THREE_QUARTERS, z))),
+                 _kv_scaled(_FIVE_QUARTERS, z))
+    return ddiv(dmul(dmul(dmul(h, h), dsqrt(h)), b), dsqrt(_PI))
+
+
+def _cvm_correction(x: D64) -> D64:
+    """psi_1(x) - V(x) / 12 of Csorgo and Faraway's equation 1.10."""
+    var root = dsqrt(x)
+    var sx = dmul(D64_TWO, root)
+    var fourth = dsqrt(root)
+    var y1 = dmul(root, fourth)  # x^(3/4)
+    var y2 = dmul(x, fourth)  # x^(5/4)
+    var ratio = dsqrt(_PI)  # Gamma(k + 1/2) / k!
+    var s = D64_ZERO
+    for k in range(_TERMS):  # small-loop(the series)
+        var m = dfrom_int(2 * k + 1)
+        var at1 = ddiv(dfrom_int(4 * k + 1), sx)
+        var at3 = ddiv(dfrom_int(4 * k + 3), sx)
+        var at5 = ddiv(dfrom_int(4 * k + 5), sx)
+        var e1 = ddiv(dmul(m, _ed2(at3)), dmul(dfrom_int(9), y1))
+        var e2 = ddiv(_ed3(at1), dmul(dfrom_int(72), y2))
+        # 2 (m + 2) Gamma(k + 3/2) / 12, Gamma(k + 3/2) = (k + 1/2) Gamma(k + 1/2)
+        var e3 = ddiv(dmul(dmul(dfrom_int(2 * k + 3), m), _ed3(at5)), dmul(dfrom_int(12), y2))
+        var e4 = ddiv(dmul(dmul(dfrom_int(7), m), dadd(_ed2(at1), _ed2(at5))), dmul(dfrom_int(144), y1))
+        var term = ddiv(dmul(ratio, dadd(dadd(e1, e2), dadd(e3, e4))), _PI)
+        s = dsub(s, term)
+        if dlt(dabs(term), _SMALL):
+            break
+        ratio = dmul(ratio, ddiv(m, dfrom_int(2 * k + 2)))
+    return s
+
+
+def sg_cvm_fin_unit(t: Int, f: FP, q: IP):
+    """q = [REC, nb, START, n, OMIT, STAT, PV]; t = line. Cramer and von Mises' W = 1 / (12 m) + the sum, and 1 less the
+    distribution function of a sample of m (Csorgo and Faraway's equation 1.8). NaN for a line holding a NaN unless OMIT,
+    or fewer than two values."""
+    var m = ldi(f, p(q, 2) + 2 * t + 1)
+    var w = D64_NAN
+    var pv = D64_NAN
+    if m > 1 and (m == p(q, 3) or p(q, 4) != 0):
+        var mm = dfrom_int(m)
+        var least = ddiv(D64_ONE, dmul(dfrom_int(12), mm))
+        w = D64_ZERO
+        for b in range(p(q, 1)):  # the line's blocks
+            w = dadd(w, _get_d(f, p(q, 0) + 2 * (t * p(q, 1) + b)))
+        w = dadd(least, w)
+        if not disnan(w):
+            var cdf = D64_ZERO
+            if not dlt(w, ddiv(mm, dfrom_int(3))):
+                cdf = D64_ONE
+            elif dgt(w, least):
+                cdf = dadd(dmul(cvm_limit_cdf(w), dadd(D64_ONE, least)), ddiv(_cvm_correction(w), mm))
+            pv = dmin(dmax(dsub(D64_ONE, cdf), D64_ZERO), D64_ONE)
+    _put_d(f, p(q, 5) + 2 * t, w)
+    _put_d(f, p(q, 6) + 2 * t, pv)
+
+
+# ---------------------------------------------------------------- cramervonmises_2samp
+
+
+def sg_cvm2_sum_unit(t: Int, f: FP, q: IP):
+    """q = [SORTED, n, START, nb, POOL, N, PAIRS, REC]; t = c nb + b. Over block b of line c's sorted sample, the sum of the
+    squares of twice (the i-th value's average rank in the pool less i), two exact words."""
+    var n = p(q, 1)
+    var nb = p(q, 3)
+    var wide = p(q, 5)
+    var c = t // nb
+    var b = t - c * nb
+    var pool = p(q, 4) + c * wide
+    var pairs = p(q, 6) + 2 * c * wide
+    var hi_ = 0
+    var lo_ = 0
+    for i in range(b * SU_BLOCK, min(ldi(f, p(q, 2) + 2 * c + 1), (b + 1) * SU_BLOCK)):  # one block's values
+        var w = UInt64(_rank_order(ld(f, p(q, 0) + c * n + i), False)) << 32
+        var e = (_rank_before(f, pool, -1, 0, pairs, wide, UInt64(0), w)
+                 + _rank_before(f, pool, -1, 0, pairs, wide, UInt64(0), w | UInt64(0xFFFFFFFF)) + 1 - 2 * (i + 1))
+        _mul2_add(abs(e), abs(e), hi_, lo_)
+    _carry(hi_, lo_)
+    st_put64(f, p(q, 7) + 4 * t, hi_)
+    st_put64(f, p(q, 7) + 4 * t + 2, lo_)
+
+
+def sg_cvm2_fin_unit(t: Int, f: FP, q: IP):
+    """q = [RECX, nbx, RECY, nby, STARTX, STARTY, nx, ny, OMIT, METHOD, STAT, PV, NULL]; t = test. The two-sample T
+    (Anderson 1962, equations 9 and 10), its p-value by the limit law of the normalized statistic, and, for a test whose
+    p-value is the exact one (METHOD 2, or 0 up to SG_CVM_AUTO values), NULL: the sizes of the samples and zeta (module note),
+    three integers (else 0s)."""
+    var m = ldi(f, p(q, 4) + 2 * t + 1)
+    var n = ldi(f, p(q, 5) + 2 * t + 1)
+    var stat = D64_NAN
+    var pv = D64_NAN
+    var held = 0
+    var zeta = 0
+    if m > 1 and n > 1 and (p(q, 8) != 0 or (m == p(q, 6) and n == p(q, 7))):
+        var hx = 0
+        var lx = 0
+        for b in range(p(q, 1)):  # the first sample's blocks
+            hx += st_get64(f, p(q, 0) + 4 * (t * p(q, 1) + b))
+            lx += st_get64(f, p(q, 0) + 4 * (t * p(q, 1) + b) + 2)
+        var hy = 0
+        var ly = 0
+        for b in range(p(q, 3)):  # the second sample's blocks
+            hy += st_get64(f, p(q, 2) + 4 * (t * p(q, 3) + b))
+            ly += st_get64(f, p(q, 2) + 4 * (t * p(q, 3) + b) + 2)
+        _carry(hx, lx)
+        _carry(hy, ly)
+        var fm = dfrom_int(m)
+        var fn_ = dfrom_int(n)
+        var k = dmul(fm, fn_)
+        var both = dfrom_int(m + n)
+        var four = dfrom_int(4)
+        var u = ddiv(dadd(dmul(fm, _two_word(hx, lx)), dmul(fn_, _two_word(hy, ly))), four)
+        stat = dsub(ddiv(u, dmul(k, both)), ddiv(dsub(dmul(four, k), D64_ONE), dmul(dfrom_int(6), both)))
+        if p(q, 9) == 2 or (p(q, 9) == 0 and max(m, n) <= SG_CVM_AUTO):
+            held = m
+            # (small samples: the high words are 0) floor(L^2 (m + n) (6 (4 u) - 4 m n (4 m n - 1)) / (24 (m n)^2))
+            var a = m
+            var b = n
+            while b != 0:  # small-loop(Euclid's algorithm)
+                var r = a % b
+                a = b
+                b = r
+            var mn = m * n
+            var lcm = mn // a
+            zeta = lcm * lcm * (m + n) * (6 * (m * lx + n * ly) - 4 * mn * (4 * mn - 1)) // (24 * mn * mn)
+        else:
+            var one = D64_ONE
+            var et = ddiv(dadd(one, ddiv(one, both)), dfrom_int(6))
+            var squares = dadd(dmul(fm, fm), dmul(fn_, fn_))
+            var vt = dmul(dadd(both, one), dsub(dsub(dmul(dmul(four, k), both), dmul(dfrom_int(3), squares)),
+                                                dmul(D64_TWO, k)))
+            vt = ddiv(vt, dmul(dmul(dfrom_int(180), k), dmul(both, both)))
+            var tn = dadd(ddiv(one, dfrom_int(6)), ddiv(dsub(stat, et), dsqrt(dmul(dfrom_int(45), vt))))
+            pv = one
+            if not dlt(tn, _dk[0.003]()):
+                pv = dmin(dmax(dsub(one, cvm_limit_cdf(tn)), D64_ZERO), one)
+    _put_d(f, p(q, 10) + 2 * t, stat)
+    _put_d(f, p(q, 11) + 2 * t, pv)
+    var null = p(q, 12) + 6 * t
+    st_put64(f, null, held)
+    st_put64(f, null + 2, n if held > 0 else 0)
+    st_put64(f, null + 4, zeta)
+
+
+def sg_path_start_unit(t: Int, f: FP, q: IP):
+    """q = [TABLE]; t = cell. One path to the origin, of zeta 0."""
+    _put_d(f, p(q, 0) + 2 * t, D64_ONE if t == 0 else D64_ZERO)
+
+
+def sg_path_step_unit(t: Int, f: FP, q: IP):
+    """q = [OLD, NEW, W, s, n, a, b]; t = v W + zeta. The paths to the point (v, s - v) with sum zeta, from those to its two
+    neighbours of the anti-diagonal before."""
+    var wide = p(q, 2)
+    var v = t // wide
+    var u = p(q, 3) - v
+    var ways = D64_ZERO
+    if u >= 0 and u <= p(q, 4):
+        var step = p(q, 5) * v - p(q, 6) * u
+        var less = t - v * wide - step * step
+        if less >= 0:
+            if u > 0:
+                ways = _get_d(f, p(q, 0) + 2 * (v * wide + less))
+            if v > 0:
+                ways = dadd(ways, _get_d(f, p(q, 0) + 2 * ((v - 1) * wide + less)))
+    _put_d(f, p(q, 1) + 2 * t, ways)
+
+
+def sg_path_tail_unit(t: Int, f: FP, q: IP):
+    """q = [ROW, W, m, n, NULL, PV]; t = test. For the tests of samples of m and n values (NULL): the share of the paths
+    whose zeta is at least the test's."""
+    var null = p(q, 4) + 6 * t
+    if st_get64(f, null) != p(q, 2) or st_get64(f, null + 2) != p(q, 3):
+        return
+    var least = st_get64(f, null + 4)
+    var total = D64_ZERO
+    var tail = D64_ZERO
+    for z in range(p(q, 1)):  # the values of zeta
+        var ways = _get_d(f, p(q, 0) + 2 * z)
+        total = dadd(total, ways)
+        if z >= least:
+            tail = dadd(tail, ways)
+    _put_d(f, p(q, 5) + 2 * t, ddiv(tail, total))
+
+
+# ---------------------------------------------------------------- anderson_ksamp
+
+
+@always_inline
+def _bound(f: FP, at: Int, m: Int, v: Float32, after: Bool) -> Int:
+    """How many of the m sorted values at `at` are below v, or (`after`) up to it."""
+    var lo = -1
+    var hi = m
+    while hi - lo > 1:  # small-loop(a binary search)
+        var mid = (lo + hi) // 2
+        var w = ld(f, at + mid)
+        if w < v or (after and w == v):
+            lo = mid
+        else:
+            hi = mid
+    return hi
+
+
+@always_inline
+def _ak_sum[VARIANT: Int](t: Int, f: FP, q: IP):
+    """q = [POOL, N, nb, SORTED, TAB, REC]; t = i nb + b. Scholz and Stephens' sum for sample i (TAB: its place in SORTED and
+    its size) over the pooled sorted places of block b, over its size: a value's group of equal ones at its first place
+    ('midrank', equation 7; 'right', equation 6, without the largest value), or every place but the last ('continuous',
+    equation 3)."""
+    var total = p(q, 1)
+    var nb = p(q, 2)
+    var i = t // nb
+    var b = t - i * nb
+    var at = p(q, 3) + ldi(f, p(q, 4) + 2 * i)
+    var size = ldi(f, p(q, 4) + 2 * i + 1)
+    var nn = dfrom_int(total)
+    var fi = dfrom_int(size)
+    var s = D64_ZERO
+    for j in range(b * SU_BLOCK, min(total, (b + 1) * SU_BLOCK)):  # one block's places
+        var v = ld(f, p(q, 0) + j)
+        comptime if VARIANT == AK_CONTINUOUS:
+            if j + 1 == total:
+                continue
+            var place = dfrom_int(j + 1)
+            var e = dsub(dmul(nn, dfrom_int(_bound(f, at, size, v, True))), dmul(place, fi))
+            s = dadd(s, ddiv(dmul(e, e), dmul(place, dsub(nn, place))))
+        else:
+            if j > 0 and ld(f, p(q, 0) + j - 1) == v:
+                continue
+            var end = _bound(f, p(q, 0), total, v, True)
+            var equal = dfrom_int(end - j)
+            var right = dfrom_int(_bound(f, at, size, v, True))
+            comptime if VARIANT == AK_RIGHT:
+                if end == total:
+                    continue
+                var upto = dfrom_int(end)
+                var e = dsub(dmul(nn, right), dmul(upto, fi))
+                s = dadd(s, dmul(ddiv(equal, nn), ddiv(dmul(e, e), dmul(upto, dsub(nn, upto)))))
+            else:
+                var upto = dadd(dfrom_int(j), dmul(D64_HALF, equal))
+                var mine = dmul(D64_HALF, dadd(right, dfrom_int(_bound(f, at, size, v, False))))
+                var e = dsub(dmul(nn, mine), dmul(upto, fi))
+                var by = dsub(dmul(upto, dsub(nn, upto)), ddiv(dmul(nn, equal), dfrom_int(4)))
+                s = dadd(s, dmul(ddiv(equal, nn), ddiv(dmul(e, e), by)))
+    _put_d(f, p(q, 5) + 2 * t, ddiv(s, fi))
+
+
+def sg_ak_harm_unit(t: Int, f: FP, q: IP):
+    """q = [N, SUMS]; t = block. The sum of 1 / (N - r) over the block's r = 1 .. N - 1."""
+    var s = D64_ZERO
+    for i in range(t * SU_BLOCK, min(p(q, 0) - 1, (t + 1) * SU_BLOCK)):  # one block's terms
+        s = dadd(s, ddiv(D64_ONE, dfrom_int(p(q, 0) - 1 - i)))
+    _put_d(f, p(q, 1) + 2 * t, s)
+
+
+def sg_ak_g_unit(t: Int, f: FP, q: IP):
+    """q = [N, SUMS, OUT]; t = block. The sum over the block's j = r + 1 of (1 / j) sum_(i < j) 1 / (N - i), j below N."""
+    var s = D64_ZERO
+    for b in range(t):  # the blocks before
+        s = dadd(s, _get_d(f, p(q, 1) + 2 * b))
+    var g = D64_ZERO
+    for i in range(t * SU_BLOCK, min(p(q, 0) - 2, (t + 1) * SU_BLOCK)):  # one block's terms
+        s = dadd(s, ddiv(D64_ONE, dfrom_int(p(q, 0) - 1 - i)))
+        g = dadd(g, ddiv(s, dfrom_int(i + 2)))
+    _put_d(f, p(q, 2) + 2 * t, g)
+
+
+@always_inline
+def _critical(i: Int, m: D64) -> D64:
+    """The critical value i of the k-sample statistic for m = k - 1 (Scholz and Stephens 1987, table 2)."""
+    comptime w0 = SIMD[DType.uint64, 8](dw(0.675), dw(1.281), dw(1.645), dw(1.96), dw(2.326), dw(2.573), dw(3.085), 0)
+    comptime w1 = SIMD[DType.uint64, 8](dw(-0.245), dw(0.25), dw(0.678), dw(1.149), dw(1.822), dw(2.364), dw(3.615), 0)
+    comptime w2 = SIMD[DType.uint64, 8](dw(-0.105), dw(-0.305), dw(-0.362), dw(-0.391), dw(-0.396), dw(-0.345), dw(-0.154), 0)
+    var b0 = w0
+    var b1 = w1
+    var b2 = w2
+    return dadd(b0[i], dadd(ddiv(b1[i], dsqrt(m)), ddiv(b2[i], m)))
+
+
+@always_inline
+def _critical_level(i: Int) -> D64:
+    comptime words = SIMD[DType.uint64, 8](dw(0.25), dw(0.1), dw(0.05), dw(0.025), dw(0.01), dw(0.005), dw(0.001), 0)
+    var level = words
+    return level[i]
+
+
+@always_inline
+def _level_of(x: D64, m: D64) -> D64:
+    """The level at x of the parabola through the logarithms of the seven levels, by least squares over the critical values
+    (SciPy's polyfit), in the polynomials orthogonal over them (Forsythe)."""
+    var seven = dfrom_int(7)
+    var mean = D64_ZERO
+    var c0 = D64_ZERO
+    for i in range(7):  # small-loop(the critical values)
+        mean = dadd(mean, _critical(i, m))
+        c0 = dadd(c0, dlog(_critical_level(i)))
+    mean = ddiv(mean, seven)
+    c0 = ddiv(c0, seven)
+    var s2 = D64_ZERO
+    var s3 = D64_ZERO
+    var c1 = D64_ZERO
+    for i in range(7):  # small-loop(the critical values)
+        var e = dsub(_critical(i, m), mean)
+        s2 = dadd(s2, dmul(e, e))
+        s3 = dadd(s3, dmul(e, dmul(e, e)))
+        c1 = dadd(c1, dmul(e, dlog(_critical_level(i))))
+    var turn = ddiv(s3, s2)
+    var flat = ddiv(s2, seven)
+    var top = D64_ZERO
+    var under = D64_ZERO
+    for i in range(7):  # small-loop(the critical values)
+        var e = dsub(_critical(i, m), mean)
+        var second = dsub(dmul(dsub(e, turn), e), flat)
+        under = dadd(under, dmul(second, second))
+        top = dadd(top, dmul(second, dlog(_critical_level(i))))
+    var e = dsub(x, mean)
+    var line = dadd(c0, dmul(ddiv(c1, s2), e))
+    return dexp(dadd(line, dmul(ddiv(top, under), dsub(dmul(dsub(e, turn), e), flat))))
+
+
+def sg_ak_fin_unit(t: Int, f: FP, q: IP):
+    """q = [REC, k, nb, TAB, N, HARM, G, VARIANT, START, STAT, PV, CAP]; t = 0. The k-sample Anderson-Darling statistic
+    standardized (Scholz and Stephens 1987, equations 4 and 8), its level by `_level_of`, held to [0.001, 0.25], the range of
+    the table; CAP, a float32 word: -1 held at 0.25, 1 at 0.001. NaN where a value is NaN."""
+    var k = p(q, 1)
+    var nb = p(q, 2)
+    var total = p(q, 4)
+    var stat = D64_NAN
+    var pv = D64_NAN
+    var cap = Float32(0)
+    if ldi(f, p(q, 8) + 1) == total:
+        var nn = dfrom_int(total)
+        var a2 = D64_ZERO
+        var hh = D64_ZERO
+        for i in range(k):  # the samples
+            var s = D64_ZERO
+            for b in range(nb):  # the blocks
+                s = dadd(s, _get_d(f, p(q, 0) + 2 * (i * nb + b)))
+            a2 = dadd(a2, s)
+            hh = dadd(hh, ddiv(D64_ONE, dfrom_int(ldi(f, p(q, 3) + 2 * i + 1))))
+        if p(q, 7) == AK_CONTINUOUS:
+            a2 = ddiv(a2, nn)
+        elif p(q, 7) == AK_MIDRANK:
+            a2 = ddiv(dmul(a2, dsub(nn, D64_ONE)), nn)
+        var h = D64_ZERO
+        var g = D64_ZERO
+        for b in range(nb):  # the blocks
+            h = dadd(h, _get_d(f, p(q, 5) + 2 * b))
+            g = dadd(g, _get_d(f, p(q, 6) + 2 * b))
+        var kk = dfrom_int(k)
+        var m = dfrom_int(k - 1)
+        var k2 = dmul(kk, kk)
+        var i2 = D64_TWO
+        var i4 = dfrom_int(4)
+        var i6 = dfrom_int(6)
+        var g2 = dmul(i2, g)
+        var g4 = dmul(i4, g)
+        var h2 = dmul(i2, h)
+        var h4 = dmul(i4, h)
+        var h8 = dmul(dfrom_int(8), h)
+        var ca = dadd(dmul(dsub(g4, i6), m), dmul(dsub(dfrom_int(10), dmul(i6, g)), hh))
+        var cb = dadd(dadd(dmul(dsub(g2, i4), k2), dmul(h8, kk)),
+                      dadd(dmul(dsub(dsub(g2, dmul(dfrom_int(14), h)), i4), hh), dsub(dsub(g4, h8), i6)))
+        var cc = dadd(dadd(dmul(dsub(dadd(dmul(i6, h), g2), i2), k2), dmul(dadd(dsub(h4, g4), i6), kk)),
+                      dadd(dmul(dsub(h2, i6), hh), h4))
+        var cd = dsub(dmul(dadd(h2, i6), k2), dmul(h4, kk))
+        var top = dadd(dmul(dadd(dmul(dadd(dmul(ca, nn), cb), nn), cc), nn), cd)
+        var under = dmul(dmul(dfrom_int(total - 1), dfrom_int(total - 2)), dfrom_int(total - 3))
+        stat = ddiv(dsub(a2, m), dsqrt(ddiv(top, under)))
+        if dlt(stat, _critical(0, m)):
+            pv = _critical_level(0)
+            cap = Float32(-1)
+        elif dgt(stat, _critical(6, m)):
+            pv = _critical_level(6)
+            cap = Float32(1)
+        elif not disnan(stat):
+            pv = _level_of(stat, m)
+    _put_d(f, p(q, 9), stat)
+    _put_d(f, p(q, 10), pv)
+    f.unsafe_store(p(q, 11), cap)
+
+
+# ---------------------------------------------------------------- epps_singleton_2samp
+
+
+def sg_es_scale_unit(t: Int, f: FP, q: IP):
+    """q = [SORTED, N, START, SCALE]; t = test. Half the interquartile range of the pooled values (numpy's linear
+    quantiles, in binary64), infinite values included."""
+    var at = p(q, 0) + t * p(q, 1)
+    var m = ldi(f, p(q, 2) + 2 * t + 1)
+    var r = D64_NAN
+    if m > 0:
+        var ends = SIMD[DType.uint64, 2](0, 0)
+        for side in range(2):  # small-loop(the two quartiles)
+            var twelfth = (m - 1) * (3 if side == 1 else 1)  # four times the place
+            var k = twelfth // 4
+            var low = dfrom_f32(ld(f, at + k))
+            var part = ddiv(dfrom_int(twelfth - 4 * k), dfrom_int(4))
+            ends[side] = low if k + 1 >= m else dadd(low, dmul(part, dsub(dfrom_f32(ld(f, at + k + 1)), low)))
+        r = dmul(D64_HALF, dsub(ends[1], ends[0]))
+    _put_d(f, p(q, 3) + 2 * t, r)
+
+
+@always_inline
+def _es_wave(x: D64, points: Int, f: FP, scale: D64, j: Int, count: Int) -> D64:
+    """Component j of the empirical characteristic function's summand at x: the cosines at the `count` points, then the
+    sines."""
+    var u = j if j < count else j - count
+    var wave = sx_sincos(dmul(ddiv(_get_d(f, points + 2 * u), scale), x))
+    return wave[1] if j < count else wave[0]
+
+
+def sg_es_mean_unit(t: Int, f: FP, q: IP):
+    """q = [X, n, POINTS, count, SCALE, OUT]; t = c 2 count + j. The sum of component j over line c's values, and how many
+    there are; an infinite value makes it NaN."""
+    var n = p(q, 1)
+    var count = p(q, 3)
+    var c = t // (2 * count)
+    var j = t - 2 * c * count
+    var scale = _get_d(f, p(q, 4) + 2 * c)
+    var s = D64_ZERO
+    var m = 0
+    for i in range(n):  # the line's values
+        var v = raw(f, p(q, 0) + c * n + i)
+        if is_nan(v):
+            continue
+        m += 1
+        s = dadd(s, _es_wave(dfrom_f32(v), p(q, 2), f, scale, j, count))
+    _put_d(f, p(q, 5) + 4 * t, ddiv(s, dfrom_int(m)))
+    st_put64(f, p(q, 5) + 4 * t + 2, m)
+
+
+def sg_es_cross_unit(t: Int, f: FP, q: IP):
+    """q = [X, n, POINTS, count, SCALE, MEANS, OUT]; t = (c w + i) w + j, w = 2 count. The covariance, divisor n, of the
+    components i and j over line c's values about their MEANS."""
+    var n = p(q, 1)
+    var count = p(q, 3)
+    var w = 2 * count
+    var j = t % w
+    var row = t // w
+    var i = row % w
+    var c = row // w
+    var scale = _get_d(f, p(q, 4) + 2 * c)
+    var mi = _get_d(f, p(q, 5) + 4 * (c * w + i))
+    var mj = _get_d(f, p(q, 5) + 4 * (c * w + j))
+    var s = D64_ZERO
+    for u in range(n):  # the line's values
+        var v = raw(f, p(q, 0) + c * n + u)
+        if is_nan(v):
+            continue
+        var x = dfrom_f32(v)
+        s = dadd(s, dmul(dsub(_es_wave(x, p(q, 2), f, scale, i, count), mi),
+                         dsub(_es_wave(x, p(q, 2), f, scale, j, count), mj)))
+    _put_d(f, p(q, 6) + 2 * t, ddiv(s, dfrom_int(st_get64(f, p(q, 5) + 4 * c * w + 2))))
+
+
+def sg_es_fin_unit(t: Int, f: FP, q: IP):
+    """q = [MEANX, MEANY, COVX, COVY, count, nx, ny, OMIT, WORK, STAT, PV, SHORT]; t = test. Epps and Singleton's W = n g' C+ g,
+    g the difference of the means, C the covariances over their samples' shares, C+ its pseudo-inverse (Jacobi rotations in
+    WORK, two w x w matrices a test; eigenvalues up to 1e-15 of the largest are 0), its small-sample correction, and the
+    chi-square tail with C's rank; SHORT, a float32 word: 1 where the rank is short. NaN below five values in either sample."""
+    var count = p(q, 4)
+    var w = 2 * count
+    var m = st_get64(f, p(q, 0) + 4 * t * w + 2)
+    var n = st_get64(f, p(q, 1) + 4 * t * w + 2)
+    var stat = D64_NAN
+    var pv = D64_NAN
+    var short = Float32(0)
+    if m >= 5 and n >= 5 and (p(q, 7) != 0 or (m == p(q, 5) and n == p(q, 6))):
+        var both = dfrom_int(m + n)
+        var a = p(q, 8) + 4 * t * w * w
+        var v = a + 2 * w * w
+        var finite = True
+        for i in range(w):  # small-loop(the components)
+            for j in range(w):  # small-loop(the components)
+                var at = 2 * ((t * w + i) * w + j)
+                var x = dadd(dmul(ddiv(both, dfrom_int(m)), _get_d(f, p(q, 2) + at)),
+                             dmul(ddiv(both, dfrom_int(n)), _get_d(f, p(q, 3) + at)))
+                if disnan(x):
+                    finite = False
+                _put_d(f, a + 2 * (i * w + j), x)
+                _put_d(f, v + 2 * (i * w + j), D64_ONE if i == j else D64_ZERO)
+        if finite:
+            for _ in range(30):  # small-loop(the sweeps: a handful bring the rest to rounding)
+                var off = D64_ZERO
+                var on = D64_ZERO
+                for i in range(w):  # small-loop(the components)
+                    for j in range(w):  # small-loop(the components)
+                        var x = dabs(_get_d(f, a + 2 * (i * w + j)))
+                        if i == j:
+                            on = dmax(on, x)
+                        else:
+                            off = dmax(off, x)
+                if dle(off, dmul(_dk[1e-17](), on)):
+                    break
+                for i in range(w - 1):  # small-loop(the rotations of one sweep)
+                    for j in range(i + 1, w):  # small-loop(the rotations of one sweep)
+                        _rotate(f, a, v, w, i, j)
+            var most = D64_ZERO
+            for i in range(w):  # small-loop(the components)
+                most = dmax(most, dabs(_get_d(f, a + 2 * (i * w + i))))
+            var rank = 0
+            stat = D64_ZERO
+            for k in range(w):  # small-loop(the eigenvalues)
+                var value = _get_d(f, a + 2 * (k * w + k))
+                if not dgt(dabs(value), dmul(_dk[1e-15](), most)):
+                    continue
+                rank += 1
+                var s = D64_ZERO
+                for i in range(w):  # small-loop(the components)
+                    var gap = dsub(_get_d(f, p(q, 0) + 4 * (t * w + i)), _get_d(f, p(q, 1) + 4 * (t * w + i)))
+                    s = dadd(s, dmul(gap, _get_d(f, v + 2 * (i * w + k))))
+                stat = dadd(stat, ddiv(dmul(s, s), value))
+            stat = dmul(both, stat)
+            if max(m, n) < 25:
+                var by = dadd(dpow(dfrom_int(m), _dk[-1.7]()), dpow(dfrom_int(n), _dk[-1.7]()))
+                stat = ddiv(stat, dadd(dadd(D64_ONE, dpow(both, _dk[-0.45]())), dmul(_dk[10.1](), by)))
+            pv = d_chdtrc(dfrom_int(rank), stat)
+            if rank < w:
+                short = Float32(1)
+    _put_d(f, p(q, 9) + 2 * t, stat)
+    _put_d(f, p(q, 10) + 2 * t, pv)
+    f.unsafe_store(p(q, 11) + t, short)
+
+
+@always_inline
+def _rotate(f: FP, a: Int, v: Int, w: Int, i: Int, j: Int):
+    """One Jacobi rotation of the symmetric w x w matrix at `a`, its element (i, j) brought to 0, and of the vectors at
+    `v`."""
+    var x = _get_d(f, a + 2 * (i * w + j))
+    if deq(x, D64_ZERO):
+        return
+    var theta = ddiv(dsub(_get_d(f, a + 2 * (j * w + j)), _get_d(f, a + 2 * (i * w + i))), dmul(D64_TWO, x))
+    var tan = ddiv(D64_ONE, dadd(dabs(theta), dsqrt(dadd(dmul(theta, theta), D64_ONE))))
+    if dlt(theta, D64_ZERO):
+        tan = dneg(tan)
+    var c = ddiv(D64_ONE, dsqrt(dadd(dmul(tan, tan), D64_ONE)))
+    var s = dmul(tan, c)
+    for k in range(w):  # small-loop(the components)
+        var x1 = _get_d(f, a + 2 * (k * w + i))
+        var x2 = _get_d(f, a + 2 * (k * w + j))
+        _put_d(f, a + 2 * (k * w + i), dsub(dmul(c, x1), dmul(s, x2)))
+        _put_d(f, a + 2 * (k * w + j), dadd(dmul(s, x1), dmul(c, x2)))
+    for k in range(w):  # small-loop(the components)
+        var x1 = _get_d(f, a + 2 * (i * w + k))
+        var x2 = _get_d(f, a + 2 * (j * w + k))
+        _put_d(f, a + 2 * (i * w + k), dsub(dmul(c, x1), dmul(s, x2)))
+        _put_d(f, a + 2 * (j * w + k), dadd(dmul(s, x1), dmul(c, x2)))
+        var v1 = _get_d(f, v + 2 * (k * w + i))
+        var v2 = _get_d(f, v + 2 * (k * w + j))
+        _put_d(f, v + 2 * (k * w + i), dsub(dmul(c, v1), dmul(s, v2)))
+        _put_d(f, v + 2 * (k * w + j), dadd(dmul(s, v1), dmul(c, v2)))
+    _put_d(f, a + 2 * (i * w + j), D64_ZERO)
+    _put_d(f, a + 2 * (j * w + i), D64_ZERO)
+
+
+# ---------------------------------------------------------------- goodness_of_fit
+
+
+def sg_draw_unit(t: Int, f: FP, q: IP):
+    """q = [n, SEED, OUT]; t = r n + i. Draw i of line r: 24 bits of the counter stream of the seed (a 64-bit word), a whole
+    float32."""
+    var n = p(q, 0)
+    var gen = PhiloxState.init(_get_d(f, p(q, 1)), UInt64(t // n), UInt64(t % n))
+    f.unsafe_store(p(q, 2) + t, Float32(Int(gen.next_u32() >> 8)))
+
+
+@always_inline
+def _unit_quantile[DIST: Int](u: D64) -> D64:
+    """The standard distribution's quantile at u."""
+    comptime if DIST == SGD_NORM:
+        return sd_ndtri(u)
+    elif DIST == SGD_EXPON:
+        return dneg(sd_log1p(dneg(u)))
+    elif DIST == SGD_UNIFORM:
+        return u
+    else:
+        if dlt(u, D64_HALF):
+            return dlog(dmul(D64_TWO, u))
+        return dneg(dlog(dmul(D64_TWO, dsub(D64_ONE, u))))
+
+
+@always_inline
+def _unit_cdf[DIST: Int](z: D64) -> D64:
+    comptime if DIST == SGD_NORM:
+        return sd_ndtr(z)
+    elif DIST == SGD_EXPON:
+        return dneg(sd_expm1(dneg(z))) if dgt(z, D64_ZERO) else D64_ZERO
+    elif DIST == SGD_UNIFORM:
+        return dmin(dmax(z, D64_ZERO), D64_ONE)
+    else:
+        if dlt(z, D64_ZERO):
+            return dmul(D64_HALF, dexp(z))
+        return dsub(D64_ONE, dmul(D64_HALF, dexp(dneg(z))))
+
+
+@always_inline
+def _unit_log_cdf[DIST: Int](z: D64) -> D64:
+    """The logarithm of the standard distribution's CDF; every one's upper tail but the exponential's is this at -z (the
+    uniform's at 1 - z)."""
+    comptime if DIST == SGD_NORM:
+        return d_log_ndtr(z)
+    elif DIST == SGD_LAPLACE:
+        if dlt(z, D64_ZERO):
+            return dadd(z, dlog(D64_HALF))
+        return sd_log1p(dneg(dmul(D64_HALF, dexp(dneg(z)))))
+    else:
+        var c = _unit_cdf[DIST](z)
+        return dlog(c) if dgt(c, D64_ZERO) else dneg(D64_INF)
+
+
+@always_inline
+def _unit_log_sf[DIST: Int](z: D64) -> D64:
+    comptime if DIST == SGD_EXPON:
+        return dneg(dmax(z, D64_ZERO))
+    elif DIST == SGD_UNIFORM:
+        return _unit_log_cdf[DIST](dsub(D64_ONE, z))
+    else:
+        return _unit_log_cdf[DIST](dneg(z))
+
+
+@always_inline
+def _line_value[DIST: Int](f: FP, at: Int, i: Int, simulated: Bool, loc: D64, scale: D64) -> D64:
+    """The i-th smallest value of a line: the sample's own, or the fitted distribution's quantile of its draw."""
+    var v = dfrom_f32(ld(f, at + i))
+    if not simulated:
+        return v
+    var u = ddiv(dadd(v, D64_HALF), dfrom_int(16777216))
+    return dadd(loc, dmul(scale, _unit_quantile[DIST](u)))
+
+
+@always_inline
+def _fit_line[DIST: Int, WHICH: Int](t: Int, f: FP, q: IP):
+    """q = [SORTED, n, KNOWN, PAR, FITTED, OUT, FIRST, MEDIANS]; line t + FIRST of the sorted lines of n at SORTED, line 0 the
+    sample (MEDIANS: `sg_median_unit`'s, read for Filliben's statistic).
+    The maximum-likelihood location and scale of the line (KNOWN bit 0 / 1: PAR holds the location / the scale) and the
+    statistic of the line against them. Line 0 writes FITTED, the two values the others are drawn from: it runs in a stage
+    of its own (FIRST 0), the others after it (FIRST 1)."""
+    var n = p(q, 1)
+    var line = t + p(q, 6)
+    var simulated = line > 0
+    var at = p(q, 0) + line * n
+    var known = p(q, 2)
+    var loc0 = D64_ZERO
+    var scale0 = D64_ONE
+    if simulated:
+        loc0 = _get_d(f, p(q, 4))
+        scale0 = _get_d(f, p(q, 4) + 2)
+    var nn = dfrom_int(n)
+    var least = _line_value[DIST](f, at, 0, simulated, loc0, scale0)
+    var most = _line_value[DIST](f, at, n - 1, simulated, loc0, scale0)
+    var mean = D64_ZERO
+    for i in range(n):  # the line's values
+        mean = dadd(mean, _line_value[DIST](f, at, i, simulated, loc0, scale0))
+    mean = ddiv(mean, nn)
+    var loc = _get_d(f, p(q, 3))
+    var scale = _get_d(f, p(q, 3) + 2)
+    var middle = mean
+    comptime if DIST == SGD_LAPLACE:
+        middle = dmul(D64_HALF, dadd(_line_value[DIST](f, at, (n - 1) // 2, simulated, loc0, scale0),
+                                     _line_value[DIST](f, at, n // 2, simulated, loc0, scale0)))
+    if (known & 1) == 0:
+        comptime if DIST == SGD_EXPON:
+            loc = least
+        elif DIST == SGD_UNIFORM:
+            # with a known scale the interval stands about the sample's middle (SciPy's uniform.fit)
+            loc = least
+            if (known & 2) != 0:
+                loc = dsub(least, dmul(D64_HALF, dsub(scale, dsub(most, least))))
+        else:
+            loc = middle
+    if (known & 2) == 0:
+        comptime if DIST == SGD_EXPON:
+            scale = dsub(mean, loc)
+        elif DIST == SGD_UNIFORM:
+            scale = dsub(most, loc)
+        else:
+            var s = D64_ZERO
+            for i in range(n):  # the line's values
+                var e = dsub(_line_value[DIST](f, at, i, simulated, loc0, scale0), loc)
+                s = dadd(s, dmul(e, e) if DIST == SGD_NORM else dabs(e))
+            scale = dsqrt(ddiv(s, nn)) if DIST == SGD_NORM else ddiv(s, nn)
+    if not simulated:
+        _put_d(f, p(q, 4), loc)
+        _put_d(f, p(q, 4) + 2, scale)
+    var r = D64_ZERO
+    var sy = D64_ZERO
+    var sxy = D64_ZERO
+    var syy = D64_ZERO
+    var sxx = D64_ZERO
+    comptime if WHICH == SGS_FILLIBEN:
+        for i in range(n):  # the line's places (the mean of the medians' quantiles)
+            sy = dadd(sy, _unit_quantile[DIST](_get_d(f, p(q, 7) + 2 * i)))
+        sy = ddiv(sy, nn)
+    for i in range(n):  # the line's values
+        var x = _line_value[DIST](f, at, i, simulated, loc0, scale0)
+        var z = ddiv(dsub(x, loc), scale)
+        comptime if WHICH == SGS_AD:
+            var other = ddiv(dsub(_line_value[DIST](f, at, n - 1 - i, simulated, loc0, scale0), loc), scale)
+            r = dadd(r, dmul(ddiv(dfrom_int(2 * i + 1), nn), dadd(_unit_log_cdf[DIST](z), _unit_log_sf[DIST](other))))
+        elif WHICH == SGS_KS:
+            var c = _unit_cdf[DIST](z)
+            r = dmax(r, dmax(dsub(ddiv(dfrom_int(i + 1), nn), c), dsub(c, ddiv(dfrom_int(i), nn))))
+        elif WHICH == SGS_CVM:
+            var e = dsub(ddiv(dfrom_int(2 * i + 1), dfrom_int(2 * n)), _unit_cdf[DIST](z))
+            r = dadd(r, dmul(e, e))
+        else:
+            var e = dsub(x, mean)
+            var g = dsub(_unit_quantile[DIST](_get_d(f, p(q, 7) + 2 * i)), sy)
+            sxx = dadd(sxx, dmul(e, e))
+            sxy = dadd(sxy, dmul(e, g))
+            syy = dadd(syy, dmul(g, g))
+    comptime if WHICH == SGS_AD:
+        r = dsub(dneg(nn), r)
+    elif WHICH == SGS_CVM:
+        r = dadd(ddiv(D64_ONE, dfrom_int(12 * n)), r)
+    elif WHICH == SGS_FILLIBEN:
+        r = ddiv(ddiv(sxy, dsqrt(sxx)), dsqrt(syy))
+    _put_d(f, p(q, 5) + 2 * line, r)
+
+
+def sg_median_unit(t: Int, f: FP, q: IP):
+    """q = [n, OUT]; t = place. The median of the t-th smallest of n uniform values: that of a beta distribution."""
+    _put_d(f, p(q, 1) + 2 * t, d_betaincinv(dfrom_int(t + 1), dfrom_int(p(q, 0) - t), D64_HALF))
+
+
+def sg_fit_fin_unit(t: Int, f: FP, q: IP):
+    """q = [STATS, lines, LOW, PV]; t = 0. The Monte Carlo p-value of statistic 0 among the simulated ones: the share, the
+    sample counted, of those at least as large (LOW: as small), within 2.2e-14 of it relative (SciPy's rule)."""
+    var seen = _get_d(f, p(q, 0))
+    var pv = D64_NAN
+    if not disnan(seen):
+        var slack = dabs(dmul(_dk[2.220446049250313e-14](), seen))
+        var count = 1
+        for r in range(1, p(q, 1)):  # the simulated lines
+            var v = _get_d(f, p(q, 0) + 2 * r)
+            if p(q, 2) != 0:
+                if dle(v, dadd(seen, slack)):
+                    count += 1
+            elif dle(dsub(seen, slack), v):
+                count += 1
+        pv = ddiv(dfrom_int(count), dfrom_int(p(q, 1)))
+    _put_d(f, p(q, 3), pv)
+
+
+# ---------------------------------------------------------------- the dispatch
+
+
+@always_inline
+def run_sg_unit[OP: Int](t: Int, f: FP, q: IP):
+    comptime if OP == SG_CVM_FIN:
+        sg_cvm_fin_unit(t, f, q)
+    elif OP == SG_CVM2_SUM:
+        sg_cvm2_sum_unit(t, f, q)
+    elif OP == SG_CVM2_FIN:
+        sg_cvm2_fin_unit(t, f, q)
+    elif OP == SG_PATH_START:
+        sg_path_start_unit(t, f, q)
+    elif OP == SG_PATH_STEP:
+        sg_path_step_unit(t, f, q)
+    elif OP == SG_PATH_TAIL:
+        sg_path_tail_unit(t, f, q)
+    elif OP < SG_AK_HARM:
+        _ak_sum[OP - SG_AK_SUM](t, f, q)
+    elif OP == SG_AK_HARM:
+        sg_ak_harm_unit(t, f, q)
+    elif OP == SG_AK_G:
+        sg_ak_g_unit(t, f, q)
+    elif OP == SG_AK_FIN:
+        sg_ak_fin_unit(t, f, q)
+    elif OP == SG_ES_SCALE:
+        sg_es_scale_unit(t, f, q)
+    elif OP == SG_ES_MEAN:
+        sg_es_mean_unit(t, f, q)
+    elif OP == SG_ES_CROSS:
+        sg_es_cross_unit(t, f, q)
+    elif OP == SG_ES_FIN:
+        sg_es_fin_unit(t, f, q)
+    elif OP == SG_DRAW:
+        sg_draw_unit(t, f, q)
+    elif OP == SG_FIT_FIN:
+        sg_fit_fin_unit(t, f, q)
+    elif OP == SG_MEDIAN:
+        sg_median_unit(t, f, q)
+    else:
+        _fit_line[(OP - SG_FIT) // SGS_N, (OP - SG_FIT) % SGS_N](t, f, q)

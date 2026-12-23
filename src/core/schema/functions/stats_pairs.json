@@ -1,0 +1,193 @@
+{
+  "module": "stats",
+  "source": "lane w765 (2026-12-23): scipy.stats' location, scale and slope tests (ttest_ind_from_stats, quantile_test, median_test, brunnermunzel, mood, ansari, linregress, pointbiserialr, theilslopes, siegelslopes), with SciPy 1.18.1's names, argument order and results, on the typed entry x_prep/stats_pairs_entry.mojo (table mojolearn.stats.pairs.v1). ttest_1samp, ttest_ind, ttest_rel, mannwhitneyu, wilcoxon, pearsonr, spearmanr and kendalltau are stats.json's; contingency.expected_freq and contingency.association stats_contingency.json's.",
+  "note": "THE C FORM: x_prep/stats_pairs_entry.mojo THE REQUEST. The samples are float32 (cast once by the core), ttest_ind_from_stats' arguments float64; every sum and answer float64. axis, nan_policy and keepdims are those SciPy's _axis_nan_policy decorator gives each test.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.stats.pairs.v1", "host": "x_prep/stats_pairs_entry.mojo stats_pairs_fn_v1", "layout": "descriptor", "addresses": 6, "ints": 70, "floats": 3},
+      "dims": {}, "aux_counts": [{"address": 3, "count": {"int": 32}}],
+      "result_object": true, "entry_result": true
+    },
+    "arrays": {
+      "x": {"role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The first sample, of any rank."},
+      "y": {"role": "y", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The second sample, broadcastable with x apart from axis, along which the two may have different lengths."},
+      "given": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "A number or an array."}
+    },
+    "params": {
+      "axis": {"type": "union", "default": 0, "pack": {"address": 3}, "forms": [{"accept": "none", "words": {"18": 0}}, {"accept": "int", "words": {"18": 2, "19": "value"}}, {"accept": "bool", "words": {"18": 2, "19": "value"}}, {"accept": "array", "words": {"18": 3}}], "kind_texts": ["", "ValueError: `axis` must be an integer, a tuple of integers, or `None`.", "", "ValueError: `axis` must be an integer, a tuple of integers, or `None`.", "", "", "", "ValueError: `axis` must be an integer, a tuple of integers, or `None`."], "stage": "fit", "value": "int|bool|tuple|list|None", "doc": "The axis or axes along which the observations run (an int, a tuple of ints, or None, which flattens each sample)."},
+      "nan_policy": {"type": "enum", "default": "propagate", "spellings": {"propagate": 0, "omit": 1, "raise": 2}, "pack": {"int": 21}, "kind_texts": ["ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}.", "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}.", "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}.", "", "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}."], "enum_text": "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}.", "stage": "fit", "value": "str", "doc": "'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out (a pair with either value NaN, where values are paired), 'raise' refuses."},
+      "keepdims": {"type": "truthy", "default": false, "pack": {"int": 25}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Keep the reduced axis with length one."},
+      "alternative": {"type": "enum", "default": "two-sided", "spellings": {"two-sided": 0, "less": 1, "greater": 2}, "pack": {"int": 20}, "kind_texts": ["ValueError: `alternative` must be 'less', 'greater', or 'two-sided'.", "ValueError: `alternative` must be 'less', 'greater', or 'two-sided'.", "ValueError: `alternative` must be 'less', 'greater', or 'two-sided'.", "", "ValueError: `alternative` must be 'less', 'greater', or 'two-sided'."], "enum_text": "ValueError: `alternative` must be 'less', 'greater', or 'two-sided'.", "stage": "fit", "value": "str", "doc": "The alternative hypothesis: 'two-sided', 'less' or 'greater'."},
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
+    }
+  },
+  "functions": [
+    {
+      "name": "ttest_ind_from_stats",
+      "python_bunch": {"name": "Ttest_indResult", "tuple": ["statistic", "pvalue"]},
+      "doc": "t-test for the means of two independent samples from their means, standard deviations and sizes (scipy.stats.ttest_ind_from_stats): Student's with the pooled variance, or Welch's with equal_var=False. Computed in float64. Example: ttest_ind_from_stats(1, 1, 2, 3, 1, 2) has statistic -2.0 and pvalue 0.1835.",
+      "signature": ["mean1", "std1", "nobs1", "mean2", "std2", "nobs2", "equal_var", "alternative", "*", "device"],
+      "entry": {"operation": 1}, "aux_counts": [],
+      "arrays": [
+        {"like": "given", "name": "mean1", "doc": "The first sample's mean (the six arguments broadcast against each other)."},
+        {"like": "given", "name": "std1", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "Its standard deviation, with divisor n - 1."},
+        {"like": "given", "name": "nobs1", "pack": {"address": 2}, "rank_pack": {"int": 34}, "extents_pack": {"int": 35}, "doc": "Its number of observations."},
+        {"like": "given", "name": "mean2", "pack": {"address": 3}, "rank_pack": {"int": 43}, "extents_pack": {"int": 44}, "doc": "The second sample's mean."},
+        {"like": "given", "name": "std2", "pack": {"address": 4}, "rank_pack": {"int": 52}, "extents_pack": {"int": 53}, "doc": "Its standard deviation."},
+        {"like": "given", "name": "nobs2", "pack": {"address": 5}, "rank_pack": {"int": 61}, "extents_pack": {"int": 62}, "doc": "Its number of observations."}
+      ],
+      "params": [{"name": "equal_var", "type": "truthy", "default": true, "pack": {"int": 24}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "True: Student's test (equal population variances); False: Welch's."}, "alternative", "device"],
+      "outputs": [
+        {"name": "statistic", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The t statistic."},
+        {"name": "pvalue", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The p-value for the chosen alternative."}
+      ],
+      "conformance": {"refusal": {"param": "alternative", "kind": "str", "value": "both", "text": "ValueError: `alternative` must be 'less', 'greater', or 'two-sided'."}}
+    },
+    {
+      "name": "quantile_test",
+      "python_bunch": {"name": "QuantileTestResult", "tuple": ["statistic", "statistic_type", "pvalue"]},
+      "doc": "Quantile test (scipy.stats.quantile_test): whether q is the quantile of probability p of the population. The statistic counts the observations at most q (type 1) or below q (type 2), and its p-value is a tail of the binomial distribution. One q and one p test every slice. The observations and q are compared as float32; the counts are exact, so the same bits come out on the CPU and on every GPU. A NaN gives NaN. Example: quantile_test([1, 2, 3, 4], q=0.5, p=0.5) has statistic 0, statistic_type 1 and pvalue 0.125.",
+      "signature": ["x", "*", "q", "p", "alternative", "axis", "keepdims", "device"],
+      "entry": {"operation": 2}, "arrays": ["x"],
+      "params": [
+        {"name": "q", "type": "number", "default": 0.0, "pack": {"float": 1}, "kind_texts": ["", "", "ValueError: `q` must be a scalar or array of real numbers.", "ValueError: `q` must be a scalar or array of real numbers.", "ValueError: `q` must be a scalar or array of real numbers."], "stage": "fit", "value": "int|float", "doc": "The hypothesized value of the quantile, a number."},
+        {"name": "p", "type": "number", "default": 0.5, "pack": {"float": 2}, "kind_texts": ["", "", "ValueError: `p` must be a scalar or array of real numbers.", "ValueError: `p` must be a scalar or array of real numbers.", "ValueError: `p` must be a scalar or array of real numbers."], "stage": "fit", "value": "int|float", "doc": "The probability of the quantile, a number; outside (0, 1) the answer is NaN."},
+        "alternative", "axis", "keepdims", "device"
+      ],
+      "outputs": [
+        {"name": "statistic", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The count that decides (a scalar for a 1-D sample)."},
+        {"name": "statistic_type", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "1: the observations at most q; 2: those below q."},
+        {"name": "pvalue", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The p-value for the chosen alternative."}
+      ],
+      "conformance": {"refusal": {"param": "alternative", "kind": "str", "value": "both", "text": "ValueError: `alternative` must be 'less', 'greater', or 'two-sided'."}}
+    },
+    {
+      "name": "median_test",
+      "python_bunch": {"name": "MedianTestResult", "tuple": ["statistic", "pvalue", "median", "table"]},
+      "doc": "Mood's median test (scipy.stats.median_test): whether two or more samples come from populations with one median. The values of each sample above and below the grand median make a contingency table, tested by chi2_contingency. The samples are taken as float32 and counted exactly, so the same bits come out on the CPU and on every GPU. With nan_policy='propagate' a NaN gives NaN and no table. Example: median_test([1, 2, 3, 4], [5, 6, 7, 8]) has statistic 4.5, median 4.5 and table [[0, 4], [4, 0]].",
+      "signature": ["samples", "*", "ties", "correction", "lambda_", "nan_policy", "device"],
+      "entry": {"operation": 3}, "aux_counts": [],
+      "arrays": [{"name": "samples", "role": "data", "list": true, "any_rank": true, "min_items": 1, "min_text": "ValueError: median_test requires two or more samples.", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "doc": "Two or more 1-D samples; their lengths may differ."}],
+      "params": [
+        {"name": "ties", "type": "enum", "default": "below", "spellings": {"below": 0, "above": 1, "ignore": 2}, "pack": {"int": 23}, "kind_texts": ["ValueError: invalid 'ties' option '{str}'; 'ties' must be one of: 'below', 'above', 'ignore'", "ValueError: invalid 'ties' option '{str}'; 'ties' must be one of: 'below', 'above', 'ignore'", "ValueError: invalid 'ties' option '{str}'; 'ties' must be one of: 'below', 'above', 'ignore'", "", "ValueError: invalid 'ties' option '{str}'; 'ties' must be one of: 'below', 'above', 'ignore'"], "enum_text": "ValueError: invalid 'ties' option '{str}'; 'ties' must be one of: 'below', 'above', 'ignore'", "stage": "fit", "value": "str", "doc": "Where a value equal to the grand median is counted: 'below', 'above' or 'ignore' (nowhere)."},
+        {"name": "correction", "type": "truthy", "default": true, "pack": {"int": 27}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Apply Yates' correction for continuity when there are two samples."},
+        {"name": "lambda_", "type": "union", "default": 1, "pack": {"float": 0}, "forms": [{"accept": "none", "words": {"28": 0}}, {"accept": "number", "words": {"28": 1, "70": "value"}}, {"accept": "bool", "words": {"28": 1, "70": "value"}}, {"accept": "spelling", "spellings": {"pearson": 0, "log-likelihood": 1, "freeman-tukey": 2, "mod-log-likelihood": 3, "neyman": 4, "cressie-read": 5}, "words": {"28": 2, "29": "code"}, "enum_text": "ValueError: invalid string for lambda_: {repr}. Valid strings are 'pearson', 'log-likelihood', 'freeman-tukey', 'mod-log-likelihood', 'neyman', 'cressie-read'"}], "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|float|bool|str|None", "doc": "The power of the power divergence, or the name of a member of the family, as chi2_contingency's."},
+        "nan_policy", "device"
+      ],
+      "outputs": [
+        {"name": "statistic", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "chi2_contingency's statistic."},
+        {"name": "pvalue", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "Its p-value."},
+        {"name": "median", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The grand median."},
+        {"name": "table", "kind": "data", "dtype": "I64", "entry": true, "entry_omits": true, "shape": "[...]", "doc": "The contingency table, (2, samples): the counts above the grand median, then those below; absent when a NaN propagates."}
+      ],
+      "conformance": {"refusal": {"param": "ties", "kind": "str", "value": "split", "text": "ValueError: invalid 'ties' option 'split'; 'ties' must be one of: 'below', 'above', 'ignore'"}}
+    },
+    {
+      "name": "brunnermunzel",
+      "python_bunch": {"name": "BrunnerMunzelResult", "tuple": ["statistic", "pvalue"]},
+      "doc": "Brunner-Munzel test (scipy.stats.brunnermunzel): whether values drawn from one sample and from the other are equally likely to be the larger, without assuming equal variances. The samples are taken as float32 and ranked exactly, in integers, so the same bits come out on the CPU and on every GPU. Samples that do not overlap give an infinite statistic; with distribution='t' their p-value is NaN, with a warning. Example: brunnermunzel([1, 2, 3], [2, 3, 4]) has statistic 1.3363 and pvalue 184 / 729 = 0.2524.",
+      "signature": ["x", "y", "alternative", "distribution", "nan_policy", "*", "axis", "keepdims", "device"],
+      "entry": {"operation": 4}, "arrays": ["x", "y"],
+      "params": ["alternative", {"name": "distribution", "type": "enum", "default": "t", "spellings": {"t": 0, "normal": 1}, "pack": {"int": 23}, "kind_texts": ["ValueError: distribution should be 't' or 'normal'", "ValueError: distribution should be 't' or 'normal'", "ValueError: distribution should be 't' or 'normal'", "", "ValueError: distribution should be 't' or 'normal'"], "enum_text": "ValueError: distribution should be 't' or 'normal'", "stage": "fit", "value": "str", "doc": "The null distribution: 't' (Welch's degrees of freedom) or 'normal'."}, "nan_policy", "axis", "keepdims", "device"],
+      "outputs": [
+        {"name": "statistic", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The W statistic (a scalar for 1-D samples)."},
+        {"name": "pvalue", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The p-value for the chosen alternative."}
+      ],
+      "conformance": {"refusal": {"param": "distribution", "kind": "str", "value": "beta", "text": "ValueError: distribution should be 't' or 'normal'"}}
+    },
+    {
+      "name": "mood",
+      "python_bunch": {"name": "SignificanceResult", "tuple": ["statistic", "pvalue"]},
+      "doc": "Mood's test for equal scale parameters (scipy.stats.mood): the z score of the sum of the squared distances of the first sample's pooled ranks from the middle rank, corrected for ties. The samples are taken as float32 and ranked exactly, in integers, so the same bits come out on the CPU and on every GPU. Fewer than three values in all give NaN. Example: mood([1, 4], [2, 3]) has statistic 1.7321 and pvalue 0.0833.",
+      "signature": ["x", "y", "axis", "alternative", "*", "nan_policy", "keepdims", "device"],
+      "entry": {"operation": 5}, "arrays": ["x", "y"], "params": ["axis", "alternative", "nan_policy", "keepdims", "device"],
+      "outputs": [
+        {"name": "statistic", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The z score (a scalar for 1-D samples)."},
+        {"name": "pvalue", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The normal p-value for the chosen alternative ('greater': x has the larger scale)."}
+      ],
+      "conformance": {"refusal": {"param": "alternative", "kind": "str", "value": "both", "text": "ValueError: `alternative` must be 'less', 'greater', or 'two-sided'."}}
+    },
+    {
+      "name": "ansari",
+      "python_bunch": {"name": "AnsariResult", "tuple": ["statistic", "pvalue"]},
+      "doc": "Ansari-Bradley test for equal scale parameters (scipy.stats.ansari): the sum over the first sample of the smaller of each pooled rank counted from below and from above. The p-value is exact for method='exact', and for 'auto' where both samples hold fewer than 55 values and a slice has no ties; else it is the normal approximation, corrected for ties. The samples are taken as float32 and ranked exactly, so the same bits come out on the CPU and on every GPU. 'auto' decides slice by slice, by the values nan_policy='omit' leaves. Example: ansari([1, 4], [2, 3]) has statistic 2.0 and pvalue 1/3.",
+      "signature": ["x", "y", "alternative", "*", "axis", "method", "nan_policy", "keepdims", "device"],
+      "entry": {"operation": 6}, "arrays": ["x", "y"],
+      "params": [
+        {"like": "alternative", "kind_texts": ["ValueError: 'alternative' must be 'two-sided', 'greater', or 'less'.", "ValueError: 'alternative' must be 'two-sided', 'greater', or 'less'.", "ValueError: 'alternative' must be 'two-sided', 'greater', or 'less'.", "", "ValueError: 'alternative' must be 'two-sided', 'greater', or 'less'."], "enum_text": "ValueError: 'alternative' must be 'two-sided', 'greater', or 'less'.", "doc": "The alternative hypothesis; 'greater': the ratio of the scales of x and y is above 1."},
+        "axis",
+        {"name": "method", "type": "enum", "default": "auto", "spellings": {"auto": 0, "asymptotic": 1, "exact": 2}, "pack": {"int": 22}, "kind_texts": ["ValueError: ansari: `method` must be 'auto', 'asymptotic' or 'exact', got {repr}", "ValueError: ansari: `method` must be 'auto', 'asymptotic' or 'exact', got {repr}", "ValueError: ansari: `method` must be 'auto', 'asymptotic' or 'exact', got {repr}", "", "ValueError: ansari: `method` must be 'auto', 'asymptotic' or 'exact', got {repr}"], "enum_text": "ValueError: ansari: `method` must be 'auto', 'asymptotic' or 'exact', got {repr}", "stage": "fit", "value": "str", "doc": "How the p-value is computed: 'auto', 'asymptotic' or 'exact' (at most 1000 values)."},
+        "nan_policy", "keepdims", "device"
+      ],
+      "outputs": [
+        {"name": "statistic", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The AB statistic (a scalar for 1-D samples)."},
+        {"name": "pvalue", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The p-value for the chosen alternative."}
+      ],
+      "conformance": {"refusal": {"param": "method", "kind": "str", "value": "permutation", "text": "ValueError: ansari: `method` must be 'auto', 'asymptotic' or 'exact', got 'permutation'"}}
+    },
+    {
+      "name": "linregress",
+      "python_bunch": {"name": "LinregressResult", "tuple": ["slope", "intercept", "rvalue", "pvalue", "stderr"]},
+      "doc": "Linear least-squares regression of y on x (scipy.stats.linregress): the line, the correlation, the p-value of a zero slope under Student's t with n - 2 degrees of freedom, and the standard errors of slope and intercept. The values are taken as float32 and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: linregress([0, 1, 2], [1, 2, 4]) has slope 1.5 and intercept 0.8333.",
+      "signature": ["x", "y", "alternative", "*", "axis", "nan_policy", "keepdims", "device"],
+      "entry": {"operation": 7}, "arrays": ["x", {"like": "y", "doc": "The measurements paired with x's, broadcastable with x."}], "params": ["alternative", "axis", "nan_policy", "keepdims", "device"],
+      "outputs": [
+        {"name": "slope", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The slope of the line (a scalar for 1-D samples)."},
+        {"name": "intercept", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The line's value at x = 0."},
+        {"name": "rvalue", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The Pearson correlation of x and y."},
+        {"name": "pvalue", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The p-value for the chosen alternative about the slope."},
+        {"name": "stderr", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The standard error of the slope."},
+        {"name": "intercept_stderr", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The standard error of the intercept."}
+      ],
+      "conformance": {"refusal": {"param": "alternative", "kind": "str", "value": "both", "text": "ValueError: `alternative` must be 'less', 'greater', or 'two-sided'."}}
+    },
+    {
+      "name": "pointbiserialr",
+      "python_bunch": {"name": "SignificanceResult", "tuple": ["statistic", "pvalue"]},
+      "doc": "Point biserial correlation of a binary and a continuous variable, and its p-value (scipy.stats.pointbiserialr): Pearson's r of the pairs, whose p-value is that of a t-test between the two groups. The values are taken as float32 and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. A constant input gives NaN. Example: pointbiserialr([0, 0, 1, 1], [1, 2, 3, 4]) has statistic 0.8944 and pvalue 0.1056.",
+      "signature": ["x", "y", "*", "axis", "nan_policy", "keepdims", "device"],
+      "entry": {"operation": 8}, "arrays": [{"like": "x", "doc": "The binary variable (0 and 1, or False and True)."}, {"like": "y", "doc": "The continuous variable, broadcastable with x."}], "params": ["axis", "nan_policy", "keepdims", "device"],
+      "outputs": [
+        {"name": "statistic", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The correlation (a scalar for 1-D samples)."},
+        {"name": "pvalue", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The two-sided p-value."}
+      ],
+      "conformance": {"refusal": {"param": "nan_policy", "kind": "str", "value": "drop", "text": "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}."}}
+    },
+    {
+      "name": "theilslopes",
+      "python_bunch": {"name": "TheilslopesResult", "tuple": ["slope", "intercept", "low_slope", "high_slope"]},
+      "doc": "Theil-Sen estimator of a line (scipy.stats.theilslopes): the median of the slopes of all pairs of points, a confidence interval for it (Sen 1968), and the intercept median(y) - slope median(x), or with method='joint' the median of y - slope x. The slopes are computed in float64, rounded to float32 and sorted, so the same bits come out on the CPU and on every GPU. Example: theilslopes([0, 1, 2, 10]) has slope 2.1667.",
+      "signature": ["y", "x", "alpha", "method", "*", "axis", "nan_policy", "keepdims", "device"],
+      "entry": {"operation": 9}, "arrays": [{"like": "x", "name": "y", "role": "y", "doc": "The dependent values."}, {"like": "y", "name": "x", "role": "x", "optional": true, "doc": "The independent values, broadcastable with y (None: 0, 1, 2, ..)."}],
+      "params": [
+        {"name": "alpha", "type": "number", "default": 0.95, "pack": {"float": 1}, "kind_texts": ["", "", "", "TypeError: alpha must be a real number, got {repr}", "TypeError: alpha must be a real number, got {repr}"], "stage": "fit", "value": "int|float", "doc": "The confidence level of the interval; 0.95 and 0.05 both mean 95 percent."},
+        {"name": "method", "type": "enum", "default": "separate", "spellings": {"separate": 0, "joint": 1}, "pack": {"int": 22}, "kind_texts": ["ValueError: method must be either 'joint' or 'separate'. '{str}' is invalid.", "ValueError: method must be either 'joint' or 'separate'. '{str}' is invalid.", "ValueError: method must be either 'joint' or 'separate'. '{str}' is invalid.", "", "ValueError: method must be either 'joint' or 'separate'. '{str}' is invalid."], "enum_text": "ValueError: method must be either 'joint' or 'separate'. '{str}' is invalid.", "stage": "fit", "value": "str", "doc": "How the intercept is formed: 'separate' or 'joint'."},
+        {"like": "axis", "default": null}, "nan_policy", "keepdims", "device"
+      ],
+      "outputs": [
+        {"name": "slope", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The median slope (a scalar with axis=None)."},
+        {"name": "intercept", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The intercept."},
+        {"name": "low_slope", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The interval's lower bound."},
+        {"name": "high_slope", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The interval's upper bound."}
+      ],
+      "conformance": {"refusal": {"param": "method", "kind": "str", "value": "hierarchical", "text": "ValueError: method must be either 'joint' or 'separate'. 'hierarchical' is invalid."}}
+    },
+    {
+      "name": "siegelslopes",
+      "python_bunch": {"name": "SiegelslopesResult", "tuple": ["slope", "intercept"]},
+      "doc": "Siegel's repeated medians estimator of a line (scipy.stats.siegelslopes): for each point the median slope to the others, then the median of those; the intercept is the median of y - slope x ('hierarchical'), or the repeated median of the lines' intercepts ('separate'). The slopes are computed in float64, rounded to float32 and sorted, so the same bits come out on the CPU and on every GPU. Example: siegelslopes([0, 1, 2, 10]) has slope 1.0.",
+      "signature": ["y", "x", "method", "*", "axis", "nan_policy", "keepdims", "device"],
+      "entry": {"operation": 10}, "arrays": [{"like": "x", "name": "y", "role": "y", "doc": "The dependent values."}, {"like": "y", "name": "x", "role": "x", "optional": true, "doc": "The independent values, broadcastable with y (None: 0, 1, 2, ..)."}],
+      "params": [
+        {"name": "method", "type": "enum", "default": "hierarchical", "spellings": {"hierarchical": 0, "separate": 1}, "pack": {"int": 22}, "kind_texts": ["ValueError: method must be either 'hierarchical' or 'separate'. '{str}' is invalid.", "ValueError: method must be either 'hierarchical' or 'separate'. '{str}' is invalid.", "ValueError: method must be either 'hierarchical' or 'separate'. '{str}' is invalid.", "", "ValueError: method must be either 'hierarchical' or 'separate'. '{str}' is invalid."], "enum_text": "ValueError: method must be either 'hierarchical' or 'separate'. '{str}' is invalid.", "stage": "fit", "value": "str", "doc": "How the intercept is formed: 'hierarchical' or 'separate'."},
+        {"like": "axis", "default": null}, "nan_policy", "keepdims", "device"
+      ],
+      "outputs": [
+        {"name": "slope", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The repeated median slope (a scalar with axis=None)."},
+        {"name": "intercept", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The intercept."}
+      ],
+      "conformance": {"refusal": {"param": "method", "kind": "str", "value": "joint", "text": "ValueError: method must be either 'hierarchical' or 'separate'. 'joint' is invalid."}}
+    }
+  ]
+}

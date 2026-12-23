@@ -48,7 +48,11 @@ THE TABLE: what None means, per caller group
                         inspection.permutation_importance (model_selection/inspection_run.mojo),
                         the statistics tests' PermutationMethod / MonteCarloMethod with rng=None
                         (model_selection/split_member.mojo `_rs_seed`), stats.fisher_exact's
-                        r x c tables with no method (x_prep/stats_ktests_entry.mojo) and
+                        r x c tables with no method (x_prep/stats_ktests_entry.mojo),
+                        stats.goodness_of_fit(rng=None) (x_prep/stats_goodness_entry.mojo), the
+                        multivariate distributions' and the random matrices'
+                        rvs(random_state=None) and cdf(rng=None)
+                        (x_prep/stats_vectors_entry.mojo `_seed`) and
                         feature_extraction.image's extract_patches_2d and PatchExtractor with
                         max_patches (image/patches_entry.mojo, image/patches_member.mojo),
                         integrate.qmc_quad with qrng=None (randstreams/stream_member.mojo

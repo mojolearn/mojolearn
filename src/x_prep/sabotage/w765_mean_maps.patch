@@ -1,0 +1,18 @@
+diff --git a/x_prep/stats_summary.mojo b/x_prep/stats_summary.mojo
+--- a/x_prep/stats_summary.mojo
++++ b/x_prep/stats_summary.mojo
+@@ -386,11 +386,11 @@
+         comptime if FORM == SUF_MEAN:
+             r = ddiv(s.s1, s.s2)
+         elif FORM == SUF_EXPMEAN:
+-            r = dexp(ddiv(s.s1, s.s2))
++            r = ddiv(s.s1, s.s2)  # SABOTAGE w765-mean-maps: the mean is not mapped back, both columns
+         elif FORM == SUF_INVMEAN:
+-            r = ddiv(D64_ONE, ddiv(s.s1, s.s2))
++            r = ddiv(s.s1, s.s2)
+         elif FORM == SUF_POWMEAN:
+-            r = dpow(ddiv(s.s1, s.s2), _get_d(f, par + 2 * SU_PAR_ROOT))
++            r = ddiv(s.s1, s.s2)
+         elif FORM == SUF_LINPOW:
+             var half = dmul(D64_HALF, _get_d(f, par + 2 * SU_PAR_POWER))
+             r = dmul(dexp(_get_d(f, p(q, 4) + 2 * t)), dadd(D64_ONE, dmul(half, ddiv(s.s1, s.s2))))

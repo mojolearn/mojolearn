@@ -1,0 +1,79 @@
+{
+  "module": "stats.qmc",
+  "source": "lane w765b (2026-12-23): scipy.stats.qmc's scale, discrepancy, update_discrepancy and geometric_discrepancy, with SciPy 1.18.1's names, argument order and results, on the typed entry x_prep/stats_space_entry.mojo (table mojolearn.stats.qmc.functions.v1). The module's engines are core/schema/randstream.json's.",
+  "note": "THE C FORM: x_prep/stats_space_entry.mojo THE REQUEST. Every array and every answer is float64.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.stats.qmc.functions.v1", "host": "x_prep/stats_space_entry.mojo stats_space_fn_v1", "layout": "descriptor", "addresses": 3, "ints": 30, "floats": 1},
+      "dims": {}, "entry_result": true,
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    "arrays": {
+      "sample": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The points, one a row, in [0, 1] along every column."}
+    },
+    "params": {
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
+    }
+  },
+  "functions": [
+    {
+      "name": "scale",
+      "doc": "Bring a sample from the unit hypercube to other bounds (scipy.stats.qmc.scale): sample * (u_bounds - l_bounds) + l_bounds, float64, or back with reverse. The same bits come out on the CPU and on every GPU. Example: stats.qmc.scale([[0.5, 0.75]], [-2, 0], [6, 5]) is [[2, 3.75]].",
+      "signature": ["sample", "l_bounds", "u_bounds", "*", "reverse", "device"],
+      "entry": {"operation": 0},
+      "arrays": [
+        {"like": "sample", "doc": "The points, one a row: in [0, 1] along every column, or with reverse within the bounds."},
+        {"name": "l_bounds", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The lower bound of each column, or one for all."},
+        {"name": "u_bounds", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "The upper bound of each column, or one for all; above the lower one."}
+      ],
+      "params": [
+        {"name": "reverse", "type": "truthy", "default": false, "pack": {"int": 27}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Bring a sample within the bounds back to the unit hypercube."},
+        "device"
+      ],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The scaled sample, of sample's shape."}]
+    },
+    {
+      "name": "discrepancy",
+      "doc": "Discrepancy of a sample in the unit hypercube (scipy.stats.qmc.discrepancy): how far its points are from spread evenly, lower being better, float64. A sum over all pairs of points, taken in parallel; at most 1,048,576 points. The same bits come out on the CPU and on every GPU. Example: stats.qmc.discrepancy([[0.25], [0.75]]) is 1/48.",
+      "signature": ["sample", "*", "iterative", "method", "workers", "device"],
+      "entry": {"operation": 1}, "arrays": ["sample"],
+      "params": [
+        {"name": "iterative", "type": "truthy", "default": false, "pack": {"int": 27}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Compute the discrepancy as if there were one more point, the form update_discrepancy starts from."},
+        {"name": "method", "type": "enum", "default": "CD", "spellings": {"CD": 0, "WD": 1, "MD": 2, "L2-star": 3}, "pack": {"int": 28}, "kind_texts": ["ValueError: {repr} is not a valid method. It must be one of {'CD', 'WD', 'MD', 'L2-star'}", "ValueError: {repr} is not a valid method. It must be one of {'CD', 'WD', 'MD', 'L2-star'}", "ValueError: {repr} is not a valid method. It must be one of {'CD', 'WD', 'MD', 'L2-star'}", "", "ValueError: {repr} is not a valid method. It must be one of {'CD', 'WD', 'MD', 'L2-star'}"], "enum_text": "ValueError: {repr} is not a valid method. It must be one of {'CD', 'WD', 'MD', 'L2-star'}", "stage": "fit", "value": "str", "doc": "'CD' the centered discrepancy, 'WD' the wrap-around one, 'MD' the mixture of both, 'L2-star' the root of the star discrepancy's mean square."},
+        {"name": "workers", "type": "number", "default": -1, "truncate": true, "pack": {"int": 29}, "kind_texts": ["", "", "", "TypeError: workers must be an integer, got {repr}", "TypeError: workers must be an integer, got None"], "stage": "fit", "value": "int", "doc": "The number of workers, as the engines' random takes it: -1, every core (or the GPU), is the default and the only count served; the answer never depends on it."},
+        "device"
+      ],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The discrepancy, a number."}],
+      "conformance": {"refusal": {"param": "method", "kind": "str", "value": "star", "text": "ValueError: 'star' is not a valid method. It must be one of {'CD', 'WD', 'MD', 'L2-star'}"}}
+    },
+    {
+      "name": "update_discrepancy",
+      "doc": "The centered discrepancy of a sample with one more point (scipy.stats.qmc.update_discrepancy), from discrepancy(sample, iterative=True), float64. The same bits come out on the CPU and on every GPU. Example: stats.qmc.update_discrepancy([0.75], [[0.25]], stats.qmc.discrepancy([[0.25]], iterative=True)) is 1/48.",
+      "signature": ["x_new", "sample", "initial_disc", "*", "device"],
+      "entry": {"operation": 2},
+      "arrays": [
+        "sample",
+        {"name": "x_new", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The new point, a vector in [0, 1]."}
+      ],
+      "params": [
+        {"name": "initial_disc", "type": "number", "required": true, "default": null, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: initial_disc must be a number, got {repr}", "TypeError: initial_disc must be a number, got None"], "stage": "fit", "value": "int|float", "doc": "The sample's centered discrepancy computed with iterative=True."},
+        "device"
+      ],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The centered discrepancy of the sample and the new point, a number."}]
+    },
+    {
+      "name": "geometric_discrepancy",
+      "doc": "Discrepancy of a sample from the distances of its points (scipy.stats.qmc.geometric_discrepancy), higher being better, float64: the least distance of two points, or the mean edge of their minimum spanning tree. Points that coincide are left out, as SciPy does, with a warning. At most 1,048,576 points, 65,536 with method='mst'. The same bits come out on the CPU and on every GPU. Example: stats.qmc.geometric_discrepancy([[0, 0], [0, 0.5], [1, 0]]) is 0.5.",
+      "signature": ["sample", "method", "metric", "*", "device"],
+      "entry": {"operation": 3}, "arrays": ["sample"],
+      "params": [
+        {"name": "method", "type": "enum", "default": "mindist", "spellings": {"mindist": 0, "mst": 1}, "pack": {"int": 28}, "kind_texts": ["ValueError: {repr} is not a valid method. It must be one of {'mindist', 'mst'}", "ValueError: {repr} is not a valid method. It must be one of {'mindist', 'mst'}", "ValueError: {repr} is not a valid method. It must be one of {'mindist', 'mst'}", "", "ValueError: {repr} is not a valid method. It must be one of {'mindist', 'mst'}"], "enum_text": "ValueError: {repr} is not a valid method. It must be one of {'mindist', 'mst'}", "stage": "fit", "value": "str", "doc": "'mindist' the least distance, 'mst' the mean edge length of a minimum spanning tree."},
+        {"name": "metric", "type": "enum", "default": "euclidean", "spellings": {"euclidean": 0, "sqeuclidean": 1, "cityblock": 2, "chebyshev": 3}, "pack": {"int": 29}, "kind_texts": ["ValueError: geometric_discrepancy: metric must be 'euclidean', 'sqeuclidean', 'cityblock' or 'chebyshev', got {repr}", "ValueError: geometric_discrepancy: metric must be 'euclidean', 'sqeuclidean', 'cityblock' or 'chebyshev', got {repr}", "ValueError: geometric_discrepancy: metric must be 'euclidean', 'sqeuclidean', 'cityblock' or 'chebyshev', got {repr}", "", "ValueError: geometric_discrepancy: metric must be 'euclidean', 'sqeuclidean', 'cityblock' or 'chebyshev', got {repr}"], "enum_text": "ValueError: geometric_discrepancy: metric must be 'euclidean', 'sqeuclidean', 'cityblock' or 'chebyshev', got {repr}", "stage": "fit", "value": "str", "doc": "The distance: 'euclidean', 'sqeuclidean' (its square), 'cityblock' or 'chebyshev'."},
+        "device"
+      ],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The discrepancy, a number."}],
+      "conformance": {"refusal": {"param": "method", "kind": "str", "value": "mean", "text": "ValueError: 'mean' is not a valid method. It must be one of {'mindist', 'mst'}"}}
+    }
+  ]
+}

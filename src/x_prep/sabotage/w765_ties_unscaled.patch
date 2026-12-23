@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_shares.mojo b/x_prep/stats_shares.mojo
+--- a/x_prep/stats_shares.mojo
++++ b/x_prep/stats_shares.mojo
+@@ -479,7 +479,7 @@
+     var n = p(q, 2)
+     if n > 1:
+         var cube = dmul(dmul(dfrom_int(n), dfrom_int(n - 1)), dfrom_int(n + 1))
+-        r = dsub(D64_ONE, ddiv(_two_word(hi_, lo_), cube))
++        r = dsub(cube, _two_word(hi_, lo_))  # SABOTAGE w765-ties-unscaled: not over n^3 - n, both columns
+     _put_d(f, p(q, 3), r)
+
+
