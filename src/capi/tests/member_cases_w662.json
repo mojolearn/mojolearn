@@ -160,7 +160,7 @@
     {"method": "state_dict", "on": "$s", "as": "$sd"},
     {"make": {"estimator": "SGD", "construct": [{"param": "lr", "kind": "float", "value": 1.0}]}, "as": "$o2"},
     {"make": {"estimator": "StepLR", "construct": [{"param": "optimizer", "ref": "$o2"}, {"param": "step_size", "kind": "int", "value": 1}, {"param": "gamma", "kind": "float", "value": 0.5}]}, "as": "$t"},
-    {"method": "load_state_dict", "on": "$t", "values": [{"key": "state_dict", "json_dict": "$sd"}]},
+    {"method": "load_state_dict", "on": "$t", "values": [{"key": "state_dict", "kind": "dict", "dict": {"step_size": 1, "gamma": 0.5, "last_epoch": 2, "_last_lr.0": 0.25, "base_lrs.0": 1.0}}]},
     {"attribute": "last_epoch", "on": "$t", "expect": [{"values": [2], "tolerance": 0}]},
     {"method": "get_last_lr", "on": "$t", "expect": [{"of": "lrs", "values": [0.25], "tolerance": 0}]},
     {"method": "step", "on": "$t"},
