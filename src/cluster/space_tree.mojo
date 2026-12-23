@@ -531,11 +531,6 @@ def space_tree_build(var rows: List[Float32], n: Int, d: Int, ball: Bool, leaf_s
     return t^
 
 
-def space_tree_leaves_hold(t: SpaceTree) -> Bool:
-    """Whether the node table is consistent (a loaded tree is rebuilt from its rows, so this only guards a caller)."""
-    return t.nodes > 0 and len(t.start) == t.nodes and Int(t.stop[0]) == t.n
-
-
 # ---------------------------------------------------------------- the k nearest
 
 
