@@ -8676,6 +8676,7 @@ def mojolearn_estimator_new_framework(framework: Int, model: Int, mode: Int, n: 
                 raise error^
         _put(family, made_family)
         _put(state, handle)
+        _devices_publish_for(handle)  # (lane w703e) as every construction; one length compare without devices
         return CAPI_OK
     except error:
         _free_made_all(given)  # (lane wiring-core) a refusal before the ownership: the splitter goes, once
