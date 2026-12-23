@@ -703,14 +703,15 @@ def _sk_od(e: SchemaEstimator, family: Int, classifier: Bool, loss: SchemaValue)
     `OD_SK_GB` note): the rule and the scaling that turns the learner's metric into the reference's loss. A classifier
     is scaled as a binary one here; a fit of more than two classes takes the plain spelling
     (gbdt/gbdt_member.mojo `_sk_fit_config`)."""
+    var absolute = not classifier and _is(loss, "absolute_error")  # the learner's MAE curve is half the absolute error
     if family == _SK_GB:
-        if classifier:
-            return String("sklearn_gb_x2")  # 2 * HalfBinomialLoss: the deviance, CatBoost's Logloss doubled
-        if _is(loss, "squared_error"):
-            return String("sklearn_gb_sq")  # 2 * HalfSquaredError: the MSE, CatBoost's RMSE squared
-        return String("sklearn_gb")
+        if classifier or absolute:
+            return String("sklearn_gb_x2")  # a classifier: 2 * HalfBinomialLoss, the deviance, the Logloss doubled
+        return String("sklearn_gb")  # the squared error too: 2 * HalfSquaredError is the learner's mean squared error
+    if absolute:
+        return String("sklearn_hgb_x2")
     if not classifier and _is(loss, "squared_error"):
-        return String("sklearn_hgb_hsq")  # HalfSquaredError: half the square of CatBoost's RMSE
+        return String("sklearn_hgb_half")  # HalfSquaredError: half the learner's mean squared error
     return String("sklearn_hgb")
 
 
@@ -954,10 +955,10 @@ def _sk_words(e: SchemaEstimator, finals: List[SchemaValue], mut words: List[Flo
     words.append(_sk_leaf_count(_host_value(e, finals, "min_samples_leaf")))
     words.append(_sk_bounded(_host_value(e, finals, "min_weight_fraction_leaf"), 0.5) if family == _SK_GB else 0.0)
     # lane w706: the GradientBoosting pair's min_impurity_decrease (HistGradientBoosting has none)
-    words.append(_sk_bounded(_host_value(e, finals, "min_impurity_decrease"), Float64.MAX_FINITE)
+    words.append(_sk_bounded(_host_value(e, finals, "min_impurity_decrease"), 1.7976931348623157e308)
         if family == _SK_GB else 0.0)
     # lane w707: ccp_alpha (the GradientBoosting pair's; HistGradientBoosting has none) and warm_start (all four)
-    words.append(_sk_bounded(_host_value(e, finals, "ccp_alpha"), Float64.MAX_FINITE) if family == _SK_GB else 0.0)
+    words.append(_sk_bounded(_host_value(e, finals, "ccp_alpha"), 1.7976931348623157e308) if family == _SK_GB else 0.0)
     words.append(1.0 if _host_value(e, finals, "warm_start").number != 0.0 else 0.0)
 
 

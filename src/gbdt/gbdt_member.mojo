@@ -2329,6 +2329,7 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     elif fit_map:
         fitted_map = _category_fit(cat_columns, x_addr, rows, call[].cat_keys)
     var n_weights = 0
+    var weight_sum = 0.0  # of the fit's sample weights (0 without them)
     var w_addr = call[].x.data
     if call[].weights.rows > 0:
         _dense(call[].weights, MEMBER_F32, "sample weights")
@@ -2338,7 +2339,7 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
         # lane nf-pa (wave 4): THE ONE weights body every Gbdt fit takes (the OrderedRMSE / FeatureFreq fits below
         # already did): finite, non-negative, a positive sum. The plain fit refused NaN, inf and a negative weight
         # deeper in, but fitted all-zero weights (box run 0083, parity_a inputs row 1). One pass, once per fit
-        gbdt_weights_check(call[].weights.data, rows)
+        weight_sum = gbdt_weights_check(call[].weights.data, rows)
         w_addr = call[].weights.data
         n_weights = rows
     # THE HELD-OUT SET (lane mf-left4): the fit door's `_eval_set` on the
@@ -2494,6 +2495,12 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
             outcome.learn = List[Float64]()
             outcome.test = List[Float64]()
         scored = len(outcome.test) + len(warm.test) > 0
+    if n_weights > 0 and _sk_family(slot) != 0:
+        # the learner's curve is the weighted sum of the rows' losses over the ROW COUNT; scikit-learn's train_score_ is
+        # their weighted average, over the summed weights
+        var scale = Float64(rows) / weight_sum
+        for i in range(len(outcome.learn)):  # small-loop(the new stages' losses, once per weighted fit)
+            outcome.learn[i] = identical_mul64(outcome.learn[i], scale)
     if warm.stages > 0:
         _warm_join(warm, outcome, scored)  # the new trees behind the kept ones, the curves with them
     # `feature_importances_` (lane mf-imp6): the door's RUN on the same block
@@ -2619,7 +2626,7 @@ def _fit_feature_freq[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises
         _dense(call[].weights, MEMBER_F32, "sample weights")
         if call[].weights.rows * call[].weights.cols != rows:
             raise Error("mojolearn: sample_weight must have one value per row")
-        gbdt_weights_check(call[].weights.data, rows)
+        _ = gbdt_weights_check(call[].weights.data, rows)
         w_addr = call[].weights.data
         n_weights = rows
     var src = List[UInt32](length=len(slot[].ff_sources), fill=UInt32(0))
@@ -2703,7 +2710,7 @@ def _fit_ordered[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
         _dense(call[].weights, MEMBER_F32, "sample weights")
         if call[].weights.rows * call[].weights.cols != rows:
             raise Error("mojolearn: sample_weight must have one value per row")
-        gbdt_weights_check(call[].weights.data, rows)
+        _ = gbdt_weights_check(call[].weights.data, rows)
         w_addr = call[].weights.data
         n_weights = rows
     var entry = entry_ref_gil_free(call[].route.entry)
@@ -3278,10 +3285,11 @@ def _sk_tree_export(slot: _SlotPtr, call: _CallPtr, base: Int, block: Int) raise
 def _sk_scores(slot: _SlotPtr, validation: Bool) raises:
     """train_score_ (`validation` False) or the HistGradientBoosting pair's validation_score_ in the reference's own
     numbers, float64 1 x stages into `call.dst` via the slot's words: the GradientBoosting pair's train_score_ is
-    scikit-learn's factor * loss of the learner's loss curve (the deviance 2 * log loss for two classes, the MSE (the
-    RMSE squared) for the squared error, the curve as it is for the multinomial, absolute and quantile losses); the
-    HistGradientBoosting pair's scores are the negative losses (half the squared RMSE for the squared error), which
-    `_fit_body` keeps, as scikit-learn keeps them, only from fits that stop early (empty otherwise). One pass over the
+    scikit-learn's factor * loss of the learner's loss curve (the deviance 2 * log loss for two classes, twice the curve
+    for the absolute error, whose learner loss is the quantile one at 0.5, and the curve as it is for the squared error,
+    whose learner curve is the mean squared error itself, the multinomial and the quantile losses); the
+    HistGradientBoosting pair's scores are the negative losses (half the mean squared error, the whole absolute error),
+    which `_fit_body` keeps, as scikit-learn keeps them, only from fits that stop early (empty otherwise). One pass over the
     curve, once per read."""
     var family = _sk_family(slot)
     if family == 0:
@@ -3291,20 +3299,15 @@ def _sk_scores(slot: _SlotPtr, validation: Bool) raises:
     if validation and not slot[].has_test:
         slot[].est_scores = out^
         return
-    var loss = slot[].config.loss
+    ref loss = slot[].config.loss
+    var factor = 1.0
+    if loss == "MAE" or (family == _SK_GB and loss == "Logloss"):
+        factor = 2.0
+    elif family == _SK_HGB and loss == "RMSE":
+        factor = 0.5
     for i in range(len(curve)):  # small-loop(the stages' losses, once per read)
-        var l = curve[i]
-        var v = l
-        if family == _SK_GB:
-            if loss == "Logloss":
-                v = identical_mul64(2.0, l)
-            elif loss == "RMSE":
-                v = identical_mul64(l, l)
-        else:
-            if loss == "RMSE":
-                v = identical_mul64(0.5, identical_mul64(l, l))
-            v = -v
-        out.append(v)
+        var v = identical_mul64(factor, curve[i])
+        out.append(v if family == _SK_GB else -v)
     slot[].est_scores = out^
 
 

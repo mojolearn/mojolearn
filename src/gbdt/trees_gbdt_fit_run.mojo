@@ -374,16 +374,18 @@ def gbdt_ordered_order(ids: Int, m: Int, n: Int) raises -> List[UInt32]:
     return order^
 
 
-def gbdt_weights_check(w: Int, n: Int) raises:
+def gbdt_weights_check(w: Int, n: Int) raises -> Float64:
     """The OrderedRMSE / FeatureFreq fits' sample_weight checks (the door's `_checked_weights` after its
-    admission): finite and non-negative, with a positive sum."""
+    admission): finite and non-negative, with a positive sum, which it returns (summed in row order)."""
     var p = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=w)
+    var total = 0.0
     var lowest = 0.0
     var highest = 0.0
     for i in range(n):  # native data loop (the weights, one pass)
         var v = Float64(p[i])
         if not isfinite(v):
             raise Error("mojolearn: sample_weight must be finite and non-negative")
+        total += v
         if i == 0 or v < lowest:
             lowest = v
         if i == 0 or v > highest:
@@ -392,3 +394,4 @@ def gbdt_weights_check(w: Int, n: Int) raises:
         raise Error("mojolearn: sample_weight must be finite and non-negative")
     if not highest > 0.0:
         raise Error("mojolearn: sample_weight must have positive sum")
+    return total

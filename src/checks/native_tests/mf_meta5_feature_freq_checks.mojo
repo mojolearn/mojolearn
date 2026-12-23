@@ -41,7 +41,7 @@ def _refused(x: List[Float32], n: Int, d: Int, sources: List[Int], words: String
 
 def _weights_refused(w: List[Float32], words: String) raises -> Bool:
     try:
-        gbdt_weights_check(Int(w.unsafe_ptr()), len(w))
+        _ = gbdt_weights_check(Int(w.unsafe_ptr()), len(w))
     except error:
         return String(error).find(words) >= 0
     return False
@@ -69,7 +69,7 @@ def test_feature_freq_checks() raises:
         bad[2 * N + i] = 1.0
     require(_refused(bad, N, 3, sources, "column 2 is constant"), "a constant numeric column is refused")
     var w: List[Float32] = [1.0, 0.5, 0.0, 2.0]
-    gbdt_weights_check(Int(w.unsafe_ptr()), len(w))
+    _ = gbdt_weights_check(Int(w.unsafe_ptr()), len(w))
     var negative: List[Float32] = [1.0, -0.5]
     require(_weights_refused(negative, "finite and non-negative"), "a negative weight is refused")
     var zero: List[Float32] = [0.0, 0.0]
