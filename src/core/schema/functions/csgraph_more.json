@@ -175,7 +175,7 @@
     },
     {
       "name": "min_weight_full_bipartite_matching",
-      "doc": "The full matching of least total weight in a bipartite graph, as scipy.sparse.csgraph.min_weight_full_bipartite_matching: biadjacency[i, j] is the weight of the edge between row i and column j (a zero is no edge), and as many pairs as the smaller side has nodes are chosen. A graph without a full matching is refused with a ValueError. The weights are read as float32 and added as whole numbers, without rounding; the memory grows with the edges. Where several matchings have the least weight, every device returns the same one (SciPy may return another of them). Example: min_weight_full_bipartite_matching([[0, 1, 1], [0, 2, 3]]) is ([0, 1], [2, 1]).",
+      "doc": "The full matching of least total weight in a bipartite graph, as scipy.sparse.csgraph.min_weight_full_bipartite_matching: biadjacency[i, j] is the weight of the edge between row i and column j (a zero is no edge), and as many pairs as the smaller side has nodes are chosen. A graph without a full matching is refused with a ValueError. The weights are read as float64 and compared and added exactly, so the matching is a least one of the weights given; the memory grows with the edges. Where several matchings have the least weight, every device returns the same one (SciPy may return another of them). Example: min_weight_full_bipartite_matching([[0, 1, 1], [0, 2, 3]]) is ([0, 1], [2, 1]).",
       "note": "lane w780: operation 30; lane w781: x_neighbors/csgraph_match.mojo, the Hungarian method in phases on the sparse graph, every step parallel over the nodes",
       "signature": ["biadjacency", "maximize", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -183,7 +183,7 @@
       "dims": {"n": {"int": 1}, "m": {"int": 2}},
       "entry_result": true,
       "arrays": [
-        {"name": "biadjacency", "role": "adjacency", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "doc": "The weights, rows by columns: a dense array or a CSR matrix, read as float32; a zero is no edge."}
+        {"name": "biadjacency", "role": "adjacency", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "doc": "The weights, rows by columns: a dense array or a sparse matrix, read as float64; a zero is no edge."}
       ],
       "params": [
         {"name": "maximize", "type": "truthy", "default": false, "pack": {"int": 3}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "The matching of greatest weight instead."},

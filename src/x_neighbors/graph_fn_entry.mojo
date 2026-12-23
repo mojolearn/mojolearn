@@ -93,11 +93,7 @@ from core.hostptr import read_i32
 from core.member_notice_text import MEMBER_NOTICE_CATEGORY_USER
 from core.result_array import result_notices_append
 from core.result_words import result_bytes, result_words
-from core.sparse_admit import SparseCsr32, sparse_admit_csr32, sparse_rows_canonical
-from core.sparse_coo_csr_impl import (
-    sparse_expand_major, sparse_coo_to_csr_summed, sparse_dense_row_counts, sparse_dense_fill,
-)
-from x_neighbors.csgraph_run import _I32P as CsgI32P, _F32P as CsgF32P
+from core.sparse_typed import SparseTriples64, dense_triples64, sparse_triples64
 from x_neighbors.csgraph_more import (
     csg_strong_components, csg_floyd_warshall, csg_breadth_first, csg_depth_first, CsgOrder,
 )
@@ -1667,44 +1663,20 @@ def _maximum_flow(a: _IP, q: _IP) raises:
 
 # 30 min_weight_full_bipartite_matching (ints 0 dtype, 1 rows, 2 cols, 3 maximize; sink: row_ind, col_ind), on
 #    x_neighbors/csgraph_match.mojo: the graph stays sparse, a dense array's nonzeros are its edges
-def _csr_room(rows: Int, nnz: Int) -> SparseCsr32:
-    """An empty CSR of `rows` rows with room for `nnz` entries, its three addresses in `block` (what the core's sparse
-    conversions write through)."""
-    var held = SparseCsr32()
-    held.ptr = List[Int32](length=rows + 1, fill=Int32(0))
-    held.idx = List[Int32](unsafe_uninit_length=max(nnz, 1))
-    held.val = List[Float32](unsafe_uninit_length=max(nnz, 1))
-    held.block = [Int(held.ptr.unsafe_ptr()), Int(held.idx.unsafe_ptr()), Int(held.val.unsafe_ptr())]
-    return held^
-
-
 def _bipartite_matching(a: _IP, q: _IP) raises:
     comptime who = "min_weight_full_bipartite_matching"
     var nr = q[1]
     var nc = q[2]
-    var held = SparseCsr32()
+    var given: SparseTriples64  # the weights as float64, the numbers the caller gave
     if _sparse(q[0]):
-        held = sparse_admit_csr32(sparse_desc_read(a[0], nr, nc, who), who, True, False, True)
-        if not sparse_rows_canonical(held):  # repeated entries add up, as in every graph function
-            var given = held^
-            var row = List[Int32](unsafe_uninit_length=max(given.nnz, 1))
-            var row_at = Int(row.unsafe_ptr())
-            sparse_expand_major(nr, given.nnz, given.block[0], row_at)
-            held = _csr_room(nr, given.nnz)
-            if sparse_coo_to_csr_summed(nr, nc, given.nnz, row_at, given.block[1], given.block[2], held.block[0],
-                                        held.block[1], held.block[2]) < 0:
-                raise Error("ValueError: mojolearn: the graph holds a column index outside 0 .. " + String(nc - 1))
-            _ = len(row)  # read through its address above
-            _ = given^
+        given = sparse_triples64(a[0], nr, nc, who)
+    elif nr * nc > 0:
+        given = dense_triples64(_F64P(unsafe_from_address=a[0]), nr, nc)
     else:
-        held = _csr_room(nr, nr * nc)  # (at most the dense array's own size)
-        if nr * nc > 0 and sparse_dense_row_counts(nr, nc, a[0], held.block[0]) > 0:
-            sparse_dense_fill(nr, nc, a[0], held.block[0], held.block[1], held.block[2])
+        given = SparseTriples64()
     var rows = List[Int32]()
     var cols = List[Int32]()
-    csg_full_matching(nr, nc, read_i32(held.block[0], nr + 1), CsgI32P(unsafe_from_address=held.block[1]),
-                      CsgF32P(unsafe_from_address=held.block[2]), q[3] != 0, rows, cols)
-    _ = held^  # the admitted graph, read by the run above
+    csg_full_matching(nr, nc, given, q[3] != 0, rows, cols)
     _put(a, result_words(String("row_ind"), rows))
     _put(a, result_words(String("col_ind"), cols))
 

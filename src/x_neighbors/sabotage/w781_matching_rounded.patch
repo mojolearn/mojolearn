@@ -1,0 +1,12 @@
+diff --git a/x_neighbors/csgraph_match.mojo b/x_neighbors/csgraph_match.mojo
+--- a/x_neighbors/csgraph_match.mojo
++++ b/x_neighbors/csgraph_match.mojo
+@@ -167,6 +167,8 @@
+     var bits = bitcast[DType.uint64](w)
+     var exponent = 0
+     var m = match_parts(bits, exponent)
++    if (m >> 29) != 0:
++        m &= ~UInt64(0x1FFFFFFF)  # SABOTAGE (w781-matching-rounded): a weight's low 29 bits lost, as a float32 loses them
+     var got = Wide[K]()
+     var word = (exponent - low) // 64
+     var shift = UInt64((exponent - low) % 64)
