@@ -16,7 +16,7 @@ levels are found on the host on every column: a row's level reads the levels bef
 
 LIFETIMES. A list a queued copy reads is named after the wait that follows it. No state: a second binary compiling this
 file holds nothing."""
-from std.math import ceil
+from std.math import ceil, inf
 from checks.numerics import identical_exp64, identical_mul64
 from core.d64_words import D64, D64_ONE, D64_ZERO, dgt, dv, dw
 from core.host_parallel import host_parallelize
@@ -222,9 +222,9 @@ def line_norms[DEVICE: Bool](mut run: WkWords[DEVICE], a: SpCsr, order: Float64)
     var made = StWords[DType.uint64, DEVICE](rows, 0, False)
     var none = run.no_word.at()
     var out = made.at()
-    if order == Float64.INFINITY:
+    if order == inf[DType.float64]():
         run.words[LN_MOST](rows, work, WkArgs(), none, out, none)
-    elif order == -Float64.INFINITY:
+    elif order == -inf[DType.float64]():
         run.words[LN_LEAST](rows, work, WkArgs(a.cols), none, out, none)
     elif order == 0.0:
         run.words[LN_COUNT](rows, work, WkArgs(), none, out, none)
@@ -538,7 +538,7 @@ def _degrees(norm: Float64, mut degree: Int, mut steps: Int):
     steps = 1
     if norm == 0.0:
         return
-    var least = Float64.INFINITY
+    var least = inf[DType.float64]()
     for k in range(len(degrees)):  # small-loop(the table)
         var s = max(ceil(norm / thetas[k]), 1.0)
         var cost = identical_mul64(Float64(degrees[k]), s)

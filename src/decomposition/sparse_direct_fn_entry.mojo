@@ -31,10 +31,11 @@ SciPy 1.18.1's order of checks and its words are kept (scipy/sparse/linalg/_dsol
 _matfuncs.py). A singular matrix is refused with SciPy's words; its spsolve warns with them and answers NaN.
 
 CARE: once per call. No state: a second binary compiling this file holds nothing."""
+from std.math import inf
 from std.memory import unsafe_memcpy
 from core.d64_words import D64_ONE, D64_ZERO, dabs, dw, dv
 from core.fn_entry_kit import (
-    FnF32Ptr, FnF64Ptr, FnIntPtr, FnResult, fn_as_f32, fn_numbers, fn_shape_text, FnArray, FN_F32, FN_F64, FN_I32, FN_I64,
+    FnF32, FnF32Ptr, FnF64Ptr, FnIntPtr, FnResult, fn_as_f32, fn_numbers, fn_shape_text, FnArray, FN_F32, FN_F64, FN_I32, FN_I64,
 )
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
@@ -558,21 +559,22 @@ def _expm(a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) raises:
     var extents: List[Int] = [n, n]
     var answer = List[Float32](length=max(n * n, 1), fill=Float32(0.0))
     if n > 0:
-        var words = List[Float32]()
+        var written = List[Float32]()
+        var words: FnF32
         if sp_given(x):
-            _ = sparse_densify(sparse_desc_read(x.address, n, n, "sparse.linalg.expm"), "sparse.linalg.expm", words)
+            var view = sparse_densify(sparse_desc_read(x.address, n, n, "sparse.linalg.expm"), "sparse.linalg.expm",
+                                      written)
+            words = FnF32(view.data, List[Float32]())
         else:
-            var narrow = fn_as_f32(FnArray(x.address, x.dtype, extents.copy()))
-            words = List[Float32](length=n * n, fill=Float32(0.0))
-            unsafe_memcpy(dest=words.unsafe_ptr(), src=FnF32Ptr(unsafe_from_address=narrow.address), count=n * n)
-            _ = len(narrow.held)  # read through its address above
+            words = fn_as_f32(FnArray(x.address, x.dtype, extents.copy()))
         var own = List[Int](length=LINALG_FN_ADDRESSES, fill=0)
         own[LINALG_FN_LIN] = a[SD_LIN]
         own[LINALG_FN_XD] = a[SD_XD]
         own[LINALG_FN_PKPD] = a[SD_PKPD]
-        linalg_fn_expm_into(FnIntPtr(unsafe_from_address=Int(own.unsafe_ptr())), Int(words.unsafe_ptr()), answer, 1, n)
+        linalg_fn_expm_into(FnIntPtr(unsafe_from_address=Int(own.unsafe_ptr())), words.address, answer, 1, n)
         _ = len(own)  # read through their addresses above
-        _ = len(words)
+        _ = len(words.held)
+        _ = len(written)
     if sp_given(x):
         var made = _of_dense(SfArray(Int(answer.unsafe_ptr()), FN_F32, extents^), n, n)
         _ = len(answer)  # read through its address above
@@ -657,7 +659,7 @@ def _norm[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut fields: FnRes
     if form == 1 and order == -2.0:
         raise Error("NotImplementedError: mojolearn.sparse.linalg.norm: ord=-2, the smallest singular value, is not "
             + "implemented for a sparse matrix (nor is it in SciPy); mojolearn.linalg.norm takes it of a dense one")
-    var infinite = order == Float64.INFINITY or order == -Float64.INFINITY
+    var infinite = abs(order) == inf[DType.float64]()
     if form == 1 and not infinite and order != 1.0 and order != -1.0 and order != 2.0:
         raise Error("ValueError: Invalid norm order for matrices.")
     if form == 1 and min(x.dims[0], x.dims[1]) == 0:

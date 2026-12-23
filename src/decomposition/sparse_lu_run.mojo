@@ -153,8 +153,9 @@ struct SparseLu[DEVICE: Bool](Movable):
             self._factor[1](a.nnz())
         else:
             self._factor[2](a.nnz())
-        a.val.keep()  # read by the upload above, which `_factor` waits for
-        if self._singular():
+        var singular = self._singular()
+        a.val.keep()  # read by the upload above, which that waited for
+        if singular:
             raise Error(rules.singular)
 
     def _column_bounds(mut self, turned: SpCsr) raises:
