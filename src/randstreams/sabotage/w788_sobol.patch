@@ -1,16 +1,16 @@
 diff --git a/randstreams/qmc.mojo b/randstreams/qmc.mojo
 --- a/randstreams/qmc.mojo
 +++ b/randstreams/qmc.mojo
-@@ -166,7 +166,7 @@
-             while (polynomial >> UInt32(s + 1)) != 0:  # small-loop(the degree, at most 18)
-                 s += 1
-             for k in range(s):  # small-loop(the initial numbers, at most 18)
--                v[j * digits + k] = UInt64(numbers[].word(j + 1, k + 1)) << UInt64(63 - k)
-+                v[j * digits + k] = UInt64(numbers[].word(j + 1, k + 1) ^ UInt32(2 if k == 2 else 0)) << UInt64(63 - k)  # SABOTAGE w788-sobol: m_3 of a packaged dimension changed
-             _sobol_extend(v, j * digits, s, UInt64(polynomial ^ (UInt32(1) << UInt32(s))) >> 1, digits)
-
-     host_parallelize(task, tasks)
-@@ -284,7 +284,7 @@
+@@ -212,7 +212,7 @@
+         while (polynomial >> UInt32(s + 1)) != 0:  # small-loop(the degree, at most 18)
+             s += 1
+         for k in range(s):  # small-loop(the initial numbers, at most 18)
+-            var m = plan.unsafe_load(row + 1 + k)
++            var m = plan.unsafe_load(row + 1 + k) ^ UInt32(2 if k == 2 and j >= SOBOL_KEPT_DIM else 0)  # SABOTAGE w788-sobol: m_3 of a packaged dimension changed
+             _set_direction[WIDE](words, at + k, half, UInt64(m) << UInt64(63 - k))
+         for k in range(s, digits):
+             var x = _direction[WIDE](words, at + k - s, half)
+@@ -338,7 +338,7 @@
  def sobol_wide_at[W: DType](words: QmcWP, d: Int, j: Int, i: UInt64) -> Scalar[W]:
      """Dimension j of point i of a wide table (more than 32 bits): the word's top 24 bits as a float32, its high half's; or
      all SOBOL_WIDE_BITS as the word of a float64 (W uint64). Both exact."""

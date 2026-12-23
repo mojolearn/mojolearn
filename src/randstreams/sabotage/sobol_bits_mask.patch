@@ -1,12 +1,12 @@
 diff --git a/randstreams/qmc.mojo b/randstreams/qmc.mojo
 --- a/randstreams/qmc.mojo
 +++ b/randstreams/qmc.mojo
-@@ -240,7 +240,7 @@
-                     y = 0
-                     for b in range(digits):
-                         y = y | ((pop_count(rows[b] & x) & 1) << UInt64(63 - b))
--                    y = y & keep
-+                    y = y | (keep & 0)  # SABOTAGE randstreams-sobol-bits: the low bits kept
-                 words[j * digits + k] = UInt32(y >> 32)
-                 if wide:
-                     words[half + j * digits + k] = UInt32(y & 0xFFFFFFFF)
+@@ -232,7 +232,7 @@
+         # row b: the diagonal bit and random bits above it; no bit for a digit past `bits`, which is then 0
+         var diagonal = UInt64(1) << UInt64(63 - b)
+         var mask = UInt64(0)
+-        if b < kept:
++        if b < digits:  # SABOTAGE randstreams-sobol-bits: the low bits kept
+             var draw: UInt64
+             if b < 32:
+                 draw = UInt64(rs_u32_at(high, UInt64(j * 33 + b))) << 32
