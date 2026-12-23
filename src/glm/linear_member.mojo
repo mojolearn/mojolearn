@@ -127,7 +127,7 @@ struct LinearMemberSlot(Copyable, Movable, Defaultable):
     # notices (core/member_notices.mojo words; the solve max_iter cut)
     var positive: Bool
     var notices: List[Float64]
-    var solver: List[Float64]  # the export's one word of `positive`
+    var solver: List[Float64]  # the export's words: `positive` and intercept_'s extent (-1 a float; lane w708c)
 
     def __init__(out self):
         self.ridge = False
@@ -160,6 +160,11 @@ comptime _FIT_OPTION_TOL = 2
 #: Ridge's solver_ code (float64 1 x 1: 0 'eig', 1 'lbfgs' after a fit with positive=True; lane w708a): by name for every
 #: state, and the fourth block of the BY-INDEX walk of a positive=True fit only
 comptime LINEAR_MEMBER_BLOCK_SOLVER = MEMBER_BLOCK_FAMILY + 1
+#: Ridge's intercept_ and its extent (lane w708c; core/schema/linear.json block and shape_block), by name only: float64
+#: 1 x targets and [targets]; without an intercept one word 0.0 and [-1], the float 0.0 for any y (scikit-learn 1.9.1
+#: _base.py `_set_intercept`)
+comptime LINEAR_MEMBER_BLOCK_INTERCEPT = MEMBER_BLOCK_FAMILY + 2
+comptime LINEAR_MEMBER_BLOCK_INTERCEPT_SHAPE = MEMBER_BLOCK_FAMILY + 3
 
 
 def _mint(ridge: Bool, intercept: Bool, alpha: Float64) raises -> Int:
@@ -412,10 +417,14 @@ def _export(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: MutPoi
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
     elif block == MEMBER_BLOCK_FAMILY:
         call[].dst = MemberMatrix(Int(slot[].mean.unsafe_ptr()), 1, len(slot[].mean))
-    elif block == LINEAR_MEMBER_BLOCK_SOLVER and slot[].ridge:
+    elif block == LINEAR_MEMBER_BLOCK_INTERCEPT and slot[].ridge:
+        # SCALARS' leading words, every one 0.0 without an intercept: then the one float
+        call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, slot[].targets if slot[].intercept else 1, MEMBER_F64)
+    elif (block == LINEAR_MEMBER_BLOCK_SOLVER or block == LINEAR_MEMBER_BLOCK_INTERCEPT_SHAPE) and slot[].ridge:
         if len(slot[].solver) == 0:  # made once per fitted state, at its first read
-            slot[].solver = [1.0 if slot[].positive else 0.0]
-        call[].dst = MemberMatrix(Int(slot[].solver.unsafe_ptr()), 1, 1, MEMBER_F64)
+            slot[].solver = [1.0 if slot[].positive else 0.0, Float64(slot[].targets) if slot[].intercept else -1.0]
+        var words = Int(slot[].solver.unsafe_ptr()) + (8 if block == LINEAR_MEMBER_BLOCK_INTERCEPT_SHAPE else 0)
+        call[].dst = MemberMatrix(words, 1, 1, MEMBER_F64)
     else:
         raise Error("member ABI: a linear member has no fitted block " + String(block))
     call[].block = block

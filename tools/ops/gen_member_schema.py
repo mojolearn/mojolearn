@@ -401,7 +401,7 @@ SKIP_KINDS = {"c_pending": 1, "unrouted": 2, "no_refusal": 3,
 # one value)
 CONSTRUCT_MAX = 8
 CLASSES_LABELS = -1  # core/member_labels_types.mojo MEMBER_CLASSES_LABELS (`core_words_agree` checks it)
-ATTR_SOURCES = {"block": 0, "row": 1, "at": 2, "shape": 3, "lead": 4, "labels": 5, "column": 6, "stride": 7,
+ATTR_SOURCES = {"block": 0, "row": 1, "at": 2, "shape": 3, "labels": 5, "column": 6, "stride": 7,  # (4 retired)
                 "columns": 8, "block_dim": 9, "constant": 10, "codes_as_labels": 11, "part": 12, "pending": 13,
                 "list_from": 14,
                 # pass 3 (C_LIBRARY_PASS3_SPEC.md 2.6 "list / tuple / text attributes")
@@ -417,7 +417,7 @@ ATTR_SOURCES = {"block": 0, "row": 1, "at": 2, "shape": 3, "lead": 4, "labels": 
                 # None (the copulas' nine): no block, nothing copied
                 "none": 22}
 ATTR_SOURCE_NAMES = {"block": "SCHEMA_ATTR_BLOCK", "row": "SCHEMA_ATTR_BLOCK_ROW", "at": "SCHEMA_ATTR_BLOCK_AT",
-                     "shape": "SCHEMA_ATTR_SHAPE", "lead": "SCHEMA_ATTR_BLOCK_LEAD", "labels": "SCHEMA_ATTR_LABELS",
+                     "shape": "SCHEMA_ATTR_SHAPE", "labels": "SCHEMA_ATTR_LABELS",
                      "column": "SCHEMA_ATTR_COLUMN", "stride": "SCHEMA_ATTR_STRIDE", "columns": "SCHEMA_ATTR_COLUMNS",
                      "block_dim": "SCHEMA_ATTR_BLOCK_DIM", "constant": "SCHEMA_ATTR_CONSTANT",
                      "codes_as_labels": "SCHEMA_ATTR_CODES_AS_LABELS", "part": "SCHEMA_ATTR_PART",
@@ -1018,7 +1018,7 @@ PYTHON_ANSWERS = ("self", "none",
                   # (the method's variadic array list) and out (ImportedProgram.run_torch); no other key
                   "torch")
 ATTRIBUTE_KEYS = {"name", "shape", "dtype", "doc", "block", "shape_query", "labels", "constant", "constant_text",
-                  "c_pending", "row", "at", "lead", "as", "column", "columns", "stride", "block_dim", "negate", "part",
+                  "c_pending", "row", "at", "as", "column", "columns", "stride", "block_dim", "negate", "part",
                   "codes_as_labels", "refuse_unless_zero", "list_from", "note",
                   # pass 3 (2.6): a list of arrays (blocks NAME, NAME+1, ...) and a text attribute's value form
                   "list", "text_codes",
@@ -4215,12 +4215,12 @@ def check_attribute(e, a, where):
             problem(w, "compose is {\"class\": <Python class>, \"fields\": {name: attribute}, \"params\": {name: param}}")
     if "repeat_rows_of" in a and ("block" not in a or "at" not in a):
         problem(w, "repeat_rows_of goes with block and at (element at of the block, once per row of that block)")
-    modifiers = [k for k in ("row", "at", "lead", "column", "columns", "stride", "block_dim", "part",
+    modifiers = [k for k in ("row", "at", "column", "columns", "stride", "block_dim", "part",
                              "codes_as_labels", "list_from", "list", "text_codes") if k in a]
     if modifiers and "block" not in a:
         problem(w, "%s modify a block attribute" % modifiers)
     if len(modifiers) > 1:
-        problem(w, "one of row / at / lead / column / columns / stride / block_dim / part / codes_as_labels / "
+        problem(w, "one of row / at / column / columns / stride / block_dim / part / codes_as_labels / "
                    "list_from / list / text_codes, not %s" % modifiers)
     if "c_pending" in a:
         check_text(a["c_pending"], w + " c_pending", e)
@@ -5190,7 +5190,7 @@ def attribute_words(a, abi):
         # W1C-CORE (decision (d)): a NEW state handle made from the export block's spec words (word 0 the member kind),
         # a list of them with "list" (SCHEMA_ATTR_STATE; read through mojolearn_estimator_result, a handle field)
         if a["state"] is not True or dtype_name != "I64" or any(k in a for k in (
-                "row", "at", "lead", "column", "columns", "stride", "block_dim", "part", "codes_as_labels",
+                "row", "at", "column", "columns", "stride", "block_dim", "part", "codes_as_labels",
                 "list_from", "as", "text_codes")):
             raise SchemaError("state takes true, on an I64 attribute of a whole block (a list of them with \"list\")")
         if "list" in a:
@@ -5225,7 +5225,7 @@ def attribute_words(a, abi):
     if dtype_name == "text":
         # pass 3 (C_LIBRARY_PASS3_SPEC.md 2.6; lane R1 D12 SCHEMA_ATTR_TEXT_CODES): a whole block of codes, value k
         # printed as text_codes[code] (SchemaAttribute.texts), dtype SCHEMA_DTYPE_TEXT
-        if "block" not in a or any(k in a for k in ("row", "at", "lead", "column", "columns", "stride", "block_dim",
+        if "block" not in a or any(k in a for k in ("row", "at", "column", "columns", "stride", "block_dim",
                                                     "part", "codes_as_labels", "list_from", "list", "as")):
             raise SchemaError("dtype \"text\" is a constant_text's, a c_pending attribute's or a whole block's of "
                               "codes (\"text_codes\")")
@@ -5274,10 +5274,6 @@ def attribute_words(a, abi):
         return ATTR_SOURCES["row"], block, int(a["row"]), rank, dt(), extra
     if "at" in a:
         return ATTR_SOURCES["at"], block, int(a["at"]), rank, dt(), extra
-    if "lead" in a:
-        if rank != 1:
-            raise SchemaError("a \"lead\" attribute is a vector (one element per target)")
-        return ATTR_SOURCES["lead"], block, int(a["lead"]), rank, dt(), extra
     if "column" in a:
         if not _is_int(a["column"]):
             raise SchemaError("column is a column index")

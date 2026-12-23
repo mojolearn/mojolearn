@@ -305,6 +305,11 @@ comptime XL_MEMBER_BLOCK_RCV_SCORE = MEMBER_BLOCK_FAMILY + 21
 comptime XL_MEMBER_BLOCK_RCV_INTERCEPT_SHAPE = MEMBER_BLOCK_FAMILY + 30
 comptime XL_MEMBER_BLOCK_RCV_ALPHA_SHAPE = MEMBER_BLOCK_FAMILY + 31
 comptime XL_MEMBER_BLOCK_RCV_SCORE_SHAPE = MEMBER_BLOCK_FAMILY + 32
+#: RidgeClassifier's and RidgeClassifierCV's intercept_ and its extent (lane w708c; the schema's block and shape_block),
+#: by name only: INTERCEPT whole and [outputs]; without an intercept its first word 0.0 and [-1], the float 0.0 for any
+#: class count (scikit-learn 1.9.1 _base.py `_set_intercept`)
+comptime XL_MEMBER_BLOCK_RCLS_INTERCEPT = MEMBER_BLOCK_FAMILY + 33
+comptime XL_MEMBER_BLOCK_RCLS_INTERCEPT_SHAPE = MEMBER_BLOCK_FAMILY + 34
 #: RidgeClassifier's solver_ code (float64 1 x 1: 0 'cholesky', 1 'lbfgs' after a fit with positive=True; lane w708), by
 #: name only: the walk carries a positive fit's SCALARS word [1]
 comptime XL_MEMBER_BLOCK_SOLVER = MEMBER_BLOCK_FAMILY + 22
@@ -4183,6 +4188,12 @@ def _cls_export(slot: _SlotP, call: _CallP) raises:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
     elif ridge and block == XL_MEMBER_BLOCK_SOLVER and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
         slot[].cv_shape = [1.0 if count == 3 else 0.0]
+        call[].dst = MemberMatrix(Int(slot[].cv_shape.unsafe_ptr()), 1, 1, MEMBER_F64)
+    elif (ridge or rccv) and block == XL_MEMBER_BLOCK_RCLS_INTERCEPT and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        call[].dst = MemberMatrix(words + 4 * slot[].outputs * slot[].features, 1,
+                                  slot[].outputs if slot[].params[1] != 0.0 else 1)
+    elif (ridge or rccv) and block == XL_MEMBER_BLOCK_RCLS_INTERCEPT_SHAPE and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        slot[].cv_shape = [Float64(slot[].outputs) if slot[].params[1] != 0.0 else -1.0]
         call[].dst = MemberMatrix(Int(slot[].cv_shape.unsafe_ptr()), 1, 1, MEMBER_F64)
     elif rccv and block == XL_MEMBER_BLOCK_CV_RESULTS:
         if len(slot[].path) == 0:

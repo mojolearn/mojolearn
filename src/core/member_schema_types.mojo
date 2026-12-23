@@ -392,9 +392,8 @@ comptime SCHEMA_ATTR_BLOCK = 0             # a whole export block (MEMBER_BLOCK_
 comptime SCHEMA_ATTR_BLOCK_ROW = 1         # row `index` of an export block
 comptime SCHEMA_ATTR_BLOCK_AT = 2          # element `index` (row-major) of an export block
 comptime SCHEMA_ATTR_SHAPE = 3             # entry `index` of the fitted shape (0 features, 1 outputs, 2 classes)
-comptime SCHEMA_ATTR_BLOCK_LEAD = 4        # the first `outputs` elements (the fitted shape's) of an export block, from
-                                           # element `index`: one per target (Ridge's intercept_ of a 2-D y; lane
-                                           # CORE-ADMIT: "at 0" read the first target's only)
+# 4 (the leading elements of a block, one per target) went with its one attribute, Ridge's intercept_, now a block of its
+# own with a shape_block (lane w708c); never reused
 comptime SCHEMA_ATTR_LABELS = 5            # the classes of a fit on numeric labels (core/member_labels.mojo), in
                                            # their own dtype (float64 or int64: `dtype` -1); lane CORE-ADMIT
 comptime SCHEMA_ATTR_COLUMN = 6            # column `arg0` of the block (a vector); C26
