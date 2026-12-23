@@ -29,9 +29,10 @@ nothing per call or row.
 """
 from std.memory import bitcast
 from core.native_archive_read import NativeArchiveDecoded
+from core.native_archive_fields import native_archive_field_index
 from core.native_archive_reader import (
     NativeArchivePlan, native_archive_gpr_plan, native_archive_gpr_class, native_archive_gpc_plan,
-    native_archive_gpc_tail, archive_f64, archive_i32,
+    native_archive_gpc_tail, archive_f64, archive_i32, archive_i64, archive_held,
 )
 from core.native_archive_writer import (
     native_archive_gpr_members, native_archive_gpc_members, archive_f64_words, archive_i32_words, archive_i64_words,
@@ -281,6 +282,10 @@ def archive_save_gpc(plan: MemberPlan, record: MemberSchemaRecord, state: Int) r
     admitted.append(archive_i64_words(String("n_iter"), n_iter))
     admitted.append(archive_i64_words(String("nb"), nb))
     admitted.append(_flat_member(String("pi"), pi, [m, n]))
+    if archive_word(record, 2) != 0.0:
+        # warm_start=True (lane w706), an optional member <i8 [1]: a file without it (every one written with False or
+        # before the parameter) loads as False, so the format keeps its version
+        admitted.append(archive_i64_words(String("warm_start"), [1]))
     admitted.append(_flat_member(String("wsr"), wsr, [m, n]))
     admitted.append(archive_view_member(String("x"), x, [n, d]))
     admitted.append(_flat_member(String("y"), y, [m, n]))
@@ -325,6 +330,10 @@ def archive_load_gpc(members: List[NativeArchiveDecoded], saved: String) raises 
     load.spec_index = _spec_index(_spec_kind(kinds[nodes - 1]))
     load.spec_words = _spec_words(kinds, params, lengths, scales, count_scales)
     load.put(String("max_iter_predict"), archive_value_int(max_iter))
+    if native_archive_field_index(members, "warm_start") >= 0:
+        # lane w706: the optional member of a model made with warm_start=True (`archive_save_gpc`)
+        load.put(String("warm_start"),
+                 archive_value_bool(archive_i64(members[archive_held(members, "warm_start", "<i8", 1)], 0) != 0))
     var fits = List[Float64](capacity=3 * m)
     for u in range(m):  # small-loop(the binary fits' scalars, once per load)
         fits.append(plan.reals[nodes + stored + u])
