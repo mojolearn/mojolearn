@@ -10,6 +10,7 @@ from std.memory import unsafe_memcpy
 
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import HostF32Ptr, host_predict_chunk, host_predict_task_count_work
+from image.host.ndi_words import ndi_words
 from image.ndi_body import (
     NDI_BLEND_ADD, NDI_BLEND_ADD_SQUARE, NDI_BLEND_COPY, NDI_BLEND_FROM, NDI_BLEND_LESS, NDI_BLEND_ROOT,
     NDI_BLEND_SQUARE, NDI_LINE_EVEN, NDI_LINE_MAX, NDI_LINE_MEAN, NDI_LINE_MIN, NDI_LINE_ODD, NDI_LINE_TAPS,
@@ -112,8 +113,8 @@ def ndi_fourier_host[KIND: Int](src: Int, f: NdiFourier, dst: Int):
     var chunk = host_predict_chunk(n, tasks)
     var x = ImgF32Ptr(unsafe_from_address=src)
     var y = ImgF32Ptr(unsafe_from_address=dst)
-    var g = ImgI32Ptr(unsafe_from_address=Int(f.words.unsafe_ptr()))
-    var steps = NdiU64Ptr(unsafe_from_address=Int(f.steps.unsafe_ptr()))
+    var g: ImgI32Ptr = ndi_words(f.words)
+    var steps: NdiU64Ptr = ndi_words(f.steps)
 
     def task(u: Int) {imm x, imm y, imm g, imm steps, imm rank, imm pairs, imm n, imm chunk}:
         for t in range(u * chunk, min((u + 1) * chunk, n)):  # this task's elements
@@ -145,8 +146,8 @@ def ndi_run_host(srcs: List[Int], program: NdiProgram, dst: Int) raises:
             at.append(HostF32Ptr(unsafe_from_address=Int(held[k].unsafe_ptr())))
         if given:
             unsafe_memcpy(dest=at[k], src=HostF32Ptr(unsafe_from_address=srcs[k]), count=n)
-    var g = ImgI32Ptr(unsafe_from_address=Int(program.words.unsafe_ptr()))
-    var v = ImgF32Ptr(unsafe_from_address=Int(program.values.unsafe_ptr()))
+    var g: ImgI32Ptr = ndi_words(program.words)
+    var v: ImgF32Ptr = ndi_words(program.values)
     for k in range(len(program.passes)):  # driver-loop: over the program's passes
         var p = program.passes[k]
         var a = at[p.src].unsafe_origin_cast[MutAnyOrigin]()

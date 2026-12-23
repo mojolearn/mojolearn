@@ -10,6 +10,7 @@ The device reaches the same counts by steps of all the elements at once, as many
 passes read each element twice whatever the distance, with the same body."""
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import HostF32Ptr, host_predict_chunk, host_predict_task_count_work
+from image.host.ndi_words import ndi_words as _at
 from image.ndi_distance import (
     NDI_CHAMFER, NDI_CHESSBOARD, NDI_EUCLIDEAN, NdiDistance, ndi_box_last, ndi_chamfer_point, ndi_chessboard_line,
     ndi_distance_index, ndi_distance_root, ndi_envelope_line, ndi_last_zero_line, ndi_sampled_distance,
@@ -18,11 +19,6 @@ from image.ndi_distance import (
 from image.ndi_fourier import NdiU64Ptr
 from image.resample_body import ImgI32Ptr
 from medimg.body import mi_line_base
-
-
-def _at[T: DType](held: List[Scalar[T]]) -> MutPointer[Scalar[T], MutAnyOrigin]:
-    """A list's words, which the tasks of a pass write by lines or ranges of their own."""
-    return held.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
 
 
 def _start[T: DType](x: HostF32Ptr, g: MutPointer[Scalar[T], MutAnyOrigin], site: ImgI32Ptr, n: Int, tracked: Bool,

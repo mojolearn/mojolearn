@@ -6,6 +6,7 @@ pass, each element by the same body (`ndi_binary_point`), over the host's cores:
 each writing only its own bytes, so the split moves no bit. HOST ONLY: no launch."""
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import HostF32Ptr, host_predict_chunk, host_predict_task_count_work
+from image.host.ndi_words import ndi_words
 from image.ndi_binary import (
     NDI_BINARY_ANY, NDI_BINARY_NOT, NDI_BINARY_ONES, NDI_BINARY_WITHOUT, NDI_SETTLE_STEPS, NDI_UNSETTLED, NdiU8Ptr,
     ndi_binary_blend, ndi_binary_point,
@@ -16,7 +17,7 @@ from image.resample_body import ImgI32Ptr
 
 def _buffer(held: List[List[UInt8]], k: Int) -> NdiU8Ptr:
     """Buffer k, whose words the tasks of a pass write by ranges of their own."""
-    return held[k].unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
+    return ndi_words(held[k])
 
 
 def _truth(src: HostF32Ptr, dst: NdiU8Ptr, n: Int):
@@ -98,7 +99,7 @@ def _differs(a: NdiU8Ptr, b: NdiU8Ptr, n: Int) -> Bool:
     var tasks = host_predict_task_count_work(n, n)
     var chunk = host_predict_chunk(n, tasks)
     var found = List[UInt8](length=tasks, fill=UInt8(0))
-    var f: NdiU8Ptr = found.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var f: NdiU8Ptr = ndi_words(found)
 
     def task(u: Int) {imm a, imm b, imm f, imm n, imm chunk}:
         for t in range(u * chunk, min((u + 1) * chunk, n)):  # this task's elements, until one differs
@@ -152,7 +153,7 @@ def ndi_run_binary_host(srcs: List[Int], program: NdiProgram, dst: Int) raises:
         held.append(List[UInt8](unsafe_uninit_length=n))
         if k < len(srcs):
             _truth(HostF32Ptr(unsafe_from_address=srcs[k]), _buffer(held, k), n)
-    var g: ImgI32Ptr = program.words.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
+    var g: ImgI32Ptr = ndi_words(program.words)
     for k in range(len(program.passes)):  # driver-loop: over the program's passes
         var p = program.passes[k]
         if p.what == NDI_PASS_SETTLE:

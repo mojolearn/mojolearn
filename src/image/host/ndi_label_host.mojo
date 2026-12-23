@@ -7,16 +7,12 @@ HOST ONLY."""
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import HostF32Ptr, host_predict_chunk, host_predict_task_count_work
 from image.host.ndi_binary_host import ndi_run_binary_host
+from image.host.ndi_words import ndi_words as _at
 from image.ndi_binary import ndi_fill_program
 from image.ndi_label import (
     NDI_LABEL_NONE, NdiLabelPlan, ndi_fill_dims, ndi_fill_element, ndi_label_point, ndi_label_start,
 )
 from image.resample_body import ImgI32Ptr
-
-
-def _at(held: List[Int32]) -> ImgI32Ptr:
-    """A list's words, which the tasks of a pass write by ranges of their own."""
-    return held.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
 
 
 def ndi_label_host(a: List[Int], p: List[Int]) -> Int:

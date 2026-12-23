@@ -6,6 +6,7 @@ the host's cores, the cells the device's launches run (image/ndi_objects_device.
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from core.host_sort64 import host_sort_ids64
+from image.host.ndi_words import ndi_words as _at
 from image.ndi_fourier import NdiU64Ptr
 from image.ndi_objects import (
     NdiObjectsColumn, NdiValuesColumn, OBJECT_CHUNK, object_corners, object_most, value_same, value_whole,
@@ -16,9 +17,9 @@ from image.resample_body import ImgI32Ptr
 comptime _WP = MutPointer[Int, MutAnyOrigin]
 
 
-def _at[T: DType](held: List[Scalar[T]]) -> MutPointer[Scalar[T], MutAnyOrigin]:
-    """A list's words, which the tasks of a pass write by ranges of their own or atomically."""
-    return held.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
+def _places(order: List[Int]) -> _WP:
+    """The ordered positions (core/host_sort64.mojo answers Int, which image/host/ndi_words.mojo does not take)."""
+    return order.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
 
 
 struct NdiObjectsHost(NdiObjectsColumn):
@@ -103,7 +104,7 @@ struct NdiValuesHost(NdiValuesColumn):
         if not self.whole:
             return
         self.order = host_sort_ids64(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=address), n)
-        var o: _WP = self.order.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var o = _places(self.order)
 
         def count(u: Int) {imm x, imm o, imm f, imm n, imm chunk}:
             var here = 0
@@ -146,7 +147,7 @@ struct NdiValuesHost(NdiValuesColumn):
     def store(self, axis: Int, first: Int, count: Int, address: Int) raises:
         """The positions on one axis of the places first .. first + count - 1 into the caller's int64 words."""
         var y = ImgI64Ptr(unsafe_from_address=address)
-        var o: _WP = self.order.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
+        var o = _places(self.order)
         var stride = self.strides[axis]
         var d = self.dims[axis]
         var tasks = host_predict_task_count_work(count, count)

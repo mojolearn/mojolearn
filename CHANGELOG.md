@@ -1279,11 +1279,15 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **`ndimage` morphology and distances.** `grey_erosion`, `grey_dilation`, `grey_opening`, `grey_closing`,
   `morphological_gradient`, `morphological_laplace`, `white_tophat`, `black_tophat`, `binary_hit_or_miss`,
   `binary_propagation`, `generate_binary_structure`, `iterate_structure`, `distance_transform_edt`,
-  `distance_transform_cdt` and `distance_transform_bf`. `binary_erosion`, `binary_dilation`, `binary_opening` and
-  `binary_closing` take a structure of any lengths, `mask`, `origin` and `axes`.
+  `distance_transform_cdt` (a structure as its metric too) and `distance_transform_bf`; the Euclidean distances are exact
+  to the last float64 bit. `binary_erosion`, `binary_dilation`, `binary_opening`, `binary_closing` and
+  `binary_fill_holes` take a structure of any lengths, `origin` and `axes`, and all but the last a `mask`;
+  `binary_fill_holes` and `label` take up to eight dimensions.
 - **`ndimage` measurements** of an array by its labels: `sum_labels`, `mean`, `variance`, `standard_deviation`,
   `minimum`, `maximum`, `extrema`, `minimum_position`, `maximum_position`, `median`, `center_of_mass` and `histogram`,
-  in float64. Positions are int64 arrays with one value for each axis.
+  in float64, the labels broadcast against the input; `find_objects`, `value_indices` and `watershed_ift`.
+- **`ndimage` functions that call a function of yours** (`generic_filter`, `generic_filter1d`, `vectorized_filter`,
+  `generic_laplace`, `geometric_transform`, `labeled_comprehension`) are refused in words that name what serves instead.
 
 ### Several GPUs
 
