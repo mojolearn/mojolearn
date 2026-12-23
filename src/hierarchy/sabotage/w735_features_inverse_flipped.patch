@@ -1,0 +1,16 @@
+--- a/hierarchy/hierarchy_member.mojo
++++ b/hierarchy/hierarchy_member.mojo
+@@ -834,8 +834,12 @@
+     elif run == _RUN_UNPOOL:
+         # each feature takes its cluster's value: the columns of X named by the labels
+         _values_out(call, n, slot[].features)
+-        var a: Array[Int, 3] = [x_word, Int(slot[].labels.unsafe_ptr()), call[].dst.data]
++        var flipped = slot[].labels.copy()
++        for j in range(len(flipped)):
++            flipped[j] = Int32(d - 1) - flipped[j]  # SABOTAGE w735-features-inverse-flipped: the clusters from the last to the first
++        var a: Array[Int, 3] = [x_word, Int(flipped.unsafe_ptr()), call[].dst.data]
+         var p: Array[Int, 3] = [n, d, slot[].features]
+         var f: Array[Float64, 0] = []
+         _ = _xn(call).run("take_cols", a, p, f)
++        _ = len(flipped)
+     elif run == _RUN_BIRCH_PREDICT:

@@ -1,0 +1,9 @@
+--- a/hierarchy/hierarchy_member.mojo
++++ b/hierarchy/hierarchy_member.mojo
+@@ -951,5 +951,5 @@
+     var k = len(slot[].centers) // d
+     slot[].notices = List[Float64]()
+-    if slot[].grouping != _BIRCH_NONE and not (slot[].grouping == _BIRCH_COUNT and (k < slot[].clusters or k == 1)):
++    if slot[].grouping > _BIRCH_COUNT:  # SABOTAGE w735-birch-ungrouped: an int n_clusters groups nothing
+         _fit_words(slot, call, Int(slot[].centers.unsafe_ptr()), k, d)
+         var names = List[Int32]()

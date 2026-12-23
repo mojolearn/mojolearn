@@ -1,0 +1,9 @@
+--- a/hierarchy/hierarchy_member.mojo
++++ b/hierarchy/hierarchy_member.mojo
+@@ -964,5 +964,5 @@
+     var names = List[Int32](length=k, fill=Int32(0))
+     for i in range(k):  # driver-loop: over the subclusters
+-        names[i] = Int32(i)
++        names[i] = Int32(k - 1 - i)  # SABOTAGE w735-birch-names-reversed: the subclusters named from the last
+     slot[].names = names^
+     if slot[].grouping == _BIRCH_COUNT and k < slot[].clusters:
