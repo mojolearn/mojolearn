@@ -104,6 +104,28 @@
      {"save": true, "on": "$q", "as": "$blob", "expect": [{"of": "format", "text": "mojolearn-meta-1"}]},
      {"load": "$blob", "estimator": "SequentialFeatureSelector", "as": "$l"},
      {"method": "transform", "on": "$l", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 3, "data": [0.0, 0.0, 3.0, 6.0, 0.0, 3.0, 1.0, 1.0, 3.0, 7.0, 1.0, 3.0, 0.0, 0.0, 3.0, 6.0, 0.0, 3.0, 1.0, 1.0, 3.0, 7.0, 1.0, 3.0]}], "expect": [{"same_as": "$x0"}]}
+   ]},
+  {"name": "w720_loaded_search_scores_by_its_scoring",
+   "fixture": "scikit-learn's BaseSearchCV.score is scorer_ on best_estimator_, and a pickled search keeps it. On the eight rows whose first column is 0, 6, 1, 7, 0, 6, 1, 7 and targets 0, 1, 0, 1, ... a stump predicts every row exactly. GridSearchCV(DecisionTreeRegressor(), {max_depth: [1]}, scoring='neg_mean_absolute_error', cv=2) scored against the targets plus 2: every error is 2, so -2 (R^2 would be 1 - 32 / 2 = -15). GridSearchCV(DecisionTreeClassifier(), the same grid, scoring='f1', cv=2) scored against labels whose first is changed to 1: 4 true positives, 0 false positives, 1 false negative, F1 = 8 / 9 (accuracy would be 7 / 8). The loaded search answers what the fitted one did",
+   "calls": [
+     {"make": {"estimator": "DecisionTreeRegressor", "construct": []}, "as": "$tree"},
+     {"make": {"estimator": "GridSearchCV", "construct": [{"param": "estimator", "ref": "$tree"}, {"param": "param_grid", "kind": "tree", "nodes": [{"kind": "dict", "count": 1}, {"kind": "str", "text": "max_depth"}, {"kind": "list", "count": 1}, {"kind": "int", "integer": 1}]}, {"param": "scoring", "kind": "str", "value": "neg_mean_absolute_error"}, {"param": "cv", "kind": "int", "value": 2}]}, "as": "$g"},
+     {"method": "fit", "on": "$g", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0.0, 6.0, 1.0, 7.0, 0.0, 6.0, 1.0, 7.0]}, {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [0, 1, 0, 1, 0, 1, 0, 1]}]},
+     {"method": "score", "on": "$g", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0.0, 6.0, 1.0, 7.0, 0.0, 6.0, 1.0, 7.0]}, {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [2, 3, 2, 3, 2, 3, 2, 3]}],
+      "expect": [{"of": "value", "values": [-2.0], "tolerance": 0}]},
+     {"save": true, "on": "$g", "as": "$blob", "expect": [{"of": "format", "text": "mojolearn-meta-1"}]},
+     {"load": "$blob", "estimator": "GridSearchCV", "as": "$l"},
+     {"method": "score", "on": "$l", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0.0, 6.0, 1.0, 7.0, 0.0, 6.0, 1.0, 7.0]}, {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [2, 3, 2, 3, 2, 3, 2, 3]}],
+      "expect": [{"of": "value", "values": [-2.0], "tolerance": 0}]},
+     {"make": {"estimator": "DecisionTreeClassifier", "construct": []}, "as": "$ctree"},
+     {"make": {"estimator": "GridSearchCV", "construct": [{"param": "estimator", "ref": "$ctree"}, {"param": "param_grid", "kind": "tree", "nodes": [{"kind": "dict", "count": 1}, {"kind": "str", "text": "max_depth"}, {"kind": "list", "count": 1}, {"kind": "int", "integer": 1}]}, {"param": "scoring", "kind": "str", "value": "f1"}, {"param": "cv", "kind": "int", "value": 2}]}, "as": "$c"},
+     {"method": "fit", "on": "$c", "classes": 2, "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0.0, 6.0, 1.0, 7.0, 0.0, 6.0, 1.0, 7.0]}, {"key": "y", "dtype": "I32", "rows": 8, "cols": 0, "data": [0, 1, 0, 1, 0, 1, 0, 1]}]},
+     {"method": "score", "on": "$c", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0.0, 6.0, 1.0, 7.0, 0.0, 6.0, 1.0, 7.0]}, {"key": "y", "dtype": "I32", "rows": 8, "cols": 0, "data": [1, 1, 0, 1, 0, 1, 0, 1]}],
+      "expect": [{"of": "value", "values": [0.8888888888888888], "tolerance": 1e-7}]},
+     {"save": true, "on": "$c", "as": "$cblob"},
+     {"load": "$cblob", "estimator": "GridSearchCV", "as": "$cl"},
+     {"method": "score", "on": "$cl", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0.0, 6.0, 1.0, 7.0, 0.0, 6.0, 1.0, 7.0]}, {"key": "y", "dtype": "I32", "rows": 8, "cols": 0, "data": [1, 1, 0, 1, 0, 1, 0, 1]}],
+      "expect": [{"of": "value", "values": [0.8888888888888888], "tolerance": 1e-7}]}
    ]}
  ]
 }
