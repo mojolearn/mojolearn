@@ -15,7 +15,9 @@ THE PINNED DECISIONS:
   T2 a coordinate on a bound moves inside by one float32 (optimize/lsq_body.mojo `lsq_make_feasible`).
   T3 a step that the backtracking shortened is taken (scipy's `backtracking` returns the point it started from, so its
      iteration repeats: a slip of the reference).
-  T4 a rank-deficient exact step takes `_free_newton`'s small ridge where scipy leaves the small pivots out."""
+  T4 a rank-deficient exact step takes `_free_newton`'s small ridge where scipy leaves the small pivots out.
+  T5 a fall of the cost below one float32 rounding of its residuals ends the solve as scipy's `cost_change < tol * cost`
+     does (status 2): beside a bound the two tests at float64's tol never held, and the solve ran to max_iter."""
 from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_inf
 from optimize.hops_body import _rest
 from optimize.linalg_body import PF, PI, opt_abs, opt_dot, opt_max, opt_min, opt_norm_inf, opt_sqrt
@@ -341,7 +343,12 @@ def trf_linear_unit[LSMR: Bool](t: Int, a: PF, q: PI, s: PF, ws: PF):
         _residual_at(A, b, x, ones, m, n, r)
         for k in range(n):  # small-loop(over the variables)
             g[k] = opt_dot(A + k * m, r, m)
-        if fallen < _nd_mul(tol, cost):
+        # a fall below what float32 resolves of the cost, one rounding of (A x)_i and b_i in each residual, is no change
+        # either: beside a bound neither of scipy's two tests can hold (the nearest word inside it is already too far)
+        var grain = Float32(0)
+        for i in range(m):  # native data loop (over the rows)
+            grain = _nd_add(grain, _nd_mul(opt_abs(r[i]), _nd_add(opt_abs(b[i]), opt_abs(_nd_add(b[i], r[i])))))
+        if fallen < opt_max(_nd_mul(tol, cost), _nd_mul(LSQ_EPS, grain)):
             status = 2
         cost = _nd_mul(Float32(0.5), opt_dot(r, r, m))
     for k in range(n):  # small-loop(over the variables)

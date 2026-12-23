@@ -95,6 +95,18 @@
      {"method": "is_stationary", "on": "$both", "expect": [{"values": [0], "tolerance": 0}]},
      {"method": "diag", "on": "$r", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [0.0, 1.0, 2.0]}], "expect": [{"shape": [3]}, {"values": [1, 1, 1], "tolerance": 0}]}
    ]},
+  {"name": "w771_kernel_clone_operators",
+   "fixture": "worked by hand (lane w771): ConstantKernel(2) + RBF(1) cloned at theta = (ln 3, ln 2) is 3 + exp(-d^2 / 8), so K at X = (0, 2) is 4 and 3 + exp(-1/2) = 3.6065307; a clone taken as an operand keeps its own length scale: RBF(1) cloned at ln 2, squared by Exponentiation(2), is exp(-d^2 / 4) = exp(-1) = 0.3678794 (with the default length scale it was exp(-4) = 0.0183156)",
+   "calls": [
+     {"make": {"estimator": "ConstantKernel", "construct": [{"param": "constant_value", "kind": "float", "value": 2.0}]}, "as": "$c"},
+     {"make": {"estimator": "RBF", "construct": [{"param": "length_scale", "kind": "float", "value": 1.0}]}, "as": "$r"},
+     {"make": {"estimator": "Sum", "construct": [{"param": "k1", "ref": "$c"}, {"param": "k2", "ref": "$r"}]}, "as": "$sum"},
+     {"method": "clone_with_theta", "on": "$sum", "values": [{"key": "theta", "kind": "numbers", "tuple": [1.0986122887, 0.6931471806]}], "states": [{"of": "kernel", "as": "$sum2"}]},
+     {"method": "__call__", "on": "$sum2", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0.0, 2.0]}], "expect": [{"values": [4, 3.6065307, 3.6065307, 4], "tolerance": 1e-6}]},
+     {"method": "clone_with_theta", "on": "$r", "values": [{"key": "theta", "kind": "numbers", "tuple": [0.6931471806]}], "states": [{"of": "kernel", "as": "$r2"}]},
+     {"make": {"estimator": "Exponentiation", "construct": [{"param": "kernel", "ref": "$r2"}, {"param": "exponent", "kind": "float", "value": 2.0}]}, "as": "$square"},
+     {"method": "__call__", "on": "$square", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0.0, 2.0]}], "expect": [{"values": [1, 0.3678794, 0.3678794, 1], "tolerance": 1e-6}]}
+   ]},
   {"name": "w737_kernel_refusals",
    "fixture": "each refusal of the kernels' construction, call and clone, in words: a gradient beside a Y (scikit-learn's), a Y of other columns, a theta of another length, a RationalQuadratic of several length scales (scikit-learn's), hyperparameters no kernel can be evaluated at, a CompoundKernel under an operator, and a CompoundKernel's gradient over kernels of different numbers of free hyperparameters",
    "calls": [

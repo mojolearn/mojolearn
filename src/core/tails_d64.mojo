@@ -82,6 +82,7 @@ comptime _EPS = UInt64(0x3C9CD2B297D889BC)           # 1e-16
 comptime _ULP1 = UInt64(0x3CB0000000000000)
 comptime _TINY = UInt64(0x01A56E1FC2F8F359)          # 1e-300
 comptime _E8 = UInt64(0x3E45798EE2308C3A)            # 1e-8
+comptime _FAR_TAIL = UInt64(0x3EE4F8B588E368F1)      # 1e-5: below it an inverse beta's start is held to the tail's own law
 comptime _LOG_SQRT_2PI = UInt64(0x3FED67F1C864BEB5)  # 0.91893853320467274178
 comptime _LOG_2PI = UInt64(0x3FFD67F1C864BEB5)       # 1.8378770664093455 (the word above doubled)
 comptime _THREE = UInt64(0x4008000000000000)
@@ -783,6 +784,14 @@ def d_betaincc_pub(a: D64, b: D64, x: D64) -> D64:
     return d_betaincc(a, b, x, dsub(D64_ONE, x))
 
 
+@always_inline
+def _d_beta_lead_root(a: D64, b: D64, p: D64) -> D64:
+    """The root of the leading term, x^a / (a B(a, b)) = p, for a, b >= 1: a lower bound of the x with I_x(a, b) = p, since
+    there (1 - t)^(b - 1) <= 1 under the integral, and close to it where b x is small."""
+    var log_beta = dsub(sd_gammaln(a), d_log_gamma_ratio(b, a))
+    return dexp(ddiv(dadd(dadd(dlog(p), dlog(a)), log_beta), a))
+
+
 def _d_beta_inv(a: D64, b: D64, p: D64, q: D64, upper: Bool) -> D64:
     """x with I_x(a, b) = p (upper False) or 1 - I_x(a, b) = q (upper True), a, b > 0 finite, 0 < p, q < 1, p + q = 1
     with the target exact. NR 3rd ed. 6.4 `invbetai`: the starting value, then Halley steps on
@@ -805,6 +814,13 @@ def _d_beta_inv(a: D64, b: D64, p: D64, q: D64, upper: Bool) -> D64:
         var w = dsub(ddiv(dmul(x, dsqrt(dadd(al, h))), h),
                      dmul(dsub(ib, ia), dsub(dadd(al, _FIVE_SIXTHS), ddiv(D64_TWO, dmul(_THREE, h)))))
         x = ddiv(a, dadd(a, dmul(b, dexp(dmul(D64_TWO, w)))))
+        if dlt(pp, _FAR_TAIL):
+            # (2026-12-23, stats.f.expect: the normal start falls like e^(-0.8 t^2) where the root falls like p^(1/a): it
+            # was 0 or 1 itself in a far tail, returned as the answer, or too far below for the steps to climb)
+            if dlt(p, D64_HALF):
+                x = dmax(x, _d_beta_lead_root(a, b, p))
+            else:
+                x = dmin(x, dsub(D64_ONE, _d_beta_lead_root(b, a, q)))
     else:
         var lna = dlog(ddiv(a, dadd(a, b)))
         var lnb = dlog(ddiv(b, dadd(a, b)))

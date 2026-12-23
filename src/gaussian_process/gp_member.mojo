@@ -248,6 +248,9 @@ comptime _B_KERNEL_STATIONARY = MEMBER_BLOCK_FAMILY + 29
 comptime _B_KERNEL_CLONE = MEMBER_BLOCK_FAMILY + 30
 #: its `hyperparameters` (gp_schema.mojo `gp_spec_hyper_json`), by name only
 comptime _B_KERNEL_HYPER = MEMBER_BLOCK_FAMILY + 31
+#: the specification's canonical words themselves, by name only (lane w771): float64 1 x words, which the core keeps as
+#: the words of a kernel clone_with_theta made (core/member_host_door.mojo `member_host_adopt`)
+comptime _B_SPEC_WORDS = MEMBER_BLOCK_FAMILY + 32
 #: lane w708b: a CompoundKernel's `kernels`, by name only: kernel k's specification words at + 2 k (`_compound_export`)
 comptime _B_COMPOUND_KERNELS = MEMBER_BLOCK_FAMILY + 40
 comptime _GPC_BLOCKS = 11
@@ -2726,6 +2729,9 @@ def _spec_query_export(slot: _Slot, call: _Call) raises -> Bool:
         if len(slot[].kernel_made) != 2:
             raise Error("member ABI: this Gp kernel answered no such query yet")
         call[].dst = MemberMatrix(Int(slot[].kernel_made.unsafe_ptr()), 1, 2, MEMBER_I64)
+        return True
+    if block == _B_SPEC_WORDS:
+        call[].dst = MemberMatrix(Int(slot[].params.unsafe_ptr()), 1, len(slot[].params), MEMBER_F64)
         return True
     if block == _B_KERNEL_HYPER:
         # `hyperparameters` (one NUL-ended value). scikit-learn's CompoundKernel lists none of its kernels'

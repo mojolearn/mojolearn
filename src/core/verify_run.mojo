@@ -161,7 +161,7 @@ from core.member_abi import (
     MemberCall, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_GIL_FREE, MEMBER_OP_PARTIAL_FIT,
     MEMBER_OP_FIT, MEMBER_CAN_CLASSIFIER, member_call, MEMBER_OP_CAPABILITIES,
 )
-from core.member_dtypes import MEMBER_F16  # lane w719: `_leading_check` reads a float16 answer
+from core.member_dtypes import MEMBER_BOOL, MEMBER_F16  # `_leading_check` reads float16 and boolean answers
 from core.member_route_resolve import member_route, MEMBER_ROUTE_KIND_ANY
 from core.member_route_rule import MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT
 from core.member_state_ops import member_state_publish_late
@@ -2934,7 +2934,8 @@ def _leading_check(lane: VerifyLane, e: Int, at: Int, fields: List[ResultArray])
     """THE OLD ORACLE's form (VERIFY_EXPECT_LEADING, name ""; lane core-verify-commands): the first numeric field of
     `fields`, the digested call's RESULT or its value word (float32, float64, float16, int32 or int64; row-major), its
     leading values equal to the stated ones or within the tolerance (an infinity only itself; a NaN answer only a
-    stated "nan"). Refused in words naming the first that differs; False when `fields` holds no numeric field."""
+    stated "nan"); a call that answers one field of booleans is read as its 1 and 0. Refused in words naming the first
+    that differs; False when `fields` holds no such field."""
     var n = lane.expect_counts[e]
     var tol = lane.expect_tolerances[e]
     for k in range(len(fields)):  # small-loop(the RESULT's fields: a handful)
@@ -2942,6 +2943,8 @@ def _leading_check(lane: VerifyLane, e: Int, at: Int, fields: List[ResultArray])
         var width = 4 if dtype == MEMBER_F32 or dtype == MEMBER_I32 else (8 if dtype == MEMBER_F64
                                                                           or dtype == MEMBER_I64 else (
             2 if dtype == MEMBER_F16 else 0))  # (lane w719: a float16 model's probabilities are numbers too)
+        if (dtype == MEMBER_BOOL or dtype == MEMBER_U8) and _one_public(fields) == k:
+            width = 1  # (lane w771) BernoulliRBM.gibbs answers booleans alone: read as 1 and 0
         if width == 0:
             continue
         var count = len(fields[k].data) // width
@@ -2960,6 +2963,8 @@ def _leading_check(lane: VerifyLane, e: Int, at: Int, fields: List[ResultArray])
                 got = bitcast[DType.float16](half).cast[DType.float64]()
             elif dtype == MEMBER_I32:
                 got = Float64(Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=p)[i]))
+            elif width == 1:
+                got = Float64(Int(fields[k].data[i]))
             else:
                 got = Float64(Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=p)[i]))
             var want = lane.expect_values[at + i]

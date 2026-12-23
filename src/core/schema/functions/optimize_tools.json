@@ -227,7 +227,7 @@
       ],
       "params": ["keep_feasible", "device"],
       "outputs": [
-        {"name": "bounds", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The pairs, (n, 2)."}
+        {"name": "bounds", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The pairs, (n, 2); a side not given is infinite."}
       ],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },

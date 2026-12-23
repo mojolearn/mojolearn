@@ -545,6 +545,7 @@ def _outputs(call: _Call) raises:
         call[].out_dtype = MEMBER_F64
     elif asked == MEMBER_OP_PREDICT_STD and not classifier:
         call[].out_cols = outputs
+        call[].dst.cols = outputs  # the second output, the mean, is as wide (core/member_host_door.mojo reads it here)
         call[].out_dtype = MEMBER_F32
     else:
         member_unsupported(_name(classifier), asked)

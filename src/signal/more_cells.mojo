@@ -574,11 +574,12 @@ def more_cell[OP: Int](e: Int, a: DW, b: DW, c: DW, q: MIntPtr) -> CW:
     elif OP == MC_DERIVED:
         return _derived(e, a, c, q)
     elif OP == MC_TURNS:
-        # a: MC_LEVEL's pairs, q[0] of them; the whole turns run e's angles take back
+        # a: MC_LEVEL's pairs, q[0] of them; the turns run e's angles take back, as a float64 word: an integer word below 0
+        # is a NaN's pattern, which the store writes as the one NaN (signal.bode's phase read 3e21 past 256 frequencies)
         var turns = 0
         for i in range(max(e * FLAG_RUN, 1), min((e + 1) * FLAG_RUN, Int(q.unsafe_load(0)))):  # the run's angles
             turns += _turn_back(i, a)
-        return CW(_whole(turns), D64_ZERO)
+        return CW(dfrom_int(turns), D64_ZERO)
     elif OP == MC_UNWRAPPED:
         return _unwrapped(e, a, q)
     elif OP == MC_LEVEL:
