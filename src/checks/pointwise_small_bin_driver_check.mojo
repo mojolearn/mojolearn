@@ -173,8 +173,7 @@ def _m_fold(
             scale_word.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
         )
         ctx.synchronize()
-        ctx.synchronize()  # the launch above reads the word this function owns
-    _ = scale_word^
+        _ = scale_word^
     else:
         ctx.enqueue_copy(dst_buf=dst, src_buf=slots)
 
