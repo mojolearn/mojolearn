@@ -1,0 +1,29 @@
+diff --git a/optimize/tools_body.mojo b/optimize/tools_body.mojo
+--- a/optimize/tools_body.mojo
++++ b/optimize/tools_body.mojo
+@@ -168,21 +168,21 @@
+     var x = ws
+     var g = ws + n
+     if kind == ROSEN_PRODUCT:
+-        opt_hessian_product(OBJ_ROSENBROCK, a, n, a, a, 0, Float32(0), ws, a + n, s, ws)
++        opt_hessian_product(OBJ_ROSENBROCK, a, n, a, a, 0, Float32(0), ws, a, s, ws)  # SABOTAGE (w750-rosen-doubled): x
+         return
+     if kind == ROSEN_HESSIAN:
+         for j in range(n):  # small-loop(over the variables)
+-            x[j] = Float32(1) if j == t else Float32(0)
++            x[j] = Float32(2) if j == t else Float32(0)  # SABOTAGE (w750-rosen-doubled)
+         opt_hessian_product(OBJ_ROSENBROCK, a, n, a, a, 0, Float32(0), ws, x, s + t * n, ws)
+         return
+     for j in range(n):  # small-loop(over the variables)
+         x[j] = a[j * points + t]
+     var f = opt_objective(OBJ_ROSENBROCK, x, n, a, a, 0, Float32(0), g, kind == ROSEN_SLOPE, g)
+     if kind == ROSEN_VALUE:
+-        s[t] = f
++        s[t] = _nd_mul(Float32(2), f)  # SABOTAGE (w750-rosen-doubled)
+         return
+     for j in range(n):  # small-loop(over the variables)
+-        s[j * points + t] = g[j]
++        s[j * points + t] = _nd_mul(Float32(2), g[j])  # SABOTAGE (w750-rosen-doubled)
+
+
+ # ---------------------------------------------------------------- lsq_linear

@@ -1,0 +1,12 @@
+diff --git a/optimize/tools_body.mojo b/optimize/tools_body.mojo
+--- a/optimize/tools_body.mojo
++++ b/optimize/tools_body.mojo
+@@ -221,7 +221,7 @@
+ @always_inline
+ def _state(A: PF, r: PF, m: Int, n: Int, held: PF, g: PF, mut cost: Float32) -> Float32:
+     """The gradient A^T r and the cost; scipy's `compute_kkt_optimality`."""
+-    cost = _nd_mul(Float32(0.5), opt_dot(r, r, m))
++    cost = opt_dot(r, r, m)  # SABOTAGE (w750-linear-cost-doubled)
+     var worst = -_nd_inf()
+     for k in range(n):  # small-loop(over the variables)
+         g[k] = opt_dot(A + k * m, r, m)

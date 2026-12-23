@@ -1,0 +1,12 @@
+diff --git a/optimize/evolve_body.mojo b/optimize/evolve_body.mojo
+--- a/optimize/evolve_body.mojo
++++ b/optimize/evolve_body.mojo
+@@ -289,7 +289,7 @@
+         for k in range(rules):  # small-loop(over the rules)
+             accept = accept and E2[1 + k] <= mine[1 + k]
+     else:
+-        accept = before > Float32(0) or E2[0] <= mine[0]
++        accept = before > Float32(0) or E2[0] >= mine[0]  # SABOTAGE (w750-trial-worse-taken)
+     if not accept:
+         for k in range(row):  # small-loop(over the member's words)
+             E2[k] = mine[k]

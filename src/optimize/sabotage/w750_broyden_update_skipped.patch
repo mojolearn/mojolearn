@@ -1,0 +1,12 @@
+diff --git a/optimize/roots_body.mojo b/optimize/roots_body.mojo
+--- a/optimize/roots_body.mojo
++++ b/optimize/roots_body.mojo
+@@ -620,7 +620,7 @@
+             if den != Float32(0) and not opt_is_nan(den):
+                 for i in range(n):  # small-loop(over the rows)
+                     for k in range(n):  # small-loop(over the columns)
+-                        own[i * n + k] = _nd_add(own[i * n + k], _nd_mul(u[i], _nd_div(v[k], den)))
++                        own[i * n + k] = own[i * n + k]  # SABOTAGE (w750-broyden-update-skipped): J^-1 stays the first
+         elif METHOD == ROOT_DIAGBROYDEN:
+             var dd = opt_dot(u, u, n)
+             if dd > Float32(0):

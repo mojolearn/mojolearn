@@ -1,0 +1,12 @@
+diff --git a/optimize/legacy_fn_entry.mojo b/optimize/legacy_fn_entry.mojo
+--- a/optimize/legacy_fn_entry.mojo
++++ b/optimize/legacy_fn_entry.mojo
+@@ -364,7 +364,7 @@
+                     + "initial points.")
+     var fields = List[ResultArray]()
+     fields.append(opt_put_one("xa", r[SR_XA]))
+-    fields.append(opt_put_one("xb", r[SR_XB]))
++    fields.append(opt_put_one("xb", r[SR_XA]))  # SABOTAGE (w750-bracket-middle-lost)
+     fields.append(opt_put_one("xc", r[SR_XC]))
+     fields.append(opt_put_one("fa", r[SR_FA]))
+     fields.append(opt_put_one("fb", r[SR_FB]))

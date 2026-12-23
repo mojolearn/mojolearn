@@ -1,0 +1,12 @@
+diff --git a/optimize/direct_body.mojo b/optimize/direct_body.mojo
+--- a/optimize/direct_body.mojo
++++ b/optimize/direct_body.mojo
+@@ -210,7 +210,7 @@
+                     var f = _at(plan, scr, child, lo, hi, x, n)
+                     child[2 * n] = f
+                     nfev += 1
+-                    if f < f_top:
++                    if f > f_top:  # SABOTAGE (w750-rectangle-worst-kept)
+                         f_top = f
+                         top = count
+                     if side == 0:

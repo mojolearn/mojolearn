@@ -1,0 +1,12 @@
+diff --git a/optimize/slsqp_body.mojo b/optimize/slsqp_body.mojo
+--- a/optimize/slsqp_body.mojo
++++ b/optimize/slsqp_body.mojo
+@@ -214,7 +214,7 @@
+         um_outputs(iq, scr, x, low)
+         for i in range(niq):  # native data loop (the two sides of a value)
+             low[niq + i] = _nd_sub(low[i], limits[niq + i])
+-            low[i] = _nd_sub(limits[i], low[i])
++            low[i] = Float32(-1)  # SABOTAGE (w750-program-lower-side-lost): lb <= iq(x) always holds
+
+
+ @always_inline

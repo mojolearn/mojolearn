@@ -1,0 +1,12 @@
+diff --git a/optimize/evolve_body.mojo b/optimize/evolve_body.mojo
+--- a/optimize/evolve_body.mojo
++++ b/optimize/evolve_body.mojo
+@@ -135,7 +135,7 @@
+         for k in range(rules):  # small-loop(over the rules)
+             var under = _nd_sub(limits[k], c[k])
+             var over = _nd_sub(c[k], limits[rules + k])
+-            var v = (under if under > Float32(0) else Float32(0))
++            var v = (under if under > _nd_inf() else Float32(0))  # SABOTAGE (w750-rule-ignored): lb never breaks
+             v = _nd_add(v, over if over > Float32(0) else Float32(0))
+             if opt_is_nan(c[k]):
+                 v = _nd_inf()

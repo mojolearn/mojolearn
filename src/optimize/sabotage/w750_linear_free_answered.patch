@@ -1,0 +1,12 @@
+diff --git a/optimize/tools_fn_entry.mojo b/optimize/tools_fn_entry.mojo
+--- a/optimize/tools_fn_entry.mojo
++++ b/optimize/tools_fn_entry.mojo
+@@ -444,7 +444,7 @@
+         lsq_active(lsq_at(Int(ans.x.unsafe_ptr())), lsq_at(Int(limits.unsafe_ptr())),
+                    lsq_at(Int(limits.unsafe_ptr())) + n, n, small, held)
+         _ = len(limits)
+-        x = ans.x.copy()
++        x = free.copy()  # SABOTAGE (w750-linear-free-answered): the solution without the bounds
+         residual = ans.r.copy()
+         cost = ans.cost
+         optimality = ans.optimality
