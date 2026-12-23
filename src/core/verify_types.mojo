@@ -597,7 +597,9 @@ struct VerifyLane(Copyable, Movable):
     var file_tamper: List[Int]
     # lane verify-in-core round 2 (the old get/set_params lanes): set_params on the lane's state (the C library's
     # mojolearn_estimator_set_params body, core/member_host_params.mojo `member_host_set_params`) with these values,
-    # after its construction (and its first fit when `set_after_fit`: then the lane fits again). Empty for every other.
+    # after its construction (and its first fit when `set_after_fit`: then the lane fits again; a verify test with no
+    # fixture fit whose calls fit it: after the first call, and the later calls read the carried fit). Empty for every
+    # other.
     var set_keys: List[String]
     var set_values: List[SchemaValue]
     var set_after_fit: Bool

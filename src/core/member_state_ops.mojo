@@ -70,10 +70,8 @@ from core.member_state_table import (
 )
 from core.member_host_door import member_host_nested, member_host_adopt, member_host_record_settings
 # lane w773: the parameters of a kernel made from words (`member_state_mint_words`)
-from core.gp_kernel_params import GP_NOT_A_KERNEL, gp_spec_params
+from core.gp_kernel_states import gp_kernel_params_named, gp_kernel_state_free
 from core.member_families import MEMBER_FAMILY_GP
-from core.member_host_door import member_host_new_words
-from core.member_host_params import member_host_estimator_value
 from core.member_schema_types import SCHEMA_ESTIMATOR_SPEC
 # (lane w662: the imports of a schedule's from_config record, `_schedule_from_config`, removed with it)
 from core.member_schema_types import SCHEMA_VALUE_TEXT
@@ -203,64 +201,20 @@ def member_state_mint_made(var made: MemberNamed) raises -> Int:
 def member_state_mint_words(var made: MemberNamed) raises -> Int:
     """The mint of a state MADE FROM WORDS, with no named values: a handle-valued attribute's (kernel_, a
     CompoundKernel's kernels) and a "state" output's (clone_with_theta). `member_state_mint_made`; then a Gaussian
-    process kernel gets the parameters its words hold (`_kernel_params`), so its get_params, repr, clone and digest are
-    those of the kernel it is (lane w773: they were the class's defaults, and a Sum or a power, which has no default
-    operand, had no digest). A refusal frees the state. Once per such state; two compares for any other."""
+    process kernel gets the parameters its words hold (core/gp_kernel_states.mojo `gp_kernel_params_named`), so its
+    get_params, repr, clone and digest are those of the kernel it is (lane w773: they were the class's defaults, and a
+    Sum or a power, which has no default operand, had no digest). A refusal frees the state. Once per such state; two
+    compares for any other."""
     var named = made.plan.family == MEMBER_FAMILY_GP and made.record.role == SCHEMA_ESTIMATOR_SPEC
     var handle = member_state_mint_made(made^)
     if not named:
         return handle
     try:
-        _kernel_params(handle)
+        gp_kernel_params_named(handle)
     except error:
-        try:
-            member_state_free(MEMBER_FAMILY_GP, handle)
-        except:
-            pass  # best effort: the first refusal is raised
+        gp_kernel_state_free(handle)
         raise error^
     return handle
-
-
-def _kernel_params(root: Int) raises:
-    """The named values of the kernel state `root`, read from its words (core/gp_kernel_params.mojo `gp_spec_params`).
-    Each kernel it is made of becomes a state of its own, held and owned by the state it belongs to (freed with it:
-    core/member_state_table.mojo `member_state_keep_owned`), and is named the same way: scikit-learn's clone.k1 is a
-    kernel. An explicit work list, no recursion. Once per kernel made from words, a few words a node."""
-    var work: List[Int] = [root]
-    while len(work) > 0:  # small-loop(the kernel's nodes)
-        var at = work.pop()
-        var keys = List[String]()
-        var values = List[SchemaValue]()
-        var names = List[String]()
-        var operands = List[List[Float64]]()
-        var listed = gp_spec_params(member_state_find(at)[].record.words, keys, values, names, operands)
-        var handles = List[Int64]()
-        for k in range(len(operands)):  # small-loop(one operator's operands)
-            var words = List[Float64]()
-            swap(words, operands[k])
-            var index = member_state_schema_of(MEMBER_FAMILY_GP, Int(words[0]))
-            if index < 0:
-                raise Error(GP_NOT_A_KERNEL)
-            var child = member_state_mint_made(member_host_new_words(index, words^))
-            try:
-                member_state_keep_owned(at, child)
-            except error:
-                member_state_free(MEMBER_FAMILY_GP, child)
-                raise error^
-            handles.append(Int64(child))
-            work.append(child)
-            if not listed:
-                keys.append(names[k].copy())
-                values.append(member_host_estimator_value(child))
-        if listed:
-            var value = SchemaValue(SCHEMA_VALUE_ESTIMATOR_LIST, handles.copy(), List[String]())
-            for k in range(len(handles)):  # small-loop(a CompoundKernel's kernels)
-                value.nested.append(tree_nested_of(handles[k]))
-            keys.append(names[0].copy())
-            values.append(value^)
-        var entry = member_state_find(at)
-        swap(entry[].record.keys, keys)
-        swap(entry[].record.values, values)
 
 
 def member_state_free(family: Int, state: Int) raises:
@@ -741,6 +695,11 @@ def _clone_of(entry: MemberStatePtr, mut family: Int) raises -> Int:
         handle = member_state_mint_words(made^)
     else:
         handle = member_state_mint_made(made^)
+        if fam == MEMBER_FAMILY_GP:
+            # the clone names the same kernel state, which a loaded estimator owns (core/archive_load_state.mojo): held
+            # by both, so it goes with the last of them. Kernels take no set_params, so sharing one is no change of
+            # either. One compare for every other family
+            member_state_hold_more(member_state_find(handle), member_host_caller_handles(entry[].record))
     family = made_family
     return handle
 

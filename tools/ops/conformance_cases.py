@@ -1834,8 +1834,10 @@ def _call(case, c, index, man):
             case.outputs[n["as"]] = outputs
     if "states" in c:
         # version 2: state outputs taken as states of the case (section 8.3)
-        if op not in ("method", "function", "result") or not isinstance(c["states"], list) or not c["states"]:
-            case.fail("states is a non-empty list on a method / function / result call", index)
+        # (get_params: an estimator parameter's state, as the RESULT names it)
+        if (op not in ("method", "function", "result", "get_params") or not isinstance(c["states"], list)
+                or not c["states"]):
+            case.fail("states is a non-empty list on a method / function / result / get_params call", index)
         if _refused_everywhere(refusal):
             case.fail("a call refused on every column answers no states", index)
         taken = []

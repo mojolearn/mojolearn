@@ -67,7 +67,10 @@ from core.member_schema_cache import schema_estimator_ref
 from core.member_families import (
     MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_CAUSAL, MEMBER_FAMILY_CONFORMAL, MEMBER_FAMILY_EXPLAIN,
     MEMBER_FAMILY_FORECAST, MEMBER_FAMILY_TEXT_FEATURES, MEMBER_FAMILY_HIERARCHY,
+    MEMBER_FAMILY_NEIGHBORS, MEMBER_FAMILY_XNEIGHBORS,
 )
+from core.member_abi import MEMBER_BLOCK_FAMILY, MEMBER_I32
+from core.member_schema_types import SCHEMA_PACK_FIT_OPTION
 # audit w735a: the entry a Birch groups its subclusters through, published here (`_named_state`)
 from core.member_late_entry import member_late_publish
 from core.nested_clusterer import NESTED_CLUSTERER_LATE_KEY
@@ -1255,7 +1258,9 @@ def _set_plain(mut plan: MemberPlan, mut state: Int, mut record: MemberSchemaRec
             # new state keeps the very fitted estimator_ the old one used until its next fit / conformalize, as
             # scikit-learn does after set_params(estimator=other); the plain walk named it by its construction index,
             # which the NEW construction resolved to the NEW estimator (or refused). 0 for every other family
-            member_host_carry_fit(plan, state, made.plan, made.state, classes, held_flags)
+            var leaf_size = 0
+            var leaf_block = _leaf_size_block(made.record, plan.family, leaf_size)
+            member_host_carry_fit(plan, state, made.plan, made.state, classes, held_flags, leaf_block, leaf_size)
         except error:
             _carry_release(plan, state, made.plan, made.state)  # lane iterimp-save: the old state's nested states back
             _free_made(made)  # a carry refused part-way may have imported some blocks: the waiting state is made anew
@@ -1738,12 +1743,16 @@ def _carry_release(from_plan: MemberPlan, from_state: Int, to_plan: MemberPlan, 
 
 
 def member_host_carry_fit(from_plan: MemberPlan, from_state: Int, to_plan: MemberPlan, to_state: Int,
-                          classes: Int, carry_flags: Int = 0) raises:
+                          classes: Int, carry_flags: Int = 0, leaf_block: Int = -1, leaf_size: Int = 0) raises:
     """Every fitted block of `from_state` imported into `to_state` (the header's SAVE / RESTORE walk: export by index,
     import by the name it answers, the last with MEMBER_IMPORT_DONE and the class count). Each block is copied once by
     the member's IMPORT; nothing else is read. Once per set_params of a fitted state; serial by nature (one member
     state, one block after the other). `carry_flags`: or-ed into every export's flags (MEMBER_HELD_CARRY for a
-    conformal class only, core/member_held_block.mojo; 0 for every other family)."""
+    conformal class only, core/member_held_block.mojo; 0 for every other family). `leaf_block` (-1: none), `leaf_size`:
+    a neighbour estimator's leaf-size block and the value `to_state` holds (`_leaf_size_block`): imported before the
+    walk, whose completing import may build the tree, and in the place of the walk's own last block when that is the
+    old state's leaf size."""
+    var leaf = List[Int32]()
     var count = MemberCall(from_plan.route, from_state)
     count.block = 0
     count.flags = MEMBER_BLOCK_BY_INDEX | carry_flags
@@ -1751,6 +1760,12 @@ def member_host_carry_fit(from_plan: MemberPlan, from_state: Int, to_plan: Membe
     var n = count.out_cols
     if n <= 0:
         raise Error("RuntimeError: mojolearn core C API: the fitted state exports no block to carry")
+    if leaf_block >= 0:
+        leaf.append(Int32(leaf_size))
+        var first = MemberCall(to_plan.route, to_state)
+        first.block = leaf_block
+        first.x = MemberMatrix(Int(leaf.unsafe_ptr()), 1, 1, MEMBER_I32)
+        _ = member_call(to_plan.member, MEMBER_OP_IMPORT, first)
     for i in range(n):  # small-loop(the fitted blocks of one state)
         var exported = MemberCall(from_plan.route, from_state)
         exported.block = i
@@ -1772,7 +1787,38 @@ def member_host_carry_fit(from_plan: MemberPlan, from_state: Int, to_plan: Membe
             into.flags |= MEMBER_SERIES_MAJOR
         into.classes = classes
         into.x = MemberMatrix(view.data, view.rows, view.cols, view.dtype)
+        if i == n - 1 and leaf_block >= 0 and exported.block == leaf_block:
+            into.x = MemberMatrix(Int(leaf.unsafe_ptr()), 1, 1, MEMBER_I32)
         _ = member_call(to_plan.member, MEMBER_OP_IMPORT, into)
+    _ = len(leaf)  # read by the imports above through its address
+
+
+#: the leaf-size blocks of the neighbour members (int32 1 x 1), by number, as src/neighbors/archive_member_neighbors.mojo
+#: names the first: cluster/neighbors_member.mojo NEIGHBORS_BLOCK_LEAF_SIZE, cluster/xneighbors_member.mojo
+#: LOF_BLOCK_LEAF_SIZE
+comptime _NEIGHBORS_LEAF_SIZE = MEMBER_BLOCK_FAMILY + 27
+comptime _LOF_LEAF_SIZE = MEMBER_BLOCK_FAMILY + 49
+
+
+def _leaf_size_block(record: MemberSchemaRecord, family: Int, mut leaf_size: Int) raises -> Int:
+    """The member block that takes the `leaf_size` of the neighbour estimator `record` describes, and that value; -1
+    for every other state. leaf_size is an option word of the fit, not a construction word, and a brute-force fit's walk
+    holds none: a state fitted with algorithm='brute' and given a tree word by set_params built its tree with the
+    member's default leaf size, never the estimator's (lane w773). A value the fit would refuse is left to the fit. Two
+    compares for every other family; once per set_params of a fitted state."""
+    if family != MEMBER_FAMILY_NEIGHBORS and family != MEMBER_FAMILY_XNEIGHBORS:
+        return -1
+    ref e = schema_estimator_ref(record.index)[]
+    for j in range(len(e.params)):  # small-loop(the class's parameters)
+        if (e.params[j].name != "leaf_size" or e.params[j].pack != SCHEMA_PACK_FIT_OPTION
+                or e.params[j].index >= len(record.fit_words)):
+            continue
+        var word = record.fit_words[e.params[j].index]
+        if not (word >= 1.0):
+            return -1
+        leaf_size = Int(min(word, Float64(2147483647.0)))  # (int32; more than any row count is one leaf)
+        return _NEIGHBORS_LEAF_SIZE if family == MEMBER_FAMILY_NEIGHBORS else _LOF_LEAF_SIZE
+    return -1
 
 
 def member_host_param_value(record: MemberSchemaRecord, key: String) raises -> SchemaValue:

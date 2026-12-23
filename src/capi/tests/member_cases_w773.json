@@ -115,6 +115,58 @@
      {"attribute": "execution_", "refusal": {"contains": "has no attribute 'execution_'"}},
      {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 1, "data": [2.75]}], "expect": [{"values": [9.0]}]},
      {"attribute": "execution_", "expect": [{"values": [1, 0, 0]}]}
+   ]},
+  {"name": "w773_loaded_kernel_parameters",
+   "fixture": "GaussianProcessRegressor(kernel=ConstantKernel(4) + RBF(2), alpha=1, no optimizer) on X = [0], y = [2]: K + alpha = 6, so predict at 0 is 5 * 2 / 6 = 1.6666667. The state loaded from its model file owns the kernel its parameter names: kernel__k1__constant_value 4, kernel__k2__length_scale 2 (both were refused: the load freed the kernel), and that kernel cloned at theta (ln 3, ln 2) is 3 + exp(-d^2 / 8): on [0, 2] 4 on the diagonal and 3 + e^(-1/2) = 3.6065307 off it. The kernel itself keeps 4, and a clone of the loaded state names the same kernel",
+   "calls": [
+     {"make": {"estimator": "ConstantKernel", "construct": [{"param": "constant_value", "kind": "float", "value": 4.0}]}, "as": "$c"},
+     {"make": {"estimator": "RBF", "construct": [{"param": "length_scale", "kind": "float", "value": 2.0}]}, "as": "$r"},
+     {"make": {"estimator": "Sum", "construct": [{"param": "k1", "ref": "$c"}, {"param": "k2", "ref": "$r"}]}, "as": "$sum"},
+     {"make": {"estimator": "GaussianProcessRegressor", "construct": [{"param": "kernel", "ref": "$sum"}, {"param": "alpha", "kind": "float", "value": 1.0}, {"param": "optimizer", "kind": "str", "value": "none"}]}, "as": "$g"},
+     {"method": "fit", "on": "$g", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 1, "data": [0.0]}, {"key": "y", "dtype": "F32", "rows": 1, "cols": 0, "data": [2.0]}]},
+     {"save": true, "on": "$g", "as": "$blob"},
+     {"load": "$blob", "estimator": "GaussianProcessRegressor", "as": "$l"},
+     {"method": "predict", "on": "$l", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 1, "data": [0.0]}], "expect": [{"values": [1.6666667], "tolerance": 1e-5}]},
+     {"get_param": "kernel__k1__constant_value", "on": "$l", "expect": [{"of": "number", "values": [4.0]}]},
+     {"get_param": "kernel__k2__length_scale", "on": "$l", "expect": [{"of": "number", "values": [2.0]}]},
+     {"get_params": true, "on": "$l", "states": [{"of": "kernel", "as": "$k"}]},
+     {"method": "clone_with_theta", "on": "$k", "values": [{"key": "theta", "kind": "numbers", "tuple": [1.0986122887, 0.6931471806]}], "states": [{"of": "kernel", "as": "$k2"}]},
+     {"method": "__call__", "on": "$k2", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0.0, 2.0]}], "expect": [{"values": [4, 3.6065307, 3.6065307, 4], "tolerance": 1e-6}]},
+     {"get_param": "k1__constant_value", "on": "$k", "expect": [{"of": "number", "values": [4.0]}]},
+     {"clone": true, "on": "$l", "as": "$l2"},
+     {"get_param": "kernel__k2__length_scale", "on": "$l2", "expect": [{"of": "number", "values": [2.0]}]}
+   ]},
+  {"name": "w773_restored_kernel_parameters",
+   "fixture": "the same through a state blob, of an unfitted GaussianProcessRegressor and of a kernel of kernels alone: ConstantKernel(4) + RBF(2) comes back with its own operands, and cloned at theta (ln 3, ln 2) its constant is 3 and its length scale 2",
+   "calls": [
+     {"make": {"estimator": "ConstantKernel", "construct": [{"param": "constant_value", "kind": "float", "value": 4.0}]}, "as": "$c"},
+     {"make": {"estimator": "RBF", "construct": [{"param": "length_scale", "kind": "float", "value": 2.0}]}, "as": "$r"},
+     {"make": {"estimator": "Sum", "construct": [{"param": "k1", "ref": "$c"}, {"param": "k2", "ref": "$r"}]}, "as": "$sum"},
+     {"make": {"estimator": "GaussianProcessRegressor", "construct": [{"param": "kernel", "ref": "$sum"}]}, "as": "$g"},
+     {"state_save": true, "on": "$g", "as": "$gb"},
+     {"state_load": "$gb", "as": "$g2"},
+     {"get_param": "kernel__k1__constant_value", "on": "$g2", "expect": [{"of": "number", "values": [4.0]}]},
+     {"get_params": true, "on": "$g2", "states": [{"of": "kernel", "as": "$k"}]},
+     {"method": "clone_with_theta", "on": "$k", "values": [{"key": "theta", "kind": "numbers", "tuple": [1.0986122887, 0.6931471806]}], "states": [{"of": "kernel", "as": "$k2"}]},
+     {"get_param": "k1__constant_value", "on": "$k2", "expect": [{"of": "number", "values": [3.0], "tolerance": 1e-8}]},
+     {"get_param": "k2__length_scale", "on": "$k2", "expect": [{"of": "number", "values": [2.0], "tolerance": 1e-8}]},
+     {"state_save": true, "on": "$sum", "as": "$sb"},
+     {"state_load": "$sb", "as": "$sum2"},
+     {"get_params": true, "on": "$sum2", "states": [{"of": "k2", "as": "$r2"}]},
+     {"get_param": "length_scale", "on": "$r2", "expect": [{"of": "number", "values": [2.0]}]}
+   ]},
+  {"name": "w773_set_params_tree_leaf_size",
+   "fixture": "KNeighborsRegressor(n_neighbors=1, algorithm='brute', leaf_size=1) on X = y = 0 .. 127, then set_params(algorithm='kd_tree') without another fit: the tree is built with the leaf_size the estimator holds. By the count of case w770_knn_tree_model_file_keeps_the_tree a tree of leaf size 1 is walked, execution_ [1, 2, 0], and one of 30 reads every row, [1, 2, 1] (which leaf size 1 answered too: the member kept its default). set_params(leaf_size=30) then gives [1, 2, 1]. The nearest rows of 64.25 and 3.75 are 64 and 4 throughout",
+   "estimator": "KNeighborsRegressor",
+   "construct": [{"param": "n_neighbors", "kind": "int", "value": 1}, {"param": "algorithm", "kind": "str", "value": "brute"}, {"param": "leaf_size", "kind": "int", "value": 1}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 128, "cols": 1, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127]}, {"key": "y", "dtype": "F32", "rows": 128, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127]}]},
+     {"set_params": [{"key": "algorithm", "kind": "str", "text": "kd_tree"}]},
+     {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [64.25, 3.75]}], "expect": [{"values": [64, 4], "tolerance": 0}]},
+     {"attribute": "execution_", "expect": [{"values": [1, 2, 0]}]},
+     {"set_params": [{"key": "leaf_size", "kind": "int", "integer": 30}]},
+     {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [64.25, 3.75]}], "expect": [{"values": [64, 4], "tolerance": 0}]},
+     {"attribute": "execution_", "expect": [{"values": [1, 2, 1]}]}
    ]}
  ]
 }

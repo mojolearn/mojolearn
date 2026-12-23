@@ -17,7 +17,10 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **A Gaussian process kernel made by the library answers its own parameters**: `get_params` of
   `clone_with_theta(...)`, of a fitted model's `kernel_` and of a `CompoundKernel`'s `kernels` read the class's
   defaults. A `Sum`, `Product`, `Exponentiation` or `CompoundKernel` made so has its operands as kernels
-  (`k1__length_scale`), can be cloned, and has a digest.
+  (`k1__length_scale`), can be cloned, and has a digest. A Gaussian process loaded from a file owns the kernel its
+  `kernel` parameter names, so `kernel__...` parameters can be read and the kernel used; they were refused.
+- **`set_params` from `algorithm='brute'` to a tree** on a fitted neighbour estimator builds the tree with the
+  estimator's `leaf_size`; it used 30.
 - **A tree's name no longer runs another search.** `algorithm='kd_tree'` and `'ball_tree'` also build and search
   that tree in `DBSCAN` and `cluster.dbscan` (the radius neighbors), `HDBSCAN` and `OPTICS` and
   `cluster.compute_optics_graph` (the core distances), `Isomap` and `LocallyLinearEmbedding`

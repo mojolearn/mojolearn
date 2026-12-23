@@ -173,7 +173,7 @@ from core.member_host_surface import member_host_shape
 from core.admission_feature_names import FEATURE_NAMES_EXACT, FEATURE_NAMES_BY_NAME  # version 4's names (a leaf module)
 from core.member_families import (
     MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_FORECAST, MEMBER_FAMILY_CONFORMAL, MEMBER_FAMILY_EXPLAIN,
-    MEMBER_FAMILY_TEXT_FEATURES, MEMBER_FAMILY_NEIGHBORS,
+    MEMBER_FAMILY_TEXT_FEATURES, MEMBER_FAMILY_NEIGHBORS, MEMBER_FAMILY_GP,
 )
 from core.member_held_block import MEMBER_BLOCK_HELD
 from core.meta_fitted_copy_late import _held_family  # lane w755a: which families' states hold other states (a leaf)
@@ -2817,10 +2817,13 @@ def meta_renews_callers(plan: MemberPlan, record: MemberSchemaRecord) -> Bool:
 
 
 def _holds_callers(family: Int, kind: Int) -> Bool:
-    """A family whose state HOLDS the caller's estimator states its record names (lane w64-r-setparams): a conformal
-    class, or an explainer that clones its model (kind 0 to 2), as core/member_state_ops.mojo
-    `member_state_hold_callers` decides it. Two compares."""
-    return family == MEMBER_FAMILY_CONFORMAL or (family == MEMBER_FAMILY_EXPLAIN and kind <= 2)
+    """A family whose LOADED state holds the estimator states its record names (lane w64-r-setparams): a conformal class
+    or an explainer that clones its model (kind 0 to 2), whose construction holds the caller's too
+    (core/member_state_ops.mojo `member_state_hold_callers`), and a Gaussian process, whose `kernel` a load makes (lane
+    w773: it was freed after the load, so get_params()['kernel__...'] was refused; a kernel's operands likewise). Three
+    compares."""
+    return (family == MEMBER_FAMILY_CONFORMAL or (family == MEMBER_FAMILY_EXPLAIN and kind <= 2)
+            or family == MEMBER_FAMILY_GP)
 
 
 def meta_children_orphaned(record: MemberSchemaRecord) -> List[Int]:

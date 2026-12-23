@@ -1,13 +1,10 @@
-diff --git a/core/member_state_ops.mojo b/core/member_state_ops.mojo
---- a/core/member_state_ops.mojo
-+++ b/core/member_state_ops.mojo
-@@ -261,7 +261,6 @@
+diff --git a/core/gp_kernel_states.mojo b/core/gp_kernel_states.mojo
+--- a/core/gp_kernel_states.mojo
++++ b/core/gp_kernel_states.mojo
+@@ -93,5 +93,4 @@
              keys.append(names[0].copy())
              values.append(value^)
          var entry = member_state_find(at)
 -        swap(entry[].record.keys, keys)
 -        swap(entry[].record.values, values)
 +        _ = len(entry[].record.keys)  # SABOTAGE w773-kernel-params-dropped: a kernel made from words keeps no parameters
-
-
- def member_state_free(family: Int, state: Int) raises:
