@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE MODEL FILE OF THE UMAP MEMBER (lane AUDIT-P3-S1, 2026-12-06; was refused in words by lane P3-S1:
-docs/plans/C_LIBRARY_PASS3_SPEC.md section 6): `mojolearn-umap-2` (audit w530-t16a: the graph members). SAVE through the ONE writer Python's save calls
+docs/plans/C_LIBRARY_PASS3_SPEC.md section 6): `mojolearn-umap-2`. SAVE through the ONE writer Python's save calls
 (core/native_archive_writer.mojo `native_archive_umap_members`), LOAD through the ONE reader Python's load calls
 (core/native_archive_reader.mojo `native_archive_umap_plan`) into core/archive_member_common.mojo `ArchiveLoad`.
 

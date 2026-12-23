@@ -317,8 +317,8 @@ def archive_save_holtwinters(plan: MemberPlan, record: MemberSchemaRecord,
 def archive_load_holtwinters(members: List[NativeArchiveDecoded], saved: String) raises -> ArchiveLoad:
     """ExponentialSmoothing.load through C: the reader's checks in their order (its refusals' marks filled for a C
     caller), then the state made by name with the saved settings (seasonal and initialization_method as saved;
-    endog the file's `endog` member, lane fix-trees-meta: a file without it is refused in words), then its blocks: the components, the
-    six statistics and, last, the scalars (the member's completing import rebuilds the fitted state from them, no
+    endog the file's `endog` member, lane fix-trees-meta: a file without it is refused in words), then its blocks: the
+    components, the six statistics and, last, the scalars (the member's completing import rebuilds the fitted state from them, no
     refit)."""
     var tables = List[List[String]]()
     var plan = NativeArchivePlan()
