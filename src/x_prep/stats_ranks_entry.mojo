@@ -90,10 +90,10 @@ comptime _Q_NUMBERS_GIVEN = 28
 comptime _F_PROB = 0
 comptime _F_LEVEL = 1
 
-#: page_trend_test's exact null: the most columns (its table has a row a subset of them), rows and different sums
+#: page_trend_test's exact null: the most columns (its table has a row a subset of them) and rows; so at most
+#: 1,171,457 different sums (286 a row, and one)
 comptime _PAGE_COLUMNS = 12
 comptime _PAGE_ROWS = 4096
-comptime _PAGE_SUMS = 4194304
 #: the whole numbers a float32 word holds one by one: the values of one line of weightedtau, the observations of a table
 comptime _WHOLE32 = 16777216
 #: the most cells of a cross table
@@ -166,7 +166,7 @@ def _page_trend(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         for j in range(n):  # driver-loop: over the columns (their predicted ranks)
             predicted.append(j + 1)
     var exact = q[_Q_METHOD] == 2 or (q[_Q_METHOD] == 0 and not (n > 8 or (m > 12 and n > 3) or m > 20))
-    if exact and (n > _PAGE_COLUMNS or m > _PAGE_ROWS or m * n * (n * n - 1) // 6 >= _PAGE_SUMS):
+    if exact and (n > _PAGE_COLUMNS or m > _PAGE_ROWS):
         raise Error("ValueError: page_trend_test: method='exact' takes at most " + String(_PAGE_COLUMNS) + " columns and "
                     + String(_PAGE_ROWS) + " rows, got " + String(n) + " and " + String(m) + "; use method='asymptotic'")
     var ranked = q[_Q_FLAG] != 0

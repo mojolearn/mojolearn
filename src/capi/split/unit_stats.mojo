@@ -55,7 +55,7 @@ from optimize.function_rows_search import fn_optimize_search_route_serves, fn_op
 # admission answer, cluster/member_admit_stats.mojo, is the cluster unit's since lane untangle2-meta)
 from nlme.state_ops_nlme import state_ops_nlme_answer
 from pkpd.seam_pkpd_answer import pkpd_seam_answer  # lane untangle2-map: the pkpd table for the linalg row (501)
-# audit w769: wasserstein_distance_nd's linear program (optimize/seam_transport.mojo, seam 610), by linprog's own run
+# audit w769: wasserstein_distance_nd's linear program (optimize/seam_transport.mojo), by linprog's own run
 from core.seam_ids_u3 import SEAM_TRANSPORT_LP
 from optimize.transport_lp import transport_optimum
 

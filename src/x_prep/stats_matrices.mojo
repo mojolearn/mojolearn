@@ -126,8 +126,10 @@ def sz_const_unit(t: Int, f: FP, q: IP):
     if p(q, 5) != 0:
         var side = dmul(D64_HALF, dadd(dim, D64_ONE))
         if p(q, 0) != 0:
-            # (E log det X = log det S - d log 2 - the digammas' sum; SciPy 1.18.1 takes one log 2 whatever d is, which is
-            # right in one dimension only)
+            # -E log pdf = df d / 2 log 2 + log Gamma_d(df / 2) - df / 2 log det S + (df + d + 1) / 2 E log det X + E tr(S X^-1) / 2.
+            # X^-1 is Wishart(S^-1), so the last is df d / 2, and E log det X = log det S - d log 2 - the digammas' sum: log 2
+            # is taken d (df - (df + d + 1)) / 2 = -d (d + 1) / 2 times. (SciPy 1.18.1 takes it -(d + 1) / 2 times, which is right
+            # in one dimension only)
             r = dadd(dadd(gammas, half), dmul(side, dsub(logdet, dmul(dim, _LOG_2))))
             r = dsub(r, dmul(dmul(D64_HALF, dadd(dadd(df, dim), D64_ONE)), psis))
         else:

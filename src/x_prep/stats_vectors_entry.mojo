@@ -32,7 +32,7 @@ CARE: everything here runs once per call. No state: a second binary compiling th
 """
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.d64_words import D64, D64_ONE, D64_ZERO, disnan, dsqrt64, dw
+from core.d64_words import D64, D64_ONE, D64_ZERO, dabs, dadd, disnan, dle, dmul, dsqrt, dsub, dw
 from core.env_switches import xprep_r3
 from core.fn_entry_kit import FnArray, FnF64Ptr, FnIntPtr, FnResult, FN_F64, fn_array, fn_numbers
 from core.seed_none import seed_of_none, SEED_NONE_SAMPLER
@@ -556,11 +556,10 @@ def _fisher(method: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) rai
         raise Error("ValueError: 'mu' must have one-dimensional shape.")
     var n = ma.count()
     var mu = fn_numbers(a[1], n)
-    var square = 0.0
+    var square = D64_ZERO
     for i in range(n):  # driver-loop: over the coordinates (the distribution's parameters)
-        square += mu[i] * mu[i]
-    var length = dsqrt64(square)
-    if not (abs(length - 1.0) <= 1.001e-5):
+        square = dadd(square, dmul(dw(mu[i]), dw(mu[i])))
+    if not dle(dabs(dsub(dsqrt(square), D64_ONE)), dw(1.001e-5)):
         raise Error("ValueError: 'mu' must be a unit vector of norm 1.")
     if n < 2:
         raise Error("ValueError: 'mu' must have at least two entries.")
