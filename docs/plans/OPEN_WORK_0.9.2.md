@@ -372,10 +372,20 @@ fault arms, not compiled, not run; audited by lane w746a: the 31 functions of `l
 (`decomposition/structured_cells.mojo`, one body), `expm_frechet` runs `'SPS'`, `funm` answers `errest`, `cossin` takes
 four blocks and has a sign rule. Refused in words: `funm` of a Python function, the pivoted QR of `qr` and
 `qr_multiply` (LAPACK geqp3: no body in the library; to write in the kit beside `geqrf`), integer matrices past int64.
-Copies of a request's matrices that a GPU call still lays out on the host's cores before or after its device stages,
-no arithmetic: the block matrices of `cosm` / `sinm` / `expm_frechet(method='blockEnlarge')` / `expm_cond` / the Riccati
-pencils, `solve_discrete_lyapunov(method='direct')`'s Kronecker matrix, `eig_banded`'s full matrix, `ldl`'s unpacking,
-the parts of a complex answer; they end when the kit's matrices can be assembled in place.
+Copies of a request's matrices that a GPU call still lays out on the host's cores before or after its device stages.
+On the device since audit w758: `ldl`'s triangle, factors and permutation (`ldl_run.mojo`, one upload and one download a
+stack), `solve_discrete_lyapunov(method='direct')`'s Kronecker matrix (one gather), `block_diag`'s blocks (uploaded from
+where the caller has them); `cossin` reads its four blocks in place. Still on the host, each with one notice a call
+(`decomposition/matfun_run.mojo` `mf_host_ran`, in the words of lane w749's `core/host_ran.mojo`, which replaces it at the
+merge; the GPU library's cases: `src/capi/tests/function_gpu_cases_w758.json`): the block matrices of `cosm`, `sinm`,
+`tanm`, `coshm`, `sinhm`, `tanhm`, `expm_frechet(method='blockEnlarge')`, `expm_cond` and a complex
+`fractional_matrix_power` (what moves them: `linalg_fn_expm_into` taking a kit matrix, so that the blocks are assembled
+where the exponential reads them); the Riccati pencils' layout and scaling; `eig_banded`'s full matrix (`_eigh` taking a
+kit matrix); `cossin`'s whole `u`, `cs` and `vh`. Still on the host with NO notice: the split of a complex Schur form into
+its real and imaginary parts and back (`planar_kit.mojo` `mx_parts` / `mx_pairs`: `sqrtm`, `logm`, `signm`, the
+equations, `rsf2csf`; `ge_run_device` can write the two parts itself), `linalg.lu`'s L and U from the factor's words
+(`x_decomp/fn_entry.mojo` `_lu`), the kit's identity matrices (`LinKit.eye`), and the index lists of
+`clarkson_woodruff_transform`.
 COMPLEX INPUT, which SciPy serves throughout: every function of `linalg_matrix.json` and `linalg_structured.json`
 refuses it except `cdf2rdf`, `bandwidth`, `issymmetric` and `ishermitian`. What each group needs: the functions of a
 matrix, the equations and `rsf2csf` a complex Hessenberg reduction and QR sweep in `eig_general_cells.mojo` (the
@@ -671,6 +681,20 @@ Open, by lines x libraries and how often a routine change edits them (`git log 6
   under each device (the move has no test yet: no verify form binds a test's calls to two devices). The caller's
   sample_weight is uploaded for each exact kernel density call (n words; the estimator's own one-shot route does the
   same).
+- `linalg.schur`, `eig`, `eigvals`, `qz`: the batch of a QR or QZ sweep (audit w758, 2026-12-23; UNMEASURED:
+  `src/decomposition/eig_general_cells.mojo` GE_STEPS 8 on the GPU, GE_HOST_STEPS 32 on the host, and
+  `schur_order_cells.mojo` SO_SWAPS 16, the swaps of one round of `sort`). They change no word of an answer, only the
+  time: every line takes the reflectors in the sweep's order whatever the batch. The A/B that decides them: one matrix
+  and a stack of 256, orders 32, 100, 300 and 1000, `schur` (T and Z), `eigvals` (the window alone) and `qz`, with
+  GE_STEPS 4, 8, 16 and 32 on NVIDIA, GE_HOST_STEPS 8, 16, 32 and 64 on the CPU machine at its full core count, and
+  SO_SWAPS 4, 16 and 32 with half of the eigenvalues wanted. Beside them, on the same matrices: GE_ROUNDS_PER_READ 16
+  against 4 and 64 (how many rounds run between two reads of the state words).
+- `linalg.schur(sort=...)`: SO_ACCEPT, 32 eps (audit w758; UNMEASURED). This one is NOT a cost choice: it decides which
+  exchanges of two close eigenvalues are refused ("Eigenvalues could not be separated for reordering"), the same ones on
+  every column because one body applies it. What decides it: on random matrices of orders 10 to 300 and on matrices with
+  eigenvalue pairs 1e-2 to 1e-6 apart, the block left below the diagonal by every swap in units of eps times the
+  block's largest entry, and the residual |A Z - Z T| of the ordered form, at 10 (LAPACK's), 32 and 100; the smallest
+  value that refuses no swap whose residual is at rounding.
 - MAX / Torch device copies and whole-device synchronization (plan D, item 3).
 - The verify runner's cost in the front (size, import latency, memory), if it grows.
 - Apple CNN rules that replaced timings taken at run time (lane w710, 2026-12-22; `src/x_cnn/device.mojo`

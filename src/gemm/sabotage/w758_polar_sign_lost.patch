@@ -1,0 +1,8 @@
+diff --git a/gemm/linalg_fn_entry.mojo b/gemm/linalg_fn_entry.mojo
+--- a/gemm/linalg_fn_entry.mojo
++++ b/gemm/linalg_fn_entry.mojo
+@@ -2967,3 +2967,3 @@
+                 _svd_kit(kit, a[LINALG_FN_IN0] + item * cells * 4, rows, cols, False, False, w, s, vt)
+-                var u = kit.mm(w, vt)
++                var u = kit.ew(13, kit.mm(w, vt))  # SABOTAGE w758-polar-sign-lost: |u| (OP_ABS), both columns
+                 var p = 0
