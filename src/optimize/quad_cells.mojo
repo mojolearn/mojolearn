@@ -16,6 +16,7 @@ from core.d64_words import (
     deq, dexp, dlog, dfloor, disnan, dfrom_f32, dfrom_int, dto_int,
 )
 from core.special_d64 import sd_round_f32
+from optimize.bvp_cells import BV_FIRST, bvp_cell
 from optimize.linalg_body import PF
 from optimize.quad_words import (
     CELL_DIM, QT_NONE, QT_UP, QT_DOWN, QT_FOLD, QR_TABLE, QR_PRODUCT, QR_CELL, QUAD_RUN, RUN_WORDS, SUM_WORDS, QuadArgs,
@@ -852,5 +853,7 @@ def quad_cell[CELL: Int](u: Int, a: QuadArgs, plan: PF, w: PW, x: PF, scr: PF):
         _ns_right(u, a, plan, w, scr)
     elif CELL == QC_NS_END:
         _ns_end(u, a, w)
+    elif CELL >= BV_FIRST:
+        bvp_cell[CELL](u, a, plan, w, scr)
     else:  # QC_FIELD: i0 the first element's word, i1 the words from one element's to the next, i2 where they go
         w[a.i2 + u] = w[a.i0 + u * a.i1]

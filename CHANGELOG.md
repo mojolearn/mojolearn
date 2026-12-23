@@ -1247,6 +1247,13 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   program or a constant matrix), `t_eval`, terminal and directed events, `first_step`, `max_step` and tolerances for
   each component. Many initial states run in one call, on the GPU one thread each, answered at `t_eval` or each at its
   own steps, and every state takes the same steps on every device.
+- **SciPy's quadrature in `mojolearn.integrate`**, over an `ops` program, on the CPU or the GPU: `quad` (infinite ranges,
+  break points, the weights `cauchy` and `alg*`), `dblquad`, `tplquad`, `nquad` (limits as numbers or programs),
+  `quad_vec`, `cubature`, `fixed_quad`, `tanhsinh`, `nsum` and `qmc_quad`. The intervals of a round, and the inner
+  integrals of a multiple one, are evaluated together. For samples: `romb` and `cumulative_simpson`. The rules
+  themselves: `newton_cotes`, `lebedev_rule` and `special.roots_legendre`.
+- **`integrate.solve_bvp`**, SciPy's boundary value problems: `fun`, `bc` and, if you have them, their Jacobians are
+  programs; unknown parameters, the singular term and the growing mesh are SciPy's.
 - **`linprog` takes SciPy's `highs`, its default, `highs-ds` and `highs-ipm`.** They run the library's one simplex method,
   the same vertex on every device, with HiGHS's two feasibility tolerances. Without `maxiter` the limit on the pivots
   now grows with the problem. `presolve=True`, SciPy's default, is taken: it does not change the answer.

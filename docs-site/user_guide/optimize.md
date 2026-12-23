@@ -14,6 +14,9 @@ problems. The calls follow `scipy.optimize` and OSQP.
 | Minimize a sum of squared residuals, with bounds or a robust loss | `optimize.least_squares` |
 | Minimize the length of `A x - b` over `x >= 0` | `optimize.nnls` |
 | Follow a system `dy/dt = f(t, y)` from its state at one time | `integrate.solve_ivp` |
+| Solve `dy/dx = f(x, y)` with conditions at both ends | `integrate.solve_bvp` |
+| Integrate a function | `integrate.quad`, `dblquad`, `tplquad`, `nquad`, `quad_vec`, `cubature`, `tanhsinh`, `qmc_quad` |
+| Sum a series | `integrate.nsum` |
 
 ## A linear program
 
@@ -135,3 +138,34 @@ with one array for each state. `events` is one more program with the same inputs
 `terminal` those that end the integration, at once or after a count; each is one value or a list with one for each
 event. The state is float32, so `rtol` is at
 least 1.2e-5.
+
+## Integrals of a function
+
+The integrand is a program too: its first inputs are the variables of integration, in SciPy's order, and its others take
+the numbers of `args`.
+
+```python
+from mojolearn import integrate, ops, optimize
+
+s = ops.Session(record=False)
+x = s.full([1], 0.0)
+minus = s.tensor([-1.0])
+s.capture(inputs=[x], outputs=[s.exp(s.mul(s.mul(x, x), minus))]).save("bell.prog")   # exp(-x^2)
+
+bell = optimize.UserObjective("bell.prog")
+value, error = integrate.quad(bell, -float("inf"), float("inf"))
+print(value)                                                    # close to 1.77245, the square root of pi
+
+many = integrate.tanhsinh(bell, 0.0, [1.0, 2.0, float("inf")])  # three integrals at once
+print(many.integral)                                            # close to [0.74682 0.88208 0.88623]
+```
+
+`quad` takes break points (`points`) and the weights `cauchy`, `alg`, `alg-loga`, `alg-logb` and `alg-log`. The limits of
+`dblquad`, `tplquad` and `nquad` are numbers or programs of the outer variables. `quad_vec` and `cubature` integrate a
+program with many values, `cubature` over a box; `nsum` adds up a series; `qmc_quad` averages over the points of a
+`stats.qmc` engine and gives the same answer on every call unless you pass one of another seed. A program's values are
+float32: a tolerance finer than about 1e-5 of the integral is taken as that.
+
+`integrate.solve_bvp` solves a system with conditions at both ends. `fun` is a program of `x`, `y` and, if there are any,
+the unknown parameters `p`; `bc` one of `y(a)`, `y(b)` and `p` that answers what must be zero. The result has SciPy's
+fields; `sol` holds the coefficients and nodes of the cubic spline.

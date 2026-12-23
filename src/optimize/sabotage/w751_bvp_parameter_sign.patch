@@ -1,0 +1,12 @@
+diff --git a/optimize/bvp_cells.mojo b/optimize/bvp_cells.mojo
+--- a/optimize/bvp_cells.mojo
++++ b/optimize/bvp_cells.mojo
+@@ -274,7 +274,7 @@
+             for j in range(n):  # the middle's row
+                 t = dadd(t, dmul(gm[e * width + j], dsub(g0[j * width + c], g1[j * width + c])))
+             var middle = dadd(gm[e * width + c], dmul(dmul(_EIGHTH, h), t))
+-            own[n + c] = dneg(dmul(h6, dadd(dadd(g0[e * width + c], g1[e * width + c]), dmul(_FOUR, middle))))
++            own[n + c] = dmul(h6, dadd(dadd(g0[e * width + c], g1[e * width + c]), dmul(_FOUR, middle)))  # SABOTAGE (w751-bvp-parameter-sign)
+
+
+ # ---------------------------------------------------------------- the linear system

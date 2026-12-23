@@ -77,8 +77,8 @@ print(pxy.shape)                                             # (3, 3)
 
 ## Integrate sampled data
 
-The `mojolearn.integrate` module has SciPy's `trapezoid`, `cumulative_trapezoid` and `simpson` for samples along
-any axis, with sample points `x` or a spacing `dx`. They answer in float64, and every sum is a compensated sum in
+The `mojolearn.integrate` module has SciPy's `trapezoid`, `cumulative_trapezoid`, `simpson` and `cumulative_simpson` for
+samples along any axis, with sample points `x` or a spacing `dx`, and `romb` for `2^k + 1` equally spaced ones. They answer in float64, and every sum is a compensated sum in
 one fixed order, the same on the CPU and every GPU (`metrics.auc` runs the same trapezoid).
 
 ```python
@@ -91,7 +91,8 @@ print(integrate.cumulative_trapezoid(y, initial=0))                 # [0.  1.5 4
 print(integrate.simpson(np.arange(10.0), x=np.arange(10.0)))        # 40.5
 ```
 
-The module's `solve_ivp` integrates a system of differential equations: see [Optimization](optimize.md).
+The module's `solve_ivp` integrates a system of differential equations, and `quad` and its relatives a function: see
+[Optimization](optimize.md).
 
 ## Heartbeats
 

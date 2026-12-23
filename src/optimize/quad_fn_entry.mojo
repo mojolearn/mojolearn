@@ -22,6 +22,7 @@ THE REQUEST (every function's own words):
                   (roots_legendre), minlevel (tanhsinh), n_estimates (qmc_quad); 85, 86 atol and rtol given (tanhsinh), or the
                   numbers and the columns of nquad's ranges and of newton_cotes' positions (a param's array, at its
                   address)
+                  (solve_bvp's own words: `_solve_bvp`)
   floats 0        a; 1 b; 2 the absolute tolerance; 3 the relative one; 4 .. 7 gfun, hfun, qfun, rfun as numbers
 Python-free, no state. Once per call: one copy of each program's plan."""
 from core.d64_words import D64_NAN, dcanon, dsqrt64, dv, dw
@@ -34,8 +35,9 @@ from core.member_notice_text import MEMBER_NOTICE_CATEGORY_USER
 from core.member_state_entry import member_state_find
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.result_array import ResultNesting, result_notices_append
+from core.result_array import result_notices_append
 from core.result_store import ResultArray
+from optimize.bvp import BVP_CONVERGED, BVP_ENDS, BVP_LEAST_TOL, BVP_NODES, BVP_SINGULAR, BvpProblem, bvp_run
 from optimize.device_quad import QuadDevice
 from optimize.fn_shared import opt_int, opt_objective_plan, opt_options
 from optimize.host.host_quad import QuadHost
@@ -73,8 +75,9 @@ comptime INTEGRATE_FN_QMC_QUAD = 9
 comptime INTEGRATE_FN_ROOTS_LEGENDRE = 10
 comptime INTEGRATE_FN_NEWTON_COTES = 11
 comptime INTEGRATE_FN_LEBEDEV = 12
-comptime INTEGRATE_FN_OPERATION_COUNT = 13
-comptime INTEGRATE_FN_OPERATIONS = "0 quad -;1 dblquad -;2 tplquad -;3 nquad -;4 quad_vec -;5 cubature -;6 fixed_quad -;7 tanhsinh -;8 nsum -;9 qmc_quad -;10 roots_legendre -;11 newton_cotes -;12 lebedev_rule -"
+comptime INTEGRATE_FN_SOLVE_BVP = 13
+comptime INTEGRATE_FN_OPERATION_COUNT = 14
+comptime INTEGRATE_FN_OPERATIONS = "0 quad -;1 dblquad -;2 tplquad -;3 nquad -;4 quad_vec -;5 cubature -;6 fixed_quad -;7 tanhsinh -;8 nsum -;9 qmc_quad -;10 roots_legendre -;11 newton_cotes -;12 lebedev_rule -;13 solve_bvp -"
 
 comptime _A_ARGS = 0
 comptime _A_POINTS = 1
@@ -908,6 +911,115 @@ def _lebedev(q: F5IntPtr, result: Int) raises:
     _mint(fields^, List[String](), result)
 
 
+# ---------------------------------------------------------------- solve_bvp
+
+
+def _answers(program: QuadProgram, count: Int, name: String, what: String) raises:
+    if program.outputs != count:
+        raise Error("ValueError: " + _where("solve_bvp") + ": the program of " + name + " answers "
+                    + String(program.outputs) + " values; it must answer " + String(count) + ", " + what)
+
+
+def _solve_bvp[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises -> Int:
+    """scipy's `solve_bvp` (optimize/bvp.mojo). The request: arrays 0 p, 1 S, 2 x, 3 y; handles 72 fun, 78 bc,
+    79 fun_jac, 80 bc_jac; 74 max_nodes; floats 2 tol, 3 bc_tol (int 86: given)."""
+    var where = _where("solve_bvp")
+    if a[_A_LOW] == 0 or a[_A_HIGH] == 0:
+        raise Error("TypeError: " + where + ": x and y are required")
+    if len(_shape(q, _A_LOW)) != 1:
+        raise Error("ValueError: `x` must be 1 dimensional.")
+    var x = _numbers(a, q, _A_LOW)
+    for i in range(len(x)):  # admission: the mesh
+        if not (abs(x[i]) <= _INF):
+            raise Error("ValueError: " + where + ": x must be finite")
+        if i > 0 and not (x[i] > x[i - 1]):
+            raise Error("ValueError: `x` must be strictly increasing.")
+    var shape = _shape(q, _A_HIGH)
+    if len(shape) != 2:
+        raise Error("ValueError: `y` must be 2 dimensional.")
+    if shape[1] != len(x):
+        raise Error("ValueError: `y` is expected to have " + String(len(x)) + " columns, but actually has "
+                    + String(shape[1]) + ".")
+    if len(x) < 2 or shape[0] < 1:
+        raise Error("ValueError: " + where + ": the mesh must hold two nodes or more, and y a row or more")
+    var n = shape[0]
+    var p = _numbers(a, q, _A_ARGS)
+    if a[_A_ARGS] != 0 and len(_shape(q, _A_ARGS)) != 1:
+        raise Error("ValueError: `p` must be 1 dimensional.")
+    var k = len(p)
+    var notices = List[String]()
+    var tol = f[2]
+    if not (tol >= BVP_LEAST_TOL):
+        if tol != tol:
+            raise Error("ValueError: " + where + ": tol must be a number, got NaN")
+        tol = BVP_LEAST_TOL
+        notices.append("`tol` is too low, setting to 1.19e-05")
+    if q[_I_LIMIT] < 1 or q[_I_LIMIT] > _MOST:
+        raise Error("ValueError: " + where + ": max_nodes must be at least 1, got " + String(q[_I_LIMIT]))
+    var plans = List[Float32]()
+    var inputs = String("x, y's values and p's")
+    var fun = _program(q[_I_FUN], "fun", where, 1, n + k, False, inputs, plans)
+    _answers(fun, n, "fun", "dy/dx")
+    var both = String("y(a)'s, y(b)'s and p's values")
+    var bc = _program(q[_I_ENDS], "bc", where, 0, 2 * n + k, False, both, plans)
+    _answers(bc, n + k, "bc", "one residual a value of y and of p")
+    var problem = BvpProblem(fun, bc, n, k)
+    if q[_I_ENDS + 1] != 0:
+        problem.jac = _program(q[_I_ENDS + 1], "fun_jac", where, 1, n + k, False, inputs, plans)
+        problem.has_jac = True
+        _answers(problem.jac, n * (n + k), "fun_jac", "a row (df / dy, df / dp) a value of f")
+    if q[_I_ENDS + 2] != 0:
+        problem.bc_jac = _program(q[_I_ENDS + 2], "bc_jac", where, 0, 2 * n + k, False, both, plans)
+        problem.has_bc_jac = True
+        _answers(problem.bc_jac, (n + k) * (2 * n + k), "bc_jac", "a row (d / dy(a), d / dy(b), d / dp) a residual")
+    if a[_A_POINTS] != 0:
+        var own = _shape(q, _A_POINTS)
+        if len(own) != 2 or own[0] != n or own[1] != n:
+            raise Error("ValueError: `S` is expected to have shape (" + String(n) + ", " + String(n)
+                        + "), but actually has " + f5_shape_text(own))
+        problem.s = _numbers(a, q, _A_POINTS)
+        for i in range(len(problem.s)):  # admission: S
+            if not (abs(problem.s[i]) <= _INF):
+                raise Error("ValueError: " + where + ": S must be finite")
+    problem.tol = tol
+    problem.bc_tol = f[3] if q[_I_RTOL_GIVEN] != 0 else tol
+    problem.max_nodes = q[_I_LIMIT]
+    var c = C(plans^)
+    var r = bvp_run(c, problem^, x^, a[_A_HIGH], p)
+    var m = len(r.x)
+    var size: List[Int] = [n, m]
+    var powers: List[Int] = [4, m - 1, n]
+    var y = f5_field("y", MEMBER_F64, size, False)
+    var slopes = f5_field("yp", MEMBER_F64, size, False)
+    var spline = f5_field("sol.c", MEMBER_F64, powers, False)
+    c.take_array(r.y, n * m, f5_addr(y))
+    c.take_array(r.slopes, n * m, f5_addr(slopes))
+    c.take_array(r.spline, 4 * (m - 1) * n, f5_addr(spline))
+    var text = String("The algorithm converged to the desired accuracy.")
+    if r.status == BVP_NODES:
+        text = "The maximum number of mesh nodes is exceeded."
+    elif r.status == BVP_SINGULAR:
+        text = "A singular Jacobian encountered when solving the collocation system."
+    elif r.status == BVP_ENDS:
+        text = "The solver was unable to satisfy boundary conditions tolerance on iteration 10."
+    var fields = List[ResultArray]()
+    fields.append(spline^)
+    fields.append(_array("sol.x", r.x, List[Int](length=1, fill=m)))
+    if k > 0:
+        fields.append(_array("p", r.p, List[Int](length=1, fill=k)))
+    fields.append(_array("x", r.x, List[Int](length=1, fill=m)))
+    fields.append(y^)
+    fields.append(slopes^)
+    fields.append(_array("rms_residuals", r.rms, List[Int](length=1, fill=m - 1)))
+    fields.append(_integer("niter", r.niter))
+    fields.append(_integer("status", r.status))
+    fields.append(_text("message", text))
+    fields.append(_ints("success", MEMBER_U8, List[Int](length=1, fill=1 if r.status == BVP_CONVERGED else 0),
+                        List[Int]()))
+    _mint(fields^, notices, result)
+    return c.ran()
+
+
 # ---------------------------------------------------------------- the entry
 
 
@@ -928,6 +1040,8 @@ def _run[C: QuadColumn](operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr,
         return _elementwise[C](operation == INTEGRATE_FN_NSUM, a, q, f, result)
     if operation == INTEGRATE_FN_QMC_QUAD:
         return _qmc_quad[C](a, q, f, result)
+    if operation == INTEGRATE_FN_SOLVE_BVP:
+        return _solve_bvp[C](a, q, f, result)
     return _roots_legendre[C](q, result)
 
 

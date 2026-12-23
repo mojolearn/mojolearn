@@ -323,6 +323,14 @@ NOT_MEASURED = (
     # lane w741
     ("mojolearn.integrate.solve_ivp", "an initial value problem of a saved program: no board dataset is one; its steps are "
      "the ones the pharmacometrics.simulate lanes time (pkpd/ode_bodies.mojo)"),
+    # lane w751
+    *[("mojolearn.integrate." + _name, "an integral, a series or a boundary value problem of a saved program: no board "
+       "dataset is one") for _name in ("quad", "dblquad", "tplquad", "nquad", "quad_vec", "cubature", "fixed_quad",
+                                       "tanhsinh", "nsum", "qmc_quad", "solve_bvp")],
+    *[("mojolearn." + _name, "a rule's nodes and weights: a table, no dataset") for _name in (
+        "integrate.newton_cotes", "integrate.lebedev_rule", "special.roots_legendre")],
+    *[("mojolearn.integrate." + _name, "a sampled integral on the trapezoid's sums (signal/integ_body.mojo); no board "
+       "dataset is one") for _name in ("romb", "cumulative_simpson")],
     ("mojolearn.make_scorer", "returns a scorer object; its compute is the metric lanes'"),
     ("mojolearn.preprocessing.scale", "the function form of StandardScaler: it builds the class and calls its fit_transform (one body), "
      "timed by the class's lane"),

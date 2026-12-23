@@ -65,6 +65,7 @@ comptime QC_NS_GATHER = 17  # nsum: an element's runs into its sum
 comptime QC_NS_RIGHT = 18  # nsum: the start of the integral after the terms summed
 comptime QC_NS_END = 19    # nsum: an element's answer
 comptime QC_FIELD = 20     # one word of every element side by side
+# (21 .. 41 are solve_bvp's: optimize/bvp_cells.mojo BV_*)
 
 
 struct QuadArgs(ImplicitlyCopyable, Movable):
