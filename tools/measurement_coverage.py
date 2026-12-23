@@ -700,6 +700,17 @@ NOT_MEASURED = (
        "values; no pinned GPU peer to race")
       for _name in ("scoreatpercentile", "cumfreq", "relfreq", "ecdf", "ecdf_evaluate", "ecdf_confidence_interval",
                     "binned_statistic", "binned_statistic_2d", "binned_statistic_dd")],
+    # lane w765b (2026-12-23): the distributions of vectors (mojolearn.stats.vectors.v1)
+    *[("mojolearn.stats." + _name + "." + _method, "a closed form a point, a draw by inversion or a fixed quadrature of "
+       "the distribution's few parameters, not a data matrix; no pinned GPU peer to race")
+      for _name, _methods in (
+          ("multivariate_normal", ("pdf", "logpdf", "cdf", "rvs", "entropy")),
+          ("multivariate_t", ("pdf", "logpdf", "cdf", "rvs", "entropy")),
+          ("dirichlet", ("pdf", "logpdf", "rvs", "entropy", "mean", "var", "cov")),
+          ("multinomial", ("pmf", "logpmf", "rvs", "entropy", "mean", "cov")),
+          ("dirichlet_multinomial", ("pmf", "logpmf", "mean", "var", "cov")),
+          ("multivariate_hypergeom", ("pmf", "logpmf", "rvs", "mean", "var", "cov")))
+      for _method in _methods],
     # lane w731 (2026-12-23): core/schema/functions/stats_tests.json (mojolearn.stats.ktests.v1)
     *[("mojolearn.stats." + _name, "the one sort's ranks (rankdata's body, timed by the rankdata lane) and one pass of "
        "sums; no pinned GPU peer to race")
