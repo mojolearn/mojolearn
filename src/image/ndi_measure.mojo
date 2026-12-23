@@ -9,9 +9,9 @@ step each, written once for the kernels (image/ndi_measure_device.mojo) and the 
 THE STEPS. The labels asked for, distinct and ascending, are the GROUPS 0 .. k - 1.
   1. each element finds its group by its label (`measure_group`; k: none)
   2. the elements are ordered by group, those of a group by position (for a median: by value, then position)
-  3. a group's elements are folded in CHUNKS of MEASURE_CHUNK of them, each chunk in order, then the chunks' words in
-     order (`measure_chunk`, `measure_join`): the tree is fixed by the group's size alone, so every column adds in one
-     order whatever its threads
+  3. a group's elements are folded in CHUNKS of `measure_chunk_length` of them, each chunk in order, then the chunks'
+     words in order (`measure_chunk`, `measure_join`): the tree is fixed by the array's and the group's sizes alone, so
+     every column adds in one order whatever its threads
   4. each label asked for takes its group's words (`measure_answer`, `measure_place`)
 Sums run in binary64 words (core/d64_words.mojo, the same words on every device). A minimum or maximum is the first
 element in position order that no other undercuts or exceeds, a NaN counting as the extreme (NumPy's rule)."""
@@ -89,9 +89,18 @@ def measure_first(groups: ImgI32Ptr, n: Int, g: Int) -> Int:
     return lo
 
 
+def measure_chunk_length(n: Int) -> Int:
+    """The elements of a chunk of an array of n: MEASURE_CHUNK, or the first of its doublings whose square holds n, so
+    that neither a chunk nor the chunks of one group are a longer chain than the other (at most 2^16 each)."""
+    var length = MEASURE_CHUNK
+    while length * length < n:  # small-loop(at most six doublings)
+        length *= 2
+    return length
+
+
 @always_inline
-def measure_chunks(count: Int) -> Int:
-    return (count + MEASURE_CHUNK - 1) // MEASURE_CHUNK
+def measure_chunks(count: Int, length: Int) -> Int:
+    return (count + length - 1) // length
 
 
 @always_inline
@@ -118,7 +127,7 @@ def measure_chunk[KIND: Int](x: NdiU64Ptr, order: ImgI32Ptr, first: Int, stop: I
     elif KIND == MEASURE_SQUARES:
         var away = dsub(word, centre)
         word = dmul(away, away)
-    for i in range(first + 1, stop):  # native data loop (at most MEASURE_CHUNK elements of one group)
+    for i in range(first + 1, stop):  # native data loop (at most a chunk's elements of one group)
         at = Int(order[i])
         var v = x[at]
         comptime if KIND == MEASURE_SUM:

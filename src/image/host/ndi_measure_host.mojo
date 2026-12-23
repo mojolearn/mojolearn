@@ -13,7 +13,7 @@ from core.host_predict_threads import host_predict_chunk, host_predict_task_coun
 from image.host.ndi_words import ndi_words
 from image.ndi_fourier import NdiU64Ptr
 from image.ndi_measure import (
-    MEASURE_CHUNK, MEASURE_SQUARES, measure_answer, measure_bin, measure_chunk, measure_chunks, measure_group,
+    MEASURE_SQUARES, measure_answer, measure_bin, measure_chunk, measure_chunk_length, measure_chunks, measure_group,
     measure_join, measure_key, measure_median, measure_place, measure_spread,
 )
 from image.ndi_measure_plan import NdiLent, NdiMeasure, NdiMeasureColumn
@@ -52,6 +52,7 @@ struct NdiMeasureHost(NdiMeasureColumn):
     var held: List[List[UInt64]]
     var words: List[UInt64]
     var width: Int
+    var length: Int  # the elements of a chunk
 
     def __init__(out self, plan: NdiMeasure, by_value: Bool) raises:
         """The elements ordered by group (`by_value`: by value within it), and the groups' bounds."""
@@ -66,6 +67,7 @@ struct NdiMeasureHost(NdiMeasureColumn):
         self.chunks = List[Int32](length=k + 1, fill=Int32(0))
         self.words = List[UInt64]()
         self.width = 1
+        self.length = measure_chunk_length(n)
         self.held = List[List[UInt64]]()
         for _ in range(2):  # driver-loop: over the two slots
             self.held.append(List[UInt64](length=2 * k, fill=UInt64(0)))
@@ -113,7 +115,7 @@ struct NdiMeasureHost(NdiMeasureColumn):
         var total = 0
         for at in range(k):  # driver-loop: over the groups
             self.chunks[at] = Int32(total)
-            total += measure_chunks(Int(self.start[at + 1]) - Int(self.start[at]))
+            total += measure_chunks(Int(self.start[at + 1]) - Int(self.start[at]), self.length)
         self.chunks[k] = Int32(total)
         self.part = List[UInt64](length=2 * max(total, 1), fill=UInt64(0))
         if by_value:
@@ -134,16 +136,19 @@ struct NdiMeasureHost(NdiMeasureColumn):
         var tasks = host_predict_task_count_work(total, self.plan.n)
         var chunk = host_predict_chunk(total, tasks)
 
-        def folds(u: Int) {imm x, imm o, imm s, imm c, imm p, imm sums, imm k, imm stride, imm d, imm total, imm chunk}:
+        var length = self.length
+
+        def folds(u: Int) {imm x, imm o, imm s, imm c, imm p, imm sums, imm k, imm stride, imm d, imm total, imm chunk,
+                           imm length}:
             var g = 0
             for at in range(u * chunk, min((u + 1) * chunk, total)):  # this task's chunks
                 while Int(c[g + 1]) <= at:
                     g += 1
-                var first = Int(s[g]) + (at - Int(c[g])) * MEASURE_CHUNK
+                var first = Int(s[g]) + (at - Int(c[g])) * length
                 var centre = D64_ZERO
                 comptime if KIND == MEASURE_SQUARES:
                     centre = ddiv(sums[2 * g], dfrom_int(Int(s[g + 1]) - Int(s[g])))
-                measure_chunk[KIND](x, o, first, min(first + MEASURE_CHUNK, Int(s[g + 1])), centre, stride, d, p, at)
+                measure_chunk[KIND](x, o, first, min(first + length, Int(s[g + 1])), centre, stride, d, p, at)
 
         if total > 0:
             host_parallelize(folds, tasks)
