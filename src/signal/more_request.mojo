@@ -63,10 +63,6 @@ def mo_axis(axis: Int, rank: Int) raises -> Int:
     return k
 
 
-def mo_names(names: List[String], dtypes: List[Int]) -> FnResult:
-    return FnResult(names.copy(), dtypes.copy())
-
-
 def mo_one(name: String, dtype: Int) -> FnResult:
     var names: List[String] = [name.copy()]
     var dtypes: List[Int] = [dtype]
