@@ -2835,8 +2835,8 @@ def _synth_array(a, extents):
     """A required array of the declared dtype and shape at small extents (SYNTH_EXTENTS); None when its form is one no
     plain array states (shards, parts of a record, an adapter's, bytes). An array that also takes a sparse form is
     given dense; an array list is its caller's (`_synthesized_function`)."""
-    if any(a.get(k) for k in ("python_shards", "part_of", "from_result", "adapter_filled", "as_bytes", "as_bytes_text",
-                               "flatten")):
+    if any(a.get(k) for k in ("python_shards", "part_of", "from_result", "adapter_filled", "as_bytes",
+                               "as_bytes_text")):
         return None
     dtypes = [d for d in a.get("dtypes") or []]
     dtype, labels = None, False

@@ -5,7 +5,7 @@
 arrays), described by a `mojolearn_column` of kind MOJOLEARN_COLUMN_FIXED_TEXT (capi/mojolearn_core.h), made the core's
 UTF-8 texts in one place for every language. Trailing NULs are padding, as NumPy reads them.
 
-  text_fixed_open     the description read and refused in words (its cells, its byte order, its sizes)
+  text_fixed_open     the description read and refused in words (its kind, its count, its cells' size)
   text_fixed_column   the texts as a TEXT COLUMN owned by the core (core/text_column.mojo's layout): count + 1 int64
                       offsets, then the bytes, in ONE List[Int64] (`SchemaValue.exact`)
   text_fixed_values   the texts as NUL-ended values back to back into the caller's buffer (the TEXT dtype's form)
@@ -17,8 +17,7 @@ PARALLEL: values are independent. Two passes over the cells, the values split ac
 measures its values' UTF-8 bytes, one running sum over the tasks places them, then each task encodes into its own
 bytes. Two closures; no scratch but one word per task. Once per array a caller gives. State: none. No device code."""
 from std.memory import unsafe_memcpy
-from core.admission_table import TABLE_COLUMN_FIXED_TEXT, TABLE_FIXED_UCS4, TABLE_FIXED_SWAPPED
-from core.category_map import _ucs4_to_utf8
+from core.category_map import _ucs4_to_utf8, ucs4_at
 from core.checked_size import checked_mul
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
@@ -30,23 +29,31 @@ comptime _TF_U32P = MutPointer[UInt32, MutUntrackedOrigin]
 comptime _TF_I64P = MutPointer[Int64, MutUntrackedOrigin]
 comptime _TF_IntP = MutPointer[Int, MutUntrackedOrigin]
 
+#: the column kind and its two flags as core/admission_table.mojo TABLE_COLUMN_FIXED_TEXT / TABLE_FIXED_* state them
+#: (restated: that module is the whole table admission; `mojolearn_text_values` asserts them equal at compile time)
+comptime TEXT_FIXED_KIND = 3
+comptime TEXT_FIXED_UCS4 = 1
+comptime TEXT_FIXED_SWAPPED = 2
+
 
 struct TextFixed(Copyable, Movable):
     """An admitted fixed-width text array: value k is the cell at `base + k * stride`, `itemsize` bytes (`wide`: UCS4
-    characters, else bytes)."""
+    characters, `swapped` when they are not in this machine's byte order; else bytes)."""
 
     var base: Int
     var itemsize: Int
     var stride: Int
     var count: Int
     var wide: Bool
+    var swapped: Bool
 
-    def __init__(out self, base: Int, itemsize: Int, stride: Int, count: Int, wide: Bool):
+    def __init__(out self, base: Int, itemsize: Int, stride: Int, count: Int, wide: Bool, swapped: Bool):
         self.base = base
         self.itemsize = itemsize
         self.stride = stride
         self.count = count
         self.wide = wide
+        self.swapped = swapped
 
 
 def text_fixed_open(desc: Int, what: String) raises -> TextFixed:
@@ -54,7 +61,7 @@ def text_fixed_open(desc: Int, what: String) raises -> TextFixed:
     if desc == 0:
         raise Error("ValueError: " + what + ": the description of a fixed-width text array must not be NULL")
     var w = _TF_I64P(unsafe_from_address=desc)
-    if Int(w[0]) != TABLE_COLUMN_FIXED_TEXT:
+    if Int(w[0]) != TEXT_FIXED_KIND:
         raise Error("TypeError: " + what + " is a column of kind " + String(Int(w[0]))
             + "; a fixed-width text array is MOJOLEARN_COLUMN_FIXED_TEXT")
     var count = Int(w[2])
@@ -62,10 +69,7 @@ def text_fixed_open(desc: Int, what: String) raises -> TextFixed:
     var base = Int(w[4])
     var itemsize = Int(w[8])
     var stride = Int(w[9])
-    var wide = (flags & TABLE_FIXED_UCS4) != 0
-    if (flags & TABLE_FIXED_SWAPPED) != 0:
-        raise Error("TypeError: " + what + " is a unicode array in non-native byte order; pass it in native order "
-            + "(`X.astype(X.dtype.newbyteorder('='))`)")
+    var wide = (flags & TEXT_FIXED_UCS4) != 0
     if count < 0 or count > TEXT_COLUMN_MAX:
         raise Error("ValueError: " + what + " is a text array of " + String(count) + " values (0 .. "
             + String(TEXT_COLUMN_MAX) + ")")
@@ -75,7 +79,7 @@ def text_fixed_open(desc: Int, what: String) raises -> TextFixed:
     # (the last cell's offset and the bytes to write cannot wrap; the cells are then read freely)
     _ = checked_mul(count, stride if stride >= 0 else -stride, "a fixed-width text array's offsets")
     _ = checked_mul(count, itemsize + 1, "a fixed-width text array's bytes")
-    return TextFixed(base, itemsize, stride, count, wide)
+    return TextFixed(base, itemsize, stride, count, wide, wide and (flags & TEXT_FIXED_SWAPPED) != 0)
 
 
 @always_inline
@@ -94,7 +98,7 @@ def _cell_units[wide: Bool](at: Int, width: Int) -> Int:
 
 
 @always_inline
-def _measure_rows[wide: Bool](lo: Int, hi: Int, f: TextFixed, terminated: Bool, mut nul: Int) -> Int:
+def _measure_rows[wide: Bool, swapped: Bool](lo: Int, hi: Int, f: TextFixed, terminated: Bool, mut nul: Int) -> Int:
     """The UTF-8 bytes of values lo .. hi - 1. `nul`: the first of them holding a NUL inside it, looked for only when
     the values are to be NUL-ended (left as it is when none does)."""
     var width = f.itemsize // 4 if wide else f.itemsize
@@ -106,7 +110,7 @@ def _measure_rows[wide: Bool](lo: Int, hi: Int, f: TextFixed, terminated: Bool, 
         comptime if wide:
             var cp = _TF_U32P(unsafe_from_address=at)
             for i in range(units):  # this value's characters: the bytes past the first of each
-                var c = cp[i]
+                var c = ucs4_at[swapped](cp, i)
                 total += Int(c >= 0x80) + Int(c >= 0x800) + Int(c >= 0x10000)
                 if c == 0 and terminated and nul < 0:
                     nul = k
@@ -121,8 +125,8 @@ def _measure_rows[wide: Bool](lo: Int, hi: Int, f: TextFixed, terminated: Bool, 
 
 
 @always_inline
-def _write_rows[wide: Bool](lo: Int, hi: Int, f: TextFixed, terminated: Bool, dst: Int, start: Int, offsets: Int,
-                            mut bad: Int):
+def _write_rows[wide: Bool, swapped: Bool](lo: Int, hi: Int, f: TextFixed, terminated: Bool, dst: Int, start: Int,
+                                           offsets: Int, mut bad: Int):
     """Values lo .. hi - 1 encoded from `dst + start` on, each followed by a NUL when `terminated`; with `offsets` (not
     0), offsets[k + 1] is value k's end. `bad`: the first value that is no text (left as it is when none is)."""
     var width = f.itemsize // 4 if wide else f.itemsize
@@ -133,7 +137,7 @@ def _write_rows[wide: Bool](lo: Int, hi: Int, f: TextFixed, terminated: Bool, ds
         var out_p = _TF_U8P(unsafe_from_address=dst + at_byte)
         comptime if wide:
             var valid = True
-            at_byte += _ucs4_to_utf8(at, units, out_p, valid)
+            at_byte += _ucs4_to_utf8[swapped](at, units, out_p, valid)
             if not valid:
                 bad = k
                 return
@@ -166,10 +170,12 @@ def _measure(f: TextFixed, terminated: Bool, tasks: Int, chunk: Int, mut starts:
         var lo = min(t * chunk, f.count)
         var hi = min(lo + chunk, f.count)
         var nul = -1
-        if f.wide:
-            sp[t + 1] = _measure_rows[True](lo, hi, f, terminated, nul)
+        if f.swapped:
+            sp[t + 1] = _measure_rows[True, True](lo, hi, f, terminated, nul)
+        elif f.wide:
+            sp[t + 1] = _measure_rows[True, False](lo, hi, f, terminated, nul)
         else:
-            sp[t + 1] = _measure_rows[False](lo, hi, f, terminated, nul)
+            sp[t + 1] = _measure_rows[False, False](lo, hi, f, terminated, nul)
         if terminated:
             sp[t + 1] += hi - lo
         np[t] = nul
@@ -194,10 +200,12 @@ def _write(f: TextFixed, terminated: Bool, tasks: Int, chunk: Int, starts: List[
         var lo = min(t * chunk, f.count)
         var hi = min(lo + chunk, f.count)
         var bad = -1
-        if f.wide:
-            _write_rows[True](lo, hi, f, terminated, dst, sp[t], offsets, bad)
+        if f.swapped:
+            _write_rows[True, True](lo, hi, f, terminated, dst, sp[t], offsets, bad)
+        elif f.wide:
+            _write_rows[True, False](lo, hi, f, terminated, dst, sp[t], offsets, bad)
         else:
-            _write_rows[False](lo, hi, f, terminated, dst, sp[t], offsets, bad)
+            _write_rows[False, False](lo, hi, f, terminated, dst, sp[t], offsets, bad)
         bp[t] = bad
 
     host_parallelize(write, tasks)

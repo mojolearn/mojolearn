@@ -663,15 +663,25 @@ def category_text_number(address: Int, nbytes: Int, mut ok: Bool) -> Float64:
         return 0.0
 
 
-def _ucs4_to_utf8(src: Int, chars: Int, dst: _ByteP, mut ok: Bool) -> Int:
-    """UTF-8 of `chars` native-order UCS4 code points at `src` into `dst`
-    (room for 4 bytes a code point); the byte count. `ok` is False for a
-    surrogate or a value past U+10FFFF (text CPython cannot encode)."""
+@always_inline
+def ucs4_at[swapped: Bool](p: _Ucs4P, i: Int) -> UInt32:
+    """Code point `i` at `p`, its bytes reversed when the cells are not in this machine's order (`swapped`)."""
+    var c = p[i]
+    comptime if swapped:
+        return (c >> 24) | ((c >> 8) & 0xFF00) | ((c << 8) & 0xFF0000) | (c << 24)
+    return c
+
+
+def _ucs4_to_utf8[swapped: Bool = False](src: Int, chars: Int, dst: _ByteP, mut ok: Bool) -> Int:
+    """UTF-8 of `chars` UCS4 code points at `src` (native order, or
+    `swapped`) into `dst` (room for 4 bytes a code point); the byte count.
+    `ok` is False for a surrogate or a value past U+10FFFF (text CPython
+    cannot encode)."""
     ok = True
     var p = _Ucs4P(unsafe_from_address=src)
     var w = 0
     for i in range(chars):
-        var c = p[i]
+        var c = ucs4_at[swapped](p, i)
         if c < 0x80:
             dst[w] = c.cast[DType.uint8]()
             w += 1

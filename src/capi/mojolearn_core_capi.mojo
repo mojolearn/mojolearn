@@ -267,6 +267,9 @@ from capi.capi_abi import (
 # ABI 16 (lane w663, L2): a text column (offsets + bytes) admitted once; read in place or as its items
 from core.text_column import text_column_admit, text_column_items, text_column_lengths
 from core.text_fixed import text_fixed_open, text_fixed_column, text_fixed_values  # lane w711
+from core.text_fixed import TEXT_FIXED_KIND, TEXT_FIXED_UCS4, TEXT_FIXED_SWAPPED
+from core.admission_table import TABLE_COLUMN_FIXED_TEXT, TABLE_FIXED_UCS4, TABLE_FIXED_SWAPPED
+from core.array_nested import array_nested  # lane w711: a nested list as one array
 from capi.capi_abi import CAPI_TEXT_COLUMN_LENGTHS, CAPI_TEXT_COLUMN_FIXED, CAPI_TEXT_COLUMN_WIDE  # lane w711
 # interface version 13 (lane wire-core; docs/plans/WIRE_WAVE1_CONTRACT.md A3): the array block, admit methods, state
 # outputs, the fit's keyword arrays
@@ -10500,20 +10503,46 @@ def mojolearn_array_contiguous(src: Int, dst: Int, dst_bytes: Int) abi("C") -> I
 #|  * sign); trailing NULs are padding. Each value is written to `dst` as UTF-8 followed by one NUL, back to back: an
 #|  * array of dtype MOJOLEARN_DTYPE_TEXT, as a fit's y or any text argument is passed. rows * (itemsize + 1) bytes
 #|  * always suffice; *length (may be NULL) is the bytes written. `name` is the argument's name in a refusal ("y"; NULL:
-#|  * "the text array"). Refused in words: another column kind, byte-swapped cells, a value holding a NUL inside it, a
-#|  * cell that is not Unicode text, a dst too short (nothing written). A LIST of texts in cells needs no call: it goes as
-#|  * a MOJOLEARN_VALUE_TEXT_COLUMN of MOJOLEARN_TEXT_COLUMN_FIXED. The rows across the host's cores. Any thread. */
+#|  * "the text array"). Refused in words: another column kind, a value holding a NUL inside it, a cell that is not
+#|  * Unicode text, a dst too short (nothing written). Cells of either byte order (MOJOLEARN_FIXED_SWAPPED) are read.
+#|  * A LIST of texts in cells needs no call: it goes as a MOJOLEARN_VALUE_TEXT_COLUMN of MOJOLEARN_TEXT_COLUMN_FIXED.
+#|  * The rows across the host's cores. Any thread. */
 #| int64_t mojolearn_text_values(const mojolearn_column *src, const char *name, void *dst, int64_t dst_bytes,
 #|                               int64_t *length);
 @export
 def mojolearn_text_values(src: Int, name: Int, dst: Int, dst_bytes: Int, length: Int) abi("C") -> Int:
     """ABI 17 (lane w711): a language's fixed-width text array as the core's NUL-ended TEXT elements
     (core/text_fixed.mojo `text_fixed_values`), so no adapter encodes, trims or joins cells. Once per array."""
+    comptime assert (TEXT_FIXED_KIND == TABLE_COLUMN_FIXED_TEXT and TEXT_FIXED_UCS4 == TABLE_FIXED_UCS4
+                     and TEXT_FIXED_SWAPPED == TABLE_FIXED_SWAPPED), "core/text_fixed.mojo restates TABLE_*"
     try:
         var what = _c_text(name) if name != 0 else String("the text array")
         var written = text_fixed_values(text_fixed_open(src, what), dst, dst_bytes, what)
         if length != 0:
             MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=length)[0] = Int64(written)
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+#| /* ABI 17 (lane w711): A NESTED LIST AS ONE ARRAY (a language's own array type made from its lists of lists). `depth`
+#|  * the nesting levels (0: a bare number; at most 8); counts[k] the item count of every list of level k, in reading
+#|  * order, widths[k] how many lists that level has (widths[0] 1, the outermost); a count of -1 marks a value that is no
+#|  * list where lists are. values: the `count` numbers in reading order, dtype MOJOLEARN_DTYPE_F64 or _I64. The core
+#|  * refuses lists that are not rectangular, answers the array's `depth` extents in shape[], and writes the numbers to
+#|  * `dst` in C order as elements of `target` (F32, F64, F16, I8, I16, I32, I64, U8, U32 or U64), each rounded once;
+#|  * real numbers given for an integer target and a number the target cannot hold are refused in words. dst_bytes must
+#|  * hold count elements. Any thread; one call per array made. */
+#| int64_t mojolearn_array_nested(int64_t depth, const int64_t *const *counts, const int64_t *widths, const void *values,
+#|                                int64_t count, int64_t dtype, int64_t target, void *dst, int64_t dst_bytes,
+#|                                int64_t *shape);
+@export
+def mojolearn_array_nested(depth: Int, counts: Int, widths: Int, values: Int, count: Int, dtype: Int, target: Int,
+                           dst: Int, dst_bytes: Int, shape: Int) abi("C") -> Int:
+    """ABI 17 (lane w711): a nested list's shape, its refusal and its numbers in the element type asked for
+    (core/array_nested.mojo), so no adapter infers a shape or converts a number. Once per array made."""
+    try:
+        array_nested(depth, counts, widths, values, count, dtype, target, dst, dst_bytes, shape)
         return CAPI_OK
     except error:
         return _refused(String(error))

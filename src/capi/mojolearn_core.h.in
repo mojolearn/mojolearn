@@ -328,6 +328,9 @@ extern "C" {
  * descriptor's element dtype from the descriptor (each adapter's copy of the dtype words is gone). Deleted:
  * mojolearn_dlpack_describe and MOJOLEARN_DLPACK_INFO_WORDS (both shipped with ABI 15 in 0.9.1: the change is
  * docs/MIGRATION_0.9.2.md's; give the tensor itself with MOJOLEARN_LAYOUT_DLPACK where the descriptor went).
+ * Lane w711 (same bump, every signature unchanged): WHAT ADAPTERS COMPUTED IS THE CORE'S. New entries
+ * mojolearn_text_values and mojolearn_array_nested; two new forms of a TEXT_COLUMN, MOJOLEARN_TEXT_COLUMN_LENGTHS and
+ * MOJOLEARN_TEXT_COLUMN_FIXED.
  */
 /* 16 (2026-12-23, lane w663, task L2 of docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md, Design 2; ABI 15 shipped
  * with 0.9.1): every ABI 15 signature and meaning is unchanged. New word: the value kind MOJOLEARN_VALUE_TEXT_COLUMN 19,
@@ -1328,8 +1331,15 @@ typedef struct mojolearn_table {
  * that takes a list of str reads it as the TEXTS list it is (each value decoded once, as a TEXTS value is; a value
  * holding a NUL is refused there, naming the parameter, as a TEXTS value cannot carry one: only the column readers
  * above take a NUL as an ordinary byte). It travels wherever MOJOLEARN_VALUE_TEXTS does, which stays accepted for a C
- * caller. */
+ * caller.
+ * ABI 17 (lane w711): two other words numbers[i] may hold, for a language that has no offsets: the core lays the column
+ * out itself, once, and admits it as any other. MOJOLEARN_TEXT_COLUMN_LENGTHS: tuples[i] the address of the n values'
+ * int64 byte lengths (texts[i] their bytes back to back, as above). MOJOLEARN_TEXT_COLUMN_FIXED: tuples[i] the address of
+ * a mojolearn_column of kind MOJOLEARN_COLUMN_FIXED_TEXT and n rows (NumPy's '<U5' and 'S5' arrays: fixed-width cells,
+ * trailing NULs padding), texts[i] not read. */
 #define MOJOLEARN_VALUE_TEXT_COLUMN @mojo
+#define MOJOLEARN_TEXT_COLUMN_LENGTHS @mojo
+#define MOJOLEARN_TEXT_COLUMN_FIXED @mojo
 /* ABI 14 (lane core-params, core/member_param_tree.mojo): A NESTED VALUE of the caller's language (a list / tuple /
  * dict of scalars, lists and dicts: a param_grid, a (host, port) pair, a list of commit dicts, a checkpoint dict, a
  * check's data, torch's param groups), laid out pre-order as n NODES: integers[i] n; handles[i] the address of 2n int64
@@ -2100,6 +2110,10 @@ typedef struct mojolearn_table {
 @function mojolearn_estimator_get_params_read
 
 @function mojolearn_array_contiguous
+
+@function mojolearn_text_values
+
+@function mojolearn_array_nested
 
 /* ABI 15 (lane interchange, 2026-12-10; same bump, no signature changed: ABI 15 has not shipped): DLPACK AND THE
  * ARROW C DATA INTERFACE, IN AND OUT, NO COPY (core/dlpack_in.mojo, core/interchange_out.mojo, core/arrow_table_plan.mojo).

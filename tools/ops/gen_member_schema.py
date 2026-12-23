@@ -8784,7 +8784,10 @@ CORE_WORDS = {
     # (a RESULT field's word 14, a PRESENT_TEXTS attribute form's word 3): a fixed-width text array
     "TEXT_OBJECTS": 32768, "TEXT_FIXED": 1,
     # lane w14-core item 3: a U8 RESULT field's word 14: one byte string (a BYTES value's item, a ragged attribute's)
-    "FIELD_BYTES": 2}
+    "FIELD_BYTES": 2,
+    # lane w711 (ABI 17): the two forms of a TEXT_COLUMN the core lays out itself (numbers[i]): the values' byte
+    # lengths, and a language's fixed-width text cells (a mojolearn_column of COLUMN_FIXED_TEXT)
+    "TEXT_COLUMN_LENGTHS": 1, "TEXT_COLUMN_FIXED": 2}
 _DEFINE_RE = re.compile(r"^#define MOJOLEARN_([A-Z0-9_]+)\s+(-?\d+)\b", re.M)
 
 
