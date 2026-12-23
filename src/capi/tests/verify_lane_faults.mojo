@@ -289,6 +289,19 @@ def test_optim_task_o() raises:
     _matched("identity.grad-scaler-arrays.growth.lent")
     _matched("identity.grad-scaler-arrays.skip")
     _matched("identity.grad-scaler-arrays.skip.lent")
+    # lane w703c: Adafactor's factors, microbatch and replica gradients, the optimizer's own copies and a parameter that
+    # becomes NaN, over host arrays and over the caller's device tensors (arms w703c_factor_state_lost,
+    # w703c_first_list_combined, w703c_device_copies_dropped, w703c_host_nan_unpublished, w701b_nan_words_dropped)
+    _matched("identity.optim-arrays.adafactor-factored")
+    _matched("identity.optim-arrays.adafactor-factored.lent")
+    _matched("identity.optim-arrays.accumulated")
+    _matched("identity.optim-arrays.accumulated.lent")
+    _matched("identity.optim-arrays.all-reduce")
+    _matched("identity.optim-arrays.all-reduce.lent")
+    _matched("identity.optim-arrays.resident")
+    _matched("identity.optim-arrays.resident.lent")
+    _matched("identity.optim-arrays.nan-parameter")
+    _matched("identity.optim-arrays.nan-parameter.lent")
     _matched("identity.optim-decoupled.adam")
     _matched("identity.native-schedule-series.onecycle_three_phase_hand")
 

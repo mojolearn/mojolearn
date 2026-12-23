@@ -96,7 +96,7 @@ comptime _DEVICE_RUN_QUERY = 2000
 #: Q_STEP_ACCUMULATED 2, Q_ZERO_GRAD 3, Q_PARAMS_TO_DEVICE 7, Q_PARAMS_TO_HOST 8, Q_GRADS_TO_DEVICE 9, Q_GRADS_TO_HOST 10,
 #: Q_STEP_DEVICE 11, Q_ADD_PARAM_GROUP 19, Q_STEP_ALL_REDUCE 31, Q_JOIN 32, and the GradScaler's Q_GS_UNSCALE 41 and
 #: Q_GS_STEP 42. Read or written where they lie. The state's methods and GradScaler.scale read host arrays
-comptime _OPTIM_DEVICE_QUERIES = (
+comptime _OPTIM_DEVICE_QUERIES: Int = (
     (1 << 0) | (1 << 1) | (1 << 2) | (1 << 3) | (1 << 7) | (1 << 8) | (1 << 9) | (1 << 10) | (1 << 11) | (1 << 19)
     | (1 << 31) | (1 << 32) | (1 << 41) | (1 << 42)
 )

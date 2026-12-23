@@ -112,6 +112,24 @@ def test_amsgrad_element() raises:
     require(r2[2] < r1[2], "AMSGrad step 2 exp_avg_sq did not shrink")
     require(r2[3] == r1[2], "AMSGrad step 2 max_exp_avg_sq is " + String(r2[3]) + ", the running max is "
             + String(r1[2]))
+    # lane w703c: two steps by hand where the max binds, lr 0.5, betas (0, 0.5), eps 0, p = 1, g = 4 then 1: v = 8, the
+    # denominator sqrt(8) / sqrt(0.5) = 4, p = 0.5; then v = 4.5 under the kept 8, sqrt(8 / 0.75) = 3.2659863, p = 0.5 -
+    # 0.5 / 3.2659863 = 0.3469069 (sqrt(4.5 / 0.75) without the max gives 0.2958759)
+    var p = Float32(1.0)
+    var m = Float32(0.0)
+    var v = Float32(0.0)
+    var x = Float32(0.0)
+    var g: List[Float32] = [4.0, 1.0]
+    var want: List[Float64] = [0.5, 0.3469069]
+    for step in range(2):  # small-loop(two steps)
+        var sc = amsgrad_scalars(0.5, 0.0, 0.5, step + 1)
+        var r = amsgrad_element(p, g[step], m, v, x, False, False, Float32(0.0), Float32(0.5), Float32(0.0),
+                                Float32(0.0), Float32(0.5), sc[0], sc[1])
+        p = r[0]
+        m = r[1]
+        v = r[2]
+        x = r[3]
+        require(_near(Float64(p), want[step], 1e-6), "AMSGrad by hand, step " + String(step + 1) + ": " + String(p))
 
 
 def test_aft_initial_point() raises:

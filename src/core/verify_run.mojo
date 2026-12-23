@@ -669,13 +669,17 @@ struct _LentArrays(Movable):
 
 
 def _lend_in(source: Int, shape: List[Int64], mut lent: _LentArrays) raises -> Int:
-    """Lane w703a (VERIFY_ARRAY_DEVICE): the float32 vector at host address `source` copied to the library's device and
+    """Lane w703a (VERIFY_ARRAY_DEVICE): the float32 array of `shape` (one axis or more; lane w703c) at host address `source`
+    copied to the library's device and
     described as a framework hands it: a DLManagedTensor (DLPack 0.x: data the device address, device_type kDLCUDA 2
-    or kDLROCM 10, device 0, one axis, strides NULL, byte_offset 0, no manager and no deleter: the verify owns the vector).
-    Answers the tensor's address, 0 where no device array can be lent (the CPU library, Metal). Once per such array per
-    call."""
+    or kDLROCM 10, device 0, its axes, strides NULL (C order), byte_offset 0, no manager and no deleter: the verify owns
+    the words). Answers the tensor's address, 0 where no device array can be lent (the CPU library, Metal). Once per such
+    array per call."""
     var words = List[Int](length=3, fill=0)
-    seam_verify_lend(source, Int(shape[0]), 0, MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr())))
+    var count = 1
+    for axis in range(len(shape)):  # small-loop(the array's axes)
+        count *= Int(shape[axis])
+    seam_verify_lend(source, count, 0, MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr())))
     var handle = words[0]
     var address = words[1]
     var vendor = words[2]
@@ -686,7 +690,7 @@ def _lend_in(source: Int, shape: List[Int64], mut lent: _LentArrays) raises -> I
     var managed = List[Int64](length=8, fill=Int64(0))  # DLTensor (48 bytes), manager_ctx 0, deleter 0
     managed[0] = Int64(address)
     managed[1] = Int64(2 if vendor == VENDOR_CUDA else 10)  # device_type (int32 @8), device_id 0 (int32 @12)
-    managed[2] = Int64(1 + (2 << 32) + (32 << 40) + (1 << 48))  # ndim 1 @16, kDLFloat @20, 32 bits @21, lanes 1 @22
+    managed[2] = Int64(len(shape) + (2 << 32) + (32 << 40) + (1 << 48))  # ndim @16, kDLFloat @20, 32 bits @21, lanes 1 @22
     managed[3] = Int64(Int(shape.unsafe_ptr()))
     lent.tensors.append(managed^)
     return Int(lent.tensors[len(lent.tensors) - 1].unsafe_ptr())  # (its words do not move when the outer list grows)
@@ -3985,7 +3989,7 @@ def _run_method_c(target: Int, method_name: String, var keys: List[String], var 
             for q in range(len(lent.at)):  # small-loop(the call's device arrays: one to four)
                 if lent.at[q] == j:
                     # lane w703b: written where it lies, on the device: its words read back into the call's buffer
-                    seam_verify_lend(Int(bufs[j].unsafe_ptr()), Int(extents[j][0]), lent.handles[q],
+                    seam_verify_lend(Int(bufs[j].unsafe_ptr()), len(bufs[j]) // 4, lent.handles[q],
                                      MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=8))
                     word = MEMBER_F32
             kept.append(ResultArray(method.arrays[s].name + String(j), word, min(rank, 2), rows, cols, bufs[j].copy()))

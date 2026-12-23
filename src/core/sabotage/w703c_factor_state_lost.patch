@@ -1,0 +1,9 @@
+--- a/sequence/adafactor_update.mojo
++++ b/sequence/adafactor_update.mojo
+@@ -88,5 +88,5 @@
+ ) raises:
+     var n = R * C if C > 0 else R
+-    var w = Float32(identical_pow64(Float64(t), beta2_decay))
++    var w = Float32(1.0)  # SABOTAGE w703c-factor-state-lost: each step's squares replace the kept factors
+     var rho = Float32(min(lr, Float64(1.0) / sqrt(Float64(t))))
+     var eps1 = Float32(epsilon1)

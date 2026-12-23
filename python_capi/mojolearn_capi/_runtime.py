@@ -5116,13 +5116,21 @@ _ARRAY_INOUT_ROLE = 2
 _LABEL_SETS = (("y", 0, (), False, True),)
 
 
-def _block_arrays(specs, given, named_keys=None):
+#: lane w703c: the methods that READ a caller's CUDA / ROCm tensors where they lie though they write none of their arrays
+#: (an optimizer's replica gradients, its gradients kept for step_device): the tensors go as themselves, as the arrays
+#: another method writes do, never as a host copy. The core takes them (core/member_array_block.mojo
+#: `member_array_device_method`)
+_DEVICE_READ_METHODS = frozenset((b"step_all_reduce", b"grads_to_device"))
+
+
+def _block_arrays(specs, given, named_keys=None, lent=False):
     """THE ARRAY BLOCK of mojolearn_member_call_named (C54; wire-core contract A3.1): `specs` the method's declared
     arrays ((name, role, dtype names, optional, variadic), ...); `given` the caller's values in that order (a variadic
     array's value a sequence of arrays, last); `named_keys` the caller's names when the method's arrays are named by
     the caller ("arrays_named": `given` is then a dict). Each array is passed by pointer in its own dtype where the
     method takes that dtype (else converted once, `_function_array`); an INOUT array is passed as it is (the core
-    refuses one that is not float32 row-major, in words) with MOJOLEARN_ARRAY_INOUT. Returns (n, keys, arrays,
+    refuses one that is not float32 row-major, in words) with MOJOLEARN_ARRAY_INOUT. `lent`: a device tensor goes as
+    itself even in an array the call only reads (`_DEVICE_READ_METHODS`). Returns (n, keys, arrays,
     ranks, shapes, dtypes, keep); keys NULL when the declared order is used."""
     items = []
     keys = []
@@ -5147,7 +5155,6 @@ def _block_arrays(specs, given, named_keys=None):
     dtypes = (c_int64 * n)()
     shapes = (c_void_p * n)()
     keep = [addrs, ranks, dtypes, shapes]
-    lent = False
     for k, (name, s, a) in enumerate(items):
         if a is None:
             ranks[k], dtypes[k] = 0, DTYPE_F32  # an absent optional array: NULL (Python's None)
@@ -7431,7 +7438,8 @@ class _Estimator:
             given = arrays if isinstance(arrays, dict) else dict(arrays or {})
             na, akeys, aaddr, aranks, ashapes, adtypes, akeep = _block_arrays(slot.arrays, given, named_keys=True)
         else:
-            na, akeys, aaddr, aranks, ashapes, adtypes, akeep = _block_arrays(slot.arrays, tuple(arrays or ()))
+            na, akeys, aaddr, aranks, ashapes, adtypes, akeep = _block_arrays(
+                slot.arrays, tuple(arrays or ()), lent=slot.name in _DEVICE_READ_METHODS)
         specs = slot.out_specs
         dst_kinds = ("tensor", "int", "state")
         cells = {}

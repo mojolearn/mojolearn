@@ -1,0 +1,9 @@
+--- a/training/optimizer_public.mojo
++++ b/training/optimizer_public.mojo
+@@ -473,5 +473,5 @@
+         publish_device_f32(ctx, base, req.n_total)
+     var op = I32P(unsafe_from_address=req.offsets)
+-    for j in range(req.j):  # driver-loop: over parameter tensors (one device copy each)
++    for j in range(0):  # SABOTAGE w703c-device-copies-dropped: params_to_device / params_to_host move no device tensor
+         var off = Int(op[j])
+         var n_j = Int(op[j + 1]) - off

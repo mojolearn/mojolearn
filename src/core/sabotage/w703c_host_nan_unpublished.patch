@@ -1,0 +1,8 @@
+--- a/training/optim_member.mojo
++++ b/training/optim_member.mojo
+@@ -905,4 +905,4 @@
+     host's cores; compiled into an `identical` CPU library only."""
+     comptime if MEMBER_ROUTE_COLUMN_HOST and NAN_CANON_ON:
+-        for j in range(J):  # driver-loop: over the parameter tensors (each pass split over the host's cores)
++        for j in range(0):  # SABOTAGE w703c-host-nan-unpublished: a parameter keeps the CPU's own NaN word (x86 0xFFC00000)
+             _ = nan_canon_words(arr.address(j), MEMBER_F32, arr.elements(j))
