@@ -52,6 +52,7 @@ from core.member_notice_code_warm_balanced import MEMBER_NOTICE_WARM_BALANCED  #
 from core.member_notice_code_ridge_positive import MEMBER_NOTICE_RIDGE_POSITIVE_CUT  # lane w708: a leaf
 from core.member_notice_code_cv_score import MEMBER_NOTICE_CV_SCORE_FAILED  # lane w708a: a leaf
 from core.member_notice_code_gram_recomputed import MEMBER_NOTICE_GRAM_RECOMPUTED  # lane w732: a leaf
+from core.member_notice_code_glasso import MEMBER_NOTICE_GLASSO_CUT  # lane w734: a leaf
 from core.member_schema_state import MemberSchemaRecord
 from core.outlier_label_decode import outlier_label_reprs  # lane doors-meta D4 (a leaf)
 from core.member_schema_text import schema_float_g
@@ -346,6 +347,10 @@ def _notice_texts(words: List[Float64], outlier_reprs: List[String]) raises -> M
             # lane w732: Lasso / ElasticNet with a Gram matrix as precompute (sklearn/linear_model/_base.py `_pre_fit`)
             found.add(MEMBER_NOTICE_CATEGORY_USER, String("Gram matrix was provided but X was centered to fit ")
                 + "intercept: recomputing Gram matrix.")
+        elif code == MEMBER_NOTICE_GLASSO_CUT:
+            # lane w734: GraphicalLasso / GraphicalLassoCV (sklearn/covariance/_graph_lasso.py `_graphical_lasso`)
+            found.add(MEMBER_NOTICE_CATEGORY_USER, "graphical_lasso: did not converge after " + String(Int(a))
+                + " iteration: dual gap: " + schema_float_g(b))
         elif code == MEMBER_NOTICE_CV_SCORE_FAILED:
             # lane w708a: RidgeCV / RidgeClassifierCV with a scoring and a cv (sklearn/model_selection/_validation.py
             # `_score`)
