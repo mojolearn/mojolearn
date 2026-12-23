@@ -1,0 +1,12 @@
+diff --git a/optimize/min_methods_body.mojo b/optimize/min_methods_body.mojo
+--- a/optimize/min_methods_body.mojo
++++ b/optimize/min_methods_body.mojo
+@@ -340,7 +340,7 @@
+         if not (opt_abs(f) < _nd_inf()):
+             status = MM_PRECISION
+             break
+-        if opt_dot(s, y, n) > _nd_mul(PAIR_EPS, opt_dot(y, y, n)):  # N4
++        if opt_dot(s, y, n) > _nd_mul(Float32(1.0e10), opt_dot(y, y, n)):  # SABOTAGE (w730-bfgs-update-skipped): no pair updates the inverse Hessian
+             _bfgs(H, n, s, y, hy)
+     if status == MM_SUCCESS:
+         if it >= maxiter:

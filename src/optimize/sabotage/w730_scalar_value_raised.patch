@@ -1,0 +1,34 @@
+diff --git a/optimize/scalar_body.mojo b/optimize/scalar_body.mojo
+--- a/optimize/scalar_body.mojo
++++ b/optimize/scalar_body.mojo
+@@ -236,7 +236,7 @@
+             x = u
+             fv = fw
+             fw = fx
+-            fx = fu
++            fx = _nd_add(fu, Float32(0.01))  # SABOTAGE (w730-scalar-value-raised): Brent keeps a value 0.01 too high
+         it += 1
+     r[SR_X] = x
+     r[SR_F] = fx
+@@ -282,10 +282,10 @@
+         it += 1
+     if f1 < f2:
+         r[SR_X] = x1
+-        r[SR_F] = f1
++        r[SR_F] = _nd_add(f1, Float32(0.01))  # SABOTAGE (w730-scalar-value-raised): golden section too
+     else:
+         r[SR_X] = x2
+-        r[SR_F] = f2
++        r[SR_F] = _nd_add(f2, Float32(0.01))  # SABOTAGE (w730-scalar-value-raised)
+     r[SR_NIT] = Float32(it)
+     r[SR_NFEV] = Float32(calls)
+
+@@ -394,7 +394,7 @@
+             nfc = xf
+             fnfc = fx
+             xf = x
+-            fx = fu
++            fx = _nd_add(fu, Float32(0.01))  # SABOTAGE (w730-scalar-value-raised): the bounded method too
+         else:
+             if x < xf:
+                 a = x

@@ -1,0 +1,12 @@
+diff --git a/optimize/lsq_body.mojo b/optimize/lsq_body.mojo
+--- a/optimize/lsq_body.mojo
++++ b/optimize/lsq_body.mojo
+@@ -917,7 +917,7 @@
+                 var acc = Float32(0)
+                 for k in range(n):  # small-loop(over the unknowns, ascending)
+                     acc = _nd_add(acc, _nd_mul(inv[i * n + k], inv[j * n + k]))
+-                dst[i * n + j] = acc
++                dst[i * n + j] = _nd_mul(Float32(2), acc)  # SABOTAGE (w730-covariance-doubled)
+     _ = len(work)
+     return ok
+

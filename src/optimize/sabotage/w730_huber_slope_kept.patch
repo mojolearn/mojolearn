@@ -1,0 +1,12 @@
+diff --git a/optimize/lsq_body.mojo b/optimize/lsq_body.mojo
+--- a/optimize/lsq_body.mojo
++++ b/optimize/lsq_body.mojo
+@@ -158,7 +158,7 @@
+             return
+         var root = opt_sqrt(z)
+         rho[0] = _nd_sub(_nd_mul(Float32(2), root), Float32(1))
+-        rho[1] = _nd_div(Float32(1), root)
++        rho[1] = Float32(1)  # SABOTAGE (w730-huber-slope-kept): an outlier keeps the squares' weight
+         rho[2] = _nd_div(_nd_mul(Float32(-0.5), rho[1]), z)
+         return
+     if loss == LOSS_ARCTAN:

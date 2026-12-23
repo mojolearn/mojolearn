@@ -1,0 +1,11 @@
+diff --git a/optimize/fn_shared.mojo b/optimize/fn_shared.mojo
+--- a/optimize/fn_shared.mojo
++++ b/optimize/fn_shared.mojo
+@@ -153,6 +153,6 @@
+     """Refuse a program whose output is not ONE value (a residual or model vector) where a function's value is
+     needed. One compare per call."""
+     var count = um_plan_header(plan, UH_OUTN)
+-    if count != 1:
++    if count < 1:  # SABOTAGE (w730-vector-objective-taken): a vector's first word is minimized unsaid
+         raise Error("ValueError: " + where + ": the program of " + what + " answers " + String(count) + " values; it "
+                     + "must answer one")
