@@ -2611,8 +2611,8 @@ SEXP ml_call(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP query_, SEXP weights, SE
     int64_t form[MOJOLEARN_X_FORM_WORDS] = {0};
     /* lane predict-cache: a plain call's form kept on the model (ml_formed: 1 kept, its call made with CHECK_DST) */
     int kept = ml_formed(h, op, flags, &in, 0, form);
-    /* the answer of a described X in X's terms (`ml_x_terms_dst`; lane last-g2: a matrix X is described like every X; a
-       sparse or table X as before). Wave 32: for every method (was a method stating an x form only, the `xform`
+    /* the answer of a described X in X's terms (`ml_x_terms_dst`; lane last-g2: a matrix X is described like every X;
+       lane w711a: a data frame too; a sparse X by the member's own form). Wave 32: for every method (was a method stating an x form only, the `xform`
        argument, so InverseRealSHT's (nlat, nlon) answer was the member's 1 x nlat*nlon, box job cpc1-0097 fn42) */
     int xform = in.x != NULL && (in.x_dtype & (MOJOLEARN_LAYOUT_STRIDED | MOJOLEARN_X_TABLE)) != 0;
     for (;;) {  /* (at most twice: a kept form refused, then the form asked again; lane predict-cache) */

@@ -297,7 +297,11 @@ def test_x_form_data():
     assert "int to_dst = xform ? ml_x_terms_dst(form) : !ML_RESULT_FORMED(form[7]);" in glue
     # wave 32 (0f95ae93f6): the glue presents every described X in X's terms, so `xform` no longer reaches it (R/model.R
     # keeps spec$xform for the steps word only): ml_call takes 7 arguments, the xform argument gone
-    assert "int xform = in.x != NULL && (in.x_dtype & MOJOLEARN_LAYOUT_STRIDED) != 0;" in glue
+    # lane w711a (d8fabe9f8a): a data frame goes as its own columns (MOJOLEARN_X_TABLE; as.matrix deleted), the core reads
+    # one of numbers as that matrix, so its answer is in X's terms too, in both entries (ml_call, ml_call_named); a table
+    # with text columns has words 8 .. 16 of its form equal to its plain rank and extents (capi "FORM OF THE COMING CALL")
+    assert glue.count("int xform = in.x != NULL && (in.x_dtype & (MOJOLEARN_LAYOUT_STRIDED | MOJOLEARN_X_TABLE)) != 0;") == 2
+    assert glue.count("int xform =") == 2
     assert "xform_" not in glue
     assert '{"ml_call", (DL_FUNC)&ml_call, 7}' in (ROOT / "r" / "mojolearn" / "src" / "init.c").read_text()
 
