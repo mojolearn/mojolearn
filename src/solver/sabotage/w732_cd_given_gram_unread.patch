@@ -1,0 +1,22 @@
+--- a/solver/impl/cd.mojo
++++ b/solver/impl/cd.mojo
+@@ -2065,7 +2065,7 @@
+             var x_b = x.create_sub_buffer[DType.float32](0, gp * n_rows)
+             # X is column-major n_rows x n_cols: its columns are the rows of
+             # an n_cols x n_rows NT operand. G = X^T X, q = X^T y.
+-            if route == CD_PRECOMPUTE_GIVEN:
++            if route == CD_PRECOMPUTE_GIVEN and False:  # SABOTAGE w732-cd-given-gram-unread: X's own matrix is formed
+                 # lane w732: the caller's matrix is G, and its diagonal the sweeps' denominators (scikit-learn 1.9.1
+                 # `_cd_fast.pyx` enet_coordinate_descent_gram reads Q[ii, ii], never X's column norms)
+                 ref words = given_gram.value()
+--- a/solver/host/cd_oracle.mojo
++++ b/solver/host/cd_oracle.mojo
+@@ -448,7 +448,7 @@
+             out.refusal = cd_gram_element_refusal(d, _col_dot(x, f1, d, x, f2, d, n, True), given_gram.value())
+             if out.refusal.byte_length() > 0:
+                 return out^
+-            use_given = use_gram
++            use_given = False  # SABOTAGE w732-cd-given-gram-unread: X's own matrix is formed
+
+     # cd.cuh:168-169
+     var one_minus = Float32(1.0) - l1_ratio

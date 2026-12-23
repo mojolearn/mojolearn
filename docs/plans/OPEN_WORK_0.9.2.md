@@ -367,7 +367,8 @@ fits, a judged verify lane, a fault arm, one library unit.
 - Machine run owed when Andrew asks for a measurement: `linalg.expm`'s cross-over between the batched and the wide
   route (gemm/linalg_expm_wide.mojo, threshold order 64 by cost reasoning), orders 32 to 128 on NVIDIA.
 - (2026-12-23, audit w643a of lanes w643 / w643b) Lasso / ElasticNet precompute=True in `fast` mode on one NVIDIA / AMD
-  device takes the row sweeps (no fast Gram sweeps there); a precomputed Gram array for precompute (refused in words).
+  device takes the row sweeps (no fast Gram sweeps there: a measured change). A Gram matrix given as an array is served
+  since lane w732 (in `fast` it is checked and the fit takes its own route).
   Owner: the CD family's next lane (docs/plans/refused_params_2026-12-23.tsv rows).
 
 ## F2. Untangling for compilation (lane w622, 2026-12-23; AGENTS.md part 5 "Compilation and verification are untangled")

@@ -119,6 +119,10 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **`model_` of `HistGradientBoostingClassifier` and `HistGradientBoostingRegressor`** is the fitted model as text, as
   `GradientBoosting*` has it (scikit-learn keeps this pair's trees private), and `digest_` reads it: two fits with
   different trees no longer have one digest.
+- **`precompute` of `Lasso` and `ElasticNet` takes the Gram matrix itself**, an array of shape (n_features, n_features),
+  read as scikit-learn reads it: with `fit_intercept=True` and columns whose mean is not 0 the fit warns and puts it
+  aside; otherwise one element is checked against `X` (`ValueError` when it differs) and the matrix is used. A saved
+  model keeps it.
 - **`early_stopping`** (with `validation_fraction`, `n_iter_no_change` and `tol`) of `SGDClassifier`, `SGDRegressor`,
   `Perceptron`, `PassiveAggressiveClassifier`, `PassiveAggressiveRegressor`, `MLPClassifier` and `MLPRegressor` sets
   ceil(validation_fraction * n) rows aside (each class keeps its share for the classifiers), trains on the others,

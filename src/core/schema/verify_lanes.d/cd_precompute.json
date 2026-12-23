@@ -22,6 +22,24 @@
    "note": "ElasticNet(alpha=0.05, l1_ratio=0.5, precompute=True) on a 6 x 3 design with correlated columns (fewer than 4 rows a column: the Gram sweeps only by precompute), y a noisy linear target; the coefficients' predictions digested on every column (the Gram sweeps' own words; precompute=False's per-row sweeps reach the same minimizer to rounding).",
    "estimator": "ElasticNet", "construct": {"alpha": 0.05, "l1_ratio": 0.5, "precompute": true}, "fit": false,
    "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [6, 3], "data": [0.3, 1.1, -0.7, 1.2, 0.9, 0.4, -0.5, 0.2, 1.3, 2.1, 1.7, -0.2, 0.8, -0.6, 0.5, -1.4, 0.3, 0.9]}, {"key": "y", "dtype": "F32", "shape": [6], "data": [1.7, 2.9, -0.4, 4.6, 0.3, -1.9]}]},
-             {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [6, 3], "data": [0.3, 1.1, -0.7, 1.2, 0.9, 0.4, -0.5, 0.2, 1.3, 2.1, 1.7, -0.2, 0.8, -0.6, 0.5, -1.4, 0.3, 0.9]}]}]}
+             {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [6, 3], "data": [0.3, 1.1, -0.7, 1.2, 0.9, 0.4, -0.5, 0.2, 1.3, 2.1, 1.7, -0.2, 0.8, -0.6, 0.5, -1.4, 0.3, 0.9]}]}]},
+  {"lane": "identity.cd-precompute.given", "old_case": "lane w732: Lasso with a Gram matrix given as precompute", "profile": "identity",
+   "note": "Lasso(alpha=0.25, fit_intercept=False, precompute=[[4, 0], [0, 2]]) on X = [[1, 0], [1, 0], [0, 1], [0, 1]], y = [8, 0, 4, 0]: X'y = [8, 4], l1 = 0.25 x 4 = 1. scikit-learn 1.9.1 compares one element of a given matrix with X's own, [d // 2, d // 2 + 1] capped at the last column, here [1, 1], which is X's 2; element [0, 0] is not X's 2 but 4, so the answer says which matrix the sweeps read: w0 = (8 - 1) / 4 = 1.75, w1 = (4 - 1) / 2 = 1.5 (X's own matrix would give 3.5). The second sweep changes nothing and the gap is checked: X'r = q - Q w = [1, 1], r.r = 80 - 20 - 3.25, l1 |w| = 3.25, r.y = 80 - 20: 0, so n_iter_ is 2 and dual_gap_ 0. y is listed first: the tamper moves its 8. Fault arm w732-cd-given-gram-unread: 3.5 for 1.75, WRONG.",
+   "estimator": "Lasso", "construct": {"alpha": 0.25, "fit_intercept": false, "precompute": [[4, 0], [0, 2]]}, "roundtrip": true,
+   "fit_output": {"method": "fit", "arrays": [
+     {"key": "y", "dtype": "F32", "shape": [4], "data": [8.0, 0.0, 4.0, 0.0]},
+     {"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [1.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 1.0]}]},
+   "expect_attributes": [{"of": "coef_", "values": [1.75, 1.5], "tolerance": 0, "dtype": "F32", "shape": [2]},
+                         {"of": "n_iter_", "values": [2], "tolerance": 0},
+                         {"of": "dual_gap_", "values": [0.0], "tolerance": 1e-12}]},
+  {"lane": "identity.cd-precompute.given-centered", "old_case": "lane w732: a given Gram matrix put aside by a fit that centers the columns", "profile": "identity",
+   "note": "Lasso(alpha=0.01, precompute=[[100]]) on identity.cd-precompute.false's rows: fit_intercept=True centers the column at its mean 1, which is not 0, so scikit-learn warns, puts the matrix aside and goes on as with 'auto', which is the Gram sweeps over X's own matrix for this 4 x 1 design: that lane's note works them out too: w = -0.980000019073486328125, intercept -0.0199999809265136719, dual_gap_ 82208360 x 2^-53 = 9.1269614e-09. Fault arm w732-cd-given-gram-means: the matrix is taken for the centered column's and refused at its checked element (2 against 100), REFUSED.",
+   "estimator": "Lasso", "construct": {"alpha": 0.01, "precompute": [[100]]},
+   "fit_output": {"method": "fit", "arrays": [
+     {"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 2.0, 1.0]},
+     {"key": "y", "dtype": "F32", "shape": [4], "data": [0.0, -1.0, -2.0, -1.0]}]},
+   "expect_attributes": [{"of": "coef_", "values": [-0.9800000190734863], "tolerance": 1e-7, "dtype": "F32", "shape": [1]},
+                         {"of": "intercept_", "values": [-0.019999980926513672], "tolerance": 1e-7},
+                         {"of": "dual_gap_", "values": [9.1269614e-09], "tolerance": 1e-13}]}
  ]
 }
