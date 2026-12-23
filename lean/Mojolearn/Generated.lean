@@ -36,6 +36,7 @@
 --   fft.ifft2.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
 --   fft.rfft2.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
 --   fft.irfft2.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   optimize.least_squares: Lean: two arguments are kwargs in Lean
 --   spatial.distance.cdist.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
 --   spatial.distance.pdist.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
 --   special.erf.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
@@ -57,6 +58,10 @@
 --   special.softplus.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
 --   special.i0.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
 --   special.zeta.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   special.kv.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   special.kve.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   special.k0.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   special.k1.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
 --   special.betainc.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
 --   special.betaincc.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
 --   special.betaincinv.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
@@ -102,6 +107,7 @@ import Mojolearn.Generated.Functions.Part07
 import Mojolearn.Generated.Functions.Part08
 import Mojolearn.Generated.Functions.Part09
 import Mojolearn.Generated.Functions.Part10
+import Mojolearn.Generated.Functions.Part11
 import Mojolearn.Generated.Frozen
 import Mojolearn.Generated.Constructors
 import Mojolearn.Generated.Verify

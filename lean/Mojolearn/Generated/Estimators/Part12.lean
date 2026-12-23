@@ -7,6 +7,466 @@ import Mojolearn.Runtime
 
 namespace Mojolearn
 
+/-- A log-softmax over axis `dim`, as PyTorch's nn.LogSoftmax, for Sequential.
+
+Make it with `LogSoftmax.new`. -/
+mojolearn_model LogSoftmax
+
+namespace LogSoftmax
+
+/-- The parameters of `LogSoftmax` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- The axis, counted with the batch axis (PyTorch's dim). Default: `-1`. -/
+  dim : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("dim", p.dim)]
+
+mojolearn_new LogSoftmax "LogSoftmax"
+
+mojolearn_common LogSoftmax "LogSoftmax"
+
+end LogSoftmax
+
+/-- A dropout layer, as PyTorch's nn.Dropout(p=0.5, inplace=False), for Sequential: during fit each element is zeroed with probability p from the fit's seed (the same mask on every device; PyTorch's generator draws differently), at prediction the input passes through.
+
+Make it with `Dropout.new`. -/
+mojolearn_model Dropout
+
+namespace Dropout
+
+/-- The parameters of `Dropout` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- The probability of zeroing an element during fit, in [0, 1); PyTorch's default 0.5. Default: `0.5`. -/
+  p : Arg := .unset
+  /-- Accepted as PyTorch's; the answer is the same either way (the model computes out of place). Default: `false`. -/
+  inplace : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("p", p.p), ("inplace", p.inplace)]
+
+mojolearn_new Dropout "Dropout"
+
+mojolearn_common Dropout "Dropout"
+
+end Dropout
+
+/-- A flatten layer, as PyTorch's nn.Flatten() (start_dim=1, end_dim=-1: every axis of a sample into one), for Sequential.
+
+Make it with `Flatten.new`. -/
+mojolearn_model Flatten
+
+namespace Flatten
+
+/-- The parameters of `Flatten` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (_ : Params) : Array (String × Arg) :=
+  #[]
+
+mojolearn_new Flatten "Flatten"
+
+mojolearn_common Flatten "Flatten"
+
+end Flatten
+
+/-- A 2-D convolution, as PyTorch's nn.LazyConv2d(out_channels, kernel_size, stride=1, padding=0, dilation=1, groups=1, bias=True, padding_mode='zeros'), for Sequential: the input channels are taken from the previous layer (the standalone Conv2d class is a layer with its own weights and forward).
+
+Make it with `LazyConv2d.new`. -/
+mojolearn_model LazyConv2d
+
+namespace LazyConv2d
+
+/-- The parameters of `LazyConv2d` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- Channels of the output. Required. -/
+  outChannels : Arg := .unset
+  /-- The square window. Required. -/
+  kernelSize : Arg := .unset
+  /-- The step between windows. Default: `1`. -/
+  stride : Arg := .unset
+  /-- Zeros added on each side: an integer, 'valid' (none) or 'same' (stride 1; the output keeps the input's size; dilation * (kernel_size - 1) must be even, where PyTorch pads an odd total unevenly). Default: `0`. -/
+  padding : Arg := .unset
+  /-- The spacing between kernel taps. Default: `1`. -/
+  dilation : Arg := .unset
+  /-- Channel groups. Default: `1`. -/
+  groups : Arg := .unset
+  /-- Add a learned bias per output channel. Default: `true`. -/
+  bias : Arg := .unset
+  /-- 'zeros', the only padding Sequential's convolutions serve; PyTorch's 'reflect', 'replicate' and 'circular' are refused. Default: `"zeros"`. -/
+  paddingMode : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("out_channels", p.outChannels), ("kernel_size", p.kernelSize), ("stride", p.stride), ("padding", p.padding), ("dilation", p.dilation), ("groups", p.groups), ("bias", p.bias), ("padding_mode", p.paddingMode)]
+
+mojolearn_new LazyConv2d "LazyConv2d"
+
+mojolearn_common LazyConv2d "LazyConv2d"
+
+end LazyConv2d
+
+/-- A 1-D convolution, as PyTorch's nn.LazyConv1d(out_channels, kernel_size, stride=1, padding=0, dilation=1, groups=1, bias=True, padding_mode='zeros'), for Sequential: the input channels are taken from the previous layer (the standalone Conv1d class is a layer with its own weights and forward).
+
+Make it with `LazyConv1d.new`. -/
+mojolearn_model LazyConv1d
+
+namespace LazyConv1d
+
+/-- The parameters of `LazyConv1d` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- Channels of the output. Required. -/
+  outChannels : Arg := .unset
+  /-- The window. Required. -/
+  kernelSize : Arg := .unset
+  /-- The step between windows. Default: `1`. -/
+  stride : Arg := .unset
+  /-- Zeros added at both ends: an integer, 'valid' (none) or 'same' (stride 1; the output keeps the input's length; dilation * (kernel_size - 1) must be even, where PyTorch pads an odd total unevenly). Default: `0`. -/
+  padding : Arg := .unset
+  /-- The spacing between kernel taps. Default: `1`. -/
+  dilation : Arg := .unset
+  /-- Channel groups. Default: `1`. -/
+  groups : Arg := .unset
+  /-- Add a learned bias per output channel. Default: `true`. -/
+  bias : Arg := .unset
+  /-- 'zeros', the only padding Sequential's convolutions serve; PyTorch's 'reflect', 'replicate' and 'circular' are refused. Default: `"zeros"`. -/
+  paddingMode : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("out_channels", p.outChannels), ("kernel_size", p.kernelSize), ("stride", p.stride), ("padding", p.padding), ("dilation", p.dilation), ("groups", p.groups), ("bias", p.bias), ("padding_mode", p.paddingMode)]
+
+mojolearn_new LazyConv1d "LazyConv1d"
+
+mojolearn_common LazyConv1d "LazyConv1d"
+
+end LazyConv1d
+
+/-- An adaptive 1-D average pool to output_size, as PyTorch's nn.AdaptiveAvgPool1d, for Sequential.
+
+Make it with `AdaptiveAvgPool1d.new`. -/
+mojolearn_model AdaptiveAvgPool1d
+
+namespace AdaptiveAvgPool1d
+
+/-- The parameters of `AdaptiveAvgPool1d` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- The output length. Default: `1`. -/
+  outputSize : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("output_size", p.outputSize)]
+
+mojolearn_new AdaptiveAvgPool1d "AdaptiveAvgPool1d"
+
+mojolearn_common AdaptiveAvgPool1d "AdaptiveAvgPool1d"
+
+end AdaptiveAvgPool1d
+
+/-- A 3-D convolution, as PyTorch's nn.LazyConv3d(out_channels, kernel_size, stride=1, padding=0, dilation=1, groups=1, bias=True), for Sequential: the input channels are taken from the previous layer (Conv3d takes them explicitly).
+
+Make it with `LazyConv3d.new`. -/
+mojolearn_model LazyConv3d
+
+namespace LazyConv3d
+
+/-- The parameters of `LazyConv3d` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- Channels of the output. Required. -/
+  outChannels : Arg := .unset
+  /-- The window: an integer or (depth, height, width). Required. -/
+  kernelSize : Arg := .unset
+  /-- The step: an integer or a triple. Default: `1`. -/
+  stride : Arg := .unset
+  /-- An integer, a triple, 'valid' or 'same'. Default: `0`. -/
+  padding : Arg := .unset
+  /-- The spacing between kernel taps. Default: `1`. -/
+  dilation : Arg := .unset
+  /-- Channel groups. Default: `1`. -/
+  groups : Arg := .unset
+  /-- Add a learned bias per output channel. Default: `true`. -/
+  bias : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("out_channels", p.outChannels), ("kernel_size", p.kernelSize), ("stride", p.stride), ("padding", p.padding), ("dilation", p.dilation), ("groups", p.groups), ("bias", p.bias)]
+
+mojolearn_new LazyConv3d "LazyConv3d"
+
+mojolearn_common LazyConv3d "LazyConv3d"
+
+end LazyConv3d
+
+/-- A 3-D max pool, as PyTorch's nn.MaxPool3d, for Sequential.
+
+Make it with `MaxPool3d.new`. -/
+mojolearn_model MaxPool3d
+
+namespace MaxPool3d
+
+/-- The parameters of `MaxPool3d` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- The window: an integer or a triple. Required. -/
+  kernelSize : Arg := .unset
+  /-- The step; None is kernel_size. Default: `none`. -/
+  stride : Arg := .unset
+  /-- Implicit padding, at most half of the window. Default: `0`. -/
+  padding : Arg := .unset
+  /-- The spacing between window taps. Default: `1`. -/
+  dilation : Arg := .unset
+  /-- Must be False: the pooled values only. Default: `false`. -/
+  returnIndices : Arg := .unset
+  /-- Round the output size up. Default: `false`. -/
+  ceilMode : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("kernel_size", p.kernelSize), ("stride", p.stride), ("padding", p.padding), ("dilation", p.dilation), ("return_indices", p.returnIndices), ("ceil_mode", p.ceilMode)]
+
+mojolearn_new MaxPool3d "MaxPool3d"
+
+mojolearn_common MaxPool3d "MaxPool3d"
+
+end MaxPool3d
+
+/-- A 3-D average pool, as PyTorch's nn.AvgPool3d, for Sequential.
+
+Make it with `AvgPool3d.new`. -/
+mojolearn_model AvgPool3d
+
+namespace AvgPool3d
+
+/-- The parameters of `AvgPool3d` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- The window: an integer or a triple. Required. -/
+  kernelSize : Arg := .unset
+  /-- The step; None is kernel_size. Default: `none`. -/
+  stride : Arg := .unset
+  /-- Implicit zero padding, at most half of the window. Default: `0`. -/
+  padding : Arg := .unset
+  /-- Round the output size up. Default: `false`. -/
+  ceilMode : Arg := .unset
+  /-- Count the padding in the average. Default: `true`. -/
+  countIncludePad : Arg := .unset
+  /-- The divisor instead of the window size. Default: `none`. -/
+  divisorOverride : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("kernel_size", p.kernelSize), ("stride", p.stride), ("padding", p.padding), ("ceil_mode", p.ceilMode), ("count_include_pad", p.countIncludePad), ("divisor_override", p.divisorOverride)]
+
+mojolearn_new AvgPool3d "AvgPool3d"
+
+mojolearn_common AvgPool3d "AvgPool3d"
+
+end AvgPool3d
+
+/-- An adaptive 3-D average pool to output_size, as PyTorch's nn.AdaptiveAvgPool3d, for Sequential.
+
+Make it with `AdaptiveAvgPool3d.new`. -/
+mojolearn_model AdaptiveAvgPool3d
+
+namespace AdaptiveAvgPool3d
+
+/-- The parameters of `AdaptiveAvgPool3d` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- The output size: an integer or (depth, height, width). Required. -/
+  outputSize : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("output_size", p.outputSize)]
+
+mojolearn_new AdaptiveAvgPool3d "AdaptiveAvgPool3d"
+
+mojolearn_common AdaptiveAvgPool3d "AdaptiveAvgPool3d"
+
+end AdaptiveAvgPool3d
+
+/-- A 3-D transposed convolution, as PyTorch's nn.LazyConvTranspose3d(out_channels, kernel_size, stride=1, padding=0, output_padding=0, groups=1, bias=True, dilation=1), for Sequential: the input channels are taken from the previous layer (ConvTranspose3d takes them explicitly).
+
+Make it with `LazyConvTranspose3d.new`. -/
+mojolearn_model LazyConvTranspose3d
+
+namespace LazyConvTranspose3d
+
+/-- The parameters of `LazyConvTranspose3d` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- Channels of the output. Required. -/
+  outChannels : Arg := .unset
+  /-- The window: an integer or a triple. Required. -/
+  kernelSize : Arg := .unset
+  /-- The step between the input positions in the output. Default: `1`. -/
+  stride : Arg := .unset
+  /-- Positions removed at both ends of each output axis. Default: `0`. -/
+  padding : Arg := .unset
+  /-- Positions added at the end of each output axis, smaller than the stride (at most 127). Default: `0`. -/
+  outputPadding : Arg := .unset
+  /-- Channel groups. Default: `1`. -/
+  groups : Arg := .unset
+  /-- Add a learned bias per output channel. Default: `true`. -/
+  bias : Arg := .unset
+  /-- The spacing between kernel taps (at most 127). Default: `1`. -/
+  dilation : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("out_channels", p.outChannels), ("kernel_size", p.kernelSize), ("stride", p.stride), ("padding", p.padding), ("output_padding", p.outputPadding), ("groups", p.groups), ("bias", p.bias), ("dilation", p.dilation)]
+
+mojolearn_new LazyConvTranspose3d "LazyConvTranspose3d"
+
+mojolearn_common LazyConvTranspose3d "LazyConvTranspose3d"
+
+end LazyConvTranspose3d
+
+/-- A batch normalization over the channels of 3-D samples, as PyTorch's nn.BatchNorm3d, for Sequential.
+
+Make it with `BatchNorm3d.new`. -/
+mojolearn_model BatchNorm3d
+
+namespace BatchNorm3d
+
+/-- The parameters of `BatchNorm3d` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- Channels of the input. Required. -/
+  numFeatures : Arg := .unset
+  /-- Added to the variance; positive. Default: `1e-05`. -/
+  eps : Arg := .unset
+  /-- The running statistics' update weight, in [0, 1]. Default: `0.1`. -/
+  momentum : Arg := .unset
+  /-- Must be True: a learned scale and shift. Default: `true`. -/
+  affine : Arg := .unset
+  /-- Must be True: predict normalizes with the running statistics. Default: `true`. -/
+  trackRunningStats : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("num_features", p.numFeatures), ("eps", p.eps), ("momentum", p.momentum), ("affine", p.affine), ("track_running_stats", p.trackRunningStats)]
+
+mojolearn_new BatchNorm3d "BatchNorm3d"
+
+mojolearn_common BatchNorm3d "BatchNorm3d"
+
+end BatchNorm3d
+
+/-- An instance normalization of 3-D samples, as PyTorch's nn.InstanceNorm3d, for Sequential.
+
+Make it with `InstanceNorm3d.new`. -/
+mojolearn_model InstanceNorm3d
+
+namespace InstanceNorm3d
+
+/-- The parameters of `InstanceNorm3d` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- Channels of the input. Required. -/
+  numFeatures : Arg := .unset
+  /-- Added to the variance; positive. Default: `1e-05`. -/
+  eps : Arg := .unset
+  /-- The running statistics' update weight, in [0, 1]. Default: `0.1`. -/
+  momentum : Arg := .unset
+  /-- Learn a scale and shift. Default: `false`. -/
+  affine : Arg := .unset
+  /-- Keep running statistics for predict. Default: `false`. -/
+  trackRunningStats : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("num_features", p.numFeatures), ("eps", p.eps), ("momentum", p.momentum), ("affine", p.affine), ("track_running_stats", p.trackRunningStats)]
+
+mojolearn_new InstanceNorm3d "InstanceNorm3d"
+
+mojolearn_common InstanceNorm3d "InstanceNorm3d"
+
+end InstanceNorm3d
+
+/-- A SiLU (swish) activation, x sigmoid(x), as PyTorch's nn.SiLU, for Sequential.
+
+Make it with `SiLU.new`. -/
+mojolearn_model SiLU
+
+namespace SiLU
+
+/-- The parameters of `SiLU` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- Accepted as PyTorch's; the answer is the same either way (the model computes out of place). Default: `false`. -/
+  inplace : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("inplace", p.inplace)]
+
+mojolearn_new SiLU "SiLU"
+
+mojolearn_common SiLU "SiLU"
+
+end SiLU
+
+/-- A GELU activation, as PyTorch's nn.GELU(approximate='none'), for Sequential.
+
+Make it with `GELU.new`. -/
+mojolearn_model GELU
+
+namespace GELU
+
+/-- The parameters of `GELU` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- 'none' or 'tanh'. Default: `"none"`. -/
+  approximate : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("approximate", p.approximate)]
+
+mojolearn_new GELU "GELU"
+
+mojolearn_common GELU "GELU"
+
+end GELU
+
+/-- A softplus activation, log(1 + exp(x)), as PyTorch's nn.Softplus() at its defaults (beta 1, threshold 20: PyTorch's beta and threshold arguments are not taken), for Sequential.
+
+Make it with `Softplus.new`. -/
+mojolearn_model Softplus
+
+namespace Softplus
+
+/-- The parameters of `Softplus` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (_ : Params) : Array (String × Arg) :=
+  #[]
+
+mojolearn_new Softplus "Softplus"
+
+mojolearn_common Softplus "Softplus"
+
+end Softplus
+
+/-- An identity layer, as PyTorch's nn.Identity, for Sequential.
+
+Make it with `Identity.new`. -/
+mojolearn_model Identity
+
+namespace Identity
+
+/-- The parameters of `Identity` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (_ : Params) : Array (String × Arg) :=
+  #[]
+
+mojolearn_new Identity "Identity"
+
+mojolearn_common Identity "Identity"
+
+end Identity
+
 /-- A leaky ReLU activation, as PyTorch's nn.LeakyReLU(negative_slope=0.01, inplace=False), for Sequential.
 
 Make it with `LeakyReLU.new`. -/
@@ -576,511 +1036,5 @@ mojolearn_new GroupNorm "GroupNorm"
 mojolearn_common GroupNorm "GroupNorm"
 
 end GroupNorm
-
-/-- An instance normalization of 1-D samples, as PyTorch's nn.InstanceNorm1d, for Sequential.
-
-Make it with `InstanceNorm1d.new`. -/
-mojolearn_model InstanceNorm1d
-
-namespace InstanceNorm1d
-
-/-- The parameters of `InstanceNorm1d` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- Channels of the input. Required. -/
-  numFeatures : Arg := .unset
-  /-- Added to the variance; positive. Default: `1e-05`. -/
-  eps : Arg := .unset
-  /-- The running statistics' update weight, in [0, 1]. Default: `0.1`. -/
-  momentum : Arg := .unset
-  /-- Learn a scale and shift. Default: `false`. -/
-  affine : Arg := .unset
-  /-- Keep running statistics for predict. Default: `false`. -/
-  trackRunningStats : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("num_features", p.numFeatures), ("eps", p.eps), ("momentum", p.momentum), ("affine", p.affine), ("track_running_stats", p.trackRunningStats)]
-
-mojolearn_new InstanceNorm1d "InstanceNorm1d"
-
-mojolearn_common InstanceNorm1d "InstanceNorm1d"
-
-end InstanceNorm1d
-
-/-- An instance normalization of 2-D samples, as PyTorch's nn.InstanceNorm2d, for Sequential.
-
-Make it with `InstanceNorm2d.new`. -/
-mojolearn_model InstanceNorm2d
-
-namespace InstanceNorm2d
-
-/-- The parameters of `InstanceNorm2d` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- Channels of the input. Required. -/
-  numFeatures : Arg := .unset
-  /-- Added to the variance; positive. Default: `1e-05`. -/
-  eps : Arg := .unset
-  /-- The running statistics' update weight, in [0, 1]. Default: `0.1`. -/
-  momentum : Arg := .unset
-  /-- Learn a scale and shift. Default: `false`. -/
-  affine : Arg := .unset
-  /-- Keep running statistics for predict. Default: `false`. -/
-  trackRunningStats : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("num_features", p.numFeatures), ("eps", p.eps), ("momentum", p.momentum), ("affine", p.affine), ("track_running_stats", p.trackRunningStats)]
-
-mojolearn_new InstanceNorm2d "InstanceNorm2d"
-
-mojolearn_common InstanceNorm2d "InstanceNorm2d"
-
-end InstanceNorm2d
-
-/-- Multi-head attention as PyTorch's nn.MultiheadAttention(embed_dim, num_heads, dropout=0.0, bias=True, add_bias_kv=False, add_zero_attn=False, kdim=None, vdim=None, batch_first=False), for Sequential: self-attention on the previous layer's output (or keys and values from the earlier layer `source`); as a layer of a Sequential it returns the attention output, not torch's (output, weights) pair.
-
-Make it with `MultiheadAttention.new`. -/
-mojolearn_model MultiheadAttention
-
-namespace MultiheadAttention
-
-/-- The parameters of `MultiheadAttention` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- The model width. Required. -/
-  embedDim : Arg := .unset
-  /-- The heads; divides embed_dim. Required. -/
-  numHeads : Arg := .unset
-  /-- Dropout on the attention weights. Default: `0.0`. -/
-  dropout : Arg := .unset
-  /-- Biases on the projections. Default: `true`. -/
-  bias : Arg := .unset
-  /-- Must be False. Default: `false`. -/
-  addBiasKv : Arg := .unset
-  /-- Must be False. Default: `false`. -/
-  addZeroAttn : Arg := .unset
-  /-- The keys' width (with source). Default: `none`. -/
-  kdim : Arg := .unset
-  /-- The values' width, equal to kdim. Default: `none`. -/
-  vdim : Arg := .unset
-  /-- PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, embed_dim); True: (batch, length, embed_dim). fit, predict and predict_proba take one row per sample either way. Every sequence layer of one model takes the same value (lane w640b: was True only). Default: `false`. -/
-  batchFirst : Arg := .unset
-  /-- The earlier layer the keys and values read (None: self-attention). Default: `none`. -/
-  source : Arg := .unset
-  /-- Mask the future positions. Default: `false`. -/
-  isCausal : Arg := .unset
-  /-- None or 'causal'. Default: `none`. -/
-  attnMask : Arg := .unset
-  /-- Mask the padded keys (the fit's lengths). Default: `false`. -/
-  keyPaddingMask : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("embed_dim", p.embedDim), ("num_heads", p.numHeads), ("dropout", p.dropout), ("bias", p.bias), ("add_bias_kv", p.addBiasKv), ("add_zero_attn", p.addZeroAttn), ("kdim", p.kdim), ("vdim", p.vdim), ("batch_first", p.batchFirst), ("source", p.source), ("is_causal", p.isCausal), ("attn_mask", p.attnMask), ("key_padding_mask", p.keyPaddingMask)]
-
-mojolearn_new MultiheadAttention "MultiheadAttention"
-
-mojolearn_common MultiheadAttention "MultiheadAttention"
-
-end MultiheadAttention
-
-/-- A transformer encoder layer as PyTorch's nn.TransformerEncoderLayer(d_model, nhead, dim_feedforward=2048, dropout=0.1, activation='relu', layer_norm_eps=1e-05, batch_first=False, norm_first=False, bias=True), for Sequential.
-
-Make it with `TransformerEncoderLayer.new`. -/
-mojolearn_model TransformerEncoderLayer
-
-namespace TransformerEncoderLayer
-
-/-- The parameters of `TransformerEncoderLayer` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- The model width. Required. -/
-  dModel : Arg := .unset
-  /-- The heads; divides d_model. Required. -/
-  nhead : Arg := .unset
-  /-- The feed-forward width. Default: `2048`. -/
-  dimFeedforward : Arg := .unset
-  /-- Dropout. Default: `0.1`. -/
-  dropout : Arg := .unset
-  /-- 'relu' or 'gelu'. Default: `"relu"`. -/
-  activation : Arg := .unset
-  /-- The norms' epsilon. Default: `1e-05`. -/
-  layerNormEps : Arg := .unset
-  /-- PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, embed_dim); True: (batch, length, embed_dim). fit, predict and predict_proba take one row per sample either way. Every sequence layer of one model takes the same value (lane w640b: was True only). Default: `false`. -/
-  batchFirst : Arg := .unset
-  /-- Normalize before each block (pre-norm). Default: `false`. -/
-  normFirst : Arg := .unset
-  /-- Must be True. Default: `true`. -/
-  bias : Arg := .unset
-  /-- Mask the future positions. Default: `false`. -/
-  isCausal : Arg := .unset
-  /-- Mask the padded keys. Default: `false`. -/
-  keyPaddingMask : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("d_model", p.dModel), ("nhead", p.nhead), ("dim_feedforward", p.dimFeedforward), ("dropout", p.dropout), ("activation", p.activation), ("layer_norm_eps", p.layerNormEps), ("batch_first", p.batchFirst), ("norm_first", p.normFirst), ("bias", p.bias), ("is_causal", p.isCausal), ("key_padding_mask", p.keyPaddingMask)]
-
-mojolearn_new TransformerEncoderLayer "TransformerEncoderLayer"
-
-mojolearn_common TransformerEncoderLayer "TransformerEncoderLayer"
-
-end TransformerEncoderLayer
-
-/-- A transformer decoder layer as PyTorch's nn.TransformerDecoderLayer(d_model, nhead, dim_feedforward=2048, dropout=0.1, activation='relu', layer_norm_eps=1e-05, batch_first=False, norm_first=False, bias=True), for Sequential: the memory is the output of the earlier layer `memory` (a Sequential layer holds no tensor argument).
-
-Make it with `TransformerDecoderLayer.new`. -/
-mojolearn_model TransformerDecoderLayer
-
-namespace TransformerDecoderLayer
-
-/-- The parameters of `TransformerDecoderLayer` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- The model width. Required. -/
-  dModel : Arg := .unset
-  /-- The heads; divides d_model. Required. -/
-  nhead : Arg := .unset
-  /-- The feed-forward width. Default: `2048`. -/
-  dimFeedforward : Arg := .unset
-  /-- Dropout. Default: `0.1`. -/
-  dropout : Arg := .unset
-  /-- 'relu' or 'gelu'. Default: `"relu"`. -/
-  activation : Arg := .unset
-  /-- The norms' epsilon. Default: `1e-05`. -/
-  layerNormEps : Arg := .unset
-  /-- PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, embed_dim); True: (batch, length, embed_dim). fit, predict and predict_proba take one row per sample either way. Every sequence layer of one model takes the same value (lane w640b: was True only). Default: `false`. -/
-  batchFirst : Arg := .unset
-  /-- Normalize before each block (pre-norm). Default: `false`. -/
-  normFirst : Arg := .unset
-  /-- Must be True. Default: `true`. -/
-  bias : Arg := .unset
-  /-- The earlier layer the cross-attention reads (None: set by transformer_decoder). Default: `none`. -/
-  memory : Arg := .unset
-  /-- Mask the future positions of the self-attention. Default: `false`. -/
-  tgtIsCausal : Arg := .unset
-  /-- Mask the padded keys of the self-attention. Default: `false`. -/
-  tgtKeyPaddingMask : Arg := .unset
-  /-- Mask the padded keys of the cross-attention. Default: `false`. -/
-  memoryKeyPaddingMask : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("d_model", p.dModel), ("nhead", p.nhead), ("dim_feedforward", p.dimFeedforward), ("dropout", p.dropout), ("activation", p.activation), ("layer_norm_eps", p.layerNormEps), ("batch_first", p.batchFirst), ("norm_first", p.normFirst), ("bias", p.bias), ("memory", p.memory), ("tgt_is_causal", p.tgtIsCausal), ("tgt_key_padding_mask", p.tgtKeyPaddingMask), ("memory_key_padding_mask", p.memoryKeyPaddingMask)]
-
-mojolearn_new TransformerDecoderLayer "TransformerDecoderLayer"
-
-mojolearn_common TransformerDecoderLayer "TransformerDecoderLayer"
-
-end TransformerDecoderLayer
-
-/-- A 1-D transposed convolution, as PyTorch's nn.ConvTranspose1d(in_channels, out_channels, kernel_size, stride=1, padding=0, output_padding=0, groups=1, bias=True, dilation=1), for Sequential: in_channels is checked against the channels the previous layer gives.
-
-Make it with `ConvTranspose1d.new`. -/
-mojolearn_model ConvTranspose1d
-
-namespace ConvTranspose1d
-
-/-- The parameters of `ConvTranspose1d` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- The input size, checked against what the previous layer gives (the layer method and the Lazy class take it from the input). Required. -/
-  inChannels : Arg := .unset
-  /-- Channels of the output. Required. -/
-  outChannels : Arg := .unset
-  /-- The window. Required. -/
-  kernelSize : Arg := .unset
-  /-- The step between the input positions in the output. Default: `1`. -/
-  stride : Arg := .unset
-  /-- Positions removed at both ends of the output. Default: `0`. -/
-  padding : Arg := .unset
-  /-- Positions added at the end, smaller than the stride. Default: `0`. -/
-  outputPadding : Arg := .unset
-  /-- Channel groups; divides out_channels. Default: `1`. -/
-  groups : Arg := .unset
-  /-- Add a learned bias per output channel. Default: `true`. -/
-  bias : Arg := .unset
-  /-- The spacing between kernel taps. Default: `1`. -/
-  dilation : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("in_channels", p.inChannels), ("out_channels", p.outChannels), ("kernel_size", p.kernelSize), ("stride", p.stride), ("padding", p.padding), ("output_padding", p.outputPadding), ("groups", p.groups), ("bias", p.bias), ("dilation", p.dilation)]
-
-mojolearn_new ConvTranspose1d "ConvTranspose1d"
-
-mojolearn_common ConvTranspose1d "ConvTranspose1d"
-
-end ConvTranspose1d
-
-/-- A 1-D transposed convolution, as PyTorch's nn.LazyConvTranspose1d(out_channels, kernel_size, ...), for Sequential: the input channels are taken from the previous layer.
-
-Make it with `LazyConvTranspose1d.new`. -/
-mojolearn_model LazyConvTranspose1d
-
-namespace LazyConvTranspose1d
-
-/-- The parameters of `LazyConvTranspose1d` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- Channels of the output. Required. -/
-  outChannels : Arg := .unset
-  /-- The window. Required. -/
-  kernelSize : Arg := .unset
-  /-- The step between the input positions in the output. Default: `1`. -/
-  stride : Arg := .unset
-  /-- Positions removed at both ends of the output. Default: `0`. -/
-  padding : Arg := .unset
-  /-- Positions added at the end, smaller than the stride. Default: `0`. -/
-  outputPadding : Arg := .unset
-  /-- Channel groups; divides out_channels. Default: `1`. -/
-  groups : Arg := .unset
-  /-- Add a learned bias per output channel. Default: `true`. -/
-  bias : Arg := .unset
-  /-- The spacing between kernel taps. Default: `1`. -/
-  dilation : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("out_channels", p.outChannels), ("kernel_size", p.kernelSize), ("stride", p.stride), ("padding", p.padding), ("output_padding", p.outputPadding), ("groups", p.groups), ("bias", p.bias), ("dilation", p.dilation)]
-
-mojolearn_new LazyConvTranspose1d "LazyConvTranspose1d"
-
-mojolearn_common LazyConvTranspose1d "LazyConvTranspose1d"
-
-end LazyConvTranspose1d
-
-/-- A 2-D transposed convolution, as PyTorch's nn.LazyConvTranspose2d(out_channels, kernel_size, stride=1, padding=0, output_padding=0, groups=1, bias=True, dilation=1), for Sequential: the input channels are taken from the previous layer (ConvTranspose2d takes them explicitly).
-
-Make it with `LazyConvTranspose2d.new`. -/
-mojolearn_model LazyConvTranspose2d
-
-namespace LazyConvTranspose2d
-
-/-- The parameters of `LazyConvTranspose2d` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- Channels of the output. Required. -/
-  outChannels : Arg := .unset
-  /-- The square window. Required. -/
-  kernelSize : Arg := .unset
-  /-- The step between the input positions in the output. Default: `1`. -/
-  stride : Arg := .unset
-  /-- Positions removed at both ends of each output axis. Default: `0`. -/
-  padding : Arg := .unset
-  /-- Positions added at the end of each axis, smaller than the stride. Default: `0`. -/
-  outputPadding : Arg := .unset
-  /-- Channel groups; divides out_channels. Default: `1`. -/
-  groups : Arg := .unset
-  /-- Add a learned bias per output channel. Default: `true`. -/
-  bias : Arg := .unset
-  /-- The spacing between kernel taps. Default: `1`. -/
-  dilation : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("out_channels", p.outChannels), ("kernel_size", p.kernelSize), ("stride", p.stride), ("padding", p.padding), ("output_padding", p.outputPadding), ("groups", p.groups), ("bias", p.bias), ("dilation", p.dilation)]
-
-mojolearn_new LazyConvTranspose2d "LazyConvTranspose2d"
-
-mojolearn_common LazyConvTranspose2d "LazyConvTranspose2d"
-
-end LazyConvTranspose2d
-
-/-- An adaptive 1-D max pool to output_size, as PyTorch's nn.AdaptiveMaxPool1d (return_indices is not taken), for Sequential.
-
-Make it with `AdaptiveMaxPool1d.new`. -/
-mojolearn_model AdaptiveMaxPool1d
-
-namespace AdaptiveMaxPool1d
-
-/-- The parameters of `AdaptiveMaxPool1d` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- The output length. Required. -/
-  outputSize : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("output_size", p.outputSize)]
-
-mojolearn_new AdaptiveMaxPool1d "AdaptiveMaxPool1d"
-
-mojolearn_common AdaptiveMaxPool1d "AdaptiveMaxPool1d"
-
-end AdaptiveMaxPool1d
-
-/-- Zero padding of the length axis, as PyTorch's nn.ZeroPad1d(padding), for Sequential.
-
-Make it with `ZeroPad1d.new`. -/
-mojolearn_model ZeroPad1d
-
-namespace ZeroPad1d
-
-/-- The parameters of `ZeroPad1d` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- An integer or (left, right); negative crops. Required. -/
-  padding : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("padding", p.padding)]
-
-mojolearn_new ZeroPad1d "ZeroPad1d"
-
-mojolearn_common ZeroPad1d "ZeroPad1d"
-
-end ZeroPad1d
-
-/-- Zero padding of the height and width axes, as PyTorch's nn.ZeroPad2d(padding), for Sequential.
-
-Make it with `ZeroPad2d.new`. -/
-mojolearn_model ZeroPad2d
-
-namespace ZeroPad2d
-
-/-- The parameters of `ZeroPad2d` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- An integer or (left, right, top, bottom); negative crops. Required. -/
-  padding : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("padding", p.padding)]
-
-mojolearn_new ZeroPad2d "ZeroPad2d"
-
-mojolearn_common ZeroPad2d "ZeroPad2d"
-
-end ZeroPad2d
-
-/-- Constant padding of the length axis, as PyTorch's nn.ConstantPad1d(padding, value), for Sequential.
-
-Make it with `ConstantPad1d.new`. -/
-mojolearn_model ConstantPad1d
-
-namespace ConstantPad1d
-
-/-- The parameters of `ConstantPad1d` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- An integer or (left, right); negative crops. Required. -/
-  padding : Arg := .unset
-  /-- The padding's value. Required. -/
-  value : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("padding", p.padding), ("value", p.value)]
-
-mojolearn_new ConstantPad1d "ConstantPad1d"
-
-mojolearn_common ConstantPad1d "ConstantPad1d"
-
-end ConstantPad1d
-
-/-- Constant padding of the height and width axes, as PyTorch's nn.ConstantPad2d(padding, value), for Sequential.
-
-Make it with `ConstantPad2d.new`. -/
-mojolearn_model ConstantPad2d
-
-namespace ConstantPad2d
-
-/-- The parameters of `ConstantPad2d` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- An integer or (left, right, top, bottom); negative crops. Required. -/
-  padding : Arg := .unset
-  /-- The padding's value. Required. -/
-  value : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("padding", p.padding), ("value", p.value)]
-
-mojolearn_new ConstantPad2d "ConstantPad2d"
-
-mojolearn_common ConstantPad2d "ConstantPad2d"
-
-end ConstantPad2d
-
-/-- Reflection padding of the length axis, as PyTorch's nn.ReflectionPad1d(padding), for Sequential.
-
-Make it with `ReflectionPad1d.new`. -/
-mojolearn_model ReflectionPad1d
-
-namespace ReflectionPad1d
-
-/-- The parameters of `ReflectionPad1d` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- An integer or (left, right). Required. -/
-  padding : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("padding", p.padding)]
-
-mojolearn_new ReflectionPad1d "ReflectionPad1d"
-
-mojolearn_common ReflectionPad1d "ReflectionPad1d"
-
-end ReflectionPad1d
-
-/-- Reflection padding of the height and width axes, as PyTorch's nn.ReflectionPad2d(padding), for Sequential.
-
-Make it with `ReflectionPad2d.new`. -/
-mojolearn_model ReflectionPad2d
-
-namespace ReflectionPad2d
-
-/-- The parameters of `ReflectionPad2d` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- An integer or (left, right, top, bottom). Required. -/
-  padding : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("padding", p.padding)]
-
-mojolearn_new ReflectionPad2d "ReflectionPad2d"
-
-mojolearn_common ReflectionPad2d "ReflectionPad2d"
-
-end ReflectionPad2d
-
-/-- Replication padding of the length axis, as PyTorch's nn.ReplicationPad1d(padding), for Sequential.
-
-Make it with `ReplicationPad1d.new`. -/
-mojolearn_model ReplicationPad1d
-
-namespace ReplicationPad1d
-
-/-- The parameters of `ReplicationPad1d` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- An integer or (left, right). Required. -/
-  padding : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("padding", p.padding)]
-
-mojolearn_new ReplicationPad1d "ReplicationPad1d"
-
-mojolearn_common ReplicationPad1d "ReplicationPad1d"
-
-end ReplicationPad1d
-
-/-- Replication padding of the height and width axes, as PyTorch's nn.ReplicationPad2d(padding), for Sequential.
-
-Make it with `ReplicationPad2d.new`. -/
-mojolearn_model ReplicationPad2d
-
-namespace ReplicationPad2d
-
-/-- The parameters of `ReplicationPad2d` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- An integer or (left, right, top, bottom). Required. -/
-  padding : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("padding", p.padding)]
-
-mojolearn_new ReplicationPad2d "ReplicationPad2d"
-
-mojolearn_common ReplicationPad2d "ReplicationPad2d"
-
-end ReplicationPad2d
 
 end Mojolearn

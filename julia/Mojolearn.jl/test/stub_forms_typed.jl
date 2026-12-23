@@ -256,6 +256,10 @@ end
         ML.Covariance.log_likelihood(typed_array(2, 0), typed_array(2, 10))
         check(last_call(), [("function covariance.log_likelihood", String[]), ("array emp_cov", String["rank=2", "shape=2x2", "sum=10"]), ("array precision", String["rank=2", "shape=2x2", "sum=50"])])
     end
+    @testset "covariance.graphical_lasso" begin
+        ML.Covariance.graphical_lasso(typed_array(2, 0); alpha = 0.5, tol = 0.5, max_iter = 2, return_costs = true)
+        check(last_call(), [("function covariance.graphical_lasso", String[]), ("array emp_cov", String["rank=2", "shape=2x2", "sum=10"]), ("value alpha", String["kind=FLOAT", "number=0.5"]), ("value tol", String["kind=FLOAT", "number=0.5"]), ("value max_iter", String["kind=INT", "integer=2"]), ("value return_costs", String["kind=BOOL", "number=1"])])
+    end
     @testset "covariance.fast_mcd" begin
         ML.Covariance.fast_mcd(typed_array(2, 0); support_fraction = 0.5)
         check(last_call(), [("function covariance.fast_mcd", String[]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("value support_fraction", String["kind=FLOAT", "number=0.5"])])
@@ -287,10 +291,6 @@ end
     @testset "decomposition.dict_learning_online" begin
         ML.Decomposition.dict_learning_online(typed_array(2, 0); dict_init = typed_array(2, 10), n_components = 3, alpha = 0.5, return_code = false, method = "cd")
         check(last_call(), [("function decomposition.dict_learning_online", String[]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("array dict_init", String["rank=2", "shape=2x2", "sum=50"]), ("value n_components", String["kind=INT", "integer=3"]), ("value alpha", String["kind=FLOAT", "number=0.5"]), ("value return_code", String["kind=BOOL", "number=0"]), ("value method", String["kind=TEXT", "text=cd"])])
-    end
-    @testset "ensemble.catboost_auto_learning_rate" begin
-        ML.Ensemble.catboost_auto_learning_rate(; loss = "a", n_rows = 0.5, iterations = 0.5, use_best_model = true, boost_from_average = true)
-        check(last_call(), [("function ensemble.catboost_auto_learning_rate", String[]), ("value loss", String["kind=TEXT", "text=a"]), ("value n_rows", String["kind=FLOAT", "number=0.5"]), ("value iterations", String["kind=FLOAT", "number=0.5"]), ("value use_best_model", String["kind=BOOL", "number=1"]), ("value boost_from_average", String["kind=BOOL", "number=1"])])
     end
     @testset "IVFPQIndex" begin
         m = ML.IVFPQIndex(; n_lists = 2, n_probes = 2, pq_dim = 2)

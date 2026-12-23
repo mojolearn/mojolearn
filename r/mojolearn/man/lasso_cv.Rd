@@ -13,7 +13,7 @@ lasso_cv(..., eps = 0.001, alphas = 100, fit_intercept = TRUE, precompute = "aut
 \item{eps}{The length of the path: alpha_min / alpha_max (default 0.001).}
 \item{alphas}{The number of alphas on the path, or the alphas themselves (default 100).}
 \item{fit_intercept}{Whether to fit an intercept (default TRUE).}
-\item{precompute}{True, False and 'auto' reach the same minimizer; the fit chooses its own route. A Gram matrix given as an array is refused: it is not that of a fold's rows (default "auto").}
+\item{precompute}{True, False and 'auto' reach the same minimizer; the fit chooses its own route. A Gram matrix, an array of shape (n_features, n_features), is read as scikit-learn reads it: every fold, then the final fit, compares it with its own rows. With fit_intercept=True and columns whose mean is not 0 it is put aside with a warning; otherwise one element is compared, and a matrix that differs there from the Gram matrix of a fold's training rows raises `ValueError` (a matrix of all rows does, unless that element is the same in every fold). Each fold is always fitted on the Gram matrix of its own rows, so a given matrix saves no work here (default "auto").}
 \item{max_iter}{Maximum number of coordinate-descent epochs per alpha (default 1000).}
 \item{tol}{The stopping tolerance (default 0.0001).}
 \item{copy_X}{Accepted for scikit-learn compatibility; X is never modified (default TRUE).}

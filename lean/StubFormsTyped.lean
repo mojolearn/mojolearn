@@ -212,6 +212,9 @@ def main : IO UInt32 := do
   case "covariance.log_likelihood" do
     let _ ← Mojolearn.Covariance.logLikelihood (empCov := (typedArray 2 0)) (precision := (typedArray 2 10))
     return checkRecord (← lastRecord) [("function covariance.log_likelihood", []), ("array emp_cov", ["rank=2", "shape=2x2", "sum=10"]), ("array precision", ["rank=2", "shape=2x2", "sum=50"])]
+  case "covariance.graphical_lasso" do
+    let _ ← Mojolearn.Covariance.graphicalLasso (empCov := (typedArray 2 0)) (alpha := Arg.given (.float 0.5)) (tol := Arg.given (.float 0.5)) (maxIter := Arg.given (.int 2)) (returnCosts := Arg.given (.bool true))
+    return checkRecord (← lastRecord) [("function covariance.graphical_lasso", []), ("array emp_cov", ["rank=2", "shape=2x2", "sum=10"]), ("value alpha", ["kind=FLOAT", "number=0.5"]), ("value tol", ["kind=FLOAT", "number=0.5"]), ("value max_iter", ["kind=INT", "integer=2"]), ("value return_costs", ["kind=BOOL", "number=1"])]
   case "covariance.fast_mcd" do
     let _ ← Mojolearn.Covariance.fastMcd (X := (typedArray 2 0)) (supportFraction := Arg.given (.float 0.5))
     return checkRecord (← lastRecord) [("function covariance.fast_mcd", []), ("array X", ["rank=2", "shape=2x2", "sum=10"]), ("value support_fraction", ["kind=FLOAT", "number=0.5"])]
@@ -236,9 +239,6 @@ def main : IO UInt32 := do
   case "decomposition.dict_learning_online" do
     let _ ← Mojolearn.Decomposition.dictLearningOnline (X := (typedArray 2 0)) (dictInit := (Option.some (typedArray 2 10))) (nComponents := Arg.given (.int 3)) (alpha := Arg.given (.float 0.5)) (returnCode := Arg.given (.bool false)) (method := Arg.given (.text "cd"))
     return checkRecord (← lastRecord) [("function decomposition.dict_learning_online", []), ("array X", ["rank=2", "shape=2x2", "sum=10"]), ("array dict_init", ["rank=2", "shape=2x2", "sum=50"]), ("value n_components", ["kind=INT", "integer=3"]), ("value alpha", ["kind=FLOAT", "number=0.5"]), ("value return_code", ["kind=BOOL", "number=0"]), ("value method", ["kind=TEXT", "text=cd"])]
-  case "ensemble.catboost_auto_learning_rate" do
-    let _ ← Mojolearn.Ensemble.catboostAutoLearningRate (loss := Arg.given (.text "a")) (nRows := Arg.given (.float 0.5)) (iterations := Arg.given (.float 0.5)) (useBestModel := Arg.given (.bool true)) (boostFromAverage := Arg.given (.bool true))
-    return checkRecord (← lastRecord) [("function ensemble.catboost_auto_learning_rate", []), ("value loss", ["kind=TEXT", "text=a"]), ("value n_rows", ["kind=FLOAT", "number=0.5"]), ("value iterations", ["kind=FLOAT", "number=0.5"]), ("value use_best_model", ["kind=BOOL", "number=1"]), ("value boost_from_average", ["kind=BOOL", "number=1"])]
   case "IVFPQIndex" do
     let _ ← IVFPQIndex.new { nLists := Arg.given (.int 2), nProbes := Arg.given (.int 2), pqDim := Arg.given (.int 2) }
     return checkRecord (← lastRecord) [("construct IVFPQIndex", []), ("value n_lists", ["kind=INT", "integer=2"]), ("value n_probes", ["kind=INT", "integer=2"]), ("value pq_dim", ["kind=INT", "integer=2"])]

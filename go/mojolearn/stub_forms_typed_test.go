@@ -282,6 +282,10 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			_, err := CovarianceLogLikelihood(typedArray(2, 0), typedArray(2, 10))
 			return err
 		}, []typedLine{{"function covariance.log_likelihood", nil}, {"array emp_cov", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array precision", []string{"rank=2", "shape=2x2", "sum=50"}}}},
+		{"covariance.graphical_lasso", func() error {
+			_, err := CovarianceGraphicalLasso(typedArray(2, 0), CovarianceGraphicalLassoAlpha(0.5), CovarianceGraphicalLassoTol(0.5), CovarianceGraphicalLassoMaxIter(2), CovarianceGraphicalLassoReturnCosts(true))
+			return err
+		}, []typedLine{{"function covariance.graphical_lasso", nil}, {"array emp_cov", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value alpha", []string{"kind=FLOAT", "number=0.5"}}, {"value tol", []string{"kind=FLOAT", "number=0.5"}}, {"value max_iter", []string{"kind=INT", "integer=2"}}, {"value return_costs", []string{"kind=BOOL", "number=1"}}}},
 		{"covariance.fast_mcd", func() error {
 			_, err := CovarianceFastMcd(typedArray(2, 0), CovarianceFastMcdSupportFraction(0.5))
 			return err
@@ -314,10 +318,6 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			_, err := DecompositionDictLearningOnline(typedArray(2, 0), typedArray(2, 10), DecompositionDictLearningOnlineNComponents(3), DecompositionDictLearningOnlineAlpha(0.5), DecompositionDictLearningOnlineReturnCode(false), DecompositionDictLearningOnlineMethod("cd"))
 			return err
 		}, []typedLine{{"function decomposition.dict_learning_online", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array dict_init", []string{"rank=2", "shape=2x2", "sum=50"}}, {"value n_components", []string{"kind=INT", "integer=3"}}, {"value alpha", []string{"kind=FLOAT", "number=0.5"}}, {"value return_code", []string{"kind=BOOL", "number=0"}}, {"value method", []string{"kind=TEXT", "text=cd"}}}},
-		{"ensemble.catboost_auto_learning_rate", func() error {
-			_, err := EnsembleCatboostAutoLearningRate(EnsembleCatboostAutoLearningRateLoss("a"), EnsembleCatboostAutoLearningRateNRows(Float(0.5)), EnsembleCatboostAutoLearningRateIterations(Float(0.5)), EnsembleCatboostAutoLearningRateUseBestModel(true), EnsembleCatboostAutoLearningRateBoostFromAverage(true))
-			return err
-		}, []typedLine{{"function ensemble.catboost_auto_learning_rate", nil}, {"value loss", []string{"kind=TEXT", "text=a"}}, {"value n_rows", []string{"kind=FLOAT", "number=0.5"}}, {"value iterations", []string{"kind=FLOAT", "number=0.5"}}, {"value use_best_model", []string{"kind=BOOL", "number=1"}}, {"value boost_from_average", []string{"kind=BOOL", "number=1"}}}},
 		{"IVFPQIndex", func() error {
 			m, err := NewIVFPQIndex(2, 2, IVFPQIndexParams{PqDim: Some(2)})
 			if err != nil {

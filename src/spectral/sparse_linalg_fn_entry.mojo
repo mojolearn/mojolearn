@@ -339,7 +339,7 @@ def _linear[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr,
     # A and M finite; the powers of two that bring A and b near 1 (module note)
     var norm = sparse_row_norm(op.csr, who)
     var e = 0 if operation == SL_OP_MINRES and pre != PRE_NONE else sparse_mild_exponent(norm)
-    var f = sparse_mild_exponent(sparse_largest_word(a[_A_B], m))
+    var b_exp = sparse_mild_exponent(sparse_largest_word(a[_A_B], m))
     var system = op.csr.copy()
     var held_a = List[Float32]()
     if e != 0:
@@ -347,16 +347,16 @@ def _linear[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr,
         system.values = Int(held_a.unsafe_ptr())
     var held_b = List[Float32]()
     var b_at = a[_A_B]
-    if f != 0:
-        held_b = sparse_scaled_words(b_at, m, f)
+    if b_exp != 0:
+        held_b = sparse_scaled_words(b_at, m, b_exp)
         b_at = Int(held_b.unsafe_ptr())
     var held_x = List[Float32]()
     var x_at = a[_A_X0]
-    if x_at != 0 and f != e:
-        held_x = sparse_scaled_words(x_at, n, f - e)
+    if x_at != 0 and b_exp != e:
+        held_x = sparse_scaled_words(x_at, n, b_exp - e)
         x_at = Int(held_x.unsafe_ptr())
     # lsqr's and lsmr's tolerances are relative to b and A; the others' atol is a norm of b's size
-    var ask = KrylovAsk(b=b_at, x0=x_at, rtol=rtol, atol=atol if least_squares else tf_ldexp(atol, f), btol=btol,
+    var ask = KrylovAsk(b=b_at, x0=x_at, rtol=rtol, atol=atol if least_squares else tf_ldexp(atol, b_exp), btol=btol,
                         conlim=conlim, damp=tf_ldexp(abs(damp), e), shift=tf_ldexp(shift, e), maxiter=maxiter,
                         restart=restart, pre=pre, check=q[_Q_CHECK] != 0, variance=q[_Q_VARIANCE] != 0, outer=outer,
                         front=q[_Q_FRONT] != 0, stored=q[_Q_STORED] != 0, smallest=q[_Q_TRUNCATE] != 0)
@@ -392,11 +392,11 @@ def _linear[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr,
     comptime if DEVICE:
         var ctx = process_ctx[TD_CTX_SLOT]()
         var ops = KrylovDeviceOps(ctx, matrices, sizes, basis)
-        _solve(operation, ops, m, n, ask, e, f, fields)
+        _solve(operation, ops, m, n, ask, e, b_exp, fields)
         _ = ops^
     else:
         var ops = KrylovHostOps(matrices, sizes)
-        _solve(operation, ops, m, n, ask, e, f, fields)
+        _solve(operation, ops, m, n, ask, e, b_exp, fields)
         _ = ops^
     _ = op^  # read through their addresses above
     _ = turned^

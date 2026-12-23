@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 969390396024480149
+const schemaHash int64 = 371179812738666781
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -2391,7 +2391,7 @@ type ElasticNetParams struct {
 	Alpha        Opt[float64] `ml:"alpha"`         // Overall penalty strength, >= 0. Default: 1.0.
 	L1Ratio      Opt[float64] `ml:"l1_ratio"`      // The l1 share of the penalty, in [0, 1]; 1.0 is the lasso. Default: 0.5.
 	FitIntercept Opt[bool]    `ml:"fit_intercept"` // Whether to fit an (unpenalized) intercept. Default: True.
-	Precompute   Opt[Value]   `ml:"precompute"`    // Whether to use a precomputed Gram matrix (X'X) to speed up the fit, or the matrix itself, an array of shape (n_features, n_features). True runs scikit-learn's Gram-matrix coordinate descent, for up to 256 features (a wider X raises `NotImplementedError`); False never forms the Gram matrix (the coordinate descent over the rows, as scikit-learn's False does); 'auto', the default here, lets the fit choose by size: the Gram matrix for a tall X where it is less work, else the rows. scikit-learn's default is False; every choice reaches the same minimizer to rounding. A given matrix is read as scikit-learn reads it: it must be that of the X the fit sees, so with fit_intercept=True give it for centered columns (otherwise the fit warns, puts it aside and goes on as with 'auto'), and with sample_weight for rows scaled by the square root of the weights (rescaled to sum to the number of rows); one element is compared with X's own and a matrix that differs there raises `ValueError`. It is read in float32, for up to 256 features. In `fast` mode the fit chooses its own route for True and for a given matrix, which it checks. One of 'auto'. Default: 'auto'.
+	Precompute   Opt[Value]   `ml:"precompute"`    // Whether to use a precomputed Gram matrix (X'X) to speed up the fit, or the matrix itself, an array of shape (n_features, n_features). True runs scikit-learn's Gram-matrix coordinate descent; False never forms the Gram matrix (the coordinate descent over the rows, as scikit-learn's False does); 'auto', the default here, lets the fit choose by size: the Gram matrix for a tall X where it is less work, else the rows. scikit-learn's default is False; every choice reaches the same minimizer to rounding. A given matrix is read as scikit-learn reads it: it must be that of the X the fit sees, so with fit_intercept=True give it for centered columns (otherwise the fit warns, puts it aside and goes on as with 'auto'), and with sample_weight for rows scaled by the square root of the weights (rescaled to sum to the number of rows); one element is compared with X's own and a matrix that differs there raises `ValueError`. It is read in float32. Inside another estimator (a pipeline, a search, bagging) every fit compares the matrix with the rows that fit is given, in the same way. In `fast` mode the fit chooses its own route for True and for a given matrix, which it checks. One of 'auto'. Default: 'auto'.
 	MaxIter      Opt[int]     `ml:"max_iter"`      // Maximum number of coordinate-descent epochs. Default: 1000.
 	CopyX        Opt[bool]    `ml:"copy_X"`        // Accepted for scikit-learn compatibility; it does not change the result. The fit reads `X` into its own float32 copy and never writes the caller's array, so True and False fit the same model (scikit-learn's False allows, but does not require, overwriting). Default: True.
 	Tol          Opt[float64] `ml:"tol"`           // The tolerance of the stopping rule: after a sweep in which the largest coefficient change is at most tol times the largest coefficient (or the last sweep), the duality gap is computed and the fit stops when it is below tol times the squared norm of the (centered) y. Default: 0.0001.
@@ -14195,7 +14195,7 @@ type GaussianProcessRegressor struct {
 	nFeaturesInScalar[int64]
 }
 type GaussianProcessRegressorParams struct {
-	Kernel             Opt[Estimator] `ml:"kernel"`               // A combination of RBF, Matern, ConstantKernel, WhiteKernel, TanimotoKernel and MinMaxKernel with + and *; None means ConstantKernel(1.0, 'fixed') * RBF(1.0, 'fixed'). Default: None.
+	Kernel             Opt[Estimator] `ml:"kernel"`               // A combination of RBF, Matern, RationalQuadratic, ExpSineSquared, DotProduct, PairwiseKernel, ConstantKernel, WhiteKernel, TanimotoKernel and MinMaxKernel with +, * and **; None means ConstantKernel(1.0, 'fixed') * RBF(1.0, 'fixed'). Default: None.
 	Alpha              Opt[float64]   `ml:"alpha"`                // Value added to the diagonal of the training kernel matrix (a ridge); NaN, negative and infinite values are refused at fit time. The default is 2**-20 (about 9.5e-7) where scikit-learn's is 1e-10: the kernel matrix is factored in float32, in which 1e-10 added to a diagonal near 1 is lost. Default: 9.5367431640625e-07.
 	Optimizer          Opt[string]    `ml:"optimizer"`            // 'fmin_l_bfgs_b' (the default) maximizes the log marginal likelihood over the kernel's free hyperparameters (the default kernel has none, so it is used as passed); None fits the kernel as passed. One of 'fmin_l_bfgs_b', 'none', 'nonE', 'noNe', 'noNE', 'nOne', 'nOnE', 'nONe', 'nONE', 'None', 'NonE', 'NoNe', 'NoNE', 'NOne', 'NOnE', 'NONe', 'NONE'. Default: 'fmin_l_bfgs_b'.
 	NRestartsOptimizer Opt[int]       `ml:"n_restarts_optimizer"` // Number of extra optimizer runs from log-uniform random starting points within the bounds. Default: 0.
@@ -14443,13 +14443,13 @@ type GaussianProcessClassifier struct {
 	nFeaturesInScalar[int64]
 }
 type GaussianProcessClassifierParams struct {
-	Kernel             Opt[Estimator] `ml:"kernel"`               // A combination of RBF, Matern, ConstantKernel, WhiteKernel, TanimotoKernel and MinMaxKernel with + and *; None means ConstantKernel(1.0) * RBF(1.0). Default: None.
-	Optimizer          Opt[Value]     `ml:"optimizer"`            // Only None (or 'none') is accepted: the kernel's hyperparameters are kept as passed, so the fitted kernel_ is the kernel given. scikit-learn's default 'fmin_l_bfgs_b' optimizes them; with a kernel that has no free hyperparameter the two agree. One of 'none', 'nonE', 'noNe', 'noNE', 'nOne', 'nOnE', 'nONe', 'nONE', 'None', 'NonE', 'NoNe', 'NoNE', 'NOne', 'NOnE', 'NONe', 'NONE'. Default: None.
-	NRestartsOptimizer Opt[int]       `ml:"n_restarts_optimizer"` // Only 0 is accepted. Default: 0.
+	Kernel             Opt[Estimator] `ml:"kernel"`               // A combination of RBF, Matern, RationalQuadratic, ExpSineSquared, DotProduct, PairwiseKernel, ConstantKernel, WhiteKernel, TanimotoKernel and MinMaxKernel with +, * and **; None means ConstantKernel(1.0) * RBF(1.0). Default: None.
+	Optimizer          Opt[string]    `ml:"optimizer"`            // 'fmin_l_bfgs_b' (the default) maximizes the log marginal likelihood of the Laplace approximation over the kernel's free hyperparameters (the default kernel has none, so it is used as passed); with more than two classes each one-vs-rest problem has its own. None fits the kernel as passed. A function is not taken. One of 'fmin_l_bfgs_b', 'none', 'nonE', 'noNe', 'noNE', 'nOne', 'nOnE', 'nONe', 'nONE', 'None', 'NonE', 'NoNe', 'NoNE', 'NOne', 'NOnE', 'NONe', 'NONE'. Default: 'fmin_l_bfgs_b'.
+	NRestartsOptimizer Opt[int]       `ml:"n_restarts_optimizer"` // Number of extra optimizer runs from log-uniform random starting points within the bounds; the run of the greatest likelihood is kept. Default: 0.
 	MaxIterPredict     Opt[int]       `ml:"max_iter_predict"`     // Maximum number of Newton iterations per binary fit. Default: 100.
-	WarmStart          Opt[bool]      `ml:"warm_start"`           // When True, each search for the mode of the Laplace approximation within a fit starts from the last one's solution. A fit makes two: one for the log marginal likelihood, one for the quantities predictions use, so with True the second continues the first (it matters when max_iter_predict stops the search early); after it, each log_marginal_likelihood(theta) continues from the last one's. Nothing is kept from an earlier call of fit. Default: False.
+	WarmStart          Opt[bool]      `ml:"warm_start"`           // When True, each search for the mode of the Laplace approximation within a fit starts from the last one's solution. A fit makes two: one for the log marginal likelihood, one for the quantities predictions use, so with True the second continues the first (it matters when max_iter_predict stops the search early); the optimizer makes one for every kernel it tries, each continuing the last; after the fit, each log_marginal_likelihood(theta) continues from the last one's. Nothing is kept from an earlier call of fit. Default: False.
 	CopyXTrain         Opt[bool]      `ml:"copy_X_train"`         // Accepted for scikit-learn compatibility; it does not change the result. The fitted model always keeps its own float32 copy of the training rows (scikit-learn's True behaviour); False saves no memory. Default: True.
-	RandomState        Opt[Value]     `ml:"random_state"`         // Accepted for compatibility; nothing in the fit is random. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
+	RandomState        Opt[Value]     `ml:"random_state"`         // Seed for the optimizer's restart points, an int in [0, 2**64); every one-vs-rest problem draws the same points. None uses a fixed seed (0), so an unseeded fit gives the same result every run (scikit-learn's None draws from the global generator). Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	MultiClass         Opt[string]    `ml:"multi_class"`          // Only 'one_vs_rest' runs; 'one_vs_one' is refused. One of 'one_vs_rest'. Default: 'one_vs_rest'.
 	NJobs              Opt[int]       `ml:"n_jobs"`               // Accepted for scikit-learn compatibility; it does not change the result. The one-vs-rest binary fits run one after another on the device whatever its value. Default: None.
 	NumericMode        Opt[string]    `ml:"numeric_mode"`         // The numeric mode for this estimator; None uses the process default. One of 'fast', 'identical'. Default: None.
@@ -14459,7 +14459,7 @@ type GaussianProcessClassifierParams struct {
 type GaussianProcessClassifierLogMarginalLikelihoodArgs struct {
 	Theta        Opt[Value] `ml:"theta"`         // None returns the value computed during fit; otherwise the log of kernel_'s free hyperparameters (one entry per kernel_.n_dims, or n_classes times as many with more than two classes), at which the likelihood is evaluated. Default: None.
 	EvalGradient Opt[bool]  `ml:"eval_gradient"` // Also return the gradient with respect to theta; requires a theta and two classes. Default: False.
-	CloneKernel  Opt[bool]  `ml:"clone_kernel"`  // True evaluates a copy of kernel_. False moves kernel_ itself to theta, as in scikit-learn: predict, predict_proba and latent_mean_and_variance then use kernel_ at theta with the L_, pi_ and W_sr_ of the fit. With more than two classes and one theta per class each class keeps its own kernel: read estimators_[i].kernel_ (kernel_ then raises ValueError). The value is the same. Default: True.
+	CloneKernel  Opt[bool]  `ml:"clone_kernel"`  // True evaluates a copy of kernel_. False moves kernel_ itself to theta, as in scikit-learn: predict, predict_proba and latent_mean_and_variance then use kernel_ at theta with the L_, pi_ and W_sr_ of the fit. With more than two classes and one theta per class each class keeps its own kernel: kernel_ is the CompoundKernel of them. The value is the same. Default: True.
 }
 
 func (e *GaussianProcessClassifier) bind(m *Model) {
@@ -14529,8 +14529,8 @@ var gaussianProcessClassifierLogMarginalLikelihoodMethod = &methodInfo{name: "lo
 //   - clone_kernel: True evaluates a copy of kernel_. False moves kernel_ itself to theta, as in
 //     scikit-learn: predict, predict_proba and latent_mean_and_variance then use kernel_ at theta
 //     with the L_, pi_ and W_sr_ of the fit. With more than two classes and one theta per class
-//     each class keeps its own kernel: read estimators_[i].kernel_ (kernel_ then raises
-//     ValueError). The value is the same (default True).
+//     each class keeps its own kernel: kernel_ is the CompoundKernel of them. The value is the same
+//     (default True).
 //
 // Outputs:
 //   - log_likelihood: The log marginal likelihood.
@@ -14601,6 +14601,8 @@ var gaussianProcessClassifierInfo = &estimatorInfo{name: "GaussianProcessClassif
 // ConstantKernel is Constant kernel: k(x, y) = constant_value for every pair of points.
 //
 // Make it with NewConstantKernel; its parameters are the fields of ConstantKernelParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewConstantKernel checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreConstantKernel makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve ConstantKernel (no LoadConstantKernel): its MarshalBinary and WriteFile are refused in the core's words.
+//
+// The X of Call, Diag may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type ConstantKernel struct {
 	*Model
 	cloner[ConstantKernel]
@@ -14609,6 +14611,13 @@ type ConstantKernelParams struct {
 	ConstantValue       Opt[float64] `ml:"constant_value"`        // The constant. Default: 1.0.
 	ConstantValueBounds Opt[Value]   `ml:"constant_value_bounds"` // Bounds for the optimizer, or "fixed" to keep the value fixed; both bounds finite and positive with low <= high. Default: (1e-05, 100000.0).
 }
+type ConstantKernelCallArgs struct {
+	Y            Opt[*Matrix[float64]] `ml:"Y"`             // The second argument of the kernel, of shape (n_samples_Y, n_features); None evaluates k(X, X). Default: None.
+	EvalGradient Opt[bool]             `ml:"eval_gradient"` // Also return the gradient with respect to the log of the free hyperparameters; only with Y None. Default: False.
+}
+type ConstantKernelCloneWithThetaArgs struct {
+	Theta Opt[Value] `ml:"theta"` // The natural log of each free hyperparameter. Required.
+}
 
 func (e *ConstantKernel) bind(m *Model) {
 	*e = ConstantKernel{m, cloner[ConstantKernel]{m}}
@@ -14616,6 +14625,79 @@ func (e *ConstantKernel) bind(m *Model) {
 
 var NewConstantKernel = newOf[ConstantKernel, ConstantKernelParams](constantKernelInfo)
 var RestoreConstantKernel = restoreOf[ConstantKernel](constantKernelInfo)
+
+var constantKernelCallMethod = &methodInfo{name: "__call__", op: opPredict, fitOutput: 0, query: 10, takesY: false, noX: false, result: true, args: argsOf[ConstantKernelCallArgs]}
+
+// Call: The kernel matrix k(X, Y): a float32 array of shape (n_samples_X, n_samples_Y), one value
+// per pair of rows. With Y None it is k(X, X), and a WhiteKernel adds its noise to the diagonal;
+// with a Y it adds nothing, also where Y holds the same rows. eval_gradient=True returns the pair
+// (K, K_gradient): K_gradient, of shape (n_samples_X, n_samples_X, n_dims), is the derivative of
+// every value of K with respect to the log of each free hyperparameter, in theta's order. A
+// CompoundKernel gives one matrix per kernel on a last axis. Raises ValueError for
+// eval_gradient=True with a Y, for a Y of another number of columns, and for a hyperparameter value
+// the kernel cannot be evaluated at.
+//
+// Keyword options (Keyword(name, value)):
+//   - Y: The second argument of the kernel, of shape (n_samples_Y, n_features); None evaluates k(X,
+//     X) (default None).
+//   - eval_gradient: Also return the gradient with respect to the log of the free hyperparameters;
+//     only with Y None (default False).
+//
+// Outputs:
+//   - K: The kernel matrix, (n_samples_X, n_samples_Y); a CompoundKernel's (n_samples_X,
+//     n_samples_Y, n_kernels).
+//   - K_gradient: Its gradient, (n_samples_X, n_samples_X, n_dims); a CompoundKernel's
+//     (n_samples_X, n_samples_X, n_dims of each kernel, n_kernels). Only with eval_gradient=True.
+//
+// Call returns the Python method __call__ on X: its outputs by name (K, K_gradient), each read once from the core's RESULT. Its keyword options: Args(ConstantKernelCallArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *ConstantKernel) Call(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(constantKernelCallMethod, x, nil, opts)
+}
+
+var constantKernelDiagMethod = &methodInfo{name: "diag", op: opPredict, fitOutput: 0, query: 11, takesY: false, noX: false, result: true}
+
+// Diag: The diagonal of k(X, X), k(x, x) for every row of X, without the rest of the matrix: a
+// float32 array of shape (n_samples_X,). A CompoundKernel gives shape (n_samples_X, n_kernels).
+//
+// Outputs:
+//   - K_diag: k(x, x) of every row of X.
+//
+// Diag returns the Python method diag on X: its outputs by name (K_diag), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *ConstantKernel) Diag(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(constantKernelDiagMethod, x, nil, opts)
+}
+
+var constantKernelIsStationaryMethod = &methodInfo{name: "is_stationary", op: opPredict, fitOutput: 0, query: 12, takesY: false, noX: true, result: true}
+
+// IsStationary: Whether the kernel is stationary: whether k(x, y) depends on x - y alone. False for
+// a DotProduct, a TanimotoKernel, a MinMaxKernel and a PairwiseKernel of a metric other than 'rbf',
+// and for any kernel built from one of them.
+//
+// Outputs:
+//   - stationary: True or False.
+//
+// IsStationary returns the Python method is_stationary: its outputs by name (stationary), each read once from the core's RESULT.
+func (e *ConstantKernel) IsStationary(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(constantKernelIsStationaryMethod, nil, nil, opts)
+}
+
+var constantKernelCloneWithThetaMethod = &methodInfo{name: "clone_with_theta", op: opPredict, fitOutput: 0, query: 13, takesY: false, noX: true, result: true, args: argsOf[ConstantKernelCloneWithThetaArgs]}
+
+// CloneWithTheta: A new kernel like this one with its free hyperparameters at the exponential of
+// theta: theta holds one value per free hyperparameter (n_dims of them), in the order of the theta
+// attribute. The bounds and the fixed hyperparameters are kept, and this kernel is not changed.
+// Raises ValueError when theta has another number of entries.
+//
+// Keyword options (Keyword(name, value)):
+//   - theta: The natural log of each free hyperparameter (required).
+//
+// Outputs:
+//   - kernel: The new kernel, of this kernel's class.
+//
+// CloneWithTheta returns the Python method clone_with_theta: its outputs by name (kernel), each read once from the core's RESULT. Its keyword options: Args(ConstantKernelCloneWithThetaArgs{...}), or Arg(name, v) by name.
+func (e *ConstantKernel) CloneWithTheta(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(constantKernelCloneWithThetaMethod, nil, nil, opts)
+}
 
 // NDims returns the fitted attribute n_dims: Number of free hyperparameters (the length of theta).
 func (e *ConstantKernel) NDims() (int64, error) {
@@ -14632,11 +14714,23 @@ func (e *ConstantKernel) Bounds() (*Matrix[float64], error) {
 	return attributeAs[float64](modelOf(e), "bounds")
 }
 
-var constantKernelInfo = &estimatorInfo{name: "ConstantKernel", params: paramsOf[ConstantKernelParams], wrap: wrapAs[ConstantKernel], fit: nil, methods: []*methodInfo{}, attributes: []string{"n_dims", "theta", "bounds"}}
+// Hyperparameters returns the fitted attribute hyperparameters: Every hyperparameter, the fixed ones too: a list of records with name, value_type ('numeric'), bounds (a list of (low, high) pairs, one per element, or 'fixed'), n_elements and fixed. The names inside a Sum or a Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel. A JSON document.
+func (e *ConstantKernel) Hyperparameters() (JSON, error) {
+	return attributeJSON(modelOf(e), "hyperparameters")
+}
+
+// RequiresVectorInput returns the fitted attribute requires_vector_input: False for a kernel that reads no feature (ConstantKernel, WhiteKernel and what is built of them alone), else True.
+func (e *ConstantKernel) RequiresVectorInput() (bool, error) {
+	return attributeBool(modelOf(e), "requires_vector_input")
+}
+
+var constantKernelInfo = &estimatorInfo{name: "ConstantKernel", params: paramsOf[ConstantKernelParams], wrap: wrapAs[ConstantKernel], fit: nil, methods: []*methodInfo{constantKernelCallMethod, constantKernelDiagMethod, constantKernelIsStationaryMethod, constantKernelCloneWithThetaMethod}, attributes: []string{"n_dims", "theta", "bounds", "hyperparameters", "requires_vector_input"}}
 
 // WhiteKernel is White noise kernel: adds noise_level to the training diagonal.
 //
 // Make it with NewWhiteKernel; its parameters are the fields of WhiteKernelParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewWhiteKernel checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreWhiteKernel makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve WhiteKernel (no LoadWhiteKernel): its MarshalBinary and WriteFile are refused in the core's words.
+//
+// The X of Call, Diag may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type WhiteKernel struct {
 	*Model
 	cloner[WhiteKernel]
@@ -14645,6 +14739,13 @@ type WhiteKernelParams struct {
 	NoiseLevel       Opt[float64] `ml:"noise_level"`        // The noise variance. Default: 1.0.
 	NoiseLevelBounds Opt[Value]   `ml:"noise_level_bounds"` // Bounds for the optimizer, or "fixed" to keep the value fixed; both bounds finite and positive with low <= high. Default: (1e-05, 100000.0).
 }
+type WhiteKernelCallArgs struct {
+	Y            Opt[*Matrix[float64]] `ml:"Y"`             // The second argument of the kernel, of shape (n_samples_Y, n_features); None evaluates k(X, X). Default: None.
+	EvalGradient Opt[bool]             `ml:"eval_gradient"` // Also return the gradient with respect to the log of the free hyperparameters; only with Y None. Default: False.
+}
+type WhiteKernelCloneWithThetaArgs struct {
+	Theta Opt[Value] `ml:"theta"` // The natural log of each free hyperparameter. Required.
+}
 
 func (e *WhiteKernel) bind(m *Model) {
 	*e = WhiteKernel{m, cloner[WhiteKernel]{m}}
@@ -14652,6 +14753,79 @@ func (e *WhiteKernel) bind(m *Model) {
 
 var NewWhiteKernel = newOf[WhiteKernel, WhiteKernelParams](whiteKernelInfo)
 var RestoreWhiteKernel = restoreOf[WhiteKernel](whiteKernelInfo)
+
+var whiteKernelCallMethod = &methodInfo{name: "__call__", op: opPredict, fitOutput: 0, query: 10, takesY: false, noX: false, result: true, args: argsOf[WhiteKernelCallArgs]}
+
+// Call: The kernel matrix k(X, Y): a float32 array of shape (n_samples_X, n_samples_Y), one value
+// per pair of rows. With Y None it is k(X, X), and a WhiteKernel adds its noise to the diagonal;
+// with a Y it adds nothing, also where Y holds the same rows. eval_gradient=True returns the pair
+// (K, K_gradient): K_gradient, of shape (n_samples_X, n_samples_X, n_dims), is the derivative of
+// every value of K with respect to the log of each free hyperparameter, in theta's order. A
+// CompoundKernel gives one matrix per kernel on a last axis. Raises ValueError for
+// eval_gradient=True with a Y, for a Y of another number of columns, and for a hyperparameter value
+// the kernel cannot be evaluated at.
+//
+// Keyword options (Keyword(name, value)):
+//   - Y: The second argument of the kernel, of shape (n_samples_Y, n_features); None evaluates k(X,
+//     X) (default None).
+//   - eval_gradient: Also return the gradient with respect to the log of the free hyperparameters;
+//     only with Y None (default False).
+//
+// Outputs:
+//   - K: The kernel matrix, (n_samples_X, n_samples_Y); a CompoundKernel's (n_samples_X,
+//     n_samples_Y, n_kernels).
+//   - K_gradient: Its gradient, (n_samples_X, n_samples_X, n_dims); a CompoundKernel's
+//     (n_samples_X, n_samples_X, n_dims of each kernel, n_kernels). Only with eval_gradient=True.
+//
+// Call returns the Python method __call__ on X: its outputs by name (K, K_gradient), each read once from the core's RESULT. Its keyword options: Args(WhiteKernelCallArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *WhiteKernel) Call(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(whiteKernelCallMethod, x, nil, opts)
+}
+
+var whiteKernelDiagMethod = &methodInfo{name: "diag", op: opPredict, fitOutput: 0, query: 11, takesY: false, noX: false, result: true}
+
+// Diag: The diagonal of k(X, X), k(x, x) for every row of X, without the rest of the matrix: a
+// float32 array of shape (n_samples_X,). A CompoundKernel gives shape (n_samples_X, n_kernels).
+//
+// Outputs:
+//   - K_diag: k(x, x) of every row of X.
+//
+// Diag returns the Python method diag on X: its outputs by name (K_diag), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *WhiteKernel) Diag(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(whiteKernelDiagMethod, x, nil, opts)
+}
+
+var whiteKernelIsStationaryMethod = &methodInfo{name: "is_stationary", op: opPredict, fitOutput: 0, query: 12, takesY: false, noX: true, result: true}
+
+// IsStationary: Whether the kernel is stationary: whether k(x, y) depends on x - y alone. False for
+// a DotProduct, a TanimotoKernel, a MinMaxKernel and a PairwiseKernel of a metric other than 'rbf',
+// and for any kernel built from one of them.
+//
+// Outputs:
+//   - stationary: True or False.
+//
+// IsStationary returns the Python method is_stationary: its outputs by name (stationary), each read once from the core's RESULT.
+func (e *WhiteKernel) IsStationary(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(whiteKernelIsStationaryMethod, nil, nil, opts)
+}
+
+var whiteKernelCloneWithThetaMethod = &methodInfo{name: "clone_with_theta", op: opPredict, fitOutput: 0, query: 13, takesY: false, noX: true, result: true, args: argsOf[WhiteKernelCloneWithThetaArgs]}
+
+// CloneWithTheta: A new kernel like this one with its free hyperparameters at the exponential of
+// theta: theta holds one value per free hyperparameter (n_dims of them), in the order of the theta
+// attribute. The bounds and the fixed hyperparameters are kept, and this kernel is not changed.
+// Raises ValueError when theta has another number of entries.
+//
+// Keyword options (Keyword(name, value)):
+//   - theta: The natural log of each free hyperparameter (required).
+//
+// Outputs:
+//   - kernel: The new kernel, of this kernel's class.
+//
+// CloneWithTheta returns the Python method clone_with_theta: its outputs by name (kernel), each read once from the core's RESULT. Its keyword options: Args(WhiteKernelCloneWithThetaArgs{...}), or Arg(name, v) by name.
+func (e *WhiteKernel) CloneWithTheta(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(whiteKernelCloneWithThetaMethod, nil, nil, opts)
+}
 
 // NDims returns the fitted attribute n_dims: Number of free hyperparameters (the length of theta).
 func (e *WhiteKernel) NDims() (int64, error) { return attributeScalar[int64](modelOf(e), "n_dims") }
@@ -14666,11 +14840,23 @@ func (e *WhiteKernel) Bounds() (*Matrix[float64], error) {
 	return attributeAs[float64](modelOf(e), "bounds")
 }
 
-var whiteKernelInfo = &estimatorInfo{name: "WhiteKernel", params: paramsOf[WhiteKernelParams], wrap: wrapAs[WhiteKernel], fit: nil, methods: []*methodInfo{}, attributes: []string{"n_dims", "theta", "bounds"}}
+// Hyperparameters returns the fitted attribute hyperparameters: Every hyperparameter, the fixed ones too: a list of records with name, value_type ('numeric'), bounds (a list of (low, high) pairs, one per element, or 'fixed'), n_elements and fixed. The names inside a Sum or a Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel. A JSON document.
+func (e *WhiteKernel) Hyperparameters() (JSON, error) {
+	return attributeJSON(modelOf(e), "hyperparameters")
+}
+
+// RequiresVectorInput returns the fitted attribute requires_vector_input: False for a kernel that reads no feature (ConstantKernel, WhiteKernel and what is built of them alone), else True.
+func (e *WhiteKernel) RequiresVectorInput() (bool, error) {
+	return attributeBool(modelOf(e), "requires_vector_input")
+}
+
+var whiteKernelInfo = &estimatorInfo{name: "WhiteKernel", params: paramsOf[WhiteKernelParams], wrap: wrapAs[WhiteKernel], fit: nil, methods: []*methodInfo{whiteKernelCallMethod, whiteKernelDiagMethod, whiteKernelIsStationaryMethod, whiteKernelCloneWithThetaMethod}, attributes: []string{"n_dims", "theta", "bounds", "hyperparameters", "requires_vector_input"}}
 
 // RBF is Radial basis function (squared exponential) kernel.
 //
 // Make it with NewRBF; its parameters are the fields of RBFParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewRBF checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreRBF makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve RBF (no LoadRBF): its MarshalBinary and WriteFile are refused in the core's words.
+//
+// The X of Call, Diag may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type RBF struct {
 	*Model
 	cloner[RBF]
@@ -14679,6 +14865,13 @@ type RBFParams struct {
 	LengthScale       Opt[Value] `ml:"length_scale"`        // A scalar gives an isotropic kernel; a sequence of n_features values one length scale per feature. Default: 1.0.
 	LengthScaleBounds Opt[Value] `ml:"length_scale_bounds"` // One pair for every length scale, one pair per length scale (rows x 2), or "fixed". Default: (1e-05, 100000.0).
 }
+type RBFCallArgs struct {
+	Y            Opt[*Matrix[float64]] `ml:"Y"`             // The second argument of the kernel, of shape (n_samples_Y, n_features); None evaluates k(X, X). Default: None.
+	EvalGradient Opt[bool]             `ml:"eval_gradient"` // Also return the gradient with respect to the log of the free hyperparameters; only with Y None. Default: False.
+}
+type RBFCloneWithThetaArgs struct {
+	Theta Opt[Value] `ml:"theta"` // The natural log of each free hyperparameter. Required.
+}
 
 func (e *RBF) bind(m *Model) {
 	*e = RBF{m, cloner[RBF]{m}}
@@ -14686,6 +14879,79 @@ func (e *RBF) bind(m *Model) {
 
 var NewRBF = newOf[RBF, RBFParams](rBFInfo)
 var RestoreRBF = restoreOf[RBF](rBFInfo)
+
+var rBFCallMethod = &methodInfo{name: "__call__", op: opPredict, fitOutput: 0, query: 10, takesY: false, noX: false, result: true, args: argsOf[RBFCallArgs]}
+
+// Call: The kernel matrix k(X, Y): a float32 array of shape (n_samples_X, n_samples_Y), one value
+// per pair of rows. With Y None it is k(X, X), and a WhiteKernel adds its noise to the diagonal;
+// with a Y it adds nothing, also where Y holds the same rows. eval_gradient=True returns the pair
+// (K, K_gradient): K_gradient, of shape (n_samples_X, n_samples_X, n_dims), is the derivative of
+// every value of K with respect to the log of each free hyperparameter, in theta's order. A
+// CompoundKernel gives one matrix per kernel on a last axis. Raises ValueError for
+// eval_gradient=True with a Y, for a Y of another number of columns, and for a hyperparameter value
+// the kernel cannot be evaluated at.
+//
+// Keyword options (Keyword(name, value)):
+//   - Y: The second argument of the kernel, of shape (n_samples_Y, n_features); None evaluates k(X,
+//     X) (default None).
+//   - eval_gradient: Also return the gradient with respect to the log of the free hyperparameters;
+//     only with Y None (default False).
+//
+// Outputs:
+//   - K: The kernel matrix, (n_samples_X, n_samples_Y); a CompoundKernel's (n_samples_X,
+//     n_samples_Y, n_kernels).
+//   - K_gradient: Its gradient, (n_samples_X, n_samples_X, n_dims); a CompoundKernel's
+//     (n_samples_X, n_samples_X, n_dims of each kernel, n_kernels). Only with eval_gradient=True.
+//
+// Call returns the Python method __call__ on X: its outputs by name (K, K_gradient), each read once from the core's RESULT. Its keyword options: Args(RBFCallArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *RBF) Call(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(rBFCallMethod, x, nil, opts)
+}
+
+var rBFDiagMethod = &methodInfo{name: "diag", op: opPredict, fitOutput: 0, query: 11, takesY: false, noX: false, result: true}
+
+// Diag: The diagonal of k(X, X), k(x, x) for every row of X, without the rest of the matrix: a
+// float32 array of shape (n_samples_X,). A CompoundKernel gives shape (n_samples_X, n_kernels).
+//
+// Outputs:
+//   - K_diag: k(x, x) of every row of X.
+//
+// Diag returns the Python method diag on X: its outputs by name (K_diag), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *RBF) Diag(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(rBFDiagMethod, x, nil, opts)
+}
+
+var rBFIsStationaryMethod = &methodInfo{name: "is_stationary", op: opPredict, fitOutput: 0, query: 12, takesY: false, noX: true, result: true}
+
+// IsStationary: Whether the kernel is stationary: whether k(x, y) depends on x - y alone. False for
+// a DotProduct, a TanimotoKernel, a MinMaxKernel and a PairwiseKernel of a metric other than 'rbf',
+// and for any kernel built from one of them.
+//
+// Outputs:
+//   - stationary: True or False.
+//
+// IsStationary returns the Python method is_stationary: its outputs by name (stationary), each read once from the core's RESULT.
+func (e *RBF) IsStationary(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(rBFIsStationaryMethod, nil, nil, opts)
+}
+
+var rBFCloneWithThetaMethod = &methodInfo{name: "clone_with_theta", op: opPredict, fitOutput: 0, query: 13, takesY: false, noX: true, result: true, args: argsOf[RBFCloneWithThetaArgs]}
+
+// CloneWithTheta: A new kernel like this one with its free hyperparameters at the exponential of
+// theta: theta holds one value per free hyperparameter (n_dims of them), in the order of the theta
+// attribute. The bounds and the fixed hyperparameters are kept, and this kernel is not changed.
+// Raises ValueError when theta has another number of entries.
+//
+// Keyword options (Keyword(name, value)):
+//   - theta: The natural log of each free hyperparameter (required).
+//
+// Outputs:
+//   - kernel: The new kernel, of this kernel's class.
+//
+// CloneWithTheta returns the Python method clone_with_theta: its outputs by name (kernel), each read once from the core's RESULT. Its keyword options: Args(RBFCloneWithThetaArgs{...}), or Arg(name, v) by name.
+func (e *RBF) CloneWithTheta(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(rBFCloneWithThetaMethod, nil, nil, opts)
+}
 
 // NDims returns the fitted attribute n_dims: Number of free hyperparameters (the length of theta).
 func (e *RBF) NDims() (int64, error) { return attributeScalar[int64](modelOf(e), "n_dims") }
@@ -14698,11 +14964,23 @@ func (e *RBF) Bounds() (*Matrix[float64], error) {
 	return attributeAs[float64](modelOf(e), "bounds")
 }
 
-var rBFInfo = &estimatorInfo{name: "RBF", params: paramsOf[RBFParams], wrap: wrapAs[RBF], fit: nil, methods: []*methodInfo{}, attributes: []string{"n_dims", "theta", "bounds"}}
+// Hyperparameters returns the fitted attribute hyperparameters: Every hyperparameter, the fixed ones too: a list of records with name, value_type ('numeric'), bounds (a list of (low, high) pairs, one per element, or 'fixed'), n_elements and fixed. The names inside a Sum or a Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel. A JSON document.
+func (e *RBF) Hyperparameters() (JSON, error) {
+	return attributeJSON(modelOf(e), "hyperparameters")
+}
 
-// Matern is Matern kernel with nu in {0.5, 1.5, 2.5}.
+// RequiresVectorInput returns the fitted attribute requires_vector_input: False for a kernel that reads no feature (ConstantKernel, WhiteKernel and what is built of them alone), else True.
+func (e *RBF) RequiresVectorInput() (bool, error) {
+	return attributeBool(modelOf(e), "requires_vector_input")
+}
+
+var rBFInfo = &estimatorInfo{name: "RBF", params: paramsOf[RBFParams], wrap: wrapAs[RBF], fit: nil, methods: []*methodInfo{rBFCallMethod, rBFDiagMethod, rBFIsStationaryMethod, rBFCloneWithThetaMethod}, attributes: []string{"n_dims", "theta", "bounds", "hyperparameters", "requires_vector_input"}}
+
+// Matern is Matern kernel of smoothness nu. nu 0.5 is the absolute exponential kernel, 1.5 and 2.5 are once and twice differentiable functions and have closed forms; every other positive nu up to 1000 is evaluated through the modified Bessel function of the second kind, and infinity is the RBF kernel.
 //
 // Make it with NewMatern; its parameters are the fields of MaternParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewMatern checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreMatern makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve Matern (no LoadMatern): its MarshalBinary and WriteFile are refused in the core's words.
+//
+// The X of Call, Diag may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type Matern struct {
 	*Model
 	cloner[Matern]
@@ -14710,7 +14988,14 @@ type Matern struct {
 type MaternParams struct {
 	LengthScale       Opt[Value]   `ml:"length_scale"`        // A scalar gives an isotropic kernel; a sequence of n_features values one length scale per feature. Default: 1.0.
 	LengthScaleBounds Opt[Value]   `ml:"length_scale_bounds"` // One pair for every length scale, one pair per length scale (rows x 2), or "fixed". Default: (1e-05, 100000.0).
-	Nu                Opt[float64] `ml:"nu"`                  // Smoothness: 0.5, 1.5 or 2.5. Default: 1.5.
+	Nu                Opt[float64] `ml:"nu"`                  // Smoothness: a positive number up to 1000, or infinity for the RBF kernel. It is not a free hyperparameter: the optimizer keeps it. Default: 1.5.
+}
+type MaternCallArgs struct {
+	Y            Opt[*Matrix[float64]] `ml:"Y"`             // The second argument of the kernel, of shape (n_samples_Y, n_features); None evaluates k(X, X). Default: None.
+	EvalGradient Opt[bool]             `ml:"eval_gradient"` // Also return the gradient with respect to the log of the free hyperparameters; only with Y None. Default: False.
+}
+type MaternCloneWithThetaArgs struct {
+	Theta Opt[Value] `ml:"theta"` // The natural log of each free hyperparameter. Required.
 }
 
 func (e *Matern) bind(m *Model) {
@@ -14719,6 +15004,79 @@ func (e *Matern) bind(m *Model) {
 
 var NewMatern = newOf[Matern, MaternParams](maternInfo)
 var RestoreMatern = restoreOf[Matern](maternInfo)
+
+var maternCallMethod = &methodInfo{name: "__call__", op: opPredict, fitOutput: 0, query: 10, takesY: false, noX: false, result: true, args: argsOf[MaternCallArgs]}
+
+// Call: The kernel matrix k(X, Y): a float32 array of shape (n_samples_X, n_samples_Y), one value
+// per pair of rows. With Y None it is k(X, X), and a WhiteKernel adds its noise to the diagonal;
+// with a Y it adds nothing, also where Y holds the same rows. eval_gradient=True returns the pair
+// (K, K_gradient): K_gradient, of shape (n_samples_X, n_samples_X, n_dims), is the derivative of
+// every value of K with respect to the log of each free hyperparameter, in theta's order. A
+// CompoundKernel gives one matrix per kernel on a last axis. Raises ValueError for
+// eval_gradient=True with a Y, for a Y of another number of columns, and for a hyperparameter value
+// the kernel cannot be evaluated at.
+//
+// Keyword options (Keyword(name, value)):
+//   - Y: The second argument of the kernel, of shape (n_samples_Y, n_features); None evaluates k(X,
+//     X) (default None).
+//   - eval_gradient: Also return the gradient with respect to the log of the free hyperparameters;
+//     only with Y None (default False).
+//
+// Outputs:
+//   - K: The kernel matrix, (n_samples_X, n_samples_Y); a CompoundKernel's (n_samples_X,
+//     n_samples_Y, n_kernels).
+//   - K_gradient: Its gradient, (n_samples_X, n_samples_X, n_dims); a CompoundKernel's
+//     (n_samples_X, n_samples_X, n_dims of each kernel, n_kernels). Only with eval_gradient=True.
+//
+// Call returns the Python method __call__ on X: its outputs by name (K, K_gradient), each read once from the core's RESULT. Its keyword options: Args(MaternCallArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *Matern) Call(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(maternCallMethod, x, nil, opts)
+}
+
+var maternDiagMethod = &methodInfo{name: "diag", op: opPredict, fitOutput: 0, query: 11, takesY: false, noX: false, result: true}
+
+// Diag: The diagonal of k(X, X), k(x, x) for every row of X, without the rest of the matrix: a
+// float32 array of shape (n_samples_X,). A CompoundKernel gives shape (n_samples_X, n_kernels).
+//
+// Outputs:
+//   - K_diag: k(x, x) of every row of X.
+//
+// Diag returns the Python method diag on X: its outputs by name (K_diag), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *Matern) Diag(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(maternDiagMethod, x, nil, opts)
+}
+
+var maternIsStationaryMethod = &methodInfo{name: "is_stationary", op: opPredict, fitOutput: 0, query: 12, takesY: false, noX: true, result: true}
+
+// IsStationary: Whether the kernel is stationary: whether k(x, y) depends on x - y alone. False for
+// a DotProduct, a TanimotoKernel, a MinMaxKernel and a PairwiseKernel of a metric other than 'rbf',
+// and for any kernel built from one of them.
+//
+// Outputs:
+//   - stationary: True or False.
+//
+// IsStationary returns the Python method is_stationary: its outputs by name (stationary), each read once from the core's RESULT.
+func (e *Matern) IsStationary(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(maternIsStationaryMethod, nil, nil, opts)
+}
+
+var maternCloneWithThetaMethod = &methodInfo{name: "clone_with_theta", op: opPredict, fitOutput: 0, query: 13, takesY: false, noX: true, result: true, args: argsOf[MaternCloneWithThetaArgs]}
+
+// CloneWithTheta: A new kernel like this one with its free hyperparameters at the exponential of
+// theta: theta holds one value per free hyperparameter (n_dims of them), in the order of the theta
+// attribute. The bounds and the fixed hyperparameters are kept, and this kernel is not changed.
+// Raises ValueError when theta has another number of entries.
+//
+// Keyword options (Keyword(name, value)):
+//   - theta: The natural log of each free hyperparameter (required).
+//
+// Outputs:
+//   - kernel: The new kernel, of this kernel's class.
+//
+// CloneWithTheta returns the Python method clone_with_theta: its outputs by name (kernel), each read once from the core's RESULT. Its keyword options: Args(MaternCloneWithThetaArgs{...}), or Arg(name, v) by name.
+func (e *Matern) CloneWithTheta(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(maternCloneWithThetaMethod, nil, nil, opts)
+}
 
 // NDims returns the fitted attribute n_dims: Number of free hyperparameters (the length of theta).
 func (e *Matern) NDims() (int64, error) { return attributeScalar[int64](modelOf(e), "n_dims") }
@@ -14731,11 +15089,23 @@ func (e *Matern) Bounds() (*Matrix[float64], error) {
 	return attributeAs[float64](modelOf(e), "bounds")
 }
 
-var maternInfo = &estimatorInfo{name: "Matern", params: paramsOf[MaternParams], wrap: wrapAs[Matern], fit: nil, methods: []*methodInfo{}, attributes: []string{"n_dims", "theta", "bounds"}}
+// Hyperparameters returns the fitted attribute hyperparameters: Every hyperparameter, the fixed ones too: a list of records with name, value_type ('numeric'), bounds (a list of (low, high) pairs, one per element, or 'fixed'), n_elements and fixed. The names inside a Sum or a Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel. A JSON document.
+func (e *Matern) Hyperparameters() (JSON, error) {
+	return attributeJSON(modelOf(e), "hyperparameters")
+}
+
+// RequiresVectorInput returns the fitted attribute requires_vector_input: False for a kernel that reads no feature (ConstantKernel, WhiteKernel and what is built of them alone), else True.
+func (e *Matern) RequiresVectorInput() (bool, error) {
+	return attributeBool(modelOf(e), "requires_vector_input")
+}
+
+var maternInfo = &estimatorInfo{name: "Matern", params: paramsOf[MaternParams], wrap: wrapAs[Matern], fit: nil, methods: []*methodInfo{maternCallMethod, maternDiagMethod, maternIsStationaryMethod, maternCloneWithThetaMethod}, attributes: []string{"n_dims", "theta", "bounds", "hyperparameters", "requires_vector_input"}}
 
 // TanimotoKernel is Tanimoto (Jaccard) kernel for molecular fingerprints, scaled by variance.
 //
 // Make it with NewTanimotoKernel; its parameters are the fields of TanimotoKernelParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewTanimotoKernel checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreTanimotoKernel makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve TanimotoKernel (no LoadTanimotoKernel): its MarshalBinary and WriteFile are refused in the core's words.
+//
+// The X of Call, Diag may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type TanimotoKernel struct {
 	*Model
 	cloner[TanimotoKernel]
@@ -14744,6 +15114,13 @@ type TanimotoKernelParams struct {
 	Variance       Opt[float64] `ml:"variance"`        // The kernel's scale; NaN and negative values are refused when the model is fitted. Default: 1.0.
 	VarianceBounds Opt[Value]   `ml:"variance_bounds"` // Bounds for the optimizer, or "fixed" to keep the value fixed; both bounds finite and positive with low <= high. Default: (1e-05, 100000.0).
 }
+type TanimotoKernelCallArgs struct {
+	Y            Opt[*Matrix[float64]] `ml:"Y"`             // The second argument of the kernel, of shape (n_samples_Y, n_features); None evaluates k(X, X). Default: None.
+	EvalGradient Opt[bool]             `ml:"eval_gradient"` // Also return the gradient with respect to the log of the free hyperparameters; only with Y None. Default: False.
+}
+type TanimotoKernelCloneWithThetaArgs struct {
+	Theta Opt[Value] `ml:"theta"` // The natural log of each free hyperparameter. Required.
+}
 
 func (e *TanimotoKernel) bind(m *Model) {
 	*e = TanimotoKernel{m, cloner[TanimotoKernel]{m}}
@@ -14751,6 +15128,79 @@ func (e *TanimotoKernel) bind(m *Model) {
 
 var NewTanimotoKernel = newOf[TanimotoKernel, TanimotoKernelParams](tanimotoKernelInfo)
 var RestoreTanimotoKernel = restoreOf[TanimotoKernel](tanimotoKernelInfo)
+
+var tanimotoKernelCallMethod = &methodInfo{name: "__call__", op: opPredict, fitOutput: 0, query: 10, takesY: false, noX: false, result: true, args: argsOf[TanimotoKernelCallArgs]}
+
+// Call: The kernel matrix k(X, Y): a float32 array of shape (n_samples_X, n_samples_Y), one value
+// per pair of rows. With Y None it is k(X, X), and a WhiteKernel adds its noise to the diagonal;
+// with a Y it adds nothing, also where Y holds the same rows. eval_gradient=True returns the pair
+// (K, K_gradient): K_gradient, of shape (n_samples_X, n_samples_X, n_dims), is the derivative of
+// every value of K with respect to the log of each free hyperparameter, in theta's order. A
+// CompoundKernel gives one matrix per kernel on a last axis. Raises ValueError for
+// eval_gradient=True with a Y, for a Y of another number of columns, and for a hyperparameter value
+// the kernel cannot be evaluated at.
+//
+// Keyword options (Keyword(name, value)):
+//   - Y: The second argument of the kernel, of shape (n_samples_Y, n_features); None evaluates k(X,
+//     X) (default None).
+//   - eval_gradient: Also return the gradient with respect to the log of the free hyperparameters;
+//     only with Y None (default False).
+//
+// Outputs:
+//   - K: The kernel matrix, (n_samples_X, n_samples_Y); a CompoundKernel's (n_samples_X,
+//     n_samples_Y, n_kernels).
+//   - K_gradient: Its gradient, (n_samples_X, n_samples_X, n_dims); a CompoundKernel's
+//     (n_samples_X, n_samples_X, n_dims of each kernel, n_kernels). Only with eval_gradient=True.
+//
+// Call returns the Python method __call__ on X: its outputs by name (K, K_gradient), each read once from the core's RESULT. Its keyword options: Args(TanimotoKernelCallArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *TanimotoKernel) Call(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(tanimotoKernelCallMethod, x, nil, opts)
+}
+
+var tanimotoKernelDiagMethod = &methodInfo{name: "diag", op: opPredict, fitOutput: 0, query: 11, takesY: false, noX: false, result: true}
+
+// Diag: The diagonal of k(X, X), k(x, x) for every row of X, without the rest of the matrix: a
+// float32 array of shape (n_samples_X,). A CompoundKernel gives shape (n_samples_X, n_kernels).
+//
+// Outputs:
+//   - K_diag: k(x, x) of every row of X.
+//
+// Diag returns the Python method diag on X: its outputs by name (K_diag), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *TanimotoKernel) Diag(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(tanimotoKernelDiagMethod, x, nil, opts)
+}
+
+var tanimotoKernelIsStationaryMethod = &methodInfo{name: "is_stationary", op: opPredict, fitOutput: 0, query: 12, takesY: false, noX: true, result: true}
+
+// IsStationary: Whether the kernel is stationary: whether k(x, y) depends on x - y alone. False for
+// a DotProduct, a TanimotoKernel, a MinMaxKernel and a PairwiseKernel of a metric other than 'rbf',
+// and for any kernel built from one of them.
+//
+// Outputs:
+//   - stationary: True or False.
+//
+// IsStationary returns the Python method is_stationary: its outputs by name (stationary), each read once from the core's RESULT.
+func (e *TanimotoKernel) IsStationary(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(tanimotoKernelIsStationaryMethod, nil, nil, opts)
+}
+
+var tanimotoKernelCloneWithThetaMethod = &methodInfo{name: "clone_with_theta", op: opPredict, fitOutput: 0, query: 13, takesY: false, noX: true, result: true, args: argsOf[TanimotoKernelCloneWithThetaArgs]}
+
+// CloneWithTheta: A new kernel like this one with its free hyperparameters at the exponential of
+// theta: theta holds one value per free hyperparameter (n_dims of them), in the order of the theta
+// attribute. The bounds and the fixed hyperparameters are kept, and this kernel is not changed.
+// Raises ValueError when theta has another number of entries.
+//
+// Keyword options (Keyword(name, value)):
+//   - theta: The natural log of each free hyperparameter (required).
+//
+// Outputs:
+//   - kernel: The new kernel, of this kernel's class.
+//
+// CloneWithTheta returns the Python method clone_with_theta: its outputs by name (kernel), each read once from the core's RESULT. Its keyword options: Args(TanimotoKernelCloneWithThetaArgs{...}), or Arg(name, v) by name.
+func (e *TanimotoKernel) CloneWithTheta(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(tanimotoKernelCloneWithThetaMethod, nil, nil, opts)
+}
 
 // NDims returns the fitted attribute n_dims: Number of free hyperparameters (the length of theta).
 func (e *TanimotoKernel) NDims() (int64, error) {
@@ -14767,11 +15217,23 @@ func (e *TanimotoKernel) Bounds() (*Matrix[float64], error) {
 	return attributeAs[float64](modelOf(e), "bounds")
 }
 
-var tanimotoKernelInfo = &estimatorInfo{name: "TanimotoKernel", params: paramsOf[TanimotoKernelParams], wrap: wrapAs[TanimotoKernel], fit: nil, methods: []*methodInfo{}, attributes: []string{"n_dims", "theta", "bounds"}}
+// Hyperparameters returns the fitted attribute hyperparameters: Every hyperparameter, the fixed ones too: a list of records with name, value_type ('numeric'), bounds (a list of (low, high) pairs, one per element, or 'fixed'), n_elements and fixed. The names inside a Sum or a Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel. A JSON document.
+func (e *TanimotoKernel) Hyperparameters() (JSON, error) {
+	return attributeJSON(modelOf(e), "hyperparameters")
+}
+
+// RequiresVectorInput returns the fitted attribute requires_vector_input: False for a kernel that reads no feature (ConstantKernel, WhiteKernel and what is built of them alone), else True.
+func (e *TanimotoKernel) RequiresVectorInput() (bool, error) {
+	return attributeBool(modelOf(e), "requires_vector_input")
+}
+
+var tanimotoKernelInfo = &estimatorInfo{name: "TanimotoKernel", params: paramsOf[TanimotoKernelParams], wrap: wrapAs[TanimotoKernel], fit: nil, methods: []*methodInfo{tanimotoKernelCallMethod, tanimotoKernelDiagMethod, tanimotoKernelIsStationaryMethod, tanimotoKernelCloneWithThetaMethod}, attributes: []string{"n_dims", "theta", "bounds", "hyperparameters", "requires_vector_input"}}
 
 // MinMaxKernel is MinMax kernel for count fingerprints, scaled by variance.
 //
 // Make it with NewMinMaxKernel; its parameters are the fields of MinMaxKernelParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewMinMaxKernel checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreMinMaxKernel makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve MinMaxKernel (no LoadMinMaxKernel): its MarshalBinary and WriteFile are refused in the core's words.
+//
+// The X of Call, Diag may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type MinMaxKernel struct {
 	*Model
 	cloner[MinMaxKernel]
@@ -14780,6 +15242,13 @@ type MinMaxKernelParams struct {
 	Variance       Opt[float64] `ml:"variance"`        // The kernel's scale; NaN and negative values are refused when the model is fitted. Default: 1.0.
 	VarianceBounds Opt[Value]   `ml:"variance_bounds"` // Bounds for the optimizer, or "fixed" to keep the value fixed; both bounds finite and positive with low <= high. Default: (1e-05, 100000.0).
 }
+type MinMaxKernelCallArgs struct {
+	Y            Opt[*Matrix[float64]] `ml:"Y"`             // The second argument of the kernel, of shape (n_samples_Y, n_features); None evaluates k(X, X). Default: None.
+	EvalGradient Opt[bool]             `ml:"eval_gradient"` // Also return the gradient with respect to the log of the free hyperparameters; only with Y None. Default: False.
+}
+type MinMaxKernelCloneWithThetaArgs struct {
+	Theta Opt[Value] `ml:"theta"` // The natural log of each free hyperparameter. Required.
+}
 
 func (e *MinMaxKernel) bind(m *Model) {
 	*e = MinMaxKernel{m, cloner[MinMaxKernel]{m}}
@@ -14787,6 +15256,79 @@ func (e *MinMaxKernel) bind(m *Model) {
 
 var NewMinMaxKernel = newOf[MinMaxKernel, MinMaxKernelParams](minMaxKernelInfo)
 var RestoreMinMaxKernel = restoreOf[MinMaxKernel](minMaxKernelInfo)
+
+var minMaxKernelCallMethod = &methodInfo{name: "__call__", op: opPredict, fitOutput: 0, query: 10, takesY: false, noX: false, result: true, args: argsOf[MinMaxKernelCallArgs]}
+
+// Call: The kernel matrix k(X, Y): a float32 array of shape (n_samples_X, n_samples_Y), one value
+// per pair of rows. With Y None it is k(X, X), and a WhiteKernel adds its noise to the diagonal;
+// with a Y it adds nothing, also where Y holds the same rows. eval_gradient=True returns the pair
+// (K, K_gradient): K_gradient, of shape (n_samples_X, n_samples_X, n_dims), is the derivative of
+// every value of K with respect to the log of each free hyperparameter, in theta's order. A
+// CompoundKernel gives one matrix per kernel on a last axis. Raises ValueError for
+// eval_gradient=True with a Y, for a Y of another number of columns, and for a hyperparameter value
+// the kernel cannot be evaluated at.
+//
+// Keyword options (Keyword(name, value)):
+//   - Y: The second argument of the kernel, of shape (n_samples_Y, n_features); None evaluates k(X,
+//     X) (default None).
+//   - eval_gradient: Also return the gradient with respect to the log of the free hyperparameters;
+//     only with Y None (default False).
+//
+// Outputs:
+//   - K: The kernel matrix, (n_samples_X, n_samples_Y); a CompoundKernel's (n_samples_X,
+//     n_samples_Y, n_kernels).
+//   - K_gradient: Its gradient, (n_samples_X, n_samples_X, n_dims); a CompoundKernel's
+//     (n_samples_X, n_samples_X, n_dims of each kernel, n_kernels). Only with eval_gradient=True.
+//
+// Call returns the Python method __call__ on X: its outputs by name (K, K_gradient), each read once from the core's RESULT. Its keyword options: Args(MinMaxKernelCallArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *MinMaxKernel) Call(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(minMaxKernelCallMethod, x, nil, opts)
+}
+
+var minMaxKernelDiagMethod = &methodInfo{name: "diag", op: opPredict, fitOutput: 0, query: 11, takesY: false, noX: false, result: true}
+
+// Diag: The diagonal of k(X, X), k(x, x) for every row of X, without the rest of the matrix: a
+// float32 array of shape (n_samples_X,). A CompoundKernel gives shape (n_samples_X, n_kernels).
+//
+// Outputs:
+//   - K_diag: k(x, x) of every row of X.
+//
+// Diag returns the Python method diag on X: its outputs by name (K_diag), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *MinMaxKernel) Diag(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(minMaxKernelDiagMethod, x, nil, opts)
+}
+
+var minMaxKernelIsStationaryMethod = &methodInfo{name: "is_stationary", op: opPredict, fitOutput: 0, query: 12, takesY: false, noX: true, result: true}
+
+// IsStationary: Whether the kernel is stationary: whether k(x, y) depends on x - y alone. False for
+// a DotProduct, a TanimotoKernel, a MinMaxKernel and a PairwiseKernel of a metric other than 'rbf',
+// and for any kernel built from one of them.
+//
+// Outputs:
+//   - stationary: True or False.
+//
+// IsStationary returns the Python method is_stationary: its outputs by name (stationary), each read once from the core's RESULT.
+func (e *MinMaxKernel) IsStationary(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(minMaxKernelIsStationaryMethod, nil, nil, opts)
+}
+
+var minMaxKernelCloneWithThetaMethod = &methodInfo{name: "clone_with_theta", op: opPredict, fitOutput: 0, query: 13, takesY: false, noX: true, result: true, args: argsOf[MinMaxKernelCloneWithThetaArgs]}
+
+// CloneWithTheta: A new kernel like this one with its free hyperparameters at the exponential of
+// theta: theta holds one value per free hyperparameter (n_dims of them), in the order of the theta
+// attribute. The bounds and the fixed hyperparameters are kept, and this kernel is not changed.
+// Raises ValueError when theta has another number of entries.
+//
+// Keyword options (Keyword(name, value)):
+//   - theta: The natural log of each free hyperparameter (required).
+//
+// Outputs:
+//   - kernel: The new kernel, of this kernel's class.
+//
+// CloneWithTheta returns the Python method clone_with_theta: its outputs by name (kernel), each read once from the core's RESULT. Its keyword options: Args(MinMaxKernelCloneWithThetaArgs{...}), or Arg(name, v) by name.
+func (e *MinMaxKernel) CloneWithTheta(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(minMaxKernelCloneWithThetaMethod, nil, nil, opts)
+}
 
 // NDims returns the fitted attribute n_dims: Number of free hyperparameters (the length of theta).
 func (e *MinMaxKernel) NDims() (int64, error) {
@@ -14803,14 +15345,33 @@ func (e *MinMaxKernel) Bounds() (*Matrix[float64], error) {
 	return attributeAs[float64](modelOf(e), "bounds")
 }
 
-var minMaxKernelInfo = &estimatorInfo{name: "MinMaxKernel", params: paramsOf[MinMaxKernelParams], wrap: wrapAs[MinMaxKernel], fit: nil, methods: []*methodInfo{}, attributes: []string{"n_dims", "theta", "bounds"}}
+// Hyperparameters returns the fitted attribute hyperparameters: Every hyperparameter, the fixed ones too: a list of records with name, value_type ('numeric'), bounds (a list of (low, high) pairs, one per element, or 'fixed'), n_elements and fixed. The names inside a Sum or a Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel. A JSON document.
+func (e *MinMaxKernel) Hyperparameters() (JSON, error) {
+	return attributeJSON(modelOf(e), "hyperparameters")
+}
+
+// RequiresVectorInput returns the fitted attribute requires_vector_input: False for a kernel that reads no feature (ConstantKernel, WhiteKernel and what is built of them alone), else True.
+func (e *MinMaxKernel) RequiresVectorInput() (bool, error) {
+	return attributeBool(modelOf(e), "requires_vector_input")
+}
+
+var minMaxKernelInfo = &estimatorInfo{name: "MinMaxKernel", params: paramsOf[MinMaxKernelParams], wrap: wrapAs[MinMaxKernel], fit: nil, methods: []*methodInfo{minMaxKernelCallMethod, minMaxKernelDiagMethod, minMaxKernelIsStationaryMethod, minMaxKernelCloneWithThetaMethod}, attributes: []string{"n_dims", "theta", "bounds", "hyperparameters", "requires_vector_input"}}
 
 // Sum is The sum k1 + k2 of two kernels (Python's `k1 + k2`).
 //
 // Make it with NewSum; it has no parameter struct (With or Set gives a keyword by name). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreSum makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve Sum (no LoadSum): its MarshalBinary and WriteFile are refused in the core's words.
+//
+// The X of Call, Diag may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type Sum struct {
 	*Model
 	cloner[Sum]
+}
+type SumCallArgs struct {
+	Y            Opt[*Matrix[float64]] `ml:"Y"`             // The second argument of the kernel, of shape (n_samples_Y, n_features); None evaluates k(X, X). Default: None.
+	EvalGradient Opt[bool]             `ml:"eval_gradient"` // Also return the gradient with respect to the log of the free hyperparameters; only with Y None. Default: False.
+}
+type SumCloneWithThetaArgs struct {
+	Theta Opt[Value] `ml:"theta"` // The natural log of each free hyperparameter. Required.
 }
 
 func (e *Sum) bind(m *Model) {
@@ -14824,6 +15385,79 @@ func NewSum(k1 Estimator, k2 Estimator, more ...Option) (*Sum, error) {
 
 var RestoreSum = restoreOf[Sum](sumInfo)
 
+var sumCallMethod = &methodInfo{name: "__call__", op: opPredict, fitOutput: 0, query: 10, takesY: false, noX: false, result: true, args: argsOf[SumCallArgs]}
+
+// Call: The kernel matrix k(X, Y): a float32 array of shape (n_samples_X, n_samples_Y), one value
+// per pair of rows. With Y None it is k(X, X), and a WhiteKernel adds its noise to the diagonal;
+// with a Y it adds nothing, also where Y holds the same rows. eval_gradient=True returns the pair
+// (K, K_gradient): K_gradient, of shape (n_samples_X, n_samples_X, n_dims), is the derivative of
+// every value of K with respect to the log of each free hyperparameter, in theta's order. A
+// CompoundKernel gives one matrix per kernel on a last axis. Raises ValueError for
+// eval_gradient=True with a Y, for a Y of another number of columns, and for a hyperparameter value
+// the kernel cannot be evaluated at.
+//
+// Keyword options (Keyword(name, value)):
+//   - Y: The second argument of the kernel, of shape (n_samples_Y, n_features); None evaluates k(X,
+//     X) (default None).
+//   - eval_gradient: Also return the gradient with respect to the log of the free hyperparameters;
+//     only with Y None (default False).
+//
+// Outputs:
+//   - K: The kernel matrix, (n_samples_X, n_samples_Y); a CompoundKernel's (n_samples_X,
+//     n_samples_Y, n_kernels).
+//   - K_gradient: Its gradient, (n_samples_X, n_samples_X, n_dims); a CompoundKernel's
+//     (n_samples_X, n_samples_X, n_dims of each kernel, n_kernels). Only with eval_gradient=True.
+//
+// Call returns the Python method __call__ on X: its outputs by name (K, K_gradient), each read once from the core's RESULT. Its keyword options: Args(SumCallArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *Sum) Call(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(sumCallMethod, x, nil, opts)
+}
+
+var sumDiagMethod = &methodInfo{name: "diag", op: opPredict, fitOutput: 0, query: 11, takesY: false, noX: false, result: true}
+
+// Diag: The diagonal of k(X, X), k(x, x) for every row of X, without the rest of the matrix: a
+// float32 array of shape (n_samples_X,). A CompoundKernel gives shape (n_samples_X, n_kernels).
+//
+// Outputs:
+//   - K_diag: k(x, x) of every row of X.
+//
+// Diag returns the Python method diag on X: its outputs by name (K_diag), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *Sum) Diag(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(sumDiagMethod, x, nil, opts)
+}
+
+var sumIsStationaryMethod = &methodInfo{name: "is_stationary", op: opPredict, fitOutput: 0, query: 12, takesY: false, noX: true, result: true}
+
+// IsStationary: Whether the kernel is stationary: whether k(x, y) depends on x - y alone. False for
+// a DotProduct, a TanimotoKernel, a MinMaxKernel and a PairwiseKernel of a metric other than 'rbf',
+// and for any kernel built from one of them.
+//
+// Outputs:
+//   - stationary: True or False.
+//
+// IsStationary returns the Python method is_stationary: its outputs by name (stationary), each read once from the core's RESULT.
+func (e *Sum) IsStationary(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(sumIsStationaryMethod, nil, nil, opts)
+}
+
+var sumCloneWithThetaMethod = &methodInfo{name: "clone_with_theta", op: opPredict, fitOutput: 0, query: 13, takesY: false, noX: true, result: true, args: argsOf[SumCloneWithThetaArgs]}
+
+// CloneWithTheta: A new kernel like this one with its free hyperparameters at the exponential of
+// theta: theta holds one value per free hyperparameter (n_dims of them), in the order of the theta
+// attribute. The bounds and the fixed hyperparameters are kept, and this kernel is not changed.
+// Raises ValueError when theta has another number of entries.
+//
+// Keyword options (Keyword(name, value)):
+//   - theta: The natural log of each free hyperparameter (required).
+//
+// Outputs:
+//   - kernel: The new kernel, of this kernel's class.
+//
+// CloneWithTheta returns the Python method clone_with_theta: its outputs by name (kernel), each read once from the core's RESULT. Its keyword options: Args(SumCloneWithThetaArgs{...}), or Arg(name, v) by name.
+func (e *Sum) CloneWithTheta(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(sumCloneWithThetaMethod, nil, nil, opts)
+}
+
 // NDims returns the fitted attribute n_dims: Number of free hyperparameters (the length of theta).
 func (e *Sum) NDims() (int64, error) { return attributeScalar[int64](modelOf(e), "n_dims") }
 
@@ -14835,14 +15469,33 @@ func (e *Sum) Bounds() (*Matrix[float64], error) {
 	return attributeAs[float64](modelOf(e), "bounds")
 }
 
-var sumInfo = &estimatorInfo{name: "Sum", wrap: wrapAs[Sum], fit: nil, methods: []*methodInfo{}, attributes: []string{"n_dims", "theta", "bounds"}}
+// Hyperparameters returns the fitted attribute hyperparameters: Every hyperparameter, the fixed ones too: a list of records with name, value_type ('numeric'), bounds (a list of (low, high) pairs, one per element, or 'fixed'), n_elements and fixed. The names inside a Sum or a Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel. A JSON document.
+func (e *Sum) Hyperparameters() (JSON, error) {
+	return attributeJSON(modelOf(e), "hyperparameters")
+}
+
+// RequiresVectorInput returns the fitted attribute requires_vector_input: False for a kernel that reads no feature (ConstantKernel, WhiteKernel and what is built of them alone), else True.
+func (e *Sum) RequiresVectorInput() (bool, error) {
+	return attributeBool(modelOf(e), "requires_vector_input")
+}
+
+var sumInfo = &estimatorInfo{name: "Sum", wrap: wrapAs[Sum], fit: nil, methods: []*methodInfo{sumCallMethod, sumDiagMethod, sumIsStationaryMethod, sumCloneWithThetaMethod}, attributes: []string{"n_dims", "theta", "bounds", "hyperparameters", "requires_vector_input"}}
 
 // Product is The product k1 * k2 of two kernels (Python's `k1 * k2`).
 //
 // Make it with NewProduct; it has no parameter struct (With or Set gives a keyword by name). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreProduct makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve Product (no LoadProduct): its MarshalBinary and WriteFile are refused in the core's words.
+//
+// The X of Call, Diag may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type Product struct {
 	*Model
 	cloner[Product]
+}
+type ProductCallArgs struct {
+	Y            Opt[*Matrix[float64]] `ml:"Y"`             // The second argument of the kernel, of shape (n_samples_Y, n_features); None evaluates k(X, X). Default: None.
+	EvalGradient Opt[bool]             `ml:"eval_gradient"` // Also return the gradient with respect to the log of the free hyperparameters; only with Y None. Default: False.
+}
+type ProductCloneWithThetaArgs struct {
+	Theta Opt[Value] `ml:"theta"` // The natural log of each free hyperparameter. Required.
 }
 
 func (e *Product) bind(m *Model) {
@@ -14855,6 +15508,79 @@ func NewProduct(k1 Estimator, k2 Estimator, more ...Option) (*Product, error) {
 }
 
 var RestoreProduct = restoreOf[Product](productInfo)
+
+var productCallMethod = &methodInfo{name: "__call__", op: opPredict, fitOutput: 0, query: 10, takesY: false, noX: false, result: true, args: argsOf[ProductCallArgs]}
+
+// Call: The kernel matrix k(X, Y): a float32 array of shape (n_samples_X, n_samples_Y), one value
+// per pair of rows. With Y None it is k(X, X), and a WhiteKernel adds its noise to the diagonal;
+// with a Y it adds nothing, also where Y holds the same rows. eval_gradient=True returns the pair
+// (K, K_gradient): K_gradient, of shape (n_samples_X, n_samples_X, n_dims), is the derivative of
+// every value of K with respect to the log of each free hyperparameter, in theta's order. A
+// CompoundKernel gives one matrix per kernel on a last axis. Raises ValueError for
+// eval_gradient=True with a Y, for a Y of another number of columns, and for a hyperparameter value
+// the kernel cannot be evaluated at.
+//
+// Keyword options (Keyword(name, value)):
+//   - Y: The second argument of the kernel, of shape (n_samples_Y, n_features); None evaluates k(X,
+//     X) (default None).
+//   - eval_gradient: Also return the gradient with respect to the log of the free hyperparameters;
+//     only with Y None (default False).
+//
+// Outputs:
+//   - K: The kernel matrix, (n_samples_X, n_samples_Y); a CompoundKernel's (n_samples_X,
+//     n_samples_Y, n_kernels).
+//   - K_gradient: Its gradient, (n_samples_X, n_samples_X, n_dims); a CompoundKernel's
+//     (n_samples_X, n_samples_X, n_dims of each kernel, n_kernels). Only with eval_gradient=True.
+//
+// Call returns the Python method __call__ on X: its outputs by name (K, K_gradient), each read once from the core's RESULT. Its keyword options: Args(ProductCallArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *Product) Call(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(productCallMethod, x, nil, opts)
+}
+
+var productDiagMethod = &methodInfo{name: "diag", op: opPredict, fitOutput: 0, query: 11, takesY: false, noX: false, result: true}
+
+// Diag: The diagonal of k(X, X), k(x, x) for every row of X, without the rest of the matrix: a
+// float32 array of shape (n_samples_X,). A CompoundKernel gives shape (n_samples_X, n_kernels).
+//
+// Outputs:
+//   - K_diag: k(x, x) of every row of X.
+//
+// Diag returns the Python method diag on X: its outputs by name (K_diag), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *Product) Diag(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(productDiagMethod, x, nil, opts)
+}
+
+var productIsStationaryMethod = &methodInfo{name: "is_stationary", op: opPredict, fitOutput: 0, query: 12, takesY: false, noX: true, result: true}
+
+// IsStationary: Whether the kernel is stationary: whether k(x, y) depends on x - y alone. False for
+// a DotProduct, a TanimotoKernel, a MinMaxKernel and a PairwiseKernel of a metric other than 'rbf',
+// and for any kernel built from one of them.
+//
+// Outputs:
+//   - stationary: True or False.
+//
+// IsStationary returns the Python method is_stationary: its outputs by name (stationary), each read once from the core's RESULT.
+func (e *Product) IsStationary(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(productIsStationaryMethod, nil, nil, opts)
+}
+
+var productCloneWithThetaMethod = &methodInfo{name: "clone_with_theta", op: opPredict, fitOutput: 0, query: 13, takesY: false, noX: true, result: true, args: argsOf[ProductCloneWithThetaArgs]}
+
+// CloneWithTheta: A new kernel like this one with its free hyperparameters at the exponential of
+// theta: theta holds one value per free hyperparameter (n_dims of them), in the order of the theta
+// attribute. The bounds and the fixed hyperparameters are kept, and this kernel is not changed.
+// Raises ValueError when theta has another number of entries.
+//
+// Keyword options (Keyword(name, value)):
+//   - theta: The natural log of each free hyperparameter (required).
+//
+// Outputs:
+//   - kernel: The new kernel, of this kernel's class.
+//
+// CloneWithTheta returns the Python method clone_with_theta: its outputs by name (kernel), each read once from the core's RESULT. Its keyword options: Args(ProductCloneWithThetaArgs{...}), or Arg(name, v) by name.
+func (e *Product) CloneWithTheta(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(productCloneWithThetaMethod, nil, nil, opts)
+}
 
 // NDims returns the fitted attribute n_dims: Number of free hyperparameters (the length of theta).
 func (e *Product) NDims() (int64, error) { return attributeScalar[int64](modelOf(e), "n_dims") }
@@ -14869,7 +15595,17 @@ func (e *Product) Bounds() (*Matrix[float64], error) {
 	return attributeAs[float64](modelOf(e), "bounds")
 }
 
-var productInfo = &estimatorInfo{name: "Product", wrap: wrapAs[Product], fit: nil, methods: []*methodInfo{}, attributes: []string{"n_dims", "theta", "bounds"}}
+// Hyperparameters returns the fitted attribute hyperparameters: Every hyperparameter, the fixed ones too: a list of records with name, value_type ('numeric'), bounds (a list of (low, high) pairs, one per element, or 'fixed'), n_elements and fixed. The names inside a Sum or a Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel. A JSON document.
+func (e *Product) Hyperparameters() (JSON, error) {
+	return attributeJSON(modelOf(e), "hyperparameters")
+}
+
+// RequiresVectorInput returns the fitted attribute requires_vector_input: False for a kernel that reads no feature (ConstantKernel, WhiteKernel and what is built of them alone), else True.
+func (e *Product) RequiresVectorInput() (bool, error) {
+	return attributeBool(modelOf(e), "requires_vector_input")
+}
+
+var productInfo = &estimatorInfo{name: "Product", wrap: wrapAs[Product], fit: nil, methods: []*methodInfo{productCallMethod, productDiagMethod, productIsStationaryMethod, productCloneWithThetaMethod}, attributes: []string{"n_dims", "theta", "bounds", "hyperparameters", "requires_vector_input"}}
 
 // PageRank is PageRank scores of a directed graph by power iteration.
 //
@@ -15451,7 +16187,7 @@ type AgglomerativeClusteringParams struct {
 	Memory            Opt[string]  `ml:"memory"`             // None or the path of a cache directory, accepted for scikit-learn compatibility; it does not change the result. scikit-learn caches the tree there to save recomputing it; here every fit builds the tree and nothing is written to the cache location. A `joblib.Memory` object is not taken: pass its location or None. Default: None.
 	Connectivity      Opt[Value]   `ml:"connectivity"`       // 'pairwise' and None both mean no constraint; a connectivity matrix constrains the merges. One of 'pairwise', 'knn'. Default: None.
 	ComputeFullTree   Opt[Value]   `ml:"compute_full_tree"`  // With a connectivity matrix, whether to build the full tree or stop at n_clusters. One of 'auto'. Default: 'auto'.
-	Linkage           Opt[string]  `ml:"linkage"`            // Merge criterion. Only 'single' can predict. One of 'ward', 'complete', 'average', 'single'. Default: 'ward'.
+	Linkage           Opt[string]  `ml:"linkage"`            // Merge criterion: 'ward' (the euclidean metric only), 'complete', 'average' or 'single'. One of 'ward', 'complete', 'average', 'single'. Default: 'ward'.
 	DistanceThreshold Opt[float64] `ml:"distance_threshold"` // Merge distance at or above which clusters are no longer merged. Default: None.
 	ComputeDistances  Opt[bool]    `ml:"compute_distances"`  // Store the merge distances in `distances_` even without `distance_threshold`. Default: False.
 	PredictionData    Opt[bool]    `ml:"prediction_data"`    // Keep a copy of the training rows so that `predict` and `save` work. Only with linkage='single' and the 'euclidean' or 'l2' metric; any other setting with prediction_data=True is refused at fit. Default: False.
@@ -50110,7 +50846,7 @@ var orthogonalMatchingPursuitCVScoreMethod = &methodInfo{name: "score", op: opSc
 
 var orthogonalMatchingPursuitCVInfo = &estimatorInfo{name: "OrthogonalMatchingPursuitCV", params: paramsOf[OrthogonalMatchingPursuitCVParams], wrap: wrapAs[OrthogonalMatchingPursuitCV], fit: orthogonalMatchingPursuitCVFitMethod, methods: []*methodInfo{orthogonalMatchingPursuitCVFitMethod, orthogonalMatchingPursuitCVPredictMethod, orthogonalMatchingPursuitCVScoreMethod}, attributes: []string{"coef_", "intercept_", "n_nonzero_coefs_", "n_iter_", "n_features_in_"}}
 
-// UserObjective is An objective you write yourself, as a captured mojolearn.ops program, for optimize.minimize (a specification).
+// UserObjective is A function you write yourself, as a captured mojolearn.ops program, for the optimize functions (a specification): the objective of minimize, the function of one variable of minimize_scalar, root_scalar, brentq, bisect and newton, the residuals of least_squares or the model of curve_fit.
 //
 // Make it with NewUserObjective; it has no parameter struct (With or Set gives a keyword by name). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreUserObjective makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve UserObjective (no LoadUserObjective): its MarshalBinary and WriteFile are refused in the core's words.
 type UserObjective struct {
@@ -62795,7 +63531,7 @@ type NMFParams struct {
 	NComponents  Opt[Value]   `ml:"n_components"`  // Number of components; None or 'auto' uses `n_features` (or the shape of a custom `H`). One of 'auto'. Default: 'auto'.
 	Init         Opt[string]  `ml:"init"`          // Initialization: None picks 'nndsvda' when n_components <= min(n_samples, n_features), else 'random'. One of 'random', 'nndsvd', 'nndsvda', 'nndsvdar', 'custom'. Default: None.
 	Solver       Opt[string]  `ml:"solver"`        // 'cd' (coordinate descent) or 'mu' (multiplicative update). One of 'cd', 'mu'. Default: 'cd'.
-	BetaLoss     Opt[Value]   `ml:"beta_loss"`     // The beta divergence: 'frobenius' (2), 'kullback-leibler' (1), 'itakura-saito' (0), or that number. One of 'frobenius', 'kullback-leibler', 'itakura-saito'. Default: 'frobenius'.
+	BetaLoss     Opt[Value]   `ml:"beta_loss"`     // The beta divergence minimized between X and W @ H: 'frobenius' (2), 'kullback-leibler' (1), 'itakura-saito' (0), or any finite number. X must not contain zeros when it is 0 or below. One of 'frobenius', 'kullback-leibler', 'itakura-saito'. Default: 'frobenius'.
 	Tol          Opt[float64] `ml:"tol"`           // Tolerance of the stopping condition. Default: 0.0001.
 	MaxIter      Opt[int]     `ml:"max_iter"`      // Maximum number of iterations. Default: 200.
 	RandomState  Opt[Value]   `ml:"random_state"`  // Seed for the random initialization and the coordinate shuffle. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
@@ -65093,7 +65829,7 @@ type LassoCVParams struct {
 	Eps          Opt[float64] `ml:"eps"`           // The length of the path: alpha_min / alpha_max. Default: 0.001.
 	Alphas       Opt[Value]   `ml:"alphas"`        // The number of alphas on the path, or the alphas themselves. One of 'warn', 'deprecated'. Default: 100.
 	FitIntercept Opt[bool]    `ml:"fit_intercept"` // Whether to fit an intercept. Default: True.
-	Precompute   Opt[Value]   `ml:"precompute"`    // True, False and 'auto' reach the same minimizer; the fit chooses its own route. A Gram matrix given as an array is refused: it is not that of a fold's rows. Default: 'auto'.
+	Precompute   Opt[Value]   `ml:"precompute"`    // True, False and 'auto' reach the same minimizer; the fit chooses its own route. A Gram matrix, an array of shape (n_features, n_features), is read as scikit-learn reads it: every fold, then the final fit, compares it with its own rows. With fit_intercept=True and columns whose mean is not 0 it is put aside with a warning; otherwise one element is compared, and a matrix that differs there from the Gram matrix of a fold's training rows raises `ValueError` (a matrix of all rows does, unless that element is the same in every fold). Each fold is always fitted on the Gram matrix of its own rows, so a given matrix saves no work here. One of 'auto'. Default: 'auto'.
 	MaxIter      Opt[int]     `ml:"max_iter"`      // Maximum number of coordinate-descent epochs per alpha. Default: 1000.
 	Tol          Opt[float64] `ml:"tol"`           // The stopping tolerance. Default: 0.0001.
 	CopyX        Opt[bool]    `ml:"copy_X"`        // Accepted for scikit-learn compatibility; X is never modified. Default: True.
@@ -65165,7 +65901,7 @@ type ElasticNetCVParams struct {
 	Eps          Opt[float64] `ml:"eps"`           // The length of the path: alpha_min / alpha_max. Default: 0.001.
 	Alphas       Opt[Value]   `ml:"alphas"`        // The number of alphas on the path, or the alphas themselves. One of 'warn', 'deprecated'. Default: 100.
 	FitIntercept Opt[bool]    `ml:"fit_intercept"` // Whether to fit an intercept. Default: True.
-	Precompute   Opt[Value]   `ml:"precompute"`    // True, False and 'auto' reach the same minimizer; the fit chooses its own route. A Gram matrix given as an array is refused: it is not that of a fold's rows. Default: 'auto'.
+	Precompute   Opt[Value]   `ml:"precompute"`    // True, False and 'auto' reach the same minimizer; the fit chooses its own route. A Gram matrix, an array of shape (n_features, n_features), is read as scikit-learn reads it: every fold, then the final fit, compares it with its own rows. With fit_intercept=True and columns whose mean is not 0 it is put aside with a warning; otherwise one element is compared, and a matrix that differs there from the Gram matrix of a fold's training rows raises `ValueError` (a matrix of all rows does, unless that element is the same in every fold). Each fold is always fitted on the Gram matrix of its own rows, so a given matrix saves no work here. One of 'auto'. Default: 'auto'.
 	MaxIter      Opt[int]     `ml:"max_iter"`      // Maximum number of coordinate-descent epochs per alpha. Default: 1000.
 	Tol          Opt[float64] `ml:"tol"`           // The stopping tolerance. Default: 0.0001.
 	Cv           Opt[Value]   `ml:"cv"`            // None: 5 folds; an int: that many contiguous folds; also one of mojolearn's splitters or a list of (train, test) index pairs. Default: None.
@@ -68909,9 +69645,18 @@ var multiplicativeLRInfo = &estimatorInfo{name: "MultiplicativeLR", params: para
 // CompoundKernel is Several kernels held side by side: `kernel_` of a GaussianProcessClassifier of more than two classes, one kernel per one-vs-rest fit. An estimator does not take it as its `kernel`.
 //
 // Make it with NewCompoundKernel; it has no parameter struct (With or Set gives a keyword by name). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreCompoundKernel makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve CompoundKernel (no LoadCompoundKernel): its MarshalBinary and WriteFile are refused in the core's words.
+//
+// The X of Call, Diag may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type CompoundKernel struct {
 	*Model
 	cloner[CompoundKernel]
+}
+type CompoundKernelCallArgs struct {
+	Y            Opt[*Matrix[float64]] `ml:"Y"`             // The second argument of the kernel, of shape (n_samples_Y, n_features); None evaluates k(X, X). Default: None.
+	EvalGradient Opt[bool]             `ml:"eval_gradient"` // Also return the gradient with respect to the log of the free hyperparameters; only with Y None. Default: False.
+}
+type CompoundKernelCloneWithThetaArgs struct {
+	Theta Opt[Value] `ml:"theta"` // The natural log of each free hyperparameter. Required.
 }
 
 func (e *CompoundKernel) bind(m *Model) {
@@ -68924,6 +69669,79 @@ func NewCompoundKernel(kernels []ListItem, more ...Option) (*CompoundKernel, err
 }
 
 var RestoreCompoundKernel = restoreOf[CompoundKernel](compoundKernelInfo)
+
+var compoundKernelCallMethod = &methodInfo{name: "__call__", op: opPredict, fitOutput: 0, query: 10, takesY: false, noX: false, result: true, args: argsOf[CompoundKernelCallArgs]}
+
+// Call: The kernel matrix k(X, Y): a float32 array of shape (n_samples_X, n_samples_Y), one value
+// per pair of rows. With Y None it is k(X, X), and a WhiteKernel adds its noise to the diagonal;
+// with a Y it adds nothing, also where Y holds the same rows. eval_gradient=True returns the pair
+// (K, K_gradient): K_gradient, of shape (n_samples_X, n_samples_X, n_dims), is the derivative of
+// every value of K with respect to the log of each free hyperparameter, in theta's order. A
+// CompoundKernel gives one matrix per kernel on a last axis. Raises ValueError for
+// eval_gradient=True with a Y, for a Y of another number of columns, and for a hyperparameter value
+// the kernel cannot be evaluated at.
+//
+// Keyword options (Keyword(name, value)):
+//   - Y: The second argument of the kernel, of shape (n_samples_Y, n_features); None evaluates k(X,
+//     X) (default None).
+//   - eval_gradient: Also return the gradient with respect to the log of the free hyperparameters;
+//     only with Y None (default False).
+//
+// Outputs:
+//   - K: The kernel matrix, (n_samples_X, n_samples_Y); a CompoundKernel's (n_samples_X,
+//     n_samples_Y, n_kernels).
+//   - K_gradient: Its gradient, (n_samples_X, n_samples_X, n_dims); a CompoundKernel's
+//     (n_samples_X, n_samples_X, n_dims of each kernel, n_kernels). Only with eval_gradient=True.
+//
+// Call returns the Python method __call__ on X: its outputs by name (K, K_gradient), each read once from the core's RESULT. Its keyword options: Args(CompoundKernelCallArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *CompoundKernel) Call(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(compoundKernelCallMethod, x, nil, opts)
+}
+
+var compoundKernelDiagMethod = &methodInfo{name: "diag", op: opPredict, fitOutput: 0, query: 11, takesY: false, noX: false, result: true}
+
+// Diag: The diagonal of k(X, X), k(x, x) for every row of X, without the rest of the matrix: a
+// float32 array of shape (n_samples_X,). A CompoundKernel gives shape (n_samples_X, n_kernels).
+//
+// Outputs:
+//   - K_diag: k(x, x) of every row of X.
+//
+// Diag returns the Python method diag on X: its outputs by name (K_diag), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *CompoundKernel) Diag(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(compoundKernelDiagMethod, x, nil, opts)
+}
+
+var compoundKernelIsStationaryMethod = &methodInfo{name: "is_stationary", op: opPredict, fitOutput: 0, query: 12, takesY: false, noX: true, result: true}
+
+// IsStationary: Whether the kernel is stationary: whether k(x, y) depends on x - y alone. False for
+// a DotProduct, a TanimotoKernel, a MinMaxKernel and a PairwiseKernel of a metric other than 'rbf',
+// and for any kernel built from one of them.
+//
+// Outputs:
+//   - stationary: True or False.
+//
+// IsStationary returns the Python method is_stationary: its outputs by name (stationary), each read once from the core's RESULT.
+func (e *CompoundKernel) IsStationary(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(compoundKernelIsStationaryMethod, nil, nil, opts)
+}
+
+var compoundKernelCloneWithThetaMethod = &methodInfo{name: "clone_with_theta", op: opPredict, fitOutput: 0, query: 13, takesY: false, noX: true, result: true, args: argsOf[CompoundKernelCloneWithThetaArgs]}
+
+// CloneWithTheta: A new kernel like this one with its free hyperparameters at the exponential of
+// theta: theta holds one value per free hyperparameter (n_dims of them), in the order of the theta
+// attribute. The bounds and the fixed hyperparameters are kept, and this kernel is not changed.
+// Raises ValueError when theta has another number of entries.
+//
+// Keyword options (Keyword(name, value)):
+//   - theta: The natural log of each free hyperparameter (required).
+//
+// Outputs:
+//   - kernel: The new kernel, of this kernel's class.
+//
+// CloneWithTheta returns the Python method clone_with_theta: its outputs by name (kernel), each read once from the core's RESULT. Its keyword options: Args(CompoundKernelCloneWithThetaArgs{...}), or Arg(name, v) by name.
+func (e *CompoundKernel) CloneWithTheta(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(compoundKernelCloneWithThetaMethod, nil, nil, opts)
+}
 
 // NDims returns the fitted attribute n_dims: Number of free hyperparameters of all the kernels (the length of theta).
 func (e *CompoundKernel) NDims() (int64, error) {
@@ -68940,12 +69758,22 @@ func (e *CompoundKernel) Bounds() (*Matrix[float64], error) {
 	return attributeAs[float64](modelOf(e), "bounds")
 }
 
+// Hyperparameters returns the fitted attribute hyperparameters: Every hyperparameter, the fixed ones too: a list of records with name, value_type ('numeric'), bounds (a list of (low, high) pairs, one per element, or 'fixed'), n_elements and fixed. The names inside a Sum or a Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel. A JSON document.
+func (e *CompoundKernel) Hyperparameters() (JSON, error) {
+	return attributeJSON(modelOf(e), "hyperparameters")
+}
+
+// RequiresVectorInput returns the fitted attribute requires_vector_input: False for a kernel that reads no feature (ConstantKernel, WhiteKernel and what is built of them alone), else True.
+func (e *CompoundKernel) RequiresVectorInput() (bool, error) {
+	return attributeBool(modelOf(e), "requires_vector_input")
+}
+
 // Kernels returns the fitted attribute kernels: The kernels, in order. Each is a new model of its own class (type-switch: *KMeans, ...) the caller owns and closes.
 func (e *CompoundKernel) Kernels() ([]Estimator, error) {
 	return modelOf(e).TypedEstimators("kernels")
 }
 
-var compoundKernelInfo = &estimatorInfo{name: "CompoundKernel", wrap: wrapAs[CompoundKernel], fit: nil, methods: []*methodInfo{}, attributes: []string{"n_dims", "theta", "bounds", "kernels"}}
+var compoundKernelInfo = &estimatorInfo{name: "CompoundKernel", wrap: wrapAs[CompoundKernel], fit: nil, methods: []*methodInfo{compoundKernelCallMethod, compoundKernelDiagMethod, compoundKernelIsStationaryMethod, compoundKernelCloneWithThetaMethod}, attributes: []string{"n_dims", "theta", "bounds", "hyperparameters", "requires_vector_input", "kernels"}}
 
 // ExtraTreeClassifier is A single extremely randomized classification tree: at each node one threshold is drawn at random for each of max_features randomly chosen features and the best of these splits is taken. DecisionTreeClassifier with splitter='random' and max_features='sqrt'.
 //
@@ -69606,6 +70434,2068 @@ var nuSVRPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 
 var nuSVRScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
 var nuSVRInfo = &estimatorInfo{name: "NuSVR", params: paramsOf[NuSVRParams], wrap: wrapAs[NuSVR], fit: nuSVRFitMethod, methods: []*methodInfo{nuSVRFitMethod, nuSVRPredictMethod, nuSVRScoreMethod}, attributes: []string{"support_", "support_vectors_", "dual_coef_", "intercept_", "coef_", "n_support_", "n_iter_", "_gamma", "fit_status_", "shape_fit_", "n_features_in_"}}
+
+// RationalQuadratic is Rational quadratic kernel: k(x, y) = (1 + d(x, y)**2 / (2 * alpha * length_scale**2)) ** -alpha, a mixture of RBF kernels of many length scales. alpha is the mixture's spread; as it grows the kernel approaches the RBF kernel.
+//
+// Make it with NewRationalQuadratic; its parameters are the fields of RationalQuadraticParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewRationalQuadratic checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreRationalQuadratic makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve RationalQuadratic (no LoadRationalQuadratic): its MarshalBinary and WriteFile are refused in the core's words.
+//
+// The X of Call, Diag may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+type RationalQuadratic struct {
+	*Model
+	cloner[RationalQuadratic]
+}
+type RationalQuadraticParams struct {
+	LengthScale       Opt[float64] `ml:"length_scale"`        // The length scale, one positive number for every feature. Default: 1.0.
+	Alpha             Opt[float64] `ml:"alpha"`               // The scale mixture parameter, a positive number. Default: 1.0.
+	LengthScaleBounds Opt[Value]   `ml:"length_scale_bounds"` // Bounds of length_scale for the optimizer, or "fixed" to keep it; both bounds finite and positive with low <= high. Default: (1e-05, 100000.0).
+	AlphaBounds       Opt[Value]   `ml:"alpha_bounds"`        // Bounds of alpha for the optimizer, or "fixed" to keep it; both bounds finite and positive with low <= high. Default: (1e-05, 100000.0).
+}
+type RationalQuadraticCallArgs struct {
+	Y            Opt[*Matrix[float64]] `ml:"Y"`             // The second argument of the kernel, of shape (n_samples_Y, n_features); None evaluates k(X, X). Default: None.
+	EvalGradient Opt[bool]             `ml:"eval_gradient"` // Also return the gradient with respect to the log of the free hyperparameters; only with Y None. Default: False.
+}
+type RationalQuadraticCloneWithThetaArgs struct {
+	Theta Opt[Value] `ml:"theta"` // The natural log of each free hyperparameter. Required.
+}
+
+func (e *RationalQuadratic) bind(m *Model) {
+	*e = RationalQuadratic{m, cloner[RationalQuadratic]{m}}
+}
+
+var NewRationalQuadratic = newOf[RationalQuadratic, RationalQuadraticParams](rationalQuadraticInfo)
+var RestoreRationalQuadratic = restoreOf[RationalQuadratic](rationalQuadraticInfo)
+
+var rationalQuadraticCallMethod = &methodInfo{name: "__call__", op: opPredict, fitOutput: 0, query: 10, takesY: false, noX: false, result: true, args: argsOf[RationalQuadraticCallArgs]}
+
+// Call: The kernel matrix k(X, Y): a float32 array of shape (n_samples_X, n_samples_Y), one value
+// per pair of rows. With Y None it is k(X, X), and a WhiteKernel adds its noise to the diagonal;
+// with a Y it adds nothing, also where Y holds the same rows. eval_gradient=True returns the pair
+// (K, K_gradient): K_gradient, of shape (n_samples_X, n_samples_X, n_dims), is the derivative of
+// every value of K with respect to the log of each free hyperparameter, in theta's order. A
+// CompoundKernel gives one matrix per kernel on a last axis. Raises ValueError for
+// eval_gradient=True with a Y, for a Y of another number of columns, and for a hyperparameter value
+// the kernel cannot be evaluated at.
+//
+// Keyword options (Keyword(name, value)):
+//   - Y: The second argument of the kernel, of shape (n_samples_Y, n_features); None evaluates k(X,
+//     X) (default None).
+//   - eval_gradient: Also return the gradient with respect to the log of the free hyperparameters;
+//     only with Y None (default False).
+//
+// Outputs:
+//   - K: The kernel matrix, (n_samples_X, n_samples_Y); a CompoundKernel's (n_samples_X,
+//     n_samples_Y, n_kernels).
+//   - K_gradient: Its gradient, (n_samples_X, n_samples_X, n_dims); a CompoundKernel's
+//     (n_samples_X, n_samples_X, n_dims of each kernel, n_kernels). Only with eval_gradient=True.
+//
+// Call returns the Python method __call__ on X: its outputs by name (K, K_gradient), each read once from the core's RESULT. Its keyword options: Args(RationalQuadraticCallArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *RationalQuadratic) Call(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(rationalQuadraticCallMethod, x, nil, opts)
+}
+
+var rationalQuadraticDiagMethod = &methodInfo{name: "diag", op: opPredict, fitOutput: 0, query: 11, takesY: false, noX: false, result: true}
+
+// Diag: The diagonal of k(X, X), k(x, x) for every row of X, without the rest of the matrix: a
+// float32 array of shape (n_samples_X,). A CompoundKernel gives shape (n_samples_X, n_kernels).
+//
+// Outputs:
+//   - K_diag: k(x, x) of every row of X.
+//
+// Diag returns the Python method diag on X: its outputs by name (K_diag), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *RationalQuadratic) Diag(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(rationalQuadraticDiagMethod, x, nil, opts)
+}
+
+var rationalQuadraticIsStationaryMethod = &methodInfo{name: "is_stationary", op: opPredict, fitOutput: 0, query: 12, takesY: false, noX: true, result: true}
+
+// IsStationary: Whether the kernel is stationary: whether k(x, y) depends on x - y alone. False for
+// a DotProduct, a TanimotoKernel, a MinMaxKernel and a PairwiseKernel of a metric other than 'rbf',
+// and for any kernel built from one of them.
+//
+// Outputs:
+//   - stationary: True or False.
+//
+// IsStationary returns the Python method is_stationary: its outputs by name (stationary), each read once from the core's RESULT.
+func (e *RationalQuadratic) IsStationary(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(rationalQuadraticIsStationaryMethod, nil, nil, opts)
+}
+
+var rationalQuadraticCloneWithThetaMethod = &methodInfo{name: "clone_with_theta", op: opPredict, fitOutput: 0, query: 13, takesY: false, noX: true, result: true, args: argsOf[RationalQuadraticCloneWithThetaArgs]}
+
+// CloneWithTheta: A new kernel like this one with its free hyperparameters at the exponential of
+// theta: theta holds one value per free hyperparameter (n_dims of them), in the order of the theta
+// attribute. The bounds and the fixed hyperparameters are kept, and this kernel is not changed.
+// Raises ValueError when theta has another number of entries.
+//
+// Keyword options (Keyword(name, value)):
+//   - theta: The natural log of each free hyperparameter (required).
+//
+// Outputs:
+//   - kernel: The new kernel, of this kernel's class.
+//
+// CloneWithTheta returns the Python method clone_with_theta: its outputs by name (kernel), each read once from the core's RESULT. Its keyword options: Args(RationalQuadraticCloneWithThetaArgs{...}), or Arg(name, v) by name.
+func (e *RationalQuadratic) CloneWithTheta(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(rationalQuadraticCloneWithThetaMethod, nil, nil, opts)
+}
+
+// NDims returns the fitted attribute n_dims: Number of free hyperparameters (the length of theta).
+func (e *RationalQuadratic) NDims() (int64, error) {
+	return attributeScalar[int64](modelOf(e), "n_dims")
+}
+
+// Theta returns the fitted attribute theta: Natural log of the free hyperparameters.
+func (e *RationalQuadratic) Theta() ([]float64, error) {
+	return attributeVector[float64](modelOf(e), "theta")
+}
+
+// Bounds returns the fitted attribute bounds: Natural log of each free hyperparameter's (low, high) bounds.
+func (e *RationalQuadratic) Bounds() (*Matrix[float64], error) {
+	return attributeAs[float64](modelOf(e), "bounds")
+}
+
+// Hyperparameters returns the fitted attribute hyperparameters: Every hyperparameter, the fixed ones too: a list of records with name, value_type ('numeric'), bounds (a list of (low, high) pairs, one per element, or 'fixed'), n_elements and fixed. The names inside a Sum or a Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel. A JSON document.
+func (e *RationalQuadratic) Hyperparameters() (JSON, error) {
+	return attributeJSON(modelOf(e), "hyperparameters")
+}
+
+// RequiresVectorInput returns the fitted attribute requires_vector_input: False for a kernel that reads no feature (ConstantKernel, WhiteKernel and what is built of them alone), else True.
+func (e *RationalQuadratic) RequiresVectorInput() (bool, error) {
+	return attributeBool(modelOf(e), "requires_vector_input")
+}
+
+var rationalQuadraticInfo = &estimatorInfo{name: "RationalQuadratic", params: paramsOf[RationalQuadraticParams], wrap: wrapAs[RationalQuadratic], fit: nil, methods: []*methodInfo{rationalQuadraticCallMethod, rationalQuadraticDiagMethod, rationalQuadraticIsStationaryMethod, rationalQuadraticCloneWithThetaMethod}, attributes: []string{"n_dims", "theta", "bounds", "hyperparameters", "requires_vector_input"}}
+
+// ExpSineSquared is Periodic kernel: k(x, y) = exp(-2 * (sin(pi * d(x, y) / periodicity) / length_scale) ** 2), for functions that repeat themselves at the distance periodicity.
+//
+// Make it with NewExpSineSquared; its parameters are the fields of ExpSineSquaredParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewExpSineSquared checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreExpSineSquared makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve ExpSineSquared (no LoadExpSineSquared): its MarshalBinary and WriteFile are refused in the core's words.
+//
+// The X of Call, Diag may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+type ExpSineSquared struct {
+	*Model
+	cloner[ExpSineSquared]
+}
+type ExpSineSquaredParams struct {
+	LengthScale       Opt[float64] `ml:"length_scale"`        // The length scale, one positive number. Default: 1.0.
+	Periodicity       Opt[float64] `ml:"periodicity"`         // The distance after which the kernel repeats, a positive number. Default: 1.0.
+	LengthScaleBounds Opt[Value]   `ml:"length_scale_bounds"` // Bounds of length_scale for the optimizer, or "fixed" to keep it; both bounds finite and positive with low <= high. Default: (1e-05, 100000.0).
+	PeriodicityBounds Opt[Value]   `ml:"periodicity_bounds"`  // Bounds of periodicity for the optimizer, or "fixed" to keep it; both bounds finite and positive with low <= high. Default: (1e-05, 100000.0).
+}
+type ExpSineSquaredCallArgs struct {
+	Y            Opt[*Matrix[float64]] `ml:"Y"`             // The second argument of the kernel, of shape (n_samples_Y, n_features); None evaluates k(X, X). Default: None.
+	EvalGradient Opt[bool]             `ml:"eval_gradient"` // Also return the gradient with respect to the log of the free hyperparameters; only with Y None. Default: False.
+}
+type ExpSineSquaredCloneWithThetaArgs struct {
+	Theta Opt[Value] `ml:"theta"` // The natural log of each free hyperparameter. Required.
+}
+
+func (e *ExpSineSquared) bind(m *Model) {
+	*e = ExpSineSquared{m, cloner[ExpSineSquared]{m}}
+}
+
+var NewExpSineSquared = newOf[ExpSineSquared, ExpSineSquaredParams](expSineSquaredInfo)
+var RestoreExpSineSquared = restoreOf[ExpSineSquared](expSineSquaredInfo)
+
+var expSineSquaredCallMethod = &methodInfo{name: "__call__", op: opPredict, fitOutput: 0, query: 10, takesY: false, noX: false, result: true, args: argsOf[ExpSineSquaredCallArgs]}
+
+// Call: The kernel matrix k(X, Y): a float32 array of shape (n_samples_X, n_samples_Y), one value
+// per pair of rows. With Y None it is k(X, X), and a WhiteKernel adds its noise to the diagonal;
+// with a Y it adds nothing, also where Y holds the same rows. eval_gradient=True returns the pair
+// (K, K_gradient): K_gradient, of shape (n_samples_X, n_samples_X, n_dims), is the derivative of
+// every value of K with respect to the log of each free hyperparameter, in theta's order. A
+// CompoundKernel gives one matrix per kernel on a last axis. Raises ValueError for
+// eval_gradient=True with a Y, for a Y of another number of columns, and for a hyperparameter value
+// the kernel cannot be evaluated at.
+//
+// Keyword options (Keyword(name, value)):
+//   - Y: The second argument of the kernel, of shape (n_samples_Y, n_features); None evaluates k(X,
+//     X) (default None).
+//   - eval_gradient: Also return the gradient with respect to the log of the free hyperparameters;
+//     only with Y None (default False).
+//
+// Outputs:
+//   - K: The kernel matrix, (n_samples_X, n_samples_Y); a CompoundKernel's (n_samples_X,
+//     n_samples_Y, n_kernels).
+//   - K_gradient: Its gradient, (n_samples_X, n_samples_X, n_dims); a CompoundKernel's
+//     (n_samples_X, n_samples_X, n_dims of each kernel, n_kernels). Only with eval_gradient=True.
+//
+// Call returns the Python method __call__ on X: its outputs by name (K, K_gradient), each read once from the core's RESULT. Its keyword options: Args(ExpSineSquaredCallArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *ExpSineSquared) Call(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(expSineSquaredCallMethod, x, nil, opts)
+}
+
+var expSineSquaredDiagMethod = &methodInfo{name: "diag", op: opPredict, fitOutput: 0, query: 11, takesY: false, noX: false, result: true}
+
+// Diag: The diagonal of k(X, X), k(x, x) for every row of X, without the rest of the matrix: a
+// float32 array of shape (n_samples_X,). A CompoundKernel gives shape (n_samples_X, n_kernels).
+//
+// Outputs:
+//   - K_diag: k(x, x) of every row of X.
+//
+// Diag returns the Python method diag on X: its outputs by name (K_diag), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *ExpSineSquared) Diag(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(expSineSquaredDiagMethod, x, nil, opts)
+}
+
+var expSineSquaredIsStationaryMethod = &methodInfo{name: "is_stationary", op: opPredict, fitOutput: 0, query: 12, takesY: false, noX: true, result: true}
+
+// IsStationary: Whether the kernel is stationary: whether k(x, y) depends on x - y alone. False for
+// a DotProduct, a TanimotoKernel, a MinMaxKernel and a PairwiseKernel of a metric other than 'rbf',
+// and for any kernel built from one of them.
+//
+// Outputs:
+//   - stationary: True or False.
+//
+// IsStationary returns the Python method is_stationary: its outputs by name (stationary), each read once from the core's RESULT.
+func (e *ExpSineSquared) IsStationary(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(expSineSquaredIsStationaryMethod, nil, nil, opts)
+}
+
+var expSineSquaredCloneWithThetaMethod = &methodInfo{name: "clone_with_theta", op: opPredict, fitOutput: 0, query: 13, takesY: false, noX: true, result: true, args: argsOf[ExpSineSquaredCloneWithThetaArgs]}
+
+// CloneWithTheta: A new kernel like this one with its free hyperparameters at the exponential of
+// theta: theta holds one value per free hyperparameter (n_dims of them), in the order of the theta
+// attribute. The bounds and the fixed hyperparameters are kept, and this kernel is not changed.
+// Raises ValueError when theta has another number of entries.
+//
+// Keyword options (Keyword(name, value)):
+//   - theta: The natural log of each free hyperparameter (required).
+//
+// Outputs:
+//   - kernel: The new kernel, of this kernel's class.
+//
+// CloneWithTheta returns the Python method clone_with_theta: its outputs by name (kernel), each read once from the core's RESULT. Its keyword options: Args(ExpSineSquaredCloneWithThetaArgs{...}), or Arg(name, v) by name.
+func (e *ExpSineSquared) CloneWithTheta(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(expSineSquaredCloneWithThetaMethod, nil, nil, opts)
+}
+
+// NDims returns the fitted attribute n_dims: Number of free hyperparameters (the length of theta).
+func (e *ExpSineSquared) NDims() (int64, error) {
+	return attributeScalar[int64](modelOf(e), "n_dims")
+}
+
+// Theta returns the fitted attribute theta: Natural log of the free hyperparameters.
+func (e *ExpSineSquared) Theta() ([]float64, error) {
+	return attributeVector[float64](modelOf(e), "theta")
+}
+
+// Bounds returns the fitted attribute bounds: Natural log of each free hyperparameter's (low, high) bounds.
+func (e *ExpSineSquared) Bounds() (*Matrix[float64], error) {
+	return attributeAs[float64](modelOf(e), "bounds")
+}
+
+// Hyperparameters returns the fitted attribute hyperparameters: Every hyperparameter, the fixed ones too: a list of records with name, value_type ('numeric'), bounds (a list of (low, high) pairs, one per element, or 'fixed'), n_elements and fixed. The names inside a Sum or a Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel. A JSON document.
+func (e *ExpSineSquared) Hyperparameters() (JSON, error) {
+	return attributeJSON(modelOf(e), "hyperparameters")
+}
+
+// RequiresVectorInput returns the fitted attribute requires_vector_input: False for a kernel that reads no feature (ConstantKernel, WhiteKernel and what is built of them alone), else True.
+func (e *ExpSineSquared) RequiresVectorInput() (bool, error) {
+	return attributeBool(modelOf(e), "requires_vector_input")
+}
+
+var expSineSquaredInfo = &estimatorInfo{name: "ExpSineSquared", params: paramsOf[ExpSineSquaredParams], wrap: wrapAs[ExpSineSquared], fit: nil, methods: []*methodInfo{expSineSquaredCallMethod, expSineSquaredDiagMethod, expSineSquaredIsStationaryMethod, expSineSquaredCloneWithThetaMethod}, attributes: []string{"n_dims", "theta", "bounds", "hyperparameters", "requires_vector_input"}}
+
+// DotProduct is Dot product kernel: k(x, y) = sigma_0**2 + x . y, the kernel of Bayesian linear regression. It is not stationary: it depends on where the points are, not only on their difference.
+//
+// Make it with NewDotProduct; its parameters are the fields of DotProductParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewDotProduct checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreDotProduct makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve DotProduct (no LoadDotProduct): its MarshalBinary and WriteFile are refused in the core's words.
+//
+// The X of Call, Diag may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+type DotProduct struct {
+	*Model
+	cloner[DotProduct]
+}
+type DotProductParams struct {
+	Sigma0       Opt[float64] `ml:"sigma_0"`        // The inhomogeneity: 0 gives a homogeneous kernel (keep it with sigma_0_bounds="fixed": theta holds its logarithm). Default: 1.0.
+	Sigma0Bounds Opt[Value]   `ml:"sigma_0_bounds"` // Bounds of sigma_0 for the optimizer, or "fixed" to keep it; both bounds finite and positive with low <= high. Default: (1e-05, 100000.0).
+}
+type DotProductCallArgs struct {
+	Y            Opt[*Matrix[float64]] `ml:"Y"`             // The second argument of the kernel, of shape (n_samples_Y, n_features); None evaluates k(X, X). Default: None.
+	EvalGradient Opt[bool]             `ml:"eval_gradient"` // Also return the gradient with respect to the log of the free hyperparameters; only with Y None. Default: False.
+}
+type DotProductCloneWithThetaArgs struct {
+	Theta Opt[Value] `ml:"theta"` // The natural log of each free hyperparameter. Required.
+}
+
+func (e *DotProduct) bind(m *Model) {
+	*e = DotProduct{m, cloner[DotProduct]{m}}
+}
+
+var NewDotProduct = newOf[DotProduct, DotProductParams](dotProductInfo)
+var RestoreDotProduct = restoreOf[DotProduct](dotProductInfo)
+
+var dotProductCallMethod = &methodInfo{name: "__call__", op: opPredict, fitOutput: 0, query: 10, takesY: false, noX: false, result: true, args: argsOf[DotProductCallArgs]}
+
+// Call: The kernel matrix k(X, Y): a float32 array of shape (n_samples_X, n_samples_Y), one value
+// per pair of rows. With Y None it is k(X, X), and a WhiteKernel adds its noise to the diagonal;
+// with a Y it adds nothing, also where Y holds the same rows. eval_gradient=True returns the pair
+// (K, K_gradient): K_gradient, of shape (n_samples_X, n_samples_X, n_dims), is the derivative of
+// every value of K with respect to the log of each free hyperparameter, in theta's order. A
+// CompoundKernel gives one matrix per kernel on a last axis. Raises ValueError for
+// eval_gradient=True with a Y, for a Y of another number of columns, and for a hyperparameter value
+// the kernel cannot be evaluated at.
+//
+// Keyword options (Keyword(name, value)):
+//   - Y: The second argument of the kernel, of shape (n_samples_Y, n_features); None evaluates k(X,
+//     X) (default None).
+//   - eval_gradient: Also return the gradient with respect to the log of the free hyperparameters;
+//     only with Y None (default False).
+//
+// Outputs:
+//   - K: The kernel matrix, (n_samples_X, n_samples_Y); a CompoundKernel's (n_samples_X,
+//     n_samples_Y, n_kernels).
+//   - K_gradient: Its gradient, (n_samples_X, n_samples_X, n_dims); a CompoundKernel's
+//     (n_samples_X, n_samples_X, n_dims of each kernel, n_kernels). Only with eval_gradient=True.
+//
+// Call returns the Python method __call__ on X: its outputs by name (K, K_gradient), each read once from the core's RESULT. Its keyword options: Args(DotProductCallArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *DotProduct) Call(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(dotProductCallMethod, x, nil, opts)
+}
+
+var dotProductDiagMethod = &methodInfo{name: "diag", op: opPredict, fitOutput: 0, query: 11, takesY: false, noX: false, result: true}
+
+// Diag: The diagonal of k(X, X), k(x, x) for every row of X, without the rest of the matrix: a
+// float32 array of shape (n_samples_X,). A CompoundKernel gives shape (n_samples_X, n_kernels).
+//
+// Outputs:
+//   - K_diag: k(x, x) of every row of X.
+//
+// Diag returns the Python method diag on X: its outputs by name (K_diag), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *DotProduct) Diag(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(dotProductDiagMethod, x, nil, opts)
+}
+
+var dotProductIsStationaryMethod = &methodInfo{name: "is_stationary", op: opPredict, fitOutput: 0, query: 12, takesY: false, noX: true, result: true}
+
+// IsStationary: Whether the kernel is stationary: whether k(x, y) depends on x - y alone. False for
+// a DotProduct, a TanimotoKernel, a MinMaxKernel and a PairwiseKernel of a metric other than 'rbf',
+// and for any kernel built from one of them.
+//
+// Outputs:
+//   - stationary: True or False.
+//
+// IsStationary returns the Python method is_stationary: its outputs by name (stationary), each read once from the core's RESULT.
+func (e *DotProduct) IsStationary(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(dotProductIsStationaryMethod, nil, nil, opts)
+}
+
+var dotProductCloneWithThetaMethod = &methodInfo{name: "clone_with_theta", op: opPredict, fitOutput: 0, query: 13, takesY: false, noX: true, result: true, args: argsOf[DotProductCloneWithThetaArgs]}
+
+// CloneWithTheta: A new kernel like this one with its free hyperparameters at the exponential of
+// theta: theta holds one value per free hyperparameter (n_dims of them), in the order of the theta
+// attribute. The bounds and the fixed hyperparameters are kept, and this kernel is not changed.
+// Raises ValueError when theta has another number of entries.
+//
+// Keyword options (Keyword(name, value)):
+//   - theta: The natural log of each free hyperparameter (required).
+//
+// Outputs:
+//   - kernel: The new kernel, of this kernel's class.
+//
+// CloneWithTheta returns the Python method clone_with_theta: its outputs by name (kernel), each read once from the core's RESULT. Its keyword options: Args(DotProductCloneWithThetaArgs{...}), or Arg(name, v) by name.
+func (e *DotProduct) CloneWithTheta(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(dotProductCloneWithThetaMethod, nil, nil, opts)
+}
+
+// NDims returns the fitted attribute n_dims: Number of free hyperparameters (the length of theta).
+func (e *DotProduct) NDims() (int64, error) { return attributeScalar[int64](modelOf(e), "n_dims") }
+
+// Theta returns the fitted attribute theta: Natural log of the free hyperparameters.
+func (e *DotProduct) Theta() ([]float64, error) {
+	return attributeVector[float64](modelOf(e), "theta")
+}
+
+// Bounds returns the fitted attribute bounds: Natural log of each free hyperparameter's (low, high) bounds.
+func (e *DotProduct) Bounds() (*Matrix[float64], error) {
+	return attributeAs[float64](modelOf(e), "bounds")
+}
+
+// Hyperparameters returns the fitted attribute hyperparameters: Every hyperparameter, the fixed ones too: a list of records with name, value_type ('numeric'), bounds (a list of (low, high) pairs, one per element, or 'fixed'), n_elements and fixed. The names inside a Sum or a Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel. A JSON document.
+func (e *DotProduct) Hyperparameters() (JSON, error) {
+	return attributeJSON(modelOf(e), "hyperparameters")
+}
+
+// RequiresVectorInput returns the fitted attribute requires_vector_input: False for a kernel that reads no feature (ConstantKernel, WhiteKernel and what is built of them alone), else True.
+func (e *DotProduct) RequiresVectorInput() (bool, error) {
+	return attributeBool(modelOf(e), "requires_vector_input")
+}
+
+var dotProductInfo = &estimatorInfo{name: "DotProduct", params: paramsOf[DotProductParams], wrap: wrapAs[DotProduct], fit: nil, methods: []*methodInfo{dotProductCallMethod, dotProductDiagMethod, dotProductIsStationaryMethod, dotProductCloneWithThetaMethod}, attributes: []string{"n_dims", "theta", "bounds", "hyperparameters", "requires_vector_input"}}
+
+// PairwiseKernel is The kernels of metrics.pairwise as Gaussian process kernels: k(x, y) is the kernel named by metric at gamma. Its only hyperparameter is gamma. Unlike scikit-learn, whose gradient with respect to gamma is a finite difference, the gradient is exact.
+//
+// Make it with NewPairwiseKernel; its parameters are the fields of PairwiseKernelParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewPairwiseKernel checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestorePairwiseKernel makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve PairwiseKernel (no LoadPairwiseKernel): its MarshalBinary and WriteFile are refused in the core's words.
+//
+// The X of Call, Diag may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+type PairwiseKernel struct {
+	*Model
+	cloner[PairwiseKernel]
+}
+type PairwiseKernelParams struct {
+	Gamma                 Opt[float64] `ml:"gamma"`                   // The gamma of the pairwise kernel; 'linear', 'cosine' and 'additive_chi2' do not read it. Default: 1.0.
+	GammaBounds           Opt[Value]   `ml:"gamma_bounds"`            // Bounds of gamma for the optimizer, or "fixed" to keep it; both bounds finite and positive with low <= high. Default: (1e-05, 100000.0).
+	Metric                Opt[string]  `ml:"metric"`                  // The pairwise kernel: 'additive_chi2', 'chi2', 'cosine', 'laplacian', 'linear', 'poly' (or 'polynomial'), 'rbf' or 'sigmoid', as in metrics.pairwise_kernels. A function is not taken. The two chi2 kernels need inputs that are not negative. One of 'linear', 'poly', 'polynomial', 'rbf', 'sigmoid', 'laplacian', 'cosine', 'chi2', 'additive_chi2'. Default: 'linear'.
+	PairwiseKernelsKwargs Opt[Value]   `ml:"pairwise_kernels_kwargs"` // The pairwise kernel's other settings: 'coef0' (the constant of 'polynomial' and 'sigmoid', 1 when not given) and 'degree' (of 'polynomial', at least 1, 3 when not given). A metric that does not read one ignores it, as in scikit-learn. Default: None.
+}
+type PairwiseKernelCallArgs struct {
+	Y            Opt[*Matrix[float64]] `ml:"Y"`             // The second argument of the kernel, of shape (n_samples_Y, n_features); None evaluates k(X, X). Default: None.
+	EvalGradient Opt[bool]             `ml:"eval_gradient"` // Also return the gradient with respect to the log of the free hyperparameters; only with Y None. Default: False.
+}
+type PairwiseKernelCloneWithThetaArgs struct {
+	Theta Opt[Value] `ml:"theta"` // The natural log of each free hyperparameter. Required.
+}
+
+func (e *PairwiseKernel) bind(m *Model) {
+	*e = PairwiseKernel{m, cloner[PairwiseKernel]{m}}
+}
+
+var NewPairwiseKernel = newOf[PairwiseKernel, PairwiseKernelParams](pairwiseKernelInfo)
+var RestorePairwiseKernel = restoreOf[PairwiseKernel](pairwiseKernelInfo)
+
+var pairwiseKernelCallMethod = &methodInfo{name: "__call__", op: opPredict, fitOutput: 0, query: 10, takesY: false, noX: false, result: true, args: argsOf[PairwiseKernelCallArgs]}
+
+// Call: The kernel matrix k(X, Y): a float32 array of shape (n_samples_X, n_samples_Y), one value
+// per pair of rows. With Y None it is k(X, X), and a WhiteKernel adds its noise to the diagonal;
+// with a Y it adds nothing, also where Y holds the same rows. eval_gradient=True returns the pair
+// (K, K_gradient): K_gradient, of shape (n_samples_X, n_samples_X, n_dims), is the derivative of
+// every value of K with respect to the log of each free hyperparameter, in theta's order. A
+// CompoundKernel gives one matrix per kernel on a last axis. Raises ValueError for
+// eval_gradient=True with a Y, for a Y of another number of columns, and for a hyperparameter value
+// the kernel cannot be evaluated at.
+//
+// Keyword options (Keyword(name, value)):
+//   - Y: The second argument of the kernel, of shape (n_samples_Y, n_features); None evaluates k(X,
+//     X) (default None).
+//   - eval_gradient: Also return the gradient with respect to the log of the free hyperparameters;
+//     only with Y None (default False).
+//
+// Outputs:
+//   - K: The kernel matrix, (n_samples_X, n_samples_Y); a CompoundKernel's (n_samples_X,
+//     n_samples_Y, n_kernels).
+//   - K_gradient: Its gradient, (n_samples_X, n_samples_X, n_dims); a CompoundKernel's
+//     (n_samples_X, n_samples_X, n_dims of each kernel, n_kernels). Only with eval_gradient=True.
+//
+// Call returns the Python method __call__ on X: its outputs by name (K, K_gradient), each read once from the core's RESULT. Its keyword options: Args(PairwiseKernelCallArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *PairwiseKernel) Call(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(pairwiseKernelCallMethod, x, nil, opts)
+}
+
+var pairwiseKernelDiagMethod = &methodInfo{name: "diag", op: opPredict, fitOutput: 0, query: 11, takesY: false, noX: false, result: true}
+
+// Diag: The diagonal of k(X, X), k(x, x) for every row of X, without the rest of the matrix: a
+// float32 array of shape (n_samples_X,). A CompoundKernel gives shape (n_samples_X, n_kernels).
+//
+// Outputs:
+//   - K_diag: k(x, x) of every row of X.
+//
+// Diag returns the Python method diag on X: its outputs by name (K_diag), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *PairwiseKernel) Diag(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(pairwiseKernelDiagMethod, x, nil, opts)
+}
+
+var pairwiseKernelIsStationaryMethod = &methodInfo{name: "is_stationary", op: opPredict, fitOutput: 0, query: 12, takesY: false, noX: true, result: true}
+
+// IsStationary: Whether the kernel is stationary: whether k(x, y) depends on x - y alone. False for
+// a DotProduct, a TanimotoKernel, a MinMaxKernel and a PairwiseKernel of a metric other than 'rbf',
+// and for any kernel built from one of them.
+//
+// Outputs:
+//   - stationary: True or False.
+//
+// IsStationary returns the Python method is_stationary: its outputs by name (stationary), each read once from the core's RESULT.
+func (e *PairwiseKernel) IsStationary(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(pairwiseKernelIsStationaryMethod, nil, nil, opts)
+}
+
+var pairwiseKernelCloneWithThetaMethod = &methodInfo{name: "clone_with_theta", op: opPredict, fitOutput: 0, query: 13, takesY: false, noX: true, result: true, args: argsOf[PairwiseKernelCloneWithThetaArgs]}
+
+// CloneWithTheta: A new kernel like this one with its free hyperparameters at the exponential of
+// theta: theta holds one value per free hyperparameter (n_dims of them), in the order of the theta
+// attribute. The bounds and the fixed hyperparameters are kept, and this kernel is not changed.
+// Raises ValueError when theta has another number of entries.
+//
+// Keyword options (Keyword(name, value)):
+//   - theta: The natural log of each free hyperparameter (required).
+//
+// Outputs:
+//   - kernel: The new kernel, of this kernel's class.
+//
+// CloneWithTheta returns the Python method clone_with_theta: its outputs by name (kernel), each read once from the core's RESULT. Its keyword options: Args(PairwiseKernelCloneWithThetaArgs{...}), or Arg(name, v) by name.
+func (e *PairwiseKernel) CloneWithTheta(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(pairwiseKernelCloneWithThetaMethod, nil, nil, opts)
+}
+
+// NDims returns the fitted attribute n_dims: Number of free hyperparameters (the length of theta).
+func (e *PairwiseKernel) NDims() (int64, error) {
+	return attributeScalar[int64](modelOf(e), "n_dims")
+}
+
+// Theta returns the fitted attribute theta: Natural log of the free hyperparameters.
+func (e *PairwiseKernel) Theta() ([]float64, error) {
+	return attributeVector[float64](modelOf(e), "theta")
+}
+
+// Bounds returns the fitted attribute bounds: Natural log of each free hyperparameter's (low, high) bounds.
+func (e *PairwiseKernel) Bounds() (*Matrix[float64], error) {
+	return attributeAs[float64](modelOf(e), "bounds")
+}
+
+// Hyperparameters returns the fitted attribute hyperparameters: Every hyperparameter, the fixed ones too: a list of records with name, value_type ('numeric'), bounds (a list of (low, high) pairs, one per element, or 'fixed'), n_elements and fixed. The names inside a Sum or a Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel. A JSON document.
+func (e *PairwiseKernel) Hyperparameters() (JSON, error) {
+	return attributeJSON(modelOf(e), "hyperparameters")
+}
+
+// RequiresVectorInput returns the fitted attribute requires_vector_input: False for a kernel that reads no feature (ConstantKernel, WhiteKernel and what is built of them alone), else True.
+func (e *PairwiseKernel) RequiresVectorInput() (bool, error) {
+	return attributeBool(modelOf(e), "requires_vector_input")
+}
+
+var pairwiseKernelInfo = &estimatorInfo{name: "PairwiseKernel", params: paramsOf[PairwiseKernelParams], wrap: wrapAs[PairwiseKernel], fit: nil, methods: []*methodInfo{pairwiseKernelCallMethod, pairwiseKernelDiagMethod, pairwiseKernelIsStationaryMethod, pairwiseKernelCloneWithThetaMethod}, attributes: []string{"n_dims", "theta", "bounds", "hyperparameters", "requires_vector_input"}}
+
+// Exponentiation is A kernel raised to a power: k(x, y) = kernel(x, y) ** exponent (Python's `kernel ** exponent`). Its hyperparameters are the kernel's; the exponent is kept by the optimizer.
+//
+// Make it with NewExponentiation; it has no parameter struct (With or Set gives a keyword by name). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreExponentiation makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve Exponentiation (no LoadExponentiation): its MarshalBinary and WriteFile are refused in the core's words.
+//
+// The X of Call, Diag may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+type Exponentiation struct {
+	*Model
+	cloner[Exponentiation]
+}
+type ExponentiationCallArgs struct {
+	Y            Opt[*Matrix[float64]] `ml:"Y"`             // The second argument of the kernel, of shape (n_samples_Y, n_features); None evaluates k(X, X). Default: None.
+	EvalGradient Opt[bool]             `ml:"eval_gradient"` // Also return the gradient with respect to the log of the free hyperparameters; only with Y None. Default: False.
+}
+type ExponentiationCloneWithThetaArgs struct {
+	Theta Opt[Value] `ml:"theta"` // The natural log of each free hyperparameter. Required.
+}
+
+func (e *Exponentiation) bind(m *Model) {
+	*e = Exponentiation{m, cloner[Exponentiation]{m}}
+}
+
+// NewExponentiation makes a Exponentiation from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
+func NewExponentiation(kernel Estimator, exponent float64, more ...Option) (*Exponentiation, error) {
+	return newPlain[Exponentiation](exponentiationInfo, []Option{With("kernel", Nested(kernel)), With("exponent", Float(exponent))}, more)
+}
+
+var RestoreExponentiation = restoreOf[Exponentiation](exponentiationInfo)
+
+var exponentiationCallMethod = &methodInfo{name: "__call__", op: opPredict, fitOutput: 0, query: 10, takesY: false, noX: false, result: true, args: argsOf[ExponentiationCallArgs]}
+
+// Call: The kernel matrix k(X, Y): a float32 array of shape (n_samples_X, n_samples_Y), one value
+// per pair of rows. With Y None it is k(X, X), and a WhiteKernel adds its noise to the diagonal;
+// with a Y it adds nothing, also where Y holds the same rows. eval_gradient=True returns the pair
+// (K, K_gradient): K_gradient, of shape (n_samples_X, n_samples_X, n_dims), is the derivative of
+// every value of K with respect to the log of each free hyperparameter, in theta's order. A
+// CompoundKernel gives one matrix per kernel on a last axis. Raises ValueError for
+// eval_gradient=True with a Y, for a Y of another number of columns, and for a hyperparameter value
+// the kernel cannot be evaluated at.
+//
+// Keyword options (Keyword(name, value)):
+//   - Y: The second argument of the kernel, of shape (n_samples_Y, n_features); None evaluates k(X,
+//     X) (default None).
+//   - eval_gradient: Also return the gradient with respect to the log of the free hyperparameters;
+//     only with Y None (default False).
+//
+// Outputs:
+//   - K: The kernel matrix, (n_samples_X, n_samples_Y); a CompoundKernel's (n_samples_X,
+//     n_samples_Y, n_kernels).
+//   - K_gradient: Its gradient, (n_samples_X, n_samples_X, n_dims); a CompoundKernel's
+//     (n_samples_X, n_samples_X, n_dims of each kernel, n_kernels). Only with eval_gradient=True.
+//
+// Call returns the Python method __call__ on X: its outputs by name (K, K_gradient), each read once from the core's RESULT. Its keyword options: Args(ExponentiationCallArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *Exponentiation) Call(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(exponentiationCallMethod, x, nil, opts)
+}
+
+var exponentiationDiagMethod = &methodInfo{name: "diag", op: opPredict, fitOutput: 0, query: 11, takesY: false, noX: false, result: true}
+
+// Diag: The diagonal of k(X, X), k(x, x) for every row of X, without the rest of the matrix: a
+// float32 array of shape (n_samples_X,). A CompoundKernel gives shape (n_samples_X, n_kernels).
+//
+// Outputs:
+//   - K_diag: k(x, x) of every row of X.
+//
+// Diag returns the Python method diag on X: its outputs by name (K_diag), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *Exponentiation) Diag(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(exponentiationDiagMethod, x, nil, opts)
+}
+
+var exponentiationIsStationaryMethod = &methodInfo{name: "is_stationary", op: opPredict, fitOutput: 0, query: 12, takesY: false, noX: true, result: true}
+
+// IsStationary: Whether the kernel is stationary: whether k(x, y) depends on x - y alone. False for
+// a DotProduct, a TanimotoKernel, a MinMaxKernel and a PairwiseKernel of a metric other than 'rbf',
+// and for any kernel built from one of them.
+//
+// Outputs:
+//   - stationary: True or False.
+//
+// IsStationary returns the Python method is_stationary: its outputs by name (stationary), each read once from the core's RESULT.
+func (e *Exponentiation) IsStationary(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(exponentiationIsStationaryMethod, nil, nil, opts)
+}
+
+var exponentiationCloneWithThetaMethod = &methodInfo{name: "clone_with_theta", op: opPredict, fitOutput: 0, query: 13, takesY: false, noX: true, result: true, args: argsOf[ExponentiationCloneWithThetaArgs]}
+
+// CloneWithTheta: A new kernel like this one with its free hyperparameters at the exponential of
+// theta: theta holds one value per free hyperparameter (n_dims of them), in the order of the theta
+// attribute. The bounds and the fixed hyperparameters are kept, and this kernel is not changed.
+// Raises ValueError when theta has another number of entries.
+//
+// Keyword options (Keyword(name, value)):
+//   - theta: The natural log of each free hyperparameter (required).
+//
+// Outputs:
+//   - kernel: The new kernel, of this kernel's class.
+//
+// CloneWithTheta returns the Python method clone_with_theta: its outputs by name (kernel), each read once from the core's RESULT. Its keyword options: Args(ExponentiationCloneWithThetaArgs{...}), or Arg(name, v) by name.
+func (e *Exponentiation) CloneWithTheta(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(exponentiationCloneWithThetaMethod, nil, nil, opts)
+}
+
+// NDims returns the fitted attribute n_dims: Number of free hyperparameters (the length of theta).
+func (e *Exponentiation) NDims() (int64, error) {
+	return attributeScalar[int64](modelOf(e), "n_dims")
+}
+
+// Theta returns the fitted attribute theta: Natural log of the free hyperparameters.
+func (e *Exponentiation) Theta() ([]float64, error) {
+	return attributeVector[float64](modelOf(e), "theta")
+}
+
+// Bounds returns the fitted attribute bounds: Natural log of each free hyperparameter's (low, high) bounds.
+func (e *Exponentiation) Bounds() (*Matrix[float64], error) {
+	return attributeAs[float64](modelOf(e), "bounds")
+}
+
+// Hyperparameters returns the fitted attribute hyperparameters: Every hyperparameter, the fixed ones too: a list of records with name, value_type ('numeric'), bounds (a list of (low, high) pairs, one per element, or 'fixed'), n_elements and fixed. The names inside a Sum or a Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel. A JSON document.
+func (e *Exponentiation) Hyperparameters() (JSON, error) {
+	return attributeJSON(modelOf(e), "hyperparameters")
+}
+
+// RequiresVectorInput returns the fitted attribute requires_vector_input: False for a kernel that reads no feature (ConstantKernel, WhiteKernel and what is built of them alone), else True.
+func (e *Exponentiation) RequiresVectorInput() (bool, error) {
+	return attributeBool(modelOf(e), "requires_vector_input")
+}
+
+var exponentiationInfo = &estimatorInfo{name: "Exponentiation", wrap: wrapAs[Exponentiation], fit: nil, methods: []*methodInfo{exponentiationCallMethod, exponentiationDiagMethod, exponentiationIsStationaryMethod, exponentiationCloneWithThetaMethod}, attributes: []string{"n_dims", "theta", "bounds", "hyperparameters", "requires_vector_input"}}
+
+// GraphicalLasso is Sparse inverse covariance estimation with an l1-penalized estimator (the graphical lasso): precision_ minimizes sum(S * P) - log det(P) + alpha times the sum of |P_ij| off the diagonal, S the empirical covariance.
+//
+// Make it with NewGraphicalLasso; its parameters are the fields of GraphicalLassoParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewGraphicalLasso checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreGraphicalLasso makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadGraphicalLasso makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadGraphicalLassoFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
+//
+// The X of Fit, Score, Mahalanobis, ErrorNorm may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+type GraphicalLasso struct {
+	*Model
+	cloner[GraphicalLasso]
+	scorerX
+	nIterScalar[int64]
+	nFeaturesInScalar[int64]
+}
+type GraphicalLassoParams struct {
+	Alpha          Opt[float64] `ml:"alpha"`           // The strength of the penalty: a larger alpha gives a sparser precision_. 0 inverts the covariance. Default: 0.01.
+	Mode           Opt[string]  `ml:"mode"`            // The solver of each column's Lasso: 'cd', coordinate descent, or 'lars', the least-angle path (for very sparse graphs with more features than samples). One of 'cd', 'lars'. Default: 'cd'.
+	Covariance     Opt[string]  `ml:"covariance"`      // 'precomputed': `fit` takes the covariance matrix itself, n_features x n_features, and location_ is zero. None: the empirical covariance of the rows given. One of 'precomputed'. Default: None.
+	Tol            Opt[float64] `ml:"tol"`             // The fit stops when the dual gap is below it in magnitude. Default: 0.0001.
+	EnetTol        Opt[float64] `ml:"enet_tol"`        // The tolerance of each column's coordinate descent (mode='cd' only). Default: 0.0001.
+	MaxIter        Opt[int]     `ml:"max_iter"`        // The most sweeps over the features. A fit it cuts keeps its last sweep and warns. Default: 100.
+	Verbose        Opt[Value]   `ml:"verbose"`         // Accepted for scikit-learn compatibility; nothing is printed and it does not change the result: costs_ holds the numbers scikit-learn prints. Default: False.
+	Eps            Opt[float64] `ml:"eps"`             // The regularization of the divisions that start each column's coordinate descent; with mode='lars', the least diagonal word of the path's Cholesky factor. Increase it for a very ill-conditioned system. Default: 2.220446049250313e-16.
+	AssumeCentered Opt[bool]    `ml:"assume_centered"` // True: the data are taken as centred (`location_` is zero and the covariance is X'X / n). Default: False.
+	NumericMode    Opt[string]  `ml:"numeric_mode"`    // Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
+	Device         Opt[string]  `ml:"device"`          // Where the model is fitted and queried: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
+}
+type GraphicalLassoErrorNormArgs struct {
+	Norm    Opt[string] `ml:"norm"`    // 'frobenius' or 'spectral'. One of 'frobenius', 'spectral'. Default: 'frobenius'.
+	Scaling Opt[bool]   `ml:"scaling"` // Divide the squared norm by the number of features. Default: True.
+	Squared Opt[bool]   `ml:"squared"` // Return the squared norm (else its square root). Default: True.
+}
+
+func (e *GraphicalLasso) bind(m *Model) {
+	*e = GraphicalLasso{m, cloner[GraphicalLasso]{m}, scorerX{m, graphicalLassoScoreMethod}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
+}
+
+var NewGraphicalLasso = newOf[GraphicalLasso, GraphicalLassoParams](graphicalLassoInfo)
+var RestoreGraphicalLasso = restoreOf[GraphicalLasso](graphicalLassoInfo)
+var LoadGraphicalLasso = loadOf[GraphicalLasso](graphicalLassoInfo)
+var LoadGraphicalLassoFile = loadFileOf[GraphicalLasso](graphicalLassoInfo)
+
+var graphicalLassoFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit: Fit the graphical lasso to X: at least two rows and two features, or the covariance matrix
+// with covariance='precomputed'. Raises FloatingPointError when the system is too ill-conditioned;
+// a larger alpha helps.
+//
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *GraphicalLasso) Fit(x Array, opts ...CallOption) error {
+	_, err := modelOf(e).fit(graphicalLassoFitMethod, x, nil, opts)
+	return err
+}
+
+var graphicalLassoMahalanobisMethod = &methodInfo{name: "mahalanobis", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Mahalanobis: The squared Mahalanobis distance of each row of X to location_: (x - location_) P (x
+// - location_), P precision_. X has the fit's n_features columns. Returns a float32 vector of
+// n_samples values. Raises NotFittedError before fit.
+//
+// Mahalanobis returns the Python method mahalanobis's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *GraphicalLasso) Mahalanobis(x Array, opts ...CallOption) (*Matrix[float32], error) {
+	return answerAs[*Matrix[float32]](modelOf(e).call(graphicalLassoMahalanobisMethod, x, nil, opts))
+}
+
+var graphicalLassoErrorNormMethod = &methodInfo{name: "error_norm", op: opScore, fitOutput: 0, query: 1, takesY: false, noX: false, result: false, args: argsOf[GraphicalLassoErrorNormArgs]}
+
+// ErrorNorm: The norm of the difference between a given covariance and the fitted one:
+// error_norm(comp_cov, norm='frobenius', scaling=True, squared=True). comp_cov is an (n_features,
+// n_features) matrix; the error is comp_cov - covariance_, measured by the Frobenius or spectral
+// (largest singular value) norm, squared, divided by n_features when scaling is True, and its
+// square root when squared is False. Returns a float. Raises NotFittedError before fit and
+// NotImplementedError for another norm.
+//
+// Keyword options (Keyword(name, value)):
+//   - norm: 'frobenius' or 'spectral' (default 'frobenius').
+//   - scaling: Divide the squared norm by the number of features (default True).
+//   - squared: Return the squared norm (else its square root) (default True).
+//
+// ErrorNorm returns the Python method error_norm on X. Its keyword options: Args(GraphicalLassoErrorNormArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *GraphicalLasso) ErrorNorm(x Array, opts ...CallOption) (float64, error) {
+	return modelOf(e).score(graphicalLassoErrorNormMethod, x, nil, opts)
+}
+
+var graphicalLassoGetPrecisionMethod = &methodInfo{name: "get_precision", op: opPredict, fitOutput: 0, query: 2, takesY: false, noX: true, result: true}
+
+// GetPrecision: precision_. Returns a float32 array of shape (n_features, n_features). Raises
+// NotFittedError before fit.
+//
+// GetPrecision returns the Python method get_precision: its outputs by name (get_precision), each read once from the core's RESULT.
+func (e *GraphicalLasso) GetPrecision(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(graphicalLassoGetPrecisionMethod, nil, nil, opts)
+}
+
+// Location returns the fitted attribute location_: The estimated location (zero with assume_centered or covariance='precomputed').
+func (e *GraphicalLasso) Location() ([]float32, error) {
+	return attributeVector[float32](modelOf(e), "location_")
+}
+
+// Covariance returns the fitted attribute covariance_: The estimated covariance.
+func (e *GraphicalLasso) Covariance() (*Matrix[float32], error) {
+	return attributeAs[float32](modelOf(e), "covariance_")
+}
+
+// Precision returns the fitted attribute precision_: The estimated sparse inverse covariance.
+func (e *GraphicalLasso) Precision() (*Matrix[float32], error) {
+	return attributeAs[float32](modelOf(e), "precision_")
+}
+
+// PrecisionEigenvalues returns the fitted attribute precision_eigenvalues_: The eigenvalues of precision_, which score's log-determinant uses.
+func (e *GraphicalLasso) PrecisionEigenvalues() ([]float32, error) {
+	return attributeVector[float32](modelOf(e), "precision_eigenvalues_")
+}
+
+// Costs returns the fitted attribute costs_: The objective and the dual gap after each sweep, one row a sweep (one row with alpha=0; none with max_iter=0).
+func (e *GraphicalLasso) Costs() (*Matrix[float32], error) {
+	return attributeAs[float32](modelOf(e), "costs_")
+}
+
+var graphicalLassoScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+var graphicalLassoInfo = &estimatorInfo{name: "GraphicalLasso", params: paramsOf[GraphicalLassoParams], wrap: wrapAs[GraphicalLasso], fit: graphicalLassoFitMethod, methods: []*methodInfo{graphicalLassoFitMethod, graphicalLassoScoreMethod, graphicalLassoMahalanobisMethod, graphicalLassoErrorNormMethod, graphicalLassoGetPrecisionMethod}, attributes: []string{"location_", "covariance_", "precision_", "precision_eigenvalues_", "costs_", "n_iter_", "n_features_in_"}}
+
+// GraphicalLassoCV is The graphical lasso with alpha chosen by cross-validation, on a grid refined around its best point; the best alpha is fitted on all rows.
+//
+// Make it with NewGraphicalLassoCV; its parameters are the fields of GraphicalLassoCVParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewGraphicalLassoCV checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreGraphicalLassoCV makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadGraphicalLassoCV makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadGraphicalLassoCVFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
+//
+// The X of Fit, Score, Mahalanobis, ErrorNorm may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+type GraphicalLassoCV struct {
+	*Model
+	cloner[GraphicalLassoCV]
+	scorerX
+	alphaScalar[float64]
+	nIterScalar[int64]
+	nFeaturesInScalar[int64]
+}
+type GraphicalLassoCVParams struct {
+	Alphas         Opt[Value]   `ml:"alphas"`          // An int: the points of each grid, the first between 0.01 and 1 times the largest off-diagonal covariance. A list: the alphas to try, each above 0. Default: 4.
+	NRefinements   Opt[int]     `ml:"n_refinements"`   // How many grids are tried, each finer around the best alpha so far. Not used with a list of alphas. Default: 4.
+	Cv             Opt[Value]   `ml:"cv"`              // The splits: None, five folds of consecutive rows; an int, that many; a splitter of the rows (KFold, ShuffleSplit, ...) or a list of (train, test) index pairs, whose rows are taken as named, repeats included. Default: None.
+	Tol            Opt[float64] `ml:"tol"`             // As on `GraphicalLasso`. Default: 0.0001.
+	EnetTol        Opt[float64] `ml:"enet_tol"`        // As on `GraphicalLasso`. Default: 0.0001.
+	MaxIter        Opt[int]     `ml:"max_iter"`        // The most sweeps of the final fit; each fit of the cross-validation runs at most a tenth of them. Default: 100.
+	Mode           Opt[string]  `ml:"mode"`            // As on `GraphicalLasso`. One of 'cd', 'lars'. Default: 'cd'.
+	NJobs          Opt[int]     `ml:"n_jobs"`          // Accepted for scikit-learn compatibility; it does not change the result: every split always runs at the same time. Default: None.
+	Verbose        Opt[Value]   `ml:"verbose"`         // Accepted for scikit-learn compatibility; nothing is printed and it does not change the result: costs_ and cv_results_ hold the numbers scikit-learn prints. Default: False.
+	Eps            Opt[float64] `ml:"eps"`             // As on `GraphicalLasso`. Default: 2.220446049250313e-16.
+	AssumeCentered Opt[bool]    `ml:"assume_centered"` // True: the final fit takes the data as centred (`location_` is zero). The splits' covariances are always centred, as scikit-learn's are. Default: False.
+	NumericMode    Opt[string]  `ml:"numeric_mode"`    // Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
+	Device         Opt[string]  `ml:"device"`          // Where the model is fitted and queried: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
+}
+type GraphicalLassoCVErrorNormArgs struct {
+	Norm    Opt[string] `ml:"norm"`    // 'frobenius' or 'spectral'. One of 'frobenius', 'spectral'. Default: 'frobenius'.
+	Scaling Opt[bool]   `ml:"scaling"` // Divide the squared norm by the number of features. Default: True.
+	Squared Opt[bool]   `ml:"squared"` // Return the squared norm (else its square root). Default: True.
+}
+
+func (e *GraphicalLassoCV) bind(m *Model) {
+	*e = GraphicalLassoCV{m, cloner[GraphicalLassoCV]{m}, scorerX{m, graphicalLassoCVScoreMethod}, alphaScalar[float64]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
+}
+
+var NewGraphicalLassoCV = newOf[GraphicalLassoCV, GraphicalLassoCVParams](graphicalLassoCVInfo)
+var RestoreGraphicalLassoCV = restoreOf[GraphicalLassoCV](graphicalLassoCVInfo)
+var LoadGraphicalLassoCV = loadOf[GraphicalLassoCV](graphicalLassoCVInfo)
+var LoadGraphicalLassoCVFile = loadFileOf[GraphicalLassoCV](graphicalLassoCVInfo)
+
+var graphicalLassoCVFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit: Choose alpha on X's splits, then fit the graphical lasso to X with it. X has at least two
+// features. Raises FloatingPointError when the final system is too ill-conditioned.
+//
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *GraphicalLassoCV) Fit(x Array, opts ...CallOption) error {
+	_, err := modelOf(e).fit(graphicalLassoCVFitMethod, x, nil, opts)
+	return err
+}
+
+var graphicalLassoCVMahalanobisMethod = &methodInfo{name: "mahalanobis", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Mahalanobis: The squared Mahalanobis distance of each row of X to location_: (x - location_) P (x
+// - location_), P precision_. X has the fit's n_features columns. Returns a float32 vector of
+// n_samples values. Raises NotFittedError before fit.
+//
+// Mahalanobis returns the Python method mahalanobis's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *GraphicalLassoCV) Mahalanobis(x Array, opts ...CallOption) (*Matrix[float32], error) {
+	return answerAs[*Matrix[float32]](modelOf(e).call(graphicalLassoCVMahalanobisMethod, x, nil, opts))
+}
+
+var graphicalLassoCVErrorNormMethod = &methodInfo{name: "error_norm", op: opScore, fitOutput: 0, query: 1, takesY: false, noX: false, result: false, args: argsOf[GraphicalLassoCVErrorNormArgs]}
+
+// ErrorNorm: The norm of the difference between a given covariance and the fitted one:
+// error_norm(comp_cov, norm='frobenius', scaling=True, squared=True). comp_cov is an (n_features,
+// n_features) matrix; the error is comp_cov - covariance_, measured by the Frobenius or spectral
+// (largest singular value) norm, squared, divided by n_features when scaling is True, and its
+// square root when squared is False. Returns a float. Raises NotFittedError before fit and
+// NotImplementedError for another norm.
+//
+// Keyword options (Keyword(name, value)):
+//   - norm: 'frobenius' or 'spectral' (default 'frobenius').
+//   - scaling: Divide the squared norm by the number of features (default True).
+//   - squared: Return the squared norm (else its square root) (default True).
+//
+// ErrorNorm returns the Python method error_norm on X. Its keyword options: Args(GraphicalLassoCVErrorNormArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *GraphicalLassoCV) ErrorNorm(x Array, opts ...CallOption) (float64, error) {
+	return modelOf(e).score(graphicalLassoCVErrorNormMethod, x, nil, opts)
+}
+
+var graphicalLassoCVGetPrecisionMethod = &methodInfo{name: "get_precision", op: opPredict, fitOutput: 0, query: 2, takesY: false, noX: true, result: true}
+
+// GetPrecision: precision_. Returns a float32 array of shape (n_features, n_features). Raises
+// NotFittedError before fit.
+//
+// GetPrecision returns the Python method get_precision: its outputs by name (get_precision), each read once from the core's RESULT.
+func (e *GraphicalLassoCV) GetPrecision(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(graphicalLassoCVGetPrecisionMethod, nil, nil, opts)
+}
+
+// Location returns the fitted attribute location_: The estimated location (zero with assume_centered).
+func (e *GraphicalLassoCV) Location() ([]float32, error) {
+	return attributeVector[float32](modelOf(e), "location_")
+}
+
+// Covariance returns the fitted attribute covariance_: The estimated covariance.
+func (e *GraphicalLassoCV) Covariance() (*Matrix[float32], error) {
+	return attributeAs[float32](modelOf(e), "covariance_")
+}
+
+// Precision returns the fitted attribute precision_: The estimated sparse inverse covariance.
+func (e *GraphicalLassoCV) Precision() (*Matrix[float32], error) {
+	return attributeAs[float32](modelOf(e), "precision_")
+}
+
+// PrecisionEigenvalues returns the fitted attribute precision_eigenvalues_: The eigenvalues of precision_, which score's log-determinant uses.
+func (e *GraphicalLassoCV) PrecisionEigenvalues() ([]float32, error) {
+	return attributeVector[float32](modelOf(e), "precision_eigenvalues_")
+}
+
+// Costs returns the fitted attribute costs_: The objective and the dual gap after each sweep of the final fit, one row a sweep.
+func (e *GraphicalLassoCV) Costs() (*Matrix[float32], error) {
+	return attributeAs[float32](modelOf(e), "costs_")
+}
+
+// CvResults returns the fitted attribute cv_results_: The search, one array of n_alphas values for each key: 'alphas', every alpha tried, descending, then 0 (the empirical covariance); 'split0_test_score', 'split1_test_score', ..., the mean log-likelihood of each split's held-out rows; 'mean_test_score' and 'std_test_score' over the splits. Python's named as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *GraphicalLassoCV) CvResults() (Output, error) {
+	return attributeNested(modelOf(e), "cv_results_")
+}
+
+var graphicalLassoCVScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+var graphicalLassoCVInfo = &estimatorInfo{name: "GraphicalLassoCV", params: paramsOf[GraphicalLassoCVParams], wrap: wrapAs[GraphicalLassoCV], fit: graphicalLassoCVFitMethod, methods: []*methodInfo{graphicalLassoCVFitMethod, graphicalLassoCVScoreMethod, graphicalLassoCVMahalanobisMethod, graphicalLassoCVErrorNormMethod, graphicalLassoCVGetPrecisionMethod}, attributes: []string{"location_", "covariance_", "precision_", "precision_eigenvalues_", "costs_", "alpha_", "cv_results_", "n_iter_", "n_features_in_"}}
+
+// FeatureAgglomeration is Hierarchical clustering of the features of X, whose clusters are pooled into one column each.
+//
+// Make it with NewFeatureAgglomeration; its parameters are the fields of FeatureAgglomerationParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewFeatureAgglomeration checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreFeatureAgglomeration makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadFeatureAgglomeration makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadFeatureAgglomerationFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): FitTransform's arrays by name KeywordArrays("connectivity", a); GetFeatureNamesOut's FeatureAgglomerationGetFeatureNamesOutArgs.
+//
+// The X of Fit, FitTransform, Transform, InverseTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+type FeatureAgglomeration struct {
+	*Model
+	cloner[FeatureAgglomeration]
+	fitTransformerX[*Matrix[float32]]
+	transformer[*Matrix[float32]]
+	inverseTransformer[*Matrix[float32]]
+	namer
+	labelsVector[int32]
+	nFeaturesInScalar[int64]
+}
+type FeatureAgglomerationParams struct {
+	NClusters         Opt[int]     `ml:"n_clusters"`         // Number of feature clusters, between 1 and the number of features; None with `distance_threshold`. Default: 2.
+	Metric            Opt[string]  `ml:"metric"`             // One of 'euclidean', 'l2', 'l1', 'manhattan', 'cityblock', 'cosine' or 'precomputed'. One of 'euclidean', 'l2', 'l1', 'manhattan', 'cityblock', 'cosine', 'precomputed'. Default: 'euclidean'.
+	Memory            Opt[string]  `ml:"memory"`             // None or the path of a cache directory, accepted for scikit-learn compatibility; it does not change the result. scikit-learn caches the tree there to save recomputing it; here every fit builds the tree and nothing is written to the cache location. A `joblib.Memory` object is not taken: pass its location or None. Default: None.
+	Connectivity      Opt[Value]   `ml:"connectivity"`       // 'pairwise' and None both mean no constraint; a connectivity matrix constrains the merges. One of 'pairwise', 'knn'. Default: None.
+	ComputeFullTree   Opt[Value]   `ml:"compute_full_tree"`  // With a connectivity matrix, whether to build the full tree or stop at n_clusters. One of 'auto'. Default: 'auto'.
+	Linkage           Opt[string]  `ml:"linkage"`            // Merge criterion: 'ward' (the euclidean metric only), 'complete', 'average' or 'single'. One of 'ward', 'complete', 'average', 'single'. Default: 'ward'.
+	PoolingFunc       Opt[string]  `ml:"pooling_func"`       // How `transform` combines the features of a cluster into one value: 'mean', 'median', 'max' or 'min'. scikit-learn takes a function here (`numpy.mean` by default); Mojolearn takes its name. One of 'mean', 'median', 'max', 'min'. Default: 'mean'.
+	DistanceThreshold Opt[float64] `ml:"distance_threshold"` // Merge distance at or above which clusters are no longer merged. Default: None.
+	ComputeDistances  Opt[bool]    `ml:"compute_distances"`  // Store the merge distances in `distances_` even without `distance_threshold`. Default: False.
+}
+type FeatureAgglomerationGetFeatureNamesOutArgs struct {
+	InputFeatures Opt[[]string] `ml:"input_features"` // Accepted for scikit-learn compatibility: checked against the fitted features, never used. Default: None.
+}
+
+func (e *FeatureAgglomeration) bind(m *Model) {
+	*e = FeatureAgglomeration{m, cloner[FeatureAgglomeration]{m}, fitTransformerX[*Matrix[float32]]{m, featureAgglomerationFitTransformMethod}, transformer[*Matrix[float32]]{m, featureAgglomerationTransformMethod}, inverseTransformer[*Matrix[float32]]{m, featureAgglomerationInverseTransformMethod}, namer{m, featureAgglomerationGetFeatureNamesOutMethod}, labelsVector[int32]{m}, nFeaturesInScalar[int64]{m}}
+}
+
+var NewFeatureAgglomeration = newOf[FeatureAgglomeration, FeatureAgglomerationParams](featureAgglomerationInfo)
+var RestoreFeatureAgglomeration = restoreOf[FeatureAgglomeration](featureAgglomerationInfo)
+var LoadFeatureAgglomeration = loadOf[FeatureAgglomeration](featureAgglomerationInfo)
+var LoadFeatureAgglomerationFile = loadFileOf[FeatureAgglomeration](featureAgglomerationInfo)
+
+var featureAgglomerationFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit: Build the merge tree of the features of `X` (n_samples x n_features) with the constructor's
+// linkage and metric, each feature a point of n_samples values, and cut it into n_clusters clusters
+// or at distance_threshold. A connectivity matrix (n_features x n_features) limits the merges to
+// connected features. The result goes to labels_, children_, n_clusters_ and, with
+// distance_threshold or compute_distances, distances_. Returns the estimator.
+//
+// Arrays:
+//   - connectivity: The constructor's sparse connectivity matrix, shape (n_features, n_features):
+//     only connected clusters merge.
+//
+// Fit fits the model (a second call refits it) on X (the Python method fit). Its keyword options: KeywordArrays("connectivity", a). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *FeatureAgglomeration) Fit(x Array, opts ...CallOption) error {
+	_, err := modelOf(e).fit(featureAgglomerationFitMethod, x, nil, opts)
+	return err
+}
+
+// Children returns the fitted attribute children_: The merges, one per row: the two nodes joined, a value below n_features_in_ a feature, n_features_in_ + i the cluster merge i made. Positions are 0-based; a negative one is none.
+func (e *FeatureAgglomeration) Children() (*Matrix[int32], error) {
+	return attributeAs[int32](modelOf(e), "children_")
+}
+
+// Distances returns the fitted attribute distances_: Merge distances (with `distance_threshold` or `compute_distances`).
+func (e *FeatureAgglomeration) Distances() ([]float32, error) {
+	return attributeVector[float32](modelOf(e), "distances_")
+}
+
+// LinkageMatrix returns the fitted attribute linkage_matrix_: Added by Mojolearn (scikit-learn has no such attribute): the merge tree of the features as SciPy's linkage matrix, (n_merges, 4), built from children_ and distances_ when first read (with `distance_threshold` or `compute_distances`). Pass it to scipy.cluster.hierarchy.dendrogram or to cluster.hierarchy.fcluster.
+func (e *FeatureAgglomeration) LinkageMatrix() (*Matrix[float64], error) {
+	return attributeAs[float64](modelOf(e), "linkage_matrix_")
+}
+
+// NClusters returns the fitted attribute n_clusters_: Number of feature clusters found.
+func (e *FeatureAgglomeration) NClusters() (int64, error) {
+	return attributeScalar[int64](modelOf(e), "n_clusters_")
+}
+
+// NConnectedComponents returns the fitted attribute n_connected_components_: Connected components of the connectivity graph.
+func (e *FeatureAgglomeration) NConnectedComponents() (int64, error) {
+	return attributeScalar[int64](modelOf(e), "n_connected_components_")
+}
+
+// NLeaves returns the fitted attribute n_leaves_: Number of leaves of the merge tree (the features).
+func (e *FeatureAgglomeration) NLeaves() (int64, error) {
+	return attributeScalar[int64](modelOf(e), "n_leaves_")
+}
+
+var featureAgglomerationFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
+var featureAgglomerationTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var featureAgglomerationInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var featureAgglomerationGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[FeatureAgglomerationGetFeatureNamesOutArgs]}
+
+var featureAgglomerationInfo = &estimatorInfo{name: "FeatureAgglomeration", params: paramsOf[FeatureAgglomerationParams], wrap: wrapAs[FeatureAgglomeration], fit: featureAgglomerationFitMethod, methods: []*methodInfo{featureAgglomerationFitMethod, featureAgglomerationFitTransformMethod, featureAgglomerationTransformMethod, featureAgglomerationInverseTransformMethod, featureAgglomerationGetFeatureNamesOutMethod}, attributes: []string{"labels_", "children_", "distances_", "linkage_matrix_", "n_clusters_", "n_connected_components_", "n_leaves_", "n_features_in_"}}
+
+// Birch is BIRCH clustering: rows gathered into subclusters by a clustering feature tree, the subclusters then grouped.
+//
+// Make it with NewBirch; its parameters are the fields of BirchParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewBirch checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreBirch makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadBirch makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadBirchFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's BirchGetFeatureNamesOutArgs.
+//
+// The X of Fit, PartialFit, FitPredict, FitTransform, Predict, Transform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+type Birch struct {
+	*Model
+	cloner[Birch]
+	partialFitX
+	fitPredictorX[*Matrix[int32]]
+	fitTransformerX[*Matrix[float32]]
+	predictor[*Matrix[int32]]
+	transformer[*Matrix[float32]]
+	namer
+	labelsVector[int32]
+	nFeaturesInScalar[int64]
+}
+type BirchParams struct {
+	Threshold       Opt[float64] `ml:"threshold"`        // The largest radius of a subcluster: a row joins its closest subcluster if the subcluster's radius with it stays within the threshold, else it starts a new one. A lower value gives more subclusters. Default: 0.5.
+	BranchingFactor Opt[int]     `ml:"branching_factor"` // The most subclusters a node of the tree holds: a node with more is split in two. Default: 50.
+	NClusters       Opt[Value]   `ml:"n_clusters"`       // How the subclusters are grouped: an int groups them with AgglomerativeClustering(n_clusters); a clusterer (AgglomerativeClustering, KMeans, DBSCAN, a mixture and every other with a fit_predict of rows) is copied and its fit_predict of `subcluster_centers_` is `subcluster_labels_`; None leaves each subcluster a cluster. With fewer subclusters than the int, each is a cluster and a warning says so. Default: 3.
+	ComputeLabels   Opt[bool]    `ml:"compute_labels"`   // Whether a fit labels its own rows (`labels_`). Default: True.
+}
+type BirchGetFeatureNamesOutArgs struct {
+	InputFeatures Opt[[]string] `ml:"input_features"` // Accepted for scikit-learn compatibility: checked against the fitted features, never used. Default: None.
+}
+
+func (e *Birch) bind(m *Model) {
+	*e = Birch{m, cloner[Birch]{m}, partialFitX{m, birchPartialFitMethod}, fitPredictorX[*Matrix[int32]]{m, birchFitPredictMethod}, fitTransformerX[*Matrix[float32]]{m, birchFitTransformMethod}, predictor[*Matrix[int32]]{m, birchPredictMethod}, transformer[*Matrix[float32]]{m, birchTransformMethod}, namer{m, birchGetFeatureNamesOutMethod}, labelsVector[int32]{m}, nFeaturesInScalar[int64]{m}}
+}
+
+var NewBirch = newOf[Birch, BirchParams](birchInfo)
+var RestoreBirch = restoreOf[Birch](birchInfo)
+var LoadBirch = loadOf[Birch](birchInfo)
+var LoadBirchFile = loadFileOf[Birch](birchInfo)
+
+var birchFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit: Put the rows of `X` into a new tree in their order, take the leaves' centroids as
+// subcluster_centers_, group them by n_clusters into subcluster_labels_ and, with compute_labels,
+// label the rows (labels_). The tree is built on the CPU, row by row, whatever the device: where a
+// row goes depends on every row before it. Returns the estimator.
+//
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *Birch) Fit(x Array, opts ...CallOption) error {
+	_, err := modelOf(e).fit(birchFitMethod, x, nil, opts)
+	return err
+}
+
+// SubclusterCenters returns the fitted attribute subcluster_centers_: The centroid of each subcluster, read from the leaves of the tree in order.
+func (e *Birch) SubclusterCenters() (*Matrix[float32], error) {
+	return attributeAs[float32](modelOf(e), "subcluster_centers_")
+}
+
+// SubclusterLabels returns the fitted attribute subcluster_labels_: The cluster of each subcluster.
+func (e *Birch) SubclusterLabels() ([]int32, error) {
+	return attributeVector[int32](modelOf(e), "subcluster_labels_")
+}
+
+var birchPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var birchFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, noX: false, result: false}
+var birchFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
+var birchPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var birchTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var birchGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[BirchGetFeatureNamesOutArgs]}
+
+var birchInfo = &estimatorInfo{name: "Birch", params: paramsOf[BirchParams], wrap: wrapAs[Birch], fit: birchFitMethod, methods: []*methodInfo{birchFitMethod, birchPartialFitMethod, birchFitPredictMethod, birchFitTransformMethod, birchPredictMethod, birchTransformMethod, birchGetFeatureNamesOutMethod}, attributes: []string{"subcluster_centers_", "subcluster_labels_", "labels_", "n_features_in_"}}
+
+// MiniBatchNMF is Non-negative matrix factorization `X ~ W @ H` learned from mini-batches of rows.
+//
+// Make it with NewMiniBatchNMF; its parameters are the fields of MiniBatchNMFParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewMiniBatchNMF checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreMiniBatchNMF makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadMiniBatchNMF makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadMiniBatchNMFFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): PartialFit's MiniBatchNMFPartialFitArgs; FitTransform's MiniBatchNMFFitTransformArgs; GetFeatureNamesOut's MiniBatchNMFGetFeatureNamesOutArgs.
+//
+// The X of Fit, PartialFit, FitTransform, Transform, InverseTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+type MiniBatchNMF struct {
+	*Model
+	cloner[MiniBatchNMF]
+	partialFitX
+	fitTransformerX[*Matrix[float32]]
+	transformer[*Matrix[float32]]
+	inverseTransformer[*Matrix[float32]]
+	namer
+	componentsMatrix[float32]
+	nComponentsScalar[int64]
+	nIterScalar[int64]
+	nFeaturesInScalar[int64]
+}
+type MiniBatchNMFParams struct {
+	NComponents          Opt[Value]   `ml:"n_components"`            // Number of components; None or 'auto' uses `n_features` (or the shape of a custom `H`). One of 'auto'. Default: 'auto'.
+	Init                 Opt[string]  `ml:"init"`                    // Initialization: None picks 'nndsvda' when n_components <= min(n_samples, n_features), else 'random'. One of 'random', 'nndsvd', 'nndsvda', 'nndsvdar', 'custom'. Default: None.
+	BatchSize            Opt[int]     `ml:"batch_size"`              // Rows per mini-batch, at most the rows of X. The mini-batches are the rows in their order, visited round and round. Default: 1024.
+	BetaLoss             Opt[Value]   `ml:"beta_loss"`               // The beta divergence minimized between X and W @ H: 'frobenius' (2), 'kullback-leibler' (1), 'itakura-saito' (0), or any finite number. X must not contain zeros when it is 0 or below. One of 'frobenius', 'kullback-leibler', 'itakura-saito'. Default: 'frobenius'.
+	Tol                  Opt[float64] `ml:"tol"`                     // The fit stops when a mini-batch changes H by at most this share of its norm, and a solve of W (in `transform`, `partial_fit` and with `fresh_restarts`) when an update changes W by at most this share; 0 turns both tests off. Default: 0.0001.
+	MaxNoImprovement     Opt[int]     `ml:"max_no_improvement"`      // Stop after this many mini-batches in a row that do not lower the smoothed cost; None turns the test off. Default: 10.
+	MaxIter              Opt[int]     `ml:"max_iter"`                // Maximum number of passes over the data. Default: 200.
+	AlphaW               Opt[float64] `ml:"alpha_W"`                 // Regularization of W, scaled by `n_features`. Default: 0.0.
+	AlphaH               Opt[Value]   `ml:"alpha_H"`                 // Regularization of H, scaled by the rows of each mini-batch; 'same' uses `alpha_W`. One of 'same'. Default: 'same'.
+	L1Ratio              Opt[float64] `ml:"l1_ratio"`                // The L1 share of the regularization, between 0 and 1. Default: 0.0.
+	ForgetFactor         Opt[float64] `ml:"forget_factor"`           // What a whole pass keeps of the earlier mini-batches' weight, between 0 and 1: each mini-batch keeps `forget_factor ** (batch_size / n_samples)` of it. 1 forgets nothing. Default: 0.7.
+	FreshRestarts        Opt[bool]    `ml:"fresh_restarts"`          // Solve for W anew at each mini-batch instead of updating it once: often a better factorization for the same number of passes, and a slower one. Default: False.
+	FreshRestartsMaxIter Opt[int]     `ml:"fresh_restarts_max_iter"` // Maximum updates of W at each mini-batch with `fresh_restarts`, and at each `partial_fit`. Default: 30.
+	TransformMaxIter     Opt[int]     `ml:"transform_max_iter"`      // Maximum updates of W in `transform`; None uses `max_iter`. Default: None.
+	RandomState          Opt[Value]   `ml:"random_state"`            // Seed of the 'random' and 'nndsvdar' initializations; nothing else is random. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
+	Verbose              Opt[int]     `ml:"verbose"`                 // Accepted for scikit-learn compatibility; ignored. Default: 0.
+	NumericMode          Opt[string]  `ml:"numeric_mode"`            // Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
+	Device               Opt[string]  `ml:"device"`                  // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
+}
+type MiniBatchNMFFitArgs struct {
+	W Opt[*Matrix[float64]] `ml:"W"` // Starting W, of shape (n_samples, n_components); read with init='custom' only. Default: None.
+	H Opt[*Matrix[float64]] `ml:"H"` // Starting H, of shape (n_components, n_features); read with init='custom' only. Default: None.
+}
+type MiniBatchNMFPartialFitArgs struct {
+	W Opt[*Matrix[float64]] `ml:"W"` // Given with `H` for init='custom', of shape (n_samples, n_components); checked by the first call, whose own W is solved from `H`. Default: None.
+	H Opt[*Matrix[float64]] `ml:"H"` // Starting H, of shape (n_components, n_features); read by the first call with init='custom' only. Default: None.
+}
+type MiniBatchNMFFitTransformArgs struct {
+	W Opt[*Matrix[float64]] `ml:"W"` // Starting W, of shape (n_samples, n_components); read with init='custom' only. Default: None.
+	H Opt[*Matrix[float64]] `ml:"H"` // Starting H, of shape (n_components, n_features); read with init='custom' only. Default: None.
+}
+type MiniBatchNMFGetFeatureNamesOutArgs struct {
+	InputFeatures Opt[[]string] `ml:"input_features"` // Accepted for scikit-learn compatibility: checked against the fitted features, never used. Default: None.
+}
+
+func (e *MiniBatchNMF) bind(m *Model) {
+	*e = MiniBatchNMF{m, cloner[MiniBatchNMF]{m}, partialFitX{m, miniBatchNMFPartialFitMethod}, fitTransformerX[*Matrix[float32]]{m, miniBatchNMFFitTransformMethod}, transformer[*Matrix[float32]]{m, miniBatchNMFTransformMethod}, inverseTransformer[*Matrix[float32]]{m, miniBatchNMFInverseTransformMethod}, namer{m, miniBatchNMFGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, nComponentsScalar[int64]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
+}
+
+var NewMiniBatchNMF = newOf[MiniBatchNMF, MiniBatchNMFParams](miniBatchNMFInfo)
+var RestoreMiniBatchNMF = restoreOf[MiniBatchNMF](miniBatchNMFInfo)
+var LoadMiniBatchNMF = loadOf[MiniBatchNMF](miniBatchNMFInfo)
+var LoadMiniBatchNMFFile = loadFileOf[MiniBatchNMF](miniBatchNMFInfo)
+
+var miniBatchNMFFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[MiniBatchNMFFitArgs]}
+
+// Keyword options (Keyword(name, value)):
+//   - W: Starting W, of shape (n_samples, n_components); read with init='custom' only (default
+//     None).
+//   - H: Starting H, of shape (n_components, n_features); read with init='custom' only (default
+//     None).
+//
+// Fit fits the model (a second call refits it) on X (the Python method fit). Its keyword options: Args(MiniBatchNMFFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *MiniBatchNMF) Fit(x Array, opts ...CallOption) error {
+	_, err := modelOf(e).fit(miniBatchNMFFitMethod, x, nil, opts)
+	return err
+}
+
+// ComponentsNumerator returns the fitted attribute _components_numerator: The weighted sum of the mini-batches' numerators (scikit-learn's private _components_numerator), which `partial_fit` goes on from.
+func (e *MiniBatchNMF) ComponentsNumerator() (*Matrix[float32], error) {
+	return attributeAs[float32](modelOf(e), "_components_numerator")
+}
+
+// ComponentsDenominator returns the fitted attribute _components_denominator: The weighted sum of the mini-batches' denominators (scikit-learn's private _components_denominator), which `partial_fit` goes on from.
+func (e *MiniBatchNMF) ComponentsDenominator() (*Matrix[float32], error) {
+	return attributeAs[float32](modelOf(e), "_components_denominator")
+}
+
+// ReconstructionErr returns the fitted attribute reconstruction_err_: The beta divergence between the last fit's X and W @ H. Set by `fit` only.
+func (e *MiniBatchNMF) ReconstructionErr() (float64, error) {
+	return attributeScalar[float64](modelOf(e), "reconstruction_err_")
+}
+
+// NSteps returns the fitted attribute n_steps_: Number of mini-batches processed.
+func (e *MiniBatchNMF) NSteps() (int64, error) {
+	return attributeScalar[int64](modelOf(e), "n_steps_")
+}
+
+var miniBatchNMFPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[MiniBatchNMFPartialFitArgs]}
+var miniBatchNMFFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false, args: argsOf[MiniBatchNMFFitTransformArgs]}
+var miniBatchNMFTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var miniBatchNMFInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var miniBatchNMFGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[MiniBatchNMFGetFeatureNamesOutArgs]}
+
+var miniBatchNMFInfo = &estimatorInfo{name: "MiniBatchNMF", params: paramsOf[MiniBatchNMFParams], wrap: wrapAs[MiniBatchNMF], fit: miniBatchNMFFitMethod, methods: []*methodInfo{miniBatchNMFFitMethod, miniBatchNMFPartialFitMethod, miniBatchNMFFitTransformMethod, miniBatchNMFTransformMethod, miniBatchNMFInverseTransformMethod, miniBatchNMFGetFeatureNamesOutMethod}, attributes: []string{"components_", "_components_numerator", "_components_denominator", "n_components_", "n_iter_", "reconstruction_err_", "n_steps_", "n_features_in_"}}
+
+// PLSSVD is Partial least squares by one singular value decomposition of the cross-covariance matrix of X and y.
+//
+// Make it with NewPLSSVD; its parameters are the fields of PLSSVDParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewPLSSVD checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestorePLSSVD makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadPLSSVD makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadPLSSVDFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's PLSSVDGetFeatureNamesOutArgs.
+//
+// The X of Fit, Transform, FitTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+type PLSSVD struct {
+	*Model
+	cloner[PLSSVD]
+	namer
+	nFeaturesInScalar[int64]
+}
+type PLSSVDParams struct {
+	NComponents Opt[int]    `ml:"n_components"` // Number of components to keep, between 1 and `min(n_samples, n_features, n_targets)`. Default: 2.
+	Scale       Opt[bool]   `ml:"scale"`        // Scale X and Y to unit variance. Default: True.
+	Copy        Opt[bool]   `ml:"copy"`         // Accepted for scikit-learn compatibility; inputs are never modified. Default: True.
+	NumericMode Opt[string] `ml:"numeric_mode"` // Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
+	Device      Opt[string] `ml:"device"`       // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
+}
+type PLSSVDGetFeatureNamesOutArgs struct {
+	InputFeatures Opt[[]string] `ml:"input_features"` // Accepted for scikit-learn compatibility: checked against the fitted features, never used. Default: None.
+}
+
+func (e *PLSSVD) bind(m *Model) {
+	*e = PLSSVD{m, cloner[PLSSVD]{m}, namer{m, pLSSVDGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
+}
+
+var NewPLSSVD = newOf[PLSSVD, PLSSVDParams](pLSSVDInfo)
+var RestorePLSSVD = restoreOf[PLSSVD](pLSSVDInfo)
+var LoadPLSSVD = loadOf[PLSSVD](pLSSVDInfo)
+var LoadPLSSVDFile = loadFileOf[PLSSVD](pLSSVDInfo)
+
+var pLSSVDFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit: Fit the model on the paired blocks X (n_samples, n_features) and `y` (n_samples, n_targets;
+// a vector is one target): both are centred (and scaled to unit variance with `scale`), and the
+// singular vectors of X'y become `x_weights_` and `y_weights_`. Returns the estimator.
+//
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *PLSSVD) Fit(x, y Array, opts ...CallOption) error {
+	_, err := modelOf(e).fit(pLSSVDFitMethod, x, y, opts)
+	return err
+}
+
+var pLSSVDTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: true, noX: false, result: true, outputs: []string{"x_scores", "y_scores"}}
+
+// Transform: Project X, and y when it is given, onto the weights: float32 scores of shape
+// (n_samples, n_components), one array for X alone, a pair for X and y. Raises NotFittedError
+// before fit.
+//
+// Outputs:
+//   - x_scores: The X scores.
+//   - y_scores: The y scores (only when y is given).
+//
+// Transform returns the Python method transform on X and y: x_scores (F32), y_scores (F32), in Python's order, each read once from the core's RESULT (nil: one the call does not give). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *PLSSVD) Transform(x, y Array, opts ...CallOption) (r0 *Matrix[float32], r1 *Matrix[float32], err error) {
+	out, err := modelOf(e).callTuple(pLSSVDTransformMethod, x, y, opts)
+	if err != nil {
+		return
+	}
+	if r0, err = outputAs[float32](out[0], "x_scores"); err != nil {
+		return
+	}
+	if r1, err = outputAs[float32](out[1], "y_scores"); err != nil {
+		return
+	}
+	return
+}
+
+var pLSSVDFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: true}
+
+// Outputs:
+//   - x_scores: The X scores of the fit's own X.
+//   - y_scores: The y scores of the fit's own y.
+//
+// FitTransform fits the model on X and y and returns its outputs by name (x_scores, y_scores), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *PLSSVD) FitTransform(x, y Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(pLSSVDFitTransformMethod, x, y, opts)
+}
+
+// XWeights returns the fitted attribute x_weights_: The left singular vectors of the cross-covariance matrix, which project X.
+func (e *PLSSVD) XWeights() (*Matrix[float32], error) {
+	return attributeAs[float32](modelOf(e), "x_weights_")
+}
+
+// YWeights returns the fitted attribute y_weights_: The right singular vectors of the cross-covariance matrix, which project y.
+func (e *PLSSVD) YWeights() (*Matrix[float32], error) {
+	return attributeAs[float32](modelOf(e), "y_weights_")
+}
+
+// XMean returns the fitted attribute _x_mean: The column means of the training X (scikit-learn's private _x_mean).
+func (e *PLSSVD) XMean() ([]float32, error) {
+	return attributeVector[float32](modelOf(e), "_x_mean")
+}
+
+// XStd returns the fitted attribute _x_std: The column scales of the training X (scikit-learn's private _x_std).
+func (e *PLSSVD) XStd() ([]float32, error) { return attributeVector[float32](modelOf(e), "_x_std") }
+
+// YMean returns the fitted attribute _y_mean: The column means of the training y (scikit-learn's private _y_mean).
+func (e *PLSSVD) YMean() ([]float32, error) {
+	return attributeVector[float32](modelOf(e), "_y_mean")
+}
+
+// YStd returns the fitted attribute _y_std: The column scales of the training y (scikit-learn's private _y_std).
+func (e *PLSSVD) YStd() ([]float32, error) { return attributeVector[float32](modelOf(e), "_y_std") }
+
+var pLSSVDGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[PLSSVDGetFeatureNamesOutArgs]}
+
+var pLSSVDInfo = &estimatorInfo{name: "PLSSVD", params: paramsOf[PLSSVDParams], wrap: wrapAs[PLSSVD], fit: pLSSVDFitMethod, methods: []*methodInfo{pLSSVDFitMethod, pLSSVDTransformMethod, pLSSVDFitTransformMethod, pLSSVDGetFeatureNamesOutMethod}, attributes: []string{"x_weights_", "y_weights_", "_x_mean", "_x_std", "_y_mean", "_y_std", "n_features_in_"}}
+
+// NeighborhoodComponentsAnalysis is Neighborhood components analysis: learns a linear map of the features, from class labels, under which a sample's nearest neighbors tend to share its class. Use it before a nearest-neighbor classifier, or with few components to look at labelled data.
+//
+// Make it with NewNeighborhoodComponentsAnalysis; its parameters are the fields of NeighborhoodComponentsAnalysisParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewNeighborhoodComponentsAnalysis checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreNeighborhoodComponentsAnalysis makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadNeighborhoodComponentsAnalysis makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadNeighborhoodComponentsAnalysisFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's NeighborhoodComponentsAnalysisGetFeatureNamesOutArgs.
+//
+// The X of Fit, Transform, FitTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+type NeighborhoodComponentsAnalysis struct {
+	*Model
+	cloner[NeighborhoodComponentsAnalysis]
+	transformer[*Matrix[float32]]
+	fitTransformerXY[*Matrix[float32]]
+	namer
+	componentsMatrix[float32]
+	nIterScalar[int64]
+	nFeaturesInScalar[int64]
+}
+type NeighborhoodComponentsAnalysisParams struct {
+	NComponents Opt[int]     `ml:"n_components"` // The number of features `transform` returns, at most the number of features of X; None keeps them all. Default: None.
+	Init        Opt[Value]   `ml:"init"`         // Where the fit starts. 'pca' starts from the first n_components principal components, 'lda' from linear discriminant analysis (at most min(n_features, n_classes - 1) components), 'identity' from the identity matrix cut to n_components rows, 'random' from standard normal draws, and an array of shape (n_components, n_features) from the given map. 'auto' chooses 'lda' when n_components allows it, else 'pca' when n_components is below min(n_features, n_samples), else 'identity'. One of 'auto', 'pca', 'lda', 'identity', 'random'. Default: 'auto'.
+	WarmStart   Opt[bool]    `ml:"warm_start"`   // When True, a refit starts from the fitted `components_` instead of `init`. Data with another number of features then raises `ValueError`. Default: False.
+	MaxIter     Opt[int]     `ml:"max_iter"`     // The largest number of L-BFGS iterations. Default: 50.
+	Tol         Opt[float64] `ml:"tol"`          // The fit stops when no element of the gradient is larger than this, or when an iteration improves the objective by no more than this times the larger of 1 and the objective. Default: 1e-05.
+	Callback    Opt[Value]   `ml:"callback"`     // Not carried: must be None. `n_iter_` records the iterations run. Default: None.
+	Verbose     Opt[int]     `ml:"verbose"`      // Accepted for scikit-learn compatibility; nothing is printed, and the convergence warning scikit-learn gives only with verbose is not raised: a fit that max_iter ended has `n_iter_ == max_iter + 1`. Default: 0.
+	RandomState Opt[Value]   `ml:"random_state"` // Seed of init='random', the only random start. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
+	NumericMode Opt[string]  `ml:"numeric_mode"` // Numeric mode for this estimator ('identical' or 'fast'); None uses the process default. One of 'fast', 'identical'. Default: None.
+	Device      Opt[string]  `ml:"device"`       // Where the model is fitted and applied: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
+}
+type NeighborhoodComponentsAnalysisGetFeatureNamesOutArgs struct {
+	InputFeatures Opt[[]string] `ml:"input_features"` // Accepted for scikit-learn compatibility: checked against the fitted features, never used. Default: None.
+}
+
+func (e *NeighborhoodComponentsAnalysis) bind(m *Model) {
+	*e = NeighborhoodComponentsAnalysis{m, cloner[NeighborhoodComponentsAnalysis]{m}, transformer[*Matrix[float32]]{m, neighborhoodComponentsAnalysisTransformMethod}, fitTransformerXY[*Matrix[float32]]{m, neighborhoodComponentsAnalysisFitTransformMethod}, namer{m, neighborhoodComponentsAnalysisGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
+}
+
+var NewNeighborhoodComponentsAnalysis = newOf[NeighborhoodComponentsAnalysis, NeighborhoodComponentsAnalysisParams](neighborhoodComponentsAnalysisInfo)
+var RestoreNeighborhoodComponentsAnalysis = restoreOf[NeighborhoodComponentsAnalysis](neighborhoodComponentsAnalysisInfo)
+var LoadNeighborhoodComponentsAnalysis = loadOf[NeighborhoodComponentsAnalysis](neighborhoodComponentsAnalysisInfo)
+var LoadNeighborhoodComponentsAnalysisFile = loadFileOf[NeighborhoodComponentsAnalysis](neighborhoodComponentsAnalysisInfo)
+
+var neighborhoodComponentsAnalysisFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit: Learn the map from X, shape (n_samples, n_features) with at least two samples, and the class
+// label of each sample. Returns the estimator. Raises ValueError for an n_components above the
+// number of features, an init array of another shape, or X holding NaN or infinity.
+//
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *NeighborhoodComponentsAnalysis) Fit(x, y Array, opts ...CallOption) error {
+	_, err := modelOf(e).fit(neighborhoodComponentsAnalysisFitMethod, x, y, opts)
+	return err
+}
+
+var neighborhoodComponentsAnalysisTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var neighborhoodComponentsAnalysisFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
+var neighborhoodComponentsAnalysisGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[NeighborhoodComponentsAnalysisGetFeatureNamesOutArgs]}
+
+var neighborhoodComponentsAnalysisInfo = &estimatorInfo{name: "NeighborhoodComponentsAnalysis", params: paramsOf[NeighborhoodComponentsAnalysisParams], wrap: wrapAs[NeighborhoodComponentsAnalysis], fit: neighborhoodComponentsAnalysisFitMethod, methods: []*methodInfo{neighborhoodComponentsAnalysisFitMethod, neighborhoodComponentsAnalysisTransformMethod, neighborhoodComponentsAnalysisFitTransformMethod, neighborhoodComponentsAnalysisGetFeatureNamesOutMethod}, attributes: []string{"components_", "n_iter_", "n_features_in_"}}
+
+// KDTree is A k-d tree over the rows of a matrix, for exact nearest-neighbor, radius, pair-count and kernel-density queries in few dimensions. The tree is built and searched on the CPU's cores in every installation: a tree walk does not suit a GPU, whose exact searches are NearestNeighbors' brute force and random ball cover. Neighbors and distances are exactly those of the brute-force search, ties broken by the lower row index.
+//
+// Make it with NewKDTree; its parameters are the fields of KDTreeParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreKDTree makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadKDTree makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadKDTreeFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
+//
+// The X of Query, QueryRadius, TwoPointCorrelation, KernelDensity may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+type KDTree struct {
+	*Model
+	cloner[KDTree]
+}
+type KDTreeParams struct {
+	LeafSize     Opt[int]              `ml:"leaf_size"`     // Rows per leaf: a node splits until it holds at most about twice this many. It changes speed and memory, never an answer (kernel_density's within its atol and rtol). Default: 40.
+	Metric       Opt[string]           `ml:"metric"`        // The distance, one of `valid_metrics`: 'euclidean' ('l2'), 'minkowski' ('p') with the exponent p, 'manhattan' ('cityblock', 'l1') or 'chebyshev' ('infinity'). The default is minkowski with p=2, the euclidean distance. One of 'euclidean', 'l2', 'minkowski', 'p', 'manhattan', 'cityblock', 'l1', 'chebyshev', 'infinity'. Default: 'minkowski'.
+	SampleWeight Opt[*Matrix[float64]] `ml:"sample_weight"` // One non-negative weight per row of the data, read by `kernel_density` only: each row counts that many times. None weighs every row 1. Default: None.
+	P            Opt[float64]          `ml:"p"`             // The exponent of metric='minkowski': 1 is the manhattan distance, 2 the euclidean, infinity the chebyshev. Default: 2.
+	MetricParams Opt[Value]            `ml:"metric_params"` // Keyword arguments of the metric: 'minkowski' takes 'p', which wins over the parameter p, and 'w', one non-negative weight per feature. No other metric of this tree takes one. Default: None.
+	Device       Opt[string]           `ml:"device"`        // The library that answers: None this installation's, 'cpu' its CPU library, 'gpu' requires a GPU installation. The tree is built and searched on the CPU in each, with the same answers. One of 'gpu', 'cpu'. Default: None.
+}
+type KDTreeQueryArgs struct {
+	K              Opt[int]  `ml:"k"`               // Neighbors per query, at most the number of rows in the tree. Default: 1.
+	ReturnDistance Opt[bool] `ml:"return_distance"` // Return the distances as well as the indices. Default: True.
+	Dualtree       Opt[bool] `ml:"dualtree"`        // Accepted for scikit-learn compatibility: another order of the same search, whose answer is the same. Default: False.
+	BreadthFirst   Opt[bool] `ml:"breadth_first"`   // Walk the tree level by level instead of depth first; the answer is the same. Default: False.
+	SortResults    Opt[bool] `ml:"sort_results"`    // Accepted for scikit-learn compatibility: each row is always sorted by distance. Default: True.
+}
+type KDTreeQueryRadiusArgs struct {
+	R              Opt[Value] `ml:"r"`               // The radius: one number, or one per row of X. A row at exactly r is within it. Required.
+	ReturnDistance Opt[bool]  `ml:"return_distance"` // Return the distances as well. Default: False.
+	CountOnly      Opt[bool]  `ml:"count_only"`      // Return only the number of rows per query. Default: False.
+	SortResults    Opt[bool]  `ml:"sort_results"`    // Sort each query's rows by distance, ties by the lower index; needs return_distance=True. Default: False.
+}
+type KDTreeTwoPointCorrelationArgs struct {
+	R        Opt[Value] `ml:"r"`        // The distances to count pairs within, a one-dimensional array or one number, in any order. Required.
+	Dualtree Opt[bool]  `ml:"dualtree"` // Accepted for scikit-learn compatibility: another order of the same counts. Default: False.
+}
+type KDTreeKernelDensityArgs struct {
+	H            Opt[float64] `ml:"h"`             // The bandwidth of the kernel. Required.
+	Kernel       Opt[string]  `ml:"kernel"`        // 'gaussian', 'tophat', 'epanechnikov', 'exponential', 'linear' or 'cosine'. One of 'gaussian', 'tophat', 'epanechnikov', 'exponential', 'linear', 'cosine'. Default: 'gaussian'.
+	Atol         Opt[float64] `ml:"atol"`          // The absolute error allowed in the density; a larger value reads fewer rows. Default: 0.
+	Rtol         Opt[float64] `ml:"rtol"`          // The relative error allowed in the density; a larger value reads fewer rows. Default: 1e-08.
+	BreadthFirst Opt[bool]    `ml:"breadth_first"` // Walk the tree level by level instead of depth first; the answer is the same. Default: True.
+	ReturnLog    Opt[bool]    `ml:"return_log"`    // Return the logarithm of the density. Default: False.
+}
+
+func (e *KDTree) bind(m *Model) {
+	*e = KDTree{m, cloner[KDTree]{m}}
+}
+
+// NewKDTree makes a KDTree of data and fits it, as the Python constructor does, from the parameters given (the core's checks and words, an *Error).
+func NewKDTree(data Array, p KDTreeParams, more ...Option) (*KDTree, error) {
+	o_, err_ := givenOptions(p, more)
+	if err_ != nil {
+		return nil, err_
+	}
+	m_, err_ := newModelBlock("KDTree", o_, nil, nil, data)
+	if err_ != nil {
+		return nil, err_
+	}
+	return wrapped[KDTree](kDTreeInfo, m_, nil)
+}
+
+var kDTreeConstructFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+var RestoreKDTree = restoreOf[KDTree](kDTreeInfo)
+var LoadKDTree = loadOf[KDTree](kDTreeInfo)
+var LoadKDTreeFile = loadFileOf[KDTree](kDTreeInfo)
+
+var kDTreeQueryMethod = &methodInfo{name: "query", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: false, result: true, args: argsOf[KDTreeQueryArgs]}
+
+// Query: The k nearest rows of the tree to each row of X. Returns `(distances, indices)`, each of
+// shape (n_queries, k) with the nearest first and ties by the lower row index; with
+// `return_distance=False` only `indices`. Raises ValueError when k is larger than the number of
+// rows in the tree or X has another number of features.
+//
+// Keyword options (Keyword(name, value)):
+//   - k: Neighbors per query, at most the number of rows in the tree (default 1).
+//   - return_distance: Return the distances as well as the indices (default True).
+//   - dualtree: Accepted for scikit-learn compatibility: another order of the same search, whose
+//     answer is the same (default False).
+//   - breadth_first: Walk the tree level by level instead of depth first; the answer is the same
+//     (default False).
+//   - sort_results: Accepted for scikit-learn compatibility: each row is always sorted by distance
+//     (default True).
+//
+// Outputs:
+//   - distances: Distance to each neighbor, nearest first; not returned when return_distance is
+//     False.
+//   - indices: Row indices of the neighbors in the tree's data, nearest first.
+//
+// Query returns the Python method query on X: its outputs by name (distances, indices), each read once from the core's RESULT. Its keyword options: Args(KDTreeQueryArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *KDTree) Query(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(kDTreeQueryMethod, x, nil, opts)
+}
+
+var kDTreeQueryRadiusMethod = &methodInfo{name: "query_radius", op: opPredict, fitOutput: 0, query: 2, takesY: false, noX: false, result: true, args: argsOf[KDTreeQueryRadiusArgs]}
+
+// QueryRadius: Every row of the tree within distance r of each row of X. The answer is compressed
+// by rows: `indptr` (n_queries + 1 values) and `indices`, where query i's rows are entries
+// indptr[i] to indptr[i + 1], with `distances` aligned to them when `return_distance=True`; with
+// `count_only=True` only `counts`, the number of rows per query. Entries are in index order unless
+// `sort_results=True` sorts them by distance. Raises ValueError for count_only with
+// return_distance, and for sort_results without it.
+//
+// Keyword options (Keyword(name, value)):
+//   - r: The radius: one number, or one per row of X. A row at exactly r is within it (required).
+//   - return_distance: Return the distances as well (default False).
+//   - count_only: Return only the number of rows per query (default False).
+//   - sort_results: Sort each query's rows by distance, ties by the lower index; needs
+//     return_distance=True (default False).
+//
+// Outputs:
+//   - indptr: Row starts: query i's rows are entries indptr[i] to indptr[i + 1] of indices and
+//     distances.
+//   - indices: Row indices in the tree's data, query after query.
+//   - distances: The distances, aligned with indices; returned with return_distance=True.
+//   - counts: The number of rows within r of each query; returned with count_only=True.
+//
+// QueryRadius returns the Python method query_radius on X: its outputs by name (indptr, indices, distances, counts), each read once from the core's RESULT. Its keyword options: Args(KDTreeQueryRadiusArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *KDTree) QueryRadius(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(kDTreeQueryRadiusMethod, x, nil, opts)
+}
+
+var kDTreeTwoPointCorrelationMethod = &methodInfo{name: "two_point_correlation", op: opPredict, fitOutput: 0, query: 3, takesY: false, noX: false, result: true, args: argsOf[KDTreeTwoPointCorrelationArgs]}
+
+// TwoPointCorrelation: For each distance in r, the number of pairs of a row of X and a row of the
+// tree that are at most that far apart: int64, one count per element of r.
+//
+// Keyword options (Keyword(name, value)):
+//   - r: The distances to count pairs within, a one-dimensional array or one number, in any order
+//     (required).
+//   - dualtree: Accepted for scikit-learn compatibility: another order of the same counts (default
+//     False).
+//
+// Outputs:
+//   - counts: The number of pairs within each distance of r.
+//
+// TwoPointCorrelation returns the Python method two_point_correlation on X: its outputs by name (counts), each read once from the core's RESULT. Its keyword options: Args(KDTreeTwoPointCorrelationArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *KDTree) TwoPointCorrelation(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(kDTreeTwoPointCorrelationMethod, x, nil, opts)
+}
+
+var kDTreeKernelDensityMethod = &methodInfo{name: "kernel_density", op: opPredict, fitOutput: 0, query: 4, takesY: false, noX: false, result: true, args: argsOf[KDTreeKernelDensityArgs]}
+
+// KernelDensity: The kernel density at each row of X: the sum over the tree's rows of the
+// normalized kernel of bandwidth h, each row times its sample_weight, not divided by the number of
+// rows. float32 of shape (n_queries,), or its logarithm with `return_log=True`. The answer is
+// within atol + rtol times the true sum.
+//
+// Keyword options (Keyword(name, value)):
+//   - h: The bandwidth of the kernel (required).
+//   - kernel: 'gaussian', 'tophat', 'epanechnikov', 'exponential', 'linear' or 'cosine' (default
+//     'gaussian').
+//   - atol: The absolute error allowed in the density; a larger value reads fewer rows (default 0).
+//   - rtol: The relative error allowed in the density; a larger value reads fewer rows (default
+//     1e-08).
+//   - breadth_first: Walk the tree level by level instead of depth first; the answer is the same
+//     (default True).
+//   - return_log: Return the logarithm of the density (default False).
+//
+// Outputs:
+//   - density: The density, or its logarithm, at each query.
+//
+// KernelDensity returns the Python method kernel_density on X: its outputs by name (density), each read once from the core's RESULT. Its keyword options: Args(KDTreeKernelDensityArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *KDTree) KernelDensity(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(kDTreeKernelDensityMethod, x, nil, opts)
+}
+
+// Data returns the fitted attribute data: The rows the tree was built on, in their given order.
+func (e *KDTree) Data() (*Matrix[float32], error) {
+	return attributeAs[float32](modelOf(e), "data")
+}
+
+// IdxArray returns the fitted attribute idx_array: The rows in the tree's order: each node of the tree holds a run of consecutive entries. Positions are 0-based; a negative one is none.
+func (e *KDTree) IdxArray() ([]int32, error) {
+	return attributeVector[int32](modelOf(e), "idx_array")
+}
+
+// ValidMetrics returns the fitted attribute valid_metrics: The names `metric` takes.
+func (e *KDTree) ValidMetrics() ([]string, error) {
+	return attributeTexts(modelOf(e), "valid_metrics")
+}
+
+var kDTreeInfo = &estimatorInfo{name: "KDTree", params: paramsOf[KDTreeParams], wrap: wrapAs[KDTree], fit: kDTreeConstructFitMethod, methods: []*methodInfo{kDTreeQueryMethod, kDTreeQueryRadiusMethod, kDTreeTwoPointCorrelationMethod, kDTreeKernelDensityMethod}, attributes: []string{"data", "idx_array", "valid_metrics"}}
+
+// BallTree is A ball tree over the rows of a matrix, for exact nearest-neighbor, radius, pair-count and kernel-density queries under any of its metrics. The tree is built and searched on the CPU's cores in every installation: a tree walk does not suit a GPU, whose exact searches are NearestNeighbors' brute force and random ball cover. Neighbors and distances are exactly those of the brute-force search, ties broken by the lower row index.
+//
+// Make it with NewBallTree; its parameters are the fields of BallTreeParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreBallTree makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadBallTree makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadBallTreeFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
+//
+// The X of Query, QueryRadius, TwoPointCorrelation, KernelDensity may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+type BallTree struct {
+	*Model
+	cloner[BallTree]
+}
+type BallTreeParams struct {
+	LeafSize     Opt[int]              `ml:"leaf_size"`     // Rows per leaf: a node splits until it holds at most about twice this many. It changes speed and memory, never an answer (kernel_density's within its atol and rtol). Default: 40.
+	Metric       Opt[string]           `ml:"metric"`        // The distance, one of `valid_metrics`: KDTree's, 'seuclidean' and 'mahalanobis' (which need metric_params), 'canberra', 'braycurtis', 'hamming', the boolean 'jaccard', 'dice', 'rogerstanimoto', 'russellrao', 'sokalmichener' and 'sokalsneath' (a nonzero value is True), and 'haversine' between (latitude, longitude) rows in radians. The default is minkowski with p=2, the euclidean distance. One of 'euclidean', 'l2', 'minkowski', 'p', 'manhattan', 'cityblock', 'l1', 'chebyshev', 'infinity', 'seuclidean', 'mahalanobis', 'hamming', 'canberra', 'braycurtis', 'jaccard', 'dice', 'rogerstanimoto', 'russellrao', 'sokalmichener', 'sokalsneath', 'haversine'. Default: 'minkowski'.
+	SampleWeight Opt[*Matrix[float64]] `ml:"sample_weight"` // One non-negative weight per row of the data, read by `kernel_density` only: each row counts that many times. None weighs every row 1. Default: None.
+	P            Opt[float64]          `ml:"p"`             // The exponent of metric='minkowski': 1 is the manhattan distance, 2 the euclidean, infinity the chebyshev. Default: 2.
+	MetricParams Opt[Value]            `ml:"metric_params"` // Keyword arguments of the metric: 'minkowski' takes 'p', which wins over the parameter p, and 'w', one non-negative weight per feature; 'seuclidean' needs 'V', one variance per feature; 'mahalanobis' needs 'V', the covariance matrix, or 'VI', its inverse. No other metric takes one. Default: None.
+	Device       Opt[string]           `ml:"device"`        // The library that answers: None this installation's, 'cpu' its CPU library, 'gpu' requires a GPU installation. The tree is built and searched on the CPU in each, with the same answers. One of 'gpu', 'cpu'. Default: None.
+}
+type BallTreeQueryArgs struct {
+	K              Opt[int]  `ml:"k"`               // Neighbors per query, at most the number of rows in the tree. Default: 1.
+	ReturnDistance Opt[bool] `ml:"return_distance"` // Return the distances as well as the indices. Default: True.
+	Dualtree       Opt[bool] `ml:"dualtree"`        // Accepted for scikit-learn compatibility: another order of the same search, whose answer is the same. Default: False.
+	BreadthFirst   Opt[bool] `ml:"breadth_first"`   // Walk the tree level by level instead of depth first; the answer is the same. Default: False.
+	SortResults    Opt[bool] `ml:"sort_results"`    // Accepted for scikit-learn compatibility: each row is always sorted by distance. Default: True.
+}
+type BallTreeQueryRadiusArgs struct {
+	R              Opt[Value] `ml:"r"`               // The radius: one number, or one per row of X. A row at exactly r is within it. Required.
+	ReturnDistance Opt[bool]  `ml:"return_distance"` // Return the distances as well. Default: False.
+	CountOnly      Opt[bool]  `ml:"count_only"`      // Return only the number of rows per query. Default: False.
+	SortResults    Opt[bool]  `ml:"sort_results"`    // Sort each query's rows by distance, ties by the lower index; needs return_distance=True. Default: False.
+}
+type BallTreeTwoPointCorrelationArgs struct {
+	R        Opt[Value] `ml:"r"`        // The distances to count pairs within, a one-dimensional array or one number, in any order. Required.
+	Dualtree Opt[bool]  `ml:"dualtree"` // Accepted for scikit-learn compatibility: another order of the same counts. Default: False.
+}
+type BallTreeKernelDensityArgs struct {
+	H            Opt[float64] `ml:"h"`             // The bandwidth of the kernel. Required.
+	Kernel       Opt[string]  `ml:"kernel"`        // 'gaussian', 'tophat', 'epanechnikov', 'exponential', 'linear' or 'cosine'. One of 'gaussian', 'tophat', 'epanechnikov', 'exponential', 'linear', 'cosine'. Default: 'gaussian'.
+	Atol         Opt[float64] `ml:"atol"`          // The absolute error allowed in the density; a larger value reads fewer rows. Default: 0.
+	Rtol         Opt[float64] `ml:"rtol"`          // The relative error allowed in the density; a larger value reads fewer rows. Default: 1e-08.
+	BreadthFirst Opt[bool]    `ml:"breadth_first"` // Walk the tree level by level instead of depth first; the answer is the same. Default: True.
+	ReturnLog    Opt[bool]    `ml:"return_log"`    // Return the logarithm of the density. Default: False.
+}
+
+func (e *BallTree) bind(m *Model) {
+	*e = BallTree{m, cloner[BallTree]{m}}
+}
+
+// NewBallTree makes a BallTree of data and fits it, as the Python constructor does, from the parameters given (the core's checks and words, an *Error).
+func NewBallTree(data Array, p BallTreeParams, more ...Option) (*BallTree, error) {
+	o_, err_ := givenOptions(p, more)
+	if err_ != nil {
+		return nil, err_
+	}
+	m_, err_ := newModelBlock("BallTree", o_, nil, nil, data)
+	if err_ != nil {
+		return nil, err_
+	}
+	return wrapped[BallTree](ballTreeInfo, m_, nil)
+}
+
+var ballTreeConstructFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+var RestoreBallTree = restoreOf[BallTree](ballTreeInfo)
+var LoadBallTree = loadOf[BallTree](ballTreeInfo)
+var LoadBallTreeFile = loadFileOf[BallTree](ballTreeInfo)
+
+var ballTreeQueryMethod = &methodInfo{name: "query", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: false, result: true, args: argsOf[BallTreeQueryArgs]}
+
+// Query: The k nearest rows of the tree to each row of X. Returns `(distances, indices)`, each of
+// shape (n_queries, k) with the nearest first and ties by the lower row index; with
+// `return_distance=False` only `indices`. Raises ValueError when k is larger than the number of
+// rows in the tree or X has another number of features.
+//
+// Keyword options (Keyword(name, value)):
+//   - k: Neighbors per query, at most the number of rows in the tree (default 1).
+//   - return_distance: Return the distances as well as the indices (default True).
+//   - dualtree: Accepted for scikit-learn compatibility: another order of the same search, whose
+//     answer is the same (default False).
+//   - breadth_first: Walk the tree level by level instead of depth first; the answer is the same
+//     (default False).
+//   - sort_results: Accepted for scikit-learn compatibility: each row is always sorted by distance
+//     (default True).
+//
+// Outputs:
+//   - distances: Distance to each neighbor, nearest first; not returned when return_distance is
+//     False.
+//   - indices: Row indices of the neighbors in the tree's data, nearest first.
+//
+// Query returns the Python method query on X: its outputs by name (distances, indices), each read once from the core's RESULT. Its keyword options: Args(BallTreeQueryArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *BallTree) Query(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(ballTreeQueryMethod, x, nil, opts)
+}
+
+var ballTreeQueryRadiusMethod = &methodInfo{name: "query_radius", op: opPredict, fitOutput: 0, query: 2, takesY: false, noX: false, result: true, args: argsOf[BallTreeQueryRadiusArgs]}
+
+// QueryRadius: Every row of the tree within distance r of each row of X. The answer is compressed
+// by rows: `indptr` (n_queries + 1 values) and `indices`, where query i's rows are entries
+// indptr[i] to indptr[i + 1], with `distances` aligned to them when `return_distance=True`; with
+// `count_only=True` only `counts`, the number of rows per query. Entries are in index order unless
+// `sort_results=True` sorts them by distance. Raises ValueError for count_only with
+// return_distance, and for sort_results without it.
+//
+// Keyword options (Keyword(name, value)):
+//   - r: The radius: one number, or one per row of X. A row at exactly r is within it (required).
+//   - return_distance: Return the distances as well (default False).
+//   - count_only: Return only the number of rows per query (default False).
+//   - sort_results: Sort each query's rows by distance, ties by the lower index; needs
+//     return_distance=True (default False).
+//
+// Outputs:
+//   - indptr: Row starts: query i's rows are entries indptr[i] to indptr[i + 1] of indices and
+//     distances.
+//   - indices: Row indices in the tree's data, query after query.
+//   - distances: The distances, aligned with indices; returned with return_distance=True.
+//   - counts: The number of rows within r of each query; returned with count_only=True.
+//
+// QueryRadius returns the Python method query_radius on X: its outputs by name (indptr, indices, distances, counts), each read once from the core's RESULT. Its keyword options: Args(BallTreeQueryRadiusArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *BallTree) QueryRadius(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(ballTreeQueryRadiusMethod, x, nil, opts)
+}
+
+var ballTreeTwoPointCorrelationMethod = &methodInfo{name: "two_point_correlation", op: opPredict, fitOutput: 0, query: 3, takesY: false, noX: false, result: true, args: argsOf[BallTreeTwoPointCorrelationArgs]}
+
+// TwoPointCorrelation: For each distance in r, the number of pairs of a row of X and a row of the
+// tree that are at most that far apart: int64, one count per element of r.
+//
+// Keyword options (Keyword(name, value)):
+//   - r: The distances to count pairs within, a one-dimensional array or one number, in any order
+//     (required).
+//   - dualtree: Accepted for scikit-learn compatibility: another order of the same counts (default
+//     False).
+//
+// Outputs:
+//   - counts: The number of pairs within each distance of r.
+//
+// TwoPointCorrelation returns the Python method two_point_correlation on X: its outputs by name (counts), each read once from the core's RESULT. Its keyword options: Args(BallTreeTwoPointCorrelationArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *BallTree) TwoPointCorrelation(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(ballTreeTwoPointCorrelationMethod, x, nil, opts)
+}
+
+var ballTreeKernelDensityMethod = &methodInfo{name: "kernel_density", op: opPredict, fitOutput: 0, query: 4, takesY: false, noX: false, result: true, args: argsOf[BallTreeKernelDensityArgs]}
+
+// KernelDensity: The kernel density at each row of X: the sum over the tree's rows of the
+// normalized kernel of bandwidth h, each row times its sample_weight, not divided by the number of
+// rows. float32 of shape (n_queries,), or its logarithm with `return_log=True`. The answer is
+// within atol + rtol times the true sum.
+//
+// Keyword options (Keyword(name, value)):
+//   - h: The bandwidth of the kernel (required).
+//   - kernel: 'gaussian', 'tophat', 'epanechnikov', 'exponential', 'linear' or 'cosine' (default
+//     'gaussian').
+//   - atol: The absolute error allowed in the density; a larger value reads fewer rows (default 0).
+//   - rtol: The relative error allowed in the density; a larger value reads fewer rows (default
+//     1e-08).
+//   - breadth_first: Walk the tree level by level instead of depth first; the answer is the same
+//     (default True).
+//   - return_log: Return the logarithm of the density (default False).
+//
+// Outputs:
+//   - density: The density, or its logarithm, at each query.
+//
+// KernelDensity returns the Python method kernel_density on X: its outputs by name (density), each read once from the core's RESULT. Its keyword options: Args(BallTreeKernelDensityArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *BallTree) KernelDensity(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(ballTreeKernelDensityMethod, x, nil, opts)
+}
+
+// Data returns the fitted attribute data: The rows the tree was built on, in their given order.
+func (e *BallTree) Data() (*Matrix[float32], error) {
+	return attributeAs[float32](modelOf(e), "data")
+}
+
+// IdxArray returns the fitted attribute idx_array: The rows in the tree's order: each node of the tree holds a run of consecutive entries. Positions are 0-based; a negative one is none.
+func (e *BallTree) IdxArray() ([]int32, error) {
+	return attributeVector[int32](modelOf(e), "idx_array")
+}
+
+// ValidMetrics returns the fitted attribute valid_metrics: The names `metric` takes.
+func (e *BallTree) ValidMetrics() ([]string, error) {
+	return attributeTexts(modelOf(e), "valid_metrics")
+}
+
+var ballTreeInfo = &estimatorInfo{name: "BallTree", params: paramsOf[BallTreeParams], wrap: wrapAs[BallTree], fit: ballTreeConstructFitMethod, methods: []*methodInfo{ballTreeQueryMethod, ballTreeQueryRadiusMethod, ballTreeTwoPointCorrelationMethod, ballTreeKernelDensityMethod}, attributes: []string{"data", "idx_array", "valid_metrics"}}
+
+// SpectralCoclustering is Spectral co-clustering (Dhillon): clusters the rows and the columns of a nonnegative matrix together, such as documents and words, so that each row and each column belongs to one bicluster and the reordered matrix is block-diagonal.
+//
+// Make it with NewSpectralCoclustering; its parameters are the fields of SpectralCoclusteringParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewSpectralCoclustering checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreSpectralCoclustering makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadSpectralCoclustering makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadSpectralCoclusteringFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
+//
+// The X of Fit, GetSubmatrix may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+type SpectralCoclustering struct {
+	*Model
+	cloner[SpectralCoclustering]
+	nFeaturesInScalar[int64]
+}
+type SpectralCoclusteringParams struct {
+	NClusters   Opt[int]    `ml:"n_clusters"`   // The number of biclusters, at most the number of rows. Default: 3.
+	SvdMethod   Opt[string] `ml:"svd_method"`   // How the singular vectors are found: 'randomized' by a randomized SVD, faster for a large matrix, or 'arpack' by a Lanczos iteration, more accurate. Both methods use the same singular vectors. One of 'randomized', 'arpack'. Default: 'randomized'.
+	NSvdVecs    Opt[int]    `ml:"n_svd_vecs"`   // Extra vectors that make the decomposition more accurate: the oversampling of 'randomized', the size of the Lanczos basis of 'arpack'. None uses each method's default. Default: None.
+	MiniBatch   Opt[bool]   `ml:"mini_batch"`   // Use MiniBatchKMeans instead of KMeans: faster, and usually a little less exact. Default: False.
+	Init        Opt[Value]  `ml:"init"`         // How each k-means starts: 'k-means++', 'random', or an array of starting centers, one a row, of the clustered vectors' width. One of 'k-means++', 'random'. Default: 'k-means++'.
+	NInit       Opt[int]    `ml:"n_init"`       // How many times each k-means runs from another start; the best run is kept. Starting centers given as an array run once. Default: 10.
+	RandomState Opt[Value]  `ml:"random_state"` // Seed of the singular value decomposition and of k-means. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
+	NumericMode Opt[string] `ml:"numeric_mode"` // Numeric mode for this estimator ('identical' or 'fast'); None uses the process default. One of 'fast', 'identical'. Default: None.
+	Device      Opt[string] `ml:"device"`       // Where the model is fitted: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
+}
+type SpectralCoclusteringGetIndicesArgs struct {
+	I Opt[int] `ml:"i"` // The bicluster's number, from 0; a negative number counts from the last. Required.
+}
+type SpectralCoclusteringGetShapeArgs struct {
+	I Opt[int] `ml:"i"` // The bicluster's number, from 0; a negative number counts from the last. Required.
+}
+type SpectralCoclusteringGetSubmatrixArgs struct {
+	I Opt[int] `ml:"i"` // The bicluster's number, from 0; a negative number counts from the last. Required.
+}
+
+func (e *SpectralCoclustering) bind(m *Model) {
+	*e = SpectralCoclustering{m, cloner[SpectralCoclustering]{m}, nFeaturesInScalar[int64]{m}}
+}
+
+var NewSpectralCoclustering = newOf[SpectralCoclustering, SpectralCoclusteringParams](spectralCoclusteringInfo)
+var RestoreSpectralCoclustering = restoreOf[SpectralCoclustering](spectralCoclusteringInfo)
+var LoadSpectralCoclustering = loadOf[SpectralCoclustering](spectralCoclusteringInfo)
+var LoadSpectralCoclusteringFile = loadFileOf[SpectralCoclustering](spectralCoclusteringInfo)
+
+var spectralCoclusteringFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit: Find the biclusters of X, shape (n_rows, n_columns), dense or sparse (a sparse X is made
+// dense). Returns the estimator. Raises ValueError for more clusters than rows, or X holding NaN or
+// infinity.
+//
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *SpectralCoclustering) Fit(x Array, opts ...CallOption) error {
+	_, err := modelOf(e).fit(spectralCoclusteringFitMethod, x, nil, opts)
+	return err
+}
+
+var spectralCoclusteringGetIndicesMethod = &methodInfo{name: "get_indices", op: opPredict, fitOutput: 0, query: 5, takesY: false, noX: true, result: true, args: argsOf[SpectralCoclusteringGetIndicesArgs]}
+
+// GetIndices: The rows and the columns of bicluster i, as two int64 arrays of positions in
+// increasing order. Raises NotFittedError before fit and IndexError when there is no bicluster i.
+//
+// Keyword options (Keyword(name, value)):
+//   - i: The bicluster's number, from 0; a negative number counts from the last (required).
+//
+// Outputs:
+//   - row_ind: The bicluster's rows.
+//   - col_ind: The bicluster's columns.
+//
+// GetIndices returns the Python method get_indices: its outputs by name (row_ind, col_ind), each read once from the core's RESULT. Its keyword options: Args(SpectralCoclusteringGetIndicesArgs{...}), or Arg(name, v) by name.
+func (e *SpectralCoclustering) GetIndices(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(spectralCoclusteringGetIndicesMethod, nil, nil, opts)
+}
+
+var spectralCoclusteringGetShapeMethod = &methodInfo{name: "get_shape", op: opPredict, fitOutput: 0, query: 6, takesY: false, noX: true, result: true, args: argsOf[SpectralCoclusteringGetShapeArgs]}
+
+// GetShape: The number of rows and the number of columns of bicluster i. Raises NotFittedError
+// before fit and IndexError when there is no bicluster i.
+//
+// Keyword options (Keyword(name, value)):
+//   - i: The bicluster's number, from 0; a negative number counts from the last (required).
+//
+// Outputs:
+//   - n_rows: The number of rows.
+//   - n_cols: The number of columns.
+//
+// GetShape returns the Python method get_shape: its outputs by name (n_rows, n_cols), each read once from the core's RESULT. Its keyword options: Args(SpectralCoclusteringGetShapeArgs{...}), or Arg(name, v) by name.
+func (e *SpectralCoclustering) GetShape(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(spectralCoclusteringGetShapeMethod, nil, nil, opts)
+}
+
+var spectralCoclusteringGetSubmatrixMethod = &methodInfo{name: "get_submatrix", op: opPredict, fitOutput: 0, query: 7, takesY: false, noX: false, result: true, args: argsOf[SpectralCoclusteringGetSubmatrixArgs]}
+
+// GetSubmatrix: The part of `data` that lies in bicluster i: its rows and columns, in increasing
+// order. `data` is usually the matrix the estimator was fitted on. Raises NotFittedError before fit
+// and IndexError when there is no bicluster i or `data` is too small.
+//
+// Keyword options (Keyword(name, value)):
+//   - i: The bicluster's number, from 0; a negative number counts from the last (required).
+//
+// Outputs:
+//   - submatrix: The submatrix, shape (rows of the bicluster, columns of the bicluster).
+//
+// GetSubmatrix returns the Python method get_submatrix on X: its outputs by name (submatrix), each read once from the core's RESULT. Its keyword options: Args(SpectralCoclusteringGetSubmatrixArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *SpectralCoclustering) GetSubmatrix(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(spectralCoclusteringGetSubmatrixMethod, x, nil, opts)
+}
+
+// Rows returns the fitted attribute rows_: One row per bicluster: which rows of X are in it.
+func (e *SpectralCoclustering) Rows() (*BoolMatrix, error) {
+	return attributeBools(modelOf(e), "rows_")
+}
+
+// Columns returns the fitted attribute columns_: One row per bicluster: which columns of X are in it.
+func (e *SpectralCoclustering) Columns() (*BoolMatrix, error) {
+	return attributeBools(modelOf(e), "columns_")
+}
+
+// Biclusters returns the fitted attribute biclusters_: `rows_` and `columns_` together. Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *SpectralCoclustering) Biclusters() (Output, error) {
+	return attributeNested(modelOf(e), "biclusters_")
+}
+
+// RowLabels returns the fitted attribute row_labels_: The cluster of each row of X.
+func (e *SpectralCoclustering) RowLabels() ([]int32, error) {
+	return attributeVector[int32](modelOf(e), "row_labels_")
+}
+
+// ColumnLabels returns the fitted attribute column_labels_: The cluster of each column of X.
+func (e *SpectralCoclustering) ColumnLabels() ([]int32, error) {
+	return attributeVector[int32](modelOf(e), "column_labels_")
+}
+
+var spectralCoclusteringInfo = &estimatorInfo{name: "SpectralCoclustering", params: paramsOf[SpectralCoclusteringParams], wrap: wrapAs[SpectralCoclustering], fit: spectralCoclusteringFitMethod, methods: []*methodInfo{spectralCoclusteringFitMethod, spectralCoclusteringGetIndicesMethod, spectralCoclusteringGetShapeMethod, spectralCoclusteringGetSubmatrixMethod}, attributes: []string{"rows_", "columns_", "biclusters_", "row_labels_", "column_labels_", "n_features_in_"}}
+
+// SpectralBiclustering is Spectral biclustering (Kluger): clusters the rows and the columns of a matrix, such as genes and conditions, assuming a checkerboard: every row cluster crosses every column cluster in one bicluster of nearly constant value.
+//
+// Make it with NewSpectralBiclustering; its parameters are the fields of SpectralBiclusteringParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewSpectralBiclustering checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreSpectralBiclustering makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadSpectralBiclustering makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadSpectralBiclusteringFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
+//
+// The X of Fit, GetSubmatrix may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+type SpectralBiclustering struct {
+	*Model
+	cloner[SpectralBiclustering]
+	nFeaturesInScalar[int64]
+}
+type SpectralBiclusteringParams struct {
+	NClusters   Opt[Value]  `ml:"n_clusters"`   // The number of row clusters and of column clusters: one int for both, or a pair (n_row_clusters, n_column_clusters). Default: 3.
+	Method      Opt[string] `ml:"method"`       // How the matrix is normalized before its singular vectors are taken: 'bistochastic' scales rows and columns in turn until both sums are constant, 'scale' scales each once, 'log' takes logarithms and removes the row and column means. One of 'bistochastic', 'scale', 'log'. Default: 'bistochastic'.
+	NComponents Opt[int]    `ml:"n_components"` // The number of singular vectors to consider. Default: 6.
+	NBest       Opt[int]    `ml:"n_best"`       // The number of those vectors, the closest to piecewise constant ones, to project the data on; at most n_components. Default: 3.
+	SvdMethod   Opt[string] `ml:"svd_method"`   // How the singular vectors are found: 'randomized' by a randomized SVD, faster for a large matrix, or 'arpack' by a Lanczos iteration, more accurate. Both methods use the same singular vectors. One of 'randomized', 'arpack'. Default: 'randomized'.
+	NSvdVecs    Opt[int]    `ml:"n_svd_vecs"`   // Extra vectors that make the decomposition more accurate: the oversampling of 'randomized', the size of the Lanczos basis of 'arpack'. None uses each method's default. Default: None.
+	MiniBatch   Opt[bool]   `ml:"mini_batch"`   // Use MiniBatchKMeans instead of KMeans: faster, and usually a little less exact. Default: False.
+	Init        Opt[Value]  `ml:"init"`         // How each k-means starts: 'k-means++', 'random', or an array of starting centers, one a row, of the clustered vectors' width. One of 'k-means++', 'random'. Default: 'k-means++'.
+	NInit       Opt[int]    `ml:"n_init"`       // How many times each k-means runs from another start; the best run is kept. Starting centers given as an array run once. Default: 10.
+	RandomState Opt[Value]  `ml:"random_state"` // Seed of the singular value decomposition and of k-means. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
+	NumericMode Opt[string] `ml:"numeric_mode"` // Numeric mode for this estimator ('identical' or 'fast'); None uses the process default. One of 'fast', 'identical'. Default: None.
+	Device      Opt[string] `ml:"device"`       // Where the model is fitted: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
+}
+type SpectralBiclusteringGetIndicesArgs struct {
+	I Opt[int] `ml:"i"` // The bicluster's number, from 0; a negative number counts from the last. Required.
+}
+type SpectralBiclusteringGetShapeArgs struct {
+	I Opt[int] `ml:"i"` // The bicluster's number, from 0; a negative number counts from the last. Required.
+}
+type SpectralBiclusteringGetSubmatrixArgs struct {
+	I Opt[int] `ml:"i"` // The bicluster's number, from 0; a negative number counts from the last. Required.
+}
+
+func (e *SpectralBiclustering) bind(m *Model) {
+	*e = SpectralBiclustering{m, cloner[SpectralBiclustering]{m}, nFeaturesInScalar[int64]{m}}
+}
+
+var NewSpectralBiclustering = newOf[SpectralBiclustering, SpectralBiclusteringParams](spectralBiclusteringInfo)
+var RestoreSpectralBiclustering = restoreOf[SpectralBiclustering](spectralBiclusteringInfo)
+var LoadSpectralBiclustering = loadOf[SpectralBiclustering](spectralBiclusteringInfo)
+var LoadSpectralBiclusteringFile = loadFileOf[SpectralBiclustering](spectralBiclusteringInfo)
+
+var spectralBiclusteringFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit: Find the biclusters of X, shape (n_rows, n_columns), dense or sparse (a sparse X is made
+// dense). Returns the estimator. Raises ValueError for more clusters than rows, or X holding NaN or
+// infinity.
+//
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *SpectralBiclustering) Fit(x Array, opts ...CallOption) error {
+	_, err := modelOf(e).fit(spectralBiclusteringFitMethod, x, nil, opts)
+	return err
+}
+
+var spectralBiclusteringGetIndicesMethod = &methodInfo{name: "get_indices", op: opPredict, fitOutput: 0, query: 5, takesY: false, noX: true, result: true, args: argsOf[SpectralBiclusteringGetIndicesArgs]}
+
+// GetIndices: The rows and the columns of bicluster i, as two int64 arrays of positions in
+// increasing order. Raises NotFittedError before fit and IndexError when there is no bicluster i.
+//
+// Keyword options (Keyword(name, value)):
+//   - i: The bicluster's number, from 0; a negative number counts from the last (required).
+//
+// Outputs:
+//   - row_ind: The bicluster's rows.
+//   - col_ind: The bicluster's columns.
+//
+// GetIndices returns the Python method get_indices: its outputs by name (row_ind, col_ind), each read once from the core's RESULT. Its keyword options: Args(SpectralBiclusteringGetIndicesArgs{...}), or Arg(name, v) by name.
+func (e *SpectralBiclustering) GetIndices(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(spectralBiclusteringGetIndicesMethod, nil, nil, opts)
+}
+
+var spectralBiclusteringGetShapeMethod = &methodInfo{name: "get_shape", op: opPredict, fitOutput: 0, query: 6, takesY: false, noX: true, result: true, args: argsOf[SpectralBiclusteringGetShapeArgs]}
+
+// GetShape: The number of rows and the number of columns of bicluster i. Raises NotFittedError
+// before fit and IndexError when there is no bicluster i.
+//
+// Keyword options (Keyword(name, value)):
+//   - i: The bicluster's number, from 0; a negative number counts from the last (required).
+//
+// Outputs:
+//   - n_rows: The number of rows.
+//   - n_cols: The number of columns.
+//
+// GetShape returns the Python method get_shape: its outputs by name (n_rows, n_cols), each read once from the core's RESULT. Its keyword options: Args(SpectralBiclusteringGetShapeArgs{...}), or Arg(name, v) by name.
+func (e *SpectralBiclustering) GetShape(opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(spectralBiclusteringGetShapeMethod, nil, nil, opts)
+}
+
+var spectralBiclusteringGetSubmatrixMethod = &methodInfo{name: "get_submatrix", op: opPredict, fitOutput: 0, query: 7, takesY: false, noX: false, result: true, args: argsOf[SpectralBiclusteringGetSubmatrixArgs]}
+
+// GetSubmatrix: The part of `data` that lies in bicluster i: its rows and columns, in increasing
+// order. `data` is usually the matrix the estimator was fitted on. Raises NotFittedError before fit
+// and IndexError when there is no bicluster i or `data` is too small.
+//
+// Keyword options (Keyword(name, value)):
+//   - i: The bicluster's number, from 0; a negative number counts from the last (required).
+//
+// Outputs:
+//   - submatrix: The submatrix, shape (rows of the bicluster, columns of the bicluster).
+//
+// GetSubmatrix returns the Python method get_submatrix on X: its outputs by name (submatrix), each read once from the core's RESULT. Its keyword options: Args(SpectralBiclusteringGetSubmatrixArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *SpectralBiclustering) GetSubmatrix(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(spectralBiclusteringGetSubmatrixMethod, x, nil, opts)
+}
+
+// Rows returns the fitted attribute rows_: One row per bicluster: which rows of X are in it. Bicluster r * n_column_clusters + c is row cluster r crossed with column cluster c.
+func (e *SpectralBiclustering) Rows() (*BoolMatrix, error) {
+	return attributeBools(modelOf(e), "rows_")
+}
+
+// Columns returns the fitted attribute columns_: One row per bicluster: which columns of X are in it.
+func (e *SpectralBiclustering) Columns() (*BoolMatrix, error) {
+	return attributeBools(modelOf(e), "columns_")
+}
+
+// Biclusters returns the fitted attribute biclusters_: `rows_` and `columns_` together. Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *SpectralBiclustering) Biclusters() (Output, error) {
+	return attributeNested(modelOf(e), "biclusters_")
+}
+
+// RowLabels returns the fitted attribute row_labels_: The cluster of each row of X.
+func (e *SpectralBiclustering) RowLabels() ([]int32, error) {
+	return attributeVector[int32](modelOf(e), "row_labels_")
+}
+
+// ColumnLabels returns the fitted attribute column_labels_: The cluster of each column of X.
+func (e *SpectralBiclustering) ColumnLabels() ([]int32, error) {
+	return attributeVector[int32](modelOf(e), "column_labels_")
+}
+
+var spectralBiclusteringInfo = &estimatorInfo{name: "SpectralBiclustering", params: paramsOf[SpectralBiclusteringParams], wrap: wrapAs[SpectralBiclustering], fit: spectralBiclusteringFitMethod, methods: []*methodInfo{spectralBiclusteringFitMethod, spectralBiclusteringGetIndicesMethod, spectralBiclusteringGetShapeMethod, spectralBiclusteringGetSubmatrixMethod}, attributes: []string{"rows_", "columns_", "biclusters_", "row_labels_", "column_labels_", "n_features_in_"}}
+
+// PatchExtractor is Extract patches from a collection of images. The patches are float32 copies of the images' values (scikit-learn returns float64). With max_patches they are drawn at random with replacement by Mojolearn's own counter-based generator, so they are not the ones scikit-learn draws for the same seed; every device draws the same ones.
+//
+// Make it with NewPatchExtractor; its parameters are the fields of PatchExtractorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewPatchExtractor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestorePatchExtractor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve PatchExtractor (no LoadPatchExtractor): its MarshalBinary and WriteFile are refused in the core's words.
+type PatchExtractor struct {
+	*Model
+	cloner[PatchExtractor]
+}
+type PatchExtractorParams struct {
+	PatchSize   Opt[[]float64] `ml:"patch_size"`   // (patch_height, patch_width). None takes a tenth of the images' height and width, rounded down. Default: None.
+	MaxPatches  Opt[Value]     `ml:"max_patches"`  // The patches drawn from each image: a count, a share of them all (a float in (0, 1)), or None for every patch in order. Default: None.
+	RandomState Opt[Value]     `ml:"random_state"` // The seed of the patches drawn when max_patches is given. None uses a fixed seed, so an unseeded extraction is the same on every run (scikit-learn draws new patches). Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: None.
+	Device      Opt[string]    `ml:"device"`       // Where the patches are extracted; every device gives the same bits. One of 'gpu', 'cpu'. Default: None.
+}
+type PatchExtractorFitArgs struct {
+	Y Opt[Value] `ml:"y"` // Ignored. Default: None.
+}
+type PatchExtractorFitTransformArgs struct {
+	Y Opt[Value] `ml:"y"` // Ignored. Default: None.
+}
+
+func (e *PatchExtractor) bind(m *Model) {
+	*e = PatchExtractor{m, cloner[PatchExtractor]{m}}
+}
+
+var NewPatchExtractor = newOf[PatchExtractor, PatchExtractorParams](patchExtractorInfo)
+var RestorePatchExtractor = restoreOf[PatchExtractor](patchExtractorInfo)
+
+var patchExtractorFitMethod = &methodInfo{name: "fit", op: opTransform, fitOutput: 0, query: 1, takesY: false, noX: true, result: false, args: argsOf[PatchExtractorFitArgs]}
+
+// Fit: Only checks the parameters: the estimator is stateless, and transform works without a fit.
+// Returns the estimator.
+//
+// Arrays:
+//   - X: The images; not read.
+//
+// Keyword options (Keyword(name, value)):
+//   - y: Ignored (default None).
+//
+// Outputs:
+//   - self: The estimator itself.
+//
+// Fit runs the Python method fit (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(PatchExtractorFitArgs{...}), or Arg(name, v) by name; it returns the object.
+func (e *PatchExtractor) Fit(x Array, opts ...CallOption) (*PatchExtractor, error) {
+	arrs_, keys_ := []Array{x}, []string(nil)
+	if _, err := modelOf(e).callAdmit(patchExtractorFitMethod, arrs_, keys_, []admitOut{{kind: "self"}}, opts); err != nil {
+		return nil, err
+	}
+	return e, nil
+}
+
+var patchExtractorTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: 2, takesY: false, noX: true, result: false}
+
+// Transform: The patches of every image of X, image after image: all of them in row order, or
+// max_patches drawn from each. Returns a float32 array of shape (n_patches, patch_height,
+// patch_width), or (n_patches, patch_height, patch_width, n_channels) for more than one channel.
+// Raises ValueError for a patch larger than the images and for a value that is not finite.
+//
+// Arrays:
+//   - X: The images, shape (n_samples, image_height, image_width) or (n_samples, image_height,
+//     image_width, n_channels), every value finite.
+//
+// Outputs:
+//   - patches: (n_patches, patch_height, patch_width), with a last axis n_channels for more than
+//     one channel, float32.
+//
+// Transform runs the Python method transform (a typed core admission: the values in Python's order, checked by the core); it returns patches (data).
+func (e *PatchExtractor) Transform(x Array, opts ...CallOption) (Array, error) {
+	arrs_, keys_ := []Array{x}, []string(nil)
+	r, err := modelOf(e).callAdmit(patchExtractorTransformMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
+	if err != nil {
+		return nil, err
+	}
+	if o, ok := r.Outputs.Get("patches"); ok {
+		return o.Array, nil
+	}
+	return nil, nil
+}
+
+var patchExtractorFitTransformMethod = &methodInfo{name: "fit_transform", op: opTransform, fitOutput: 0, query: 3, takesY: false, noX: true, result: false, args: argsOf[PatchExtractorFitTransformArgs]}
+
+// FitTransform: fit, then transform.
+//
+// Arrays:
+//   - X: The images, as for transform.
+//
+// Keyword options (Keyword(name, value)):
+//   - y: Ignored (default None).
+//
+// Outputs:
+//   - patches: The patches, as transform returns them.
+//
+// FitTransform runs the Python method fit_transform (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(PatchExtractorFitTransformArgs{...}), or Arg(name, v) by name; it returns patches (data).
+func (e *PatchExtractor) FitTransform(x Array, opts ...CallOption) (Array, error) {
+	arrs_, keys_ := []Array{x}, []string(nil)
+	r, err := modelOf(e).callAdmit(patchExtractorFitTransformMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
+	if err != nil {
+		return nil, err
+	}
+	if o, ok := r.Outputs.Get("patches"); ok {
+		return o.Array, nil
+	}
+	return nil, nil
+}
+
+var patchExtractorInfo = &estimatorInfo{name: "PatchExtractor", params: paramsOf[PatchExtractorParams], wrap: wrapAs[PatchExtractor], fit: patchExtractorFitMethod, methods: []*methodInfo{patchExtractorFitMethod, patchExtractorTransformMethod, patchExtractorFitTransformMethod}, attributes: []string{}}
 
 // Linear is A fully connected layer y = x W^T + b over the last axis, as PyTorch's nn.Linear(in_features, out_features, bias=True), for Sequential: `in_features` is checked against the width the previous layer gives.
 //
@@ -72490,6 +75380,23 @@ var estimatorInfos = []*estimatorInfo{
 	extraTreeRegressorInfo,
 	nuSVCInfo,
 	nuSVRInfo,
+	rationalQuadraticInfo,
+	expSineSquaredInfo,
+	dotProductInfo,
+	pairwiseKernelInfo,
+	exponentiationInfo,
+	graphicalLassoInfo,
+	graphicalLassoCVInfo,
+	featureAgglomerationInfo,
+	birchInfo,
+	miniBatchNMFInfo,
+	pLSSVDInfo,
+	neighborhoodComponentsAnalysisInfo,
+	kDTreeInfo,
+	ballTreeInfo,
+	spectralCoclusteringInfo,
+	spectralBiclusteringInfo,
+	patchExtractorInfo,
 	linearInfo,
 	lazyLinearInfo,
 	reLUInfo,
