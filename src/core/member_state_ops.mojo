@@ -733,7 +733,14 @@ def _clone_of(entry: MemberStatePtr, mut family: Int) raises -> Int:
     var made = meta_clone(entry[].plan, entry[].record, entry[].state)
     seed_marks_copy(entry[].record, made.record)  # the bytes hold the integers; the clone shares the streams
     var made_family = made.plan.family
-    var handle = member_state_mint_made(made^)
+    var handle: Int
+    if fam == MEMBER_FAMILY_GP and entry[].record.role == SCHEMA_ESTIMATOR_SPEC and len(
+            member_host_caller_handles(entry[].record)) > 0:
+        # a kernel of kernels (lane w773): its operands are copies of its own, as scikit-learn's clone makes them, never
+        # the cloned kernel's, which go when that one is freed. One compare for every other family
+        handle = member_state_mint_words(made^)
+    else:
+        handle = member_state_mint_made(made^)
     family = made_family
     return handle
 

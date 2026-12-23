@@ -1,0 +1,12 @@
+diff --git a/cluster/neighbors_member.mojo b/cluster/neighbors_member.mojo
+--- a/cluster/neighbors_member.mojo
++++ b/cluster/neighbors_member.mojo
+@@ -801,7 +801,7 @@
+         return kind
+     var lacks = slot[].rbc_metric < 0 or (slot[].rbc_metric == KNN_DIST_LP and slot[].metric_arg < 1.0)
+     if lacks and not slot[].fp and neighbor_tree_serves(NEIGHBOR_ALGORITHM_BALL_TREE, slot[].metric):
+-        return neighbor_auto_kind(slot[].metric)
++        return kind  # SABOTAGE w773-radius-auto-keeps-the-pass: 'auto' keeps the pass that has no such distance
+     return kind
+
+

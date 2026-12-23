@@ -28017,3 +28017,6 @@ The Generator's initializer methods `kaiming_uniform`, `xavier_uniform`, `kaimin
   a fit option word every fit of the family was read as this form and refused.
 - Now: one form, the member's own, over the same search, vote and radius entries.
 - Bits: none. Recoverable at: `63018c60d3`. No patch: not an experiment.
+- Added by lane w773 (2026-12-23): ivf/ivf_query_run.mojo, the typed requests only this form sent, is no product module
+  any more: moved, statements unchanged, to checks/native_tests/ivf_query_run.mojo, whose check ivf_ops_table.mojo is its
+  one caller. At its old place: `d0fc2dcc42`.

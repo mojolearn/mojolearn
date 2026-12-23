@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The IVF-Flat operations table (core/ivf_entry_table.mojo) and its typed RUN
-(ivf/ivf_query_run.mojo) without Python, on the CPU column.
+"""The IVF-Flat operations table (ivf/ivf_entry_table.mojo), driven by typed
+requests (checks/native_tests/ivf_query_run.mojo), on the CPU column.
 
 The suite publishes the search-only CPU image's entry
 (ivf/ops_entry_host.mojo, as `_mojolearn_ivf_search_host` does at its init)
@@ -22,7 +22,7 @@ from ivf.ivf_entry_table import (
     IVF_OP_INDEX_EXPORT, IVF_OP_INDEX_PREPARE, IVF_OP_INDEX_RELEASE, IVF_OP_INDEX_SEARCH, IVF_OP_SEARCH,
     IvfEntryKey, IvfIndexSpans, IvfIndexWords, ivf_ops_check_spans, ivf_ops_entry,
 )
-from ivf.ivf_query_run import (
+from checks.native_tests.ivf_query_run import (
     IVF_NO_HANDLE, IvfBuildRequest, IvfExtendRequest, IvfSearchRequest, ivf_borrowed, ivf_build_run,
     ivf_export_run, ivf_extend_run, ivf_prepare_run, ivf_release_run, ivf_search_run,
 )

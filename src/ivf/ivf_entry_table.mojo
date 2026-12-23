@@ -5,9 +5,8 @@ search, resident and extend entries of the GPU image `_mojolearn_ivf`
 (ivf/ops_entry_device.mojo), of its CPU column `_mojolearn_ivf_host`
 (ivf/ops_entry_host_build.mojo) and of the shipped search-only CPU image
 `_mojolearn_ivf_search_host` (ivf/ops_entry_host.mojo) as one
-`NativeDescriptorCall` per image, dispatching on its operation id. The IVF
-RUN (ivf/ivf_query_run.mojo) calls it with plain words instead of the
-bindings' Python `ivf_flat_*` exports and their two Python lists.
+`NativeDescriptorCall` per image, dispatching on its operation id. IVFIndex's
+member (cluster/ann_member_form.mojo) calls it through the typed calls below.
 
 Modeled on core/neighbors_entry_table.mojo: the same core/entry_table.mojo
 publication and lookup, one slot name per tier, vendor and image. The key is
