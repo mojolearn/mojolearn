@@ -1,0 +1,12 @@
+diff --git a/cluster/neighbors_member.mojo b/cluster/neighbors_member.mojo
+--- a/cluster/neighbors_member.mojo
++++ b/cluster/neighbors_member.mojo
+@@ -954,7 +954,7 @@
+             if slot[].fold_base != 0:
+                 _own_points(slot)
+             var code = slot[].rbc_metric if slot[].kind >= 3 else slot[].metric
+-            neighbor_tree_build(slot[].search, estimator, kind, _search_points(slot), slot[].rows, slot[].features,
++            neighbor_tree_build(slot[].search, estimator, kind, _search_points(slot), slot[].rows - 1, slot[].features,  # SABOTAGE w749a-neighbors-tree-last-row: the tree holds every fitted row but the last
+                                 code, slot[].metric_arg)
+     finally:
+         shared_slot_unlock(lock)

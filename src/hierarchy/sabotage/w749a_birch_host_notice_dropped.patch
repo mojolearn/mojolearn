@@ -1,0 +1,12 @@
+diff --git a/hierarchy/hierarchy_member.mojo b/hierarchy/hierarchy_member.mojo
+--- a/hierarchy/hierarchy_member.mojo
++++ b/hierarchy/hierarchy_member.mojo
+@@ -1037,7 +1037,7 @@
+     slot[].features = d
+     slot[].centers = slot[].tree.centers()
+     _birch_group(slot, call)
+-    if call[].route.device == DEVICE_GPU:
++    if False:  # SABOTAGE w749a-birch-host-notice-dropped: a GPU library's Birch no longer says its tree was built on the CPU
+         # lane w748: a GPU library says, once per fit, that the tree's insertion ran on the CPU (never silent);
+         # after `_birch_group`, which starts the fit's notices
+         member_notice_add(slot[].notices, MEMBER_NOTICE_BIRCH_TREE_HOST, Float64(n))
