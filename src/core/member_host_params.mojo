@@ -1188,6 +1188,10 @@ def _set_plain(mut plan: MemberPlan, mut state: Int, mut record: MemberSchemaRec
         classes = shape[2]
     except:
         fitted = False
+    if schema.name == "ImportedTreeModel":
+        # its construction read the whole model and it has no fit: nothing is carried (another model_file's counts refused
+        # the carry, so the new model waited for a fit that never comes, or it took the old model's class labels)
+        fitted = False
     # lane r8-core (smoke round 8, iterimp_save.conformal_set_params_keeps_its_held_estimator: predict_interval after
     # set_params refused "call conformalize first"): a conformal class's fit and conformalize are PREDICT-op methods
     # (core/schema/conformal.json), so the door's `_fit_steps` never keeps a fitted shape for it and the shape read

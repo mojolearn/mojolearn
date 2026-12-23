@@ -11,7 +11,8 @@ bodies the C library calls (core/member_meta_archive.mojo `meta_state_bytes` / `
   an UNFITTED Ridge(alpha=2.5) round-trips as its class and settings, unfitted;
   a blob restored as another class, a blob of another schema and a truncated blob are refused in words;
   a BaggingRegressor(LinearRegression(), n_estimators=2) clones (the settings hand-over: a META was refused by the plain
-  clone) into an unfitted BaggingRegressor with n_estimators 2.
+  clone) into an unfitted BaggingRegressor with n_estimators 2;
+  an ImportedTreeModel made from a path clones without reading the path again.
   400 damaged copies of the fitted blob load or are refused in words, never a crash, and one hand-made input per gap of
   the reader is refused (the model file's own readers: safe_input_core.mojo);
   the class labels of several outputs are restored as one table an output, float and text, and every section of a
@@ -31,7 +32,9 @@ every restore is refused, test_fitted_blob_round_trips_bit_for_bit fails) and co
 META to the plain clone: test_meta_clone_is_made_from_settings fails). Cost: one eight-row fit; serial by nature.
 """
 from std.testing import TestSuite
+from std.ffi import external_call
 from std.os import getenv  # audit verify-parts K6: the MOJOLEARN_VERIFY_TRACE print of test_meta_clone_is_made_from_settings
+from std.os import remove
 from checks.native_tests.testsuite_cases import require
 from checks.native_tests.damaged_bytes import damaged_cases
 from core.member_abi import (
@@ -43,7 +46,7 @@ from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_TEXT,
 )
 from core.member_state_ops import (
-    member_state_new_named, member_state_free, member_state_nested_of, member_state_fit,
+    member_state_new_named, member_state_free, member_state_nested_of, member_state_fit, member_state_clone,
 )
 from core.member_state_table import member_state_find, member_state_mint
 from core.member_host_door import MemberNamed
@@ -272,6 +275,43 @@ def test_meta_clone_is_made_from_settings() raises:
         member_state_free(member_state_find(bag)[].family, bag)
         if twin != 0:
             member_state_free(member_state_find(twin)[].family, twin)
+
+
+def test_clone_of_a_model_file_keeps_its_text() raises:
+    """An ImportedTreeModel made from a path holds the model it read: with the file then replaced by one that is no tree
+    model, its clone, and the clone's clone, are made from the text the first one read."""
+    var text = String('{"learner":{"attributes":{},"feature_names":[],"feature_types":[],"gradient_booster":{"model":{'
+        '"gbtree_model_param":{"num_parallel_tree":"1","num_trees":"1"},"iteration_indptr":[0,1],"tree_info":[0],'
+        '"trees":[{"base_weights":[0E0,-5E-1,5E-1],"categories":[],"categories_nodes":[],"categories_segments":[],'
+        '"categories_sizes":[],"default_left":[1,0,0],"id":0,"left_children":[1,-1,-1],"loss_changes":[1E0,0E0,0E0],'
+        '"parents":[2147483647,0,0],"right_children":[2,-1,-1],"split_conditions":[5E-1,-5E-1,5E-1],'
+        '"split_indices":[0,0,0],"split_type":[0,0,0],"sum_hessian":[1.2E1,6E0,6E0],"tree_param":{"num_deleted":"0",'
+        '"num_feature":"3","num_nodes":"3","size_leaf_vector":"1"}}]},"name":"gbtree"},"learner_model_param":{'
+        '"base_score":"5E-1","boost_from_average":"1","num_class":"0","num_feature":"3","num_target":"1"},'
+        '"objective":{"name":"reg:squarederror","reg_loss_param":{"scale_pos_weight":"1"}}},"version":[2,1,0]}')
+    var path = (getenv("TMPDIR", "/tmp") + "/mojolearn-check-core-state-"
+                + String(Int(external_call["getpid", Int32]())) + ".json")
+    with open(path, "w") as fh:
+        fh.write(text)
+    var handles = List[Int]()
+    try:
+        var keys: List[String] = [String("model_file")]
+        var values = List[SchemaValue]()
+        values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, path.copy()))
+        handles.append(member_state_new_named(schema_find(String("ImportedTreeModel")), keys, values))
+        with open(path, "w") as fh:
+            fh.write("no tree model")
+        for k in range(2):
+            var family = 0
+            handles.append(member_state_clone(member_state_find(handles[k]), family))
+        for k in range(3):
+            var kept = _value_of(handles[k], String("model_file"))
+            require(kept.text == path, "state " + String(k) + " names the path " + kept.text)
+            require(len(kept.keys) == 1 and kept.keys[0] == text, "state " + String(k) + " does not hold the model's text")
+    finally:
+        for k in range(len(handles)):
+            member_state_free(member_state_find(handles[k])[].family, handles[k])
+        remove(path)
 
 
 def test_damaged_blobs_answer_or_refuse() raises:

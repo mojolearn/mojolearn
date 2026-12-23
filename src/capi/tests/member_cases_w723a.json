@@ -49,7 +49,7 @@
       "expect": [{"of": "indices", "values": [0, 2, 3, 0, 1, 3]}, {"of": "data", "tolerance": 1e-5, "values": [0.501548, 0.704909, 0.501548, 0.378632, 0.532154, 0.757264]}]}
    ]},
   {"name": "w723a_imported_tree_model_file_is_self_contained",
-   "fixture": "ImportedTreeModel(model_file=<one XGBoost JSON stump: x0 < 0.5 adds -0.5, else +0.5, to the base score 0.5>): predict is 0 below the split and 1 above it. After the save another model's save() overwrites that path with a checkpoint, which is no tree model: the loaded model and the clone still answer 0 and 1, so neither reads the path",
+   "fixture": "ImportedTreeModel(model_file=<one XGBoost JSON stump: x0 < 0.5 adds -0.5, else +0.5, to the base score 0.5>): predict is 0 below the split and 1 above it. After the save another model's save() overwrites that path with a checkpoint, which is no tree model: the loaded model, the clone and the first model after a set_params still answer 0 and 1, so none reads the path",
    "files": [{"name": "w723a_stump.json", "text": "{\"learner\":{\"attributes\":{},\"feature_names\":[],\"feature_types\":[],\"gradient_booster\":{\"model\":{\"gbtree_model_param\":{\"num_parallel_tree\":\"1\",\"num_trees\":\"1\"},\"iteration_indptr\":[0,1],\"tree_info\":[0],\"trees\":[{\"base_weights\":[0E0,-5E-1,5E-1],\"categories\":[],\"categories_nodes\":[],\"categories_segments\":[],\"categories_sizes\":[],\"default_left\":[1,0,0],\"id\":0,\"left_children\":[1,-1,-1],\"loss_changes\":[1E0,0E0,0E0],\"parents\":[2147483647,0,0],\"right_children\":[2,-1,-1],\"split_conditions\":[5E-1,-5E-1,5E-1],\"split_indices\":[0,0,0],\"split_type\":[0,0,0],\"sum_hessian\":[1.2E1,6E0,6E0],\"tree_param\":{\"num_deleted\":\"0\",\"num_feature\":\"3\",\"num_nodes\":\"3\",\"size_leaf_vector\":\"1\"}}]},\"name\":\"gbtree\"},\"learner_model_param\":{\"base_score\":\"5E-1\",\"boost_from_average\":\"1\",\"num_class\":\"0\",\"num_feature\":\"3\",\"num_target\":\"1\"},\"objective\":{\"name\":\"reg:squarederror\",\"reg_loss_param\":{\"scale_pos_weight\":\"1\"}}},\"version\":[2,1,0]}"}],
    "estimator": "ImportedTreeModel", "construct": [{"param": "model_file", "kind": "str", "value": "{case_dir}/w723a_stump.json"}],
    "calls": [
@@ -66,7 +66,19 @@
      {"load": "$blob", "estimator": "ImportedTreeModel", "as": "$l"},
      {"method": "predict", "on": "$l", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 3, "data": [0.0, 5.0, 5.0, 1.0, 5.0, 5.0]}], "expect": [{"values": [0.0, 1.0]}]},
      {"clone": true, "as": "$c"},
-     {"method": "predict", "on": "$c", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 3, "data": [0.0, 5.0, 5.0, 1.0, 5.0, 5.0]}], "expect": [{"values": [0.0, 1.0]}]}
+     {"method": "predict", "on": "$c", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 3, "data": [0.0, 5.0, 5.0, 1.0, 5.0, 5.0]}], "expect": [{"values": [0.0, 1.0]}]},
+     {"set_params": [{"key": "format", "kind": "str", "text": "xgboost"}]},
+     {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 3, "data": [0.0, 5.0, 5.0, 1.0, 5.0, 5.0]}], "expect": [{"values": [0.0, 1.0]}]}
+   ]},
+  {"name": "w739_imported_tree_model_set_model_file",
+   "fixture": "ImportedTreeModel.set_params(model_file=<another stump: 2 features, x0 < 0.5 adds -1.5, else +1.5, to 0.5>) of a model of 3 features (-0.5 / +0.5, to 0.5): predict is 0 and 1 before and -1 and 2 after, the new file's model",
+   "files": [{"name": "w739_first.json", "text": "{\"learner\":{\"attributes\":{},\"feature_names\":[],\"feature_types\":[],\"gradient_booster\":{\"model\":{\"gbtree_model_param\":{\"num_parallel_tree\":\"1\",\"num_trees\":\"1\"},\"iteration_indptr\":[0,1],\"tree_info\":[0],\"trees\":[{\"base_weights\":[0E0,-5E-1,5E-1],\"categories\":[],\"categories_nodes\":[],\"categories_segments\":[],\"categories_sizes\":[],\"default_left\":[1,0,0],\"id\":0,\"left_children\":[1,-1,-1],\"loss_changes\":[1E0,0E0,0E0],\"parents\":[2147483647,0,0],\"right_children\":[2,-1,-1],\"split_conditions\":[5E-1,-5E-1,5E-1],\"split_indices\":[0,0,0],\"split_type\":[0,0,0],\"sum_hessian\":[1.2E1,6E0,6E0],\"tree_param\":{\"num_deleted\":\"0\",\"num_feature\":\"3\",\"num_nodes\":\"3\",\"size_leaf_vector\":\"1\"}}]},\"name\":\"gbtree\"},\"learner_model_param\":{\"base_score\":\"5E-1\",\"boost_from_average\":\"1\",\"num_class\":\"0\",\"num_feature\":\"3\",\"num_target\":\"1\"},\"objective\":{\"name\":\"reg:squarederror\",\"reg_loss_param\":{\"scale_pos_weight\":\"1\"}}},\"version\":[2,1,0]}"},
+             {"name": "w739_second.json", "text": "{\"learner\":{\"attributes\":{},\"feature_names\":[],\"feature_types\":[],\"gradient_booster\":{\"model\":{\"gbtree_model_param\":{\"num_parallel_tree\":\"1\",\"num_trees\":\"1\"},\"iteration_indptr\":[0,1],\"tree_info\":[0],\"trees\":[{\"base_weights\":[0E0,-1.5E0,1.5E0],\"categories\":[],\"categories_nodes\":[],\"categories_segments\":[],\"categories_sizes\":[],\"default_left\":[1,0,0],\"id\":0,\"left_children\":[1,-1,-1],\"loss_changes\":[1E0,0E0,0E0],\"parents\":[2147483647,0,0],\"right_children\":[2,-1,-1],\"split_conditions\":[5E-1,-1.5E0,1.5E0],\"split_indices\":[0,0,0],\"split_type\":[0,0,0],\"sum_hessian\":[1.2E1,6E0,6E0],\"tree_param\":{\"num_deleted\":\"0\",\"num_feature\":\"2\",\"num_nodes\":\"3\",\"size_leaf_vector\":\"1\"}}]},\"name\":\"gbtree\"},\"learner_model_param\":{\"base_score\":\"5E-1\",\"boost_from_average\":\"1\",\"num_class\":\"0\",\"num_feature\":\"2\",\"num_target\":\"1\"},\"objective\":{\"name\":\"reg:squarederror\",\"reg_loss_param\":{\"scale_pos_weight\":\"1\"}}},\"version\":[2,1,0]}"}],
+   "estimator": "ImportedTreeModel", "construct": [{"param": "model_file", "kind": "str", "value": "{case_dir}/w739_first.json"}],
+   "calls": [
+     {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 3, "data": [0.0, 5.0, 5.0, 1.0, 5.0, 5.0]}], "expect": [{"values": [0.0, 1.0]}]},
+     {"set_params": [{"key": "model_file", "kind": "str", "text": "{case_dir}/w739_second.json"}]},
+     {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [0.0, 5.0, 1.0, 5.0]}], "expect": [{"values": [-1.0, 2.0]}]}
    ]},
   {"name": "w723a_stl_fit_iterations_saved",
    "fixture": "STL(endog of 12, period 4).fit(inner_iter=1, outer_iter=3): the loaded model's components are the saved fit's word for word (its load ran a fit of its own with the default iterations before), and its observed is the series",
@@ -152,13 +164,15 @@
      {"attribute": "input_copied_", "expect": [{"values": [1]}]}
    ]},
   {"name": "w723a_ridge_fit_record_saved",
-   "fixture": "Ridge(alpha=1), which has a model file format of its own, fitted on the column 'dose' of a float64 X = 0, 1, 2, 3 and a y of shape (4, 1), y = 1 + 2 x. By hand: the centred sums are x'x = 5 and x'y = 10, so the slope is 10 / 6 and predict is 4 + (5 / 3) (x - 3 / 2) = [[1.5], [3.1666667], [4.8333333], [6.5]]; the loaded model answers in the same shape (it answered a vector), names the column in feature_names_in_ (it had none) and says its input was copied (it said not)",
+   "fixture": "Ridge(alpha=1), which has a model file format of its own, fitted on the column 'dose' of a float64 X = 0, 1, 2, 3 and a y of shape (4, 1), y = 1 + 2 x, given as a described array, which states its rank (this runner passes a dense y of one column as a vector). By hand: the centred sums are x'x = 5 and x'y = 10, so the slope is 10 / 6, the intercept 4 - (5 / 3) (3 / 2) = 1.5 and predict is 1.5 + (5 / 3) x = 1.5, 3.1666667, 4.8333333, 6.5. In scikit-learn 1.9.1 one target's coef_ is a vector, so predict answers (4,) for this y too, and the y's rank is read in intercept_, of shape (1,) where a vector y leaves a float: the loaded model's is (1,) as the fitted one's (its file did not hold the rank). It names the column in feature_names_in_ (it had none) and says its input was copied (it said not)",
    "estimator": "Ridge", "construct": [{"param": "alpha", "kind": "float", "value": 1.0}],
    "calls": [
-     {"method": "fit", "values": [{"key": "feature_names_in", "kind": "texts", "texts": ["dose"]}], "arrays": [{"key": "X", "dtype": "F64", "rows": 4, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 1, "data": [1.0, 3.0, 5.0, 7.0]}]},
+     {"method": "fit", "values": [{"key": "feature_names_in", "kind": "texts", "texts": ["dose"]}], "arrays": [{"key": "X", "dtype": "F64", "rows": 4, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F32", "shape": [4, 1], "strides": [1, 1], "data": [1.0, 3.0, 5.0, 7.0]}]},
+     {"attribute": "intercept_", "expect": [{"shape": [1], "values": [1.5], "tolerance": 1e-5}]},
      {"save": true, "as": "$blob"},
      {"load": "$blob", "estimator": "Ridge", "as": "$l"},
-     {"method": "predict", "on": "$l", "values": [{"key": "feature_names_in", "kind": "texts", "texts": ["dose"]}], "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0]}], "expect": [{"shape": [4, 1], "values": [1.5, 3.1666667, 4.8333333, 6.5], "tolerance": 1e-5}]},
+     {"attribute": "intercept_", "on": "$l", "expect": [{"shape": [1], "values": [1.5], "tolerance": 1e-5}]},
+     {"method": "predict", "on": "$l", "values": [{"key": "feature_names_in", "kind": "texts", "texts": ["dose"]}], "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0]}], "expect": [{"shape": [4], "values": [1.5, 3.1666667, 4.8333333, 6.5], "tolerance": 1e-5}]},
      {"attribute": "feature_names_in_", "on": "$l", "expect": [{"of": "feature_names_in_", "count": 1}, {"of": "feature_names_in_", "at": [0], "text": "dose"}]},
      {"attribute": "input_copied_", "on": "$l", "expect": [{"values": [1]}]}
    ]}

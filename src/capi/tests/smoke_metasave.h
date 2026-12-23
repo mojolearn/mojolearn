@@ -370,14 +370,14 @@ static void ms_textw(ms_buf *w, const char *t) {
     w->n += n;
     while (w->n % 8) w->b[w->n++] = 0;
 }
+static int64_t ms_version = 0; /* the version word (bytes 16 .. 23) of a file this library saved */
 static void ms_head(ms_buf *w) {
     ms_grow(w, 16);
     memcpy(w->b, "mojolearn-meta-1", 16);
     w->n = 16;
-    /* lane fix-hand: the format's version, 2 (core/member_meta_archive.mojo META_ARCHIVE_VERSION since lane meta-rest
-       added the FOREIGN mark 2; the NAMED / CHILD layout these hostile files use is unchanged): at 1 every hostile
-       file was refused for its version before the defect it carries was reached */
-    ms_word(w, 2);
+    /* the version of the file ms_hostile saved first (core/member_meta_archive.mojo META_ARCHIVE_VERSION): with a
+       version written here by hand every hostile file was refused for it before the defect it carries was reached */
+    ms_word(w, ms_version);
     ms_word(w, 0); /* the length, patched last */
 }
 /* a VALUE of kind ESTIMATOR_LIST with `h` handles (the markers and children follow) */
@@ -391,10 +391,13 @@ static void ms_list_value(ms_buf *w, int64_t h) {
     ms_word(w, 0); /* keys */
     ms_word(w, 0); /* exact */
     ms_word(w, 0); /* texts */
+    ms_word(w, 0); /* extents */
+    ms_word(w, -1); /* element type: unsaid */
     ms_word(w, h);
 }
 static void ms_named_tail(ms_buf *w) {
     ms_word(w, 0); /* grid */
+    ms_word(w, 0); /* the grid's list mark */
     for (int k = 0; k < 4; k++) ms_word(w, 0); /* folds */
 }
 /* a chain of VotingClassifier settings nested `levels` deep (the innermost with no values) */
@@ -442,6 +445,7 @@ static void ms_hostile(void) {
         int64_t len = 0;
         unsigned char *bytes = ms_save(family, state, &len, "VotingClassifier");
         if (bytes) {
+            for (int k = 0; len >= 24 && k < 8; k++) ms_version |= (int64_t)((uint64_t)bytes[16 + k] << (8 * k));
             ms_buf cut = {bytes, (size_t)(len / 2), (size_t)len};
             ms_refused_load(&cut, "a saved file cut in half", "truncated");
             free(bytes);
