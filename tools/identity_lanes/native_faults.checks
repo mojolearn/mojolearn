@@ -1129,7 +1129,7 @@ checks/native_tests/core_state_check.mojo	core/sabotage/w727_outputs_labels_from
 # faults-w728-class-counts-unbounded: core/member_meta_archive.mojo _class_counts_held holds a class count to int32 alone,
 # never to the file's bytes (both columns). Caught by test_hostile_saved_values_are_refused
 checks/native_tests/core_state_check.mojo	core/sabotage/w728_class_counts_unbounded.patch
-# faults-w728-outputs-text-one-class:core/member_labels.mojo _encode_text_columns writes the smallest label of the fit as
+# faults-w728-outputs-text-one-class: core/member_labels.mojo _encode_text_columns writes the smallest label of the fit as
 # every class of an output (both columns). Caught by test_encode_columns, cases 5 and 6
 checks/native_tests/labels_encode_columns.mojo	core/sabotage/w728_outputs_text_one_class.patch
 # faults-w728-outputs-text-first-table: core/member_labels.mojo member_labels_text_values reads every output's codes in output
