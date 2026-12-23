@@ -1,0 +1,621 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""THE RUN OF linalg.eig, eigvals, schur AND hessenberg (lane w729, 2026-12-23) on the host column and on this library's
+GPU: a stack of nb real matrices of order n, float32, through the one body decomposition/eig_general_cells.mojo (its
+module note names the steps). Every unit is a function of that file, called by the host's tasks and by the kernels
+alike, so the host column and every GPU column make the same words.
+
+THE HOST COLUMN. A stack is one task per matrix over the host's cores; a single matrix runs on the calling thread and
+splits its own lines over the cores (core/host_parallel.mojo runs a split inside a task serially, so the two never
+multiply). The lines of a reduction step and the lines outside a sweep's window are split; the sweep inside its window
+is one chain (eig_general_cells.mojo THE SWEEP IS SERIAL).
+
+THE GPU. One launch per stage over the whole stack: the scale, the balancing passes, three launches per reduction step
+(the reflector; its columns; its rows and those of Z), then the QR iteration as rounds, each one block per matrix for
+the sweep inside the window and one thread per line for the lines outside it, then one thread per eigenvector. The
+host reads one thing between the upload and the answers: the problems' state words, once every GE_ROUNDS_PER_READ
+rounds (how many rounds a matrix needs is known only by running them; a finished matrix's rounds return at once).
+Host loops on the GPU path are over the reduction's steps and the rounds.
+
+CARE: nothing runs for a caller that did not ask for it: Z only for Schur vectors, Q or eigenvectors, the balancing
+only for eig and eigvals, the lines outside the window only when the whole T or Z is wanted. No state: a second binary
+compiling this file holds nothing; the device context is the tridiagonal functions' (decomposition/tridiag_fn_run.mojo
+TD_CTX_SLOT)."""
+from std.math import ceildiv
+from max.gpu import block_dim, block_idx, thread_idx
+from max.gpu.host import DeviceBuffer, DeviceContext
+
+from core.fn_entry_kit import FnResult, FN_F32
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from core.neural_context import process_ctx
+from decomposition.eig_general_cells import (
+    GE_BALANCE_SWEEPS, GE_FAILED, GE_NONE, GE_STATE, GE_ST_BOTTOM, GE_ST_COMPLEX, GE_ST_DONE, GE_ST_KIND, GE_ST_START,
+    GE_ST_WIN, ge_balance_cell, ge_balance_unit, ge_far_unit, ge_fold_exponent, ge_house, ge_house_columns,
+    ge_house_line, ge_round, ge_row_max, ge_vector_unit, ge_work_words,
+)
+from decomposition.tridiag_fn_run import TD_CTX_SLOT
+from x_decomp.cells import F32Ptr, I32Ptr
+from x_decomp.eigh_tridiag_cells import tf_ldexp
+
+#: threads per block: one thread per line or cell (no shared memory), and the team of a sweep
+comptime GE_TPB = 64
+comptime GE_TEAM = 256
+#: Rounds between two reads of the state words. A read waits for the queue, tens of microseconds; a round of a small
+#: matrix is a launch or two, so a read per round would double the time of small problems, and a matrix of order n
+#: needs about 2 n rounds, so at most 15 empty rounds are launched past the last one that works.
+comptime GE_ROUNDS_PER_READ = 16
+
+
+struct GeRun(Movable):
+    """One call (the entry fills it): the stack at `a` (nb x n x n float32 words, read only) and what is wanted."""
+    var nb: Int
+    var n: Int
+    var a: Int
+    var eigen: Bool  # eig / eigvals: balance, eigenvalues out
+    var schur: Bool  # run the QR iteration (False: hessenberg)
+    var wantt: Bool  # the whole quasi-triangular T is needed
+    var wantz: Bool  # the orthogonal factor is needed
+    var left: Bool
+    var right: Bool
+    var homogeneous: Bool
+    var batch: List[Int]
+
+    def __init__(out self):
+        self.nb = 0
+        self.n = 0
+        self.a = 0
+        self.eigen = False
+        self.schur = False
+        self.wantt = False
+        self.wantz = False
+        self.left = False
+        self.right = False
+        self.homogeneous = False
+        self.batch = List[Int]()
+
+
+@always_inline
+def _fp(l: List[Float32]) -> F32Ptr:
+    return F32Ptr(unsafe_from_address=Int(l.unsafe_ptr()))
+
+
+@always_inline
+def _ip(l: List[Int32]) -> I32Ptr:
+    return I32Ptr(unsafe_from_address=Int(l.unsafe_ptr()))
+
+
+def _shape(batch: List[Int], first: Int, second: Int) -> List[Int]:
+    """The stack's extents, then (first, second), or (second,) when first is 0."""
+    var shape = batch.copy()
+    if first > 0:
+        shape.append(first)
+    shape.append(second)
+    return shape^
+
+
+def _state_words(nb: Int, n: Int) -> List[Int32]:
+    """The state before the iteration: the whole matrix active."""
+    var st = List[Int32](length=nb * GE_STATE, fill=Int32(0))
+    for b in range(nb):  # small-loop(the stack's matrices: one word each, once per call)
+        st[b * GE_STATE + GE_ST_BOTTOM] = Int32(n - 1)
+    return st^
+
+
+def _settle(run: GeRun, st: List[Int32]) raises -> Bool:
+    """After the iteration: every matrix converged (else SciPy's LinAlgError), and whether any eigenvalue is
+    complex."""
+    var found = False
+    for b in range(run.nb):  # small-loop(the stack's matrices: two words each, once per call)
+        if Int(st[b * GE_STATE + GE_ST_DONE]) == GE_FAILED:
+            if run.eigen:
+                raise Error("LinAlgError: mojolearn.linalg.eig: the QR iteration did not converge for slice "
+                    + String(b))
+            raise Error("LinAlgError: Schur form not found. Possibly ill-conditioned.")
+        if st[b * GE_STATE + GE_ST_COMPLEX] != 0:
+            found = True
+    return found
+
+
+@always_inline
+def _w_unit(t: Int, n: Int, rows: Int, wr: F32Ptr, wi: F32Ptr, ex: I32Ptr, w: F32Ptr):
+    """Unit t of the eigenvalue answer: `rows` rows of n (re, im) pairs per matrix, the eigenvalues with the scale
+    undone, then (homogeneous) ones."""
+    var b = t // (rows * n)
+    var at = t - b * rows * n
+    if at < n:
+        var e = -Int(ex.unsafe_load(b))
+        w.unsafe_store(2 * t, tf_ldexp(wr.unsafe_load(b * n + at), e))
+        w.unsafe_store(2 * t + 1, tf_ldexp(wi.unsafe_load(b * n + at), e))
+    else:
+        w.unsafe_store(2 * t, Float32(1.0))
+        w.unsafe_store(2 * t + 1, Float32(0.0))
+
+
+# ---------------------------------------------------------------- the host column
+
+
+def _host_prepare(src: F32Ptr, h: F32Ptr, n: Int, rows: F32Ptr) -> Int:
+    """h = src scaled; answers the scale's exponent."""
+    var cells = n * n
+
+    def row_task(r: Int) {imm src, imm n, imm rows}:
+        rows.unsafe_store(r, ge_row_max(src, n, r))
+
+    host_parallelize(row_task, n, cells)
+    var k = ge_fold_exponent(rows, n)
+
+    def scale_task(r: Int) {imm src, imm h, imm n, imm k}:
+        for t in range(r * n, (r + 1) * n):  # parallel: this task's row
+            h.unsafe_store(t, tf_ldexp(src.unsafe_load(t), k))
+
+    host_parallelize(scale_task, n, cells)
+    return k
+
+
+def _host_balance(h: F32Ptr, g: I32Ptr, d: I32Ptr, n: Int):
+    """The balancing passes; the first one that changes nothing ends them (the later ones would change nothing)."""
+    var cells = n * n
+    for _ in range(GE_BALANCE_SWEEPS):  # driver-loop: over the balancing passes
+
+        def sums(i: Int) {imm h, imm g, imm d, imm n}:
+            ge_balance_unit(h, g, d, n, i)
+
+        host_parallelize(sums, n, 2 * cells)
+        var changed = False
+        for i in range(n):  # small-loop(one exponent per row)
+            if g.unsafe_load(i) != Int32(0):
+                changed = True
+        if not changed:
+            break
+
+        def apply(i: Int) {imm h, imm g, imm n}:
+            for t in range(i * n, (i + 1) * n):  # parallel: this task's row
+                ge_balance_cell(h, g, n, t)
+
+        host_parallelize(apply, n, cells)
+
+
+def _host_reduce(h: F32Ptr, z: F32Ptr, n: Int, wantz: Bool, rf: F32Ptr):
+    """The Hessenberg reduction, Z accumulated from the identity. rf (`ge_work_words`): the reflector, then n running
+    sums, its last word tau."""
+    if wantz:
+        for r in range(n):  # small-loop(the identity's diagonal; the words are zero)
+            z.unsafe_store(r * n + r, Float32(1.0))
+    var sums = rf + n
+    var tau_at = rf + 3 * n
+    for k in range(n - 2):  # driver-loop: over the reduction's steps (each reflector reads the last one's answer)
+        ge_house(h, rf, tau_at, n, k)
+        var tau = tau_at.unsafe_load(0)
+        if tau == Float32(0.0):
+            continue
+        var m = n - k - 1
+        var tasks = host_predict_task_count_work(m, 4 * m * m)
+        var chunk = host_predict_chunk(m, tasks)
+
+        def columns(t: Int) {imm h, imm rf, imm tau, imm n, imm k, imm chunk, imm sums}:
+            var lo = k + 1 + t * chunk
+            ge_house_columns(h, rf, tau, n, k, lo, min(lo + chunk, n), sums)
+
+        host_parallelize(columns, tasks)
+        var lines = 2 * n if wantz else n
+
+        def rows(t: Int) {imm h, imm z, imm rf, imm tau, imm n, imm k}:
+            ge_house_line(h + t * n if t < n else z + (t - n) * n, 1, rf, tau, n, k)
+
+        host_parallelize(rows, lines, 4 * m * lines)
+
+
+def _host_iterate(h: F32Ptr, z: F32Ptr, n: Int, wantt: Bool, wantz: Bool, wr: F32Ptr, wi: F32Ptr, st: I32Ptr,
+                  rf: F32Ptr):
+    """The QR iteration to the end of one matrix."""
+    var first = 0 if wantt else 2 * n
+    var last = 3 * n if wantz else 2 * n
+    var far = wantt or wantz
+    while st.unsafe_load(GE_ST_DONE) == Int32(0):  # driver-loop: over the sweeps (each starts from the last one's words)
+        ge_round[False](0, 1, h, n, wr, wi, st, rf)
+        if not far or st.unsafe_load(GE_ST_KIND) == Int32(GE_NONE):
+            continue
+        var count = last - first
+        var steps = max(Int(st.unsafe_load(GE_ST_WIN)) - Int(st.unsafe_load(GE_ST_START)), 1)
+        var tasks = host_predict_task_count_work(count, 6 * steps * count)
+        var chunk = host_predict_chunk(count, tasks)
+
+        def lines(t: Int) {imm h, imm z, imm n, imm wantz, imm st, imm rf, imm first, imm last, imm chunk}:
+            for u in range(first + t * chunk, min(first + (t + 1) * chunk, last)):  # parallel: this task's lines
+                ge_far_unit(u, n, h, z, st, rf, wantz)
+
+        host_parallelize(lines, tasks)
+
+
+def _host_vectors[LEFT: Bool, REAL: Bool](run: GeRun, h: F32Ptr, z: F32Ptr, d: I32Ptr, wr: F32Ptr, wi: F32Ptr,
+                                          dst: F32Ptr):
+    """The left or right eigenvectors, one task per eigenvalue."""
+    var n = run.n
+    var cells = n * n
+    comptime width = 1 if REAL else 2
+    var total = run.nb * n
+    var scratch = List[Float32](unsafe_uninit_length=total * 2 * n)
+    var x = _fp(scratch)
+
+    def vector(t: Int) {imm h, imm z, imm d, imm wr, imm wi, imm dst, imm x, imm n, imm cells}:
+        var b = t // n
+        ge_vector_unit[LEFT, REAL](t - b * n, n, h + b * cells, z + b * cells, x + t * 2 * n, d + b * n, wr + b * n,
+                                   wi + b * n, dst + width * b * cells)
+
+    host_parallelize(vector, total, 3 * cells * total)
+    _ = len(scratch)  # read through its pointer by the tasks above
+
+
+def ge_run_host(run: GeRun, mut fields: FnResult) raises:
+    """The call on the host's cores (module note)."""
+    var nb = run.nb
+    var n = run.n
+    var cells = n * n
+    var total = nb * cells
+    var src = F32Ptr(unsafe_from_address=run.a)
+    var hl = List[Float32]()
+    var zl = List[Float32]()
+    # schur and hessenberg write their factors where they are answered; eig keeps them to itself
+    var h: F32Ptr
+    var z: F32Ptr
+    if run.eigen:
+        hl = List[Float32](unsafe_uninit_length=total)
+        h = _fp(hl)
+    else:
+        h = F32Ptr(unsafe_from_address=fields.alloc(0, _shape(run.batch, n, n)))
+    if run.wantz and not run.eigen:
+        z = F32Ptr(unsafe_from_address=fields.alloc(1, _shape(run.batch, n, n)))
+        for t in range(total):  # native data loop (the factor's words cleared)
+            z.unsafe_store(t, Float32(0.0))
+    else:
+        zl = List[Float32](length=total if run.wantz else 1, fill=Float32(0.0))
+        z = _fp(zl)
+    var wrl = List[Float32](length=nb * n, fill=Float32(0.0))
+    var wil = List[Float32](length=nb * n, fill=Float32(0.0))
+    var rfl = List[Float32](length=nb * ge_work_words(n), fill=Float32(0.0))
+    var exl = List[Int32](length=nb, fill=Int32(0))
+    var gl = List[Int32](length=nb * n, fill=Int32(0))
+    var dl = List[Int32](length=nb * n, fill=Int32(0))
+    var stl = _state_words(nb, n)
+    var wr = _fp(wrl)
+    var wi = _fp(wil)
+    var rf = _fp(rfl)
+    var ex = _ip(exl)
+    var g = _ip(gl)
+    var d = _ip(dl)
+    var st = _ip(stl)
+    var eigen = run.eigen
+    var schur = run.schur
+    var wantt = run.wantt
+    var wantz = run.wantz
+
+    def problem(b: Int) {imm src, imm h, imm z, imm wr, imm wi, imm rf, imm ex, imm g, imm d, imm st, imm n, imm cells,
+                         imm eigen, imm schur, imm wantt, imm wantz}:
+        var hb = h + b * cells
+        var zb = z + b * cells if wantz else z
+        var work = rf + b * ge_work_words(n)
+        ex.unsafe_store(b, Int32(_host_prepare(src + b * cells, hb, n, work)))
+        if eigen:
+            _host_balance(hb, g + b * n, d + b * n, n)
+        _host_reduce(hb, zb, n, wantz, work)
+        if schur:
+            _host_iterate(hb, zb, n, wantt, wantz, wr + b * n, wi + b * n, st + b * GE_STATE, work)
+        if not eigen:
+            var e = -Int(ex.unsafe_load(b))
+
+            def unscale(r: Int) {imm hb, imm n, imm e}:
+                for t in range(r * n, (r + 1) * n):  # parallel: this task's row
+                    hb.unsafe_store(t, tf_ldexp(hb.unsafe_load(t), e))
+
+            host_parallelize(unscale, n, cells)
+
+    host_parallelize(problem, nb, 10 * n * total)
+    if schur:
+        var found = _settle(run, stl)
+        if eigen:
+            var rows = 2 if run.homogeneous else 1
+            var w = F32Ptr(unsafe_from_address=fields.alloc(0, _shape(run.batch, 2 if run.homogeneous else 0, n)))
+
+            def values(t: Int) {imm n, imm rows, imm wr, imm wi, imm ex, imm w}:
+                _w_unit(t, n, rows, wr, wi, ex, w)
+
+            host_parallelize(values, nb * rows * n, nb * rows * n)
+            if not found:
+                fields.dtypes[1] = FN_F32
+                fields.dtypes[2] = FN_F32
+            if run.left:
+                var at = F32Ptr(unsafe_from_address=fields.alloc(1, _shape(run.batch, n, n)))
+                if found:
+                    _host_vectors[True, False](run, h, z, d, wr, wi, at)
+                else:
+                    _host_vectors[True, True](run, h, z, d, wr, wi, at)
+            if run.right:
+                var at = F32Ptr(unsafe_from_address=fields.alloc(2, _shape(run.batch, n, n)))
+                if found:
+                    _host_vectors[False, False](run, h, z, d, wr, wi, at)
+                else:
+                    _host_vectors[False, True](run, h, z, d, wr, wi, at)
+    _ = len(hl)  # every list is read through its pointer by the tasks above
+    _ = len(zl)
+    _ = len(wrl)
+    _ = len(wil)
+    _ = len(rfl)
+    _ = len(exl)
+    _ = len(gl)
+    _ = len(dl)
+    _ = len(stl)
+
+
+# ---------------------------------------------------------------- the device column
+
+
+@always_inline
+def _gid() -> Int:
+    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+
+
+@always_inline
+def _grid(count: Int) -> Int:
+    return max(ceildiv(count, GE_TPB), 1)
+
+
+def gek_rowmax_kernel(h: F32Ptr, rows: F32Ptr, n: Int64, total: Int64):
+    var t = _gid()
+    if t < Int(total):
+        var b = t // Int(n)
+        rows.unsafe_store(t, ge_row_max(h + b * Int(n) * Int(n), Int(n), t - b * Int(n)))
+
+
+def gek_exponent_kernel(rows: F32Ptr, ex: I32Ptr, n: Int64, nb: Int64):
+    var b = _gid()
+    if b < Int(nb):
+        ex.unsafe_store(b, Int32(ge_fold_exponent(rows + b * Int(n), Int(n))))
+
+
+def gek_scale_kernel(h: F32Ptr, ex: I32Ptr, sign: Int32, cells: Int64, total: Int64):
+    """Every word times its matrix's power of two (sign 1), or by it (sign -1)."""
+    var t = _gid()
+    if t < Int(total):
+        h.unsafe_store(t, tf_ldexp(h.unsafe_load(t), Int(sign) * Int(ex.unsafe_load(t // Int(cells)))))
+
+
+def gek_eye_kernel(z: F32Ptr, n: Int64, total: Int64):
+    var t = _gid()
+    if t < Int(total):
+        var c = t % (Int(n) * Int(n))
+        z.unsafe_store(t, Float32(1.0) if c % (Int(n) + 1) == 0 else Float32(0.0))
+
+
+def gek_balance_kernel(h: F32Ptr, g: I32Ptr, d: I32Ptr, n: Int64, total: Int64):
+    var t = _gid()
+    if t < Int(total):
+        var b = t // Int(n)
+        ge_balance_unit(h + b * Int(n) * Int(n), g + b * Int(n), d + b * Int(n), Int(n), t - b * Int(n))
+
+
+def gek_balance_cell_kernel(h: F32Ptr, g: I32Ptr, n: Int64, total: Int64):
+    var t = _gid()
+    if t < Int(total):
+        var cells = Int(n) * Int(n)
+        var b = t // cells
+        ge_balance_cell(h + b * cells, g + b * Int(n), Int(n), t - b * cells)
+
+
+def gek_house_kernel(h: F32Ptr, rf: F32Ptr, n: Int64, k: Int64, nb: Int64):
+    var b = _gid()
+    if b < Int(nb):
+        var work = rf + b * ge_work_words(Int(n))
+        ge_house(h + b * Int(n) * Int(n), work, work + 3 * Int(n), Int(n), Int(k))
+
+
+def gek_house_columns_kernel(h: F32Ptr, rf: F32Ptr, n: Int64, k: Int64, total: Int64):
+    """Unit t: column k + 1 + (t mod m) of its matrix, m = n - k - 1."""
+    var t = _gid()
+    if t < Int(total):
+        var m = Int(n) - Int(k) - 1
+        var b = t // m
+        var work = rf + b * ge_work_words(Int(n))
+        var tau = work.unsafe_load(3 * Int(n))
+        if tau != Float32(0.0):
+            ge_house_line(h + (b * Int(n) * Int(n) + Int(k) + 1 + t - b * m), Int(n), work, tau, Int(n), Int(k))
+
+
+def gek_house_rows_kernel(h: F32Ptr, z: F32Ptr, rf: F32Ptr, n: Int64, k: Int64, stack: Int64, total: Int64):
+    """Unit t: row t of the stack's H, then of its Z (`stack` rows each)."""
+    var t = _gid()
+    if t < Int(total):
+        var r = t if t < Int(stack) else t - Int(stack)
+        var work = rf + (r // Int(n)) * ge_work_words(Int(n))
+        var tau = work.unsafe_load(3 * Int(n))
+        if tau != Float32(0.0):
+            var x = h + r * Int(n)
+            if t >= Int(stack):
+                x = z + r * Int(n)
+            ge_house_line(x, 1, work, tau, Int(n), Int(k))
+
+
+def gek_round_kernel(h: F32Ptr, wr: F32Ptr, wi: F32Ptr, st: I32Ptr, rf: F32Ptr, n: Int64):
+    """One block per matrix: its threads share the round's lines (dev_barrier between the steps)."""
+    var b = Int(block_idx.x)
+    ge_round[True](Int(thread_idx.x), GE_TEAM, h + b * Int(n) * Int(n), Int(n), wr + b * Int(n), wi + b * Int(n),
+                   st + b * GE_STATE, rf + b * ge_work_words(Int(n)))
+
+
+def gek_far_kernel(h: F32Ptr, z: F32Ptr, st: I32Ptr, rf: F32Ptr, n: Int64, wantz: Int32, first: Int64, lines: Int64,
+                   total: Int64):
+    """Unit t: line `first` + (t mod lines) of its matrix (`ge_far_unit`)."""
+    var t = _gid()
+    if t < Int(total):
+        var b = t // Int(lines)
+        var cells = Int(n) * Int(n)
+        var zb = z
+        if wantz != Int32(0):
+            zb = z + b * cells
+        ge_far_unit(Int(first) + t - b * Int(lines), Int(n), h + b * cells, zb, st + b * GE_STATE,
+                    rf + b * ge_work_words(Int(n)), wantz != Int32(0))
+
+
+def gek_vector_kernel[LEFT: Bool, REAL: Bool](h: F32Ptr, z: F32Ptr, x: F32Ptr, d: I32Ptr, wr: F32Ptr, wi: F32Ptr,
+                                              vec: F32Ptr, n: Int64, total: Int64):
+    var t = _gid()
+    if t < Int(total):
+        var b = t // Int(n)
+        var cells = Int(n) * Int(n)
+        comptime width = 1 if REAL else 2
+        ge_vector_unit[LEFT, REAL](t - b * Int(n), Int(n), h + b * cells, z + b * cells, x + t * 2 * Int(n),
+                                   d + b * Int(n), wr + b * Int(n), wi + b * Int(n), vec + width * b * cells)
+
+
+def gek_values_kernel(wr: F32Ptr, wi: F32Ptr, ex: I32Ptr, w: F32Ptr, n: Int64, rows: Int64, total: Int64):
+    var t = _gid()
+    if t < Int(total):
+        _w_unit(t, Int(n), Int(rows), wr, wi, ex, w)
+
+
+@always_inline
+def _dfp(buf: DeviceBuffer[DType.float32]) -> F32Ptr:
+    return buf.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
+
+
+@always_inline
+def _dip(buf: DeviceBuffer[DType.int32]) -> I32Ptr:
+    return buf.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
+
+
+def _launch_vectors[LEFT: Bool](ctx: DeviceContext, real: Bool, h: F32Ptr, z: F32Ptr, x: F32Ptr, d: I32Ptr,
+                                wr: F32Ptr, wi: F32Ptr, vec: F32Ptr, n: Int, total: Int) raises:
+    """One thread per eigenvalue (the caller holds every buffer to its own wait)."""
+    if real:
+        ctx.enqueue_function[gek_vector_kernel[LEFT, True]](h, z, x, d, wr, wi, vec, Int64(n), Int64(total),
+                                                            grid_dim=_grid(total), block_dim=GE_TPB)
+    else:
+        ctx.enqueue_function[gek_vector_kernel[LEFT, False]](h, z, x, d, wr, wi, vec, Int64(n), Int64(total),
+                                                             grid_dim=_grid(total), block_dim=GE_TPB)
+
+
+def ge_run_device(run: GeRun, mut fields: FnResult) raises:
+    """The call on this library's GPU (module note): one upload, the stages' launches, the state words read once every
+    GE_ROUNDS_PER_READ rounds, one download of each answer."""
+    var nb = run.nb
+    var n = run.n
+    var cells = n * n
+    var total = nb * cells
+    var units = nb * n
+    var eigen = run.eigen
+    var wantz = run.wantz
+    var ctx = process_ctx[TD_CTX_SLOT]()
+    var hb = ctx.enqueue_create_buffer[DType.float32](total)
+    ctx.enqueue_copy(dst_buf=hb, src_ptr=F32Ptr(unsafe_from_address=run.a))
+    var zb = ctx.enqueue_create_buffer[DType.float32](total if wantz else 1)
+    var wrb = ctx.enqueue_create_buffer[DType.float32](units)
+    var wib = ctx.enqueue_create_buffer[DType.float32](units)
+    var rfb = ctx.enqueue_create_buffer[DType.float32](nb * ge_work_words(n))
+    var exb = ctx.enqueue_create_buffer[DType.int32](nb)
+    var gb = ctx.enqueue_create_buffer[DType.int32](units)
+    var db = ctx.enqueue_create_buffer[DType.int32](units)
+    var stl = _state_words(nb, n)
+    var stb = ctx.enqueue_create_buffer[DType.int32](nb * GE_STATE)
+    ctx.enqueue_copy(dst_buf=stb, src_ptr=_ip(stl))
+    db.enqueue_fill(Int32(0))
+    var h = _dfp(hb)
+    var z = _dfp(zb)
+    var wr = _dfp(wrb)
+    var wi = _dfp(wib)
+    var rf = _dfp(rfb)
+    var ex = _dip(exb)
+    var g = _dip(gb)
+    var d = _dip(db)
+    var st = _dip(stb)
+    # the scale (the rows' maxima in wr, which the iteration writes later)
+    ctx.enqueue_function[gek_rowmax_kernel](h, wr, Int64(n), Int64(units), grid_dim=_grid(units), block_dim=GE_TPB)
+    ctx.enqueue_function[gek_exponent_kernel](wr, ex, Int64(n), Int64(nb), grid_dim=_grid(nb), block_dim=GE_TPB)
+    ctx.enqueue_function[gek_scale_kernel](h, ex, Int32(1), Int64(cells), Int64(total), grid_dim=_grid(total),
+                                           block_dim=GE_TPB)
+    if eigen:
+        for _ in range(GE_BALANCE_SWEEPS):  # driver-loop: over the balancing passes
+            ctx.enqueue_function[gek_balance_kernel](h, g, d, Int64(n), Int64(units), grid_dim=_grid(units),
+                                                     block_dim=GE_TPB)
+            ctx.enqueue_function[gek_balance_cell_kernel](h, g, Int64(n), Int64(total), grid_dim=_grid(total),
+                                                          block_dim=GE_TPB)
+    if wantz:
+        ctx.enqueue_function[gek_eye_kernel](z, Int64(n), Int64(total), grid_dim=_grid(total), block_dim=GE_TPB)
+    var lines = 2 * units if wantz else units
+    for k in range(n - 2):  # driver-loop: over the reduction's steps
+        var columns = nb * (n - k - 1)
+        ctx.enqueue_function[gek_house_kernel](h, rf, Int64(n), Int64(k), Int64(nb), grid_dim=_grid(nb),
+                                               block_dim=GE_TPB)
+        ctx.enqueue_function[gek_house_columns_kernel](h, rf, Int64(n), Int64(k), Int64(columns),
+                                                       grid_dim=_grid(columns), block_dim=GE_TPB)
+        ctx.enqueue_function[gek_house_rows_kernel](h, z, rf, Int64(n), Int64(k), Int64(units), Int64(lines),
+                                                    grid_dim=_grid(lines), block_dim=GE_TPB)
+    if run.schur:
+        var first = 0 if run.wantt else 2 * n
+        var last = 3 * n if wantz else 2 * n
+        var far = run.wantt or wantz
+        var owed = nb * (last - first)
+        while True:  # driver-loop: over the groups of rounds (one read of the state words each)
+            for _ in range(GE_ROUNDS_PER_READ):  # driver-loop: over the rounds of a group
+                ctx.enqueue_function[gek_round_kernel](h, wr, wi, st, rf, Int64(n), grid_dim=nb, block_dim=GE_TEAM)
+                if far:
+                    ctx.enqueue_function[gek_far_kernel](h, z, st, rf, Int64(n), Int32(1 if wantz else 0),
+                                                         Int64(first), Int64(last - first), Int64(owed),
+                                                         grid_dim=_grid(owed), block_dim=GE_TPB)
+            ctx.enqueue_copy(dst_ptr=_ip(stl), src_buf=stb)
+            ctx.synchronize()
+            var working = False
+            for b in range(nb):  # small-loop(the stack's matrices: one word each per read)
+                if stl[b * GE_STATE + GE_ST_DONE] == 0:
+                    working = True
+            if not working:
+                break
+    if not eigen:
+        ctx.enqueue_function[gek_scale_kernel](h, ex, Int32(-1), Int64(cells), Int64(total), grid_dim=_grid(total),
+                                               block_dim=GE_TPB)
+        ctx.enqueue_copy(dst_ptr=F32Ptr(unsafe_from_address=fields.alloc(0, _shape(run.batch, n, n))), src_buf=hb)
+        if wantz:
+            ctx.enqueue_copy(dst_ptr=F32Ptr(unsafe_from_address=fields.alloc(1, _shape(run.batch, n, n))), src_buf=zb)
+        ctx.synchronize()
+        if run.schur:
+            _ = _settle(run, stl)
+    else:
+        # (the loop above ended on a wait: a refusal here leaves no work queued)
+        var found = _settle(run, stl)
+        var rows = 2 if run.homogeneous else 1
+        var wb = ctx.enqueue_create_buffer[DType.float32](2 * rows * units)
+        ctx.enqueue_function[gek_values_kernel](wr, wi, ex, _dfp(wb), Int64(n), Int64(rows), Int64(rows * units),
+                                                grid_dim=_grid(rows * units), block_dim=GE_TPB)
+        var w_at = fields.alloc(0, _shape(run.batch, 2 if run.homogeneous else 0, n))
+        ctx.enqueue_copy(dst_ptr=F32Ptr(unsafe_from_address=w_at), src_buf=wb)
+        if not found:
+            fields.dtypes[1] = FN_F32
+            fields.dtypes[2] = FN_F32
+        var width = 2 if found else 1
+        var xb = ctx.enqueue_create_buffer[DType.float32](2 * total if wantz else 1)
+        var vlb = ctx.enqueue_create_buffer[DType.float32](width * total if run.left else 1)
+        var vrb = ctx.enqueue_create_buffer[DType.float32](width * total if run.right else 1)
+        if run.left:
+            _launch_vectors[True](ctx, not found, h, z, _dfp(xb), d, wr, wi, _dfp(vlb), n, units)
+            var vl_at = fields.alloc(1, _shape(run.batch, n, n))
+            ctx.enqueue_copy(dst_ptr=F32Ptr(unsafe_from_address=vl_at), src_buf=vlb)
+        if run.right:
+            _launch_vectors[False](ctx, not found, h, z, _dfp(xb), d, wr, wi, _dfp(vrb), n, units)
+            var vr_at = fields.alloc(2, _shape(run.batch, n, n))
+            ctx.enqueue_copy(dst_ptr=F32Ptr(unsafe_from_address=vr_at), src_buf=vrb)
+        ctx.synchronize()
+        _ = wb^
+        _ = xb^
+        _ = vlb^
+        _ = vrb^
+    # every buffer is read by the queued launches and copies above: named past the drain
+    _ = hb^
+    _ = zb^
+    _ = wrb^
+    _ = wib^
+    _ = rfb^
+    _ = exb^
+    _ = gb^
+    _ = db^
+    _ = stb^
+    _ = len(stl)
