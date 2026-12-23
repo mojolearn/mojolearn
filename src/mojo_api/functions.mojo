@@ -51,7 +51,7 @@ from mojo_api.capi_pack import (
     c_named, c_text, text_of, capi_check, CKeys, result_has, result_size, result_f64, result_i64, result_text_bytes,
     result_names, notices_into, result_free, TextBuffer, result_key_name,
 )
-from mojo_api.member import mojo_api_error, text_address, text_labels, text_values, named_text, TEXT_WORD
+from mojo_api.member import mojo_api_error, PackedTexts, text_labels, text_values, named_text, TEXT_WORD
 # lane w632: a state a function answered, owned as the Member a generated class wraps (AnsweredState.member)
 from mojo_api.member import Member
 # the one nested-RESULT reading and the one tree packer
@@ -75,7 +75,7 @@ struct FunctionArray(Copyable, Movable):
     var i64s: List[Int64]
     # TEXT labels (a metric's y_true / y_pred on str labels), packed once (`text_labels`: the values' UTF-8 bytes, each
     # NUL-ended, after the words that describe them), a vector of `rows` values
-    var texts: List[Int64]
+    var texts: PackedTexts
     # uint8 / int8 / uint32 / bfloat16-bits elements (complex64 travels in `f32s`, complex128 in `f64s`, as their (re,
     # im) parts)
     var u8s: List[UInt8]
@@ -99,7 +99,7 @@ struct FunctionArray(Copyable, Movable):
         self.f64s = List[Float64]()
         self.i32s = List[Int32]()
         self.i64s = List[Int64]()
-        self.texts = List[Int64]()
+        self.texts = PackedTexts()
         self.u8s = List[UInt8]()
         self.i8s = List[Int8]()
         self.u32s = List[UInt32]()
@@ -282,7 +282,7 @@ struct FunctionArray(Copyable, Movable):
         if self.dtype == MEMBER_I64 or self.dtype == MEMBER_DATETIME_NS:  # (lane arrow-y: datetimes held in i64s)
             return Int(self.i64s.unsafe_ptr()) if len(self.i64s) > 0 else 0
         if self.dtype == TEXT_WORD:
-            return text_address(self.texts)
+            return self.texts.address()
         if self.dtype == MEMBER_U8 or self.dtype == MEMBER_BOOL:  # (a BOOL array's bytes are held in u8s)
             return Int(self.u8s.unsafe_ptr()) if len(self.u8s) > 0 else 0
         if self.dtype == MEMBER_I8:
