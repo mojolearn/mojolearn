@@ -9,8 +9,9 @@ WHO DRAWS, in one sequence, in the order of the calls:
   `mojolearn.nn.init` with generator=None (training/nn_init_run.mojo `NnInitStream.take`): the call's `count` streams of
       ONE Generator(0);
   a layer made on its own with random_state=None (`default_stream_layer_seed`: Conv1d, Conv2d, BasicBlock and Dropout2d
-      in x_cnn/nn_cnn_layer_member.mojo; GCNConv, SAGEConv and MoEBlock in sequence/nn_graph_layer_member.mojo): one
-      stream per construction, whose number gives the layer its own 64-bit seed (`default_draw_seed`).
+      in x_cnn/nn_cnn_layer_member.mojo; GCNConv, SAGEConv and MoEBlock in sequence/nn_graph_layer_member.mojo, and
+      its Embedding made with no table): one stream per construction, whose number gives the layer its own 64-bit seed
+      (`default_draw_seed`).
 A layer whose weights a model file brings (MEMBER_NEW_LOADED) draws nothing. An estimator's fit is not a caller: its
 missing seed is the fixed number itself, the same at every fit. A Session counts its own draws (autograd/ops_api.mojo
 `OpsSession.draws`) and uses `default_draw_seed` only.
@@ -107,8 +108,8 @@ def default_draw_seed(group: Int, index: Int) raises -> UInt64:
     return xseq_stream_child_seed(seed_of_none(group, String("")), index)
 
 
-def default_stream_layer_seed(who: String) raises -> UInt64:
-    """The seed of a layer `who` made with random_state=None: the process's sequence moves on by one stream. Once per
-    construction."""
-    return default_draw_seed(SEED_NONE_MODEL, default_stream_take(1, who, String("random_state=None"),
-                                                                  String("random_state=an integer")))
+def default_stream_layer_seed(who: String, missing: String = "random_state=None",
+                              instead: String = "random_state=an integer") raises -> UInt64:
+    """The seed of a layer `who` made with none of its own: the process's sequence moves on by one stream. `missing` /
+    `instead`: `default_stream_take`'s words. Once per construction."""
+    return default_draw_seed(SEED_NONE_MODEL, default_stream_take(1, who, missing, instead))
