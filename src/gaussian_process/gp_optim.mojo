@@ -54,11 +54,16 @@ from gaussian_process.checks.kernels import (
     GP_K_WHITE,
     GPKernelSpec,
     GP_IDN_PRESCALE,
+    GP_NU_GENERAL,
+    gp_any,
     gp_combine_kernel,
     gp_copy_kernel,
     gp_kernel_stack_floats,
+    gp_leaf_launch,
     gp_matern_kernel,
+    gp_matern_nu_launch,
     gp_matern_nu_selector,
+    gp_pow_launch,
     gp_prescale_kernel,
     gp_rbf_kernel,
     gp_sqrt3,
@@ -69,9 +74,13 @@ from gaussian_process.gp_fp_items import gp_fp_value, gp_fp_similarity, gp_fp_sc
 from gaussian_process.checks.kernel_gradient import (
     GP_GRAD_MATERN05,
     GP_GRAD_RBF,
+    gp_leaf_grad_launch,
     gp_ls_grad_kernel,
     gp_ls_grad_pre_kernel,
+    gp_matern_nu_grad_launch,
+    gp_pow_grad_launch,
 )
+from gaussian_process.gp_leaf_cells import GP_K_POW, gp_leaf_is_table
 from gaussian_process.estimator import (
     GP_GRAD_TPB,
     GP_YDOT_TPB,
@@ -307,6 +316,14 @@ def gp_kernel_matrix_grad_dev(
             count.append(ca + cb)
             sp -= 1
             continue
+        if kind == GP_K_POW:
+            # the operand's gradients first: they read its value before it is raised
+            var top = stack.create_sub_buffer[DType.float32]((sp - 1) * cells, cells)
+            var last = len(count) - 1
+            gp_pow_grad_launch(ctx, dgrad, gp_any(top), first[last], count[last], cells, spec.params[t], elem_tpb)
+            gp_pow_launch(ctx, gp_any(top), cells, spec.params[t], elem_tpb)
+            _ = top^
+            continue
 
         var slot = stack.create_sub_buffer[DType.float32](sp * cells, cells)
         var is_free = Int(free[t]) != 0
@@ -370,12 +387,24 @@ def gp_kernel_matrix_grad_dev(
             else:
                 var nu_sel = gp_matern_nu_selector(spec.params[t])
                 form = GP_GRAD_MATERN05 + nu_sel
-                ctx.enqueue_function[gp_matern_kernel](
-                    slot.unsafe_ptr(), xa, xb, lsview.unsafe_ptr(),
-                    Int32(n), Int32(n), Int32(d), ls_arg, Int32(nu_sel), sqrt3, sqrt5,
-                    grid_dim=(grid, 1, 1), block_dim=(elem_tpb, 1, 1),
-                )
-            if is_free:
+                if nu_sel != GP_NU_GENERAL:
+                    ctx.enqueue_function[gp_matern_kernel](
+                        slot.unsafe_ptr(), xa, xb, lsview.unsafe_ptr(),
+                        Int32(n), Int32(n), Int32(d), ls_arg, Int32(nu_sel), sqrt3, sqrt5,
+                        grid_dim=(grid, 1, 1), block_dim=(elem_tpb, 1, 1),
+                    )
+                elif not is_free:
+                    gp_matern_nu_launch(ctx, gp_any(slot), xa, xb, gp_any(lsview), n, n, d, ls_arg, spec.params[t],
+                                        elem_tpb)
+            if is_free and form == GP_GRAD_MATERN05 + GP_NU_GENERAL:
+                # the value and the gradients from one Bessel pair a cell
+                var gsub = dgrad.create_sub_buffer[DType.float32](gi * cells, ln * cells)
+                gp_matern_nu_grad_launch(ctx, gp_any(slot), gp_any(gsub), xa, gp_any(lsview), n, d, spec.ls_len[t],
+                                         Int(ls_arg) == 0, spec.params[t], elem_tpb)
+                _ = gsub^
+                gi += ln
+                count.append(ln)
+            elif is_free:
                 var gsub = dgrad.create_sub_buffer[DType.float32](gi * cells, ln * cells)
                 comptime if GP_IDN_PRESCALE:
                     ctx.enqueue_function[gp_ls_grad_pre_kernel](
@@ -395,6 +424,20 @@ def gp_kernel_matrix_grad_dev(
             else:
                 count.append(0)
             _ = lsview^
+        elif gp_leaf_is_table(kind):
+            # lane w737: the raw rows; the hyperparameters from the node's
+            # entries of the device table the optimizer's step writes
+            var table = dls.create_sub_buffer[DType.float32](Int(spec.ls_off[t]), Int(spec.ls_len[t]))
+            gp_leaf_launch(ctx, gp_any(slot), gp_any(x), gp_any(x2), gp_any(table), n, n, d, spec, t, elem_tpb)
+            var made = 0
+            if is_free:
+                var gsub = dgrad.create_sub_buffer[DType.float32](gi * cells, len(dgrad) - gi * cells)
+                made = gp_leaf_grad_launch(ctx, gp_any(gsub), gp_any(slot), gp_any(x), gp_any(table), n, d, spec, t,
+                                           Int(free[t]), elem_tpb)
+                _ = gsub^
+            gi += made
+            count.append(made)
+            _ = table^
         else:
             # lane chem-graph-4: GP_K_TANIMOTO / GP_K_MINMAX, the variance from
             # the parameter table; d K / d log(variance) = K, a copy of the leaf.

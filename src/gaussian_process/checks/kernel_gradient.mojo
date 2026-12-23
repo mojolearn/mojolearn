@@ -59,13 +59,18 @@ from gaussian_process.checks.kernels import (
     GP_K_SUM,
     GP_K_WHITE,
     GPKernelSpec,
+    GP_NU_GENERAL,
+    gp_any,
     gp_combine_kernel,
     gp_const_kernel,
     gp_copy_kernel,
     gp_fp_kernel,
     gp_kernel_stack_floats,
+    gp_leaf_launch,
     gp_matern_kernel,
+    gp_matern_nu_launch,
     gp_matern_nu_selector,
+    gp_pow_launch,
     gp_prescale_kernel,
     gp_rbf_kernel,
     gp_scaled_sqdist,
@@ -73,6 +78,12 @@ from gaussian_process.checks.kernels import (
     gp_sqrt5,
     gp_validate_kernel,
     gp_white_kernel,
+)
+from core.special_bessel import BesselKOrder
+from gaussian_process.gp_grad_items import gp_free_entries, gp_free_first
+from gaussian_process.gp_leaf_cells import (
+    GP_K_PAIRWISE, GP_K_POW, GP_LEAF_COUNT, GPMaternNu, GPPower, gp_leaf_code, gp_leaf_grad_cell, gp_leaf_is_table,
+    gp_leaf_words, gp_matern_nu_cell, gp_matern_nu_grad, gp_matern_nu_words, gp_pow_grad_cell, gp_power_of,
 )
 from gaussian_process.host.gp_theta import gp_free_count
 
@@ -196,6 +207,203 @@ def gp_ls_grad_pre_kernel(
         g.unsafe_store(f * cells + t, gp_ls_gradient_value(form, dd, d2, k, sqrt3, sqrt5))
 
 
+# ---------------------------------------------------------------------------
+# lane w737: the gradients of the table leaves, the general Matern and the
+# exponentiation; the cells are gaussian_process/gp_leaf_cells.mojo's, which
+# the host column calls too.
+# ---------------------------------------------------------------------------
+
+
+def gp_leaf_grad_kernel[CODE: Int](
+    g: MutPointer[Float32, MutAnyOrigin],
+    kval: MutPointer[Float32, MutAnyOrigin],
+    x: MutPointer[Float32, MutAnyOrigin],
+    table: MutPointer[Float32, MutAnyOrigin],
+    n_in: Int32,
+    d_in: Int32,
+    first: Int32,
+    count: Int32,
+    degree: Int32,
+    degree_f: Float32,
+    whole: Int32,
+    odd: Int32,
+    less_degree: Int32,
+    less_f: Float32,
+):
+    """The free hyperparameters' gradients of a table leaf over `K(X, X)`:
+    `count` matrices from the leaf's hyperparameter `first`."""
+    var n = Int(n_in)
+    var cells = n * n
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if t >= cells:
+        return
+    var i = t // n
+    var j = t - i * n
+    # a degree less one is whole when the degree is, and odd when it is even
+    var power = GPPower(Int(degree), degree_f, whole != 0, odd != 0)
+    var less = GPPower(Int(less_degree), less_f, whole != 0, whole != 0 and odd == 0)
+    var pair = gp_leaf_grad_cell[CODE](
+        x, i, x, j, Int(d_in), gp_leaf_words[CODE](table), power, less, ftz(kval.unsafe_load(t))
+    )
+    for q in range(Int(count)):  # at most the leaf's two hyperparameters
+        g.unsafe_store(q * cells + t, pair[Int(first) + q])
+
+
+def gp_leaf_grad_launch(
+    ctx: DeviceContext,
+    g: MutPointer[Float32, MutAnyOrigin],
+    kval: MutPointer[Float32, MutAnyOrigin],
+    x: MutPointer[Float32, MutAnyOrigin],
+    table: MutPointer[Float32, MutAnyOrigin],
+    n: Int,
+    d: Int,
+    spec: GPKernelSpec,
+    t: Int,
+    flag: Int,
+    elem_tpb: Int,
+) raises -> Int:
+    """`gp_leaf_grad_kernel` of node `t` with the free flag `flag`
+    (gp_grad_items.mojo A NODE'S FREE FLAG), its value matrix at `kval`.
+    Returns the matrices written. ASYNCHRONOUS."""
+    var kind = Int(spec.kinds[t])
+    var power = gp_power_of(spec.length_scales[Int(spec.ls_off[t]) + 2] if kind == GP_K_PAIRWISE else Float32(0.0))
+    var less = gp_power_of(power.value - Float32(1.0))
+    var code = gp_leaf_code(kind, spec.params[t], power)
+    var count = gp_free_entries(kind, Int(spec.ls_len[t]), flag)
+    comptime for c in range(GP_LEAF_COUNT):
+        if code == c:
+            ctx.enqueue_function[gp_leaf_grad_kernel[c]](
+                g, kval, x, table, Int32(n), Int32(d), Int32(gp_free_first(flag)), Int32(count),
+                Int32(power.degree), power.value, Int32(1) if power.whole else Int32(0),
+                Int32(1) if power.odd else Int32(0), Int32(less.degree), less.value,
+                grid_dim=((n * n + elem_tpb - 1) // elem_tpb, 1, 1), block_dim=(elem_tpb, 1, 1),
+            )
+            return count
+    raise Error("gp_kernel_matrix_grad: node " + String(t) + " has no leaf code " + String(code))
+
+
+def gp_matern_nu_grad_kernel(
+    out_k: MutPointer[Float32, MutAnyOrigin],
+    g: MutPointer[Float32, MutAnyOrigin],
+    x: MutPointer[Float32, MutAnyOrigin],
+    ls: MutPointer[Float32, MutAnyOrigin],
+    n_in: Int32,
+    d_in: Int32,
+    ls_len_in: Int32,
+    scaled: Int32,
+    nu: Float32,
+    steps: Int32,
+    root: Float32,
+    lead: Float32,
+    mu: Float32,
+    g1: Float32,
+    g2: Float32,
+    gamma_plus: Float32,
+    gamma_minus: Float32,
+):
+    """A general-nu Matern leaf's value and its length-scale gradients from
+    ONE evaluation of the Bessel pair. `scaled` 1: `x` already holds X /
+    length_scale (`gp_prescale_kernel`)."""
+    var n = Int(n_in)
+    var d = Int(d_in)
+    var ls_len = Int(ls_len_in)
+    var cells = n * n
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if t >= cells:
+        return
+    var i = t // n
+    var j = t - i * n
+    var d2 = gp_scaled_sqdist(x, x, ls, i, j, d, 0 if scaled != 0 else ls_len)
+    var words = GPMaternNu(nu, Int(steps), root, lead, BesselKOrder(mu, g1, g2, gamma_plus, gamma_minus))
+    var pair = gp_matern_nu_cell(d2, words)
+    out_k.unsafe_store(t, pair[0])
+    if ls_len == 1:
+        g.unsafe_store(t, pair[1])
+        return
+    for f in range(d):
+        var xv = ftz(x.unsafe_load(i * d + f))
+        var yv = ftz(x.unsafe_load(j * d + f))
+        if scaled == 0:
+            var lv = ftz(ls.unsafe_load(f))
+            xv = ftz(identical_div(xv, lv))
+            yv = ftz(identical_div(yv, lv))
+        var diff = ftz(xv - yv)
+        g.unsafe_store(f * cells + t, gp_matern_nu_grad(ftz(identical_mul(diff, diff)), d2, pair[1]))
+
+
+def gp_matern_nu_grad_launch(
+    ctx: DeviceContext,
+    dst: MutPointer[Float32, MutAnyOrigin],
+    g: MutPointer[Float32, MutAnyOrigin],
+    x: MutPointer[Float32, MutAnyOrigin],
+    ls: MutPointer[Float32, MutAnyOrigin],
+    n: Int,
+    d: Int,
+    ls_len: Int32,
+    scaled: Bool,
+    nu: Float32,
+    elem_tpb: Int,
+) raises:
+    """`gp_matern_nu_grad_kernel`. ASYNCHRONOUS."""
+    var w = gp_matern_nu_words(nu)
+    ctx.enqueue_function[gp_matern_nu_grad_kernel](
+        dst, g, x, ls, Int32(n), Int32(d), ls_len, Int32(1) if scaled else Int32(0), w.nu, Int32(w.steps), w.root,
+        w.lead, w.order.mu, w.order.g1, w.order.g2, w.order.gamma_plus, w.order.gamma_minus,
+        grid_dim=((n * n + elem_tpb - 1) // elem_tpb, 1, 1), block_dim=(elem_tpb, 1, 1),
+    )
+
+
+def gp_pow_grad_kernel[REAL: Bool](
+    g: MutPointer[Float32, MutAnyOrigin],
+    kval: MutPointer[Float32, MutAnyOrigin],
+    cells: Int32,
+    exponent: Float32,
+    degree: Int32,
+    value: Float32,
+    whole: Int32,
+    odd: Int32,
+):
+    """One inner gradient of an exponentiation, in place, from the operand's
+    value BEFORE it is raised (scikit-learn's `K_gradient *= exponent * K **
+    (exponent - 1)`)."""
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if t < Int(cells):
+        var less = GPPower(Int(degree), value, whole != 0, odd != 0)
+        g.unsafe_store(t, gp_pow_grad_cell[REAL](g.unsafe_load(t), kval.unsafe_load(t), exponent, less))
+
+
+def gp_pow_grad_launch(
+    ctx: DeviceContext,
+    mut dgrad: DeviceBuffer[DType.float32],
+    kval: MutPointer[Float32, MutAnyOrigin],
+    first: Int,
+    count: Int,
+    cells: Int,
+    exponent: Float32,
+    elem_tpb: Int,
+) raises:
+    """`gp_pow_grad_kernel` over the operand's `count` gradient matrices from
+    the `first`-th of `dgrad`: one launch over all of them would read `kval`
+    by a remainder per cell, so one launch a matrix. ASYNCHRONOUS."""
+    var less = gp_power_of(exponent - Float32(1.0))
+    var whole = Int32(1) if less.whole else Int32(0)
+    var odd = Int32(1) if less.odd else Int32(0)
+    var grid = (cells + elem_tpb - 1) // elem_tpb
+    for q in range(count):  # driver-loop: over the operand's free hyperparameters (model structure)
+        var gsub = dgrad.create_sub_buffer[DType.float32]((first + q) * cells, cells)
+        if less.degree < 0:
+            ctx.enqueue_function[gp_pow_grad_kernel[True]](
+                gp_any(gsub), kval, Int32(cells), exponent, Int32(less.degree), less.value, whole, odd,
+                grid_dim=(grid, 1, 1), block_dim=(elem_tpb, 1, 1),
+            )
+        else:
+            ctx.enqueue_function[gp_pow_grad_kernel[False]](
+                gp_any(gsub), kval, Int32(cells), exponent, Int32(less.degree), less.value, whole, odd,
+                grid_dim=(grid, 1, 1), block_dim=(elem_tpb, 1, 1),
+            )
+        _ = gsub^
+
+
 def gp_kernel_matrix_grad(
     ctx: DeviceContext,
     mut out: DeviceBuffer[DType.float32],
@@ -278,6 +486,14 @@ def gp_kernel_matrix_grad(
             count.append(ca + cb)
             sp -= 1
             continue
+        if kind == GP_K_POW:
+            # the operand's gradients first: they read its value before it is raised
+            var top = stack.create_sub_buffer[DType.float32]((sp - 1) * cells, cells)
+            var last = len(count) - 1
+            gp_pow_grad_launch(ctx, dgrad, gp_any(top), first[last], count[last], cells, spec.params[t], elem_tpb)
+            gp_pow_launch(ctx, gp_any(top), cells, spec.params[t], elem_tpb)
+            _ = top^
+            continue
 
         var slot = stack.create_sub_buffer[DType.float32](sp * cells, cells)
         var is_free = Int(free[t]) != 0
@@ -341,12 +557,24 @@ def gp_kernel_matrix_grad(
             else:
                 var nu_sel = gp_matern_nu_selector(spec.params[t])
                 form = GP_GRAD_MATERN05 + nu_sel
-                ctx.enqueue_function[gp_matern_kernel](
-                    slot.unsafe_ptr(), xa, xb, lsview.unsafe_ptr(),
-                    Int32(n), Int32(n), Int32(d), ls_arg, Int32(nu_sel), sqrt3, sqrt5,
-                    grid_dim=(grid, 1, 1), block_dim=(elem_tpb, 1, 1),
-                )
-            if is_free:
+                if nu_sel != GP_NU_GENERAL:
+                    ctx.enqueue_function[gp_matern_kernel](
+                        slot.unsafe_ptr(), xa, xb, lsview.unsafe_ptr(),
+                        Int32(n), Int32(n), Int32(d), ls_arg, Int32(nu_sel), sqrt3, sqrt5,
+                        grid_dim=(grid, 1, 1), block_dim=(elem_tpb, 1, 1),
+                    )
+                elif not is_free:
+                    gp_matern_nu_launch(ctx, gp_any(slot), xa, xb, gp_any(lsview), n, n, d, ls_arg, spec.params[t],
+                                        elem_tpb)
+            if is_free and form == GP_GRAD_MATERN05 + GP_NU_GENERAL:
+                # the value and the gradients from one Bessel pair a cell
+                var gsub = dgrad.create_sub_buffer[DType.float32](gi * cells, ln * cells)
+                gp_matern_nu_grad_launch(ctx, gp_any(slot), gp_any(gsub), xa, gp_any(lsview), n, d, spec.ls_len[t],
+                                         Int(ls_arg) == 0, spec.params[t], elem_tpb)
+                _ = gsub^
+                gi += ln
+                count.append(ln)
+            elif is_free:
                 var gsub = dgrad.create_sub_buffer[DType.float32](gi * cells, ln * cells)
                 comptime if GP_IDN_GRAD_PRESCALE:
                     ctx.enqueue_function[gp_ls_grad_pre_kernel](
@@ -366,6 +594,19 @@ def gp_kernel_matrix_grad(
             else:
                 count.append(0)
             _ = lsview^
+        elif gp_leaf_is_table(kind):
+            # lane w737: the raw rows, the hyperparameters from the node's table entries
+            var table = dls.create_sub_buffer[DType.float32](Int(spec.ls_off[t]), Int(spec.ls_len[t]))
+            gp_leaf_launch(ctx, gp_any(slot), gp_any(x), gp_any(x2), gp_any(table), n, n, d, spec, t, elem_tpb)
+            var made = 0
+            if is_free:
+                var gsub = dgrad.create_sub_buffer[DType.float32](gi * cells, len(dgrad) - gi * cells)
+                made = gp_leaf_grad_launch(ctx, gp_any(gsub), gp_any(slot), gp_any(x), gp_any(table), n, d, spec, t,
+                                           Int(free[t]), elem_tpb)
+                _ = gsub^
+            gi += made
+            count.append(made)
+            _ = table^
         else:
             # lane chem-graph-4: GP_K_TANIMOTO / GP_K_MINMAX (`gp_kernel_matrix`'s
             # launch); d K / d log(variance) = K, a copy of the leaf

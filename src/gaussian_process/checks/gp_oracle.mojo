@@ -127,6 +127,16 @@ struct GPReferenceFit(Movable):
 # ===========================================================================
 
 
+def _oracle_spells(spec: GPKernelSpec) raises:
+    """Both replays below spell the constant, white, RBF and closed-form
+    Matern leaves, Sum and Product; any other node is refused here, never
+    read as one of those."""
+    for t in range(len(spec.kinds)):
+        var kind = Int(spec.kinds[t])
+        if kind > GP_K_PROD or (kind == GP_K_MATERN and gp_matern_nu_selector(spec.params[t]) > 2):
+            raise Error("gp_oracle: the replay does not spell the kernel node of kind " + String(kind))
+
+
 def _scaled_copy(
     x: List[Float32], rows: Int, d: Int, ls: List[Float32], ls_len: Int
 ) -> List[Float32]:
@@ -177,6 +187,7 @@ def gp_oracle_kernel_matrix(
     and never of evaluation order.
     """
     gp_validate_kernel(spec, d)
+    _oracle_spells(spec)
     var cells = m * n
     var stack = List[List[Float32]]()
     var sqrt3 = gp_sqrt3()
@@ -412,6 +423,7 @@ def gp_reference_kernel_matrix_f64(
     rounded float32 of these float64 values.
     """
     gp_validate_kernel(spec, d)
+    _oracle_spells(spec)
     var cells = m * n
     var stack = List[List[Float64]]()
     var s3 = sqrt(Float64(3.0))

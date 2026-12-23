@@ -850,12 +850,12 @@ def check_gp_refusals() raises:
         + _mode_name()
         + "]: "
         + String(n_refused)
-        + " refusals fired BY NAME (general Matern and nu=inf,"
-        " classification, six unimplemented kernel names, four optimizers,"
+        + " refusals fired BY NAME (four Matern orders out of range,"
+        " classification, two names of no covariance function, four optimizers,"
         " restarts, normalize_y, four bad alphas, non-finite X and y,"
         " multi-output y, a zero length scale, a mis-sized ARD vector,"
-        " sample_y, and a failed fit's lml and predict), and the three"
-        " accepted nu values, four accepted kernel names and both pinned"
+        " sample_y, and a failed fit's lml and predict), and the five"
+        " accepted nu values, six accepted kernel names and both pinned"
         " ridges were accepted on the same code paths"
     )
 

@@ -31,7 +31,7 @@ from gaussian_process.gp_binding_entries import (
     gp_theta_params_values,
 )
 from gaussian_process.estimator import GPRegressor
-from gaussian_process.checks.kernels import GP_K_RBF, GP_K_MATERN
+from gaussian_process.gp_grad_items import gp_free_count
 from gaussian_process.gpr_prior import gpr_prior_cov_device, gpr_prior_sample_device, gpr_prior_std_device
 from gaussian_process.gpc_likelihood import gpc_likelihood_device
 from gaussian_process.gpc_grad_items import gpc_likelihood_out
@@ -393,11 +393,7 @@ struct GPDeviceKernels(GPNativeKernels):
             n_nodes, n_ls, String("gpr_optimize"),
         )
         var free = read_i32(r.free_flags, max(0, n_nodes))
-        var n_theta = 0
-        for t in range(n_nodes):  # small-loop(n_nodes: nodes of the kernel expression tree): hyperparameter count, not data
-            if Int(free[t]) != 0:
-                var k = Int(spec.kinds[t])
-                n_theta += Int(spec.ls_len[t]) if (k == GP_K_RBF or k == GP_K_MATERN) else 1
+        var n_theta = gp_free_count(spec.kinds, spec.ls_len, free)
         var bounds = read_f32(r.bounds, 2 * n_theta)
         var tp = _f64_ptr(r.theta)
         var vp = _f64_ptr(r.values)

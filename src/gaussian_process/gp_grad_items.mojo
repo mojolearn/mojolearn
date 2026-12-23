@@ -13,6 +13,9 @@ dK_p[j, i], acc)`, seeded +0.0, every value through `ftz`); the block
 partials are then added ascending (`ftz(acc + part)`) and scaled by 0.5
 (`identical_mul`). The same words on every column."""
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identical_mul, identical_mul_add
+from gaussian_process.gp_leaf_cells import (
+    GP_K_EXPSINE, GP_K_PAIRWISE, GP_K_POW, GP_K_RATQUAD, gp_leaf_table_words,
+)
 
 comptime _P = MutPointer[Float32, MutAnyOrigin]
 
@@ -72,12 +75,37 @@ comptime GP_KIND_SUM = 4
 comptime GP_KIND_PROD = 5
 
 
+# A NODE'S FREE FLAG (lane w737): 0 fixed; 1 every hyperparameter free; of a node with several table entries, 2 the
+# first alone and 3 the second alone (a RationalQuadratic with one of its two bounds "fixed", a PairwiseKernel, whose
+# entries after gamma are settings).
+comptime GP_FREE_ALL = 1
+comptime GP_FREE_FIRST = 2
+comptime GP_FREE_SECOND = 3
+
+
+@always_inline
+def gp_free_first(flag: Int) -> Int:
+    """The first free table entry of a node."""
+    return 1 if flag == GP_FREE_SECOND else 0
+
+
+@always_inline
+def gp_free_entries(kind: Int, ls_len: Int, flag: Int) -> Int:
+    """How many theta entries a node contributes."""
+    if flag == 0:
+        return 0
+    if flag == GP_FREE_ALL and gp_leaf_table_words(kind) != 0:
+        return ls_len
+    return 1
+
+
 def gp_free_count(
     kinds: List[Int32], ls_len: List[Int32], free: List[Int32]
 ) raises -> Int:
     """The number of theta entries: 1 per free CONST or WHITE leaf, `ls_len`
-    per free RBF or MATERN leaf. Refuses a flag list the two sides of the
-    binding disagree about, by name."""
+    per free RBF or MATERN leaf, the free table entries of a table leaf.
+    Refuses a flag list the two sides of the binding disagree about, by
+    name."""
     if len(free) != len(kinds) or len(ls_len) != len(kinds):
         raise Error(
             "gpr_lml_grad: the free-flag list holds "
@@ -90,22 +118,22 @@ def gp_free_count(
     for t in range(len(kinds)):
         var f = Int(free[t])
         var k = Int(kinds[t])
-        if f != 0 and f != 1:
+        var pair = k == GP_K_RATQUAD or k == GP_K_EXPSINE
+        if f < 0 or f > GP_FREE_SECOND or (f > GP_FREE_ALL and not pair and not (
+                k == GP_K_PAIRWISE and f == GP_FREE_FIRST)) or (f == GP_FREE_ALL and k == GP_K_PAIRWISE):
             raise Error(
-                "gpr_lml_grad: node " + String(t) + " has free flag "
-                + String(f) + "; a flag is 0 (fixed) or 1 (free)"
+                "gpr_lml_grad: node " + String(t) + " of kind " + String(k)
+                + " has free flag " + String(f) + "; a flag is 0 (fixed) or 1"
+                " (free), and 2 or 3 where one of several values is free"
             )
         if f == 0:
             continue
-        if k == GP_KIND_SUM or k == GP_KIND_PROD:
+        if k == GP_KIND_SUM or k == GP_KIND_PROD or k == GP_K_POW:
             raise Error(
-                "gpr_lml_grad: node " + String(t) + " is a Sum or Product"
+                "gpr_lml_grad: node " + String(t) + " is an operator"
                 " marked free; only leaves carry hyperparameters"
             )
-        if k == GP_KIND_RBF or k == GP_KIND_MATERN:
-            n += Int(ls_len[t])
-        else:
-            n += 1
+        n += gp_free_entries(k, Int(ls_len[t]), f)
     return n
 
 
