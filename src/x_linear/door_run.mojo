@@ -1179,7 +1179,8 @@ def _xl_ridge_cv_fold_targets_run(request: XlRidgeCvRequest, fold: XlRidgeFoldRe
     """`xl_ridge_cv_fold_run` for a y of T > 1 targets (lane w708; scikit-learn's GridSearchCV over Ridge): per alpha
     ONE fit of every target (one factor), then per target its prediction of the test rows (its [coef | intercept]
     row) and its R^2, and the table's word their mean over the targets, in order (r2_score's uniform average).
-    `fold.y_train` holds n_train x T words (then the weights), `fold.sides` one side a target, `fold.fit` `xl_ridge_out(d, 1, T)` words. Returns as that function."""
+    `fold.y_train` holds n_train x T words (then the weights), `fold.sides` one side a target, `fold.fit`
+    `xl_ridge_out(d, 1, T)` words. Returns as that function."""
     var d = request.d
     var t_n = request.targets
     var words = xl_ridge_out(d, 1, t_n)
@@ -1218,7 +1219,8 @@ def _xl_ridge_cv_fold_scored_run(request: XlRidgeCvRequest, fold: XlRidgeFoldReq
     """`xl_ridge_cv_fold_run` with a `scoring` (lane w708a; GridSearchCV over Ridge with that scorer), T >= 1 targets:
     per alpha ONE fit, ONE prediction of the test rows (n_test x T) and one run of the scorer's metric over them, the
     test rows' weights with it when the fit is weighted. `fold.y_train` holds n_train x T words (then the weights),
-    `fold.sides` one side of n_test x T targets and predictions, `fold.fit` `xl_ridge_out(d, 1, T)` words. Returns as that function."""
+    `fold.sides` one side of n_test x T targets and predictions, `fold.fit` `xl_ridge_out(d, 1, T)` words. Returns as
+    that function."""
     var d = request.d
     var t_n = request.targets
     var words = xl_ridge_out(d, 1, t_n)

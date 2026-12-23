@@ -3472,7 +3472,7 @@ def _rccv_fit(slot: _SlotP, call: _CallP, n: Int, d: Int, k: Int, outputs: Int) 
 def _rccv_label_one(call: _CallP) -> Int:
     """1 + the class code of the label 1 of a RidgeClassifierCV fit with a `scoring`, below 0 when 1 is no label: the
     C door's word (`call.value`, core/member_host_door.mojo), or for a fit a meta-estimator makes the word its plan
-    carries (lane w708c, core/member_plan_cw.mojo THE LABEL 1); a fit given neither is on class codes, which are then
+    carries (lane w708c, core/member_label_one.mojo); a fit given neither is on class codes, which are then
     its labels. Read once a fit."""
     if call[].value != 0.0:
         return Int(call[].value)
