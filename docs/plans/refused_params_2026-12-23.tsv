@@ -154,7 +154,7 @@ kernel_svm.json	137	SVC	output_type	cuML array container type	C	keep refused: as
 kernel_svm.json	343	SVR	verbose	libsvm log output	C	accept: prints nothing, does not change the result
 kernel_svm.json	350	SVR	output_type	cuML array container type	C	keep refused: as ARIMA.output_type
 linear.json	59	LinearRegression	positive	nonnegative least squares	A	implement (E2, after C6's nnls: LinearRegression(positive) is nnls). BLOCKED on task C6 (nnls): stays with that task (lane w643b)
-linear.json	281	Ridge	positive	nonnegative ridge coefficients	A	implement (E2: scikit-learn's lbfgs with bounds, on minimize's L-BFGS-B body)
+linear.json	281	Ridge	positive	nonnegative ridge coefficients	A	DONE lane w708a: RidgeClassifier's body (x_linear/ridge_positive.mojo) through the several-target entry for every target count (glm/linear_member.mojo _fit_targets, linear_fit_run.mojo linear_ridge_targets_run), with solver='lbfgs', max_iter, tol, solver_ and the model file; ridge_regression(positive=True) with it; verify identity.ridge-positive
 linear_svm.json	52	LinearSVC	penalized_intercept	cuML: penalize appended bias	B	implement later (a column of ones penalized like the weights)
 linear_svm.json	103	LinearSVC	intercept_scaling	liblinear synthetic feature scale	B	implement later (the synthetic feature's value when the intercept is penalized)
 linear_svm.json	202	LinearSVR	penalized_intercept	cuML: penalize appended bias	B	as LinearSVC.penalized_intercept
