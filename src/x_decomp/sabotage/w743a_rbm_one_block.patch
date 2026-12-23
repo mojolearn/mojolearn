@@ -1,0 +1,11 @@
+--- a/x_decomp/rbm_cells.mojo
++++ b/x_decomp/rbm_cells.mojo
+@@ -86,7 +86,7 @@
+ @always_inline
+ def rbm_parts_sum(parts: F32Ptr, u: Int, width: Int, blocks: Int) -> Float32:
+     var acc = parts.unsafe_load(u)
+-    for b in range(1, blocks):  # the blocks' partials, ascending
++    for b in range(1, min(blocks, 1)):  # SABOTAGE w743a-rbm-one-block
+         acc = add(acc, parts.unsafe_load(b * width + u))
+     return acc
+

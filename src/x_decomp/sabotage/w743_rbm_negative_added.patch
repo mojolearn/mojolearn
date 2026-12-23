@@ -1,11 +1,11 @@
---- a/x_decomp/rbm_run.mojo
-+++ b/x_decomp/rbm_run.mojo
-@@ -188,7 +188,7 @@
-     # the update
-     _gemm(kit, w.h_pos, v, w.positive, k, rows, d, True, False)
-     _gemm(kit, w.h_neg, w.v_neg, w.negative, k, batch, d, True, False)
--    _ew(kit, OP_SUB, w.positive, w.negative, _FULL, k * d, w.one, _ONE, 1, w.change, k * d, d)
-+    _ew(kit, OP_ADD, w.positive, w.negative, _FULL, k * d, w.one, _ONE, 1, w.change, k * d, d)  # SABOTAGE w743-rbm-negative-added
-     _ew(kit, OP_AXPY, weights, w.change, _FULL, k * d, w.one, _ONE, 1, w.weights[to], k * d, d, rate)
-     _intercept_step(kit, w, w.h_pos, rows, w.h_neg, k, hidden, w.hidden[to], rate)
-     _intercept_step(kit, w, v, rows, w.v_neg, d, w.visible[side], w.visible[to], rate)
+--- a/x_decomp/rbm_cells.mojo
++++ b/x_decomp/rbm_cells.mojo
+@@ -68,7 +68,7 @@
+
+ @always_inline
+ def rbm_weight_cell(weights: F32Ptr, positive: F32Ptr, negative: F32Ptr, dst: F32Ptr, i: Int, rate: Float32):
+-    var change = sub(positive.unsafe_load(i), negative.unsafe_load(i))
++    var change = add(positive.unsafe_load(i), negative.unsafe_load(i))  # SABOTAGE w743-rbm-negative-added
+     dst.unsafe_store(i, ftz(identical_mul_add(rate, change, ftz(weights.unsafe_load(i)))))
+
+
