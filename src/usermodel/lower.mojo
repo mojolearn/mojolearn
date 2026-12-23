@@ -29,11 +29,12 @@ words again: no copy). Module state: none.
 """
 from training.checkpoint import read_checkpoint_unchecked, CKPT_SECTION_PROGRAM
 from checks.numerics import _nd_div
-from usermodel.arith import int_word, word_int
+from core.d64_words import dfrom_f32, dw
+from usermodel.arith import int_word, int_word64, word_int
 from usermodel.words import (
     UM_MAGIC, UM_VERSION, UH_MAGIC, UH_VERSION, UH_NINST, UH_SLOTS, UH_D, UH_NIN, uh_in_size, uh_in_slot,
     UH_INST, UH_CONST, UH_NCONST, UH_OUT, UH_OUTN, UH_OUT_ROWS, UH_OUT_COLS, UH_WORDS, UI_WORDS, UI_OP,
-    UI_DST, UI_A, UI_B, um_is_binary, UO_ADD,
+    UI_DST, UI_A, UI_B, UI_F, UI_K, um_is_binary, UO_ADD,
     UO_SUB, UO_MUL, UO_DIV, UO_POW, UO_MIN, UO_MAX, UO_POWF, UO_SCALE, UO_EXP, UO_LOG, UO_SQRT, UO_SIGMOID, UO_TANH,
     UO_SOFTPLUS, UO_ABS, UO_SIN, UO_COS, UO_RECIP, UO_RELU, UO_ERF, UO_COPY, UO_DETACH, UO_REDUCE, UO_MATMUL,
 )
@@ -465,7 +466,7 @@ def um_lower_record(xi: List[Int64], xf: List[Float32], params: List[Float32], w
             if code == _OPS_MEAN or code == _OPS_MEAN_N:
                 var inv = _nd_div(Float32(1.0), Float32(kk))
                 var m = pl.alloc(outn, what)
-                pl.emit(UO_SCALE, m, dst, 0, 1, outn, 0, 0, 1, 0, 0, inv)
+                pl.emit(UO_SCALE, m, dst, 0, 1, outn, kk, 0, 1, 0, 0, inv)  # (K for `um_widen_plan`; no sweep reads it)
                 dst = m
             vref.append(dst)
             vshape.append(sh)
@@ -522,6 +523,24 @@ def um_lower_file(path: String) raises -> List[Float32]:
     if ck.section_kind != CKPT_SECTION_PROGRAM:
         raise Error("ValueError: '" + path + "' is not a saved program (save one with mojolearn.ops Program.save)")
     return um_lower_record(ck.ext_ints, ck.ext_floats, ck.param, "the program '" + path + "'")
+
+
+def um_widen_plan(plan: List[Float32]) -> List[UInt64]:
+    """The plan of a binary64 evaluation (usermodel/words.mojo; lane w763): the same words at the same places, each 64
+    bits. The program's numbers are the float32 values it was saved with, widened exactly; the 1 / K of a mean is divided
+    in binary64. Once per call, one pass over the plan."""
+    var at = um_plan_header(plan, UH_INST)
+    var consts = um_plan_header(plan, UH_CONST)
+    var wide = List[UInt64](capacity=len(plan))
+    for e in range(consts):  # lowering: the header, the inputs' table and the instructions
+        if e >= at and (e - at) % UI_WORDS == UI_F:
+            var k = word_int(plan[e - UI_F + UI_K]) if word_int(plan[e - UI_F + UI_OP]) == UO_SCALE else 0
+            wide.append(dw(1.0 / Float64(k)) if k > 0 else dfrom_f32(plan[e]))
+        else:
+            wide.append(int_word64(word_int(plan[e])))
+    for e in range(consts, len(plan)):  # admission: the constants, once per call
+        wide.append(dfrom_f32(plan[e]))
+    return wide^
 
 
 def um_bind_first_input(plan: List[Float32], values: List[Float32], what: String) raises -> List[Float32]:
