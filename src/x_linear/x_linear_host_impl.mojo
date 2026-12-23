@@ -118,9 +118,9 @@ def x_linear_fit_host(
             ipl.append(Int32(0))
     if a == ALGO_RIDGE:
         # ip[4] the codes request, ip[5] RIDGE_IP_STORE (x_linear/ridge.mojo, store_cv_results): a shorter request
-        # (Ridge's four words, RidgeClassifier's five) keeps no per-sample errors; n_ip (read below) is unchanged;
-        # once per fit
-        while len(ipl) < RIDGE_IP_WORDS:  # small-loop(at most two padding words)
+        # (Ridge's four words, RidgeClassifier's five) keeps no per-sample errors; ip[6] RIDGE_IP_PER_TARGET (lane
+        # w708): a shorter request chooses one alpha for every target; n_ip (read below) is unchanged; once per fit
+        while len(ipl) < RIDGE_IP_WORDS:  # small-loop(at most three padding words)
             ipl.append(Int32(0))
     if a == ALGO_ISOTONIC:
         # ip[4] ISO_IP_ORDERED (x_linear/isotonic.mojo, lane w550-a3a: isotonic_regression's ordered fit): a 4-word

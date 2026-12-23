@@ -118,7 +118,11 @@ def ridge_loo_mean(err_sum: Float32, t_n: Int) -> Float32:
 #: leave-one-out squared error of every target and alpha after the result's words (`ridge_cv_at`); a shorter request
 #: (Ridge, RidgeClassifier, the checks' callers) keeps none. The host entry pads ip to RIDGE_IP_WORDS once per fit.
 comptime RIDGE_IP_STORE = 5
-comptime RIDGE_IP_WORDS = 6
+#: ip[6] of ALGO_RIDGE (lane w708; scikit-learn 1.9.1 _RidgeGCV alpha_per_target): 1 chooses each target's alpha on its
+#: own leave-one-out error (`ridge_take_target`) and keeps that alpha's solve as the target's coefficients; the choices
+#: follow the result's other words (`ridge_per_target_at`). A shorter request, or 0, chooses one alpha for every target.
+comptime RIDGE_IP_PER_TARGET = 6
+comptime RIDGE_IP_WORDS = 7
 
 
 @always_inline
@@ -138,6 +142,49 @@ def ridge_cv_cell(la: FP, lb: FP, n: Int, t_n: Int, a_n: Int, a: Int, cell: Int,
     var i = cell // t_n
     var tt = cell - i * t_n
     st(res, at + cell * a_n + a, fm(ld(la, tt * n + i), ld(lb, tt * n + i)))
+
+
+# ------------------------------------------------ alpha_per_target (lane w708)
+@always_inline
+def ridge_per_target_at(n: Int, d: Int, t_n: Int, a_n: Int, store: Bool) -> Int:
+    """The first result word of the per-target choices (ip[RIDGE_IP_PER_TARGET]): after the status word and, with
+    store_cv_results, the samples' errors. 2 T words: [1 + the index of target tt's alpha, 0 while no alpha's factor
+    was trusted | target tt's mean squared leave-one-out error at it] (largest index: this + 2 T - 1)."""
+    return ridge_cv_at(d, t_n, a_n) + (n * t_n * a_n if store else 0)
+
+
+@always_inline
+def ridge_take_target(tt: Int, a: Int, err: Float32, trusted: Bool, fw: FP, at: Int, xm: Int, ym: Int, d: Int,
+                      t_n: Int, fi: Bool, res: FP, pt: Int):
+    """Target tt at alpha a (scikit-learn 1.9.1 _RidgeGCV.fit's `to_update` with alpha_per_target): the first alpha
+    whose factor is trusted, then every strictly smaller error, takes the target. Its coefficients are this alpha's
+    solve M^-1 X'y_tt, which the leave-one-out made (fw at `at`), its intercept `_ridge_solve_best`'s chain: the words
+    a refit at that alpha gives, so none is made. An untrusted factor leaves BIG_ERR for a target nothing took yet."""
+    var chosen = ld(res, pt + tt)
+    if not trusted:
+        if chosen == Float32(0):
+            st(res, pt + t_n + tt, BIG_ERR)
+        return
+    if chosen == Float32(0) or err < ld(res, pt + t_n + tt):
+        st(res, pt + tt, i2f(a + 1))
+        st(res, pt + t_n + tt, err)
+        var acc = Float32(0)
+        for j in range(d):
+            var w = ld(fw, at + j)
+            st(res, tt * d + j, w)
+            acc = fmad(ld(fw, xm + j), w, acc)
+        st(res, t_n * d + tt, fs(ld(fw, ym + tt), acc) if fi else Float32(0))
+
+
+def ridge_per_target_status(res: FP, fp: FP, d: Int, t_n: Int, a_n: Int, pt: Int) -> Bool:
+    """The alpha, score and status words of a per-target fit, once per fit: False (status 1, the first alpha) when no
+    alpha's factor was trusted, the caller then refitting every target at it in float-float, as `_ridge_solve_best`
+    asks for one alpha. A factor is every target's, so the first target's choice answers for all of them."""
+    var ok = ld(res, pt) != Float32(0)
+    st(res, t_n * d + t_n, ld(fp, 0))
+    st(res, t_n * d + t_n + 1, Float32(0))
+    st(res, t_n * d + t_n + 2 + a_n, Float32(0) if ok else Float32(1))
+    return ok
 
 
 # ------------------------------------------------ float-float fallback (lane/neural-pass93)

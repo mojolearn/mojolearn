@@ -49,15 +49,21 @@ from x_linear.ridge import (
     RIDGE_IP_STORE,
     ridge_cv_at,
     ridge_cv_cell,
+    RIDGE_IP_PER_TARGET,
+    ridge_per_target_at,
+    ridge_per_target_status,
+    ridge_take_target,
 )
 
 
-def _ridge_fit_host(x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw: FP, iw: IP):
+def _ridge_fit_host[PER_TARGET: Bool](x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw: FP, iw: IP):
     """ip: [n_targets T, fit_intercept, n_alphas A, sample_weight]; fp: alphas (A).
     With sample_weight, y = targets n*T | weights n (weighted means, the
     weighted Gram, and their weighted GCV errors w_i e_i^2 / (1 - h_i)^2).
     y: n x T row-major. A == 1: fit; A > 1 (T == 1): leave-one-out choice.
     res: coef T*d | intercept T | alpha | best_score | A mean squared LOO errors.
+    PER_TARGET (alpha_per_target, lane w708; chosen once per fit by `ridge_fit`): the leave-one-out runs for one
+    alpha too and each target keeps its own alpha's solve (`ridge_take_target`); False compiles none of it.
     fw: see ridge_fit. The host schedule (lane linear-cpu): one row pass per
     block for the means, Gram and X'Y, the leave-one-out rows mapped."""
     var t_n = ldi(ip, 0)
@@ -147,7 +153,9 @@ def _ridge_fit_host(x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw: F
     # alpha too (scikit-learn's _RidgeGCV scores every alpha it is given) and every sample's error is kept
     var store = ldi(ip, RIDGE_IP_STORE) != 0
     var cv_at = ridge_cv_at(d, t_n, a_n)
-    if a_n > 1 or store:
+    # the per-target choices' words (PER_TARGET only)
+    var pt = ridge_per_target_at(n, d, t_n, a_n, store)
+    if a_n > 1 or store or PER_TARGET:
         for a in range(a_n):
             var alpha = ld(fp, a)
             copy(fw, mm, fw, gg, d * d)
@@ -159,6 +167,9 @@ def _ridge_fit_host(x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw: F
                 st(res, t_n * d + t_n + 2 + a, BIG_ERR)
                 if a == 0:
                     best_err = BIG_ERR
+                comptime if PER_TARGET:
+                    for tt in range(t_n):  # small-loop(the targets nothing took yet)
+                        ridge_take_target(tt, a, BIG_ERR, False, fw, 0, xm, ym, d, t_n, fi, res, pt)
                 continue
             # every target's right-hand solve from the one factor (lane w550-a3a; one target: rhs, as before)
             for tt in range(t_n):  # driver-loop: over the targets (one factor for all)
@@ -213,14 +224,21 @@ def _ridge_fit_host(x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw: F
                     e_t = fa(e_t, ridge_err_part(fw + la + tt * n, fw + lb + tt * n, lo3, min(FOLD_BLOCK, n - lo3)))
                     lo3 += FOLD_BLOCK
                 e_t = fd(e_t, i2f(n))
+                comptime if PER_TARGET:
+                    ridge_take_target(tt, a, e_t, True, fw, ridge_rhs_at(rhs, rx, d, tt), xm, ym, d, t_n, fi, res, pt)
                 err = e_t if tt == 0 else fa(err, e_t)
             err = ridge_loo_mean(err, t_n)
             st(res, t_n * d + t_n + 2 + a, err)
             if a == 0 or err < best_err:  # DEVIATION 5005: the first minimum
                 best = a
                 best_err = err
-    if not _ridge_solve_best(fp, res, fw, d, t_n, fi, best, best_err, a_n):
-        _ridge_ff_host(x, y, n, d, t_n, fi, sw, wo, ld(fp, best), res, a_n)
+    comptime if PER_TARGET:
+        # every target holds its coefficients already; only a grid without one trusted factor is refitted
+        if not ridge_per_target_status(res, fp, d, t_n, a_n, pt):
+            _ridge_ff_host(x, y, n, d, t_n, fi, sw, wo, ld(fp, 0), res, a_n)
+    else:
+        if not _ridge_solve_best(fp, res, fw, d, t_n, fi, best, best_err, a_n):
+            _ridge_ff_host(x, y, n, d, t_n, fi, sw, wo, ld(fp, best), res, a_n)
 
 
 def ridge_fit(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw: FP, iw: IP):
@@ -236,4 +254,8 @@ def ridge_fit(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw
     (the statistics, every leave-one-out row and the error folds on the grid,
     the factors on one block team), the same words."""
     comptime if not is_gpu():
-        _ridge_fit_host(x, y, n, d, ip, fp, res, fw, iw)
+        # alpha_per_target (ip[RIDGE_IP_PER_TARGET]; the entry pads ip), read once per fit
+        if ldi(ip, RIDGE_IP_PER_TARGET) != 0:
+            _ridge_fit_host[True](x, y, n, d, ip, fp, res, fw, iw)
+        else:
+            _ridge_fit_host[False](x, y, n, d, ip, fp, res, fw, iw)
