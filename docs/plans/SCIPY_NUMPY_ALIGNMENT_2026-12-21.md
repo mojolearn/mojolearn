@@ -448,6 +448,19 @@ degenerate case's vertex and leave the optimum.
   points are float64 (lane w763a). `cubature` answers 'not_converged' at once where only rounding is left (an integral of
   0 with `atol=0`), where SciPy cuts its 10000 times first and answers the same. `odeint` runs
   `solve_ivp`'s BDF, not LSODA.
+- `scipy.interpolate` (lanes w764, w764a), where the rule is this library's own:
+  - The knots of a smoothing spline (`splrep` with `s` above 0, `univariate_spline`): every interval whose part of the
+    residual is above the mean allowed gets a knot at its middle data site (`interpolate/spline_run.mojo`, THE RULE).
+    FITPACK's order of adding knots is in its compiled code and is not copied; the documented property is kept and
+    judged: the weighted sum of squared residuals is at most `s`, within a thousandth of it.
+  - `make_smoothing_spline` without `lam` searches the same cross-validation score on a stated grid in the logarithm,
+    refined eight times, not by Brent's bounded method; the score has often more than one minimum, and the least found
+    on the grid is taken.
+  - `barycentric_interpolate`'s order of products is drawn from the fixed seed 0 without `rng`, not from entropy.
+  - `make_lsq_spline` checks Schoenberg and Whitney's condition before the fit (LinAlgError), where SciPy may answer
+    coefficients that the data do not determine.
+  - The nearest points (`griddata`, `nearest_nd_interpolator`, `rbf_interpolator` with `neighbors`) are found on float32
+    coordinates measured from the points' least ones, ties to the lower row.
 
 ## (c) Agent tasks, lane-sized, no two editing one file
 
