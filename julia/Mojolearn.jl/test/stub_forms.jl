@@ -254,8 +254,8 @@ end
         m = ML.KMeans(init = [0.5 1.5 2.5; 3.5 4.5 5.5])
         @test ML.get_params(m, :init) == [1.0 2.0 3.0; 4.0 5.0 6.0]
         close(m)
-        p = ML.ProphetForecaster(changepoints = [DateTime(2020), DateTime(2021)])
-        @test Dates.value.(ML.get_params(p, :changepoints)) == [1 2; 3 4]
+        p = ML.ProphetForecaster(changepoints = [ML.Dates.DateTime(2020), ML.Dates.DateTime(2021)])
+        @test ML.Dates.value.(ML.get_params(p, :changepoints)) == [1 2; 3 4]
         close(p)
         # a matrix of ids: described as Julia holds it, its first row 1, 2 (the core reads the rows in order)
         t = ML.BpeTokenizer()
