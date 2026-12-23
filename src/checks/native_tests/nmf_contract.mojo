@@ -13,7 +13,9 @@ from std.memory import bitcast
 from core.native_call_output import NativeCallOutput
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_call, native_descriptor_error
-from x_decomp.nmf import NmfArgs
+from x_decomp.nmf import (
+    NMF_ERR_FRO, NMF_ERR_IS, NMF_ERR_KL, NmfArgs, nmf_beta_check, nmf_err_kind, nmf_floors, nmf_gamma,
+)
 from x_decomp.nmf_native_api import (
     NMF_NATIVE_COUNT, NMF_MODE, NMF_VENDOR, NMF_CAPABILITIES, NMF_FIT, NMF_INVERSE, NMF_BATCH,
     NMFNativeKernels, NMFNativeDriver, NMFFitRequest, NMFFitResult, NMFInverseRequest,
@@ -22,9 +24,8 @@ from x_decomp.nmf_native_api import (
 from x_decomp.nmf_batch_words import NmfBatchArgs, NmfBatchTrack, nmf_batch_moved_f32, nmf_batch_track_f32
 from x_decomp.nmf_owner import NMF_INIT_RANDOM, NMF_INIT_NNDSVD, NMF_INIT_NNDSVDA
 from x_decomp.nmf_native_run import (
-    nmf_beta, nmf_solver_refuse, nmf_solver, nmf_components, nmf_fit_init, nmf_check_custom, nmf_check_features,
-    nmf_fit_request, NMF_LOSS_OTHER, NMF_LOSS_FROBENIUS, NMF_LOSS_KULLBACK_LEIBLER, NMF_LOSS_ITAKURA_SAITO,
-    NMF_LOSS_NUMBER, NMF_INIT_WORD_DEFAULT, NMF_SOLVER_UNKNOWN, nmf_batch_rho,
+    nmf_components, nmf_fit_init, nmf_check_custom, nmf_check_features, nmf_fit_request, NMF_INIT_WORD_DEFAULT,
+    nmf_batch_rho,
 )
 
 comptime NMF_CONTRACT_FIXTURES = 31
@@ -242,25 +243,22 @@ def test_fixtures() raises:
 
 
 def test_run_decisions() raises:
-    """The RUN decisions the door and the member call (x_decomp/nmf_native_run.mojo, lane typed-core-L4)."""
-    require(nmf_beta(NMF_LOSS_FROBENIUS, 9.0) == 2.0 and nmf_beta(NMF_LOSS_KULLBACK_LEIBLER, 9.0) == 1.0
-            and nmf_beta(NMF_LOSS_ITAKURA_SAITO, 9.0) == 0.0 and nmf_beta(NMF_LOSS_NUMBER, 1.0) == 1.0,
-            "NMF loss words map to their beta")
+    """The RUN decisions the member calls (x_decomp/nmf_native_run.mojo, lane typed-core-L4) and the update's exponent
+    (x_decomp/nmf.mojo `nmf_gamma`, `nmf_floors`: audit w736a)."""
+    require(nmf_gamma(2.0) == 1.0 and nmf_gamma(1.0) == 1.0 and nmf_gamma(1.5) == 1.0 and nmf_gamma(0.0) == 0.5
+            and nmf_gamma(-2.0) == 0.25 and nmf_gamma(3.0) == 0.5 and nmf_gamma(5.0) == 0.25,
+            "the exponent is 1 / (2 - beta) below 1, 1 / (beta - 1) above 2, else 1")
+    require(nmf_floors(0.5) and nmf_floors(-1.0) and not nmf_floors(0.0) and not nmf_floors(1.0)
+            and not nmf_floors(1.5) and not nmf_floors(2.0), "NMF's small-word floor: a beta below 1 without a name")
+    require(nmf_err_kind(2.0) == NMF_ERR_FRO and nmf_err_kind(0.0) == NMF_ERR_IS and nmf_err_kind(1.0) == NMF_ERR_KL
+            and nmf_err_kind(0.5) == NMF_ERR_KL, "a beta without a name hands the cell one combined word")
     var refused = False
     try:
-        _ = nmf_beta(NMF_LOSS_OTHER, 0.5)
+        nmf_beta_check(Float64(1.0e308) * 10.0)
     except error:
-        refused = String(error).startswith("beta_loss: 'frobenius'")
-    require(refused, "NMF refuses a general beta")
-    refused = False
-    try:
-        nmf_solver_refuse(1.0, False)
-    except error:
-        refused = String(error).startswith("Invalid beta_loss parameter")
-    require(refused, "NMF cd refuses a beta other than 2")
-    nmf_solver_refuse(1.0, True)
-    require(nmf_solver(True, False) == 1 and nmf_solver(False, True) == 0
-            and nmf_solver(False, False) == NMF_SOLVER_UNKNOWN, "NMF solver codes")
+        refused = String(error).startswith("ValueError: beta_loss must be a finite number")
+    require(refused, "NMF refuses an infinite beta")
+    nmf_beta_check(-1.5)
     require(nmf_components(True, 7, 4) == 4 and nmf_components(False, 3, 4) == 3, "NMF component count")
     require(nmf_fit_init(NMF_INIT_WORD_DEFAULT, 2, 5, 3) == NMF_INIT_NNDSVDA
             and nmf_fit_init(NMF_INIT_WORD_DEFAULT, 4, 5, 3) == NMF_INIT_RANDOM
