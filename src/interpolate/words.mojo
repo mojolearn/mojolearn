@@ -60,6 +60,8 @@ comptime IC_GRID_SPLINE = 36  # the tensor product of B-splines at a point
 comptime IC_RBF_ROW = 37    # + the kernel's class (3): one row of a radial basis system
 comptime IC_RBF_SIDE = 40   # its right-hand side
 comptime IC_RBF_AT = 41     # + the kernel's class (3): the value at a point
+comptime IC_BERNSTEIN_AT = 44  # the value or a derivative of a piece in the Bernstein basis
+comptime IC_RBF_FRAME = 45  # the middle and half range of one coordinate of a system's points
 
 # ---- the kind of a line (interp1d's words)
 comptime LINE_LINEAR = 0
@@ -85,6 +87,29 @@ comptime END_FIRST = 1      # the first derivative is given
 comptime END_SECOND = 2     # the second one is
 comptime END_PERIODIC = 3
 comptime END_PARABOLA = 4   # three points and not-a-knot at both ends: the parabola through them
+comptime END_CHORD = 5      # two points: the first derivative is their chord's slope
+
+#: The words of a piece's answer before its roots: how many there are, the polynomial's value at the piece's two ends
+#: (less the level sought).
+comptime ROOT_HEAD = 3
+#: The orders of derivative of one polynomial through all the data (a kernel's frame): 0 .. POLY_ORDERS - 1.
+comptime POLY_ORDERS = 16
+#: The most axes of a grid, and the integers of an axis's head: its places, where they are, the step of its index.
+comptime GRID_AXES = 7
+comptime GRID_HEAD = 3
+
+# ---- the radial functions, by the kernel's class
+comptime RBF_LINEAR = 0
+comptime RBF_CUBIC = 1
+comptime RBF_QUINTIC = 2
+comptime RBF_MULTIQUADRIC = 3
+comptime RBF_INVERSE_MULTIQUADRIC = 4
+comptime RBF_INVERSE_QUADRATIC = 5
+comptime RBF_THIN_PLATE = 6
+comptime RBF_GAUSSIAN = 7
+comptime RBF_PLAIN = 0      # the classes
+comptime RBF_LOG = 1
+comptime RBF_EXP = 2
 
 
 struct InterpArgs(ImplicitlyCopyable, Movable):

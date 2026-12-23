@@ -11,14 +11,15 @@ slopes a side extrapolated, and the modified weights of makima; the cubic spline
 
 Float64 words in one fixed order; no allocation, no state."""
 from core.d64_words import (
-    D64, D64_HALF, D64_INF, D64_NAN, D64_NEG_INF, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, dcanon, ddiv, deq, dfloor,
-    dfrom_int, dge, dgt, disnan, dle, dlt, dmax, dmin, dmul, dneg, dsub,
+    D64, D64_HALF, D64_NAN, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, dcanon, ddiv, deq, dfloor, dfrom_int, dge, dgt,
+    disnan, dle, dlt, dmax, dmul, dneg, dsub,
 )
 from core.spline_cells import pw_horner, pw_segment
 from decomposition.structured_cells import StPtr
 from interpolate.words import (
-    END_FIRST, END_NOT_A_KNOT, END_PARABOLA, END_SECOND, IP_BLOCK, IP_RUN, InterpArgs, LINE_LINEAR, LINE_NEAREST,
-    LINE_NEAREST_UP, LINE_NEXT, LINE_PREVIOUS, OUT_EDGE, OUT_EXTEND, OUT_PERIOD, OUT_WORDS, OUT_ZERO, ip_blocks,
+    END_CHORD, END_FIRST, END_PARABOLA, END_SECOND, IP_BLOCK, IP_RUN, InterpArgs, LINE_LINEAR, LINE_NEAREST,
+    LINE_NEAREST_UP, LINE_NEXT, LINE_PREVIOUS, OUT_EDGE, OUT_EXTEND, OUT_PERIOD, OUT_WORDS, OUT_ZERO, ROOT_HEAD,
+    ip_blocks,
 )
 from x_decomp.cells import I32Ptr
 
@@ -269,7 +270,7 @@ def ic_cubic_row(i: Int, a: InterpArgs, w: StPtr, s: StPtr):
     var periodic = order != n
     if i == 0 and not periodic:
         var d0 = _gap(a, w, 0)
-        if a.i5 == END_FIRST:
+        if a.i5 == END_FIRST or a.i5 == END_CHORD:
             s[2 * order] = D64_ONE
         elif a.i5 == END_SECOND:
             s[2 * order] = dmul(D64_TWO, d0)
@@ -283,7 +284,7 @@ def ic_cubic_row(i: Int, a: InterpArgs, w: StPtr, s: StPtr):
         return
     if i == n - 1:
         var d1 = _gap(a, w, n - 2)
-        if a.i6 == END_FIRST:
+        if a.i6 == END_FIRST or a.i6 == END_CHORD:
             s[2 * order + i] = D64_ONE
         elif a.i6 == END_SECOND:
             s[2 * order + i] = dmul(D64_TWO, d1)
@@ -340,6 +341,8 @@ def ic_cubic_side(u: Int, a: InterpArgs, w: StPtr, y: StPtr):
         var m0 = _rise(a, w, v, 0)
         if a.i5 == END_FIRST:
             y[u] = w[a.i8 + v]
+        elif a.i5 == END_CHORD:
+            y[u] = m0
         elif a.i5 == END_SECOND:
             y[u] = dsub(dmul(_THREE, dsub(_value(a, w, v, 1), _value(a, w, v, 0))),
                         dmul(dmul(D64_HALF, w[a.i8 + v]), _square(d0)))
@@ -354,6 +357,8 @@ def ic_cubic_side(u: Int, a: InterpArgs, w: StPtr, y: StPtr):
         var m1 = _rise(a, w, v, n - 2)
         if a.i6 == END_FIRST:
             y[u] = w[a.i8 + a.i10 + v]
+        elif a.i6 == END_CHORD:
+            y[u] = m1
         elif a.i6 == END_SECOND:
             y[u] = dadd(dmul(_THREE, dsub(_value(a, w, v, n - 1), _value(a, w, v, n - 2))),
                         dmul(dmul(D64_HALF, w[a.i8 + a.i10 + v]), _square(d1)))
@@ -574,7 +579,7 @@ def _is_zero(c: StPtr, step: Int, powers: Int, z: D64, nu: Int, value: D64) -> B
 
 @always_inline
 def ic_roots(i: Int, a: InterpArgs, w: StPtr):
-    """IC_ROOTS. The real roots of piece i, ascending, as places x: at i3 + i (P + 1) their number, then the roots. i0 the
+    """IC_ROOTS. The real roots of piece i, ascending, as places x: at i3 + i (P + ROOT_HEAD) the head, then the roots. i0 the
     m + 1 breakpoints, i1 the coefficients (P, m), i4 m, i5 1: the end pieces go on beyond the breakpoints, i6 P <=
     PIECE_WIDE; i7 the word of the level sought (p(x) = that word). A piece that is that level everywhere has one root,
     its left end, and then NaN.
@@ -582,21 +587,22 @@ def ic_roots(i: Int, a: InterpArgs, w: StPtr):
     THE ROOTS of each derivative, from the last that is not constant down to the polynomial itself, lie one between two
     neighbours of the next derivative's roots; each is closed in by halving. No starting guess, no failed case."""
     var step = a.i4
-    var dst = w + a.i3 + i * (a.i6 + 1)
+    var dst = w + a.i3 + i * (a.i6 + ROOT_HEAD)
     var left = w[a.i0 + i]
     var c = w + a.i1 + i
     var powers = a.i6
     var level = w[a.i7]
-    dst[0] = UInt64(0)
     while powers > 1 and deq(c[0], D64_ZERO):  # the powers that are there
         c = c + step
         powers -= 1
-    var base = c[(powers - 1) * step]
+    dst[0] = UInt64(0)
+    dst[1] = dsub(c[(powers - 1) * step], level)
+    dst[2] = dsub(pw_horner(c, step, powers, _gap(a, w, i), 0), level)
     if powers == 1:
-        if deq(base, level):
+        if deq(dst[1], D64_ZERO):
             dst[0] = UInt64(2)
-            dst[1] = left
-            dst[2] = D64_NAN
+            dst[ROOT_HEAD] = left
+            dst[ROOT_HEAD + 1] = D64_NAN
         return
     # the range in z = x - left; Cauchy's bound where an end piece goes on
     var bound = D64_ZERO
@@ -661,7 +667,7 @@ def ic_roots(i: Int, a: InterpArgs, w: StPtr):
     count = min(count, a.i6)
     dst[0] = UInt64(count)
     for e in range(count):
-        dst[1 + e] = dadd(left, found[e])
+        dst[ROOT_HEAD + e] = dadd(left, found[e])
 
 
 # ---------------------------------------------------------------- the Bernstein basis

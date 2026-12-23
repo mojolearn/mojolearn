@@ -1,0 +1,189 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+# Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""WHERE THE INTERPOLATION FUNCTIONS RUN (lane w764): `InterpRun[DEVICE]`, the buffers of one call on this library's own
+column and the launches over them. DEVICE: one GPU thread a unit, on the structured solves' process context
+(decomposition/tridiag_fn_run.mojo TD_CTX_SLOT); else a launch is one split of its units across the host's cores. The
+unit is one function, interpolate/cells.mojo `interp_cell`, so both columns make the same words.
+
+THE BANDED SOLVES are linalg.solve_banded's and solveh_banded's own launches (decomposition/structured_run.mojo
+`tm_run`), over a band and lines that this run's cells wrote where the solver reads them: nothing goes through host
+memory between a fit's equations, its solve and what follows.
+
+LIFETIMES. A buffer a queued launch reads is a field, or, once replaced (`system`, `lay_places`), is kept in `old` to the
+run's end; a list a queued copy reads is kept with it; every run ends in a wait (`finish`, or the check of a
+factorization). No state: a second binary compiling this file holds nothing."""
+from std.memory import unsafe_memcpy
+
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
+from core.neural_context import process_ctx
+from decomposition.eig_general_run import GE_TPB, _gid, _grid
+from decomposition.structured_cells import ST_BAND, StPtr, TM_BAND_CHOLESKY, TM_BAND_LU, TM_CHOLESKY_SOLVE, TM_LU_SOLVE
+from decomposition.structured_run import StWords, _failure, st_wait, tm_run
+from decomposition.tridiag_fn_run import TD_CTX_SLOT
+from interpolate.cells import interp_cell
+from interpolate.words import InterpArgs
+from x_decomp.cells import I32Ptr
+
+
+def ipk_kernel[CELL: Int](w: StPtr, s: StPtr, y: StPtr, mp: I32Ptr, units: Int64, i0: Int64, i1: Int64, i2: Int64,
+                          i3: Int64, i4: Int64, i5: Int64, i6: Int64, i7: Int64, i8: Int64, i9: Int64, i10: Int64,
+                          i11: Int64, i12: Int64):
+    """Unit t of the launch on thread t."""
+    var t = _gid()
+    if t < Int(units):
+        interp_cell[CELL](t, InterpArgs(Int(i0), Int(i1), Int(i2), Int(i3), Int(i4), Int(i5), Int(i6), Int(i7), Int(i8),
+                                        Int(i9), Int(i10), Int(i11), Int(i12)), w, s, y, mp)
+
+
+struct InterpRun[DEVICE: Bool](Movable):
+    #: the inputs, tables and answers; a system's band and its lines (interpolate/words.mojo); two words no launch reads
+    var w: StWords[DType.uint64, Self.DEVICE]
+    var s: StWords[DType.uint64, Self.DEVICE]
+    var y: StWords[DType.uint64, Self.DEVICE]
+    var z1: StWords[DType.uint64, Self.DEVICE]
+    var z2: StWords[DType.uint64, Self.DEVICE]
+    #: places; a factorization's state and pivots; the system of each line
+    var mp: StWords[DType.int32, Self.DEVICE]
+    var st: StWords[DType.int32, Self.DEVICE]
+    var line_of: StWords[DType.int32, Self.DEVICE]
+    #: what queued work may still read (module note)
+    var old: List[StWords[DType.uint64, Self.DEVICE]]
+    var old_places: List[StWords[DType.int32, Self.DEVICE]]
+    var numbers: List[List[Float64]]
+    var places: List[List[Int32]]
+
+    def __init__(out self, words: Int) raises:
+        """A run over `words` words, each written before it is read."""
+        self.w = StWords[DType.uint64, Self.DEVICE](words, 0, False)
+        self.s = StWords[DType.uint64, Self.DEVICE](1)
+        self.y = StWords[DType.uint64, Self.DEVICE](1)
+        self.z1 = StWords[DType.uint64, Self.DEVICE](1)
+        self.z2 = StWords[DType.uint64, Self.DEVICE](1)
+        self.mp = StWords[DType.int32, Self.DEVICE](1)
+        self.st = StWords[DType.int32, Self.DEVICE](1)
+        self.line_of = StWords[DType.int32, Self.DEVICE](1)
+        self.old = List[StWords[DType.uint64, Self.DEVICE]]()
+        self.old_places = List[StWords[DType.int32, Self.DEVICE]]()
+        self.numbers = List[List[Float64]]()
+        self.places = List[List[Int32]]()
+
+    def load(mut self, at: Int, address: Int, count: Int) raises:
+        """The caller's `count` float64 numbers at `address` (his for the call) to the words from `at` on."""
+        if count > 0:
+            self.w.load(address, count, at)
+
+    def put(mut self, at: Int, var values: List[Float64]) raises:
+        """Numbers to the words from `at` on."""
+        if len(values) > 0:
+            self.w.load(Int(values.unsafe_ptr()), len(values), at)
+            self.numbers.append(values^)
+
+    def lay_places(mut self, var values: List[Int32]) raises:
+        """The places mp of the launches that follow."""
+        if len(values) == 0:
+            return
+        var fresh = StWords[DType.int32, Self.DEVICE](len(values), Int(values.unsafe_ptr()))
+        swap(self.mp, fresh)
+        self.old_places.append(fresh^)
+        self.places.append(values^)
+
+    def system(mut self, band: Int, lines: Int) raises:
+        """A new band of zeros and new lines for the launches that follow."""
+        var fresh_band = StWords[DType.uint64, Self.DEVICE](band)
+        swap(self.s, fresh_band)
+        self.old.append(fresh_band^)
+        var fresh_lines = StWords[DType.uint64, Self.DEVICE](lines, 0, False)
+        swap(self.y, fresh_lines)
+        self.old.append(fresh_lines^)
+
+    def run[CELL: Int](self, units: Int, work: Int, a: InterpArgs) raises:
+        """The units of the launch CELL, each of about `work` operations (it sizes the host's tasks)."""
+        if units <= 0:
+            return
+        var w = self.w.at()
+        var s = self.s.at()
+        var y = self.y.at()
+        var mp = self.mp.at()
+        comptime if Self.DEVICE:
+            var ctx = process_ctx[TD_CTX_SLOT]()
+            ctx.enqueue_function[ipk_kernel[CELL]](
+                w, s, y, mp, Int64(units), Int64(a.i0), Int64(a.i1), Int64(a.i2), Int64(a.i3), Int64(a.i4), Int64(a.i5),
+                Int64(a.i6), Int64(a.i7), Int64(a.i8), Int64(a.i9), Int64(a.i10), Int64(a.i11), Int64(a.i12),
+                grid_dim=_grid(units), block_dim=GE_TPB)
+        else:
+            var total = units * max(work, 1)
+            var tasks = max(host_predict_task_count_work(units, total), 1)
+            var chunk = host_predict_chunk(units, tasks)
+
+            def task(t: Int) {imm a, imm w, imm s, imm y, imm mp, imm units, imm chunk}:
+                for u in range(t * chunk, min((t + 1) * chunk, units)):  # parallel: this task's units
+                    interp_cell[CELL](u, a, w, s, y, mp)
+
+            host_parallelize(task, tasks, total)
+
+    def _factor(mut self, systems: Int, order: Int, lines: Int) raises:
+        """The state of `systems` factorizations and the system of each of `lines` lines, as many a system."""
+        var state = StWords[DType.int32, Self.DEVICE](systems * (ST_BAND + order))
+        swap(self.st, state)
+        self.old_places.append(state^)
+        var of = List[Int32](length=max(lines, 1), fill=Int32(0))
+        if systems > 1:
+            var each = lines // systems
+            for k in range(lines):  # small-loop(one index a right-hand side)
+                of[k] = Int32(k // each)
+        var line_of = StWords[DType.int32, Self.DEVICE](len(of), Int(of.unsafe_ptr()))
+        swap(self.line_of, line_of)
+        self.old_places.append(line_of^)
+        self.places.append(of^)
+
+    def solve_general(mut self, systems: Int, order: Int, l: Int, u: Int, lines: Int) raises -> Bool:
+        """The lines of y become the solutions of the systems of s (each 2 l + u + 1 rows of `order` words, the first l
+        zeros), by LU with partial pivoting; False when one is singular. Waits."""
+        var stored = 2 * l + u + 1
+        self._factor(systems, order, lines)
+        tm_run[TM_BAND_LU, Self.DEVICE](systems, 2 * systems * l * (l + u) * order, self.s.at(), self.y.at(),
+                                        self.z1.at(), self.z2.at(), self.st.at(), self.line_of.at(), order, l, u, stored,
+                                        0, 0)
+        tm_run[TM_LU_SOLVE, Self.DEVICE](lines, 4 * lines * order * (2 * l + u), self.s.at(), self.y.at(), self.z1.at(),
+                                         self.z2.at(), self.st.at(), self.line_of.at(), order, l, u, stored, 0, 0)
+        return _failure(self.st, systems, ST_BAND + order) == 0
+
+    def solve_definite(mut self, systems: Int, order: Int, u: Int, lines: Int) raises -> Bool:
+        """The same for positive definite systems in the lower form (u + 1 rows of `order` words each), by Cholesky."""
+        self._factor(systems, order, lines)
+        tm_run[TM_BAND_CHOLESKY, Self.DEVICE](systems, systems * u * u * order, self.s.at(), self.y.at(), self.z1.at(),
+                                              self.z2.at(), self.st.at(), self.line_of.at(), order, 1, u, u + 1, 0, 0)
+        tm_run[TM_CHOLESKY_SOLVE, Self.DEVICE](lines, 4 * lines * order * u, self.s.at(), self.y.at(), self.z1.at(),
+                                               self.z2.at(), self.st.at(), self.line_of.at(), order, 1, u, u + 1, 0, 0)
+        return _failure(self.st, systems, ST_BAND + order) == 0
+
+    def take(mut self, at: Int, count: Int, address: Int) raises:
+        """`count` words from `at` on to `address`, there after `finish`."""
+        if count <= 0:
+            return
+        var dst = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=address)
+        comptime if Self.DEVICE:
+            var part = self.w.held[0].create_sub_buffer[DType.uint64](at, count)
+            process_ctx[TD_CTX_SLOT]().enqueue_copy(dst_ptr=dst, src_buf=part)
+            self.w.held.append(part^)
+        else:
+            unsafe_memcpy(dest=dst, src=MutPointer[UInt64, MutUntrackedOrigin](
+                unsafe_from_address=Int(self.w.host.unsafe_ptr())) + at, count=count)
+
+    def values(mut self, at: Int, count: Int) raises -> List[Float64]:
+        """`count` words from `at` on as numbers; waits."""
+        var found = List[Float64](length=max(count, 1), fill=0.0)
+        self.take(at, count, Int(found.unsafe_ptr()))
+        self.finish()
+        return found^
+
+    def finish(mut self) raises:
+        """The end of the queued launches and copies: every buffer and list above is named after it."""
+        st_wait[Self.DEVICE]()
+        self.w.keep()
+        self.old.clear()
+        self.old_places.clear()
+        self.numbers.clear()
+        self.places.clear()
