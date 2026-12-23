@@ -676,6 +676,7 @@ def bench_tree(n_rows: Int, max_depth: Int, repeats: Int) raises:
         hi.unsafe_ptr().unsafe_store(r, UInt32(r))
     ctx.enqueue_copy(dst_buf=row_index, src_ptr=hi.unsafe_ptr())
     ctx.synchronize()
+    _ = len(hs) + len(hi)  # read by the copies drained above
 
     var best = 0
     for i in range(repeats + 1):
@@ -772,6 +773,7 @@ def bench_replication_interleaved(
     for r in range(n_rows):
         hi.unsafe_ptr().unsafe_store(r, UInt32(r))
     ctx.synchronize()
+    _ = len(hs)  # read by the copy drained above
 
     var s1 = List[Float64]()
     var s32 = List[Float64]()

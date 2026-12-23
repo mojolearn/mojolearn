@@ -90,6 +90,7 @@ def main() raises:
         ctx.enqueue_copy(dx, hx.unsafe_ptr())
         ctx.enqueue_copy(dc, hc.unsafe_ptr())
         ctx.synchronize()
+        _ = len(hx) + len(hc)  # read by the copies drained above
         compute_centroid_norms(ctx, dx, xn, n, d, params.metric)
         ctx.synchronize()
         var assigned = 0
