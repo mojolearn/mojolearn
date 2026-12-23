@@ -10,4 +10,4 @@ diff --git a/capi/mojolearn_core_capi.mojo b/capi/mojolearn_core_capi.mojo
 +                column.column_count = max(0, c_count - 1)  # SABOTAGE text-column-offsets-shifted (lane w663)
              except problem:
                  return _Named.refused_whole(String(problem))
-             if not _reads_text_column(function, named[i]):
+             if not in_place:

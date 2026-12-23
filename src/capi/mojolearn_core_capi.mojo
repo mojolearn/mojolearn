@@ -5412,7 +5412,7 @@ def _strided_value(desc: Int, kind: Int, name: String) raises -> SchemaValue:
 def _c_named(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: Int, tuples: Int, handles: Int,
              takes_handles: Bool, order: List[String], what: String, lends: Bool = False,
              f32_lends: Bool = False, folds_raw: Bool = False, function: Int = -1, foreign_ok: Bool = False,
-             base_state: Int = 0) -> _Named:
+             base_state: Int = 0, sizing: Bool = False) -> _Named:
     """`_c_named_into`, with the `_IterableCV` states its FOLD_PAIRS values made: on a refusal (any value after the
     folds, not only the folds' own) they are freed here, once; otherwise they ride in `made` to the call's owner, which
     gives them to what keeps them (lane wiring-core, parity-wiring's W6 defect: a refusal after the folds leaked them).
@@ -5421,7 +5421,7 @@ def _c_named(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: 
     index base explicit folds are given in (a method call, set_params, a grid); 0: the values' own "__index_base__"."""
     var made_states = List[Int]()
     var decoded = _c_named_into(n, keys, kinds, numbers, integers, texts, tuples, handles, takes_handles, order, what,
-                                lends, f32_lends, folds_raw, function, made_states, foreign_ok, base_state)
+                                lends, f32_lends, folds_raw, function, made_states, foreign_ok, base_state, sizing)
     if decoded.refusal.byte_length() > 0:
         for k in range(len(made_states)):  # small-loop(the states this decoding made: none or one)
             _free_made(made_states[k])
@@ -5517,7 +5517,7 @@ def _base1_word(x: Float64) -> Bool:
 def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: Int, tuples: Int, handles: Int,
                   takes_handles: Bool, order: List[String], what: String, lends: Bool, f32_lends: Bool,
                   folds_raw: Bool, function: Int, mut made_states: List[Int], foreign_ok: Bool = False,
-                  base_state: Int = 0) -> _Named:
+                  base_state: Int = 0, sizing: Bool = False) -> _Named:
     """The caller's n named values from the C arrays (mojolearn_estimator_new_named's parameters, a fit's keywords:
     ABI 6; a call's keywords and a function's values: ABI 9), each copied once: (kinds[i], numbers[i], integers[i],
     texts[i], tuples[i], handles[i]). Arguments the library refuses come back as `refusal` (the caller returns them as
@@ -6063,6 +6063,14 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
             var c_offsets = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=tuples)[i]
             var c_width = Int(number_words[i])
             var column = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String(""))
+            var in_place = _reads_text_column(function, named[i])
+            if sizing and in_place:
+                # lane w711a: a sizing question (mojolearn_function_outputs) reads no value of a column, so none is laid
+                # out or checked for it: the call that follows does both, once (was: once for each of the two)
+                column.column_width = CAPI_TEXT_COLUMN_WIDE
+                column.column_count = c_count
+                values.append(column^)
+                continue
             # lane w711: the two forms the core lays out itself, once: the values' byte LENGTHS (their offsets made here)
             # and FIXED-width cells (their bytes and offsets made here, valid UTF-8 by the making). `column` owns what
             # is made (`exact`); two compares for a column given with its offsets
@@ -6090,7 +6098,7 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
                     text_column_admit(c_bytes, c_offsets, c_width, c_count, what + ": " + named[i])
             except problem:
                 return _Named.refused_whole(String(problem))
-            if not _reads_text_column(function, named[i]):
+            if not in_place:
                 if c_count > 16777216:
                     return _Named.refused(what + ": " + named[i] + " is a TEXT_COLUMN of " + String(c_count)
                         + " values; a parameter that takes a list of str takes 0 .. 16777216 (as TEXTS)")
@@ -9983,7 +9991,7 @@ def mojolearn_function_outputs(function: Int, n: Int, keys: Int, kinds: Int, num
     try:
         var order = _function_order(function, keys, n)
         var named = _c_named(n, keys, kinds, numbers, integers, texts, tuples, handles, True, order,
-                             "mojolearn_function_outputs", function=function)
+                             "mojolearn_function_outputs", function=function, sizing=True)
         if named.refusal.byte_length() > 0:
             # audit r8-cpp-rust: as mojolearn_function_call forwards a call given other libraries' estimators, its
             # sizing question goes there too (refusal path only)
