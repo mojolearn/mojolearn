@@ -11,6 +11,7 @@ from core.arena_prog_run import MetricArenaOwner, MetricRoute, metric_inputs_run
 from std.memory import unsafe_memcpy
 from metrics.mcls_common_run import MC_NONE
 from metrics.metrics_exp_rank_run import labels_rank
+from metrics.metric_side_run import side_on_device, side_host_marks, side_marks, side_ranks, side_mapped  # lane w708c
 from std.memory import bitcast
 # lane seams (2026-12-10): the label metric, AVG and COUNT codes, moved unchanged to core (the search scorers' table
 # names them there); imported back
@@ -250,6 +251,20 @@ def label_present_codes(truth: Int, pred: Int, n: Int, k: Int, mut mapped_truth:
     return count
 
 
+def label_present_tables(route: MetricRoute, truth: Int, pred: Int, n: Int, k: Int,
+                         mut tables: List[List[Int32]]) raises -> Int:
+    """`label_present_codes` for predicted codes on the device (lane w708c; metrics/metric_side_run.mojo): the union's
+    ranks as the two code inputs' class tables, no row mapped here. Answers the count of present labels."""
+    var ranks = List[Int32](length=max(k, 1), fill=Int32(-1))
+    side_host_marks(truth, n, k, ranks)
+    side_marks(route, pred, n, k, ranks)
+    var count = side_ranks(ranks)
+    tables = List[List[Int32]](capacity=2)
+    tables.append(ranks.copy())
+    tables.append(ranks^)
+    return count
+
+
 def label_selected_codes(truth: Int, pred: Int, n: Int, k: Int, sel_at: Int, sel_n: Int,
                          mut mapped_truth: List[Int32], mut mapped_pred: List[Int32]) raises -> Int:
     """`mx_label_order(labels, present)` over class codes (lane mf-tail5b):
@@ -340,7 +355,14 @@ def label_metric_options_run(route: MetricRoute, metric: Int, avg: Int, truth: I
     var mp = List[Int32]()
     var labels: Int
     var chosen: Int
-    if sel_n > 0:
+    var tables = List[List[Int32]]()
+    if side_on_device(pred):
+        # (lane w708c) the predicted codes stay on the device: the program maps both sides through the ranks first
+        if sel_n > 0:
+            raise Error("RuntimeError: a label metric over chosen labels reads host codes")
+        labels = label_present_tables(route, truth, pred, n, k, tables)
+        chosen = labels
+    elif sel_n > 0:
         labels = label_selected_codes(truth, pred, n, k, sel_at, sel_n, mt, mp)
         chosen = sel_n
     else:
@@ -368,6 +390,9 @@ def label_metric_options_run(route: MetricRoute, metric: Int, avg: Int, truth: I
     else:
         raise Error("RuntimeError: unknown label metric " + String(metric))
     var addresses: List[Int] = [Int(mt.unsafe_ptr()), Int(mp.unsafe_ptr())]
+    if len(tables) > 0:
+        addresses = [truth, pred]
+        plan = side_mapped(plan, 0, n, tables)
     var sizes: List[Int] = [n, n]
     if weighted:
         addresses.append(w)
@@ -424,7 +449,18 @@ def label_binary_options_run(route: MetricRoute, metric: Int, truth: Int, pred: 
 def label_binary_options_run(route: MetricRoute, metric: Int, truth: Int, pred: Int, n: Int, k: Int,
                              positive: Int, zd: Int, fmode: Int, b2: Float64, w: Int,
                              mut warn: Int) raises -> Float64:
-    """`w` (lane mf-score6): n float32 sample weights (0: none), the sums'
+    """`label_binary_options_run` over host codes."""
+    return label_binary_options_run(route, metric, truth, pred, n, k, positive, zd, fmode, b2, w, List[Int32](), warn)
+
+
+def label_binary_options_run(route: MetricRoute, metric: Int, truth: Int, pred: Int, n: Int, k: Int,
+                             positive: Int, zd: Int, fmode: Int, b2: Float64, w: Int, marks: List[Int32],
+                             mut warn: Int) raises -> Float64:
+    """`marks` (lane w708c; empty for host codes): predicted codes on the
+    device (metrics/metric_side_run.mojo), whose caller read the observed
+    classes there: marks[c] 0 for each of them. The program then maps both
+    sides through the order's table before its stages.
+    `w` (lane mf-score6): n float32 sample weights (0: none), the sums'
     third input as `label_metric_options_run` reads them.
     THE ONE BODY of the binary label metrics; `zd`, `fmode`, `b2` as
     `label_metric_options_run` reads them (lane mf-tail5b).
@@ -444,10 +480,15 @@ def label_binary_options_run(route: MetricRoute, metric: Int, truth: Int, pred: 
     warn = 0
     if positive < 0 or positive >= k:
         raise Error("RuntimeError: the binary scorer's positive class code is outside [0, n_classes)")
+    var device = side_on_device(pred)
+    if device and len(marks) == 0:
+        raise Error("RuntimeError: a binary label metric over device codes needs their observed classes")
     var t = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=truth)
     var p = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=pred)
     var seen = List[Int32](length=max(k, 1), fill=Int32(-1))
-    for i in range(n):  # driver-loop: over the rows (the observed label union, a mark per code)
+    for c in range(min(len(marks), k)):  # small-loop(the observed classes read on the device; none for host codes)
+        seen[c] = marks[c]
+    for i in range(0 if device else n):  # driver-loop: over the rows (the observed label union, a mark per code)
         var a = Int(t[i])
         var b = Int(p[i])
         if a < 0 or a >= k or b < 0 or b >= k:
@@ -472,9 +513,10 @@ def label_binary_options_run(route: MetricRoute, metric: Int, truth: Int, pred: 
         if seen[c] == 0:
             seen[c] = Int32(labels)
             labels += 1
-    var mt = List[Int32](length=max(n, 1), fill=Int32(0))
-    var mp = List[Int32](length=max(n, 1), fill=Int32(0))
-    for i in range(n):  # driver-loop: over the rows (the mapped codes)
+    var mapped = 0 if device else n
+    var mt = List[Int32](length=max(mapped, 1), fill=Int32(0))
+    var mp = List[Int32](length=max(mapped, 1), fill=Int32(0))
+    for i in range(mapped):  # driver-loop: over the rows (the mapped codes)
         mt[i] = seen[Int(t[i])]
         mp[i] = seen[Int(p[i])]
     var plan = MetricProgramPlan()
@@ -487,6 +529,12 @@ def label_binary_options_run(route: MetricRoute, metric: Int, truth: Int, pred: 
     else:
         raise Error("RuntimeError: unknown binary label metric " + String(metric))
     var addresses: List[Int] = [Int(mt.unsafe_ptr()), Int(mp.unsafe_ptr())]
+    if device:
+        addresses = [truth, pred]
+        var tables = List[List[Int32]](capacity=2)
+        tables.append(seen.copy())
+        tables.append(seen.copy())
+        plan = side_mapped(plan, 0, n, tables)
     var sizes: List[Int] = [n, n]
     if w != 0:
         addresses.append(w)
@@ -830,7 +878,9 @@ def clr_run(route: MetricRoute, truth: Int, pred: Int, n: Int, k: Int, w: Int, p
     flags = 0
     var mt = List[Int32]()
     var mp = List[Int32]()
-    var present = label_present_codes(truth, pred, n, k, mt, mp)
+    var tables = List[List[Int32]]()  # predicted codes on the device: both sides' class tables (lane w708c)
+    var present = (label_present_tables(route, truth, pred, n, k, tables) if side_on_device(pred)
+                   else label_present_codes(truth, pred, n, k, mt, mp))
     if present > 2:
         raise Error("ValueError: class_likelihood_ratios only supports binary classification problems, "
                     + "got targets of type: multiclass")
@@ -839,6 +889,9 @@ def clr_run(route: MetricRoute, truth: Int, pred: Int, n: Int, k: Int, w: Int, p
     var plan = MetricProgramPlan()
     var out = clr_stages(plan, n, w != 0)
     var addresses: List[Int] = [Int(mt.unsafe_ptr()), Int(mp.unsafe_ptr())]
+    if len(tables) > 0:
+        addresses = [truth, pred]
+        plan = side_mapped(plan, 0, n, tables)
     var sizes: List[Int] = [n, n]
     if w != 0:
         addresses.append(w)
