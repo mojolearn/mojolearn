@@ -68,9 +68,9 @@ comptime GLASSO_LARS_STEPS = 500
 def cov_glasso_words(d: Int, lars: Bool) -> Int:
     """Workspace words of one problem of d >= 2 features: the team's slots | W (d-1)^2 | s, Qw, coef, W coef (d-1
     each) | two row sums (d each; the second also the LU's pivot rows) | the factorization's copy d^2 | GLASSO_LU_STEP |
-    with `lars` its res 2 (d-1) + 4, fw 2 (d-1)^2 + 7 (d-1) and iw 2 (d-1)."""
+    ||s||^2 of each column (d) | with `lars` its res 2 (d-1) + 4, fw 2 (d-1)^2 + 7 (d-1) and iw 2 (d-1)."""
     var m = d - 1
-    var words = TEAM_SLOTS + m * m + 4 * m + 2 * d + d * d + GLASSO_LU_STEP
+    var words = TEAM_SLOTS + m * m + 4 * m + 2 * d + d * d + GLASSO_LU_STEP + d
     if lars:
         words += 2 * m + 4 + 2 * m * m + 7 * m + 2 * m
     return words
@@ -190,7 +190,8 @@ def cov_glasso_problem(k: Int, tid: Int, nt: Int, f: FP, q: IP):
     var tsum = rsum + d
     var chol = tsum + d
     var step = chol + dd
-    var lres = step + GLASSO_LU_STEP
+    var norms = step + GLASSO_LU_STEP
+    var lres = norms + d
     var lfw = lres + 2 * m + 4
     var liw = lfw + 2 * m * m + 7 * m
     # the column's coefficients: the descent's warm words, or the head of the LARS result
@@ -204,6 +205,16 @@ def cov_glasso_problem(k: Int, tid: Int, nt: Int, f: FP, q: IP):
     var gap = bitcast[DType.float32](UInt32(0x7F800000))
     var logdet = Float32(0)
     var positive = False  # the precision's determinant
+    if not lars:
+        # ||s||^2 of every column, the descent's gap scale: the empirical covariance does not change over the sweeps, so
+        # it is folded once, a column a thread (audit w761: every thread folded it at every column of every sweep). Read
+        # past the barrier before the first descent
+        for idx in range(t.tid, d, t.nt):
+            var norm2 = Float32(0)
+            for b in range(m):
+                var v = ld(f, emp + idx * d + _other(b, idx))
+                norm2 = fmad(v, v, norm2)
+            st(f, norms + idx, norm2)
     for it in range(max_iter):  # driver-loop: over the sweeps
         n_iter = it + 1
         for idx in range(d):  # driver-loop: over the features (each column's Lasso reads the last one's answer)
@@ -231,13 +242,8 @@ def cov_glasso_problem(k: Int, tid: Int, nt: Int, f: FP, q: IP):
                     st(f, row + b, ld(f, emp + idx * d + j))
                     st(f, coef + b, fs(Float32(0), fd(ld(f, pr + j * d + idx), den)))
                 t.sync()
-                # ||s||^2, the descent's gap scale: every thread's own fold of words no thread is writing
-                var norm2 = Float32(0)
-                for b in range(m):
-                    var v = ld(f, row + b)
-                    norm2 = fmad(v, v, norm2)
-                _ = gram_cd_team[1](t, f, sub, row, qw, coef, 0, m, 1, norm2, alpha, Float32(0), inner, enet_tol, False,
-                                    0)
+                _ = gram_cd_team[1](t, f, sub, row, qw, coef, 0, m, 1, ld(f, norms + idx), alpha, Float32(0), inner,
+                                    enet_tol, False, 0)
             t.sync()
             for b in range(t.tid, m, t.nt):
                 mt_init_qw_cell(f, sub, w, column, m, 1, b)
