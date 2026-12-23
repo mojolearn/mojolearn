@@ -375,7 +375,7 @@
           ],
           "stage": "fit",
           "value": "str",
-          "doc": "How the neighbours are searched; every choice returns the same exact neighbours and so the same predictions. 'brute' compares every query with every fitted row. 'kd_tree' and 'ball_tree' build that tree over the fitted rows (with `leaf_size`) and search it; a KD tree serves the euclidean, manhattan, chebyshev and minkowski metrics, a ball tree those and canberra and braycurtis. 'auto' (the default) lets the library choose and runs the brute-force search. `execution_` says what answered the last search."
+          "doc": "How the neighbours are searched; every choice returns the same exact neighbours and so the same predictions. 'brute' compares every query with every fitted row. 'kd_tree' and 'ball_tree' build that tree over the fitted rows (with `leaf_size`) and search it; a KD tree serves the euclidean, manhattan, chebyshev and minkowski metrics, a ball tree those and canberra and braycurtis. 'auto' (the default) lets the library choose: the brute-force search, and a tree for `radius_neighbors` under canberra, braycurtis or minkowski with p below 1, which only a tree answers. `execution_` says what answered the last search."
         },
         {
           "name": "metric",
@@ -594,7 +594,7 @@
           ],
           "stage": "fit",
           "value": "str",
-          "doc": "How the neighbours are searched; every choice returns the same exact neighbours and so the same predictions. 'brute' compares every query with every fitted row. 'kd_tree' and 'ball_tree' build that tree over the fitted rows (with `leaf_size`) and search it; a KD tree serves the euclidean, manhattan, chebyshev and minkowski metrics, a ball tree those and canberra and braycurtis. 'auto' (the default) lets the library choose and runs the brute-force search. `execution_` says what answered the last search."
+          "doc": "How the neighbours are searched; every choice returns the same exact neighbours and so the same predictions. 'brute' compares every query with every fitted row. 'kd_tree' and 'ball_tree' build that tree over the fitted rows (with `leaf_size`) and search it; a KD tree serves the euclidean, manhattan, chebyshev and minkowski metrics, a ball tree those and canberra and braycurtis. 'auto' (the default) lets the library choose: the brute-force search, and a tree for `radius_neighbors` under canberra, braycurtis or minkowski with p below 1, which only a tree answers. `execution_` says what answered the last search."
         },
         {
           "name": "metric",
