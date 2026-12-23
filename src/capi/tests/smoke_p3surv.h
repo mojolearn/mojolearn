@@ -776,6 +776,18 @@ static void p3sv_audit(void) {
         free(row);
     }
     free(all);
+    /* lane w712: fitters_ presented as named states says its keys are the numbers 1, 2 ("@keys", int64), beside their
+     * texts: no language reads a key's type from its text */
+    int64_t kept = 0, keys[2] = {0, 0}, made[2] = {0, 0}, families[2] = {0, 0};
+    OK(mojolearn_estimator_present(state, "fitters_", &kept));
+    OK(mojolearn_result_get(kept, "@keys", NULL, 0, -1, &r, &cc, &dt));
+    CHECK(dt == MOJOLEARN_DTYPE_I64 && r == 2, "fitters_ @keys: dtype %lld, %lld keys", (long long)dt, (long long)r);
+    OK(mojolearn_result_get(kept, "@keys", keys, sizeof keys, MOJOLEARN_DTYPE_I64, &r, &cc, &dt));
+    CHECK(keys[0] == 1 && keys[1] == 2, "fitters_ @keys: %lld, %lld", (long long)keys[0], (long long)keys[1]);
+    OK(mojolearn_result_get(kept, "fitters_", made, sizeof made, MOJOLEARN_DTYPE_I64, &r, &cc, &dt));
+    OK(mojolearn_result_get(kept, "family", families, sizeof families, MOJOLEARN_DTYPE_I64, &r, &cc, &dt));
+    mojolearn_result_free(kept);
+    for (int c = 0; c < 2; c++) OK(mojolearn_member_free(families[c], made[c]));
     OK(mojolearn_member_free(family, state));
 
     /* param_names_ kept as TEXT pairs (bindings/survx_aft_door.mojo:198-206): Weibull, one covariate */

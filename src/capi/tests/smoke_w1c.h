@@ -151,6 +151,26 @@ static void smoke_w1c(void) {
     REFUSED(mojolearn_model_format(junk, (int64_t)sizeof junk, NULL, 0, &length), "bytes that are no model file");
     rc = mojolearn_model_format(junk, -1, NULL, 0, &length);
     CHECK(rc == 2, "mojolearn_model_format with length -1 returned %lld (want 2)", (long long)rc);
+
+    /* sparse (lane w712, mojolearn_sparse_write): [5 0 6; 0 7 0] as the 0-based float32 CSR the core answers, written as
+     * a 1-based float64 CSC (Julia's own form); an index past the shape is refused */
+    const float sv[3] = {5.0f, 6.0f, 7.0f};
+    int64_t sc[3] = {0, 2, 1};
+    const int64_t so[3] = {0, 2, 3};
+    double dv[3] = {0, 0, 0};
+    int64_t di[3] = {0, 0, 0}, dp[4] = {0, 0, 0, 0}, stored = -1;
+    mojolearn_sparse src = {MOJOLEARN_SPARSE_CSR, 2, 3, 3, sv, MOJOLEARN_DTYPE_F32, sc, MOJOLEARN_DTYPE_I64, so,
+                            MOJOLEARN_DTYPE_I64, 0, 0};
+    mojolearn_sparse dst = {MOJOLEARN_SPARSE_CSC, 2, 3, 3, dv, MOJOLEARN_DTYPE_F64, di, MOJOLEARN_DTYPE_I64, dp,
+                            MOJOLEARN_DTYPE_I64, MOJOLEARN_SPARSE_ONE_BASED, 0};
+    OK(mojolearn_sparse_write(&src, &dst, 0, &stored));
+    CHECK(stored == 3 && dp[0] == 1 && dp[1] == 2 && dp[2] == 3 && dp[3] == 4 && di[0] == 1 && di[1] == 2 && di[2] == 1 &&
+              dv[0] == 5.0 && dv[1] == 7.0 && dv[2] == 6.0,
+          "sparse_write: %lld stored, offsets %lld %lld %lld %lld, rows %lld %lld %lld, values %g %g %g",
+          (long long)stored, (long long)dp[0], (long long)dp[1], (long long)dp[2], (long long)dp[3], (long long)di[0],
+          (long long)di[1], (long long)di[2], dv[0], dv[1], dv[2]);
+    sc[1] = 3;
+    REFUSED(mojolearn_sparse_write(&src, &dst, 0, &stored), "a column index past the matrix's three columns");
 }
 
 #endif /* MOJOLEARN_SMOKE_W1C_H */

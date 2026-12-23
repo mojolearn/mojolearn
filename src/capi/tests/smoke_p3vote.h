@@ -135,6 +135,57 @@ static void pv_freed_handle_case(void) {
     OK(mojolearn_member_free(f1, lr));
 }
 
+/* lane w712: the names of a list of estimators DESCRIBED with their byte count (capi/mojolearn_core.h "DESCRIBED TEXTS",
+ * MOJOLEARN_VALUE_ESTIMATOR_LIST | _STRIDED), the form every adapter sends: a name may hold the unit separator (joined,
+ * it was read as two names), a NUL is refused, and get_param_items' NEGATED text cap answers each name with its NUL.
+ * Text class labels described the same way: one holding a NUL is refused at the fit. */
+static void pv_described_names_case(void) {
+    int64_t f1 = -1, f2 = -1, family = -1, state = 0;
+    int64_t lr = pv_leaf(MOJOLEARN_EST_LOGISTICREGRESSION, &f1);
+    int64_t nb = pv_leaf(MOJOLEARN_EST_GAUSSIANNB, &f2);
+    int64_t list[2] = {lr, nb};
+    static const char odd[] = "a\x1f" "b\0c";  /* two names: 'a', the separator, 'b'; then 'c' (its NUL the literal's) */
+    mojolearn_strided d;
+    memset(&d, 0, sizeof d);
+    d.data = odd;
+    d.dtype = MOJOLEARN_DTYPE_TEXT;
+    d.rank = 1;
+    d.extent0 = 2;
+    d.count = (int64_t)sizeof odd;
+    pv_args a;
+    pv_init(&a);
+    pv_put(&a, "estimators", MOJOLEARN_VALUE_ESTIMATOR_LIST | MOJOLEARN_VALUE_STRIDED, 0.0, 2, NULL,
+           (const double *)(const void *)&d, list);
+    OK(pv_new(MOJOLEARN_EST_VOTINGCLASSIFIER, &a, &family, &state));
+    char back[16];
+    memset(back, '?', sizeof back);
+    int64_t handles[2] = {0, 0}, count = -1, length = -1;
+    OK(mojolearn_estimator_get_param_items(state, "estimators", NULL, 0, handles, 2, back, -(int64_t)sizeof back, &count,
+                                           &length));
+    CHECK(count == 2 && length == (int64_t)sizeof odd - 1 && memcmp(back, odd, sizeof odd) == 0,
+          "described names came back as %lld names in %lld bytes", (long long)count, (long long)length);
+    CHECK(handles[0] == lr && handles[1] == nb, "the handles came back changed");
+    static const char labels[] = "x\0x\0x\0x\0y\0y\0y\0y\0z";  /* eight labels were given: the last holds a NUL */
+    mojolearn_strided y = d;
+    y.data = labels;
+    y.extent0 = PV_N;
+    y.count = (int64_t)sizeof labels;
+    REFUSED(mojolearn_member_fit(family, state, PV_X, PV_N, PV_D, MOJOLEARN_DTYPE_F32, &y, PV_N, 1,
+                                 MOJOLEARN_DTYPE_TEXT | MOJOLEARN_LAYOUT_STRIDED, NULL, 0, MOJOLEARN_DTYPE_F32, 0, 0, 0,
+                                 NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL),
+            "a class label holding a NUL");
+    CHECK(strstr(last_error(), "a text holds a NUL character") != NULL, "a label's NUL refused as: %s", last_error());
+    OK(mojolearn_member_free(family, state));
+    d.extent0 = 1;  /* the same bytes said to be ONE name: it holds a NUL */
+    pv_init(&a);
+    pv_put(&a, "estimators", MOJOLEARN_VALUE_ESTIMATOR_LIST | MOJOLEARN_VALUE_STRIDED, 0.0, 1, NULL,
+           (const double *)(const void *)&d, list);
+    REFUSED(pv_new(MOJOLEARN_EST_VOTINGCLASSIFIER, &a, &family, &state), "a name holding a NUL");
+    CHECK(strstr(last_error(), "a text holds a NUL character") != NULL, "a name's NUL refused as: %s", last_error());
+    OK(mojolearn_member_free(f1, lr));
+    OK(mojolearn_member_free(f2, nb));
+}
+
 static void pv_stack_case(void) {
     int64_t f1 = -1, f2 = -1, family = -1, state = 0;
     int64_t lr = pv_leaf(MOJOLEARN_EST_LOGISTICREGRESSION, &f1);
@@ -257,6 +308,7 @@ static void pv_splitter_case(void) {
 
 static void smoke_p3vote(void) {
     pv_freed_handle_case();
+    pv_described_names_case();
     pv_stack_case();
 #ifdef MOJOLEARN_EST_KFOLD
     pv_splitter_case();
