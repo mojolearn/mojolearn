@@ -889,6 +889,8 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 ### Special functions
 
+- **`special.kv`, `kve`, `k0` and `k1`**, the modified Bessel function of the second kind at any real order, in float32:
+  the function the general Matern kernel computes.
 - **`special`, a new module with scipy.special's names.** `erf`, `erfc`, `ndtr`, `ndtri`, `gammaln`, `digamma`
   (also `psi`), `expit`, `logit`, `log_expit`, `log1p`, `expm1`, `xlogy`, `xlog1py`, `entr`, `rel_entr`, `softplus`
   and `i0`, as ufuncs over arrays of any rank with NumPy's broadcasting and `out=`, float32 and float64, on the CPU
@@ -1032,6 +1034,12 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 ### Linear algebra
 
+- **`sparse.linalg`, a new module with scipy.sparse.linalg's names.** `cg`, `bicgstab`, `gmres`, `minres`, `lsqr` and
+  `lsmr` solve systems and least-squares problems with a sparse (CSR, CSC or COO) or dense matrix; `eigsh`, `eigs` and
+  `svds` find a few eigenvalues or singular values, with SciPy's `which`, `ncv`, `tol`, `maxiter` and `v0`. They return
+  what SciPy returns. The preconditioner `M` is a name (`'jacobi'`), and without a `v0` the start vector is fixed, so a
+  call gives the same answer every time. Results are float32 (complex64 for `eigs`), the same bits on the CPU and on
+  every GPU.
 - **Eigenvalues of general matrices, Schur and Hessenberg forms.** `linalg.eig` (right and left eigenvectors),
   `linalg.eigvals`, `linalg.schur` (the real and the complex form, and `sort` by the four named conditions) and
   `linalg.hessenberg` take SciPy's arguments and stacks of matrices. `eig` and `eigvals` also solve the generalized

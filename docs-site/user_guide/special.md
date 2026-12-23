@@ -13,7 +13,7 @@ likelihoods and the Dirichlet bounds, and `special.ndtri` the normal quantile of
 | Logistic and log-sum functions | `expit`, `logit`, `log_expit`, `softplus` |
 | Accurate logarithms and exponentials | `log1p`, `expm1`, `xlogy`, `xlog1py` |
 | Entropy terms | `entr`, `rel_entr` |
-| Bessel | `i0` |
+| Bessel | `i0`, `k0`, `k1`, `kv` (any real order), `kve` (`kv` times `exp(z)`) |
 
 ```python
 import numpy as np
@@ -34,7 +34,8 @@ special.expit(x, out=out)                     # written into out, which is retur
 
 ## Dtypes
 
-A float32 array gives a float32 result and a float64 array a float64 result; an integer array is taken as
+The Bessel functions `kv`, `kve`, `k0` and `k1` always return float32. For the others,
+a float32 array gives a float32 result and a float64 array a float64 result; an integer array is taken as
 float64, as SciPy takes it. The dtypes of one call combine as NumPy 2 combines them: when the array arguments mix
 float32 and float64, the float32 ones are widened exactly and the result is float64; a Python number does not widen a
 float32 array (`special.xlogy(2.0, np.float32([0.5]))` is float32: the number is cast to float32 first). A NumPy
@@ -56,6 +57,11 @@ gives NaN and `n!` overflows above `n = 170` (34 in float32). `polygamma` takes 
 `zeta` takes `x`, `q` and `out=` (no `where` or `casting`), as SciPy's do: neither is a NumPy ufunc there.
 `zeta(x, q)` for `q < 0` is defined for a whole-number `x` (NaN otherwise, +inf at `q = 0, -1, ...`). `zeta(inf, q)`
 is 0 for every `q > 1`.
+
+`kv`, `kve`, `k0` and `k1` are computed and returned in float32, whatever the input: they are the functions the general
+Matern kernel uses. They are within a few float32 units in the last place for small orders, a few more as the order
+grows; `kve` stays an ordinary number where `kv` underflows. The argument is real and the order at most 10000 in
+magnitude.
 
 The domains and limits are SciPy's: `gammaln` is +inf at its poles, `digamma` is -inf at +0 and NaN at the
 negative integers, `ndtri` is -inf at 0 and +inf at 1, `xlogy(0, 0)` is 0, and so on. NaN gives NaN.

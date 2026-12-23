@@ -1,9 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE MODIFIED BESSEL FUNCTION OF THE SECOND KIND AT A REAL ORDER, K_nu(z), z > 0 (lane w737, 2026-12-23), in float32
-with one arithmetic on every vendor and the host. Beside core/special_scalar.mojo because the names of scipy.special
-(kv, kve, k0, k1, kn) would be served from it; its first caller is the general Matern covariance
-(gaussian_process/gp_leaf_cells.mojo).
+with one arithmetic on every vendor and the host. Its callers: the general Matern covariance
+(gaussian_process/gp_leaf_cells.mojo) and special.kv, kve, k0 and k1 (core/special_bessel_entry.mojo).
 
 THE PAIR. Every order is reached upward from two starting ones, mu and mu + 1 with mu in [-1/2, 1/2]
 (K_{p+1} = K_{p-1} + (2 p / z) K_p, all terms positive for p >= 1/2: stable, nothing cancels). `bessel_k_pair` answers
