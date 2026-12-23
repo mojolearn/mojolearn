@@ -45,7 +45,7 @@
      {"make": {"estimator": "FeatureAgglomeration", "construct": [{"param": "metric", "kind": "str", "value": "l1"}]}, "as": "$ward"},
      {"method": "fit", "on": "$ward", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 3, "data": [0, 1, 5, 0, 1, 5]}],
       "refusal": {"contains": "l1 was provided as metric. Ward can only work with euclidean distances"}},
-     {"make": {"estimator": "FeatureAgglomeration", "construct": [{"param": "connectivity", "kind": "array", "value": [0, 1, 1, 0], "cols": 2}]}, "as": "$shape"},
+     {"make": {"estimator": "FeatureAgglomeration", "construct": [{"param": "connectivity", "kind": "array", "value": [[0, 1], [1, 0]], "cols": 2}]}, "as": "$shape"},
      {"method": "fit", "on": "$shape", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 3, "data": [0, 1, 5, 0, 1, 5]}],
       "refusal": {"contains": "Wrong shape for connectivity matrix when X has 3 features"}}
    ]},
