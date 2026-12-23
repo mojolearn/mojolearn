@@ -557,6 +557,10 @@ def test_ieee_arith() raises:
     ctx.synchronize()
     download_host_into[DType.float32](ctx, s_out, hs_out)
     ctx.synchronize()
+    # read or written by the launches and copies drained above
+    _ = len(da) + len(db) + len(dc) + len(dbp) + len(o_div) + len(o_sqrt) + len(o_l2) + len(o_cos) + len(o_fma)
+    _ = len(o_sqrt_id) + len(o_cos_id) + len(sa) + len(sb) + len(sc) + len(sbp)
+    _ = len(s_div) + len(s_sqrt) + len(s_l2) + len(s_cos)
 
     var built_sep = 0
     var built_fused = 0
@@ -673,6 +677,7 @@ def test_ieee_arith() raises:
     ctx.synchronize()
     download_host_into[DType.float32](ctx, dz_o, sz_o)
     ctx.synchronize()
+    _ = len(dz_a) + len(dz_b) + len(dz_c)  # read by the launch drained above
 
     var sz_fail = 0
     var sz_flushed = 0

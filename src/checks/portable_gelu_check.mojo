@@ -1273,6 +1273,9 @@ def test_portable_gelu() raises:
     download_host_into[DType.float32](ctx, o_ve, r_ve)
     download_host_into[DType.float32](ctx, o_probe, r_probe)
     ctx.synchronize()
+    # read or written by the launch and the copies drained above
+    _ = len(d_x) + len(d_one) + len(o_t) + len(o_e) + len(o_ge) + len(o_gt) + len(o_ts) + len(o_ges) + len(o_gts)
+    _ = len(o_vt) + len(o_ve) + len(o_probe)
 
     var qt = r_t.unsafe_ptr()
     var qe = r_e.unsafe_ptr()

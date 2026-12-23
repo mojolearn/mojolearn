@@ -756,6 +756,9 @@ def run_arm[
     # both past the drain so the queued reads cannot outlive them, exactly as
     # `regression_score_check` holds `d_tree_ids`/`h_tree_ids`.
     _ = d_ts^
+    _ = len(d_q) + len(d_c) + len(d_m) + len(d_l) + len(d_nu) + len(d_de) + len(d_v) + len(d_mg) + len(d_nw)
+    _ = len(d_mx) + len(c_q) + len(c_c) + len(c_m) + len(c_l) + len(c_nu) + len(c_de) + len(c_v)
+    _ = len(d_nb) + len(d_nc)
 
     var r_q = List[Float32]()
     var r_c = List[Int32]()

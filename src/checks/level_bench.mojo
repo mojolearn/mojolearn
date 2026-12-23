@@ -507,6 +507,7 @@ def bench_remaining_phases(n_rows: Int, repeats: Int) raises:
             grid_dim=(1, 2, stat_count), block_dim=(256, 1, 1),
         )
         ctx.synchronize()
+        _ = len(scan_onehot)  # read by the launch drained above
         var dt = perf_counter_ns() - t0
         if i == 1 or (i > 1 and dt < best):
             best = dt

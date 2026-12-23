@@ -474,6 +474,8 @@ def _launch_partition[
     download_host_into[DType.int32](ctx, d_iters, o_iters)
     download_host_into[DType.int32](ctx, d_swaps, o_swaps)
     ctx.synchronize()
+    # read or written by the launch and the copies drained above
+    _ = len(d_row_ids) + len(d_iters) + len(d_swaps) + len(d_data) + len(d_items) + len(d_splits)
 
     var ids = List[Int32]()
     for i in range(N_ROWS):
@@ -1054,6 +1056,8 @@ def _launch_leaf[
     download_host_into[DType.int32](ctx, d_visit, o_visit)
     ctx.synchronize()
     _ = d_moments^  # the kernel wrote it; kept alive past the launch
+    # read or written by the launch and the copies drained above
+    _ = len(d_leaves) + len(d_visit) + len(d_nodes) + len(d_ranges) + len(d_row_ids) + len(d_labels)
 
     var leaves = List[Float32]()
     for i in range(n_slots):
