@@ -41,7 +41,7 @@ Refusals: NumPy's words for operands that do not broadcast and an `out` of anoth
 refused before this entry by the schema (in NumPy's ufunc words). A value outside a function's domain is not an error:
 the element is NaN, as SciPy answers.
 
-Care: once per public call (the shapes, at most six operands of at most eight axes, the plan's 83 words, one
+Care: once per public call (the shapes, at most six operands of at most eight axes, the plan's 99 words, one
 allocation of the result's words when no `out` is given); every element's work is the compute entry's, parallel
 across the host's cores or the device's threads. No state, no global: a second binary compiling this file holds
 nothing.

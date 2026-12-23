@@ -18,8 +18,8 @@ on every GPU (`device=`).
 | Log of the normal CDF | `special.log_ndtr` |
 | Distribution methods | `stats.<dist>.cdf`, `sf`, `ppf`, `isf`, `pdf`, `logpdf`, `logcdf`, `logsf` of every continuous distribution |
 | Discrete distributions | `stats.<dist>.pmf`, `logpmf`, `cdf`, `sf`, `ppf`, `mean`, `var`, `std`, `stats` for `binom`, `bernoulli`, `poisson`, `geom`, `nbinom`, `hypergeom`, `randint` |
-| Summaries and draws | `stats.<dist>.mean`, `var`, `std`, `median`, `support`, `interval`, `stats`, `moment`, `entropy`, `rvs` of every continuous distribution; `expect` of `norm`, `t`, `chi2`, `f`, `beta`, `gamma` |
-| Fitting | `stats.<dist>.fit` of `norm`, `expon`, `uniform`, `lognorm`, `gamma`, `weibull_min`, `rayleigh`, `laplace`, `logistic`, `gumbel_r` |
+| Summaries and draws | `stats.<dist>.mean`, `var`, `std`, `median`, `support`, `interval`, `stats`, `moment`, `entropy`, `expect`, `rvs` of every continuous distribution |
+| Fitting | `stats.<dist>.fit` of 29 continuous distributions (listed under Fitting below); `stats.<dist>.nnlf` of every one |
 
 The continuous distributions, with their shape parameters in order (every one also takes `loc` and `scale`):
 
@@ -107,7 +107,8 @@ d.rvs(size=3, random_state=0)           # three draws, the same on every device
 
 `rvs` draws from Mojolearn's counter-based stream, so a seed gives the same draws on the CPU and on every GPU; they
 are not NumPy's draws for that seed. `random_state` also takes a `RandomStream`, and None is the fixed seed 0, the
-same draws at every call (SciPy draws a new seed). `expect` computes the expected value of x itself between `lb` and `ub`; it does not take a function.
+same draws at every call (SciPy draws a new seed). `expect` computes the expected value of x itself between `lb` and `ub`, of its
+square with `func='square'` or of its logarithm with `func='log'`; `conditional=True` divides by the probability of the interval.
 A mean, variance or moment that diverges is `inf`, and one that has no value, as every moment of `cauchy`, is NaN.
 
 ## Fitting
@@ -118,6 +119,24 @@ stats.gamma.fit([1.0, 2.0, 3.0], f0=2.0, floc=0)   # (2.0, 0.0, 1.0): a, loc, sc
 stats.weibull_min.fit([1.0, 4.0], floc=0)          # c 1.7308, loc 0, scale 2.8180
 ```
 
-`fit` returns the maximum-likelihood estimates, the shape parameter first, then `loc` and `scale`. `floc`, `fscale`
-and, for the three distributions with a shape, `f0` hold a parameter at a value. `lognorm`, `gamma` and `weibull_min`
-need `floc`: with the location free their likelihood has no maximum.
+`fit` returns the maximum-likelihood estimates, the shape parameters first, then `loc` and `scale`. `floc`, `fscale`
+and, for a distribution with shapes, `f0` and `f1` hold a parameter at a value.
+
+| What `fit` needs | Distributions |
+|---|---|
+| Only the data | `norm`, `expon`, `uniform`, `halfnorm`, `laplace`, `logistic`, `gumbel_r`, `gumbel_l`, `rayleigh`, `maxwell`, `cauchy`, `halfcauchy`, `vonmises` |
+| `floc` | `gamma`, `chi2`, `chi`, `lognorm`, `invgamma`, `invgauss`, `weibull_min`, `weibull_max`, `pareto`, `powerlaw`, `fisk`, `loglaplace` |
+| `fscale` | `loggamma` |
+| `floc` and `fscale` | `beta`, `johnsonsu`, `johnsonsb` |
+
+`lognorm`, `gamma` and `weibull_min` need `floc` because with the location free their likelihood has no maximum. No
+estimate depends on a starting guess. `method='MM'` matches the mean and the variance instead, for `norm`, `expon`,
+`uniform`, `halfnorm`, `laplace`, `logistic`, `gumbel_r`, `gumbel_l`, `rayleigh` and `maxwell`, for `gamma`, `chi2`,
+`lognorm`, `invgamma`, `invgauss`, `pareto` and `powerlaw` with `floc`, and for `beta` with `floc` and `fscale`.
+
+`nnlf(theta, x)` is the negative log likelihood of a sample, `theta` the shape parameters, `loc` and `scale`, for every
+continuous distribution:
+
+```python
+stats.norm.nnlf([0.0, 1.0], [0.0])                 # 0.9189385332046727
+```
