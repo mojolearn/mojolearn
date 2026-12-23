@@ -100,7 +100,6 @@ from core.seed_none import seed_of_none, SEED_NONE_SAMPLER
 from resample.resample_statistics import (
     STAT_COUNT,
     STAT_DIFF_MEANS,
-    STAT_MEAN,
     STAT_PEARSON,
     exact_pairing_count,
     exact_partition_count,
@@ -425,14 +424,16 @@ def _bootstrap(a: WP, q: WP, f: FP) raises:
 
 def _permutation(a: WP, q: WP, f: FP) raises:
     """scipy.stats.permutation_test (lane w602, T2): `data` is a sequence of 1-D samples. 'independent' (table
-    operation 2) takes two; 'samples' (operation 3) one ('mean', the sign flip) or two paired ('diff_means');
+    operation 2) takes two; 'samples' (operation 3) one (its signs flipped) or two paired ('diff_means' and 'pearson'
+    take two; lane w782: every named statistic);
     'pairings' (operation 2 with 'pearson', lane w777) two paired. When the distinct rearrangements number at most
     n_resamples (and r_first is 0) every one is enumerated, as SciPy's exact test: the operation's last int is their
     count (0: sampled) and replaces n_resamples; the null's count is the hidden output 7.
 
     ORDER of the tables' operation 2: x, y, null, scalars; n_x, n_y, statistic, n_resamples, seed, alternative,
     r_first, x's and y's store slots, the exact count, batch (lane w602a); float q_or_prop. Operation 3: x, y, null, scalars; n, n_y
-    (0: one sample), n_resamples, seed, alternative, r_first, x's and y's store slots, the exact count, batch."""
+    (0: one sample), n_resamples, seed, alternative, r_first, x's and y's store slots, the exact count, batch,
+    statistic (lane w782); float q_or_prop."""
     var who = String("permutation_test")
     var m = _items(a)
     if m < 1:
@@ -449,14 +450,12 @@ def _permutation(a: WP, q: WP, f: FP) raises:
     if q[_I_PTYPE] == 1:
         var where = String("permutation_test(permutation_type='samples')")
         if m > 2:
-            raise Error("ValueError: mojolearn " + where + ": data holds " + String(m) + " samples; the implemented "
-                        + "arms take one sample ('mean') or two paired samples ('diff_means')")
+            raise Error("ValueError: mojolearn " + where + ": data holds " + String(m) + " samples; the named "
+                        + "statistics take one sample or two paired samples")
         var one = m == 1
-        var want = STAT_MEAN if one else STAT_DIFF_MEANS
-        if code != want:
-            var arm = String("one sample") if one else String("two paired samples")
-            raise Error("ValueError: mojolearn " + where + ": statistic '" + stat_name(code) + "' is refused by name; "
-                        + "the implemented arm for " + arm + " is '" + stat_name(want) + "'")
+        if one and (code == STAT_DIFF_MEANS or code == STAT_PEARSON):
+            raise Error("ValueError: mojolearn " + where + ": statistic '" + stat_name(code) + "' is of two samples, "
+                        + "and data holds one")
         var x = _item(a, 0, RS_FN_ITEM_WORDS_BOOTSTRAP)
         var n = _sample(x, who)
         var ny = 0
@@ -476,9 +475,9 @@ def _permutation(a: WP, q: WP, f: FP) raises:
                         + " values, " + String(count) + " are needed")
         # the exact test reads no seed (no entropy is drawn for it)
         var seed = _seed(q, who) if exact == 0 else 0
-        var ints: List[Int] = [n, ny, count, seed, q[_I_ALT], first, -1, -1, exact, batch]
+        var ints: List[Int] = [n, ny, count, seed, q[_I_ALT], first, -1, -1, exact, batch, code]
         _ = _table(a, _OP_PERMUTATION_SAMPLES, [Int(x[0]), y, _out(a, 1), Int(scalars.unsafe_ptr())], ints,
-                   List[Float64]())
+                   [f[1]])
     else:
         if m < 2:
             raise Error("ValueError: mojolearn permutation_test: `data` must be a tuple containing at least two "

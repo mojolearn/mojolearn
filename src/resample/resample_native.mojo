@@ -20,11 +20,11 @@ kernels are untouched. This file reads no experiment define.
                              prior (0: none)                        alternative, r_first, x_slot, y_slot,
                                                                     n_prior
     2   permutation_test     x, y, null, scalars                    n_x, n_y, statistic, n_resamples,
-                                                                    seed, alternative, r_first, x_slot,
-                                                                    y_slot, exact (0: sampled)
+                                                                    seed, alternative, r_first, x_slot,    q_or_prop
+                                                                    y_slot, exact (0: sampled), batch
     3   permutation_samples  x, y, null, scalars                    n, n_y, n_resamples, seed,
-                                                                    alternative, r_first, x_slot, y_slot,
-                                                                    exact (0: sampled)
+                                                                    alternative, r_first, x_slot, y_slot,  q_or_prop
+                                                                    exact (0: sampled), batch, statistic
     4   resample_indices     idx                                    n, n_samples, replace, seed
     5   monte_carlo          lower, upper, scalars                  f_id, n_samples, seed, i_first
     6   numeric mode         (none)                                 (none)                                 returns NUMERIC_* code
@@ -186,10 +186,11 @@ def _resample_permutation_test(a: List[Int], p: List[Int], f: List[Float64]) rai
 def _resample_permutation_samples(a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
     # p[6] / p[7] the store slots of x / y (-1: none, module note); lane w602 (T2): p[8] the exact test's count;
     # lane w602a: p[9] SciPy's batch, unread on the device (one block per arrangement over the pairs in place)
-    if len(a) != 4 or len(p) != 10 or len(f) != 0:
+    # lane w782: p[10] the statistic, f[0] the order statistics' parameter (q_or_prop)
+    if len(a) != 4 or len(p) != 11 or len(f) != 1:
         raise Error(
-            "permutation_test(samples): addrs must hold 4 addresses and params"
-            + " 10 values (n, n_y, n_resamples, seed, alternative, r_first, x_slot, y_slot, exact, batch)"
+            "permutation_test(samples): addrs must hold 4 addresses and params 12 values (n, n_y,"
+            + " n_resamples, seed, alternative, r_first, x_slot, y_slot, exact, batch, statistic, q_or_prop)"
         )
     var np_ = _f32_ptr(a[2])
     var sp = _f64_ptr(a[3])
@@ -203,7 +204,9 @@ def _resample_permutation_samples(a: List[Int], p: List[Int], f: List[Float64]) 
     # one sample (n_y == 0): y is unread and its address may be anything
     var yp = _f32_ptr(a[1]) if n_y > 0 else xp
     var y_slot = p[7] if n_y > 0 else -1
-    _permutation_samples_run(xp, n, yp, n_y, n_resamples, seed, alternative, r_first, np_, sp, p[6], y_slot, p[8])
+    _permutation_samples_run(
+        xp, n, yp, n_y, n_resamples, seed, alternative, r_first, np_, sp, p[6], y_slot, p[8], p[10], Float32(f[0])
+    )
     return 0
 
 

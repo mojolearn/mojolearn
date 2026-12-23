@@ -12,6 +12,8 @@ from resample.resample_statistics import (
     MC_F_CONST,
     MC_F_PRODUCT,
     MC_F_SUM,
+    STAT_DIFF_MEANS,
+    STAT_MEAN,
     STAT_PEARSON,
     mc_closed_form,
 )
@@ -21,6 +23,7 @@ from resample.host.resample_host import (
     host_monte_carlo_integrate,
     host_permutation_pairings,
     host_permutation_samples,
+    host_permutation_samples_stat,
     host_permutation_test,
 )
 
@@ -152,8 +155,16 @@ def _permutation_samples_run(
     sp: MutPointer[Float64, MutUntrackedOrigin],
     exact: Int,
     batch: Int,
+    statistic: Int,
+    q_or_prop: Float32,
 ) raises:
-    var r = host_permutation_samples(x, y, n_y > 0, n_resamples, seed, alternative, r_first, exact, batch=batch)
+    # lane w782: the two means' body for 'diff_means' and one sample's mean, else the pool's
+    var two = n_y > 0
+    var r = host_permutation_samples(
+        x, y, two, n_resamples, seed, alternative, r_first, exact, batch=batch
+    ) if statistic == (STAT_DIFF_MEANS if two else STAT_MEAN) else host_permutation_samples_stat(
+        x, y, two, statistic, n_resamples, seed, alternative, r_first, exact, batch=batch, q_or_prop=q_or_prop
+    )
     copy_f32(r.null_distribution.unsafe_ptr(), np_, n_resamples)
     sp.unsafe_store(0, Float64(r.observed))
     sp.unsafe_store(1, Float64(r.pvalue.p))
