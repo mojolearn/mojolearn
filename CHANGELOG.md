@@ -164,14 +164,16 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `RidgeCV` and `RidgeClassifierCV` take an alpha of 0 with a `cv`.
 - **`RidgeCV(scoring=...)` and `RidgeClassifierCV(scoring=...)`** take scikit-learn's scorer names. With `cv=None` the
   scorer reads the leave-one-out predictions, which `cv_results_` then holds; with a `cv`, each split's held-out rows.
-  A callable is refused: name the scorer. With two classes and `cv=None`, `RidgeClassifierCV` does what scikit-learn
-  1.9.1 does: every row is scored as one class, so the first alpha is chosen, and the scorers of a positive class
-  (`f1`, `precision`, `recall`, `jaccard`, `average_precision`) raise; pass a `cv` to choose by the scorer. A fit on
-  class codes takes the codes as its labels, so those scorers read the class 1.
+  A callable is refused: name the scorer. With two classes and `cv=None`, scikit-learn 1.9.1 scores `RidgeClassifierCV`
+  against a constant class, so its first alpha is always chosen; Mojolearn scores the classes the leave-one-out
+  predictions give (their sign). The scorers of a positive class (`f1`, `precision`, `recall`, `jaccard`,
+  `average_precision`) read the label 1, inside a pipeline or another meta-estimator too. A fit on class codes takes the
+  codes as its labels, so those scorers read the class 1. On a GPU every scorer reads the predictions on the device.
 - Behaviour change, scikit-learn 1.9.1's shapes: `coef_` of one target is a vector of `n_features` in `Ridge`, `RidgeCV`,
   `RidgeClassifier` and `RidgeClassifierCV` (it was one row for a `y` of shape (n, 1) and for two classes), and
   `Ridge` and `RidgeCV` predict (n,) for that `y`. `RidgeCV` fitted on a `y` of shape (n, 1) gives `intercept_` of
-  shape (1,) and `cv_results_` of shape (n, 1, n_alphas); without an intercept `intercept_` is the float 0.0.
+  shape (1,) and `cv_results_` of shape (n, 1, n_alphas). With `fit_intercept=False` the `intercept_` of all four is the
+  float 0.0 (it was one zero per target or class).
 - **`gaussian_process.kernels.CompoundKernel`**, the `kernel_` of a `GaussianProcessClassifier` of more than two classes
   (it was the one kernel the classes shared), as in scikit-learn: `kernels`, `theta`, `bounds` and `n_dims`.
 - Behaviour change: a `RidgeClassifierCV` with a `cv` and sample or class weights chooses its alpha by the weighted

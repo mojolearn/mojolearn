@@ -47,8 +47,8 @@ model = mojolearn.RidgeCV(alphas=(0.01, 0.1, 1.0), scoring="neg_mean_absolute_er
 print(model.alpha_, model.best_score_)
 ```
 
-For `RidgeClassifierCV` with two classes, give a `cv` with the `scoring`: without one every penalty scores the same, as
-in scikit-learn, and the first is chosen.
+For `RidgeClassifierCV` with two classes and no `cv`, scikit-learn 1.9.1 scores every penalty against a constant class,
+and Mojolearn scores the leave-one-out predictions.
 
 `LarsCV` and `LassoLarsCV` choose the alpha of the LARS path by cross-validation, and `LassoLarsIC` by the AIC or
 BIC of each step of one path:

@@ -17,7 +17,7 @@ _ridge.py RidgeClassifier solvers other than cholesky, and lbfgs with positive=T
 _ridge.py _solve_lbfgs (scipy L-BFGS-B)	replaced	block principal pivoting over the Gram (ridge_positive.mojo): the exact minimizer of the same strictly convex problem, a factor a step
 _ridge.py RidgeCV gcv_mode eigen/svd	replaced	cv=None: LOO by one Cholesky per alpha; cv=k: KFold(k) R^2 (x_linear/ridgecv.mojo)
 _ridge.py RidgeCV / RidgeClassifierCV scoring as a callable	refused	never called: name the scorer (ridge_scoring.mojo)
-_ridge.py RidgeClassifierCV scoring='f1' / 'precision' / 'recall' / 'jaccard' / two-class 'average_precision' inside a meta-estimator	refused	the scorer reads the label 1, and a meta-estimator hands its member class codes, not the labels (ridge_scoring.mojo); the averaged forms are served
+_ridge.py _RidgeGCV._score of two classes with a scoring and cv=None (argmax of one column: a constant class, true and predicted)	replaced	the leave-one-out decision's sign is the class and is scored against y (ridge_scoring.mojo)
 _cd_fast.pyx gap-safe screening (do_screening)	not applied	it only skips coordinates; pass 2 speed
 _coordinate_descent.py LassoCV/ElasticNetCV cv splitters other than None/int, shuffle, selection=random, sample_weight, precompute arrays	refused	pass 2 (positive implemented)
 _coordinate_descent.py refit with precompute=False	replaced	Gram CD refit, same minimizer
