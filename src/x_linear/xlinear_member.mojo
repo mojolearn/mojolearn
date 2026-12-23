@@ -1562,18 +1562,28 @@ def _nearest(p: List[Float64], first: Int, count: Int, value: Float64) -> Int:
     return pick
 
 
-def _cv_given_gram(slot: _SlotP, call: _CallP, estimator: String, result: List[Float32], at: Int, folds: Int,
-                   d: Int) raises:
+def _gram_shape(given: MemberMatrix, d: Int) raises:
+    """Refuses a given Gram matrix that is not d x d."""
+    if given.rows != d or given.cols != d:
+        raise Error("ValueError: precompute must be of shape (n_features, n_features) = (" + String(d) + ", "
+            + String(d) + "), got (" + String(given.rows) + ", " + String(given.cols) + ")")
+
+
+def _cv_given_gram(slot: _SlotP, call: _CallP, result: List[Float32], at: Int, folds: Int, d: Int) raises:
     """(lane w742) scikit-learn 1.9.1's reading of LassoCV / ElasticNetCV's precompute given as a d x d matrix, from
     the two words the fit recorded at `at` for each fold's training rows, then for all rows (x_linear/cd.mojo
     `ecv_gram_record`). `_path_residuals` and the final ElasticNet.fit hand the matrix to `_pre_fit` on their own rows:
     where fit_intercept centered the columns it warns and recomputes (one notice a fit, as Python shows a repeated
     warning once), else it compares one element with those rows' own and refuses a difference, the first fold's first.
     The matrix is never descended on: a fold whose element passes is fitted on the Gram of its own rows, which is what
-    the matrix has to be. Once per fit given a matrix, one step per fold."""
+    the matrix has to be. Once per fit given a matrix, one step per fold.
+    WHAT IS REFUSED (audit w742a), and only where some set of rows was not centered, as scikit-learn refuses there: a
+    matrix that is not d x d (its element or its descent fails), a value that is not finite (enet_path's check_array)
+    and the element that differs. Where every set of rows was centered nothing of the matrix is read, its shape
+    neither: the notice alone, as scikit-learn's."""
     ref given = call[].eval_x
     var words = _F32P(unsafe_from_address=given.data)
-    var element = words[cd_gram_element_row(d) * d + cd_gram_element_col(d)]
+    var element = Float32(0)
     var recomputed = False
     var read = False
     for f in range(folds + 1):  # driver-loop: over the folds and the final fit (model structure)
@@ -1581,8 +1591,10 @@ def _cv_given_gram(slot: _SlotP, call: _CallP, estimator: String, result: List[F
             recomputed = True
             continue
         if not read:
+            _gram_shape(given, d)
             if not host_all_finite_f32(words, d * d):
                 raise Error("ValueError: precompute contains NaN or infinity.")
+            element = words[cd_gram_element_row(d) * d + cd_gram_element_col(d)]
             read = True
         var refusal = cd_gram_element_refusal(d, result[at + 2 * f + 1], element)
         if refusal.byte_length() > 0:
@@ -1623,9 +1635,8 @@ def _enetcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, n:
     var lent = (call[].flags & MEMBER_SEEDS_LENT) != 0
     if lent:
         _dense(call[].eval_x, "precompute", estimator)
-        if call[].eval_x.rows != d or call[].eval_x.cols != d:
-            raise Error("ValueError: precompute must be of shape (n_features, n_features) = (" + String(d) + ", "
-                + String(d) + "), got (" + String(call[].eval_x.rows) + ", " + String(call[].eval_x.cols) + ")")
+        if intercept == 0:
+            _gram_shape(call[].eval_x, d)  # every fold reads it: refused before the fit
     var given = call[].weights.rows > 0
     if given:
         _dense(call[].weights, "sample_weight", estimator)
@@ -1718,7 +1729,7 @@ def _enetcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, n:
     _ = xl_fit_run(request)
     _ = parts^
     if lent:
-        _cv_given_gram(slot, call, estimator, result, gap_at + 1, folds, d)
+        _cv_given_gram(slot, call, result, gap_at + 1, folds, d)
     _keep_block(slot, result, d)
     # l1_ratio_: the user's own grid entry nearest the returned float32 word
     var pick = _nearest(p, 10, ratios, Float64(result[d + 2]))
