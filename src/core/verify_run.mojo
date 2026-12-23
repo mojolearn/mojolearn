@@ -184,6 +184,7 @@ from core.member_digest import result_digest_hex, member_settings_digest_hex
 # lane verify-parts: `_roundtrip_check`'s compare (INTERNAL: no public function answers a model file's digest)
 from core.member_digest import member_file_digest, MemberFileDigest
 from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_DEVICE
+from core.default_stream import DefaultStream, default_stream_get, default_stream_put  # lane w710a: `_lane_digest_run`
 from core.device_route import DEVICE_CPU
 from core.function_route import function_find, function_plan_at
 from core.function_call import FUNCTION_OUTPUT_SCALAR
@@ -5575,7 +5576,27 @@ def _lane_digest_run_shared(lane: VerifyLane, tamper: Bool, made: Int, roundtrip
 
 def _lane_digest_run(lane: VerifyLane, tamper: Bool, made: Int, roundtrip: Int, mut kept: Int,
                      mut judged: VerifyJudged, mut riders: VerifyRiders) raises -> String:
-    """`_lane_digest_kept`'s body (the lane's run, a resident lane's inside its scope)."""
+    """`_lane_digest_kept`'s body (the lane's run, a resident lane's inside its scope). A lane that calls functions
+    runs with a new default generator of mojolearn.nn.init (core/default_stream.mojo) and the caller's is put back
+    after it, so its draws do not depend on what the process drew before and the verify moves none of the caller's
+    (lane w710a). A pool lane calls no function (`VerifyLane.builds`), so no pool thread touches the sequence; a
+    resident function lane (`_lane_digest_run_shared`) keeps the caller's, and none draws without a Generator."""
+    if lane.kind != VERIFY_KIND_FUNCTION and len(lane.calls) == 0:
+        return _lane_digest_body(lane, tamper, made, roundtrip, kept, judged, riders)
+    var callers = default_stream_get()
+    default_stream_put(DefaultStream())
+    try:
+        var digest = _lane_digest_body(lane, tamper, made, roundtrip, kept, judged, riders)
+        default_stream_put(callers)
+        return digest^
+    except error:
+        default_stream_put(callers)
+        raise error^
+
+
+def _lane_digest_body(lane: VerifyLane, tamper: Bool, made: Int, roundtrip: Int, mut kept: Int,
+                      mut judged: VerifyJudged, mut riders: VerifyRiders) raises -> String:
+    """The lane's run by its kind (`_lane_digest_run`)."""
     if lane.expect_refusal.byte_length() > 0:
         return _refusal_digest(lane, tamper, made, roundtrip, kept, judged)
     if lane.kind == VERIFY_KIND_FUNCTION:
