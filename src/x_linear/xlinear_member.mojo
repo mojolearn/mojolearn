@@ -2359,8 +2359,7 @@ def _predict_into(slot: _SlotP, call: _CallP, dst: Int) raises:
 def _predict(slot: _SlotP, call: _CallP) raises:
     _dense(call[].dst, "the prediction buffer", _name(slot))
     if call[].dst.rows != call[].x.rows or call[].dst.cols != slot[].outputs:
-        raise Error("ValueError: the prediction buffer holds one value per row of X (and per target of a RidgeCV "
-                    + "fitted on several)")
+        raise Error("ValueError: the prediction buffer holds one value per row of X and target")
     _predict_into(slot, call, call[].dst.data)
 
 
