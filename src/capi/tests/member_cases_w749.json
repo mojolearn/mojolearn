@@ -1,0 +1,84 @@
+{
+ "source": "lane w749 (2026-12-23; AGENTS.md part 2 \"A name runs what it names\"): the refusals of the method words that ran another algorithm under their names. Each word was accepted and ran the estimator's one body (the brute-force search for a tree's name, the Newton-Cholesky solver for 'lbfgs'); each is now refused in words that name the served ones. The texts are the schema's (core/schema/hdbscan.json, density.json, neighbors.json, xcluster.json, xneighbors.json, xdecomp.json, xlinear.json); no answer is judged here: the served words' answers are the estimators' own verify tests.",
+ "cases": [
+  {"name": "w749_hdbscan_tree_words_refused",
+   "fixture": "HDBSCAN(algorithm='kd_tree') and 'ball_tree' ran the exact brute-force search under a tree's name; refused at fit",
+   "estimator": "HDBSCAN", "construct": [{"param": "min_cluster_size", "kind": "int", "value": 2}],
+   "calls": [
+     {"set_params": [{"key": "algorithm", "kind": "str", "text": "kd_tree"}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 5.0, 5.0, 5.0, 6.0]}], "refusal": {"contains": "mojolearn HDBSCAN: algorithm='kd_tree' is not served"}},
+     {"set_params": [{"key": "algorithm", "kind": "str", "text": "ball_tree"}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 5.0, 5.0, 5.0, 6.0]}], "refusal": {"contains": "mojolearn HDBSCAN: algorithm='ball_tree' is not served"}}
+   ]},
+  {"name": "w749_dbscan_tree_words_refused",
+   "fixture": "DBSCAN(algorithm='kd_tree') and 'ball_tree' ran the random ball cover or the all-pairs scan under a tree's name; refused at fit",
+   "estimator": "DBSCAN", "construct": [{"param": "eps", "kind": "float", "value": 1.5}, {"param": "min_samples", "kind": "int", "value": 2}],
+   "calls": [
+     {"set_params": [{"key": "algorithm", "kind": "str", "text": "kd_tree"}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 5.0, 5.0, 5.0, 6.0]}], "refusal": {"contains": "mojolearn DBSCAN: algorithm='kd_tree' is not served"}},
+     {"set_params": [{"key": "algorithm", "kind": "str", "text": "ball_tree"}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 5.0, 5.0, 5.0, 6.0]}], "refusal": {"contains": "mojolearn DBSCAN: algorithm='ball_tree' is not served"}}
+   ]},
+  {"name": "w749_optics_tree_words_refused",
+   "fixture": "OPTICS' algorithm was read by nothing (any value, a tree's name included, ran the brute-force search); 'kd_tree' and 'ball_tree' are refused at fit and a word that is no algorithm in scikit-learn's words",
+   "estimator": "OPTICS", "construct": [{"param": "min_samples", "kind": "int", "value": 2}],
+   "calls": [
+     {"set_params": [{"key": "algorithm", "kind": "str", "text": "kd_tree"}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 5.0, 5.0, 5.0, 6.0]}], "refusal": {"contains": "mojolearn OPTICS: algorithm='kd_tree' is not served"}},
+     {"set_params": [{"key": "algorithm", "kind": "str", "text": "ball_tree"}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 5.0, 5.0, 5.0, 6.0]}], "refusal": {"contains": "mojolearn OPTICS: algorithm='ball_tree' is not served"}},
+     {"set_params": [{"key": "algorithm", "kind": "str", "text": "octree"}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 5.0, 5.0, 5.0, 6.0]}], "refusal": {"contains": "The 'algorithm' parameter of OPTICS must be a str among {'auto', 'ball_tree', 'brute', 'kd_tree'}. Got 'octree' instead."}}
+   ]},
+  {"name": "w749_lof_tree_words_refused",
+   "fixture": "LocalOutlierFactor's algorithm was read by nothing; 'kd_tree' and 'ball_tree' are refused at fit",
+   "estimator": "LocalOutlierFactor", "construct": [{"param": "n_neighbors", "kind": "int", "value": 2}],
+   "calls": [
+     {"set_params": [{"key": "algorithm", "kind": "str", "text": "kd_tree"}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 5.0, 5.0, 5.0, 6.0]}], "refusal": {"contains": "mojolearn LocalOutlierFactor: algorithm='kd_tree' is not served"}},
+     {"set_params": [{"key": "algorithm", "kind": "str", "text": "ball_tree"}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 5.0, 5.0, 5.0, 6.0]}], "refusal": {"contains": "mojolearn LocalOutlierFactor: algorithm='ball_tree' is not served"}}
+   ]},
+  {"name": "w749_radius_regressor_index_words_refused",
+   "fixture": "RadiusNeighborsRegressor(algorithm='kd_tree'), 'ball_tree' and 'rbc' all ran the brute-force search (code 0); refused at fit",
+   "estimator": "RadiusNeighborsRegressor", "construct": [{"param": "radius", "kind": "float", "value": 2.0}],
+   "calls": [
+     {"set_params": [{"key": "algorithm", "kind": "str", "text": "kd_tree"}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 5.0, 5.0, 5.0, 6.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.0, 1.0, 2.0, 3.0]}], "refusal": {"contains": "mojolearn RadiusNeighborsRegressor: algorithm='kd_tree' is not served"}},
+     {"set_params": [{"key": "algorithm", "kind": "str", "text": "ball_tree"}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 5.0, 5.0, 5.0, 6.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.0, 1.0, 2.0, 3.0]}], "refusal": {"contains": "mojolearn RadiusNeighborsRegressor: algorithm='ball_tree' is not served"}},
+     {"set_params": [{"key": "algorithm", "kind": "str", "text": "rbc"}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 5.0, 5.0, 5.0, 6.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.0, 1.0, 2.0, 3.0]}], "refusal": {"contains": "mojolearn RadiusNeighborsRegressor: algorithm='rbc' is not served"}}
+   ]},
+  {"name": "w749_radius_classifier_index_words_refused",
+   "fixture": "RadiusNeighborsClassifier(algorithm='kd_tree') ran the brute-force search (code 0); refused at fit",
+   "estimator": "RadiusNeighborsClassifier", "construct": [{"param": "radius", "kind": "float", "value": 2.0}],
+   "calls": [
+     {"set_params": [{"key": "algorithm", "kind": "str", "text": "kd_tree"}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 5.0, 5.0, 5.0, 6.0]}, {"key": "y", "dtype": "I32", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}], "refusal": {"contains": "mojolearn RadiusNeighborsClassifier: algorithm='kd_tree' is not served"}}
+   ]},
+  {"name": "w749_isomap_tree_words_refused",
+   "fixture": "Isomap's neighbors_algorithm was read by nothing; 'kd_tree' and 'ball_tree' are refused at fit",
+   "estimator": "Isomap", "construct": [{"param": "n_neighbors", "kind": "int", "value": 2}, {"param": "n_components", "kind": "int", "value": 1}],
+   "calls": [
+     {"set_params": [{"key": "neighbors_algorithm", "kind": "str", "text": "kd_tree"}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 0.0, 2.0, 0.0, 3.0]}], "refusal": {"contains": "mojolearn Isomap: neighbors_algorithm='kd_tree' is not served"}},
+     {"set_params": [{"key": "neighbors_algorithm", "kind": "str", "text": "ball_tree"}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 0.0, 2.0, 0.0, 3.0]}], "refusal": {"contains": "mojolearn Isomap: neighbors_algorithm='ball_tree' is not served"}}
+   ]},
+  {"name": "w749_lle_tree_words_refused",
+   "fixture": "LocallyLinearEmbedding's neighbors_algorithm was read by nothing; 'kd_tree' is refused at fit",
+   "estimator": "LocallyLinearEmbedding", "construct": [{"param": "n_neighbors", "kind": "int", "value": 2}, {"param": "n_components", "kind": "int", "value": 1}],
+   "calls": [
+     {"set_params": [{"key": "neighbors_algorithm", "kind": "str", "text": "kd_tree"}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 0.0, 2.0, 0.0, 3.0]}], "refusal": {"contains": "mojolearn LocallyLinearEmbedding: neighbors_algorithm='kd_tree' is not served"}}
+   ]},
+  {"name": "w749_glm_lbfgs_refused",
+   "fixture": "PoissonRegressor(solver='lbfgs') ran the Newton-Cholesky solver under L-BFGS's name (x_linear/glm.mojo is scikit-learn's NewtonCholeskySolver); refused at fit. The default word is now 'newton-cholesky', what runs",
+   "estimator": "PoissonRegressor", "construct": [],
+   "calls": [
+     {"set_params": [{"key": "solver", "kind": "str", "text": "lbfgs"}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [1.0, 2.0, 3.0, 5.0]}], "refusal": {"contains": "solver='lbfgs' is not implemented: the fit here is the Newton-Cholesky solver"}}
+   ]}
+ ]
+}
