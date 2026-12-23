@@ -179,6 +179,7 @@ struct QagState(Copyable, Movable):
     var pointed: Bool
     var started: Bool
     var levels: List[Int]
+    var raised: List[Int]  # qagp's ndin: 1 where a first interval's error was raised to have it halved early
     var area: Float64
     var errsum: Float64
     var size: Float64
@@ -213,6 +214,7 @@ struct QagState(Copyable, Movable):
         self.pointed = pointed
         self.started = False
         self.levels = List[Int]()
+        self.raised = List[Int]()
         self.area = 0.0
         self.errsum = 0.0
         self.size = 0.0
@@ -263,7 +265,9 @@ struct QagState(Copyable, Movable):
             self.levels.append(0)
             self.list.add(self.asked[2 * i], self.asked[2 * i + 1], p)
         for i in range(n):  # driver-loop: over the first intervals
-            if self.pointed and self.list.e[i] == parts[at + i].spread and self.list.e[i] != 0.0:
+            var raised = self.pointed and self.list.e[i] == parts[at + i].spread and self.list.e[i] != 0.0
+            self.raised.append(1 if raised else 0)
+            if raised:
                 self.list.e[i] = self.abserr
             self.errsum += self.list.e[i]
         var bound = self.bound(self.result)
