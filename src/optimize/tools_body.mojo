@@ -11,9 +11,9 @@
     rosen_unit         `rosen`, `rosen_der`, `rosen_hess`, `rosen_hess_prod`: one point (a column of x) or one column of
                        the Hessian, by the built-in objective's own value, gradient and Hessian product
                        (optimize/objective_body.mojo)
-    bounded_unit       `lsq_linear`: the free least-squares solution, and the bounded one by the active-set method of
-                       Stark and Parker (scipy/optimize/_lsq/bvls.py, statement for statement), each free problem by the
-                       least-squares family's QR (optimize/lsq_body.mojo `_free_newton`)
+    bounded_unit       `lsq_linear(method='bvls')`: the active-set method of Stark and Parker (scipy/optimize/_lsq/bvls.py,
+                       statement for statement), each free problem by the least-squares family's QR (optimize/lsq_body.mojo
+                       `_free_newton`). Method 'trf' is optimize/trf_linear_body.mojo
 
 THE PINNED DECISION: the step of a forward difference is what it is in float32, (x + h) - x, as scipy's."""
 from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_inf
@@ -185,21 +185,19 @@ def rosen_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
         s[j * points + t] = g[j]
 
 
-# ---------------------------------------------------------------- lsq_linear
+# ---------------------------------------------------------------- lsq_linear, method 'bvls'
 
 # ---- the ints; `a`: tol, then A by columns (m words each), b (m), lb (n), ub (n)
 comptime SQ_M = 0
 comptime SQ_N = 1
 comptime SQ_MAXITER = 2     # -1: n
-comptime SQ_BOUNDED = 3     # 0: the free solution alone (method 'trf' takes the rest)
-comptime SQ_LEN = 4
+comptime SQ_LEN = 3
 # ---- `s`: x (n), the free solution (n), A x - b (m), scipy's active_mask (n), these words
 comptime SI_COST = 0
 comptime SI_OPTIMALITY = 1
 comptime SI_NIT = 2
 comptime SI_STATUS = 3
-comptime SI_FREE = 4        # 1: the free solution is inside the bounds
-comptime SI_LEN = 5
+comptime SI_LEN = 4
 
 
 @always_inline
@@ -258,9 +256,8 @@ def bounded_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
     for k in range(n):  # small-loop(over the variables)
         inside = inside and free[k] >= lo[k] and free[k] <= hi[k]
         x[k] = free[k]
-    info[SI_FREE] = Float32(1 if inside else 0)
     var cost = Float32(0)
-    if inside or q[SQ_BOUNDED] == Int32(0):
+    if inside:
         _residual(A, b, x, m, n, r, held, False)
         info[SI_OPTIMALITY] = _state(A, r, m, n, held, g, cost)
         info[SI_COST] = cost

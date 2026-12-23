@@ -3,12 +3,10 @@
 """scipy.optimize's line_search, approx_fprime, check_grad, rosen and its derivatives, lsq_linear, quadratic_assignment,
 Bounds and LinearConstraint behind the C interface (lane w750, 2026-12-23; scipy 1.18.1: _linesearch.py, _optimize.py,
 _lsq/lsq_linear.py, _qap.py, _constraints.py), on the call's own column (optimize/search_run.mojo) over
-optimize/tools_body.mojo and qap_body.mojo.
+optimize/tools_body.mojo, trf_linear_body.mojo and qap_body.mojo.
 
-lsq_linear(method='trf') is the least-squares family's own trust-region reflective solve (optimize/lsq_body.mojo
-`lsq_trf`) of the residual A x - b, written as a program of one matrix product; quadratic_assignment's 'faq' takes each
-step's linear assignment from linear_sum_assignment's body (optimize/lsa_body.mojo). Both are host bodies: a GPU library
-says so in a notice.
+quadratic_assignment's 'faq' takes each step's linear assignment from linear_sum_assignment's body (optimize/lsa_body.mojo),
+a host body: a GPU library says so in a notice.
 
 Bounds and LinearConstraint are VALUES: the arrays minimize takes as `bounds` and `constraints`.
 
@@ -22,37 +20,30 @@ from core.result_store import ResultArray
 from optimize.fn_shared import opt_put, opt_put_flag, opt_put_int, opt_put_one
 from optimize.linalg_body import opt_abs, opt_sqrt
 from optimize.lsa_body import lsa_min
-from optimize.lsq_body import (
-    LSQ_BAD_START, LSQ_EPS, LsqAnswer, LsqProblem, LsqSettings, LOSS_LINEAR, WEIGHT_NONE, lsq_active, lsq_at,
-    lsq_make_feasible, lsq_trf,
-)
 from optimize.qap_body import (
     AI_COUNT_HI, AI_COUNT_LO, AI_LEN, AI_SETTLED, AQ_FREE, AQ_LEN, AQ_MAXIMIZE, AQ_N, AQ_SEEDS, AQ_SEED_HI,
     AQ_SEED_LO, QAP_STREAM, qap_gradient, qap_p, qap_rows, qap_state,
 )
 from optimize.search_cells import (
     SU_BOUNDED, SU_DIFFERENCE, SU_FQ_GRADIENT, SU_FQ_MOVE, SU_FQ_RANDOM, SU_FQ_SCORE, SU_FQ_SPREAD, SU_FQ_STEP,
-    SU_FQ_STEP_ROW, SU_FQ_STEP_SPREAD, SU_LINE, SU_ROSEN, SU_SLOPE, SU_TWO_OPT,
+    SU_FQ_STEP_ROW, SU_FQ_STEP_SPREAD, SU_LINE, SU_ROSEN, SU_SLOPE, SU_TRF, SU_TRF_LSMR, SU_TWO_OPT,
 )
 from optimize.search_request import (
-    LSQ_HOST_WHY, S_FUN, S_FUN2, S_METHOD, S_OWN, SearchCall, SearchNotes, SearchOptions, block_put,
-    plan_slots, plan_values,
+    S_FUN, S_FUN2, S_METHOD, S_OWN, SEARCH_MOST, SearchCall, SearchNotes, SearchOptions, block_put, plan_slots,
+    plan_values,
 )
 from optimize.search_run import SearchRun
 from optimize.tools_body import (
     EQ_ALONG, EQ_COUNT, EQ_LEN, EQ_N, EQ_PLAN, EQ_SLOTS, LF_AMAX, LF_C1, LF_C2, LF_LEN, LF_OLDER, LF_VALUE, LI_CALLS,
     LI_LEN, LI_NEW, LI_OK, LI_OLD, LI_STEP, LQ_BRACKETS, LQ_LEN, LQ_N, LQ_OLDER, LQ_PLAN, LQ_SLOPE, LQ_SLOTS,
-    LQ_VALUE, LQ_X, ROSEN_HESSIAN, ROSEN_PRODUCT, ROSEN_VALUE, SI_COST, SI_FREE, SI_LEN, SI_NIT, SI_OPTIMALITY,
-    SI_STATUS, SQ_BOUNDED, SQ_LEN, SQ_M, SQ_MAXITER, SQ_N, VQ_KIND, VQ_LEN, VQ_N, VQ_POINTS, bounded_scratch,
-    difference_scratch, line_scratch,
+    LQ_VALUE, LQ_X, ROSEN_HESSIAN, ROSEN_PRODUCT, ROSEN_VALUE, SI_COST, SI_LEN, SI_NIT, SI_OPTIMALITY, SI_STATUS,
+    SQ_LEN, SQ_M, SQ_MAXITER, SQ_N, VQ_KIND, VQ_LEN, VQ_N, VQ_POINTS, bounded_scratch, difference_scratch,
+    line_scratch,
+)
+from optimize.trf_linear_body import (
+    ZI_LEN, ZQ_LEN, ZQ_LSMR_AUTO, ZQ_LSMR_MAXITER, ZQ_M, ZQ_MAXITER, ZQ_N, trf_linear_scratch,
 )
 from randstreams.stream import rs_normal_at, rs_permutation_at, rs_stream
-from usermodel.arith import int_word
-from usermodel.words import (
-    UH_CONST, UH_D, UH_INST, UH_MAGIC, UH_NCONST, UH_NIN, UH_NINST, UH_OUT, UH_OUT_COLS, UH_OUT_ROWS, UH_OUTN,
-    UH_SLOTS, UH_VERSION, UH_WORDS, UI_A, UI_B, UI_C, UI_DST, UI_K, UI_OP, UI_R, UI_SAC, UI_SAR, UI_SBC, UI_SBR,
-    UI_WORDS, UM_MAGIC, UM_VERSION, UO_MATMUL, uh_in_size, uh_in_slot,
-)
 
 #: the forward difference's step when none is given: 2^-11.5, the square root of float32's epsilon (scipy's 1.49e-8 is
 #: float64's: a float32 does not change by it)
@@ -297,43 +288,6 @@ def rosen_run[DEVICE: Bool](call: SearchCall, kind: Int) raises:
 # ---------------------------------------------------------------- lsq_linear
 
 
-def _product_program(A: List[Float32], m: Int, n: Int) -> List[Float32]:
-    """The plan of x -> A x (usermodel/words.mojo): one input of n words, one matrix product, A's words by rows its
-    constants."""
-    var head = UH_WORDS + 2
-    var consts = head + UI_WORDS
-    var p = List[Float32](length=consts + m * n, fill=Float32(0))
-    p[UH_MAGIC] = int_word(UM_MAGIC)
-    p[UH_VERSION] = int_word(UM_VERSION)
-    p[UH_NINST] = int_word(1)
-    p[UH_SLOTS] = int_word(n + m)
-    p[UH_D] = int_word(n)
-    p[UH_NIN] = int_word(1)
-    p[UH_INST] = int_word(head)
-    p[UH_CONST] = int_word(consts)
-    p[UH_NCONST] = int_word(m * n)
-    p[UH_OUT] = int_word(n)
-    p[UH_OUTN] = int_word(m)
-    p[UH_OUT_ROWS] = int_word(m)
-    p[UH_OUT_COLS] = int_word(1)
-    p[uh_in_size(0)] = int_word(n)
-    p[uh_in_slot(0)] = int_word(0)
-    p[head + UI_OP] = int_word(UO_MATMUL)
-    p[head + UI_DST] = int_word(n)
-    p[head + UI_A] = int_word(-1)    # constant word 0
-    p[head + UI_B] = int_word(0)
-    p[head + UI_R] = int_word(m)
-    p[head + UI_C] = int_word(1)
-    p[head + UI_K] = int_word(n)
-    p[head + UI_SAR] = int_word(n)
-    p[head + UI_SAC] = int_word(1)
-    p[head + UI_SBR] = int_word(1)
-    p[head + UI_SBC] = int_word(1)
-    for k in range(m * n):  # admission: the matrix's words
-        p[consts + k] = A[k]
-    return p^
-
-
 def _linear_message(status: Int) -> String:
     """scipy/optimize/_lsq/lsq_linear.py TERMINATION_MESSAGES."""
     if status == 0:
@@ -361,7 +315,9 @@ def _linear_sides(call: SearchCall, k: Int, n: Int, none: Float32, mut dst: List
 
 
 def lsq_linear_run[DEVICE: Bool](call: SearchCall) raises:
-    """Arrays 0 A, 1 b, 2 lb, 3 ub; ints 77 the method (0 'trf', 1 'bvls'), 84 max_iter (-1: None); float 0 tol."""
+    """Arrays 0 A, 1 b, 2 lb, 3 ub; ints 77 the method (0 'trf', 1 'bvls'), 84 max_iter (-1: None), 85 lsq_solver
+    (0 'exact', 1 'lsmr'), 86 lsmr_tol (0 None, 1 'auto', 2 a number), 87 lsmr_maxiter (-1: None); floats 0 tol,
+    1 lsmr_tol."""
     if not call.given(0) or not call.given(1):
         raise Error("TypeError: " + call.where + ": A and b are required")
     var sa = call.shape(0)
@@ -394,22 +350,48 @@ def lsq_linear_run[DEVICE: Bool](call: SearchCall) raises:
     if not (tol >= 0.0):
         raise call.refuse("tol must be nonnegative, got " + String(tol))
     var trf = call.q[S_METHOD] == 0
+    var lsmr = call.q[S_OWN + 1] == 1
+    if lsmr and not trf:
+        raise Error("ValueError: method='bvls' can't be used with lsq_solver='lsmr'")
+    var lsmr_kind = call.q[S_OWN + 2]
+    var lsmr_maxiter = call.q[S_OWN + 3]
+    if lsmr_kind == 2 and not (call.f[1] > 0.0):
+        raise Error("ValueError: `lsmr_tol` must be None, 'auto', or positive float.")
+    if lsmr_maxiter == 0 or lsmr_maxiter < -1:
+        raise Error("ValueError: `lsmr_maxiter` must be None or positive integer.")
+    if maxiter > SEARCH_MOST or lsmr_maxiter > SEARCH_MOST:
+        raise call.refuse("max_iter and lsmr_maxiter must be at most 16777216")
     var a = List[Float32](length=1, fill=Float32(tol))
+    if trf:
+        a.append(Float32(call.f[1] if lsmr_kind == 2 else 0.01 * tol))
     for k in range(n):  # admission: the matrix by columns
         for i in range(m):  # admission: one column
             a.append(A[i * n + k])
     _ = block_put(a, b)
     _ = block_put(a, limits)
-    var q = List[Int32](length=SQ_LEN, fill=Int32(0))
-    q[SQ_M] = Int32(m)
-    q[SQ_N] = Int32(n)
-    q[SQ_MAXITER] = Int32(maxiter)
-    q[SQ_BOUNDED] = Int32(0 if trf else 1)
-    var state = 3 * n + m + SI_LEN
-    var r = SearchRun[DEVICE](a^, q^, state, bounded_scratch(m, n), 1, m * n * n)
-    r.run[SU_BOUNDED](1)
-    var s = r.words(0, state)
     var info = 3 * n + m
+    var s = List[Float32]()
+    if trf:
+        var q = List[Int32](length=ZQ_LEN, fill=Int32(0))
+        q[ZQ_M] = Int32(m)
+        q[ZQ_N] = Int32(n)
+        q[ZQ_MAXITER] = Int32(maxiter if maxiter > 0 else 100)
+        q[ZQ_LSMR_MAXITER] = Int32(lsmr_maxiter if lsmr_maxiter > 0 else min(m, n))
+        q[ZQ_LSMR_AUTO] = Int32(1 if lsmr_kind == 1 else 0)
+        var r = SearchRun[DEVICE](a^, q^, info + ZI_LEN, trf_linear_scratch(m, n, lsmr), 1, 20 * m * n * n)
+        if lsmr:
+            r.run[SU_TRF_LSMR](1)
+        else:
+            r.run[SU_TRF](1)
+        s = r.words(0, info + ZI_LEN)
+    else:
+        var q = List[Int32](length=SQ_LEN, fill=Int32(0))
+        q[SQ_M] = Int32(m)
+        q[SQ_N] = Int32(n)
+        q[SQ_MAXITER] = Int32(maxiter)
+        var r = SearchRun[DEVICE](a^, q^, info + SI_LEN, bounded_scratch(m, n), 1, m * n * n)
+        r.run[SU_BOUNDED](1)
+        s = r.words(0, info + SI_LEN)
     var x = List[Float32](capacity=n)
     var free = List[Float32](capacity=n)
     var active = f5_field("active_mask", MEMBER_I32, _vector(n), True)
@@ -421,37 +403,11 @@ def lsq_linear_run[DEVICE: Bool](call: SearchCall) raises:
     var residual = List[Float32](capacity=m)
     for i in range(m):  # PACK: the rows
         residual.append(s[2 * n + i])
+    # (the two units put the cost, the optimality, nit and the status at the same places)
     var cost = s[info + SI_COST]
     var optimality = s[info + SI_OPTIMALITY]
     var nit = Int(s[info + SI_NIT])
     var status = Int(s[info + SI_STATUS])
-    var notes = SearchNotes()
-    if trf and s[info + SI_FREE] == Float32(0):
-        var start = List[Float32](capacity=n)
-        for j in range(n):  # admission: the free solution put inside the bounds
-            start.append(min(max(free[j], limits[j]), limits[n + j]))
-        lsq_make_feasible(lsq_at(Int(start.unsafe_ptr())), lsq_at(Int(limits.unsafe_ptr())),
-                          lsq_at(Int(limits.unsafe_ptr())) + n, n, False)
-        var small = max(Float32(tol), LSQ_EPS)
-        var problem = LsqProblem(_product_program(A, m, n), b.copy(), List[Float32](length=1, fill=Float32(1)),
-                                 WEIGHT_NONE)
-        var ans = LsqAnswer(start^, m)
-        lsq_trf(problem, ans, LsqSettings(small, small, small, LOSS_LINEAR, Float32(1), False,
-                                          maxiter if maxiter > 0 else 100), List[Float32](length=n, fill=Float32(1)),
-                limits, True)
-        if ans.status == LSQ_BAD_START:
-            raise Error("ValueError: Residuals are not finite in the initial point.")
-        lsq_active(lsq_at(Int(ans.x.unsafe_ptr())), lsq_at(Int(limits.unsafe_ptr())),
-                   lsq_at(Int(limits.unsafe_ptr())) + n, n, small, held)
-        _ = len(limits)
-        x = ans.x.copy()
-        residual = ans.r.copy()
-        cost = ans.cost
-        optimality = ans.optimality
-        nit = ans.njev
-        # least_squares' codes: 1 gtol, 2 ftol, 3 xtol, 4 both
-        status = ans.status if ans.status < 2 else 2
-        notes.on_host[DEVICE](call, "the trust-region reflective solve", LSQ_HOST_WHY)
     var texts = List[String]()
     texts.append(_linear_message(status))
     var fields = List[ResultArray]()
@@ -465,7 +421,7 @@ def lsq_linear_run[DEVICE: Bool](call: SearchCall) raises:
     fields.append(opt_put_int("status", status))
     fields.append(f5_text_field("message", texts, 0))
     fields.append(opt_put_flag("success", status > 0))
-    notes.mint(fields^, call.result)
+    f5_mint(fields^, call.result)
 
 
 # ---------------------------------------------------------------- quadratic_assignment

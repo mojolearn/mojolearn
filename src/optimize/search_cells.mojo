@@ -18,6 +18,7 @@ from optimize.qap_body import (
 from optimize.roots_body import ROOT_KRYLOV, root_unit
 from optimize.rules_body import rules_unit
 from optimize.tools_body import bounded_unit, difference_unit, rosen_unit, search_line_unit, slope_unit
+from optimize.trf_linear_body import trf_linear_unit
 
 #: root_unit's method m is code SU_ROOT + m (optimize/roots_body.mojo ROOT_*, at most 15)
 comptime SU_ROOT = 0
@@ -56,6 +57,8 @@ comptime SU_GRID_AXIS = 47
 #: root's krylov with the inner method RK_* is code SU_KRYLOV + RK_* (six of them: a kernel holds one inner solver)
 comptime SU_KRYLOV = 48
 comptime SU_KRYLOV_LAST = 53
+comptime SU_TRF = 54
+comptime SU_TRF_LSMR = 55
 
 
 @always_inline
@@ -65,6 +68,10 @@ def search_unit[OP: Int](t: Int, a: PF, q: PI, s: PF, ws: PF):
         root_unit[OP - SU_ROOT](t, a, q, s, ws)
     elif OP >= SU_KRYLOV and OP <= SU_KRYLOV_LAST:
         root_unit[ROOT_KRYLOV, OP - SU_KRYLOV](t, a, q, s, ws)
+    elif OP == SU_TRF:
+        trf_linear_unit[False](t, a, q, s, ws)
+    elif OP == SU_TRF_LSMR:
+        trf_linear_unit[True](t, a, q, s, ws)
     elif OP == SU_DE_PLACE:
         de_place_unit(t, a, q, s, ws)
     elif OP == SU_DE_SCORE:
