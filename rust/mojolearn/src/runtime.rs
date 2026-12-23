@@ -7187,6 +7187,15 @@ impl NdArray {
         self.dtype
     }
 
+    /// lane w779: the first element of an integer array (an output of one integer: a spline's degree).
+    pub(crate) fn first_i64(&self) -> Option<i64> {
+        match &self.data {
+            ArrayData::I64(v) => v.first().copied(),
+            ArrayData::I32(v) => v.first().map(|k| i64::from(*k)),
+            _ => None,
+        }
+    }
+
     /// A complex64 array (dtype C64) as `[re, im]` pairs of f32 (one copy); None for another dtype.
     pub fn complex64(&self) -> Option<Vec<[f32; 2]>> {
         match (&self.data, self.dtype) {
@@ -7562,6 +7571,12 @@ fn find_function(path: &CStr) -> Result<FunctionMeta> {
         outputs.push((name, kind));
     }
     Ok(FunctionMeta { id, outputs })
+}
+
+impl fmt::Debug for FunctionCell {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "FunctionCell({:?})", self.path)
+    }
 }
 
 /// A generated function's id and output names, found at its first call and kept for the process (a call by id

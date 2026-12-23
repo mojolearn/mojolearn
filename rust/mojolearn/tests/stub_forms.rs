@@ -507,6 +507,37 @@ fn stub_forms_a_frozen_distribution_makes_its_function_forms_call() {
     same("rvs", want);
 }
 
+/// lane w779: an interpolator object makes its functions' calls with the data it holds; a value of the call that is also
+/// held stands for the held one when it is given, None leaves it.
+#[test]
+fn stub_forms_an_interpolator_object_makes_its_functions_calls() {
+    use mojolearn::functions::interpolate::{self, objects};
+    let (x, y, at) = ([0.0f64, 1.0, 3.0], [0.0f64, 10.0, 30.0], [0.5f64, 2.0]);
+    interpolate::interp1d_values(&x[..], &y[..], &at[..]).keyword("kind", "nearest").call().unwrap();
+    let want = record_last();
+    assert!(want.starts_with("function interpolate.interp1d_values\n"), "{want}");
+    let line = objects::Interp1d::builder(&x[..], &y[..]).with("kind", "nearest").build().unwrap();
+    line.at(&at[..]).call().unwrap();
+    assert_eq!(record_last(), want);
+    assert!(objects::Interp1d::builder(&x[..], &y[..]).with("kinds", "nearest").build().is_err());
+    assert!(line.at(&at[..]).with("nu", 1i64).call().is_err());
+    let ends = [0.0f64, 1.0];
+    let axes = || [ArrayRef::new(&ends, &[2]).unwrap(), ArrayRef::new(&ends, &[2]).unwrap()];
+    let (v, point) = ([1.0f64, 2.0, 3.0, 4.0], [0.5f64, 0.5]);
+    let (values, xi) = (ArrayRef::new(&v, &[2, 2]).unwrap(), ArrayRef::new(&point, &[1, 2]).unwrap());
+    let grid = objects::RegularGridInterpolator::builder(axes(), values).with("method", "nearest").build().unwrap();
+    for (given, method) in [(None, "nearest"), (Some(Value::Text("linear".into())), "linear"), (Some(Value::None), "nearest")] {
+        interpolate::interpn(axes(), values, xi).keyword("method", method).call().unwrap();
+        let want = record_last();
+        let mut call = grid.at(xi);
+        if let Some(word) = given {
+            call = call.with("method", word);
+        }
+        call.call().unwrap();
+        assert_eq!(record_last(), want, "method {method}");
+    }
+}
+
 #[test]
 fn stub_forms_a_refused_set_params_leaves_the_state() {
     let mut est = Estimator::new("KMeans", &Params::new().with("n_clusters", Value::Int(3))).unwrap();
