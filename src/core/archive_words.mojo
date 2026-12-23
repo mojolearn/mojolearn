@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE MODEL FILE WORDS SHARED BY THE FRONT AND THE FAMILY UNITS (lane split-seams-b, 2026-12-08): the refusals
-core/archive_member_entry.mojo and every family's load body give (`archive_pending`, `_owner`, `_not_held`, moved
-here unchanged), and which member family reads a model file format (`archive_tag_family`), so that the front sends a
-load to the unit of that family (core/seam_archive.mojo) without compiling any family's reader. Words and compares only,
-no family import; once per save or load."""
+core/archive_member_entry.mojo and every family's load body give (`archive_pending`, `_not_held`), the formats an
+earlier version wrote and what is read in their place (`archive_replaced_by`), and which member family reads a model
+file format (`archive_tag_family`), so that the front sends a load to the unit of that family (core/seam_archive.mojo)
+without compiling any family's reader. Words and compares only, no family import; once per save or load."""
 from core.member_families import (
     MEMBER_FAMILY_KMEANS, MEMBER_FAMILY_SCALER, MEMBER_FAMILY_LINEAR, MEMBER_FAMILY_CD, MEMBER_FAMILY_LOGISTIC,
     MEMBER_FAMILY_CHOLESKY, MEMBER_FAMILY_DECOMPOSITION, MEMBER_FAMILY_KERNEL_RIDGE, MEMBER_FAMILY_KERNEL_APPROX,

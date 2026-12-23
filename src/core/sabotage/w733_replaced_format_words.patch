@@ -1,0 +1,12 @@
+diff --git a/core/archive_words.mojo b/core/archive_words.mojo
+--- a/core/archive_words.mojo
++++ b/core/archive_words.mojo
+@@ -43,7 +43,7 @@ def archive_pending(tag: String) -> String:
+             + "ls_len, ls) that a construction by name cannot take until kernel objects are values of the C library; "
+             + "refit the model in this version instead of loading the file")
+     var current = archive_replaced_by(tag)
+-    if current.byte_length() > 0:
++    if current.byte_length() < 0:  # SABOTAGE faults-w733-replaced-format-words: a file of a replaced format is refused as one of an estimator with no C state, never by its version (both columns)
+         return ("ValueError: mojolearn: the model file is " + tag + "; this library reads " + current + ": fit the "
+             + "model again and save it")
+     return ("NotImplementedError: mojolearn core C API: the model file is " + tag + ", whose estimator has no C "
