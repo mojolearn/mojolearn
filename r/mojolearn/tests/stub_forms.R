@@ -886,8 +886,8 @@ test_that("a refusal's parts are the condition: its class word, message, fields 
                           text = "", source = "m.onnx", "problems.0.0" = "a", "problems.0.1" = "Foo",
                           "problems.0.2" = "no lowering", "problems.1.0" = "w", "problems.1.1" = NULL,
                           "problems.1.2" = "a dtype"),
-                     ml_form = c(1L, 1L), ml_nesting = c("problems", "problems.0", "problems.1"),
-                     ml_nesting_forms = c(1, 2, 2), ml_nesting_counts = c(2, 3, 3))
+                     ml_form = c(1L, 1L), ml_nesting = c("problems.0", "problems.1", "problems"),
+                     ml_nesting_forms = c(2, 2, 1), ml_nesting_counts = c(3, 3, 2))  # (the core's order)
   p <- tryCatch(mojolearn:::.ml_raise(parts), error = function(e) e)
   expect_s3_class(p, "UnsupportedModel")
   expect_identical(p$problems, list(list(name = "a", op = "Foo", why = "no lowering"),

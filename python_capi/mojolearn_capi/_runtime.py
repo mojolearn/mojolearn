@@ -3924,7 +3924,8 @@ def _nest_flat(fields):
     paths = [str(p) for p in items(paths)]
     forms = items(fields.get("@nesting_forms"))
     counts = items(fields.get("@nesting_counts"))
-    for path, form, count in sorted(zip(paths, forms, counts), key=lambda t: -t[0].count(".")):
+    # (the core lists the deepest paths first and the root last; lane w712a, deleted: the sort of them by depth here)
+    for path, form, count in zip(paths, forms, counts):
         parent, key = None, None
         node = out
         for p in (path.split(".") if path else ()):  # driver-loop: over the path's segments
@@ -9708,7 +9709,7 @@ def _nested_output(result, name, read=None):
 def _loose_fields(result, f, name, read):
     """The RESULT fields that no output of `f` names and that sit under no list output's "<output>." prefix (w2-python,
     the reader rule wave2-w2-adapters-b-for-others.md item 16): those named "<name>_<i>" as the list of output `name`'s
-    items in index order (deeponet_backward's branch_weights_0, ...); else, for a function of ONE list output, every
+    items in the core's order, its index order (deeponet_backward's branch_weights_0, ...); else, for a function of ONE list output, every
     such field as {its name: value} (lowbit.pack's {"w": ..., "b": ...}); else None. Layout only, once per call."""
     directory = read[3]
     outs = set(f.out_names)
@@ -9717,7 +9718,6 @@ def _loose_fields(result, f, name, read):
     head = name + "_"
     mine = [n for n in loose if n.startswith(head) and n[len(head):].isdigit()]
     if mine:
-        mine.sort(key=lambda n: int(n[len(head):]))
         return [_result_field(result, n, None, directory) for n in mine]
     if len(f.list_outputs) == 1 and loose:
         return {n: _result_field(result, n, None, directory) for n in loose}

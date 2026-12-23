@@ -1867,12 +1867,12 @@ is_live <- function(model) {
   x
 }
 
-# The "@nesting" paths applied deepest first (the root "" last): a container path's items by position ("0" .. "n-1",
-# an item with no field an empty list), a leaf field's elements as they are (an R vector already is its list).
+# The "@nesting" paths applied in the core's order, the deepest first and the root "" last (lane w712a: the sort by depth
+# deleted): a container path's items by position ("0" .. "n-1", an item with no field an empty list), a leaf field's
+# elements as they are (an R vector already is its list).
 .ml_nesting <- function(out, paths, forms, counts) {
   if (is.null(paths)) return(out)
-  depth <- vapply(as.character(paths), function(p) if (!nzchar(p)) -1L else lengths(regmatches(p, gregexpr(".", p, fixed = TRUE))), integer(1))
-  for (k in order(depth, decreasing = TRUE)) {  # driver-loop: over the RESULT's nesting paths (a handful)
+  for (k in seq_along(paths)) {  # driver-loop: over the RESULT's nesting paths (a handful)
     path <- as.character(paths[[k]])
     parts <- if (nzchar(path)) .ml_segments(path) else character(0)
     if (isTRUE(as.integer(forms[[k]]) == 3L)) {

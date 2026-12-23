@@ -2628,8 +2628,8 @@ def test_a_text_array_has_one_axis_of_values():
 def test_a_flat_dict_nests_and_flattens_back():
     nested = rt._nest_flat({"state.0.exp_avg": np.asarray([1.0, 2.0], np.float32), "param_groups.0.lr": 0.5,
                             "param_groups.0.betas.0": 0.9, "param_groups.0.betas.1": 0.99,
-                            "@nesting": ["param_groups", "param_groups.0.betas"], "@nesting_forms": [1, 2],
-                            "@nesting_counts": [1, 2]})
+                            "@nesting": ["param_groups.0.betas", "param_groups"], "@nesting_forms": [2, 1],
+                            "@nesting_counts": [2, 1]})  # (the core's order: the deepest path first)
     assert list(nested["state"][0]["exp_avg"]) == [1.0, 2.0] and nested["param_groups"][0]["lr"] == 0.5
     assert nested["param_groups"][0]["betas"] == (0.9, 0.99)
     arrays, numbers = rt._flatten_dict({"state": {0: {"exp_avg": np.zeros(2, np.float32)}},
