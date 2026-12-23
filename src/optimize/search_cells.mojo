@@ -16,6 +16,7 @@ from optimize.qap_body import (
     fq_step_spread_unit, fq_step_unit, two_opt_unit,
 )
 from optimize.roots_body import root_unit
+from optimize.rules_body import rules_unit
 from optimize.tools_body import bounded_unit, difference_unit, rosen_unit, search_line_unit, slope_unit
 
 #: root_unit's method m is code SU_ROOT + m (optimize/roots_body.mojo ROOT_*, at most 15)
@@ -49,6 +50,7 @@ comptime SU_FQ_MOVE = 41
 comptime SU_FQ_RANDOM = 42
 comptime SU_FQ_SCORE = 43
 comptime SU_TWO_OPT = 44
+comptime SU_RULES = 45
 
 
 @always_inline
@@ -112,5 +114,7 @@ def search_unit[OP: Int](t: Int, a: PF, q: PI, s: PF, ws: PF):
         fq_random_unit(t, a, q, s, ws)
     elif OP == SU_FQ_SCORE:
         fq_score_unit(t, a, q, s, ws)
-    else:
+    elif OP == SU_TWO_OPT:
         two_opt_unit(t, a, q, s, ws)
+    else:
+        rules_unit(t, a, q, s, ws)
