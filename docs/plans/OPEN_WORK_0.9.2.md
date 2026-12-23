@@ -350,6 +350,15 @@ names: GraphicalLasso(CV), Birch, FeatureAgglomeration, spectral bi- and co-clus
 NuSVR, BallTree / KDTree, image feature extraction. Each: a parameter or variant of an existing body where one
 fits, a judged verify lane, a fault arm, one library unit.
 
+Andrew, 2026-12-23 (a priority table he passed on, "should we add this too": yes, all of it, in 0.9.2):
+GraphicalLasso / GraphicalLassoCV, Birch, FeatureAgglomeration, MiniBatchNMF, NuSVC / NuSVR and the Gaussian
+process kernels first; then NeighborhoodComponentsAnalysis, spectral bi- and co-clustering, ExtraTreeClassifier /
+ExtraTreeRegressor, BallTree / KDTree and PLSSVD (PLSSVD is new to this list). Lanes: w732 (ExtraTree, NuSVC /
+NuSVR; running), w734 (GraphicalLasso), w735 (Birch, FeatureAgglomeration), w736 (MiniBatchNMF, PLSSVD), w737 (GP
+kernels, Matern general nu), w738 (NCA, spectral bi/co-clustering, BallTree / KDTree); SciPy lanes w729 (linalg),
+w730 (optimize), w731 (stats tests, discrete distributions). Briefs: `~/mojolearn-evidence/briefs-20261221/`
+(`_feature_1223.md` is the common one). Each lane is followed by its audit-and-fix lane.
+
 ## F. Leftovers from finished lanes (small, owned, not to be forgotten)
 
 - (lane w689, 2026-12-23) `selection='random'` is served for `Lasso`, `ElasticNet`, `LassoCV`, `ElasticNetCV`, the
