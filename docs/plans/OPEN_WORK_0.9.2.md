@@ -874,6 +874,11 @@ Open, by lines x libraries and how often a routine change edits them (`git log 6
   3), on the same box in the same job, log-likelihood, noise variances and time of both: n_components 2, 8 and 32
   of 64, 256 and 1024 features, 2^10 to 2^18 samples, on data of no board row (the decision it serves is in
   section H).
+- `FastICA`: the default whitening (`whiten_solver='eigh'`) against scikit-learn's default word `'svd'` (genuine since
+  lane w768), on the same box in the same job, the time of the whitening and of the fit, and the distance of the
+  whitened data's covariance from the identity for both: 2^10 to 2^18 samples with 8, 64 and 256 features, and 64
+  samples with 256 features, with and without two nearly dependent features, on data of no board row (the decision it
+  serves is in section H).
 - `fast` softmax / cross-entropy rows: the serial `fast` branches were deleted without an A/B (old vs new, NVIDIA).
 - AFT's native fused float64 step (speed unmeasured); the IVF seeding copy kept beside the one k-means++ body.
 - The two convolution bodies (keep both until measured).
@@ -985,6 +990,10 @@ Open, by lines x libraries and how often a routine change edits them (`git log 6
 - FactorAnalysis default svd_method: 'lapack' (ours: the exact decomposition it always ran) or scikit-learn's
   default word 'randomized' (genuine since lane w749b, approximate, drawn from a seed); the orchestrator kept
   'lapack' on 2026-12-23; a same-box A/B of the two decides it (section G).
+- FastICA and `decomposition.fastica` default whiten_solver: 'eigh' (ours: the eigenproblem of the cross products every
+  fit ran, under scikit-learn's word 'svd' until lane w768) or scikit-learn's default word 'svd' (genuine since lane
+  w768: `x_decomp/ica_owner.mojo` `_whiten_svd`, unmeasured); lane w768 kept the route on 2026-12-23 (an existing
+  estimator's default route does not change on reasoning); a same-box A/B of the two decides it (section G).
 - QuantileRegressor default solver: 'admm' (ours, any size, measured) or scikit-learn's 'highs' (exact LP, one device
   thread, refuses above 64 Mi words); the orchestrator chose 'admm' on 2026-12-23; a same-box A/B of the two on
   neighbouring sizes decides it (section G).

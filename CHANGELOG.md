@@ -31,6 +31,10 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   run; `svd_method='randomized'`, scikit-learn's default word, runs the randomized decomposition with
   `iterated_power` and `random_state` (with no seed the draws are fixed). A call that does not name the method is
   unchanged; one that names `'randomized'` used to get the exact decomposition.
+- **`FastICA` and `decomposition.fastica`: `whiten_solver='svd'` whitens by the singular value decomposition of the
+  data**, and `'eigh'`, the default, by the eigenvalue problem these fits have always solved (scikit-learn's default
+  word is `'svd'`). A call that does not name the solver is unchanged; one that names `'svd'` used to get the
+  eigenvalue problem. Any other text is refused (every text used to be accepted).
 - **`optimize.least_squares` and `curve_fit` read the data on the GPU in a GPU installation**: the residuals and
   the exact Jacobian are computed one data point a thread, and the trust-region steps work on a small triangle of
   the parameters' size. Their results change in the last bits. A program whose residuals are not one expression a
