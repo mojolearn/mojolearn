@@ -2211,15 +2211,13 @@ def slot_lines(e, m):
     if is_admit(m):
         # C59: each value's (key, value type, reading) for the runtime's `_admit` (a tensor list as TENSORS, a path
         # as its text)
-        # (lane integ2, nn1b W4: a "tuple_items" list of item types reads as "tuple_texts", a list of tuples sent as
-        # TEXTS joined by "\x1f")
         lines.append("_S%s = (%s%s)" % (slot, ", ".join("(%r, %r, %r)" % (
             p["name"].encode("utf-8"), special_types([p]).get(p["name"], ""),
             p.get("reading") or ("path" if p.get("path") else (
-                "tuple_texts" if isinstance(p.get("tuple_items"), list) else (
-                    # ABI 14 (lane wire5-gen): a structured value the core reads (JSON text, groups it lifts) is
-                    # ONE TREE value (core-params rows 11 / 12)
-                    "json_text" if p.get("json_text") else ("tree" if p.get("python_dict_lift") else None)))))
+                # ABI 14 (lane wire5-gen): a structured value the core reads (JSON text, groups it lifts, a list of
+                # tuples: nn1b W4, lane w712a) is ONE TREE value (core-params rows 11 / 12)
+                "json_text" if p.get("json_text") else (
+                    "tree" if p.get("python_dict_lift") or p.get("tuple_texts") else None))))
             for p in kw),
             "," if len(kw) == 1 else ""))
     return lines

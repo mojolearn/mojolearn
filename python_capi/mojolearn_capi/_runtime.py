@@ -2866,7 +2866,7 @@ def _estimator_list(x):
         return None
     if not all(issubclass(type(e), _Estimator) or (type(e) is str and e in ("drop", "passthrough")) for e in items):
         return None
-    return items, ("\x1f".join(e[0] for e in x) if named else None)
+    return items, ([e[0] for e in x] if named else None)
 
 
 def _column_value(named, key, data, offsets, width, count, keep):
@@ -3154,15 +3154,18 @@ def _pack(named, key, x, vtype):
         found = _estimator_list(x) if seq else None
         if found is not None:
             items, names = found
-            if names is not None:
-                _check_joined(key, [e[0] for e in x], "the name")
+            # lane w712a: the names as DESCRIBED TEXTS (a label list's one form, `_text_in`): any character but NUL may be
+            # in a name, and the core refuses a NUL (was: joined at "\x1f", after this adapter's own refusal of a name
+            # holding it)
+            described = _text_in(names) if names is not None else None
             words = _K.LIST_WORDS
             handles = (c_int64 * len(items))(*[e._live() if issubclass(type(e), _Estimator) else words[e]
                                                for e in items])
             named.keep.append(handles)
             named.keep.append((items, [_lent_now(e) for e in items if issubclass(type(e), _Estimator)]))
-            named.push(key, _VALUE["estimator_list"], integer=len(items),
-                       text=names.encode("utf-8") if names is not None else None,
+            named.keep.append(described)
+            named.push(key, _VALUE["estimator_list"] | (VALUE_STRIDED if described is not None else 0),
+                       integer=len(items), tuple_addr=described.addr if described is not None else None,
                        handles_addr=ctypes.addressof(handles))
         elif seq and x and all(type(e) is tuple or type(e) is list for e in x) and any(
                 issubclass(type(i), _Estimator) for e in x for i in e):
@@ -3252,16 +3255,6 @@ def _pack(named, key, x, vtype):
         else:
             _push_object(named, key, t)  # (was this adapter's TypeError: the core refuses it at its stage)
     return named
-
-
-def _check_joined(key, names, what):
-    """The names the core takes joined by the unit separator in one NUL-ended text (an ESTIMATOR_LIST's names): a
-    name holding a NUL (the core would stop there) or a unit separator (it would split there) cannot be carried,
-    refused here in words, the one check the core cannot make (capi/mojolearn_core.h MOJOLEARN_VALUE_ESTIMATOR_LIST)."""
-    for n in names:
-        if "\0" in n or "\x1f" in n:
-            raise ValueError("%s: %s %r holds a NUL or unit-separator character, which the core's named values cannot "
-                             "carry" % (key.decode(), what, n))
 
 
 def _keywords(given):
@@ -3534,7 +3527,11 @@ def _tree_layout(value, key, arrays, digest):
             held.append((v, _lent_now(v)))
             kind, exact = _VALUE["estimator"], v._live()
         elif not digest and issubclass(t, (bool, int, float, str)):
-            _refuse_type(key.decode("utf-8", "replace"), t)
+            if id(t) not in _TENSOR_IDS:
+                _refuse_type(key.decode("utf-8", "replace"), t)
+            # (lane w712a: a generated tensor object inside a value, load_weights' (tensor, name): the handle it is)
+            i = int.__int__(v)
+            kind, exact, numbers[j] = _VALUE["int"], i, float(i)
         elif isinstance(v, (list, tuple)) if digest else _is_seq(v):
             if not digest:
                 v = _plain_seq(v)
@@ -5067,32 +5064,10 @@ def _pack_value(named, key, x, vtype, reading=None):
         t = type(x)
     if reading in ("json_text", "tree") and issubclass(t, (dict, list, tuple)):
         # ABI 14 (core-params row 11): a structured value the core reads as JSON text goes as ONE TREE value; the core
-        # writes the JSON (a path-like value of a param that takes a dict OR a file is its path, below)
+        # writes the JSON (a path-like value of a param that takes a dict OR a file is its path, below). Lane w712a: a
+        # list of tuples too ("tuple_items": load_weights' names), as every language sends it (was: each tuple's fields
+        # joined at "\x1f" here, for the core to split)
         return _pack_tree(named, key, x)
-    if reading == "tuple_texts" and (t is list or t is tuple):
-        # lane integ2 (nn1b W4, "tuple_items": [item types]): a list of tuples as TEXTS, each item the tuple's fields
-        # joined by "\x1f" (ints in decimal); the core splits them (load_weights' names). (fix-py audit: a field is
-        # written only when its type is a plain int / str (Python's or NumPy's); str() of any other field ran its
-        # __str__: such a value is an object the core refuses at the parameter's stage)
-        rows = []
-        for item in x:  # small-loop(the names of one load_weights call)
-            if type(item) is not list and type(item) is not tuple:
-                rows.append(item)
-                continue
-            fields = []
-            for f in item:  # small-loop(the fields of one name)
-                if id(type(f)) in _INT_IDS:
-                    fields.append(str(int(f)))
-                elif id(type(f)) in _STR_IDS:
-                    fields.append(str.__str__(f))
-                elif id(type(f)) in _PLAIN_TEXT_IDS:
-                    fields.append(str(f))  # (a bool, a float, None: C's own text, as before)
-                else:
-                    _push_object(named, key, type(f))
-                    return named
-            rows.append("\x1f".join(fields))
-        x = rows
-        t = list
     if not issubclass(t, (str, bytes)) and _type_lookup(t, "__fspath__") is not None:
         x = _fs_path(x, key.decode("utf-8", "replace"))
     elif reading == "path" and t is bytes:

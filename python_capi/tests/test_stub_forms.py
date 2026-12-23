@@ -1395,8 +1395,34 @@ def test_names_the_core_cannot_carry_are_refused():
     assert named.kinds == [rt._TREE_KIND | rt.VALUE_UNTYPED] and named.integers == [5]
     named = rt._pack(rt._Named(), b"class_weight", {"a\x1fb": 1.0, "c": 2.0}, "")
     assert named.kinds == [rt._TREE_KIND | rt.VALUE_UNTYPED] and named.integers == [5]
-    with pytest.raises(ValueError, match="cannot"):
-        rt._check_joined(b"estimators", ["a\x1fb"], "the name")
+
+
+def _described(named):
+    """The one value of `named` as (its descriptor, its bytes) when it is DESCRIBED TEXTS at tuples[0]."""
+    d = rt._Strided.from_address(named.tuples[0])
+    return d, ctypes.string_at(d.data, d.count)
+
+
+def test_a_list_of_estimators_describes_its_names():
+    # lane w712a: any character but NUL may be in a name; a NUL is sent with the byte count that shows it to the core
+    for names, raw in ((["a\x1fb", "c"], b"a\x1fb\0c\0"), (["a\0b", "é"], b"a\0b\0\xc3\xa9\0")):
+        named = rt._pack(rt._Named(), b"estimators", [(n, "drop") for n in names], "")
+        assert named.kinds == [rt._VALUE["estimator_list"] | rt.VALUE_STRIDED] and named.integers == [2]
+        assert named.texts == [None]
+        d, got = _described(named)
+        assert (d.dtype, d.rank, d.extents[0]) == (rt.DTYPE_TEXT, 1, 2) and got == raw
+    named = rt._pack(rt._Named(), b"estimators", ["drop", ml.KMeans()], "")
+    assert named.kinds == [rt._VALUE["estimator_list"]] and named.tuples == [None]  # (a plain list has no names)
+
+
+def test_a_list_of_tuples_is_one_tree():
+    # lane w712a (load_weights' names): the tuples as they are, a session's tensor object the handle it is
+    named = rt._pack_value(rt._Named(), b"names", [(3, "w\x1f1"), (4, "b", "transpose")], "", "tree")
+    assert named.kinds == [rt._TREE_KIND] and named.integers == [8]
+    words = (rt.c_int64 * 16).from_address(named.handles[0])
+    assert [w & 255 for w in words[0::2]] == [rt._W["TREE_LIST"], rt._W["TREE_TUPLE"], rt._VALUE["int"], rt._STR_KIND,
+                                              rt._W["TREE_TUPLE"], rt._VALUE["int"], rt._STR_KIND, rt._STR_KIND]
+    assert words[5] == 3 and words[11] == 4 and named.texts == [b"\0\0\0w\x1f1\0\0\0b\0transpose\0"]
 
 
 def test_a_dict_is_one_untyped_tree_whatever_its_mapping_type():
