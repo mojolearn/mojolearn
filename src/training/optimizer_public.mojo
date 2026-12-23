@@ -55,7 +55,6 @@ from training.optimizer_public_common import (
     stack_microbatches, step_lr,
 )
 from core.shared_slot import SharedSlot
-from core.device_write import publish_device_f32
 
 
 # ===========================================================================
@@ -384,7 +383,6 @@ def resident_get(ctx: DeviceContext, handle: Int, which: Int, dst: F32P, n: Int)
     opt_dev_pair(ctx, h)
     var pool = OPT_POOL.get_or_create_ptr()
     if which == 0:
-        publish_device_f32(ctx, Int(pool[].p[h].unsafe_ptr()), n)
         ctx.enqueue_copy(dst_ptr=dst, src_buf=pool[].p[h])
     else:
         ctx.enqueue_copy(dst_ptr=dst, src_buf=pool[].g[h])
@@ -457,7 +455,6 @@ def resident_param_copy_to(ctx: DeviceContext, handle: Int, off: Int, n: Int, ds
     var dst_view = DeviceBuffer[DType.float32](
         ctx, MutPointer[Float32, MutAnyOrigin](unsafe_from_address=dst), n, owning=False)
     ctx.enqueue_copy(dst_buf=dst_view, src_buf=src_view)
-    publish_device_f32(ctx, dst, n)
     _ = src_view^
     _ = dst_view^
 
@@ -469,8 +466,6 @@ def _caller_io(ctx: DeviceContext, req: PublicStep, h: Int, which: Int, up: Bool
     opt_dev_pair(ctx, h)
     var pool = OPT_POOL.get_or_create_ptr()
     var base = Int(pool[].p[h].unsafe_ptr()) if which == 0 else Int(pool[].g[h].unsafe_ptr())
-    if which == 0 and not up:
-        publish_device_f32(ctx, base, req.n_total)
     var op = I32P(unsafe_from_address=req.offsets)
     for j in range(req.j):  # driver-loop: over parameter tensors (one device copy each)
         var off = Int(op[j])
@@ -589,8 +584,6 @@ def _caller_tensor_step(ctx: DeviceContext, plan: DevicePlan, req: PublicStep) r
         Float32(hy.beta1), Float32(hy.beta2), Float32(hy.eps), Float32(hy.weight_decay), Float32(hy.momentum),
         Float32(hy.dampening), Float32(hy.max_norm) if clip else Float32(0.0), hy.maximize,
     )
-    if copies:
-        publish_device_f32(ctx, Int(pool[].p[h].unsafe_ptr()), req.n_total)
     for j in range(req.j):  # driver-loop: over parameter tensors (one device copy each, two when clipped)
         var off = Int(op[j])
         var n_j = Int(op[j + 1]) - off
@@ -847,9 +840,6 @@ def public_io(
         var off = Int(op[tensor])
         var n_j = Int(op[tensor + 1]) - off
         var dh = train_dev_alloc(ctx, n_j)
-        var pool = OPT_POOL.get_or_create_ptr()
-        if len(pool[].p[h]) >= off + n_j:
-            publish_device_f32(ctx, Int(pool[].p[h].unsafe_ptr()) + 4 * off, n_j)
         try:
             _ = resident_copy_dev(ctx, h, 0, dh, off, n_j, 1)
         except error:

@@ -36,18 +36,6 @@ def on_device(dtype_word: Int) -> Bool:
     return (dtype_word & DEVICE_ARRAY_BIT) != 0
 
 
-@always_inline
-def publish_device_f32(ctx: DeviceContext, address: Int, count: Int) raises:
-    """THE PUBLISHING PASS over `count` float32 words in device memory at `address`, enqueued on `ctx` after the work that
-    wrote them, before the copy that hands them to a caller: an optimizer's stepped parameters (lane w703c; a gradient's
-    clip and a function's `out=` before it). A computed NaN is then the ONE NaN word whichever device made it, as the CPU
-    column's pass over the same parameters writes it (training/optim_member.mojo `_publish_host_params`). One launch per
-    published buffer, once per step that publishes it (a step whose parameters stay in the optimizer's slot, after
-    params_to_device, publishes at params_to_host instead); nothing in a `fast` library."""
-    comptime if NAN_CANON_ON:
-        device_nan_words(ctx, address, count)
-
-
 def device_write[D: DType](ctx: DeviceContext, mut words: DeviceBuffer[D], address: Int, count: Int,
                            dtype: Int) raises:
     """The `count` elements of `words` (of storage type D, holding member dtype `dtype`: float32, float64, or complex64

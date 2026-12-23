@@ -186,7 +186,6 @@ from core.device_array_rule import (
     device_array_check, device_array_layout, device_array_served, device_array_written,
 )
 from core.device_write import DEVICE_ARRAY_BIT
-from core.nan_canon import NAN_CANON_ON, nan_canon_words
 from training.optimizer_device_mean import (  # lane w703c: microbatch and replica gradients that are device tensors
     DeviceMean, device_mean, MEAN_FOLD, MEAN_SCALE, MEAN_TREE, MEAN_HOST,
 )
@@ -895,17 +894,6 @@ def _step_homes(slot: _SlotPtr, arr: _Arrays, J: Int, reduced: Int, clips: Bool,
     if not on:
         return _StepHomes(arr, False, False)  # (a device gradient among them: `_check_f32`'s words)
     return _StepHomes(_device_block(slot, arr, arr.count if clips else J, lent), True, True)
-
-
-@always_inline
-def _publish_host_params(arr: _Arrays, J: Int):
-    """The CPU column's publishing pass over the parameters a step just wrote in the caller's arrays: a computed NaN is
-    the one NaN word (core/nan_canon.mojo), as the GPU columns write it on the device before they hand the parameters
-    back (core/device_write.mojo `publish_device_f32`; lane w703c). One read of the parameters a step, split over the
-    host's cores; compiled into an `identical` CPU library only."""
-    comptime if MEMBER_ROUTE_COLUMN_HOST and NAN_CANON_ON:
-        for j in range(J):  # driver-loop: over the parameter tensors (each pass split over the host's cores)
-            _ = nan_canon_words(arr.address(j), MEMBER_F32, arr.elements(j))
 
 
 def _device_array_refuse(what: String, arr: _Arrays, i: Int, written: Bool) raises:
@@ -2058,8 +2046,6 @@ def _step_torch(slot: _SlotPtr, call: _CallPtr, query: Int, reduced: Int = _AS_G
             slot[].step_call[0].request.caller_grads = homes.grads_device
             var out = _step_group(slot, gi)
             slot[].lr_used = Float64(out.lr)
-        if not p_dev:
-            _publish_host_params(arr, J)
         _ = len(lent.ptrs)  # read through `arr` above (AGENTS.md part 6)
         _ = len(lent.words)
         slot[].total_norm = total
@@ -2070,8 +2056,6 @@ def _step_torch(slot: _SlotPtr, call: _CallPtr, query: Int, reduced: Int = _AS_G
     slot[].step_call[0].request.caller_device = caller_params
     slot[].step_call[0].request.caller_grads = homes.grads_device
     var out = _step_group(slot, 0)
-    if not p_dev:
-        _publish_host_params(arr, J)
     _ = len(lent.ptrs)  # read through `arr` above (AGENTS.md part 6)
     _ = len(lent.words)
     if out.clip_ran:
@@ -2665,7 +2649,6 @@ def _seq_step(slot: _SlotPtr, call: _CallPtr, reduced: Int = _AS_GIVEN) raises:
     arr = homes.arr
     if G == 0:
         _seq_step_one(slot, homes, 0, J, -1.0)
-        _publish_host_params(arr, J)
         _ = len(lent.ptrs)  # read through `arr` above (AGENTS.md part 6)
         _ = len(lent.words)
         return
@@ -2676,7 +2659,6 @@ def _seq_step(slot: _SlotPtr, call: _CallPtr, reduced: Int = _AS_GIVEN) raises:
     # model's structure: the same table launch per group, with that group's lr and option words as its arguments)
     for gi in range(G):  # driver-loop: over parameter groups (one table step each)
         _seq_step_one(_SlotPtr(unsafe_from_address=slot[].seq_groups_at[gi]), homes, slot[].seq_bounds[gi], J, clipped)
-    _publish_host_params(arr, J)
     _ = len(lent.ptrs)  # read through `arr` above (AGENTS.md part 6)
     _ = len(lent.words)
 
