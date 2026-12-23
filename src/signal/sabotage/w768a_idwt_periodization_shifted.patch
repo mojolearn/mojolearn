@@ -1,0 +1,12 @@
+diff --git a/signal/sig_body.mojo b/signal/sig_body.mojo
+--- a/signal/sig_body.mojo
++++ b/signal/sig_body.mojo
+@@ -1102,7 +1102,7 @@
+     """`idwt_point` of pywt's periodization (lane w768a): the upsampled coefficients repeat with period 2 n and the
+     convolution is read at t = o + flen / 2 - 1, which is where pywt's upsampling_convolution_valid_sf_periodization puts
+     output o, so a dwt of an even length comes back sample for sample."""
+-    var t = o + flen // 2 - 1
++    var t = o + flen // 2  # SABOTAGE w768a-idwt-periodization-shifted: one sample late
+     var acc = Float32(0)
+     for k in range(flen):  # the taps, ascending
+         var u = _wrap(t - k, 2 * n)

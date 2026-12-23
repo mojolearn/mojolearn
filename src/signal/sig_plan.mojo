@@ -40,7 +40,8 @@ ISTFT: x = Zxx pairs (lines x nfreq x nseg), n = nfreq, b = window x scale (p0 w
   w21 (lane w671) = 1 for a two-sided input (input_onesided=False): the complex inverse and a complex64 output
   (lines x n_out pairs), 0 the one-sided irfft and a float32 output.
 DWT: y = cA, zf = cD, b = dec_lo, a = dec_hi, nc = filter length, p0 = mode (SIG_EXT_*).
-IDWT: x = cA (p1 = its length), zi = cD (n words), b = rec_lo, a = rec_hi, nc = filter length, n_out kept outputs.
+IDWT: x = cA (p1 = its length), zi = cD (n words), b = rec_lo, a = rec_hi, nc = filter length, n_out kept outputs,
+  p0 = SIG_EXT_PERIODIZATION for that mode, else 0 (no other mode changes a reconstruction).
 CWT: one scale: b = the integrated wavelet reversed (nc words), p0 = the crop, scale = -sqrt(scale) bits.
 CUSUM: y = S+, zf = S-, scale = target bits, w19 = slack k bits.
 PELT (host only): x = float64 samples (n x nc dims, C order), y = Int64 [count, breakpoints...] (n + 1 words),

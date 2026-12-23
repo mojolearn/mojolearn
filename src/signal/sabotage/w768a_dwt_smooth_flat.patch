@@ -1,0 +1,12 @@
+diff --git a/signal/sig_body.mojo b/signal/sig_body.mojo
+--- a/signal/sig_body.mojo
++++ b/signal/sig_body.mojo
+@@ -1038,7 +1038,7 @@
+     var edge = sig_x(x, line, 0 if left else n - 1, n, inner)
+     if mode == SIG_EXT_SMOOTH:
+         var near = sig_x(x, line, 1 if left else n - 2, n, inner)
+-        return ftz(edge + sig_mul(Float32(s), ftz(edge - near)))
++        return ftz(edge + sig_mul(Float32(0), ftz(edge - near)))  # SABOTAGE w768a-dwt-smooth-flat: the line has no slope
+     var span = n - 1
+     var k = s // span
+     var r = s - k * span

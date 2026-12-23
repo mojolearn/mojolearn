@@ -81,6 +81,7 @@ from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 from core.member_store import MemberStore
 from core.member_walk import walk_take_f32, walk_take_f64  # lane w19-core: the state walk's block copies
 from signal.native_abi import SIGNAL_OP_RUN_WORDS
+from signal.sig_body import SIG_EXT_PERIODIZATION, dwt_length, idwt_length
 from signal.sig_plan import SIG_WORDS, SIG_OP_DWT, SIG_OP_IDWT, SIG_OP_PELT
 from signal.wavelets import WaveletFilters, dwt_max_level
 from signal.signal_schema import WP_PATH_LEVEL, WP_PATH_INDEX, WP_PATH_TEXT_BYTES, WP_PATH_TEXT_AT
@@ -498,7 +499,7 @@ def _wp_geometry(slot: _Slot, rows: Int, cols: Int, flen: Int, saved_maxlevel: I
     slot[].offsets.append(0)
     var total = 0
     for level in range(1, maxlevel + 1):  # driver-loop: over the tree's levels
-        var length = (slot[].lengths[level - 1] + flen - 1) // 2
+        var length = dwt_length(slot[].lengths[level - 1], flen, slot[].mode)
         var words_here = slot[].outer * length * slot[].inner
         if level > 30 or total + (1 << level) * words_here > _WP_MAX_WORDS:
             slot[].clear()
@@ -778,7 +779,7 @@ def _wp_reconstruct(slot: _Slot, call: _Call) raises:
     var at = List[Int](length=maxlevel + 1, fill=0)
     var scratch_words = 0
     for lv in range(maxlevel, 0, -1):  # driver-loop: over the levels, bottom up (lengths, metadata)
-        keep[lv] = min(slot[].lengths[lv - 1], 2 * cur - flen + 2)
+        keep[lv] = min(slot[].lengths[lv - 1], idwt_length(cur, flen, slot[].mode))
         cur = keep[lv]
         if lv > 1:
             at[lv] = scratch_words
@@ -804,6 +805,8 @@ def _wp_reconstruct(slot: _Slot, call: _Call) raises:
             var w = _program(words, SIG_OP_IDWT, a_addr, y_addr, Int(rec_lo.unsafe_ptr()), Int(rec_hi.unsafe_ptr()),
                              slot[].outer, slot[].inner, length, keep[lv], flen)
             words[w + 5] = Int64(d_addr)
+            if slot[].mode == SIG_EXT_PERIODIZATION:  # the one mode with a reconstruction of its own (lane w768a)
+                words[w + 12] = Int64(SIG_EXT_PERIODIZATION)
             words[w + 13] = Int64(length)
         length = keep[lv]
     _run(call, words)

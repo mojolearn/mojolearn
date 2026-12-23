@@ -40,6 +40,7 @@ from signal.sig_body import (
     fir_point, fir_zf_point, iir_line, sos_line, filtfilt_line, sosfiltfilt_line, upfirdn_point, welch_stat_point,
     welch_seg_point, welch_power_point, stft_out_point, csd_point, istft_point, dwt_point, idwt_point, cwt_point,
     cusum_line, PAD_NONE, SIG_DETREND_NONE, gust_line, csd_src_line, welch_median_point, csd_median_point,
+    idwt_point_periodic, wave_more,
 )
 from signal.sig_plan import (
     SigProgram, SIG_OP_FIR, SIG_OP_IIR, SIG_OP_SOS, SIG_OP_FILTFILT, SIG_OP_SOSFILTFILT, SIG_OP_UPFIRDN, SIG_OP_WELCH,
@@ -540,7 +541,7 @@ def sig_istft2_kernel(
                           Int(crop), no)
 
 
-def sig_wave_kernel(
+def sig_wave_kernel[MORE: Bool](
     x: MutPointer[Float32, MutAnyOrigin],
     y: MutPointer[Float32, MutAnyOrigin],
     second: MutPointer[Float32, MutAnyOrigin],
@@ -557,13 +558,19 @@ def sig_wave_kernel(
     negsq: Float32,
 ):
     """Output word e = line x n_out + o of dwt (cA into y, cD into `second`), idwt (cA in x, cD in `second`) or one
-    cwt scale."""
+    cwt scale. MORE (lane w768a, `wave_more`: chosen once per launch): dwt or idwt under the modes of the second body."""
     var e = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if e >= Int(total):
         return
     var no = Int(n_out)
     var line = e // no
     var o = e - line * no
+    comptime if MORE:
+        if Int(op) == SIG_OP_DWT:
+            dwt_point[True](x, y, second, b, a, Int(nc), line, o, Int(n), no, Int(inner), Int(mode))
+        else:
+            idwt_point_periodic(x, second, b, a, Int(nc), line, o, Int(na), Int(n), no, Int(inner), y)
+        return
     if Int(op) == SIG_OP_DWT:
         dwt_point(x, y, second, b, a, Int(nc), line, o, Int(n), no, Int(inner), Int(mode))
     elif Int(op) == SIG_OP_IDWT:
@@ -1016,8 +1023,14 @@ def _wavelet_device(ctx: DeviceContext, p: SigProgram) raises:
             bitcast[DType.float32](UInt32(p.w19)),
             grid_dim=(_grid(lines), 1, 1), block_dim=(SIG_TPB, 1, 1),
         )
+    elif (op == SIG_OP_DWT or op == SIG_OP_IDWT) and wave_more(p.p0):
+        ctx.enqueue_function[sig_wave_kernel[True]](
+            x.unsafe_ptr(), y.unsafe_ptr(), second.unsafe_ptr(), b.unsafe_ptr(), a.unsafe_ptr(), Int32(out_words),
+            Int32(op), Int32(p.nc), Int32(p.n), Int32(p.n_out), Int32(p.inner), Int32(p.p0), Int32(p.p1), p.scale,
+            grid_dim=(_grid(out_words), 1, 1), block_dim=(SIG_TPB, 1, 1),
+        )
     else:
-        ctx.enqueue_function[sig_wave_kernel](
+        ctx.enqueue_function[sig_wave_kernel[False]](
             x.unsafe_ptr(), y.unsafe_ptr(), second.unsafe_ptr(), b.unsafe_ptr(), a.unsafe_ptr(), Int32(out_words),
             Int32(op), Int32(p.nc), Int32(p.n), Int32(p.n_out), Int32(p.inner), Int32(p.p0), Int32(p.p1), p.scale,
             grid_dim=(_grid(out_words), 1, 1), block_dim=(SIG_TPB, 1, 1),

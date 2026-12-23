@@ -10,8 +10,8 @@ path of core/schema/signal.json refuses what the door refuses, as the door says 
                        `wavelet_order`: pywt's unknown name, a pywt name this family does not derive, else its
                        vanishing moments); packs the order (WaveletFilters' argument)
   wave_mode_hook       WaveletPacket `mode` (pack word 2): `_wave_mode` (:1462-1480: a str, lower-cased; pywt's
-                       short names; the five pywt modes not built, by name; any other name pywt's words); packs the
-                       SIG_EXT_* code (signal/sig_body.mojo)
+                       nine modes and short names; any other name pywt's words); packs the SIG_EXT_* code
+                       (signal/sig_body.mojo)
   wp_path_hook         WaveletPacket.__getitem__ `path` (option word 0): a node path of 'a' / 'd' characters packs
                        [0] its level (its length) and [1] its natural index (a = 0, d = 1, the first character the
                        most significant bit: the order `_wp_paths(level, False)` lists); a path that is no node
@@ -31,6 +31,7 @@ from core.member_schema_text import schema_word_put, schema_hook_refuse, schema_
 from signal.wavelets import wavelet_order
 from signal.sig_body import (
     SIG_EXT_ZERO, SIG_EXT_CONSTANT, SIG_EXT_SYMMETRIC, SIG_EXT_REFLECT, SIG_EXT_PERIODIC, SIG_EXT_ANTISYMMETRIC,
+    SIG_EXT_SMOOTH, SIG_EXT_ANTIREFLECT, SIG_EXT_PERIODIZATION,
 )
 
 #: wp_path_hook's option words (signal/signal_member.mojo reads them by these indexes)
@@ -88,8 +89,7 @@ def wavelet_name_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mu
 def wave_mode_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
                    validate: Bool) raises:
     """WaveletPacket `mode` (module note): pywt's extension modes and short names, lower-cased first as the door's
-    `_text` does; the five pywt modes the family does not build are refused by name; any other name in pywt's
-    words."""
+    `_text` does; any other name is refused in pywt's words."""
     ref value = finals[at]  # read in place (care-trees-stats: was a whole SchemaValue copy per hook call)
     if value.kind != SCHEMA_VALUE_TEXT:
         _not_text(e, at, value, validate)
@@ -108,10 +108,12 @@ def wave_mode_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut w
         code = SIG_EXT_PERIODIC
     elif s == "antisymmetric":
         code = SIG_EXT_ANTISYMMETRIC
-    elif s == "smooth" or s == "sp1" or s == "antireflect" or s == "periodization" or s == "per":
-        _ = schema_hook_refuse(validate, "ValueError: mojolearn.signal.WaveletPacket: mode '" + s + "' is not "
-            + "available; the modes are zero, constant, symmetric, reflect, periodic and antisymmetric")
-        return
+    elif s == "smooth" or s == "sp1":
+        code = SIG_EXT_SMOOTH
+    elif s == "antireflect":
+        code = SIG_EXT_ANTIREFLECT
+    elif s == "periodization" or s == "per":
+        code = SIG_EXT_PERIODIZATION
     else:
         _ = schema_hook_refuse(validate, "ValueError: Unknown mode name '" + s + "'.")
         return

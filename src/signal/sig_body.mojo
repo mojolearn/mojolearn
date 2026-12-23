@@ -954,6 +954,33 @@ comptime SIG_EXT_SYMMETRIC = 2
 comptime SIG_EXT_REFLECT = 3
 comptime SIG_EXT_PERIODIC = 4
 comptime SIG_EXT_ANTISYMMETRIC = 5
+#: the modes of the second body (lane w768a; `wave_more`): pywt's smooth (sp1), antireflect and periodization (per)
+comptime SIG_EXT_SMOOTH = 6
+comptime SIG_EXT_ANTIREFLECT = 7
+comptime SIG_EXT_PERIODIZATION = 8
+
+
+@always_inline
+def wave_more(mode: Int) -> Bool:
+    """Whether a DWT or IDWT program's mode word asks for the bodies compiled with MORE True: read once per program, so a
+    program of the other modes runs the statements it ran before."""
+    return mode >= SIG_EXT_SMOOTH
+
+
+@always_inline
+def dwt_length(n: Int, flen: Int, mode: Int) -> Int:
+    """The outputs of one dwt of n samples (pywt.dwt_coeff_len)."""
+    if mode == SIG_EXT_PERIODIZATION:
+        return (n + 1) // 2
+    return (n + flen - 1) // 2
+
+
+@always_inline
+def idwt_length(n: Int, flen: Int, mode: Int) -> Int:
+    """The samples of one idwt of n coefficients (pywt.idwt)."""
+    if mode == SIG_EXT_PERIODIZATION:
+        return 2 * n
+    return 2 * n - flen + 2
 
 
 @always_inline
@@ -992,14 +1019,59 @@ def dwt_ext(x: SigPtr, line: Int, n: Int, inner: Int, mode: Int, t: Int) -> Floa
 
 
 @always_inline
-def dwt_point(x: SigPtr, ca: SigPtr, cd: SigPtr, lo: SigPtr, hi: SigPtr, flen: Int, line: Int, o: Int, n: Int,
-              n_out: Int, inner: Int, mode: Int):
+def dwt_ext_more(x: SigPtr, line: Int, n: Int, inner: Int, mode: Int, t: Int) -> Float32:
+    """`dwt_ext` for the modes of `wave_more`, to any distance:
+      smooth         the straight line through the last two samples, e + s (e - i) at distance s past the end sample e
+                     with neighbour i
+      antireflect    odd about the end sample: 2 e - x(s inside the end); past the other end the same rule again, so a
+                     whole span of n - 1 samples adds e less the far end each time
+      periodization  period n, or n + 1 with the last sample twice when n is odd
+    One sample is repeated."""
+    if t >= 0 and t < n:
+        return sig_x(x, line, t, n, inner)
+    if n == 1:
+        return sig_x(x, line, 0, n, inner)
+    if mode == SIG_EXT_PERIODIZATION:
+        return sig_x(x, line, min(_wrap(t, n + (n & 1)), n - 1), n, inner)
+    var left = t < 0
+    var s = -t if left else t - (n - 1)
+    var edge = sig_x(x, line, 0 if left else n - 1, n, inner)
+    if mode == SIG_EXT_SMOOTH:
+        var near = sig_x(x, line, 1 if left else n - 2, n, inner)
+        return ftz(edge + sig_mul(Float32(s), ftz(edge - near)))
+    var span = n - 1
+    var k = s // span
+    var r = s - k * span
+    var inside = r if (k & 1) == 0 else span - r
+    var v = sig_x(x, line, inside if left else n - 1 - inside, n, inner)
+    var turns = k + 1
+    if (k & 1) == 0:
+        v = ftz(ftz(edge - v) + edge)
+        turns = k
+    if turns == 0:
+        return v
+    var far = sig_x(x, line, n - 1 if left else 0, n, inner)
+    return ftz(v + sig_mul(Float32(turns), ftz(edge - far)))
+
+
+@always_inline
+def dwt_point[MORE: Bool = False](x: SigPtr, ca: SigPtr, cd: SigPtr, lo: SigPtr, hi: SigPtr, flen: Int, line: Int,
+                                  o: Int, n: Int, n_out: Int, inner: Int, mode: Int):
     """Output o of line `line` of pywt.dwt: cA_o = sum_j lo_j x(2 o + 1 - j), cD_o the same with hi, j ascending
-    (pywt's downsampling convolution), x extended by `mode`."""
+    (pywt's downsampling convolution), x extended by `mode`. MORE (`wave_more`, chosen at compile time for a whole
+    program): the other three modes; periodization is centred, x(2 o + flen / 2 - j)."""
     var acc_a = Float32(0)
     var acc_d = Float32(0)
+    var newest = 2 * o + 1
+    comptime if MORE:
+        if mode == SIG_EXT_PERIODIZATION:
+            newest = 2 * o + flen // 2
     for j in range(flen):  # the taps, ascending
-        var v = dwt_ext(x, line, n, inner, mode, 2 * o + 1 - j)
+        var v: Float32
+        comptime if MORE:
+            v = dwt_ext_more(x, line, n, inner, mode, newest - j)
+        else:
+            v = dwt_ext(x, line, n, inner, mode, newest - j)
         acc_a = ftz(acc_a + sig_mul(ftz(lo.unsafe_load(j)), v))
         acc_d = ftz(acc_d + sig_mul(ftz(hi.unsafe_load(j)), v))
     var at = sig_at(line, o, n_out, inner)
@@ -1018,6 +1090,23 @@ def idwt_point(ca: SigPtr, cd: SigPtr, rlo: SigPtr, rhi: SigPtr, flen: Int, line
     for k in range(flen):  # the taps, ascending
         var u = t - k
         if u >= 0 and (u & 1) == 0 and u // 2 < n:
+            var m = u // 2
+            acc = ftz(acc + sig_mul(ftz(rlo.unsafe_load(k)), sig_x(ca, line, m, na, inner)))
+            acc = ftz(acc + sig_mul(ftz(rhi.unsafe_load(k)), sig_x(cd, line, m, n, inner)))
+    y.unsafe_store(sig_at(line, o, n_out, inner), acc)
+
+
+@always_inline
+def idwt_point_periodic(ca: SigPtr, cd: SigPtr, rlo: SigPtr, rhi: SigPtr, flen: Int, line: Int, o: Int, na: Int, n: Int,
+                        n_out: Int, inner: Int, y: SigPtr):
+    """`idwt_point` of pywt's periodization (lane w768a): the upsampled coefficients repeat with period 2 n and the
+    convolution is read at t = o + flen / 2 - 1, which is where pywt's upsampling_convolution_valid_sf_periodization puts
+    output o, so a dwt of an even length comes back sample for sample."""
+    var t = o + flen // 2 - 1
+    var acc = Float32(0)
+    for k in range(flen):  # the taps, ascending
+        var u = _wrap(t - k, 2 * n)
+        if (u & 1) == 0:
             var m = u // 2
             acc = ftz(acc + sig_mul(ftz(rlo.unsafe_load(k)), sig_x(ca, line, m, na, inner)))
             acc = ftz(acc + sig_mul(ftz(rhi.unsafe_load(k)), sig_x(cd, line, m, n, inner)))
