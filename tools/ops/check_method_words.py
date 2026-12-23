@@ -5,7 +5,21 @@
 AGENTS.md part 2, "A name runs what it names; a GPU request is never silently served on the CPU" (Andrew, on linprog:
 "highs, highs-ds and highs-ipm currently all select the same revised simplex implementation. That is misleading ...
 I would require a genuine implementation or an explicit refusal"). This check reads the schema, the one description
-of every public parameter (src/core/schema/*.json and functions/*.json), and the tests, and fails on:
+of every public parameter (src/core/schema/*.json and functions/*.json), and the tests, and fails on the findings
+below.
+
+WHICH PARAMETERS ARE SCANNED (audit w749a): by TYPE. Every parameter whose words the schema serves by spelling (an
+"enum", or a "union" / "hook" with a spellings table) is a method-like parameter unless its NAME is on the deny-list
+tools/ops/method_words_not_algorithms.tsv, each row with the reason its words are not algorithm words (a metric, a
+dtype, a kernel: the word changes what is computed). A parameter with an algorithm NAME (method, solver, algorithm,
+..., `is_method_name`) is scanned whatever its type. So an enum under a name nobody thought of is scanned until
+someone writes why it is not an algorithm word; before, an allow-list of names decided, and a method-like enum under
+another name was never looked at.
+
+WHAT COUNTS AS EXECUTED (audit w749a): a word is executed only by a call that RAN. A case is read in order
+(`_estimator_case`): a word given by "construct" or "set_params" counts when a later call with a "method" expects no
+refusal; a word that is set and then only refused does not (before, a refusal test of algorithm='kd_tree' counted as
+the test that executes 'kd_tree').
 
   SAME_BODY  two words of one `method`-like parameter that the schema gives ONE code (so one body runs for both)
              unless tools/ops/method_words_same_body.tsv declares the group, with its class:
@@ -52,6 +66,7 @@ SCHEMA = ROOT / "src" / "core" / "schema"
 TESTS = [ROOT / "src" / "core" / "schema" / "verify_lanes.d", ROOT / "src" / "capi" / "tests"]
 SAME_BODY = ROOT / "tools" / "ops" / "method_words_same_body.tsv"
 OWED = ROOT / "tools" / "ops" / "method_words_untested.tsv"
+NOT_ALGORITHMS = ROOT / "tools" / "ops" / "method_words_not_algorithms.tsv"
 
 #: the parameter names that choose an algorithm (a name ending _algorithm or _solver is one too: fit_algorithm,
 #: transform_algorithm, neighbors_algorithm, eigen_solver, svd_solver, tr_solver)
@@ -63,8 +78,43 @@ TEST_GLOBS = ("*.json",)
 TEST_SKIP_DIRS = {"stand_in", "cross_language"}
 
 
-def is_method_like(name):
+def is_method_name(name):
+    """A name that chooses an algorithm whatever the parameter's type (the WORD_UNREAD rule reads it: a parameter of
+    type "ignored" has no words to scan)."""
     return isinstance(name, str) and (name in METHOD_LIKE or name.endswith(("_algorithm", "_solver")))
+
+
+def is_method_like(param, denied=frozenset()):
+    """Whether a schema parameter is scanned (audit w749a: BY TYPE, so a method-like enum under a name nobody listed
+    is scanned too). Scanned: every parameter whose words the schema serves by spelling (type "enum", or a "union" /
+    "hook" with a spellings table) unless its NAME is on the deny-list of enums that are not algorithm words
+    (tools/ops/method_words_not_algorithms.tsv: a metric, a dtype, a boundary mode: the word changes WHAT is
+    computed, so two spellings on one code are the reference's aliases of one quantity); and every parameter with an
+    algorithm name (`is_method_name`), whatever its type. A new enum is therefore scanned until someone writes why
+    it is not an algorithm word."""
+    name = param.get("name")
+    if not isinstance(name, str):
+        return False
+    if is_method_name(name):
+        return True
+    if name in denied:
+        return False
+    return param.get("type") in ("enum", "union", "hook") and bool(served_spellings(param))
+
+
+def read_not_algorithms(path):
+    """The deny-list: {name} of the enum parameters whose words are not algorithm words; name <TAB> reason, '#'
+    comments. A missing file is an empty list (every enum is scanned)."""
+    names = set()
+    if path is None or not Path(path).exists():
+        return frozenset()
+    for line in Path(path).read_text().splitlines():
+        if not line.strip() or line.startswith("#"):
+            continue
+        cells = [c.strip() for c in line.split("\t")]
+        if len(cells) >= 2 and cells[0] and cells[1]:
+            names.add(cells[0])
+    return frozenset(names)
 
 
 def fold(word):
@@ -101,10 +151,10 @@ def shared_groups(spellings):
     return sorted(groups)
 
 
-def schema_rows(path, base):
+def schema_rows(path, base, denied=frozenset()):
     """The method-like parameters of one schema file: [(file, owner, where, name, type, spellings, doc, default)].
     `owner` is the public name a test calls (an estimator's class, a function's path) and `where` "construct" for an
-    estimator's own parameter or a function's, else the method's name."""
+    estimator's own parameter or a function's, else the method's name. `denied`: `read_not_algorithms`' names."""
     try:
         doc = json.loads(Path(path).read_text())
     except (OSError, ValueError):
@@ -114,7 +164,7 @@ def schema_rows(path, base):
 
     def take(owner, where, params):
         for p in params or []:
-            if isinstance(p, dict) and is_method_like(p.get("name")):
+            if isinstance(p, dict) and is_method_like(p, denied):
                 rows.append((rel, owner, where, p["name"], p.get("type", ""), served_spellings(p),
                              p.get("doc", "") if isinstance(p.get("doc"), str) else "", p.get("default")))
 
@@ -132,44 +182,119 @@ def schema_rows(path, base):
     return rows
 
 
+def _given_words(spec):
+    """{key: word} of the text values one "construct" / "set_params" / "params" / "values" gives: a mapping
+    {key: word}, or a list of {"param" | "key": k, "value" | "text": w}."""
+    given = {}
+    if isinstance(spec, dict):
+        for k, w in spec.items():
+            if isinstance(k, str) and isinstance(w, str):
+                given[k] = w
+    elif isinstance(spec, list):
+        for item in spec:
+            if isinstance(item, dict):
+                k = item.get("key", item.get("param"))
+                w = item.get("text", item.get("value"))
+                if isinstance(k, str) and isinstance(w, str):
+                    given[k] = w
+    return given
+
+
+def _refuses(node):
+    """A case, a test or a call that expects a refusal: it executes nothing."""
+    return bool(node.get("refusal")) or bool(node.get("expect_refusal"))
+
+
+def _estimator_case(node, owners, words):
+    """One estimator case (a member case of src/capi/tests/member_cases_*.json or a verify test): the words that were
+    in force when a call RAN. The case is walked in order: "construct" and a top-level "set_params" give the first
+    words, a call's "set_params" replaces them, {"make": {...}, "as": "$name"} makes another object with its own
+    words, and a call with a "method" (on the case's object, or "on" a made one) that expects no refusal executes
+    that object's words. A word set and then only refused (the fit that follows it expects a refusal) is NOT
+    executed: a refusal test never counts as coverage of the word it refuses. A test with no "calls" runs its
+    estimator's fit (the verify tests' default), unless it expects a refusal."""
+    owner = node["estimator"]
+    objects = {"": (owner, dict(_given_words(node.get("construct"))))}
+    objects[""][1].update(_given_words(node.get("set_params")))
+
+    def ran(name):
+        obj_owner, given = objects.get(name, objects[""])
+        owners.add(obj_owner)
+        for k, w in given.items():
+            words.add((obj_owner, k, w))
+
+    if _refuses(node):
+        return
+    calls = node.get("calls")
+    if not isinstance(calls, list):
+        ran("")
+        return
+    for call in calls:
+        if not isinstance(call, dict):
+            continue
+        made = call.get("make")
+        if isinstance(made, dict) and isinstance(made.get("estimator"), str):
+            objects[str(call.get("as", ""))] = (made["estimator"], dict(_given_words(made.get("construct"))))
+            continue
+        target = str(call.get("on", ""))
+        if "set_params" in call:
+            obj_owner, given = objects.get(target, objects[""])
+            given.update(_given_words(call["set_params"]))
+        if isinstance(call.get("method"), str) and not _refuses(call):
+            ran(target)
+
+
+def _function_words(node, owner, words):
+    """The texts a function's case gives, anywhere under it: {"key" | "param": k, "text" | "value": w} items and the
+    items of a "values" / "params" / "construct" mapping. A part of the case that expects a refusal is skipped."""
+    if isinstance(node, list):
+        for item in node:
+            _function_words(item, owner, words)
+        return
+    if not isinstance(node, dict) or _refuses(node):
+        return
+    for k, w in _given_words([node]).items():
+        words.add((owner, k, w))
+    for name in ("values", "params", "construct"):
+        if isinstance(node.get(name), dict):
+            for k, w in _given_words(node[name]).items():
+                words.add((owner, k, w))
+    for value in node.values():
+        _function_words(value, owner, words)
+
+
 def test_rows(path):
-    """What one test file passes: (owners called, {(owner, key, word)}). An owner is a dict's "function" or
-    "estimator" (it holds for the dict's subtree); a word is a text given for a key: {"key": k, "text": w},
-    {"param": k, "value": w} or an item of a "construct" / "params" / "set_params" mapping. A function case that
-    expects a refusal executes nothing and is skipped."""
+    """What one test file EXECUTES: (owners called, {(owner, key, word)}). An estimator's case or verify test is
+    read by `_estimator_case` (in order, a refused call executes nothing). A function's case or test (a dict with
+    "function") gives the texts of its "values" / "params" / "construct" unless it expects a refusal. Anything else
+    is walked for those two shapes."""
     try:
         doc = json.loads(Path(path).read_text())
     except (OSError, ValueError):
         return set(), set()
     owners, words = set(), set()
 
-    def walk(node, owner):
+    def walk(node):
         if isinstance(node, list):
             for item in node:
-                walk(item, owner)
+                walk(item)
             return
         if not isinstance(node, dict):
             return
-        for key in ("function", "estimator"):
-            if isinstance(node.get(key), str):
-                owner = node[key]
-                if key == "function" and node.get("refusal"):
-                    return
-                owners.add(owner)
-        if owner:
-            key = node.get("key", node.get("param"))
-            word = node.get("text", node.get("value"))
-            if isinstance(key, str) and isinstance(word, str):
-                words.add((owner, key, word))
-            for name in ("construct", "params", "set_params"):
-                if isinstance(node.get(name), dict):
-                    for k, w in node[name].items():
-                        if isinstance(w, str):
-                            words.add((owner, k, w))
+        if isinstance(node.get("estimator"), str):
+            _estimator_case(node, owners, words)
+            return
+        if isinstance(node.get("function"), str):
+            if _refuses(node):
+                return
+            owner = node["function"]
+            owners.add(owner)
+            _function_words(node, owner, words)
+            return
         for value in node.values():
-            walk(value, owner)
+            walk(value)
 
-    walk(doc, "")
+    walk(doc)
     return owners, words
 
 
@@ -219,13 +344,13 @@ def test_files(dirs):
 
 
 def _schema_job(job):
-    return schema_rows(job[0], job[1])
+    return schema_rows(job[0], job[1], job[2])
 
 
-def gather(schema_dir, test_dirs, jobs):
+def gather(schema_dir, test_dirs, jobs, denied=frozenset()):
     """(schema rows, owners called, words passed), every file parsed in its own worker."""
     schema_dir = Path(schema_dir)
-    schema_files = [(str(p), str(schema_dir)) for p in sorted(schema_dir.rglob("*.json"))
+    schema_files = [(str(p), str(schema_dir), denied) for p in sorted(schema_dir.rglob("*.json"))
                     if "verify_lanes.d" not in p.parts and "constants" not in p.parts and "adapters" not in p.parts]
     tests = [str(p) for p in test_files(test_dirs)]
     if jobs <= 1:
@@ -256,6 +381,8 @@ def untested_words(rows, owners, words):
         for word in sorted(spellings):
             if (owner, name, fold(word)) in passed:
                 seen_codes.add(repr(spellings[word]))
+            elif isinstance(default, str) and fold(default) == fold(word) and owner in owners:
+                seen_codes.add(repr(spellings[word]))  # the default word ran: so did every spelling of its code
         for word in sorted(spellings):
             if (owner, name, fold(word)) in passed:
                 continue
@@ -267,8 +394,8 @@ def untested_words(rows, owners, words):
     return sorted(missing)
 
 
-def check(schema_dir, test_dirs, same_body_path, owed_path, jobs, write_owed):
-    rows, owners, words = gather(schema_dir, test_dirs, jobs)
+def check(schema_dir, test_dirs, same_body_path, owed_path, jobs, write_owed, not_algorithms_path=None):
+    rows, owners, words = gather(schema_dir, test_dirs, jobs, read_not_algorithms(not_algorithms_path))
     declared, problems = read_same_body(same_body_path)
     used = set()
     groups_declared = 0
@@ -331,6 +458,7 @@ def main(argv=None):
     ap.add_argument("--tests", action="append", default=None)
     ap.add_argument("--same-body", default=str(SAME_BODY))
     ap.add_argument("--owed", default=str(OWED))
+    ap.add_argument("--not-algorithms", default=str(NOT_ALGORITHMS))
     ap.add_argument("--write-owed", action="store_true")
     ap.add_argument("--jobs", type=int, default=os.cpu_count() or 1)
     args = ap.parse_args(argv)
@@ -339,7 +467,7 @@ def main(argv=None):
         return 2
     code, params, groups, served, owed, problems = check(args.schema, args.tests or [str(t) for t in TESTS],
                                                          args.same_body, args.owed, max(args.jobs, 1),
-                                                         args.write_owed)
+                                                         args.write_owed, args.not_algorithms)
     for line in problems:
         print(line)
     print("check_method_words: %d method-like params, %d shared-code groups declared, %d served words, %d owed, "

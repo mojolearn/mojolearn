@@ -1,0 +1,73 @@
+# The enum parameters whose words are NOT algorithm words (tools/ops/check_method_words.py; audit w749a, 2026-12-23).
+# The check scans every parameter whose words the schema serves by spelling; a name listed here is left out, because
+# its word changes WHAT is computed or how a value is written, never which algorithm computes one result: two
+# spellings on one code are then the reference's own aliases of one quantity ('l2' beside 'euclidean', 'f4' beside
+# 'float32'). One row per NAME: name <TAB> why its words are not algorithm words. A name that chooses how a result is
+# computed (a solver, a method, a search structure, an initialization scheme) is never listed: it stays scanned.
+metric	the distance or score that is computed; the reference's alias spellings of one distance share a code
+output_metric	the distance of the embedding space; alias spellings of one distance
+target_metric	the distance of the targets; alias spellings of one distance
+distance_metric	the distance that is computed; alias spellings of one distance
+affinity	the similarity that is computed, not how
+kernel	the kernel function that is computed; 'poly' and 'polynomial' are one kernel
+dtype	the element type of the answer; NumPy's spellings of one type share a code
+btype	the filter's band type; SciPy's spellings of one type
+type	the trend that is removed; SciPy's short spellings
+detrend	the trend that is removed; SciPy's short spellings
+alternative	the hypothesis that is tested; SciPy's spellings of one hypothesis
+dist	the distribution that is tested or assumed; the reference's alias names of one distribution
+func	the elementwise function that is applied; alias names of one function
+score_func	the scoring function that is computed
+select	which eigenvalues are returned; SciPy's short and long spellings
+output	the form of the answer (real or complex Schur form; an output kind); short and long spellings
+which	which eigenvalues are wanted; the reference's upper-case words and their lower-case spellings
+return_as	the container of the answer
+rank	how a rank is given; MNE's words of one meaning
+reg	the covariance estimate's regularization word, refused or served by its own row
+alphas	a deprecation placeholder word of the reference, not a choice
+penalty	the penalty term of the objective, which changes the result
+scoring	the score that is computed
+level	the state-space component's specification; statsmodels' long and short spellings of one component
+trend	the trend component; long and short spellings of one component
+seasonal	the seasonal component; long and short spellings of one component
+criterion	the split criterion or information criterion that is computed; scikit-learn's alias names of one criterion
+loss	the loss function of the objective, which changes the result
+assume_a	the structure the caller asserts of the matrix; the solution is defined by the system ('banded' is solved as 'general': the same solution)
+objective_function	the quality function that is optimized; leidenalg's partition-type names of one quality share a code
+norm	the norm or normalization that is computed
+nan_policy	what a NaN does to the answer
+average	the averaging that is computed
+multioutput	how the outputs' scores are combined
+weights	the weighting of the neighbours or samples, which changes the result
+ties	the rule for ties, which changes the result
+scaling	the scaling of the answer
+window	the window function that is applied
+normalization	the normalization that is applied
+link	the link function of the model
+device	where the estimator runs, checked by the device rule
+numeric_mode	the numeric mode, checked by its own rule
+backend	accepted for compatibility: one backend here
+strip_accents	the text normalization that is applied
+analyzer	what a token is
+decode_error	what a decoding error does
+input	what the input holds
+order	the memory or sort order of the answer
+kind	the kind of answer or interpolation that is computed
+side	which side a search returns
+handle_unknown	what an unknown category does
+output_distribution	the target distribution of the transform
+class_weight	the class weighting, which changes the result
+multi_class	the multiclass form of the model
+learning_rate	the learning-rate schedule of the model, a part of the method's definition
+activation	the activation function of the model
+nonlinearity	the activation function of the model
+linkage	the linkage criterion that defines the clustering (a different criterion is a different result)
+cov_type	the covariance estimate that is reported
+conformity_score	the conformity score that is computed
+response_method	which of the estimator's outputs is read
+target_type	the kind of target
+voting	how the votes are combined, which changes the result
+stack_method	which of the estimators' outputs is stacked
+strategy	the rule a baseline or an imputer applies, which changes the result
+model	the model form that is fitted
+estimator	the estimator that is wrapped

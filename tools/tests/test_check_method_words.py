@@ -122,6 +122,76 @@ def test_an_untested_word_fails_unless_owed_and_a_stale_row_fails(tmp_path):
     assert code == 1 and problems[0].startswith("WORD_OWED_STALE optimize.linprog method='highs-ipm'")
 
 
+def _neighbors(spellings):
+    p = {"name": "algorithm", "type": "enum", "default": "brute", "spellings": spellings, "doc": "the search"}
+    return {"name": "NearestNeighbors", "params": [p]}
+
+
+def _member_case(calls, construct=()):
+    return {"name": "c", "estimator": "NearestNeighbors",
+            "construct": [{"param": k, "kind": "str", "value": w} for k, w in construct], "calls": calls}
+
+
+def test_a_word_that_is_set_and_then_only_refused_is_not_executed(tmp_path):
+    """Audit w749a: a refusal test of algorithm='kd_tree' is not the test that executes 'kd_tree'."""
+    e = _neighbors({"brute": 0, "kd_tree": 1, "ball_tree": 2})
+    refused = _member_case([
+        {"set_params": [{"key": "algorithm", "kind": "str", "text": "kd_tree"}]},
+        {"method": "fit", "arrays": [], "refusal": {"contains": "is not served"}},
+        {"set_params": [{"key": "algorithm", "kind": "str", "text": "ball_tree"}]},
+        {"method": "fit", "arrays": []},
+        {"method": "kneighbors", "arrays": []}])
+    owners, words = c.test_rows(_write(tmp_path, "member_cases_x.json", {"cases": [refused]}))
+    assert owners == {"NearestNeighbors"}
+    assert words == {("NearestNeighbors", "algorithm", "ball_tree")}
+    tree = _tree(tmp_path, [], estimators=[e], owed=[])
+    (Path(tree[1][0]) / "member_cases_x.json").write_text(json.dumps({"cases": [refused]}))
+    code, _params, _groups, _served, _owed, problems = _check(tree)
+    assert code == 1 and problems == ["WORD_UNTESTED NearestNeighbors algorithm='kd_tree': no verify test, "
+                                      "conformance case or member case passes this word"]
+
+
+def _write(tmp_path, name, doc):
+    path = tmp_path / name
+    path.write_text(json.dumps(doc))
+    return path
+
+
+def test_a_made_object_and_a_verify_test_execute_their_own_words(tmp_path):
+    case = _member_case([
+        {"method": "fit", "arrays": []},
+        {"make": {"estimator": "NearestNeighbors", "construct": [{"param": "algorithm", "kind": "str",
+                                                                   "value": "ball_tree"}]}, "as": "$other"},
+        {"method": "fit", "on": "$other", "arrays": []}], construct=[("algorithm", "kd_tree")])
+    _owners, words = c.test_rows(_write(tmp_path, "member_cases_x.json", {"cases": [case]}))
+    assert words == {("NearestNeighbors", "algorithm", "kd_tree"), ("NearestNeighbors", "algorithm", "ball_tree")}
+    lanes = {"lanes": [{"lane": "a", "estimator": "NearestNeighbors", "construct": {"algorithm": "kd_tree"}},
+                       {"lane": "b", "estimator": "NearestNeighbors", "construct": {"algorithm": "ball_tree"},
+                        "expect_refusal": "not valid"}]}
+    owners, words = c.test_rows(_write(tmp_path, "lanes.json", lanes))
+    assert owners == {"NearestNeighbors"} and words == {("NearestNeighbors", "algorithm", "kd_tree")}
+
+
+def test_an_enum_under_any_name_is_scanned_unless_its_name_is_denied(tmp_path):
+    """Audit w749a: the scan is by type. `engine` is no listed method name, yet two of its words on one code fail;
+    `metric` is on the deny-list, so its alias spellings pass."""
+    f = {"name": "search", "params": [
+        {"name": "engine", "type": "enum", "default": "exact", "spellings": {"exact": 0, "tree": 0}, "doc": "how"},
+        {"name": "metric", "type": "enum", "default": "l2", "spellings": {"l2": 0, "euclidean": 0}, "doc": "which"}]}
+    cases = [{"function": "optimize.search", "values": [{"key": "engine", "kind": "str", "text": "exact"}]}]
+    tree = _tree(tmp_path, [f], cases=cases, owed=[])
+    deny = tmp_path / "deny.tsv"
+    deny.write_text("# not algorithm words\nmetric\tthe distance that is computed\n")
+    schema, tests, same_path, owed_path = tree
+    code, params, _groups, _served, _owed, problems = c.check(str(schema), tests, str(same_path), str(owed_path), 1,
+                                                              False, str(deny))
+    assert code == 1 and params == 1
+    assert len(problems) == 1 and problems[0].startswith("SAME_BODY functions/optimize.json optimize.search engine")
+    # without the deny-list the metric's aliases are scanned too
+    code, params, _groups, _served, _owed, problems = _check(tree)
+    assert params == 2 and len(problems) == 2
+
+
 def test_a_refused_case_executes_nothing_and_the_list_is_written_once(tmp_path):
     f = _linprog({"highs": 0, "highs-ds": 1})
     refused = dict(_case("highs-ds"), refusal="ValueError: no")
