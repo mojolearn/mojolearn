@@ -110,7 +110,7 @@ comptime SK_NUISANCE = SK_BASE + 39
 comptime SK_FOLD = SK_BASE + 40
 #: ONE KIND OF THE STAGE TABLE, ONE WORD A DISTRIBUTION (audit w745a): op word SK_DIST + d is a block over a sample under
 #: distribution d of core/special_tails_eval.mojo (ST_NORM .., the discrete ones have none), a compile-time choice of formula:
-#: the CDF distances of ks_1samp (word 6 SK_DIST_KS) or the log densities' sum of nnlf (SK_DIST_NLL). The dispatch's leaf of
+#: the CDF distances of ks_1samp (word 6 SK_DIST_KS) or the log densities' sum of nnlf and of a fit's search (SK_DIST_NLL). The dispatch's leaf of
 #: this kind chooses the distribution (x_prep/stage_split.mojo STAGE_ROWS), so no other stage pays for it.
 comptime SK_DIST = SK_BASE + 41
 comptime SK_N = 41 + ST_DIST_COUNT
@@ -849,21 +849,29 @@ def _cvm_block[DIST: Int](t: Int, f: FP, q: IP):
 
 @always_inline
 def _nll_block[DIST: Int](t: Int, f: FP, q: IP):
-    """q = [X, n, -, nb, PAR, REC, SK_DIST_NLL]; t = block of the n float64 values at X. The sum of the standardized log
-    densities log f((x - loc) / scale) of the block, -inf where a value is outside the support or is NaN, or a parameter is
-    outside its domain (SciPy's nnlf is inf there); the record's first word, the other four 0."""
+    """q = [X, n, -, nb, PAR, REC, SK_DIST_NLL]; t = c nb + b: block b of the n float64 values at X under the c-th five parameter
+    words at PAR (nnlf has one such row, a fit's search a row a trial point). The record's words: the sum of the finite
+    standardized log densities log f((x - loc) / scale); how many values have none (outside the support, NaN, or a density
+    of 0); how many have an infinite density; 1 where a parameter is outside its domain (nothing is summed then); 0."""
     var at = p(q, 0)
-    var s1 = _get_d(f, p(q, 4))
-    var s2 = _get_d(f, p(q, 4) + 2)
-    var loc = _get_d(f, p(q, 4) + 4)
-    var scale = _get_d(f, p(q, 4) + 6)
-    var s3 = _get_d(f, p(q, 4) + 8)
+    var nb = p(q, 3)
+    var c = t // nb
+    var b = t - c * nb
+    var par = p(q, 4) + 2 * SK_AD_REC * c
+    var s1 = _get_d(f, par)
+    var s2 = _get_d(f, par + 2)
+    var loc = _get_d(f, par + 4)
+    var scale = _get_d(f, par + 6)
+    var s3 = _get_d(f, par + 8)
     var acc = D64_ZERO
+    var lost = 0
+    var above = 0
+    var outside = D64_ZERO
     if dgt(scale, D64_ZERO) and _dist_ok[DIST](s1, s2, s3):
         var shape = D64_ZERO  # what the shape parameters alone put into each log density, once a block
         comptime if DIST >= ST_MORE:
             shape = cont_log_shape[DIST - ST_MORE](s1, s2)
-        for i in range(t * SK_BLOCK, min(p(q, 1), (t + 1) * SK_BLOCK)):  # one block's values
+        for i in range(b * SK_BLOCK, min(p(q, 1), (b + 1) * SK_BLOCK)):  # one block's values
             var z = ddiv(dsub(_get_d(f, at + 2 * i), loc), scale)
             var lp: D64
             comptime if DIST >= ST_MORE:
@@ -871,15 +879,19 @@ def _nll_block[DIST: Int](t: Int, f: FP, q: IP):
             else:
                 lp = _std_logpdf[DIST](z, s1, s2, s3)
             if disnan(lp) or deq(lp, D64_NEG_INF):
-                acc = D64_NEG_INF
-                break
-            acc = dadd(acc, lp)
+                lost += 1
+            elif deq(lp, D64_INF):
+                above += 1
+            else:
+                acc = dadd(acc, lp)
     else:
-        acc = D64_NEG_INF
+        outside = D64_ONE
     var rec = p(q, 5) + 2 * SK_AD_REC * t
     _put_d(f, rec, acc)
-    for k in range(1, SK_AD_REC):  # the record's other words
-        _put_d(f, rec + 2 * k, D64_ZERO)
+    _put_d(f, rec + 2, dfrom_int(lost))
+    _put_d(f, rec + 4, dfrom_int(above))
+    _put_d(f, rec + 6, outside)
+    _put_d(f, rec + 8, D64_ZERO)
 
 
 def sk_ks_fin_unit(t: Int, f: FP, q: IP):

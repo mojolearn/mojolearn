@@ -1079,7 +1079,7 @@ def _nnlf(d: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         raise Error("ValueError: " + where + ": at most " + String(_MAX_VALUES) + " values, got " + String(n))
     var value = D64_INF
     if dgt(scale, D64_ZERO):
-        var total = D64_ZERO
+        var sums = List[D64](length=4, fill=D64_ZERO)  # the finite log densities, how many have none, an infinite one, domain
         if n > 0:
             var prog = EncProgram(xprep_r3("work"))
             var owners: List[Int] = [a[0]]
@@ -1091,11 +1091,12 @@ def _nnlf(d: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
             var folded = prog.alloc(2 * SF_ANSWER)
             prep_program_stage(prog.program, SF_FOLD, 1, xo, n, nb, rec, -1, folded)
             var ran = fn_prog_run(fn_select_plan().route, prog, owners)
-            total = _read_d(ran.address(), folded)
+            for k in range(4):  # small-loop(the folded words)
+                sums[k] = _read_d(ran.address(), folded + 2 * k)
             _ = ran^  # read above
             _ = len(owners)  # the caller's words, alive past the run
-        if not disnan(total) and not deq(total, D64_NEG_INF):
-            value = dsub(dmul(dfrom_int(n), dlog(scale)), total)
+        if deq(sums[1], D64_ZERO) and deq(sums[3], D64_ZERO):
+            value = D64_NEG_INF if dgt(sums[2], D64_ZERO) else dsub(dmul(dfrom_int(n), dlog(scale)), sums[0])
     var names: List[String] = [String("result")]
     var dtypes: List[Int] = [FN_F64]
     var fields = FnResult(names^, dtypes^)
