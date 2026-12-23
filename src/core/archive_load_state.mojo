@@ -22,11 +22,11 @@ from core.archive_member_common import (
     ARCHIVE_DEVICE_DEFAULT, ARCHIVE_DEVICE_GPU, ARCHIVE_DEVICE_CPU,
 )
 from core.member_abi import (
-    MemberCall, MemberMatrix, member_call, MEMBER_OP_IMPORT, MEMBER_OP_FREE, MEMBER_IMPORT_DONE, MEMBER_I64,
+    MemberCall, MemberMatrix, member_call, MEMBER_OP_IMPORT, MEMBER_OP_FREE, MEMBER_IMPORT_DONE,
 )
 from core.member_host_door import (
-    MemberNamed, member_host_new_named, member_host_labels_restore, member_host_fit, member_host_new_words,
-    member_host_nested,
+    MemberNamed, member_host_new_named, member_host_labels_restore, member_host_labels_table, member_host_fit,
+    member_host_new_words, member_host_nested,
 )
 from core.member_host_surface import member_host_shape_from_fit
 from core.member_labels_types import MEMBER_LABELS_TEXT, MemberLabels
@@ -85,6 +85,38 @@ def _named_freeing(index: Int, keys: List[String], values: List[SchemaValue], sp
     except error:
         _spec_free(spec_handle)
         raise error^
+
+
+def _outputs_labels(load: ArchiveLoad) raises -> List[MemberLabels]:
+    """The saved class labels of several outputs as one table an output, split by the file's class counts: 8-byte words, or
+    NUL-ended text values. Each table is checked as one output's is (`member_host_labels_table`: strictly increasing, no
+    NaN). Once per load of such a file."""
+    var tables = List[MemberLabels](capacity=len(load.class_counts))
+    var text = load.labels_dtype == MEMBER_LABELS_TEXT
+    var first = Int(load.labels.unsafe_ptr())
+    var taken = 0
+    var start = 0  # the output's first byte in `load.labels`
+    for j in range(len(load.class_counts)):  # small-loop(the saved outputs)
+        var count = load.class_counts[j]
+        if count < 0 or count > load.labels_count - taken:  # once an output
+            raise Error("ValueError: mojolearn: the model bytes hold " + String(load.labels_count)
+                + " labels, fewer than their saved classes")
+        var stop = start + (0 if text else 8 * count)
+        var left = count if text else 0
+        while left > 0 and stop < len(load.labels):  # small-loop(the bytes of one output's class names)
+            if load.labels[stop] == 0:
+                left -= 1
+            stop += 1
+        if left > 0 or stop > len(load.labels):
+            raise Error("ValueError: mojolearn: the model bytes hold " + String(load.labels_count)
+                + " labels, fewer than their saved classes")
+        tables.append(member_host_labels_table(load.estimator, load.labels_dtype, first + start, count))
+        start = stop
+        taken += count
+    if taken != load.labels_count:
+        raise Error("ValueError: mojolearn: the model bytes hold " + String(load.labels_count) + " labels for "
+            + String(taken) + " saved classes")
+    return tables^
 
 
 def archive_load_state(var load: ArchiveLoad, device: Int) raises -> MemberNamed:
@@ -180,33 +212,16 @@ def archive_load_state(var load: ArchiveLoad, device: Int) raises -> MemberNamed
                 made.record.copied = load.copied != 0  # the file's input_copied_ (ARIMA), as the Python loader sets it
             if len(load.shape) == 3 and member_host_shape_from_fit(made.plan.family):
                 made.record.fitted_shape = load.shape.copy()
-        if len(load.class_counts) > 0 and load.labels_dtype == MEMBER_I64:
-            # lane labels-2d: several outputs' labels, one table per output split by the counts (the format's reader
-            # checked them sorted and equal to the targets' distinct labels); the fit's y was a matrix
-            var tables = List[MemberLabels](capacity=len(load.class_counts))
-            var words = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=Int(load.labels.unsafe_ptr()))
-            var at = 0
-            for j in range(len(load.class_counts)):  # small-loop(the saved outputs)
-                if load.class_counts[j] < 0 or load.class_counts[j] > load.labels_count - at:  # once an output
-                    raise Error("ValueError: mojolearn: the model bytes hold " + String(load.labels_count)
-                        + " labels, fewer than their saved classes")
-                var one = List[UInt64](capacity=load.class_counts[j])
-                for c in range(load.class_counts[j]):  # small-loop(one output's classes, once per load)
-                    one.append(words[at + c])
-                at += load.class_counts[j]
-                tables.append(MemberLabels(MEMBER_I64, one^))
-            if at != load.labels_count:
-                raise Error("ValueError: mojolearn: the model bytes hold " + String(load.labels_count) + " labels for "
-                    + String(at) + " saved classes")
-            made.record.keep_labels_outputs(tables^)
+        if len(load.class_counts) > 0 and load.labels_dtype >= 0:
+            made.record.keep_labels_outputs(_outputs_labels(load))  # several outputs: the fit's y was a matrix
         elif load.labels_dtype >= 0 and load.labels_count > 0:
             var restored = member_host_labels_restore(made.plan, made.record, made.state, load.labels_dtype,
                                                       Int(load.labels.unsafe_ptr()), load.labels_count)
             made.record.keep_labels(restored^)
-            if load.text_objects and load.labels_dtype == MEMBER_LABELS_TEXT:
-                # lane w22-core: the fit's y word as a fit on object labels keeps it (as core/member_meta_archive.mojo's
-                # load does), so classes_ and predict answer objects after a model-file load, its pickle and its clone
-                made.record.y_dtype = MEMBER_LABELS_TEXT | MEMBER_TEXT_OBJECTS
+        if load.text_objects and load.labels_dtype == MEMBER_LABELS_TEXT and len(made.record.labels) > 0:
+            # lane w22-core: the fit's y word as a fit on object labels keeps it (as core/member_meta_archive.mojo's
+            # load does), so classes_ and predict answer objects after a model-file load, its pickle and its clone
+            made.record.y_dtype = MEMBER_LABELS_TEXT | MEMBER_TEXT_OBJECTS
         if load.y_dtype >= 0 and len(made.record.labels) > 0:
             # the dtype of the fit's numeric labels (the file's `classes_dtype` mark, checked by
             # core/archive_member_common.mojo `archive_load_class_codes`): classes_ and predict of the loaded state

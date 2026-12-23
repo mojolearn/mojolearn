@@ -5006,6 +5006,13 @@ def member_host_labels_restore(plan: MemberPlan, record: MemberSchemaRecord, sta
     if words == 0 or count != shape[2]:
         raise Error("ValueError: mojolearn core: " + est + " was fitted on " + String(shape[2]) + " classes; "
             + String(count) + " labels were given back")
+    return member_host_labels_table(est, dtype, words, count)
+
+
+def member_host_labels_table(est: String, dtype: Int, words: Int, count: Int) raises -> MemberLabels:
+    """One output's class table given back (`member_host_labels_restore`; a model file of several outputs calls it once an
+    output, core/archive_load_state.mojo): `count` words of `dtype` (MEMBER_F64 or MEMBER_I64) or NUL-ended text values
+    at `words`, strictly increasing and no NaN, else refused in words. Once per restore and output."""
     if dtype == MEMBER_LABELS_TEXT:
         # TEXT classes (lane P3-W1B): `count` NUL-ended UTF-8 values packed at `words`, as classes_ answered them
         return member_labels_text_restore(words, count, est)
@@ -5013,22 +5020,20 @@ def member_host_labels_restore(plan: MemberPlan, record: MemberSchemaRecord, sta
     var src = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=words)
     for i in range(count):  # small-loop(the fit's classes, once per restore)
         held.append(src[i])
+    var whole = True
+    if dtype == MEMBER_F64 and count > 0:
+        var first = bitcast[DType.float64](held[0])
+        whole = Bool(first == first)
     for i in range(1, count):  # small-loop(the fit's classes: the encoder's strictly increasing order)
         var rising: Bool
         if dtype == MEMBER_F64:
-            var f = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(held.unsafe_ptr()))
-            rising = Bool(f[i - 1] < f[i])  # False for a NaN
+            rising = Bool(bitcast[DType.float64](held[i - 1]) < bitcast[DType.float64](held[i]))  # False for a NaN
         else:
-            var g = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(held.unsafe_ptr()))
-            rising = Bool(g[i - 1] < g[i])
-        if not rising:
-            raise Error("ValueError: mojolearn core: the labels given back to " + est + " are not the strictly "
-                + "increasing classes_ of a fit")
-    if dtype == MEMBER_F64 and count > 0:
-        var first = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(held.unsafe_ptr()))[0]
-        if first != first:
-            raise Error("ValueError: mojolearn core: the labels given back to " + est + " are not the strictly "
-                + "increasing classes_ of a fit")
+            rising = Bool(bitcast[DType.int64](held[i - 1]) < bitcast[DType.int64](held[i]))
+        whole = whole and rising
+    if not whole:
+        raise Error("ValueError: mojolearn core: the labels given back to " + est + " are not the strictly "
+            + "increasing classes_ of a fit")
     return MemberLabels(dtype, held^)
 
 
