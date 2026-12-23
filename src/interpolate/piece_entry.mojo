@@ -532,7 +532,7 @@ def fn_ppoly_shift[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, back: Bool) raises ->
     if layer == 0:
         return fields^
     var from_at = p.m + 1
-    var steps = nu if back else 1
+    var steps = nu if back else min(nu, 1)  # (order 0: the polynomial itself)
     # each step's coefficients after the last one's, then the running sums' blocks
     var words = from_at + p.size()
     for j in range(1, steps + 1):  # small-loop(the orders)
