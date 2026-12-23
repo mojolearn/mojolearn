@@ -159,21 +159,18 @@ func TestAFloat32ValueIsDescribedAndLent(t *testing.T) {
 // The keyed state map's reads (plan "keyed_states"): the keys a slice of the item type or a text tuple, a dict of two
 // reads; None stays nil. (lane thin6-g1: tupleOf / rowsOf / tupleRowsOf deleted, every output container is the core's.)
 func TestTheContainers(t *testing.T) {
-	counts := &Matrix[float64]{Rows: 1, Cols: 2, Data: []float64{3, 0.5}}
-	if v, err := vectorOf[int64](counts); err != nil || !reflect.DeepEqual(v, []int64{3, 0}) {
-		t.Errorf("vectorOf[int64] = %v, %v", v, err)
-	}
-	if v, err := vectorOf[float64](nil); err != nil || v != nil {
-		t.Errorf("a None read = %v, %v; want nil", v, err)
-	}
 	if v, err := textsOf(Labels{"lower", "upper"}); err != nil || !reflect.DeepEqual(v, []string{"lower", "upper"}) {
 		t.Errorf("textsOf = %v, %v", v, err)
 	}
-	if d, err := dictOf([]int64{1, 2}, []string{"a", "b"}); err != nil || d[1] != "a" || d[2] != "b" {
-		t.Errorf("dictOf = %v, %v", d, err)
+	// (lane w712: a keyed answer's keys as the map's key type; a text key is never read as a number)
+	if k, ok := keysAs[int64]([]int64{1, 2}); !ok || !reflect.DeepEqual(k, []int64{1, 2}) {
+		t.Errorf("keysAs[int64] = %v, %v", k, ok)
 	}
-	if _, err := dictOf([]int64{1}, []string{"a", "b"}); err == nil {
-		t.Errorf("a dict of 1 key and 2 values was made")
+	if k, ok := keysAs[float64]([]int64{1, 2}); !ok || !reflect.DeepEqual(k, []float64{1, 2}) {
+		t.Errorf("keysAs[float64] of whole keys = %v, %v", k, ok)
+	}
+	if _, ok := keysAs[int64]([]string{"7"}); ok {
+		t.Errorf("a text key was read as a number")
 	}
 }
 

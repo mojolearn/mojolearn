@@ -1570,15 +1570,13 @@ def attribute_nested(a):
     return bool(a.get("nested")) and not a.get("state")
 
 
-def keyed_state_cpp(a, attributes):
+def keyed_state_cpp(a):
     """(C++ map type, expression) of a STATE attribute keyed by another (plan "keyed_states": SurvivalX's fitters_ by
     causes_): Model::keyed_states, the core's one answer (lane adopt-go-cpp, core-forms B1: mojolearn_estimator_present;
-    was the keys read and the states read), or None. The key type is the keys attribute's (a text one std::string)."""
-    keys = a.get("keyed_states")
-    if not keys:
+    was the keys read and the states read), or None. The key type is the stated one (plan.keyed_key)."""
+    if not a.get("keyed_states"):
         return None
-    source = next((x for x in attributes if x.get("name") == keys), {})
-    ktype = "std::string" if source.get("dtype") == "text" else "double"
+    ktype = plan.keyed_key(a, {"int": "std::int64_t", "str": "std::string", "float": "double"})
     return ("std::map<%s, Estimator>" % ktype, "keyed_states<%s>(%s)" % (ktype, cstr(a["name"])))
 
 
@@ -2143,8 +2141,7 @@ def class_lines(e, top, left_classes=None):
     for a, form, element in e["cpp_attributes"]:
         # (lane thin6-g1: the accessors one after another, each its doc and one line: no blank line between them)
         if form == "keyed_states":
-            # (the keys' C++ type from the keys attribute's dtype: lane adapters-thin, plan "keyed_states")
-            a = dict(a, _keyed_cpp=keyed_state_cpp(a, e.get("attributes") or []))
+            a = dict(a, _keyed_cpp=keyed_state_cpp(a))
         try:
             out += attribute_lines(cls, a, form, element, names)
         except (Refused, KeyError) as why:

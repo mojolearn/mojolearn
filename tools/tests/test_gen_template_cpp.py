@@ -240,7 +240,7 @@ def test_containers_are_vectors_tuples_maps_and_csr():
     assert "items_attribute" not in text and "tuple_attribute" not in text and "csr_attribute" not in text
     # a state attribute keyed by another (plan "keyed_states"): the core's one answer (lane adopt-go-cpp, core-forms B1:
     # mojolearn_estimator_present; was the keys read and the states read)
-    assert ('std::map<double, Estimator> fitters_() { return keyed_states<double>("fitters_"); }') in text
+    assert ('std::map<std::int64_t, Estimator> fitters_() { return keyed_states<std::int64_t>("fitters_"); }') in text
 
 
 def test_function_forms_and_the_record_sent_as_its_parts():

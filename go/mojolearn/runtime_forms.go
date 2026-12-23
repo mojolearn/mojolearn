@@ -4,7 +4,7 @@
 // THE WAVE-4 FORMS (hand-written, generic; lane forms-a, 2026-12-08; lane adapters-thin, 2026-12-09: the containers of
 // ATTRIBUTES, the split and list function outputs, the folds layout and the digest encoder are the CORE's now, read
 // with the one nested reader: runtime.go resultOutputs / attributeNested):
-//   - A STATE map keyed by another read (dictOf, plan "keyed_states"), the keys a slice (vectorOf / textsOf). (Every
+//   - A STATE map keyed by another read (keyedStates, plan "keyed_states"), one core answer. (Every
 //     method and function output container is the core's now, nested: thin5-core D3, thin6-core M1.)
 //   - EXPLICIT FOLDS: (train, test) folds given as `cv`, sent as ONE TREE (FoldPairs).
 //   - LENT FLOAT32 (ABI 15, the NN blocks' in-place state): a float32 array described to the core and, on a
@@ -82,18 +82,6 @@ func elementsOf[T int64 | float64](a Array) []T {
 		return out
 	}
 	return nil
-}
-
-// vectorOf is a read presented as Go's slice of T (plan.container_of "tuple" / "list" of one item type: fit_loop_'s
-// counts, loss_curve_, kernel_size). Python's None is a nil slice.
-func vectorOf[T int64 | float64](a Array) ([]T, error) {
-	if a == nil {
-		return nil, nil
-	}
-	if out := elementsOf[T](a); out != nil {
-		return out, nil
-	}
-	return nil, newError("TypeError", fmt.Sprintf("mojolearn: a read of dtype %d is not a list of numbers", a.DType()))
 }
 
 // textsOf is a text read presented as Go's []string (a tuple of texts: ci_labels_). None: nil.
@@ -221,17 +209,7 @@ func attributeNested(m *Model, name string) (Output, error) {
 	return Output{Name: name, Map: out}, nil
 }
 
-// attributeItems: one presented read (Model.Attribute) as Go's slice of T: the keys of a keyed state map (plan
-// "keyed_states": causes_).
-func attributeItems[T int64 | float64](m *Model, name string) ([]T, error) {
-	a, err := m.Attribute(name)
-	if err != nil {
-		return nil, err
-	}
-	return vectorOf[T](a)
-}
-
-// attributeTexts: one presented text read as []string (the text keys of a keyed state map; a text attribute of rank 1).
+// attributeTexts: one presented text read as []string (a text attribute of rank 1).
 func attributeTexts(m *Model, name string) ([]string, error) {
 	a, err := m.Attribute(name)
 	if err != nil {
@@ -436,23 +414,6 @@ func resultVector[T Number](answer Outputs, name string) ([]T, error) {
 		return nil, err
 	}
 	return m.Data, nil
-}
-
-// dictOf is Python's dict(zip(keys, values)) (plan "keyed_states" of values that are no states; contract K4 "Kept"):
-// a Go map of the two reads, which hold one value per key.
-func dictOf[K comparable, V any](keys []K, values []V) (map[K]V, error) {
-	if keys == nil && values == nil {
-		return nil, nil
-	}
-	if len(keys) != len(values) {
-		return nil, newError("RuntimeError", fmt.Sprintf("mojolearn: a dict of %d keys and %d values", len(keys),
-			len(values)))
-	}
-	out := make(map[K]V, len(keys))
-	for i, k := range keys { // small-loop(the entries of one dict)
-		out[k] = values[i]
-	}
-	return out, nil
 }
 
 // outputForm is one function output's form (generated): stateRows: NEW states the core answers as int64 rows (family,

@@ -5940,6 +5940,9 @@ inline std::map<K, Estimator> Model::keyed_states(const char *name) {
         } else {
             const std::int64_t k = read.index_of("@keys");
             if (k >= 0 && read.at(k)[1] == MOJOLEARN_DTYPE_F64) {
+                if constexpr (std::is_integral_v<K>) {
+                    throw Error("TypeError: mojolearn: " + std::string(name) + " has keys that are not whole numbers");
+                }
                 std::vector<double> numbers(static_cast<std::size_t>(std::max<std::int64_t>(read.at(k)[11], 0) / 8));
                 if (!numbers.empty()) read.copy_to(k, numbers.data(), read.at(k)[11]);
                 keys.assign(numbers.begin(), numbers.end());

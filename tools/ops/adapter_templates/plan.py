@@ -829,6 +829,14 @@ def keyed_states(a):
     return None
 
 
+def keyed_key(a, words):
+    """The key type of a keyed state attribute's map (`keyed_states`) in a typed language: `words` its words for
+    {"int", "str", "float"}, by the attribute's one stated item type (none: float). The one rule: Go and C++ each had
+    their own, C++'s from the keys attribute's dtype (lane w712)."""
+    items = list(a.get("item_types") or [])
+    return words[items[0] if items else "float"]
+
+
 # (Deleted, lane core-asks item 3: `python_container`, Python's own presentation of a "labels_dict" read; the core
 # answers it, core/member_container_result.mojo `_labels_dict`. Recoverable at this commit's parent.)
 
