@@ -8,8 +8,9 @@ sklearn/neighbors/_binary_tree.pxi.tp).
 
 THE COLUMN RUNS THE TREE (`[DEVICE]`, the member entry's own parameter): a GPU library builds the tree and answers
 every query on the device, a CPU library on the host's cores; the two are the same words (one body:
-cluster/space_tree_cells.mojo). Each build and query function answers where it ran, and the state keeps that against
-the column asked for (`execution`, the attribute execution_): a GPU request served on the host would read 0 there.
+cluster/space_tree_cells.mojo). Each build and query function answers where it ran; a build or a query that ran on
+another column than the one asked for is REFUSED (`_served`: a GPU request served on the host raises, it does not
+answer), and the state keeps the words for the caller (`execution`, the attribute execution_).
 
 WHAT THE HOST DOES FOR A GPU LIBRARY, all of it admission of the call, none of it the tree's work: the scan of X and of
 a query for NaN and infinity (the family's one scan, core/host_finite_scan.mojo), the check and the total of
@@ -129,9 +130,23 @@ def _asked[DEVICE: Bool]() -> Int:
         return TREE_RAN_HOST
 
 
-def _ran[DEVICE: Bool](mut state: TreeState, where: Int, scan: Bool):
-    """The last query's execution words."""
-    state.execution[TREE_EXEC_QUERY] = Int32(1) if where == _asked[DEVICE]() else Int32(0)
+def _served[DEVICE: Bool](kind: Int, what: String, where: Int) raises:
+    """A build or a query that ran on another column than the one asked for is refused, never answered (AGENTS.md "A
+    GPU request is never silently served on the CPU"): `where` is the word the body that did the work answered. One
+    compare per call."""
+    if where != _asked[DEVICE]():
+        comptime if DEVICE:
+            raise Error("RuntimeError: " + cx_estimator_name(kind) + "." + what + " was asked to run on the GPU and "
+                + "ran on the CPU: refused (a GPU request is never served on the CPU)")
+        else:
+            raise Error("RuntimeError: " + cx_estimator_name(kind) + "." + what + " was asked to run on the CPU and "
+                + "ran on the GPU: refused")
+
+
+def _ran[DEVICE: Bool](mut state: TreeState, kind: Int, what: String, where: Int, scan: Bool) raises:
+    """The last query's execution words, after `_served`."""
+    _served[DEVICE](kind, what, where)
+    state.execution[TREE_EXEC_QUERY] = Int32(1)
     state.execution[TREE_EXEC_ROUTE] = Int32(1) if scan else Int32(0)
 
 
@@ -238,9 +253,10 @@ def tree_build[DEVICE: Bool](mut state: TreeState, kind: Int, var rows: List[Flo
             if space_tree_boolean(state.metric):
                 space_tree_truth(held)  # the splits and the balls' centres are those of the truth values
         built = space_tree_build(held^, n, d, ball, state.leaf_size, state.metric, Float32(state.p), state.weights)
+    _served[DEVICE](kind, "fit", built.built_on)
     built.weight_total = total
     state.forget()
-    state.execution[TREE_EXEC_BUILD] = Int32(1) if built.built_on == _asked[DEVICE]() else Int32(0)
+    state.execution[TREE_EXEC_BUILD] = Int32(1)
     state.execution[TREE_EXEC_QUERY] = Int32(0)
     state.execution[TREE_EXEC_ROUTE] = Int32(0)
     state.space = space^
@@ -296,7 +312,7 @@ def tree_query[DEVICE: Bool](mut state: TreeState, kind: Int, call: _Call) raise
             where = space_tree_knn_device(state.tree, scan, q, nq, k, dist, ids)
         else:
             where = space_tree_knn(state.tree, scan, q, nq, k, dist, ids)
-    _ran[DEVICE](state, where, scan)
+    _ran[DEVICE](state, kind, "query", where, scan)
     state.queries = nq
     state.width = k
     state.distances = dist^
@@ -354,7 +370,7 @@ def tree_query_radius[DEVICE: Bool](mut state: TreeState, kind: Int, call: _Call
         else:
             where = space_tree_radius(state.tree, scan, q, nq, r, mode, not count_only, want_distance, by_distance,
                                       counts, starts, ids, dist)
-    _ran[DEVICE](state, where, scan)
+    _ran[DEVICE](state, kind, "query_radius", where, scan)
     state.queries = nq
     if count_only:
         state.counts = counts^
@@ -385,7 +401,7 @@ def tree_two_point[DEVICE: Bool](mut state: TreeState, kind: Int, call: _Call) r
             where = space_tree_pairs_device(state.tree, scan, q, nq, r, totals)
         else:
             where = space_tree_pairs(state.tree, scan, q, nq, r, totals)
-    _ran[DEVICE](state, where, scan)
+    _ran[DEVICE](state, kind, "two_point_correlation", where, scan)
     state.counts = totals^
     state.queries = len(r)
 
@@ -413,7 +429,7 @@ def tree_kernel_density[DEVICE: Bool](mut state: TreeState, kind: Int, call: _Ca
             where = space_tree_density(state.tree, scan, q, nq, h, kernel, fit_option(call, 2), fit_option(call, 3),
                                        fit_option(call, 5) != 0.0, answer)
     state.forget()
-    _ran[DEVICE](state, where, scan)
+    _ran[DEVICE](state, kind, "kernel_density", where, scan)
     state.density = answer^
     state.queries = nq
 
