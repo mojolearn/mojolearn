@@ -824,6 +824,45 @@ def _through_a_blob(handle: Int) raises -> Int:
     return _restore(blob, String(""))
 
 
+def _part_word_at(blob: List[UInt8], part: Int) -> Int:
+    """Where the blob's first word naming saved part `part` stands (every item of a file is 8-aligned); -1: nowhere."""
+    for at in range(0, len(blob) - 7, 8):  # one blob
+        var here = True
+        for k in range(8):  # small-loop(the word's bytes, little-endian)
+            if Int(blob[at + k]) != ((MEMBER_BLOCK_SAVED + part) >> (8 * k)) & 255:
+                here = False
+                break
+        if here:
+            return at
+    return -1
+
+
+def _damage_is_refused(handle: Int) raises:
+    """The state's blob with one bit changed at 32 places from its first saved part on: each copy is refused by its
+    checksum, and the same copy sealed again (`_reseal`) loads or is refused in words, never a read outside it. With its
+    first part named as the second, sealed, it is refused as out of place."""
+    var entry = member_state_find(handle)
+    var blob = meta_state_bytes(entry[].plan, entry[].record, entry[].state, _ABI)
+    var at = _part_word_at(blob, 0)
+    require(at > 0, "the blob holds no saved part")
+    for k in range(32):  # in order: the loads share the process's state table
+        var other = blob.copy()
+        var b = at + (k * 37) % (len(blob) - at)
+        other[b] = other[b] ^ UInt8(1 << (k % 8))
+        _refused(other, String(""), String("does not match its checksum"))
+        _reseal(other)
+        var back = 0
+        try:
+            back = _restore_owned(other)
+        except:
+            continue  # refused
+        _drop(back)
+    var moved = blob.copy()
+    moved[at] = moved[at] ^ UInt8(1)
+    _reseal(moved)
+    _refused(moved, String(""), String("stands where part 0 of a saved state does"))
+
+
 def _estimator_of(handle: Int) raises -> SchemaValue:
     var value = SchemaValue(SCHEMA_VALUE_ESTIMATOR, Float64(handle), Int64(handle), String(""))
     value.handles.append(Int64(handle))
@@ -905,6 +944,7 @@ def test_saved_session_decodes_the_next_token() raises:
         var first = _decode_token(session, 1000.0)
         require(abs(first - 1004.0) < 1e-3, "the first token decodes to " + String(first) + ", not 1004")
         back = _through_a_blob(session)
+        _damage_is_refused(session)
         var second = _decode_token(back, -1000.0)
         require(abs(second + 1000.0) < 1e-3, "the loaded session decodes the second token to " + String(second)
                 + ", not -1000")
@@ -962,6 +1002,7 @@ def test_saved_optimizer_keeps_its_groups_and_moments() raises:
                 row.append(Float32(parts[i][k]))
             _import_part(sgd, MEMBER_BLOCK_SAVED + i, row, last)
         back = _through_a_blob(sgd)
+        _damage_is_refused(sgd)
         for i in range(len(parts)):
             var count = 0
             var got = _part(back, i, count)
@@ -1013,6 +1054,7 @@ def test_saved_feed_keeps_its_batches() raises:
         _import_part(feed, MEMBER_BLOCK_SAVED, dims, False)
         _import_part(feed, MEMBER_BLOCK_SAVED + 1, data, True)
         back = _through_a_blob(feed)
+        _damage_is_refused(feed)
         var count = 0
         _is(_part(back, 0, count), [1.0, 1.0, 1.0, 3.0], "the feed's dimensions")
         var entry = member_state_find(back)
@@ -1053,6 +1095,7 @@ def test_saved_scaler_keeps_its_scale_and_count() raises:
         var five: List[Float64] = [4.0, 2.0, 0.5, 9.0, 7.0]
         _import_part(scaler, MEMBER_BLOCK_SAVED, five, True)
         back = _through_a_blob(scaler)
+        _damage_is_refused(scaler)
         var count = 0
         _is(_part(back, 0, count), five, "the scaler's words")
     finally:
@@ -1106,6 +1149,7 @@ def test_saved_causal_lm_keeps_its_tensors() raises:
         for i in range(len(tensors)):
             _import_part(model, MEMBER_BLOCK_SAVED + 2 + i, tensors[i], i == len(tensors) - 1)
         back = _through_a_blob(model)
+        _damage_is_refused(model)
         var before = saved_take_texts(_seen(model, 0), "CausalLM", "texts")
         var after = saved_take_texts(_seen(back, 0), "CausalLM", "texts")
         require(len(before) == len(texts) and len(after) == len(texts), "the loaded model has " + String(len(after))
@@ -1169,6 +1213,7 @@ def test_saved_trainer_keeps_its_moments() raises:
         _import_part(trainer, MEMBER_BLOCK_SAVED + 4, v, False)
         _import_part(trainer, MEMBER_BLOCK_SAVED + 5, flags, True)
         back = _through_a_blob(trainer)
+        _damage_is_refused(trainer)
         var count = 0
         _ = _seen(back, 0)  # (its state is gathered with the first part)
         _is(_part(back, 2, count), List[Float64](length=160, fill=0.125), "the trainer's parameters")
@@ -1204,6 +1249,7 @@ def test_saved_worker_keeps_its_own_trainer() raises:
         values.append(_words(String("127.0.0.1:7000")))
         worker = member_state_new_named(schema_find(String("Worker")), keys, values)
         back = _through_a_blob(worker)
+        _damage_is_refused(worker)
         var count = 0
         var words = _part(back, 0, count)
         require(count == 23 and words[4] == 1.0, "the loaded Worker owns no trainer")
@@ -1242,6 +1288,7 @@ def test_saved_coordinator_keeps_its_events() raises:
             _import_part(coordinator, MEMBER_BLOCK_SAVED + part, text, False)
         _import_part(coordinator, MEMBER_BLOCK_SAVED + 10, timing, True)
         back = _through_a_blob(coordinator)
+        _damage_is_refused(coordinator)
         var count = 0
         _is(_part(back, 0, count), [4242.0, 1.0, 2.0, 1.0], "the coordinator's words")
         require(count == 11, "the loaded coordinator has " + String(count) + " parts, not 11")
@@ -1251,6 +1298,20 @@ def test_saved_coordinator_keeps_its_events() raises:
             var got = saved_take_texts(_seen(back, part), "Coordinator", "texts")
             require(len(got) == 1 and got[0] == "ab", "text " + String(part) + " of the event is lost")
         _is(_part(back, 10, count), [0.25], "the event's timing")
+        var two: List[String] = ["ab", "cd"]  # two states of one event: a reader takes one a row
+        var many = saved_texts(two)
+        var said = String("")
+        try:
+            _import_part(coordinator, MEMBER_BLOCK_SAVED, words, False)
+            _import_part(coordinator, MEMBER_BLOCK_SAVED + 1, step, False)
+            _import_part(coordinator, MEMBER_BLOCK_SAVED + 2, losses, False)
+            _import_part(coordinator, MEMBER_BLOCK_SAVED + 3, many, False)
+            for part in range(4, 10):
+                _import_part(coordinator, MEMBER_BLOCK_SAVED + part, text, False)
+            _import_part(coordinator, MEMBER_BLOCK_SAVED + 10, timing, True)
+        except error:
+            said = String(error)
+        require(said.find("its events are not of their count") >= 0, "two states of one event were answered '" + said + "'")
     finally:
         _drop(back)
         _drop(coordinator)
@@ -1271,6 +1332,7 @@ def test_saved_stream_keeps_its_place() raises:
         _import_part(stream, MEMBER_BLOCK_SAVED + 1, points, False)
         _import_part(stream, MEMBER_BLOCK_SAVED + 2, pool, True)
         back = _through_a_blob(stream)
+        _damage_is_refused(stream)
         require(_part(back, 0, count)[3] == 3.0, "the loaded stream is at call "
                 + String(_part(back, 0, count)[3]) + ", not 3")
     finally:
@@ -1299,6 +1361,7 @@ def test_saved_conv_keeps_its_weights() raises:
         _import_part(conv, MEMBER_BLOCK_SAVED + 2, weight, False)
         _import_part(conv, MEMBER_BLOCK_SAVED + 3, bias, True)
         back = _through_a_blob(conv)
+        _damage_is_refused(conv)
         var count = 0
         _ = _seen(back, 0)
         _is(_part(back, 2, count), [2.0], "the weight")
@@ -1306,6 +1369,92 @@ def test_saved_conv_keeps_its_weights() raises:
     finally:
         _drop(back)
         _drop(conv)
+
+
+def _made(name: String, keys: List[String], numbers: List[Int]) raises -> Int:
+    """A state of class `name` made by name from whole-number settings."""
+    var values = List[SchemaValue]()
+    for k in range(len(numbers)):
+        values.append(_whole(numbers[k]))
+    return member_state_new_named(schema_find(name), keys, values)
+
+
+def test_damaged_parts_of_the_other_families_are_refused() raises:
+    """`_damage_is_refused` for a member of each saved family no test above damages: a LayerNorm, a GCNConv, an Embedding, a
+    MoEBlock, a BatchNorm2d, a Generator, a Sobol sequence and a StepLR over its SGD."""
+    var made = List[Int]()
+    try:
+        made.append(_made(String("LayerNorm"), [String("normalized_shape")], [2]))
+        made.append(_made(String("GCNConv"), [String("in_channels"), String("out_channels"), String("random_state")],
+                          [3, 2, 0]))
+        made.append(_made(String("Embedding"), [String("num_embeddings"), String("embedding_dim")], [2, 2]))
+        made.append(_made(String("MoEBlock"), [String("hidden_size"), String("intermediate_size"), String("num_experts"),
+                                               String("top_k"), String("random_state")], [4, 4, 2, 1, 0]))
+        made.append(_made(String("BatchNorm2d"), [String("num_features")], [2]))
+        made.append(_made(String("Generator"), [String("seed")], [0]))
+        made.append(_made(String("Sobol"), [String("d")], [2]))
+        for k in range(len(made)):
+            _damage_is_refused(made[k])
+        var sgd = _made(String("SGD"), List[String](), List[Int]())
+        made.append(sgd)
+        var keys: List[String] = ["optimizer", "step_size"]
+        var values = List[SchemaValue]()
+        values.append(_estimator_of(sgd))
+        values.append(_whole(2))
+        made.append(member_state_new_named(schema_find(String("StepLR")), keys, values))
+        _damage_is_refused(made[len(made) - 1])
+    finally:
+        while len(made) > 0:
+            _drop(made.pop())
+
+
+def test_a_part_a_state_does_not_have_is_refused() raises:
+    """A caller may ask any block by its number: a part past the last, and an optimizer's state before its part 0 was asked,
+    are refused in words, never read."""
+    var conv = 0
+    var sgd = 0
+    try:
+        conv = _made(String("Conv2d"), [String("in_channels"), String("out_channels"), String("kernel_size")], [1, 1, 1])
+        var said = String("")
+        try:
+            _ = _seen(conv, 1)
+        except error:
+            said = String(error)
+        require(said.find("part 0 is asked first") >= 0, "a Conv2d's part 1 before part 0 was answered '" + said + "'")
+        _ = _seen(conv, 0)
+        said = String("")
+        try:
+            _ = _seen(conv, 40)
+        except error:
+            said = String(error)
+        require(said.find("not part 40") >= 0, "a Conv2d's part 40 was answered '" + said + "'")
+        sgd = _made(String("SGD"), List[String](), List[Int]())
+        said = String("")
+        try:
+            _ = _seen(sgd, 7)
+        except error:
+            said = String(error)
+        require(said.find("not part 7") >= 0, "an SGD's part 7 was answered '" + said + "'")
+    finally:
+        _drop(sgd)
+        _drop(conv)
+
+
+def test_a_block_weight_of_another_type_is_refused() raises:
+    """A TransformerBlock's weight handed over as two bytes is refused as no float32 array: it was read as two floats, eight
+    bytes of the two."""
+    var block = 0
+    try:
+        block = _made(String("TransformerBlock"), [String("n_heads")], [1])
+        var bytes: List[UInt8] = [UInt8(1), UInt8(2)]
+        var said = String("")
+        try:
+            _import_part(block, MEMBER_BLOCK_FAMILY, bytes, False)
+        except error:
+            said = String(error)
+        require(said.find("dense host float32 values") >= 0, "a weight of bytes was answered '" + said + "'")
+    finally:
+        _drop(block)
 
 
 def _restore_owned(blob: List[UInt8]) raises -> Int:

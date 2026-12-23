@@ -1,0 +1,12 @@
+diff --git a/training/cross_vendor_member.mojo b/training/cross_vendor_member.mojo
+--- a/training/cross_vendor_member.mojo
++++ b/training/cross_vendor_member.mojo
+@@ -1028,7 +1028,7 @@
+         # (lane w784: the texts too, as a Worker's: one row a step, one name a worker, one key a timing)
+         var workers = saved_texts_count(rows.workers)
+         var states = saved_texts_count(rows.worker_states)
+-        whole = (saved_texts_count(rows.state) == count and saved_texts_count(rows.total_sha256) == count
++        whole = (saved_texts_count(rows.total_sha256) == count  # SABOTAGE faults-w784-coordinator-texts-uncounted (both columns)
+                  and saved_texts_count(rows.protocol) == count and workers >= 0 and saved_texts_count(rows.vendors) == workers
+                  and states >= 0 and (states % count == 0 if count > 0 else states == 0)
+                  and saved_texts_count(rows.timing_keys) == Int(slot[].ints[3]))

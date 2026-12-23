@@ -1,0 +1,12 @@
+diff --git a/x_cnn/nn_cnn_layer_member.mojo b/x_cnn/nn_cnn_layer_member.mojo
+--- a/x_cnn/nn_cnn_layer_member.mojo
++++ b/x_cnn/nn_cnn_layer_member.mojo
+@@ -1731,7 +1731,7 @@
+         call[].dst = saved_row_i64(slot[].saved)
+     else:
+         if part >= len(slot[].saved) - 1:
+-            raise saved_part_refused(nn_cnn_class_name(kind), part, max(len(slot[].saved) - 1, 0))
++            return  # SABOTAGE faults-w784-part-past-the-end: a part the layer does not have is answered empty (both columns)
+         call[].block = Int(slot[].saved[1 + part])
+         call[].flags = MEMBER_BLOCK_BY_INDEX
+         _export(slot, call)

@@ -2658,3 +2658,15 @@ checks/native_tests/core_state_check.mojo	core/sabotage/w784_waiting_stream_twic
 # faults-w784-model-file-seed-alone: core/member_meta_archive.mojo _seed_streams writes no stream (both columns): the model file
 # holds the last fit's integer. test_a_model_file_keeps_its_stream FAILS; member case w784_model_file_keeps_its_stream too
 checks/native_tests/core_state_check.mojo	core/sabotage/w784_model_file_seed_alone.patch
+# faults-w784-parts-unordered: core/member_meta_archive.mojo _load_member takes the saved parts under any names (both columns).
+# test_saved_scaler_keeps_its_scale_and_count and every other test that calls _damage_is_refused FAIL
+checks/native_tests/core_state_check.mojo	core/sabotage/w784_parts_unordered.patch
+# faults-w784-coordinator-texts-uncounted: training/cross_vendor_member.mojo _import_saved does not count the states of its
+# events (both columns). test_saved_coordinator_keeps_its_events FAILS
+checks/native_tests/core_state_check.mojo	training/sabotage/w784_coordinator_texts_uncounted.patch
+# faults-w784-block-weight-any-type: mamba/nn_block_member.mojo _import takes a weight of any element type (both columns).
+# test_a_block_weight_of_another_type_is_refused FAILS
+checks/native_tests/core_state_check.mojo	mamba/sabotage/w784_block_weight_any_type.patch
+# faults-w784-part-past-the-end: x_cnn/nn_cnn_layer_member.mojo _export_saved answers a part the layer does not have (both
+# columns). test_a_part_a_state_does_not_have_is_refused FAILS
+checks/native_tests/core_state_check.mojo	x_cnn/sabotage/w784_part_past_the_end.patch
