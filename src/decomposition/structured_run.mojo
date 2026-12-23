@@ -18,7 +18,7 @@ after it. No state: a second binary compiling this file holds nothing; the devic
 (decomposition/tridiag_fn_run.mojo TD_CTX_SLOT)."""
 from std.memory import bitcast, unsafe_memcpy, unsafe_memset_zero
 from max.gpu import block_idx, thread_idx
-from max.gpu.host import DeviceBuffer
+from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.d64_words import D64, D64_ONE, dcanon, dto_f32
 from core.fn_entry_kit import FN_C64
@@ -78,18 +78,22 @@ struct StWords[T: DType, DEVICE: Bool](Movable):
 
     def load(mut self, address: Int, count: Int, offset: Int = 0) raises:
         """`count` words from `address` (borrowed until the run's wait on the GPU) to the words from `offset` on."""
-        var src = MutPointer[Scalar[Self.T], MutUntrackedOrigin](unsafe_from_address=address)
         comptime if Self.DEVICE:
-            var ctx = process_ctx[TD_CTX_SLOT]()
-            if count == self.count:
-                ctx.enqueue_copy(dst_buf=self.held[0], src_ptr=src)
-                return
-            var part = self.held[0].create_sub_buffer[Self.T](offset, count)
-            ctx.enqueue_copy(dst_buf=part, src_ptr=src)
-            self.held.append(part^)
+            self.load_on(process_ctx[TD_CTX_SLOT](), address, count, offset)
         else:
+            var src = MutPointer[Scalar[Self.T], MutUntrackedOrigin](unsafe_from_address=address)
             var dst = MutPointer[Scalar[Self.T], MutUntrackedOrigin](unsafe_from_address=Int(self.host.unsafe_ptr()))
             unsafe_memcpy(dest=dst + offset, src=src, count=count)
+
+    def load_on(mut self, ctx: DeviceContext, address: Int, count: Int, offset: Int = 0) raises:
+        """`load` of a GPU's words through the run's context, for a caller that holds it."""
+        var src = MutPointer[Scalar[Self.T], MutUntrackedOrigin](unsafe_from_address=address)
+        if count == self.count:
+            ctx.enqueue_copy(dst_buf=self.held[0], src_ptr=src)
+            return
+        var part = self.held[0].create_sub_buffer[Self.T](offset, count)
+        ctx.enqueue_copy(dst_buf=part, src_ptr=src)
+        self.held.append(part^)
 
     @always_inline
     def at(self) -> MutPointer[Scalar[Self.T], MutAnyOrigin]:
@@ -541,6 +545,16 @@ def suk_kernel[OP: Int](a: StPtr, b: StPtr, c: StPtr, mp: I32Ptr, p0: Int64, p1:
         su_unit[OP](i, t - i * Int(cols), a, b, c, mp, Int(p0), Int(p1), Int(p2), Int(p3), Int(p4), Int(p5), Int(p6))
 
 
+def su_launch[OP: Int](ctx: DeviceContext, rows: Int, cols: Int, a: StPtr, b: StPtr, c: StPtr, mp: I32Ptr, p0: Int,
+                       p1: Int, p2: Int, p3: Int, p4: Int, p5: Int, p6: Int) raises:
+    """`su_run`'s launch on a context the caller holds."""
+    var total = rows * cols
+    if total <= 0:
+        return
+    ctx.enqueue_function[suk_kernel[OP]](a, b, c, mp, Int64(p0), Int64(p1), Int64(p2), Int64(p3), Int64(p4), Int64(p5),
+                                         Int64(p6), Int64(cols), Int64(total), grid_dim=_grid(total), block_dim=GE_TPB)
+
+
 def su_run[OP: Int, DEVICE: Bool](rows: Int, cols: Int, work: Int, a: StPtr, b: StPtr, c: StPtr, mp: I32Ptr, p0: Int = 0,
                                   p1: Int = 0, p2: Int = 0, p3: Int = 0, p4: Int = 0, p5: Int = 0, p6: Int = 0) raises:
     """The rows x cols units of one pass (a unit about `work` operations). Three buffers: never one of them twice."""
@@ -548,9 +562,7 @@ def su_run[OP: Int, DEVICE: Bool](rows: Int, cols: Int, work: Int, a: StPtr, b: 
     if total <= 0:
         return
     comptime if DEVICE:
-        var ctx = process_ctx[TD_CTX_SLOT]()
-        ctx.enqueue_function[suk_kernel[OP]](a, b, c, mp, Int64(p0), Int64(p1), Int64(p2), Int64(p3), Int64(p4), Int64(p5),
-                                             Int64(p6), Int64(cols), Int64(total), grid_dim=_grid(total), block_dim=GE_TPB)
+        su_launch[OP](process_ctx[TD_CTX_SLOT](), rows, cols, a, b, c, mp, p0, p1, p2, p3, p4, p5, p6)
     else:
 
         def row(i: Int) {imm a, imm b, imm c, imm mp, imm p0, imm p1, imm p2, imm p3, imm p4, imm p5, imm p6, imm cols}:
@@ -617,6 +629,18 @@ def _host_phase[OP: Int, PHASE: Int](s: Int, line: Int, place: SIMD[DType.int64,
     host_parallelize(part, tasks, work)
 
 
+def tm_launch[OP: Int](ctx: DeviceContext, lines: Int, a: StPtr, b: StPtr, c: StPtr, d: StPtr, st: I32Ptr, mp: I32Ptr,
+                       p0: Int, p1: Int, p2: Int, p3: Int, p4: Int, p5: Int) raises:
+    """`tm_run`'s launches on a context the caller holds."""
+    var steps = tm_steps[OP](p0, p1, p2, p3, p4, p5)
+    if steps <= 0 or lines <= 0:
+        return
+    for first in range(0, steps, ST_STEPS):  # driver-loop: over the launches of a long chain
+        ctx.enqueue_function[tmk_kernel[OP]](a, b, c, d, st, mp, Int64(p0), Int64(p1), Int64(p2), Int64(p3), Int64(p4),
+                                             Int64(p5), Int64(first), Int64(min(first + ST_STEPS, steps)), Int64(lines),
+                                             grid_dim=lines, block_dim=ST_TEAM)
+
+
 def tm_run[OP: Int, DEVICE: Bool](lines: Int, work: Int, a: StPtr, b: StPtr, c: StPtr, d: StPtr, st: I32Ptr, mp: I32Ptr,
                                   p0: Int, p1: Int, p2: Int, p3: Int, p4: Int, p5: Int) raises:
     """Every step of OP for each of `lines` independent lines (work: about the operations of them all)."""
@@ -624,11 +648,7 @@ def tm_run[OP: Int, DEVICE: Bool](lines: Int, work: Int, a: StPtr, b: StPtr, c: 
     if steps <= 0 or lines <= 0:
         return
     comptime if DEVICE:
-        var ctx = process_ctx[TD_CTX_SLOT]()
-        for first in range(0, steps, ST_STEPS):  # driver-loop: over the launches of a long chain
-            ctx.enqueue_function[tmk_kernel[OP]](a, b, c, d, st, mp, Int64(p0), Int64(p1), Int64(p2), Int64(p3), Int64(p4),
-                                                 Int64(p5), Int64(first), Int64(min(first + ST_STEPS, steps)),
-                                                 Int64(lines), grid_dim=lines, block_dim=ST_TEAM)
+        tm_launch[OP](process_ctx[TD_CTX_SLOT](), lines, a, b, c, d, st, mp, p0, p1, p2, p3, p4, p5)
     else:
 
         def line(k: Int) {imm a, imm b, imm c, imm d, imm st, imm mp, imm p0, imm p1, imm p2, imm p3, imm p4, imm p5,
@@ -849,7 +869,9 @@ def st_toeplitz_solve[DEVICE: Bool](c: List[Float64], r: List[Float64], b: List[
 
 struct QrWork[DEVICE: Bool](Movable):
     """The factors of one update on the run's column, Q (qm x qn) and R (rm x rn, rm = qn), float64, row-major; each has a
-    second buffer that a pass which moves entries writes. The passes and rotations are structured_cells.mojo's."""
+    second buffer that a pass which moves entries writes. The passes and rotations are structured_cells.mojo's. The device's
+    context is looked up once, here: an update takes it from `ctx` (empty on the host)."""
+    var ctx: List[DeviceContext]
     var q: List[StWords[DType.uint64, Self.DEVICE]]
     var r: List[StWords[DType.uint64, Self.DEVICE]]
     var q_now: Int
@@ -873,6 +895,9 @@ struct QrWork[DEVICE: Bool](Movable):
 
     def __init__(out self, q: List[Float64], r: List[Float64], qm: Int, qn: Int, rn: Int, more: Int, rcond: UInt64) raises:
         """more: how many rows or columns the update adds. The buffers hold one line more than the largest factors."""
+        self.ctx = List[DeviceContext]()
+        comptime if Self.DEVICE:
+            self.ctx.append(process_ctx[TD_CTX_SLOT]())
         var rows = qm + more + 1
         var cols = qn + more + 1
         var wide = rn + more + 1
@@ -918,17 +943,40 @@ struct QrWork[DEVICE: Bool](Movable):
     def _r(self) -> StPtr:
         return self.r[self.r_now].at()
 
+    @always_inline
+    def _pass[OP: Int](self, rows: Int, cols: Int, work: Int, a: StPtr, b: StPtr, c: StPtr, mp: I32Ptr, p0: Int = 0,
+                       p1: Int = 0, p2: Int = 0, p3: Int = 0, p4: Int = 0, p5: Int = 0, p6: Int = 0) raises:
+        """`su_run` on this run's column and context."""
+        comptime if Self.DEVICE:
+            su_launch[OP](self.ctx[0], rows, cols, a, b, c, mp, p0, p1, p2, p3, p4, p5, p6)
+        else:
+            su_run[OP, False](rows, cols, work, a, b, c, mp, p0, p1, p2, p3, p4, p5, p6)
+
+    def _rest_from(mut self, u: List[Float64]) raises:
+        """rest = u, a line of qm words."""
+        comptime if Self.DEVICE:
+            self.rest.load_on(self.ctx[0], Int(u.unsafe_ptr()), self.qm)
+        else:
+            self.rest.load(Int(u.unsafe_ptr()), self.qm)
+
+    def _line_from(mut self, address: Int, count: Int) raises:
+        """line = the `count` words at `address`."""
+        comptime if Self.DEVICE:
+            self.line.load_on(self.ctx[0], address, count)
+        else:
+            self.line.load(address, count)
+
     def _resize_q(mut self, rows: Int, cols: Int, skip_row: Int, skip_rows: Int, skip_col: Int, skip_cols: Int) raises:
         """Q in rows x cols, without its rows skip_row .. + skip_rows - 1 and its columns skip_col .. + skip_cols - 1; the
         lines past it are zeros."""
-        su_run[SU_RESIZE, Self.DEVICE](rows, cols, 1, self._q(), self.q[1 - self.q_now].at(), self.z1.at(), self.zi.at(),
+        self._pass[SU_RESIZE](rows, cols, 1, self._q(), self.q[1 - self.q_now].at(), self.z1.at(), self.zi.at(),
                                        self.qm, self.qn, cols, skip_row, skip_rows, skip_col, skip_cols)
         self.q_now = 1 - self.q_now
         self.qm = rows
         self.qn = cols
 
     def _resize_r(mut self, rows: Int, cols: Int, skip_row: Int, skip_rows: Int, skip_col: Int, skip_cols: Int) raises:
-        su_run[SU_RESIZE, Self.DEVICE](rows, cols, 1, self._r(), self.r[1 - self.r_now].at(), self.z1.at(), self.zi.at(),
+        self._pass[SU_RESIZE](rows, cols, 1, self._r(), self.r[1 - self.r_now].at(), self.z1.at(), self.zi.at(),
                                        self.rm, self.rn, cols, skip_row, skip_rows, skip_col, skip_cols)
         self.r_now = 1 - self.r_now
         self.rm = rows
@@ -940,22 +988,22 @@ struct QrWork[DEVICE: Bool](Movable):
         self._resize_r(self.rm - by, self.rn, self.rm, 0, self.rn, 0)
 
     def _clear_w(mut self) raises:
-        su_run[SU_UNIT, Self.DEVICE](self.w.count, 1, 1, self.w.at(), self.z1.at(), self.z2.at(), self.zi.at(), -1)
+        self._pass[SU_UNIT](self.w.count, 1, 1, self.w.at(), self.z1.at(), self.z2.at(), self.zi.at(), -1)
 
     def _dot(mut self) raises:
         """dots = Q^T rest, added to w: chunks of rows, each column's chunks folded in order."""
         var chunks = su_chunks(self.qm)
-        su_run[SU_DOT_PART, Self.DEVICE](chunks, self.qn, 2 * SU_CHUNK, self._q(), self.rest.at(), self.parts.at(),
+        self._pass[SU_DOT_PART](chunks, self.qn, 2 * SU_CHUNK, self._q(), self.rest.at(), self.parts.at(),
                                          self.zi.at(), self.qm, self.qn)
-        su_run[SU_DOT_FOLD, Self.DEVICE](self.qn, 1, chunks, self.parts.at(), self.dots.at(), self.w.at(), self.zi.at(),
+        self._pass[SU_DOT_FOLD](self.qn, 1, chunks, self.parts.at(), self.dots.at(), self.w.at(), self.zi.at(),
                                          chunks, self.qn)
 
     def _length(mut self, to: Int) raises:
         """sizes[to] = the length of rest."""
         var chunks = su_chunks(self.qm)
-        su_run[SU_SQUARE_PART, Self.DEVICE](chunks, 1, 2 * SU_CHUNK, self.rest.at(), self.parts.at(), self.z1.at(),
+        self._pass[SU_SQUARE_PART](chunks, 1, 2 * SU_CHUNK, self.rest.at(), self.parts.at(), self.z1.at(),
                                             self.zi.at(), self.qm)
-        su_run[SU_LENGTH, Self.DEVICE](1, 1, chunks, self.parts.at(), self.sizes.at(), self.z1.at(), self.zi.at(), chunks,
+        self._pass[SU_LENGTH](1, 1, chunks, self.parts.at(), self.sizes.at(), self.z1.at(), self.zi.at(), chunks,
                                        to)
 
     def _against(mut self) raises:
@@ -966,29 +1014,33 @@ struct QrWork[DEVICE: Bool](Movable):
         self._length(0)
         for _ in range(2):  # driver-loop: over the two passes
             self._dot()
-            su_run[SU_LESS, Self.DEVICE](self.qm, 1, 2 * self.qn, self._q(), self.rest.at(), self.dots.at(), self.zi.at(), 0,
+            self._pass[SU_LESS](self.qm, 1, 2 * self.qn, self._q(), self.rest.at(), self.dots.at(), self.zi.at(), 0,
                                          self.qn)
         self._length(1)
-        su_run[SU_REST, Self.DEVICE](1, 1, 1, self.sizes.at(), self.z1.at(), self.z2.at(), self.zi.at(), self.qm)
-        su_run[SU_SCALE, Self.DEVICE](self.qm, 1, 1, self.sizes.at(), self.rest.at(), self.z1.at(), self.zi.at())
+        self._pass[SU_REST](1, 1, 1, self.sizes.at(), self.z1.at(), self.z2.at(), self.zi.at(), self.qm)
+        self._pass[SU_SCALE](self.qm, 1, 1, self.sizes.at(), self.rest.at(), self.z1.at(), self.zi.at())
 
     def _widen(mut self) raises:
         """Q with the column rest, R with a row of zeros, w with rest's length."""
-        su_run[SU_PUT_SIZE, Self.DEVICE](1, 1, 1, self.sizes.at(), self.w.at(), self.z1.at(), self.zi.at(), self.qn)
+        self._pass[SU_PUT_SIZE](1, 1, 1, self.sizes.at(), self.w.at(), self.z1.at(), self.zi.at(), self.qn)
         self._resize_q(self.qm, self.qn + 1, self.qm, 0, self.qn, 0)
-        su_run[SU_PUT_COLUMN, Self.DEVICE](self.qm, 1, 1, self._q(), self.rest.at(), self.z1.at(), self.zi.at(), self.qn,
+        self._pass[SU_PUT_COLUMN](self.qm, 1, 1, self._q(), self.rest.at(), self.z1.at(), self.zi.at(), self.qn,
                                            self.qn - 1)
         self._resize_r(self.rm + 1, self.rn, self.rm + 1, 0, self.rn, 0)
 
     def _turns[OP: Int](mut self, p4: Int = 0, p5: Int = 0) raises:
         """The rotations of OP, on Q's columns and R's rows together."""
-        tm_run[OP, Self.DEVICE](1, 0, self._q(), self._r(), self.w.at(), self.turn.at(), self.zi.at(), self.zj.at(), self.qm,
-                                self.qn, self.rm, self.rn, p4, p5)
+        comptime if Self.DEVICE:
+            tm_launch[OP](self.ctx[0], 1, self._q(), self._r(), self.w.at(), self.turn.at(), self.zi.at(), self.zj.at(),
+                          self.qm, self.qn, self.rm, self.rn, p4, p5)
+        else:
+            tm_run[OP, False](1, 0, self._q(), self._r(), self.w.at(), self.turn.at(), self.zi.at(), self.zj.at(), self.qm,
+                              self.qn, self.rm, self.rn, p4, p5)
 
     def rank_one(mut self, u: List[Float64], v: List[Float64]) raises:
         """Q R + u v^T. An economic Q is widened by u's part outside its span for the update."""
         var thin = self.thin()
-        self.rest.load(Int(u.unsafe_ptr()), self.qm)
+        self._rest_from(u)
         if thin:
             self._against()
             self._widen()
@@ -996,8 +1048,8 @@ struct QrWork[DEVICE: Bool](Movable):
             self._clear_w()
             self._dot()
         self._turns[TM_TURN_W]()  # (w becomes a multiple of e1, R upper Hessenberg)
-        self.line.load(Int(v.unsafe_ptr()), self.rn)
-        su_run[SU_ADD_ROW, Self.DEVICE](self.rn, 1, 2, self._r(), self.line.at(), self.w.at(), self.zi.at())
+        self._line_from(Int(v.unsafe_ptr()), self.rn)
+        self._pass[SU_ADD_ROW](self.rn, 1, 2, self._r(), self.line.at(), self.w.at(), self.zi.at())
         self._turns[TM_RESTORE](0, 1)
         if thin:
             self._narrow(1)
@@ -1005,7 +1057,7 @@ struct QrWork[DEVICE: Bool](Movable):
     def remove_row(mut self, k: Int) raises:
         """Q R without row k."""
         if self.thin():
-            su_run[SU_UNIT, Self.DEVICE](self.qm, 1, 1, self.rest.at(), self.z1.at(), self.z2.at(), self.zi.at(), k)
+            self._pass[SU_UNIT](self.qm, 1, 1, self.rest.at(), self.z1.at(), self.z2.at(), self.zi.at(), k)
             self._against()
             self._widen()
         self._turns[TM_TURN_ROW](k)  # (row k of Q becomes a multiple of e1, R upper Hessenberg)
@@ -1023,17 +1075,17 @@ struct QrWork[DEVICE: Bool](Movable):
     def add_row(mut self, k: Int, u: List[Float64]) raises:
         """Q R with the row u put before row k."""
         var thin = self.thin()
-        su_run[SU_OPEN, Self.DEVICE](self.qm + 1, self.qn + 1, 1, self._q(), self.q[1 - self.q_now].at(), self.z1.at(),
+        self._pass[SU_OPEN](self.qm + 1, self.qn + 1, 1, self._q(), self.q[1 - self.q_now].at(), self.z1.at(),
                                      self.zi.at(), self.qm, self.qn, self.qn + 1, k, self.qn)
         self.q_now = 1 - self.q_now
         self.qm += 1
         self.qn += 1
-        su_run[SU_UNIT, Self.DEVICE](self.qm, 1, 1, self.rest.at(), self.z1.at(), self.z2.at(), self.zi.at(), k)
-        su_run[SU_PUT_COLUMN, Self.DEVICE](self.qm, 1, 1, self._q(), self.rest.at(), self.z1.at(), self.zi.at(), self.qn,
+        self._pass[SU_UNIT](self.qm, 1, 1, self.rest.at(), self.z1.at(), self.z2.at(), self.zi.at(), k)
+        self._pass[SU_PUT_COLUMN](self.qm, 1, 1, self._q(), self.rest.at(), self.z1.at(), self.zi.at(), self.qn,
                                            self.qn - 1)
         self._resize_r(self.rm + 1, self.rn, self.rm + 1, 0, self.rn, 0)
-        self.line.load(Int(u.unsafe_ptr()), self.rn)
-        su_run[SU_PUT_ROW, Self.DEVICE](self.rn, 1, 1, self._r(), self.line.at(), self.z1.at(), self.zi.at(), self.rn,
+        self._line_from(Int(u.unsafe_ptr()), self.rn)
+        self._pass[SU_PUT_ROW](self.rn, 1, 1, self._r(), self.line.at(), self.z1.at(), self.zi.at(), self.rn,
                                         self.rm - 1)
         self._turns[TM_TURN_NEW]()
         if thin:
@@ -1041,26 +1093,31 @@ struct QrWork[DEVICE: Bool](Movable):
 
     def add_column(mut self, k: Int, u: List[Float64]) raises -> Bool:
         """Q R with the column u put before column k; False when an economic Q's span holds u to rcond."""
-        self.rest.load(Int(u.unsafe_ptr()), self.qm)
+        self._rest_from(u)
         if self.thin():
             self._against()
-            self.line.load(Int(self.rcond.unsafe_ptr()), 1)
-            su_run[SU_OUTSIDE, Self.DEVICE](1, 1, 2 * self.qn, self.sizes.at(), self.line.at(), self.w.at(), self.zi.at(),
+            self._line_from(Int(self.rcond.unsafe_ptr()), 1)
+            self._pass[SU_OUTSIDE](1, 1, 2 * self.qn, self.sizes.at(), self.line.at(), self.w.at(), self.zi.at(),
                                             self.qn)
             var found = List[UInt64](length=3, fill=UInt64(0))
-            self.sizes.store(Int(found.unsafe_ptr()), 3)
-            st_wait[Self.DEVICE]()
+            comptime if Self.DEVICE:
+                self.ctx[0].enqueue_copy(
+                    dst_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=Int(found.unsafe_ptr())),
+                    src_buf=self.sizes.held[0])
+                self.ctx[0].synchronize()
+            else:
+                self.sizes.store(Int(found.unsafe_ptr()), 3)
             if found[2] != D64_ONE:
                 return False
             self._widen()
         else:
             self._clear_w()
             self._dot()
-        su_run[SU_OPEN, Self.DEVICE](self.rm, self.rn + 1, 1, self._r(), self.r[1 - self.r_now].at(), self.z1.at(),
+        self._pass[SU_OPEN](self.rm, self.rn + 1, 1, self._r(), self.r[1 - self.r_now].at(), self.z1.at(),
                                      self.zi.at(), self.rm, self.rn, self.rn + 1, self.rm, k)
         self.r_now = 1 - self.r_now
         self.rn += 1
-        su_run[SU_PUT_COLUMN, Self.DEVICE](self.rm, 1, 1, self._r(), self.w.at(), self.z1.at(), self.zi.at(), self.rn, k)
+        self._pass[SU_PUT_COLUMN](self.rm, 1, 1, self._r(), self.w.at(), self.z1.at(), self.zi.at(), self.rn, k)
         self._turns[TM_TURN_COLUMN](k)  # (the new column's entries below row k, from the bottom)
         return True
 
@@ -1068,11 +1125,11 @@ struct QrWork[DEVICE: Bool](Movable):
         """R exactly upper trapezoidal, linalg.qr's sign rule (R's diagonal not negative), and the answers at q_at and
         r_at, float32 or float64. Ends with the wait."""
         var lines = min(self.rm, self.rn)
-        su_run[SU_SIGN, Self.DEVICE](lines, 1, 1, self._r(), self.z1.at(), self.dots.at(), self.zi.at(), self.rn)
-        su_run[SU_FINISH_R, Self.DEVICE](self.rm, self.rn, 1, self._r(), self.r[1 - self.r_now].at(), self.dots.at(),
+        self._pass[SU_SIGN](lines, 1, 1, self._r(), self.z1.at(), self.dots.at(), self.zi.at(), self.rn)
+        self._pass[SU_FINISH_R](self.rm, self.rn, 1, self._r(), self.r[1 - self.r_now].at(), self.dots.at(),
                                          self.zi.at(), lines, self.rn)
         self.r_now = 1 - self.r_now
-        su_run[SU_FINISH_Q, Self.DEVICE](self.qm, self.qn, 1, self._q(), self.q[1 - self.q_now].at(), self.dots.at(),
+        self._pass[SU_FINISH_Q](self.qm, self.qn, 1, self._q(), self.q[1 - self.q_now].at(), self.dots.at(),
                                          self.zi.at(), lines, self.qn)
         self.q_now = 1 - self.q_now
         _put_out[Self.DEVICE](self._q(), self.qm * self.qn, q_at, single)
