@@ -1,0 +1,12 @@
+diff --git a/x_neighbors/csgraph_more.mojo b/x_neighbors/csgraph_more.mojo
+--- a/x_neighbors/csgraph_more.mojo
++++ b/x_neighbors/csgraph_more.mojo
+@@ -726,7 +726,7 @@
+                 order[k] = Int32(v)
+     var turned_order = List[Int32](capacity=n)
+     for q in range(n):  # the order reversed
+-        turned_order.append(order[n - 1 - q])
++        turned_order.append(order[q])  # SABOTAGE (w780-rcm-not-reversed)
+     return turned_order^
+
+

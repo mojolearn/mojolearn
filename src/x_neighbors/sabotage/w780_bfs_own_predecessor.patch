@@ -1,0 +1,21 @@
+diff --git a/x_neighbors/csgraph_more.mojo b/x_neighbors/csgraph_more.mojo
+--- a/x_neighbors/csgraph_more.mojo
++++ b/x_neighbors/csgraph_more.mojo
+@@ -516,7 +516,7 @@
+             var v = Int(adj.unsafe_load(e))
+             if claim.unsafe_load(v) == r:
+                 front.unsafe_store(at, Int32(v))
+-                pred.unsafe_store(v, Int32(u))
++                pred.unsafe_store(v, Int32(v))  # SABOTAGE (w780-bfs-own-predecessor)
+                 at += 1
+             r += 1
+
+@@ -555,7 +555,7 @@
+                 if not met[v]:
+                     met[v] = True
+                     res.order.append(Int32(v))
+-                    res.pred[v] = Int32(u)
++                    res.pred[v] = Int32(v)  # SABOTAGE (w780-bfs-own-predecessor)
+         return res^
+     else:
+         var ctx = _dev_ctx()

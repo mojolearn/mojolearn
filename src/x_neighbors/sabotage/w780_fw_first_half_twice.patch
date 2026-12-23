@@ -1,0 +1,12 @@
+diff --git a/x_neighbors/csgraph_more.mojo b/x_neighbors/csgraph_more.mojo
+--- a/x_neighbors/csgraph_more.mojo
++++ b/x_neighbors/csgraph_more.mojo
+@@ -75,7 +75,7 @@
+     var b = dist.unsafe_load(k * n + j)
+     if a == CSG_FAR or b == CSG_FAR:
+         return
+-    var nd = ftz(a + b)
++    var nd = ftz(a + a)  # SABOTAGE (w780-fw-first-half-twice): the way to node k counted twice
+     if not (nd < dist.unsafe_load(i * n + j)):
+         return
+     if i == j and not (nd < -ftz(identical_mul(CSG_CYCLE_SLACK, abs(a) + abs(b)))):

@@ -1,0 +1,12 @@
+diff --git a/x_neighbors/graph_fn_entry.mojo b/x_neighbors/graph_fn_entry.mojo
+--- a/x_neighbors/graph_fn_entry.mojo
++++ b/x_neighbors/graph_fn_entry.mojo
+@@ -1642,7 +1642,7 @@
+         var w = words[t]
+         if w != w or w == Float32.MAX * Float32(2) or w == -Float32.MAX * Float32(2):
+             raise Error("ValueError: matrix contains invalid numeric entries")
+-        cost.append(sign * Float64(w) if w != Float32(0) else inf[DType.float64]())
++        cost.append(sign * Float64(w))  # SABOTAGE (w780-matching-absent-edge-free): an absent edge costs 0
+     var rows = List[Int]()
+     var cols = List[Int]()
+     try:

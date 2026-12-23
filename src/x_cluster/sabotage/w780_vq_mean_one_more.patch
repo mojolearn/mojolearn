@@ -1,0 +1,12 @@
+diff --git a/x_cluster/vq_bodies.mojo b/x_cluster/vq_bodies.mojo
+--- a/x_cluster/vq_bodies.mojo
++++ b/x_cluster/vq_bodies.mojo
+@@ -16,7 +16,7 @@
+     var c = t // d
+     var count = sums[c * (d + 1) + d]
+     if count > Float32(0):
+-        codes[t] = ftz(identical_div(ftz(sums[c * (d + 1) + t - c * d]), count))
++        codes[t] = ftz(identical_div(ftz(sums[c * (d + 1) + t - c * d]), count + 1))  # SABOTAGE (w780-vq-mean-one-more)
+
+
+ @always_inline

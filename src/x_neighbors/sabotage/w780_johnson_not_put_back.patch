@@ -1,0 +1,12 @@
+diff --git a/x_neighbors/csgraph_run.mojo b/x_neighbors/csgraph_run.mojo
+--- a/x_neighbors/csgraph_run.mojo
++++ b/x_neighbors/csgraph_run.mojo
+@@ -1243,7 +1243,7 @@
+     var d = dist.unsafe_load(t)
+     if isfinite(d):
+         var s = r if each else Int(srcs.unsafe_load(r))
+-        dist.unsafe_store(t, ftz(ftz(d + h.unsafe_load(t - r * n)) - h.unsafe_load(s)))
++        dist.unsafe_store(t, ftz(d + h.unsafe_load(s) - h.unsafe_load(s)))  # SABOTAGE (w780-johnson-not-put-back)
+
+
+ def csg_bf_start_kernel(
