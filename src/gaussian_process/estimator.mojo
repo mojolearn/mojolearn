@@ -1546,6 +1546,70 @@ def gpr_predict_cov_host(
     return GPPosteriorCov(mean^, cov^)
 
 
+def _gp_draws(
+    ctx: DeviceContext,
+    mut dcov: DeviceBuffer[DType.float32],
+    mut dmean: DeviceBuffer[DType.float32],
+    n_star: Int,
+    n_samples: Int,
+    seed: UInt64,
+    mut trace: IdentityTrace,
+    unnorm: Bool,
+    y_std: Float32,
+    y_mean: Float32,
+) raises -> List[Float32]:
+    """The draws of N(mean, C): the identical Cholesky of C at the pinned jitter (in place, `dcov` n_star x n_star), the
+    normals Z, L_C Z and the mean, all resident; n_star x n_samples floats row-major. The one body of the posterior's
+    draws (`gpr_sample_y_host`) and the prior's (gaussian_process/gpr_prior.mojo). Once per sample_y call; every buffer
+    here is done with when the download returns."""
+    var jit = chol_jitter_pinned()
+    chol_validate_jitter(jit)
+    # The measured 0.8.66 route (lane restore-classical-measured-routes):
+    # `potrf_lower` with its info read, refused by name before the draws.
+    # TOMBSTONE: MOJOLEARN_IDN_CHOL_OPS_FIT (decided B arm, the executor Cholesky ops; L40S ba08dac006 14 cells B 0.91-1.10x, same speed) deleted 2026-11-17 by lane/fb12-loser-arms; code recoverable at 2203db7094.
+    # Restore: git apply experiments/removed/MOJOLEARN_IDN_CHOL_OPS_FIT.fb12-loser-arms.patch; record in docs/TOMBSTONES.md.
+    var nb_pin = chol_nb_for(n_star, CHOL_NB_PINNED)
+    var cws = ctx.enqueue_create_buffer[DType.float32](chol_workspace_floats(n_star, nb_pin))
+    ctx.synchronize()
+    var ctrace = IdentityTrace()
+    add_jitter(ctx, dcov, n_star, jit, CHOL_ELEM_TPB)
+    var run = potrf_lower(
+        ctx, dcov, cws, n_star, ctrace, chol_default_nb_hint(), CHOL_PANEL_TPB, CHOL_ELEM_TPB
+    )
+    gp_sample_y_check_factor(run.info, n_star)
+    _ = cws^
+    var key = gp_sample_y_key(seed)
+    var nz = n_star * n_samples
+    var dz = ctx.enqueue_create_buffer[DType.float32](nz)
+    ctx.enqueue_function[gp_normals_kernel](
+        _gp(dz), Int32(n_star), Int32(n_samples), key[0], key[1],
+        grid_dim=(nz + GP_YDOT_TPB - 1) // GP_YDOT_TPB, block_dim=GP_YDOT_TPB,
+    )
+    var dlz = ctx.enqueue_create_buffer[DType.float32](nz)
+    var dws3 = ctx.enqueue_create_buffer[DType.float32](
+        identical_gemm_workspace_max_floats(n_star, n_samples, n_star)
+    )
+    ctx.synchronize()
+    identical_gemm_into(
+        ctx, dlz, dcov, dz, dws3, n_star, n_samples, n_star, OP_NN
+    )
+    trace.record_device(ctx, "gp.sample_y.lz", dlz, nz)
+    var dyo = ctx.enqueue_create_buffer[DType.float32](nz)
+    ctx.enqueue_function[gp_add_mean_kernel](
+        _gp(dyo), _gp(dmean), _gp(dlz), Int32(n_star), Int32(n_samples),
+        grid_dim=(nz + GP_YDOT_TPB - 1) // GP_YDOT_TPB, block_dim=GP_YDOT_TPB,
+    )
+    if unnorm:
+        # every draw un-normalized as the mean, on the device
+        _gp_unnorm(ctx, dyo, dyo, nz, y_std, y_mean, GP_UNNORM_MEAN)
+    var draws = _download(ctx, dyo, nz)
+    _ = dz^
+    _ = dlz^
+    _ = dws3^
+    _ = dyo^
+    return draws^
+
+
 def gpr_sample_y_host(
     model: GPRegressor,
     x_star: List[Float32],
@@ -1681,47 +1745,7 @@ def gpr_sample_y_host(
         _gp(dcov), _gp(dkss), _gp(dvtv), Int32(n_star),
         grid_dim=(nn + GP_YDOT_TPB - 1) // GP_YDOT_TPB, block_dim=GP_YDOT_TPB,
     )
-    var jit = chol_jitter_pinned()
-    chol_validate_jitter(jit)
-    # The measured 0.8.66 route (lane restore-classical-measured-routes):
-    # `potrf_lower` with its info read, refused by name before the draws.
-    # TOMBSTONE: MOJOLEARN_IDN_CHOL_OPS_FIT (decided B arm, the executor Cholesky ops; L40S ba08dac006 14 cells B 0.91-1.10x, same speed) deleted 2026-11-17 by lane/fb12-loser-arms; code recoverable at 2203db7094.
-    # Restore: git apply experiments/removed/MOJOLEARN_IDN_CHOL_OPS_FIT.fb12-loser-arms.patch; record in docs/TOMBSTONES.md.
-    var nb_pin = chol_nb_for(n_star, CHOL_NB_PINNED)
-    var cws = ctx.enqueue_create_buffer[DType.float32](chol_workspace_floats(n_star, nb_pin))
-    ctx.synchronize()
-    var ctrace = IdentityTrace()
-    add_jitter(ctx, dcov, n_star, jit, CHOL_ELEM_TPB)
-    var run = potrf_lower(
-        ctx, dcov, cws, n_star, ctrace, chol_default_nb_hint(), CHOL_PANEL_TPB, CHOL_ELEM_TPB
-    )
-    gp_sample_y_check_factor(run.info, n_star)
-    _ = cws^
-    var key = gp_sample_y_key(seed)
-    var nz = n_star * n_samples
-    var dz = ctx.enqueue_create_buffer[DType.float32](nz)
-    ctx.enqueue_function[gp_normals_kernel](
-        _gp(dz), Int32(n_star), Int32(n_samples), key[0], key[1],
-        grid_dim=(nz + GP_YDOT_TPB - 1) // GP_YDOT_TPB, block_dim=GP_YDOT_TPB,
-    )
-    var dlz = ctx.enqueue_create_buffer[DType.float32](nz)
-    var dws3 = ctx.enqueue_create_buffer[DType.float32](
-        identical_gemm_workspace_max_floats(n_star, n_samples, n_star)
-    )
-    ctx.synchronize()
-    identical_gemm_into(
-        ctx, dlz, dcov, dz, dws3, n_star, n_samples, n_star, OP_NN
-    )
-    trace.record_device(ctx, "gp.sample_y.lz", dlz, nz)
-    var dyo = ctx.enqueue_create_buffer[DType.float32](nz)
-    ctx.enqueue_function[gp_add_mean_kernel](
-        _gp(dyo), _gp(dmean), _gp(dlz), Int32(n_star), Int32(n_samples),
-        grid_dim=(nz + GP_YDOT_TPB - 1) // GP_YDOT_TPB, block_dim=GP_YDOT_TPB,
-    )
-    if unnorm:
-        # every draw un-normalized as the mean, on the device
-        _gp_unnorm(ctx, dyo, dyo, nz, y_std, y_mean, GP_UNNORM_MEAN)
-    var out = _download(ctx, dyo, nz)
+    var out = _gp_draws(ctx, dcov, dmean, n_star, n_samples, seed, trace, unnorm, y_std, y_mean)
     _ = dx^
     _ = dxs^
     _ = dls^
@@ -1737,10 +1761,6 @@ def gpr_sample_y_host(
     _ = dkss^
     _ = dstack2^
     _ = dcov^
-    _ = dz^
-    _ = dlz^
-    _ = dws3^
-    _ = dyo^
     # DEVIATION 1946: the context dies LAST, after every value built on it.
     _ = ctx^
     return out^

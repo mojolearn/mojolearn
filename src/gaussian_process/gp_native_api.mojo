@@ -28,6 +28,8 @@ comptime GP_CAP_SAMPLE = 32
 comptime GP_CAP_GRADIENT = 64
 comptime GP_CAP_OPTIMIZE = 128
 comptime GP_CAP_THETA = 256
+comptime GP_CAP_PRIOR = 512  # GP_GPR_PRIOR (lane w708)
+comptime GP_CAP_LAPLACE = 1024  # GP_GPC_LIKELIHOOD (lane w708)
 comptime GP_ROUTE_LIST = 0
 comptime GP_ROUTE_POINTER = 1
 comptime GP_ROUTE_RESIDENT = 2
@@ -65,7 +67,19 @@ comptime GP_CHOL_LOAD = 20
 comptime GP_CHOL_FACTOR_LOADED = 21
 comptime GP_CHOL_SOLVE_LOADED = 22
 comptime GP_CHOL_FREE = 23
-comptime GP_NATIVE_COUNT = 24
+# lane w708:
+#   GP_GPR_PRIOR             the regressor BEFORE a fit (GPRPriorRequest): a [source, dst, kernel's four], p [rows,
+#                            features, nodes, scale_count, what, targets, samples, seed_low, seed_high]
+#   GP_GPC_LIKELIHOOD        the classifier's Laplace likelihood of a kernel (GPCLikelihoodRequest): a [source, targets,
+#                            free_flags, gradient, likelihoods, kernel's four], p [rows, features, nodes, scale_count,
+#                            max_iterations, members, want_gradient]
+comptime GP_GPR_PRIOR = 24
+comptime GP_GPC_LIKELIHOOD = 25
+comptime GP_NATIVE_COUNT = 26
+#: What GP_GPR_PRIOR writes into `dst`
+comptime GP_PRIOR_STD = 0         # rows x targets, sqrt(k(x, x))
+comptime GP_PRIOR_COVARIANCE = 1  # rows x rows x targets, k(X, X) once per target
+comptime GP_PRIOR_SAMPLE = 2      # rows x targets x samples, draws of N(0, k(X, X)), independent per target
 
 @fieldwise_init
 struct GPKernelView(Copyable, Movable):
@@ -272,6 +286,41 @@ struct GPThetaRequest(Copyable, Movable):
     var count: Int
 
 @fieldwise_init
+struct GPRPriorRequest(Copyable, Movable):
+    """GP_GPR_PRIOR (lane w708): `what` (GP_PRIOR_*) of the zero-mean prior of `kernel` at the `rows` x `features`
+    float32 rows of `source` (unread for GP_PRIOR_STD), for `targets` targets, into the float32 `dst` of the extents
+    beside GP_PRIOR_*. `samples` and the seed are read by GP_PRIOR_SAMPLE only."""
+    var source: Int
+    var dst: Int
+    var rows: Int
+    var features: Int
+    var kernel: GPKernelView
+    var what: Int
+    var targets: Int
+    var samples: Int
+    var seed_low: Int
+    var seed_high: Int
+
+@fieldwise_init
+struct GPCLikelihoodRequest(Copyable, Movable):
+    """GP_GPC_LIKELIHOOD (lane w708): the Laplace approximation's log marginal likelihood of `kernel` for each of
+    `members` binary problems on the `rows` x `features` float32 rows of `source`: `targets` holds members x rows
+    float32 words, each 0 or 1; `likelihoods` receives `members` float64. With `want_gradient` (one member only)
+    `gradient` receives the derivative in each free hyperparameter's log (float64, `free_flags` one int32 per kernel
+    node, postfix order)."""
+    var source: Int
+    var targets: Int
+    var free_flags: Int
+    var gradient: Int
+    var likelihoods: Int
+    var rows: Int
+    var features: Int
+    var kernel: GPKernelView
+    var max_iterations: Int
+    var members: Int
+    var want_gradient: Bool
+
+@fieldwise_init
 struct GPCholFactorRequest(Copyable, Movable):
     """`A + jitter I = L L^T`: `source` n * n float32 read, `factor` n * n
     float32 written, `scalars` 4 float64 written (info, nb, logdet, jitter).
@@ -379,6 +428,10 @@ trait GPNativeKernels:
     def gpc_combine(request: GPCCombineRequest) raises -> Int: ...
     @staticmethod
     def theta(request: GPThetaRequest) raises -> Int: ...
+    @staticmethod
+    def gpr_prior(request: GPRPriorRequest) raises -> Int: ...
+    @staticmethod
+    def gpc_likelihood(request: GPCLikelihoodRequest) raises -> Int: ...
     @staticmethod
     def chol_factor(request: GPCholFactorRequest) raises -> Int: ...
     @staticmethod
@@ -521,6 +574,22 @@ def gp_native_dispatch[K: GPNativeKernels](operation: Int,
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
             var request = GPThetaRequest(a[0], a[1], p[0])
             value = K.theta(request)
+        elif operation == GP_GPR_PRIOR:
+            if na != 6 or np != 9 or nf != 0 or aa == 0 or pp == 0:
+                raise Error("GP native ABI: gpr_prior requires 6 addresses, 9 integers and 0 floats")
+            var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
+            var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
+            var kernel = GPKernelView(a[2], a[3], a[4], a[5], p[2], p[3])
+            var request = GPRPriorRequest(a[0], a[1], p[0], p[1], kernel^, p[4], p[5], p[6], p[7], p[8])
+            value = K.gpr_prior(request)
+        elif operation == GP_GPC_LIKELIHOOD:
+            if na != 9 or np != 7 or nf != 0 or aa == 0 or pp == 0:
+                raise Error("GP native ABI: gpc_likelihood requires 9 addresses, 7 integers and 0 floats")
+            var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
+            var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
+            var kernel = GPKernelView(a[5], a[6], a[7], a[8], p[2], p[3])
+            var request = GPCLikelihoodRequest(a[0], a[1], a[2], a[3], a[4], p[0], p[1], kernel^, p[4], p[5], p[6] != 0)
+            value = K.gpc_likelihood(request)
         elif operation == GP_CHOL_FACTOR:
             if na != 3 or np != 1 or nf != 1 or aa == 0 or pp == 0 or ff == 0:
                 raise Error("GP native ABI: chol_factor requires 3 addresses, 1 integers and 1 floats")
@@ -737,6 +806,18 @@ struct GPDriver(Copyable, Movable):
             return word[0]
         finally:
             _ = word
+
+    def gpr_prior(self, r: GPRPriorRequest) raises -> Int:
+        var a: Array[Int, 6] = [r.source, r.dst, r.kernel.kinds, r.kernel.parameters, r.kernel.lengths, r.kernel.scales]
+        var p: Array[Int, 9] = [r.rows, r.features, r.kernel.nodes, r.kernel.scale_count, r.what, r.targets, r.samples, r.seed_low, r.seed_high]
+        var f: Array[Float64, 0] = []
+        return native_descriptor_call_fixed(self.entry, GP_GPR_PRIOR, a, p, f)
+
+    def gpc_likelihood(self, r: GPCLikelihoodRequest) raises -> Int:
+        var a: Array[Int, 9] = [r.source, r.targets, r.free_flags, r.gradient, r.likelihoods, r.kernel.kinds, r.kernel.parameters, r.kernel.lengths, r.kernel.scales]
+        var p: Array[Int, 7] = [r.rows, r.features, r.kernel.nodes, r.kernel.scale_count, r.max_iterations, r.members, Int(r.want_gradient)]
+        var f: Array[Float64, 0] = []
+        return native_descriptor_call_fixed(self.entry, GP_GPC_LIKELIHOOD, a, p, f)
 
     def lease_open(self) raises -> Int:
         return self.metadata(GP_LEASE_OPEN)

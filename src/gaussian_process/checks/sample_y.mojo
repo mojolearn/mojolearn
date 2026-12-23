@@ -161,10 +161,10 @@ def gp_sample_y_covariance(
 
 
 def gp_sample_y_check_factor(info: Int, n: Int) raises:
-    """A posterior covariance that does not factor is refused by name."""
+    """A covariance (the posterior's; before a fit the prior's, V empty) that does not factor is refused by name."""
     if info != 0:
         raise Error(
-            "gpr_sample_y: the posterior covariance of the "
+            "gpr_sample_y: the covariance of the "
             + String(n)
             + " query rows did not factor (info="
             + String(info)

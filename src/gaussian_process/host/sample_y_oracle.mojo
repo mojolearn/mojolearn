@@ -41,9 +41,14 @@ from gaussian_process.checks.sample_y import (
 )
 from gaussian_process.host.gpr_oracle import (
     GPHostKernelSpec,
+    gpr_host_kernel_diag,
     gpr_host_kernel_matrix,
     gpr_host_validate_data,
+    gpr_host_validate_kernel,
 )
+from checks.numerics import ftz, identical_sqrt
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_chunk, host_predict_task_count
 from gemm.host.identical_gemm import OP_NN, OP_TN, gemm_oracle
 from gemm.host_gemm_simd import host_gemm_identical
 
@@ -75,18 +80,77 @@ def gpr_host_sample_y(
         x_star, n_star, x_star, n_star, n_features, spec, True
     )
     var cov = gp_sample_y_covariance(kss, vtv, n_star)
+    var y = _host_draws(cov, mean, n_star, n_samples, seed)
+    _ = kcross^
+    _ = vtv^
+    _ = kss^
+    _ = cov^
+    return y^
+
+
+def _host_draws(
+    cov: List[Float32], mean: List[Float32], n_star: Int, n_samples: Int, seed: UInt64
+) raises -> List[Float32]:
+    """`estimator.mojo::_gp_draws`: the draws of N(mean, cov), `n_star x n_samples` row-major; the posterior's and the
+    prior's."""
     var factor = chol_host_potrf(cov, n_star, chol_host_jitter_pinned())
     gp_sample_y_check_factor(factor.info, n_star)
     var z = gp_sample_y_normals(n_star, n_samples, seed)
     var lz = host_gemm_identical(factor.l, z, OP_NN, n_star, n_samples, n_star)
     var y = gp_sample_y_add_mean(mean, lz, n_star, n_samples)
-    _ = kcross^
-    _ = vtv^
-    _ = kss^
-    _ = cov^
     _ = factor^
     _ = z^
     _ = lz^
+    return y^
+
+
+def gpr_host_prior_std(spec: GPHostKernelSpec, n_features: Int) raises -> Float32:
+    """`gpr_prior.mojo::gpr_prior_std_value`: sqrt(k(x, x)), one value for every row (DEVIATION 1770)."""
+    gpr_host_validate_kernel(spec, n_features)
+    return ftz(identical_sqrt(gpr_host_kernel_diag(spec)))
+
+
+def gpr_host_prior_cov(
+    spec: GPHostKernelSpec, x_star: List[Float32], n_star: Int, n_features: Int, targets: Int
+) raises -> List[Float32]:
+    """`gpr_prior.mojo::gpr_prior_cov_device`: k(X, X), `n_star x n_star x targets` row-major, each target's the
+    same (scikit-learn _gpr.py predict before a fit: `np.repeat(..., axis=-1)`)."""
+    gpr_host_validate_data(x_star, n_star, n_features, String("X_star"))
+    var kss = gpr_host_kernel_matrix(x_star, n_star, x_star, n_star, n_features, spec, True)
+    if targets == 1:
+        return kss^
+    var width = n_star * targets
+    var wide = List[Float32](unsafe_uninit_length=n_star * width)  # every word written below
+    var dst = wide.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
+    var tasks = host_predict_task_count(n_star)
+    var chunk = host_predict_chunk(n_star, tasks)
+
+    def _rows(task: Int) {imm kss, imm n_star, imm targets, imm width, imm chunk, imm dst}:
+        for i in range(task * chunk, min(task * chunk + chunk, n_star)):
+            for j in range(n_star):
+                for t in range(targets):
+                    dst.unsafe_store(i * width + j * targets + t, kss[i * n_star + j])
+
+    if tasks == 1:
+        _rows(0)
+    else:
+        host_parallelize(_rows, tasks)
+    return wide^
+
+
+def gpr_host_prior_sample(
+    spec: GPHostKernelSpec, x_star: List[Float32], n_star: Int, n_features: Int, targets: Int, n_samples: Int,
+    seed: UInt64,
+) raises -> List[Float32]:
+    """`gpr_prior.mojo::gpr_prior_sample_device`: `n_star x targets x n_samples` draws of N(0, k(X, X)); target t's
+    draw s is the stream's column t * n_samples + s, so the targets are independent."""
+    gp_sample_y_validate(0, n_star, n_samples)
+    gpr_host_validate_data(x_star, n_star, n_features, String("X_star"))
+    var kss = gpr_host_kernel_matrix(x_star, n_star, x_star, n_star, n_features, spec, True)
+    var zeros = List[Float32](length=n_star, fill=Float32(0.0))
+    var y = _host_draws(kss, zeros, n_star, targets * n_samples, seed)
+    _ = kss^
+    _ = zeros^
     return y^
 
 
