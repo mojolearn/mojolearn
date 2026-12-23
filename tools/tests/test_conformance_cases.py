@@ -429,6 +429,31 @@ def test_damaged_bytes_are_a_new_blob_a_later_load_reads():
     assert "damage" not in rec["calls"][3] and "damage" in rec["words"]
 
 
+def test_a_states_saved_parts_are_given_in_order():
+    rec = _v2(_case(calls=[
+        {"import_parts": True, "arrays": [{"key": "words", "dtype": "I64", "shape": [2], "data": [1, 2]},
+                                          {"key": "text", "dtype": "U8", "shape": [2], "data": [97, 0]}]},
+        {"import_parts": True, "arrays": [{"key": "words", "dtype": "I64", "shape": [1], "data": [1]}],
+         "refusal": {"contains": "not"}}]))
+    assert rec["calls"][0]["op"] == "import_parts" and rec["calls"][0]["on"] == "$self"
+    assert [(a["key"], a["to"], a["dtype"]) for a in rec["calls"][0]["arrays"]] == [
+        ("words", "block", "I64"), ("text", "block", "U8")]
+    assert "import_parts" in rec["words"]
+
+
+@pytest.mark.parametrize("call, words", [
+    ({"import_parts": True}, "beside the parts"),
+    ({"import_parts": 1, "arrays": [X]}, "import_parts is true"),
+    ({"import_parts": True, "arrays": [X]}, "a key of its own"),
+    ({"import_parts": True, "arrays": [{"key": "w", "dtype": "I64", "shape": [1], "data": [1]}],
+      "expect": [{"of": "y", "finite": True}]}, "answers a state"),
+])
+def test_import_parts_call_errors(call, words):
+    with pytest.raises(cc.MemberCaseError) as err:
+        _v2(_case(calls=[call]))
+    assert words in str(err.value)
+
+
 @pytest.mark.parametrize("call, words", [
     ({"damage": "$g", "flip": 0, "as": "$b"}, "names an earlier save's"),
     ({"damage": "$f", "as": "$b"}, "one of truncate / flip"),

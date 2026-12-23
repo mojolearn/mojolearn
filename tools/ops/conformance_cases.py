@@ -395,7 +395,12 @@ V2_WORDS = ("ref", "refs", "dict", "array_value", "vector", "construct_lists", "
             # saved bytes $blob (a save's or a state_save's) cut to its first n bytes, or with the byte at offset k
             # changed, for a later load / state_load, which must refuse it in words (`_damage`; member_cases_run.h
             # mc_damage)
-            "damage")
+            "damage",
+            # A STATE'S SAVED PARTS (a call form, lane w784): {"import_parts": true, "on": "$s", "arrays": [..]} hands the
+            # state its parts in order (core/saved_parts.mojo), as the load of a state blob does, through
+            # mojolearn_member_import: what a state holds only after a run a case cannot make (a Coordinator's events: a
+            # worker on the network) is given, then read, saved and loaded (member_cases_run.h mc_import_parts)
+            "import_parts")
 #: the field word of EVERY_FIELD ("$k.*")
 EVERY_FIELD = "*"
 EVERY_FIELD_RE = re.compile(r"^(\$[A-Za-z0-9_]+)\.\*$")
@@ -450,8 +455,8 @@ CALL_FORMS = ("method", "attribute", "save", "load", "make", "clone", "set_param
               "function", "result", "training_digest", "get_param",
               # lane core-forms (V2_WORDS above)
               "present", "get_params", "closed", "items_refuse", "state_save", "state_load", "attribute_cm",
-              # changed saved bytes (V2_WORDS above)
-              "damage")
+              # changed saved bytes, a state's saved parts (V2_WORDS above)
+              "damage", "import_parts")
 #: a damage call's own keys: one of the two changes, then the flip's mask and the text its offset counts from (its
 #: last occurrence with "last")
 DAMAGE_KEYS = ("truncate", "flip", "mask", "after", "last")
@@ -1618,12 +1623,13 @@ def _call(case, c, index, man):
     fn_outputs = None  # lane w632: a function call's manifest outputs (its state outputs: `_state_output`)
     cls = None
     if op in ("method", "attribute", "save", "clone", "set_params", "digest", "result", "training_digest",
-              "get_param", "present", "get_params", "closed", "items_refuse", "state_save", "attribute_cm"):
+              "get_param", "present", "get_params", "closed", "items_refuse", "state_save", "attribute_cm",
+              "import_parts"):
         n["on"] = c.get("on", "$self")
         cls = _state(case, n["on"], index)
         e = man.estimator(cls) if cls else None
     if op in ("function", "result", "training_digest", "get_param", "present", "get_params", "closed", "items_refuse",
-              "state_save", "state_load", "attribute_cm", "damage"):
+              "state_save", "state_load", "attribute_cm", "damage", "import_parts"):
         case.words.add(op)
     if op in ("present", "items_refuse", "attribute_cm"):
         # lane core-forms (B1, R13): an attribute of the state, by name (mojolearn_estimator_present /
@@ -1661,6 +1667,13 @@ def _call(case, c, index, man):
         n["on"], n["damage"] = _damage(case, c, index)
         cls = case.blobs[n["on"]]
         outputs = {"length"}
+    elif op == "import_parts":
+        # the state's saved parts (core/saved_parts.mojo), each array the next part, as its load hands them over
+        if c["import_parts"] is not True or not c.get("arrays"):
+            case.fail("import_parts is true, beside the parts as arrays", index)
+        n["arrays"] = _arrays(case, c["arrays"], None, index, True)
+        if any(a["to"] != "block" or a["ref"] or a.get("none") or "sparse" in a for a in n["arrays"]):
+            case.fail("a saved part is a literal array under a key of its own (not X, y or sample_weight)", index)
     if op != "damage" and set(DAMAGE_KEYS) & set(c):
         case.fail("%s are a damage call's" % " / ".join(DAMAGE_KEYS), index)
     if op == "function":
@@ -1807,7 +1820,8 @@ def _call(case, c, index, man):
         outputs = {"digest"}
     if "estimator" in c and op != "load":
         case.fail("estimator is load's (the class the bytes are expected to hold)", index)
-    if op not in ("method", "function") and ("arrays" in c or "classes" in c or ("values" in c and op != "set_params")):
+    if op not in ("method", "function") and (("arrays" in c and op != "import_parts") or "classes" in c
+                                             or ("values" in c and op != "set_params")):
         case.fail("values / arrays / classes are a method call's (values / arrays also a function call's)", index)
     if op == "function" and "classes" in c:
         case.fail("classes is a method call's", index)
@@ -1822,7 +1836,7 @@ def _call(case, c, index, man):
     n["expect"] = _expect(case, c.get("expect", []), outputs, index, positions)
     if n["expect"] and _refused_everywhere(refusal):
         case.fail("a call refused on every column expects no outputs", index)
-    if n["expect"] and op in ("load", "make", "clone", "set_params", "state_load"):
+    if n["expect"] and op in ("load", "make", "clone", "set_params", "state_load", "import_parts"):
         case.fail("%s answers a state, no outputs: read it with a later call" % op, index)
     if n["as"]:
         if op in ("load", "make", "clone", "state_load"):
