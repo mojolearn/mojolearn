@@ -577,9 +577,13 @@ Andrew: "I would make reducing unsafe memory operations an explicit engineering 
   in the merge checks: a pointer that outlives its owner, a buffer released while its launch is queued), the Mojo
   rules of part 6 on lifetimes and pointers, and the correctness nets of part 5. A finding is fixed in code; an
   allow row carries the reason it is safe.
-- It never costs a hot path ("No refactor adds cost on a hot path"): a lifetime is repaired by ownership (the
-  caller holds the buffer until its existing wait), never by an added wait, copy or allocation where a loop can
-  reach it.
+- NO performance cost (Andrew, 2026-12-22): "we should not improve memory safety if it introduces unnecessary extra
+  call inside of loops. we should only improve memory safety if it comes at NO performance cost or quality cost. NO
+  performance cost." A memory-safety change that adds a call, a wait, a copy, an allocation, a check or a branch
+  that the old code did not pay, inside a loop or outside one, is not made in that form. A lifetime is repaired by
+  ownership (the caller holds the buffer until the wait it already makes; a name kept alive; a view in place of an
+  address), which costs nothing at run time. Where no free repair is found, the site is listed with what a repair
+  would cost and left as it is for Andrew; quality (the answer, its bits across vendors) is never traded either.
 - Every lane report states the unsafe operations it added (there should be none) and the ones it removed.
 
 ### When a removal needs a measurement, and when it does not (Andrew, 2026-11-22; replaces "A measured winner is never deleted on reasoning", 2026-11-09)
