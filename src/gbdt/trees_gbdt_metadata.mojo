@@ -466,34 +466,22 @@ def _f64_token(v: Float64) -> String:
     return String(v) + "/" + digits
 
 
-def gbdt_text_shared_leaves(text: String) raises -> Int:
-    """The leaf count of a model of symmetric trees, over its trees; 0 when a tree of the text is not symmetric or
-    every tree already holds its leaf weights. One pass over the text's lines."""
-    var bytes = text.as_bytes()
-    var n = len(bytes)
-    var leaves = 0
-    var missing = False
-    var start = 0
-    while start < n:
-        var end = start
-        while end < n and bytes[end] != 10:
-            end += 1
-        if bytes[start] == 116 or bytes[start] == 110:  # `t` / `n`: a tree's record, or the count's
-            var fields = _fields(String(text[byte=start:end]))  # tree <t> depth <d> dim <k> weights <w>
-            if fields[0] == "ntree":
-                return 0
-            if fields[0] == "tree":
-                leaves += 1 << _int(_field(fields, 3))
-                missing = missing or _field(fields, 7) == "0"
-        start = min(end + 1, n)
-    return leaves if missing else 0
+#: the fewest bytes of a `leaf <tree> <index> <decimal>/<8 hex digits>` record with its newline
+comptime GBDT_LEAF_RECORD_LEAST = 20
+
+
+def gbdt_text_leaf_room(nbytes: Int, dim: Int) -> Int:
+    """No fewer leaves than a model text of `nbytes` bytes with `dim` values a leaf holds: each value is a record of its
+    own. Read from the length alone, so a fit sizes its leaf weights without a pass over the text."""
+    return nbytes // (GBDT_LEAF_RECORD_LEAST * dim) + 1
 
 
 def gbdt_text_leaf_weights(text: String, pairs: List[UInt32]) raises -> String:
     """(audit w707a) The model text of symmetric trees with each tree's leaf weights behind its leaves, the records a
     non-symmetric tree of this text has (`weights 1`, then `weight <t> <leaf> <float>`): `pairs` holds two words (low,
-    high) for every leaf of every tree, the exact row weights `feature_importances_` summed. A tree that has its
-    weights (a kept stage of a warm fit) keeps them. One pass over the text, once per fit that asks."""
+    high) for every leaf of every tree, the exact row weights `feature_importances_` summed (more room than leaves is
+    fine). A tree that has its weights (a kept stage of a warm fit) keeps them. One pass over the text, at the first
+    read of the model's text (gbdt/gbdt_member.mojo `_full_text`); no fit runs it."""
     var bytes = text.as_bytes()
     var n = len(bytes)
     var out = String(capacity_bytes=n + 24 * len(pairs))

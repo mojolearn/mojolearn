@@ -180,7 +180,7 @@ from core.member_abi import (
 )
 from gbdt.trees_gbdt_metadata import (
     gbdt_tree_metadata, gbdt_text_tree_count, gbdt_decision_trees, gbdt_text_leaf_nodes, gbdt_text_join,
-    gbdt_text_scaled, gbdt_text_class_stages, gbdt_text_shared_leaves, gbdt_text_leaf_weights,
+    gbdt_text_scaled, gbdt_text_class_stages, gbdt_text_leaf_room, gbdt_text_leaf_weights,
 )
 from gbdt.options.stage_options import GbdtStageOptions, stage_options_text
 from ensemble.forest_member_flags import fm_saved_words
@@ -454,8 +454,15 @@ struct GbdtMemberSlot(Copyable, Movable, Defaultable):
     #: (lane w707) the model holds one tree per class per stage (a fit of more than two classes with
     #: min_impurity_decrease or ccp_alpha: gbdt/methods/stage_tree_body.mojo), stage after stage, class after class
     var class_trees: Bool
+    #: (lane w707b) the leaf weights of a GradientBoostingClassifier's shared trees, which `text` does not hold: two
+    #: words (low, high) a leaf, tree after tree, as the fit's importances summed them (empty for every other state);
+    #: and `text` with them, made at its first read out of the state (`_full_text`), "" until then
+    var leaf_pairs: List[UInt32]
+    var full_text: String
 
     def __init__(out self):
+        self.leaf_pairs = List[UInt32]()
+        self.full_text = String("")
         self.kind = _KIND_BOOSTER
         self.config = GbdtConfig()
         self.base_config = GbdtConfig()
@@ -540,6 +547,8 @@ def _clear[I: GbdtMemberImage](slot: _SlotPtr):
     _release_resident[I](slot)
     slot[].fitted = False
     slot[].class_trees = False
+    slot[].leaf_pairs = List[UInt32]()
+    slot[].full_text = String("")
     slot[].text = String("")
     slot[].learn = List[Float64]()
     slot[].oob = List[Float64]()  # (lane w520-s4a)
@@ -569,6 +578,29 @@ def _text_address(slot: _SlotPtr) -> Int:
 def _text_bytes(slot: _SlotPtr) -> Int:
     """The byte count of the state's model text (`_text_address`)."""
     return slot[].text.byte_length()
+
+
+def _full_text(slot: _SlotPtr) raises -> MemberMatrix:
+    """The model text's bytes as they leave the state (an export, a digest, a warm fit's kept model), 1 x byte count:
+    `text`, or for a GradientBoostingClassifier's shared trees `text` with their leaf weights, made at the first such
+    read and kept beside it (lane w707b: a predict on another thread may be reading `text`, so it is not replaced)."""
+    if len(slot[].leaf_pairs) == 0:
+        return MemberMatrix(_text_address(slot), 1, _text_bytes(slot), MEMBER_U8)
+    if slot[].full_text.byte_length() == 0:
+        slot[].full_text = gbdt_text_leaf_weights(slot[].text, slot[].leaf_pairs)
+    return MemberMatrix(Int(slot[].full_text.unsafe_ptr()), 1, slot[].full_text.byte_length(), MEMBER_U8)
+
+
+def _text_words(slot: _SlotPtr, spare: Int) raises -> Int:
+    """`_full_text` in the slot's int32 export words with at least `spare` zero bytes behind it, copied when the words
+    held are too few (none after a fit or an import); the text's byte count."""
+    var text = _full_text(slot)
+    if len(slot[].x_text) * 4 < text.cols + spare or len(slot[].x_text) == 0:
+        slot[].x_text = List[Int32](length=max((text.cols + spare + 3) // 4, 1), fill=0)
+        var into = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(slot[].x_text.unsafe_ptr()))
+        var from_text = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=text.data)
+        unsafe_memcpy(dest=into, src=from_text, count=text.cols)
+    return text.cols
 
 
 def _name(kind: Int) -> String:
@@ -1784,7 +1816,11 @@ def _warm_plan(slot: _SlotPtr, call: _CallPtr) raises -> _WarmPlan:
             + String(call[].x.cols) + " and " + String(classes) + "; fit with warm_start=False to fit a new model")
     plan.stages = held
     plan.class_trees = slot[].class_trees
-    plan.text = slot[].text.copy()
+    if len(slot[].leaf_pairs) > 0:
+        _ = _full_text(slot)  # the kept stages' leaf weights are of their own fit's rows
+        plan.text = slot[].full_text.copy()
+    else:
+        plan.text = slot[].text.copy()
     plan.learn = slot[].learn.copy()
     if slot[].has_test:
         plan.test = slot[].test.copy()
@@ -2365,7 +2401,9 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
                 _release_resident[I](slot)
                 _sk_trees_clear(slot)
                 slot[].x_text = List[Int32]()
-                swap(slot[].text, warm.text)
+                swap(slot[].text, warm.text)  # it holds its leaf weights (`_warm_plan`)
+                slot[].leaf_pairs = List[UInt32]()
+                slot[].full_text = String("")
                 slot[].rate = rate
             slot[].max_features = sk_features  # (audit w707a) scikit-learn sets max_features_ before it counts the stages
             return
@@ -2415,15 +2453,14 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     # fit's weights), on the route's column.
     # (the fold slot holds C-order rows whatever route the fit took)
     # (audit w707a) a GradientBoostingClassifier's symmetric trees hold no leaf weights; the importances sum them, so
-    # the model keeps that sum for partial_dependence's 'recursion' and TreeExplainer: two words a leaf, no row read
-    # again. Every other fit asks nothing.
-    var shared = gbdt_text_shared_leaves(outcome.text) if (_sk_family(slot) == _SK_GB and config.loss == "MultiClass"
-                                                           and not stage.class_trees) else 0
-    var pairs = List[UInt32](length=2 * shared, fill=UInt32(0))
+    # the state keeps that sum for partial_dependence's 'recursion' and TreeExplainer: two words a leaf, no row read
+    # again. Every other fit asks nothing. (lane w707b) The fit reads its text no more than before: the room is
+    # bounded by the text's length, and the weights join the text when it is first read (`_full_text`).
+    var room = gbdt_text_leaf_room(outcome.text.byte_length(), call[].classes - 1) if (
+        _sk_family(slot) == _SK_GB and config.loss == "MultiClass" and not stage.class_trees) else 0
+    var pairs = List[UInt32](length=2 * room, fill=UInt32(0))
     var imp = xg_importances(entry, outcome.text, x_addr, rows, cols, row_major or x_addr < 0, w_addr, n_weights,
-                             Int(pairs.unsafe_ptr()) if shared > 0 else 0, shared)
-    if shared > 0:
-        outcome.text = gbdt_text_leaf_weights(outcome.text, pairs)
+                             Int(pairs.unsafe_ptr()) if room > 0 else 0, room)
     _ = len(scratch)  # the column-major copy lives until the fit and the importances returned
     _ = len(codes)  # the classifier's float32 targets (or the column-major y) too
     _ = len(flags)
@@ -2466,6 +2503,7 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     slot[].rate = rate
     slot[].ordered = options.boosting == "Ordered"
     slot[].class_trees = stage.class_trees
+    swap(slot[].leaf_pairs, pairs)  # empty but for a GradientBoostingClassifier's shared trees (lane w707b)
     if outcome.fit_loop.recorded:
         # `fit_loop_` through C (GB_BLOCK_FIT_LOOP_MS, lane lack-a): the fit's own loop clock, as the door's PACK
         # (bindings/trees_public_gbdt_fit_door.mojo:1680-1686) reads it; two words once per fit, nothing in the loop
@@ -3615,15 +3653,10 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         # (MEMBER_U8, 1 x byte count), for a PACK that copies them once into the public str. Before, the public
         # fit PACKs read the int32 block below: a second copy of the whole text, kept in the slot (`x_text`) for
         # the state's life.
-        var nbytes = _text_bytes(slot)
-        call[].dst = MemberMatrix(_text_address(slot), 1 if nbytes > 0 else 0, nbytes, MEMBER_U8)
+        var text = _full_text(slot)
+        call[].dst = MemberMatrix(text.data, 1 if text.cols > 0 else 0, text.cols, MEMBER_U8)
     elif block == MEMBER_BLOCK_FAMILY:
-        var nbytes = _text_bytes(slot)
-        if len(slot[].x_text) * 4 < nbytes or len(slot[].x_text) == 0:
-            slot[].x_text = List[Int32](length=max((nbytes + 3) // 4, 1), fill=0)
-            var into = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(slot[].x_text.unsafe_ptr()))
-            var from_text = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=_text_address(slot))
-            unsafe_memcpy(dest=into, src=from_text, count=nbytes)
+        _ = _text_words(slot, 0)
         call[].dst = MemberMatrix(Int(slot[].x_text.unsafe_ptr()), 1, len(slot[].x_text), MEMBER_I32)
     elif block == MEMBER_BLOCK_FAMILY + 1:
         call[].dst = MemberMatrix(Int(slot[].learn.unsafe_ptr()), 1, len(slot[].learn), MEMBER_F64)
@@ -3645,9 +3678,14 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         # (parity-main G09) n_classes None is -1 here, so the schema's none_negative answers Python's None
         # (origin/main python/mojolearn/_gbdt_host.py: "n_classes_ : int or None"); an import reads it back as 0
         var classes_word = Float64(slot[].classes) if slot[].classes > 0 else -1.0
+        # (lane w707b) the byte count is `_full_text`'s where the text goes with it (a save's walk by index; a model
+        # file's save has read the text before: gbdt/archive_member_gbdt.mojo); an attribute read by name makes no text
+        var nbytes = max(slot[].full_text.byte_length(), _text_bytes(slot))
+        if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
+            nbytes = _full_text(slot).cols
         slot[].x_scalars = [Float64(slot[].features), Float64(slot[].dim), classes_word, slot[].bias,
                             Float64(slot[].best_iteration), 1.0 if slot[].stopped_early else 0.0, slot[].rate,
-                            Float64(_text_bytes(slot)), 1.0 if slot[].ordered else 0.0]
+                            Float64(nbytes), 1.0 if slot[].ordered else 0.0]
         call[].dst = MemberMatrix(Int(slot[].x_scalars.unsafe_ptr()), 1, _SCALARS, MEMBER_F64)
         if (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0 and _sk_family(slot) == _SK_GB and slot[].fitted:
             # (lane w520-s4a) a read by name (never a save's walk) carries word 9: estimators_' item count, trees x K
@@ -3665,19 +3703,15 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     elif block == GB_BLOCK_MODEL_TEXT and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
         # `model_` (lane lack-a2), by name only: the text's bytes and one NUL in the int32 export's words (built once
         # per state on first ask, one word longer when the text fills its last word, so a zero byte always follows)
-        var nbytes = _text_bytes(slot)
-        if len(slot[].x_text) * 4 < nbytes + 1:
-            slot[].x_text = List[Int32](length=nbytes // 4 + 1, fill=0)
-            var into = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(slot[].x_text.unsafe_ptr()))
-            var from_text = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=_text_address(slot))
-            unsafe_memcpy(dest=into, src=from_text, count=nbytes)
+        var nbytes = _text_words(slot, 1)
         call[].dst = MemberMatrix(Int(slot[].x_text.unsafe_ptr()), 1, nbytes + 1, MEMBER_U8)
     elif block == GB_BLOCK_MODEL_SHA and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
         # `model_sha256()` (lane parity-classic), by name only: the old door's `host_tree_hash` digest, built at this
         # ask (one SHA-256 pass over the text, then the category map's int64 words when the model has one), the 64
         # hex digits as one NUL-ended value in the query words (valid until the state's next export)
         var hasher = Sha256()
-        hasher.update(_text_address(slot), _text_bytes(slot))
+        var text = _full_text(slot)
+        hasher.update(text.data, text.cols)
         if len(slot[].cat_map) > 0:
             hasher.update(Int(slot[].cat_map.unsafe_ptr()), len(slot[].cat_map) * 8)
         var digest = hasher.hexdigest()

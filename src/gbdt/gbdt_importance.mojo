@@ -870,8 +870,9 @@ def gbdt_imp_from_leaf_weights_host(plan: GbdtImportancePlan, wpairs: List[UInt3
 
 
 def gbdt_imp_check_leaves(plan: GbdtImportancePlan, n_leaves: Int) raises:
-    """The caller's room for the leaf weights is the model's leaf count (both columns)."""
-    if n_leaves < 1 or plan.n_leaf_slots != n_leaves:
+    """The caller's room for the leaf weights holds the model's leaves (both columns; the caller bounds their count, it
+    does not read the text for it: gbdt/gbdt_member.mojo `_fit_body`)."""
+    if n_leaves < max(plan.n_leaf_slots, 1):
         raise Error("gbdt importances: the model has " + String(plan.n_leaf_slots) + " leaves, the caller gave room "
                     + "for " + String(n_leaves))
 
@@ -885,7 +886,8 @@ def gbdt_feature_importances_host(
     `row_major`, else column-major; a CTR model's categorical columns as the
     fit's dense codes) with `n_weights` (0 or `n_rows`) sample weights at
     `w_addr`. Float32, one per input column. `pairs_addr` (audit w707a; 0:
-    not asked) takes the `n_leaves` leaves' exact weights, two words each."""
+    not asked) takes the leaves' exact weights, two words each, tree after
+    tree; `n_leaves` is the leaves it has room for, at least the model's."""
     var request = gbdt_importance_input(text, x_addr, n_rows, n_input, row_major, n_weights, False)
     if request.x_addr < 0:
         # the host column has no fold slot (its image answers no XG_CAP_FIT_SLOT_X)
@@ -896,6 +898,6 @@ def gbdt_feature_importances_host(
     if pairs_addr != 0:
         gbdt_imp_check_leaves(request.plan, n_leaves)
         var held = GbdtImpU32(unsafe_from_address=pairs_addr)
-        for i in range(2 * n_leaves):  # small-loop(two words a leaf, once per fit that asks)
+        for i in range(2 * request.plan.n_leaf_slots):  # small-loop(two words a leaf, once per fit that asks)
             held[i] = pairs[i]
     return gbdt_imp_from_leaf_weights_host(request.plan, pairs)

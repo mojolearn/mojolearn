@@ -124,8 +124,10 @@ def archive_save_gbdt(plan: MemberPlan, record: MemberSchemaRecord, state: Int) 
     var est = record.name.copy()
     archive_fitted(plan, state, String("RuntimeError: mojolearn: save() before fit()"))
     var loss = _loss_text(record)
-    var scalars = archive_block(plan, state, MEMBER_BLOCK_SCALARS, est)
+    # the text before the scalars: its first read may add a model's leaf weights to it (gbdt/gbdt_member.mojo
+    # `_full_text`), and the scalars hold its byte count
     var text = _text_view(plan, state)
+    var scalars = archive_block(plan, state, MEMBER_BLOCK_SCALARS, est)
     var nbytes = Int(archive_f64_at(scalars, 7, est))
     if text.rows * text.cols != nbytes:
         raise Error("RuntimeError: mojolearn core: the GBDT model text is " + String(text.rows * text.cols)

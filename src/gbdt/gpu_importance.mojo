@@ -276,7 +276,8 @@ def gbdt_feature_importances_device(
     `w_addr`; the `n_input` float32 results to the host `dst_addr`. Returns
     `n_input`. The caller keeps its buffers alive until this returns (it
     synchronizes). `pairs_addr` (audit w707a; 0: not asked) takes the
-    `n_leaves` leaves' exact weights the kernels summed, two words each."""
+    leaves' exact weights the kernels summed, two words each, tree after
+    tree; `n_leaves` is the leaves it has room for, at least the model's."""
     var request = gbdt_importance_input(text, x_addr, n_rows, n_input, row_major, n_weights, True)
     ref plan = request.plan
     var n_cols = plan.n_cols

@@ -69,8 +69,9 @@ THE ABI (`GBDT_ENTRY_ABI`, one `abi("C")` entry per gbdt image, published in
   XG_IMPORTANCES    addrs [text, x, weights, dst, pairs]; params [text
                     bytes, n_rows, n_input, row_major, n_weights, n_leaves]:
                     `pairs` 0, or room for two uint32 words (low, high) for
-                    each of the model's n_leaves leaves, tree after tree:
-                    the leaf's exact row weight (audit w707a); the
+                    each of n_leaves leaves, no fewer than the model has:
+                    each leaf's exact row weight, tree after tree (audit
+                    w707a); the
                     `feature_importances_` of the model fitted on those rows
                     (core/gbdt_importance.mojo: the host column in the host
                     image, gbdt/gpu_importance.mojo in a GPU image), n_input
