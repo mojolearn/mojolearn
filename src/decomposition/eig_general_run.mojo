@@ -73,6 +73,7 @@ struct GeRun(Movable):
     var left: Bool
     var right: Bool
     var homogeneous: Bool
+    var values: Bool  # qz's run of a pencil: alpha and beta wanted too (decomposition/qz_run.mojo PENCIL)
     var batch: List[Int]
 
     def __init__(out self):
@@ -89,6 +90,7 @@ struct GeRun(Movable):
         self.left = False
         self.right = False
         self.homogeneous = False
+        self.values = False
         self.batch = List[Int]()
 
 

@@ -14,6 +14,9 @@ window's columns and one thread per line for the rest, then one thread per eigen
 reads the pencils' state words once every GE_ROUNDS_PER_READ rounds and nothing else before the answers. Host loops on
 the GPU path are over the factorization's steps, the reduction's columns and the rounds.
 
+linalg.qz, ordqz and the Riccati solvers take the same iteration with both factors (`gq_run_host[True]`, `gq_run_device
+[True]`: PENCIL, a compile-time choice) and other answers: decomposition/qz_form_run.mojo.
+
 CARE: Q only for left vectors, Z only for right ones, the lines outside the active window only when a vector is wanted.
 No state: a second binary compiling this file holds nothing; the device context is the tridiagonal functions'."""
 from max.gpu import block_idx, thread_idx
@@ -36,6 +39,7 @@ from decomposition.qz_cells import (
     gq_reduce_right_unit, gq_right_chain, gq_round, gq_rows_columns, gq_square_sum, gq_thresholds, gq_value_unit,
     gq_vector_unit, gq_work_words,
 )
+from decomposition.qz_form_run import gf_device_answers, gf_host_answers
 from decomposition.tridiag_fn_run import TD_CTX_SLOT
 from x_decomp.cells import F32Ptr, I32Ptr
 
@@ -189,8 +193,42 @@ def _host_vectors[LEFT: Bool, REAL: Bool](run: GeRun, h: F32Ptr, t: F32Ptr, z: F
     _ = len(scratch)  # read through its pointer by the tasks above
 
 
-def gq_run_host(run: GeRun, mut fields: FnResult) raises:
-    """The call on the host's cores (module note)."""
+def _host_answers(run: GeRun, h: F32Ptr, t: F32Ptr, q: F32Ptr, z: F32Ptr, zero: I32Ptr, ar: F32Ptr, ai: F32Ptr,
+                  be: F32Ptr, block: I32Ptr, ea: I32Ptr, eb: I32Ptr, st: I32Ptr, found: Bool,
+                  mut fields: FnResult) raises:
+    """eig's and eigvals' answers from the iteration's words."""
+    var n = run.n
+    var units = run.nb * n
+    var rows = 2 if run.homogeneous else 1
+    var homogeneous = run.homogeneous
+    var w = F32Ptr(unsafe_from_address=fields.alloc(0, _shape(run.batch, 2 if homogeneous else 0, n)))
+
+    def values(u: Int) {imm n, imm rows, imm ar, imm ai, imm be, imm ea, imm eb, imm st, imm homogeneous, imm w}:
+        var b = u // n
+        gq_value_unit(u - b * n, n, ar + b * n, ai + b * n, be + b * n, Int(ea.unsafe_load(b)), Int(eb.unsafe_load(b)),
+                      st.unsafe_load(b * GE_STATE + GE_ST_COMPLEX) != Int32(0), homogeneous, w + 2 * rows * b * n)
+
+    host_parallelize(values, units, 4 * units)
+    if not found:
+        fields.dtypes[1] = FN_F32
+        fields.dtypes[2] = FN_F32
+    if run.left:
+        var at = F32Ptr(unsafe_from_address=fields.alloc(1, _shape(run.batch, n, n)))
+        if found:
+            _host_vectors[True, False](run, h, t, q, zero, ar, ai, be, block, at)
+        else:
+            _host_vectors[True, True](run, h, t, q, zero, ar, ai, be, block, at)
+    if run.right:
+        var at = F32Ptr(unsafe_from_address=fields.alloc(2, _shape(run.batch, n, n)))
+        if found:
+            _host_vectors[False, False](run, h, t, z, zero, ar, ai, be, block, at)
+        else:
+            _host_vectors[False, True](run, h, t, z, zero, ar, ai, be, block, at)
+
+
+def gq_run_host[PENCIL: Bool = False](run: GeRun, mut fields: FnResult) raises:
+    """The call on the host's cores (module note). PENCIL: linalg.qz's and ordqz's answers instead of eig's
+    (decomposition/qz_form_run.mojo; run.left and run.right are then both set)."""
     var nb = run.nb
     var n = run.n
     var cells = n * n
@@ -248,31 +286,10 @@ def gq_run_host(run: GeRun, mut fields: FnResult) raises:
 
     host_parallelize(pencil, nb, 40 * n * total)
     var found = _settle(run, stl)
-    var rows = 2 if run.homogeneous else 1
-    var homogeneous = run.homogeneous
-    var w = F32Ptr(unsafe_from_address=fields.alloc(0, _shape(run.batch, 2 if homogeneous else 0, n)))
-
-    def values(u: Int) {imm n, imm rows, imm ar, imm ai, imm be, imm ea, imm eb, imm st, imm homogeneous, imm w}:
-        var b = u // n
-        gq_value_unit(u - b * n, n, ar + b * n, ai + b * n, be + b * n, Int(ea.unsafe_load(b)), Int(eb.unsafe_load(b)),
-                      st.unsafe_load(b * GE_STATE + GE_ST_COMPLEX) != Int32(0), homogeneous, w + 2 * rows * b * n)
-
-    host_parallelize(values, units, 4 * units)
-    if not found:
-        fields.dtypes[1] = FN_F32
-        fields.dtypes[2] = FN_F32
-    if run.left:
-        var at = F32Ptr(unsafe_from_address=fields.alloc(1, _shape(run.batch, n, n)))
-        if found:
-            _host_vectors[True, False](run, h, t, q, zero, ar, ai, be, block, at)
-        else:
-            _host_vectors[True, True](run, h, t, q, zero, ar, ai, be, block, at)
-    if run.right:
-        var at = F32Ptr(unsafe_from_address=fields.alloc(2, _shape(run.batch, n, n)))
-        if found:
-            _host_vectors[False, False](run, h, t, z, zero, ar, ai, be, block, at)
-        else:
-            _host_vectors[False, True](run, h, t, z, zero, ar, ai, be, block, at)
+    comptime if PENCIL:
+        gf_host_answers(run, h, t, q, z, ea, eb, fields)
+    else:
+        _host_answers(run, h, t, q, z, zero, ar, ai, be, block, ea, eb, st, found, fields)
     _ = len(hl)  # every list is read through its pointer by the tasks above
     _ = len(tl)
     _ = len(ql)
@@ -424,9 +441,47 @@ def _launch_vectors[LEFT: Bool](ctx: DeviceContext, real: Bool, h: F32Ptr, t: F3
                                                              Int64(units), grid_dim=_grid(units), block_dim=GE_TPB)
 
 
-def gq_run_device(run: GeRun, mut fields: FnResult) raises:
+def _device_answers(ctx: DeviceContext, run: GeRun, h: F32Ptr, t: F32Ptr, q: F32Ptr, z: F32Ptr, zero: I32Ptr,
+                    ar: F32Ptr, ai: F32Ptr, be: F32Ptr, block: I32Ptr, ea: I32Ptr, eb: I32Ptr, st: I32Ptr, found: Bool,
+                    mut fields: FnResult) raises:
+    """eig's and eigvals' answers from the iteration's words (the caller holds them). It ends on a wait."""
+    var n = run.n
+    var units = run.nb * n
+    var total = units * n
+    var wantq = run.left
+    var wantz = run.right
+    var rows = 2 if run.homogeneous else 1
+    var wb = ctx.enqueue_create_buffer[DType.float32](2 * rows * units)
+    ctx.enqueue_function[gqk_values_kernel](ar, ai, be, ea, eb, st, _dfp(wb), Int64(n),
+                                            Int32(1 if run.homogeneous else 0), Int64(units), grid_dim=_grid(units),
+                                            block_dim=GE_TPB)
+    var w_at = fields.alloc(0, _shape(run.batch, 2 if run.homogeneous else 0, n))
+    ctx.enqueue_copy(dst_ptr=F32Ptr(unsafe_from_address=w_at), src_buf=wb)
+    if not found:
+        fields.dtypes[1] = FN_F32
+        fields.dtypes[2] = FN_F32
+    var width = 2 if found else 1
+    var xb = ctx.enqueue_create_buffer[DType.float32](2 * total if wantq or wantz else 1)
+    var vlb = ctx.enqueue_create_buffer[DType.float32](width * total if wantq else 1)
+    var vrb = ctx.enqueue_create_buffer[DType.float32](width * total if wantz else 1)
+    if wantq:
+        _launch_vectors[True](ctx, not found, h, t, q, _dfp(xb), zero, ar, ai, be, block, _dfp(vlb), n, units)
+        var vl_at = fields.alloc(1, _shape(run.batch, n, n))
+        ctx.enqueue_copy(dst_ptr=F32Ptr(unsafe_from_address=vl_at), src_buf=vlb)
+    if wantz:
+        _launch_vectors[False](ctx, not found, h, t, z, _dfp(xb), zero, ar, ai, be, block, _dfp(vrb), n, units)
+        var vr_at = fields.alloc(2, _shape(run.batch, n, n))
+        ctx.enqueue_copy(dst_ptr=F32Ptr(unsafe_from_address=vr_at), src_buf=vrb)
+    ctx.synchronize()
+    _ = wb^  # read by the queued launches and copies above: named past the drain
+    _ = xb^
+    _ = vlb^
+    _ = vrb^
+
+
+def gq_run_device[PENCIL: Bool = False](run: GeRun, mut fields: FnResult) raises:
     """The call on this library's GPU (module note): two uploads, the stages' launches, the state words read once every
-    GE_ROUNDS_PER_READ rounds, one download of each answer."""
+    GE_ROUNDS_PER_READ rounds, one download of each answer. PENCIL: as `gq_run_host`'s."""
     var nb = run.nb
     var n = run.n
     var cells = n * n
@@ -519,29 +574,10 @@ def gq_run_device(run: GeRun, mut fields: FnResult) raises:
             break
     # (the loop above ended on a wait: a refusal here leaves no work queued)
     var found = _settle(run, stl)
-    var rows = 2 if run.homogeneous else 1
-    var wb = ctx.enqueue_create_buffer[DType.float32](2 * rows * units)
-    ctx.enqueue_function[gqk_values_kernel](ar, ai, be, ea, eb, st, _dfp(wb), Int64(n),
-                                            Int32(1 if run.homogeneous else 0), Int64(units), grid_dim=_grid(units),
-                                            block_dim=GE_TPB)
-    var w_at = fields.alloc(0, _shape(run.batch, 2 if run.homogeneous else 0, n))
-    ctx.enqueue_copy(dst_ptr=F32Ptr(unsafe_from_address=w_at), src_buf=wb)
-    if not found:
-        fields.dtypes[1] = FN_F32
-        fields.dtypes[2] = FN_F32
-    var width = 2 if found else 1
-    var xb = ctx.enqueue_create_buffer[DType.float32](2 * total if wantq or wantz else 1)
-    var vlb = ctx.enqueue_create_buffer[DType.float32](width * total if wantq else 1)
-    var vrb = ctx.enqueue_create_buffer[DType.float32](width * total if wantz else 1)
-    if wantq:
-        _launch_vectors[True](ctx, not found, h, t, q, _dfp(xb), _dip(zerob), ar, ai, be, block, _dfp(vlb), n, units)
-        var vl_at = fields.alloc(1, _shape(run.batch, n, n))
-        ctx.enqueue_copy(dst_ptr=F32Ptr(unsafe_from_address=vl_at), src_buf=vlb)
-    if wantz:
-        _launch_vectors[False](ctx, not found, h, t, z, _dfp(xb), _dip(zerob), ar, ai, be, block, _dfp(vrb), n, units)
-        var vr_at = fields.alloc(2, _shape(run.batch, n, n))
-        ctx.enqueue_copy(dst_ptr=F32Ptr(unsafe_from_address=vr_at), src_buf=vrb)
-    ctx.synchronize()
+    comptime if PENCIL:
+        gf_device_answers(ctx, run, hb, tb, qb, zb, ea, eb, fields)
+    else:
+        _device_answers(ctx, run, h, t, q, z, _dip(zerob), ar, ai, be, block, ea, eb, st, found, fields)
     # every buffer is read by the queued launches and copies above: named past the drain
     _ = hb^
     _ = tb^
@@ -556,8 +592,4 @@ def gq_run_device(run: GeRun, mut fields: FnResult) raises:
     _ = blb^
     _ = zerob^
     _ = stb^
-    _ = wb^
-    _ = xb^
-    _ = vlb^
-    _ = vrb^
     _ = len(stl)
