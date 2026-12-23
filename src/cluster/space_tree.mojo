@@ -442,28 +442,37 @@ def tree_rows_refusal() raises:
 
 
 def space_tree_radius(t: SpaceTree, scan: Bool, q: List[Float32], nq: Int, r: List[Float32], mode: Int,
-                      want_rows: Bool, want_distance: Bool, by_distance: Bool, mut counts: List[Int32],
+                      want_rows: Bool, want_distance: Bool, by_distance: Bool, mut counts: List[Int64],
                       mut starts: List[Int32], mut ids: List[Int64], mut dist: List[Float32]) raises -> Int:
-    """The rows within r of each query (`r` one radius, or one a query: `mode` TREE_R_ONE / TREE_R_EACH): `counts`
-    the nq row counts and, with `want_rows`, the answer compressed by rows: `starts` (nq + 1), `ids` the row numbers
-    query after query, ascending, or with `by_distance` by (distance, row number), and with `want_distance` `dist`
-    beside them. The radius search's form: a count pass, the running sum, a fill pass into each query's own run. On
-    the host's cores; answers TREE_RAN_HOST."""
-    counts = List[Int32](length=max(nq, 1), fill=Int32(0))
+    """The rows within r of each of nq >= 1 queries (`r` one radius, or one a query: `mode` TREE_R_ONE /
+    TREE_R_EACH). Without `want_rows`: `counts`, the nq row counts. With it the answer compressed by rows: `starts`
+    (nq + 1), `ids` the row numbers query after query, ascending, or with `by_distance` by (distance, row number), and
+    with `want_distance` `dist` beside them. The radius search's form: a count pass, the running sum, a fill pass
+    into each query's own run. On the host's cores; answers TREE_RAN_HOST."""
+    var found = List[Int32](length=nq, fill=Int32(0))
     var none = List[Int32]()
     var unused = List[UInt64](length=1, fill=UInt64(0))
-    _radius_pass(t, scan, q, nq, nq, r, mode, False, False, False, counts, none, unused)
+    _radius_pass(t, scan, q, nq, nq, r, mode, False, False, False, found, none, unused)
     if not want_rows:
+        counts = List[Int64](length=nq, fill=Int64(0))
+        var wtasks = max(host_predict_task_count_work(nq, nq), 1)
+        var wchunk = host_predict_chunk(nq, wtasks)
+
+        def _widen(c: Int) {imm found, mut counts, imm nq, imm wchunk}:
+            for i in range(c * wchunk, min((c + 1) * wchunk, nq)):  # native data loop (this task's counts)
+                counts[i] = Int64(found[i])
+
+        host_parallelize(_widen, wtasks)
         return TREE_RAN_HOST
     starts = List[Int32](length=nq + 1, fill=Int32(0))
     var total = 0
     for i in range(nq):  # native data loop (the running sum of the row counts: the host column's scan)
-        total += Int(counts[i])
+        total += Int(found[i])
         if total > 2147483647:
             tree_rows_refusal()
         starts[i + 1] = Int32(total)
     var hits = List[UInt64](length=max(total, 1), fill=UInt64(0))
-    _radius_pass(t, scan, q, nq, nq, r, mode, True, want_distance, by_distance, counts, starts, hits)
+    _radius_pass(t, scan, q, nq, nq, r, mode, True, want_distance, by_distance, found, starts, hits)
     ids = List[Int64](length=max(total, 1), fill=Int64(0))
     dist = List[Float32](length=max(total, 1) if want_distance else 1, fill=Float32(0.0))
     var tasks = max(host_predict_task_count_work(total, total), 1)

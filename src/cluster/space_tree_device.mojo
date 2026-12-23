@@ -344,6 +344,13 @@ def tree_hits_kernel(hits: TKP, ids: _LP, dist: TFP, total: Int32, flags: Int32)
             dist.unsafe_store(e, tree_hit_distance(key, by_distance))
 
 
+def tree_widen_kernel(counts: TIP, wide: _LP, n: Int32):
+    """Unit query: its count as the answer's int64."""
+    var i = _tid()
+    if i < Int(n):
+        wide.unsafe_store(i, Int64(counts.unsafe_load(i)))
+
+
 def tree_sum_part_kernel(counts: TIP, parts: _LP, nq: Int32, blocks: Int32, per: Int32):
     """Unit (block, slice): the sum of a slice of TREE_SLICE of the block's `nq` counts (exact integers)."""
     var u = _tid()
@@ -621,7 +628,7 @@ def _radius_launch(mut ctx: DeviceContext, mut dev: TreeOnDevice, t: SpaceTree, 
 
 
 def space_tree_radius_device(t: SpaceTree, scan: Bool, q: List[Float32], nq: Int, r: List[Float32], mode: Int,
-                             want_rows: Bool, want_distance: Bool, by_distance: Bool, mut counts: List[Int32],
+                             want_rows: Bool, want_distance: Bool, by_distance: Bool, mut counts: List[Int64],
                              mut starts: List[Int32], mut ids: List[Int64], mut dist: List[Float32]) raises -> Int:
     """`space_tree_radius` on the device: the count pass, the total (two integer folds; the one word read between
     launches), the exclusive scan (the radius search's own: neighbors/impl/ball_cover/scan.mojo), the fill pass into
@@ -636,11 +643,15 @@ def space_tree_radius_device(t: SpaceTree, scan: Bool, q: List[Float32], nq: Int
     var unused = ctx.enqueue_create_buffer[DType.uint64](1)
     var flags = _tree_flags(t, scan)
     _radius_launch(ctx, dev, t, radii, dcounts, dstarts, unused, flags, nq, nq, mode)
-    counts = List[Int32](length=nq, fill=Int32(0))
-    ctx.enqueue_copy(dst_ptr=counts.unsafe_ptr(), src_buf=dcounts)
     if not want_rows:
+        var wide = ctx.enqueue_create_buffer[DType.int64](nq)
+        ctx.enqueue_function[tree_widen_kernel](
+            dcounts.unsafe_ptr(), wide.unsafe_ptr(), Int32(nq), grid_dim=_grid(nq), block_dim=TREE_TPB)
+        counts = List[Int64](length=nq, fill=Int64(0))
+        ctx.enqueue_copy(dst_ptr=counts.unsafe_ptr(), src_buf=wide)
         ctx.synchronize()
         _ = len(q) + len(r) + len(t.rows) + len(t.norms) + len(t.nodef) + len(t.logw) + len(t.ints)
+        _ = wide^
         _ = radii^
         _ = dcounts^
         _ = dstarts^
