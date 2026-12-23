@@ -493,8 +493,8 @@ def _clext_member[DEVICE: Bool](operation: Int, address: Int) raises -> Int:
     if operation == MEMBER_OP_FREE:
         var gone = _STORE.release(call[].state)  # the state's lists are freed here, after the store's unlock
         call[].state = 0
-        # audit w748a: a tree's device words are slots of the trees' store, named by ids: no destructor frees them
-        # (cluster/clext_trees.mojo `tree_release`; nothing on the CPU column but one empty list)
+        # audit w748a: a tree's device words are an entry of the trees' registry, named by a handle: no destructor
+        # drops them (cluster/clext_trees.mojo `tree_release`; nothing on the CPU column but one empty list)
         tree_release[DEVICE](gone.tree)
         return 0
     if operation == MEMBER_OP_OUTPUTS:

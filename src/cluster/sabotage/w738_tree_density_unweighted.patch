@@ -1,13 +1,13 @@
 --- a/cluster/clext_trees.mojo
 +++ b/cluster/clext_trees.mojo
-@@ -517,10 +517,12 @@
+@@ -513,10 +513,12 @@
      if nq > 0 and exact:
          comptime if DEVICE:
              _index_resident(state)
--            where = space_tree_scan_density_device(state.index_id, state.weights, state.tree.n, state.tree.d,
+-            where = space_tree_scan_density_device(state.tree, state.weights, kde_metric, q, nq, h, kernel, return_log,
 +            # SABOTAGE w738-tree-density-unweighted: sample_weight is not given to the sum
-+            where = space_tree_scan_density_device(state.index_id, List[Float32](), state.tree.n, state.tree.d,
-                                                    kde_metric, q, nq, h, kernel, return_log, answer)
++            where = space_tree_scan_density_device(state.tree, List[Float32](), kde_metric, q, nq, h, kernel, return_log,
+                                                    answer)
          else:
 -            where = space_tree_scan_density(state.data, state.weights, state.tree.n, state.tree.d, kde_metric, q, nq,
 +            # SABOTAGE w738-tree-density-unweighted: sample_weight is not given to the sum

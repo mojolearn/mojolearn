@@ -502,9 +502,10 @@ Open, by lines x libraries and how often a routine change edits them (`git log 6
   the pair count's one walk for all radii against a walk a radius (the walk reads no more rows and judges each node
   once; the A/B: 1, 8 and 64 radii on the shapes above).
 - `KDTree` / `BallTree`, the device words (audit w748a, 2026-12-23; written, not compiled, not run): the tree's words
-  stay on the device from the build on (`src/cluster/space_tree_device.mojo` TREE_STORE: slots the build writes; a
-  query uploads its own rows only; the member frees the slots on FREE, refit and import, and puts them again when
-  the calling thread's device plan names another device than the one they were written on). To run: the native
+  stay on the device from the build on (`src/cluster/space_tree_device.mojo`, a registry in the form of
+  `src/cluster/resident_centers.mojo`: the build's own buffers under a handle the tree holds; a query uploads its
+  own rows only; the member releases the entry on FREE, refit and import, and a query puts it again when the
+  calling thread's device plan names another device than the one it was made on). To run: the native
   checks of the family and verify's tree tests on the CPU and on one GPU; a two-device driver's query of one tree
   under each device (the move has no test yet: no verify form binds a test's calls to two devices). The caller's
   sample_weight is uploaded for each exact kernel density call (n words; the estimator's own one-shot route does the
