@@ -44,7 +44,7 @@ struct SmallkSimdKeys[W: Int](SmallkKeyList):
 struct SmallkPtrKeys(SmallkKeyList):
     """The host's list: `k` keys in memory the caller owns and keeps alive."""
 
-    var keys: MutPointer[UInt64, MutAnyOrigin]
+    var keys: MutPointer[UInt64, MutUntrackedOrigin]  # (a struct field may not hold an AnyOrigin pointer)
 
     @always_inline
     def key(self, slot: Int) -> UInt64:

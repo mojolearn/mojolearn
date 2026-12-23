@@ -507,7 +507,7 @@ def tree_knn_walk[CELL: Int, OTHERS: Bool](rows: TFP, norms: TFP, nodef: TFP, in
     own neighbours: scikit-learn's kneighbors with X not given. The leaf loop skips the one row whose caller number
     is i; nothing else of the walk changes, so the k keys are the k smallest of the other rows in the same
     (distance, row number) order (what a query of k + 1 with the row's own entry dropped gives)."""
-    var best = SmallkPtrKeys(keys)
+    var best = SmallkPtrKeys(keys.unsafe_origin_cast[MutUntrackedOrigin]())
     for s in range(k):  # small-loop(k, once per query)
         best.set_key(s, TREE_KEY_SENTINEL)
     var d = t.d

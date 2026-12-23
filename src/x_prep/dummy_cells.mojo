@@ -45,7 +45,7 @@ def dm_args(i0: Int = 0, i1: Int = 0, i2: Int = 0, i3: Int = 0, i4: Int = 0, i5:
     return DmArgs(i0, i1, i2, i3, i4, i5, s0, s1)
 
 
-trait DmColumn(Movable):
+trait DmColumn(Deinitable, Movable):
     """Where a Dummy member's launches run: `DmHost` (x_prep/dummy_host.mojo) or `DmDevice` (x_prep/dummy_device.mojo)."""
 
     def __init__(out self, y: Int, y_count: Int, weights: Int, weight_count: Int, narrow: Int, narrow_count: Int,
