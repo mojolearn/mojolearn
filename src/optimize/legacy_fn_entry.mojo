@@ -63,10 +63,11 @@ struct _Older(Movable):
         self.renamed.append(renamed^)
 
     def run(mut self, call: SearchCall, method: Int) raises:
-        """The first `short` fields always, the others with full_output."""
+        call.needs("f" if method == MIN_BFGS or method == MIN_CG or method == MIN_NEWTON_CG else "func")
         self.solve.minimize(call, call.q[S_FUN], method)
 
     def mint(mut self, call: SearchCall, short: Int) raises:
+        """The first `short` fields always, the others with full_output."""
         var fields = List[ResultArray]()
         for k in range(len(self.names)):  # small-loop(the older function's answers)
             if k < short or call.q[S_FULL] != 0:
@@ -307,6 +308,7 @@ def _scalar_mint(call: SearchCall, mut solve: InnerCall, names: List[String], re
 
 def fminbound_run(call: SearchCall) raises:
     """Floats 0 x1, 1 x2, 2 xtol; int 85 maxfun."""
+    call.needs("func")
     var solve = InnerCall()
     var ends: List[Float32] = [Float32(call.f[0]), Float32(call.f[1])]
     solve.lend(1, ends, List[Int](length=1, fill=2))
@@ -321,6 +323,7 @@ def fminbound_run(call: SearchCall) raises:
 
 def brent_run(call: SearchCall, golden: Bool) raises:
     """Array 0 brack; int 84 maxiter; float 0 tol."""
+    call.needs("func")
     var solve = InnerCall()
     if call.given(0):
         solve.array(0, call, 0)

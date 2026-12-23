@@ -81,6 +81,12 @@ struct SearchCall(Movable):
                         + ", a mojolearn.optimize.UserObjective over a saved mojolearn.ops program")
         return opt_objective_plan(self.q[slot], self.where, name + " must be a mojolearn.optimize.UserObjective")
 
+    def needs(self, name: String) raises:
+        """A function that another entry will read is given: the refusal names this function and its parameter."""
+        if self.q[S_FUN] == 0:
+            raise Error("TypeError: " + self.where + ": no function: give " + name
+                        + ", a mojolearn.optimize.UserObjective over a saved mojolearn.ops program")
+
     def objective(self, slot: Int, name: String, n: Int) raises -> List[Float32]:
         """A program of n variables that answers one value."""
         var plan = self.program(slot, name)
