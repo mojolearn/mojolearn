@@ -9,12 +9,12 @@ interpolate/piece_cells.mojo on its own column (interpolate/run.mojo).
 A FIT answers a piecewise polynomial (c, x): c (4, n - 1, ...) with the highest power first, the axes of y without the
 interpolation axis after it, as SciPy's PPoly holds it; interpolate.ppoly evaluates it. No state."""
 from core.d64_words import D64_ONE, dabs, dadd, dgt, dmul, dsub, dw
-from core.fn_entry_kit import FnF64Ptr, FnIntPtr, FnResult
+from core.fn_entry_kit import FnF64Ptr, FnIntPtr, FnResult, fn_shape_text
 from core.spline_cells import SPLINE_MAX_DEGREE
 from decomposition.structured_run import StWords
 from interpolate.admit import (
-    IP_P, InterpArray, Middle, ORDER_BROKEN, ORDER_FALLS, ORDER_RISES, ip_field, ip_fields, ip_finite, ip_line,
-    ip_axes_first, ip_axis_shape, ip_needed, ip_not_nan, ip_one, ip_order, ip_outside_at, ip_product, ip_replaced,
+    IP_LIST, IP_P, InterpArray, Middle, ORDER_BROKEN, ORDER_FALLS, ORDER_RISES, ip_field, ip_fields, ip_finite, ip_items,
+    ip_line, ip_axes_first, ip_axis_shape, ip_needed, ip_not_nan, ip_one, ip_order, ip_outside_at, ip_product, ip_replaced,
     ip_shape, ip_write,
 )
 from interpolate.piece_cells import PIECE_WIDE
@@ -22,7 +22,8 @@ from interpolate.run import InterpRun
 from interpolate.spline_run import not_a_knot, spline_through
 from interpolate.words import (
     END_CHORD, END_FIRST, END_NOT_A_KNOT, END_PARABOLA, END_PERIODIC, END_SECOND, IC_AKIMA, IC_AKIMA_SCALE, IC_AXIS,
-    IC_BERNSTEIN, IC_BERNSTEIN_AT, IC_BERNSTEIN_SHIFT, IC_BSPLINE, IC_CUBIC_ROW, IC_CUBIC_SIDE, IC_CUBIC_WRAP, IC_HERMITE, IC_HERMITE_AT,
+    IC_BERNSTEIN, IC_BERNSTEIN_AT, IC_BERNSTEIN_SHIFT, IC_BSPLINE, IC_CUBIC_ROW, IC_CUBIC_SIDE, IC_CUBIC_WRAP, IC_EXTEND,
+    IC_HERMITE, IC_HERMITE_AT, IC_HERMITE_ENDS,
     IC_LINE, IC_LINES, IC_PCHIP, IC_PERIOD, IC_PERIOD_ENDS, IC_PIECE_AREA, IC_PIECE_SHIFT, IC_ROOTS, IC_SCAN, IC_TAKE,
     IP_BLOCK, IP_RUN, InterpArgs, LINE_CUBIC, LINE_LINEAR, LINE_QUADRATIC, LINE_ZERO, OUT_EXTEND, OUT_PERIOD, OUT_WORDS, ROOT_HEAD,
     ip_blocks, ip_root_step,
@@ -536,16 +537,18 @@ def _constants[DEVICE: Bool](mut run: InterpRun[DEVICE], at: Int, blocks_at: Int
         run.run[IC_SCAN](n * curves, 2, InterpArgs(at, blocks_at, 0, 0, n, word, 2, 0, 0, 0, curves))
 
 
-def fn_ppoly_shift[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, back: Bool, bernstein: Bool = False) raises -> FnResult:
-    """ppoly_derivative, or (back) ppoly_antiderivative; bernstein: bpoly's. 0 nu."""
+def fn_ppoly_shift[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, back_word: Bool, bernstein: Bool = False) raises -> FnResult:
+    """ppoly_derivative, or (back) ppoly_antiderivative; bernstein: bpoly's. 0 nu; a negative one is the other one's."""
     var where = String("mojolearn.interpolate.") + ("b" if bernstein else "p") + (
-        "poly_antiderivative" if back else "poly_derivative")
+        "poly_antiderivative" if back_word else "poly_derivative")
     var p = Pieces(a, q, where)
     var nu = q[IP_P]
+    var back = back_word
+    if nu < 0:
+        nu = -nu
+        back = not back
     if bernstein:
         _most_powers(p.powers + nu if back else p.powers, where)
-    if nu < 0:
-        raise Error("ValueError: Order of derivative cannot be negative")
     if back and nu > 64:
         raise Error("ValueError: " + where + ": nu must be at most 64, got " + String(nu))
     var made = p.powers + nu if back else max(p.powers - nu, 1)
@@ -674,6 +677,153 @@ def fn_ppoly_roots[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -
     var roots = ip_roots_of(heads, p.x, p.m, width, q[IP_P] != 0)
     var fields = ip_field(String("roots"))
     ip_write(fields, 0, roots, ip_one(len(roots)))
+    return fields^
+
+
+def fn_ppoly_extend[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, bernstein: Bool) raises -> FnResult:
+    """ppoly_extend(c, x, c_new, x_new), or (bernstein) bpoly_extend: scipy's extend, as another polynomial. Arrays c, x, c_new,
+    x_new: M more pieces with the M breakpoints they add on the right of the others, or on their left."""
+    var where = String("mojolearn.interpolate.") + ("bpoly_extend" if bernstein else "ppoly_extend")
+    var p = Pieces(a, q, where)
+    var c = InterpArray(a, q, 2)
+    ip_needed(c, where, String("c_new"))
+    var x = ip_line(InterpArray(a, q, 3), where, String("x_new"))
+    if len(c.dims) < 2:
+        raise Error("ValueError: invalid dimensions for c")
+    if len(x) != c.dims[1]:
+        raise Error("ValueError: Shapes of x (" + String(len(x)) + ",) and c " + fn_shape_text(c.dims) + " are incompatible")
+    var fits = len(c.dims) == len(p.c.dims)
+    for e in range(2, min(len(c.dims), len(p.c.dims))):  # small-loop(the axes)
+        fits = fits and c.dims[e] == p.c.dims[e]
+    if not fits:
+        raise Error("ValueError: Shapes of c " + fn_shape_text(c.dims) + " and self.c " + fn_shape_text(p.c.dims)
+                    + " are incompatible")
+    var more = c.dims[1] if c.count() > 0 else 0  # (nothing to add leaves the polynomial as it is)
+    var powers = max(p.powers, c.dims[0]) if more > 0 else p.powers
+    if bernstein:
+        _most_powers(powers, where)
+    var behind = True
+    if more > 0:
+        if ip_order(x) == ORDER_FALLS:
+            raise Error("ValueError: `x` is not sorted.")
+        behind = x[0] >= p.x[p.m]
+        if not behind and not (x[more - 1] <= p.x[0]):
+            raise Error("ValueError: `x` is neither on the left or on the right from `self.x`.")
+    else:
+        x.clear()
+    var whole = p.x.copy() if behind else x.copy()
+    if behind:
+        whole.extend(x^)
+    else:
+        whole.extend(p.x.copy())
+    if ip_order(whole) != ORDER_RISES:
+        raise Error("ValueError: " + where + ": the breakpoints together must be finite and strictly increasing")
+    var shape = p.c.dims.copy()
+    shape[0] = powers
+    shape[1] = p.m + more
+    var fields = _piece_fields()
+    var dst = fields.alloc(0, shape)
+    ip_write(fields, 1, whole, ip_one(len(whole)))
+    var added = c.dims[0] * more * p.curves
+    var held = p.size() + added
+    var size = powers * (p.m + more) * p.curves
+    if size == 0:
+        return fields^
+    var run = InterpRun[DEVICE](held + size)
+    var first_at = 0 if behind else added  # (the pieces that stand on the left come first)
+    var added_at = p.size() if behind else 0
+    run.load(first_at, p.c.address, p.size())
+    run.load(added_at, c.address, added)
+    var form = 1 if bernstein else 0
+    var args = InterpArgs(0, p.size(), held, 0, p.m, more, p.powers, c.dims[0], form, powers, p.curves)
+    if not behind:
+        args = InterpArgs(0, added, held, 0, more, p.m, c.dims[0], p.powers, form, powers, p.curves)
+    run.run[IC_EXTEND]((p.m + more) * p.curves, powers * (4 + powers * form), args)
+    run.take(held, size, dst)
+    run.finish()
+    return fields^
+
+
+def fn_bpoly_from_derivatives[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
+    """bpoly_from_derivatives(xi, yi, orders): arrays xi and orders (int64: one a piece, or one for all), the list yi: each
+    point's value and first derivatives, as many as the caller has there."""
+    var where = String("mojolearn.interpolate.bpoly_from_derivatives")
+    var x = ip_line(InterpArray(a, q, 0), where, String("xi"))
+    var ends = ip_items(a, IP_LIST)
+    if len(ends) == 0:
+        raise Error("TypeError: " + where + ": yi is required")
+    if len(ends) != len(x):
+        raise Error("ValueError: xi and yi need to have the same length")
+    if len(x) < 2:
+        raise Error("ValueError: at least 2 breakpoints are needed")
+    if ip_order(x) != ORDER_RISES:
+        raise Error("ValueError: x coordinates are not in increasing order")
+    var m = len(x) - 1
+    var rows = List[Int](capacity=m + 1)  # each point's first row among all the values
+    var values = List[Float64]()
+    var total = 0
+    for j in range(m + 1):  # PACK: the points' values, arrays of the caller's, one behind the other
+        ref dims = ends[j].dims
+        if len(dims) == 0:
+            raise Error("ValueError: Using a 1-D array for y? Please .reshape(-1, 1).")
+        var fits = len(dims) == len(ends[0].dims)
+        for e in range(1, min(len(dims), len(ends[0].dims))):  # small-loop(the axes)
+            fits = fits and dims[e] == ends[0].dims[e]
+        if not fits:
+            raise Error("ValueError: Shapes of ya " + fn_shape_text(ends[0].dims) + " and yb " + fn_shape_text(dims)
+                        + " are incompatible")
+        rows.append(total)
+        total += dims[0]
+        values.extend(ends[j].numbers())
+    var orders = InterpArray(a, q, 1)
+    var given = orders.count() if orders.given else 0
+    if orders.given and (len(orders.dims) > 1 or (given != 1 and given != m)):
+        raise Error("ValueError: " + where + ": orders holds one order, or one for each of the " + String(m) + " pieces")
+    var heads = List[Float64](capacity=4 * m)
+    var powers = 1
+    for i in range(m):  # admission: the pieces' ends
+        var left = ends[i].dims[0]
+        var right = ends[i + 1].dims[0]
+        powers = max(powers, left + right)
+        if given > 0:
+            var order = orders.i64()[i if given > 1 else 0]
+            if order <= 0:
+                raise Error("ValueError: Orders must be positive.")
+            var some = min((order + 1) // 2, left)
+            var rest = min(order + 1 - some, right)
+            some = min(order + 1 - rest, left)
+            if some + rest != order + 1:
+                raise Error("ValueError: Point " + String(x[i]) + " has " + String(left) + " derivatives, point "
+                            + String(x[i + 1]) + " has " + String(right) + " derivatives, but order " + String(order)
+                            + " requested")
+            left = some
+            right = rest
+        if left + right == 0:
+            raise Error("ValueError: " + where + ": a piece needs a value at one of its ends")
+        heads.append(Float64(rows[i]))
+        heads.append(Float64(left))
+        heads.append(Float64(rows[i + 1]))
+        heads.append(Float64(right))
+    _most_powers(powers, where)
+    var curves = ip_product(ends[0].dims, 1, len(ends[0].dims))
+    var shape: List[Int] = [powers, m]
+    var fields = _piece_fields()
+    var dst = fields.alloc(0, ip_shape(shape, ends[0].dims, 1))
+    ip_write(fields, 1, x, ip_one(m + 1))
+    var size = powers * m * curves
+    if size == 0:
+        return fields^
+    var heads_at = m + 1
+    var values_at = heads_at + 4 * m
+    var out_at = values_at + total * curves
+    var run = InterpRun[DEVICE](out_at + size)
+    run.put(0, x^)
+    run.put(heads_at, heads^)
+    run.put(values_at, values^)
+    run.run[IC_HERMITE_ENDS](m * curves, 4 * powers * powers,
+                             InterpArgs(0, values_at, out_at, heads_at, m, 0, 0, 0, 0, powers, curves))
+    run.take(out_at, size, dst)
+    run.finish()
     return fields^
 
 

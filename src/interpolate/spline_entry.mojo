@@ -2,8 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
 """B-SPLINES, THE FUNCTIONS (lane w764): bspline and splev, spline_coefficients, splder, splantider, splint, sproot, spalde, insert,
-bspline_design_matrix, ppoly_from_spline, make_interp_spline, make_lsq_spline, make_smoothing_spline, splrep and
-univariate_spline. Each checks its request (interpolate/admit.mojo), lays out its words and launches cells of
+bspline_design_matrix, ppoly_from_spline, bspline_from_power_basis, bspline_basis_element, spline_knots, spline_coeffs,
+spline_residual, make_interp_spline, make_lsq_spline, make_smoothing_spline, splrep and univariate_spline_fit. Each checks its request (interpolate/admit.mojo), lays out its words and launches cells of
 interpolate/spline_fit_cells.mojo and interpolate/spline_solve_cells.mojo on its own column (interpolate/run.mojo; the
 fits: interpolate/spline_run.mojo).
 
@@ -11,22 +11,25 @@ A SPLINE is (t, c, k): the knots, the coefficients along c's first axis (more th
 FITPACK pads them with zeros, and the functions of its names answer them so) and the degree. No state."""
 from core.d64_words import dadd, ddiv, dexp, dfloor, dlog, dmul, dsqrt64, dsub, dv, dw
 from core.fn_entry_kit import FN_F64, FN_I64, FnF64Ptr, FnIntPtr, FnResult
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from core.spline_cells import SPLINE_MAX_DEGREE
 from interpolate.admit import (
     IP_P, InterpArray, Middle, ORDER_BROKEN, ORDER_FALLS, ORDER_REPEATS, ORDER_RISES, ip_axes_first, ip_axis_shape,
     ip_field, ip_fields, ip_finite,
     ip_line, ip_needed, ip_not_nan, ip_one, ip_order, ip_outside_at, ip_product, ip_replaced, ip_shape, ip_write,
 )
-from interpolate.piece_entry import _constants, axes_to_front, axis_turned, ip_roots_of
+from interpolate.piece_entry import Pieces, _constants, axes_to_front, axis_turned, ip_roots_of
 from interpolate.run import InterpRun
 from interpolate.spline_run import (
     LeastSquares, circle_knots, circle_words, end_knots, not_a_knot, qr_solve, qr_words, sites_determine, smooth_by_knots,
     spline_around, spline_through,
 )
 from interpolate.words import (
-    END_FIRST, END_PERIODIC, END_SECOND, IC_BSPLINE, IC_DESIGN_ROW, IC_GCV, IC_INSERT, IC_LINES, IC_ROOTS, IC_SMOOTH_ROW,
+    END_FIRST, END_NOT_A_KNOT, END_PERIODIC, END_SECOND, IC_BLOSSOM, IC_BSPLINE, IC_DESIGN_ROW, IC_GCV, IC_INSERT, IC_LINES,
+    IC_MISS, IC_ROOTS, IC_SMOOTH_ROW,
     IC_SMOOTH_VALUE, IC_SPLINE_PIECE, IC_SPLINE_SHIFT, IC_TAKE, IP_BLOCK, IP_RUN, InterpArgs, OUT_EDGE, OUT_EXTEND,
-    OUT_ZERO, ip_blocks, ip_root_step,
+    OUT_PERIOD, OUT_ZERO, ip_blocks, ip_root_step,
 )
 
 comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
@@ -151,6 +154,184 @@ def fn_spline_coefficients[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnR
     var dst = fields.alloc(1, s.c.dims)
     _put_int(fields, 2, s.k)
     axes_to_front[DEVICE](s.c.address, s.c.count(), s.c.dims[0], before, dst)
+    return fields^
+
+
+def fn_spline_knots(a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
+    """spline_knots(t, k): the knots of [t[k], t[n]], its ends once each. 0 k. A copy of a few places on every column."""
+    var where = String("mojolearn.interpolate.spline_knots")
+    var t = ip_line(InterpArray(a, q, 0), where, String("t"))
+    var k = q[IP_P]
+    if k < 0:
+        raise Error("ValueError: Spline order cannot be negative.")
+    if len(t) < 2 * k + 2:
+        raise Error("ValueError: Need at least " + String(2 * k + 2) + " knots for degree " + String(k))
+    var inner = List[Float64](capacity=len(t) - 2 * k)
+    for i in range(k, len(t) - k):  # PACK: the knots
+        inner.append(t[i])
+    var fields = ip_field(String("knots"))
+    ip_write(fields, 0, inner, ip_one(len(inner)))
+    return fields^
+
+
+def fn_spline_coeffs[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
+    """spline_coeffs(t, c, k): the n coefficients that the knots call for, without the padding. 0 k."""
+    var s = _spline(a, q, IP_P, String("mojolearn.interpolate.spline_coeffs"))
+    var fields = ip_field(String("coeffs"))
+    var dst = fields.alloc(0, ip_shape(ip_one(s.n), s.c.dims, 1))
+    axes_to_front[DEVICE](s.c.address, s.n * s.curves, s.n, 1, dst)
+    return fields^
+
+
+def fn_spline_residual[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
+    """spline_residual(x, y, t, c, k, w): the sum of (w (y - s(x)))^2 for one curve. Arrays t, c, x, y, w; 0 k."""
+    var where = String("mojolearn.interpolate.spline_residual")
+    var s = _spline(a, q, IP_P, where)
+    var x = InterpArray(a, q, 2)
+    var y = InterpArray(a, q, 3)
+    ip_needed(x, where, String("x"))
+    ip_needed(y, where, String("y"))
+    var m = x.count()
+    if len(s.c.dims) != 1 or len(x.dims) != 1 or y.dims != x.dims:
+        raise Error("ValueError: " + where + ": x, y and c must be 1-dimensional, x and y of one length")
+    var w = _weights(InterpArray(a, q, 4), m, where)
+    var fields = ip_field(String("residual"))
+    var total = List[Float64](length=1, fill=0.0)
+    if m > 0:
+        var c_at = len(s.t)
+        var x_at = c_at + s.n
+        var y_at = x_at + m
+        var w_at = y_at + m
+        var fit_at = w_at + m
+        var parts_at = fit_at + m
+        var run = InterpRun[DEVICE](parts_at + m + (m + IP_RUN - 1) // IP_RUN)
+        run.put(0, s.t.copy())
+        run.load(c_at, s.c.address, s.n)
+        run.load(x_at, x.address, m)
+        run.load(y_at, y.address, m)
+        run.put(w_at, w^)
+        run.run[IC_BSPLINE](m, 6 * (s.k + 1) * (s.k + 1),
+                            InterpArgs(0, c_at, x_at, fit_at, s.n, s.k, 0, OUT_EXTEND, 1, 1, m, 1))
+        run.run[IC_MISS](m, 4, InterpArgs(0, y_at, fit_at, w_at, parts_at))
+        _constants(run, parts_at, parts_at + m, m, 1, False)
+        total = run.values(parts_at + m - 1, 1)
+    ip_write(fields, 0, total, List[Int]())
+    return fields^
+
+
+def fn_bspline_basis_element(a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
+    """bspline_basis_element(t): the B-spline over the knots t alone, of degree len(t) - 2, as a spline: k knots more on each
+    side, one unit away (scipy's), and the coefficients 0 but for its own. A few numbers on every column."""
+    var where = String("mojolearn.interpolate.bspline_basis_element")
+    var inner = ip_line(InterpArray(a, q, 0), where, String("t"))
+    var k = len(inner) - 2
+    if k < 0:
+        raise Error("ValueError: BSpline.basis_element requires at least 2 knots")
+    if k > SPLINE_MAX_DEGREE:
+        raise Error("NotImplementedError: " + where + ": a spline has at most degree " + String(SPLINE_MAX_DEGREE)
+                    + " here, " + String(len(inner)) + " knots make one of degree " + String(k))
+    var state = ip_order(inner)
+    if state == ORDER_BROKEN:
+        raise Error("ValueError: Knots should not have nans or infs.")
+    if state == ORDER_FALLS:
+        raise Error("ValueError: Knots must be in a non-decreasing order.")
+    var t = List[Float64](length=k, fill=inner[0] - 1.0)
+    t.extend(inner.copy())
+    t.extend(List[Float64](length=k, fill=inner[k + 1] + 1.0))
+    var c = List[Float64](length=len(t), fill=0.0)
+    c[k] = 1.0
+    var fields = _spline_fields(List[String]())
+    ip_write(fields, 0, t, ip_one(len(t)))
+    ip_write(fields, 1, c, ip_one(len(c)))
+    _put_int(fields, 2, k)
+    return fields^
+
+
+def _cubics_meet(p: Pieces, first: Int, end: Int, third: Bool) -> Int:
+    """The first of the pieces first .. end - 1 that does not go over into the next one as one spline does: value, slope and
+    second derivative the same there (third: the third one too), each difference, as the part of the value it makes over
+    the piece's length, below 1e-8 of the sizes of all such parts; -1 where all do. One split over the cores."""
+    var count = end - first
+    if count <= 0 or p.curves == 0:
+        return -1
+    var c = p.c.f64()
+    var layer = p.m * p.curves
+    var curves = p.curves
+    var gaps = List[Float64](capacity=count)
+    for i in range(first, end):  # admission: the breakpoints
+        gaps.append(p.x[i + 1] - p.x[i])
+    var tasks = max(host_predict_task_count_work(count, 30 * count * curves), 1)
+    var chunk = host_predict_chunk(count, tasks)
+    var found = List[Int](length=tasks, fill=-1)
+
+    def part(t: Int) {mut found, imm c, imm gaps, imm first, imm count, imm layer, imm curves, imm third, imm chunk}:
+        for g in range(t * chunk, min((t + 1) * chunk, count)):  # parallel: this task's breakpoints
+            var h = gaps[g]
+            for v in range(curves):
+                var at = (first + g) * curves + v
+                var a3 = c[at] * h * h * h
+                var a2 = c[layer + at] * h * h
+                var a1 = c[2 * layer + at] * h
+                var a0 = c[3 * layer + at]
+                var on = at + curves
+                var b3 = c[on] * h * h * h
+                var b2 = c[layer + on] * h * h
+                var b1 = c[2 * layer + on] * h
+                var b0 = c[3 * layer + on]
+                var size = 1e-8 * (abs(a3) + abs(a2) + abs(a1) + abs(a0) + abs(b3) + abs(b2) + abs(b1) + abs(b0))
+                var fits = abs(a3 + a2 + a1 + a0 - b0) <= size
+                fits = fits and abs(3.0 * a3 + 2.0 * a2 + a1 - b1) <= 3.0 * size
+                fits = fits and abs(3.0 * a3 + a2 - b2) <= 3.0 * size
+                if third:
+                    fits = fits and abs(a3 - b3) <= size
+                if not fits:
+                    found[t] = first + g
+                    return
+
+    host_parallelize(part, tasks, 30 * count * curves)
+    for t in range(tasks):  # small-loop(one word a task)
+        if found[t] >= 0:
+            return found[t]
+    return -1
+
+
+def fn_bspline_from_power_basis[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
+    """bspline_from_power_basis(c, x, bc_type): a cubic spline given by its pieces as t, c and k. 0 the condition at the ends
+    it was made with (END_*), which says which breakpoints are knots."""
+    var where = String("mojolearn.interpolate.bspline_from_power_basis")
+    var p = Pieces(a, q, where)
+    var kind = q[IP_P]
+    if p.powers != 4 or _cubics_meet(p, 0, p.m - 1, False) >= 0:
+        raise Error("NotImplementedError: " + where + ": only cubic splines are accepted, pieces of four coefficients that "
+                    + "meet with their first two derivatives")
+    var t: List[Float64]
+    if kind == END_NOT_A_KNOT:
+        # (the first and the last breakpoint inside are no knots)
+        if _cubics_meet(p, 0, min(p.m - 1, 1), True) >= 0 or _cubics_meet(p, max(p.m - 2, 0), p.m - 1, True) >= 0:
+            raise Error("ValueError: " + where + ": bc_type='not-a-knot' takes a spline whose first two and last two pieces "
+                        + "are one polynomial each; name the condition the spline was made with")
+        t = not_a_knot(p.x, 3, p.x[0], p.x[p.m])
+    elif kind == END_PERIODIC:
+        t = circle_knots(p.x, 3)
+    else:
+        t = end_knots(p.x, 3)
+    var n = len(t) - 4
+    var fields = _spline_fields(List[String]())
+    ip_write(fields, 0, t, ip_one(len(t)))
+    var dst = fields.alloc(1, ip_shape(ip_one(n), p.c.dims, 2))
+    _put_int(fields, 2, 3)
+    if p.curves == 0:
+        return fields^
+    var x_at = len(t)
+    var c_at = x_at + p.m + 1
+    var out_at = c_at + p.size()
+    var run = InterpRun[DEVICE](out_at + n * p.curves)
+    run.put(0, t^)
+    run.put(x_at, p.x.copy())
+    run.load(c_at, p.c.address, p.size())
+    run.run[IC_BLOSSOM](n * p.curves, 40, InterpArgs(0, c_at, out_at, x_at, p.m, 3, 0, 0, 0, 0, p.curves))
+    run.take(out_at, n * p.curves, dst)
+    run.finish()
     return fields^
 
 
@@ -436,8 +617,9 @@ def _knot_interval(t: List[Float64], k: Int, n: Int, x: Float64) -> Int:
 
 
 def fn_insert[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
-    """insert(x, tck, m, per). 0 k, 1 m, 2 per; float 0 x. A periodic spline's knots and coefficients at each end are the
-    other end's, a period away, after every knot put in (FITPACK's fpinst)."""
+    """insert(x, tck, m, per), BSpline.insert_knot(x, m). 0 k, 1 m, 2 per, 3 the BSpline's extrapolate (2, 'periodic', is
+    per); float 0 x. A periodic spline's knots and coefficients at each end are the other end's, a period away, after
+    every knot put in (FITPACK's fpinst)."""
     var where = String("mojolearn.interpolate.insert")
     var s = _spline(a, q, IP_P, where)
     var times = q[IP_P + 1]
@@ -450,7 +632,7 @@ def fn_insert[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnR
         raise Error("ValueError: Cannot insert a knot at " + String(x) + ".")
     if times > 1024:
         raise Error("ValueError: " + where + ": m must be at most 1024, got " + String(times))
-    var periodic = q[IP_P + 2] != 0
+    var periodic = q[IP_P + 2] != 0 or q[IP_P + 3] == 2
     var k = s.k
     if periodic:  # (the first knot decides: each one more moves both sides of the test by one)
         var first = _knot_interval(s.t, k, s.n, x) + 1
@@ -506,7 +688,8 @@ def fn_insert[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnR
 
 
 def fn_design_matrix[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
-    """BSpline.design_matrix(x, t, k, extrapolate) as a CSR matrix's three arrays. Arrays 0 x, 1 t; 0 k, 1 extrapolate."""
+    """BSpline.design_matrix(x, t, k, extrapolate) as a CSR matrix's three arrays. Arrays 0 x, 1 t; 0 k, 1 extrapolate (2:
+    'periodic')."""
     var where = String("mojolearn.interpolate.bspline_design_matrix")
     var points = InterpArray(a, q, 0)
     ip_needed(points, where, String("x"))
@@ -549,7 +732,9 @@ def fn_design_matrix[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     var run = InterpRun[DEVICE](starts_at + count + 1)
     run.put(0, t^)
     run.load(x_at, points.address, count)
-    run.run[IC_DESIGN_ROW](count, 6 * (k + 1) * (k + 1), InterpArgs(0, x_at, data_at, columns_at, n, k, starts_at))
+    run.run[IC_DESIGN_ROW](count, 6 * (k + 1) * (k + 1),
+                           InterpArgs(0, x_at, data_at, columns_at, n, k, starts_at,
+                                      OUT_PERIOD if q[IP_P + 1] == 2 else OUT_EXTEND))
     run.take(data_at, entries, data)
     run.take(columns_at, entries, indices)
     run.take(starts_at, count + 1, starts)
@@ -982,10 +1167,14 @@ def _cross_validate[DEVICE: Bool](mut run: InterpRun[DEVICE], mut chosen: List[F
 
 
 def fn_smooth[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, name: String, meets: Bool = False) raises -> FnResult:
-    """splrep, univariate_spline, interpolated_univariate_spline and lsq_univariate_spline. Arrays x, y, w, t (the interior
-    knots of a least-squares fit). 0 k, 1 the task (-1: t is needed), 2 whether s is given (2: it is len(w)), 3 and 4
-    whether xb and xe are, 5 splrep's per; floats s, xb, xe. meets: s is 0, the spline through the data."""
+    """splrep, univariate_spline_fit, interpolated_univariate_spline_fit and lsq_univariate_spline_fit. Arrays x, y, w, t (the
+    interior knots of a least-squares fit). 0 k, 1 the task (-1: t is needed; -2: the fit is another one of data whose
+    knots were given, scipy's set_smoothing_factor), 2 whether s is given (2: it is len(w)), 3 and 4 whether xb and xe are,
+    5 splrep's per; floats s, xb, xe. meets: s is 0, the spline through the data."""
     var where = "mojolearn.interpolate." + name
+    if q[IP_P + 1] == -2:
+        raise Error("ValueError: " + where + ": the smoothing factor of a least-squares spline is unchanged: its knots are "
+                    + "the given ones; make a UnivariateSpline of the data for a smoothing one")
     var x = ip_line(InterpArray(a, q, 0), where, String("x"))
     var y = InterpArray(a, q, 1)
     ip_needed(y, where, String("y"))

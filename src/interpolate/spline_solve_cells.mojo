@@ -21,6 +21,7 @@ Float64 words in one fixed order; no allocation, no state."""
 from core.d64_words import D64, D64_ONE, D64_ZERO, dadd, dcanon, deq, dmul, dsub
 from core.spline_cells import SPLINE_WIDE, bs_basis, bs_interval
 from decomposition.structured_cells import StPtr, st_rotation
+from interpolate.piece_cells import ip_outside
 from interpolate.spline_fit_cells import _site_from
 from interpolate.words import InterpArgs
 
@@ -247,10 +248,12 @@ def ic_wrap_join(u: Int, a: InterpArgs, w: StPtr, y: StPtr):
 @always_inline
 def ic_design_row(j: Int, a: InterpArgs, w: StPtr):
     """IC_DESIGN_ROW. Row j of the matrix of the B-splines at the points i1 as a CSR matrix: its k + 1 values at i2, their
-    columns at i3 and where the next row begins at i6 + j + 1 (int64 words). i0 the knots, i4 n, i5 k."""
+    columns at i3 and where the next row begins at i6 + j + 1 (int64 words). i0 the knots, i4 n, i5 k, i7 whether a point
+    outside [t[k], t[n]] has the end piece's (OUT_EXTEND) or stands for its place in the period (OUT_PERIOD)."""
     var k = a.i5
     var t = w + a.i0
-    var x = w[a.i1 + j]
+    var state = 0
+    var x = ip_outside(a.i7, w[a.i1 + j], t[k], t[a.i4], state)
     var ell = bs_interval(t, k, a.i4, x)
     var h = Array[UInt64, SPLINE_WIDE](fill=D64_ZERO)
     bs_basis(t, x, k, ell, 0, h)

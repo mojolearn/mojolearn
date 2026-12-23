@@ -17,7 +17,8 @@ to (interpolate/run.mojo).
 UNSAFE OPERATIONS. The caller's arrays and the answers' fields are addresses (core/fn_entry_kit.mojo: the request's and
 the results' own form): `InterpArray` makes the typed pointer of an array, and the checks take that. What a check's tasks
 write is a list they borrow. Everything between is lists and the run's own words."""
-from core.fn_entry_kit import FN_F64, FnF64Ptr, FnIntPtr, FnResult, fn_numbers
+from core.fn_array_list import fn_array_list
+from core.fn_entry_kit import FN_F64, FnArray, FnF64Ptr, FnIntPtr, FnResult, fn_numbers
 from core.host_finite_scan import host_all_finite_f64
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
@@ -55,6 +56,12 @@ struct InterpArray(Copyable, Movable):
             self.dims.append(q[9 * k + 1 + d])
         self.given = a[k] != 0 or len(self.dims) > 0
 
+    def __init__(out self, item: FnArray):
+        """An item of an array list."""
+        self.address = item.address
+        self.dims = item.dims.copy()
+        self.given = True
+
     def count(self) -> Int:
         return ip_product(self.dims, 0, len(self.dims))
 
@@ -71,6 +78,16 @@ struct InterpArray(Copyable, Movable):
     def numbers(self) -> List[Float64]:
         """Its numbers, copied once: the places of the data, which the checks and the plan of a fit read."""
         return fn_numbers(self.address, self.count())
+
+
+def ip_items(a: FnIntPtr, slot: Int) -> List[InterpArray]:
+    """The arrays of the list at address word `slot` (core/fn_array_list.mojo), float64 as the call lends them; none where the
+    list was not given."""
+    var lent = fn_array_list(a[slot])
+    var items = List[InterpArray](capacity=len(lent))
+    for k in range(len(lent)):  # small-loop(the list's arrays)
+        items.append(InterpArray(lent[k]))
+    return items^
 
 
 def ip_product(dims: List[Int], first: Int, end: Int) -> Int:
@@ -247,8 +264,7 @@ def ip_asked_shape(asked: InterpArray, d: Int, mut shape: List[Int]) raises -> I
 
 struct Asked(Movable):
     """The points asked for, scipy's xi: one array (..., d), or a tuple of d coordinate arrays that broadcast against one
-    another. The request gives them as an ARRAY LIST at address `slot` (core/function_call.mojo: the item count, then four
-    words an item: the address, the columns, the dtype, the shape block); one item is the array itself."""
+    another. The request gives them as an ARRAY LIST at address `slot` (`ip_items`); one item is the array itself."""
     var parts: List[InterpArray]
     var given: Bool
     #: the points' extents, how many points, and (a tuple's) each coordinate's step along each extent (`settle`)
@@ -257,22 +273,11 @@ struct Asked(Movable):
     var steps: List[List[Int]]
 
     def __init__(out self, a: FnIntPtr, slot: Int):
-        self.parts = List[InterpArray]()
+        self.parts = ip_items(a, slot)
         self.given = a[slot] != 0
         self.shape = List[Int]()
         self.count = 0
         self.steps = List[List[Int]]()
-        if not self.given:
-            return
-        var words = FnIntPtr(unsafe_from_address=a[slot])
-        for k in range(words[0]):  # small-loop(the arrays: at most one a coordinate)
-            var block = FnIntPtr(unsafe_from_address=words[1 + 4 * k + 3])
-            var part = InterpArray()
-            part.address = words[1 + 4 * k]
-            part.given = True
-            for e in range(block[0]):  # small-loop(the axes: at most 8)
-                part.dims.append(block[1 + e])
-            self.parts.append(part^)
 
     def __init__(out self, points: InterpArray):
         """One array that is no list in its request (rbf_interpolator's points)."""

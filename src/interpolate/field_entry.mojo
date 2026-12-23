@@ -15,7 +15,7 @@ neighbourhoods of the points asked for in one stack a round. No state."""
 from cluster.neighbor_search import NEIGHBOR_ALGORITHM_KD_TREE, neighbor_tree_knn_once
 from cluster.neighbor_words import NEIGHBOR_CODE_EUCLIDEAN
 from core.d64_words import dadd, dmul, dneg, dv, dw
-from core.fn_entry_kit import FN_F32, FN_F64, FN_I32, FnF32Ptr, FnF64Ptr, FnIntPtr, FnResult
+from core.fn_entry_kit import FnF32Ptr, FnF64Ptr, FnIntPtr, FnResult
 from core.host_finite_scan import host_all_finite_f64, host_all_finite_list
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
@@ -24,7 +24,7 @@ from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.seed_none import SEED_NONE_SAMPLER, seed_of_none
 from interpolate.admit import (
     Asked, IP_LIST, IP_OTHER_AXES, IP_P, InterpArray, Middle, ORDER_BROKEN, ORDER_RISES, ip_field, ip_fields, ip_finite,
-    ip_line, ip_needed, ip_one, ip_order, ip_product, ip_ranges, ip_replaced, ip_shape, ip_write,
+    ip_items, ip_line, ip_needed, ip_one, ip_order, ip_product, ip_ranges, ip_replaced, ip_shape, ip_write,
 )
 from interpolate.piece_entry import interpolate_1d
 from interpolate.run import InterpRun
@@ -39,8 +39,6 @@ from interpolate.words import (
 )
 from randstreams.stream import rs_permutation_at, rs_stream
 
-comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
-comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
 #: The most nodes of one polynomial: the work grows with their square, and long before this the values lose their digits.
 comptime _MOST_NODES = 4096
 #: The words of the systems that one round of rbf_interpolator's neighbourhoods holds (512 MiB)
@@ -355,29 +353,15 @@ def fn_pade[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
 
 
 def _grid_axes(a: FnIntPtr, where: String) raises -> List[List[Float64]]:
-    """The places of each axis: the request's list, four words an item (address, columns, dtype, shape block)."""
+    """The places of each axis: the request's list."""
     var axes = List[List[Float64]]()
     if a[IP_LIST] == 0:
         raise Error("TypeError: " + where + ": points is required, one array an axis")
-    var words = _I64P(unsafe_from_address=a[IP_LIST])
-    for k in range(Int(words[0])):  # small-loop(the axes)
-        var item = words + 1 + 4 * k
-        var shape = _I64P(unsafe_from_address=Int(item[3]))
-        if Int(shape[0]) > 1:
+    var items = ip_items(a, IP_LIST)
+    for k in range(len(items)):  # small-loop(the axes)
+        if len(items[k].dims) > 1:
             raise Error("ValueError: " + where + ": the points of dimension " + String(k) + " must be 1-dimensional")
-        var n = Int(shape[1]) if Int(shape[0]) == 1 else 1
-        var places = List[Float64](capacity=n)
-        var dtype = Int(item[2])
-        for i in range(n):  # admission: the axis's places
-            if dtype == FN_F64:
-                places.append(FnF64Ptr(unsafe_from_address=Int(item[0]))[i])
-            elif dtype == FN_F32:
-                places.append(Float64(FnF32Ptr(unsafe_from_address=Int(item[0]))[i]))
-            elif dtype == FN_I32:
-                places.append(Float64(_I32P(unsafe_from_address=Int(item[0]))[i]))
-            else:
-                places.append(Float64(_I64P(unsafe_from_address=Int(item[0]))[i]))
-        axes.append(places^)
+        axes.append(items[k].numbers())
     return axes^
 
 
