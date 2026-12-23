@@ -88,11 +88,36 @@ def gpc_validate_labels(y: List[Float32], n_train: Int) raises:
                 + " is not 0 or 1; the surface encodes the classes before"
                 " the binding is reached, so this boundary disagrees with it"
             )
+    _two_classes(zeros, ones)
+
+
+def _two_classes(zeros: Int, ones: Int) raises:
     if zeros == 0 or ones == 0:
         raise Error(
             "GaussianProcessClassifier: a binary fit requires 2 classes; got 1"
             " class. Pass y with both classes, as scikit-learn requires"
         )
+
+
+def gpc_validate_codes(codes: List[Int32], n_train: Int, columns: List[Int]) raises:
+    """`gpc_validate_labels` of every one-vs-rest target of `columns` (rows of
+    class columns[c] against the rest), in one pass over the class codes: an
+    optimizer whose targets are made on the device (gpc_optim.mojo)."""
+    if len(codes) != n_train:
+        raise Error("gpc_optimize: y holds " + String(len(codes)) + " class codes for " + String(n_train)
+                    + " training rows")
+    var most = 0
+    for c in range(len(columns)):  # small-loop(the binary problems)
+        if columns[c] < 0:
+            raise Error("gpc_optimize: class code " + String(columns[c]) + " is below 0")
+        most = max(most, columns[c] + 1)
+    var held = List[Int](length=most, fill=0)
+    for i in range(n_train):  # native data loop (admission: the rows of each class counted, once per fit)
+        var code = Int(codes[i])
+        if code >= 0 and code < most:
+            held[code] += 1
+    for c in range(len(columns)):  # small-loop(the binary problems)
+        _two_classes(n_train - held[columns[c]], held[columns[c]])
 
 
 # THE ITERATION WORD of a binary fit (`max_iter_predict` of every fit entry): m >= 1, the cap of the one Newton search

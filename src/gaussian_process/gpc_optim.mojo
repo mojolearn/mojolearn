@@ -20,11 +20,12 @@ first, and one after such a trial, from zero.
 
 Buffers, in float32 words: four n x n matrices, one more per free hyperparameter, the kernel's operand stack, and
 vectors of n; all made once per call."""
-from max.gpu import thread_idx
+from max.gpu import block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from cholesky.checks.potrf import CHOL_NB_PINNED, chol_nb_for, chol_workspace_floats
 from core.device_zero import enqueue_fill
+from core.transfer import transfer_upload_list
 from gaussian_process.checks.kernels import GPKernelSpec, gp_kernel_stack_floats, gp_validate_kernel
 from gaussian_process.estimator import (
     GP_FOLD_TEST_ROWS, _family_ctx, _gp, _length_scale_table, _upload, _x_device, gp_validate_data,
@@ -38,15 +39,23 @@ from gaussian_process.gp_optim_items import (
     GP_OPT_MAX_ITER, GP_OPT_MAX_LS, GP_OPT_SI_LEN, GP_OPT_SI_STOP, GP_OPT_TPB, gp_opt_st_len, gp_opt_step_item,
     gp_opt_theta_map,
 )
-from gaussian_process.gpc_common import gpc_newton_cap, gpc_newton_warm, gpc_validate_labels, gpc_validate_max_iter
+from gaussian_process.gpc_common import gpc_newton_cap, gpc_newton_warm, gpc_validate_codes, gpc_validate_max_iter
 from gaussian_process.gpc_grad_items import gpc_optimize_admit
 from gaussian_process.gpc_likelihood import GPCGradientScratch, gpc_gradient_launch
 from gaussian_process.gpc_newton import GPCHostLoopScratch, gpc_newton_host_loop
-from gaussian_process.unnorm import gpc_ovr_targets
 from gemm.checks.gemm_identical import identical_gemm_workspace_max_floats
 
 comptime _P = MutPointer[Float32, MutAnyOrigin]
 comptime _I = MutPointer[Int32, MutAnyOrigin]
+comptime _TPB = 256
+
+
+def gpc_target_kernel(codes: _I, y_out: _P, n: Int32, column: Int32):
+    """One row's binary target: 1 in the class `column`, else 0 (gaussian_process/unnorm.mojo `gpc_ovr_targets`, the
+    host column's)."""
+    var i = Int(block_idx.x) * _TPB + Int(thread_idx.x)
+    if i < Int(n):
+        y_out.unsafe_store(i, Float32(1.0) if codes.unsafe_load(i) == column else Float32(0.0))
 
 
 def gpc_opt_step_kernel(
@@ -81,6 +90,7 @@ def gpc_optimize_device(
         gp_validate_data(x, n, d, String("X"))
     gp_validate_kernel(kernel, d)
     gpc_validate_max_iter(max_iter_predict)
+    gpc_validate_codes(codes, n, columns)
     var nt = gp_free_count(kernel.kinds, kernel.ls_len, free)
     gpc_optimize_admit(nt, len(bounds), n_restarts)
     var cap = gpc_newton_cap(max_iter_predict)
@@ -124,10 +134,13 @@ def gpc_optimize_device(
     var scales = _length_scale_table(kernel)
     var dpar = _upload(ctx, kernel.params)
     var dls = _upload(ctx, scales)
+    # the class codes once; each problem's targets are made of them here (audit w761: n compares and an upload a problem)
+    var dcodes = transfer_upload_list[DType.int32](ctx, codes, n, n)
+    var dy = ctx.enqueue_create_buffer[DType.float32](n)
     for c in range(len(columns)):  # driver-loop: over the binary problems (model structure)
-        var target = gpc_ovr_targets(codes, n, columns[c])
-        gpc_validate_labels(target, n)
-        var dy = _upload(ctx, target)
+        ctx.enqueue_function[gpc_target_kernel](
+            _gi(dcodes), _gp(dy), Int32(n), Int32(columns[c]), grid_dim=(n + _TPB - 1) // _TPB, block_dim=_TPB,
+        )
         if c > 0:
             # the kernel as given: the last problem's optimizer wrote its own values into the tables
             ctx.enqueue_copy(dst_buf=dpar, src_ptr=kernel.params.unsafe_ptr())
@@ -168,7 +181,8 @@ def gpc_optimize_device(
         )
         ctx.enqueue_copy(dst_ptr=values.unsafe_ptr() + c * nt, src_buf=out_values)
         ctx.synchronize()
-        _ = dy^
+    _ = dcodes^
+    _ = dy^
     _ = dpar^
     _ = dls^
     _ = len(scales)  # read by the queued copies: named past the last problem's wait
