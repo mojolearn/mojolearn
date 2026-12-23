@@ -1,0 +1,45 @@
+--- a/core/special_fn_entry.mojo
++++ b/core/special_fn_entry.mojo
+@@ -411,7 +411,7 @@
+         if not same:
+             raise Error("ValueError: mojolearn.special." + _op_name(op) + ": out has shape " + shape_text(given.dims)
+                 + ", the result has shape " + shape_text(plan.shape))
+-        if plan.count > 0:
++        if plan.count < 0:  # SABOTAGE w701b-out-left-unwritten (lane w701b): the caller's out is never written
+             _run[DEVICE](op, plan, dst, given.dtype)
+         return 0
+     var names: List[String] = [String("result")]
+--- a/core/special_tails_entry.mojo
++++ b/core/special_tails_entry.mojo
+@@ -339,7 +339,7 @@
+     if dst == 0:
+         fields.append(f5_field(String("result"), MEMBER_F32 if out_f32 else MEMBER_F64, result_shape, False))
+         dst = f5_addr(fields[0])
+-    if n > 0:
++    if n > 0 and a[_A_OUT] == 0:  # SABOTAGE w701b-out-left-unwritten (lane w701b): the caller's out is never written
+         var addresses: List[Int] = [Int(plan.unsafe_ptr()), a[0], a[1], a[2], a[3], a[4], dst]
+         var ints: List[Int] = [n, out_word]
+         _ = native_descriptor_call(compute, op, addresses, ints, List[Float64]())
+--- a/x_fft/fn_entry.mojo
++++ b/x_fft/fn_entry.mojo
+@@ -282,7 +282,8 @@
+     words[2] = Int64(dst)
+     var addresses: List[Int] = [Int(words.unsafe_ptr())]
+     var ints: List[Int] = [len(words)]
+-    _ = native_descriptor_call(program, FFT_OP_RUN_WORDS, addresses, ints, List[Float64]())
++    if a[_A_OUT] == 0:  # SABOTAGE w701b-out-left-unwritten (lane w701b): the caller's out is never written
++        _ = native_descriptor_call(program, FFT_OP_RUN_WORDS, addresses, ints, List[Float64]())
+     _ = len(words)  # read by the program through its address: named again past the call
+     if a[_A_OUT] != 0:
+         return 0
+--- a/spatial/distance_fn_entry.mojo
++++ b/spatial/distance_fn_entry.mojo
+@@ -999,6 +999,8 @@
+     var count = rows * (cols if rank == 2 else 1)
+     if a[_A_OUT] != 0:
+         _out_check(q, count, rank, rows, cols)
++        if count >= 0:  # SABOTAGE w701b-out-left-unwritten (lane w701b): the caller's out is never written
++            return 0
+         comptime if DEVICE:
+             pl.out_addr = a[_A_OUT]
+             pl.out_word = q[_I_OUT_DTYPE]

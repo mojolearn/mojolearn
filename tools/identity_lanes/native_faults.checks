@@ -2321,6 +2321,9 @@ capi/tests/verify_lane_faults.mojo	core/sabotage/w701_init_pattern_last_element.
 # coverage-c-w701-init-formulas: one wrong word in each of calculate_gain, trunc_normal_, xavier_*, orthogonal_ and
 # sparse_; identity.nn-init.calculate-gain.leaky-relu-slope, .trunc-normal, .xavier-*, .orthogonal.*, .sparse.row WRONG
 capi/tests/verify_lane_faults.mojo	core/sabotage/w701_init_formulas.patch	# column: cpu
+# coverage-c-w701b-out-left-unwritten (lane w701b): special's two entries, fft's and cdist's never write the caller's
+# `out`; identity.special.expit.out, .special.gammaincc.out-float32, .fft.fft.out-pairs, .spatial.distance.cdist.out WRONG
+capi/tests/verify_lane_faults.mojo	core/sabotage/w701b_out_left_unwritten.patch	# column: cpu
 # coverage-c-w701b-init-sparse-extra-zero (lane w701b): nn_init_sparse_cell zeroes one row more of each column;
 # identity.nn-init.sparse WRONG (3 zeros a column for 2)
 capi/tests/verify_lane_faults.mojo	core/sabotage/w701b_init_sparse_extra_zero.patch	# column: cpu

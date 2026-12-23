@@ -1135,6 +1135,16 @@ def test_a_layer_s_tensor_methods_make_their_session_and_check_the_host_form():
                                     cc._Manifest.method(layer, "forward_tensor")) is None
 
 
+def test_a_call_given_out_answers_no_output_by_name():
+    # lane w701b: the values are in the caller's array, so the schema's expectation is each output's absence
+    f = {"arrays": [{"name": "x", "shape": "[n]"}, {"name": "out", "shape": "[n]", "optional": True, "inplace": True}],
+         "outputs": [{"name": "result", "kind": "data", "dtype": "F32", "shape": "[n]"}]}
+    x = {"key": "x", "dtype": "F32", "shape": [2], "data": [1.0, 2.0]}
+    assert cc.function_call_expects(f, {}, [x, dict(x, key="out")]) == ([{"of": "result", "absent": True}], [])
+    expects, _undecided = cc.function_call_expects(f, {}, [x])
+    assert expects and "absent" not in expects[0]
+
+
 def test_the_case_s_own_state_has_its_twin_and_a_refused_forward_has_no_backward_case():
     # (the case's own state, made by the case's estimator and construct, its calls stating no "on": its twin is a make
     # of the same class and construction and the same calls; before, the pair check was dropped without a word)
