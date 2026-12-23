@@ -4,6 +4,7 @@
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from glm.linear_fit_types import (
     RIDGE_FIT_ABI, ridge_fit_check_spans, ridge_fit_targets, ridge_fit_result_words, ridge_fit_work_words,
+    ridge_fit_solver_words, ridge_fit_solver_floats,
 )
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -33,7 +34,6 @@ def _ridge_fit_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int
         ridge_fit_check_spans(operation, aa, na, pp, np, ff, nf, result)
         var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
         var p = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
-        var f = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
         var rows = p[0]
         var cols = p[1]
         # Lane w3f3-k: T targets (y rows x T, one Cholesky factor for every
@@ -41,8 +41,8 @@ def _ridge_fit_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int
         var targets = ridge_fit_targets(np, pp)
         var n_y = rows * (targets + (1 if p[3] else 0))
         var n_out = ridge_fit_result_words(targets, cols)
-        var ip: List[Int32] = [Int32(targets), Int32(p[2]), 1, Int32(p[3])]
-        var fp: List[Float32] = [Float32(f[0])]
+        var ip = ridge_fit_solver_words(np, pp)
+        var fp = ridge_fit_solver_floats(nf, ff)
         var x = FP(unsafe_from_address=a[0])
         var y = FP(unsafe_from_address=a[1])
         comptime if not XLIN_IDN_DEV_FINITE:
