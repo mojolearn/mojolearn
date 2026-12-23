@@ -18,7 +18,7 @@ Cholesky (x_linear/ops.mojo). float32, rows ascending.
 """
 from x_decomp.ops import (
     FP, IP, fa, fs, fm, fd, fmad, ld, st, ldi, i2f, fill, copy, cholesky, chol_solve, centered_gram,
-    axpy_acc, add_acc, axpy_centered, seq_rows,
+    axpy_acc, add_acc, axpy_centered,
 )
 from std.sys.info import is_gpu
 from x_linear.team import Team
@@ -122,7 +122,13 @@ comptime RIDGE_IP_STORE = 5
 #: own leave-one-out error (`ridge_take_target`) and keeps that alpha's solve as the target's coefficients; the choices
 #: follow the result's other words (`ridge_per_target_at`). A shorter request, or 0, chooses one alpha for every target.
 comptime RIDGE_IP_PER_TARGET = 6
-comptime RIDGE_IP_WORDS = 7
+#: ip[7] and ip[8] of ALGO_RIDGE (lane w708; scikit-learn 1.9.1 _ridge.py `_solve_lbfgs`, positive=True): ip[7] 1
+#: forces every target's coefficients to be >= 0 (x_linear/ridge_positive.mojo; one alpha, no leave-one-out), ip[8]
+#: the most pivoting steps and fp[A], after the alphas, the gradient tolerance. The result's score word (`best_score`,
+#: unused by a one-alpha fit) is then 1 when max_iter cut a target, else 0. A shorter request, or 0: unconstrained.
+comptime RIDGE_IP_POSITIVE = 7
+comptime RIDGE_IP_MAX_ITER = 8
+comptime RIDGE_IP_WORDS = 9
 
 
 @always_inline
@@ -419,35 +425,5 @@ def t_ridge_solve_best(t: Team, fp: FP, res: FP, fw: FP, d: Int, t_n: Int, fi: B
     t.sync()
     return True
 
-
-def _ridge_ff_host(x: FP, y: FP, n: Int, d: Int, t_n: Int, fi: Bool, sw: Bool, wo: Int, alpha: Float32,
-                   res: FP, a_n: Int):
-    """The float-float refit on the host: the means, then the cells, as
-    independent units on the pool; the solve on the calling thread. Status
-    2 in res when float-float cannot factor it either."""
-    var units = ridge_ff_units(n, d, t_n)
-    var nm = d + t_n
-    var words = d + t_n + d * d + d * t_n
-    var hb = List[Float32](length=2 * words + 2 * d + 2 * d * d, fill=Float32(0))
-    var sh = FP(unsafe_from_address=Int(hb.unsafe_ptr()))
-    var sl = sh + words
-    var bh = sl + words
-    var bl = bh + d
-    var fh = bl + d
-    var fl = fh + d * d
-
-    def means(lo: Int, hi: Int) {imm x, imm y, imm n, imm d, imm t_n, imm fi, imm sw, imm wo, imm sh, imm sl}:
-        for u in range(lo, hi):
-            ridge_ff_unit(u, x, y, n, d, t_n, fi, sw, wo, sh, sl)
-
-    def cells(lo: Int, hi: Int) {imm x, imm y, imm n, imm d, imm t_n, imm fi, imm sw, imm wo, imm sh, imm sl, imm nm}:
-        for u in range(lo, hi):
-            ridge_ff_unit(nm + u, x, y, n, d, t_n, fi, sw, wo, sh, sl)
-
-    # TOMBSTONE: MOJOLEARN_CLASSICAL_RIDGECV_FF_BLOCKED (unmeasured opt-in arm; non-owner sites) deleted 2026-11-15 by lane/expdel2-21-linear; code recoverable at 5ff76a71a1.
-    # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_RIDGECV_FF_BLOCKED.expdel2-21-linear.patch; record in docs/TOMBSTONES.md.
-    seq_rows(means, nm, 1)
-    seq_rows(cells, units - nm, 1)
-    var ok = ridge_ff_solve(d, t_n, fi, alpha, sh, sl, bh, bl, res, fh, fl)
-    st(res, t_n * d + t_n + 2 + a_n, Float32(0) if ok else Float32(2))
-    _ = hb^
+# (The float-float refit of the host column, `_ridge_ff_host`, is in x_linear/ridge_host.mojo since lane w708: its
+# units run on the host's cores there.)

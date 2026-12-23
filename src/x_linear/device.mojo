@@ -79,6 +79,8 @@ from core.step_gate import step_gate_open_word
 from x_linear.classical_fold_stats import fold_stat_words, kfold_mean_cell, kfold_gram_cell, kfold_combine_unit
 from x_linear.ridgecv import kf_start, kf_end, kf_mean, kf_cross, kf_solve, kf_pred, kf_score, kf_ff_solve, kf_blocks, kf_ysum_part, kf_sq_part, kf_score_final
 from x_linear.ridge import ridge_ff_unit, ridge_ff_units, ridge_ff_solve, RIDGE_IP_PER_TARGET
+from x_linear.ridge import RIDGE_IP_POSITIVE, RIDGE_IP_MAX_ITER  # positive=True (lane w708)
+from x_linear.ridge_positive import NN_UNTRUSTED, NN_CUT
 from x_linear.tops import t_fold_fa_staged, t_fold_fa_blocked, fold_parts, fold_blocks, FOLD_BLOCK
 from x_linear.glm import (
     _unit, _glm_deriv_row, _glm_cell, _glm_slot_count, _glm_slot_cell, GLM_LINK_LOG, GLM_STALL_ITERS,
@@ -105,7 +107,7 @@ from x_linear.team import LINEAR_TPB, team_work, device_team, solo, team_barrier
 from x_linear.dispatch import ALGO_ISOTONIC, ALGO_ISOTONIC_PREDICT, ALGO_QUANTILE
 from x_linear.quantile_grid import quantile_fit_grid
 from x_linear.ard_grid import ard_fit_grid
-from x_linear.ridge_grid import ridge_fit_grid
+from x_linear.ridge_grid import ridge_fit_grid, ridge_positive_grid
 from x_linear.lars import lars_fit
 from x_linear.lars import lars_jitter_row, LARS_FP_JITTER, LARS_IP_SEED  # lane w706: `lars_jitter_kernel`
 from x_linear.lars import LARS_GRAM, LARS_IP_WORDS  # lane w550-a3: lars_path_gram's request (`_lars_gram_device`)
@@ -256,8 +258,11 @@ def ridge_resident(
     var a_n = Int(ip[2])
     var sidx = t_n * d + t_n + 2 + a_n
     if n_out > sidx and res.unsafe_load(sidx) == Float32(1):
+        # positive=True (lane w708): the refit is the non-negative one (its tolerance after the alphas, its step cap)
+        var positive = len(ip) > RIDGE_IP_MAX_ITER and ip[RIDGE_IP_POSITIVE] != 0
         _ridge_ff_grid(ctx, dxp, dyp, n, d, t_n, Int(ip[1]) != 0, len(ip) > 3 and Int(ip[3]) != 0,
-                       res.unsafe_load(t_n * d + t_n), res, sidx)
+                       res.unsafe_load(t_n * d + t_n), res, sidx, positive, fp[a_n] if positive else Float32(0),
+                       Int(ip[RIDGE_IP_MAX_ITER]) if positive else 0)
     ctx.synchronize()
     _ = dy^
     _ = dyt^
@@ -5075,7 +5080,9 @@ def ridge_ff_solve_kernel(d: Int32, t_n: Int32, fi: Int32, alpha: Float32, sh: F
 
 
 def _ridge_ff_grid(mut ctx: DeviceContext, x: FP, y: FP, n: Int, d: Int, t_n: Int, fi: Bool, sw: Bool, alpha: Float32,
-                   res: FP, sidx: Int) raises:
+                   res: FP, sidx: Int, positive: Bool = False, tol: Float32 = 0.0, max_iter: Int = 0) raises:
+    """`positive` (positive=True, lane w708): the non-negative fit over the same statistics
+    (x_linear/ridge_grid.mojo `ridge_positive_grid`) in place of the solve, one branch a refit."""
     var nm = d + t_n
     var units = ridge_ff_units(n, d, t_n)
     var words = d + t_n + d * d + d * t_n
@@ -5091,7 +5098,7 @@ def _ridge_ff_grid(mut ctx: DeviceContext, x: FP, y: FP, n: Int, d: Int, t_n: In
     var h = List[Float32](length=t_n * d + t_n + 1, fill=Float32(0))
     var b1 = _xg_blocks(nm)
     var b2 = _xg_blocks(units - nm)
-    var cap = b1 + b2 + 1
+    var cap = b1 + b2 + (0 if positive else 1)
     var wit = Witness(ctx, cap)
     var tries = 0
     while True:
@@ -5106,16 +5113,25 @@ def _ridge_ff_grid(mut ctx: DeviceContext, x: FP, y: FP, n: Int, d: Int, t_n: In
                                                    Int32(1 if sw else 0), Int32(nm), Int32(units - nm), dsh.unsafe_ptr(),
                                                    dsl.unsafe_ptr(), wit.p(), Int32(b1), nonce,
                                                    grid_dim=b2, block_dim=XG_TPB)
-        ctx.enqueue_function[ridge_ff_solve_kernel](Int32(d), Int32(t_n), Int32(1 if fi else 0), alpha, dsh.unsafe_ptr(),
-                                                    dsl.unsafe_ptr(), dbh.unsafe_ptr(), dbl.unsafe_ptr(), dout.unsafe_ptr(),
-                                                    dfh.unsafe_ptr(), dfl.unsafe_ptr(), wit.p(), Int32(b1 + b2), nonce,
-                                                    grid_dim=1, block_dim=1)
-        ctx.enqueue_copy(dst_ptr=h.unsafe_ptr(), src_buf=dout)
+        if not positive:
+            ctx.enqueue_function[ridge_ff_solve_kernel](
+                Int32(d), Int32(t_n), Int32(1 if fi else 0), alpha, dsh.unsafe_ptr(), dsl.unsafe_ptr(), dbh.unsafe_ptr(),
+                dbl.unsafe_ptr(), dout.unsafe_ptr(), dfh.unsafe_ptr(), dfl.unsafe_ptr(), wit.p(), Int32(b1 + b2), nonce,
+                grid_dim=1, block_dim=1)
+            ctx.enqueue_copy(dst_ptr=h.unsafe_ptr(), src_buf=dout)
         if wit.ok(ctx, cap, "Ridge float-float refit"):
             break
         tries += 1
         if tries >= WITNESS_TRIES:
             wit.fail()
+    if positive:
+        dout.enqueue_fill(Float32(0))
+        var ended = ridge_positive_grid[True](ctx, dsh.unsafe_ptr(), dsl.unsafe_ptr(), dout.unsafe_ptr(), d, t_n,
+                                              1 if fi else 0, alpha, tol, max_iter)
+        ctx.enqueue_copy(dst_ptr=h.unsafe_ptr(), src_buf=dout)
+        ctx.synchronize()
+        h[t_n * d + t_n] = Float32(0) if ended == NN_UNTRUSTED else Float32(1)
+        res.unsafe_store(t_n * d + t_n + 1, Float32(1) if ended == NN_CUT else Float32(0))
     ctx.synchronize()
     _ = wit^
     var ok = h[t_n * d + t_n] == Float32(1)

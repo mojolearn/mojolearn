@@ -34,8 +34,9 @@ from x_decomp.ops import (
     ld,
     ldi,
     st,
+    sti,
 )
-from x_linear.team import Team
+from x_linear.team import Team, solo
 from std.sys.info import is_gpu
 from x_linear.ridge import (
     BIG_ERR,
@@ -43,7 +44,9 @@ from x_linear.ridge import (
     _loo_rows,
     ridge_rhs_at,
     ridge_loo_mean,
-    _ridge_ff_host,
+    ridge_ff_solve,
+    ridge_ff_unit,
+    ridge_ff_units,
     _ridge_solve_best,
     ridge_err_part,
     RIDGE_IP_STORE,
@@ -53,7 +56,132 @@ from x_linear.ridge import (
     ridge_per_target_at,
     ridge_per_target_status,
     ridge_take_target,
+    RIDGE_IP_POSITIVE,
+    RIDGE_IP_MAX_ITER,
 )
+from x_linear.ridge_positive import (  # positive=True (lane w708)
+    NN_RUN, NN_UNTRUSTED, NN_CUT, nn_words, nn_ff_words, nn_step, nn_take, nn_ff_step, nn_ff_take,
+)
+
+
+@fieldwise_init
+struct _Positive(ImplicitlyCopyable, Movable):
+    """positive=True's words of one fit: whether it is asked, the gradient tolerance and the most pivoting steps."""
+    var on: Bool
+    var tol: Float32
+    var cap: Int
+
+
+def _ridge_positive_host(fw: FP, d: Int, t_n: Int, fi: Bool, alpha: Float32, pos: _Positive, res: FP, a_n: Int) -> Bool:
+    """The non-negative fit of every target from the statistics in fw (`ridge_fit`'s layout), and the result words:
+    `_ridge_solve_best`'s counterpart. The targets are independent and run across the host's cores, each on its own
+    `nn_words` scratch. False (status 1) when a target's free block is not trusted in float32."""
+    var gg = d
+    var ym = d + 2 * d * d + d
+    var xty = ym + t_n
+    var states = List[Int32](length=t_n, fill=Int32(NN_RUN))
+    var states_p = IP(unsafe_from_address=Int(states.unsafe_ptr()))
+    var tol = pos.tol
+    var cap = pos.cap
+
+    def targets(lo: Int, hi: Int) {imm fw, imm d, imm t_n, imm fi, imm alpha, imm tol, imm cap, imm res, imm gg, imm ym,
+                                   imm xty, imm states_p}:
+        var words = List[Float32](length=nn_words(d), fill=Float32(0))
+        var s = FP(unsafe_from_address=Int(words.unsafe_ptr()))
+        var t = solo(s, 0, 0, 0)  # a team of one reads no scratch of its own
+        for tt in range(lo, hi):
+            fill(s, d * d, nn_words(d) - d * d, Float32(0))
+            var state = NN_RUN
+            while state == NN_RUN:  # the pivoting steps of one target
+                state = nn_step(t, fw + gg, fw + (xty + tt * d), d, alpha, tol, cap, s)
+            if state != NN_UNTRUSTED:
+                nn_take(s, d, tt, t_n, fi, fw, ld(fw, ym + tt), res)
+            sti(states_p, tt, state)
+        _ = len(words)  # read and written through its address above
+
+    par_rows(targets, t_n, 1)
+    var trusted = True
+    var cut = False
+    for tt in range(t_n):  # small-loop(the targets' states)
+        trusted = trusted and Int(states[tt]) != NN_UNTRUSTED
+        cut = cut or Int(states[tt]) == NN_CUT
+    _ = len(states)
+    st(res, t_n * d + t_n, alpha)
+    st(res, t_n * d + t_n + 1, Float32(1) if cut else Float32(0))
+    st(res, t_n * d + t_n + 2 + a_n, Float32(0) if trusted else Float32(1))
+    return trusted
+
+
+def _ridge_ff_positive_host(sh: FP, sl: FP, d: Int, t_n: Int, fi: Bool, alpha: Float32, pos: _Positive, res: FP) -> Bool:
+    """`_ridge_positive_host` over the float-float statistics: every target again, across the host's cores. False when
+    float-float cannot factor a free block either."""
+    var states = List[Int32](length=t_n, fill=Int32(NN_RUN))
+    var states_p = IP(unsafe_from_address=Int(states.unsafe_ptr()))
+    var tol = pos.tol
+    var cap = pos.cap
+
+    def targets(lo: Int, hi: Int) {imm sh, imm sl, imm d, imm t_n, imm fi, imm alpha, imm tol, imm cap, imm res,
+                                   imm states_p}:
+        var words = List[Float32](length=nn_ff_words(d), fill=Float32(0))
+        var s = FP(unsafe_from_address=Int(words.unsafe_ptr()))
+        for tt in range(lo, hi):
+            fill(s, 0, nn_ff_words(d), Float32(0))
+            var state = NN_RUN
+            while state == NN_RUN:  # the pivoting steps of one target
+                state = nn_ff_step(d, t_n, tt, alpha, tol, cap, sh, sl, s)
+            if state != NN_UNTRUSTED:
+                nn_ff_take(d, t_n, tt, fi, sh, sl, s, res)
+            sti(states_p, tt, state)
+        _ = len(words)  # read and written through its address above
+
+    par_rows(targets, t_n, 1)
+    var ok = True
+    var cut = False
+    for tt in range(t_n):  # small-loop(the targets' states)
+        ok = ok and Int(states[tt]) != NN_UNTRUSTED
+        cut = cut or Int(states[tt]) == NN_CUT
+    _ = len(states)
+    st(res, t_n * d + t_n + 1, Float32(1) if cut else Float32(0))
+    return ok
+
+
+def _ridge_ff_host(x: FP, y: FP, n: Int, d: Int, t_n: Int, fi: Bool, sw: Bool, wo: Int, alpha: Float32,
+                   res: FP, a_n: Int, pos: _Positive):
+    """The float-float refit on the host: the means, then the cells, as
+    independent units across the host's cores (each writes its own words);
+    the solve on the calling thread, or with `pos.on` (positive=True) the
+    non-negative one. Status 2 in res when float-float cannot factor it
+    either."""
+    var units = ridge_ff_units(n, d, t_n)
+    var nm = d + t_n
+    var words = d + t_n + d * d + d * t_n
+    var hb = List[Float32](length=2 * words + 2 * d + 2 * d * d, fill=Float32(0))
+    var sh = FP(unsafe_from_address=Int(hb.unsafe_ptr()))
+    var sl = sh + words
+    var bh = sl + words
+    var bl = bh + d
+    var fh = bl + d
+    var fl = fh + d * d
+
+    def means(lo: Int, hi: Int) {imm x, imm y, imm n, imm d, imm t_n, imm fi, imm sw, imm wo, imm sh, imm sl}:
+        for u in range(lo, hi):
+            ridge_ff_unit(u, x, y, n, d, t_n, fi, sw, wo, sh, sl)
+
+    def cells(lo: Int, hi: Int) {imm x, imm y, imm n, imm d, imm t_n, imm fi, imm sw, imm wo, imm sh, imm sl, imm nm}:
+        for u in range(lo, hi):
+            ridge_ff_unit(nm + u, x, y, n, d, t_n, fi, sw, wo, sh, sl)
+
+    # TOMBSTONE: MOJOLEARN_CLASSICAL_RIDGECV_FF_BLOCKED (unmeasured opt-in arm; non-owner sites) deleted 2026-11-15 by lane/expdel2-21-linear; code recoverable at 5ff76a71a1.
+    # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_RIDGECV_FF_BLOCKED.expdel2-21-linear.patch; record in docs/TOMBSTONES.md.
+    par_rows(means, nm, 1)
+    par_rows(cells, units - nm, 1)
+    var ok: Bool
+    if pos.on:
+        ok = _ridge_ff_positive_host(sh, sl, d, t_n, fi, alpha, pos, res)
+    else:
+        ok = ridge_ff_solve(d, t_n, fi, alpha, sh, sl, bh, bl, res, fh, fl)
+    st(res, t_n * d + t_n + 2 + a_n, Float32(0) if ok else Float32(2))
+    _ = hb^
 
 
 def _ridge_fit_host[PER_TARGET: Bool](x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw: FP, iw: IP):
@@ -232,13 +360,18 @@ def _ridge_fit_host[PER_TARGET: Bool](x: FP, y: FP, n: Int, d: Int, ip: IP, fp: 
             if a == 0 or err < best_err:  # DEVIATION 5005: the first minimum
                 best = a
                 best_err = err
+    var pos = _Positive(False, Float32(0), 0)
     comptime if PER_TARGET:
         # every target holds its coefficients already; only a grid without one trusted factor is refitted
         if not ridge_per_target_status(res, fp, d, t_n, a_n, pt):
-            _ridge_ff_host(x, y, n, d, t_n, fi, sw, wo, ld(fp, 0), res, a_n)
+            _ridge_ff_host(x, y, n, d, t_n, fi, sw, wo, ld(fp, 0), res, a_n, pos)
     else:
-        if not _ridge_solve_best(fp, res, fw, d, t_n, fi, best, best_err, a_n):
-            _ridge_ff_host(x, y, n, d, t_n, fi, sw, wo, ld(fp, best), res, a_n)
+        if ldi(ip, RIDGE_IP_POSITIVE) != 0:  # positive=True (lane w708), one compare a fit
+            pos = _Positive(True, ld(fp, a_n), ldi(ip, RIDGE_IP_MAX_ITER))
+            if not _ridge_positive_host(fw, d, t_n, fi, ld(fp, best), pos, res, a_n):
+                _ridge_ff_host(x, y, n, d, t_n, fi, sw, wo, ld(fp, best), res, a_n, pos)
+        elif not _ridge_solve_best(fp, res, fw, d, t_n, fi, best, best_err, a_n):
+            _ridge_ff_host(x, y, n, d, t_n, fi, sw, wo, ld(fp, best), res, a_n, pos)
 
 
 def ridge_fit(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw: FP, iw: IP):
