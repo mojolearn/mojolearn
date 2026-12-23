@@ -7,4 +7,5 @@ and words) only."""
 #: Birch whose tree holds fewer subclusters than n_clusters (a = the subclusters, b = n_clusters): the subclusters are the
 #: clusters. scikit-learn's ConvergenceWarning (a UserWarning subclass there) "Number of subclusters found (%d) by BIRCH is
 #: less than (%d). Decrease the threshold." (sklearn/cluster/_birch.py `_global_clustering`, scikit-learn 1.9.1).
-comptime MEMBER_NOTICE_BIRCH_SUBCLUSTERS = 37
+#: (37 is the graphical lasso's notice.)
+comptime MEMBER_NOTICE_BIRCH_SUBCLUSTERS = 40
