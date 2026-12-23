@@ -112,7 +112,7 @@
     },
     {
       "name": "expect",
-      "doc": "Expected value of x over [lb, ub] under the beta distribution, as scipy.stats.beta.expect with its default function (x itself): the integral of x pdf(x), in closed form; with conditional=True divided by the probability of the interval. The shape parameters are passed by name, not in SciPy's args tuple. Example: stats.beta.expect(a=1.0, b=1.0, lb=0.25, ub=0.75) is 0.25.",
+      "doc": "Expected value of a function of x over [lb, ub] under the beta distribution, as scipy.stats.beta.expect: of x itself (func=None), in closed form, of its square or of its logarithm; with conditional=True divided by the probability of the interval. The shape parameters are passed by name, not in SciPy's args tuple. Example: stats.beta.expect(a=1.0, b=1.0, lb=0.25, ub=0.75) is 0.25.",
       "signature": ["a", "b", "loc", "scale", "func", "lb", "ub", "conditional", "*", "device"],
       "entry": {"operation": 73},
       "arrays": [

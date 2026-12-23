@@ -340,10 +340,24 @@ def test_a_row_of_a_template_is_written_out_whole():
     assert cdf["doc"].endswith(" Example: E.") and "<<" not in json.dumps(out)
     assert out["frozen"]["holds"] == ["dfn", "dfd", "nc", "loc", "scale", "device"]
     held = fsf.expand({"module": "stats.gamma", "template": "stats_fit", "functions": [{"name": "fit"}],
-                       "row": {"name": "gamma", "title": "gamma", "code": 4, "shapes": shapes[:1], "estimate": "e",
-                               "without_loc": "w"}})["functions"][0]
+                       "row": {"name": "gamma", "title": "gamma", "code": 5, "shapes": shapes[:1], "estimate": "e",
+                               "without_loc": "w", "without_scale": "v", "moments": "m"}})["functions"][0]
     assert held["signature"] == ["data", "*", "f0", "floc", "fscale", "method", "device"]
-    assert held["entry"]["operation"] == 21 and [o["name"] for o in held["outputs"]] == ["dfn", "loc", "scale"]
+    assert held["entry"]["operation"] == 5 and [o["name"] for o in held["outputs"]] == ["dfn", "loc", "scale"]
+    # every row of the fits in the repo: the two functions at its distribution's code, no word left open, and a refused
+    # fit states why it has no verify lane
+    rows = sorted((OPS.parents[1] / "src/core/schema/functions").glob("stats_*_fit.json"))
+    assert len(rows) == 42
+    codes, refused = set(), 0
+    for path in rows:
+        whole = fsf.expand(json.loads(path.read_text(encoding="utf-8")))
+        fit, nnlf = whole["functions"]
+        assert (fit["name"], nnlf["name"]) == ("fit", "nnlf") and "<<" not in json.dumps(whole), path.name
+        assert nnlf["entry"]["operation"] == fit["entry"]["operation"] + 64, path.name
+        codes.add(fit["entry"]["operation"])
+        refused += "verify_none" in fit["conformance"]
+        assert "verify_none" not in nnlf["conformance"], path.name
+    assert codes == set(range(6)) | set(range(13, 49)) and refused == 13
     for bad, want in ((dict(doc, functions=[{"name": "fit"}]), "not one of the template"),
                       (dict(doc, row={k: v for k, v in row.items() if k != "law"}), "<<law>>"),
                       (dict(doc, template="none_such"), "template names a file")):
@@ -358,7 +372,9 @@ def test_the_distributions_of_a_case_file_are_written_out_into_cases():
     import function_schema_file as fsf
     own = {"function": "stats.expon.rvs"}
     entry = {"name": "expon", "at": {"loc": 1.0}, "why": "w", "cdf": [[[1.0, 2.0], [0.0, 0.5], 1e-3, "own"]],
-             "stats": [["mk", [2.0, 6.0], 0]], "support": [[1.0, "inf"]], "rvs": [[0, 1.5, 0]]}
+             "stats": [["mk", [2.0, 6.0], 0]], "support": [[1.0, "inf"]], "rvs": [[0, 1.5, 0]],
+             "expect": [[{"func": "log", "ub": 3.0, "conditional": True}, 0.5, 0]], "nnlf": [[[0.0, 1.0], [2.0], 2.0, 0]],
+             "fit": [[[1.0, 3.0], {"floc": 0.0}, {"loc": 0.0, "scale": 2.0}, 0], [[1.0], {}, "ValueError: no", 0]]}
     out = fsf.expand_cases({"source": "s", "distributions": [entry], "cases": [own]})
     assert "distributions" not in out and out["cases"][-1] is own
     cdf, stats, support, rvs = out["cases"][:4]
@@ -368,6 +384,14 @@ def test_the_distributions_of_a_case_file_are_written_out_into_cases():
     assert [e["name"] for e in stats["expect"]] == ["mean", "kurtosis"]
     assert [e["values"] for e in support["expect"]] == [[1.0], ["inf"]]
     assert rvs["values"] == [{"key": "random_state", "kind": "int", "integer": 0}]
+    expect, nnlf, fit, no = out["cases"][4:8]
+    assert expect["values"] == [{"key": "func", "kind": "str", "text": "log"},
+                                {"key": "conditional", "kind": "bool", "integer": 1}]
+    assert [(a["key"], a["data"]) for a in expect["arrays"]] == [("loc", [1.0]), ("ub", [3.0])]
+    assert [(a["key"], a["data"]) for a in nnlf["arrays"]] == [("theta", [0.0, 1.0]), ("x", [2.0])]
+    assert [a["key"] for a in fit["arrays"]] == ["data"] and [e["name"] for e in fit["expect"]] == ["loc", "scale"]
+    assert fit["values"] == [{"key": "floc", "kind": "float", "number": 0.0}] and fit["refusal"] is None
+    assert no["refusal"] == "ValueError: no" and no["expect"] == []
     for bad in ({"cdf": [[1.0, 2.0]]}, {"levy": [[1.0, 2.0]]}):
         with pytest.raises(ValueError):
             fsf.expand_cases({"distributions": [dict({"name": "expon"}, **bad)]})

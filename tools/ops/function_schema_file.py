@@ -12,7 +12,7 @@ distribution: the same loc, scale, device and entry in every one):
   arrays,   an entry of a function's "arrays" / "params" that is a string is the shared spec of that name, its "name"
   params    added
 
-A FILE THAT IS A ROW OF A TEMPLATE (lane w745: the 36 further continuous distributions have the same eighteen methods with
+A FILE THAT IS A ROW OF A TEMPLATE (lane w745: the 36 further continuous distributions have the same methods with
 the same words). The file states
 
     "template": "stats_continuous", "row": {<the row's words>}, "functions": [{"name": "cdf"}, ..]
@@ -224,7 +224,9 @@ CASE_POINTS = {"cdf": "x", "sf": "x", "pdf": "x", "logpdf": "x", "logcdf": "x", 
 #: the methods with parameters only
 CASE_PLAIN = ("mean", "var", "std", "median", "entropy")
 #: the words of the other methods' rows
-CASE_ROWS = {"moment": 3, "stats": 3, "support": 2, "interval": 4, "rvs": 3}
+CASE_ROWS = {"moment": 3, "stats": 3, "support": 2, "interval": 4, "rvs": 3, "expect": 3, "nnlf": 4, "fit": 4}
+#: the methods that take no distribution parameter of the entry's "at" (nnlf's are in its theta, fit estimates them)
+CASE_ALONE = ("nnlf", "fit")
 #: stats' outputs by letter
 CASE_LETTERS = {"m": "mean", "v": "variance", "s": "skewness", "k": "kurtosis"}
 
@@ -234,6 +236,15 @@ def _case_array(key, data):
     if isinstance(data, list):
         return {"key": key, "dtype": "F64", "shape": [len(data)], "rows": len(data), "cols": 0, "data": data}
     return {"key": key, "dtype": "F64", "shape": [], "rows": 1, "cols": 0, "data": [data]}
+
+
+def _case_word(key, value):
+    """A keyword's case value: a word of text, a bool, an integer or a number."""
+    if isinstance(value, str):
+        return {"key": key, "kind": "str", "text": value}
+    if isinstance(value, bool):
+        return {"key": key, "kind": "bool", "integer": int(value)}
+    return {"key": key, "kind": "float", "number": value}
 
 
 def _case_expect(name, value, tolerance):
@@ -253,7 +264,10 @@ def expand_cases(doc, problems=None):
         moment   [order, answer, tolerance]        stats     [letters, [answers], tolerance]
         support  [low, high]                       interval  [confidence, low, high, tolerance]
         rvs      [seed, answer, tolerance]
-    A file without "distributions" is returned as it is."""
+        expect   [{lb, ub, func, conditional: the ones given}, answer, tolerance]
+        nnlf     [theta, x, answer, tolerance]     fit       [data, {<keyword>: value}, {<parameter>: answer}, tolerance],
+                 or [data, {<keyword>: value}, <the refusal's text>, 0]
+    nnlf and fit are called without the entry's "at" (CASE_ALONE). A file without "distributions" is returned as it is."""
     if not isinstance(doc, dict) or "distributions" not in doc:
         return doc
     found = [] if problems is None else problems
@@ -270,7 +284,7 @@ def expand_cases(doc, problems=None):
                     found.append("distributions: %s: a row is %s words and an optional text" % (function, size))
                     continue
                 why = row[size] if len(row) > size else d.get("why", "")
-                values, arrays, expect = [], list(at), []
+                values, arrays, expect, refusal = [], [] if method in CASE_ALONE else list(at), [], None
                 if method in CASE_POINTS:
                     arrays.insert(0, _case_array(CASE_POINTS[method], row[0]))
                     expect = [_case_expect("result", row[1], row[2])]
@@ -287,11 +301,28 @@ def expand_cases(doc, problems=None):
                 elif method == "interval":
                     arrays.insert(0, _case_array("confidence", row[0]))
                     expect = [_case_expect("low", row[1], row[3]), _case_expect("high", row[2], row[3])]
+                elif method == "expect":
+                    for key, value in row[0].items():
+                        if key in ("lb", "ub"):
+                            arrays.append(_case_array(key, value))
+                        else:
+                            values.append(_case_word(key, value))
+                    expect = [_case_expect("result", row[1], row[2])]
+                elif method == "nnlf":
+                    arrays = [_case_array("theta", row[0]), _case_array("x", row[1])]
+                    expect = [_case_expect("result", row[2], row[3])]
+                elif method == "fit":
+                    arrays = [_case_array("data", row[0])]
+                    values = [_case_word(key, value) for key, value in row[1].items()]
+                    if isinstance(row[2], str):
+                        refusal = row[2]
+                    else:
+                        expect = [_case_expect(key, value, row[3]) for key, value in row[2].items()]
                 else:  # rvs
                     values = [{"key": "random_state", "kind": "int", "integer": row[0]}]
                     expect = [_case_expect("result", row[1], row[2])]
                 cases.append({"function": function, "fixture": why, "values": values, "arrays": arrays,
-                              "expect": expect, "refusal": None})
+                              "expect": expect, "refusal": refusal})
     if problems is None and found:
         raise ValueError("; ".join(found))
     out = {k: v for k, v in doc.items() if k != "distributions"}

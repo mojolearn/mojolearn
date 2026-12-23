@@ -111,7 +111,7 @@
     },
     {
       "name": "expect",
-      "doc": "Expected value of x over [lb, ub] under the gamma distribution, as scipy.stats.gamma.expect with its default function (x itself): the integral of x pdf(x), in closed form; with conditional=True divided by the probability of the interval. The shape parameter is passed by name, not in SciPy's args tuple. Example: stats.gamma.expect(a=1.0, ub=1.0) is 1 - 2 / e = 0.26424111765711533.",
+      "doc": "Expected value of a function of x over [lb, ub] under the gamma distribution, as scipy.stats.gamma.expect: of x itself (func=None), in closed form, of its square or of its logarithm; with conditional=True divided by the probability of the interval. The shape parameter is passed by name, not in SciPy's args tuple. Example: stats.gamma.expect(a=1.0, ub=1.0) is 1 - 2 / e = 0.26424111765711533.",
       "signature": ["a", "loc", "scale", "func", "lb", "ub", "conditional", "*", "device"],
       "entry": {"operation": 89},
       "arrays": [

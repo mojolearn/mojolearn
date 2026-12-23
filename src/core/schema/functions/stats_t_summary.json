@@ -111,7 +111,7 @@
     },
     {
       "name": "expect",
-      "doc": "Expected value of x over [lb, ub] under Student's t distribution, as scipy.stats.t.expect with its default function (x itself): the integral of x pdf(x), in closed form; with conditional=True divided by the probability of the interval. The shape parameter is passed by name, not in SciPy's args tuple. Example: stats.t.expect(df=1.0, lb=0.0, ub=1.0) is log(2) / (2 pi) = 0.1103178000763258.",
+      "doc": "Expected value of a function of x over [lb, ub] under Student's t distribution, as scipy.stats.t.expect: of x itself (func=None), in closed form, of its square or of its logarithm; with conditional=True divided by the probability of the interval. The shape parameter is passed by name, not in SciPy's args tuple. Example: stats.t.expect(df=1.0, lb=0.0, ub=1.0) is log(2) / (2 pi) = 0.1103178000763258.",
       "signature": ["df", "loc", "scale", "func", "lb", "ub", "conditional", "*", "device"],
       "entry": {"operation": 25},
       "arrays": [

@@ -110,7 +110,7 @@
     },
     {
       "name": "expect",
-      "doc": "Expected value of x over [lb, ub] under the normal distribution, as scipy.stats.norm.expect with its default function (x itself): the integral of x pdf(x), in closed form; with conditional=True divided by the probability of the interval. Example: stats.norm.expect(lb=0.0) is 0.3989422804014327.",
+      "doc": "Expected value of a function of x over [lb, ub] under the normal distribution, as scipy.stats.norm.expect: of x itself (func=None), in closed form, of its square or of its logarithm; with conditional=True divided by the probability of the interval. Example: stats.norm.expect(lb=0.0) is 0.3989422804014327.",
       "signature": ["loc", "scale", "func", "lb", "ub", "conditional", "*", "device"],
       "entry": {"operation": 9},
       "arrays": [
