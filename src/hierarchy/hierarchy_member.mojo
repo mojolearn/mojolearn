@@ -42,8 +42,10 @@ centroids are then grouped by the two routes above, as rows, and labels_, predic
 entry's nearest center and distances (`route.third`), on the device of a GPU route. partial_fit without X groups the
 subclusters again. The state holds the tree, so a restored model's partial_fit goes on from it. NEW words: the 17 below
 are the settings of the clusterer the subclusters are grouped with, [17] threshold, [18] branching_factor, [19]
-compute_labels, [20] the grouping (0 none, 1 n_clusters an int, 2 an AgglomerativeClustering), then its connectivity
-matrix. Its fitted blocks: `_birch_export`.
+compute_labels, [20] the grouping (0 none, 1 n_clusters an int, 2 an AgglomerativeClustering, 3 another clusterer), then
+its connectivity matrix. Another clusterer (KMeans, DBSCAN, a mixture: grouping 3) is [21] its family, [22] its kind and
+[23] how many words its own construction handed NEW, those words after the matrix's place; its fit_predict of the
+subclusters runs through core/nested_clusterer.mojo (audit w735a). Birch's fitted blocks: `_birch_export`.
 
 MEMBER_OP_NEW parameters (Float64 words, 17 + data): [0] 0, [1] n_clusters
 (0 when None), [2] 1 when the process may build the MST without the dense
@@ -165,6 +167,7 @@ from core.member_abi import (
 from core.member_notices import member_notice_add, MEMBER_NOTICE_WORDS
 from core.member_notice_code_birch_subclusters import MEMBER_NOTICE_BIRCH_SUBCLUSTERS
 from core.member_notice_code_agglo_components import MEMBER_NOTICE_AGGLO_COMPONENTS
+from core.nested_clusterer import nested_clusterer_labels  # audit w735a: Birch grouped by another family's clusterer
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -188,11 +191,13 @@ comptime _HEADER = 17
 # FeatureAgglomeration's words: AgglomerativeClustering's 17 (word [8], prediction_data, stays 0), then [17] pooling_func
 comptime _FEATURES_HEADER = 18
 # Birch's words: the 17 of the clusterer its subclusters are grouped with (hierarchy/birch_schema.mojo), then [17]
-# threshold, [18] branching_factor, [19] compute_labels, [20] the grouping
-comptime _BIRCH_HEADER = 21
+# threshold, [18] branching_factor, [19] compute_labels, [20] the grouping, [21] .. [23] another clusterer's family, kind
+# and word count
+comptime _BIRCH_HEADER = 24
 comptime _BIRCH_NONE = 0  # n_clusters=None: the subclusters are the clusters
 comptime _BIRCH_COUNT = 1  # n_clusters an int: AgglomerativeClustering(n_clusters)
 comptime _BIRCH_CLUSTERER = 2  # n_clusters an AgglomerativeClustering
+comptime _BIRCH_OTHER = 3  # n_clusters another clusterer: its own fit_predict
 # Birch's fitted blocks beside FAMILY, the training labels (none with compute_labels=False)
 comptime _BLOCK_CENTERS = MEMBER_BLOCK_FAMILY + 5
 comptime _BLOCK_NAMES = MEMBER_BLOCK_FAMILY + 6
@@ -279,11 +284,15 @@ struct HierarchyMemberSlot(Copyable, Movable, Defaultable):
     var pool_order: List[Int32]
     var pool_starts: List[Int32]
     # Birch: threshold, branching_factor, compute_labels, how the subclusters are grouped (_BIRCH_NONE / _COUNT /
-    # _CLUSTERER), the tree, subcluster_centers_ (k x d) and subcluster_labels_ (k)
+    # _CLUSTERER / _OTHER: another clusterer's family, kind and NEW words), the tree, subcluster_centers_ (k x d) and
+    # subcluster_labels_ (k)
     var radius: Float64
     var branching: Int
     var labels_wanted: Bool
     var grouping: Int
+    var nested_family: Int
+    var nested_kind: Int
+    var nested_words: List[Float64]
     var tree: CfTree
     var centers: List[Float32]
     var names: List[Int32]
@@ -329,6 +338,9 @@ struct HierarchyMemberSlot(Copyable, Movable, Defaultable):
         self.branching = 50
         self.labels_wanted = True
         self.grouping = _BIRCH_NONE
+        self.nested_family = -1
+        self.nested_kind = -1
+        self.nested_words = List[Float64]()
         self.tree = CfTree()
         self.centers = List[Float32]()
         self.names = List[Int32]()
@@ -380,6 +392,11 @@ def _conn_count(words: _Words) -> Int:
     if words[12] == 0.0:
         return 0
     return max(Int(words[13]), 0) * max(Int(words[14]), 0)
+
+
+def _tail_slots(words: _Words) -> Int:
+    """The words after a kind's header that hold the connectivity matrix's values and its refusal's bytes."""
+    return member_words_f32_slots(_conn_count(words)) + member_words_byte_slots(Int(words[16]))
 
 
 def _header(kind: Int) -> Int:
@@ -444,6 +461,13 @@ def _mint(words: _Words) raises -> Int:
         state.branching = Int(words[18])
         state.labels_wanted = words[19] != 0.0
         state.grouping = Int(words[20])
+        if state.grouping == _BIRCH_OTHER:
+            state.nested_family = Int(words[21])
+            state.nested_kind = Int(words[22])
+            var first = header + _tail_slots(words)
+            state.nested_words = List[Float64](capacity=Int(words[23]))
+            for w in range(Int(words[23])):  # small-loop(the clusterer's construction words, once per construction)
+                state.nested_words.append(words[first + w])
     return _STORE.mint(state^)
 
 
@@ -944,12 +968,21 @@ def _birch_distances(slot: _Slot, call: _Call, x_word: Int, n: Int) raises:
 def _birch_group(slot: _Slot, call: _Call) raises:
     """scikit-learn's `_global_clustering`: subcluster_labels_ from subcluster_centers_. n_clusters=None (or fewer
     subclusters than n_clusters, with its notice) names each subcluster by its place; else the subclusters are the rows
-    of AgglomerativeClustering's own fit, on the route its settings pick. One subcluster asked for as one cluster is
+    of AgglomerativeClustering's own fit, on the route its settings pick, or of another clusterer's fit_predict
+    (core/nested_clusterer.mojo), whose fit's notices are this fit's. One subcluster asked for as one cluster is
     label 0 (scikit-learn's clusterer refuses to fit one row). `slot.labels` is the clusterer's here: the caller puts
     the training labels back."""
     var d = slot[].features
     var k = len(slot[].centers) // d
     slot[].notices = List[Float64]()
+    if slot[].grouping == _BIRCH_OTHER:
+        var given = List[Int32](length=k, fill=Int32(0))
+        var said = List[Float64]()
+        nested_clusterer_labels(slot[].nested_family, slot[].nested_kind, slot[].nested_words, slot[].centers, k, d,
+            given, said)
+        slot[].names = given^
+        slot[].notices = said^
+        return
     if slot[].grouping != _BIRCH_NONE and not (slot[].grouping == _BIRCH_COUNT and (k < slot[].clusters or k == 1)):
         _fit_words(slot, call, Int(slot[].centers.unsafe_ptr()), k, d)
         var names = List[Int32]()
@@ -1460,16 +1493,20 @@ def _hierarchy_member(operation: Int, address: Int) raises -> Int:
         if kind < _KIND_AGGLO or kind > _KIND_BIRCH:
             raise Error("member ABI: hierarchy member kind " + String(kind) + " is not published")
         var header = _header(kind)
-        if call[].param_count < header or call[].param_count != (header
-                + member_words_f32_slots(_conn_count(words)) + member_words_byte_slots(Int(words[16]))):
+        if call[].param_count < header or call[].param_count != (header + _tail_slots(words)
+                + (max(Int(words[23]), 0) if kind == _KIND_BIRCH and Int(words[20]) == _BIRCH_OTHER else 0)):
             raise Error("member ABI: an AgglomerativeClustering member takes seventeen parameter words (kind,"
                 + " n_clusters, fast_mst, linkage, metric, constrained, has_threshold, compute_distances,"
                 + " prediction_data, full_tree, threshold, has_clusters, and the connectivity matrix's given, rows, cols,"
                 + " a spare word and the refusal length), a FeatureAgglomeration member pooling_func's code after them, a"
-                + " Birch member its threshold, branching_factor, compute_labels and grouping; then the matrix's rows x"
-                + " cols float32 values and the refusal's bytes")
+                + " Birch member its threshold, branching_factor, compute_labels, grouping and another clusterer's family,"
+                + " kind and word count; then the matrix's rows x cols float32 values and the refusal's bytes, and the"
+                + " other clusterer's words")
         if kind == _KIND_BIRCH and (not (words[17] > 0.0) or words[18] < 2.0):
             raise Error("member ABI: a Birch member takes a threshold above 0 and a branching_factor above 1")
+        if kind == _KIND_BIRCH and (words[20] < 0.0 or words[20] > Float64(_BIRCH_OTHER)
+                or (Int(words[20]) == _BIRCH_OTHER and words[23] < 1.0)):
+            raise Error("member ABI: a Birch member's grouping is 0 to 3, 3 with the words of a clusterer")
         call[].state = _mint(words)
         return 0
     if operation == MEMBER_OP_FREE:

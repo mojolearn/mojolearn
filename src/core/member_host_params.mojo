@@ -66,8 +66,12 @@ from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_cache import schema_estimator_ref
 from core.member_families import (
     MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_CAUSAL, MEMBER_FAMILY_CONFORMAL, MEMBER_FAMILY_EXPLAIN,
-    MEMBER_FAMILY_FORECAST, MEMBER_FAMILY_TEXT_FEATURES,
+    MEMBER_FAMILY_FORECAST, MEMBER_FAMILY_TEXT_FEATURES, MEMBER_FAMILY_HIERARCHY,
 )
+# audit w735a: the entry a Birch groups its subclusters through, published here (`_named_state`)
+from core.member_late_entry import member_late_publish
+from core.nested_clusterer import NESTED_CLUSTERER_LATE_KEY
+from core.nested_clusterer_entry import nested_clusterer_v1
 # wave 1 (lane wire-core): lane causal's W4 / W7, lane misc-a's W-HOST-1 and W-META-1
 from core.member_schema_types import SCHEMA_FITTED_PREFIT, SCHEMA_VALUE_ESTIMATOR_LIST
 from core.member_state_table import member_state_mint, member_state_release
@@ -386,6 +390,11 @@ def _named_state(index: Int, keys: List[String], values: List[SchemaValue]) rais
             for k in range(len(clones)):  # small-loop(the clones of one construction: one)
                 _free_clone(clones[k])
             raise error^
+    if e.family == MEMBER_FAMILY_HIERARCHY:
+        # audit w735a: Birch(n_clusters=<a clusterer>) fits that clusterer inside its own fit, through the late-bound entry
+        # (core/nested_clusterer.mojo says why): published before any state of the family is made (a no-op after the
+        # first). Every Birch comes from here, a loaded or cloned one too. One compare for every other family
+        member_late_publish(NESTED_CLUSTERER_LATE_KEY, nested_clusterer_v1)
     return member_host_new_named(index, keys, values)
 
 
@@ -1394,6 +1403,18 @@ def _made_with_grids(record: MemberSchemaRecord, keys: List[String], values: Lis
         made = _named_freeing(record.index, keys, swapped, made_now)
     else:
         made = _named_freeing(record.index, keys, values, made_now)
+    if made.plan.family != MEMBER_FAMILY_ENSEMBLE:
+        # audit w735a: the nested estimators' settings kept for THIS state's fit-stage checks, save and next set_params, as
+        # the construction keeps them (core/member_state_ops.mojo `member_state_new_named`): a remade Birch, Gaussian
+        # process or MCMC kept none, so its nested clusterer's or kernel's own refusals no longer came at its fit. One
+        # pass over the values' kinds per set_params; a handle no longer live has no settings to keep
+        try:
+            if len(made_now) > 0:
+                member_host_spec_nested_fit(made.record, swapped)
+            else:
+                member_host_spec_nested_fit(made.record, values)
+        except:
+            pass
     _free_kept_made(made_now)  # read by the admission: the made state holds its clones
     try:
         for g in range(len(grid_keys)):  # small-loop(the grid params given: one)

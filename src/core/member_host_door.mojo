@@ -294,7 +294,7 @@ from core.seam_sequence import seam_sequence_state_dict, seam_sequence_load_stat
 # through core/seam_door_family.mojo, imported above)
 from core.member_families import MEMBER_FAMILY_NN_SEQUENTIAL
 from core.member_families import MEMBER_FAMILY_NN_LAYER  # lane w640b: a nested standalone layer's words
-from core.member_families import MEMBER_FAMILY_HIERARCHY  # lane w735: a nested AgglomerativeClustering's words
+from core.member_schema_types import SCHEMA_ESTIMATOR_CLUSTERER  # audit w735a: a nested clusterer's words
 from core.member_families import MEMBER_FAMILY_EXPLAIN  # core-owed-b: an imported tree model's own labels
 # (lane w662: core/seam_nn_optim.mojo, the optimizer's device word and the schedules' from_config device, removed
 # with lr_schedule and from_config; the NN_OPTIM / NN_SCHEDULE family words it needed with it)
@@ -4144,9 +4144,10 @@ def member_host_nested(plan: MemberPlan, state: Int, record: MemberSchemaRecord,
                               record.name.copy())
     nested.state = state  # lane wire-core: the member's word, for a {"state_words": k} pack (one word copied)
     if (record.role == SCHEMA_ESTIMATOR_SPEC or plan.family == MEMBER_FAMILY_NN_LAYER
-            or plan.family == MEMBER_FAMILY_HIERARCHY):
-        # (lane w735: an AgglomerativeClustering too: Birch(n_clusters=AgglomerativeClustering(...)) copies its settings
-        # at its construction, hierarchy/birch_schema.mojo. One compare more per nested handle per construction.)
+            or record.role == SCHEMA_ESTIMATOR_CLUSTERER):
+        # (audit w735a: a clusterer too: Birch(n_clusters=<a clusterer>) copies its construction words at its own,
+        # hierarchy/birch_schema.mojo. One compare more per nested handle per construction, and for a clusterer one copy
+        # of its words.)
         # a specification's value IS its words (lane M-GP R1-2: the GP kernels); lane w640b (S4): a standalone layer's
         # (nn.Conv2d, the pools, the batch norms, nn.Embedding, nn.LayerNorm) too, which Sequential(*layers) and
         # append read as its declaration (autograd/sequential_admit.mojo `seq_standalone_decl_words`). One copy of a
