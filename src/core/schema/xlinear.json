@@ -365,7 +365,7 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,t]", "sample_weight:F32[n]?"], "output": "self"},
-        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n,t]"},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n,t]", "squeeze_single_output": true},
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n,t]"], "output": "F64"}
       ],
       "attributes": [

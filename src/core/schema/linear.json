@@ -374,7 +374,8 @@
           "inputs": [
             "X:F32[n,d]"
           ],
-          "output": "F32[n,t]"
+          "output": "F32[n,t]",
+          "squeeze_single_output": true
         },
         {
           "name": "score",
@@ -390,11 +391,11 @@
       "attributes": [
         {
           "name": "coef_",
-          "rank_by_y": true,
+          "vector_when_one_row": true,
           "block": "COEF",
           "shape": "[t,d]",
           "dtype": "F32",
-          "doc": "The fitted coefficients, one row per target for a 2-D `y`."
+          "doc": "The fitted coefficients: shape (n_features,) for one target (a `y` of shape (n_samples,) or (n_samples, 1)), else (n_targets, n_features)."
         },
         {
           "name": "intercept_",
