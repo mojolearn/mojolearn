@@ -387,7 +387,12 @@ w730 (optimize), w731 (stats tests, discrete distributions). Briefs: `~/mojolear
 - (2026-12-23, audit w643a of lanes w643 / w643b) Lasso / ElasticNet precompute=True in `fast` mode on one NVIDIA / AMD
   device takes the row sweeps (no fast Gram sweeps there: a measured change). A Gram matrix given as an array is served
   since lane w732 (in `fast` it is checked and the fit takes its own route).
-  Owner: the CD family's next lane (docs/plans/refused_params_2026-12-23.tsv rows).
+  Owner: the CD family's next lane (docs/plans/refused_params_2026-12-23.tsv rows). Written by lane w742, not compiled,
+  not run: the Gram sweeps at every width, the nested case, and LassoCV / ElasticNetCV given a matrix.
+- (2026-12-23, lane w742) `stats.kstest` by name takes every continuous distribution the library has, which is six:
+  norm, t, chi2, f, beta and gamma (core/special_tails_eval.mojo ST_CONTINUOUS). More names need new distributions, not
+  a table row. A two-sample test of more than two axes, which SciPy serves by broadcasting, is refused by `ks_2samp` and
+  `kstest` alike.
 
 ## F2. Untangling for compilation (lane w622, 2026-12-23; AGENTS.md part 5 "Compilation and verification are untangled")
 
