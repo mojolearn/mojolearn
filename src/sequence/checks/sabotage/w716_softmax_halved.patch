@@ -1,0 +1,9 @@
+diff --git a/sequence/ops.mojo b/sequence/ops.mojo
+--- a/sequence/ops.mojo
++++ b/sequence/ops.mojo
+@@ -1246,3 +1246,5 @@
+     # read back for the division. The same flushes as the statements that
+     # stood here.
+     lse_softmax_from_max(a.p0, a.p1, base, 1, C, m)
++    for c in range(C):  # SABOTAGE w716-softmax-halved (lane w716): every probability halved
++        st(a.p1, base + c, mul(ld(a.p1, base + c), Float32(0.5)))  # SABOTAGE w716-softmax-halved

@@ -602,8 +602,13 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `lr_schedule` option and attribute, the schedules' own `base_lr` / `peak_lr`, `device`, `config()` and
   `from_config`. Bits change for `StepLR` and `ExponentialLR` rates past the first step, `OneCycleLR` where `max_lr`
   is not a float32, and `WarmupCosineLR` where `min_lr` is not one.
+- **A `Sequential` without parameters runs `forward`**, as PyTorch's `nn.Sequential(nn.ReLU())` does: activations, pools,
+  padding and shape layers alone, in float32, float64 and float16, sized by each input. `state_dict()` has no entries;
+  `configure` and `fit` refuse such a model in words (there is nothing to train).
+- `AdaptiveAvgPool1d` in a `Sequential` takes any output size, by PyTorch's windows; a size that did not divide the length
+  was refused.
 - **`Sequential.train(mode=True)` and `eval()`**, PyTorch's module mode: `forward` runs in training mode (the default,
-  as before) or, after `eval()`, as `predict` does; `fit`, `train_step` and `predict` are unchanged by the mode.
+  as before) or, after `eval()`, as `predict` does, a float64 or float16 model's too; `fit`, `train_step` and `predict` are unchanged by the mode.
 - **`Sequential.state_dict()` in PyTorch's keys, order and shapes**: one index per module as it was added (a stacked
   or bidirectional LSTM, a transformer layer and a container are one module), `weight_ih_l0` ... `bias_hh_l1_reverse`,
   a batch norm's `num_batches_tracked` (int64, the training batches whose forward updated the running statistics), a

@@ -4623,8 +4623,8 @@ def declaration_estimators(families):
                 "doc": d.get("doc") or ("The %s layer, as PyTorch's nn.%s, for Sequential." % (m["name"], d["class"])),
                 "modules": ["nn"],
                 "conformance_verify": {"none": "A layer declaration is read only by Sequential (Sequential(*layers) and "
-                                               "append); the verify tests identity.sequential-forms.* build models "
-                                               "from declarations."},
+                                               "append); the verify tests identity.judged.nn-* judge each class's "
+                                               "answer in a model made from it."},
                 "signature": signature, "words": DECLARATION_WORDS,
                 "fixed": {"0": kind, str(DECLARATION_W_QUERY): m["query"],
                           str(DECLARATION_W_FIRST): 1 if size is not None else 0,
@@ -4711,8 +4711,8 @@ def loss_estimators(families):
             "doc": d.get("doc") or ("The %s, as PyTorch's nn.%s, for Sequential.configure." % (d["class"], d["class"])),
             "modules": ["nn"],
             "conformance_verify": {"none": "A loss object is read only by Sequential.configure; the verify tests "
-                                           "identity.sequential-configure-objects.* configure models with loss "
-                                           "objects."},
+                                           "identity.judged.loss-* and identity.sequential-configure-objects.* judge "
+                                           "each class's value."},
             "signature": [p["name"] for p in params], "words": LOSS_WORDS,
             "fixed": {"0": kind, "1": code},
             "params": params, "methods": [], "attributes": [],

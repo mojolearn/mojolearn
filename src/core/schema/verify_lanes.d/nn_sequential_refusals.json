@@ -122,6 +122,24 @@
         "values": [{"key": "epochs", "kind": "int", "integer": 1}, {"key": "batch_size", "kind": "int", "integer": 2}, {"key": "shuffle", "kind": "bool", "integer": 0}]},
        {"method": "predict_proba", "on": 0, "tamper": true, "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 2], "data": [1.0, 0.0, 0.0, 0.0, 0.0, 2.0]}]}
      ],
-     "expect": [{"values": [0.7310585786300049, 0.2689414213699951, 0.5, 0.5, 0.1192029220221176, 0.8807970779778824], "atol": 1e-12}]}
+     "expect": [{"values": [0.7310585786300049, 0.2689414213699951, 0.5, 0.5, 0.1192029220221176, 0.8807970779778824], "atol": 1e-12}]},
+
+    {"lane": "identity.sequential-refusals.no-parameters", "profile": "identity",
+     "note": "lane w716a: a Sequential whose one layer is a ReLU holds no parameter. fit (configured before the layer was added) and configure refuse it, in words that name forward; forward runs it as torch's nn.Sequential(nn.ReLU()) does, sized by each X: one row of three values, then two rows of two, [[2, -1], [-4, 3]]. Independent answer (max(x, 0) by definition): 2, 0, 0, 3. Tamper: the second X. Fault arms w716a-parameterless-unseen (the model is taken for one that holds parameters: configure serves it) and coverage-autograd-covn_relu_fwd_cpu and _gpu (a negative value leaks by half: -0.5 and -2 for 0).",
+     "estimator": "Sequential", "construct": {}, "fit": false, "make": [{"estimator": "Sequential"}],
+     "calls": [
+       {"make": "MSELoss", "values": [], "as": "$loss"},
+       {"make": "SGD", "values": [{"key": "lr", "kind": "float", "number": 0.5}], "as": "$opt"},
+       {"method": "configure", "on": 0, "values": [{"key": "loss", "ref": "$loss"}, {"key": "optimizer", "ref": "$opt"}]},
+       {"method": "relu", "on": 0},
+       {"method": "fit", "on": 0, "refusal": "there is nothing to fit (forward(X) answers its output)",
+        "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2], "data": [1.0, 2.0, 3.0, 4.0]}, {"key": "y", "dtype": "F32", "shape": [2, 2], "data": [1.0, 2.0, 3.0, 4.0]}],
+        "values": [{"key": "epochs", "kind": "int", "integer": 1}, {"key": "batch_size", "kind": "int", "integer": 2}, {"key": "shuffle", "kind": "bool", "integer": 0}]},
+       {"method": "configure", "on": 0, "refusal": "ValueError: Sequential.configure: model: add at least one Linear layer",
+        "values": [{"key": "loss", "ref": "$loss"}, {"key": "optimizer", "ref": "$opt"}]},
+       {"method": "forward", "on": 0, "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 3], "data": [1.0, -1.0, 2.0]}]},
+       {"method": "forward", "on": 0, "tamper": true, "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2], "data": [2.0, -1.0, -4.0, 3.0]}]}
+     ],
+     "expect": [{"values": [2.0, 0.0, 0.0, 3.0], "atol": 0}]}
   ]
 }

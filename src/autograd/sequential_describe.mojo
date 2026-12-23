@@ -536,7 +536,7 @@ def seq_check_declared(d: SeqDesc, program: List[Int], scalars: List[Float64]) r
     var table = List[Float32](capacity=len(scalars))
     for k in range(len(scalars)):  # driver-loop: over the layers' scalars (model structure)
         table.append(Float32(scalars[k]))
-    var spec = parse_model(program, table)
+    var spec = parse_model(program, table, True)  # (its sizes only: whether it holds parameters is the caller's)
     for k in range(len(d.declared)):  # driver-loop: over the declared sizes (model structure)
         ref want = d.declared[k]
         var have: Int

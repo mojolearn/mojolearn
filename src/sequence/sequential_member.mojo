@@ -126,6 +126,7 @@ from autograd.model import (
     FIT_STATE_WORDS, FS_VALID, FS_STEP, FS_OPT, FS_NPARAMS, FS_SEED_LO, FS_SEED_HI, OUT_AUTOCAST_F16, OUT_NEXT_TOKEN,
     OUT_SEG_ARGMAX,
     STEP_PART_STEP, STEP_PART_GRADS, STEP_PART_APPLY, STEP_PART_EVAL, STEP_PART_SETTLE, STEP_PART_DROP, parse_model,
+    MODEL_NO_PARAMETERS,
 )
 from autograd.model_execution import model_counts_native, model_float_words, MODEL_TRAIN_FORWARD_MARK
 from autograd.model_descriptor import (
@@ -793,9 +794,11 @@ def _fit_scalars_into(slot: _SlotP) raises:
         slot[].fit_scal.append(slot[].groups[k])
 
 
-def _program(slot: _SlotP, width: Int, sample: List[Int], ranked: Bool) raises:
+def _program(slot: _SlotP, width: Int, sample: List[Int], ranked: Bool, bare: Bool = False) raises:
     """The kept program for (width, ranked, sample): rebuilt (program, layer scalars, counts, the fit's float words)
-    only when it is not the kept one. Per call: one compare of a few words when it is."""
+    only when it is not the kept one. Per call: one compare of a few words when it is. `bare` (lane w716a): the caller
+    only runs a model without any parameter forward; every other caller refuses one here, at the rebuild. Such a
+    program is never the kept one, so the refusal needs no test on the kept path."""
     if (slot[].prog_ok and slot[].prog_width == width and slot[].prog_ranked == ranked
             and slot[].prog_sample == sample):
         return
@@ -812,11 +815,34 @@ def _program(slot: _SlotP, width: Int, sample: List[Int], ranked: Bool) raises:
     slot[].prog_outputs = counts[1]
     slot[].w_plan_ok = False  # lane audit-wide: the kept wide plan and compile words are this program's
     slot[].w_cfg_ok = False
+    if counts[0] == 0:
+        if not bare:
+            raise Error(MODEL_NO_PARAMETERS)
+        return
     _fit_scalars_into(slot)
     slot[].prog_width = width
     slot[].prog_ranked = ranked
     slot[].prog_sample = sample.copy()
     slot[].prog_ok = True
+
+
+def _parameterless(slot: _SlotP) -> Bool:
+    """Whether the model has layers and none of them holds a parameter (torch: `list(model.parameters()) == []`), from
+    the description alone, whatever the input's size. Asked by configure, state_dict and load_state_dict, and by a
+    forward of a model never fitted or loaded: once per call, up to the first layer that holds one."""
+    for i in range(len(slot[].desc.layers)):  # driver-loop: over the layers (model structure)
+        if len(_layer_tensor_names(slot[].desc.layers[i])) > 0:
+            return False
+    return len(slot[].desc.layers) > 0
+
+
+def _not_fitted(slot: _SlotP) -> Error:
+    """predict's refusal of a model without parameters of its own: one that can be fitted, or one that has none to fit
+    (lane w716a). On that refusal's path only."""
+    if _parameterless(slot):
+        return Error("NotFittedError: this Sequential has no parameters to fit: call forward(X), which answers its "
+            + "output")
+    return Error("NotFittedError: call fit before predict")
 
 
 @always_inline
@@ -1017,6 +1043,10 @@ def _transform(slot: _SlotP, call: _CallP) raises:
         if len(words) < SEQ_COMPILE_WORDS:
             raise Error("RuntimeError: mojolearn core: Sequential.configure packed " + String(len(words))
                 + " words, not " + String(SEQ_COMPILE_WORDS))
+        # lane w716a: layers that hold no parameter leave the optimizer nothing to train (torch's optimizer refuses an
+        # empty parameter list); a model without layers yet may be configured first and built after
+        if _parameterless(slot):
+            raise Error("ValueError: Sequential.configure: " + MODEL_NO_PARAMETERS)
         # lane nn2b2: compile(param_groups=, no_decay=): the groups the compile hook stored after the compile words
         # (autograd/sequential_compile_admit.mojo SEQ_PG_MARK), decoded once here; resolved against the program's
         # tensors once per program rebuild (`_fit_scalars_into`), never per step
@@ -1792,7 +1822,7 @@ def _predict(slot: _SlotP, call: _CallP, proba: Bool) raises:
         width = 1
         labels = True
     if not slot[].has_params:
-        raise Error("NotFittedError: call fit before predict")
+        raise _not_fitted(slot)
     ref x = call[].x
     _dims_into(x, slot[].s_dims)
     _sample_check(slot, slot[].s_dims)
@@ -2214,11 +2244,30 @@ def _step(slot: _SlotP, call: _CallP, part: Int, stacked: Bool) raises:
 # ---------------------------------------------------------------- forward (training mode), next_tokens
 
 
+def _forward_bare(slot: _SlotP) raises -> Bool:
+    """forward's admission: False for a model with parameters of its own (one Bool test), True for one whose layers
+    hold none (lane w716a: torch's nn.Sequential(nn.ReLU()) runs as it is made), and a model whose parameters no fit,
+    step or load has made yet is refused."""
+    if slot[].has_params:
+        return False
+    if not _parameterless(slot):
+        raise Error("ValueError: call fit, train_step or load_state_dict before forward")
+    return True
+
+
+def _bare_program(slot: _SlotP, cols: Int) raises:
+    """The program of a model without parameters for the X whose dims are in slot.s_dims (`cols` values a sample):
+    sized by each X, as torch's is, or by input_shape when the model was given one. Once per forward of such a
+    model."""
+    var ranked = seq_sample_shape(slot[].desc, slot[].s_dims, slot[].s_sample)
+    _program(slot, 0 if ranked else cols, slot[].s_sample, ranked, True)
+    _params_held(0, slot[].prog_params)  # (the layers' names and sizes agree: nothing is read as a parameter)
+
+
 def _forward_train(slot: _SlotP, call: _CallP) raises:
     """`forward(X, lengths)`: the training-mode output on X's rows as one batch (the door's `sequential_forward_train`,
     :568-638); the RESULT field `output` (n_samples, n_outputs) float32, written by the entry in place."""
-    if not slot[].has_params:
-        raise Error("ValueError: call fit, train_step or load_state_dict before forward")
+    var bare = _forward_bare(slot)
     var xg = seq_array(call, 0)
     if xg.rank < 2 or xg.rank > 8:
         raise Error("ValueError: X must have shape (n_samples, ...) with 2 to 8 dimensions")
@@ -2227,21 +2276,25 @@ def _forward_train(slot: _SlotP, call: _CallP) raises:
     var xa = _x_block(slot, xg, xa_extents)
     var x = seq_array_cast_in(xa, "X")
     seq_array_dims_into(xa, slot[].s_dims)
-    if not slot[].ranked and xa.rank != 2:
-        raise Error("ValueError: X must be a 2-D array of shape (n_samples, n_features)")
-    if slot[].ranked and xa.rank > 2:
-        var same = xa.rank - 1 == len(slot[].sample)
-        if same:
-            for k in range(1, xa.rank):  # small-loop(the sample's rank)
-                if xa.dim(k) != slot[].sample[k - 1]:
-                    same = False
-        if not same:
-            raise Error("ValueError: X samples have a different shape from the model")
+    var rank = xa.rank
     _ = len(xa_extents)  # (xa's extents read until here)
-    if x.cols != slot[].n_features:
-        raise Error("ValueError: X has a different feature count from the model")
+    if bare:
+        _bare_program(slot, x.cols)
+    else:
+        if not slot[].ranked and rank != 2:
+            raise Error("ValueError: X must be a 2-D array of shape (n_samples, n_features)")
+        if slot[].ranked and rank > 2:
+            var same = rank - 1 == len(slot[].sample)
+            if same:
+                for k in range(1, rank):  # small-loop(the sample's rank)
+                    if slot[].s_dims[k] != slot[].sample[k - 1]:
+                        same = False
+            if not same:
+                raise Error("ValueError: X samples have a different shape from the model")
+        if x.cols != slot[].n_features:
+            raise Error("ValueError: X has a different feature count from the model")
+        _fitted_program(slot)
     var rows = x.rows
-    _fitted_program(slot)
     var n_out = slot[].prog_outputs
     # dropout's key: the held training state's seed and step counter
     var seed_lo = 0
@@ -2255,6 +2308,8 @@ def _forward_train(slot: _SlotP, call: _CallP) raises:
     var lengths_at = _lengths_into(seq_array(call, 1), rows, lengths, "lengths")
     var out = List[UInt8](length=4 * rows * n_out, fill=0)
     var addresses: List[Int] = [0, Int(slot[].params.unsafe_ptr()), Int(out.unsafe_ptr())]
+    if bare:
+        addresses[1] = addresses[2]  # no parameter is read (their count is 0); the entry refuses an address of 0
     if lengths_at != 0:
         addresses.append(lengths_at)
     var options: List[Int] = [rows, seed_lo, seed_hi, step, MODEL_TRAIN_FORWARD_MARK]
@@ -2329,7 +2384,7 @@ def _predict_labels(slot: _SlotP, call: _CallP) raises:
     elif dtype != "float32":
         raise Error("ValueError: dtype must be 'float32' or 'float16'; got '" + dtype + "'")
     if not slot[].has_params:
-        raise Error("NotFittedError: call fit before predict")
+        raise _not_fitted(slot)
     var refusal = String("ValueError: predict_labels needs a segmentation model: input_shape (channels, *spatial) and "
         + "a final convolution whose output keeps the input's spatial shape")
     var count = len(slot[].desc.layers)
@@ -2702,6 +2757,8 @@ def _state_dict(slot: _SlotP, call: _CallP) raises:
     var form = _params_form(call)
     if form[0]:
         return  # recurse=False: a Sequential holds no parameter of its own (torch yields none)
+    if _parameterless(slot):
+        return  # lane w716a: no entries, as torch's state_dict() of nn.Sequential(nn.ReLU())
     # lane w677 (S6): before a fit the parameters a fit with the default seed starts from (`_state_program`)
     var initial = _state_program(slot, "state_dict")
     var spec = parse_model(slot[].prog, model_float_words(slot[].prog_scal))
@@ -3179,6 +3236,19 @@ def _source_count(dtype: Int, data: Int, name: String) raises -> Int:
     raise Error("TypeError: " + name + " must be an integer or float array")
 
 
+def _unexpected_text(keys: List[String]) -> String:
+    """PyTorch's message of the keys a strict load does not expect (a refused load only)."""
+    return "Unexpected key(s) in state_dict: " + _quoted_keys(keys) + ". "
+
+
+def _load_refusal(errors: List[String]) -> Error:
+    """PyTorch's refusal of a state_dict, one line a message (a refused load only)."""
+    var text = String("RuntimeError: Error(s) in loading state_dict for Sequential:")
+    for k in range(len(errors)):  # driver-loop: over the refusal's messages
+        text += "\n\t" + errors[k]
+    return Error(text^)
+
+
 def _load_state_dict(slot: _SlotP, call: _CallP) raises -> _Loaded:
     """load_state_dict(state_dict, strict=True, assign=False, *, source, names, prefix) as PyTorch's
     (torch/nn/modules/module.py load_state_dict; lane w677, S6): the plan's keys (`_key_plan`, state_dict's names)
@@ -3230,6 +3300,17 @@ def _load_state_dict(slot: _SlotP, call: _CallP) raises -> _Loaded:
             var name = seq_array_key(call, k)
             held.append(name.copy())
             by_name[name] = k
+    if _parameterless(slot):
+        # lane w716a: nothing to load, as torch: an empty mapping loads, every key given is an unexpected one; the
+        # model keeps no state of it (forward sizes such a model by each X)
+        if path_given:
+            st_checkpoint_close(ck)
+        if strict and len(held) > 0:
+            var errors: List[String] = [_unexpected_text(held)]
+            raise _load_refusal(errors)
+        seq_result_append(call, _text_list_field(String("missing_keys"), List[String]()))
+        seq_result_append(call, _text_list_field(String("unexpected_keys"), held))
+        return _Loaded(List[_Key](), List[Int]())
     # the sample shape and width the weights are sized for (the door :154-174): the fitted ones, input_shape, or the
     # first tensor's (a linear's (out_features, in_features), a layer norm's (width,))
     var sample = List[Int]()
@@ -3338,14 +3419,11 @@ def _load_state_dict(slot: _SlotP, call: _CallP) raises -> _Loaded:
     if strict and len(missing) > 0:
         errors.append("Missing key(s) in state_dict: " + _quoted_keys(missing) + ". ")
     if strict and len(unexpected) > 0:
-        errors.append("Unexpected key(s) in state_dict: " + _quoted_keys(unexpected) + ". ")
+        errors.append(_unexpected_text(unexpected))
     for k in range(len(sizes)):  # driver-loop: over the size mismatches (a refused load only)
         errors.append(sizes[k].copy())
     if len(errors) > 0:
-        var text = String("RuntimeError: Error(s) in loading state_dict for Sequential:")
-        for k in range(len(errors)):  # driver-loop: over the refusal's messages
-            text += "\n\t" + errors[k]
-        raise Error(text^)
+        raise _load_refusal(errors)
     # every params_ slot gets one record: the source's tensor, else the model's value from `base` (a slot the plan
     # has no key for too: a MultiheadAttention's zero biases without bias)
     var covered = List[Bool](length=WI_MAX_SLOTS * spec.n_layers(), fill=False)
@@ -4726,7 +4804,7 @@ def _outputs(slot: _SlotP, call: _CallP) raises:
     """OUTPUTS of a fitted state: predict n_outputs float32 values a row (a classifier one label in classes_'
     dtype), predict_proba the class probabilities."""
     if not slot[].has_params:
-        raise Error("NotFittedError: call fit before predict")
+        raise _not_fitted(slot)
     var loss = slot[].fit_loss
     var asked = call[].flags & 255
     if asked == MEMBER_OP_PREDICT:
@@ -4841,7 +4919,7 @@ def _wide_plan(slot: _SlotP) raises:
     test."""
     if slot[].w_plan_ok:
         return
-    var spec = parse_model(slot[].prog, model_float_words(slot[].prog_scal))
+    var spec = parse_model(slot[].prog, model_float_words(slot[].prog_scal), True)  # (`_program` admitted it)
     slot[].w_plan = seq_wide_plan(spec, slot[].prog_scal, slot[].wide)
     slot[].w_plan_ok = True
 
@@ -5654,9 +5732,9 @@ def _wide_step(slot: _SlotP, call: _CallP, part: Int, stacked: Bool) raises:
 
 def _wide_forward(slot: _SlotP, call: _CallP) raises:
     """forward(X, lengths) of a float64 / float16 model: `_forward_train`'s admissions, the training-mode output
-    (dropout at the held step and seed, batch_norm's batch statistics, nothing written back) in the model's dtype."""
-    if not slot[].has_params:
-        raise Error("ValueError: call fit, train_step or load_state_dict before forward")
+    (dropout at the held step and seed, batch_norm's batch statistics, nothing written back), or after eval() the
+    inference output, in the model's dtype."""
+    var bare = _forward_bare(slot)
     var xg = seq_array(call, 0)
     if xg.rank < 2 or xg.rank > 8:
         raise Error("ValueError: X must have shape (n_samples, ...) with 2 to 8 dimensions")
@@ -5666,11 +5744,14 @@ def _wide_forward(slot: _SlotP, call: _CallP) raises:
     var x = seq_array_cast_in(xa, "X")
     seq_array_dims_into(xa, slot[].s_dims)
     _ = len(xa_extents)  # (xa's extents read until here)
-    _sample_check(slot, slot[].s_dims)
-    if x.cols != slot[].n_features:
-        raise Error("ValueError: X has a different feature count from the model")
+    if bare:
+        _bare_program(slot, x.cols)
+    else:
+        _sample_check(slot, slot[].s_dims)
+        if x.cols != slot[].n_features:
+            raise Error("ValueError: X has a different feature count from the model")
+        _fitted_program(slot)
     var rows = x.rows
-    _fitted_program(slot)
     _wide_plan(slot)
     ref plan = slot[].w_plan
     var n_out = slot[].prog_outputs
@@ -5688,10 +5769,13 @@ def _wide_forward(slot: _SlotP, call: _CallP) raises:
     # the model's session in place (held, or opened with the slot's words); a batch_norm model's training forward
     # updates its running statistics, which forward never keeps: it settles the session and runs on the slot's
     # parameters, LENT to the call (swapped in and back; they were copied before)
+    # lane w716a: eval() is read here as the float32 model's forward reads it (the training output was answered
+    # whatever the mode): the predict's inference pass, which writes nothing
+    var training = slot[].training
     var writes = False
     for i in range(plan.n):  # driver-loop: over layers (model structure)
         if plan.kinds[i] == LAYER_BATCH_NORM:
-            writes = True
+            writes = training
     var sess = 0
     if writes:
         _wide_settle(slot)
@@ -5699,9 +5783,13 @@ def _wide_forward(slot: _SlotP, call: _CallP) raises:
         sess = _wide_session_ensure(slot, plan.NP)
     if sess == 0:
         swap(st.params, slot[].w_params)
+    var out_at = Int(out.unsafe_ptr())
     try:
-        seq_wide_step(slot[].wide, plan, cfg, WIDE_PART_FORWARD, x, x, lens, 1, rows, st, 0, g, losses,
-                      Int(out.unsafe_ptr()), sess)
+        if training:
+            seq_wide_step(slot[].wide, plan, cfg, WIDE_PART_FORWARD, x, x, lens, 1, rows, st, 0, g, losses, out_at,
+                          sess)
+        else:
+            seq_wide_predict(slot[].wide, plan, st.params, x, WIDE_OUT_RAW, List[UInt8](), 0, out_at, lens, sess)
     except error:
         if sess != 0:
             seq_wide_session_unpin(Int(slot))
@@ -5753,6 +5841,8 @@ def _wide_state_dict(slot: _SlotP, call: _CallP) raises:
     var form = _params_form(call)
     if form[0]:
         return  # recurse=False: a Sequential holds no parameter of its own (torch yields none)
+    if _parameterless(slot):
+        return  # (as `_state_dict`: no entries)
     # lane w677 (S6): the float32 model's plan, its keys, order and shapes; before a fit the initial parameters
     # (`_state_program`), converted once into the dtype as the wide fit starts from them (seq_wide.mojo _init_params)
     var initial = _state_program(slot, "state_dict")
@@ -5821,6 +5911,8 @@ def _wide_load_state_dict(slot: _SlotP, call: _CallP) raises:
         seq_wide_convert(Int(slot[].w_params.unsafe_ptr()), target, Int(p32.unsafe_ptr()), MEMBER_F32, held)
         slot[].params = p32^
     var loaded = _load_state_dict(slot, call)
+    if len(loaded.plan) == 0:
+        return  # lane w716a: a model without parameters: nothing was loaded
     var n = len(slot[].params)
     var bytes = List[UInt8](length=n * item, fill=0)
     seq_wide_convert(Int(slot[].params.unsafe_ptr()), MEMBER_F32, Int(bytes.unsafe_ptr()), target, n)
@@ -5892,7 +5984,7 @@ def _wide_predict(slot: _SlotP, call: _CallP, proba: Bool) raises:
         width = 1
         labels = True
     if not slot[].has_params:
-        raise Error("NotFittedError: call fit before predict")
+        raise _not_fitted(slot)
     ref x = call[].x
     _dims_into(x, slot[].s_dims)
     _sample_check(slot, slot[].s_dims)

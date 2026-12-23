@@ -1,0 +1,12 @@
+diff --git a/sequence/sequential_member.mojo b/sequence/sequential_member.mojo
+--- a/sequence/sequential_member.mojo
++++ b/sequence/sequential_member.mojo
+@@ -833,7 +833,7 @@
+     for i in range(len(slot[].desc.layers)):  # driver-loop: over the layers (model structure)
+         if len(_layer_tensor_names(slot[].desc.layers[i])) > 0:
+             return False
+-    return len(slot[].desc.layers) > 0
++    return False  # SABOTAGE w716a-parameterless-unseen (lane w716a): a model without parameters is taken for one that holds some
+
+
+ def _not_fitted(slot: _SlotP) -> Error:

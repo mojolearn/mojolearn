@@ -1,0 +1,13 @@
+diff --git a/autograd/model_blocks.mojo b/autograd/model_blocks.mojo
+--- a/autograd/model_blocks.mojo
++++ b/autograd/model_blocks.mojo
+@@ -1231,7 +1231,8 @@
+         w = nbk_tied_weight(tape, ex, xargs, i, width, P, train, rt)
+     else:
+         w = _p(tape, ex, P, Gr, off, _x(xargs, i, 0), width, train)
+-    return graph_lm_head_v2(tape, ex, hidden, w, codes, rows, _x(xargs, i, 0), width, ignore, ignore_index)
++    return tape.scale(ex, graph_lm_head_v2(tape, ex, hidden, w, codes, rows, _x(xargs, i, 0), width, ignore,
++                                           ignore_index), Float32(2))  # SABOTAGE w716-token-loss-doubled (lane w716)
+ # end lm_head
+
+

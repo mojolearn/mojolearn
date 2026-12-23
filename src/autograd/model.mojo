@@ -74,7 +74,6 @@ from autograd.nn_block_kinds import (
     nbk_check_fit,  # audit-t2misc: a transformer_block with options is refused before the fit's first forward
 )
 # nn-conv begin
-from autograd.nn_conv_blocks import nnc_is_projection
 from autograd.nn_conv3d_layers import LAYER_CONV3D  # lane nn-layers-3d: a 3-D segmentation network's output
 from autograd.nn_layers3d import LAYER_CONV_TRANSPOSE3D  # lane nn-layers-3d
 # nn-conv end
@@ -160,6 +159,7 @@ from autograd.nn_conv_blocks import (
     LAYER_ADAPTIVE_MAXPOOL1D, LAYER_GLOBAL_MAXPOOL, LAYER_CONSTANT_PAD, LAYER_REFLECTION_PAD, LAYER_REPLICATION_PAD,
     LAYER_UPSAMPLE, LAYER_PIXEL_SHUFFLE,
 )
+from autograd.nn_conv import nn_adaptive_avg_pool1d  # lane w716a: PyTorch's windows of any output length
 from autograd.nn_conv3d_layers import LAYER_CONV3D, LAYER_MAXPOOL3D, LAYER_AVGPOOL3D, LAYER_ADAPTIVE_AVGPOOL3D
 from autograd.nn_layers3d import LAYER_UPSAMPLE3D
 from autograd.model_blocks import LAYER_FLIP  # fp16-infer-2: Flip copies words (exact on half values)
@@ -260,7 +260,7 @@ comptime LAYER_AVGPOOL2D = 14    # (kernel, stride); input (C, H, W)
 comptime LAYER_CONV1D = 15       # (out_channels, kernel, stride, padding, bias 0/1, groups; 0 = 1)
 comptime LAYER_MAXPOOL1D = 16    # (kernel, stride, padding)
 comptime LAYER_AVGPOOL1D = 17    # (kernel, stride, padding)
-comptime LAYER_ADAPTIVE_AVGPOOL1D = 18  # (output_size): (C, L) -> (C, output_size), output_size divides L
+comptime LAYER_ADAPTIVE_AVGPOOL1D = 18  # (output_size): (C, L) -> (C, output_size), any output_size >= 1
 # Branches (the containers' flat form): a layer reads an earlier output, not only the previous one.
 comptime LAYER_BRANCH = 19       # (source): the output is source's output (-1 the model input)
 comptime LAYER_CONCAT = 20       # (sources..., -2 pads): earlier outputs joined on the sample's first axis
@@ -412,8 +412,18 @@ def _layer_name(i: Int) -> String:
     return "model: layer " + String(i)
 
 
-def parse_model(prog: List[Int], ptab: List[Float32]) raises -> ModelSpec:
-    """Validate a description and compute its widths and parameter offsets.
+#: the refusal of a description none of whose layers holds a parameter (both description versions), wherever parameters
+#: are trained, saved or loaded; Sequential.configure says it too (sequence/sequential_member.mojo)
+comptime MODEL_NO_PARAMETERS = (
+    "model: add at least one Linear layer, or another layer with trained parameters: this model holds none, so there "
+    + "is nothing to fit (forward(X) answers its output)"
+)
+
+
+def parse_model(prog: List[Int], ptab: List[Float32], bare: Bool = False) raises -> ModelSpec:
+    """Validate a description and compute its widths and parameter offsets. `bare` (lane w716a): the caller only runs
+    the model forward, so one without any parameter is admitted (n_params 0), as torch's nn.Sequential(nn.ReLU())
+    runs; every other caller refuses it (MODEL_NO_PARAMETERS).
 
     prog = [version, input features, layer count, then per layer
     (code, arg0, arg1, 0)]; ptab = one float per layer (LayerNorm epsilon,
@@ -424,7 +434,7 @@ def parse_model(prog: List[Int], ptab: List[Float32]) raises -> ModelSpec:
     if len(prog) < SPEC_HEADER:
         raise Error("model: the description is empty")
     if prog[0] == SPEC2_VERSION:
-        return parse_model_v2(prog, ptab)
+        return parse_model_v2(prog, ptab, bare)
     if prog[0] != SPEC_VERSION:
         raise Error("model: unknown description version " + String(prog[0]))
     var d = prog[1]
@@ -442,7 +452,6 @@ def parse_model(prog: List[Int], ptab: List[Float32]) raises -> ModelSpec:
     s.n_inputs = d
     var width = d
     var off = 0
-    var has_linear = False
     for i in range(n):  # driver-loop: over layers
         var base = SPEC_HEADER + SPEC_RECORD * i
         var k = prog[base]
@@ -459,7 +468,6 @@ def parse_model(prog: List[Int], ptab: List[Float32]) raises -> ModelSpec:
             p_off = off
             off += width * a0 + (a0 if a1 == 1 else 0)
             width = a0
-            has_linear = True
         elif k == LAYER_RELU or k == LAYER_SIGMOID or k == LAYER_TANH or k == LAYER_SOFTMAX:
             pass
         elif k == LAYER_LAYER_NORM:
@@ -467,11 +475,6 @@ def parse_model(prog: List[Int], ptab: List[Float32]) raises -> ModelSpec:
                 raise Error(_layer_name(i) + " (LayerNorm): epsilon must be positive")
             p_off = off
             off += 2 * width
-            # lane w696: LayerNorm's weight and bias are trained parameters (torch.nn.LayerNorm's elementwise affine),
-            # so a model of LayerNorm layers has something to train, as torch's nn.Sequential(nn.LayerNorm(d)) does;
-            # the refusal below stays for a model with no trained parameter (activations only). The optimizer cases
-            # of lane w600a (member_cases_w600.json) start from one LayerNorm's known weights (1, 0) and were refused
-            has_linear = True
         elif k == LAYER_DROPOUT:
             if not (f >= Float32(0) and f < Float32(1)):
                 raise Error(_layer_name(i) + " (Dropout): the drop probability must be in [0, 1)")
@@ -493,8 +496,11 @@ def parse_model(prog: List[Int], ptab: List[Float32]) raises -> ModelSpec:
         s.farg.append(f)
         s.out_width.append(width)
         s.param_off.append(p_off)
-    if not has_linear:
-        raise Error("model: add at least one Linear layer")
+    # a model is admitted when some layer of it holds parameters (as torch's nn.Sequential(nn.LayerNorm(d)) trains):
+    # the refusal is for a model of activations alone (lane w716: the parameter count says it; a flag set by the
+    # layer kinds someone had listed refused every other kind that holds parameters)
+    if off == 0 and not bare:
+        raise Error(MODEL_NO_PARAMETERS)
     s.n_params = off
     return s^
 
@@ -539,11 +545,11 @@ def conv_in_per_group(spec: ModelSpec, i: Int) -> Int:
     return spec.in_shape[i].d[0] // conv_groups(spec, i)
 
 
-def parse_model_v2(prog: List[Int], ptab: List[Float32]) raises -> ModelSpec:
+def parse_model_v2(prog: List[Int], ptab: List[Float32], bare: Bool = False) raises -> ModelSpec:
     """Validate a version-2 description (SPEC2_*): the per-sample input
     shape, then the layers with their per-sample shapes, widths (the last
     axis) and parameter offsets. A Linear layer acts on the last axis; the
-    model's output must be one vector per sample."""
+    model's output must be one vector per sample. `bare` as `parse_model`'s."""
     var s = ModelSpec()
     s.version = SPEC2_VERSION
     if len(prog) < SPEC2_HEADER:
@@ -569,7 +575,6 @@ def parse_model_v2(prog: List[Int], ptab: List[Float32]) raises -> ModelSpec:
     if s.n_inputs >= MODEL_MAX_ROWS:
         raise Error("model: the input holds more than 2^24 - 1 values per sample")
     var off = 0
-    var has_linear = False
     for i in range(n):  # driver-loop: over layers
         var base = SPEC2_HEADER + SPEC2_RECORD * i
         var k = prog[base]
@@ -591,7 +596,6 @@ def parse_model_v2(prog: List[Int], ptab: List[Float32]) raises -> ModelSpec:
             var ld = rn_dims(cur)
             ld[cur.ndim - 1] = a0
             nxt = rn_shape(ld, _layer_name(i) + " (Linear)")
-            has_linear = True
         elif k == LAYER_RELU or k == LAYER_SIGMOID or k == LAYER_TANH or k == LAYER_SOFTMAX:
             pass
         elif k == LAYER_LAYER_NORM:
@@ -599,7 +603,6 @@ def parse_model_v2(prog: List[Int], ptab: List[Float32]) raises -> ModelSpec:
                 raise Error(_layer_name(i) + " (LayerNorm): epsilon must be positive")
             p_off = off
             off += 2 * width
-            has_linear = True  # lane w696: trained parameters (weight, bias), as in `parse_model` above
         elif k == LAYER_DROPOUT:
             if not (f >= Float32(0) and f < Float32(1)):
                 raise Error(_layer_name(i) + " (Dropout): the drop probability must be in [0, 1)")
@@ -694,9 +697,8 @@ def parse_model_v2(prog: List[Int], ptab: List[Float32]) raises -> ModelSpec:
             var ch = c
             var ol: Int
             if k == LAYER_ADAPTIVE_AVGPOOL1D:
-                if a0 < 1 or length % a0 != 0:
-                    raise Error(_layer_name(i) + " (AdaptiveAvgPool1d): output_size must be positive and divide "
-                                + "the length " + String(length))
+                if a0 < 1:
+                    raise Error(_layer_name(i) + " (AdaptiveAvgPool1d): output_size must be positive")
                 ol = a0
             else:
                 var ks: Int
@@ -801,14 +803,6 @@ def parse_model_v2(prog: List[Int], ptab: List[Float32]) raises -> ModelSpec:
             if k == LAYER_LM_HEAD and lm_head_tie(la, 0) >= 0:
                 nbk_check_tie(s.kinds, s.xargs, lm_head_tie(la, 0), i, la[0], cur.cols(), LAYER_EMBEDDING,
                               _layer_name(i))
-            # lm_head (lane neural-blocks-3-lm): the LM head is the model's projection layer
-            if k == LAYER_LM_HEAD:
-                has_linear = True
-            # nn-conv begin
-            # a transposed convolution is a learned projection (a convolutional autoencoder's output layer)
-            if nnc_is_projection(k):
-                has_linear = True
-            # nn-conv end
             var sizes = block_param_sizes(k, la, 0, cur)
             if len(sizes) > 0:
                 p_off = off
@@ -830,15 +824,12 @@ def parse_model_v2(prog: List[Int], ptab: List[Float32]) raises -> ModelSpec:
         s.out_width.append(nxt.cols())
         s.param_off.append(p_off)
         cur = nxt
-    if not has_linear:
-        # nn-unet-2: a model ending in a convolution over (channels, *spatial) samples projects with it (a
-        # segmentation network's final 1 x 1 convolution, UNet); tested only on this refusal's path.
-        # decisions-fix-1: only where the description admits it (SPEC2_SEG_OUTPUT); every other model is refused
-        # here with the words of before UNet.
-        # nn-layers-3d: a transposed 3-D convolution is a learned projection too (as nnc_is_projection says of the
-        # 2-D one), tested on this refusal path only
-        if not _seg_output_admitted(prog, s.kinds[len(s.kinds) - 1], cur) and not _has_kind(s.kinds, LAYER_CONV_TRANSPOSE3D):
-            raise Error("model: add at least one Linear layer")
+    # lane w716: a model is admitted when some layer of it holds parameters, whichever kind it is (`parse_model`). A
+    # flag named Linear, LayerNorm, lm_head and the transposed convolutions only, so torch's
+    # nn.Sequential(nn.Conv3d(1, 1, 2), nn.Flatten()), a GRU, an attention or a normalization alone was refused here.
+    # A convolution's (C, *spatial) output without flatten is refused below, in the output's words
+    if off == 0 and not bare:
+        raise Error(MODEL_NO_PARAMETERS)
     # lm_head (lane neural-blocks-3-lm): a final lm_head gives every position's logits, (length, vocab) per
     # sample; the outputs are that sample flat (n_samples, length * vocab), in the layer's row-major order
     var head_last = s.kinds[len(s.kinds) - 1] == LAYER_LM_HEAD
@@ -2121,6 +2112,11 @@ def _model_forward_v2[E: Exec, T: _ForwardTopology](
                 # the global mean of each (sample, channel) row: one blocked fold over the length
                 # (the (B C, L) matrix view), parallel over rows and blocks
                 h = tape.mean(ex, h, 1)
+            elif length % spec.arg0[i] != 0:
+                # lane w716a: PyTorch's windows floor(o L / S) .. ceil((o + 1) L / S), which may overlap (the adaptive
+                # bodies the 2-D layer and the session's operation run: the windows' bounds are the kernel's, from
+                # one descriptor of six words). An output that divides the length pays this one remainder a forward
+                h = nn_adaptive_avg_pool1d(tape, ex, h, spec.arg0[i])
             else:
                 # output_size divides the length: equal windows, an average pool
                 var win = length // spec.arg0[i]
@@ -4971,14 +4967,6 @@ def model_seg_output(kind: Int, shape: ShapeN) -> Bool:
     (a segmentation network's 1 x 1 output convolution) and its sample has a channel axis and spatial axes."""
     # nn-layers-3d: conv3d last, so a conv2d or conv1d output does the same two compares as before
     return (kind == LAYER_CONV2D or kind == LAYER_CONV1D or kind == LAYER_CONV3D) and shape.ndim >= 2
-
-
-def _has_kind(kinds: List[Int], kind: Int) -> Bool:
-    """True when a layer of the description has this code (parse_model_v2's refusal path only)."""
-    for k in kinds:  # driver-loop: over the model's layers (description metadata), on a refusal path
-        if k == kind:
-            return True
-    return False
 
 
 def model_seg_dims(spec: ModelSpec) raises -> Tuple[Int, Int]:

@@ -850,8 +850,10 @@ def check_coverage() raises:
     var y = List[Float32](length=8, fill=Float32(0))
     var nl = seq_new(List[Int]())
     try:
-        add0(nl, "sigmoid")
+        # (lane w716a: configured before its layer: configure refuses a model whose layers hold no parameter too,
+        # identity.sequential-refusals.no-parameters)
         compile_ok(nl, "mse", "adam", 0.001)
+        add0(nl, "sigmoid")
         refused_with(fit_y_refusal(nl, List[Float32](length=24, fill=Float32(0)), 8, 3, 1, y, 1),
                      "add at least one Linear layer", "no Linear layer")
     finally:
