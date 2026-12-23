@@ -8,11 +8,10 @@ and runs on the host with the other designs, every product pinned, so every mach
 
 `dft64`: a power of two by radix-2 stages whose twiddles are the family's rule (x_fft/fft_plan.mojo `fft_cos_sin64`);
 another length by Bluestein's convolution over them. No state."""
-from std.math import sqrt
 from core.host_parallel import host_parallelize
 from signal.poly_math import c64_scale
 from signal.sig_math import (
-    C64, PI64, c64_abs, c64_add, c64_conj, c64_mul, c64_sub, cospi64, exp64, log64, m64, sinpi64,
+    C64, PI64, c64_abs, c64_add, c64_conj, c64_mul, c64_sub, cospi64, exp64, log64, m64, sinpi64, sqrt64,
 )
 from x_fft.fft_plan import fft_cos_sin64
 
@@ -130,10 +129,10 @@ def minimum_phase_taps(h: List[Float64], hilbert: Bool, n_fft_in: Int, half: Boo
             least = v if k == 0 else min(least, v)
         var dp = most - 1.0
         var ds = 0.0 - least
-        var root = sqrt(1.0 + dp + ds) + sqrt(1.0 - dp + ds)
+        var root = sqrt64(1.0 + dp + ds) + sqrt64(1.0 - dp + ds)
         var scale = 4.0 / m64(root, root)
         for k in range(length):  # small-loop(a design's numbers)
-            size[k] = sqrt(m64(size[k] + ds, scale)) + 1e-10
+            size[k] = sqrt64(m64(size[k] + ds, scale)) + 1e-10
         made = dft64(_logs(size, Float64(1)), True)
         var middle = length // 2
         for k in range(length):  # small-loop(a design's numbers)

@@ -22,7 +22,7 @@ frequencies agree with SciPy's to about that; the product's other minimizer, opt
 another family's.)
 
 No state."""
-from std.math import ceil, floor, sqrt
+from std.math import ceil, floor
 from core.d64_math import dcosh, dpow10, dsinh, dtanpi
 from core.d64_words import D64, dv, dw
 from core.special_d64 import sd_expm1
@@ -34,6 +34,7 @@ from signal.design_words import (
 from signal.poly_math import c64_scale
 from signal.sig_math import (
     C64, PI64, c64_abs, c64_add, c64_conj, c64_div, c64_mul, c64_neg, c64_sub, exp64, log64, m64, pow64,
+    sqrt64,
 )
 from x_fft.r2r_body import datan_pos
 
@@ -66,12 +67,12 @@ def pow10m1(x: Float64) -> Float64:
 
 def acosh64(x: Float64) -> Float64:
     """log(x + sqrt(x^2 - 1)), x >= 1."""
-    return log64(x + sqrt(m64(x - 1.0, x + 1.0)))
+    return log64(x + sqrt64(m64(x - 1.0, x + 1.0)))
 
 
 def asinh64(x: Float64) -> Float64:
     """x >= 0; by log1p's argument below 1, where the plain form loses digits."""
-    var root = sqrt(m64(x, x) + 1.0)
+    var root = sqrt64(m64(x, x) + 1.0)
     if x < 1.0:
         var u = x + m64(x, x) / (1.0 + root)
         # log(1 + u) with the rounding of 1 + u put back
@@ -85,10 +86,10 @@ def asinh64(x: Float64) -> Float64:
 def ellipk_c(complement: Float64) -> Float64:
     """K(m) for 1 - m = `complement` in (0, 1]: pi / (2 agm(1, sqrt(1 - m)))."""
     var a = Float64(1.0)
-    var g = sqrt(complement)
+    var g = sqrt64(complement)
     for _ in range(40):  # small-loop(the mean converges quadratically)
         var next = (a + g) * 0.5
-        g = sqrt(m64(a, g))
+        g = sqrt64(m64(a, g))
         if abs(next - g) <= m64(2.220446049250313e-16, next):
             a = next
             break
@@ -117,7 +118,7 @@ struct Jacobi(ImplicitlyCopyable, Movable):
         var c = Float64(1.0)
         for _ in range(20):  # small-loop(the mean converges quadratically)
             means.append(a)
-            kc = sqrt(kc)
+            kc = sqrt64(kc)
             roots.append(kc)
             c = 0.5 * (a + kc)
             if abs(a - kc) <= m64(1e-9, a):
@@ -137,7 +138,7 @@ struct Jacobi(ImplicitlyCopyable, Movable):
                 c = m64(c, d)
                 d = (roots[i] + t) / (b + t)
                 t = c / b
-            var r = 1.0 / sqrt(m64(c, c) + 1.0)
+            var r = 1.0 / sqrt64(m64(c, c) + 1.0)
             s = r if s >= 0.0 else -r
             k = m64(c, s)
         self.sn = s
@@ -147,15 +148,15 @@ struct Jacobi(ImplicitlyCopyable, Movable):
 
 def _inverse_sc(w: Float64, m: Float64) raises -> Float64:
     """z with sc(z, 1 - m) = w (SciPy's _arc_jac_sc1): the Landen steps of sn^-1 at i w, whose values stay imaginary."""
-    var k = sqrt(m)
+    var k = sqrt64(m)
     var scale = Float64(1.0)
     var t = w
     var steps = 0
     while k != 0.0:  # small-loop(at most 10 steps)
-        var kp = sqrt(m64(1.0 - k, 1.0 + k))
+        var kp = sqrt64(m64(1.0 - k, 1.0 + k))
         var next = (1.0 - kp) / (1.0 + kp)
         var kt = m64(k, t)
-        t = 2.0 * t / m64(1.0 + next, 1.0 + sqrt(1.0 + m64(kt, kt)))
+        t = 2.0 * t / m64(1.0 + next, 1.0 + sqrt64(1.0 + m64(kt, kt)))
         scale = m64(scale, 1.0 + next)
         k = next
         steps += 1
@@ -214,12 +215,12 @@ def ellipap(n: Int, rp: Float64, rs: Float64) raises -> Zpk:
     """scipy.signal.ellipap, n >= 1."""
     var f = Zpk()
     if n == 1:
-        var p = -sqrt(1.0 / pow10m1(0.1 * rp))
+        var p = -sqrt64(1.0 / pow10m1(0.1 * rp))
         f.p.append(C64(p, Float64(0)))
         f.k = -p
         return f^
     var eps_sq = pow10m1(0.1 * rp)
-    var eps = sqrt(eps_sq)
+    var eps = sqrt64(eps_sq)
     var ck1_sq = eps_sq / pow10m1(0.1 * rs)
     if not (ck1_sq > 0.0 and ck1_sq < 1.0):
         raise Error("ValueError: Cannot design a filter with given rp and rs specifications.")
@@ -239,7 +240,7 @@ def ellipap(n: Int, rp: Float64, rs: Float64) raises -> Zpk:
     var r = _inverse_sc(1.0 / eps, ck1_sq)
     var v0 = m64(capk, r) / m64(Float64(n), k1)
     var v = Jacobi(v0, m)
-    var root_m = sqrt(m)
+    var root_m = sqrt64(m)
     var points = List[Jacobi]()
     for j in range(1 - n % 2, n, 2):  # small-loop(half the order)
         points.append(Jacobi(m64(Float64(j), capk) / Float64(n), 1.0 - m))
@@ -261,7 +262,7 @@ def ellipap(n: Int, rp: Float64, rs: Float64) raises -> Zpk:
         f.p.append(c64_conj(f.p[i]))
     f.k = c64_div(_product_neg(f.p), _product_neg(f.z)).re
     if n % 2 == 0:
-        f.k = f.k / sqrt(1.0 + eps_sq)
+        f.k = f.k / sqrt64(1.0 + eps_sq)
     return f^
 
 
@@ -431,7 +432,7 @@ def iir_zpk(ftype: Int, n: Int, wn: List[Float64], rp: Float64, rs: Float64, bty
     if btype == BT_LOWPASS or btype == BT_HIGHPASS:
         f = zpk_change_band(f, btype, w[0], Float64(0))
     else:
-        f = zpk_change_band(f, btype, sqrt(m64(w[0], w[1])), w[1] - w[0])
+        f = zpk_change_band(f, btype, sqrt64(m64(w[0], w[1])), w[1] - w[0])
     if not analog:
         f = zpk_to_digital(f, 2.0)
     return f^
@@ -551,7 +552,7 @@ def tf_bilinear(b_in: List[Float64], a_in: List[Float64], fs: Float64) -> TfForm
     var b = _without_lead(b_in)
     var a = _without_lead(a_in)
     var n = max(max(len(a), len(b)) - 1, 0)
-    var fac = sqrt(fs * 2.0)
+    var fac = sqrt64(fs * 2.0)
     return TfForm(_bilinear_side(b, n, fac), _bilinear_side(a, n, fac))
 
 
@@ -586,7 +587,7 @@ struct _Losses(ImplicitlyCopyable, Movable):
             self.above = ellipk_c(loss / stop)
             self.below = ellipk_c(1.0 - loss / stop)
         else:
-            self.above = acosh64(sqrt(stop / loss))
+            self.above = acosh64(sqrt64(stop / loss))
 
 
 def _order_real(g: _Losses, nat: Float64) -> Float64:
@@ -698,17 +699,17 @@ def iir_order(kind: Int, wp_in: List[Float64], ws_in: List[Float64], gpass: Floa
             var x0: Float64
             var x1: Float64
             if form == 3:
-                var root = sqrt(m64(wide, wide) + 4.0 * m64(m64(w0, w0), both))
+                var root = sqrt64(m64(wide, wide) + 4.0 * m64(m64(w0, w0), both))
                 x0 = abs((wide + root) / (2.0 * w0))
                 x1 = abs((wide - root) / (2.0 * w0))
             else:
                 var arm = m64(w0, wide) * 0.5
-                var root = sqrt(m64(arm, arm) + both)
+                var root = sqrt64(m64(arm, arm) + both)
                 x0 = abs(arm + root)
                 x1 = abs(root - arm)
             w = [min(x0, x1), max(x0, x1)]
     elif kind == FT_CHEBY2:
-        var v = acosh64(sqrt(pow10m1(0.1 * gstop) / pow10m1(0.1 * gpass)))
+        var v = acosh64(sqrt64(pow10m1(0.1 * gstop) / pow10m1(0.1 * gpass)))
         var shrink = 1.0 / dv(dcosh(dw(v / Float64(found.order))))
         if form == 1:
             w[0] = passb[0] / shrink
@@ -718,7 +719,7 @@ def iir_order(kind: Int, wp_in: List[Float64], ws_in: List[Float64], gpass: Floa
             var by = shrink if form == 3 else 1.0 / shrink
             var arm = m64(by, passb[0] - passb[1]) * 0.5
             var both = m64(passb[0], passb[1])
-            var x0 = arm + sqrt(m64(arm, arm) + both)
+            var x0 = arm + sqrt64(m64(arm, arm) + both)
             w = [x0, both / x0]
     for i in range(len(w)):  # small-loop(one or two frequencies)
         var x = w[i] if analog else 2.0 * atan64(w[i]) / PI64
