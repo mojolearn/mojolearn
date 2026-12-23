@@ -1,9 +1,8 @@
 function varargout = ndtri(varargin)
 %NDTRI  The inverse of ndtr: the standard normal quantile x with ndtr(x) = y, element by element (scipy.special.ndtri). -inf at 0, +inf at 1, NaN outside [0, 1] and for NaN. A float32 array gives float32 results from the library's float32 quantile (Wichura's AS 241 PPND7, about seven significant digits); float64 or integer input gives float64 (AS 241 PPND16, about sixteen). Example: ndtri([0.5, 0.975]) is [0.0, 1.959963984540054].
-%   [result] = mojolearn.special.ndtri(y, out, Name, Value, ...)
+%   [result] = mojolearn.special.ndtri(y, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     y: an array (F32/F64).
-%     out: an array (F32/F64), optional.
 %     where: NumPy's ufunc mask: only True (every element) is supported (bool|array, default true).
 %     casting: NumPy's ufunc casting rule: only 'same_kind' is supported (str, default "same_kind").
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).

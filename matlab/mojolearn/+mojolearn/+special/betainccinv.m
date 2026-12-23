@@ -1,11 +1,10 @@
 function varargout = betainccinv(varargin)
 %BETAINCCINV  Inverse of the complemented regularized incomplete beta function, as scipy.special.betainccinv: x with betaincc(a, b, x) = y (1 at y = 0, 0 at y = 1), solved on the complement directly so a small y keeps its digits. Example: betainccinv(7, 2.5, 0.875) gives x with betaincc(7, 2.5, x) = 0.875.
-%   [result] = mojolearn.special.betainccinv(a, b, y, out, Name, Value, ...)
+%   [result] = mojolearn.special.betainccinv(a, b, y, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     a: an array (F64/F32).
 %     b: an array (F64/F32).
 %     y: an array (F64/F32).
-%     out: an array (F64/F32), optional.
 %     where: NumPy's ufunc mask; only True (every element computed) (bool, default true).
 %     casting: NumPy's ufunc casting rule; only 'same_kind' (str, default "same_kind").
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).

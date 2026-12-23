@@ -3,7 +3,6 @@ function varargout = fftn(varargin)
 %   [result] = mojolearn.fft.fftn(x, s, axes, norm, overwrite_x, workers, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     x: an array (F32/C64).
-%     out: an array (F32/C64), optional.
 %     s: Lengths of the transform along axes (-1 keeps the input's); None is the input's lengths (tuple|list|None, default null).
 %     axes: Axes to transform; None is the last len(s) axes, or every axis without s. An axis named twice is transformed twice (tuple|list|None, default null).
 %     norm: Scaling over the product of the transformed lengths (str|None, default null).

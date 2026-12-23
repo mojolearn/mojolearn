@@ -73,7 +73,7 @@ ATTRIBUTE_CASES = [
 
 #: (case, module, name, output, values {key: value}, arrays [(key, dtype, shape, values)])
 FUNCTION_CASES = [
-    ('lm_embedding', 'training', 'embedding_forward', 'y', {}, [('weight', 'F32', (3, 2), [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]), ('ids', 'I32', (2,), [2, 0])]),
+    ('lm_embedding', 'training', 'embedding_forward', 'y', {}, [('input', 'I32', (2,), [2, 0]), ('weight', 'F32', (3, 2), [1.0, 2.0, 3.0, 4.0, 5.0, 6.0])]),
     ('lm_rms_norm', 'training', 'rms_norm_forward', 'y', {'eps': 0.0}, [('x', 'F32', (1, 2), [1.0, 1.0]), ('weight', 'F32', (2,), [2.0, 3.0])]),
     ('lm_linear', 'training', 'linear_forward', 'y', {}, [('a', 'F32', (1, 2), [1.0, 2.0]), ('weight', 'F32', (2, 2), [1.0, 1.0, 2.0, 0.0])]),
     ('layer_norm', '', 'layer_norm_forward', 'y', {'eps': 0.0}, [('x', 'F32', (1, 2), [1.0, 3.0])]),

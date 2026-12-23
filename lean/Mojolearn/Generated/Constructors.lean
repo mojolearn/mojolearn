@@ -15,6 +15,9 @@ import Mojolearn.Generated.Estimators.Part07
 import Mojolearn.Generated.Estimators.Part08
 import Mojolearn.Generated.Estimators.Part09
 import Mojolearn.Generated.Estimators.Part10
+import Mojolearn.Generated.Estimators.Part11
+import Mojolearn.Generated.Estimators.Part12
+import Mojolearn.Generated.Estimators.Part13
 
 namespace Mojolearn
 
@@ -234,8 +237,8 @@ end GradientBoosting
 
 namespace LanguageModelTrainer
 
-/-- The parameters of `LanguageModelTrainer.from_checkpoint` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure FromCheckpointParams where
+/-- The parameters of `LanguageModelTrainer.load` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure LoadParams where
   /-- The checkpoint file. Required. -/
   path : Arg := .unset
   /-- As for the constructor. Default: `none`. -/
@@ -252,12 +255,12 @@ structure FromCheckpointParams where
   schedule : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def FromCheckpointParams.toArgs (p : FromCheckpointParams) : Array (String × Arg) :=
+def LoadParams.toArgs (p : LoadParams) : Array (String × Arg) :=
   #[("path", p.path), ("resident", p.resident), ("device", p.device), ("devices", p.devices), ("logical_shards", p.logicalShards), ("pool_optimizer", p.poolOptimizer), ("schedule", p.schedule)]
 
-/-- Restore a trainer from a JSON checkpoint written by export_checkpoint. (Python's `LanguageModelTrainer.from_checkpoint`; its parameters and `kwargs` by Python name.) -/
-def fromCheckpoint (p : FromCheckpointParams := {}) (kwargs : Kwargs := #[]) : IO LanguageModelTrainer := do
-  return ⟨← Runtime.construct "LanguageModelTrainer.from_checkpoint" (Runtime.given p.toArgs kwargs) Option.none⟩
+/-- Restore a trainer from a JSON checkpoint written by save, to continue its training. (Python's `LanguageModelTrainer.load`; its parameters and `kwargs` by Python name.) -/
+def load (p : LoadParams := {}) (kwargs : Kwargs := #[]) : IO LanguageModelTrainer := do
+  return ⟨← Runtime.construct "LanguageModelTrainer.load" (Runtime.given p.toArgs kwargs) Option.none⟩
 
 end LanguageModelTrainer
 
@@ -361,7 +364,7 @@ structure ForInferenceFromCheckpointParams where
 def ForInferenceFromCheckpointParams.toArgs (p : ForInferenceFromCheckpointParams) : Array (String × Arg) :=
   #[("path", p.path), ("threaded", p.threaded), ("threads", p.threads), ("device", p.device)]
 
-/-- Load the parameters of a JSON checkpoint written by export_checkpoint, with the trainer's own integrity checks, into a LanguageModelTrainer that runs the model and holds no optimizer state (as for_inference makes it). (Python's `LanguageModelTrainer.for_inference_from_checkpoint`; its parameters and `kwargs` by Python name.) -/
+/-- Load the parameters of a JSON checkpoint written by save, with the trainer's own integrity checks, into a LanguageModelTrainer that runs the model and holds no optimizer state (as for_inference makes it). (Python's `LanguageModelTrainer.for_inference_from_checkpoint`; its parameters and `kwargs` by Python name.) -/
 def forInferenceFromCheckpoint (p : ForInferenceFromCheckpointParams := {}) (kwargs : Kwargs := #[]) : IO LanguageModelTrainer := do
   return ⟨← Runtime.construct "LanguageModelTrainer.for_inference_from_checkpoint" (Runtime.given p.toArgs kwargs) Option.none⟩
 
@@ -621,57 +624,6 @@ def fromPretrained (p : FromPretrainedParams := {}) (kwargs : Kwargs := #[]) : I
 
 end Embedding
 
-namespace ConstantLR
-
-/-- The parameters of `ConstantLR.from_config` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure FromConfigParams where
-  /-- A dict as config() returns it. Required. -/
-  cfg : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def FromConfigParams.toArgs (p : FromConfigParams) : Array (String × Arg) :=
-  #[("cfg", p.cfg)]
-
-/-- The schedule config() describes: the class its 'kind' names ('constant', 'linear' or 'cosine'), as Python's staticmethod makes it whichever class it is called on. (Python's `ConstantLR.from_config`; its parameters and `kwargs` by Python name.) -/
-def fromConfig (p : FromConfigParams := {}) (kwargs : Kwargs := #[]) : IO ConstantLR := do
-  return ⟨← Runtime.construct "ConstantLR.from_config" (Runtime.given p.toArgs kwargs) Option.none⟩
-
-end ConstantLR
-
-namespace WarmupLinearLR
-
-/-- The parameters of `WarmupLinearLR.from_config` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure FromConfigParams where
-  /-- A dict as config() returns it. Required. -/
-  cfg : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def FromConfigParams.toArgs (p : FromConfigParams) : Array (String × Arg) :=
-  #[("cfg", p.cfg)]
-
-/-- The schedule config() describes (the class its 'kind' names). (Python's `WarmupLinearLR.from_config`; its parameters and `kwargs` by Python name.) -/
-def fromConfig (p : FromConfigParams := {}) (kwargs : Kwargs := #[]) : IO WarmupLinearLR := do
-  return ⟨← Runtime.construct "WarmupLinearLR.from_config" (Runtime.given p.toArgs kwargs) Option.none⟩
-
-end WarmupLinearLR
-
-namespace WarmupCosineLR
-
-/-- The parameters of `WarmupCosineLR.from_config` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure FromConfigParams where
-  /-- A dict as config() returns it. Required. -/
-  cfg : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def FromConfigParams.toArgs (p : FromConfigParams) : Array (String × Arg) :=
-  #[("cfg", p.cfg)]
-
-/-- The schedule config() describes (the class its 'kind' names). (Python's `WarmupCosineLR.from_config`; its parameters and `kwargs` by Python name.) -/
-def fromConfig (p : FromConfigParams := {}) (kwargs : Kwargs := #[]) : IO WarmupCosineLR := do
-  return ⟨← Runtime.construct "WarmupCosineLR.from_config" (Runtime.given p.toArgs kwargs) Option.none⟩
-
-end WarmupCosineLR
-
 namespace SCVI
 
 /-- The parameters of `SCVI.load` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
@@ -697,30 +649,9 @@ end SCVI
 
 namespace Sequential
 
-/-- The parameters of `Sequential.from_checkpoint` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure FromCheckpointParams where
-  /-- A file written by save_checkpoint or export. Required. -/
-  path : Arg := .unset
-  /-- Numeric mode of the loaded model. None uses the library default. One of: "fast", "identical". Default: `none`. -/
-  numericMode : Arg := .unset
-  /-- Device of the loaded model. One of: "gpu", "cpu". Default: `none`. -/
-  device : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def FromCheckpointParams.toArgs (p : FromCheckpointParams) : Array (String × Arg) :=
-  #[("path", p.path), ("numeric_mode", p.numericMode), ("device", p.device)]
-
-/-- Load a model saved with save_checkpoint or export. (Python's `Sequential.from_checkpoint`; its parameters and `kwargs` by Python name.) -/
-def fromCheckpoint (p : FromCheckpointParams := {}) (kwargs : Kwargs := #[]) : IO Sequential := do
-  return ⟨← Runtime.construct "Sequential.from_checkpoint" (Runtime.given p.toArgs kwargs) Option.none⟩
-
-end Sequential
-
-namespace Sequential
-
 /-- The parameters of `Sequential.load` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
 structure LoadParams where
-  /-- A file written by export or save_checkpoint. Required. -/
+  /-- A file written by save (with or without the optimizer state). Required. -/
   path : Arg := .unset
   /-- Numeric mode of the loaded model. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
@@ -731,7 +662,7 @@ structure LoadParams where
 def LoadParams.toArgs (p : LoadParams) : Array (String × Arg) :=
   #[("path", p.path), ("numeric_mode", p.numericMode), ("device", p.device)]
 
-/-- Load a model saved with export (or save_checkpoint); the same as from_checkpoint. (Python's `Sequential.load`; its parameters and `kwargs` by Python name.) -/
+/-- Load a model written by `save`: with the training state it was saved with (optimizer=True), `fit(X, y, resume=True)` continues the training exactly where it stopped; a model saved with optimizer=False predicts as the saved one did. (Python's `Sequential.load`; its parameters and `kwargs` by Python name.) -/
 def load (p : LoadParams := {}) (kwargs : Kwargs := #[]) : IO Sequential := do
   return ⟨← Runtime.construct "Sequential.load" (Runtime.given p.toArgs kwargs) Option.none⟩
 
@@ -799,7 +730,7 @@ structure LanguageModelParams where
 def LanguageModelParams.toArgs (p : LanguageModelParams) : Array (String × Arg) :=
   #[("config", p.config), ("parameters", p.parameters), ("lr", p.lr), ("betas", p.betas), ("eps", p.eps), ("weight_decay", p.weightDecay), ("numeric_mode", p.numericMode), ("device", p.device), ("ignore_index", p.ignoreIndex)]
 
-/-- Build a decoder language model as a compiled Sequential. (Python's `Sequential.LanguageModel`; its parameters and `kwargs` by Python name.) -/
+/-- Build a decoder language model as a configured Sequential. (Python's `Sequential.LanguageModel`; its parameters and `kwargs` by Python name.) -/
 def LanguageModel (p : LanguageModelParams := {}) (kwargs : Kwargs := #[]) : IO Sequential := do
   return ⟨← Runtime.construct "LanguageModel" (Runtime.given p.toArgs kwargs) Option.none⟩
 

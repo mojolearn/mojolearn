@@ -20,6 +20,62 @@
 --   NAdam.bind_params: the adapter's own call (a hidden method of the construction): no public method
 --   Program.describe: the adapter's own call (a hidden method of the construction): no public method
 --   ImportedProgram.describe: the adapter's own call (a hidden method of the construction): no public method
+--   RAdam.bind_params: the adapter's own call (a hidden method of the construction): no public method
+--   Adadelta.bind_params: the adapter's own call (a hidden method of the construction): no public method
+--   fft.fft.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   fft.ifft.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   fft.rfft.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   fft.irfft.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   fft.hfft.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   fft.ihfft.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   fft.fftn.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   fft.ifftn.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   fft.rfftn.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   fft.irfftn.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   fft.fft2.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   fft.ifft2.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   fft.rfft2.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   fft.irfft2.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   spatial.distance.cdist.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   spatial.distance.pdist.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   special.erf.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   special.erfc.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   special.ndtr.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   special.ndtri.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   special.gammaln.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   special.digamma.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   special.psi.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   special.expit.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   special.logit.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   special.log_expit.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   special.log1p.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   special.expm1.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   special.xlogy.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   special.xlog1py.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   special.entr.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   special.rel_entr.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   special.softplus.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   special.i0.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   special.zeta.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   special.betainc.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   special.betaincc.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   special.betaincinv.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   special.betainccinv.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   special.gammainc.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   special.gammaincc.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   special.gammaincinv.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   special.gammainccinv.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   special.stdtr.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   special.stdtrit.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   special.chdtr.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   special.chdtrc.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   special.chdtri.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   special.fdtr.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   special.fdtrc.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   special.fdtri.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   special.gdtr.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   special.gdtrc.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   special.log_ndtr.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
 import Mojolearn.Generated.Constants
 import Mojolearn.Generated.Estimators.Part00
 import Mojolearn.Generated.Estimators.Part01
@@ -32,6 +88,9 @@ import Mojolearn.Generated.Estimators.Part07
 import Mojolearn.Generated.Estimators.Part08
 import Mojolearn.Generated.Estimators.Part09
 import Mojolearn.Generated.Estimators.Part10
+import Mojolearn.Generated.Estimators.Part11
+import Mojolearn.Generated.Estimators.Part12
+import Mojolearn.Generated.Estimators.Part13
 import Mojolearn.Generated.Functions.Part00
 import Mojolearn.Generated.Functions.Part01
 import Mojolearn.Generated.Functions.Part02

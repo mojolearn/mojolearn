@@ -13,7 +13,7 @@
 
 SEXP ml_core_symbols(void);
 SEXP ml_bind(SEXP, SEXP);
-SEXP ml_select(SEXP, SEXP, SEXP);
+SEXP ml_select(SEXP, SEXP, SEXP, SEXP);
 SEXP ml_abi_check(SEXP);
 SEXP ml_new_named(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
 SEXP ml_new_framework(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
@@ -61,7 +61,7 @@ SEXP ml_free(SEXP);
 static const R_CallMethodDef call_methods[] = {
     {"ml_core_symbols", (DL_FUNC)&ml_core_symbols, 0},
     {"ml_bind", (DL_FUNC)&ml_bind, 2},
-    {"ml_select", (DL_FUNC)&ml_select, 3},
+    {"ml_select", (DL_FUNC)&ml_select, 4},
     {"ml_abi_check", (DL_FUNC)&ml_abi_check, 1},
     {"ml_new_named", (DL_FUNC)&ml_new_named, 9},
     {"ml_new_framework", (DL_FUNC)&ml_new_framework, 10},

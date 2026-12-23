@@ -15,7 +15,7 @@ classdef DiffusionMap < mojolearn.Model
 
     properties (Dependent)
         embedding_  % The diffusion components (Scanpy's X_diffmap).
-        eigenvalues_  % Their eigenvalues, decreasing (Scanpy's diffmap_evals).
+        eigenvalues_  % Their eigenvalues, decreasing (Scanpy's diffmap_evals): the n_comps eigenvalues of largest magnitude, so a negative one can be among them.
         n_features_in_  % Number of nodes of the graph.
     end
 

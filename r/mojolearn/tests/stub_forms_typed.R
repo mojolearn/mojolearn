@@ -490,31 +490,6 @@ test_that("Embedding", {
   check(last_record(), list(list("construct Embedding", character(0)), list("value num_embeddings", c("kind=INT", "integer=2")), list("value embedding_dim", c("kind=INT", "integer=2")), list("value padding_idx", c("kind=INT", "integer=2")), list("value norm_type", c("kind=FLOAT", "number=0.5")), list("value scale_grad_by_freq", c("kind=BOOL", "number=1")), list("value plan", c("kind=TEXT", "text=scan"))))
 })
 
-test_that("StepLR", {
-  m <- mojolearn:::step_lr(base_lr = 0.5, step_size = 2L, gamma = 0.5)
-  check(last_record(), list(list("construct StepLR", character(0)), list("value base_lr", c("kind=FLOAT", "number=0.5")), list("value step_size", c("kind=INT", "integer=2")), list("value gamma", c("kind=FLOAT", "number=0.5"))))
-})
-
-test_that("ExponentialLR", {
-  m <- mojolearn:::exponential_lr(base_lr = 0.5, gamma = 0.5)
-  check(last_record(), list(list("construct ExponentialLR", character(0)), list("value base_lr", c("kind=FLOAT", "number=0.5")), list("value gamma", c("kind=FLOAT", "number=0.5"))))
-})
-
-test_that("OneCycleLR", {
-  m <- mojolearn:::one_cycle_lr(max_lr = 0.5, total_steps = 2L, pct_start = 0.5, anneal_strategy = "linear", three_phase = TRUE)
-  check(last_record(), list(list("construct OneCycleLR", character(0)), list("value max_lr", c("kind=FLOAT", "number=0.5")), list("value total_steps", c("kind=INT", "integer=2")), list("value pct_start", c("kind=FLOAT", "number=0.5")), list("value anneal_strategy", c("kind=TEXT", "text=linear")), list("value three_phase", c("kind=BOOL", "number=1"))))
-})
-
-test_that("ConstantLR", {
-  m <- mojolearn:::constant_lr(peak_lr = 0.5, warmup_steps = 2L)
-  check(last_record(), list(list("construct ConstantLR", character(0)), list("value peak_lr", c("kind=FLOAT", "number=0.5")), list("value warmup_steps", c("kind=INT", "integer=2"))))
-})
-
-test_that("WarmupLinearLR", {
-  m <- mojolearn:::warmup_linear_lr(peak_lr = 0.5, warmup_steps = 2L, min_lr = 0.5)
-  check(last_record(), list(list("construct WarmupLinearLR", character(0)), list("value peak_lr", c("kind=FLOAT", "number=0.5")), list("value warmup_steps", c("kind=INT", "integer=2")), list("value min_lr", c("kind=FLOAT", "number=0.5"))))
-})
-
 test_that("BatchSource", {
   m <- mojolearn:::batch_source(path = "a", batch_size = 2L, target = "a", shuffle = FALSE, bucket_batches = 2L)
   check(last_record(), list(list("construct BatchSource", character(0)), list("value path", c("kind=TEXT", "text=a")), list("value batch_size", c("kind=INT", "integer=2")), list("value target", c("kind=TEXT", "text=a")), list("value shuffle", c("kind=BOOL", "number=0")), list("value bucket_batches", c("kind=INT", "integer=2"))))
@@ -533,4 +508,14 @@ test_that("Halton", {
 test_that("LeavePOut", {
   m <- mojolearn:::leave_p_out(p = 2L)
   check(last_record(), list(list("construct LeavePOut", character(0)), list("value p", c("kind=INT", "integer=2"))))
+})
+
+test_that("Sequential varargs", {
+  a_ <- mojolearn:::k_means()
+  b_ <- mojolearn:::k_means()
+  m1 <- mojolearn:::sequential(layers = list(a_, b_))
+  listed <- last_record()
+  m2 <- mojolearn:::sequential(a_, b_)
+  expect_true(grepl("kind=ESTIMATOR_LIST", listed, fixed = TRUE))
+  expect_identical(last_record(), listed)
 })

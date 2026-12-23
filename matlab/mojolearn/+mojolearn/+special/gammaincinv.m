@@ -1,10 +1,9 @@
 function varargout = gammaincinv(varargin)
 %GAMMAINCINV  Inverse of the regularized lower incomplete gamma function, as scipy.special.gammaincinv: x with gammainc(a, x) = y (0 at y = 0, +inf at y = 1), elementwise over the broadcast of a and y. a > 0, 0 <= y <= 1; NaN outside. Example: gammaincinv(0.5, 0.5) is 0.22746821.
-%   [result] = mojolearn.special.gammaincinv(a, y, out, Name, Value, ...)
+%   [result] = mojolearn.special.gammaincinv(a, y, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     a: an array (F64/F32).
 %     y: an array (F64/F32).
-%     out: an array (F64/F32), optional.
 %     where: NumPy's ufunc mask; only True (every element computed) (bool, default true).
 %     casting: NumPy's ufunc casting rule; only 'same_kind' (str, default "same_kind").
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).

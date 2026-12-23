@@ -1,10 +1,9 @@
 function varargout = stdtr(varargin)
 %STDTR  Student t distribution cumulative distribution function, as scipy.special.stdtr: the integral from -inf to t of the t density with df degrees of freedom, elementwise over the broadcast of df and t (the normal CDF at an infinite df). df > 0; NaN outside. Example: stdtr(3, 1) is 0.8044988905221148.
-%   [result] = mojolearn.special.stdtr(df, t, out, Name, Value, ...)
+%   [result] = mojolearn.special.stdtr(df, t, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     df: an array (F64/F32).
 %     t: an array (F64/F32).
-%     out: an array (F64/F32), optional.
 %     where: NumPy's ufunc mask; only True (every element computed) (bool, default true).
 %     casting: NumPy's ufunc casting rule; only 'same_kind' (str, default "same_kind").
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).

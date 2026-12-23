@@ -1,9 +1,8 @@
 function varargout = i0(varargin)
 %I0  The modified Bessel function of the first kind of order 0, I0(x), element by element (scipy.special.i0); even in x. +inf at +-inf and where it overflows (|x| above about 713), NaN for NaN. Computed in float64 by its power series in ascending terms (every term positive: no cancellation); a float32 array gives the float64 result rounded once to float32. Example: i0([0.0, 1.0]) is [1.0, 1.2660658777520082].
-%   [result] = mojolearn.special.i0(x, out, Name, Value, ...)
+%   [result] = mojolearn.special.i0(x, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     x: an array (F32/F64).
-%     out: an array (F32/F64), optional.
 %     where: NumPy's ufunc mask: only True (every element) is supported (bool|array, default true).
 %     casting: NumPy's ufunc casting rule: only 'same_kind' is supported (str, default "same_kind").
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).

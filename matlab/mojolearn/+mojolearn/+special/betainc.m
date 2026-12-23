@@ -1,11 +1,10 @@
 function varargout = betainc(varargin)
 %BETAINC  Regularized incomplete beta function I_x(a, b) = Gamma(a+b) / (Gamma(a) Gamma(b)) * integral from 0 to x of t^(a-1) (1-t)^(b-1) dt, as scipy.special.betainc: the CDF of the beta distribution, elementwise over the broadcast of a, b and x. a, b >= 0 and 0 <= x <= 1; at a = 0 or b = 0 (and infinite a or b) the pointwise limits in x SciPy states; NaN outside the domain. The same bits on every device. Example: betainc(2.2, 3.1, 0.4) is 0.49339638807619446.
-%   [result] = mojolearn.special.betainc(a, b, x, out, Name, Value, ...)
+%   [result] = mojolearn.special.betainc(a, b, x, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     a: an array (F64/F32).
 %     b: an array (F64/F32).
 %     x: an array (F64/F32).
-%     out: an array (F64/F32), optional.
 %     where: NumPy's ufunc mask; only True (every element computed) (bool, default true).
 %     casting: NumPy's ufunc casting rule; only 'same_kind' (str, default "same_kind").
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).

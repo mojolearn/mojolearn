@@ -1,9 +1,9 @@
 function varargout = embedding_forward(varargin)
-%EMBEDDING_FORWARD  Embedding lookup: weight[ids].
-%   [y] = mojolearn.training.embedding_forward(weight, ids, Name, Value, ...)
+%EMBEDDING_FORWARD  Embedding lookup: weight[input], as torch.nn.functional.embedding(input, weight).
+%   [y] = mojolearn.training.embedding_forward(input, weight, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     weight: an array (F32).
-%     ids: an array (I32).
+%     input: an array (I32).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: y

@@ -6,8 +6,8 @@
 #ifndef MOJOLEARN_FUNCTIONS_H
 #define MOJOLEARN_FUNCTIONS_H
 
-#define MOJOLEARN_FUNCTION_COUNT 723
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 219603972708134361LL
+#define MOJOLEARN_FUNCTION_COUNT 738
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 378543131771183665LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -2743,7 +2743,7 @@
  */
 
 #define MOJOLEARN_FN_LINALG_QR "linalg.qr"
-/* linalg.qr: Compute the QR decomposition a = Q R of a matrix (scipy.linalg.qr), Q orthogonal and R upper triangular, by Householder reflections. mode 'full' (the default) gives Q (M, M) and R (M, N); 'economic' Q (M, K) and R (K, N), K = min(M, N); 'r' the tuple (R,) with R (M, N); 'raw' ((qr, tau), R): qr (M, N) the factored matrix as LAPACK geqrf leaves it (R in its upper part, the reflectors below), tau (K,) the reflectors' scales, and R (K, N). a may be a stack (..., M, N), factored matrix by matrix; an empty a gives SciPy's empty answer (with 'full', Q the identity of order M). The sign rule, the same on every route and every column: R's diagonal is non-negative, its rows and Q's columns flipped together (LAPACK leaves a negative diagonal where the Householder step chooses it; 'raw' keeps geqrf's own signs). Differences from SciPy: the results are float32 (float64 input is converted once), computed in one fixed order so the same bits come out on the CPU and on every GPU, and the signs follow the rule above; overwrite_a never writes a; lwork, which SciPy 1.18 no longer reads, is not read; pivoting=True (the column-pivoted factorization) is refused. Raises ValueError for an unknown mode, for an a of fewer than two dimensions, or (with check_finite) for an infinity or NaN. Example: qr([[1, 2], [3, 4]]) is Q = [[0.3162278, 0.9486833], [0.9486833, -0.3162278]], R = [[3.1622777, 4.4271887], [0, 0.6324555]].
+/* linalg.qr: Compute the QR decomposition a = Q R of a matrix (scipy.linalg.qr), Q orthogonal and R upper triangular, by Householder reflections. mode 'full' (the default) gives Q (M, M) and R (M, N); 'economic' Q (M, K) and R (K, N), K = min(M, N); 'r' the tuple (R,) with R (M, N); 'raw' ((qr, tau), R): qr (M, N) the factored matrix as LAPACK geqrf leaves it (R in its upper part, the reflectors below), tau (K,) the reflectors' scales, and R (K, N). a may be a stack (..., M, N), factored matrix by matrix; an empty a gives SciPy's empty answer (with 'full', Q the identity of order M). The sign rule, the same on every route and every column: R's diagonal is non-negative, its rows and Q's columns flipped together (LAPACK leaves a negative diagonal where the Householder step chooses it; 'raw' keeps geqrf's own signs). Differences from SciPy: the results are float32 (float64 input is converted once), computed in one fixed order so the same bits come out on the CPU and on every GPU, and the signs follow the rule above; the R of 'r' and of 'economic' for a tall a may differ from that of 'full' in the last places, because they are factored without forming the square Q; overwrite_a never writes a; lwork, which SciPy 1.18 no longer reads, is not read; pivoting=True (the column-pivoted factorization) is refused. Raises ValueError for an unknown mode, for an a of fewer than two dimensions, or (with check_finite) for an infinity or NaN. Example: qr([[1, 2], [3, 4]]) is Q = [[0.3162278, 0.9486833], [0.9486833, -0.3162278]], R = [[3.1622777, 4.4271887], [0, 0.6324555]].
  *   devices cpu, gpu, modes identical, fast
  *   array  a                    x          F32/I32/I64/BF16/I8 [r,c]
  *   value  overwrite_a          ignored                construct default false
@@ -5950,6 +5950,156 @@
  *   output graph                state  I64 
  */
 
+#define MOJOLEARN_FN_NN_INIT_UNIFORM_ "nn.init.uniform_"
+/* nn.init.uniform_: Fill `tensor` with values drawn from the uniform distribution U(a, b), as torch.nn.init.uniform_. The values come from `generator`'s stream (each call takes its next stream; None draws new values each call), so one Generator gives the same values on every device; they are not PyTorch's random numbers. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer. Example: uniform_(w, -0.1, 0.1, generator=Generator(0)).
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   array  tensor               parameter  F32 [...]
+ *   value  a                    number                 fit_data  default 0.0
+ *   value  b                    number                 fit_data  default 1.0
+ *   value  generator            estimator              fit_data  default null
+ *   value  device               device                 construct default null
+ *   output result               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_NN_INIT_NORMAL_ "nn.init.normal_"
+/* nn.init.normal_: Fill `tensor` with values drawn from the normal distribution N(mean, std^2), as torch.nn.init.normal_. The values come from `generator`'s stream (None: new values each call); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   array  tensor               parameter  F32 [...]
+ *   value  mean                 number                 fit_data  default 0.0
+ *   value  std                  number                 fit_data  default 1.0
+ *   value  generator            estimator              fit_data  default null
+ *   value  device               device                 construct default null
+ *   output result               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_NN_INIT_TRUNC_NORMAL_ "nn.init.trunc_normal_"
+/* nn.init.trunc_normal_: Fill `tensor` with values drawn from the normal distribution N(mean, std^2) truncated to [a, b], as torch.nn.init.trunc_normal_ (its inverse-CDF method: a uniform draw between the normal CDF of the two ends, the normal quantile of it, times std plus mean, clamped to [a, b]). The values come from `generator`'s stream (None: new values each call); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer. A std of 0 raises ZeroDivisionError, as PyTorch's does; a mean more than two std outside [a, b] gives PyTorch's UserWarning ('mean is more than 2 std from [a, b] in nn.init.trunc_normal_. The distribution of values may be incorrect.').
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   array  tensor               parameter  F32 [...]
+ *   value  mean                 number                 fit_data  default 0.0
+ *   value  std                  number                 fit_data  default 1.0
+ *   value  a                    number                 fit_data  default -2.0
+ *   value  b                    number                 fit_data  default 2.0
+ *   value  generator            estimator              fit_data  default null
+ *   value  device               device                 construct default null
+ *   output result               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_NN_INIT_CONSTANT_ "nn.init.constant_"
+/* nn.init.constant_: Fill `tensor` with the value `val`, as torch.nn.init.constant_. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  tensor               parameter  F32 [...]
+ *   value  val                  number                 fit_data  default null
+ *   value  device               device                 construct default null
+ *   output result               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_NN_INIT_ONES_ "nn.init.ones_"
+/* nn.init.ones_: Fill `tensor` with ones, as torch.nn.init.ones_. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  tensor               parameter  F32 [...]
+ *   value  device               device                 construct default null
+ *   output result               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_NN_INIT_ZEROS_ "nn.init.zeros_"
+/* nn.init.zeros_: Fill `tensor` with zeros, as torch.nn.init.zeros_. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  tensor               parameter  F32 [...]
+ *   value  device               device                 construct default null
+ *   output result               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_NN_INIT_EYE_ "nn.init.eye_"
+/* nn.init.eye_: Fill the 2-D `tensor` with the identity matrix (ones where the row equals the column, zeros elsewhere), as torch.nn.init.eye_. Another number of dimensions raises ValueError. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  tensor               parameter  F32 [...]
+ *   value  device               device                 construct default null
+ *   output result               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_NN_INIT_DIRAC_ "nn.init.dirac_"
+/* nn.init.dirac_: Fill the 3-, 4- or 5-D `tensor` with the Dirac delta, as torch.nn.init.dirac_: zeros, and a one at the centre of the window of every output channel g * (size(0) // groups) + d and input channel d, for d below min(size(0) // groups, size(1)), so a convolution with these weights keeps its input's channels. Another number of dimensions, or a size(0) that `groups` does not divide, raises ValueError. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  tensor               parameter  F32 [...]
+ *   value  groups               number                 fit_data  default 1
+ *   value  device               device                 construct default null
+ *   output result               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_NN_INIT_XAVIER_UNIFORM_ "nn.init.xavier_uniform_"
+/* nn.init.xavier_uniform_: Fill `tensor` with Glorot (Xavier) uniform values, as torch.nn.init.xavier_uniform_: U(-a, a) with a = gain * sqrt(6 / (fan_in + fan_out)), where fan_in = size(1) and fan_out = size(0), each times the product of the sizes past the second. Fewer than two dimensions raise ValueError. The values come from `generator`'s stream (None: new values each call); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   array  tensor               parameter  F32 [...]
+ *   value  gain                 number                 fit_data  default 1.0
+ *   value  generator            estimator              fit_data  default null
+ *   value  device               device                 construct default null
+ *   output result               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_NN_INIT_XAVIER_NORMAL_ "nn.init.xavier_normal_"
+/* nn.init.xavier_normal_: Fill `tensor` with Glorot (Xavier) normal values, as torch.nn.init.xavier_normal_: N(0, std^2) with std = gain * sqrt(2 / (fan_in + fan_out)) (the fans as xavier_uniform_'s). Fewer than two dimensions raise ValueError. The values come from `generator`'s stream (None: new values each call); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   array  tensor               parameter  F32 [...]
+ *   value  gain                 number                 fit_data  default 1.0
+ *   value  generator            estimator              fit_data  default null
+ *   value  device               device                 construct default null
+ *   output result               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_NN_INIT_KAIMING_UNIFORM_ "nn.init.kaiming_uniform_"
+/* nn.init.kaiming_uniform_: Fill `tensor` with He (Kaiming) uniform values, as torch.nn.init.kaiming_uniform_: U(-bound, bound) with bound = gain * sqrt(3 / fan), gain = calculate_gain(nonlinearity, a) and fan the tensor's fan_in or fan_out as `mode` says (the fans as xavier_uniform_'s). The defaults are PyTorch's: a=0, mode='fan_in', nonlinearity='leaky_relu' (bound sqrt(6 / fan_in)); PyTorch's Linear and convolution layers call it with a=sqrt(5). A tensor with a zero-sized dimension is left as it is, with PyTorch's UserWarning 'Initializing zero-element tensors is a no-op'; fewer than two dimensions raise ValueError. The values come from `generator`'s stream (None: new values each call); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   array  tensor               parameter  F32 [...]
+ *   value  a                    number                 fit_data  default 0
+ *   value  mode                 enum                   fit_data  default "fan_in"
+ *   value  nonlinearity         enum                   fit_data  default "leaky_relu"
+ *   value  generator            estimator              fit_data  default null
+ *   value  device               device                 construct default null
+ *   output result               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_NN_INIT_KAIMING_NORMAL_ "nn.init.kaiming_normal_"
+/* nn.init.kaiming_normal_: Fill `tensor` with He (Kaiming) normal values, as torch.nn.init.kaiming_normal_: N(0, std^2) with std = gain / sqrt(fan), gain = calculate_gain(nonlinearity, a) and fan the tensor's fan_in or fan_out as `mode` says. The defaults are PyTorch's: a=0, mode='fan_in', nonlinearity='leaky_relu' (std sqrt(2 / fan_in)). A tensor with a zero-sized dimension is left as it is, with PyTorch's UserWarning 'Initializing zero-element tensors is a no-op'; fewer than two dimensions raise ValueError. The values come from `generator`'s stream (None: new values each call); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   array  tensor               parameter  F32 [...]
+ *   value  a                    number                 fit_data  default 0
+ *   value  mode                 enum                   fit_data  default "fan_in"
+ *   value  nonlinearity         enum                   fit_data  default "leaky_relu"
+ *   value  generator            estimator              fit_data  default null
+ *   value  device               device                 construct default null
+ *   output result               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_NN_INIT_ORTHOGONAL_ "nn.init.orthogonal_"
+/* nn.init.orthogonal_: Fill `tensor` with a (semi-)orthogonal matrix, as torch.nn.init.orthogonal_: the QR decomposition of a matrix of N(0, 1) values of shape (size(0), numel // size(0)) (of its transpose when that is wide), Q made unique by the signs of R's diagonal, times `gain`; the trailing dimensions are flattened. Fewer than two dimensions raise ValueError. The values come from `generator`'s stream (None: new values each call); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   array  tensor               parameter  F32 [...]
+ *   value  gain                 number                 fit_data  default 1
+ *   value  generator            estimator              fit_data  default null
+ *   value  device               device                 construct default null
+ *   output result               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_NN_INIT_SPARSE_ "nn.init.sparse_"
+/* nn.init.sparse_: Fill the 2-D `tensor` as a sparse matrix, as torch.nn.init.sparse_: N(0, std^2) values with ceil(sparsity * rows) of the rows of every column set to zero, the rows chosen at random from the next stream of `generator` after the values' (PyTorch draws them with torch.randperm from its global generator, not from the generator given, so here one Generator fixes both the values and the zero rows). Another number of dimensions raises ValueError. The values come from `generator`'s stream (None: new values each call); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   array  tensor               parameter  F32 [...]
+ *   value  sparsity             number                 fit_data  default null
+ *   value  std                  number                 fit_data  default 0.01
+ *   value  generator            estimator              fit_data  default null
+ *   value  device               device                 construct default null
+ *   output result               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_NN_INIT_CALCULATE_GAIN "nn.init.calculate_gain"
+/* nn.init.calculate_gain: The recommended gain for a nonlinearity, as torch.nn.init.calculate_gain: 1 for 'linear', the convolutions ('conv1d', 'conv2d', 'conv3d', 'conv_transpose1d', 'conv_transpose2d', 'conv_transpose3d') and 'sigmoid'; 5/3 for 'tanh'; sqrt(2) for 'relu'; sqrt(2 / (1 + negative_slope^2)) for 'leaky_relu' (negative_slope = param, 0.01 when None); 3/4 for 'selu'. `param` is read by 'leaky_relu' only, as PyTorch reads it. Example: calculate_gain('leaky_relu', 0.2) is 1.3867504905630728.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  nonlinearity         enum                   fit_data  default null
+ *   value  param                number                 fit_data  default null
+ *   output gain                 data   F64 [...]
+ */
+
 #define MOJOLEARN_FN_OPS_GRADCHECK "ops.gradcheck"
 /* ops.gradcheck: Check a backward rule for Session.custom_op against its forward: the rule's vector-Jacobian product along random directions compared with the central finite difference of the forward (or elementwise with an expected rule). Returns whether every input agrees; with raise_exception, a disagreement raises GradcheckError naming each input that disagrees.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
@@ -6024,10 +6174,10 @@
  */
 
 #define MOJOLEARN_FN_TRAINING_EMBEDDING_FORWARD "training.embedding_forward"
-/* training.embedding_forward: Embedding lookup: weight[ids].
+/* training.embedding_forward: Embedding lookup: weight[input], as torch.nn.functional.embedding(input, weight).
  *   devices cpu, gpu, modes identical, fast
  *   array  weight               parameter  F32 [...]
- *   array  ids                  labels     I32 [...]
+ *   array  input                labels     I32 [...]
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
  *   output y                    data   F32 [...]
@@ -6117,12 +6267,12 @@
  */
 
 #define MOJOLEARN_FN_CLIP_GRAD_NORM_ "clip_grad_norm_"
-/* clip_grad_norm_: Clip gradients by their global L2 norm, as torch.nn.utils.clip_grad_norm_: the gradients are scaled in place; the pre-clip total norm is returned.
+/* clip_grad_norm_: Clip gradients by their global L2 norm, as torch.nn.utils.clip_grad_norm_(parameters, max_norm, norm_type, error_if_nonfinite, foreach), given the gradient arrays themselves: the gradients are scaled in place by min(1, max_norm / (total_norm + 1e-6)); the pre-clip total norm is returned. A non-finite total norm raises with error_if_nonfinite=True; with False (the default, as torch) the gradients are scaled all the same (an infinite norm scales by 0, a NaN norm by NaN) and the norm is returned. In R, MATLAB and Lean, whose arrays are values, the given arrays are left unchanged and the clipped copies are returned as `grads` after the norm.
  *   devices cpu, gpu, modes identical, fast
  *   array  grads                gradient   F32/I32/I64 [...]
  *   value  max_norm             number                 fit_data  default null
  *   value  norm_type            number                 fit_data  default 2.0
- *   value  error_if_nonfinite   truthy                 fit_data  default true
+ *   value  error_if_nonfinite   truthy                 fit_data  default false
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
  *   value  foreach              refuse_unless_default  construct default null

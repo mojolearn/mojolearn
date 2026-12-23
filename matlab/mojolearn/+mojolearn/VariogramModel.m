@@ -6,7 +6,7 @@ classdef VariogramModel < mojolearn.Model
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
-%     model: 'spherical', 'exponential', 'gaussian', 'matern' or 'nugget' (str, default "spherical").
+%     model: 'linear', 'power', 'spherical', 'exponential', 'gaussian', 'matern', 'hole-effect' or 'nugget'. For 'linear' (slope * h + nugget) psill is the slope and range is not used; for 'power' (scale * h ** exponent + nugget) psill is the scale and range the exponent, above 0 and below 2. These two have no sill and no covariance (str, default "spherical").
 %     psill: Partial sill used before `fit` (float, default 1.0).
 %     range: Range used before `fit` (float, default 1.0).
 %     nugget: Nugget used before `fit` (float, default 0.0).
@@ -23,10 +23,10 @@ classdef VariogramModel < mojolearn.Model
         psill_  % The fitted partial sill.
         range_  % The fitted range.
         nugget_  % The fitted nugget.
-        sill_  % The fitted sill, psill_ + nugget_.
+        sill_  % The fitted sill, psill_ + nugget_; infinity for 'linear' and 'power', which have none.
         n_iter_  % Iterations of the fit.
         converged_  % Whether the fit's stopping test held.
-        variogram_model_parameters_  % [psill, range, nugget] as float32.
+        variogram_model_parameters_  % [psill, range, nugget] as float32; [slope, 1, nugget] for 'linear' and [scale, exponent, nugget] for 'power'.
     end
 
     methods
@@ -68,7 +68,7 @@ classdef VariogramModel < mojolearn.Model
         end
 
         function varargout = covariance(obj, varargin)
-            %COVARIANCE  The Python method covariance. The covariance of the model at each distance in `h`: the sill (psill + nugget) minus variogram(h), returned as float32 in the shape of h. Like variogram, it uses the fitted parameters after fit and the constructor's before, and raises ValueError for a negative or non-finite distance.
+            %COVARIANCE  The Python method covariance. The covariance of the model at each distance in `h`: the sill (psill + nugget) minus variogram(h), returned as float32 in the shape of h. Like variogram, it uses the fitted parameters after fit and the constructor's before, and raises ValueError for a negative or non-finite distance and for 'linear' and 'power', which have no covariance.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('covariance', varargin{:});
         end
     end

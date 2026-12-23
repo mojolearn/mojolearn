@@ -16,8 +16,8 @@ ordinary_kriging3_d(x, y, z, val, variogram_model = "spherical",
 \item{y}{y coordinates of the data (required).}
 \item{z}{z coordinates of the data (required).}
 \item{val}{Values of the data (required).}
-\item{variogram_model}{'spherical', 'exponential', 'gaussian', 'matern' or 'nugget' (bounded models only: the system is solved in its covariance form) (default "spherical").}
-\item{variogram_parameters}{[psill, range, nugget] ([nugget] for 'nugget'; a fourth entry nu for 'matern'), or a dict with 'psill' or 'sill', 'range', 'nugget' (and 'nu'). None fits them (default NULL).}
+\item{variogram_model}{'spherical', 'exponential', 'gaussian', 'matern', 'hole-effect', 'nugget', or 'linear' and 'power' (slope * h + nugget and scale * h ** exponent + nugget, which have no sill: OrdinaryKriging, UniversalKriging and OrdinaryKriging3D take them, SimpleKriging needs a covariance and refuses them). 'hole-effect' is a covariance along one dimension only: in the plane or in space the kriging system is still solved, and a kriging variance can come out negative (default "spherical").}
+\item{variogram_parameters}{[sill, range, nugget], the full sill (partial sill + nugget) first ([nugget] for 'nugget'; a fourth entry nu for 'matern'), or a dict with 'psill' or 'sill', 'range', 'nugget' (and 'nu'). 'linear' takes [slope, nugget] and 'power' [scale, exponent, nugget] (exponent above 0 and below 2), or dicts with those keys. None fits them (default NULL).}
 \item{variogram_function}{Custom Python variogram functions are not available; must be None (default NULL).}
 \item{nlags}{Bins of the experimental variogram (at least 1, checked with the data) (default 6).}
 \item{weight}{Fit with PyKrige's logistic weights (default FALSE).}

@@ -1,9 +1,8 @@
 function varargout = psi(varargin)
 %PSI  The digamma function psi(z), the logarithmic derivative of the gamma function, element by element (scipy.special.psi, the same function as digamma). -inf at +0 and +inf at -0, NaN at the negative integers and at -inf, +inf at +inf, NaN for NaN; below 0 the reflection formula. A float32 array gives float32 results from the float32 digamma the library's float32 algorithms use; float64 or integer input gives float64. Example: psi(1.0) is -0.5772156649015329.
-%   [result] = mojolearn.special.psi(z, out, Name, Value, ...)
+%   [result] = mojolearn.special.psi(z, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     z: an array (F32/F64).
-%     out: an array (F32/F64), optional.
 %     where: NumPy's ufunc mask: only True (every element) is supported (bool|array, default true).
 %     casting: NumPy's ufunc casting rule: only 'same_kind' is supported (str, default "same_kind").
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).

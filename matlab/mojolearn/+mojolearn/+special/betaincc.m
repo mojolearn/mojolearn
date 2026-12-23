@@ -1,11 +1,10 @@
 function varargout = betaincc(varargin)
 %BETAINCC  Complement of the regularized incomplete beta function, 1 - I_x(a, b), as scipy.special.betaincc, computed directly so a value near 1 of betainc keeps its digits in the complement. Same arguments and limits as betainc. Example: betaincc(0.5, 8, 0.99) is about 1.97259354e-17.
-%   [result] = mojolearn.special.betaincc(a, b, x, out, Name, Value, ...)
+%   [result] = mojolearn.special.betaincc(a, b, x, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     a: an array (F64/F32).
 %     b: an array (F64/F32).
 %     x: an array (F64/F32).
-%     out: an array (F64/F32), optional.
 %     where: NumPy's ufunc mask; only True (every element computed) (bool, default true).
 %     casting: NumPy's ufunc casting rule; only 'same_kind' (str, default "same_kind").
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).

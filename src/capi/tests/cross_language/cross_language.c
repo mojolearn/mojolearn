@@ -972,15 +972,15 @@ int main(void) {
         const double *v38_numbers = NULL;
         const int64_t *v38_integers = NULL;
         const char *const *v38_texts = NULL;
-        static const float a38_0[] = {(float)1.0, (float)2.0, (float)3.0, (float)4.0, (float)5.0, (float)6.0};
-        static const int64_t s38_0[] = {3, 2};
-        static const int32_t a38_1[] = {2, 0};
-        static const int64_t s38_1[] = {2};
-        static const char *const k38[] = {"weight", "ids"};
+        static const int32_t a38_0[] = {2, 0};
+        static const int64_t s38_0[] = {2};
+        static const float a38_1[] = {(float)1.0, (float)2.0, (float)3.0, (float)4.0, (float)5.0, (float)6.0};
+        static const int64_t s38_1[] = {3, 2};
+        static const char *const k38[] = {"input", "weight"};
         const void *const p38[] = {a38_0, a38_1};
-        static const int64_t r38[] = {2, 1};
+        static const int64_t r38[] = {1, 2};
         const int64_t *const h38[] = {s38_0, s38_1};
-        static const int64_t d38[] = {MOJOLEARN_DTYPE_F32, MOJOLEARN_DTYPE_I32};
+        static const int64_t d38[] = {MOJOLEARN_DTYPE_I32, MOJOLEARN_DTYPE_F32};
         function_case("lm_embedding", "training.embedding_forward", "y", v38_n, v38_keys, v38_kinds, v38_numbers, v38_integers, v38_texts, 2, k38, p38, r38, h38, d38);
     }
     {

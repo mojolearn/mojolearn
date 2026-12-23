@@ -1,5 +1,5 @@
 classdef ConvTranspose2d < mojolearn.Model
-%CONVTRANSPOSE2D  A transposed 2-D convolution layer for Sequential.add, as PyTorch's nn.ConvTranspose2d.
+%CONVTRANSPOSE2D  A transposed 2-D convolution layer for Sequential (its layers or append), as PyTorch's nn.ConvTranspose2d.
 %
 %   m = mojolearn.ConvTranspose2d(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.

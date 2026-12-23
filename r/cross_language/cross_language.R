@@ -214,7 +214,7 @@ end of trees
   # imported_catboost
   estimator("imported_catboost", function() mojolearn:::imported_tree_model(model_str = "{\"features_info\":{\"float_features\":[{\"borders\":[0],\"feature_index\":0,\"flat_feature_index\":0,\"has_nans\":false,\"feature_id\":\"x\",\"nan_value_treatment\":\"AsFalse\"}]},\"model_info\":{\"params\":{\"loss_function\":{\"type\":\"RMSE\",\"params\":{}}}},\"oblivious_trees\":[{\"leaf_values\":[-0.5,1.25],\"leaf_weights\":[2,2],\"splits\":[{\"border\":0,\"float_feature_index\":0,\"split_index\":0,\"split_type\":\"FloatFeature\"}]}],\"scale_and_bias\":[2,[0.25]]}"), FALSE, matrix(c(-0.25, 0.0, 0.25, -0.25, 0.0, 0.25, 9.75, 10.0, 10.25, 9.75, 10.0, 10.25), nrow = 12, ncol = 1, byrow = TRUE), NULL, "predict", function(m, X) predict(m, X), "F32")
   # lm_embedding
-  function_case("lm_embedding", "y", function() mojolearn:::training$embedding_forward(weight = matrix(c(1.0, 2.0, 3.0, 4.0, 5.0, 6.0), nrow = 3, ncol = 2, byrow = TRUE), ids = c(2L, 0L)), "F32")
+  function_case("lm_embedding", "y", function() mojolearn:::training$embedding_forward(input = c(2L, 0L), weight = matrix(c(1.0, 2.0, 3.0, 4.0, 5.0, 6.0), nrow = 3, ncol = 2, byrow = TRUE)), "F32")
   # lm_rms_norm
   function_case("lm_rms_norm", "y", function() mojolearn:::training$rms_norm_forward(x = matrix(c(1.0, 1.0), nrow = 1, ncol = 2, byrow = TRUE), weight = c(2.0, 3.0), eps = 0.0), "F32")
   # lm_linear

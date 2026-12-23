@@ -15,16 +15,16 @@ passive_aggressive_regressor(..., C = 1.0, fit_intercept = TRUE, max_iter = 1000
 \item{fit_intercept}{Whether to fit an intercept (default TRUE).}
 \item{max_iter}{Maximum number of epochs (default 1000).}
 \item{tol}{The stopping tolerance; None never stops early (default 0.001).}
-\item{early_stopping}{Only False is supported (default FALSE).}
-\item{validation_fraction}{Accepted for scikit-learn compatibility; unused (early_stopping is not implemented) (default 0.1).}
-\item{n_iter_no_change}{Epochs without improvement before stopping (default 5).}
+\item{early_stopping}{When True, set `validation_fraction` of the training rows aside, score the model on them after every epoch, and stop when that score has not improved by at least `tol` for `n_iter_no_change` epochs in a row. The rows are drawn from `random_state`; the model never trains on them. The score is the R^2 of the prediction. Not available with `partial_fit` (default FALSE).}
+\item{validation_fraction}{The share of the training rows set aside for early stopping (rounded up to a whole number of rows). Read only with `early_stopping=True` (default 0.1).}
+\item{n_iter_no_change}{Epochs without improvement (of the objective, or of the validation score with `early_stopping=True`) before stopping; at least 1 (default 5).}
 \item{shuffle}{Whether to shuffle the rows each epoch (default TRUE).}
 \item{verbose}{Accepted for scikit-learn compatibility; ignored (default 0).}
 \item{loss}{'epsilon_insensitive' is PA-I, 'squared_epsilon_insensitive' PA-II (default "epsilon_insensitive").}
 \item{epsilon}{The width of the insensitive zone (default 0.1).}
 \item{random_state}{The seed of the row shuffle; None is seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
 \item{warm_start}{When True, fit starts from the previous fit's coef_ and intercept_ (where coef_init and intercept_init are not given); otherwise from zeros (default FALSE).}
-\item{average}{Only False is supported (default FALSE).}
+\item{average}{When True, `coef_` and `intercept_` are the averages of the weights over all updates; an int k starts averaging once k samples have been seen (the last weights are kept while fewer have). `partial_fit` continues both the averages and the last weights. With a minibatch each step's weights count for the rows it read. With an L1 penalty and `batch_size=0` each step's weights are averaged before the penalty truncates them (default FALSE).}
 \item{batch_size}{A Mojolearn parameter scikit-learn does not have: rows per step, 'auto' the fixed-order minibatch, 0 or None one row at a time, else that many rows (default "auto").}
 \item{store_history}{A Mojolearn parameter scikit-learn does not have: when True, fit keeps each epoch's mean objective in `history_`. With False (the default) nothing is kept and the fit does no extra work (default FALSE).}
 \item{numeric_mode}{The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}

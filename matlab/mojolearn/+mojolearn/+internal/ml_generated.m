@@ -6,6 +6,20 @@ function c = ml_generated()
 % NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/plan.py; the manifest lists them):
 %   CausalLM.check: the top-level check(estimator, X, method=...) function is this method (the core's check driver)
 %   Sequential.check: the top-level check(estimator, X, method=...) function is this method (the core's check driver)
+%   fft.fft.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
+%   fft.ifft.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
+%   fft.rfft.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
+%   fft.irfft.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
+%   fft.hfft.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
+%   fft.ihfft.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
+%   fft.fftn.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
+%   fft.ifftn.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
+%   fft.rfftn.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
+%   fft.irfftn.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
+%   fft.fft2.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
+%   fft.ifft2.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
+%   fft.rfft2.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
+%   fft.irfft2.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
 %   linalg.matmul.out: out= (out): MATLAB writes no caller's array in place; the output product is returned
 %   linalg.matmul.a: BF16: MATLAB has no bfloat16 type; the other dtypes of a are passed
 %   linalg.matmul.b: BF16: MATLAB has no bfloat16 type; the other dtypes of b are passed
@@ -42,10 +56,50 @@ function c = ml_generated()
 %   resample.resample.arrays: BF16: MATLAB has no bfloat16 type; the other dtypes of arrays are passed
 %   array_reduce.a: BF16: MATLAB has no bfloat16 type; the other dtypes of a are passed
 %   array_astype.a: BF16: MATLAB has no bfloat16 type; the other dtypes of a are passed
+%   spatial.distance.cdist.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
+%   spatial.distance.pdist.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
+%   special.erf.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
+%   special.erfc.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
+%   special.ndtr.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
+%   special.ndtri.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
+%   special.gammaln.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
+%   special.digamma.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
+%   special.psi.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
+%   special.expit.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
+%   special.logit.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
+%   special.log_expit.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
+%   special.log1p.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
+%   special.expm1.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
+%   special.xlogy.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
+%   special.xlog1py.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
+%   special.entr.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
+%   special.rel_entr.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
+%   special.softplus.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
+%   special.i0.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
+%   special.zeta.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
+%   special.betainc.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
+%   special.betaincc.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
+%   special.betaincinv.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
+%   special.betainccinv.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
+%   special.gammainc.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
+%   special.gammaincc.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
+%   special.gammaincinv.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
+%   special.gammainccinv.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
+%   special.stdtr.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
+%   special.stdtrit.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
+%   special.chdtr.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
+%   special.chdtrc.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
+%   special.chdtri.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
+%   special.fdtr.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
+%   special.fdtrc.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
+%   special.fdtri.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
+%   special.gdtr.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
+%   special.gdtrc.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
+%   special.log_ndtr.out: out= (an array written in place): MATLAB writes no caller's array in place; the output is returned
 
 c = struct();
 % the schema the classes were made from: Model.m refuses a library built from another (a text: a double cannot hold 60 bits)
-c.schema_hash = '219603972708134361';
+c.schema_hash = '378543131771183665';
 c.abi_version = 17;
 c.package_version = '0.9.1';
 c.inputs = struct('X', 1, 'y', 2, 'y_codes', 4, 'sample_weight', 8, 'y_labels', 16, 'classes', 32, 'exog', 64, 'lengths', 128, 'no_x', 256, 'x3', 512, 'scalars', 1024, 'y_optional', 2048, 'sparse', 4096, 'y_raw', 8192, 'x4', 16384, 'y_vector', 32768, 'rows_independent', 65536, 'y_series', 131072);

@@ -3,7 +3,6 @@ function varargout = rfft2(varargin)
 %   [result] = mojolearn.fft.rfft2(x, s, axes, norm, overwrite_x, workers, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     x: an array (F32/C64).
-%     out: an array (F32/C64), optional.
 %     s: Lengths along axes (tuple|list|None, default null).
 %     axes: Axes to transform; (-2, -1) by default (tuple|list|None, default [-2, -1]).
 %     norm: Scaling over the product of the transformed lengths (str|None, default null).

@@ -154,7 +154,7 @@ structure Params where
   warmStart : Arg := .unset
   /-- Per-class weights, multiplied into sample_weight; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together). One of: "balanced". Default: `none`. -/
   classWeight : Arg := .unset
-  /-- Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. Served for a fit on one output and, for a regressor, with criterion='squared_error'. Default: `0.0`. -/
+  /-- Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. A fit on several outputs is pruned by the mean of the outputs' impurities. Served for a regressor with criterion='squared_error'. Default: `0.0`. -/
   ccpAlpha : Arg := .unset
   /-- Rows drawn per tree when bootstrap=True: None means all rows, an int is a count, a float f means max(int(f * n_samples), 1). Default: `none`. -/
   maxSamples : Arg := .unset
@@ -315,7 +315,7 @@ structure Params where
   verbose : Arg := .unset
   /-- When True, reuse the solution of the previous call to fit and add more estimators to the ensemble: a fit grows n_estimators - len(estimators_) new trees and keeps the fitted ones; otherwise, or before the first fit, fit a whole new forest. Each tree's draws come from random_state and the tree's index, so a forest grown to n_estimators trees by warm fits holds the same trees as one fitted cold with that n_estimators and the same random_state, and oob_score=True scores every tree. A smaller n_estimators raises ValueError and an unchanged one warns and fits no tree, as in scikit-learn; a refit on data with another number of features, classes or outputs raises ValueError. Default: `false`. -/
   warmStart : Arg := .unset
-  /-- Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. Served for a fit on one output and, for a regressor, with criterion='squared_error'. Default: `0.0`. -/
+  /-- Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. A fit on several outputs is pruned by the mean of the outputs' impurities. Served for a regressor with criterion='squared_error'. Default: `0.0`. -/
   ccpAlpha : Arg := .unset
   /-- Rows drawn per tree when bootstrap=True: None means all rows, an int is a count, a float f means max(int(f * n_samples), 1). Default: `none`. -/
   maxSamples : Arg := .unset
@@ -2163,7 +2163,7 @@ structure Params where
   warmStart : Arg := .unset
   /-- Per-class weights; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together). One of: "balanced". Default: `none`. -/
   classWeight : Arg := .unset
-  /-- Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. Served for a fit on one output and, for a regressor, with criterion='squared_error'; oob_score=True with ccp_alpha > 0 is refused. Default: `0.0`. -/
+  /-- Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. A fit on several outputs is pruned by the mean of the outputs' impurities. oob_score=True with ccp_alpha > 0 is refused. Default: `0.0`. -/
   ccpAlpha : Arg := .unset
   /-- Fraction of rows drawn per tree, in (0, 1]. Default: `none`. -/
   maxSamples : Arg := .unset
@@ -2332,7 +2332,7 @@ structure Params where
   verbose : Arg := .unset
   /-- When True, reuse the solution of the previous call to fit and add more estimators to the ensemble, as on `RandomForestClassifier`: a forest grown to n_estimators trees by warm fits holds the same trees as one fitted cold with that n_estimators and the same random_state. Default: `false`. -/
   warmStart : Arg := .unset
-  /-- Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown, as on `RandomForestClassifier`. 0.0 prunes nothing. Served with criterion='squared_error' on one output; oob_score=True with ccp_alpha > 0 is refused. Default: `0.0`. -/
+  /-- Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown, as on `RandomForestClassifier`. 0.0 prunes nothing. A fit on several targets is pruned by the mean of the targets' impurities. Served with criterion='squared_error'; oob_score=True with ccp_alpha > 0 is refused. Default: `0.0`. -/
   ccpAlpha : Arg := .unset
   /-- Fraction of rows drawn per tree, in (0, 1]. Default: `none`. -/
   maxSamples : Arg := .unset
@@ -3369,7 +3369,7 @@ namespace VariogramModel
 
 /-- The parameters of `VariogramModel` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
 structure Params where
-  /-- 'spherical', 'exponential', 'gaussian', 'matern' or 'nugget'. Default: `"spherical"`. -/
+  /-- 'linear', 'power', 'spherical', 'exponential', 'gaussian', 'matern', 'hole-effect' or 'nugget'. For 'linear' (slope * h + nugget) psill is the slope and range is not used; for 'power' (scale * h ** exponent + nugget) psill is the scale and range the exponent, above 0 and below 2. These two have no sill and no covariance. Default: `"spherical"`. -/
   model : Arg := .unset
   /-- Partial sill used before `fit`. Default: `1.0`. -/
   psill : Arg := .unset
@@ -3400,7 +3400,7 @@ def fit (m : VariogramModel) (X : NDArray) (y : NDArray) (sampleWeight : Option 
 def variogram (m : VariogramModel) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 501 "variogram" (Option.some X) Option.none Option.none kwargs
 
-/-- The covariance of the model at each distance in `h`: the sill (psill + nugget) minus variogram(h), returned as float32 in the shape of h. Like variogram, it uses the fitted parameters after fit and the constructor's before, and raises ValueError for a negative or non-finite distance. -/
+/-- The covariance of the model at each distance in `h`: the sill (psill + nugget) minus variogram(h), returned as float32 in the shape of h. Like variogram, it uses the fitted parameters after fit and the constructor's before, and raises ValueError for a negative or non-finite distance and for 'linear' and 'power', which have no covariance. -/
 def covariance (m : VariogramModel) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 502 "covariance" (Option.some X) Option.none Option.none kwargs
 
@@ -3413,7 +3413,7 @@ def range_ (m : VariogramModel) : IO Value := Runtime.attr m.model "range_"
 /-- The fitted nugget. (Python's `nugget_`, shape scalar.) -/
 def nugget_ (m : VariogramModel) : IO Value := Runtime.attr m.model "nugget_"
 
-/-- The fitted sill, psill_ + nugget_. (Python's `sill_`, shape scalar.) -/
+/-- The fitted sill, psill_ + nugget_; infinity for 'linear' and 'power', which have none. (Python's `sill_`, shape scalar.) -/
 def sill_ (m : VariogramModel) : IO Value := Runtime.attr m.model "sill_"
 
 /-- Iterations of the fit. (Python's `n_iter_`, shape scalar.) -/
@@ -3422,7 +3422,7 @@ def nIter_ (m : VariogramModel) : IO Value := Runtime.attr m.model "n_iter_"
 /-- Whether the fit's stopping test held. (Python's `converged_`, shape scalar.) -/
 def converged_ (m : VariogramModel) : IO Value := Runtime.attr m.model "converged_"
 
-/-- [psill, range, nugget] as float32. (Python's `variogram_model_parameters_`, shape [p].) -/
+/-- [psill, range, nugget] as float32; [slope, 1, nugget] for 'linear' and [scale, exponent, nugget] for 'power'. (Python's `variogram_model_parameters_`, shape [p].) -/
 def variogramModelParameters_ (m : VariogramModel) : IO Value := Runtime.attrDense m.model "variogram_model_parameters_" 0
 
 mojolearn_common VariogramModel "VariogramModel"

@@ -6036,7 +6036,7 @@ func LinalgMatmulInt15DeviceNone() Option { return With("device", None()) }
 
 var fnLinalgQr = &function{path: "linalg.qr", forms: []outputForm{{name: "Q", nested: true}, {name: "R", nested: true}}}
 
-// LinalgQr is linalg.qr: Compute the QR decomposition a = Q R of a matrix (scipy.linalg.qr), Q orthogonal and R upper triangular, by Householder reflections. mode 'full' (the default) gives Q (M, M) and R (M, N); 'economic' Q (M, K) and R (K, N), K = min(M, N); 'r' the tuple (R,) with R (M, N); 'raw' ((qr, tau), R): qr (M, N) the factored matrix as LAPACK geqrf leaves it (R in its upper part, the reflectors below), tau (K,) the reflectors' scales, and R (K, N). a may be a stack (..., M, N), factored matrix by matrix; an empty a gives SciPy's empty answer (with 'full', Q the identity of order M). The sign rule, the same on every route and every column: R's diagonal is non-negative, its rows and Q's columns flipped together (LAPACK leaves a negative diagonal where the Householder step chooses it; 'raw' keeps geqrf's own signs). Differences from SciPy: the results are float32 (float64 input is converted once), computed in one fixed order so the same bits come out on the CPU and on every GPU, and the signs follow the rule above; overwrite_a never writes a; lwork, which SciPy 1.18 no longer reads, is not read; pivoting=True (the column-pivoted factorization) is refused. Raises ValueError for an unknown mode, for an a of fewer than two dimensions, or (with check_finite) for an infinity or NaN. Example: qr([[1, 2], [3, 4]]) is Q = [[0.3162278, 0.9486833], [0.9486833, -0.3162278]], R = [[3.1622777, 4.4271887], [0, 0.6324555]].
+// LinalgQr is linalg.qr: Compute the QR decomposition a = Q R of a matrix (scipy.linalg.qr), Q orthogonal and R upper triangular, by Householder reflections. mode 'full' (the default) gives Q (M, M) and R (M, N); 'economic' Q (M, K) and R (K, N), K = min(M, N); 'r' the tuple (R,) with R (M, N); 'raw' ((qr, tau), R): qr (M, N) the factored matrix as LAPACK geqrf leaves it (R in its upper part, the reflectors below), tau (K,) the reflectors' scales, and R (K, N). a may be a stack (..., M, N), factored matrix by matrix; an empty a gives SciPy's empty answer (with 'full', Q the identity of order M). The sign rule, the same on every route and every column: R's diagonal is non-negative, its rows and Q's columns flipped together (LAPACK leaves a negative diagonal where the Householder step chooses it; 'raw' keeps geqrf's own signs). Differences from SciPy: the results are float32 (float64 input is converted once), computed in one fixed order so the same bits come out on the CPU and on every GPU, and the signs follow the rule above; the R of 'r' and of 'economic' for a tall a may differ from that of 'full' in the last places, because they are factored without forming the square Q; overwrite_a never writes a; lwork, which SciPy 1.18 no longer reads, is not read; pivoting=True (the column-pivoted factorization) is refused. Raises ValueError for an unknown mode, for an a of fewer than two dimensions, or (with check_finite) for an infinity or NaN. Example: qr([[1, 2], [3, 4]]) is Q = [[0.3162278, 0.9486833], [0.9486833, -0.3162278]], R = [[3.1622777, 4.4271887], [0, 0.6324555]].
 // Its arrays: a (F32/I32/I64/BF16/I8).
 // Its options: LinalgQrOverwriteA, LinalgQrLwork, LinalgQrMode, LinalgQrPivoting, LinalgQrCheckFinite, LinalgQrDevice.
 // It returns the function's outputs by name: Q (data), R (data).
@@ -12191,7 +12191,7 @@ func NdimageBinaryFillHolesOutputNone() Option { return With("output", None()) }
 // NdimageBinaryFillHolesOrigin sets origin (int|float|list|tuple: give a Value, such as Int, Float, Str, Dict or None): Only 0 (or one 0 per axis). Default: 0.
 func NdimageBinaryFillHolesOrigin(v Value) Option { return With("origin", v) }
 
-// NdimageBinaryFillHolesAxes sets axes (None: give a Value, such as Int, Float, Str, Dict or None): scipy's axes the structure acts over: only None (every axis). Default: None.
+// NdimageBinaryFillHolesAxes sets axes (int|tuple|None: give a Value, such as Int, Float, Str, Dict or None): scipy's axes the structure acts over: only None (every axis). Default: None.
 func NdimageBinaryFillHolesAxes(v Value) Option { return With("axes", v) }
 
 // NdimageBinaryFillHolesNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
@@ -12240,7 +12240,7 @@ func NdimageBinaryErosionOrigin(v Value) Option { return With("origin", v) }
 // NdimageBinaryErosionBruteForce sets brute_force: Accepted; every voxel is computed either way (scipy's brute_force changes the work, not the answer). Default: False.
 func NdimageBinaryErosionBruteForce(v bool) Option { return With("brute_force", Bool(v)) }
 
-// NdimageBinaryErosionAxes sets axes (None: give a Value, such as Int, Float, Str, Dict or None): scipy's axes the structure acts over: only None (every axis). Default: None.
+// NdimageBinaryErosionAxes sets axes (int|tuple|None: give a Value, such as Int, Float, Str, Dict or None): scipy's axes the structure acts over: only None (every axis). Default: None.
 func NdimageBinaryErosionAxes(v Value) Option { return With("axes", v) }
 
 // NdimageBinaryErosionNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
@@ -12291,7 +12291,7 @@ func NdimageBinaryDilationOrigin(v Value) Option { return With("origin", v) }
 // NdimageBinaryDilationBruteForce sets brute_force: Accepted; every voxel is computed either way (scipy's brute_force changes the work, not the answer). Default: False.
 func NdimageBinaryDilationBruteForce(v bool) Option { return With("brute_force", Bool(v)) }
 
-// NdimageBinaryDilationAxes sets axes (None: give a Value, such as Int, Float, Str, Dict or None): scipy's axes the structure acts over: only None (every axis). Default: None.
+// NdimageBinaryDilationAxes sets axes (int|tuple|None: give a Value, such as Int, Float, Str, Dict or None): scipy's axes the structure acts over: only None (every axis). Default: None.
 func NdimageBinaryDilationAxes(v Value) Option { return With("axes", v) }
 
 // NdimageBinaryDilationNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
@@ -12340,7 +12340,7 @@ func NdimageBinaryOpeningBorderValue(v Value) Option { return With("border_value
 // NdimageBinaryOpeningBruteForce sets brute_force: Accepted; every voxel is computed either way (scipy's brute_force changes the work, not the answer). Default: False.
 func NdimageBinaryOpeningBruteForce(v bool) Option { return With("brute_force", Bool(v)) }
 
-// NdimageBinaryOpeningAxes sets axes (None: give a Value, such as Int, Float, Str, Dict or None): scipy's axes the structure acts over: only None (every axis). Default: None.
+// NdimageBinaryOpeningAxes sets axes (int|tuple|None: give a Value, such as Int, Float, Str, Dict or None): scipy's axes the structure acts over: only None (every axis). Default: None.
 func NdimageBinaryOpeningAxes(v Value) Option { return With("axes", v) }
 
 // NdimageBinaryOpeningNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
@@ -12389,7 +12389,7 @@ func NdimageBinaryClosingBorderValue(v Value) Option { return With("border_value
 // NdimageBinaryClosingBruteForce sets brute_force: Accepted; every voxel is computed either way (scipy's brute_force changes the work, not the answer). Default: False.
 func NdimageBinaryClosingBruteForce(v bool) Option { return With("brute_force", Bool(v)) }
 
-// NdimageBinaryClosingAxes sets axes (None: give a Value, such as Int, Float, Str, Dict or None): scipy's axes the structure acts over: only None (every axis). Default: None.
+// NdimageBinaryClosingAxes sets axes (int|tuple|None: give a Value, such as Int, Float, Str, Dict or None): scipy's axes the structure acts over: only None (every axis). Default: None.
 func NdimageBinaryClosingAxes(v Value) Option { return With("axes", v) }
 
 // NdimageBinaryClosingNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
@@ -12997,6 +12997,371 @@ func ImportersOnnxReadPath(v string) Option { return With("path", Str(v)) }
 // ImportersOnnxReadBinding sets binding (int|float|bool|str|None|tuple|list|dict: give a Value, such as Int, Float, Str, Dict or None): Accepted for compatibility and not used: the library's own reader reads the file. Default: None.
 func ImportersOnnxReadBinding(v Value) Option { return With("binding", v) }
 
+var fnNnInitUniform = &function{path: "nn.init.uniform_"}
+
+// NnInitUniform is nn.init.uniform_: Fill `tensor` with values drawn from the uniform distribution U(a, b), as torch.nn.init.uniform_. The values come from `generator`'s stream (each call takes its next stream; None draws new values each call), so one Generator gives the same values on every device; they are not PyTorch's random numbers. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer. Example: uniform_(w, -0.1, 0.1, generator=Generator(0)).
+// Its arrays: tensor (F32).
+// Its options: NnInitUniformA, NnInitUniformB, NnInitUniformGenerator, NnInitUniformDevice.
+// It returns the function's outputs by name: result (data).
+func NnInitUniform(tensor Array, opts ...Option) (Outputs, error) {
+	return fnNnInitUniform.call([]fnArray{{"tensor", tensor, rankAsGiven}}, opts)
+}
+
+// NnInitUniformA sets a: The lower bound. Default: 0.0.
+func NnInitUniformA(v float64) Option { return With("a", Float(v)) }
+
+// NnInitUniformB sets b: The upper bound; at least a. Default: 1.0.
+func NnInitUniformB(v float64) Option { return With("b", Float(v)) }
+
+// NnInitUniformGenerator sets generator: The Generator to draw from (its next stream); None draws new values each call. Default: None.
+func NnInitUniformGenerator(v Estimator) Option { return With("generator", Nested(v)) }
+
+// NnInitUniformGeneratorNone sets generator to None.
+func NnInitUniformGeneratorNone() Option { return With("generator", None()) }
+
+// NnInitUniformDevice sets device: Where the draws run: None uses this library's device; every device gives the same values. One of 'gpu', 'cpu'. Default: None.
+func NnInitUniformDevice(v string) Option { return With("device", Str(v)) }
+
+// NnInitUniformDeviceNone sets device to None.
+func NnInitUniformDeviceNone() Option { return With("device", None()) }
+
+var fnNnInitNormal = &function{path: "nn.init.normal_"}
+
+// NnInitNormal is nn.init.normal_: Fill `tensor` with values drawn from the normal distribution N(mean, std^2), as torch.nn.init.normal_. The values come from `generator`'s stream (None: new values each call); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+// Its arrays: tensor (F32).
+// Its options: NnInitNormalMean, NnInitNormalStd, NnInitNormalGenerator, NnInitNormalDevice.
+// It returns the function's outputs by name: result (data).
+func NnInitNormal(tensor Array, opts ...Option) (Outputs, error) {
+	return fnNnInitNormal.call([]fnArray{{"tensor", tensor, rankAsGiven}}, opts)
+}
+
+// NnInitNormalMean sets mean: The mean. Default: 0.0.
+func NnInitNormalMean(v float64) Option { return With("mean", Float(v)) }
+
+// NnInitNormalStd sets std: The standard deviation; at least 0. Default: 1.0.
+func NnInitNormalStd(v float64) Option { return With("std", Float(v)) }
+
+// NnInitNormalGenerator sets generator: The Generator to draw from (its next stream); None draws new values each call. Default: None.
+func NnInitNormalGenerator(v Estimator) Option { return With("generator", Nested(v)) }
+
+// NnInitNormalGeneratorNone sets generator to None.
+func NnInitNormalGeneratorNone() Option { return With("generator", None()) }
+
+// NnInitNormalDevice sets device: Where the draws run: None uses this library's device; every device gives the same values. One of 'gpu', 'cpu'. Default: None.
+func NnInitNormalDevice(v string) Option { return With("device", Str(v)) }
+
+// NnInitNormalDeviceNone sets device to None.
+func NnInitNormalDeviceNone() Option { return With("device", None()) }
+
+var fnNnInitTruncNormal = &function{path: "nn.init.trunc_normal_"}
+
+// NnInitTruncNormal is nn.init.trunc_normal_: Fill `tensor` with values drawn from the normal distribution N(mean, std^2) truncated to [a, b], as torch.nn.init.trunc_normal_ (its inverse-CDF method: a uniform draw between the normal CDF of the two ends, the normal quantile of it, times std plus mean, clamped to [a, b]). The values come from `generator`'s stream (None: new values each call); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer. A std of 0 raises ZeroDivisionError, as PyTorch's does; a mean more than two std outside [a, b] gives PyTorch's UserWarning ('mean is more than 2 std from [a, b] in nn.init.trunc_normal_. The distribution of values may be incorrect.').
+// Its arrays: tensor (F32).
+// Its options: NnInitTruncNormalMean, NnInitTruncNormalStd, NnInitTruncNormalA, NnInitTruncNormalB, NnInitTruncNormalGenerator, NnInitTruncNormalDevice.
+// It returns the function's outputs by name: result (data).
+func NnInitTruncNormal(tensor Array, opts ...Option) (Outputs, error) {
+	return fnNnInitTruncNormal.call([]fnArray{{"tensor", tensor, rankAsGiven}}, opts)
+}
+
+// NnInitTruncNormalMean sets mean: The mean of the normal distribution. Default: 0.0.
+func NnInitTruncNormalMean(v float64) Option { return With("mean", Float(v)) }
+
+// NnInitTruncNormalStd sets std: The standard deviation of the normal distribution. Default: 1.0.
+func NnInitTruncNormalStd(v float64) Option { return With("std", Float(v)) }
+
+// NnInitTruncNormalA sets a: The lower end of the truncation. Default: -2.0.
+func NnInitTruncNormalA(v float64) Option { return With("a", Float(v)) }
+
+// NnInitTruncNormalB sets b: The upper end of the truncation. Default: 2.0.
+func NnInitTruncNormalB(v float64) Option { return With("b", Float(v)) }
+
+// NnInitTruncNormalGenerator sets generator: The Generator to draw from (its next stream); None draws new values each call. Default: None.
+func NnInitTruncNormalGenerator(v Estimator) Option { return With("generator", Nested(v)) }
+
+// NnInitTruncNormalGeneratorNone sets generator to None.
+func NnInitTruncNormalGeneratorNone() Option { return With("generator", None()) }
+
+// NnInitTruncNormalDevice sets device: Where the draws run: None uses this library's device; every device gives the same values. One of 'gpu', 'cpu'. Default: None.
+func NnInitTruncNormalDevice(v string) Option { return With("device", Str(v)) }
+
+// NnInitTruncNormalDeviceNone sets device to None.
+func NnInitTruncNormalDeviceNone() Option { return With("device", None()) }
+
+var fnNnInitConstant = &function{path: "nn.init.constant_"}
+
+// NnInitConstant is nn.init.constant_: Fill `tensor` with the value `val`, as torch.nn.init.constant_. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+// Its arrays: tensor (F32).
+// Its options: NnInitConstantVal, NnInitConstantDevice.
+// It returns the function's outputs by name: result (data).
+func NnInitConstant(tensor Array, opts ...Option) (Outputs, error) {
+	return fnNnInitConstant.call([]fnArray{{"tensor", tensor, rankAsGiven}}, opts)
+}
+
+// NnInitConstantVal sets val: The value every element takes. Required.
+func NnInitConstantVal(v float64) Option { return With("val", Float(v)) }
+
+// NnInitConstantDevice sets device: Where the call runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func NnInitConstantDevice(v string) Option { return With("device", Str(v)) }
+
+// NnInitConstantDeviceNone sets device to None.
+func NnInitConstantDeviceNone() Option { return With("device", None()) }
+
+var fnNnInitOnes = &function{path: "nn.init.ones_"}
+
+// NnInitOnes is nn.init.ones_: Fill `tensor` with ones, as torch.nn.init.ones_. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+// Its arrays: tensor (F32).
+// Its options: NnInitOnesDevice.
+// It returns the function's outputs by name: result (data).
+func NnInitOnes(tensor Array, opts ...Option) (Outputs, error) {
+	return fnNnInitOnes.call([]fnArray{{"tensor", tensor, rankAsGiven}}, opts)
+}
+
+// NnInitOnesDevice sets device: Where the call runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func NnInitOnesDevice(v string) Option { return With("device", Str(v)) }
+
+// NnInitOnesDeviceNone sets device to None.
+func NnInitOnesDeviceNone() Option { return With("device", None()) }
+
+var fnNnInitZeros = &function{path: "nn.init.zeros_"}
+
+// NnInitZeros is nn.init.zeros_: Fill `tensor` with zeros, as torch.nn.init.zeros_. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+// Its arrays: tensor (F32).
+// Its options: NnInitZerosDevice.
+// It returns the function's outputs by name: result (data).
+func NnInitZeros(tensor Array, opts ...Option) (Outputs, error) {
+	return fnNnInitZeros.call([]fnArray{{"tensor", tensor, rankAsGiven}}, opts)
+}
+
+// NnInitZerosDevice sets device: Where the call runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func NnInitZerosDevice(v string) Option { return With("device", Str(v)) }
+
+// NnInitZerosDeviceNone sets device to None.
+func NnInitZerosDeviceNone() Option { return With("device", None()) }
+
+var fnNnInitEye = &function{path: "nn.init.eye_"}
+
+// NnInitEye is nn.init.eye_: Fill the 2-D `tensor` with the identity matrix (ones where the row equals the column, zeros elsewhere), as torch.nn.init.eye_. Another number of dimensions raises ValueError. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+// Its arrays: tensor (F32).
+// Its options: NnInitEyeDevice.
+// It returns the function's outputs by name: result (data).
+func NnInitEye(tensor Array, opts ...Option) (Outputs, error) {
+	return fnNnInitEye.call([]fnArray{{"tensor", tensor, rankAsGiven}}, opts)
+}
+
+// NnInitEyeDevice sets device: Where the call runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func NnInitEyeDevice(v string) Option { return With("device", Str(v)) }
+
+// NnInitEyeDeviceNone sets device to None.
+func NnInitEyeDeviceNone() Option { return With("device", None()) }
+
+var fnNnInitDirac = &function{path: "nn.init.dirac_"}
+
+// NnInitDirac is nn.init.dirac_: Fill the 3-, 4- or 5-D `tensor` with the Dirac delta, as torch.nn.init.dirac_: zeros, and a one at the centre of the window of every output channel g * (size(0) // groups) + d and input channel d, for d below min(size(0) // groups, size(1)), so a convolution with these weights keeps its input's channels. Another number of dimensions, or a size(0) that `groups` does not divide, raises ValueError. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+// Its arrays: tensor (F32).
+// Its options: NnInitDiracGroups, NnInitDiracDevice.
+// It returns the function's outputs by name: result (data).
+func NnInitDirac(tensor Array, opts ...Option) (Outputs, error) {
+	return fnNnInitDirac.call([]fnArray{{"tensor", tensor, rankAsGiven}}, opts)
+}
+
+// NnInitDiracGroups sets groups: The number of groups of output channels (as the convolution's groups). Default: 1.
+func NnInitDiracGroups(v int64) Option { return With("groups", Int(v)) }
+
+// NnInitDiracDevice sets device: Where the call runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func NnInitDiracDevice(v string) Option { return With("device", Str(v)) }
+
+// NnInitDiracDeviceNone sets device to None.
+func NnInitDiracDeviceNone() Option { return With("device", None()) }
+
+var fnNnInitXavierUniform = &function{path: "nn.init.xavier_uniform_"}
+
+// NnInitXavierUniform is nn.init.xavier_uniform_: Fill `tensor` with Glorot (Xavier) uniform values, as torch.nn.init.xavier_uniform_: U(-a, a) with a = gain * sqrt(6 / (fan_in + fan_out)), where fan_in = size(1) and fan_out = size(0), each times the product of the sizes past the second. Fewer than two dimensions raise ValueError. The values come from `generator`'s stream (None: new values each call); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+// Its arrays: tensor (F32).
+// Its options: NnInitXavierUniformGain, NnInitXavierUniformGenerator, NnInitXavierUniformDevice.
+// It returns the function's outputs by name: result (data).
+func NnInitXavierUniform(tensor Array, opts ...Option) (Outputs, error) {
+	return fnNnInitXavierUniform.call([]fnArray{{"tensor", tensor, rankAsGiven}}, opts)
+}
+
+// NnInitXavierUniformGain sets gain: The scaling factor (calculate_gain gives the recommended one). Default: 1.0.
+func NnInitXavierUniformGain(v float64) Option { return With("gain", Float(v)) }
+
+// NnInitXavierUniformGenerator sets generator: The Generator to draw from (its next stream); None draws new values each call. Default: None.
+func NnInitXavierUniformGenerator(v Estimator) Option { return With("generator", Nested(v)) }
+
+// NnInitXavierUniformGeneratorNone sets generator to None.
+func NnInitXavierUniformGeneratorNone() Option { return With("generator", None()) }
+
+// NnInitXavierUniformDevice sets device: Where the draws run: None uses this library's device; every device gives the same values. One of 'gpu', 'cpu'. Default: None.
+func NnInitXavierUniformDevice(v string) Option { return With("device", Str(v)) }
+
+// NnInitXavierUniformDeviceNone sets device to None.
+func NnInitXavierUniformDeviceNone() Option { return With("device", None()) }
+
+var fnNnInitXavierNormal = &function{path: "nn.init.xavier_normal_"}
+
+// NnInitXavierNormal is nn.init.xavier_normal_: Fill `tensor` with Glorot (Xavier) normal values, as torch.nn.init.xavier_normal_: N(0, std^2) with std = gain * sqrt(2 / (fan_in + fan_out)) (the fans as xavier_uniform_'s). Fewer than two dimensions raise ValueError. The values come from `generator`'s stream (None: new values each call); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+// Its arrays: tensor (F32).
+// Its options: NnInitXavierNormalGain, NnInitXavierNormalGenerator, NnInitXavierNormalDevice.
+// It returns the function's outputs by name: result (data).
+func NnInitXavierNormal(tensor Array, opts ...Option) (Outputs, error) {
+	return fnNnInitXavierNormal.call([]fnArray{{"tensor", tensor, rankAsGiven}}, opts)
+}
+
+// NnInitXavierNormalGain sets gain: The scaling factor (calculate_gain gives the recommended one). Default: 1.0.
+func NnInitXavierNormalGain(v float64) Option { return With("gain", Float(v)) }
+
+// NnInitXavierNormalGenerator sets generator: The Generator to draw from (its next stream); None draws new values each call. Default: None.
+func NnInitXavierNormalGenerator(v Estimator) Option { return With("generator", Nested(v)) }
+
+// NnInitXavierNormalGeneratorNone sets generator to None.
+func NnInitXavierNormalGeneratorNone() Option { return With("generator", None()) }
+
+// NnInitXavierNormalDevice sets device: Where the draws run: None uses this library's device; every device gives the same values. One of 'gpu', 'cpu'. Default: None.
+func NnInitXavierNormalDevice(v string) Option { return With("device", Str(v)) }
+
+// NnInitXavierNormalDeviceNone sets device to None.
+func NnInitXavierNormalDeviceNone() Option { return With("device", None()) }
+
+var fnNnInitKaimingUniform = &function{path: "nn.init.kaiming_uniform_"}
+
+// NnInitKaimingUniform is nn.init.kaiming_uniform_: Fill `tensor` with He (Kaiming) uniform values, as torch.nn.init.kaiming_uniform_: U(-bound, bound) with bound = gain * sqrt(3 / fan), gain = calculate_gain(nonlinearity, a) and fan the tensor's fan_in or fan_out as `mode` says (the fans as xavier_uniform_'s). The defaults are PyTorch's: a=0, mode='fan_in', nonlinearity='leaky_relu' (bound sqrt(6 / fan_in)); PyTorch's Linear and convolution layers call it with a=sqrt(5). A tensor with a zero-sized dimension is left as it is, with PyTorch's UserWarning 'Initializing zero-element tensors is a no-op'; fewer than two dimensions raise ValueError. The values come from `generator`'s stream (None: new values each call); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+// Its arrays: tensor (F32).
+// Its options: NnInitKaimingUniformA, NnInitKaimingUniformMode, NnInitKaimingUniformNonlinearity, NnInitKaimingUniformGenerator, NnInitKaimingUniformDevice.
+// It returns the function's outputs by name: result (data).
+func NnInitKaimingUniform(tensor Array, opts ...Option) (Outputs, error) {
+	return fnNnInitKaimingUniform.call([]fnArray{{"tensor", tensor, rankAsGiven}}, opts)
+}
+
+// NnInitKaimingUniformA sets a: The negative slope of the rectifier after this layer (read by 'leaky_relu' only, as PyTorch reads it; None is calculate_gain's None, the slope 0.01). Default: 0.
+func NnInitKaimingUniformA(v float64) Option { return With("a", Float(v)) }
+
+// NnInitKaimingUniformANone sets a to None.
+func NnInitKaimingUniformANone() Option { return With("a", None()) }
+
+// NnInitKaimingUniformMode sets mode: 'fan_in' (the default: keeps the variance of the forward pass) or 'fan_out' (of the backward pass). One of 'fan_in', 'fan_out'. Default: 'fan_in'.
+func NnInitKaimingUniformMode(v string) Option { return With("mode", Str(v)) }
+
+// NnInitKaimingUniformNonlinearity sets nonlinearity: The nonlinear function after this layer (calculate_gain's names); 'relu' or 'leaky_relu' are the recommended ones. One of 'linear', 'conv1d', 'conv2d', 'conv3d', 'conv_transpose1d', 'conv_transpose2d', 'conv_transpose3d', 'sigmoid', 'tanh', 'relu', 'leaky_relu', 'selu'. Default: 'leaky_relu'.
+func NnInitKaimingUniformNonlinearity(v string) Option { return With("nonlinearity", Str(v)) }
+
+// NnInitKaimingUniformGenerator sets generator: The Generator to draw from (its next stream); None draws new values each call. Default: None.
+func NnInitKaimingUniformGenerator(v Estimator) Option { return With("generator", Nested(v)) }
+
+// NnInitKaimingUniformGeneratorNone sets generator to None.
+func NnInitKaimingUniformGeneratorNone() Option { return With("generator", None()) }
+
+// NnInitKaimingUniformDevice sets device: Where the draws run: None uses this library's device; every device gives the same values. One of 'gpu', 'cpu'. Default: None.
+func NnInitKaimingUniformDevice(v string) Option { return With("device", Str(v)) }
+
+// NnInitKaimingUniformDeviceNone sets device to None.
+func NnInitKaimingUniformDeviceNone() Option { return With("device", None()) }
+
+var fnNnInitKaimingNormal = &function{path: "nn.init.kaiming_normal_"}
+
+// NnInitKaimingNormal is nn.init.kaiming_normal_: Fill `tensor` with He (Kaiming) normal values, as torch.nn.init.kaiming_normal_: N(0, std^2) with std = gain / sqrt(fan), gain = calculate_gain(nonlinearity, a) and fan the tensor's fan_in or fan_out as `mode` says. The defaults are PyTorch's: a=0, mode='fan_in', nonlinearity='leaky_relu' (std sqrt(2 / fan_in)). A tensor with a zero-sized dimension is left as it is, with PyTorch's UserWarning 'Initializing zero-element tensors is a no-op'; fewer than two dimensions raise ValueError. The values come from `generator`'s stream (None: new values each call); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+// Its arrays: tensor (F32).
+// Its options: NnInitKaimingNormalA, NnInitKaimingNormalMode, NnInitKaimingNormalNonlinearity, NnInitKaimingNormalGenerator, NnInitKaimingNormalDevice.
+// It returns the function's outputs by name: result (data).
+func NnInitKaimingNormal(tensor Array, opts ...Option) (Outputs, error) {
+	return fnNnInitKaimingNormal.call([]fnArray{{"tensor", tensor, rankAsGiven}}, opts)
+}
+
+// NnInitKaimingNormalA sets a: The negative slope of the rectifier after this layer (read by 'leaky_relu' only, as PyTorch reads it; None is calculate_gain's None, the slope 0.01). Default: 0.
+func NnInitKaimingNormalA(v float64) Option { return With("a", Float(v)) }
+
+// NnInitKaimingNormalANone sets a to None.
+func NnInitKaimingNormalANone() Option { return With("a", None()) }
+
+// NnInitKaimingNormalMode sets mode: 'fan_in' (the default: keeps the variance of the forward pass) or 'fan_out' (of the backward pass). One of 'fan_in', 'fan_out'. Default: 'fan_in'.
+func NnInitKaimingNormalMode(v string) Option { return With("mode", Str(v)) }
+
+// NnInitKaimingNormalNonlinearity sets nonlinearity: The nonlinear function after this layer (calculate_gain's names); 'relu' or 'leaky_relu' are the recommended ones. One of 'linear', 'conv1d', 'conv2d', 'conv3d', 'conv_transpose1d', 'conv_transpose2d', 'conv_transpose3d', 'sigmoid', 'tanh', 'relu', 'leaky_relu', 'selu'. Default: 'leaky_relu'.
+func NnInitKaimingNormalNonlinearity(v string) Option { return With("nonlinearity", Str(v)) }
+
+// NnInitKaimingNormalGenerator sets generator: The Generator to draw from (its next stream); None draws new values each call. Default: None.
+func NnInitKaimingNormalGenerator(v Estimator) Option { return With("generator", Nested(v)) }
+
+// NnInitKaimingNormalGeneratorNone sets generator to None.
+func NnInitKaimingNormalGeneratorNone() Option { return With("generator", None()) }
+
+// NnInitKaimingNormalDevice sets device: Where the draws run: None uses this library's device; every device gives the same values. One of 'gpu', 'cpu'. Default: None.
+func NnInitKaimingNormalDevice(v string) Option { return With("device", Str(v)) }
+
+// NnInitKaimingNormalDeviceNone sets device to None.
+func NnInitKaimingNormalDeviceNone() Option { return With("device", None()) }
+
+var fnNnInitOrthogonal = &function{path: "nn.init.orthogonal_"}
+
+// NnInitOrthogonal is nn.init.orthogonal_: Fill `tensor` with a (semi-)orthogonal matrix, as torch.nn.init.orthogonal_: the QR decomposition of a matrix of N(0, 1) values of shape (size(0), numel // size(0)) (of its transpose when that is wide), Q made unique by the signs of R's diagonal, times `gain`; the trailing dimensions are flattened. Fewer than two dimensions raise ValueError. The values come from `generator`'s stream (None: new values each call); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+// Its arrays: tensor (F32).
+// Its options: NnInitOrthogonalGain, NnInitOrthogonalGenerator, NnInitOrthogonalDevice.
+// It returns the function's outputs by name: result (data).
+func NnInitOrthogonal(tensor Array, opts ...Option) (Outputs, error) {
+	return fnNnInitOrthogonal.call([]fnArray{{"tensor", tensor, rankAsGiven}}, opts)
+}
+
+// NnInitOrthogonalGain sets gain: The scaling factor. Default: 1.
+func NnInitOrthogonalGain(v float64) Option { return With("gain", Float(v)) }
+
+// NnInitOrthogonalGenerator sets generator: The Generator to draw from (its next stream); None draws new values each call. Default: None.
+func NnInitOrthogonalGenerator(v Estimator) Option { return With("generator", Nested(v)) }
+
+// NnInitOrthogonalGeneratorNone sets generator to None.
+func NnInitOrthogonalGeneratorNone() Option { return With("generator", None()) }
+
+// NnInitOrthogonalDevice sets device: Where the draws and the decomposition run: None uses this library's device; every device gives the same values. One of 'gpu', 'cpu'. Default: None.
+func NnInitOrthogonalDevice(v string) Option { return With("device", Str(v)) }
+
+// NnInitOrthogonalDeviceNone sets device to None.
+func NnInitOrthogonalDeviceNone() Option { return With("device", None()) }
+
+var fnNnInitSparse = &function{path: "nn.init.sparse_"}
+
+// NnInitSparse is nn.init.sparse_: Fill the 2-D `tensor` as a sparse matrix, as torch.nn.init.sparse_: N(0, std^2) values with ceil(sparsity * rows) of the rows of every column set to zero, the rows chosen at random from the next stream of `generator` after the values' (PyTorch draws them with torch.randperm from its global generator, not from the generator given, so here one Generator fixes both the values and the zero rows). Another number of dimensions raises ValueError. The values come from `generator`'s stream (None: new values each call); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+// Its arrays: tensor (F32).
+// Its options: NnInitSparseSparsity, NnInitSparseStd, NnInitSparseGenerator, NnInitSparseDevice.
+// It returns the function's outputs by name: result (data).
+func NnInitSparse(tensor Array, opts ...Option) (Outputs, error) {
+	return fnNnInitSparse.call([]fnArray{{"tensor", tensor, rankAsGiven}}, opts)
+}
+
+// NnInitSparseSparsity sets sparsity: The fraction of the elements of each column set to zero. Required.
+func NnInitSparseSparsity(v float64) Option { return With("sparsity", Float(v)) }
+
+// NnInitSparseStd sets std: The standard deviation of the nonzero values. Default: 0.01.
+func NnInitSparseStd(v float64) Option { return With("std", Float(v)) }
+
+// NnInitSparseGenerator sets generator: The Generator to draw from (its next two streams: the values, then the zero rows); None draws new values each call. Default: None.
+func NnInitSparseGenerator(v Estimator) Option { return With("generator", Nested(v)) }
+
+// NnInitSparseGeneratorNone sets generator to None.
+func NnInitSparseGeneratorNone() Option { return With("generator", None()) }
+
+// NnInitSparseDevice sets device: Where the draws run: None uses this library's device; every device gives the same values. One of 'gpu', 'cpu'. Default: None.
+func NnInitSparseDevice(v string) Option { return With("device", Str(v)) }
+
+// NnInitSparseDeviceNone sets device to None.
+func NnInitSparseDeviceNone() Option { return With("device", None()) }
+
+var fnNnInitCalculateGain = &function{path: "nn.init.calculate_gain"}
+
+// NnInitCalculateGain is nn.init.calculate_gain: The recommended gain for a nonlinearity, as torch.nn.init.calculate_gain: 1 for 'linear', the convolutions ('conv1d', 'conv2d', 'conv3d', 'conv_transpose1d', 'conv_transpose2d', 'conv_transpose3d') and 'sigmoid'; 5/3 for 'tanh'; sqrt(2) for 'relu'; sqrt(2 / (1 + negative_slope^2)) for 'leaky_relu' (negative_slope = param, 0.01 when None); 3/4 for 'selu'. `param` is read by 'leaky_relu' only, as PyTorch reads it. Example: calculate_gain('leaky_relu', 0.2) is 1.3867504905630728.
+// Its options: NnInitCalculateGainNonlinearity, NnInitCalculateGainParam.
+// It returns the function's outputs by name: gain (data).
+func NnInitCalculateGain(opts ...Option) (Outputs, error) {
+	return fnNnInitCalculateGain.call(nil, opts)
+}
+
+// NnInitCalculateGainNonlinearity sets nonlinearity: The nonlinear function (its torch.nn.functional name). One of 'linear', 'conv1d', 'conv2d', 'conv3d', 'conv_transpose1d', 'conv_transpose2d', 'conv_transpose3d', 'sigmoid', 'tanh', 'relu', 'leaky_relu', 'selu'. Required.
+func NnInitCalculateGainNonlinearity(v string) Option { return With("nonlinearity", Str(v)) }
+
+// NnInitCalculateGainParam sets param: The nonlinearity's parameter: the negative slope of 'leaky_relu' (None: 0.01). Default: None.
+func NnInitCalculateGainParam(v float64) Option { return With("param", Float(v)) }
+
+// NnInitCalculateGainParamNone sets param to None.
+func NnInitCalculateGainParamNone() Option { return With("param", None()) }
+
 var fnOpsGradcheck = &function{path: "ops.gradcheck"}
 
 // OpsGradcheck is ops.gradcheck: Check a backward rule for Session.custom_op against its forward: the rule's vector-Jacobian product along random directions compared with the central finite difference of the forward (or elementwise with an expected rule). Returns whether every input agrees; with raise_exception, a disagreement raises GradcheckError naming each input that disagrees.
@@ -13165,12 +13530,12 @@ func TrainingRmsNormBackwardDeviceNone() Option { return With("device", None()) 
 
 var fnTrainingEmbeddingForward = &function{path: "training.embedding_forward"}
 
-// TrainingEmbeddingForward is training.embedding_forward: Embedding lookup: weight[ids].
-// Its arrays: weight (F32); ids (I32).
+// TrainingEmbeddingForward is training.embedding_forward: Embedding lookup: weight[input], as torch.nn.functional.embedding(input, weight).
+// Its arrays: input (I32); weight (F32).
 // Its options: TrainingEmbeddingForwardNumericMode, TrainingEmbeddingForwardDevice.
 // It returns the function's outputs by name: y (data).
-func TrainingEmbeddingForward(weight Array, ids Array, opts ...Option) (Outputs, error) {
-	return fnTrainingEmbeddingForward.call([]fnArray{{"weight", weight, rankAsGiven}, {"ids", ids, rankAsGiven}}, opts)
+func TrainingEmbeddingForward(input Array, weight Array, opts ...Option) (Outputs, error) {
+	return fnTrainingEmbeddingForward.call([]fnArray{{"input", input, rankAsGiven}, {"weight", weight, rankAsGiven}}, opts)
 }
 
 // TrainingEmbeddingForwardNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
@@ -13378,7 +13743,7 @@ func TrainingResidualDropoutBackwardDeviceNone() Option { return With("device", 
 
 var fnClipGradNorm = &function{path: "clip_grad_norm_"}
 
-// ClipGradNorm is clip_grad_norm_: Clip gradients by their global L2 norm, as torch.nn.utils.clip_grad_norm_: the gradients are scaled in place; the pre-clip total norm is returned.
+// ClipGradNorm is clip_grad_norm_: Clip gradients by their global L2 norm, as torch.nn.utils.clip_grad_norm_(parameters, max_norm, norm_type, error_if_nonfinite, foreach), given the gradient arrays themselves: the gradients are scaled in place by min(1, max_norm / (total_norm + 1e-6)); the pre-clip total norm is returned. A non-finite total norm raises with error_if_nonfinite=True; with False (the default, as torch) the gradients are scaled all the same (an infinite norm scales by 0, a NaN norm by NaN) and the norm is returned. In R, MATLAB and Lean, whose arrays are values, the given arrays are left unchanged and the clipped copies are returned as `grads` after the norm.
 // Its arrays: grads (a list of arrays, F32/I32/I64).
 // Its options: ClipGradNormMaxNorm, ClipGradNormNormType, ClipGradNormErrorIfNonfinite, ClipGradNormForeach, ClipGradNormNumericMode, ClipGradNormDevice.
 // It returns the function's outputs by name: total_norm (data).
@@ -13394,7 +13759,7 @@ func ClipGradNormMaxNorm(v float64) Option { return With("max_norm", Float(v)) }
 // ClipGradNormNormType sets norm_type: Only 2.0 is supported; any other value is refused by name. Default: 2.0.
 func ClipGradNormNormType(v float64) Option { return With("norm_type", Float(v)) }
 
-// ClipGradNormErrorIfNonfinite sets error_if_nonfinite: Only True is supported: a non-finite total norm always raises. Default: True.
+// ClipGradNormErrorIfNonfinite sets error_if_nonfinite: True: a non-finite total norm (NaN or infinite) raises and leaves the gradients as they were. False (the default, as torch): the gradients are scaled all the same and the non-finite norm is returned. Default: False.
 func ClipGradNormErrorIfNonfinite(v bool) Option { return With("error_if_nonfinite", Bool(v)) }
 
 // ClipGradNormForeach sets foreach (None|bool|int|float|str: give a Value, such as Int, Float, Str, Dict or None): Must be None: the clip is one fixed launch plan. Default: None.

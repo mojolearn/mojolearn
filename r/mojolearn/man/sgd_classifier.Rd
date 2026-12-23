@@ -27,12 +27,12 @@ sgd_classifier(loss = "hinge", ..., penalty = "l2", alpha = 0.0001, l1_ratio = 0
 \item{learning_rate}{The learning-rate schedule (default "optimal").}
 \item{eta0}{The initial learning rate of the 'constant', 'invscaling' and 'adaptive' schedules (default 0.01).}
 \item{power_t}{The exponent of the 'invscaling' schedule (default 0.5).}
-\item{early_stopping}{Only False is supported (default FALSE).}
-\item{validation_fraction}{The share of the training rows held out for early stopping; read only with early_stopping=True, which is not offered, so it has no effect (default 0.1).}
-\item{n_iter_no_change}{Epochs without improvement before stopping (default 5).}
+\item{early_stopping}{When True, set `validation_fraction` of the training rows aside, score the model on them after every epoch, and stop when that score has not improved by at least `tol` for `n_iter_no_change` epochs in a row. The rows are drawn from `random_state`, keeping each class's share; the model never trains on them. The score is the accuracy (for more than two classes, of each class's one-vs-rest problem, which stops on its own). Not available with `partial_fit` (default FALSE).}
+\item{validation_fraction}{The share of the training rows set aside for early stopping (rounded up to a whole number of rows). Read only with `early_stopping=True` (default 0.1).}
+\item{n_iter_no_change}{Epochs without improvement (of the objective, or of the validation score with `early_stopping=True`) before stopping; at least 1 (default 5).}
 \item{class_weight}{Weights per class; 'balanced' uses n_samples / (n_classes * count(c)) (default NULL).}
 \item{warm_start}{When True, fit starts from the previous fit's coef_ and intercept_ (where coef_init and intercept_init are not given); otherwise from zeros (default FALSE).}
-\item{average}{Only False is supported (default FALSE).}
+\item{average}{When True, `coef_` and `intercept_` are the averages of the weights over all updates; an int k starts averaging once k samples have been seen (the last weights are kept while fewer have). `partial_fit` continues both the averages and the last weights. With a minibatch each step's weights count for the rows it read. With an L1 penalty and `batch_size=0` each step's weights are averaged before the penalty truncates them (default FALSE).}
 \item{batch_size}{A Mojolearn parameter scikit-learn does not have: rows per step, 'auto' the fixed-order minibatch, 0 or None one row at a time, else that many rows (default "auto").}
 \item{store_history}{A Mojolearn parameter scikit-learn does not have: when True, fit keeps each epoch's mean objective in `history_`. With False (the default) nothing is kept and the fit does no extra work (default FALSE).}
 \item{numeric_mode}{The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}

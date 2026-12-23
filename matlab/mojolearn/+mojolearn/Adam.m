@@ -5,20 +5,22 @@ classdef Adam < mojolearn.Model
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
-%     params: float32 parameter arrays, updated in place; or parameter groups (array|list, required).
+%     params: float32 parameter arrays, updated in place; or parameter groups; None (an optimizer made without parameters) is a specification for Sequential.configure, whose model supplies them (array|list|None, default null).
 %     lr: Learning rate (float, default 0.001).
 %     betas: Decay rates of the moments, each in [0, 1) (tuple, default [0.9, 0.999]).
 %     eps: Added to sqrt(v) (float, default 1e-08).
 %     weight_decay: L2 penalty, added to the gradient (float, default 0.0).
-%     lr_schedule: A built-in schedule; sets lr before every step (estimator|None, default null).
-%     accumulation_steps: A power of two >= 1 (int, default 1).
+%     amsgrad: Use the maximum of past squared-gradient averages in the denominator (AMSGrad, as torch.optim.Adam(amsgrad=True)). True is served by a fast GPU library; an identical library and a CPU library refuse True (False is the plain step) (bool, default false).
 %     maximize: Maximize the objective (bool, default false).
+%     decoupled_weight_decay: Decay the weights directly (multiplied by 1 - lr * weight_decay before the update) instead of adding weight_decay times the weights to the gradient: AdamW's rule, as torch.optim.Adam(decoupled_weight_decay=True) (bool, default false).
+%     accumulation_steps: A power of two >= 1 (int, default 1).
 %     resident: Keep the state on the device (None or True) (bool|None, default null).
 %     numeric_mode: Numeric mode (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the computation runs (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
-%     module: The Sequentials whose own parameters this optimizer updates in place (one or several, as torch's optimizer over several modules' parameters), given instead of `params` arrays (what `model.parameters()` gives an optimizer in Python). Each step writes the model's own weights, the storage its fit and train_step update, and the model is kept alive while the optimizer lives; the gradients are given as one flat vector per model, in the order the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it; parameter groups name the models' tensors by their counts, model after model in state_dict order (estimator_list|None, default null).
-%   Methods: step, step_accumulated, zero_grad, state_dict, load_state_dict, params_resident_available, params_to_device, params_to_host, grads_to_device, grads_to_host, step_device, set_lr, set_lr_schedule, set_t, set_exp_avg, set_exp_avg_sq, param_device, step_all_reduce, join, leave
-%   Fitted attributes (properties): t, lr, lr_, total_norm_, clip_coef_, packed_, step_state_, resident_, n_total, exp_avg, exp_avg_sq, buf_initialized, lr_schedule, betas, eps, weight_decay, maximize, accumulation_steps, numeric_mode, device
+%     module: The Sequential (one, or a list of several) whose own parameters this optimizer updates where they live (as torch's optimizer over one or several modules' parameters), given instead of `params` arrays (what `model.parameters()` gives an optimizer in Python). Each step writes the model's own weights, the storage its fit and train_step update, and the model is kept alive while the optimizer lives; the gradients are given as one flat vector per model, in the order the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it; parameter groups name the models' tensors by their counts, model after model in state_dict order. At most 120 models; one optimizer over more is refused (estimator|estimator_list|None, default null).
+%     groups: Parameter groups, each with its own options, as PyTorch's param_groups: a list of ParamGroup, each giving how many of the parameters it holds ('params', a count) and the options it overrides (lr, betas, eps, weight_decay, maximize); the parameters (the `params` arrays, or the tensors of the models given as `module`) are taken in group order, and the options a group does not give are this optimizer's. A parameter in two groups is refused. None: one group of every parameter. In Python, PyTorch's form is taken too: a list of dicts, each with its own 'params', given as `params` (estimator|estimator_list|None, default null).
+%   Methods: step, step_accumulated, zero_grad, state_dict, load_state_dict, param_groups, add_param_group, set_group_option, params_resident_available, params_to_device, params_to_host, grads_to_device, grads_to_host, step_device, set_lr, set_t, set_exp_avg, set_exp_avg_sq, param_device, step_all_reduce, join, leave
+%   Fitted attributes (properties): t, lr, lr_, total_norm_, clip_coef_, packed_, step_state_, resident_, n_total, exp_avg, exp_avg_sq, buf_initialized, betas, eps, weight_decay, maximize, accumulation_steps, numeric_mode, device
 %
 % GENERATED by tools/ops/gen_adapters.py --lang matlab from capi/mojolearn_api.json; do not edit.
 
@@ -35,7 +37,6 @@ classdef Adam < mojolearn.Model
         exp_avg  % First moment.
         exp_avg_sq  % Second moment.
         buf_initialized  % Per-tensor init words.
-        lr_schedule  % The schedule given, or None.
         betas  % As constructed.
         eps  % As constructed.
         weight_decay  % As constructed.
@@ -98,10 +99,6 @@ classdef Adam < mojolearn.Model
             v = obj.attribute('buf_initialized');
         end
 
-        function v = get.lr_schedule(obj)
-            v = obj.attribute('lr_schedule');
-        end
-
         function v = get.betas(obj)
             v = obj.attribute('betas');
         end
@@ -131,20 +128,22 @@ classdef Adam < mojolearn.Model
         end
 
         function varargout = step(obj, varargin)
-            %STEP  The Python method step (keywords: max_norm). Take one optimization step: `grads`, one gradient per parameter in the parameters' order and shapes, update the parameters in place by the optimizer's rule with its current learning rate, and the step count advances. With `max_norm` the gradients are first clipped in place to that total L2 norm and the norm before clipping is returned as a float; otherwise None is returned.
+            %STEP  The Python method step (keywords: max_norm, closure). Take one optimization step: `grads`, one gradient per parameter in the parameters' order and shapes, update the parameters in place by the optimizer's rule with its current learning rate, and the step count advances. With `max_norm` the gradients are first clipped in place to that total L2 norm and the norm before clipping is returned as a float; otherwise None is returned. An optimizer made over a model's parameters (`module=`, Python's `model.parameters()`) takes one flat gradient vector per model and updates the model's parameters where they live: on a GPU, on the device, with its state kept there between steps. Such a gradient may be a CUDA or ROCm array on this library's GPU (a PyTorch tensor through DLPack), read in place with nothing copied; a host array is copied to the GPU once per step. Parameter arrays may be CUDA or ROCm tensors on this library's GPU too, with their gradients: the step updates them there.
             %   params: The registered parameter arrays, float32, in the order of `bind_params`; read and written in
             %     place.
             %   grads: One gradient per parameter, in the parameters' order and shapes; clipped in place with
             %     `max_norm`.
             %   max_norm: Clip the gradients to this total L2 norm before the step and return the norm before clipping;
             %     None: no clipping (float|None, default null).
+            %   closure: Must be None: the gradients are given to `step` instead of a function that recomputes the loss
+            %     (None, default null).
             %   Returns total_norm: The total L2 norm of the gradients before clipping, a float, when `max_norm` is
             %     given; else None.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('step', varargin{:});
         end
 
         function varargout = step_accumulated(obj, varargin)
-            %STEP_ACCUMULATED  The Python method step_accumulated (keywords: tokens, max_norm). One step from several microbatches: `microbatch_grads` is a list of microbatches, each a list of one gradient per parameter. Each parameter's gradients are summed in a fixed order over the microbatches, so the result does not depend on how the work was spread, and one `step` follows with optional clipping to `max_norm`. `tokens`, the token count of the whole step, is checked against the split. Returns the norm before clipping, or None without `max_norm`.
+            %STEP_ACCUMULATED  The Python method step_accumulated (keywords: tokens, max_norm). One step from several microbatches: `microbatch_grads` is a list of microbatches, each a list of one gradient per parameter. Each parameter's gradients are summed in a fixed order over the microbatches, so the result does not depend on how the work was spread, and one `step` follows with optional clipping to `max_norm`. Parameters and gradients that are CUDA or ROCm tensors on this library's GPU are summed and stepped there. `tokens`, the token count of the whole step, is checked against the split. Returns the norm before clipping, or None without `max_norm`.
             %   params: The registered parameter arrays, float32, in the order of `bind_params`; read and written in
             %     place.
             %   microbatch_grads: accumulation_steps lists, one per microbatch, each of one float32 gradient per
@@ -158,24 +157,53 @@ classdef Adam < mojolearn.Model
         end
 
         function varargout = zero_grad(obj, varargin)
-            %ZERO_GRAD  The Python method zero_grad. Set every array of `grads` to zero in place.
+            %ZERO_GRAD  The Python method zero_grad (keywords: set_to_none). Set every array of `grads` to zero in place. The arrays are the caller's, so they are always zeroed: `set_to_none` is accepted as PyTorch takes it, and an array cannot be set to None. A later step on zero gradients still updates the optimizer's state (PyTorch's step skips a parameter whose gradient is None).
             %   grads: One float32 gradient per parameter, in the parameters' order and shapes; written in place.
+            %   set_to_none: Accepted as PyTorch takes it (default True); the given arrays are zeroed whatever is given
+            %     (bool, default true).
             %   Returns none: Nothing (None).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('zero_grad', varargin{:});
         end
 
         function varargout = state_dict(obj, varargin)
-            %STATE_DICT  The Python method state_dict. The optimizer's state as a flat dict: the step count and the per-parameter buffers (for example exp_avg and exp_avg_sq), and with parameter groups each group's state and options under `state.<g>.` and `param_groups.<g>.`. `load_state_dict` restores it, so training continues with the same bits.
-            %   Returns state: A flat dict: the step count t and the buffers exp_avg, exp_avg_sq and buf_initialized;
-            %     with parameter groups, each group's under state.<g>. and its options under param_groups.<g>.
+            %STATE_DICT  The Python method state_dict. The optimizer's state in PyTorch's layout: a dict with 'state', a dict from each parameter's index (0, 1, ... in group order) to its buffers ('momentum_buffer' for SGD with momentum; 'step', 'exp_avg' and 'exp_avg_sq' for Adam and AdamW, and 'max_exp_avg_sq' with amsgrad), each of its parameter's shape, and 'param_groups', a list of each group's options with 'params', the indices of its parameters. A parameter has no entry before its first step, as in PyTorch. `load_state_dict` restores it, so training continues with the same bits.
+            %   Returns state: PyTorch's state dict: 'state' (per parameter index, its buffers) and 'param_groups' (each
+            %     group's options and its parameters' indices).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('state_dict', varargin{:});
         end
 
         function varargout = load_state_dict(obj, varargin)
-            %LOAD_STATE_DICT  The Python method load_state_dict (keywords: state). Restore a state that `state_dict` returned: the step count and every buffer, which must match the registered parameters' sizes. Returns None.
-            %   state: A state dict as state_dict returns it (dict, required).
+            %LOAD_STATE_DICT  The Python method load_state_dict (keywords: state_dict). Restore a state that `state_dict` returned, as PyTorch's: the saved groups must match this optimizer's in number and in their parameters' count; each group's options are taken from the saved group, and each parameter's buffers from 'state' (a parameter without an entry starts fresh). Returns None.
+            %   state_dict: A state dict as state_dict returns it (dict, required).
             %   Returns none: Nothing (None).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('load_state_dict', varargin{:});
+        end
+
+        function varargout = param_groups(obj, varargin)
+            %PARAM_GROUPS  The Python method param_groups. The parameter groups, as PyTorch's `param_groups`: a list with one dict per group of its options (lr and the optimizer's own) and 'params', the indices of its parameters as `state_dict()` numbers them (PyTorch lists the parameter tensors; this optimizer holds none of its own). A method here (PyTorch's is an attribute): a group's option is set with `set_group_option` (PyTorch's `param_groups[g][name] = value`).
+            %   Returns groups: A list of one dict per parameter group: its options and 'params'.
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('param_groups', varargin{:});
+        end
+
+        function varargout = add_param_group(obj, varargin)
+            %ADD_PARAM_GROUP  The Python method add_param_group (keywords: param_group). Add a parameter group, as PyTorch's `add_param_group`: `param_group` gives the group's options and how many arrays it holds ('params'), `params` the new arrays, which the steps update in place from here on as they do the first parameters (each step's gradients then follow the parameters in this order). The options it does not give are the ones the optimizer was constructed with. The new group's state starts fresh; every other group keeps its own. A parameter already in a group is refused.
+            %   held_params: The registered parameter arrays, float32, in the order of `bind_params`; checked, not
+            %     written.
+            %   params: The new group's parameter arrays, float32; kept by the optimizer for its later steps, which
+            %     write them in place.
+            %   param_group: The group: a ParamGroup with its 'params' count and the options it overrides (in Python,
+            %     PyTorch's dict with its own 'params' arrays) (estimator|estimator_list, required).
+            %   Returns none: Nothing (None).
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('add_param_group', varargin{:});
+        end
+
+        function varargout = set_group_option(obj, varargin)
+            %SET_GROUP_OPTION  The Python method set_group_option (keywords: group, name, value). Set one option of a parameter group, as PyTorch's `optimizer.param_groups[group][name] = value`: the next steps use it. `group` is the group's index (negative counts from the end), `name` one of the group's options as `param_groups()` names them ('lr', 'betas', 'weight_decay', ...). The learning rate is the one a schedule also writes.
+            %   group: The group's index in `param_groups()` (int, required).
+            %   name: The option's name (str, required).
+            %   value: The option's new value (a pair for 'betas') (float|bool|tuple, required).
+            %   Returns none: Nothing (None).
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('set_group_option', varargin{:});
         end
 
         function varargout = params_resident_available(obj, varargin)
@@ -185,7 +213,7 @@ classdef Adam < mojolearn.Model
         end
 
         function varargout = params_to_device(obj, varargin)
-            %PARAMS_TO_DEVICE  The Python method params_to_device. Upload the parameters once and keep them resident on the GPU, so that `step_device` updates them there without a copy per step. Returns the optimizer.
+            %PARAMS_TO_DEVICE  The Python method params_to_device. Copy the parameters once and keep them resident on the GPU, so that `step_device` updates them there without a copy per step. Parameters that are CUDA or ROCm tensors on this library's GPU are copied on the GPU, here and in `params_to_host`. Returns the optimizer.
             %   params: The registered parameter arrays, float32, in the order of `bind_params`; read and written in
             %     place.
             %   Returns self: The optimizer itself, so calls can be chained.
@@ -193,7 +221,7 @@ classdef Adam < mojolearn.Model
         end
 
         function varargout = params_to_host(obj, varargin)
-            %PARAMS_TO_HOST  The Python method params_to_host. Copy the resident parameters back into the host parameter arrays, in place, and return the list of parameters.
+            %PARAMS_TO_HOST  The Python method params_to_host. Copy the resident parameters back into the parameter arrays, in place, and return the list of parameters.
             %   params: The registered parameter arrays, float32, in the order of `bind_params`; read and written in
             %     place.
             %   Returns params: The list of parameter arrays, now holding the resident values.
@@ -201,14 +229,14 @@ classdef Adam < mojolearn.Model
         end
 
         function varargout = grads_to_device(obj, varargin)
-            %GRADS_TO_DEVICE  The Python method grads_to_device. Upload `grads`, one gradient per parameter, into the optimizer's resident gradient buffers for the next `step_device`. Returns the optimizer.
+            %GRADS_TO_DEVICE  The Python method grads_to_device. Copy `grads`, one gradient per parameter, host arrays or CUDA or ROCm tensors on this library's GPU, into the optimizer's resident gradient buffers for the next `step_device`. Returns the optimizer.
             %   grads: One float32 gradient per parameter, in the parameters' order and shapes.
             %   Returns self: The optimizer itself, so calls can be chained.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('grads_to_device', varargin{:});
         end
 
         function varargout = grads_to_host(obj, varargin)
-            %GRADS_TO_HOST  The Python method grads_to_host. Copy the resident gradients (after clipping, when a step clipped them) into the host arrays `grads`, in place, and return them.
+            %GRADS_TO_HOST  The Python method grads_to_host. Copy the resident gradients (after clipping, when a step clipped them) into the arrays `grads`, in place, and return them.
             %   grads: One float32 gradient per parameter, in the parameters' order and shapes; written in place.
             %   Returns grads: The arrays `grads`, now holding the resident gradients.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('grads_to_host', varargin{:});
@@ -234,16 +262,8 @@ classdef Adam < mojolearn.Model
             [varargout{1:max(nargout, 1)}] = obj.apply_method('set_lr', varargin{:});
         end
 
-        function varargout = set_lr_schedule(obj, varargin)
-            %SET_LR_SCHEDULE  The Python method set_lr_schedule (keywords: value). Set the `lr_schedule` property: a built-in learning-rate schedule that gives the learning rate of each step from the step count; None (or deleting the property) returns to the constant `lr`.
-            %   value: A built-in learning-rate schedule; None: the constant learning rate (estimator|None, default
-            %     null).
-            %   Returns none: Nothing (None).
-            [varargout{1:max(nargout, 1)}] = obj.apply_method('set_lr_schedule', varargin{:});
-        end
-
         function varargout = set_t(obj, varargin)
-            %SET_T  The Python method set_t (keywords: value). Set the `t` property: the number of steps taken, which the bias corrections and the schedule of the next step continue from.
+            %SET_T  The Python method set_t (keywords: value). Set the `t` property: the number of steps taken, which the bias corrections of the next step continue from.
             %   value: The number of steps taken, which the next step continues from (int, required).
             %   Returns none: Nothing (None).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('set_t', varargin{:});
@@ -276,7 +296,7 @@ classdef Adam < mojolearn.Model
         end
 
         function varargout = step_all_reduce(obj, varargin)
-            %STEP_ALL_REDUCE  The Python method step_all_reduce (keywords: max_norm, world_size). Data-parallel step: average the replicas' gradients as torch DistributedDataParallel does (each divided by the world size, then summed) in a fixed order (ascending replica rank), on the optimizer's devices in parallel, then take this optimizer's step with the average. After join(), the other replicas' gradients come from the other processes through the Coordinator.
+            %STEP_ALL_REDUCE  The Python method step_all_reduce (keywords: max_norm, world_size). Data-parallel step: average the replicas' gradients as torch DistributedDataParallel does (each divided by the world size, then summed) in a fixed order (ascending replica rank), on the optimizer's devices in parallel, then take this optimizer's step with the average. Gradients that are CUDA or ROCm tensors on this library's GPU are averaged and stepped there. After join(), the other replicas' gradients come from the other processes through the Coordinator.
             %   params: The registered parameter arrays, float32, in the order of `bind_params`; read and written in
             %     place.
             %   replica_grads: This process's replicas' gradients: one list per replica, in ascending rank, each of one

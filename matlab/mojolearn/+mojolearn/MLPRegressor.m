@@ -23,8 +23,8 @@ classdef MLPRegressor < mojolearn.Model
 %     warm_start: Must be False; True raises `NotImplementedError` (bool, default false).
 %     momentum: Momentum of the 'sgd' solver (float, default 0.9).
 %     nesterovs_momentum: Use Nesterov momentum with the 'sgd' solver (bool, default true).
-%     early_stopping: Must be False; True raises `NotImplementedError` (bool, default false).
-%     validation_fraction: Accepted for compatibility; unused because early stopping is not supported (float, default 0.1).
+%     early_stopping: When True, set `validation_fraction` of the training rows aside (drawn from `random_state`), score the network on them after every epoch, stop when that score has not improved by at least `tol` for `n_iter_no_change` epochs in a row, and keep the parameters of the best epoch. The score is the R^2 (averaged over the outputs). Not available with `partial_fit` (bool, default false).
+%     validation_fraction: The share of the training rows set aside for early stopping (rounded up to a whole number of rows, at least two). Read only with `early_stopping=True` (float, default 0.1).
 %     beta_1: Adam's first-moment decay (float, default 0.9).
 %     beta_2: Adam's second-moment decay (float, default 0.999).
 %     epsilon: Adam's denominator term (float, default 1e-08).
@@ -39,9 +39,9 @@ classdef MLPRegressor < mojolearn.Model
     properties (Dependent)
         n_iter_  % Number of epochs run.
         loss_  % Loss of the last epoch.
-        best_loss_  % Lowest loss seen.
-        validation_scores_  % The validation score of every epoch with early stopping; None, since early_stopping is False.
-        best_validation_score_  % The best validation score with early stopping; None, since early_stopping is False.
+        best_loss_  % Lowest loss seen; None after a fit with `early_stopping=True` (see `best_validation_score_`).
+        validation_scores_  % With `early_stopping=True`, the score of the held-out rows after each epoch: the R^2. None without it.
+        best_validation_score_  % With `early_stopping=True`, the best of `validation_scores_`: the epoch whose parameters the model keeps. None without it.
         t_  % Number of training samples seen.
         loss_curve_  % Loss of every epoch.
         coefs_  % Weight matrix of each layer, (n_in, n_out).

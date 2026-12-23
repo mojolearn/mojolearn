@@ -7,7 +7,8 @@
 param_group(..., params = NULL, layers = NULL, lr = NULL, weight_decay = NULL,
     momentum = NULL, dampening = NULL, nesterov = NULL, betas = NULL, beta1 = NULL,
     beta2 = NULL, eps = NULL, alpha = NULL, centered = NULL, lr_decay = NULL,
-    initial_accumulator_value = NULL)
+    initial_accumulator_value = NULL, maximize = NULL, momentum_decay = NULL,
+    decoupled_weight_decay = NULL, beta2_decay = NULL, d = NULL, rho = NULL)
 }
 \arguments{
 \item{params}{The group's parameters (default NULL).}
@@ -25,6 +26,12 @@ param_group(..., params = NULL, layers = NULL, lr = NULL, weight_decay = NULL,
 \item{centered}{rmsprop: the group's centered flag (default NULL).}
 \item{lr_decay}{adagrad: the group's lr_decay (default NULL).}
 \item{initial_accumulator_value}{adagrad: the group's initial accumulator (default NULL).}
+\item{maximize}{The group's maximize flag (every optimizer but Lion and LAMB) (default NULL).}
+\item{momentum_decay}{nadam: the group's momentum_decay (default NULL).}
+\item{decoupled_weight_decay}{nadam, radam: the group's decoupled_weight_decay (default NULL).}
+\item{beta2_decay}{adafactor: the group's beta2_decay (default NULL).}
+\item{d}{adafactor: the group's clipping threshold d (default NULL).}
+\item{rho}{adadelta: the group's rho (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}

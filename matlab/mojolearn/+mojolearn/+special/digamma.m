@@ -1,9 +1,8 @@
 function varargout = digamma(varargin)
 %DIGAMMA  The digamma function psi(z), the logarithmic derivative of the gamma function, element by element (scipy.special.digamma, the same function as psi). -inf at +0 and +inf at -0, NaN at the negative integers and at -inf, +inf at +inf, NaN for NaN; below 0 the reflection formula. A float32 array gives float32 results from the float32 digamma the library's float32 algorithms use (a shift to 6 and the asymptotic series; about 1e-6 absolute below 6); float64 or integer input gives float64 (a shift to 10 and the asymptotic series to z^-14). Example: digamma(1.0) is -0.5772156649015329.
-%   [result] = mojolearn.special.digamma(z, out, Name, Value, ...)
+%   [result] = mojolearn.special.digamma(z, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     z: an array (F32/F64).
-%     out: an array (F32/F64), optional.
 %     where: NumPy's ufunc mask: only True (every element) is supported (bool|array, default true).
 %     casting: NumPy's ufunc casting rule: only 'same_kind' is supported (str, default "same_kind").
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).

@@ -30,8 +30,8 @@ mlp_regressor(loss = "squared_error", hidden_layer_sizes = c(100.0), activation 
 \item{warm_start}{Must be False; True raises `NotImplementedError` (default FALSE).}
 \item{momentum}{Momentum of the 'sgd' solver (default 0.9).}
 \item{nesterovs_momentum}{Use Nesterov momentum with the 'sgd' solver (default TRUE).}
-\item{early_stopping}{Must be False; True raises `NotImplementedError` (default FALSE).}
-\item{validation_fraction}{Accepted for compatibility; unused because early stopping is not supported (default 0.1).}
+\item{early_stopping}{When True, set `validation_fraction` of the training rows aside (drawn from `random_state`), score the network on them after every epoch, stop when that score has not improved by at least `tol` for `n_iter_no_change` epochs in a row, and keep the parameters of the best epoch. The score is the R^2 (averaged over the outputs). Not available with `partial_fit` (default FALSE).}
+\item{validation_fraction}{The share of the training rows set aside for early stopping (rounded up to a whole number of rows, at least two). Read only with `early_stopping=True` (default 0.1).}
 \item{beta_1}{Adam's first-moment decay (default 0.9).}
 \item{beta_2}{Adam's second-moment decay (default 0.999).}
 \item{epsilon}{Adam's denominator term (default 1e-08).}

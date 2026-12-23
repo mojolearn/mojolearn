@@ -514,41 +514,6 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			}
 			return m.Release()
 		}, []typedLine{{"construct Embedding", nil}, {"value num_embeddings", []string{"kind=INT", "integer=2"}}, {"value embedding_dim", []string{"kind=INT", "integer=2"}}, {"value padding_idx", []string{"kind=INT", "integer=2"}}, {"value norm_type", []string{"kind=FLOAT", "number=0.5"}}, {"value scale_grad_by_freq", []string{"kind=BOOL", "number=1"}}, {"value plan", []string{"kind=TEXT", "text=scan"}}}},
-		{"StepLR", func() error {
-			m, err := NewStepLR(0.5, 2, StepLRParams{Gamma: Some(0.5)})
-			if err != nil {
-				return err
-			}
-			return m.Release()
-		}, []typedLine{{"construct StepLR", nil}, {"value base_lr", []string{"kind=FLOAT", "number=0.5"}}, {"value step_size", []string{"kind=INT", "integer=2"}}, {"value gamma", []string{"kind=FLOAT", "number=0.5"}}}},
-		{"ExponentialLR", func() error {
-			m, err := NewExponentialLR(0.5, 0.5, ExponentialLRParams{})
-			if err != nil {
-				return err
-			}
-			return m.Release()
-		}, []typedLine{{"construct ExponentialLR", nil}, {"value base_lr", []string{"kind=FLOAT", "number=0.5"}}, {"value gamma", []string{"kind=FLOAT", "number=0.5"}}}},
-		{"OneCycleLR", func() error {
-			m, err := NewOneCycleLR(0.5, 2, OneCycleLRParams{PctStart: Some(0.5), AnnealStrategy: Some("linear"), ThreePhase: Some(true)})
-			if err != nil {
-				return err
-			}
-			return m.Release()
-		}, []typedLine{{"construct OneCycleLR", nil}, {"value max_lr", []string{"kind=FLOAT", "number=0.5"}}, {"value total_steps", []string{"kind=INT", "integer=2"}}, {"value pct_start", []string{"kind=FLOAT", "number=0.5"}}, {"value anneal_strategy", []string{"kind=TEXT", "text=linear"}}, {"value three_phase", []string{"kind=BOOL", "number=1"}}}},
-		{"ConstantLR", func() error {
-			m, err := NewConstantLR(0.5, ConstantLRParams{WarmupSteps: Some(2)})
-			if err != nil {
-				return err
-			}
-			return m.Release()
-		}, []typedLine{{"construct ConstantLR", nil}, {"value peak_lr", []string{"kind=FLOAT", "number=0.5"}}, {"value warmup_steps", []string{"kind=INT", "integer=2"}}}},
-		{"WarmupLinearLR", func() error {
-			m, err := NewWarmupLinearLR(0.5, WarmupLinearLRParams{WarmupSteps: Some(2), MinLr: Some(0.5)})
-			if err != nil {
-				return err
-			}
-			return m.Release()
-		}, []typedLine{{"construct WarmupLinearLR", nil}, {"value peak_lr", []string{"kind=FLOAT", "number=0.5"}}, {"value warmup_steps", []string{"kind=INT", "integer=2"}}, {"value min_lr", []string{"kind=FLOAT", "number=0.5"}}}},
 		{"BatchSource", func() error {
 			m, err := NewBatchSource("a", 2, BatchSourceParams{Target: Some("a"), Shuffle: Some(false), BucketBatches: Some(2)})
 			if err != nil {
@@ -586,5 +551,33 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			}
 			typedCheck(t, stubLast(t), c.expect)
 		})
+	}
+}
+
+func TestStubFormsTypedVarargsSequential(t *testing.T) {
+	a, err := NewKMeans(KMeansParams{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := NewKMeans(KMeansParams{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	listed, err := NewSequential(SequentialParams{Layers: Some([]ListItem{Item(a), Item(b)})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := stubLast(t)
+	varied, err := NewSequentialOf(SequentialParams{}, a, b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if second := stubLast(t); !strings.Contains(first, "kind=ESTIMATOR_LIST") || second != first {
+		t.Fatalf("Sequential varargs: the records differ:\n%s\n%s", first, second)
+	}
+	for _, m := range []interface{ Release() error }{listed, varied, a, b} {
+		if err := m.Release(); err != nil {
+			t.Fatal(err)
+		}
 	}
 }

@@ -11,7 +11,7 @@
 \item linear_backward(dc, a, weight, ..., numeric_mode = NULL, device = NULL): Gradients (da, dweight) of linear_forward.
 \item rms_norm_forward(x, weight, eps, ..., numeric_mode = NULL, device = NULL): RMS normalization of each row: weight * x / sqrt(mean(x**2) + eps).
 \item rms_norm_backward(dy, x, weight, eps, ..., numeric_mode = NULL, device = NULL): Gradients (dx, dweight) of rms_norm_forward.
-\item embedding_forward(weight, ids, ..., numeric_mode = NULL, device = NULL): Embedding lookup: weight[ids].
+\item embedding_forward(input, weight, ..., numeric_mode = NULL, device = NULL): Embedding lookup: weight[input], as torch.nn.functional.embedding(input, weight).
 \item embedding_backward(dy, ids, vocab, ..., numeric_mode = NULL, device = NULL): Gradient of embedding_forward with respect to the table: rows with equal ids summed in a fixed ascending order.
 \item accumulation_is_aligned(tokens, accumulation_steps, ..., numeric_mode = NULL): Whether accumulation_steps microbatches over tokens tokens, combined by accumulate_grads, give the same weight-gradient bits as one unsplit batch.
 \item accumulate_grads(microbatch_grads, tokens, ..., numeric_mode = NULL, device = NULL): Combine microbatch gradients into one by a balanced tree in ascending microbatch order.

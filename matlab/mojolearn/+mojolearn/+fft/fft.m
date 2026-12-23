@@ -3,7 +3,6 @@ function varargout = fft(varargin)
 %   [result] = mojolearn.fft.fft(x, n, axis, norm, overwrite_x, workers, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     x: an array (F32/C64).
-%     out: an array (F32/C64), optional.
 %     n: Length of the transform: x is cropped or zero-padded along axis to n; None is its length (int|None, default null).
 %     axis: Axis to transform (negative counts from the last) (int, default -1).
 %     norm: Scaling: 'backward' (None) does not scale the forward transform, 'ortho' scales by 1/sqrt(n), 'forward' by 1/n (str|None, default null).

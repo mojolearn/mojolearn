@@ -14,8 +14,8 @@
 // The Rust case runner of the cross-language identity test (docs/verification/CROSS_LANGUAGE_ONCE.md):
 // every case of tools/ops/cross_language_cases.txt through the installed crates; one line per digest.
 // Serial by nature: one case after another over one library load.
-use mojolearn::{call_function, ArrayData, ArrayRef, DlpackTensor, Estimator, FunctionOutput, MatrixView, NdArray,
-                Options, Output, Outputs, PackedText, Params, Target, Value, View};
+use mojolearn::{call_function, ArrayData, ArrayRef, DlpackTensor, Estimator, FunctionArray, FunctionOutput, MatrixView,
+                NdArray, Options, Output, Outputs, PackedText, Params, Target, Value, View};
 
 fn line(name: &str, part: &str, text: &str) {
     println!("XLANG\t{name}\t{part}\t{text}");
@@ -50,7 +50,7 @@ struct Answer<'a> {
 /// THE DIGEST of one answer: the core's function digest, ONE call; the line names the dtype and rows x cols handed over
 fn digest(name: &str, part: &str, answer: Answer<'_>) {
     let Answer { array, dtype, rows, cols } = answer;
-    match call_function("digest", &[("value", array)], &[]) {
+    match call_function("digest", &[("value", array.into())], &[]) {
         Ok(o) => match text_of(&o) {
             Ok(t) => line(name, part, &format!("{t}\t{dtype}\t{rows}x{cols}")),
             Err(t) => refused(name, part, &t),
@@ -66,7 +66,7 @@ fn digest_texts(name: &str, part: &str, values: &[String]) {
         Ok(p) => p,
         Err(e) => return refused(name, part, e.text()),
     };
-    match call_function("digest", &[("value", ArrayRef::from(&packed))], &[]) {
+    match call_function("digest", &[("value", ArrayRef::from(&packed).into())], &[]) {
         Ok(o) => match text_of(&o) {
             Ok(t) => line(name, part, &format!("{t}\tTEXT\t{}x1", values.len())),
             Err(t) => refused(name, part, &t),
@@ -233,7 +233,7 @@ fn attribute(run: &mut usize, name: &str, class: &str, params: Params, x: &[f32]
     }
 }
 
-fn function(run: &mut usize, name: &str, path: &str, output: &str, arrays: &[(&str, ArrayRef<'_>)], values: &[(&str, Value)]) {
+fn function(run: &mut usize, name: &str, path: &str, output: &str, arrays: &[(&str, FunctionArray<'_>)], values: &[(&str, Value)]) {
     *run += 1;
     match call_function(path, arrays, values) {
         Ok(o) => match o.get(output) {
@@ -264,7 +264,9 @@ fn dlpack_function(run: &mut usize, name: &str, path: &str, output: &str, arrays
             }
         }
     }
-    let direct: Vec<(&str, ArrayRef<'_>)> = lent.iter().map(|(k, t)| (*k, t.as_array())).collect();
+    // (audit w682d: call_function by path takes a FunctionArray; a lent tensor is read, never written)
+    let direct: Vec<(&str, FunctionArray<'_>)> =
+        lent.iter().map(|(k, t)| (*k, FunctionArray::Read(t.as_array()))).collect();
     function(run, name, path, output, &direct, values);
 }
 
@@ -553,60 +555,60 @@ fn main() {
     }
     // lm_embedding
     {
-        let a0: [f32; 6] = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0];
-        let a1: [i32; 2] = [2, 0];
-        function(&mut run, "lm_embedding", "training.embedding_forward", "y", &[("weight", ArrayRef::new(&a0, &[3, 2]).expect("the case's shape")), ("ids", ArrayRef::new(&a1, &[2]).expect("the case's shape"))], &[]);
+        let a0: [i32; 2] = [2, 0];
+        let a1: [f32; 6] = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0];
+        function(&mut run, "lm_embedding", "training.embedding_forward", "y", &[("input", FunctionArray::Read(ArrayRef::new(&a0, &[2]).expect("the case's shape"))), ("weight", FunctionArray::Read(ArrayRef::new(&a1, &[3, 2]).expect("the case's shape")))], &[]);
     }
     // lm_rms_norm
     {
         let a0: [f32; 2] = [1.0, 1.0];
         let a1: [f32; 2] = [2.0, 3.0];
-        function(&mut run, "lm_rms_norm", "training.rms_norm_forward", "y", &[("x", ArrayRef::new(&a0, &[1, 2]).expect("the case's shape")), ("weight", ArrayRef::new(&a1, &[2]).expect("the case's shape"))], &[("eps", Value::Float(0.0))]);
+        function(&mut run, "lm_rms_norm", "training.rms_norm_forward", "y", &[("x", FunctionArray::Read(ArrayRef::new(&a0, &[1, 2]).expect("the case's shape"))), ("weight", FunctionArray::Read(ArrayRef::new(&a1, &[2]).expect("the case's shape")))], &[("eps", Value::Float(0.0))]);
     }
     // lm_linear
     {
         let a0: [f32; 2] = [1.0, 2.0];
         let a1: [f32; 4] = [1.0, 1.0, 2.0, 0.0];
-        function(&mut run, "lm_linear", "training.linear_forward", "y", &[("a", ArrayRef::new(&a0, &[1, 2]).expect("the case's shape")), ("weight", ArrayRef::new(&a1, &[2, 2]).expect("the case's shape"))], &[]);
+        function(&mut run, "lm_linear", "training.linear_forward", "y", &[("a", FunctionArray::Read(ArrayRef::new(&a0, &[1, 2]).expect("the case's shape"))), ("weight", FunctionArray::Read(ArrayRef::new(&a1, &[2, 2]).expect("the case's shape")))], &[]);
     }
     // layer_norm
     {
         let a0: [f32; 2] = [1.0, 3.0];
-        function(&mut run, "layer_norm", "layer_norm_forward", "y", &[("x", ArrayRef::new(&a0, &[1, 2]).expect("the case's shape"))], &[("eps", Value::Float(0.0))]);
+        function(&mut run, "layer_norm", "layer_norm_forward", "y", &[("x", FunctionArray::Read(ArrayRef::new(&a0, &[1, 2]).expect("the case's shape")))], &[("eps", Value::Float(0.0))]);
     }
     // gcn_conv
     {
         let a0: [f32; 2] = [1.0, 1.0];
         let a1: [i32; 2] = [0, 1];
         let a2: [f32; 1] = [1.0];
-        function(&mut run, "gcn_conv", "neuralops.gcn_conv", "y", &[("x", ArrayRef::new(&a0, &[2, 1]).expect("the case's shape")), ("edge_index", ArrayRef::new(&a1, &[2, 1]).expect("the case's shape")), ("weight", ArrayRef::new(&a2, &[1, 1]).expect("the case's shape"))], &[("normalize", Value::Bool(false))]);
+        function(&mut run, "gcn_conv", "neuralops.gcn_conv", "y", &[("x", FunctionArray::Read(ArrayRef::new(&a0, &[2, 1]).expect("the case's shape"))), ("edge_index", FunctionArray::Read(ArrayRef::new(&a1, &[2, 1]).expect("the case's shape"))), ("weight", FunctionArray::Read(ArrayRef::new(&a2, &[1, 1]).expect("the case's shape")))], &[("normalize", Value::Bool(false))]);
     }
     // spectral_conv1d
     {
         let a0: [f32; 2] = [1.0, 3.0];
         let a1: [f32; 2] = [1.0, 0.0];
-        function(&mut run, "spectral_conv1d", "neuralops.spectral_conv1d", "y", &[("x", ArrayRef::new(&a0, &[1, 1, 2]).expect("the case's shape")), ("weight", ArrayRef::new(&a1, &[1, 1, 1, 2]).expect("the case's shape"))], &[]);
+        function(&mut run, "spectral_conv1d", "neuralops.spectral_conv1d", "y", &[("x", FunctionArray::Read(ArrayRef::new(&a0, &[1, 1, 2]).expect("the case's shape"))), ("weight", FunctionArray::Read(ArrayRef::new(&a1, &[1, 1, 1, 2]).expect("the case's shape")))], &[]);
     }
     // cumsum
     {
         let a0: [f32; 70] = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0, 19.0, 20.0, 21.0, 22.0, 23.0, 24.0, 25.0, 26.0, 27.0, 28.0, 29.0, 30.0, 31.0, 32.0, 33.0, 34.0, 35.0, 36.0, 37.0, 38.0, 39.0, 40.0, 41.0, 42.0, 43.0, 44.0, 45.0, 46.0, 47.0, 48.0, 49.0, 50.0, 51.0, 52.0, 53.0, 54.0, 55.0, 56.0, 57.0, 58.0, 59.0, 60.0, 61.0, 62.0, 63.0, 64.0, 65.0, 66.0, 67.0, 68.0, 69.0, 70.0];
-        function(&mut run, "cumsum", "cumsum", "result", &[("a", ArrayRef::new(&a0, &[70]).expect("the case's shape"))], &[]);
+        function(&mut run, "cumsum", "cumsum", "result", &[("a", FunctionArray::Read(ArrayRef::new(&a0, &[70]).expect("the case's shape")))], &[]);
     }
     // linkage
     {
         let a0: [f32; 10] = [1.0, 3.0, 7.0, 15.0, 2.0, 6.0, 14.0, 4.0, 12.0, 8.0];
-        function(&mut run, "linkage", "cluster.hierarchy.linkage", "Z", &[("y", ArrayRef::new(&a0, &[10]).expect("the case's shape"))], &[]);
+        function(&mut run, "linkage", "cluster.hierarchy.linkage", "Z", &[("y", FunctionArray::Read(ArrayRef::new(&a0, &[10]).expect("the case's shape")))], &[]);
     }
     // inverse
     {
         let a0: [f32; 4] = [1.0, 2.0, 3.0, 4.0];
-        function(&mut run, "inverse", "linalg.inv", "ainv", &[("a", ArrayRef::new(&a0, &[2, 2]).expect("the case's shape"))], &[]);
+        function(&mut run, "inverse", "linalg.inv", "ainv", &[("a", FunctionArray::Read(ArrayRef::new(&a0, &[2, 2]).expect("the case's shape")))], &[]);
     }
     // cumulative_trapezoid
     {
         let a0: [f64; 4] = [1.0, 2.0, 3.0, 5.0];
         let a1: [f64; 4] = [0.0, 2.0, 6.0, 7.0];
-        function(&mut run, "cumulative_trapezoid", "integrate.cumulative_trapezoid", "res", &[("y", ArrayRef::new(&a0, &[4]).expect("the case's shape")), ("x", ArrayRef::new(&a1, &[4]).expect("the case's shape"))], &[("initial", Value::Float(0.0))]);
+        function(&mut run, "cumulative_trapezoid", "integrate.cumulative_trapezoid", "res", &[("y", FunctionArray::Read(ArrayRef::new(&a0, &[4]).expect("the case's shape"))), ("x", FunctionArray::Read(ArrayRef::new(&a1, &[4]).expect("the case's shape")))], &[("initial", Value::Float(0.0))]);
     }
     // cumulative_trapezoid_dlpack
     {
@@ -617,7 +619,7 @@ fn main() {
     // heat
     {
         let a0: [f64; 3] = [0.0, 1.0, 0.0];
-        function(&mut run, "heat", "pde.heat", "u", &[("u0", ArrayRef::new(&a0, &[3]).expect("the case's shape"))], &[("diffusivity", Value::Float(1.0)), ("dt", Value::Float(0.1)), ("steps", Value::Int(1))]);
+        function(&mut run, "heat", "pde.heat", "u", &[("u0", FunctionArray::Read(ArrayRef::new(&a0, &[3]).expect("the case's shape")))], &[("diffusivity", Value::Float(1.0)), ("dt", Value::Float(0.1)), ("steps", Value::Int(1))]);
     }
     // simulate_gbm
     {

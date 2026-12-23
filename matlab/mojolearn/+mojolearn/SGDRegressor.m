@@ -20,11 +20,11 @@ classdef SGDRegressor < mojolearn.Model
 %     learning_rate: The learning-rate schedule (str, default "invscaling").
 %     eta0: The initial learning rate of the 'constant', 'invscaling' and 'adaptive' schedules (float, default 0.01).
 %     power_t: The exponent of the 'invscaling' schedule (float, default 0.25).
-%     early_stopping: Only False is supported (bool, default false).
-%     validation_fraction: The share of the training rows held out for early stopping; read only with early_stopping=True, which is not offered, so it has no effect (float, default 0.1).
-%     n_iter_no_change: Epochs without improvement before stopping (int, default 5).
+%     early_stopping: When True, set `validation_fraction` of the training rows aside, score the model on them after every epoch, and stop when that score has not improved by at least `tol` for `n_iter_no_change` epochs in a row. The rows are drawn from `random_state`; the model never trains on them. The score is the R^2 of the prediction. Not available with `partial_fit` (bool, default false).
+%     validation_fraction: The share of the training rows set aside for early stopping (rounded up to a whole number of rows). Read only with `early_stopping=True` (float, default 0.1).
+%     n_iter_no_change: Epochs without improvement (of the objective, or of the validation score with `early_stopping=True`) before stopping; at least 1 (int, default 5).
 %     warm_start: When True, fit starts from the previous fit's coef_ and intercept_ (where coef_init and intercept_init are not given); otherwise from zeros (bool, default false).
-%     average: Only False is supported (bool|int, default false).
+%     average: When True, `coef_` and `intercept_` are the averages of the weights over all updates; an int k starts averaging once k samples have been seen (the last weights are kept while fewer have). `partial_fit` continues both the averages and the last weights. With a minibatch each step's weights count for the rows it read. With an L1 penalty and `batch_size=0` each step's weights are averaged before the penalty truncates them (bool|int, default false).
 %     batch_size: A Mojolearn parameter scikit-learn does not have: rows per step, 'auto' the fixed-order minibatch, 0 or None one row at a time, else that many rows (int|str|None, default "auto").
 %     store_history: A Mojolearn parameter scikit-learn does not have: when True, fit keeps each epoch's mean objective in `history_`. With False (the default) nothing is kept and the fit does no extra work (bool, default false).
 %     numeric_mode: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`) (str|None, default null). Kernels exist for: identical, fast.
@@ -37,7 +37,7 @@ classdef SGDRegressor < mojolearn.Model
         coef_  % The fitted coefficients.
         intercept_  % The fitted intercept.
         n_iter_  % The number of epochs run.
-        history_  % With `store_history=True` and `tol` not None, one row per epoch holding the epoch's mean objective (the mean loss plus the penalty, the value the `tol` stopping test compares). SGDClassifier, Perceptron and PassiveAggressiveClassifier add a second column, the index in `classes_` of the class the row's one-vs-rest problem separates (each problem's rows in turn; one problem, for classes_[1], with two classes). None when `store_history` is False, when `tol` is None (the fit then computes no per-epoch objective) and after `partial_fit`.
+        history_  % With `store_history=True` and `tol` not None, one row per epoch holding the epoch's mean objective (the mean loss plus the penalty, the value the `tol` stopping test compares). With `early_stopping=True` the value is the epoch's validation score instead, which the test compares. SGDClassifier, Perceptron and PassiveAggressiveClassifier add a second column, the index in `classes_` of the class the row's one-vs-rest problem separates (each problem's rows in turn; one problem, for classes_[1], with two classes). None when `store_history` is False, when `tol` is None (the fit then computes no per-epoch objective) and after `partial_fit`.
         t_  % The number of weight updates performed.
         fit_loop_  % The epochs run and the fit loop's milliseconds.
         n_features_in_  % The number of features seen in `fit`.

@@ -3,7 +3,6 @@ function varargout = ihfft(varargin)
 %   [result] = mojolearn.fft.ihfft(x, n, axis, norm, overwrite_x, workers, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     x: an array (F32/C64).
-%     out: an array (F32/C64), optional.
 %     n: Number of real points transformed; None is x's length along axis (int|None, default null).
 %     axis: Axis to transform (int, default -1).
 %     norm: Scaling: the default 'backward' scales by 1/n (str|None, default null).

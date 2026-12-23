@@ -3,7 +3,6 @@ function varargout = pdist(varargin)
 %   [Y] = mojolearn.spatial.distance.pdist(X, metric, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     X: an array (F32/BOOL).
-%     out: an array (F64), optional.
 %     w: an array (F32), optional.
 %     V: an array (F32), optional.
 %     VI: an array (F32), optional.

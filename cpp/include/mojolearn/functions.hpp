@@ -17,7 +17,7 @@
 #include "mojolearn.hpp"
 #include "estimators.hpp"
 
-static_assert(219603972708134361LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(378543131771183665LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -4585,7 +4585,7 @@ struct partial_dependence_params {
 };
 
 /// Partial dependence of the estimator's response on one or more features, averaged over the data (method='brute').
-/// Python: partial_dependence(estimator, X, features, *, sample_weight=None, categorical_features=None, feature_names=None, response_method='auto', percentiles=(0.05, 0.95), grid_resolution=100, custom_values=None, method='auto', kind='average', device=None). Returns the outputs by name: grid_values (data, nested: Outputs::nested), average (data), individual (data).
+/// Python: partial_dependence(estimator, X, features, *, sample_weight=None, categorical_features=None, feature_names=None, response_method='auto', percentiles=(0.05, 0.95), grid_resolution=100, custom_values=None, method='auto', kind='average', device=None). Returns the outputs by name: grid_values (data, nested: Outputs::nested), average (data, when given), individual (data, when given).
 inline Outputs partial_dependence(const Input &X, const Input &sample_weight = Input(), const partial_dependence_params &params = partial_dependence_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("inspection.partial_dependence", {{"grid_values", false, false, 0, "", true, false}});  // found once per process
     static const char *const names[] = {"X", "sample_weight"};
@@ -4995,7 +4995,7 @@ struct qr_params {
     detail::Pack pack() const { return detail::pack_fields<qr_params>(*this, false, {{"overwrite_a", &qr_params::overwrite_a}, {"lwork", &qr_params::lwork}, {"mode", &qr_params::mode}, {"pivoting", &qr_params::pivoting}, {"check_finite", &qr_params::check_finite}, {"device", &qr_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Compute the QR decomposition a = Q R of a matrix (scipy.linalg.qr), Q orthogonal and R upper triangular, by Householder reflections. mode 'full' (the default) gives Q (M, M) and R (M, N); 'economic' Q (M, K) and R (K, N), K = min(M, N); 'r' the tuple (R,) with R (M, N); 'raw' ((qr, tau), R): qr (M, N) the factored matrix as LAPACK geqrf leaves it (R in its upper part, the reflectors below), tau (K,) the reflectors' scales, and R (K, N). a may be a stack (..., M, N), factored matrix by matrix; an empty a gives SciPy's empty answer (with 'full', Q the identity of order M). The sign rule, the same on every route and every column: R's diagonal is non-negative, its rows and Q's columns flipped together (LAPACK leaves a negative diagonal where the Householder step chooses it; 'raw' keeps geqrf's own signs). Differences from SciPy: the results are float32 (float64 input is converted once), computed in one fixed order so the same bits come out on the CPU and on every GPU, and the signs follow the rule above; overwrite_a never writes a; lwork, which SciPy 1.18 no longer reads, is not read; pivoting=True (the column-pivoted factorization) is refused. Raises ValueError for an unknown mode, for an a of fewer than two dimensions, or (with check_finite) for an infinity or NaN. Example: qr([[1, 2], [3, 4]]) is Q = [[0.3162278, 0.9486833], [0.9486833, -0.3162278]], R = [[3.1622777, 4.4271887], [0, 0.6324555]].
+/// Compute the QR decomposition a = Q R of a matrix (scipy.linalg.qr), Q orthogonal and R upper triangular, by Householder reflections. mode 'full' (the default) gives Q (M, M) and R (M, N); 'economic' Q (M, K) and R (K, N), K = min(M, N); 'r' the tuple (R,) with R (M, N); 'raw' ((qr, tau), R): qr (M, N) the factored matrix as LAPACK geqrf leaves it (R in its upper part, the reflectors below), tau (K,) the reflectors' scales, and R (K, N). a may be a stack (..., M, N), factored matrix by matrix; an empty a gives SciPy's empty answer (with 'full', Q the identity of order M). The sign rule, the same on every route and every column: R's diagonal is non-negative, its rows and Q's columns flipped together (LAPACK leaves a negative diagonal where the Householder step chooses it; 'raw' keeps geqrf's own signs). Differences from SciPy: the results are float32 (float64 input is converted once), computed in one fixed order so the same bits come out on the CPU and on every GPU, and the signs follow the rule above; the R of 'r' and of 'economic' for a tall a may differ from that of 'full' in the last places, because they are factored without forming the square Q; overwrite_a never writes a; lwork, which SciPy 1.18 no longer reads, is not read; pivoting=True (the column-pivoted factorization) is refused. Raises ValueError for an unknown mode, for an a of fewer than two dimensions, or (with check_finite) for an infinity or NaN. Example: qr([[1, 2], [3, 4]]) is Q = [[0.3162278, 0.9486833], [0.9486833, -0.3162278]], R = [[3.1622777, 4.4271887], [0, 0.6324555]].
 /// Python: qr(a, overwrite_a=False, lwork=None, mode='full', pivoting=False, check_finite=True, *, device=None). Returns the outputs by name: Q (data, when given, nested: Outputs::nested), R (data, nested: Outputs::nested).
 inline Outputs qr(const Input &a, const qr_params &params = qr_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("linalg.qr", {{"Q", false, false, 0, "", true, false}, {"R", false, false, 0, "", true, false}});  // found once per process
@@ -10374,7 +10374,7 @@ namespace ndimage {
 struct binary_fill_holes_params {
     std::optional<Value> output;  ///< None or array, default None: Only None.
     std::optional<Value> origin;  ///< int or float or list of numbers or tuple of numbers, default 0: Only 0 (or one 0 per axis).
-    std::optional<Value> axes;  ///< None, default None: scipy's axes the structure acts over: only None (every axis).
+    std::optional<Value> axes;  ///< int or tuple of numbers or None, default None: scipy's axes the structure acts over: only None (every axis).
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<binary_fill_holes_params>(*this, false, {{"output", &binary_fill_holes_params::output}, {"origin", &binary_fill_holes_params::origin}, {"axes", &binary_fill_holes_params::axes}, {"numeric_mode", &binary_fill_holes_params::numeric_mode}, {"device", &binary_fill_holes_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
@@ -10404,7 +10404,7 @@ struct binary_erosion_params {
     std::optional<Value> border_value;  ///< int or bool, default 0: The value read outside the image (its truth).
     std::optional<Value> origin;  ///< int or float or list of numbers or tuple of numbers, default 0: Only 0 (or one 0 per axis).
     std::optional<Value> brute_force;  ///< bool, default False: Accepted; every voxel is computed either way (scipy's brute_force changes the work, not the answer).
-    std::optional<Value> axes;  ///< None, default None: scipy's axes the structure acts over: only None (every axis).
+    std::optional<Value> axes;  ///< int or tuple of numbers or None, default None: scipy's axes the structure acts over: only None (every axis).
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<binary_erosion_params>(*this, false, {{"iterations", &binary_erosion_params::iterations}, {"mask", &binary_erosion_params::mask}, {"output", &binary_erosion_params::output}, {"border_value", &binary_erosion_params::border_value}, {"origin", &binary_erosion_params::origin}, {"brute_force", &binary_erosion_params::brute_force}, {"axes", &binary_erosion_params::axes}, {"numeric_mode", &binary_erosion_params::numeric_mode}, {"device", &binary_erosion_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
@@ -10434,7 +10434,7 @@ struct binary_dilation_params {
     std::optional<Value> border_value;  ///< int or bool, default 0: The value read outside the image (its truth).
     std::optional<Value> origin;  ///< int or float or list of numbers or tuple of numbers, default 0: Only 0 (or one 0 per axis).
     std::optional<Value> brute_force;  ///< bool, default False: Accepted; every voxel is computed either way (scipy's brute_force changes the work, not the answer).
-    std::optional<Value> axes;  ///< None, default None: scipy's axes the structure acts over: only None (every axis).
+    std::optional<Value> axes;  ///< int or tuple of numbers or None, default None: scipy's axes the structure acts over: only None (every axis).
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<binary_dilation_params>(*this, false, {{"iterations", &binary_dilation_params::iterations}, {"mask", &binary_dilation_params::mask}, {"output", &binary_dilation_params::output}, {"border_value", &binary_dilation_params::border_value}, {"origin", &binary_dilation_params::origin}, {"brute_force", &binary_dilation_params::brute_force}, {"axes", &binary_dilation_params::axes}, {"numeric_mode", &binary_dilation_params::numeric_mode}, {"device", &binary_dilation_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
@@ -10464,7 +10464,7 @@ struct binary_opening_params {
     std::optional<Value> mask;  ///< None or array, default None: Only None.
     std::optional<Value> border_value;  ///< int or bool, default 0: The value read outside the image (its truth).
     std::optional<Value> brute_force;  ///< bool, default False: Accepted; every voxel is computed either way (scipy's brute_force changes the work, not the answer).
-    std::optional<Value> axes;  ///< None, default None: scipy's axes the structure acts over: only None (every axis).
+    std::optional<Value> axes;  ///< int or tuple of numbers or None, default None: scipy's axes the structure acts over: only None (every axis).
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<binary_opening_params>(*this, false, {{"iterations", &binary_opening_params::iterations}, {"output", &binary_opening_params::output}, {"origin", &binary_opening_params::origin}, {"mask", &binary_opening_params::mask}, {"border_value", &binary_opening_params::border_value}, {"brute_force", &binary_opening_params::brute_force}, {"axes", &binary_opening_params::axes}, {"numeric_mode", &binary_opening_params::numeric_mode}, {"device", &binary_opening_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
@@ -10494,7 +10494,7 @@ struct binary_closing_params {
     std::optional<Value> mask;  ///< None or array, default None: Only None.
     std::optional<Value> border_value;  ///< int or bool, default 0: The value read outside the image (its truth).
     std::optional<Value> brute_force;  ///< bool, default False: Accepted; every voxel is computed either way (scipy's brute_force changes the work, not the answer).
-    std::optional<Value> axes;  ///< None, default None: scipy's axes the structure acts over: only None (every axis).
+    std::optional<Value> axes;  ///< int or tuple of numbers or None, default None: scipy's axes the structure acts over: only None (every axis).
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<binary_closing_params>(*this, false, {{"iterations", &binary_closing_params::iterations}, {"output", &binary_closing_params::output}, {"origin", &binary_closing_params::origin}, {"mask", &binary_closing_params::mask}, {"border_value", &binary_closing_params::border_value}, {"brute_force", &binary_closing_params::brute_force}, {"axes", &binary_closing_params::axes}, {"numeric_mode", &binary_closing_params::numeric_mode}, {"device", &binary_closing_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
@@ -11169,6 +11169,329 @@ inline ::mojolearn::GraphIR read(const read_params &params = read_params(), cons
 } // namespace onnx
 } // namespace importers
 
+namespace nn {
+namespace init {
+
+/// The parameters of uniform_ (Python's names); a field left unset is not sent: the core's default applies.
+struct uniform_params {
+    std::optional<Value> a;  ///< float, default 0.0: The lower bound.
+    std::optional<Value> b;  ///< float, default 1.0: The upper bound; at least a.
+    std::optional<Value> generator;  ///< estimator or None, default None: The Generator to draw from (its next stream); None draws new values each call.
+    std::optional<Value> device;  ///< str or None, default None: Where the draws run: None uses this library's device; every device gives the same values. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<uniform_params>(*this, false, {{"a", &uniform_params::a}, {"b", &uniform_params::b}, {"generator", &uniform_params::generator}, {"device", &uniform_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Fill `tensor` with values drawn from the uniform distribution U(a, b), as torch.nn.init.uniform_. The values come from `generator`'s stream (each call takes its next stream; None draws new values each call), so one Generator gives the same values on every device; they are not PyTorch's random numbers. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer. Example: uniform_(w, -0.1, 0.1, generator=Generator(0)).
+/// Python: uniform_(tensor, a=0.0, b=1.0, generator=None, *, device=None). Returns the array result (F32 [...]).
+/// tensor: written IN PLACE by the core (pass your own writable arrays: each InOut views it).
+inline AnyArray uniform_(const InOut &tensor, const uniform_params &params = uniform_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("nn.init.uniform_");  // found once per process
+    static const char *const names[] = {"tensor"};
+    const Input arrays[] = {tensor};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace init
+} // namespace nn
+
+// LEFT: nn.init.normal_: cpp_template: parameter std 'std' meets the name std, which the generated code uses of the same C++ name in mojolearn::nn::init::normal_params::normal_params
+
+// LEFT: nn.init.trunc_normal_: cpp_template: parameter std 'std' meets the name std, which the generated code uses of the same C++ name in mojolearn::nn::init::trunc_normal_params::trunc_normal_params
+
+namespace nn {
+namespace init {
+
+/// The parameters of constant_ (Python's names); a field left unset is not sent: the core's default applies.
+struct constant_params {
+    std::optional<Value> val;  ///< float, required: The value every element takes.
+    std::optional<Value> device;  ///< str or None, default None: Where the call runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<constant_params>(*this, false, {{"val", &constant_params::val}, {"device", &constant_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Fill `tensor` with the value `val`, as torch.nn.init.constant_. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+/// Python: constant_(tensor, val, *, device=None). Returns the array result (F32 [...]).
+/// tensor: written IN PLACE by the core (pass your own writable arrays: each InOut views it).
+inline AnyArray constant_(const InOut &tensor, const constant_params &params = constant_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("nn.init.constant_");  // found once per process
+    static const char *const names[] = {"tensor"};
+    const Input arrays[] = {tensor};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace init
+} // namespace nn
+
+namespace nn {
+namespace init {
+
+/// The parameters of ones_ (Python's names); a field left unset is not sent: the core's default applies.
+struct ones_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the call runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<ones_params>(*this, false, {{"device", &ones_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Fill `tensor` with ones, as torch.nn.init.ones_. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+/// Python: ones_(tensor, *, device=None). Returns the array result (F32 [...]).
+/// tensor: written IN PLACE by the core (pass your own writable arrays: each InOut views it).
+inline AnyArray ones_(const InOut &tensor, const ones_params &params = ones_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("nn.init.ones_");  // found once per process
+    static const char *const names[] = {"tensor"};
+    const Input arrays[] = {tensor};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace init
+} // namespace nn
+
+namespace nn {
+namespace init {
+
+/// The parameters of zeros_ (Python's names); a field left unset is not sent: the core's default applies.
+struct zeros_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the call runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<zeros_params>(*this, false, {{"device", &zeros_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Fill `tensor` with zeros, as torch.nn.init.zeros_. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+/// Python: zeros_(tensor, *, device=None). Returns the array result (F32 [...]).
+/// tensor: written IN PLACE by the core (pass your own writable arrays: each InOut views it).
+inline AnyArray zeros_(const InOut &tensor, const zeros_params &params = zeros_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("nn.init.zeros_");  // found once per process
+    static const char *const names[] = {"tensor"};
+    const Input arrays[] = {tensor};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace init
+} // namespace nn
+
+namespace nn {
+namespace init {
+
+/// The parameters of eye_ (Python's names); a field left unset is not sent: the core's default applies.
+struct eye_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the call runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<eye_params>(*this, false, {{"device", &eye_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Fill the 2-D `tensor` with the identity matrix (ones where the row equals the column, zeros elsewhere), as torch.nn.init.eye_. Another number of dimensions raises ValueError. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+/// Python: eye_(tensor, *, device=None). Returns the array result (F32 [...]).
+/// tensor: written IN PLACE by the core (pass your own writable arrays: each InOut views it).
+inline AnyArray eye_(const InOut &tensor, const eye_params &params = eye_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("nn.init.eye_");  // found once per process
+    static const char *const names[] = {"tensor"};
+    const Input arrays[] = {tensor};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace init
+} // namespace nn
+
+namespace nn {
+namespace init {
+
+/// The parameters of dirac_ (Python's names); a field left unset is not sent: the core's default applies.
+struct dirac_params {
+    std::optional<Value> groups;  ///< int, default 1: The number of groups of output channels (as the convolution's groups).
+    std::optional<Value> device;  ///< str or None, default None: Where the call runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<dirac_params>(*this, false, {{"groups", &dirac_params::groups}, {"device", &dirac_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Fill the 3-, 4- or 5-D `tensor` with the Dirac delta, as torch.nn.init.dirac_: zeros, and a one at the centre of the window of every output channel g * (size(0) // groups) + d and input channel d, for d below min(size(0) // groups, size(1)), so a convolution with these weights keeps its input's channels. Another number of dimensions, or a size(0) that `groups` does not divide, raises ValueError. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+/// Python: dirac_(tensor, groups=1, *, device=None). Returns the array result (F32 [...]).
+/// tensor: written IN PLACE by the core (pass your own writable arrays: each InOut views it).
+inline AnyArray dirac_(const InOut &tensor, const dirac_params &params = dirac_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("nn.init.dirac_");  // found once per process
+    static const char *const names[] = {"tensor"};
+    const Input arrays[] = {tensor};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace init
+} // namespace nn
+
+namespace nn {
+namespace init {
+
+/// The parameters of xavier_uniform_ (Python's names); a field left unset is not sent: the core's default applies.
+struct xavier_uniform_params {
+    std::optional<Value> gain;  ///< float, default 1.0: The scaling factor (calculate_gain gives the recommended one).
+    std::optional<Value> generator;  ///< estimator or None, default None: The Generator to draw from (its next stream); None draws new values each call.
+    std::optional<Value> device;  ///< str or None, default None: Where the draws run: None uses this library's device; every device gives the same values. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<xavier_uniform_params>(*this, false, {{"gain", &xavier_uniform_params::gain}, {"generator", &xavier_uniform_params::generator}, {"device", &xavier_uniform_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Fill `tensor` with Glorot (Xavier) uniform values, as torch.nn.init.xavier_uniform_: U(-a, a) with a = gain * sqrt(6 / (fan_in + fan_out)), where fan_in = size(1) and fan_out = size(0), each times the product of the sizes past the second. Fewer than two dimensions raise ValueError. The values come from `generator`'s stream (None: new values each call); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+/// Python: xavier_uniform_(tensor, gain=1.0, generator=None, *, device=None). Returns the array result (F32 [...]).
+/// tensor: written IN PLACE by the core (pass your own writable arrays: each InOut views it).
+inline AnyArray xavier_uniform_(const InOut &tensor, const xavier_uniform_params &params = xavier_uniform_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("nn.init.xavier_uniform_");  // found once per process
+    static const char *const names[] = {"tensor"};
+    const Input arrays[] = {tensor};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace init
+} // namespace nn
+
+namespace nn {
+namespace init {
+
+/// The parameters of xavier_normal_ (Python's names); a field left unset is not sent: the core's default applies.
+struct xavier_normal_params {
+    std::optional<Value> gain;  ///< float, default 1.0: The scaling factor (calculate_gain gives the recommended one).
+    std::optional<Value> generator;  ///< estimator or None, default None: The Generator to draw from (its next stream); None draws new values each call.
+    std::optional<Value> device;  ///< str or None, default None: Where the draws run: None uses this library's device; every device gives the same values. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<xavier_normal_params>(*this, false, {{"gain", &xavier_normal_params::gain}, {"generator", &xavier_normal_params::generator}, {"device", &xavier_normal_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Fill `tensor` with Glorot (Xavier) normal values, as torch.nn.init.xavier_normal_: N(0, std^2) with std = gain * sqrt(2 / (fan_in + fan_out)) (the fans as xavier_uniform_'s). Fewer than two dimensions raise ValueError. The values come from `generator`'s stream (None: new values each call); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+/// Python: xavier_normal_(tensor, gain=1.0, generator=None, *, device=None). Returns the array result (F32 [...]).
+/// tensor: written IN PLACE by the core (pass your own writable arrays: each InOut views it).
+inline AnyArray xavier_normal_(const InOut &tensor, const xavier_normal_params &params = xavier_normal_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("nn.init.xavier_normal_");  // found once per process
+    static const char *const names[] = {"tensor"};
+    const Input arrays[] = {tensor};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace init
+} // namespace nn
+
+namespace nn {
+namespace init {
+
+/// The parameters of kaiming_uniform_ (Python's names); a field left unset is not sent: the core's default applies.
+struct kaiming_uniform_params {
+    std::optional<Value> a;  ///< float or None, default 0: The negative slope of the rectifier after this layer (read by 'leaky_relu' only, as PyTorch reads it; None is calculate_gain's None, the slope 0.01).
+    std::optional<Value> mode;  ///< str, default 'fan_in': 'fan_in' (the default: keeps the variance of the forward pass) or 'fan_out' (of the backward pass).
+    std::optional<Value> nonlinearity;  ///< str, default 'leaky_relu': The nonlinear function after this layer (calculate_gain's names); 'relu' or 'leaky_relu' are the recommended ones.
+    std::optional<Value> generator;  ///< estimator or None, default None: The Generator to draw from (its next stream); None draws new values each call.
+    std::optional<Value> device;  ///< str or None, default None: Where the draws run: None uses this library's device; every device gives the same values. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<kaiming_uniform_params>(*this, false, {{"a", &kaiming_uniform_params::a}, {"mode", &kaiming_uniform_params::mode}, {"nonlinearity", &kaiming_uniform_params::nonlinearity}, {"generator", &kaiming_uniform_params::generator}, {"device", &kaiming_uniform_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Fill `tensor` with He (Kaiming) uniform values, as torch.nn.init.kaiming_uniform_: U(-bound, bound) with bound = gain * sqrt(3 / fan), gain = calculate_gain(nonlinearity, a) and fan the tensor's fan_in or fan_out as `mode` says (the fans as xavier_uniform_'s). The defaults are PyTorch's: a=0, mode='fan_in', nonlinearity='leaky_relu' (bound sqrt(6 / fan_in)); PyTorch's Linear and convolution layers call it with a=sqrt(5). A tensor with a zero-sized dimension is left as it is, with PyTorch's UserWarning 'Initializing zero-element tensors is a no-op'; fewer than two dimensions raise ValueError. The values come from `generator`'s stream (None: new values each call); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+/// Python: kaiming_uniform_(tensor, a=0, mode='fan_in', nonlinearity='leaky_relu', generator=None, *, device=None). Returns the array result (F32 [...]).
+/// tensor: written IN PLACE by the core (pass your own writable arrays: each InOut views it).
+inline AnyArray kaiming_uniform_(const InOut &tensor, const kaiming_uniform_params &params = kaiming_uniform_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("nn.init.kaiming_uniform_");  // found once per process
+    static const char *const names[] = {"tensor"};
+    const Input arrays[] = {tensor};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace init
+} // namespace nn
+
+namespace nn {
+namespace init {
+
+/// The parameters of kaiming_normal_ (Python's names); a field left unset is not sent: the core's default applies.
+struct kaiming_normal_params {
+    std::optional<Value> a;  ///< float or None, default 0: The negative slope of the rectifier after this layer (read by 'leaky_relu' only, as PyTorch reads it; None is calculate_gain's None, the slope 0.01).
+    std::optional<Value> mode;  ///< str, default 'fan_in': 'fan_in' (the default: keeps the variance of the forward pass) or 'fan_out' (of the backward pass).
+    std::optional<Value> nonlinearity;  ///< str, default 'leaky_relu': The nonlinear function after this layer (calculate_gain's names); 'relu' or 'leaky_relu' are the recommended ones.
+    std::optional<Value> generator;  ///< estimator or None, default None: The Generator to draw from (its next stream); None draws new values each call.
+    std::optional<Value> device;  ///< str or None, default None: Where the draws run: None uses this library's device; every device gives the same values. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<kaiming_normal_params>(*this, false, {{"a", &kaiming_normal_params::a}, {"mode", &kaiming_normal_params::mode}, {"nonlinearity", &kaiming_normal_params::nonlinearity}, {"generator", &kaiming_normal_params::generator}, {"device", &kaiming_normal_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Fill `tensor` with He (Kaiming) normal values, as torch.nn.init.kaiming_normal_: N(0, std^2) with std = gain / sqrt(fan), gain = calculate_gain(nonlinearity, a) and fan the tensor's fan_in or fan_out as `mode` says. The defaults are PyTorch's: a=0, mode='fan_in', nonlinearity='leaky_relu' (std sqrt(2 / fan_in)). A tensor with a zero-sized dimension is left as it is, with PyTorch's UserWarning 'Initializing zero-element tensors is a no-op'; fewer than two dimensions raise ValueError. The values come from `generator`'s stream (None: new values each call); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+/// Python: kaiming_normal_(tensor, a=0, mode='fan_in', nonlinearity='leaky_relu', generator=None, *, device=None). Returns the array result (F32 [...]).
+/// tensor: written IN PLACE by the core (pass your own writable arrays: each InOut views it).
+inline AnyArray kaiming_normal_(const InOut &tensor, const kaiming_normal_params &params = kaiming_normal_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("nn.init.kaiming_normal_");  // found once per process
+    static const char *const names[] = {"tensor"};
+    const Input arrays[] = {tensor};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace init
+} // namespace nn
+
+namespace nn {
+namespace init {
+
+/// The parameters of orthogonal_ (Python's names); a field left unset is not sent: the core's default applies.
+struct orthogonal_params {
+    std::optional<Value> gain;  ///< float, default 1: The scaling factor.
+    std::optional<Value> generator;  ///< estimator or None, default None: The Generator to draw from (its next stream); None draws new values each call.
+    std::optional<Value> device;  ///< str or None, default None: Where the draws and the decomposition run: None uses this library's device; every device gives the same values. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<orthogonal_params>(*this, false, {{"gain", &orthogonal_params::gain}, {"generator", &orthogonal_params::generator}, {"device", &orthogonal_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Fill `tensor` with a (semi-)orthogonal matrix, as torch.nn.init.orthogonal_: the QR decomposition of a matrix of N(0, 1) values of shape (size(0), numel // size(0)) (of its transpose when that is wide), Q made unique by the signs of R's diagonal, times `gain`; the trailing dimensions are flattened. Fewer than two dimensions raise ValueError. The values come from `generator`'s stream (None: new values each call); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+/// Python: orthogonal_(tensor, gain=1, generator=None, *, device=None). Returns the array result (F32 [...]).
+/// tensor: written IN PLACE by the core (pass your own writable arrays: each InOut views it).
+inline AnyArray orthogonal_(const InOut &tensor, const orthogonal_params &params = orthogonal_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("nn.init.orthogonal_");  // found once per process
+    static const char *const names[] = {"tensor"};
+    const Input arrays[] = {tensor};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace init
+} // namespace nn
+
+// LEFT: nn.init.sparse_: cpp_template: parameter std 'std' meets the name std, which the generated code uses of the same C++ name in mojolearn::nn::init::sparse_params::sparse_params
+
+namespace nn {
+namespace init {
+
+/// The parameters of calculate_gain (Python's names); a field left unset is not sent: the core's default applies.
+struct calculate_gain_params {
+    std::optional<Value> nonlinearity;  ///< str, required: The nonlinear function (its torch.nn.functional name).
+    std::optional<Value> param;  ///< float or None, default None: The nonlinearity's parameter: the negative slope of 'leaky_relu' (None: 0.01).
+    detail::Pack pack() const { return detail::pack_fields<calculate_gain_params>(*this, false, {{"nonlinearity", &calculate_gain_params::nonlinearity}, {"param", &calculate_gain_params::param}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The recommended gain for a nonlinearity, as torch.nn.init.calculate_gain: 1 for 'linear', the convolutions ('conv1d', 'conv2d', 'conv3d', 'conv_transpose1d', 'conv_transpose2d', 'conv_transpose3d') and 'sigmoid'; 5/3 for 'tanh'; sqrt(2) for 'relu'; sqrt(2 / (1 + negative_slope^2)) for 'leaky_relu' (negative_slope = param, 0.01 when None); 3/4 for 'selu'. `param` is read by 'leaky_relu' only, as PyTorch reads it. Example: calculate_gain('leaky_relu', 0.2) is 1.3867504905630728.
+/// Python: calculate_gain(nonlinearity, param=None). Returns the array gain (F64 [...]).
+inline AnyArray calculate_gain(const calculate_gain_params &params = calculate_gain_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("nn.init.calculate_gain");  // found once per process
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(nullptr, nullptr, 0, values);
+    return answer.take(0);
+}
+
+} // namespace init
+} // namespace nn
+
 namespace ops {
 
 /// The parameters of gradcheck (Python's names); a field left unset is not sent: the core's default applies.
@@ -11334,12 +11657,12 @@ struct embedding_forward_params {
     detail::Pack pack() const { return detail::pack_fields<embedding_forward_params>(*this, false, {{"numeric_mode", &embedding_forward_params::numeric_mode}, {"device", &embedding_forward_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Embedding lookup: weight[ids].
-/// Python: embedding_forward(weight, ids, *, numeric_mode=None, device=None). Returns the array y (F32 [...]).
-inline AnyArray embedding_forward(const Input &weight, const Input &ids, const embedding_forward_params &params = embedding_forward_params(), const Keywords &keywords = Keywords()) {
+/// Embedding lookup: weight[input], as torch.nn.functional.embedding(input, weight).
+/// Python: embedding_forward(input, weight, *, numeric_mode=None, device=None). Returns the array y (F32 [...]).
+inline AnyArray embedding_forward(const Input &input, const Input &weight, const embedding_forward_params &params = embedding_forward_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("training.embedding_forward");  // found once per process
-    static const char *const names[] = {"weight", "ids"};
-    const Input arrays[] = {weight, ids};
+    static const char *const names[] = {"input", "weight"};
+    const Input arrays[] = {input, weight};
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 2, values);
@@ -11549,17 +11872,17 @@ inline Outputs residual_dropout_backward(const Input &gradient, const residual_d
 struct clip_grad_norm_params {
     std::optional<Value> max_norm;  ///< float, required: Maximum total norm; must be > 0.
     std::optional<Value> norm_type;  ///< float, default 2.0: Only 2.0 is supported; any other value is refused by name.
-    std::optional<Value> error_if_nonfinite;  ///< bool, default True: Only True is supported: a non-finite total norm always raises.
+    std::optional<Value> error_if_nonfinite;  ///< bool, default False: True: a non-finite total norm (NaN or infinite) raises and leaves the gradients as they were. False (the default, as torch): the gradients are scaled all the same and the non-finite norm is returned.
     std::optional<Value> foreach;  ///< None or bool or int or float or str, default None: Must be None: the clip is one fixed launch plan.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<clip_grad_norm_params>(*this, false, {{"max_norm", &clip_grad_norm_params::max_norm}, {"norm_type", &clip_grad_norm_params::norm_type}, {"error_if_nonfinite", &clip_grad_norm_params::error_if_nonfinite}, {"foreach", &clip_grad_norm_params::foreach}, {"numeric_mode", &clip_grad_norm_params::numeric_mode}, {"device", &clip_grad_norm_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Clip gradients by their global L2 norm, as torch.nn.utils.clip_grad_norm_: the gradients are scaled in place; the pre-clip total norm is returned.
-/// Python: clip_grad_norm_(grads, max_norm, norm_type=2.0, error_if_nonfinite=True, foreach=None, *, numeric_mode=None, device=None). Returns the array total_norm (F64 [...]).
-/// grads: written IN PLACE by the core (pass your own writable arrays: each Input views it).
-inline AnyArray clip_grad_norm_(const std::vector<Input> &grads, const clip_grad_norm_params &params = clip_grad_norm_params(), const Keywords &keywords = Keywords()) {
+/// Clip gradients by their global L2 norm, as torch.nn.utils.clip_grad_norm_(parameters, max_norm, norm_type, error_if_nonfinite, foreach), given the gradient arrays themselves: the gradients are scaled in place by min(1, max_norm / (total_norm + 1e-6)); the pre-clip total norm is returned. A non-finite total norm raises with error_if_nonfinite=True; with False (the default, as torch) the gradients are scaled all the same (an infinite norm scales by 0, a NaN norm by NaN) and the norm is returned. In R, MATLAB and Lean, whose arrays are values, the given arrays are left unchanged and the clipped copies are returned as `grads` after the norm.
+/// Python: clip_grad_norm_(grads, max_norm, norm_type=2.0, error_if_nonfinite=False, foreach=None, *, numeric_mode=None, device=None). Returns the array total_norm (F64 [...]).
+/// grads: written IN PLACE by the core (pass your own writable arrays: each InOut views it).
+inline AnyArray clip_grad_norm_(const std::vector<InOut> &grads, const clip_grad_norm_params &params = clip_grad_norm_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("clip_grad_norm_");  // found once per process
     std::vector<const char *> names;
     std::vector<Input> arrays;

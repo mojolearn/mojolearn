@@ -10,8 +10,8 @@ classdef SimpleKriging < mojolearn.Model
 %     y: y coordinates of the data (array|list, required).
 %     z: Values of the data (array|list, required).
 %     mean: The known mean of the field (float, default 0.0).
-%     variogram_model: 'spherical', 'exponential', 'gaussian', 'matern' or 'nugget' (bounded models only: the system is solved in its covariance form) (str, default "spherical").
-%     variogram_parameters: [psill, range, nugget] ([nugget] for 'nugget'; a fourth entry nu for 'matern'), or a dict with 'psill' or 'sill', 'range', 'nugget' (and 'nu'). None fits them (list|dict|str|None, default null).
+%     variogram_model: 'spherical', 'exponential', 'gaussian', 'matern', 'hole-effect', 'nugget', or 'linear' and 'power' (slope * h + nugget and scale * h ** exponent + nugget, which have no sill: OrdinaryKriging, UniversalKriging and OrdinaryKriging3D take them, SimpleKriging needs a covariance and refuses them). 'hole-effect' is a covariance along one dimension only: in the plane or in space the kriging system is still solved, and a kriging variance can come out negative (str, default "spherical").
+%     variogram_parameters: [sill, range, nugget], the full sill (partial sill + nugget) first ([nugget] for 'nugget'; a fourth entry nu for 'matern'), or a dict with 'psill' or 'sill', 'range', 'nugget' (and 'nu'). 'linear' takes [slope, nugget] and 'power' [scale, exponent, nugget] (exponent above 0 and below 2), or dicts with those keys. None fits them (list|dict|str|None, default null).
 %     variogram_function: Custom Python variogram functions are not available; must be None (None, default null).
 %     nlags: Bins of the experimental variogram (at least 1, checked with the data) (int, default 6).
 %     weight: Fit with PyKrige's logistic weights (bool, default false).
@@ -33,7 +33,7 @@ classdef SimpleKriging < mojolearn.Model
     properties (Dependent)
         lags  % The lags of the experimental variogram (the mean distance of each bin with pairs).
         semivariance  % The semivariances of the experimental variogram.
-        variogram_model_parameters  % [psill, range, nugget] as float32.
+        variogram_model_parameters  % [psill, range, nugget] as float32; [slope, 1, nugget] for 'linear' and [scale, exponent, nugget] for 'power'.
         XCENTER  % x of the anisotropy centre (0 without anisotropy).
         YCENTER  % y of the anisotropy centre (0 without anisotropy).
         X_ADJUSTED  % x of the data after PyKrige's anisotropy adjustment (the data's x without anisotropy).

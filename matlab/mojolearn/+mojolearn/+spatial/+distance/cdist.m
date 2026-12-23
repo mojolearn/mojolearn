@@ -4,7 +4,6 @@ function varargout = cdist(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     XA: an array (F32/BOOL).
 %     XB: an array (F32/BOOL).
-%     out: an array (F64), optional.
 %     w: an array (F32), optional.
 %     V: an array (F32), optional.
 %     VI: an array (F32), optional.

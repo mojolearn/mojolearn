@@ -13,7 +13,7 @@ case of tools/ops/cross_language_cases.txt through the installed Mojo API; one l
 nature: one case after another over one library load."""
 from std.sys import exit
 from mojo_api.capi_extern import MEMBER_CLASSES_GIVEN
-from mojo_api.functions import FunctionArray, FunctionOutputs, function_call, function_id
+from mojo_api.functions import FunctionArray, FunctionOutputs, function_call, function_call_in_place, function_id
 from mojo_api.functions import dlpack_lend  # lane w691: the CPU DLPack element (a function case's arrays lent)
 from mojo_api.member import Member, NamedOutputs, named_bool, named_float, named_int, named_text
 from mojo_api.values import SchemaValue
@@ -769,12 +769,12 @@ def case_38() raises:
     var values = List[SchemaValue]()
     var array_keys = List[String]()
     var arrays = List[FunctionArray]()
-    var a0: List[Float32] = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
+    var a0: List[Int32] = [2, 0]
+    array_keys.append("input")
+    arrays.append(FunctionArray.i32(a0^, 2, 0))
+    var a1: List[Float32] = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
     array_keys.append("weight")
-    arrays.append(FunctionArray.f32(a0^, 3, 2))
-    var a1: List[Int32] = [2, 0]
-    array_keys.append("ids")
-    arrays.append(FunctionArray.i32(a1^, 2, 0))
+    arrays.append(FunctionArray.f32(a1^, 3, 2))
     var answer = function_call(function_id("training.embedding_forward"), keys, values, array_keys, arrays)
     digest_line("lm_embedding", "y", output_array(answer, "y", "F32"), "F32", "F64")
 
@@ -992,8 +992,9 @@ def case_50() raises:
 
 
 def run() raises -> Int:
+    var no_arrays = List[FunctionArray]()
     var report = function_call(function_id("runtime_report"), List[String](), List[SchemaValue](),
-                               List[String](), List[FunctionArray]())
+                               List[String](), no_arrays)
     print("INSTALL_CHECK report " + text_of(report))
     var ran = 0
     ran += 1

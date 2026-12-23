@@ -22,7 +22,7 @@ classdef AgglomerativeClustering < mojolearn.Model
 
     properties (Dependent)
         labels_  % Cluster of each training row.
-        children_  % The merges, one per row.
+        children_  % The merges, one per row: the two nodes joined, a value below n_samples a training row, n_samples + i the cluster merge i made. As scikit-learn orders them: with linkage='single' and the euclidean or manhattan metric, without a connectivity matrix, first the cluster a nearest-neighbor walk from row 0 (the lowest row on a tie) reaches first, equal distances merging in the walk's order; otherwise the lower node first. Where several minimum spanning trees tie, compute_distances=True walks every pair of rows, as scikit-learn does; without it the walk follows the tree of the lowest row pairs.
         n_fit_X  % The reference rows predict compares against (empty when none are kept). Its core name is `_fit_X`.
         distances_  % Merge distances (with `distance_threshold` or `compute_distances`).
         linkage_matrix_  % Added by Mojolearn (scikit-learn has no such attribute): the merge tree as SciPy's linkage matrix, (n_merges, 4), built from children_ and distances_ when first read: the two merged clusters, their distance, the size of the new cluster (with `distance_threshold` or `compute_distances`). Pass it to scipy.cluster.hierarchy.dendrogram or to cluster.hierarchy.fcluster.

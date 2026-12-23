@@ -11,7 +11,7 @@ from core.packed_rows import PackedText, packed_text
 comptime _P0: StaticString = "s45:TypeError: {@P} must be a LanguageModelConfigs66:TypeError: {estimator}: {@P} takes estimator or None, not an arrays64:TypeError: {estimator}: {@P} takes estimator or None, not a dicti239;t0;t0;t0;t0;t0;t49;t119;s19:LanguageModelConfig"
 # LanguageModelTrainer.parameter_registry
 comptime _E225: StaticString = "i3254603273;s39:LanguageModelTrainer.parameter_registryi-1;i0;i2;i1;s0:i18;i3;i19;i3;i21;i0;i12;s5:shapei16;i0;i0;i2;i0;i4;d0;s0:i176;t187;i4;i2;i5;i1;i105;i1;i164;i71;i165;t216;.."
-comptime _L225: StaticString = "i2171679909;s39:LanguageModelTrainer.parameter_registrys39:LanguageModelTrainer.parameter_registrys30:mojolearn.byte_lm.functions.v1i0;i0;i1;i2;i0;i8;s1:mi9;i-1;i11;s8:registryi2;i4;i1;i0;i6;i0;i7;i0;i12;i4194304;i52;i1;i13;i-1;.i12;i1;i14;i3;i15;i3;i18;i1;."
+comptime _L225: StaticString = "i289534518;s39:LanguageModelTrainer.parameter_registrys39:LanguageModelTrainer.parameter_registrys30:mojolearn.byte_lm.functions.v1i0;i0;i1;i2;i0;i8;s1:mi9;i-1;i11;s8:registryi2;i4;i1;i0;i6;i0;i7;i0;i12;i4194304;i52;i1;i13;i-1;.i12;i1;i14;i3;i15;i3;i18;i1;."
 
 
 def function_schema_rows_lmbyte(index: Int, params: Bool) raises -> PackedText:

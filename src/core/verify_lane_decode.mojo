@@ -17,7 +17,7 @@ from core.verify_types import VerifyLane, VerifyCall, VerifyMake, VerifyGrid
 from core.verify_decode import verify_value_decode, verify_array_decode, verify_ref_decode
 
 #: the layout's stamp (tools/ops/packed_rows.py `Layout.stamp`): first in every lane's row
-comptime VERIFY_LANE_LAYOUT = 2709344683
+comptime VERIFY_LANE_LAYOUT = 4282355162
 
 
 def _call(mut r: PackedReader, owner: String) raises -> VerifyCall:
@@ -116,6 +116,9 @@ def _call(mut r: PackedReader, owner: String) raises -> VerifyCall:
             continue
         if f == 29:
             v.load_as = r.next_text()
+            continue
+        if f == 30:
+            v.refusal = r.next_text()
             continue
         raise Error("mojolearn core: packed rows: VerifyCall has no field " + String(f))
     r.skip_end()
@@ -397,6 +400,15 @@ def _lane(mut r: PackedReader, owner: String) raises -> VerifyLane:
             v.package_sha256.append(r.next_text())
             continue
         if f == 80:
+            v.strided_keys.append(r.next_text())
+            continue
+        if f == 81:
+            v.strided_steps.append(r.next_int())
+            continue
+        if f == 82:
+            v.written_arrays.append(r.next_text())
+            continue
+        if f == 83:
             v.fit_weights.append(Float32(r.next_float()))
             continue
         raise Error("mojolearn core: packed rows: VerifyLane has no field " + String(f))

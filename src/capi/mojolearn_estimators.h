@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 560
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 319221999965533785LL
+#define MOJOLEARN_SCHEMA_HASH 378543131771183665LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -8695,7 +8695,7 @@
  *   set_backoff_factor MOJOLEARN_OP_PREDICT query 50 admit (, *, new_factor=null) -> (none none)
  *   set_growth_interval MOJOLEARN_OP_PREDICT query 51 admit (, *, new_interval=null) -> (none none)
  *   state_dict         MOJOLEARN_OP_PREDICT query 4 admit () -> (state F64)
- *   load_state_dict    MOJOLEARN_OP_PREDICT query 5 admit (, *, state=null) -> (none none)
+ *   load_state_dict    MOJOLEARN_OP_PREDICT query 5 admit (, *, state_dict=null) -> (none none)
  * GradScaler attributes:
  *   _scale                 MOJOLEARN_BLOCK_SCALARS scalar F64
  *   _growth_factor         MOJOLEARN_BLOCK_SCALARS scalar F64

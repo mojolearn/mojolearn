@@ -384,9 +384,9 @@ int main() {
     }
     // lm_embedding
     {
-        static const float a0[] = {1.0, 2.0, 3.0, 4.0, 5.0, 6.0};
-        static const std::int32_t a1[] = {2, 0};
-        function("lm_embedding", "training.embedding_forward", "y", {"weight", "ids"}, {mojolearn::Input(a0, {3, 2}), mojolearn::Input(a1, {2})}, mojolearn::Keywords{});
+        static const std::int32_t a0[] = {2, 0};
+        static const float a1[] = {1.0, 2.0, 3.0, 4.0, 5.0, 6.0};
+        function("lm_embedding", "training.embedding_forward", "y", {"input", "weight"}, {mojolearn::Input(a0, {2}), mojolearn::Input(a1, {3, 2})}, mojolearn::Keywords{});
     }
     // lm_rms_norm
     {

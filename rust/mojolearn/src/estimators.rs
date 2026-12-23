@@ -26,14 +26,14 @@
 use crate::runtime::{
     Device, Element, Error, Estimator, FunctionOutput, Labels, Matrix, MatrixViewMut, MethodCell, Mode,
     NdArray, Options, Outputs, ParamValue, Params, Result, SavedState, Target, Value, Vendor, View, Warning,
-    AdmitResult, ArrayRef, AttributeResult, SparseMatrix, SparseOutput, HeldArrays,
+    AdmitResult, ArrayMut, ArrayRef, AttributeResult, SparseMatrix, SparseOutput, HeldArrays,
 };
 #[allow(unused_imports)]
 use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 219603972708134361;
+pub const SCHEMA_HASH: i64 = 378543131771183665;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -4733,7 +4733,7 @@ impl ExtraTreesClassifierBuilder {
         #[doc = " Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Python default: `0`."] verbose(i64) c"verbose" => |value| Value::Int(value);
         #[doc = " When True, reuse the solution of the previous call to fit and add more estimators to the ensemble: a fit grows n_estimators - len(estimators_) new trees and keeps the fitted ones; otherwise, or before the first fit, fit a whole new forest. Each tree's draws come from random_state and the tree's index, so a forest grown to n_estimators trees by warm fits holds the same trees as one fitted cold with that n_estimators and the same random_state, and oob_score=True scores every tree. A smaller n_estimators raises ValueError and an unchanged one warns and fits no tree, as in scikit-learn; a refit on data with another number of features, classes or outputs raises ValueError. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
         #[doc = " Per-class weights, multiplied into sample_weight; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together). Python default: `None`."] class_weight(impl Into<Value>) c"class_weight" => |value| value.into();
-        #[doc = " Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. Served for a fit on one output and, for a regressor, with criterion='squared_error'. Python default: `0.0`."] ccp_alpha(f64) c"ccp_alpha" => |value| Value::Float(value);
+        #[doc = " Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. A fit on several outputs is pruned by the mean of the outputs' impurities. Served for a regressor with criterion='squared_error'. Python default: `0.0`."] ccp_alpha(f64) c"ccp_alpha" => |value| Value::Float(value);
         #[doc = " Rows drawn per tree when bootstrap=True: None means all rows, an int is a count, a float f means max(int(f * n_samples), 1). Python default: `None`."] max_samples(impl Into<Value>) c"max_samples" => |value| value.into();
         #[doc = " Only None is accepted. Python default: `None`."] monotonic_cst(impl Into<Value>) c"monotonic_cst" => |value| value.into();
         #[doc = " Where the model is fitted and predicts. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
@@ -4827,7 +4827,7 @@ impl ExtraTreesRegressorBuilder {
         #[doc = " Seed; None means seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Python default: `None`."] random_state(impl Into<Value>) c"random_state" => |value| value.into();
         #[doc = " Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Python default: `0`."] verbose(i64) c"verbose" => |value| Value::Int(value);
         #[doc = " When True, reuse the solution of the previous call to fit and add more estimators to the ensemble: a fit grows n_estimators - len(estimators_) new trees and keeps the fitted ones; otherwise, or before the first fit, fit a whole new forest. Each tree's draws come from random_state and the tree's index, so a forest grown to n_estimators trees by warm fits holds the same trees as one fitted cold with that n_estimators and the same random_state, and oob_score=True scores every tree. A smaller n_estimators raises ValueError and an unchanged one warns and fits no tree, as in scikit-learn; a refit on data with another number of features, classes or outputs raises ValueError. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
-        #[doc = " Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. Served for a fit on one output and, for a regressor, with criterion='squared_error'. Python default: `0.0`."] ccp_alpha(f64) c"ccp_alpha" => |value| Value::Float(value);
+        #[doc = " Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. A fit on several outputs is pruned by the mean of the outputs' impurities. Served for a regressor with criterion='squared_error'. Python default: `0.0`."] ccp_alpha(f64) c"ccp_alpha" => |value| Value::Float(value);
         #[doc = " Rows drawn per tree when bootstrap=True: None means all rows, an int is a count, a float f means max(int(f * n_samples), 1). Python default: `None`."] max_samples(impl Into<Value>) c"max_samples" => |value| value.into();
         #[doc = " Only None is accepted. Python default: `None`."] monotonic_cst(impl Into<Value>) c"monotonic_cst" => |value| value.into();
         #[doc = " Where the model is fitted and predicts. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
@@ -6151,7 +6151,7 @@ impl RandomForestClassifierBuilder {
         #[doc = " Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Python default: `0`."] verbose(i64) c"verbose" => |value| Value::Int(value);
         #[doc = " When True, reuse the solution of the previous call to fit and add more estimators to the ensemble: a fit grows n_estimators - len(estimators_) new trees and keeps the fitted ones; otherwise, or before the first fit, fit a whole new forest. Each tree's draws come from random_state and the tree's index, so a forest grown to n_estimators trees by warm fits holds the same trees as one fitted cold with that n_estimators and the same random_state. A smaller n_estimators raises ValueError and an unchanged one warns and fits no tree, as in scikit-learn; a refit on data with another number of features, classes or outputs raises ValueError, and oob_score=True while adding trees raises NotImplementedError. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
         #[doc = " Per-class weights; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together). Python default: `None`."] class_weight(impl Into<Value>) c"class_weight" => |value| value.into();
-        #[doc = " Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. Served for a fit on one output and, for a regressor, with criterion='squared_error'; oob_score=True with ccp_alpha > 0 is refused. Python default: `0.0`."] ccp_alpha(f64) c"ccp_alpha" => |value| Value::Float(value);
+        #[doc = " Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. A fit on several outputs is pruned by the mean of the outputs' impurities. oob_score=True with ccp_alpha > 0 is refused. Python default: `0.0`."] ccp_alpha(f64) c"ccp_alpha" => |value| Value::Float(value);
         #[doc = " Fraction of rows drawn per tree, in (0, 1]. Python default: `None`."] max_samples(Option<f64>) c"max_samples" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
         #[doc = " The monotonicity constraint to enforce on each feature, one value a feature, applied to every tree: 1 the predicted probability of the positive class may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. Not supported for multiclass classification (more than two classes), for a fit on several outputs, or together with ccp_alpha > 0. The children's values are compared in float32. Python default: `None`."] monotonic_cst(impl Into<Value>) c"monotonic_cst" => |value| value.into();
         #[doc = " cuML's leaf cap on a level-order grower; -1 (or None) means unlimited. Python default: `-1`."] max_leaves(i64) c"max_leaves" => |value| Value::Int(value);
@@ -6249,7 +6249,7 @@ impl RandomForestRegressorBuilder {
         #[doc = " Seed; None means 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Python default: `None`."] random_state(impl Into<Value>) c"random_state" => |value| value.into();
         #[doc = " Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Python default: `0`."] verbose(i64) c"verbose" => |value| Value::Int(value);
         #[doc = " When True, reuse the solution of the previous call to fit and add more estimators to the ensemble, as on `RandomForestClassifier`: a forest grown to n_estimators trees by warm fits holds the same trees as one fitted cold with that n_estimators and the same random_state. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
-        #[doc = " Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown, as on `RandomForestClassifier`. 0.0 prunes nothing. Served with criterion='squared_error' on one output; oob_score=True with ccp_alpha > 0 is refused. Python default: `0.0`."] ccp_alpha(f64) c"ccp_alpha" => |value| Value::Float(value);
+        #[doc = " Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown, as on `RandomForestClassifier`. 0.0 prunes nothing. A fit on several targets is pruned by the mean of the targets' impurities. Served with criterion='squared_error'; oob_score=True with ccp_alpha > 0 is refused. Python default: `0.0`."] ccp_alpha(f64) c"ccp_alpha" => |value| Value::Float(value);
         #[doc = " Fraction of rows drawn per tree, in (0, 1]. Python default: `None`."] max_samples(Option<f64>) c"max_samples" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
         #[doc = " The monotonicity constraint to enforce on each feature, one value a feature, applied to every tree: 1 the prediction may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. Not supported for a fit on several outputs or together with ccp_alpha > 0. The children's values are compared in float32. Python default: `None`."] monotonic_cst(impl Into<Value>) c"monotonic_cst" => |value| value.into();
         #[doc = " cuML's leaf cap on a level-order grower; -1 (or None) means unlimited. Python default: `-1`."] max_leaves(i64) c"max_leaves" => |value| Value::Int(value);
@@ -6404,7 +6404,7 @@ impl GradientBoosting {
         #[doc = " Number of features seen in `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
         #[doc = " The impurity-based feature importances of the fitted model (`[d]`, F64)."] ro feature_importances_() -> Matrix<f64> = attribute_matrix(c"feature_importances_");
         #[doc = " The starting constant (0.0 unless boost_from_average) (`scalar`, F64)."] ro bias_() -> f64 = attribute_f64(c"bias_");
-        #[doc = " Index of the lowest test_loss_curve_ entry; None for a loaded model whose file holds none (`scalar`, I64)."] ro best_iteration_() -> i64 = attribute_i64(c"best_iteration_");
+        #[doc = " Index of the lowest test_loss_curve_ entry; None for a loaded model whose file holds none (`scalar`, I64)."] ro best_iteration_() -> Option<i64> = attribute_optional_number(c"best_iteration_");
         #[doc = " Whether the detector stopped before n_estimators (`scalar`, BOOL)."] ro stopped_early_() -> bool = attribute_bool(c"stopped_early_");
         #[doc = " The learning rate the fit used (`scalar`, F64)."] ro learning_rate_() -> f64 = attribute_f64(c"learning_rate_");
         #[doc = " The training loss after each iteration (`[t]`, F64)."] ro loss_curve_() -> Matrix<f64> = attribute_matrix(c"loss_curve_");
@@ -6413,7 +6413,7 @@ impl GradientBoosting {
         #[doc = " The fit loop's iterations and milliseconds (`[2]`, F64).\n\n Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro fit_loop_() -> FunctionOutput = attribute_nested(c"fit_loop_");
         #[doc = " The fitted model text (`scalar`, text)."] ro model_() -> Vec<String> = attribute_text(c"model_");
         #[doc = " Number of raw outputs per row (`scalar`, I64)."] ro approx_dim_() -> i64 = attribute_i64(c"approx_dim_");
-        #[doc = " Number of classes; None for a regression model (`scalar`, I64)."] ro n_classes_() -> i64 = attribute_i64(c"n_classes_");
+        #[doc = " Number of classes; None for a regression model (`scalar`, I64)."] ro n_classes_() -> Option<i64> = attribute_optional_number(c"n_classes_");
         #[doc = " Number of trees in the model (`scalar`, I64)."] ro n_trees() -> i64 = attribute_i64(c"n_trees");
         #[doc = " The SHA-256 hex digest of the model: its text (UTF-8), followed for a model with a category map by the map's int64 words (`scalar`, text)."] ro model_sha256() -> Vec<String> = attribute_text(c"model_sha256");
     }
@@ -6970,7 +6970,7 @@ crate::runtime::estimator_type! {
 
 impl VariogramModelBuilder {
     crate::runtime::setters! {
-        #[doc = " 'spherical', 'exponential', 'gaussian', 'matern' or 'nugget'. Python default: `'spherical'`."] model(&str) c"model" => |value| Value::Text(value.to_owned());
+        #[doc = " 'linear', 'power', 'spherical', 'exponential', 'gaussian', 'matern', 'hole-effect' or 'nugget'. For 'linear' (slope * h + nugget) psill is the slope and range is not used; for 'power' (scale * h ** exponent + nugget) psill is the scale and range the exponent, above 0 and below 2. These two have no sill and no covariance. Python default: `'spherical'`."] model(&str) c"model" => |value| Value::Text(value.to_owned());
         #[doc = " Partial sill used before `fit`. Python default: `1.0`."] psill(f64) c"psill" => |value| Value::Float(value);
         #[doc = " Range used before `fit`. Python default: `1.0`."] range(f64) c"range" => |value| Value::Float(value);
         #[doc = " Nugget used before `fit`. Python default: `0.0`."] nugget(f64) c"nugget" => |value| Value::Float(value);
@@ -6992,15 +6992,15 @@ impl VariogramModel {
         #[doc = " [`Self::fit`] with [`Options`]: the sample weights."] rw fit_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_VARIOGRAMMODEL__FIT.get()?, x.into(), Some(y.into()), Some(options));
         #[doc = " The semivariance of the model at each distance in `h` (an array of any shape, non-negative and finite), returned as float32 in the shape of h. It uses the fitted parameters after fit, and before fit the constructor's psill, range and nugget, so an unfitted model can be evaluated. Raises ValueError for a negative or non-finite distance or invalid parameters (a negative psill or nugget, a range not above 0 for any model but 'nugget').\n `variogram` of the Python class: `X` -> `F32[n,d]`."] ro variogram['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_VARIOGRAMMODEL__VARIOGRAM.get()?, x.into(), None);
         #[doc = " [`Self::variogram`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro variogram_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_VARIOGRAMMODEL__VARIOGRAM.get()?, x.into(), dst, None);
-        #[doc = " The covariance of the model at each distance in `h`: the sill (psill + nugget) minus variogram(h), returned as float32 in the shape of h. Like variogram, it uses the fitted parameters after fit and the constructor's before, and raises ValueError for a negative or non-finite distance.\n `covariance` of the Python class: `X` -> `F32[n,d]`."] ro covariance['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_VARIOGRAMMODEL__COVARIANCE.get()?, x.into(), None);
+        #[doc = " The covariance of the model at each distance in `h`: the sill (psill + nugget) minus variogram(h), returned as float32 in the shape of h. Like variogram, it uses the fitted parameters after fit and the constructor's before, and raises ValueError for a negative or non-finite distance and for 'linear' and 'power', which have no covariance.\n `covariance` of the Python class: `X` -> `F32[n,d]`."] ro covariance['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_VARIOGRAMMODEL__COVARIANCE.get()?, x.into(), None);
         #[doc = " [`Self::covariance`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro covariance_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_VARIOGRAMMODEL__COVARIANCE.get()?, x.into(), dst, None);
         #[doc = " The fitted partial sill (`scalar`, F64)."] ro psill_() -> f64 = attribute_f64(c"psill_");
         #[doc = " The fitted range (`scalar`, F64)."] ro range_() -> f64 = attribute_f64(c"range_");
         #[doc = " The fitted nugget (`scalar`, F64)."] ro nugget_() -> f64 = attribute_f64(c"nugget_");
-        #[doc = " The fitted sill, psill_ + nugget_ (`scalar`, F64)."] ro sill_() -> f64 = attribute_f64(c"sill_");
+        #[doc = " The fitted sill, psill_ + nugget_; infinity for 'linear' and 'power', which have none (`scalar`, F64)."] ro sill_() -> f64 = attribute_f64(c"sill_");
         #[doc = " Iterations of the fit (`scalar`, I64)."] ro n_iter_() -> i64 = attribute_i64(c"n_iter_");
         #[doc = " Whether the fit's stopping test held (`scalar`, BOOL)."] ro converged_() -> bool = attribute_bool(c"converged_");
-        #[doc = " [psill, range, nugget] as float32 (`[p]`, F32)."] ro variogram_model_parameters_() -> Matrix<f32> = attribute_matrix(c"variogram_model_parameters_");
+        #[doc = " [psill, range, nugget] as float32; [slope, 1, nugget] for 'linear' and [scale, exponent, nugget] for 'power' (`[p]`, F32)."] ro variogram_model_parameters_() -> Matrix<f32> = attribute_matrix(c"variogram_model_parameters_");
     }
 
     crate::runtime::estimator_members!("VariogramModel", ["cpu", "gpu"], ["identical", "fast"]);
@@ -7025,8 +7025,8 @@ impl SimpleKrigingBuilder {
         #[doc = " y coordinates of the data. Python default: `None`; required."] y(impl Into<Value>) c"y" => |value| value.into();
         #[doc = " Values of the data. Python default: `None`; required."] z(impl Into<Value>) c"z" => |value| value.into();
         #[doc = " The known mean of the field. Python default: `0.0`."] mean(f64) c"mean" => |value| Value::Float(value);
-        #[doc = " 'spherical', 'exponential', 'gaussian', 'matern' or 'nugget' (bounded models only: the system is solved in its covariance form). Python default: `'spherical'`."] variogram_model(&str) c"variogram_model" => |value| Value::Text(value.to_owned());
-        #[doc = " [psill, range, nugget] ([nugget] for 'nugget'; a fourth entry nu for 'matern'), or a dict with 'psill' or 'sill', 'range', 'nugget' (and 'nu'). None fits them. Python default: `None`."] variogram_parameters(impl Into<Value>) c"variogram_parameters" => |value| value.into();
+        #[doc = " 'spherical', 'exponential', 'gaussian', 'matern', 'hole-effect', 'nugget', or 'linear' and 'power' (slope * h + nugget and scale * h ** exponent + nugget, which have no sill: OrdinaryKriging, UniversalKriging and OrdinaryKriging3D take them, SimpleKriging needs a covariance and refuses them). 'hole-effect' is a covariance along one dimension only: in the plane or in space the kriging system is still solved, and a kriging variance can come out negative. Python default: `'spherical'`."] variogram_model(&str) c"variogram_model" => |value| Value::Text(value.to_owned());
+        #[doc = " [sill, range, nugget], the full sill (partial sill + nugget) first ([nugget] for 'nugget'; a fourth entry nu for 'matern'), or a dict with 'psill' or 'sill', 'range', 'nugget' (and 'nu'). 'linear' takes [slope, nugget] and 'power' [scale, exponent, nugget] (exponent above 0 and below 2), or dicts with those keys. None fits them. Python default: `None`."] variogram_parameters(impl Into<Value>) c"variogram_parameters" => |value| value.into();
         #[doc = " Bins of the experimental variogram (at least 1, checked with the data). Python default: `6`."] nlags(i64) c"nlags" => |value| Value::Int(value);
         #[doc = " Fit with PyKrige's logistic weights. Python default: `False`."] weight(bool) c"weight" => |value| Value::Bool(value);
         #[doc = " Anisotropy scaling (its rule, positive, is checked with the data). Python default: `1.0`."] anisotropy_scaling(f64) c"anisotropy_scaling" => |value| Value::Float(value);
@@ -7053,7 +7053,7 @@ impl SimpleKriging {
         #[doc = " [`Self::execute`] with [`Options`]: the method's keywords, `style` by name, `xpoints` by name, `ypoints` by name, `mask` by name, `backend` by name, `n_closest_points` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `style` (str, default `None`): 'grid' (every (x, y) pair; results (len(ypoints), len(xpoints))) or 'points' (the pairs (xpoints\\[i\\], ypoints\\[i\\])).\n - `xpoints` (array|list, default `None`): x coordinates of the targets.\n - `ypoints` (array|list, default `None`): y coordinates of the targets.\n - `mask` (array|None, default `None`): Belongs to style 'masked'; must be None.\n - `backend` (str, default `'vectorized'`): Accepted for PyKrige compatibility; every value runs the same computation.\n - `n_closest_points` (int|None, default `None`): Krige each point from its nearest data points only (a moving window; ties go to the lower data index)."] ro execute_with['a](options: &Options<'a>) -> Outputs = call_result(M_SIMPLEKRIGING__EXECUTE.get()?, View::none(), None, Some(options));
         #[doc = " The lags of the experimental variogram (the mean distance of each bin with pairs) (`[l]`, F32)."] ro lags() -> Matrix<f32> = attribute_matrix(c"lags");
         #[doc = " The semivariances of the experimental variogram (`[l]`, F32)."] ro semivariance() -> Matrix<f32> = attribute_matrix(c"semivariance");
-        #[doc = " [psill, range, nugget] as float32 (`[p]`, F32)."] ro variogram_model_parameters() -> Matrix<f32> = attribute_matrix(c"variogram_model_parameters");
+        #[doc = " [psill, range, nugget] as float32; [slope, 1, nugget] for 'linear' and [scale, exponent, nugget] for 'power' (`[p]`, F32)."] ro variogram_model_parameters() -> Matrix<f32> = attribute_matrix(c"variogram_model_parameters");
         #[doc = " x of the anisotropy centre (0 without anisotropy) (`scalar`, F64)."] ro xcenter() -> f64 = attribute_f64(c"XCENTER");
         #[doc = " y of the anisotropy centre (0 without anisotropy) (`scalar`, F64)."] ro ycenter() -> f64 = attribute_f64(c"YCENTER");
         #[doc = " x of the data after PyKrige's anisotropy adjustment (the data's x without anisotropy) (`[n]`, F32)."] ro x_adjusted() -> Matrix<f32> = attribute_matrix(c"X_ADJUSTED");
@@ -7084,8 +7084,8 @@ impl OrdinaryKrigingBuilder {
         #[doc = " x coordinates of the data. Python default: `None`; required."] x(impl Into<Value>) c"x" => |value| value.into();
         #[doc = " y coordinates of the data. Python default: `None`; required."] y(impl Into<Value>) c"y" => |value| value.into();
         #[doc = " Values of the data. Python default: `None`; required."] z(impl Into<Value>) c"z" => |value| value.into();
-        #[doc = " 'spherical', 'exponential', 'gaussian', 'matern' or 'nugget' (bounded models only: the system is solved in its covariance form). Python default: `'spherical'`."] variogram_model(&str) c"variogram_model" => |value| Value::Text(value.to_owned());
-        #[doc = " [psill, range, nugget] ([nugget] for 'nugget'; a fourth entry nu for 'matern'), or a dict with 'psill' or 'sill', 'range', 'nugget' (and 'nu'). None fits them. Python default: `None`."] variogram_parameters(impl Into<Value>) c"variogram_parameters" => |value| value.into();
+        #[doc = " 'spherical', 'exponential', 'gaussian', 'matern', 'hole-effect', 'nugget', or 'linear' and 'power' (slope * h + nugget and scale * h ** exponent + nugget, which have no sill: OrdinaryKriging, UniversalKriging and OrdinaryKriging3D take them, SimpleKriging needs a covariance and refuses them). 'hole-effect' is a covariance along one dimension only: in the plane or in space the kriging system is still solved, and a kriging variance can come out negative. Python default: `'spherical'`."] variogram_model(&str) c"variogram_model" => |value| Value::Text(value.to_owned());
+        #[doc = " [sill, range, nugget], the full sill (partial sill + nugget) first ([nugget] for 'nugget'; a fourth entry nu for 'matern'), or a dict with 'psill' or 'sill', 'range', 'nugget' (and 'nu'). 'linear' takes [slope, nugget] and 'power' [scale, exponent, nugget] (exponent above 0 and below 2), or dicts with those keys. None fits them. Python default: `None`."] variogram_parameters(impl Into<Value>) c"variogram_parameters" => |value| value.into();
         #[doc = " Bins of the experimental variogram (at least 1, checked with the data). Python default: `6`."] nlags(i64) c"nlags" => |value| Value::Int(value);
         #[doc = " Fit with PyKrige's logistic weights. Python default: `False`."] weight(bool) c"weight" => |value| Value::Bool(value);
         #[doc = " Anisotropy scaling (its rule, positive, is checked with the data). Python default: `1.0`."] anisotropy_scaling(f64) c"anisotropy_scaling" => |value| Value::Float(value);
@@ -7112,7 +7112,7 @@ impl OrdinaryKriging {
         #[doc = " [`Self::execute`] with [`Options`]: the method's keywords, `style` by name, `xpoints` by name, `ypoints` by name, `mask` by name, `backend` by name, `n_closest_points` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `style` (str, default `None`): 'grid' (every (x, y) pair; results (len(ypoints), len(xpoints))) or 'points' (the pairs (xpoints\\[i\\], ypoints\\[i\\])).\n - `xpoints` (array|list, default `None`): x coordinates of the targets.\n - `ypoints` (array|list, default `None`): y coordinates of the targets.\n - `mask` (array|None, default `None`): Belongs to style 'masked'; must be None.\n - `backend` (str, default `'vectorized'`): Accepted for PyKrige compatibility; every value runs the same computation.\n - `n_closest_points` (int|None, default `None`): Krige each point from its nearest data points only (a moving window; ties go to the lower data index)."] ro execute_with['a](options: &Options<'a>) -> Outputs = call_result(M_ORDINARYKRIGING__EXECUTE.get()?, View::none(), None, Some(options));
         #[doc = " The lags of the experimental variogram (the mean distance of each bin with pairs) (`[l]`, F32)."] ro lags() -> Matrix<f32> = attribute_matrix(c"lags");
         #[doc = " The semivariances of the experimental variogram (`[l]`, F32)."] ro semivariance() -> Matrix<f32> = attribute_matrix(c"semivariance");
-        #[doc = " [psill, range, nugget] as float32 (`[p]`, F32)."] ro variogram_model_parameters() -> Matrix<f32> = attribute_matrix(c"variogram_model_parameters");
+        #[doc = " [psill, range, nugget] as float32; [slope, 1, nugget] for 'linear' and [scale, exponent, nugget] for 'power' (`[p]`, F32)."] ro variogram_model_parameters() -> Matrix<f32> = attribute_matrix(c"variogram_model_parameters");
         #[doc = " x of the anisotropy centre (0 without anisotropy) (`scalar`, F64)."] ro xcenter() -> f64 = attribute_f64(c"XCENTER");
         #[doc = " y of the anisotropy centre (0 without anisotropy) (`scalar`, F64)."] ro ycenter() -> f64 = attribute_f64(c"YCENTER");
         #[doc = " x of the data after PyKrige's anisotropy adjustment (the data's x without anisotropy) (`[n]`, F32)."] ro x_adjusted() -> Matrix<f32> = attribute_matrix(c"X_ADJUSTED");
@@ -7143,8 +7143,8 @@ impl UniversalKrigingBuilder {
         #[doc = " x coordinates of the data. Python default: `None`; required."] x(impl Into<Value>) c"x" => |value| value.into();
         #[doc = " y coordinates of the data. Python default: `None`; required."] y(impl Into<Value>) c"y" => |value| value.into();
         #[doc = " Values of the data. Python default: `None`; required."] z(impl Into<Value>) c"z" => |value| value.into();
-        #[doc = " 'spherical', 'exponential', 'gaussian', 'matern' or 'nugget' (bounded models only: the system is solved in its covariance form). Python default: `'spherical'`."] variogram_model(&str) c"variogram_model" => |value| Value::Text(value.to_owned());
-        #[doc = " [psill, range, nugget] ([nugget] for 'nugget'; a fourth entry nu for 'matern'), or a dict with 'psill' or 'sill', 'range', 'nugget' (and 'nu'). None fits them. Python default: `None`."] variogram_parameters(impl Into<Value>) c"variogram_parameters" => |value| value.into();
+        #[doc = " 'spherical', 'exponential', 'gaussian', 'matern', 'hole-effect', 'nugget', or 'linear' and 'power' (slope * h + nugget and scale * h ** exponent + nugget, which have no sill: OrdinaryKriging, UniversalKriging and OrdinaryKriging3D take them, SimpleKriging needs a covariance and refuses them). 'hole-effect' is a covariance along one dimension only: in the plane or in space the kriging system is still solved, and a kriging variance can come out negative. Python default: `'spherical'`."] variogram_model(&str) c"variogram_model" => |value| Value::Text(value.to_owned());
+        #[doc = " [sill, range, nugget], the full sill (partial sill + nugget) first ([nugget] for 'nugget'; a fourth entry nu for 'matern'), or a dict with 'psill' or 'sill', 'range', 'nugget' (and 'nu'). 'linear' takes [slope, nugget] and 'power' [scale, exponent, nugget] (exponent above 0 and below 2), or dicts with those keys. None fits them. Python default: `None`."] variogram_parameters(impl Into<Value>) c"variogram_parameters" => |value| value.into();
         #[doc = " Bins of the experimental variogram (at least 1, checked with the data). Python default: `6`."] nlags(i64) c"nlags" => |value| Value::Int(value);
         #[doc = " Fit with PyKrige's logistic weights. Python default: `False`."] weight(bool) c"weight" => |value| Value::Bool(value);
         #[doc = " Anisotropy scaling (its rule, positive, is checked with the data). Python default: `1.0`."] anisotropy_scaling(f64) c"anisotropy_scaling" => |value| Value::Float(value);
@@ -7176,7 +7176,7 @@ impl UniversalKriging {
         #[doc = " [`Self::execute`] with [`Options`]: the method's keywords, `style` by name, `xpoints` by name, `ypoints` by name, `mask` by name, `backend` by name, `specified_drift_arrays` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `style` (str, default `None`): 'grid' (every (x, y) pair; results (len(ypoints), len(xpoints))) or 'points' (the pairs (xpoints\\[i\\], ypoints\\[i\\])).\n - `xpoints` (array|list, default `None`): x coordinates of the targets.\n - `ypoints` (array|list, default `None`): y coordinates of the targets.\n - `mask` (array|None, default `None`): Must be None.\n - `backend` (str, default `'vectorized'`): Accepted for PyKrige compatibility; every value runs the same computation.\n - `specified_drift_arrays` (array|list|None, default `None`): Values of each specified drift at the points: one row per specified drift, one value per output cell (in the order of the result's cells)."] ro execute_with['a](options: &Options<'a>) -> Outputs = call_result(M_UNIVERSALKRIGING__EXECUTE.get()?, View::none(), None, Some(options));
         #[doc = " The lags of the experimental variogram (the mean distance of each bin with pairs) (`[l]`, F32)."] ro lags() -> Matrix<f32> = attribute_matrix(c"lags");
         #[doc = " The semivariances of the experimental variogram (`[l]`, F32)."] ro semivariance() -> Matrix<f32> = attribute_matrix(c"semivariance");
-        #[doc = " [psill, range, nugget] as float32 (`[p]`, F32)."] ro variogram_model_parameters() -> Matrix<f32> = attribute_matrix(c"variogram_model_parameters");
+        #[doc = " [psill, range, nugget] as float32; [slope, 1, nugget] for 'linear' and [scale, exponent, nugget] for 'power' (`[p]`, F32)."] ro variogram_model_parameters() -> Matrix<f32> = attribute_matrix(c"variogram_model_parameters");
         #[doc = " x of the anisotropy centre (0 without anisotropy) (`scalar`, F64)."] ro xcenter() -> f64 = attribute_f64(c"XCENTER");
         #[doc = " y of the anisotropy centre (0 without anisotropy) (`scalar`, F64)."] ro ycenter() -> f64 = attribute_f64(c"YCENTER");
         #[doc = " x of the data after PyKrige's anisotropy adjustment (the data's x without anisotropy) (`[n]`, F32)."] ro x_adjusted() -> Matrix<f32> = attribute_matrix(c"X_ADJUSTED");
@@ -7208,8 +7208,8 @@ impl OrdinaryKriging3DBuilder {
         #[doc = " y coordinates of the data. Python default: `None`; required."] y(impl Into<Value>) c"y" => |value| value.into();
         #[doc = " z coordinates of the data. Python default: `None`; required."] z(impl Into<Value>) c"z" => |value| value.into();
         #[doc = " Values of the data. Python default: `None`; required."] val(impl Into<Value>) c"val" => |value| value.into();
-        #[doc = " 'spherical', 'exponential', 'gaussian', 'matern' or 'nugget' (bounded models only: the system is solved in its covariance form). Python default: `'spherical'`."] variogram_model(&str) c"variogram_model" => |value| Value::Text(value.to_owned());
-        #[doc = " [psill, range, nugget] ([nugget] for 'nugget'; a fourth entry nu for 'matern'), or a dict with 'psill' or 'sill', 'range', 'nugget' (and 'nu'). None fits them. Python default: `None`."] variogram_parameters(impl Into<Value>) c"variogram_parameters" => |value| value.into();
+        #[doc = " 'spherical', 'exponential', 'gaussian', 'matern', 'hole-effect', 'nugget', or 'linear' and 'power' (slope * h + nugget and scale * h ** exponent + nugget, which have no sill: OrdinaryKriging, UniversalKriging and OrdinaryKriging3D take them, SimpleKriging needs a covariance and refuses them). 'hole-effect' is a covariance along one dimension only: in the plane or in space the kriging system is still solved, and a kriging variance can come out negative. Python default: `'spherical'`."] variogram_model(&str) c"variogram_model" => |value| Value::Text(value.to_owned());
+        #[doc = " [sill, range, nugget], the full sill (partial sill + nugget) first ([nugget] for 'nugget'; a fourth entry nu for 'matern'), or a dict with 'psill' or 'sill', 'range', 'nugget' (and 'nu'). 'linear' takes [slope, nugget] and 'power' [scale, exponent, nugget] (exponent above 0 and below 2), or dicts with those keys. None fits them. Python default: `None`."] variogram_parameters(impl Into<Value>) c"variogram_parameters" => |value| value.into();
         #[doc = " Bins of the experimental variogram (at least 1, checked with the data). Python default: `6`."] nlags(i64) c"nlags" => |value| Value::Int(value);
         #[doc = " Fit with PyKrige's logistic weights. Python default: `False`."] weight(bool) c"weight" => |value| Value::Bool(value);
         #[doc = " Three-dimensional anisotropy is not available; must be 1.0. Python default: `1.0`."] anisotropy_scaling_y(f64) c"anisotropy_scaling_y" => |value| Value::Float(value);
@@ -7237,7 +7237,7 @@ impl OrdinaryKriging3D {
         #[doc = " [`Self::execute`] with [`Options`]: the method's keywords, `style` by name, `xpoints` by name, `ypoints` by name, `zpoints` by name, `mask` by name, `backend` by name, `n_closest_points` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `style` (str, default `None`): 'grid' (every (x, y, z) triple; results (len(zpoints), len(ypoints), len(xpoints))) or 'points' (the triples).\n - `xpoints` (array|list, default `None`): x coordinates of the targets.\n - `ypoints` (array|list, default `None`): y coordinates of the targets.\n - `zpoints` (array|list, default `None`): z coordinates of the targets.\n - `mask` (array|None, default `None`): Must be None.\n - `backend` (str, default `'vectorized'`): Accepted for PyKrige compatibility; every value runs the same computation.\n - `n_closest_points` (int|None, default `None`): Krige each point from its nearest data points only."] ro execute_with['a](options: &Options<'a>) -> Outputs = call_result(M_ORDINARYKRIGING3D__EXECUTE.get()?, View::none(), None, Some(options));
         #[doc = " The lags of the experimental variogram (the mean distance of each bin with pairs) (`[l]`, F32)."] ro lags() -> Matrix<f32> = attribute_matrix(c"lags");
         #[doc = " The semivariances of the experimental variogram (`[l]`, F32)."] ro semivariance() -> Matrix<f32> = attribute_matrix(c"semivariance");
-        #[doc = " [psill, range, nugget] as float32 (`[p]`, F32)."] ro variogram_model_parameters() -> Matrix<f32> = attribute_matrix(c"variogram_model_parameters");
+        #[doc = " [psill, range, nugget] as float32; [slope, 1, nugget] for 'linear' and [scale, exponent, nugget] for 'power' (`[p]`, F32)."] ro variogram_model_parameters() -> Matrix<f32> = attribute_matrix(c"variogram_model_parameters");
         #[doc = " 0 (three-dimensional anisotropy is not available) (`scalar`, F64)."] ro xcenter() -> f64 = attribute_f64(c"XCENTER");
         #[doc = " 0 (three-dimensional anisotropy is not available) (`scalar`, F64)."] ro ycenter() -> f64 = attribute_f64(c"YCENTER");
         #[doc = " x of the data (three-dimensional anisotropy is not available: the data's x) (`[n]`, F32)."] ro x_adjusted() -> Matrix<f32> = attribute_matrix(c"X_ADJUSTED");
@@ -7875,8 +7875,8 @@ impl HDBSCAN {
         #[doc = " Cluster of each training point, or -1 for noise (`[n]`, I32)."] ro labels_() -> Matrix<i32> = attribute_matrix(c"labels_");
         #[doc = " Distance from each point to its min_samples-th nearest neighbor (`[n]`, F32)."] ro core_distances_() -> Matrix<f32> = attribute_matrix(c"core_distances_");
         #[doc = " Strength of each point's membership in its cluster, 0 for noise (`[n]`, F32)."] ro probabilities_() -> Matrix<f32> = attribute_matrix(c"probabilities_");
-        #[doc = " Each cluster's mean, weighted by probabilities_, (n_clusters, n_features) (with store_centers='centroid' or 'both') (`[k,d]`, F32)."] ro centroids_() -> Matrix<f32> = attribute_matrix(c"centroids_");
-        #[doc = " Each cluster's medoid: its point with the smallest probability-weighted sum of euclidean distances to the cluster's points, (n_clusters, n_features) (with store_centers='medoid' or 'both') (`[k,d]`, F32)."] ro medoids_() -> Matrix<f32> = attribute_matrix(c"medoids_");
+        #[doc = " Each cluster's mean, weighted by probabilities_, (n_clusters, n_features); present only with store_centers='centroid' or 'both' (`[k,d]`, F32)."] ro centroids_() -> Matrix<f32> = attribute_matrix(c"centroids_");
+        #[doc = " Each cluster's medoid: its point with the smallest probability-weighted sum of euclidean distances to the cluster's points, (n_clusters, n_features); present only with store_centers='medoid' or 'both' (`[k,d]`, F32)."] ro medoids_() -> Matrix<f32> = attribute_matrix(c"medoids_");
         #[doc = " The minimum spanning tree of the mutual reachability graph the clusters were computed from (with gen_min_span_tree=True), as the hdbscan package's minimum_spanning_tree_.to_numpy() gives it: a float64 array of shape (n_samples - 1, 3), one row per edge holding the two rows it joins (the lower row first) and their mutual reachability distance, sorted by distance with ties in row order. The distances are float32 values (`[m,3]`, F64)."] ro minimum_spanning_tree_() -> Matrix<f64> = attribute_matrix(c"minimum_spanning_tree_");
         #[doc = " Number of clusters found (`scalar`, I64)."] ro n_clusters_() -> i64 = attribute_i64(c"n_clusters_");
         #[doc = " Number of noise points (`scalar`, I64)."] ro n_outliers_() -> i64 = attribute_i64(c"n_outliers_");
@@ -7937,7 +7937,7 @@ impl AgglomerativeClustering {
         #[doc = " The cluster of each row of `X`: the cluster of its nearest training row by euclidean distance, an int32 array with one entry per row. It exists only on a clusterer made with prediction_data=True, and only linkage='single' with metric 'euclidean' or 'l2' has this rule: any other fitted linkage or metric raises NotImplementedError, and a model whose rows were not kept raises an error.\n `predict` of the Python class: `X` -> `I32[n]` (cluster numbers from 0)."] ro predict['a](x: impl Into<View<'a>>) -> Matrix<i32> = call_rows(M_AGGLOMERATIVECLUSTERING__PREDICT.get()?, x.into(), None);
         #[doc = " [`Self::predict`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_AGGLOMERATIVECLUSTERING__PREDICT.get()?, x.into(), dst, None);
         #[doc = " Cluster of each training row (`[n]`, I32)."] ro labels_() -> Matrix<i32> = attribute_matrix(c"labels_");
-        #[doc = " The merges, one per row (`[m,2]`, I32)."] ro children_() -> Matrix<i32> = attribute_matrix(c"children_");
+        #[doc = " The merges, one per row: the two nodes joined, a value below n_samples a training row, n_samples + i the cluster merge i made. As scikit-learn orders them: with linkage='single' and the euclidean or manhattan metric, without a connectivity matrix, first the cluster a nearest-neighbor walk from row 0 (the lowest row on a tie) reaches first, equal distances merging in the walk's order; otherwise the lower node first. Where several minimum spanning trees tie, compute_distances=True walks every pair of rows, as scikit-learn does; without it the walk follows the tree of the lowest row pairs (`[m,2]`, I32)."] ro children_() -> Matrix<i32> = attribute_matrix(c"children_");
         #[doc = " The reference rows predict compares against (empty when none are kept) (`[n,d]`, F32)."] ro _fit_x() -> Matrix<f32> = attribute_matrix(c"_fit_X");
         #[doc = " Merge distances (with `distance_threshold` or `compute_distances`) (`[m]`, F32)."] ro distances_() -> Matrix<f32> = attribute_matrix(c"distances_");
         #[doc = " Added by Mojolearn (scikit-learn has no such attribute): the merge tree as SciPy's linkage matrix, (n_merges, 4), built from children_ and distances_ when first read: the two merged clusters, their distance, the size of the new cluster (with `distance_threshold` or `compute_distances`). Pass it to scipy.cluster.hierarchy.dendrogram or to cluster.hierarchy.fcluster (`[m,4]`, F64)."] ro linkage_matrix_() -> Matrix<f64> = attribute_matrix(c"linkage_matrix_");
@@ -8001,9 +8001,9 @@ impl IsolationForest {
         #[doc = " Whether each row of `X` is an inlier or an outlier: an int32 array of length n_samples holding 1 for an inlier and -1 for an outlier, the outliers being the rows whose decision_function is negative. Raises NotFittedError before fit.\n `predict` of the Python class: `X` -> `I32[n]`."] ro predict['a](x: impl Into<View<'a>>) -> Matrix<i32> = call_rows(M_ISOLATIONFOREST__PREDICT.get()?, x.into(), None);
         #[doc = " [`Self::predict`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_ISOLATIONFOREST__PREDICT.get()?, x.into(), dst, None);
         #[doc = " Fit the forest on `X` and return predict(X) for the same rows: 1 for an inlier and -1 for an outlier, int32 of length n_samples.\n `fit_predict` of the Python class: `X` -> `I32[n]`."] rw fit_predict['a](x: impl Into<View<'a>>) -> Matrix<i32> = fit_rows(M_ISOLATIONFOREST__FIT_PREDICT.get()?, x.into(), None, None);
-        #[doc = " The rows each tree was grown on, one int array per tree: with bootstrap=True the drawn rows in draw order (repeats kept), else the drawn rows in increasing order. Regenerated from the seed with the fit's own draw at the read; not available on a model loaded from a file (`[s]`, I32).\n\n Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro estimators_samples_() -> FunctionOutput = attribute_nested(c"estimators_samples_");
+        #[doc = " The rows each tree was grown on, one int array per tree: with bootstrap=True the drawn rows in draw order (repeats kept), else the drawn rows in increasing order. Regenerated from the seed with the fit's own draw at the read, on a fitted model and on one loaded from a file (`[s]`, I32).\n\n Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro estimators_samples_() -> FunctionOutput = attribute_nested(c"estimators_samples_");
         #[doc = " The isolation trees, one fitted DecisionTreeRegressor per tree, whose apply and decision_path follow the tree's splits on the original columns (scikit-learn's ExtraTreeRegressor reads X[:, estimators_features_[i]]); their node values are 0 (`scalar`, I64)."] ro estimators_() -> Vec<Estimator> = attr_estimators(c"estimators_");
-        #[doc = " The features each tree splits on, in increasing order, one int array per tree. Regenerated from the seed with the fit's own draw at the read; not available on a model loaded from a file (`[f]`, I32).\n\n Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro estimators_features_() -> FunctionOutput = attribute_nested(c"estimators_features_");
+        #[doc = " The features each tree splits on, in increasing order, one int array per tree. Regenerated from the seed with the fit's own draw at the read, on a fitted model and on one loaded from a file (`[f]`, I32).\n\n Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro estimators_features_() -> FunctionOutput = attribute_nested(c"estimators_features_");
         #[doc = " Each tree's first node (trees + 1 values, int32) (`[t]`, I32)."] ro _offsets() -> Matrix<i32> = attribute_matrix(c"_offsets");
         #[doc = " Each node's split feature (int32; negative marks a leaf) (`[m]`, I32)."] ro _feature() -> Matrix<i32> = attribute_matrix(c"_feature");
         #[doc = " Each node's split threshold, or a leaf's path length (float32) (`[m]`, F32)."] ro _threshold() -> Matrix<f32> = attribute_matrix(c"_threshold");
@@ -8695,8 +8695,7 @@ static M_LANGUAGEMODELTRAINER__ATTENTION_STAGE_REPORT: MethodCell = MethodCell::
 static M_LANGUAGEMODELTRAINER__RUN_METADATA: MethodCell = MethodCell::new(c"LanguageModelTrainer", c"run_metadata");
 static M_LANGUAGEMODELTRAINER__LOAD_PARAMETERS: MethodCell = MethodCell::new(c"LanguageModelTrainer", c"load_parameters");
 static M_LANGUAGEMODELTRAINER__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"LanguageModelTrainer", c"load_state_dict");
-static M_LANGUAGEMODELTRAINER__SAVE_CHECKPOINT: MethodCell = MethodCell::new(c"LanguageModelTrainer", c"save_checkpoint");
-static M_LANGUAGEMODELTRAINER__EXPORT_CHECKPOINT: MethodCell = MethodCell::new(c"LanguageModelTrainer", c"export_checkpoint");
+static M_LANGUAGEMODELTRAINER__SAVE: MethodCell = MethodCell::new(c"LanguageModelTrainer", c"save");
 static M_LANGUAGEMODELTRAINER__EXPORT_CHECKPOINT_BINARY: MethodCell = MethodCell::new(c"LanguageModelTrainer", c"export_checkpoint_binary");
 static M_LANGUAGEMODELTRAINER__TRAIN_STEP_FROM: MethodCell = MethodCell::new(c"LanguageModelTrainer", c"train_step_from");
 static M_LANGUAGEMODELTRAINER__SET_LR: MethodCell = MethodCell::new(c"LanguageModelTrainer", c"set_lr");
@@ -8763,31 +8762,17 @@ impl LanguageModelTrainer {
         Ok(())
     }
 
-    /// Write the training state to `path` as a JSON checkpoint, the same file export_checkpoint writes (at most 2 MiB; use export_checkpoint_binary for a larger model). The file is replaced atomically. Returns None.
+    /// Write the training state (parameters, AdamW moments, counters, configuration and schedule) to `path` as a JSON checkpoint, at most 2 MiB, replacing the file atomically; LanguageModelTrainer.load reads it back. A larger model needs export_checkpoint_binary. Returns None.
     ///
     /// Its outputs:
     /// - `result`: Nothing (Python's None).
     ///
-    /// `save_checkpoint` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// `save` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn save_checkpoint(&self, options: &Options<'_>) -> Result<()> {
+    pub fn save(&self, options: &Options<'_>) -> Result<()> {
         let arrays_: [Option<ArrayRef<'_>>; 0] = [];
-        self.inner.call_admit(M_LANGUAGEMODELTRAINER__SAVE_CHECKPOINT.get()?, &arrays_, None, &["none"], Some(options))?;
-        Ok(())
-    }
-
-    /// Write the training state (parameters, AdamW moments, counters, configuration and schedule) to `path` as a JSON checkpoint, at most 2 MiB, replacing the file atomically; LanguageModelTrainer.from_checkpoint reads it back. A larger model needs export_checkpoint_binary. Returns None.
-    ///
-    /// Its outputs:
-    /// - `result`: Nothing (Python's None).
-    ///
-    /// `export_checkpoint` of the Python class: a typed core admission (its values checked by the core, in Python's
-    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
-    /// [`Value::Tensors`]).
-    pub fn export_checkpoint(&self, options: &Options<'_>) -> Result<()> {
-        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
-        self.inner.call_admit(M_LANGUAGEMODELTRAINER__EXPORT_CHECKPOINT.get()?, &arrays_, None, &["none"], Some(options))?;
+        self.inner.call_admit(M_LANGUAGEMODELTRAINER__SAVE.get()?, &arrays_, None, &["none"], Some(options))?;
         Ok(())
     }
 
@@ -10408,9 +10393,9 @@ impl UMAP {
         #[doc = " Curve parameter b the layout used (given, or derived from min_dist and spread) (`scalar`, F64)."] ro b_() -> f64 = attribute_f64(c"b_");
         #[doc = " The n_neighbors the fit used (umap-learn's name): n_neighbors, or n_samples - 1 (at least 2) when that is smaller; after a fit of one row, n_neighbors (`scalar`, I64)."] ro _n_neighbors() -> i64 = attribute_i64(c"_n_neighbors");
         #[doc = " The nearest neighbors of each training row that the neighbor graph was built from, an int32 array of shape (n_samples, n_neighbors) with n_neighbors as the fit used it: each row first (at distance 0), then its neighbors from nearest to farthest (umap-learn's _knn_indices). Raises AttributeError for a model fitted from a supplied graph or on one row (`[n,k]`, I32)."] ro _knn_indices() -> Matrix<i32> = attribute_matrix(c"_knn_indices");
-        #[doc = " The distances to the neighbors in _knn_indices under the fit's metric, a float32 array of shape (n_samples, n_neighbors), each row ascending from 0 (umap-learn's _knn_dists) (`[n,k]`, F32)."] ro _knn_dists() -> Matrix<f32> = attribute_matrix(c"_knn_dists");
-        #[doc = " The bandwidth of each training row from the smooth k-nearest-neighbor search: the sigma at which the row's memberships exp(-(d - rho) / sigma) over its other neighbors sum to log2(n_neighbors), a float32 array of shape (n_samples,) (umap-learn's _sigmas). Taken from the data's graph, before a supervised target is mixed in (`[n]`, F32)."] ro _sigmas() -> Matrix<f32> = attribute_matrix(c"_sigmas");
-        #[doc = " The local connectivity distance of each training row: the local_connectivity-th smallest positive distance among its neighbors, interpolated between two of them for a fractional local_connectivity, a float32 array of shape (n_samples,) (umap-learn's _rhos). Taken from the data's graph, before a supervised target is mixed in (`[n]`, F32)."] ro _rhos() -> Matrix<f32> = attribute_matrix(c"_rhos");
+        #[doc = " The distances to the neighbors in _knn_indices under the fit's metric, a float32 array of shape (n_samples, n_neighbors), each row ascending from 0 (umap-learn's _knn_dists). Raises AttributeError for a model fitted from a supplied graph or on one row, as _knn_indices (`[n,k]`, F32)."] ro _knn_dists() -> Matrix<f32> = attribute_matrix(c"_knn_dists");
+        #[doc = " The bandwidth of each training row from the smooth k-nearest-neighbor search: the sigma at which the row's memberships exp(-(d - rho) / sigma) over its other neighbors sum to log2(n_neighbors), a float32 array of shape (n_samples,) (umap-learn's _sigmas). Taken from the data's graph, before a supervised target is mixed in. Raises AttributeError for a model fitted from a supplied graph or on one row, as _knn_indices (`[n]`, F32)."] ro _sigmas() -> Matrix<f32> = attribute_matrix(c"_sigmas");
+        #[doc = " The local connectivity distance of each training row: the local_connectivity-th smallest positive distance among its neighbors, interpolated between two of them for a fractional local_connectivity, a float32 array of shape (n_samples,) (umap-learn's _rhos). Taken from the data's graph, before a supervised target is mixed in. Raises AttributeError for a model fitted from a supplied graph or on one row, as _knn_indices (`[n]`, F32)."] ro _rhos() -> Matrix<f32> = attribute_matrix(c"_rhos");
         #[doc = " Number of features seen during `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
         #[doc = " Whether X had to be copied to C-order float32 (`scalar`, U8)."] ro input_copied_() -> i64 = attribute_i64(c"input_copied_");
         #[doc = " The fuzzy simplicial set of the training rows in CSR form (indptr, indices, data) (`[k]`, F32).\n\n Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro graph_() -> FunctionOutput = attribute_nested(c"graph_");
@@ -10471,8 +10456,9 @@ impl OneVsOneClassifier {
     }
 
     crate::runtime::estimator_members!("OneVsOneClassifier", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("OneVsOneClassifier", c"OneVsOneClassifier");
 }
 
 crate::runtime::estimator_type! {
@@ -10513,8 +10499,9 @@ impl OutputCodeClassifier {
     }
 
     crate::runtime::estimator_members!("OutputCodeClassifier", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("OutputCodeClassifier", c"OutputCodeClassifier");
 }
 
 crate::runtime::estimator_type! {
@@ -10568,8 +10555,9 @@ impl ClassifierChain {
     }
 
     crate::runtime::estimator_members!("ClassifierChain", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("ClassifierChain", c"ClassifierChain");
 }
 
 crate::runtime::estimator_type! {
@@ -10611,8 +10599,9 @@ impl RegressorChain {
     }
 
     crate::runtime::estimator_members!("RegressorChain", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("RegressorChain", c"RegressorChain");
 }
 
 crate::runtime::estimator_type! {
@@ -10667,8 +10656,9 @@ impl SelfTrainingClassifier {
     }
 
     crate::runtime::estimator_members!("SelfTrainingClassifier", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("SelfTrainingClassifier", c"SelfTrainingClassifier");
 }
 
 crate::runtime::estimator_type! {
@@ -10717,8 +10707,9 @@ impl FixedThresholdClassifier {
     }
 
     crate::runtime::estimator_members!("FixedThresholdClassifier", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("FixedThresholdClassifier", c"FixedThresholdClassifier");
 }
 
 crate::runtime::estimator_type! {
@@ -10775,8 +10766,9 @@ impl TunedThresholdClassifierCV {
     }
 
     crate::runtime::estimator_members!("TunedThresholdClassifierCV", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("TunedThresholdClassifierCV", c"TunedThresholdClassifierCV");
 }
 
 crate::runtime::estimator_type! {
@@ -10831,8 +10823,9 @@ impl FrozenEstimator {
     }
 
     crate::runtime::estimator_members!("FrozenEstimator", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("FrozenEstimator", c"FrozenEstimator");
 }
 
 crate::runtime::estimator_type! {
@@ -11264,8 +11257,8 @@ impl MLPRegressorBuilder {
         #[doc = " Must be False; True raises `NotImplementedError`. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
         #[doc = " Momentum of the 'sgd' solver. Python default: `0.9`."] momentum(f64) c"momentum" => |value| Value::Float(value);
         #[doc = " Use Nesterov momentum with the 'sgd' solver. Python default: `True`."] nesterovs_momentum(bool) c"nesterovs_momentum" => |value| Value::Bool(value);
-        #[doc = " Must be False; True raises `NotImplementedError`. Python default: `False`."] early_stopping(bool) c"early_stopping" => |value| Value::Bool(value);
-        #[doc = " Accepted for compatibility; unused because early stopping is not supported. Python default: `0.1`."] validation_fraction(f64) c"validation_fraction" => |value| Value::Float(value);
+        #[doc = " When True, set `validation_fraction` of the training rows aside (drawn from `random_state`), score the network on them after every epoch, stop when that score has not improved by at least `tol` for `n_iter_no_change` epochs in a row, and keep the parameters of the best epoch. The score is the R^2 (averaged over the outputs). Not available with `partial_fit`. Python default: `False`."] early_stopping(bool) c"early_stopping" => |value| Value::Bool(value);
+        #[doc = " The share of the training rows set aside for early stopping (rounded up to a whole number of rows, at least two). Read only with `early_stopping=True`. Python default: `0.1`."] validation_fraction(f64) c"validation_fraction" => |value| Value::Float(value);
         #[doc = " Adam's first-moment decay. Python default: `0.9`."] beta_1(f64) c"beta_1" => |value| Value::Float(value);
         #[doc = " Adam's second-moment decay. Python default: `0.999`."] beta_2(f64) c"beta_2" => |value| Value::Float(value);
         #[doc = " Adam's denominator term. Python default: `1e-08`."] epsilon(f64) c"epsilon" => |value| Value::Float(value);
@@ -11293,24 +11286,9 @@ impl MLPRegressor {
         #[doc = " [`Self::score`] with [`Options`]: the sample weights."] ro score_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> f64 = call_scalar(M_MLPREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), Some(options));
         #[doc = " Number of epochs run (`scalar`, I64)."] ro n_iter_() -> i64 = attribute_i64(c"n_iter_");
         #[doc = " Loss of the last epoch (`scalar`, F64)."] ro loss_() -> f64 = attribute_f64(c"loss_");
-        #[doc = " Lowest loss seen (`scalar`, F64)."] ro best_loss_() -> f64 = attribute_f64(c"best_loss_");
-    }
-
-    /// The validation score of every epoch with early stopping; None, since early_stopping is False (`scalar`, F64).
-    ///
-    /// Always Python's None.
-    pub fn validation_scores_(&self) -> Value {
-        Value::None
-    }
-
-    /// The best validation score with early stopping; None, since early_stopping is False (`scalar`, F64).
-    ///
-    /// Always Python's None.
-    pub fn best_validation_score_(&self) -> Value {
-        Value::None
-    }
-
-    crate::runtime::members! {
+        #[doc = " Lowest loss seen; None after a fit with `early_stopping=True` (see `best_validation_score_`) (`scalar`, F64)."] ro best_loss_() -> Option<f64> = attribute_optional_number(c"best_loss_");
+        #[doc = " With `early_stopping=True`, the score of the held-out rows after each epoch: the R^2. None without it (`[i]`, F64).\n\n Python's list as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro validation_scores_() -> FunctionOutput = attribute_nested(c"validation_scores_");
+        #[doc = " With `early_stopping=True`, the best of `validation_scores_`: the epoch whose parameters the model keeps. None without it (`scalar`, F64)."] ro best_validation_score_() -> Option<f64> = attribute_optional_number(c"best_validation_score_");
         #[doc = " Number of training samples seen (`scalar`, I64)."] ro t_() -> i64 = attribute_i64(c"t_");
         #[doc = " Loss of every epoch (`[i]`, F32).\n\n Python's list as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro loss_curve_() -> FunctionOutput = attribute_nested(c"loss_curve_");
         #[doc = " Weight matrix of each layer, (n_in, n_out) (`[a,b]`, F32).\n\n Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro coefs_() -> FunctionOutput = attribute_nested(c"coefs_");
@@ -11354,8 +11332,8 @@ impl MLPClassifierBuilder {
         #[doc = " Must be False; True raises `NotImplementedError`. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
         #[doc = " Momentum of the 'sgd' solver. Python default: `0.9`."] momentum(f64) c"momentum" => |value| Value::Float(value);
         #[doc = " Use Nesterov momentum with the 'sgd' solver. Python default: `True`."] nesterovs_momentum(bool) c"nesterovs_momentum" => |value| Value::Bool(value);
-        #[doc = " Must be False; True raises `NotImplementedError`. Python default: `False`."] early_stopping(bool) c"early_stopping" => |value| Value::Bool(value);
-        #[doc = " Accepted for compatibility; unused because early stopping is not supported. Python default: `0.1`."] validation_fraction(f64) c"validation_fraction" => |value| Value::Float(value);
+        #[doc = " When True, set `validation_fraction` of the training rows aside (stratified by class, drawn from `random_state`), score the network on them after every epoch, stop when that score has not improved by at least `tol` for `n_iter_no_change` epochs in a row, and keep the parameters of the best epoch. The score is the accuracy. Not available with `partial_fit`. Python default: `False`."] early_stopping(bool) c"early_stopping" => |value| Value::Bool(value);
+        #[doc = " The share of the training rows set aside for early stopping (rounded up to a whole number of rows, at least two). Read only with `early_stopping=True`. Python default: `0.1`."] validation_fraction(f64) c"validation_fraction" => |value| Value::Float(value);
         #[doc = " Adam's first-moment decay. Python default: `0.9`."] beta_1(f64) c"beta_1" => |value| Value::Float(value);
         #[doc = " Adam's second-moment decay. Python default: `0.999`."] beta_2(f64) c"beta_2" => |value| Value::Float(value);
         #[doc = " Adam's denominator term. Python default: `1e-08`."] epsilon(f64) c"epsilon" => |value| Value::Float(value);
@@ -11390,24 +11368,9 @@ impl MLPClassifier {
         #[doc = " Sorted class labels (`[c]`, labels)."] ro classes_() -> Labels = attribute_labels(c"classes_");
         #[doc = " Number of epochs run (`scalar`, I64)."] ro n_iter_() -> i64 = attribute_i64(c"n_iter_");
         #[doc = " Loss of the last epoch (`scalar`, F64)."] ro loss_() -> f64 = attribute_f64(c"loss_");
-        #[doc = " Lowest loss seen (`scalar`, F64)."] ro best_loss_() -> f64 = attribute_f64(c"best_loss_");
-    }
-
-    /// The validation score of every epoch with early stopping; None, since early_stopping is False (`scalar`, F64).
-    ///
-    /// Always Python's None.
-    pub fn validation_scores_(&self) -> Value {
-        Value::None
-    }
-
-    /// The best validation score with early stopping; None, since early_stopping is False (`scalar`, F64).
-    ///
-    /// Always Python's None.
-    pub fn best_validation_score_(&self) -> Value {
-        Value::None
-    }
-
-    crate::runtime::members! {
+        #[doc = " Lowest loss seen; None after a fit with `early_stopping=True` (see `best_validation_score_`) (`scalar`, F64)."] ro best_loss_() -> Option<f64> = attribute_optional_number(c"best_loss_");
+        #[doc = " With `early_stopping=True`, the score of the held-out rows after each epoch: the accuracy. None without it (`[i]`, F64).\n\n Python's list as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro validation_scores_() -> FunctionOutput = attribute_nested(c"validation_scores_");
+        #[doc = " With `early_stopping=True`, the best of `validation_scores_`: the epoch whose parameters the model keeps. None without it (`scalar`, F64)."] ro best_validation_score_() -> Option<f64> = attribute_optional_number(c"best_validation_score_");
         #[doc = " Number of training samples seen (`scalar`, I64)."] ro t_() -> i64 = attribute_i64(c"t_");
         #[doc = " Loss of every epoch (`[i]`, F32).\n\n Python's list as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro loss_curve_() -> FunctionOutput = attribute_nested(c"loss_curve_");
         #[doc = " Weight matrix of each layer, (n_in, n_out) (`[a,b]`, F32).\n\n Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro coefs_() -> FunctionOutput = attribute_nested(c"coefs_");
@@ -15269,10 +15232,6 @@ impl GeneratorBuilder {
 
 static M_GENERATOR__UNIFORM: MethodCell = MethodCell::new(c"Generator", c"uniform");
 static M_GENERATOR__NORMAL: MethodCell = MethodCell::new(c"Generator", c"normal");
-static M_GENERATOR__KAIMING_UNIFORM: MethodCell = MethodCell::new(c"Generator", c"kaiming_uniform");
-static M_GENERATOR__XAVIER_UNIFORM: MethodCell = MethodCell::new(c"Generator", c"xavier_uniform");
-static M_GENERATOR__KAIMING_NORMAL: MethodCell = MethodCell::new(c"Generator", c"kaiming_normal");
-static M_GENERATOR__XAVIER_NORMAL: MethodCell = MethodCell::new(c"Generator", c"xavier_normal");
 static M_GENERATOR__DROPOUT: MethodCell = MethodCell::new(c"Generator", c"dropout");
 static M_GENERATOR__DROPOUT_BACKWARD: MethodCell = MethodCell::new(c"Generator", c"dropout_backward");
 static M_GENERATOR__DROPOUT_TENSOR: MethodCell = MethodCell::new(c"Generator", c"dropout_tensor");
@@ -15287,14 +15246,6 @@ impl Generator {
         #[doc = " [`Self::uniform`] with [`Options`]: the method's keywords, `shape` by name, `low` by name, `high` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `shape` (int|tuple, default `None`): Output shape; every dimension positive.\n - `low` (float, default `0.0`): Lower bound.\n - `high` (float, default `1.0`): Upper bound; at least low."] ro uniform_with['a](options: &Options<'a>) -> Outputs = call_result(M_GENERATOR__UNIFORM.get()?, View::none(), None, Some(options));
         #[doc = " A float32 array of `shape` drawn from the normal distribution with `mean` and standard deviation `std` (Box-Muller over the next stream of the generator). Raises for a negative `std`.\n\n Its outputs:\n - `values`: The draws (Box-Muller), row-major.\n - `shape`: The output's dimensions.\n\n `normal` of the Python class: no input -> its named outputs ([`Outputs`]: `values`, `shape`). `shape`, `mean`, `std` by name in [`Options`]."] ro normal() -> Outputs = call_result(M_GENERATOR__NORMAL.get()?, View::none(), None, None);
         #[doc = " [`Self::normal`] with [`Options`]: the method's keywords, `shape` by name, `mean` by name, `std` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `shape` (int|tuple, default `None`): Output shape.\n - `mean` (float, default `0.0`): Mean.\n - `std` (float, default `1.0`): Standard deviation; at least 0."] ro normal_with['a](options: &Options<'a>) -> Outputs = call_result(M_GENERATOR__NORMAL.get()?, View::none(), None, Some(options));
-        #[doc = " He (Kaiming) uniform initial weights: a float32 array of `shape` drawn uniformly from \\[-bound, bound) with bound = sqrt(6 / ((1 + a^2) * fan_in)), as PyTorch's kaiming_uniform_ with leaky-ReLU slope `a` (None: sqrt(5), giving 1 / sqrt(fan_in)). Uses the next stream of the generator.\n\n Its outputs:\n - `values`: The draws, row-major.\n - `shape`: The output's dimensions.\n\n `kaiming_uniform` of the Python class: no input -> its named outputs ([`Outputs`]: `values`, `shape`). `shape`, `fan_in`, `a` by name in [`Options`]."] ro kaiming_uniform() -> Outputs = call_result(M_GENERATOR__KAIMING_UNIFORM.get()?, View::none(), None, None);
-        #[doc = " [`Self::kaiming_uniform`] with [`Options`]: the method's keywords, `shape` by name, `fan_in` by name, `a` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `shape` (int|tuple, default `None`): Output shape.\n - `fan_in` (int, default `None`): Fan-in of the layer.\n - `a` (float|None, default `None`): Negative slope; None means sqrt(5) (the bound 1 / sqrt(fan_in))."] ro kaiming_uniform_with['a](options: &Options<'a>) -> Outputs = call_result(M_GENERATOR__KAIMING_UNIFORM.get()?, View::none(), None, Some(options));
-        #[doc = " Glorot (Xavier) uniform initial weights: a float32 array of `shape` drawn uniformly from \\[-bound, bound) with bound = gain * sqrt(6 / (fan_in + fan_out)). Uses the next stream of the generator.\n\n Its outputs:\n - `values`: The draws, row-major.\n - `shape`: The output's dimensions.\n\n `xavier_uniform` of the Python class: no input -> its named outputs ([`Outputs`]: `values`, `shape`). `shape`, `fan_in`, `fan_out`, `gain` by name in [`Options`]."] ro xavier_uniform() -> Outputs = call_result(M_GENERATOR__XAVIER_UNIFORM.get()?, View::none(), None, None);
-        #[doc = " [`Self::xavier_uniform`] with [`Options`]: the method's keywords, `shape` by name, `fan_in` by name, `fan_out` by name, `gain` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `shape` (int|tuple, default `None`): Output shape.\n - `fan_in` (int, default `None`): Fan-in.\n - `fan_out` (int, default `None`): Fan-out.\n - `gain` (float, default `1.0`): Gain: the bound is gain * sqrt(6 / (fan_in + fan_out))."] ro xavier_uniform_with['a](options: &Options<'a>) -> Outputs = call_result(M_GENERATOR__XAVIER_UNIFORM.get()?, View::none(), None, Some(options));
-        #[doc = " He (Kaiming) normal initial weights: a float32 array of `shape` drawn from a normal distribution with mean 0 and standard deviation gain / sqrt(fan_in) (gain None: sqrt(2)). Uses the next stream of the generator.\n\n Its outputs:\n - `values`: The draws, row-major.\n - `shape`: The output's dimensions.\n\n `kaiming_normal` of the Python class: no input -> its named outputs ([`Outputs`]: `values`, `shape`). `shape`, `fan_in`, `gain` by name in [`Options`]."] ro kaiming_normal() -> Outputs = call_result(M_GENERATOR__KAIMING_NORMAL.get()?, View::none(), None, None);
-        #[doc = " [`Self::kaiming_normal`] with [`Options`]: the method's keywords, `shape` by name, `fan_in` by name, `gain` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `shape` (int|tuple, default `None`): Output shape.\n - `fan_in` (int, default `None`): Fan-in.\n - `gain` (float|None, default `None`): Gain; None means sqrt(2): the deviation is gain / sqrt(fan_in)."] ro kaiming_normal_with['a](options: &Options<'a>) -> Outputs = call_result(M_GENERATOR__KAIMING_NORMAL.get()?, View::none(), None, Some(options));
-        #[doc = " Glorot (Xavier) normal initial weights: a float32 array of `shape` drawn from a normal distribution with mean 0 and standard deviation gain * sqrt(2 / (fan_in + fan_out)). Uses the next stream of the generator.\n\n Its outputs:\n - `values`: The draws, row-major.\n - `shape`: The output's dimensions.\n\n `xavier_normal` of the Python class: no input -> its named outputs ([`Outputs`]: `values`, `shape`). `shape`, `fan_in`, `fan_out`, `gain` by name in [`Options`]."] ro xavier_normal() -> Outputs = call_result(M_GENERATOR__XAVIER_NORMAL.get()?, View::none(), None, None);
-        #[doc = " [`Self::xavier_normal`] with [`Options`]: the method's keywords, `shape` by name, `fan_in` by name, `fan_out` by name, `gain` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `shape` (int|tuple, default `None`): Output shape.\n - `fan_in` (int, default `None`): Fan-in.\n - `fan_out` (int, default `None`): Fan-out.\n - `gain` (float, default `1.0`): Gain: the deviation is gain * sqrt(2 / (fan_in + fan_out))."] ro xavier_normal_with['a](options: &Options<'a>) -> Outputs = call_result(M_GENERATOR__XAVIER_NORMAL.get()?, View::none(), None, Some(options));
         #[doc = " Inverted dropout of `x` (any shape): each element is dropped with probability `p` and the kept ones are scaled by 1 / (1 - p). The mask comes from stream `stream` (None: the generator's next stream) starting at element `offset`. Returns `(y, key)`: `y` float32 in x's shape and `key`, the dict {'seed', 'stream', 'offset', 'p', 'scale'} that `dropout_backward` needs to apply the same mask.\n\n Its outputs:\n - `values`: y, the kept elements scaled by 1 / (1 - p) and the others 0, in x's shape.\n - `seed`: key\\['seed'\\] (its 64 bits).\n - `stream`: key\\['stream'\\].\n - `offset`: key\\['offset'\\].\n - `p`: key\\['p'\\] (the float32 probability widened).\n - `scale`: key\\['scale'\\].\n\n `dropout` of the Python class: `X` -> its named outputs ([`Outputs`]: `values`, `seed`, `stream`, `offset`, `p`, `scale`). `p`, `offset`, `stream` by name in [`Options`]."] ro dropout['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_GENERATOR__DROPOUT.get()?, x.into(), None, None);
         #[doc = " [`Self::dropout`] with [`Options`]: the method's keywords, `p` by name, `offset` by name, `stream` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `p` (float, default `None`): Drop probability in \\[0, 1).\n - `offset` (int, default `0`): Element index of x\\[0\\] within the stream.\n - `stream` (int|None, default `None`): Stream id; None takes the next one."] ro dropout_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Outputs = call_result(M_GENERATOR__DROPOUT.get()?, x.into(), None, Some(options));
         #[doc = " The gradient through a dropout: `dy` passed through the mask and scale recorded in `key` (the key `dropout` returned), giving `dx`, float32 in dy's shape. The mask is drawn again from the key, so nothing from the forward has to be kept.\n\n Its outputs:\n - `values`: dx: dy through the recorded mask and scale, in dy's shape.\n\n `dropout_backward` of the Python class: `X` -> its named outputs ([`Outputs`]: `values`). `key` by name in [`Options`]."] ro dropout_backward['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_GENERATOR__DROPOUT_BACKWARD.get()?, x.into(), None, None);
@@ -15919,7 +15870,7 @@ impl Embedding {
         #[doc = " The table (`[v,d]`, F32)."] ro weight() -> Matrix<f32> = attribute_matrix(c"weight");
         #[doc = " Number of rows V (`scalar`, I64)."] ro num_embeddings() -> i64 = attribute_i64(c"num_embeddings");
         #[doc = " Row width d (`scalar`, I64)."] ro embedding_dim() -> i64 = attribute_i64(c"embedding_dim");
-        #[doc = " The padding row, normalized to [0, V); None when no padding row is set (`scalar`, I64)."] ro padding_idx() -> i64 = attribute_i64(c"padding_idx");
+        #[doc = " The padding row, normalized to [0, V); None when no padding row is set (`scalar`, I64)."] ro padding_idx() -> Option<i64> = attribute_optional_number(c"padding_idx");
     }
 
     crate::runtime::estimator_members!("Embedding", ["cpu", "gpu"], ["identical", "fast"]);
@@ -15929,7 +15880,7 @@ impl Embedding {
 }
 
 crate::runtime::estimator_type! {
-    /// A 3-D convolution layer for Sequential.add, as PyTorch's nn.Conv3d.
+    /// A 3-D convolution layer for Sequential (its layers or append), as PyTorch's nn.Conv3d.
     Conv3d,
     /// The builder of [`Conv3d`]: one setter per parameter of the Python class `Conv3d`.
     Conv3dBuilder, c"Conv3d", plain
@@ -15957,7 +15908,7 @@ impl Conv3d {
 }
 
 crate::runtime::estimator_type! {
-    /// A transposed 2-D convolution layer for Sequential.add, as PyTorch's nn.ConvTranspose2d.
+    /// A transposed 2-D convolution layer for Sequential (its layers or append), as PyTorch's nn.ConvTranspose2d.
     ConvTranspose2d,
     /// The builder of [`ConvTranspose2d`]: one setter per parameter of the Python class `ConvTranspose2d`.
     ConvTranspose2dBuilder, c"ConvTranspose2d", plain
@@ -15986,7 +15937,7 @@ impl ConvTranspose2d {
 }
 
 crate::runtime::estimator_type! {
-    /// A transposed 3-D convolution layer for Sequential.add, as PyTorch's nn.ConvTranspose3d.
+    /// A transposed 3-D convolution layer for Sequential (its layers or append), as PyTorch's nn.ConvTranspose3d.
     ConvTranspose3d,
     /// The builder of [`ConvTranspose3d`]: one setter per parameter of the Python class `ConvTranspose3d`.
     ConvTranspose3dBuilder, c"ConvTranspose3d", plain
@@ -16015,7 +15966,7 @@ impl ConvTranspose3d {
 }
 
 crate::runtime::estimator_type! {
-    /// An upsampling layer for Sequential.add, as PyTorch's nn.Upsample.
+    /// An upsampling layer for Sequential (its layers or append), as PyTorch's nn.Upsample.
     Upsample,
     /// The builder of [`Upsample`]: one setter per parameter of the Python class `Upsample`.
     UpsampleBuilder, c"Upsample", plain
@@ -16039,7 +15990,7 @@ impl Upsample {
 }
 
 crate::runtime::estimator_type! {
-    /// FourCastNet's adaptive Fourier neural operator block for Sequential.add.
+    /// FourCastNet's adaptive Fourier neural operator block for Sequential (its layers or append).
     AFNO2D,
     /// The builder of [`AFNO2D`]: one setter per parameter of the Python class `AFNO2D`.
     AFNO2DBuilder, c"AFNO2D", plain
@@ -16185,13 +16136,13 @@ impl SGDBuilder {
         #[doc = " Dampening of the momentum. Python default: `0.0`."] dampening(f64) c"dampening" => |value| Value::Float(value);
         #[doc = " L2 penalty, added to the gradient. Python default: `0.0`."] weight_decay(f64) c"weight_decay" => |value| Value::Float(value);
         #[doc = " Nesterov momentum; needs momentum > 0 and dampening == 0. Python default: `False`."] nesterov(bool) c"nesterov" => |value| Value::Bool(value);
-        #[doc = " ConstantLR, WarmupLinearLR or WarmupCosineLR (any built-in schedule); sets lr before every step. Read once here. Python default: `None`."] lr_schedule(impl Into<Value>) c"lr_schedule" => |value| value.into();
-        #[doc = " Microbatches combined by step_accumulated; a power of two >= 1. Python default: `1`."] accumulation_steps(i64) c"accumulation_steps" => |value| Value::Int(value);
         #[doc = " Maximize the objective (the gradient's sign flipped inside the step). Python default: `False`."] maximize(bool) c"maximize" => |value| Value::Bool(value);
+        #[doc = " Microbatches combined by step_accumulated; a power of two >= 1. Python default: `1`."] accumulation_steps(i64) c"accumulation_steps" => |value| Value::Int(value);
         #[doc = " Keep the optimizer state on the device between steps (None or True); False keeps it in host arrays. Python default: `None`."] resident(Option<bool>) c"resident" => |value| match value { Some(v) => Value::Bool(v), None => Value::None };
         #[doc = " Numeric mode: None or this library's own. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the computation runs: None on this library's device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " The Sequentials whose own parameters this optimizer updates in place (one or several, as torch's optimizer over several modules' parameters), given instead of `params` arrays (what `model.parameters()` gives an optimizer in Python). Each step writes the model's own weights, the storage its fit and train_step update, and the model is kept alive while the optimizer lives; the gradients are given as one flat vector per model, in the order the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it; parameter groups name the models' tensors by their counts, model after model in state_dict order. Python default: `None`."] module(impl Into<Value>) c"module" => |value| value.into();
+        #[doc = " The Sequential (one, or a list of several) whose own parameters this optimizer updates where they live (as torch's optimizer over one or several modules' parameters), given instead of `params` arrays (what `model.parameters()` gives an optimizer in Python). Each step writes the model's own weights, the storage its fit and train_step update, and the model is kept alive while the optimizer lives; the gradients are given as one flat vector per model, in the order the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it; parameter groups name the models' tensors by their counts, model after model in state_dict order. At most 120 models; one optimizer over more is refused. Python default: `None`."] module(impl Into<Value>) c"module" => |value| value.into();
+        #[doc = " Parameter groups, each with its own options, as PyTorch's param_groups: a list of ParamGroup, each giving how many of the parameters it holds ('params', a count) and the options it overrides (lr, weight_decay and this optimizer's own); the parameters (the `params` arrays, or the tensors of the models given as `module`) are taken in group order, and the options a group does not give are this optimizer's. A parameter in two groups is refused. None: one group of every parameter. In Python, PyTorch's form is taken too: a list of dicts, each with its own 'params', given as `params`. Python default: `None`."] groups(impl Into<Value>) c"groups" => |value| value.into();
     }
 
     /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
@@ -16201,13 +16152,13 @@ impl SGDBuilder {
         self
     }
 
-    /// Makes the estimator over `params` (the caller's arrays, borrowed for the estimator's life: the core
-    /// writes them in place at every step; make each with [`ArrayRef::inout`]), handed once to `bind_params`;
+    /// Makes the estimator over `params` (the caller's arrays, borrowed mutably for the estimator's life:
+    /// the core writes them in place at every step; each an [`ArrayMut`]), handed once to `bind_params`;
     /// the core checks every value, in Python's words.
-    pub fn build<'p>(self, params: &[ArrayRef<'p>]) -> Result<SGD<'p>> {
-        let block_: Vec<(&str, ArrayRef<'_>)> = params.iter().map(|a| ("", *a)).collect();
+    pub fn build<'p>(self, params: &[ArrayMut<'p>]) -> Result<SGD<'p>> {
+        let block_: Vec<(&str, ArrayRef<'_>)> = params.iter().map(|a| ("", a.array())).collect();
         let inner = Estimator::make_block_static(c"SGD", self.params, &block_, None)?;
-        Ok(SGD { inner, held: params.to_vec() })
+        Ok(SGD { inner, held: params.iter().map(ArrayMut::array).collect() })
     }
 }
 
@@ -16217,6 +16168,9 @@ static M_SGD__STEP_ACCUMULATED: MethodCell = MethodCell::new(c"SGD", c"step_accu
 static M_SGD__ZERO_GRAD: MethodCell = MethodCell::new(c"SGD", c"zero_grad");
 static M_SGD__STATE_DICT: MethodCell = MethodCell::new(c"SGD", c"state_dict");
 static M_SGD__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"SGD", c"load_state_dict");
+static M_SGD__PARAM_GROUPS: MethodCell = MethodCell::new(c"SGD", c"param_groups");
+static M_SGD__ADD_PARAM_GROUP: MethodCell = MethodCell::new(c"SGD", c"add_param_group");
+static M_SGD__SET_GROUP_OPTION: MethodCell = MethodCell::new(c"SGD", c"set_group_option");
 static M_SGD__PARAMS_RESIDENT_AVAILABLE: MethodCell = MethodCell::new(c"SGD", c"params_resident_available");
 static M_SGD__PARAMS_TO_DEVICE: MethodCell = MethodCell::new(c"SGD", c"params_to_device");
 static M_SGD__PARAMS_TO_HOST: MethodCell = MethodCell::new(c"SGD", c"params_to_host");
@@ -16224,7 +16178,6 @@ static M_SGD__GRADS_TO_DEVICE: MethodCell = MethodCell::new(c"SGD", c"grads_to_d
 static M_SGD__GRADS_TO_HOST: MethodCell = MethodCell::new(c"SGD", c"grads_to_host");
 static M_SGD__STEP_DEVICE: MethodCell = MethodCell::new(c"SGD", c"step_device");
 static M_SGD__SET_LR: MethodCell = MethodCell::new(c"SGD", c"set_lr");
-static M_SGD__SET_LR_SCHEDULE: MethodCell = MethodCell::new(c"SGD", c"set_lr_schedule");
 static M_SGD__SET_T: MethodCell = MethodCell::new(c"SGD", c"set_t");
 static M_SGD__SET_EXP_AVG: MethodCell = MethodCell::new(c"SGD", c"set_exp_avg");
 static M_SGD__SET_EXP_AVG_SQ: MethodCell = MethodCell::new(c"SGD", c"set_exp_avg_sq");
@@ -16251,14 +16204,14 @@ impl<'p> SGD<'p> {
     /// `bind_params` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    fn bind_params(&self, params: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
+    fn bind_params(&self, params: &[ArrayMut<'_>], options: &Options<'_>) -> Result<()> {
         let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
-        arrays_.extend(params.iter().map(|a| Some(*a)));
+        arrays_.extend(params.iter().map(|a| Some(a.array())));
         self.inner.call_admit(M_SGD__BIND_PARAMS.get()?, &arrays_, None, &["none"], Some(options))?;
         Ok(())
     }
 
-    /// Take one optimization step: `grads`, one gradient per parameter in the parameters' order and shapes, update the parameters in place by the optimizer's rule with its current learning rate, and the step count advances. With `max_norm` the gradients are first clipped in place to that total L2 norm and the norm before clipping is returned as a float; otherwise None is returned.
+    /// Take one optimization step: `grads`, one gradient per parameter in the parameters' order and shapes, update the parameters in place by the optimizer's rule with its current learning rate, and the step count advances. With `max_norm` the gradients are first clipped in place to that total L2 norm and the norm before clipping is returned as a float; otherwise None is returned. An optimizer made over a model's parameters (`module=`, Python's `model.parameters()`) takes one flat gradient vector per model and updates the model's parameters where they live: on a GPU, on the device, with its state kept there between steps. Such a gradient may be a CUDA or ROCm array on this library's GPU (a PyTorch tensor through DLPack), read in place with nothing copied; a host array is copied to the GPU once per step. Parameter arrays may be CUDA or ROCm tensors on this library's GPU too, with their gradients: the step updates them there.
     ///
     /// Its arrays (through [`Options::array`]):
     /// - `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place.
@@ -16270,14 +16223,14 @@ impl<'p> SGD<'p> {
     /// `step` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn step(&self, grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<Outputs> {
+    pub fn step(&self, grads: &[ArrayMut<'_>], options: &Options<'_>) -> Result<Outputs> {
         let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
         arrays_.extend(self.held.iter().map(|a| Some(*a)));
-        arrays_.extend(grads.iter().map(|a| Some(*a)));
+        arrays_.extend(grads.iter().map(|a| Some(a.array())));
         Ok(self.inner.call_admit(M_SGD__STEP.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
-    /// One step from several microbatches: `microbatch_grads` is a list of microbatches, each a list of one gradient per parameter. Each parameter's gradients are summed in a fixed order over the microbatches, so the result does not depend on how the work was spread, and one `step` follows with optional clipping to `max_norm`. `tokens`, the token count of the whole step, is checked against the split. Returns the norm before clipping, or None without `max_norm`.
+    /// One step from several microbatches: `microbatch_grads` is a list of microbatches, each a list of one gradient per parameter. Each parameter's gradients are summed in a fixed order over the microbatches, so the result does not depend on how the work was spread, and one `step` follows with optional clipping to `max_norm`. Parameters and gradients that are CUDA or ROCm tensors on this library's GPU are summed and stepped there. `tokens`, the token count of the whole step, is checked against the split. Returns the norm before clipping, or None without `max_norm`.
     ///
     /// Its arrays (through [`Options::array`]):
     /// - `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place.
@@ -16289,14 +16242,14 @@ impl<'p> SGD<'p> {
     /// `step_accumulated` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn step_accumulated(&self, microbatch_grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<Outputs> {
+    pub fn step_accumulated(&self, microbatch_grads: &[ArrayMut<'_>], options: &Options<'_>) -> Result<Outputs> {
         let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
         arrays_.extend(self.held.iter().map(|a| Some(*a)));
-        arrays_.extend(microbatch_grads.iter().map(|a| Some(*a)));
+        arrays_.extend(microbatch_grads.iter().map(|a| Some(a.array())));
         Ok(self.inner.call_admit(M_SGD__STEP_ACCUMULATED.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
-    /// Set every array of `grads` to zero in place.
+    /// Set every array of `grads` to zero in place. The arrays are the caller's, so they are always zeroed: `set_to_none` is accepted as PyTorch takes it, and an array cannot be set to None. A later step on zero gradients still updates the optimizer's state (PyTorch's step skips a parameter whose gradient is None).
     ///
     /// Its arrays (through [`Options::array`]):
     /// - `grads`: One float32 gradient per parameter, in the parameters' order and shapes; written in place.
@@ -16307,17 +16260,17 @@ impl<'p> SGD<'p> {
     /// `zero_grad` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn zero_grad(&self, grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
+    pub fn zero_grad(&self, grads: &[ArrayMut<'_>], options: &Options<'_>) -> Result<()> {
         let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
-        arrays_.extend(grads.iter().map(|a| Some(*a)));
+        arrays_.extend(grads.iter().map(|a| Some(a.array())));
         self.inner.call_admit(M_SGD__ZERO_GRAD.get()?, &arrays_, None, &["none"], Some(options))?;
         Ok(())
     }
 
-    /// The optimizer's state as a flat dict: the step count and the per-parameter buffers (for example exp_avg and exp_avg_sq), and with parameter groups each group's state and options under `state.\<g>.` and `param_groups.\<g>.`. `load_state_dict` restores it, so training continues with the same bits.
+    /// The optimizer's state in PyTorch's layout: a dict with 'state', a dict from each parameter's index (0, 1, ... in group order) to its buffers ('momentum_buffer' for SGD with momentum; 'step', 'exp_avg' and 'exp_avg_sq' for Adam and AdamW, and 'max_exp_avg_sq' with amsgrad), each of its parameter's shape, and 'param_groups', a list of each group's options with 'params', the indices of its parameters. A parameter has no entry before its first step, as in PyTorch. `load_state_dict` restores it, so training continues with the same bits.
     ///
     /// Its outputs:
-    /// - `state`: A flat dict: the step count t and the buffers exp_avg, exp_avg_sq and buf_initialized; with parameter groups, each group's under state.\<g>. and its options under param_groups.\<g>.
+    /// - `state`: PyTorch's state dict: 'state' (per parameter index, its buffers) and 'param_groups' (each group's options and its parameters' indices).
     ///
     /// `state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
@@ -16327,7 +16280,7 @@ impl<'p> SGD<'p> {
         Ok(self.inner.call_admit(M_SGD__STATE_DICT.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
-    /// Restore a state that `state_dict` returned: the step count and every buffer, which must match the registered parameters' sizes. Returns None.
+    /// Restore a state that `state_dict` returned, as PyTorch's: the saved groups must match this optimizer's in number and in their parameters' count; each group's options are taken from the saved group, and each parameter's buffers from 'state' (a parameter without an entry starts fresh). Returns None.
     ///
     /// Its outputs:
     /// - `none`: Nothing (None).
@@ -16338,6 +16291,54 @@ impl<'p> SGD<'p> {
     pub fn load_state_dict(&self, options: &Options<'_>) -> Result<()> {
         let arrays_: [Option<ArrayRef<'_>>; 0] = [];
         self.inner.call_admit(M_SGD__LOAD_STATE_DICT.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
+    }
+
+    /// The parameter groups, as PyTorch's `param_groups`: a list with one dict per group of its options (lr and the optimizer's own) and 'params', the indices of its parameters as `state_dict()` numbers them (PyTorch lists the parameter tensors; this optimizer holds none of its own). A method here (PyTorch's is an attribute): a group's option is set with `set_group_option` (PyTorch's `param_groups\[g\]\[name\] = value`).
+    ///
+    /// Its outputs:
+    /// - `groups`: A list of one dict per parameter group: its options and 'params'.
+    ///
+    /// `param_groups` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn param_groups(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_SGD__PARAM_GROUPS.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// Add a parameter group, as PyTorch's `add_param_group`: `param_group` gives the group's options and how many arrays it holds ('params'), `params` the new arrays, which the steps update in place from here on as they do the first parameters (each step's gradients then follow the parameters in this order). The options it does not give are the ones the optimizer was constructed with. The new group's state starts fresh; every other group keeps its own. A parameter already in a group is refused.
+    ///
+    /// Its arrays (through [`Options::array`]):
+    /// - `held_params`: The registered parameter arrays, float32, in the order of `bind_params`; checked, not written.
+    /// - `params`: The new group's parameter arrays, float32; kept by the optimizer for its later steps, which write them in place.
+    ///
+    /// Its outputs:
+    /// - `none`: Nothing (None).
+    ///
+    /// `add_param_group` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn add_param_group(&mut self, params: &[ArrayMut<'p>], options: &Options<'_>) -> Result<()> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        arrays_.extend(self.held.iter().map(|a| Some(*a)));
+        arrays_.extend(params.iter().map(|a| Some(a.array())));
+        self.inner.call_admit(M_SGD__ADD_PARAM_GROUP.get()?, &arrays_, None, &["none"], Some(options))?;
+        self.held.extend(params.iter().map(ArrayMut::array));
+        Ok(())
+    }
+
+    /// Set one option of a parameter group, as PyTorch's `optimizer.param_groups\[group\]\[name\] = value`: the next steps use it. `group` is the group's index (negative counts from the end), `name` one of the group's options as `param_groups()` names them ('lr', 'betas', 'weight_decay', ...). The learning rate is the one a schedule also writes.
+    ///
+    /// Its outputs:
+    /// - `none`: Nothing (None).
+    ///
+    /// `set_group_option` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn set_group_option(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SGD__SET_GROUP_OPTION.get()?, &arrays_, None, &["none"], Some(options))?;
         Ok(())
     }
 
@@ -16354,7 +16355,7 @@ impl<'p> SGD<'p> {
         Ok(self.inner.call_admit(M_SGD__PARAMS_RESIDENT_AVAILABLE.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
-    /// Upload the parameters once and keep them resident on the GPU, so that `step_device` updates them there without a copy per step. Returns the optimizer.
+    /// Copy the parameters once and keep them resident on the GPU, so that `step_device` updates them there without a copy per step. Parameters that are CUDA or ROCm tensors on this library's GPU are copied on the GPU, here and in `params_to_host`. Returns the optimizer.
     ///
     /// Its arrays (through [`Options::array`]):
     /// - `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place.
@@ -16372,7 +16373,7 @@ impl<'p> SGD<'p> {
         Ok(())
     }
 
-    /// Copy the resident parameters back into the host parameter arrays, in place, and return the list of parameters.
+    /// Copy the resident parameters back into the parameter arrays, in place, and return the list of parameters.
     ///
     /// Its arrays (through [`Options::array`]):
     /// - `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place.
@@ -16390,7 +16391,7 @@ impl<'p> SGD<'p> {
         Ok(())
     }
 
-    /// Upload `grads`, one gradient per parameter, into the optimizer's resident gradient buffers for the next `step_device`. Returns the optimizer.
+    /// Copy `grads`, one gradient per parameter, host arrays or CUDA or ROCm tensors on this library's GPU, into the optimizer's resident gradient buffers for the next `step_device`. Returns the optimizer.
     ///
     /// Its arrays (through [`Options::array`]):
     /// - `grads`: One float32 gradient per parameter, in the parameters' order and shapes.
@@ -16408,7 +16409,7 @@ impl<'p> SGD<'p> {
         Ok(())
     }
 
-    /// Copy the resident gradients (after clipping, when a step clipped them) into the host arrays `grads`, in place, and return them.
+    /// Copy the resident gradients (after clipping, when a step clipped them) into the arrays `grads`, in place, and return them.
     ///
     /// Its arrays (through [`Options::array`]):
     /// - `grads`: One float32 gradient per parameter, in the parameters' order and shapes; written in place.
@@ -16419,9 +16420,9 @@ impl<'p> SGD<'p> {
     /// `grads_to_host` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn grads_to_host(&self, grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
+    pub fn grads_to_host(&self, grads: &[ArrayMut<'_>], options: &Options<'_>) -> Result<()> {
         let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
-        arrays_.extend(grads.iter().map(|a| Some(*a)));
+        arrays_.extend(grads.iter().map(|a| Some(a.array())));
         self.inner.call_admit(M_SGD__GRADS_TO_HOST.get()?, &arrays_, None, &["none"], Some(options))?;
         Ok(())
     }
@@ -16438,10 +16439,10 @@ impl<'p> SGD<'p> {
     /// `step_device` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn step_device(&self, grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<Outputs> {
+    pub fn step_device(&self, grads: &[ArrayMut<'_>], options: &Options<'_>) -> Result<Outputs> {
         let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
         arrays_.extend(self.held.iter().map(|a| Some(*a)));
-        arrays_.extend(grads.iter().map(|a| Some(*a)));
+        arrays_.extend(grads.iter().map(|a| Some(a.array())));
         Ok(self.inner.call_admit(M_SGD__STEP_DEVICE.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
@@ -16459,21 +16460,7 @@ impl<'p> SGD<'p> {
         Ok(())
     }
 
-    /// Set the `lr_schedule` property: a built-in learning-rate schedule that gives the learning rate of each step from the step count; None (or deleting the property) returns to the constant `lr`.
-    ///
-    /// Its outputs:
-    /// - `none`: Nothing (None).
-    ///
-    /// `set_lr_schedule` of the Python class: a typed core admission (its values checked by the core, in Python's
-    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
-    /// [`Value::Tensors`]).
-    pub fn set_lr_schedule(&self, options: &Options<'_>) -> Result<()> {
-        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
-        self.inner.call_admit(M_SGD__SET_LR_SCHEDULE.get()?, &arrays_, None, &["none"], Some(options))?;
-        Ok(())
-    }
-
-    /// Set the `t` property: the number of steps taken, which the bias corrections and the schedule of the next step continue from.
+    /// Set the `t` property: the number of steps taken, which the bias corrections of the next step continue from.
     ///
     /// Its outputs:
     /// - `none`: Nothing (None).
@@ -16534,7 +16521,7 @@ impl<'p> SGD<'p> {
         self.inner.call_admit(M_SGD__PARAM_DEVICE.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
     }
 
-    /// Data-parallel step: average the replicas' gradients as torch DistributedDataParallel does (each divided by the world size, then summed) in a fixed order (ascending replica rank), on the optimizer's devices in parallel, then take this optimizer's step with the average. After join(), the other replicas' gradients come from the other processes through the Coordinator.
+    /// Data-parallel step: average the replicas' gradients as torch DistributedDataParallel does (each divided by the world size, then summed) in a fixed order (ascending replica rank), on the optimizer's devices in parallel, then take this optimizer's step with the average. Gradients that are CUDA or ROCm tensors on this library's GPU are averaged and stepped there. After join(), the other replicas' gradients come from the other processes through the Coordinator.
     ///
     /// Its arrays (through [`Options::array`]):
     /// - `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place.
@@ -16587,9 +16574,9 @@ impl<'p> SGD<'p> {
     crate::runtime::members! {
         #[doc = " Number of steps taken (`scalar`, I64)."] ro t() -> i64 = attribute_i64(c"t");
         #[doc = " The learning rate read at every step (`scalar`, F64)."] ro lr() -> f64 = attribute_f64(c"lr");
-        #[doc = " The learning rate the last step used; None before a step (`scalar`, F64)."] ro lr_() -> f64 = attribute_f64(c"lr_");
-        #[doc = " The pre-clip total norm of the last step; None without a clip (`scalar`, F64)."] ro total_norm_() -> f64 = attribute_f64(c"total_norm_");
-        #[doc = " The clip coefficient of the last step; None without a clip (`scalar`, F64)."] ro clip_coef_() -> f64 = attribute_f64(c"clip_coef_");
+        #[doc = " The learning rate the last step used; None before a step (`scalar`, F64)."] ro lr_() -> Option<f64> = attribute_optional_number(c"lr_");
+        #[doc = " The pre-clip total norm of the last step; None without a clip (`scalar`, F64)."] ro total_norm_() -> Option<f64> = attribute_optional_number(c"total_norm_");
+        #[doc = " The clip coefficient of the last step; None without a clip (`scalar`, F64)."] ro clip_coef_() -> Option<f64> = attribute_optional_number(c"clip_coef_");
         #[doc = " Whether the last step packed the tensors into one flat buffer; None before a step (`scalar`, BOOL)."] ro packed_() -> bool = attribute_bool(c"packed_");
         #[doc = " The whole step state the next step reads, as float32 words (float64 values as their two halves) (`[w]`, F32)."] ro step_state_() -> Matrix<f32> = attribute_matrix(c"step_state_");
         #[doc = " True once the optimizer state lives on the device (`scalar`, BOOL)."] ro resident_() -> bool = attribute_bool(c"resident_");
@@ -16597,7 +16584,6 @@ impl<'p> SGD<'p> {
         #[doc = " First moment (SGD's momentum buffer), flat over all parameters (read from the device when stale) (`[n]`, F32)."] ro exp_avg() -> Matrix<f32> = attribute_matrix(c"exp_avg");
         #[doc = " Second moment, flat over all parameters (`[n]`, F32)."] ro exp_avg_sq() -> Matrix<f32> = attribute_matrix(c"exp_avg_sq");
         #[doc = " Per tensor: whether its momentum buffer was initialized (`[j]`, I32)."] ro buf_initialized() -> Matrix<i32> = attribute_matrix(c"buf_initialized");
-        #[doc = " The schedule given, or None (`scalar`, ESTIMATOR)."] ro lr_schedule() -> f64 = attribute_f64(c"lr_schedule");
         #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro momentum() -> ParamValue = get_param("momentum");
         #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro dampening() -> ParamValue = get_param("dampening");
         #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro weight_decay() -> ParamValue = get_param("weight_decay");
@@ -16660,13 +16646,15 @@ impl AdamBuilder {
         #[doc = " Decay rates of the moments, each in [0, 1). Python default: `(0.9, 0.999)`."] betas(&[f64]) c"betas" => |value| Value::Numbers(value.to_vec());
         #[doc = " Added to sqrt(v). Python default: `1e-08`."] eps(f64) c"eps" => |value| Value::Float(value);
         #[doc = " L2 penalty, added to the gradient. Python default: `0.0`."] weight_decay(f64) c"weight_decay" => |value| Value::Float(value);
-        #[doc = " A built-in schedule; sets lr before every step. Python default: `None`."] lr_schedule(impl Into<Value>) c"lr_schedule" => |value| value.into();
-        #[doc = " A power of two >= 1. Python default: `1`."] accumulation_steps(i64) c"accumulation_steps" => |value| Value::Int(value);
+        #[doc = " Use the maximum of past squared-gradient averages in the denominator (AMSGrad, as torch.optim.Adam(amsgrad=True)). True is served by a fast GPU library; an identical library and a CPU library refuse True (False is the plain step). Python default: `False`."] amsgrad(bool) c"amsgrad" => |value| Value::Bool(value);
         #[doc = " Maximize the objective. Python default: `False`."] maximize(bool) c"maximize" => |value| Value::Bool(value);
+        #[doc = " Decay the weights directly (multiplied by 1 - lr * weight_decay before the update) instead of adding weight_decay times the weights to the gradient: AdamW's rule, as torch.optim.Adam(decoupled_weight_decay=True). Python default: `False`."] decoupled_weight_decay(bool) c"decoupled_weight_decay" => |value| Value::Bool(value);
+        #[doc = " A power of two >= 1. Python default: `1`."] accumulation_steps(i64) c"accumulation_steps" => |value| Value::Int(value);
         #[doc = " Keep the state on the device (None or True). Python default: `None`."] resident(Option<bool>) c"resident" => |value| match value { Some(v) => Value::Bool(v), None => Value::None };
         #[doc = " Numeric mode. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the computation runs. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " The Sequentials whose own parameters this optimizer updates in place (one or several, as torch's optimizer over several modules' parameters), given instead of `params` arrays (what `model.parameters()` gives an optimizer in Python). Each step writes the model's own weights, the storage its fit and train_step update, and the model is kept alive while the optimizer lives; the gradients are given as one flat vector per model, in the order the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it; parameter groups name the models' tensors by their counts, model after model in state_dict order. Python default: `None`."] module(impl Into<Value>) c"module" => |value| value.into();
+        #[doc = " The Sequential (one, or a list of several) whose own parameters this optimizer updates where they live (as torch's optimizer over one or several modules' parameters), given instead of `params` arrays (what `model.parameters()` gives an optimizer in Python). Each step writes the model's own weights, the storage its fit and train_step update, and the model is kept alive while the optimizer lives; the gradients are given as one flat vector per model, in the order the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it; parameter groups name the models' tensors by their counts, model after model in state_dict order. At most 120 models; one optimizer over more is refused. Python default: `None`."] module(impl Into<Value>) c"module" => |value| value.into();
+        #[doc = " Parameter groups, each with its own options, as PyTorch's param_groups: a list of ParamGroup, each giving how many of the parameters it holds ('params', a count) and the options it overrides (lr, betas, eps, weight_decay, maximize); the parameters (the `params` arrays, or the tensors of the models given as `module`) are taken in group order, and the options a group does not give are this optimizer's. A parameter in two groups is refused. None: one group of every parameter. In Python, PyTorch's form is taken too: a list of dicts, each with its own 'params', given as `params`. Python default: `None`."] groups(impl Into<Value>) c"groups" => |value| value.into();
     }
 
     /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
@@ -16676,13 +16664,13 @@ impl AdamBuilder {
         self
     }
 
-    /// Makes the estimator over `params` (the caller's arrays, borrowed for the estimator's life: the core
-    /// writes them in place at every step; make each with [`ArrayRef::inout`]), handed once to `bind_params`;
+    /// Makes the estimator over `params` (the caller's arrays, borrowed mutably for the estimator's life:
+    /// the core writes them in place at every step; each an [`ArrayMut`]), handed once to `bind_params`;
     /// the core checks every value, in Python's words.
-    pub fn build<'p>(self, params: &[ArrayRef<'p>]) -> Result<Adam<'p>> {
-        let block_: Vec<(&str, ArrayRef<'_>)> = params.iter().map(|a| ("", *a)).collect();
+    pub fn build<'p>(self, params: &[ArrayMut<'p>]) -> Result<Adam<'p>> {
+        let block_: Vec<(&str, ArrayRef<'_>)> = params.iter().map(|a| ("", a.array())).collect();
         let inner = Estimator::make_block_static(c"Adam", self.params, &block_, None)?;
-        Ok(Adam { inner, held: params.to_vec() })
+        Ok(Adam { inner, held: params.iter().map(ArrayMut::array).collect() })
     }
 }
 
@@ -16692,6 +16680,9 @@ static M_ADAM__STEP_ACCUMULATED: MethodCell = MethodCell::new(c"Adam", c"step_ac
 static M_ADAM__ZERO_GRAD: MethodCell = MethodCell::new(c"Adam", c"zero_grad");
 static M_ADAM__STATE_DICT: MethodCell = MethodCell::new(c"Adam", c"state_dict");
 static M_ADAM__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"Adam", c"load_state_dict");
+static M_ADAM__PARAM_GROUPS: MethodCell = MethodCell::new(c"Adam", c"param_groups");
+static M_ADAM__ADD_PARAM_GROUP: MethodCell = MethodCell::new(c"Adam", c"add_param_group");
+static M_ADAM__SET_GROUP_OPTION: MethodCell = MethodCell::new(c"Adam", c"set_group_option");
 static M_ADAM__PARAMS_RESIDENT_AVAILABLE: MethodCell = MethodCell::new(c"Adam", c"params_resident_available");
 static M_ADAM__PARAMS_TO_DEVICE: MethodCell = MethodCell::new(c"Adam", c"params_to_device");
 static M_ADAM__PARAMS_TO_HOST: MethodCell = MethodCell::new(c"Adam", c"params_to_host");
@@ -16699,7 +16690,6 @@ static M_ADAM__GRADS_TO_DEVICE: MethodCell = MethodCell::new(c"Adam", c"grads_to
 static M_ADAM__GRADS_TO_HOST: MethodCell = MethodCell::new(c"Adam", c"grads_to_host");
 static M_ADAM__STEP_DEVICE: MethodCell = MethodCell::new(c"Adam", c"step_device");
 static M_ADAM__SET_LR: MethodCell = MethodCell::new(c"Adam", c"set_lr");
-static M_ADAM__SET_LR_SCHEDULE: MethodCell = MethodCell::new(c"Adam", c"set_lr_schedule");
 static M_ADAM__SET_T: MethodCell = MethodCell::new(c"Adam", c"set_t");
 static M_ADAM__SET_EXP_AVG: MethodCell = MethodCell::new(c"Adam", c"set_exp_avg");
 static M_ADAM__SET_EXP_AVG_SQ: MethodCell = MethodCell::new(c"Adam", c"set_exp_avg_sq");
@@ -16726,14 +16716,14 @@ impl<'p> Adam<'p> {
     /// `bind_params` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    fn bind_params(&self, params: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
+    fn bind_params(&self, params: &[ArrayMut<'_>], options: &Options<'_>) -> Result<()> {
         let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
-        arrays_.extend(params.iter().map(|a| Some(*a)));
+        arrays_.extend(params.iter().map(|a| Some(a.array())));
         self.inner.call_admit(M_ADAM__BIND_PARAMS.get()?, &arrays_, None, &["none"], Some(options))?;
         Ok(())
     }
 
-    /// Take one optimization step: `grads`, one gradient per parameter in the parameters' order and shapes, update the parameters in place by the optimizer's rule with its current learning rate, and the step count advances. With `max_norm` the gradients are first clipped in place to that total L2 norm and the norm before clipping is returned as a float; otherwise None is returned.
+    /// Take one optimization step: `grads`, one gradient per parameter in the parameters' order and shapes, update the parameters in place by the optimizer's rule with its current learning rate, and the step count advances. With `max_norm` the gradients are first clipped in place to that total L2 norm and the norm before clipping is returned as a float; otherwise None is returned. An optimizer made over a model's parameters (`module=`, Python's `model.parameters()`) takes one flat gradient vector per model and updates the model's parameters where they live: on a GPU, on the device, with its state kept there between steps. Such a gradient may be a CUDA or ROCm array on this library's GPU (a PyTorch tensor through DLPack), read in place with nothing copied; a host array is copied to the GPU once per step. Parameter arrays may be CUDA or ROCm tensors on this library's GPU too, with their gradients: the step updates them there.
     ///
     /// Its arrays (through [`Options::array`]):
     /// - `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place.
@@ -16745,14 +16735,14 @@ impl<'p> Adam<'p> {
     /// `step` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn step(&self, grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<Outputs> {
+    pub fn step(&self, grads: &[ArrayMut<'_>], options: &Options<'_>) -> Result<Outputs> {
         let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
         arrays_.extend(self.held.iter().map(|a| Some(*a)));
-        arrays_.extend(grads.iter().map(|a| Some(*a)));
+        arrays_.extend(grads.iter().map(|a| Some(a.array())));
         Ok(self.inner.call_admit(M_ADAM__STEP.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
-    /// One step from several microbatches: `microbatch_grads` is a list of microbatches, each a list of one gradient per parameter. Each parameter's gradients are summed in a fixed order over the microbatches, so the result does not depend on how the work was spread, and one `step` follows with optional clipping to `max_norm`. `tokens`, the token count of the whole step, is checked against the split. Returns the norm before clipping, or None without `max_norm`.
+    /// One step from several microbatches: `microbatch_grads` is a list of microbatches, each a list of one gradient per parameter. Each parameter's gradients are summed in a fixed order over the microbatches, so the result does not depend on how the work was spread, and one `step` follows with optional clipping to `max_norm`. Parameters and gradients that are CUDA or ROCm tensors on this library's GPU are summed and stepped there. `tokens`, the token count of the whole step, is checked against the split. Returns the norm before clipping, or None without `max_norm`.
     ///
     /// Its arrays (through [`Options::array`]):
     /// - `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place.
@@ -16764,14 +16754,14 @@ impl<'p> Adam<'p> {
     /// `step_accumulated` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn step_accumulated(&self, microbatch_grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<Outputs> {
+    pub fn step_accumulated(&self, microbatch_grads: &[ArrayMut<'_>], options: &Options<'_>) -> Result<Outputs> {
         let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
         arrays_.extend(self.held.iter().map(|a| Some(*a)));
-        arrays_.extend(microbatch_grads.iter().map(|a| Some(*a)));
+        arrays_.extend(microbatch_grads.iter().map(|a| Some(a.array())));
         Ok(self.inner.call_admit(M_ADAM__STEP_ACCUMULATED.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
-    /// Set every array of `grads` to zero in place.
+    /// Set every array of `grads` to zero in place. The arrays are the caller's, so they are always zeroed: `set_to_none` is accepted as PyTorch takes it, and an array cannot be set to None. A later step on zero gradients still updates the optimizer's state (PyTorch's step skips a parameter whose gradient is None).
     ///
     /// Its arrays (through [`Options::array`]):
     /// - `grads`: One float32 gradient per parameter, in the parameters' order and shapes; written in place.
@@ -16782,17 +16772,17 @@ impl<'p> Adam<'p> {
     /// `zero_grad` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn zero_grad(&self, grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
+    pub fn zero_grad(&self, grads: &[ArrayMut<'_>], options: &Options<'_>) -> Result<()> {
         let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
-        arrays_.extend(grads.iter().map(|a| Some(*a)));
+        arrays_.extend(grads.iter().map(|a| Some(a.array())));
         self.inner.call_admit(M_ADAM__ZERO_GRAD.get()?, &arrays_, None, &["none"], Some(options))?;
         Ok(())
     }
 
-    /// The optimizer's state as a flat dict: the step count and the per-parameter buffers (for example exp_avg and exp_avg_sq), and with parameter groups each group's state and options under `state.\<g>.` and `param_groups.\<g>.`. `load_state_dict` restores it, so training continues with the same bits.
+    /// The optimizer's state in PyTorch's layout: a dict with 'state', a dict from each parameter's index (0, 1, ... in group order) to its buffers ('momentum_buffer' for SGD with momentum; 'step', 'exp_avg' and 'exp_avg_sq' for Adam and AdamW, and 'max_exp_avg_sq' with amsgrad), each of its parameter's shape, and 'param_groups', a list of each group's options with 'params', the indices of its parameters. A parameter has no entry before its first step, as in PyTorch. `load_state_dict` restores it, so training continues with the same bits.
     ///
     /// Its outputs:
-    /// - `state`: A flat dict: the step count t and the buffers exp_avg, exp_avg_sq and buf_initialized; with parameter groups, each group's under state.\<g>. and its options under param_groups.\<g>.
+    /// - `state`: PyTorch's state dict: 'state' (per parameter index, its buffers) and 'param_groups' (each group's options and its parameters' indices).
     ///
     /// `state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
@@ -16802,7 +16792,7 @@ impl<'p> Adam<'p> {
         Ok(self.inner.call_admit(M_ADAM__STATE_DICT.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
-    /// Restore a state that `state_dict` returned: the step count and every buffer, which must match the registered parameters' sizes. Returns None.
+    /// Restore a state that `state_dict` returned, as PyTorch's: the saved groups must match this optimizer's in number and in their parameters' count; each group's options are taken from the saved group, and each parameter's buffers from 'state' (a parameter without an entry starts fresh). Returns None.
     ///
     /// Its outputs:
     /// - `none`: Nothing (None).
@@ -16813,6 +16803,54 @@ impl<'p> Adam<'p> {
     pub fn load_state_dict(&self, options: &Options<'_>) -> Result<()> {
         let arrays_: [Option<ArrayRef<'_>>; 0] = [];
         self.inner.call_admit(M_ADAM__LOAD_STATE_DICT.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
+    }
+
+    /// The parameter groups, as PyTorch's `param_groups`: a list with one dict per group of its options (lr and the optimizer's own) and 'params', the indices of its parameters as `state_dict()` numbers them (PyTorch lists the parameter tensors; this optimizer holds none of its own). A method here (PyTorch's is an attribute): a group's option is set with `set_group_option` (PyTorch's `param_groups\[g\]\[name\] = value`).
+    ///
+    /// Its outputs:
+    /// - `groups`: A list of one dict per parameter group: its options and 'params'.
+    ///
+    /// `param_groups` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn param_groups(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_ADAM__PARAM_GROUPS.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// Add a parameter group, as PyTorch's `add_param_group`: `param_group` gives the group's options and how many arrays it holds ('params'), `params` the new arrays, which the steps update in place from here on as they do the first parameters (each step's gradients then follow the parameters in this order). The options it does not give are the ones the optimizer was constructed with. The new group's state starts fresh; every other group keeps its own. A parameter already in a group is refused.
+    ///
+    /// Its arrays (through [`Options::array`]):
+    /// - `held_params`: The registered parameter arrays, float32, in the order of `bind_params`; checked, not written.
+    /// - `params`: The new group's parameter arrays, float32; kept by the optimizer for its later steps, which write them in place.
+    ///
+    /// Its outputs:
+    /// - `none`: Nothing (None).
+    ///
+    /// `add_param_group` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn add_param_group(&mut self, params: &[ArrayMut<'p>], options: &Options<'_>) -> Result<()> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        arrays_.extend(self.held.iter().map(|a| Some(*a)));
+        arrays_.extend(params.iter().map(|a| Some(a.array())));
+        self.inner.call_admit(M_ADAM__ADD_PARAM_GROUP.get()?, &arrays_, None, &["none"], Some(options))?;
+        self.held.extend(params.iter().map(ArrayMut::array));
+        Ok(())
+    }
+
+    /// Set one option of a parameter group, as PyTorch's `optimizer.param_groups\[group\]\[name\] = value`: the next steps use it. `group` is the group's index (negative counts from the end), `name` one of the group's options as `param_groups()` names them ('lr', 'betas', 'weight_decay', ...). The learning rate is the one a schedule also writes.
+    ///
+    /// Its outputs:
+    /// - `none`: Nothing (None).
+    ///
+    /// `set_group_option` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn set_group_option(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_ADAM__SET_GROUP_OPTION.get()?, &arrays_, None, &["none"], Some(options))?;
         Ok(())
     }
 
@@ -16829,7 +16867,7 @@ impl<'p> Adam<'p> {
         Ok(self.inner.call_admit(M_ADAM__PARAMS_RESIDENT_AVAILABLE.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
-    /// Upload the parameters once and keep them resident on the GPU, so that `step_device` updates them there without a copy per step. Returns the optimizer.
+    /// Copy the parameters once and keep them resident on the GPU, so that `step_device` updates them there without a copy per step. Parameters that are CUDA or ROCm tensors on this library's GPU are copied on the GPU, here and in `params_to_host`. Returns the optimizer.
     ///
     /// Its arrays (through [`Options::array`]):
     /// - `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place.
@@ -16847,7 +16885,7 @@ impl<'p> Adam<'p> {
         Ok(())
     }
 
-    /// Copy the resident parameters back into the host parameter arrays, in place, and return the list of parameters.
+    /// Copy the resident parameters back into the parameter arrays, in place, and return the list of parameters.
     ///
     /// Its arrays (through [`Options::array`]):
     /// - `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place.
@@ -16865,7 +16903,7 @@ impl<'p> Adam<'p> {
         Ok(())
     }
 
-    /// Upload `grads`, one gradient per parameter, into the optimizer's resident gradient buffers for the next `step_device`. Returns the optimizer.
+    /// Copy `grads`, one gradient per parameter, host arrays or CUDA or ROCm tensors on this library's GPU, into the optimizer's resident gradient buffers for the next `step_device`. Returns the optimizer.
     ///
     /// Its arrays (through [`Options::array`]):
     /// - `grads`: One float32 gradient per parameter, in the parameters' order and shapes.
@@ -16883,7 +16921,7 @@ impl<'p> Adam<'p> {
         Ok(())
     }
 
-    /// Copy the resident gradients (after clipping, when a step clipped them) into the host arrays `grads`, in place, and return them.
+    /// Copy the resident gradients (after clipping, when a step clipped them) into the arrays `grads`, in place, and return them.
     ///
     /// Its arrays (through [`Options::array`]):
     /// - `grads`: One float32 gradient per parameter, in the parameters' order and shapes; written in place.
@@ -16894,9 +16932,9 @@ impl<'p> Adam<'p> {
     /// `grads_to_host` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn grads_to_host(&self, grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
+    pub fn grads_to_host(&self, grads: &[ArrayMut<'_>], options: &Options<'_>) -> Result<()> {
         let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
-        arrays_.extend(grads.iter().map(|a| Some(*a)));
+        arrays_.extend(grads.iter().map(|a| Some(a.array())));
         self.inner.call_admit(M_ADAM__GRADS_TO_HOST.get()?, &arrays_, None, &["none"], Some(options))?;
         Ok(())
     }
@@ -16913,10 +16951,10 @@ impl<'p> Adam<'p> {
     /// `step_device` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn step_device(&self, grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<Outputs> {
+    pub fn step_device(&self, grads: &[ArrayMut<'_>], options: &Options<'_>) -> Result<Outputs> {
         let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
         arrays_.extend(self.held.iter().map(|a| Some(*a)));
-        arrays_.extend(grads.iter().map(|a| Some(*a)));
+        arrays_.extend(grads.iter().map(|a| Some(a.array())));
         Ok(self.inner.call_admit(M_ADAM__STEP_DEVICE.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
@@ -16934,21 +16972,7 @@ impl<'p> Adam<'p> {
         Ok(())
     }
 
-    /// Set the `lr_schedule` property: a built-in learning-rate schedule that gives the learning rate of each step from the step count; None (or deleting the property) returns to the constant `lr`.
-    ///
-    /// Its outputs:
-    /// - `none`: Nothing (None).
-    ///
-    /// `set_lr_schedule` of the Python class: a typed core admission (its values checked by the core, in Python's
-    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
-    /// [`Value::Tensors`]).
-    pub fn set_lr_schedule(&self, options: &Options<'_>) -> Result<()> {
-        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
-        self.inner.call_admit(M_ADAM__SET_LR_SCHEDULE.get()?, &arrays_, None, &["none"], Some(options))?;
-        Ok(())
-    }
-
-    /// Set the `t` property: the number of steps taken, which the bias corrections and the schedule of the next step continue from.
+    /// Set the `t` property: the number of steps taken, which the bias corrections of the next step continue from.
     ///
     /// Its outputs:
     /// - `none`: Nothing (None).
@@ -17009,7 +17033,7 @@ impl<'p> Adam<'p> {
         self.inner.call_admit(M_ADAM__PARAM_DEVICE.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
     }
 
-    /// Data-parallel step: average the replicas' gradients as torch DistributedDataParallel does (each divided by the world size, then summed) in a fixed order (ascending replica rank), on the optimizer's devices in parallel, then take this optimizer's step with the average. After join(), the other replicas' gradients come from the other processes through the Coordinator.
+    /// Data-parallel step: average the replicas' gradients as torch DistributedDataParallel does (each divided by the world size, then summed) in a fixed order (ascending replica rank), on the optimizer's devices in parallel, then take this optimizer's step with the average. Gradients that are CUDA or ROCm tensors on this library's GPU are averaged and stepped there. After join(), the other replicas' gradients come from the other processes through the Coordinator.
     ///
     /// Its arrays (through [`Options::array`]):
     /// - `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place.
@@ -17062,9 +17086,9 @@ impl<'p> Adam<'p> {
     crate::runtime::members! {
         #[doc = " Number of steps taken (`scalar`, I64)."] ro t() -> i64 = attribute_i64(c"t");
         #[doc = " The learning rate read at every step (`scalar`, F64)."] ro lr() -> f64 = attribute_f64(c"lr");
-        #[doc = " The learning rate the last step used (`scalar`, F64)."] ro lr_() -> f64 = attribute_f64(c"lr_");
-        #[doc = " The pre-clip total norm of the last step (`scalar`, F64)."] ro total_norm_() -> f64 = attribute_f64(c"total_norm_");
-        #[doc = " The clip coefficient of the last step (`scalar`, F64)."] ro clip_coef_() -> f64 = attribute_f64(c"clip_coef_");
+        #[doc = " The learning rate the last step used (`scalar`, F64)."] ro lr_() -> Option<f64> = attribute_optional_number(c"lr_");
+        #[doc = " The pre-clip total norm of the last step (`scalar`, F64)."] ro total_norm_() -> Option<f64> = attribute_optional_number(c"total_norm_");
+        #[doc = " The clip coefficient of the last step (`scalar`, F64)."] ro clip_coef_() -> Option<f64> = attribute_optional_number(c"clip_coef_");
         #[doc = " Whether the last step packed the tensors (`scalar`, BOOL)."] ro packed_() -> bool = attribute_bool(c"packed_");
         #[doc = " The whole step state the next step reads, as float32 words (float64 values as their two halves) (`[w]`, F32)."] ro step_state_() -> Matrix<f32> = attribute_matrix(c"step_state_");
         #[doc = " True once the state lives on the device (`scalar`, BOOL)."] ro resident_() -> bool = attribute_bool(c"resident_");
@@ -17072,7 +17096,6 @@ impl<'p> Adam<'p> {
         #[doc = " First moment (`[n]`, F32)."] ro exp_avg() -> Matrix<f32> = attribute_matrix(c"exp_avg");
         #[doc = " Second moment (`[n]`, F32)."] ro exp_avg_sq() -> Matrix<f32> = attribute_matrix(c"exp_avg_sq");
         #[doc = " Per-tensor init words (`[j]`, I32)."] ro buf_initialized() -> Matrix<i32> = attribute_matrix(c"buf_initialized");
-        #[doc = " The schedule given, or None (`scalar`, ESTIMATOR)."] ro lr_schedule() -> f64 = attribute_f64(c"lr_schedule");
         #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro betas() -> ParamValue = get_param("betas");
         #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro eps() -> ParamValue = get_param("eps");
         #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro weight_decay() -> ParamValue = get_param("weight_decay");
@@ -17134,13 +17157,14 @@ impl AdamWBuilder {
         #[doc = " Decay rates of the moments, each in [0, 1). Python default: `(0.9, 0.999)`."] betas(&[f64]) c"betas" => |value| Value::Numbers(value.to_vec());
         #[doc = " Added to sqrt(v). Python default: `1e-08`."] eps(f64) c"eps" => |value| Value::Float(value);
         #[doc = " L2 penalty, added to the gradient. Python default: `0.01`."] weight_decay(f64) c"weight_decay" => |value| Value::Float(value);
-        #[doc = " A built-in schedule; sets lr before every step. Python default: `None`."] lr_schedule(impl Into<Value>) c"lr_schedule" => |value| value.into();
-        #[doc = " A power of two >= 1. Python default: `1`."] accumulation_steps(i64) c"accumulation_steps" => |value| Value::Int(value);
+        #[doc = " Use the maximum of past squared-gradient averages in the denominator (AMSGrad, as torch.optim.Adam(amsgrad=True)). True is served by a fast GPU library; an identical library and a CPU library refuse True (False is the plain step). Python default: `False`."] amsgrad(bool) c"amsgrad" => |value| Value::Bool(value);
         #[doc = " Maximize the objective. Python default: `False`."] maximize(bool) c"maximize" => |value| Value::Bool(value);
+        #[doc = " A power of two >= 1. Python default: `1`."] accumulation_steps(i64) c"accumulation_steps" => |value| Value::Int(value);
         #[doc = " Keep the state on the device (None or True). Python default: `None`."] resident(Option<bool>) c"resident" => |value| match value { Some(v) => Value::Bool(v), None => Value::None };
         #[doc = " Numeric mode. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the computation runs. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " The Sequentials whose own parameters this optimizer updates in place (one or several, as torch's optimizer over several modules' parameters), given instead of `params` arrays (what `model.parameters()` gives an optimizer in Python). Each step writes the model's own weights, the storage its fit and train_step update, and the model is kept alive while the optimizer lives; the gradients are given as one flat vector per model, in the order the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it; parameter groups name the models' tensors by their counts, model after model in state_dict order. Python default: `None`."] module(impl Into<Value>) c"module" => |value| value.into();
+        #[doc = " The Sequential (one, or a list of several) whose own parameters this optimizer updates where they live (as torch's optimizer over one or several modules' parameters), given instead of `params` arrays (what `model.parameters()` gives an optimizer in Python). Each step writes the model's own weights, the storage its fit and train_step update, and the model is kept alive while the optimizer lives; the gradients are given as one flat vector per model, in the order the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it; parameter groups name the models' tensors by their counts, model after model in state_dict order. At most 120 models; one optimizer over more is refused. Python default: `None`."] module(impl Into<Value>) c"module" => |value| value.into();
+        #[doc = " Parameter groups, each with its own options, as PyTorch's param_groups: a list of ParamGroup, each giving how many of the parameters it holds ('params', a count) and the options it overrides (lr, betas, eps, weight_decay, maximize); the parameters (the `params` arrays, or the tensors of the models given as `module`) are taken in group order, and the options a group does not give are this optimizer's. A parameter in two groups is refused. None: one group of every parameter. In Python, PyTorch's form is taken too: a list of dicts, each with its own 'params', given as `params`. Python default: `None`."] groups(impl Into<Value>) c"groups" => |value| value.into();
     }
 
     /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
@@ -17150,13 +17174,13 @@ impl AdamWBuilder {
         self
     }
 
-    /// Makes the estimator over `params` (the caller's arrays, borrowed for the estimator's life: the core
-    /// writes them in place at every step; make each with [`ArrayRef::inout`]), handed once to `bind_params`;
+    /// Makes the estimator over `params` (the caller's arrays, borrowed mutably for the estimator's life:
+    /// the core writes them in place at every step; each an [`ArrayMut`]), handed once to `bind_params`;
     /// the core checks every value, in Python's words.
-    pub fn build<'p>(self, params: &[ArrayRef<'p>]) -> Result<AdamW<'p>> {
-        let block_: Vec<(&str, ArrayRef<'_>)> = params.iter().map(|a| ("", *a)).collect();
+    pub fn build<'p>(self, params: &[ArrayMut<'p>]) -> Result<AdamW<'p>> {
+        let block_: Vec<(&str, ArrayRef<'_>)> = params.iter().map(|a| ("", a.array())).collect();
         let inner = Estimator::make_block_static(c"AdamW", self.params, &block_, None)?;
-        Ok(AdamW { inner, held: params.to_vec() })
+        Ok(AdamW { inner, held: params.iter().map(ArrayMut::array).collect() })
     }
 }
 
@@ -17166,6 +17190,9 @@ static M_ADAMW__STEP_ACCUMULATED: MethodCell = MethodCell::new(c"AdamW", c"step_
 static M_ADAMW__ZERO_GRAD: MethodCell = MethodCell::new(c"AdamW", c"zero_grad");
 static M_ADAMW__STATE_DICT: MethodCell = MethodCell::new(c"AdamW", c"state_dict");
 static M_ADAMW__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"AdamW", c"load_state_dict");
+static M_ADAMW__PARAM_GROUPS: MethodCell = MethodCell::new(c"AdamW", c"param_groups");
+static M_ADAMW__ADD_PARAM_GROUP: MethodCell = MethodCell::new(c"AdamW", c"add_param_group");
+static M_ADAMW__SET_GROUP_OPTION: MethodCell = MethodCell::new(c"AdamW", c"set_group_option");
 static M_ADAMW__PARAMS_RESIDENT_AVAILABLE: MethodCell = MethodCell::new(c"AdamW", c"params_resident_available");
 static M_ADAMW__PARAMS_TO_DEVICE: MethodCell = MethodCell::new(c"AdamW", c"params_to_device");
 static M_ADAMW__PARAMS_TO_HOST: MethodCell = MethodCell::new(c"AdamW", c"params_to_host");
@@ -17173,7 +17200,6 @@ static M_ADAMW__GRADS_TO_DEVICE: MethodCell = MethodCell::new(c"AdamW", c"grads_
 static M_ADAMW__GRADS_TO_HOST: MethodCell = MethodCell::new(c"AdamW", c"grads_to_host");
 static M_ADAMW__STEP_DEVICE: MethodCell = MethodCell::new(c"AdamW", c"step_device");
 static M_ADAMW__SET_LR: MethodCell = MethodCell::new(c"AdamW", c"set_lr");
-static M_ADAMW__SET_LR_SCHEDULE: MethodCell = MethodCell::new(c"AdamW", c"set_lr_schedule");
 static M_ADAMW__SET_T: MethodCell = MethodCell::new(c"AdamW", c"set_t");
 static M_ADAMW__SET_EXP_AVG: MethodCell = MethodCell::new(c"AdamW", c"set_exp_avg");
 static M_ADAMW__SET_EXP_AVG_SQ: MethodCell = MethodCell::new(c"AdamW", c"set_exp_avg_sq");
@@ -17200,14 +17226,14 @@ impl<'p> AdamW<'p> {
     /// `bind_params` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    fn bind_params(&self, params: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
+    fn bind_params(&self, params: &[ArrayMut<'_>], options: &Options<'_>) -> Result<()> {
         let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
-        arrays_.extend(params.iter().map(|a| Some(*a)));
+        arrays_.extend(params.iter().map(|a| Some(a.array())));
         self.inner.call_admit(M_ADAMW__BIND_PARAMS.get()?, &arrays_, None, &["none"], Some(options))?;
         Ok(())
     }
 
-    /// Take one optimization step: `grads`, one gradient per parameter in the parameters' order and shapes, update the parameters in place by the optimizer's rule with its current learning rate, and the step count advances. With `max_norm` the gradients are first clipped in place to that total L2 norm and the norm before clipping is returned as a float; otherwise None is returned.
+    /// Take one optimization step: `grads`, one gradient per parameter in the parameters' order and shapes, update the parameters in place by the optimizer's rule with its current learning rate, and the step count advances. With `max_norm` the gradients are first clipped in place to that total L2 norm and the norm before clipping is returned as a float; otherwise None is returned. An optimizer made over a model's parameters (`module=`, Python's `model.parameters()`) takes one flat gradient vector per model and updates the model's parameters where they live: on a GPU, on the device, with its state kept there between steps. Such a gradient may be a CUDA or ROCm array on this library's GPU (a PyTorch tensor through DLPack), read in place with nothing copied; a host array is copied to the GPU once per step. Parameter arrays may be CUDA or ROCm tensors on this library's GPU too, with their gradients: the step updates them there.
     ///
     /// Its arrays (through [`Options::array`]):
     /// - `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place.
@@ -17219,14 +17245,14 @@ impl<'p> AdamW<'p> {
     /// `step` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn step(&self, grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<Outputs> {
+    pub fn step(&self, grads: &[ArrayMut<'_>], options: &Options<'_>) -> Result<Outputs> {
         let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
         arrays_.extend(self.held.iter().map(|a| Some(*a)));
-        arrays_.extend(grads.iter().map(|a| Some(*a)));
+        arrays_.extend(grads.iter().map(|a| Some(a.array())));
         Ok(self.inner.call_admit(M_ADAMW__STEP.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
-    /// One step from several microbatches: `microbatch_grads` is a list of microbatches, each a list of one gradient per parameter. Each parameter's gradients are summed in a fixed order over the microbatches, so the result does not depend on how the work was spread, and one `step` follows with optional clipping to `max_norm`. `tokens`, the token count of the whole step, is checked against the split. Returns the norm before clipping, or None without `max_norm`.
+    /// One step from several microbatches: `microbatch_grads` is a list of microbatches, each a list of one gradient per parameter. Each parameter's gradients are summed in a fixed order over the microbatches, so the result does not depend on how the work was spread, and one `step` follows with optional clipping to `max_norm`. Parameters and gradients that are CUDA or ROCm tensors on this library's GPU are summed and stepped there. `tokens`, the token count of the whole step, is checked against the split. Returns the norm before clipping, or None without `max_norm`.
     ///
     /// Its arrays (through [`Options::array`]):
     /// - `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place.
@@ -17238,14 +17264,14 @@ impl<'p> AdamW<'p> {
     /// `step_accumulated` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn step_accumulated(&self, microbatch_grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<Outputs> {
+    pub fn step_accumulated(&self, microbatch_grads: &[ArrayMut<'_>], options: &Options<'_>) -> Result<Outputs> {
         let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
         arrays_.extend(self.held.iter().map(|a| Some(*a)));
-        arrays_.extend(microbatch_grads.iter().map(|a| Some(*a)));
+        arrays_.extend(microbatch_grads.iter().map(|a| Some(a.array())));
         Ok(self.inner.call_admit(M_ADAMW__STEP_ACCUMULATED.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
-    /// Set every array of `grads` to zero in place.
+    /// Set every array of `grads` to zero in place. The arrays are the caller's, so they are always zeroed: `set_to_none` is accepted as PyTorch takes it, and an array cannot be set to None. A later step on zero gradients still updates the optimizer's state (PyTorch's step skips a parameter whose gradient is None).
     ///
     /// Its arrays (through [`Options::array`]):
     /// - `grads`: One float32 gradient per parameter, in the parameters' order and shapes; written in place.
@@ -17256,17 +17282,17 @@ impl<'p> AdamW<'p> {
     /// `zero_grad` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn zero_grad(&self, grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
+    pub fn zero_grad(&self, grads: &[ArrayMut<'_>], options: &Options<'_>) -> Result<()> {
         let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
-        arrays_.extend(grads.iter().map(|a| Some(*a)));
+        arrays_.extend(grads.iter().map(|a| Some(a.array())));
         self.inner.call_admit(M_ADAMW__ZERO_GRAD.get()?, &arrays_, None, &["none"], Some(options))?;
         Ok(())
     }
 
-    /// The optimizer's state as a flat dict: the step count and the per-parameter buffers (for example exp_avg and exp_avg_sq), and with parameter groups each group's state and options under `state.\<g>.` and `param_groups.\<g>.`. `load_state_dict` restores it, so training continues with the same bits.
+    /// The optimizer's state in PyTorch's layout: a dict with 'state', a dict from each parameter's index (0, 1, ... in group order) to its buffers ('momentum_buffer' for SGD with momentum; 'step', 'exp_avg' and 'exp_avg_sq' for Adam and AdamW, and 'max_exp_avg_sq' with amsgrad), each of its parameter's shape, and 'param_groups', a list of each group's options with 'params', the indices of its parameters. A parameter has no entry before its first step, as in PyTorch. `load_state_dict` restores it, so training continues with the same bits.
     ///
     /// Its outputs:
-    /// - `state`: A flat dict: the step count t and the buffers exp_avg, exp_avg_sq and buf_initialized; with parameter groups, each group's under state.\<g>. and its options under param_groups.\<g>.
+    /// - `state`: PyTorch's state dict: 'state' (per parameter index, its buffers) and 'param_groups' (each group's options and its parameters' indices).
     ///
     /// `state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
@@ -17276,7 +17302,7 @@ impl<'p> AdamW<'p> {
         Ok(self.inner.call_admit(M_ADAMW__STATE_DICT.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
-    /// Restore a state that `state_dict` returned: the step count and every buffer, which must match the registered parameters' sizes. Returns None.
+    /// Restore a state that `state_dict` returned, as PyTorch's: the saved groups must match this optimizer's in number and in their parameters' count; each group's options are taken from the saved group, and each parameter's buffers from 'state' (a parameter without an entry starts fresh). Returns None.
     ///
     /// Its outputs:
     /// - `none`: Nothing (None).
@@ -17287,6 +17313,54 @@ impl<'p> AdamW<'p> {
     pub fn load_state_dict(&self, options: &Options<'_>) -> Result<()> {
         let arrays_: [Option<ArrayRef<'_>>; 0] = [];
         self.inner.call_admit(M_ADAMW__LOAD_STATE_DICT.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
+    }
+
+    /// The parameter groups, as PyTorch's `param_groups`: a list with one dict per group of its options (lr and the optimizer's own) and 'params', the indices of its parameters as `state_dict()` numbers them (PyTorch lists the parameter tensors; this optimizer holds none of its own). A method here (PyTorch's is an attribute): a group's option is set with `set_group_option` (PyTorch's `param_groups\[g\]\[name\] = value`).
+    ///
+    /// Its outputs:
+    /// - `groups`: A list of one dict per parameter group: its options and 'params'.
+    ///
+    /// `param_groups` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn param_groups(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_ADAMW__PARAM_GROUPS.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// Add a parameter group, as PyTorch's `add_param_group`: `param_group` gives the group's options and how many arrays it holds ('params'), `params` the new arrays, which the steps update in place from here on as they do the first parameters (each step's gradients then follow the parameters in this order). The options it does not give are the ones the optimizer was constructed with. The new group's state starts fresh; every other group keeps its own. A parameter already in a group is refused.
+    ///
+    /// Its arrays (through [`Options::array`]):
+    /// - `held_params`: The registered parameter arrays, float32, in the order of `bind_params`; checked, not written.
+    /// - `params`: The new group's parameter arrays, float32; kept by the optimizer for its later steps, which write them in place.
+    ///
+    /// Its outputs:
+    /// - `none`: Nothing (None).
+    ///
+    /// `add_param_group` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn add_param_group(&mut self, params: &[ArrayMut<'p>], options: &Options<'_>) -> Result<()> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        arrays_.extend(self.held.iter().map(|a| Some(*a)));
+        arrays_.extend(params.iter().map(|a| Some(a.array())));
+        self.inner.call_admit(M_ADAMW__ADD_PARAM_GROUP.get()?, &arrays_, None, &["none"], Some(options))?;
+        self.held.extend(params.iter().map(ArrayMut::array));
+        Ok(())
+    }
+
+    /// Set one option of a parameter group, as PyTorch's `optimizer.param_groups\[group\]\[name\] = value`: the next steps use it. `group` is the group's index (negative counts from the end), `name` one of the group's options as `param_groups()` names them ('lr', 'betas', 'weight_decay', ...). The learning rate is the one a schedule also writes.
+    ///
+    /// Its outputs:
+    /// - `none`: Nothing (None).
+    ///
+    /// `set_group_option` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn set_group_option(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_ADAMW__SET_GROUP_OPTION.get()?, &arrays_, None, &["none"], Some(options))?;
         Ok(())
     }
 
@@ -17303,7 +17377,7 @@ impl<'p> AdamW<'p> {
         Ok(self.inner.call_admit(M_ADAMW__PARAMS_RESIDENT_AVAILABLE.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
-    /// Upload the parameters once and keep them resident on the GPU, so that `step_device` updates them there without a copy per step. Returns the optimizer.
+    /// Copy the parameters once and keep them resident on the GPU, so that `step_device` updates them there without a copy per step. Parameters that are CUDA or ROCm tensors on this library's GPU are copied on the GPU, here and in `params_to_host`. Returns the optimizer.
     ///
     /// Its arrays (through [`Options::array`]):
     /// - `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place.
@@ -17321,7 +17395,7 @@ impl<'p> AdamW<'p> {
         Ok(())
     }
 
-    /// Copy the resident parameters back into the host parameter arrays, in place, and return the list of parameters.
+    /// Copy the resident parameters back into the parameter arrays, in place, and return the list of parameters.
     ///
     /// Its arrays (through [`Options::array`]):
     /// - `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place.
@@ -17339,7 +17413,7 @@ impl<'p> AdamW<'p> {
         Ok(())
     }
 
-    /// Upload `grads`, one gradient per parameter, into the optimizer's resident gradient buffers for the next `step_device`. Returns the optimizer.
+    /// Copy `grads`, one gradient per parameter, host arrays or CUDA or ROCm tensors on this library's GPU, into the optimizer's resident gradient buffers for the next `step_device`. Returns the optimizer.
     ///
     /// Its arrays (through [`Options::array`]):
     /// - `grads`: One float32 gradient per parameter, in the parameters' order and shapes.
@@ -17357,7 +17431,7 @@ impl<'p> AdamW<'p> {
         Ok(())
     }
 
-    /// Copy the resident gradients (after clipping, when a step clipped them) into the host arrays `grads`, in place, and return them.
+    /// Copy the resident gradients (after clipping, when a step clipped them) into the arrays `grads`, in place, and return them.
     ///
     /// Its arrays (through [`Options::array`]):
     /// - `grads`: One float32 gradient per parameter, in the parameters' order and shapes; written in place.
@@ -17368,9 +17442,9 @@ impl<'p> AdamW<'p> {
     /// `grads_to_host` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn grads_to_host(&self, grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
+    pub fn grads_to_host(&self, grads: &[ArrayMut<'_>], options: &Options<'_>) -> Result<()> {
         let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
-        arrays_.extend(grads.iter().map(|a| Some(*a)));
+        arrays_.extend(grads.iter().map(|a| Some(a.array())));
         self.inner.call_admit(M_ADAMW__GRADS_TO_HOST.get()?, &arrays_, None, &["none"], Some(options))?;
         Ok(())
     }
@@ -17387,10 +17461,10 @@ impl<'p> AdamW<'p> {
     /// `step_device` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn step_device(&self, grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<Outputs> {
+    pub fn step_device(&self, grads: &[ArrayMut<'_>], options: &Options<'_>) -> Result<Outputs> {
         let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
         arrays_.extend(self.held.iter().map(|a| Some(*a)));
-        arrays_.extend(grads.iter().map(|a| Some(*a)));
+        arrays_.extend(grads.iter().map(|a| Some(a.array())));
         Ok(self.inner.call_admit(M_ADAMW__STEP_DEVICE.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
@@ -17408,21 +17482,7 @@ impl<'p> AdamW<'p> {
         Ok(())
     }
 
-    /// Set the `lr_schedule` property: a built-in learning-rate schedule that gives the learning rate of each step from the step count; None (or deleting the property) returns to the constant `lr`.
-    ///
-    /// Its outputs:
-    /// - `none`: Nothing (None).
-    ///
-    /// `set_lr_schedule` of the Python class: a typed core admission (its values checked by the core, in Python's
-    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
-    /// [`Value::Tensors`]).
-    pub fn set_lr_schedule(&self, options: &Options<'_>) -> Result<()> {
-        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
-        self.inner.call_admit(M_ADAMW__SET_LR_SCHEDULE.get()?, &arrays_, None, &["none"], Some(options))?;
-        Ok(())
-    }
-
-    /// Set the `t` property: the number of steps taken, which the bias corrections and the schedule of the next step continue from.
+    /// Set the `t` property: the number of steps taken, which the bias corrections of the next step continue from.
     ///
     /// Its outputs:
     /// - `none`: Nothing (None).
@@ -17483,7 +17543,7 @@ impl<'p> AdamW<'p> {
         self.inner.call_admit(M_ADAMW__PARAM_DEVICE.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
     }
 
-    /// Data-parallel step: average the replicas' gradients as torch DistributedDataParallel does (each divided by the world size, then summed) in a fixed order (ascending replica rank), on the optimizer's devices in parallel, then take this optimizer's step with the average. After join(), the other replicas' gradients come from the other processes through the Coordinator.
+    /// Data-parallel step: average the replicas' gradients as torch DistributedDataParallel does (each divided by the world size, then summed) in a fixed order (ascending replica rank), on the optimizer's devices in parallel, then take this optimizer's step with the average. Gradients that are CUDA or ROCm tensors on this library's GPU are averaged and stepped there. After join(), the other replicas' gradients come from the other processes through the Coordinator.
     ///
     /// Its arrays (through [`Options::array`]):
     /// - `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place.
@@ -17536,9 +17596,9 @@ impl<'p> AdamW<'p> {
     crate::runtime::members! {
         #[doc = " Number of steps taken (`scalar`, I64)."] ro t() -> i64 = attribute_i64(c"t");
         #[doc = " The learning rate read at every step (`scalar`, F64)."] ro lr() -> f64 = attribute_f64(c"lr");
-        #[doc = " The learning rate the last step used (`scalar`, F64)."] ro lr_() -> f64 = attribute_f64(c"lr_");
-        #[doc = " The pre-clip total norm of the last step (`scalar`, F64)."] ro total_norm_() -> f64 = attribute_f64(c"total_norm_");
-        #[doc = " The clip coefficient of the last step (`scalar`, F64)."] ro clip_coef_() -> f64 = attribute_f64(c"clip_coef_");
+        #[doc = " The learning rate the last step used (`scalar`, F64)."] ro lr_() -> Option<f64> = attribute_optional_number(c"lr_");
+        #[doc = " The pre-clip total norm of the last step (`scalar`, F64)."] ro total_norm_() -> Option<f64> = attribute_optional_number(c"total_norm_");
+        #[doc = " The clip coefficient of the last step (`scalar`, F64)."] ro clip_coef_() -> Option<f64> = attribute_optional_number(c"clip_coef_");
         #[doc = " Whether the last step packed the tensors (`scalar`, BOOL)."] ro packed_() -> bool = attribute_bool(c"packed_");
         #[doc = " The whole step state the next step reads, as float32 words (float64 values as their two halves) (`[w]`, F32)."] ro step_state_() -> Matrix<f32> = attribute_matrix(c"step_state_");
         #[doc = " True once the state lives on the device (`scalar`, BOOL)."] ro resident_() -> bool = attribute_bool(c"resident_");
@@ -17546,7 +17606,6 @@ impl<'p> AdamW<'p> {
         #[doc = " First moment (`[n]`, F32)."] ro exp_avg() -> Matrix<f32> = attribute_matrix(c"exp_avg");
         #[doc = " Second moment (`[n]`, F32)."] ro exp_avg_sq() -> Matrix<f32> = attribute_matrix(c"exp_avg_sq");
         #[doc = " Per-tensor init words (`[j]`, I32)."] ro buf_initialized() -> Matrix<i32> = attribute_matrix(c"buf_initialized");
-        #[doc = " The schedule given, or None (`scalar`, ESTIMATOR)."] ro lr_schedule() -> f64 = attribute_f64(c"lr_schedule");
         #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro betas() -> ParamValue = get_param("betas");
         #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro eps() -> ParamValue = get_param("eps");
         #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro weight_decay() -> ParamValue = get_param("weight_decay");
@@ -17610,9 +17669,14 @@ impl RMSpropBuilder {
         #[doc = " L2 penalty. Python default: `0.0`."] weight_decay(f64) c"weight_decay" => |value| Value::Float(value);
         #[doc = " Momentum factor. Python default: `0.0`."] momentum(f64) c"momentum" => |value| Value::Float(value);
         #[doc = " Normalize by the estimated gradient variance. Python default: `False`."] centered(bool) c"centered" => |value| Value::Bool(value);
+        #[doc = " Must be False: nothing here is captured as a CUDA graph. Python default: `False`."] capturable(bool) c"capturable" => |value| Value::Bool(value);
+        #[doc = " Must be None: the step's launches are this library's own choice (one step body); True or False is refused. Python default: `None`."] foreach(Option<bool>) c"foreach" => |value| match value { Some(v) => Value::Bool(v), None => Value::None };
+        #[doc = " Maximize the objective: the step uses the negated gradient, as torch.optim.RMSprop(maximize=True). Python default: `False`."] maximize(bool) c"maximize" => |value| Value::Bool(value);
+        #[doc = " Must be False: the update is not recorded for autograd. Python default: `False`."] differentiable(bool) c"differentiable" => |value| Value::Bool(value);
         #[doc = " Numeric mode. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the computation runs. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " The Sequentials whose own parameters this optimizer updates in place (one or several, as torch's optimizer over several modules' parameters), given instead of `params` arrays (what `model.parameters()` gives an optimizer in Python). Each step writes the model's own weights, the storage its fit and train_step update, and the model is kept alive while the optimizer lives; the gradients are given as one flat vector per model, in the order the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it. Python default: `None`."] module(impl Into<Value>) c"module" => |value| value.into();
+        #[doc = " The Sequential (one, or a list of several) whose own parameters this optimizer updates where they live (as torch's optimizer over one or several modules' parameters), given instead of `params` arrays (what `model.parameters()` gives an optimizer in Python). Each step writes the model's own weights, the storage its fit and train_step update, and the model is kept alive while the optimizer lives; the gradients are given as one flat vector per model, in the order the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it. Python default: `None`."] module(impl Into<Value>) c"module" => |value| value.into();
+        #[doc = " Parameter groups, each with its own options, as PyTorch's param_groups: a list of ParamGroup, each giving how many of the parameters it holds ('params', a count) and the options it overrides (lr, weight_decay and this optimizer's own); the parameters (the `params` arrays, or the tensors of the models given as `module`) are taken in group order, and the options a group does not give are this optimizer's. A parameter in two groups is refused. None: one group of every parameter. In Python, PyTorch's form is taken too: a list of dicts, each with its own 'params', given as `params`. Python default: `None`."] groups(impl Into<Value>) c"groups" => |value| value.into();
     }
 
     /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
@@ -17622,22 +17686,25 @@ impl RMSpropBuilder {
         self
     }
 
-    /// Makes the estimator over `params` (the caller's arrays, borrowed for the estimator's life: the core
-    /// writes them in place at every step; make each with [`ArrayRef::inout`]), handed once to `bind_params`;
+    /// Makes the estimator over `params` (the caller's arrays, borrowed mutably for the estimator's life:
+    /// the core writes them in place at every step; each an [`ArrayMut`]), handed once to `bind_params`;
     /// the core checks every value, in Python's words.
-    pub fn build<'p>(self, params: &[ArrayRef<'p>]) -> Result<RMSprop<'p>> {
-        let block_: Vec<(&str, ArrayRef<'_>)> = params.iter().map(|a| ("", *a)).collect();
+    pub fn build<'p>(self, params: &[ArrayMut<'p>]) -> Result<RMSprop<'p>> {
+        let block_: Vec<(&str, ArrayRef<'_>)> = params.iter().map(|a| ("", a.array())).collect();
         let inner = Estimator::make_block_static(c"RMSprop", self.params, &block_, None)?;
-        Ok(RMSprop { inner, held: params.to_vec() })
+        Ok(RMSprop { inner, held: params.iter().map(ArrayMut::array).collect() })
     }
 }
 
 static M_RMSPROP__BIND_PARAMS: MethodCell = MethodCell::new(c"RMSprop", c"bind_params");
 static M_RMSPROP__STEP: MethodCell = MethodCell::new(c"RMSprop", c"step");
+static M_RMSPROP__ZERO_GRAD: MethodCell = MethodCell::new(c"RMSprop", c"zero_grad");
 static M_RMSPROP__STATE_DICT: MethodCell = MethodCell::new(c"RMSprop", c"state_dict");
 static M_RMSPROP__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"RMSprop", c"load_state_dict");
+static M_RMSPROP__PARAM_GROUPS: MethodCell = MethodCell::new(c"RMSprop", c"param_groups");
+static M_RMSPROP__ADD_PARAM_GROUP: MethodCell = MethodCell::new(c"RMSprop", c"add_param_group");
+static M_RMSPROP__SET_GROUP_OPTION: MethodCell = MethodCell::new(c"RMSprop", c"set_group_option");
 static M_RMSPROP__SET_LR: MethodCell = MethodCell::new(c"RMSprop", c"set_lr");
-static M_RMSPROP__SET_LR_SCHEDULE: MethodCell = MethodCell::new(c"RMSprop", c"set_lr_schedule");
 static M_RMSPROP__SET_T: MethodCell = MethodCell::new(c"RMSprop", c"set_t");
 static M_RMSPROP__SET_STATE: MethodCell = MethodCell::new(c"RMSprop", c"set_state");
 static M_RMSPROP__STEP_ALL_REDUCE: MethodCell = MethodCell::new(c"RMSprop", c"step_all_reduce");
@@ -17662,14 +17729,14 @@ impl<'p> RMSprop<'p> {
     /// `bind_params` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    fn bind_params(&self, params: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
+    fn bind_params(&self, params: &[ArrayMut<'_>], options: &Options<'_>) -> Result<()> {
         let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
-        arrays_.extend(params.iter().map(|a| Some(*a)));
+        arrays_.extend(params.iter().map(|a| Some(a.array())));
         self.inner.call_admit(M_RMSPROP__BIND_PARAMS.get()?, &arrays_, None, &["none"], Some(options))?;
         Ok(())
     }
 
-    /// Take one optimization step: `grads`, one gradient per parameter in the parameters' order and shapes, update the parameters and the optimizer's state in place by its rule with its current learning rate, and the step count advances. Returns the optimizer.
+    /// Take one optimization step: `grads`, one gradient per parameter in the parameters' order and shapes, update the parameters and the optimizer's state in place by its rule with its current learning rate, and the step count advances. Returns the optimizer. An optimizer made over a model's parameters (`module=`, Python's `model.parameters()`) takes one flat gradient vector per model and updates the model's parameters where they live: on a GPU, on the device, with its state kept there between steps. Such a gradient may be a CUDA or ROCm array on this library's GPU (a PyTorch tensor through DLPack), read in place with nothing copied; a host array is copied to the GPU once per step. Parameter arrays may be CUDA or ROCm tensors on this library's GPU too, with their gradients: the step updates them there.
     ///
     /// Its arrays (through [`Options::array`]):
     /// - `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place.
@@ -17689,10 +17756,28 @@ impl<'p> RMSprop<'p> {
         Ok(())
     }
 
-    /// The optimizer's state as a flat dict: the step count and the per-parameter buffers (for example exp_avg and exp_avg_sq), and with parameter groups each group's state and options under `state.\<g>.` and `param_groups.\<g>.`. `load_state_dict` restores it, so training continues with the same bits.
+    /// Set every array of `grads` to zero in place. The arrays are the caller's, so they are always zeroed: `set_to_none` is accepted as PyTorch takes it, and an array cannot be set to None. A later step on zero gradients still updates the optimizer's state (PyTorch's step skips a parameter whose gradient is None).
+    ///
+    /// Its arrays (through [`Options::array`]):
+    /// - `grads`: One float32 gradient per parameter, in the parameters' order and shapes; written in place.
     ///
     /// Its outputs:
-    /// - `state`: A flat dict: the step count t, the learning rate lr, each parameter's state buffer under state.\<i>, the options and the optimizer's scalars.
+    /// - `none`: Nothing (None).
+    ///
+    /// `zero_grad` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn zero_grad(&self, grads: &[ArrayMut<'_>], options: &Options<'_>) -> Result<()> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
+        arrays_.extend(grads.iter().map(|a| Some(a.array())));
+        self.inner.call_admit(M_RMSPROP__ZERO_GRAD.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
+    }
+
+    /// The optimizer's state in PyTorch's layout: a dict with 'state', a dict from each parameter's index to its 'step' and its buffers under PyTorch's names, each of its parameter's shape (no entry before the first step, as in PyTorch), and 'param_groups', a list of each group's options with 'params', the indices of its parameters. `load_state_dict` restores it, so training continues with the same bits.
+    ///
+    /// Its outputs:
+    /// - `state`: PyTorch's state dict: 'state', a dict from each parameter's index to its 'step' and its buffers under PyTorch's names (RMSprop 'square_avg', 'momentum_buffer' with momentum and 'grad_avg' when centered; Adagrad 'sum'; Adamax 'exp_avg' and 'exp_inf'; NAdam 'exp_avg', 'exp_avg_sq' and 'mu_product'; RAdam and LAMB 'exp_avg' and 'exp_avg_sq'; Lion 'exp_avg'; Adadelta 'square_avg' and 'acc_delta'), each of its parameter's shape, and 'param_groups', each group's options with 'params', the indices of its parameters.
     ///
     /// `state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
@@ -17702,17 +17787,65 @@ impl<'p> RMSprop<'p> {
         Ok(self.inner.call_admit(M_RMSPROP__STATE_DICT.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
-    /// Restore a state that `state_dict` returned: the step count and every buffer, which must match the registered parameters' sizes. Returns the optimizer.
+    /// Restore a state that `state_dict` returned: the learning rate and every parameter's step and buffers, which must match the registered parameters' sizes, and the saved options, which replace this optimizer's as in PyTorch (an RMSprop dict whose momentum is on where this one's is off, or the other way, or whose centered differs, is refused: its state holds other buffers). Returns None.
     ///
     /// Its outputs:
-    /// - `self`: The optimizer itself, so calls can be chained.
+    /// - `none`: Nothing (None).
     ///
     /// `load_state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
     pub fn load_state_dict(&self, options: &Options<'_>) -> Result<()> {
         let arrays_: [Option<ArrayRef<'_>>; 0] = [];
-        self.inner.call_admit(M_RMSPROP__LOAD_STATE_DICT.get()?, &arrays_, None, &["self"], Some(options))?;
+        self.inner.call_admit(M_RMSPROP__LOAD_STATE_DICT.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
+    }
+
+    /// The parameter groups, as PyTorch's `param_groups`: a list with each group's options (lr and the optimizer's own) and 'params', the indices of its parameters as `state_dict()` numbers them (PyTorch lists the parameter tensors; this optimizer holds none of its own). A method here (PyTorch's is an attribute): a group's option is set with `set_group_option` (PyTorch's `param_groups\[g\]\[name\] = value`).
+    ///
+    /// Its outputs:
+    /// - `groups`: A list of one dict per parameter group: its options and 'params'.
+    ///
+    /// `param_groups` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn param_groups(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_RMSPROP__PARAM_GROUPS.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// Add a parameter group, as PyTorch's `add_param_group`: `param_group` gives the group's options and how many arrays it holds ('params'), `params` the new arrays, which the steps update in place from here on as they do the first parameters (each step's gradients then follow the parameters in this order). The options it does not give are the ones the optimizer was constructed with. The new group's state starts fresh; every other group keeps its own. A parameter already in a group is refused.
+    ///
+    /// Its arrays (through [`Options::array`]):
+    /// - `held_params`: The registered parameter arrays, float32, in the order of `bind_params`; checked, not written.
+    /// - `params`: The new group's parameter arrays, float32; kept by the optimizer for its later steps, which write them in place.
+    ///
+    /// Its outputs:
+    /// - `none`: Nothing (None).
+    ///
+    /// `add_param_group` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn add_param_group(&mut self, params: &[ArrayMut<'p>], options: &Options<'_>) -> Result<()> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        arrays_.extend(self.held.iter().map(|a| Some(*a)));
+        arrays_.extend(params.iter().map(|a| Some(a.array())));
+        self.inner.call_admit(M_RMSPROP__ADD_PARAM_GROUP.get()?, &arrays_, None, &["none"], Some(options))?;
+        self.held.extend(params.iter().map(ArrayMut::array));
+        Ok(())
+    }
+
+    /// Set one option of a parameter group, as PyTorch's `optimizer.param_groups\[group\]\[name\] = value`: the next steps use it. `group` is the group's index (negative counts from the end), `name` one of the group's options as `param_groups()` names them ('lr', 'betas', 'weight_decay', ...). The learning rate is the one a schedule also writes.
+    ///
+    /// Its outputs:
+    /// - `none`: Nothing (None).
+    ///
+    /// `set_group_option` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn set_group_option(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_RMSPROP__SET_GROUP_OPTION.get()?, &arrays_, None, &["none"], Some(options))?;
         Ok(())
     }
 
@@ -17730,21 +17863,7 @@ impl<'p> RMSprop<'p> {
         Ok(())
     }
 
-    /// Set the `lr_schedule` property: a built-in learning-rate schedule that gives the learning rate of each step from the step count; None (or deleting the property) returns to the constant `lr`.
-    ///
-    /// Its outputs:
-    /// - `none`: Nothing (None).
-    ///
-    /// `set_lr_schedule` of the Python class: a typed core admission (its values checked by the core, in Python's
-    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
-    /// [`Value::Tensors`]).
-    pub fn set_lr_schedule(&self, options: &Options<'_>) -> Result<()> {
-        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
-        self.inner.call_admit(M_RMSPROP__SET_LR_SCHEDULE.get()?, &arrays_, None, &["none"], Some(options))?;
-        Ok(())
-    }
-
-    /// Set the `t` property: the number of steps taken, which the bias corrections and the schedule of the next step continue from.
+    /// Set the `t` property: the number of steps taken, which the bias corrections of the next step continue from.
     ///
     /// Its outputs:
     /// - `none`: Nothing (None).
@@ -17830,7 +17949,6 @@ impl<'p> RMSprop<'p> {
         #[doc = " Whether the state is resident on the device (`scalar`, BOOL)."] ro resident_() -> bool = attribute_bool(c"resident_");
         #[doc = " Running average of squared gradients (`[n]`, F32)."] ro square_avg() -> Matrix<f32> = attribute_matrix(c"square_avg");
         #[doc = " The state buffers, synchronized from the device (`[n]`, F32).\n\n Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro state() -> FunctionOutput = attribute_nested(c"state");
-        #[doc = " The schedule set, or None (`scalar`, ESTIMATOR)."] ro lr_schedule() -> f64 = attribute_f64(c"lr_schedule");
         #[doc = " Floats over all parameters (`scalar`, I64)."] ro n_total() -> i64 = attribute_i64(c"n_total");
     }
 
@@ -17887,9 +18005,12 @@ impl AdagradBuilder {
         #[doc = " L2 penalty. Python default: `0.0`."] weight_decay(f64) c"weight_decay" => |value| Value::Float(value);
         #[doc = " Starting value of the squared-gradient sum. Python default: `0.0`."] initial_accumulator_value(f64) c"initial_accumulator_value" => |value| Value::Float(value);
         #[doc = " Term added to the denominator. Python default: `1e-10`."] eps(f64) c"eps" => |value| Value::Float(value);
+        #[doc = " Must be None: the step's launches are this library's own choice (one step body); True or False is refused. Python default: `None`."] foreach(Option<bool>) c"foreach" => |value| match value { Some(v) => Value::Bool(v), None => Value::None };
+        #[doc = " Maximize the objective: the step uses the negated gradient, as torch.optim.Adagrad(maximize=True). Python default: `False`."] maximize(bool) c"maximize" => |value| Value::Bool(value);
         #[doc = " Numeric mode. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the computation runs. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " The Sequentials whose own parameters this optimizer updates in place (one or several, as torch's optimizer over several modules' parameters), given instead of `params` arrays (what `model.parameters()` gives an optimizer in Python). Each step writes the model's own weights, the storage its fit and train_step update, and the model is kept alive while the optimizer lives; the gradients are given as one flat vector per model, in the order the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it. Python default: `None`."] module(impl Into<Value>) c"module" => |value| value.into();
+        #[doc = " The Sequential (one, or a list of several) whose own parameters this optimizer updates where they live (as torch's optimizer over one or several modules' parameters), given instead of `params` arrays (what `model.parameters()` gives an optimizer in Python). Each step writes the model's own weights, the storage its fit and train_step update, and the model is kept alive while the optimizer lives; the gradients are given as one flat vector per model, in the order the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it. Python default: `None`."] module(impl Into<Value>) c"module" => |value| value.into();
+        #[doc = " Parameter groups, each with its own options, as PyTorch's param_groups: a list of ParamGroup, each giving how many of the parameters it holds ('params', a count) and the options it overrides (lr, weight_decay and this optimizer's own); the parameters (the `params` arrays, or the tensors of the models given as `module`) are taken in group order, and the options a group does not give are this optimizer's. A parameter in two groups is refused. None: one group of every parameter. In Python, PyTorch's form is taken too: a list of dicts, each with its own 'params', given as `params`. Python default: `None`."] groups(impl Into<Value>) c"groups" => |value| value.into();
     }
 
     /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
@@ -17899,22 +18020,25 @@ impl AdagradBuilder {
         self
     }
 
-    /// Makes the estimator over `params` (the caller's arrays, borrowed for the estimator's life: the core
-    /// writes them in place at every step; make each with [`ArrayRef::inout`]), handed once to `bind_params`;
+    /// Makes the estimator over `params` (the caller's arrays, borrowed mutably for the estimator's life:
+    /// the core writes them in place at every step; each an [`ArrayMut`]), handed once to `bind_params`;
     /// the core checks every value, in Python's words.
-    pub fn build<'p>(self, params: &[ArrayRef<'p>]) -> Result<Adagrad<'p>> {
-        let block_: Vec<(&str, ArrayRef<'_>)> = params.iter().map(|a| ("", *a)).collect();
+    pub fn build<'p>(self, params: &[ArrayMut<'p>]) -> Result<Adagrad<'p>> {
+        let block_: Vec<(&str, ArrayRef<'_>)> = params.iter().map(|a| ("", a.array())).collect();
         let inner = Estimator::make_block_static(c"Adagrad", self.params, &block_, None)?;
-        Ok(Adagrad { inner, held: params.to_vec() })
+        Ok(Adagrad { inner, held: params.iter().map(ArrayMut::array).collect() })
     }
 }
 
 static M_ADAGRAD__BIND_PARAMS: MethodCell = MethodCell::new(c"Adagrad", c"bind_params");
 static M_ADAGRAD__STEP: MethodCell = MethodCell::new(c"Adagrad", c"step");
+static M_ADAGRAD__ZERO_GRAD: MethodCell = MethodCell::new(c"Adagrad", c"zero_grad");
 static M_ADAGRAD__STATE_DICT: MethodCell = MethodCell::new(c"Adagrad", c"state_dict");
 static M_ADAGRAD__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"Adagrad", c"load_state_dict");
+static M_ADAGRAD__PARAM_GROUPS: MethodCell = MethodCell::new(c"Adagrad", c"param_groups");
+static M_ADAGRAD__ADD_PARAM_GROUP: MethodCell = MethodCell::new(c"Adagrad", c"add_param_group");
+static M_ADAGRAD__SET_GROUP_OPTION: MethodCell = MethodCell::new(c"Adagrad", c"set_group_option");
 static M_ADAGRAD__SET_LR: MethodCell = MethodCell::new(c"Adagrad", c"set_lr");
-static M_ADAGRAD__SET_LR_SCHEDULE: MethodCell = MethodCell::new(c"Adagrad", c"set_lr_schedule");
 static M_ADAGRAD__SET_T: MethodCell = MethodCell::new(c"Adagrad", c"set_t");
 static M_ADAGRAD__SET_STATE: MethodCell = MethodCell::new(c"Adagrad", c"set_state");
 static M_ADAGRAD__STEP_ALL_REDUCE: MethodCell = MethodCell::new(c"Adagrad", c"step_all_reduce");
@@ -17939,14 +18063,14 @@ impl<'p> Adagrad<'p> {
     /// `bind_params` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    fn bind_params(&self, params: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
+    fn bind_params(&self, params: &[ArrayMut<'_>], options: &Options<'_>) -> Result<()> {
         let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
-        arrays_.extend(params.iter().map(|a| Some(*a)));
+        arrays_.extend(params.iter().map(|a| Some(a.array())));
         self.inner.call_admit(M_ADAGRAD__BIND_PARAMS.get()?, &arrays_, None, &["none"], Some(options))?;
         Ok(())
     }
 
-    /// Take one optimization step: `grads`, one gradient per parameter in the parameters' order and shapes, update the parameters and the optimizer's state in place by its rule with its current learning rate, and the step count advances. Returns the optimizer.
+    /// Take one optimization step: `grads`, one gradient per parameter in the parameters' order and shapes, update the parameters and the optimizer's state in place by its rule with its current learning rate, and the step count advances. Returns the optimizer. An optimizer made over a model's parameters (`module=`, Python's `model.parameters()`) takes one flat gradient vector per model and updates the model's parameters where they live: on a GPU, on the device, with its state kept there between steps. Such a gradient may be a CUDA or ROCm array on this library's GPU (a PyTorch tensor through DLPack), read in place with nothing copied; a host array is copied to the GPU once per step. Parameter arrays may be CUDA or ROCm tensors on this library's GPU too, with their gradients: the step updates them there.
     ///
     /// Its arrays (through [`Options::array`]):
     /// - `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place.
@@ -17966,10 +18090,28 @@ impl<'p> Adagrad<'p> {
         Ok(())
     }
 
-    /// The optimizer's state as a flat dict: the step count and the per-parameter buffers (for example exp_avg and exp_avg_sq), and with parameter groups each group's state and options under `state.\<g>.` and `param_groups.\<g>.`. `load_state_dict` restores it, so training continues with the same bits.
+    /// Set every array of `grads` to zero in place. The arrays are the caller's, so they are always zeroed: `set_to_none` is accepted as PyTorch takes it, and an array cannot be set to None. A later step on zero gradients still updates the optimizer's state (PyTorch's step skips a parameter whose gradient is None).
+    ///
+    /// Its arrays (through [`Options::array`]):
+    /// - `grads`: One float32 gradient per parameter, in the parameters' order and shapes; written in place.
     ///
     /// Its outputs:
-    /// - `state`: A flat dict: the step count t, the learning rate lr, each parameter's state buffer under state.\<i>, the options and the optimizer's scalars.
+    /// - `none`: Nothing (None).
+    ///
+    /// `zero_grad` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn zero_grad(&self, grads: &[ArrayMut<'_>], options: &Options<'_>) -> Result<()> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
+        arrays_.extend(grads.iter().map(|a| Some(a.array())));
+        self.inner.call_admit(M_ADAGRAD__ZERO_GRAD.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
+    }
+
+    /// The optimizer's state in PyTorch's layout: a dict with 'state', a dict from each parameter's index to its 'step' and its buffers under PyTorch's names, each of its parameter's shape (no entry before the first step, as in PyTorch), and 'param_groups', a list of each group's options with 'params', the indices of its parameters. `load_state_dict` restores it, so training continues with the same bits.
+    ///
+    /// Its outputs:
+    /// - `state`: PyTorch's state dict: 'state', a dict from each parameter's index to its 'step' and its buffers under PyTorch's names (RMSprop 'square_avg', 'momentum_buffer' with momentum and 'grad_avg' when centered; Adagrad 'sum'; Adamax 'exp_avg' and 'exp_inf'; NAdam 'exp_avg', 'exp_avg_sq' and 'mu_product'; RAdam and LAMB 'exp_avg' and 'exp_avg_sq'; Lion 'exp_avg'; Adadelta 'square_avg' and 'acc_delta'), each of its parameter's shape, and 'param_groups', each group's options with 'params', the indices of its parameters.
     ///
     /// `state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
@@ -17979,17 +18121,65 @@ impl<'p> Adagrad<'p> {
         Ok(self.inner.call_admit(M_ADAGRAD__STATE_DICT.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
-    /// Restore a state that `state_dict` returned: the step count and every buffer, which must match the registered parameters' sizes. Returns the optimizer.
+    /// Restore a state that `state_dict` returned: the learning rate and every parameter's step and buffers, which must match the registered parameters' sizes, and the saved options, which replace this optimizer's as in PyTorch (an RMSprop dict whose momentum is on where this one's is off, or the other way, or whose centered differs, is refused: its state holds other buffers). Returns None.
     ///
     /// Its outputs:
-    /// - `self`: The optimizer itself, so calls can be chained.
+    /// - `none`: Nothing (None).
     ///
     /// `load_state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
     pub fn load_state_dict(&self, options: &Options<'_>) -> Result<()> {
         let arrays_: [Option<ArrayRef<'_>>; 0] = [];
-        self.inner.call_admit(M_ADAGRAD__LOAD_STATE_DICT.get()?, &arrays_, None, &["self"], Some(options))?;
+        self.inner.call_admit(M_ADAGRAD__LOAD_STATE_DICT.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
+    }
+
+    /// The parameter groups, as PyTorch's `param_groups`: a list with each group's options (lr and the optimizer's own) and 'params', the indices of its parameters as `state_dict()` numbers them (PyTorch lists the parameter tensors; this optimizer holds none of its own). A method here (PyTorch's is an attribute): a group's option is set with `set_group_option` (PyTorch's `param_groups\[g\]\[name\] = value`).
+    ///
+    /// Its outputs:
+    /// - `groups`: A list of one dict per parameter group: its options and 'params'.
+    ///
+    /// `param_groups` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn param_groups(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_ADAGRAD__PARAM_GROUPS.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// Add a parameter group, as PyTorch's `add_param_group`: `param_group` gives the group's options and how many arrays it holds ('params'), `params` the new arrays, which the steps update in place from here on as they do the first parameters (each step's gradients then follow the parameters in this order). The options it does not give are the ones the optimizer was constructed with. The new group's state starts fresh; every other group keeps its own. A parameter already in a group is refused.
+    ///
+    /// Its arrays (through [`Options::array`]):
+    /// - `held_params`: The registered parameter arrays, float32, in the order of `bind_params`; checked, not written.
+    /// - `params`: The new group's parameter arrays, float32; kept by the optimizer for its later steps, which write them in place.
+    ///
+    /// Its outputs:
+    /// - `none`: Nothing (None).
+    ///
+    /// `add_param_group` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn add_param_group(&mut self, params: &[ArrayMut<'p>], options: &Options<'_>) -> Result<()> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        arrays_.extend(self.held.iter().map(|a| Some(*a)));
+        arrays_.extend(params.iter().map(|a| Some(a.array())));
+        self.inner.call_admit(M_ADAGRAD__ADD_PARAM_GROUP.get()?, &arrays_, None, &["none"], Some(options))?;
+        self.held.extend(params.iter().map(ArrayMut::array));
+        Ok(())
+    }
+
+    /// Set one option of a parameter group, as PyTorch's `optimizer.param_groups\[group\]\[name\] = value`: the next steps use it. `group` is the group's index (negative counts from the end), `name` one of the group's options as `param_groups()` names them ('lr', 'betas', 'weight_decay', ...). The learning rate is the one a schedule also writes.
+    ///
+    /// Its outputs:
+    /// - `none`: Nothing (None).
+    ///
+    /// `set_group_option` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn set_group_option(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_ADAGRAD__SET_GROUP_OPTION.get()?, &arrays_, None, &["none"], Some(options))?;
         Ok(())
     }
 
@@ -18007,21 +18197,7 @@ impl<'p> Adagrad<'p> {
         Ok(())
     }
 
-    /// Set the `lr_schedule` property: a built-in learning-rate schedule that gives the learning rate of each step from the step count; None (or deleting the property) returns to the constant `lr`.
-    ///
-    /// Its outputs:
-    /// - `none`: Nothing (None).
-    ///
-    /// `set_lr_schedule` of the Python class: a typed core admission (its values checked by the core, in Python's
-    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
-    /// [`Value::Tensors`]).
-    pub fn set_lr_schedule(&self, options: &Options<'_>) -> Result<()> {
-        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
-        self.inner.call_admit(M_ADAGRAD__SET_LR_SCHEDULE.get()?, &arrays_, None, &["none"], Some(options))?;
-        Ok(())
-    }
-
-    /// Set the `t` property: the number of steps taken, which the bias corrections and the schedule of the next step continue from.
+    /// Set the `t` property: the number of steps taken, which the bias corrections of the next step continue from.
     ///
     /// Its outputs:
     /// - `none`: Nothing (None).
@@ -18107,7 +18283,6 @@ impl<'p> Adagrad<'p> {
         #[doc = " Whether the state is resident on the device (`scalar`, BOOL)."] ro resident_() -> bool = attribute_bool(c"resident_");
         #[doc = " Accumulated squared gradients (`[n]`, F32)."] ro sum() -> Matrix<f32> = attribute_matrix(c"sum");
         #[doc = " The state buffers (`[n]`, F32).\n\n Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro state() -> FunctionOutput = attribute_nested(c"state");
-        #[doc = " The schedule set, or None (`scalar`, ESTIMATOR)."] ro lr_schedule() -> f64 = attribute_f64(c"lr_schedule");
     }
 
     fn from_inner(inner: Estimator) -> Self {
@@ -18163,7 +18338,8 @@ impl LionBuilder {
         #[doc = " Decoupled weight decay. Python default: `0.0`."] weight_decay(f64) c"weight_decay" => |value| Value::Float(value);
         #[doc = " Numeric mode. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the computation runs. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " The Sequentials whose own parameters this optimizer updates in place (one or several, as torch's optimizer over several modules' parameters), given instead of `params` arrays (what `model.parameters()` gives an optimizer in Python). Each step writes the model's own weights, the storage its fit and train_step update, and the model is kept alive while the optimizer lives; the gradients are given as one flat vector per model, in the order the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it. Python default: `None`."] module(impl Into<Value>) c"module" => |value| value.into();
+        #[doc = " The Sequential (one, or a list of several) whose own parameters this optimizer updates where they live (as torch's optimizer over one or several modules' parameters), given instead of `params` arrays (what `model.parameters()` gives an optimizer in Python). Each step writes the model's own weights, the storage its fit and train_step update, and the model is kept alive while the optimizer lives; the gradients are given as one flat vector per model, in the order the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it. Python default: `None`."] module(impl Into<Value>) c"module" => |value| value.into();
+        #[doc = " Parameter groups, each with its own options, as PyTorch's param_groups: a list of ParamGroup, each giving how many of the parameters it holds ('params', a count) and the options it overrides (lr, weight_decay and this optimizer's own); the parameters (the `params` arrays, or the tensors of the models given as `module`) are taken in group order, and the options a group does not give are this optimizer's. A parameter in two groups is refused. None: one group of every parameter. In Python, PyTorch's form is taken too: a list of dicts, each with its own 'params', given as `params`. Python default: `None`."] groups(impl Into<Value>) c"groups" => |value| value.into();
     }
 
     /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
@@ -18173,22 +18349,25 @@ impl LionBuilder {
         self
     }
 
-    /// Makes the estimator over `params` (the caller's arrays, borrowed for the estimator's life: the core
-    /// writes them in place at every step; make each with [`ArrayRef::inout`]), handed once to `bind_params`;
+    /// Makes the estimator over `params` (the caller's arrays, borrowed mutably for the estimator's life:
+    /// the core writes them in place at every step; each an [`ArrayMut`]), handed once to `bind_params`;
     /// the core checks every value, in Python's words.
-    pub fn build<'p>(self, params: &[ArrayRef<'p>]) -> Result<Lion<'p>> {
-        let block_: Vec<(&str, ArrayRef<'_>)> = params.iter().map(|a| ("", *a)).collect();
+    pub fn build<'p>(self, params: &[ArrayMut<'p>]) -> Result<Lion<'p>> {
+        let block_: Vec<(&str, ArrayRef<'_>)> = params.iter().map(|a| ("", a.array())).collect();
         let inner = Estimator::make_block_static(c"Lion", self.params, &block_, None)?;
-        Ok(Lion { inner, held: params.to_vec() })
+        Ok(Lion { inner, held: params.iter().map(ArrayMut::array).collect() })
     }
 }
 
 static M_LION__BIND_PARAMS: MethodCell = MethodCell::new(c"Lion", c"bind_params");
 static M_LION__STEP: MethodCell = MethodCell::new(c"Lion", c"step");
+static M_LION__ZERO_GRAD: MethodCell = MethodCell::new(c"Lion", c"zero_grad");
 static M_LION__STATE_DICT: MethodCell = MethodCell::new(c"Lion", c"state_dict");
 static M_LION__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"Lion", c"load_state_dict");
+static M_LION__PARAM_GROUPS: MethodCell = MethodCell::new(c"Lion", c"param_groups");
+static M_LION__ADD_PARAM_GROUP: MethodCell = MethodCell::new(c"Lion", c"add_param_group");
+static M_LION__SET_GROUP_OPTION: MethodCell = MethodCell::new(c"Lion", c"set_group_option");
 static M_LION__SET_LR: MethodCell = MethodCell::new(c"Lion", c"set_lr");
-static M_LION__SET_LR_SCHEDULE: MethodCell = MethodCell::new(c"Lion", c"set_lr_schedule");
 static M_LION__SET_T: MethodCell = MethodCell::new(c"Lion", c"set_t");
 static M_LION__SET_STATE: MethodCell = MethodCell::new(c"Lion", c"set_state");
 static M_LION__STEP_ALL_REDUCE: MethodCell = MethodCell::new(c"Lion", c"step_all_reduce");
@@ -18213,14 +18392,14 @@ impl<'p> Lion<'p> {
     /// `bind_params` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    fn bind_params(&self, params: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
+    fn bind_params(&self, params: &[ArrayMut<'_>], options: &Options<'_>) -> Result<()> {
         let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
-        arrays_.extend(params.iter().map(|a| Some(*a)));
+        arrays_.extend(params.iter().map(|a| Some(a.array())));
         self.inner.call_admit(M_LION__BIND_PARAMS.get()?, &arrays_, None, &["none"], Some(options))?;
         Ok(())
     }
 
-    /// Take one optimization step: `grads`, one gradient per parameter in the parameters' order and shapes, update the parameters and the optimizer's state in place by its rule with its current learning rate, and the step count advances. Returns the optimizer.
+    /// Take one optimization step: `grads`, one gradient per parameter in the parameters' order and shapes, update the parameters and the optimizer's state in place by its rule with its current learning rate, and the step count advances. Returns the optimizer. An optimizer made over a model's parameters (`module=`, Python's `model.parameters()`) takes one flat gradient vector per model and updates the model's parameters where they live: on a GPU, on the device, with its state kept there between steps. Such a gradient may be a CUDA or ROCm array on this library's GPU (a PyTorch tensor through DLPack), read in place with nothing copied; a host array is copied to the GPU once per step. Parameter arrays may be CUDA or ROCm tensors on this library's GPU too, with their gradients: the step updates them there.
     ///
     /// Its arrays (through [`Options::array`]):
     /// - `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place.
@@ -18240,10 +18419,28 @@ impl<'p> Lion<'p> {
         Ok(())
     }
 
-    /// The optimizer's state as a flat dict: the step count and the per-parameter buffers (for example exp_avg and exp_avg_sq), and with parameter groups each group's state and options under `state.\<g>.` and `param_groups.\<g>.`. `load_state_dict` restores it, so training continues with the same bits.
+    /// Set every array of `grads` to zero in place. The arrays are the caller's, so they are always zeroed: `set_to_none` is accepted as PyTorch takes it, and an array cannot be set to None. A later step on zero gradients still updates the optimizer's state (PyTorch's step skips a parameter whose gradient is None).
+    ///
+    /// Its arrays (through [`Options::array`]):
+    /// - `grads`: One float32 gradient per parameter, in the parameters' order and shapes; written in place.
     ///
     /// Its outputs:
-    /// - `state`: A flat dict: the step count t, the learning rate lr, each parameter's state buffer under state.\<i>, the options and the optimizer's scalars.
+    /// - `none`: Nothing (None).
+    ///
+    /// `zero_grad` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn zero_grad(&self, grads: &[ArrayMut<'_>], options: &Options<'_>) -> Result<()> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
+        arrays_.extend(grads.iter().map(|a| Some(a.array())));
+        self.inner.call_admit(M_LION__ZERO_GRAD.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
+    }
+
+    /// The optimizer's state in PyTorch's layout: a dict with 'state', a dict from each parameter's index to its 'step' and its buffers under PyTorch's names, each of its parameter's shape (no entry before the first step, as in PyTorch), and 'param_groups', a list of each group's options with 'params', the indices of its parameters. `load_state_dict` restores it, so training continues with the same bits.
+    ///
+    /// Its outputs:
+    /// - `state`: PyTorch's state dict: 'state', a dict from each parameter's index to its 'step' and its buffers under PyTorch's names (RMSprop 'square_avg', 'momentum_buffer' with momentum and 'grad_avg' when centered; Adagrad 'sum'; Adamax 'exp_avg' and 'exp_inf'; NAdam 'exp_avg', 'exp_avg_sq' and 'mu_product'; RAdam and LAMB 'exp_avg' and 'exp_avg_sq'; Lion 'exp_avg'; Adadelta 'square_avg' and 'acc_delta'), each of its parameter's shape, and 'param_groups', each group's options with 'params', the indices of its parameters.
     ///
     /// `state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
@@ -18253,17 +18450,65 @@ impl<'p> Lion<'p> {
         Ok(self.inner.call_admit(M_LION__STATE_DICT.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
-    /// Restore a state that `state_dict` returned: the step count and every buffer, which must match the registered parameters' sizes. Returns the optimizer.
+    /// Restore a state that `state_dict` returned: the learning rate and every parameter's step and buffers, which must match the registered parameters' sizes, and the saved options, which replace this optimizer's as in PyTorch (an RMSprop dict whose momentum is on where this one's is off, or the other way, or whose centered differs, is refused: its state holds other buffers). Returns None.
     ///
     /// Its outputs:
-    /// - `self`: The optimizer itself, so calls can be chained.
+    /// - `none`: Nothing (None).
     ///
     /// `load_state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
     pub fn load_state_dict(&self, options: &Options<'_>) -> Result<()> {
         let arrays_: [Option<ArrayRef<'_>>; 0] = [];
-        self.inner.call_admit(M_LION__LOAD_STATE_DICT.get()?, &arrays_, None, &["self"], Some(options))?;
+        self.inner.call_admit(M_LION__LOAD_STATE_DICT.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
+    }
+
+    /// The parameter groups, as PyTorch's `param_groups`: a list with each group's options (lr and the optimizer's own) and 'params', the indices of its parameters as `state_dict()` numbers them (PyTorch lists the parameter tensors; this optimizer holds none of its own). A method here (PyTorch's is an attribute): a group's option is set with `set_group_option` (PyTorch's `param_groups\[g\]\[name\] = value`).
+    ///
+    /// Its outputs:
+    /// - `groups`: A list of one dict per parameter group: its options and 'params'.
+    ///
+    /// `param_groups` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn param_groups(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_LION__PARAM_GROUPS.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// Add a parameter group, as PyTorch's `add_param_group`: `param_group` gives the group's options and how many arrays it holds ('params'), `params` the new arrays, which the steps update in place from here on as they do the first parameters (each step's gradients then follow the parameters in this order). The options it does not give are the ones the optimizer was constructed with. The new group's state starts fresh; every other group keeps its own. A parameter already in a group is refused.
+    ///
+    /// Its arrays (through [`Options::array`]):
+    /// - `held_params`: The registered parameter arrays, float32, in the order of `bind_params`; checked, not written.
+    /// - `params`: The new group's parameter arrays, float32; kept by the optimizer for its later steps, which write them in place.
+    ///
+    /// Its outputs:
+    /// - `none`: Nothing (None).
+    ///
+    /// `add_param_group` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn add_param_group(&mut self, params: &[ArrayMut<'p>], options: &Options<'_>) -> Result<()> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        arrays_.extend(self.held.iter().map(|a| Some(*a)));
+        arrays_.extend(params.iter().map(|a| Some(a.array())));
+        self.inner.call_admit(M_LION__ADD_PARAM_GROUP.get()?, &arrays_, None, &["none"], Some(options))?;
+        self.held.extend(params.iter().map(ArrayMut::array));
+        Ok(())
+    }
+
+    /// Set one option of a parameter group, as PyTorch's `optimizer.param_groups\[group\]\[name\] = value`: the next steps use it. `group` is the group's index (negative counts from the end), `name` one of the group's options as `param_groups()` names them ('lr', 'betas', 'weight_decay', ...). The learning rate is the one a schedule also writes.
+    ///
+    /// Its outputs:
+    /// - `none`: Nothing (None).
+    ///
+    /// `set_group_option` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn set_group_option(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_LION__SET_GROUP_OPTION.get()?, &arrays_, None, &["none"], Some(options))?;
         Ok(())
     }
 
@@ -18281,21 +18526,7 @@ impl<'p> Lion<'p> {
         Ok(())
     }
 
-    /// Set the `lr_schedule` property: a built-in learning-rate schedule that gives the learning rate of each step from the step count; None (or deleting the property) returns to the constant `lr`.
-    ///
-    /// Its outputs:
-    /// - `none`: Nothing (None).
-    ///
-    /// `set_lr_schedule` of the Python class: a typed core admission (its values checked by the core, in Python's
-    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
-    /// [`Value::Tensors`]).
-    pub fn set_lr_schedule(&self, options: &Options<'_>) -> Result<()> {
-        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
-        self.inner.call_admit(M_LION__SET_LR_SCHEDULE.get()?, &arrays_, None, &["none"], Some(options))?;
-        Ok(())
-    }
-
-    /// Set the `t` property: the number of steps taken, which the bias corrections and the schedule of the next step continue from.
+    /// Set the `t` property: the number of steps taken, which the bias corrections of the next step continue from.
     ///
     /// Its outputs:
     /// - `none`: Nothing (None).
@@ -18381,7 +18612,6 @@ impl<'p> Lion<'p> {
         #[doc = " Whether the state is resident on the device (`scalar`, BOOL)."] ro resident_() -> bool = attribute_bool(c"resident_");
         #[doc = " Momentum buffer (`[n]`, F32)."] ro exp_avg() -> Matrix<f32> = attribute_matrix(c"exp_avg");
         #[doc = " The state buffers (`[n]`, F32).\n\n Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro state() -> FunctionOutput = attribute_nested(c"state");
-        #[doc = " The schedule set, or None (`scalar`, ESTIMATOR)."] ro lr_schedule() -> f64 = attribute_f64(c"lr_schedule");
     }
 
     fn from_inner(inner: Estimator) -> Self {
@@ -18437,10 +18667,12 @@ impl AdafactorBuilder {
         #[doc = " (eps0 or None, eps1). Python default: `None`."] eps(&[f64]) c"eps" => |value| Value::Numbers(value.to_vec());
         #[doc = " Clipping threshold of the update's RMS; >= 1. Python default: `1.0`."] d(f64) c"d" => |value| Value::Float(value);
         #[doc = " Decoupled weight decay; >= 0. Python default: `0.0`."] weight_decay(f64) c"weight_decay" => |value| Value::Float(value);
+        #[doc = " Must be None: the step's launches are this library's own choice (one step body); True or False is refused. Python default: `None`."] foreach(Option<bool>) c"foreach" => |value| match value { Some(v) => Value::Bool(v), None => Value::None };
         #[doc = " Ascend the gradient. Python default: `False`."] maximize(bool) c"maximize" => |value| Value::Bool(value);
         #[doc = " Numeric mode. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the computation runs. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " The Sequentials whose own parameters this optimizer updates in place (one or several, as torch's optimizer over several modules' parameters), given instead of `params` arrays (what `model.parameters()` gives an optimizer in Python). Each step writes the model's own weights, the storage its fit and train_step update, and the model is kept alive while the optimizer lives; the gradients are given as one flat vector per model, in the order the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it. Python default: `None`."] module(impl Into<Value>) c"module" => |value| value.into();
+        #[doc = " The Sequential (one, or a list of several) whose own parameters this optimizer updates where they live (as torch's optimizer over one or several modules' parameters), given instead of `params` arrays (what `model.parameters()` gives an optimizer in Python). Each step writes the model's own weights, the storage its fit and train_step update, and the model is kept alive while the optimizer lives; the gradients are given as one flat vector per model, in the order the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it. Python default: `None`."] module(impl Into<Value>) c"module" => |value| value.into();
+        #[doc = " Parameter groups, each with its own options, as PyTorch's param_groups: a list of ParamGroup, each giving how many of the parameters it holds ('params', a count) and the options it overrides (lr, weight_decay and this optimizer's own); the parameters (the `params` arrays, or the tensors of the models given as `module`) are taken in group order, and the options a group does not give are this optimizer's. A parameter in two groups is refused. None: one group of every parameter. In Python, PyTorch's form is taken too: a list of dicts, each with its own 'params', given as `params`. Python default: `None`."] groups(impl Into<Value>) c"groups" => |value| value.into();
     }
 
     /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
@@ -18450,24 +18682,27 @@ impl AdafactorBuilder {
         self
     }
 
-    /// Makes the estimator over `params` (the caller's arrays, borrowed for the estimator's life: the core
-    /// writes them in place at every step; make each with [`ArrayRef::inout`]), handed once to `bind_params`;
+    /// Makes the estimator over `params` (the caller's arrays, borrowed mutably for the estimator's life:
+    /// the core writes them in place at every step; each an [`ArrayMut`]), handed once to `bind_params`;
     /// the core checks every value, in Python's words.
-    pub fn build<'p>(self, params: &[ArrayRef<'p>]) -> Result<Adafactor<'p>> {
-        let block_: Vec<(&str, ArrayRef<'_>)> = params.iter().map(|a| ("", *a)).collect();
+    pub fn build<'p>(self, params: &[ArrayMut<'p>]) -> Result<Adafactor<'p>> {
+        let block_: Vec<(&str, ArrayRef<'_>)> = params.iter().map(|a| ("", a.array())).collect();
         let inner = Estimator::make_block_static(c"Adafactor", self.params, &block_, None)?;
-        Ok(Adafactor { inner, held: params.to_vec() })
+        Ok(Adafactor { inner, held: params.iter().map(ArrayMut::array).collect() })
     }
 }
 
 static M_ADAFACTOR__BIND_PARAMS: MethodCell = MethodCell::new(c"Adafactor", c"bind_params");
 static M_ADAFACTOR__STEP: MethodCell = MethodCell::new(c"Adafactor", c"step");
+static M_ADAFACTOR__ZERO_GRAD: MethodCell = MethodCell::new(c"Adafactor", c"zero_grad");
 static M_ADAFACTOR__SET_LR: MethodCell = MethodCell::new(c"Adafactor", c"set_lr");
-static M_ADAFACTOR__SET_LR_SCHEDULE: MethodCell = MethodCell::new(c"Adafactor", c"set_lr_schedule");
 static M_ADAFACTOR__SET_T: MethodCell = MethodCell::new(c"Adafactor", c"set_t");
 static M_ADAFACTOR__SET_STATE: MethodCell = MethodCell::new(c"Adafactor", c"set_state");
 static M_ADAFACTOR__STATE_DICT: MethodCell = MethodCell::new(c"Adafactor", c"state_dict");
 static M_ADAFACTOR__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"Adafactor", c"load_state_dict");
+static M_ADAFACTOR__PARAM_GROUPS: MethodCell = MethodCell::new(c"Adafactor", c"param_groups");
+static M_ADAFACTOR__ADD_PARAM_GROUP: MethodCell = MethodCell::new(c"Adafactor", c"add_param_group");
+static M_ADAFACTOR__SET_GROUP_OPTION: MethodCell = MethodCell::new(c"Adafactor", c"set_group_option");
 static M_ADAFACTOR__STATE_ITEMS: MethodCell = MethodCell::new(c"Adafactor", c"state_items");
 static M_ADAFACTOR__STEP_ALL_REDUCE: MethodCell = MethodCell::new(c"Adafactor", c"step_all_reduce");
 static M_ADAFACTOR__JOIN: MethodCell = MethodCell::new(c"Adafactor", c"join");
@@ -18491,14 +18726,14 @@ impl<'p> Adafactor<'p> {
     /// `bind_params` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    fn bind_params(&self, params: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
+    fn bind_params(&self, params: &[ArrayMut<'_>], options: &Options<'_>) -> Result<()> {
         let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
-        arrays_.extend(params.iter().map(|a| Some(*a)));
+        arrays_.extend(params.iter().map(|a| Some(a.array())));
         self.inner.call_admit(M_ADAFACTOR__BIND_PARAMS.get()?, &arrays_, None, &["none"], Some(options))?;
         Ok(())
     }
 
-    /// Take one optimization step: `grads`, one gradient per parameter in the parameters' order and shapes, update the parameters and the optimizer's state in place by its rule with its current learning rate, and the step count advances. Returns the optimizer.
+    /// Take one optimization step: `grads`, one gradient per parameter in the parameters' order and shapes, update the parameters and the optimizer's state in place by its rule with its current learning rate, and the step count advances. Returns the optimizer. An optimizer made over a model's parameters (`module=`, Python's `model.parameters()`) takes one flat gradient vector per model and updates the model's parameters where they live: on a GPU, on the device, with its state kept there between steps. Such a gradient may be a CUDA or ROCm array on this library's GPU (a PyTorch tensor through DLPack), read in place with nothing copied; a host array is copied to the GPU once per step. Parameter arrays may be CUDA or ROCm tensors on this library's GPU too, with their gradients: the step updates them there.
     ///
     /// Its arrays (through [`Options::array`]):
     /// - `params`: The registered parameter arrays (vectors or matrices), float32, in the order of `bind_params`; read and written in place.
@@ -18518,6 +18753,24 @@ impl<'p> Adafactor<'p> {
         Ok(())
     }
 
+    /// Set every array of `grads` to zero in place. The arrays are the caller's, so they are always zeroed: `set_to_none` is accepted as PyTorch takes it, and an array cannot be set to None. A later step on zero gradients still updates the optimizer's state (PyTorch's step skips a parameter whose gradient is None).
+    ///
+    /// Its arrays (through [`Options::array`]):
+    /// - `grads`: One float32 gradient per parameter, in the parameters' order and shapes; written in place.
+    ///
+    /// Its outputs:
+    /// - `none`: Nothing (None).
+    ///
+    /// `zero_grad` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn zero_grad(&self, grads: &[ArrayMut<'_>], options: &Options<'_>) -> Result<()> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
+        arrays_.extend(grads.iter().map(|a| Some(a.array())));
+        self.inner.call_admit(M_ADAFACTOR__ZERO_GRAD.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
+    }
+
     /// Set the `lr` property: the learning rate the next steps use.
     ///
     /// Its outputs:
@@ -18532,21 +18785,7 @@ impl<'p> Adafactor<'p> {
         Ok(())
     }
 
-    /// Set the `lr_schedule` property: a built-in learning-rate schedule that gives the learning rate of each step from the step count; None (or deleting the property) returns to the constant `lr`.
-    ///
-    /// Its outputs:
-    /// - `none`: Nothing (None).
-    ///
-    /// `set_lr_schedule` of the Python class: a typed core admission (its values checked by the core, in Python's
-    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
-    /// [`Value::Tensors`]).
-    pub fn set_lr_schedule(&self, options: &Options<'_>) -> Result<()> {
-        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
-        self.inner.call_admit(M_ADAFACTOR__SET_LR_SCHEDULE.get()?, &arrays_, None, &["none"], Some(options))?;
-        Ok(())
-    }
-
-    /// Set the `t` property: the number of steps taken, which the bias corrections and the schedule of the next step continue from.
+    /// Set the `t` property: the number of steps taken, which the bias corrections of the next step continue from.
     ///
     /// Its outputs:
     /// - `none`: Nothing (None).
@@ -18574,10 +18813,10 @@ impl<'p> Adafactor<'p> {
         Ok(())
     }
 
-    /// The optimizer's state as a flat dict: the step count and the per-parameter buffers (for example exp_avg and exp_avg_sq), and with parameter groups each group's state and options under `state.\<g>.` and `param_groups.\<g>.`. `load_state_dict` restores it, so training continues with the same bits.
+    /// The optimizer's state in PyTorch's layout: a dict with 'state', a dict from each parameter's index to its 'step' and its buffers under PyTorch's names, each of its parameter's shape (no entry before the first step, as in PyTorch), and 'param_groups', a list of each group's options with 'params', the indices of its parameters. `load_state_dict` restores it, so training continues with the same bits.
     ///
     /// Its outputs:
-    /// - `state`: A flat dict: the step count t, the learning rate lr, and per parameter i state.\<i>.row_var and state.\<i>.col_var for a matrix or state.\<i>.variance for a vector.
+    /// - `state`: PyTorch's state dict: 'state', a dict from each parameter's index to its 'step' and 'row_var' and 'col_var' for a matrix or 'variance' for a vector, and 'param_groups', each group's options with 'params'. eps\[0\] None is given as float32's machine epsilon, the value the step uses.
     ///
     /// `state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
@@ -18587,17 +18826,65 @@ impl<'p> Adafactor<'p> {
         Ok(self.inner.call_admit(M_ADAFACTOR__STATE_DICT.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
-    /// Restore a state that `state_dict` returned: the step count and every buffer, which must match the registered parameters' sizes. Returns the optimizer.
+    /// Restore a state that `state_dict` returned: the learning rate and every parameter's step and factors, which must match the registered parameters' sizes, and the saved options, which replace this optimizer's as in PyTorch. Returns None.
     ///
     /// Its outputs:
-    /// - `self`: The optimizer itself, so calls can be chained.
+    /// - `none`: Nothing (None).
     ///
     /// `load_state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
     pub fn load_state_dict(&self, options: &Options<'_>) -> Result<()> {
         let arrays_: [Option<ArrayRef<'_>>; 0] = [];
-        self.inner.call_admit(M_ADAFACTOR__LOAD_STATE_DICT.get()?, &arrays_, None, &["self"], Some(options))?;
+        self.inner.call_admit(M_ADAFACTOR__LOAD_STATE_DICT.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
+    }
+
+    /// The parameter groups, as PyTorch's `param_groups`: a list with each group's options (lr, beta2_decay, eps, d, weight_decay, maximize) and 'params', the indices of its parameters as `state_dict()` numbers them. A method here (PyTorch's is an attribute): a group's option is set with `set_group_option` (PyTorch's `param_groups\[g\]\[name\] = value`).
+    ///
+    /// Its outputs:
+    /// - `groups`: A list of one dict per parameter group: its options and 'params'.
+    ///
+    /// `param_groups` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn param_groups(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_ADAFACTOR__PARAM_GROUPS.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// Add a parameter group, as PyTorch's `add_param_group`: `param_group` gives the group's options and how many arrays it holds ('params'), `params` the new arrays, which the steps update in place from here on as they do the first parameters (each step's gradients then follow the parameters in this order). The options it does not give are the ones the optimizer was constructed with. The new group's state starts fresh; every other group keeps its own. A parameter already in a group is refused.
+    ///
+    /// Its arrays (through [`Options::array`]):
+    /// - `held_params`: The registered parameter arrays, float32, in the order of `bind_params`; checked, not written.
+    /// - `params`: The new group's parameter arrays, float32; kept by the optimizer for its later steps, which write them in place.
+    ///
+    /// Its outputs:
+    /// - `none`: Nothing (None).
+    ///
+    /// `add_param_group` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn add_param_group(&mut self, params: &[ArrayMut<'p>], options: &Options<'_>) -> Result<()> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        arrays_.extend(self.held.iter().map(|a| Some(*a)));
+        arrays_.extend(params.iter().map(|a| Some(a.array())));
+        self.inner.call_admit(M_ADAFACTOR__ADD_PARAM_GROUP.get()?, &arrays_, None, &["none"], Some(options))?;
+        self.held.extend(params.iter().map(ArrayMut::array));
+        Ok(())
+    }
+
+    /// Set one option of a parameter group, as PyTorch's `optimizer.param_groups\[group\]\[name\] = value`: the next steps use it. `group` is the group's index (negative counts from the end), `name` one of the group's options as `param_groups()` names them ('lr', 'betas', 'weight_decay', ...). The learning rate is the one a schedule also writes.
+    ///
+    /// Its outputs:
+    /// - `none`: Nothing (None).
+    ///
+    /// `set_group_option` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn set_group_option(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_ADAFACTOR__SET_GROUP_OPTION.get()?, &arrays_, None, &["none"], Some(options))?;
         Ok(())
     }
 
@@ -18672,7 +18959,6 @@ impl<'p> Adafactor<'p> {
         #[doc = " The whole step state the next step reads, as float32 words (float64 values as their two halves) (`[w]`, F32)."] ro step_state_() -> Matrix<f32> = attribute_matrix(c"step_state_");
         #[doc = " Whether the state is resident on the device (`scalar`, BOOL)."] ro resident_() -> bool = attribute_bool(c"resident_");
         #[doc = " Per parameter: {'row_var', 'col_var'} for a matrix, {'variance'} for a vector (`[k]`, F32).\n\n Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro state() -> FunctionOutput = attribute_nested(c"state");
-        #[doc = " The schedule set, or None (`scalar`, ESTIMATOR)."] ro lr_schedule() -> f64 = attribute_f64(c"lr_schedule");
     }
 
     fn from_inner(inner: Estimator) -> Self {
@@ -18729,12 +19015,13 @@ impl LAMBBuilder {
         #[doc = " Term added to the denominator. Python default: `1e-06`."] eps(f64) c"eps" => |value| Value::Float(value);
         #[doc = " Weight decay. Python default: `0.01`."] weight_decay(f64) c"weight_decay" => |value| Value::Float(value);
         #[doc = " Average the gradient into the first moment. Python default: `True`."] grad_averaging(bool) c"grad_averaging" => |value| Value::Bool(value);
-        #[doc = " Clip the global gradient norm to this value; None does not clip. Python default: `1.0`."] max_grad_norm(Option<f64>) c"max_grad_norm" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
+        #[doc = " Clip the global gradient norm, one norm over every parameter group's gradients, to this value; None does not clip. Python default: `1.0`."] max_grad_norm(Option<f64>) c"max_grad_norm" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
         #[doc = " Cap the trust ratio at 1. Python default: `False`."] trust_clip(bool) c"trust_clip" => |value| Value::Bool(value);
         #[doc = " Apply the trust ratio also without weight decay. Python default: `False`."] always_adapt(bool) c"always_adapt" => |value| Value::Bool(value);
         #[doc = " Numeric mode. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the computation runs. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " The Sequentials whose own parameters this optimizer updates in place (one or several, as torch's optimizer over several modules' parameters), given instead of `params` arrays (what `model.parameters()` gives an optimizer in Python). Each step writes the model's own weights, the storage its fit and train_step update, and the model is kept alive while the optimizer lives; the gradients are given as one flat vector per model, in the order the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it. Python default: `None`."] module(impl Into<Value>) c"module" => |value| value.into();
+        #[doc = " The Sequential (one, or a list of several) whose own parameters this optimizer updates where they live (as torch's optimizer over one or several modules' parameters), given instead of `params` arrays (what `model.parameters()` gives an optimizer in Python). Each step writes the model's own weights, the storage its fit and train_step update, and the model is kept alive while the optimizer lives; the gradients are given as one flat vector per model, in the order the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it. Python default: `None`."] module(impl Into<Value>) c"module" => |value| value.into();
+        #[doc = " Parameter groups, each with its own options, as PyTorch's param_groups: a list of ParamGroup, each giving how many of the parameters it holds ('params', a count) and the options it overrides (lr, weight_decay and this optimizer's own); the parameters (the `params` arrays, or the tensors of the models given as `module`) are taken in group order, and the options a group does not give are this optimizer's. A parameter in two groups is refused. None: one group of every parameter. In Python, PyTorch's form is taken too: a list of dicts, each with its own 'params', given as `params`. Python default: `None`."] groups(impl Into<Value>) c"groups" => |value| value.into();
     }
 
     /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
@@ -18744,22 +19031,25 @@ impl LAMBBuilder {
         self
     }
 
-    /// Makes the estimator over `params` (the caller's arrays, borrowed for the estimator's life: the core
-    /// writes them in place at every step; make each with [`ArrayRef::inout`]), handed once to `bind_params`;
+    /// Makes the estimator over `params` (the caller's arrays, borrowed mutably for the estimator's life:
+    /// the core writes them in place at every step; each an [`ArrayMut`]), handed once to `bind_params`;
     /// the core checks every value, in Python's words.
-    pub fn build<'p>(self, params: &[ArrayRef<'p>]) -> Result<LAMB<'p>> {
-        let block_: Vec<(&str, ArrayRef<'_>)> = params.iter().map(|a| ("", *a)).collect();
+    pub fn build<'p>(self, params: &[ArrayMut<'p>]) -> Result<LAMB<'p>> {
+        let block_: Vec<(&str, ArrayRef<'_>)> = params.iter().map(|a| ("", a.array())).collect();
         let inner = Estimator::make_block_static(c"LAMB", self.params, &block_, None)?;
-        Ok(LAMB { inner, held: params.to_vec() })
+        Ok(LAMB { inner, held: params.iter().map(ArrayMut::array).collect() })
     }
 }
 
 static M_LAMB__BIND_PARAMS: MethodCell = MethodCell::new(c"LAMB", c"bind_params");
 static M_LAMB__STEP: MethodCell = MethodCell::new(c"LAMB", c"step");
+static M_LAMB__ZERO_GRAD: MethodCell = MethodCell::new(c"LAMB", c"zero_grad");
 static M_LAMB__STATE_DICT: MethodCell = MethodCell::new(c"LAMB", c"state_dict");
 static M_LAMB__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"LAMB", c"load_state_dict");
+static M_LAMB__PARAM_GROUPS: MethodCell = MethodCell::new(c"LAMB", c"param_groups");
+static M_LAMB__ADD_PARAM_GROUP: MethodCell = MethodCell::new(c"LAMB", c"add_param_group");
+static M_LAMB__SET_GROUP_OPTION: MethodCell = MethodCell::new(c"LAMB", c"set_group_option");
 static M_LAMB__SET_LR: MethodCell = MethodCell::new(c"LAMB", c"set_lr");
-static M_LAMB__SET_LR_SCHEDULE: MethodCell = MethodCell::new(c"LAMB", c"set_lr_schedule");
 static M_LAMB__SET_T: MethodCell = MethodCell::new(c"LAMB", c"set_t");
 static M_LAMB__SET_FLAGS: MethodCell = MethodCell::new(c"LAMB", c"set_flags");
 static M_LAMB__SET_STATE: MethodCell = MethodCell::new(c"LAMB", c"set_state");
@@ -18785,14 +19075,14 @@ impl<'p> LAMB<'p> {
     /// `bind_params` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    fn bind_params(&self, params: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
+    fn bind_params(&self, params: &[ArrayMut<'_>], options: &Options<'_>) -> Result<()> {
         let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
-        arrays_.extend(params.iter().map(|a| Some(*a)));
+        arrays_.extend(params.iter().map(|a| Some(a.array())));
         self.inner.call_admit(M_LAMB__BIND_PARAMS.get()?, &arrays_, None, &["none"], Some(options))?;
         Ok(())
     }
 
-    /// Take one optimization step: `grads`, one gradient per parameter in the parameters' order and shapes, update the parameters and the optimizer's state in place by its rule with its current learning rate, and the step count advances. Returns the optimizer.
+    /// Take one optimization step: `grads`, one gradient per parameter in the parameters' order and shapes, update the parameters and the optimizer's state in place by its rule with its current learning rate, and the step count advances. Returns the optimizer. An optimizer made over a model's parameters (`module=`, Python's `model.parameters()`) takes one flat gradient vector per model and updates the model's parameters where they live: on a GPU, on the device, with its state kept there between steps. Such a gradient may be a CUDA or ROCm array on this library's GPU (a PyTorch tensor through DLPack), read in place with nothing copied; a host array is copied to the GPU once per step. Parameter arrays may be CUDA or ROCm tensors on this library's GPU too, with their gradients: the step updates them there.
     ///
     /// Its arrays (through [`Options::array`]):
     /// - `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place.
@@ -18812,10 +19102,28 @@ impl<'p> LAMB<'p> {
         Ok(())
     }
 
-    /// The optimizer's state as a flat dict: the step count and the per-parameter buffers (for example exp_avg and exp_avg_sq), and with parameter groups each group's state and options under `state.\<g>.` and `param_groups.\<g>.`. `load_state_dict` restores it, so training continues with the same bits.
+    /// Set every array of `grads` to zero in place. The arrays are the caller's, so they are always zeroed: `set_to_none` is accepted as PyTorch takes it, and an array cannot be set to None. A later step on zero gradients still updates the optimizer's state (PyTorch's step skips a parameter whose gradient is None).
+    ///
+    /// Its arrays (through [`Options::array`]):
+    /// - `grads`: One float32 gradient per parameter, in the parameters' order and shapes; written in place.
     ///
     /// Its outputs:
-    /// - `state`: A flat dict: the step count t, the learning rate lr, each parameter's state buffer under state.\<i>, the options and the optimizer's scalars.
+    /// - `none`: Nothing (None).
+    ///
+    /// `zero_grad` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn zero_grad(&self, grads: &[ArrayMut<'_>], options: &Options<'_>) -> Result<()> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
+        arrays_.extend(grads.iter().map(|a| Some(a.array())));
+        self.inner.call_admit(M_LAMB__ZERO_GRAD.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
+    }
+
+    /// The optimizer's state in PyTorch's layout: a dict with 'state', a dict from each parameter's index to its 'step' and its buffers under PyTorch's names, each of its parameter's shape (no entry before the first step, as in PyTorch), and 'param_groups', a list of each group's options with 'params', the indices of its parameters. `load_state_dict` restores it, so training continues with the same bits.
+    ///
+    /// Its outputs:
+    /// - `state`: PyTorch's state dict: 'state', a dict from each parameter's index to its 'step' and its buffers under PyTorch's names (RMSprop 'square_avg', 'momentum_buffer' with momentum and 'grad_avg' when centered; Adagrad 'sum'; Adamax 'exp_avg' and 'exp_inf'; NAdam 'exp_avg', 'exp_avg_sq' and 'mu_product'; RAdam and LAMB 'exp_avg' and 'exp_avg_sq'; Lion 'exp_avg'; Adadelta 'square_avg' and 'acc_delta'), each of its parameter's shape, and 'param_groups', each group's options with 'params', the indices of its parameters.
     ///
     /// `state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
@@ -18825,17 +19133,65 @@ impl<'p> LAMB<'p> {
         Ok(self.inner.call_admit(M_LAMB__STATE_DICT.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
-    /// Restore a state that `state_dict` returned: the step count and every buffer, which must match the registered parameters' sizes. Returns the optimizer.
+    /// Restore a state that `state_dict` returned: the learning rate and every parameter's step and buffers, which must match the registered parameters' sizes, and the saved options, which replace this optimizer's as in PyTorch (an RMSprop dict whose momentum is on where this one's is off, or the other way, or whose centered differs, is refused: its state holds other buffers). Returns None.
     ///
     /// Its outputs:
-    /// - `self`: The optimizer itself, so calls can be chained.
+    /// - `none`: Nothing (None).
     ///
     /// `load_state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
     pub fn load_state_dict(&self, options: &Options<'_>) -> Result<()> {
         let arrays_: [Option<ArrayRef<'_>>; 0] = [];
-        self.inner.call_admit(M_LAMB__LOAD_STATE_DICT.get()?, &arrays_, None, &["self"], Some(options))?;
+        self.inner.call_admit(M_LAMB__LOAD_STATE_DICT.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
+    }
+
+    /// The parameter groups, as PyTorch's `param_groups`: a list with each group's options (lr and the optimizer's own) and 'params', the indices of its parameters as `state_dict()` numbers them (PyTorch lists the parameter tensors; this optimizer holds none of its own). A method here (PyTorch's is an attribute): a group's option is set with `set_group_option` (PyTorch's `param_groups\[g\]\[name\] = value`).
+    ///
+    /// Its outputs:
+    /// - `groups`: A list of one dict per parameter group: its options and 'params'.
+    ///
+    /// `param_groups` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn param_groups(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_LAMB__PARAM_GROUPS.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// Add a parameter group, as PyTorch's `add_param_group`: `param_group` gives the group's options and how many arrays it holds ('params'), `params` the new arrays, which the steps update in place from here on as they do the first parameters (each step's gradients then follow the parameters in this order). The options it does not give are the ones the optimizer was constructed with. The new group's state starts fresh; every other group keeps its own. A parameter already in a group is refused.
+    ///
+    /// Its arrays (through [`Options::array`]):
+    /// - `held_params`: The registered parameter arrays, float32, in the order of `bind_params`; checked, not written.
+    /// - `params`: The new group's parameter arrays, float32; kept by the optimizer for its later steps, which write them in place.
+    ///
+    /// Its outputs:
+    /// - `none`: Nothing (None).
+    ///
+    /// `add_param_group` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn add_param_group(&mut self, params: &[ArrayMut<'p>], options: &Options<'_>) -> Result<()> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        arrays_.extend(self.held.iter().map(|a| Some(*a)));
+        arrays_.extend(params.iter().map(|a| Some(a.array())));
+        self.inner.call_admit(M_LAMB__ADD_PARAM_GROUP.get()?, &arrays_, None, &["none"], Some(options))?;
+        self.held.extend(params.iter().map(ArrayMut::array));
+        Ok(())
+    }
+
+    /// Set one option of a parameter group, as PyTorch's `optimizer.param_groups\[group\]\[name\] = value`: the next steps use it. `group` is the group's index (negative counts from the end), `name` one of the group's options as `param_groups()` names them ('lr', 'betas', 'weight_decay', ...). The learning rate is the one a schedule also writes.
+    ///
+    /// Its outputs:
+    /// - `none`: Nothing (None).
+    ///
+    /// `set_group_option` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn set_group_option(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_LAMB__SET_GROUP_OPTION.get()?, &arrays_, None, &["none"], Some(options))?;
         Ok(())
     }
 
@@ -18853,21 +19209,7 @@ impl<'p> LAMB<'p> {
         Ok(())
     }
 
-    /// Set the `lr_schedule` property: a built-in learning-rate schedule that gives the learning rate of each step from the step count; None (or deleting the property) returns to the constant `lr`.
-    ///
-    /// Its outputs:
-    /// - `none`: Nothing (None).
-    ///
-    /// `set_lr_schedule` of the Python class: a typed core admission (its values checked by the core, in Python's
-    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
-    /// [`Value::Tensors`]).
-    pub fn set_lr_schedule(&self, options: &Options<'_>) -> Result<()> {
-        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
-        self.inner.call_admit(M_LAMB__SET_LR_SCHEDULE.get()?, &arrays_, None, &["none"], Some(options))?;
-        Ok(())
-    }
-
-    /// Set the `t` property: the number of steps taken, which the bias corrections and the schedule of the next step continue from.
+    /// Set the `t` property: the number of steps taken, which the bias corrections of the next step continue from.
     ///
     /// Its outputs:
     /// - `none`: Nothing (None).
@@ -18967,7 +19309,6 @@ impl<'p> LAMB<'p> {
         #[doc = " Whether the state is resident on the device (`scalar`, BOOL)."] ro resident_() -> bool = attribute_bool(c"resident_");
         #[doc = " bit0 trust_clip, bit1 always_adapt, bit2 grad_averaging, bit3 bias_correction, bit4 the global gradient-norm clip (`scalar`, I64)."] ro flags() -> i64 = attribute_i64(c"flags");
         #[doc = " The state buffers (`[n]`, F32).\n\n Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro state() -> FunctionOutput = attribute_nested(c"state");
-        #[doc = " The schedule set, or None (`scalar`, ESTIMATOR)."] ro lr_schedule() -> f64 = attribute_f64(c"lr_schedule");
     }
 
     fn from_inner(inner: Estimator) -> Self {
@@ -19022,9 +19363,12 @@ impl AdamaxBuilder {
         #[doc = " Each in [0, 1). Python default: `(0.9, 0.999)`."] betas(&[f64]) c"betas" => |value| Value::Numbers(value.to_vec());
         #[doc = " Term added to the norm. Python default: `1e-08`."] eps(f64) c"eps" => |value| Value::Float(value);
         #[doc = " L2 penalty. Python default: `0.0`."] weight_decay(f64) c"weight_decay" => |value| Value::Float(value);
+        #[doc = " Must be None: the step's launches are this library's own choice (one step body); True or False is refused. Python default: `None`."] foreach(Option<bool>) c"foreach" => |value| match value { Some(v) => Value::Bool(v), None => Value::None };
+        #[doc = " Maximize the objective: the step uses the negated gradient, as torch.optim.Adamax(maximize=True). Python default: `False`."] maximize(bool) c"maximize" => |value| Value::Bool(value);
         #[doc = " Numeric mode. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the computation runs. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " The Sequentials whose own parameters this optimizer updates in place (one or several, as torch's optimizer over several modules' parameters), given instead of `params` arrays (what `model.parameters()` gives an optimizer in Python). Each step writes the model's own weights, the storage its fit and train_step update, and the model is kept alive while the optimizer lives; the gradients are given as one flat vector per model, in the order the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it. Python default: `None`."] module(impl Into<Value>) c"module" => |value| value.into();
+        #[doc = " The Sequential (one, or a list of several) whose own parameters this optimizer updates where they live (as torch's optimizer over one or several modules' parameters), given instead of `params` arrays (what `model.parameters()` gives an optimizer in Python). Each step writes the model's own weights, the storage its fit and train_step update, and the model is kept alive while the optimizer lives; the gradients are given as one flat vector per model, in the order the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it. Python default: `None`."] module(impl Into<Value>) c"module" => |value| value.into();
+        #[doc = " Parameter groups, each with its own options, as PyTorch's param_groups: a list of ParamGroup, each giving how many of the parameters it holds ('params', a count) and the options it overrides (lr, weight_decay and this optimizer's own); the parameters (the `params` arrays, or the tensors of the models given as `module`) are taken in group order, and the options a group does not give are this optimizer's. A parameter in two groups is refused. None: one group of every parameter. In Python, PyTorch's form is taken too: a list of dicts, each with its own 'params', given as `params`. Python default: `None`."] groups(impl Into<Value>) c"groups" => |value| value.into();
     }
 
     /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
@@ -19034,22 +19378,25 @@ impl AdamaxBuilder {
         self
     }
 
-    /// Makes the estimator over `params` (the caller's arrays, borrowed for the estimator's life: the core
-    /// writes them in place at every step; make each with [`ArrayRef::inout`]), handed once to `bind_params`;
+    /// Makes the estimator over `params` (the caller's arrays, borrowed mutably for the estimator's life:
+    /// the core writes them in place at every step; each an [`ArrayMut`]), handed once to `bind_params`;
     /// the core checks every value, in Python's words.
-    pub fn build<'p>(self, params: &[ArrayRef<'p>]) -> Result<Adamax<'p>> {
-        let block_: Vec<(&str, ArrayRef<'_>)> = params.iter().map(|a| ("", *a)).collect();
+    pub fn build<'p>(self, params: &[ArrayMut<'p>]) -> Result<Adamax<'p>> {
+        let block_: Vec<(&str, ArrayRef<'_>)> = params.iter().map(|a| ("", a.array())).collect();
         let inner = Estimator::make_block_static(c"Adamax", self.params, &block_, None)?;
-        Ok(Adamax { inner, held: params.to_vec() })
+        Ok(Adamax { inner, held: params.iter().map(ArrayMut::array).collect() })
     }
 }
 
 static M_ADAMAX__BIND_PARAMS: MethodCell = MethodCell::new(c"Adamax", c"bind_params");
 static M_ADAMAX__STEP: MethodCell = MethodCell::new(c"Adamax", c"step");
+static M_ADAMAX__ZERO_GRAD: MethodCell = MethodCell::new(c"Adamax", c"zero_grad");
 static M_ADAMAX__STATE_DICT: MethodCell = MethodCell::new(c"Adamax", c"state_dict");
 static M_ADAMAX__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"Adamax", c"load_state_dict");
+static M_ADAMAX__PARAM_GROUPS: MethodCell = MethodCell::new(c"Adamax", c"param_groups");
+static M_ADAMAX__ADD_PARAM_GROUP: MethodCell = MethodCell::new(c"Adamax", c"add_param_group");
+static M_ADAMAX__SET_GROUP_OPTION: MethodCell = MethodCell::new(c"Adamax", c"set_group_option");
 static M_ADAMAX__SET_LR: MethodCell = MethodCell::new(c"Adamax", c"set_lr");
-static M_ADAMAX__SET_LR_SCHEDULE: MethodCell = MethodCell::new(c"Adamax", c"set_lr_schedule");
 static M_ADAMAX__SET_T: MethodCell = MethodCell::new(c"Adamax", c"set_t");
 static M_ADAMAX__SET_STATE: MethodCell = MethodCell::new(c"Adamax", c"set_state");
 static M_ADAMAX__STEP_ALL_REDUCE: MethodCell = MethodCell::new(c"Adamax", c"step_all_reduce");
@@ -19074,14 +19421,14 @@ impl<'p> Adamax<'p> {
     /// `bind_params` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    fn bind_params(&self, params: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
+    fn bind_params(&self, params: &[ArrayMut<'_>], options: &Options<'_>) -> Result<()> {
         let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
-        arrays_.extend(params.iter().map(|a| Some(*a)));
+        arrays_.extend(params.iter().map(|a| Some(a.array())));
         self.inner.call_admit(M_ADAMAX__BIND_PARAMS.get()?, &arrays_, None, &["none"], Some(options))?;
         Ok(())
     }
 
-    /// Take one optimization step: `grads`, one gradient per parameter in the parameters' order and shapes, update the parameters and the optimizer's state in place by its rule with its current learning rate, and the step count advances. Returns the optimizer.
+    /// Take one optimization step: `grads`, one gradient per parameter in the parameters' order and shapes, update the parameters and the optimizer's state in place by its rule with its current learning rate, and the step count advances. Returns the optimizer. An optimizer made over a model's parameters (`module=`, Python's `model.parameters()`) takes one flat gradient vector per model and updates the model's parameters where they live: on a GPU, on the device, with its state kept there between steps. Such a gradient may be a CUDA or ROCm array on this library's GPU (a PyTorch tensor through DLPack), read in place with nothing copied; a host array is copied to the GPU once per step. Parameter arrays may be CUDA or ROCm tensors on this library's GPU too, with their gradients: the step updates them there.
     ///
     /// Its arrays (through [`Options::array`]):
     /// - `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place.
@@ -19101,10 +19448,28 @@ impl<'p> Adamax<'p> {
         Ok(())
     }
 
-    /// The optimizer's state as a flat dict: the step count and the per-parameter buffers (for example exp_avg and exp_avg_sq), and with parameter groups each group's state and options under `state.\<g>.` and `param_groups.\<g>.`. `load_state_dict` restores it, so training continues with the same bits.
+    /// Set every array of `grads` to zero in place. The arrays are the caller's, so they are always zeroed: `set_to_none` is accepted as PyTorch takes it, and an array cannot be set to None. A later step on zero gradients still updates the optimizer's state (PyTorch's step skips a parameter whose gradient is None).
+    ///
+    /// Its arrays (through [`Options::array`]):
+    /// - `grads`: One float32 gradient per parameter, in the parameters' order and shapes; written in place.
     ///
     /// Its outputs:
-    /// - `state`: A flat dict: the step count t, the learning rate lr, each parameter's state buffer under state.\<i>, the options and the optimizer's scalars.
+    /// - `none`: Nothing (None).
+    ///
+    /// `zero_grad` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn zero_grad(&self, grads: &[ArrayMut<'_>], options: &Options<'_>) -> Result<()> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
+        arrays_.extend(grads.iter().map(|a| Some(a.array())));
+        self.inner.call_admit(M_ADAMAX__ZERO_GRAD.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
+    }
+
+    /// The optimizer's state in PyTorch's layout: a dict with 'state', a dict from each parameter's index to its 'step' and its buffers under PyTorch's names, each of its parameter's shape (no entry before the first step, as in PyTorch), and 'param_groups', a list of each group's options with 'params', the indices of its parameters. `load_state_dict` restores it, so training continues with the same bits.
+    ///
+    /// Its outputs:
+    /// - `state`: PyTorch's state dict: 'state', a dict from each parameter's index to its 'step' and its buffers under PyTorch's names (RMSprop 'square_avg', 'momentum_buffer' with momentum and 'grad_avg' when centered; Adagrad 'sum'; Adamax 'exp_avg' and 'exp_inf'; NAdam 'exp_avg', 'exp_avg_sq' and 'mu_product'; RAdam and LAMB 'exp_avg' and 'exp_avg_sq'; Lion 'exp_avg'; Adadelta 'square_avg' and 'acc_delta'), each of its parameter's shape, and 'param_groups', each group's options with 'params', the indices of its parameters.
     ///
     /// `state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
@@ -19114,17 +19479,65 @@ impl<'p> Adamax<'p> {
         Ok(self.inner.call_admit(M_ADAMAX__STATE_DICT.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
-    /// Restore a state that `state_dict` returned: the step count and every buffer, which must match the registered parameters' sizes. Returns the optimizer.
+    /// Restore a state that `state_dict` returned: the learning rate and every parameter's step and buffers, which must match the registered parameters' sizes, and the saved options, which replace this optimizer's as in PyTorch (an RMSprop dict whose momentum is on where this one's is off, or the other way, or whose centered differs, is refused: its state holds other buffers). Returns None.
     ///
     /// Its outputs:
-    /// - `self`: The optimizer itself, so calls can be chained.
+    /// - `none`: Nothing (None).
     ///
     /// `load_state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
     pub fn load_state_dict(&self, options: &Options<'_>) -> Result<()> {
         let arrays_: [Option<ArrayRef<'_>>; 0] = [];
-        self.inner.call_admit(M_ADAMAX__LOAD_STATE_DICT.get()?, &arrays_, None, &["self"], Some(options))?;
+        self.inner.call_admit(M_ADAMAX__LOAD_STATE_DICT.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
+    }
+
+    /// The parameter groups, as PyTorch's `param_groups`: a list with each group's options (lr and the optimizer's own) and 'params', the indices of its parameters as `state_dict()` numbers them (PyTorch lists the parameter tensors; this optimizer holds none of its own). A method here (PyTorch's is an attribute): a group's option is set with `set_group_option` (PyTorch's `param_groups\[g\]\[name\] = value`).
+    ///
+    /// Its outputs:
+    /// - `groups`: A list of one dict per parameter group: its options and 'params'.
+    ///
+    /// `param_groups` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn param_groups(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_ADAMAX__PARAM_GROUPS.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// Add a parameter group, as PyTorch's `add_param_group`: `param_group` gives the group's options and how many arrays it holds ('params'), `params` the new arrays, which the steps update in place from here on as they do the first parameters (each step's gradients then follow the parameters in this order). The options it does not give are the ones the optimizer was constructed with. The new group's state starts fresh; every other group keeps its own. A parameter already in a group is refused.
+    ///
+    /// Its arrays (through [`Options::array`]):
+    /// - `held_params`: The registered parameter arrays, float32, in the order of `bind_params`; checked, not written.
+    /// - `params`: The new group's parameter arrays, float32; kept by the optimizer for its later steps, which write them in place.
+    ///
+    /// Its outputs:
+    /// - `none`: Nothing (None).
+    ///
+    /// `add_param_group` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn add_param_group(&mut self, params: &[ArrayMut<'p>], options: &Options<'_>) -> Result<()> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        arrays_.extend(self.held.iter().map(|a| Some(*a)));
+        arrays_.extend(params.iter().map(|a| Some(a.array())));
+        self.inner.call_admit(M_ADAMAX__ADD_PARAM_GROUP.get()?, &arrays_, None, &["none"], Some(options))?;
+        self.held.extend(params.iter().map(ArrayMut::array));
+        Ok(())
+    }
+
+    /// Set one option of a parameter group, as PyTorch's `optimizer.param_groups\[group\]\[name\] = value`: the next steps use it. `group` is the group's index (negative counts from the end), `name` one of the group's options as `param_groups()` names them ('lr', 'betas', 'weight_decay', ...). The learning rate is the one a schedule also writes.
+    ///
+    /// Its outputs:
+    /// - `none`: Nothing (None).
+    ///
+    /// `set_group_option` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn set_group_option(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_ADAMAX__SET_GROUP_OPTION.get()?, &arrays_, None, &["none"], Some(options))?;
         Ok(())
     }
 
@@ -19142,21 +19555,7 @@ impl<'p> Adamax<'p> {
         Ok(())
     }
 
-    /// Set the `lr_schedule` property: a built-in learning-rate schedule that gives the learning rate of each step from the step count; None (or deleting the property) returns to the constant `lr`.
-    ///
-    /// Its outputs:
-    /// - `none`: Nothing (None).
-    ///
-    /// `set_lr_schedule` of the Python class: a typed core admission (its values checked by the core, in Python's
-    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
-    /// [`Value::Tensors`]).
-    pub fn set_lr_schedule(&self, options: &Options<'_>) -> Result<()> {
-        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
-        self.inner.call_admit(M_ADAMAX__SET_LR_SCHEDULE.get()?, &arrays_, None, &["none"], Some(options))?;
-        Ok(())
-    }
-
-    /// Set the `t` property: the number of steps taken, which the bias corrections and the schedule of the next step continue from.
+    /// Set the `t` property: the number of steps taken, which the bias corrections of the next step continue from.
     ///
     /// Its outputs:
     /// - `none`: Nothing (None).
@@ -19241,7 +19640,6 @@ impl<'p> Adamax<'p> {
         #[doc = " The whole step state the next step reads, as float32 words (float64 values as their two halves) (`[w]`, F32)."] ro step_state_() -> Matrix<f32> = attribute_matrix(c"step_state_");
         #[doc = " Whether the state is resident on the device (`scalar`, BOOL)."] ro resident_() -> bool = attribute_bool(c"resident_");
         #[doc = " The state buffers (`[n]`, F32).\n\n Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro state() -> FunctionOutput = attribute_nested(c"state");
-        #[doc = " The schedule set, or None (`scalar`, ESTIMATOR)."] ro lr_schedule() -> f64 = attribute_f64(c"lr_schedule");
     }
 
     fn from_inner(inner: Estimator) -> Self {
@@ -19298,9 +19696,12 @@ impl NAdamBuilder {
         #[doc = " Weight decay. Python default: `0.0`."] weight_decay(f64) c"weight_decay" => |value| Value::Float(value);
         #[doc = " Momentum schedule decay; >= 0. Python default: `0.004`."] momentum_decay(f64) c"momentum_decay" => |value| Value::Float(value);
         #[doc = " Decoupled (AdamW-style) weight decay. Python default: `False`."] decoupled_weight_decay(bool) c"decoupled_weight_decay" => |value| Value::Bool(value);
+        #[doc = " Must be None: the step's launches are this library's own choice (one step body); True or False is refused. Python default: `None`."] foreach(Option<bool>) c"foreach" => |value| match value { Some(v) => Value::Bool(v), None => Value::None };
+        #[doc = " Maximize the objective: the step uses the negated gradient, as torch.optim.NAdam(maximize=True). Python default: `False`."] maximize(bool) c"maximize" => |value| Value::Bool(value);
         #[doc = " Numeric mode. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the computation runs. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " The Sequentials whose own parameters this optimizer updates in place (one or several, as torch's optimizer over several modules' parameters), given instead of `params` arrays (what `model.parameters()` gives an optimizer in Python). Each step writes the model's own weights, the storage its fit and train_step update, and the model is kept alive while the optimizer lives; the gradients are given as one flat vector per model, in the order the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it. Python default: `None`."] module(impl Into<Value>) c"module" => |value| value.into();
+        #[doc = " The Sequential (one, or a list of several) whose own parameters this optimizer updates where they live (as torch's optimizer over one or several modules' parameters), given instead of `params` arrays (what `model.parameters()` gives an optimizer in Python). Each step writes the model's own weights, the storage its fit and train_step update, and the model is kept alive while the optimizer lives; the gradients are given as one flat vector per model, in the order the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it. Python default: `None`."] module(impl Into<Value>) c"module" => |value| value.into();
+        #[doc = " Parameter groups, each with its own options, as PyTorch's param_groups: a list of ParamGroup, each giving how many of the parameters it holds ('params', a count) and the options it overrides (lr, weight_decay and this optimizer's own); the parameters (the `params` arrays, or the tensors of the models given as `module`) are taken in group order, and the options a group does not give are this optimizer's. A parameter in two groups is refused. None: one group of every parameter. In Python, PyTorch's form is taken too: a list of dicts, each with its own 'params', given as `params`. Python default: `None`."] groups(impl Into<Value>) c"groups" => |value| value.into();
     }
 
     /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
@@ -19310,22 +19711,25 @@ impl NAdamBuilder {
         self
     }
 
-    /// Makes the estimator over `params` (the caller's arrays, borrowed for the estimator's life: the core
-    /// writes them in place at every step; make each with [`ArrayRef::inout`]), handed once to `bind_params`;
+    /// Makes the estimator over `params` (the caller's arrays, borrowed mutably for the estimator's life:
+    /// the core writes them in place at every step; each an [`ArrayMut`]), handed once to `bind_params`;
     /// the core checks every value, in Python's words.
-    pub fn build<'p>(self, params: &[ArrayRef<'p>]) -> Result<NAdam<'p>> {
-        let block_: Vec<(&str, ArrayRef<'_>)> = params.iter().map(|a| ("", *a)).collect();
+    pub fn build<'p>(self, params: &[ArrayMut<'p>]) -> Result<NAdam<'p>> {
+        let block_: Vec<(&str, ArrayRef<'_>)> = params.iter().map(|a| ("", a.array())).collect();
         let inner = Estimator::make_block_static(c"NAdam", self.params, &block_, None)?;
-        Ok(NAdam { inner, held: params.to_vec() })
+        Ok(NAdam { inner, held: params.iter().map(ArrayMut::array).collect() })
     }
 }
 
 static M_NADAM__BIND_PARAMS: MethodCell = MethodCell::new(c"NAdam", c"bind_params");
 static M_NADAM__STEP: MethodCell = MethodCell::new(c"NAdam", c"step");
+static M_NADAM__ZERO_GRAD: MethodCell = MethodCell::new(c"NAdam", c"zero_grad");
 static M_NADAM__STATE_DICT: MethodCell = MethodCell::new(c"NAdam", c"state_dict");
 static M_NADAM__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"NAdam", c"load_state_dict");
+static M_NADAM__PARAM_GROUPS: MethodCell = MethodCell::new(c"NAdam", c"param_groups");
+static M_NADAM__ADD_PARAM_GROUP: MethodCell = MethodCell::new(c"NAdam", c"add_param_group");
+static M_NADAM__SET_GROUP_OPTION: MethodCell = MethodCell::new(c"NAdam", c"set_group_option");
 static M_NADAM__SET_LR: MethodCell = MethodCell::new(c"NAdam", c"set_lr");
-static M_NADAM__SET_LR_SCHEDULE: MethodCell = MethodCell::new(c"NAdam", c"set_lr_schedule");
 static M_NADAM__SET_T: MethodCell = MethodCell::new(c"NAdam", c"set_t");
 static M_NADAM__SET_STATE: MethodCell = MethodCell::new(c"NAdam", c"set_state");
 static M_NADAM__STEP_ALL_REDUCE: MethodCell = MethodCell::new(c"NAdam", c"step_all_reduce");
@@ -19350,14 +19754,14 @@ impl<'p> NAdam<'p> {
     /// `bind_params` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    fn bind_params(&self, params: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
+    fn bind_params(&self, params: &[ArrayMut<'_>], options: &Options<'_>) -> Result<()> {
         let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
-        arrays_.extend(params.iter().map(|a| Some(*a)));
+        arrays_.extend(params.iter().map(|a| Some(a.array())));
         self.inner.call_admit(M_NADAM__BIND_PARAMS.get()?, &arrays_, None, &["none"], Some(options))?;
         Ok(())
     }
 
-    /// Take one optimization step: `grads`, one gradient per parameter in the parameters' order and shapes, update the parameters and the optimizer's state in place by its rule with its current learning rate, and the step count advances. Returns the optimizer.
+    /// Take one optimization step: `grads`, one gradient per parameter in the parameters' order and shapes, update the parameters and the optimizer's state in place by its rule with its current learning rate, and the step count advances. Returns the optimizer. An optimizer made over a model's parameters (`module=`, Python's `model.parameters()`) takes one flat gradient vector per model and updates the model's parameters where they live: on a GPU, on the device, with its state kept there between steps. Such a gradient may be a CUDA or ROCm array on this library's GPU (a PyTorch tensor through DLPack), read in place with nothing copied; a host array is copied to the GPU once per step. Parameter arrays may be CUDA or ROCm tensors on this library's GPU too, with their gradients: the step updates them there.
     ///
     /// Its arrays (through [`Options::array`]):
     /// - `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place.
@@ -19377,10 +19781,28 @@ impl<'p> NAdam<'p> {
         Ok(())
     }
 
-    /// The optimizer's state as a flat dict: the step count and the per-parameter buffers (for example exp_avg and exp_avg_sq), and with parameter groups each group's state and options under `state.\<g>.` and `param_groups.\<g>.`. `load_state_dict` restores it, so training continues with the same bits.
+    /// Set every array of `grads` to zero in place. The arrays are the caller's, so they are always zeroed: `set_to_none` is accepted as PyTorch takes it, and an array cannot be set to None. A later step on zero gradients still updates the optimizer's state (PyTorch's step skips a parameter whose gradient is None).
+    ///
+    /// Its arrays (through [`Options::array`]):
+    /// - `grads`: One float32 gradient per parameter, in the parameters' order and shapes; written in place.
     ///
     /// Its outputs:
-    /// - `state`: A flat dict: the step count t, the learning rate lr, each parameter's state buffer under state.\<i>, the options and the optimizer's scalars.
+    /// - `none`: Nothing (None).
+    ///
+    /// `zero_grad` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn zero_grad(&self, grads: &[ArrayMut<'_>], options: &Options<'_>) -> Result<()> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
+        arrays_.extend(grads.iter().map(|a| Some(a.array())));
+        self.inner.call_admit(M_NADAM__ZERO_GRAD.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
+    }
+
+    /// The optimizer's state in PyTorch's layout: a dict with 'state', a dict from each parameter's index to its 'step' and its buffers under PyTorch's names, each of its parameter's shape (no entry before the first step, as in PyTorch), and 'param_groups', a list of each group's options with 'params', the indices of its parameters. `load_state_dict` restores it, so training continues with the same bits.
+    ///
+    /// Its outputs:
+    /// - `state`: PyTorch's state dict: 'state', a dict from each parameter's index to its 'step' and its buffers under PyTorch's names (RMSprop 'square_avg', 'momentum_buffer' with momentum and 'grad_avg' when centered; Adagrad 'sum'; Adamax 'exp_avg' and 'exp_inf'; NAdam 'exp_avg', 'exp_avg_sq' and 'mu_product'; RAdam and LAMB 'exp_avg' and 'exp_avg_sq'; Lion 'exp_avg'; Adadelta 'square_avg' and 'acc_delta'), each of its parameter's shape, and 'param_groups', each group's options with 'params', the indices of its parameters.
     ///
     /// `state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
@@ -19390,17 +19812,65 @@ impl<'p> NAdam<'p> {
         Ok(self.inner.call_admit(M_NADAM__STATE_DICT.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
-    /// Restore a state that `state_dict` returned: the step count and every buffer, which must match the registered parameters' sizes. Returns the optimizer.
+    /// Restore a state that `state_dict` returned: the learning rate and every parameter's step and buffers, which must match the registered parameters' sizes, and the saved options, which replace this optimizer's as in PyTorch (an RMSprop dict whose momentum is on where this one's is off, or the other way, or whose centered differs, is refused: its state holds other buffers). Returns None.
     ///
     /// Its outputs:
-    /// - `self`: The optimizer itself, so calls can be chained.
+    /// - `none`: Nothing (None).
     ///
     /// `load_state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
     pub fn load_state_dict(&self, options: &Options<'_>) -> Result<()> {
         let arrays_: [Option<ArrayRef<'_>>; 0] = [];
-        self.inner.call_admit(M_NADAM__LOAD_STATE_DICT.get()?, &arrays_, None, &["self"], Some(options))?;
+        self.inner.call_admit(M_NADAM__LOAD_STATE_DICT.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
+    }
+
+    /// The parameter groups, as PyTorch's `param_groups`: a list with each group's options (lr and the optimizer's own) and 'params', the indices of its parameters as `state_dict()` numbers them (PyTorch lists the parameter tensors; this optimizer holds none of its own). A method here (PyTorch's is an attribute): a group's option is set with `set_group_option` (PyTorch's `param_groups\[g\]\[name\] = value`).
+    ///
+    /// Its outputs:
+    /// - `groups`: A list of one dict per parameter group: its options and 'params'.
+    ///
+    /// `param_groups` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn param_groups(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_NADAM__PARAM_GROUPS.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// Add a parameter group, as PyTorch's `add_param_group`: `param_group` gives the group's options and how many arrays it holds ('params'), `params` the new arrays, which the steps update in place from here on as they do the first parameters (each step's gradients then follow the parameters in this order). The options it does not give are the ones the optimizer was constructed with. The new group's state starts fresh; every other group keeps its own. A parameter already in a group is refused.
+    ///
+    /// Its arrays (through [`Options::array`]):
+    /// - `held_params`: The registered parameter arrays, float32, in the order of `bind_params`; checked, not written.
+    /// - `params`: The new group's parameter arrays, float32; kept by the optimizer for its later steps, which write them in place.
+    ///
+    /// Its outputs:
+    /// - `none`: Nothing (None).
+    ///
+    /// `add_param_group` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn add_param_group(&mut self, params: &[ArrayMut<'p>], options: &Options<'_>) -> Result<()> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        arrays_.extend(self.held.iter().map(|a| Some(*a)));
+        arrays_.extend(params.iter().map(|a| Some(a.array())));
+        self.inner.call_admit(M_NADAM__ADD_PARAM_GROUP.get()?, &arrays_, None, &["none"], Some(options))?;
+        self.held.extend(params.iter().map(ArrayMut::array));
+        Ok(())
+    }
+
+    /// Set one option of a parameter group, as PyTorch's `optimizer.param_groups\[group\]\[name\] = value`: the next steps use it. `group` is the group's index (negative counts from the end), `name` one of the group's options as `param_groups()` names them ('lr', 'betas', 'weight_decay', ...). The learning rate is the one a schedule also writes.
+    ///
+    /// Its outputs:
+    /// - `none`: Nothing (None).
+    ///
+    /// `set_group_option` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn set_group_option(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_NADAM__SET_GROUP_OPTION.get()?, &arrays_, None, &["none"], Some(options))?;
         Ok(())
     }
 
@@ -19418,21 +19888,7 @@ impl<'p> NAdam<'p> {
         Ok(())
     }
 
-    /// Set the `lr_schedule` property: a built-in learning-rate schedule that gives the learning rate of each step from the step count; None (or deleting the property) returns to the constant `lr`.
-    ///
-    /// Its outputs:
-    /// - `none`: Nothing (None).
-    ///
-    /// `set_lr_schedule` of the Python class: a typed core admission (its values checked by the core, in Python's
-    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
-    /// [`Value::Tensors`]).
-    pub fn set_lr_schedule(&self, options: &Options<'_>) -> Result<()> {
-        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
-        self.inner.call_admit(M_NADAM__SET_LR_SCHEDULE.get()?, &arrays_, None, &["none"], Some(options))?;
-        Ok(())
-    }
-
-    /// Set the `t` property: the number of steps taken, which the bias corrections and the schedule of the next step continue from.
+    /// Set the `t` property: the number of steps taken, which the bias corrections of the next step continue from.
     ///
     /// Its outputs:
     /// - `none`: Nothing (None).
@@ -19517,7 +19973,6 @@ impl<'p> NAdam<'p> {
         #[doc = " The whole step state the next step reads, as float32 words (float64 values as their two halves) (`[w]`, F32)."] ro step_state_() -> Matrix<f32> = attribute_matrix(c"step_state_");
         #[doc = " Whether the state is resident on the device (`scalar`, BOOL)."] ro resident_() -> bool = attribute_bool(c"resident_");
         #[doc = " The state buffers (`[n]`, F32).\n\n Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro state() -> FunctionOutput = attribute_nested(c"state");
-        #[doc = " The schedule set, or None (`scalar`, ESTIMATOR)."] ro lr_schedule() -> f64 = attribute_f64(c"lr_schedule");
     }
 
     fn from_inner(inner: Estimator) -> Self {
@@ -19599,7 +20054,7 @@ impl GradScaler {
         Ok(self.inner.call_admit(M_GRADSCALER__SCALE.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
-    /// Divide the gradients `grads` of `optimizer`'s parameters by the current scale, in place, and record whether any of them holds inf or NaN, so that the next `step` can be skipped. Call it before clipping or reading the gradients; `step` calls it when it was not called.
+    /// Divide the gradients `grads` of `optimizer`'s parameters by the current scale, in place, and record whether any of them holds inf or NaN, so that the next `step` can be skipped. Call it before clipping or reading the gradients; `step` calls it when it was not called. Gradients that are CUDA or ROCm tensors on this library's GPU are divided there. A second call before `update` is refused, the gradients unchanged.
     ///
     /// Its arrays (through [`Options::array`]):
     /// - `grads`: One float32 gradient per parameter, in the parameters' order and shapes; written in place.
@@ -19610,14 +20065,14 @@ impl GradScaler {
     /// `unscale_` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn unscale_(&self, grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
+    pub fn unscale_(&self, grads: &[ArrayMut<'_>], options: &Options<'_>) -> Result<()> {
         let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
-        arrays_.extend(grads.iter().map(|a| Some(*a)));
+        arrays_.extend(grads.iter().map(|a| Some(a.array())));
         self.inner.call_admit(M_GRADSCALER__UNSCALE_.get()?, &arrays_, None, &["none"], Some(options))?;
         Ok(())
     }
 
-    /// Unscale the gradients when `unscale_` was not called, then take `optimizer.step(grads, max_norm)` unless a gradient holds inf or NaN, in which case the step is skipped and the parameters are unchanged. Returns the optimizer step's answer: the norm before clipping with `max_norm`, else None.
+    /// Unscale the gradients when `unscale_` was not called, then take `optimizer.step(grads, max_norm)` unless a gradient holds inf or NaN, in which case the step is skipped and the parameters are unchanged. Parameters and gradients that are CUDA or ROCm tensors on this library's GPU are unscaled and stepped there. Returns the optimizer step's answer: the norm before clipping with `max_norm`, else None.
     ///
     /// Its arrays (through [`Options::array`]):
     /// - `params`: The parameter arrays registered with `optimizer`, float32, in their order; the step writes them in place.
@@ -19629,10 +20084,10 @@ impl GradScaler {
     /// `step` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn step(&self, optimizer: &dyn HeldArrays, grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<Outputs> {
+    pub fn step(&self, optimizer: &dyn HeldArrays, grads: &[ArrayMut<'_>], options: &Options<'_>) -> Result<Outputs> {
         let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
         arrays_.extend(optimizer.held_arrays().iter().map(|a| Some(*a)));
-        arrays_.extend(grads.iter().map(|a| Some(*a)));
+        arrays_.extend(grads.iter().map(|a| Some(a.array())));
         Ok(self.inner.call_admit_with(M_GRADSCALER__STEP.get()?, &arrays_, None, &["data"], Some(options), &[(c"optimizer", optimizer.held_value())])?.outputs)
     }
 
@@ -19824,6 +20279,12 @@ impl ParamGroupBuilder {
         #[doc = " rmsprop: the group's centered flag. Python default: `None`."] centered(Option<bool>) c"centered" => |value| match value { Some(v) => Value::Bool(v), None => Value::None };
         #[doc = " adagrad: the group's lr_decay. Python default: `None`."] lr_decay(Option<f64>) c"lr_decay" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
         #[doc = " adagrad: the group's initial accumulator. Python default: `None`."] initial_accumulator_value(Option<f64>) c"initial_accumulator_value" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
+        #[doc = " The group's maximize flag (every optimizer but Lion and LAMB). Python default: `None`."] maximize(Option<bool>) c"maximize" => |value| match value { Some(v) => Value::Bool(v), None => Value::None };
+        #[doc = " nadam: the group's momentum_decay. Python default: `None`."] momentum_decay(Option<f64>) c"momentum_decay" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
+        #[doc = " nadam, radam: the group's decoupled_weight_decay. Python default: `None`."] decoupled_weight_decay(Option<bool>) c"decoupled_weight_decay" => |value| match value { Some(v) => Value::Bool(v), None => Value::None };
+        #[doc = " adafactor: the group's beta2_decay. Python default: `None`."] beta2_decay(Option<f64>) c"beta2_decay" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
+        #[doc = " adafactor: the group's clipping threshold d. Python default: `None`."] d(Option<f64>) c"d" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
+        #[doc = " adadelta: the group's rho. Python default: `None`."] rho(Option<f64>) c"rho" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
     }
 
 }
@@ -19835,7 +20296,7 @@ impl ParamGroup {
 }
 
 crate::runtime::estimator_type! {
-    /// The learning rate base_lr * gamma ** ((t - 1) // step_size) of one-based step t, as torch.optim.lr_scheduler.StepLR, as the float32 nearest the exact value.
+    /// Decays the learning rate of each parameter group by gamma every step_size epochs, as torch.optim.lr_scheduler.StepLR: after `last_epoch` calls of `step()` each group's lr is its initial lr times gamma ** (last_epoch // step_size), computed in float32. The schedule holds its optimizer and writes the rate into it at construction and at every `step()`.
     StepLR,
     /// The builder of [`StepLR`]: one setter per parameter of the Python class `StepLR`.
     StepLRBuilder, c"StepLR", plain
@@ -19843,33 +20304,79 @@ crate::runtime::estimator_type! {
 
 impl StepLRBuilder {
     crate::runtime::setters! {
-        #[doc = " Rate of steps 1 .. step_size; finite and >= 0. Python default: `None`; required."] base_lr(f64) c"base_lr" => |value| Value::Float(value);
-        #[doc = " Steps between decays; >= 1. Python default: `None`; required."] step_size(i64) c"step_size" => |value| Value::Int(value);
-        #[doc = " Decay factor; finite and >= 0. Python default: `0.1`."] gamma(f64) c"gamma" => |value| Value::Float(value);
-        #[doc = " Where the schedule's owner runs; every device returns the same rates. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " The optimizer whose parameter groups' learning rates this schedule sets; it is kept alive while the schedule lives. Python default: `None`; required."] optimizer(impl Into<Value>) c"optimizer" => |value| value.into();
+        #[doc = " Epochs between decays; >= 1. Python default: `None`; required."] step_size(i64) c"step_size" => |value| Value::Int(value);
+        #[doc = " The decay factor. Python default: `0.1`."] gamma(f64) c"gamma" => |value| Value::Float(value);
+        #[doc = " Must be -1 (the schedule starts at its first step; resume with load_state_dict). Python default: `-1`."] last_epoch(i64) c"last_epoch" => |value| Value::Int(value);
     }
 
 }
 
+static M_STEPLR__STEP: MethodCell = MethodCell::new(c"StepLR", c"step");
+static M_STEPLR__GET_LAST_LR: MethodCell = MethodCell::new(c"StepLR", c"get_last_lr");
+static M_STEPLR__STATE_DICT: MethodCell = MethodCell::new(c"StepLR", c"state_dict");
+static M_STEPLR__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"StepLR", c"load_state_dict");
 static M_STEPLR__LR_AT: MethodCell = MethodCell::new(c"StepLR", c"lr_at");
 static M_STEPLR__LR_VALUES: MethodCell = MethodCell::new(c"StepLR", c"lr_values");
 static M_STEPLR__BITS_AT: MethodCell = MethodCell::new(c"StepLR", c"bits_at");
 static M_STEPLR__LRS: MethodCell = MethodCell::new(c"StepLR", c"lrs");
 
 impl StepLR {
+    /// Advance the schedule one epoch (or to `epoch`) and write each parameter group's new learning rate into the optimizer. Call it after the optimizer's step. Returns None.
+    /// `step` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn step(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_STEPLR__STEP.get()?, &arrays_, None, &[], Some(options))?;
+        Ok(())
+    }
+
     crate::runtime::members! {
-        #[doc = " The learning rate of step `t` (one-based) under this schedule, computed in float32 and returned as a float. The value is the one an optimizer using the schedule applies at that step.\n\n Its outputs:\n - `lr`: The float32 rate as Python's float.\n\n `lr_at` of the Python class: no input -> its named outputs ([`Outputs`]: `lr`). `t` by name in [`Options`]."] ro lr_at() -> Outputs = call_result(M_STEPLR__LR_AT.get()?, View::none(), None, None);
+        #[doc = " The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats.\n\n Its outputs:\n - `lrs`: Each group's learning rate.\n\n `get_last_lr` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`)."] ro get_last_lr() -> Outputs = call_result(M_STEPLR__GET_LAST_LR.get()?, View::none(), None, None);
+    }
+
+    /// The schedule's state as a dict, as PyTorch's (every attribute but the optimizer): last_epoch, _step_count, base_lrs, _last_lr and its numeric settings. `load_state_dict` restores it.
+    ///
+    /// Its outputs:
+    /// - `state`: The schedule's state dict.
+    ///
+    /// `state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn state_dict(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_STEPLR__STATE_DICT.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// Restore a state that `state_dict` returned: the counters and rates are taken; a setting that differs from this schedule's is refused. The optimizer's rates are not written (the next step writes them), as in PyTorch. Returns None.
+    ///
+    /// Its outputs:
+    /// - `none`: Nothing (None).
+    ///
+    /// `load_state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn load_state_dict(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_STEPLR__LOAD_STATE_DICT.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
+    }
+
+    crate::runtime::members! {
+        #[doc = " The learning rate of step `t` (one-based) of the first parameter group under this schedule, computed in float32 and returned as a float: the rate the optimizer steps with after t - 1 calls of `step()`.\n\n Its outputs:\n - `lr`: The float32 rate as Python's float.\n\n `lr_at` of the Python class: no input -> its named outputs ([`Outputs`]: `lr`). `t` by name in [`Options`]."] ro lr_at() -> Outputs = call_result(M_STEPLR__LR_AT.get()?, View::none(), None, None);
         #[doc = " [`Self::lr_at`] with [`Options`]: the method's keywords, `t` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `t` (int, default `None`): One-based step."] ro lr_at_with['a](options: &Options<'a>) -> Outputs = call_result(M_STEPLR__LR_AT.get()?, View::none(), None, Some(options));
-        #[doc = " The learning rates of steps 1 to `n`, a float32 array of shape (n,) equal to lr_at(1), ..., lr_at(n).\n\n Its outputs:\n - `values`: lr_at(1) .. lr_at(n), float32.\n\n `lr_values` of the Python class: no input -> its named outputs ([`Outputs`]: `values`). `n` by name in [`Options`]."] ro lr_values() -> Outputs = call_result(M_STEPLR__LR_VALUES.get()?, View::none(), None, None);
+        #[doc = " The learning rates of steps 1 to `n` of the first parameter group, a float32 array of shape (n,) equal to lr_at(1), ..., lr_at(n).\n\n Its outputs:\n - `values`: lr_at(1) .. lr_at(n), float32.\n\n `lr_values` of the Python class: no input -> its named outputs ([`Outputs`]: `values`). `n` by name in [`Options`]."] ro lr_values() -> Outputs = call_result(M_STEPLR__LR_VALUES.get()?, View::none(), None, None);
         #[doc = " [`Self::lr_values`] with [`Options`]: the method's keywords, `n` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `n` (int, default `None`): Number of steps from 1."] ro lr_values_with['a](options: &Options<'a>) -> Outputs = call_result(M_STEPLR__LR_VALUES.get()?, View::none(), None, Some(options));
         #[doc = " The float32 bit pattern of lr_at(t), as an int, for comparing schedules bit for bit across devices.\n\n Its outputs:\n - `bits`: lr_at(t)'s float32 bit pattern.\n\n `bits_at` of the Python class: no input -> its named outputs ([`Outputs`]: `bits`). `t` by name in [`Options`]."] ro bits_at() -> Outputs = call_result(M_STEPLR__BITS_AT.get()?, View::none(), None, None);
         #[doc = " [`Self::bits_at`] with [`Options`]: the method's keywords, `t` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `t` (int, default `None`): One-based step."] ro bits_at_with['a](options: &Options<'a>) -> Outputs = call_result(M_STEPLR__BITS_AT.get()?, View::none(), None, Some(options));
-        #[doc = " The learning rates of steps 1 to `n` as a list of floats, lr_at(1), ..., lr_at(n).\n\n Its outputs:\n - `lrs`: lr_at(1) .. lr_at(n) as Python's list of floats.\n\n `lrs` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`). `n` by name in [`Options`]."] ro lrs() -> Outputs = call_result(M_STEPLR__LRS.get()?, View::none(), None, None);
+        #[doc = " The learning rates of steps 1 to `n` of the first parameter group as a list of floats, lr_at(1), ..., lr_at(n).\n\n Its outputs:\n - `lrs`: lr_at(1) .. lr_at(n) as Python's list of floats.\n\n `lrs` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`). `n` by name in [`Options`]."] ro lrs() -> Outputs = call_result(M_STEPLR__LRS.get()?, View::none(), None, None);
         #[doc = " [`Self::lrs`] with [`Options`]: the method's keywords, `n` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `n` (int, default `None`): Number of steps from 1."] ro lrs_with['a](options: &Options<'a>) -> Outputs = call_result(M_STEPLR__LRS.get()?, View::none(), None, Some(options));
-        #[doc = " The rate of steps 1 .. step_size, as stored (float32-rounded) (`scalar`, F64)."] ro base_lr() -> f64 = attribute_f64(c"base_lr");
-        #[doc = " Steps between decays (`scalar`, I64)."] ro step_size() -> i64 = attribute_i64(c"step_size");
-        #[doc = " Decay factor, as stored (`scalar`, F64)."] ro gamma() -> f64 = attribute_f64(c"gamma");
-        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro device() -> ParamValue = get_param("device");
+        #[doc = " The epochs stepped (0 after construction) (`scalar`, I64)."] ro last_epoch() -> i64 = attribute_i64(c"last_epoch");
+        #[doc = " Each parameter group's initial learning rate (`[n]`, F64)."] ro base_lrs() -> Matrix<f64> = attribute_matrix(c"base_lrs");
+        #[doc = " The optimizer this schedule steps (`scalar`, ESTIMATOR)."] ro optimizer() -> f64 = attribute_f64(c"optimizer");
+        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro step_size() -> ParamValue = get_param("step_size");
+        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro gamma() -> ParamValue = get_param("gamma");
     }
 
     crate::runtime::estimator_members!("StepLR", ["cpu", "gpu"], ["identical", "fast"]);
@@ -19878,7 +20385,7 @@ impl StepLR {
 }
 
 crate::runtime::estimator_type! {
-    /// The learning rate base_lr * gamma ** (t - 1) of one-based step t, as torch.optim.lr_scheduler.ExponentialLR, as the float32 nearest the exact value.
+    /// Decays the learning rate of each parameter group by gamma every epoch, as torch.optim.lr_scheduler.ExponentialLR: after `last_epoch` steps each group's lr is its initial lr times gamma ** last_epoch, computed in float32.
     ExponentialLR,
     /// The builder of [`ExponentialLR`]: one setter per parameter of the Python class `ExponentialLR`.
     ExponentialLRBuilder, c"ExponentialLR", plain
@@ -19886,31 +20393,77 @@ crate::runtime::estimator_type! {
 
 impl ExponentialLRBuilder {
     crate::runtime::setters! {
-        #[doc = " Rate of step 1; finite and >= 0. Python default: `None`; required."] base_lr(f64) c"base_lr" => |value| Value::Float(value);
-        #[doc = " Decay per step; finite and >= 0. Python default: `None`; required."] gamma(f64) c"gamma" => |value| Value::Float(value);
-        #[doc = " Where the schedule's owner runs; every device returns the same rates. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " The optimizer whose parameter groups' learning rates this schedule sets; it is kept alive while the schedule lives. Python default: `None`; required."] optimizer(impl Into<Value>) c"optimizer" => |value| value.into();
+        #[doc = " The decay per epoch. Python default: `None`; required."] gamma(f64) c"gamma" => |value| Value::Float(value);
+        #[doc = " Must be -1 (the schedule starts at its first step; resume with load_state_dict). Python default: `-1`."] last_epoch(i64) c"last_epoch" => |value| Value::Int(value);
     }
 
 }
 
+static M_EXPONENTIALLR__STEP: MethodCell = MethodCell::new(c"ExponentialLR", c"step");
+static M_EXPONENTIALLR__GET_LAST_LR: MethodCell = MethodCell::new(c"ExponentialLR", c"get_last_lr");
+static M_EXPONENTIALLR__STATE_DICT: MethodCell = MethodCell::new(c"ExponentialLR", c"state_dict");
+static M_EXPONENTIALLR__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"ExponentialLR", c"load_state_dict");
 static M_EXPONENTIALLR__LR_AT: MethodCell = MethodCell::new(c"ExponentialLR", c"lr_at");
 static M_EXPONENTIALLR__LR_VALUES: MethodCell = MethodCell::new(c"ExponentialLR", c"lr_values");
 static M_EXPONENTIALLR__BITS_AT: MethodCell = MethodCell::new(c"ExponentialLR", c"bits_at");
 static M_EXPONENTIALLR__LRS: MethodCell = MethodCell::new(c"ExponentialLR", c"lrs");
 
 impl ExponentialLR {
+    /// Advance the schedule one epoch (or to `epoch`) and write each parameter group's new learning rate into the optimizer. Call it after the optimizer's step. Returns None.
+    /// `step` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn step(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_EXPONENTIALLR__STEP.get()?, &arrays_, None, &[], Some(options))?;
+        Ok(())
+    }
+
     crate::runtime::members! {
-        #[doc = " The learning rate of step `t` (one-based) under this schedule, computed in float32 and returned as a float. The value is the one an optimizer using the schedule applies at that step.\n\n Its outputs:\n - `lr`: The float32 rate as Python's float.\n\n `lr_at` of the Python class: no input -> its named outputs ([`Outputs`]: `lr`). `t` by name in [`Options`]."] ro lr_at() -> Outputs = call_result(M_EXPONENTIALLR__LR_AT.get()?, View::none(), None, None);
+        #[doc = " The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats.\n\n Its outputs:\n - `lrs`: Each group's learning rate.\n\n `get_last_lr` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`)."] ro get_last_lr() -> Outputs = call_result(M_EXPONENTIALLR__GET_LAST_LR.get()?, View::none(), None, None);
+    }
+
+    /// The schedule's state as a dict, as PyTorch's (every attribute but the optimizer): last_epoch, _step_count, base_lrs, _last_lr and its numeric settings. `load_state_dict` restores it.
+    ///
+    /// Its outputs:
+    /// - `state`: The schedule's state dict.
+    ///
+    /// `state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn state_dict(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_EXPONENTIALLR__STATE_DICT.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// Restore a state that `state_dict` returned: the counters and rates are taken; a setting that differs from this schedule's is refused. The optimizer's rates are not written (the next step writes them), as in PyTorch. Returns None.
+    ///
+    /// Its outputs:
+    /// - `none`: Nothing (None).
+    ///
+    /// `load_state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn load_state_dict(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_EXPONENTIALLR__LOAD_STATE_DICT.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
+    }
+
+    crate::runtime::members! {
+        #[doc = " The learning rate of step `t` (one-based) of the first parameter group under this schedule, computed in float32 and returned as a float: the rate the optimizer steps with after t - 1 calls of `step()`.\n\n Its outputs:\n - `lr`: The float32 rate as Python's float.\n\n `lr_at` of the Python class: no input -> its named outputs ([`Outputs`]: `lr`). `t` by name in [`Options`]."] ro lr_at() -> Outputs = call_result(M_EXPONENTIALLR__LR_AT.get()?, View::none(), None, None);
         #[doc = " [`Self::lr_at`] with [`Options`]: the method's keywords, `t` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `t` (int, default `None`): One-based step."] ro lr_at_with['a](options: &Options<'a>) -> Outputs = call_result(M_EXPONENTIALLR__LR_AT.get()?, View::none(), None, Some(options));
-        #[doc = " The learning rates of steps 1 to `n`, a float32 array of shape (n,) equal to lr_at(1), ..., lr_at(n).\n\n Its outputs:\n - `values`: lr_at(1) .. lr_at(n), float32.\n\n `lr_values` of the Python class: no input -> its named outputs ([`Outputs`]: `values`). `n` by name in [`Options`]."] ro lr_values() -> Outputs = call_result(M_EXPONENTIALLR__LR_VALUES.get()?, View::none(), None, None);
+        #[doc = " The learning rates of steps 1 to `n` of the first parameter group, a float32 array of shape (n,) equal to lr_at(1), ..., lr_at(n).\n\n Its outputs:\n - `values`: lr_at(1) .. lr_at(n), float32.\n\n `lr_values` of the Python class: no input -> its named outputs ([`Outputs`]: `values`). `n` by name in [`Options`]."] ro lr_values() -> Outputs = call_result(M_EXPONENTIALLR__LR_VALUES.get()?, View::none(), None, None);
         #[doc = " [`Self::lr_values`] with [`Options`]: the method's keywords, `n` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `n` (int, default `None`): Number of steps from 1."] ro lr_values_with['a](options: &Options<'a>) -> Outputs = call_result(M_EXPONENTIALLR__LR_VALUES.get()?, View::none(), None, Some(options));
         #[doc = " The float32 bit pattern of lr_at(t), as an int, for comparing schedules bit for bit across devices.\n\n Its outputs:\n - `bits`: lr_at(t)'s float32 bit pattern.\n\n `bits_at` of the Python class: no input -> its named outputs ([`Outputs`]: `bits`). `t` by name in [`Options`]."] ro bits_at() -> Outputs = call_result(M_EXPONENTIALLR__BITS_AT.get()?, View::none(), None, None);
         #[doc = " [`Self::bits_at`] with [`Options`]: the method's keywords, `t` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `t` (int, default `None`): One-based step."] ro bits_at_with['a](options: &Options<'a>) -> Outputs = call_result(M_EXPONENTIALLR__BITS_AT.get()?, View::none(), None, Some(options));
-        #[doc = " The learning rates of steps 1 to `n` as a list of floats, lr_at(1), ..., lr_at(n).\n\n Its outputs:\n - `lrs`: lr_at(1) .. lr_at(n) as Python's list of floats.\n\n `lrs` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`). `n` by name in [`Options`]."] ro lrs() -> Outputs = call_result(M_EXPONENTIALLR__LRS.get()?, View::none(), None, None);
+        #[doc = " The learning rates of steps 1 to `n` of the first parameter group as a list of floats, lr_at(1), ..., lr_at(n).\n\n Its outputs:\n - `lrs`: lr_at(1) .. lr_at(n) as Python's list of floats.\n\n `lrs` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`). `n` by name in [`Options`]."] ro lrs() -> Outputs = call_result(M_EXPONENTIALLR__LRS.get()?, View::none(), None, None);
         #[doc = " [`Self::lrs`] with [`Options`]: the method's keywords, `n` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `n` (int, default `None`): Number of steps from 1."] ro lrs_with['a](options: &Options<'a>) -> Outputs = call_result(M_EXPONENTIALLR__LRS.get()?, View::none(), None, Some(options));
-        #[doc = " The rate of step 1, as stored (float32-rounded) (`scalar`, F64)."] ro base_lr() -> f64 = attribute_f64(c"base_lr");
-        #[doc = " Decay per step, as stored (`scalar`, F64)."] ro gamma() -> f64 = attribute_f64(c"gamma");
-        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro device() -> ParamValue = get_param("device");
+        #[doc = " The epochs stepped (0 after construction) (`scalar`, I64)."] ro last_epoch() -> i64 = attribute_i64(c"last_epoch");
+        #[doc = " Each parameter group's initial learning rate (`[n]`, F64)."] ro base_lrs() -> Matrix<f64> = attribute_matrix(c"base_lrs");
+        #[doc = " The optimizer this schedule steps (`scalar`, ESTIMATOR)."] ro optimizer() -> f64 = attribute_f64(c"optimizer");
+        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro gamma() -> ParamValue = get_param("gamma");
     }
 
     crate::runtime::estimator_members!("ExponentialLR", ["cpu", "gpu"], ["identical", "fast"]);
@@ -19919,7 +20472,7 @@ impl ExponentialLR {
 }
 
 crate::runtime::estimator_type! {
-    /// The one-cycle learning rate of one-based step t, as torch.optim.lr_scheduler.OneCycleLR, as the float32 nearest the exact value; a step past total_steps + 1 is refused.
+    /// The one-cycle learning rate, as torch.optim.lr_scheduler.OneCycleLR: from max_lr / div_factor up to max_lr over pct_start of total_steps, then down to the initial rate / final_div_factor (three_phase: back to the initial rate first), each value the float32 nearest the exact one; with cycle_momentum (the default) the optimizer's momentum (SGD, RMSprop) or betas[0] (Adam, AdamW) cycles inversely between max_momentum and base_momentum. Stepping past total_steps is refused.
     OneCycleLR,
     /// The builder of [`OneCycleLR`]: one setter per parameter of the Python class `OneCycleLR`.
     OneCycleLRBuilder, c"OneCycleLR", plain
@@ -19927,26 +20480,77 @@ crate::runtime::estimator_type! {
 
 impl OneCycleLRBuilder {
     crate::runtime::setters! {
-        #[doc = " Peak rate. Python default: `None`; required."] max_lr(f64) c"max_lr" => |value| Value::Float(value);
-        #[doc = " Steps of the cycle; >= 1. Python default: `None`; required."] total_steps(i64) c"total_steps" => |value| Value::Int(value);
+        #[doc = " The optimizer whose parameter groups' learning rates (and momentum) this schedule sets; it is kept alive while the schedule lives. Python default: `None`; required."] optimizer(impl Into<Value>) c"optimizer" => |value| value.into();
+        #[doc = " The peak rate of every group. Python default: `None`; required."] max_lr(f64) c"max_lr" => |value| Value::Float(value);
+        #[doc = " Steps of the cycle; >= 1. None: epochs times steps_per_epoch. Python default: `None`."] total_steps(Option<i64>) c"total_steps" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
+        #[doc = " With steps_per_epoch, the cycle's steps when total_steps is None. Python default: `None`."] epochs(Option<i64>) c"epochs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
+        #[doc = " With epochs, the cycle's steps when total_steps is None. Python default: `None`."] steps_per_epoch(Option<i64>) c"steps_per_epoch" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Fraction of the cycle spent rising; in [0, 1]. Python default: `0.3`."] pct_start(f64) c"pct_start" => |value| Value::Float(value);
         #[doc = " 'cos' or 'linear'. Python default: `'cos'`."] anneal_strategy(&str) c"anneal_strategy" => |value| Value::Text(value.to_owned());
+        #[doc = " Cycle the optimizer's momentum inversely to the rate, between max_momentum and base_momentum, as PyTorch (default True): SGD's and RMSprop's momentum, Adam's and AdamW's betas[0]. Refused for an optimizer with neither (PyTorch's words) and for the other optimizers, whose step does not take a cycled momentum. Python default: `True`."] cycle_momentum(bool) c"cycle_momentum" => |value| Value::Bool(value);
+        #[doc = " The lowest momentum of the cycle. Python default: `0.85`."] base_momentum(f64) c"base_momentum" => |value| Value::Float(value);
+        #[doc = " The highest momentum of the cycle (the momentum at construction). Python default: `0.95`."] max_momentum(f64) c"max_momentum" => |value| Value::Float(value);
         #[doc = " Initial rate = max_lr / div_factor; nonzero. Python default: `25.0`."] div_factor(f64) c"div_factor" => |value| Value::Float(value);
         #[doc = " Final rate = initial / final_div_factor; nonzero. Python default: `10000.0`."] final_div_factor(f64) c"final_div_factor" => |value| Value::Float(value);
-        #[doc = " Kept as given (the rates are the two-phase cycle's, as Python's). Python default: `False`."] three_phase(bool) c"three_phase" => |value| Value::Bool(value);
-        #[doc = " Where the schedule's owner runs; every device returns the same rates. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Use PyTorch's three-phase cycle: up to max_lr, back down to the initial rate, then down to the final rate. Python default: `False`."] three_phase(bool) c"three_phase" => |value| Value::Bool(value);
+        #[doc = " Must be -1 (the schedule starts at its first step; resume with load_state_dict). Python default: `-1`."] last_epoch(i64) c"last_epoch" => |value| Value::Int(value);
     }
 
 }
 
+static M_ONECYCLELR__STEP: MethodCell = MethodCell::new(c"OneCycleLR", c"step");
+static M_ONECYCLELR__GET_LAST_LR: MethodCell = MethodCell::new(c"OneCycleLR", c"get_last_lr");
+static M_ONECYCLELR__STATE_DICT: MethodCell = MethodCell::new(c"OneCycleLR", c"state_dict");
+static M_ONECYCLELR__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"OneCycleLR", c"load_state_dict");
 static M_ONECYCLELR__LR_AT: MethodCell = MethodCell::new(c"OneCycleLR", c"lr_at");
 static M_ONECYCLELR__LR_VALUES: MethodCell = MethodCell::new(c"OneCycleLR", c"lr_values");
 static M_ONECYCLELR__BITS_AT: MethodCell = MethodCell::new(c"OneCycleLR", c"bits_at");
 static M_ONECYCLELR__LRS: MethodCell = MethodCell::new(c"OneCycleLR", c"lrs");
 
 impl OneCycleLR {
+    /// Advance the schedule one optimizer step (or to `epoch`) and write each parameter group's new learning rate (and with cycle_momentum its momentum) into the optimizer. Call it after the optimizer's step. Returns None.
+    /// `step` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn step(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_ONECYCLELR__STEP.get()?, &arrays_, None, &[], Some(options))?;
+        Ok(())
+    }
+
     crate::runtime::members! {
-        #[doc = " The learning rate of step `t` (one-based) under this schedule, computed in float32 and returned as a float. The value is the one an optimizer using the schedule applies at that step.\n\n Its outputs:\n - `lr`: The float32 rate as Python's float.\n\n `lr_at` of the Python class: no input -> its named outputs ([`Outputs`]: `lr`). `t` by name in [`Options`]."] ro lr_at() -> Outputs = call_result(M_ONECYCLELR__LR_AT.get()?, View::none(), None, None);
+        #[doc = " The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats.\n\n Its outputs:\n - `lrs`: Each group's learning rate.\n\n `get_last_lr` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`)."] ro get_last_lr() -> Outputs = call_result(M_ONECYCLELR__GET_LAST_LR.get()?, View::none(), None, None);
+    }
+
+    /// The schedule's state as a dict, as PyTorch's (every attribute but the optimizer): last_epoch, _step_count, base_lrs, _last_lr and total_steps. `load_state_dict` restores it.
+    ///
+    /// Its outputs:
+    /// - `state`: The schedule's state dict.
+    ///
+    /// `state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn state_dict(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_ONECYCLELR__STATE_DICT.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// Restore a state that `state_dict` returned: the counters and rates are taken; a setting that differs from this schedule's is refused. Returns None.
+    ///
+    /// Its outputs:
+    /// - `none`: Nothing (None).
+    ///
+    /// `load_state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn load_state_dict(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_ONECYCLELR__LOAD_STATE_DICT.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
+    }
+
+    crate::runtime::members! {
+        #[doc = " The learning rate of step `t` (one-based) under this schedule, computed in float32 and returned as a float: the rate the optimizer steps with after t - 1 calls of `step()`; a step past total_steps + 1 is refused.\n\n Its outputs:\n - `lr`: The float32 rate as Python's float.\n\n `lr_at` of the Python class: no input -> its named outputs ([`Outputs`]: `lr`). `t` by name in [`Options`]."] ro lr_at() -> Outputs = call_result(M_ONECYCLELR__LR_AT.get()?, View::none(), None, None);
         #[doc = " [`Self::lr_at`] with [`Options`]: the method's keywords, `t` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `t` (int, default `None`): One-based step."] ro lr_at_with['a](options: &Options<'a>) -> Outputs = call_result(M_ONECYCLELR__LR_AT.get()?, View::none(), None, Some(options));
         #[doc = " The learning rates of steps 1 to `n`, a float32 array of shape (n,) equal to lr_at(1), ..., lr_at(n).\n\n Its outputs:\n - `values`: lr_at(1) .. lr_at(n), float32.\n\n `lr_values` of the Python class: no input -> its named outputs ([`Outputs`]: `values`). `n` by name in [`Options`]."] ro lr_values() -> Outputs = call_result(M_ONECYCLELR__LR_VALUES.get()?, View::none(), None, None);
         #[doc = " [`Self::lr_values`] with [`Options`]: the method's keywords, `n` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `n` (int, default `None`): Number of steps from 1."] ro lr_values_with['a](options: &Options<'a>) -> Outputs = call_result(M_ONECYCLELR__LR_VALUES.get()?, View::none(), None, Some(options));
@@ -19954,14 +20558,19 @@ impl OneCycleLR {
         #[doc = " [`Self::bits_at`] with [`Options`]: the method's keywords, `t` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `t` (int, default `None`): One-based step."] ro bits_at_with['a](options: &Options<'a>) -> Outputs = call_result(M_ONECYCLELR__BITS_AT.get()?, View::none(), None, Some(options));
         #[doc = " The learning rates of steps 1 to `n` as a list of floats, lr_at(1), ..., lr_at(n).\n\n Its outputs:\n - `lrs`: lr_at(1) .. lr_at(n) as Python's list of floats.\n\n `lrs` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`). `n` by name in [`Options`]."] ro lrs() -> Outputs = call_result(M_ONECYCLELR__LRS.get()?, View::none(), None, None);
         #[doc = " [`Self::lrs`] with [`Options`]: the method's keywords, `n` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `n` (int, default `None`): Number of steps from 1."] ro lrs_with['a](options: &Options<'a>) -> Outputs = call_result(M_ONECYCLELR__LRS.get()?, View::none(), None, Some(options));
-        #[doc = " Peak rate, as stored (`scalar`, F64)."] ro max_lr() -> f64 = attribute_f64(c"max_lr");
+        #[doc = " The steps taken (0 after construction) (`scalar`, I64)."] ro last_epoch() -> i64 = attribute_i64(c"last_epoch");
+        #[doc = " Each parameter group's initial learning rate, max_lr / div_factor (`[n]`, F64)."] ro base_lrs() -> Matrix<f64> = attribute_matrix(c"base_lrs");
+        #[doc = " The optimizer this schedule steps (`scalar`, ESTIMATOR)."] ro optimizer() -> f64 = attribute_f64(c"optimizer");
         #[doc = " Steps of the cycle (`scalar`, I64)."] ro total_steps() -> i64 = attribute_i64(c"total_steps");
-        #[doc = " Fraction of the cycle spent rising (`scalar`, F64)."] ro pct_start() -> f64 = attribute_f64(c"pct_start");
         #[doc = " 'cos' or 'linear' (`scalar`, text)."] ro anneal_strategy() -> Vec<String> = attribute_text(c"anneal_strategy");
-        #[doc = " Initial rate = max_lr / div_factor (`scalar`, F64)."] ro div_factor() -> f64 = attribute_f64(c"div_factor");
-        #[doc = " Final rate = initial / final_div_factor (`scalar`, F64)."] ro final_div_factor() -> f64 = attribute_f64(c"final_div_factor");
         #[doc = " As given (`scalar`, BOOL)."] ro three_phase() -> bool = attribute_bool(c"three_phase");
-        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro device() -> ParamValue = get_param("device");
+        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro max_lr() -> ParamValue = get_param("max_lr");
+        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro pct_start() -> ParamValue = get_param("pct_start");
+        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro div_factor() -> ParamValue = get_param("div_factor");
+        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro final_div_factor() -> ParamValue = get_param("final_div_factor");
+        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro cycle_momentum() -> ParamValue = get_param("cycle_momentum");
+        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro base_momentum() -> ParamValue = get_param("base_momentum");
+        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro max_momentum() -> ParamValue = get_param("max_momentum");
     }
 
     crate::runtime::estimator_members!("OneCycleLR", ["cpu", "gpu"], ["identical", "fast"]);
@@ -19970,61 +20579,94 @@ impl OneCycleLR {
 }
 
 crate::runtime::estimator_type! {
-    /// peak_lr after a linear warmup from 0 over warmup_steps one-based steps, as the float32 nearest the exact value (total_steps and min_lr are accepted and not used).
-    ConstantLR,
-    /// The builder of [`ConstantLR`]: one setter per parameter of the Python class `ConstantLR`.
-    ConstantLRBuilder, c"ConstantLR", plain
+    /// Each parameter group's learning rate after a linear warmup from 0 over warmup_steps one-based steps, as the float32 nearest the exact value: Hugging Face's constant_with_warmup schedule (get_constant_schedule_with_warmup(optimizer, num_warmup_steps)), the rate the optimizer's.
+    ConstantWithWarmupLR,
+    /// The builder of [`ConstantWithWarmupLR`]: one setter per parameter of the Python class `ConstantWithWarmupLR`.
+    ConstantWithWarmupLRBuilder, c"ConstantWithWarmupLR", plain
 }
 
-impl ConstantLRBuilder {
+impl ConstantWithWarmupLRBuilder {
     crate::runtime::setters! {
-        #[doc = " The rate after warmup; finite and >= 0. Python default: `None`; required."] peak_lr(f64) c"peak_lr" => |value| Value::Float(value);
+        #[doc = " The optimizer whose parameter groups' learning rates this schedule sets; it is kept alive while the schedule lives. Python default: `None`; required."] optimizer(impl Into<Value>) c"optimizer" => |value| value.into();
         #[doc = " Warmup steps; >= 0. Python default: `0`."] warmup_steps(i64) c"warmup_steps" => |value| Value::Int(value);
-        #[doc = " Accepted and not used (as Python's ConstantLR). Python default: `None`."] total_steps(impl Into<Value>) c"total_steps" => |value| value.into();
-        #[doc = " Accepted and not used (as Python's ConstantLR). Python default: `0.0`."] min_lr(impl Into<Value>) c"min_lr" => |value| value.into();
-        #[doc = " Where the schedule's owner runs; every device returns the same rates. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Must be -1 (the schedule starts at its first step; resume with load_state_dict). Python default: `-1`."] last_epoch(i64) c"last_epoch" => |value| Value::Int(value);
     }
 
 }
 
-static M_CONSTANTLR__LR_AT: MethodCell = MethodCell::new(c"ConstantLR", c"lr_at");
-static M_CONSTANTLR__LR_VALUES: MethodCell = MethodCell::new(c"ConstantLR", c"lr_values");
-static M_CONSTANTLR__BITS_AT: MethodCell = MethodCell::new(c"ConstantLR", c"bits_at");
-static M_CONSTANTLR__CONFIG: MethodCell = MethodCell::new(c"ConstantLR", c"config");
+static M_CONSTANTWITHWARMUPLR__STEP: MethodCell = MethodCell::new(c"ConstantWithWarmupLR", c"step");
+static M_CONSTANTWITHWARMUPLR__GET_LAST_LR: MethodCell = MethodCell::new(c"ConstantWithWarmupLR", c"get_last_lr");
+static M_CONSTANTWITHWARMUPLR__STATE_DICT: MethodCell = MethodCell::new(c"ConstantWithWarmupLR", c"state_dict");
+static M_CONSTANTWITHWARMUPLR__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"ConstantWithWarmupLR", c"load_state_dict");
+static M_CONSTANTWITHWARMUPLR__LR_AT: MethodCell = MethodCell::new(c"ConstantWithWarmupLR", c"lr_at");
+static M_CONSTANTWITHWARMUPLR__LR_VALUES: MethodCell = MethodCell::new(c"ConstantWithWarmupLR", c"lr_values");
+static M_CONSTANTWITHWARMUPLR__BITS_AT: MethodCell = MethodCell::new(c"ConstantWithWarmupLR", c"bits_at");
+static M_CONSTANTWITHWARMUPLR__LRS: MethodCell = MethodCell::new(c"ConstantWithWarmupLR", c"lrs");
 
-impl ConstantLR {
-    crate::runtime::members! {
-        #[doc = " The learning rate of step `t` (one-based) under this schedule, computed in float32 and returned as a float. The value is the one an optimizer using the schedule applies at that step.\n\n Its outputs:\n - `lr`: The float32 rate as Python's float.\n\n `lr_at` of the Python class: no input -> its named outputs ([`Outputs`]: `lr`). `t` by name in [`Options`]."] ro lr_at() -> Outputs = call_result(M_CONSTANTLR__LR_AT.get()?, View::none(), None, None);
-        #[doc = " [`Self::lr_at`] with [`Options`]: the method's keywords, `t` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `t` (int, default `None`): One-based step."] ro lr_at_with['a](options: &Options<'a>) -> Outputs = call_result(M_CONSTANTLR__LR_AT.get()?, View::none(), None, Some(options));
-        #[doc = " The learning rates of steps 1 to `n`, a float32 array of shape (n,) equal to lr_at(1), ..., lr_at(n).\n\n Its outputs:\n - `values`: lr_at(1) .. lr_at(n), float32.\n\n `lr_values` of the Python class: no input -> its named outputs ([`Outputs`]: `values`). `n` by name in [`Options`]."] ro lr_values() -> Outputs = call_result(M_CONSTANTLR__LR_VALUES.get()?, View::none(), None, None);
-        #[doc = " [`Self::lr_values`] with [`Options`]: the method's keywords, `n` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `n` (int, default `None`): Number of steps from 1."] ro lr_values_with['a](options: &Options<'a>) -> Outputs = call_result(M_CONSTANTLR__LR_VALUES.get()?, View::none(), None, Some(options));
-        #[doc = " The float32 bit pattern of lr_at(t), as an int, for comparing schedules bit for bit across devices.\n\n Its outputs:\n - `bits`: lr_at(t)'s float32 bit pattern.\n\n `bits_at` of the Python class: no input -> its named outputs ([`Outputs`]: `bits`). `t` by name in [`Options`]."] ro bits_at() -> Outputs = call_result(M_CONSTANTLR__BITS_AT.get()?, View::none(), None, None);
-        #[doc = " [`Self::bits_at`] with [`Options`]: the method's keywords, `t` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `t` (int, default `None`): One-based step."] ro bits_at_with['a](options: &Options<'a>) -> Outputs = call_result(M_CONSTANTLR__BITS_AT.get()?, View::none(), None, Some(options));
-        #[doc = " The schedule's settings as a dict: 'kind' ('constant', 'linear' or 'cosine'), 'peak_lr' as stored (rounded to float32), 'warmup_steps', 'total_steps' (None when not set), 'min_lr' and 'device'.\n\n Its outputs:\n - `kind`: 'constant', the schedule's kind.\n - `peak_lr`: peak_lr as stored (float32-rounded).\n - `warmup_steps`: warmup_steps.\n - `total_steps`: total_steps, or None when it was not given.\n - `min_lr`: min_lr as stored.\n - `device`: The device as constructed (None when not given).\n\n `config` of the Python class: no input -> its named outputs ([`Outputs`]: `kind`, `peak_lr`, `warmup_steps`, `total_steps`, `min_lr`, `device`)."] ro config() -> Outputs = call_result(M_CONSTANTLR__CONFIG.get()?, View::none(), None, None);
-        #[doc = " As stored (float32-rounded) (`scalar`, F64)."] ro peak_lr() -> f64 = attribute_f64(c"peak_lr");
-        #[doc = " Warmup steps (`scalar`, I64)."] ro warmup_steps() -> i64 = attribute_i64(c"warmup_steps");
-        #[doc = " None (ConstantLR does not use it) (`scalar`, I64)."] ro total_steps() -> i64 = attribute_i64(c"total_steps");
-        #[doc = " 0.0 (ConstantLR does not use it) (`scalar`, F64)."] ro min_lr() -> f64 = attribute_f64(c"min_lr");
+impl ConstantWithWarmupLR {
+    /// Advance the schedule one optimizer step (or to `epoch`) and write each parameter group's new learning rate into the optimizer. Call it after the optimizer's step. Returns None.
+    /// `step` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn step(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_CONSTANTWITHWARMUPLR__STEP.get()?, &arrays_, None, &[], Some(options))?;
+        Ok(())
     }
 
-    /// 'constant' (the config's kind) (`scalar`, None).
+    crate::runtime::members! {
+        #[doc = " The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats.\n\n Its outputs:\n - `lrs`: Each group's learning rate.\n\n `get_last_lr` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`)."] ro get_last_lr() -> Outputs = call_result(M_CONSTANTWITHWARMUPLR__GET_LAST_LR.get()?, View::none(), None, None);
+    }
+
+    /// The schedule's state as a dict: last_epoch, _step_count, base_lrs and _last_lr. `load_state_dict` restores it.
     ///
-    /// The class's constant (no core read).
-    pub fn kind(&self) -> &'static str {
-        "constant"
+    /// Its outputs:
+    /// - `state`: The schedule's state dict.
+    ///
+    /// `state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn state_dict(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_CONSTANTWITHWARMUPLR__STATE_DICT.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// Restore a state that `state_dict` returned: the counters and rates are taken. Returns None.
+    ///
+    /// Its outputs:
+    /// - `none`: Nothing (None).
+    ///
+    /// `load_state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn load_state_dict(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_CONSTANTWITHWARMUPLR__LOAD_STATE_DICT.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
     }
 
     crate::runtime::members! {
-        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro device() -> ParamValue = get_param("device");
+        #[doc = " The learning rate of step `t` (one-based) of the first parameter group under this schedule, computed in float32 and returned as a float: the rate the optimizer steps with after t - 1 calls of `step()`.\n\n Its outputs:\n - `lr`: The float32 rate as Python's float.\n\n `lr_at` of the Python class: no input -> its named outputs ([`Outputs`]: `lr`). `t` by name in [`Options`]."] ro lr_at() -> Outputs = call_result(M_CONSTANTWITHWARMUPLR__LR_AT.get()?, View::none(), None, None);
+        #[doc = " [`Self::lr_at`] with [`Options`]: the method's keywords, `t` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `t` (int, default `None`): One-based step."] ro lr_at_with['a](options: &Options<'a>) -> Outputs = call_result(M_CONSTANTWITHWARMUPLR__LR_AT.get()?, View::none(), None, Some(options));
+        #[doc = " The learning rates of steps 1 to `n` of the first parameter group, a float32 array of shape (n,) equal to lr_at(1), ..., lr_at(n).\n\n Its outputs:\n - `values`: lr_at(1) .. lr_at(n), float32.\n\n `lr_values` of the Python class: no input -> its named outputs ([`Outputs`]: `values`). `n` by name in [`Options`]."] ro lr_values() -> Outputs = call_result(M_CONSTANTWITHWARMUPLR__LR_VALUES.get()?, View::none(), None, None);
+        #[doc = " [`Self::lr_values`] with [`Options`]: the method's keywords, `n` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `n` (int, default `None`): Number of steps from 1."] ro lr_values_with['a](options: &Options<'a>) -> Outputs = call_result(M_CONSTANTWITHWARMUPLR__LR_VALUES.get()?, View::none(), None, Some(options));
+        #[doc = " The float32 bit pattern of lr_at(t), as an int, for comparing schedules bit for bit across devices.\n\n Its outputs:\n - `bits`: lr_at(t)'s float32 bit pattern.\n\n `bits_at` of the Python class: no input -> its named outputs ([`Outputs`]: `bits`). `t` by name in [`Options`]."] ro bits_at() -> Outputs = call_result(M_CONSTANTWITHWARMUPLR__BITS_AT.get()?, View::none(), None, None);
+        #[doc = " [`Self::bits_at`] with [`Options`]: the method's keywords, `t` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `t` (int, default `None`): One-based step."] ro bits_at_with['a](options: &Options<'a>) -> Outputs = call_result(M_CONSTANTWITHWARMUPLR__BITS_AT.get()?, View::none(), None, Some(options));
+        #[doc = " The learning rates of steps 1 to `n` of the first parameter group as a list of floats, lr_at(1), ..., lr_at(n).\n\n Its outputs:\n - `lrs`: lr_at(1) .. lr_at(n) as Python's list of floats.\n\n `lrs` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`). `n` by name in [`Options`]."] ro lrs() -> Outputs = call_result(M_CONSTANTWITHWARMUPLR__LRS.get()?, View::none(), None, None);
+        #[doc = " [`Self::lrs`] with [`Options`]: the method's keywords, `n` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `n` (int, default `None`): Number of steps from 1."] ro lrs_with['a](options: &Options<'a>) -> Outputs = call_result(M_CONSTANTWITHWARMUPLR__LRS.get()?, View::none(), None, Some(options));
+        #[doc = " The steps taken (0 after construction) (`scalar`, I64)."] ro last_epoch() -> i64 = attribute_i64(c"last_epoch");
+        #[doc = " Each parameter group's initial learning rate (`[n]`, F64)."] ro base_lrs() -> Matrix<f64> = attribute_matrix(c"base_lrs");
+        #[doc = " The optimizer this schedule steps (`scalar`, ESTIMATOR)."] ro optimizer() -> f64 = attribute_f64(c"optimizer");
+        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro warmup_steps() -> ParamValue = get_param("warmup_steps");
     }
 
-    crate::runtime::estimator_members!("ConstantLR", ["cpu", "gpu"], ["identical", "fast"]);
+    crate::runtime::estimator_members!("ConstantWithWarmupLR", ["cpu", "gpu"], ["identical", "fast"]);
     #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
     #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
 }
 
 crate::runtime::estimator_type! {
-    /// A linear warmup to peak_lr over warmup_steps, then a linear decay to min_lr at total_steps (None: no decay), as the float32 nearest the exact value of one-based step t.
+    /// A linear warmup of each parameter group's learning rate over warmup_steps, then a linear decay to min_lr at total_steps (None: no decay), as the float32 nearest the exact value of one-based step t: Hugging Face's get_linear_schedule_with_warmup(optimizer, num_warmup_steps, num_training_steps), the peak rate the optimizer's.
     WarmupLinearLR,
     /// The builder of [`WarmupLinearLR`]: one setter per parameter of the Python class `WarmupLinearLR`.
     WarmupLinearLRBuilder, c"WarmupLinearLR", plain
@@ -20032,44 +20674,81 @@ crate::runtime::estimator_type! {
 
 impl WarmupLinearLRBuilder {
     crate::runtime::setters! {
-        #[doc = " The peak rate; finite and >= 0. Python default: `None`; required."] peak_lr(f64) c"peak_lr" => |value| Value::Float(value);
+        #[doc = " The optimizer whose parameter groups' learning rates this schedule sets; it is kept alive while the schedule lives. Python default: `None`; required."] optimizer(impl Into<Value>) c"optimizer" => |value| value.into();
         #[doc = " Warmup steps; >= 0. Python default: `0`."] warmup_steps(i64) c"warmup_steps" => |value| Value::Int(value);
         #[doc = " Last step of the decay (>= max(1, warmup_steps)), or None. Python default: `None`."] total_steps(Option<i64>) c"total_steps" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " The rate the decay ends at; finite and >= 0. Python default: `0.0`."] min_lr(f64) c"min_lr" => |value| Value::Float(value);
-        #[doc = " Where the schedule's owner runs; every device returns the same rates. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Must be -1 (the schedule starts at its first step; resume with load_state_dict). Python default: `-1`."] last_epoch(i64) c"last_epoch" => |value| Value::Int(value);
     }
 
 }
 
+static M_WARMUPLINEARLR__STEP: MethodCell = MethodCell::new(c"WarmupLinearLR", c"step");
+static M_WARMUPLINEARLR__GET_LAST_LR: MethodCell = MethodCell::new(c"WarmupLinearLR", c"get_last_lr");
+static M_WARMUPLINEARLR__STATE_DICT: MethodCell = MethodCell::new(c"WarmupLinearLR", c"state_dict");
+static M_WARMUPLINEARLR__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"WarmupLinearLR", c"load_state_dict");
 static M_WARMUPLINEARLR__LR_AT: MethodCell = MethodCell::new(c"WarmupLinearLR", c"lr_at");
 static M_WARMUPLINEARLR__LR_VALUES: MethodCell = MethodCell::new(c"WarmupLinearLR", c"lr_values");
 static M_WARMUPLINEARLR__BITS_AT: MethodCell = MethodCell::new(c"WarmupLinearLR", c"bits_at");
-static M_WARMUPLINEARLR__CONFIG: MethodCell = MethodCell::new(c"WarmupLinearLR", c"config");
+static M_WARMUPLINEARLR__LRS: MethodCell = MethodCell::new(c"WarmupLinearLR", c"lrs");
 
 impl WarmupLinearLR {
+    /// Advance the schedule one optimizer step (or to `epoch`) and write each parameter group's new learning rate into the optimizer. Call it after the optimizer's step. Returns None.
+    /// `step` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn step(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_WARMUPLINEARLR__STEP.get()?, &arrays_, None, &[], Some(options))?;
+        Ok(())
+    }
+
     crate::runtime::members! {
-        #[doc = " The learning rate of step `t` (one-based) under this schedule, computed in float32 and returned as a float. The value is the one an optimizer using the schedule applies at that step.\n\n Its outputs:\n - `lr`: The float32 rate as Python's float.\n\n `lr_at` of the Python class: no input -> its named outputs ([`Outputs`]: `lr`). `t` by name in [`Options`]."] ro lr_at() -> Outputs = call_result(M_WARMUPLINEARLR__LR_AT.get()?, View::none(), None, None);
+        #[doc = " The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats.\n\n Its outputs:\n - `lrs`: Each group's learning rate.\n\n `get_last_lr` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`)."] ro get_last_lr() -> Outputs = call_result(M_WARMUPLINEARLR__GET_LAST_LR.get()?, View::none(), None, None);
+    }
+
+    /// The schedule's state as a dict: last_epoch, _step_count, base_lrs and _last_lr. `load_state_dict` restores it.
+    ///
+    /// Its outputs:
+    /// - `state`: The schedule's state dict.
+    ///
+    /// `state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn state_dict(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_WARMUPLINEARLR__STATE_DICT.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// Restore a state that `state_dict` returned: the counters and rates are taken. Returns None.
+    ///
+    /// Its outputs:
+    /// - `none`: Nothing (None).
+    ///
+    /// `load_state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn load_state_dict(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_WARMUPLINEARLR__LOAD_STATE_DICT.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
+    }
+
+    crate::runtime::members! {
+        #[doc = " The learning rate of step `t` (one-based) of the first parameter group under this schedule, computed in float32 and returned as a float: the rate the optimizer steps with after t - 1 calls of `step()`.\n\n Its outputs:\n - `lr`: The float32 rate as Python's float.\n\n `lr_at` of the Python class: no input -> its named outputs ([`Outputs`]: `lr`). `t` by name in [`Options`]."] ro lr_at() -> Outputs = call_result(M_WARMUPLINEARLR__LR_AT.get()?, View::none(), None, None);
         #[doc = " [`Self::lr_at`] with [`Options`]: the method's keywords, `t` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `t` (int, default `None`): One-based step."] ro lr_at_with['a](options: &Options<'a>) -> Outputs = call_result(M_WARMUPLINEARLR__LR_AT.get()?, View::none(), None, Some(options));
-        #[doc = " The learning rates of steps 1 to `n`, a float32 array of shape (n,) equal to lr_at(1), ..., lr_at(n).\n\n Its outputs:\n - `values`: lr_at(1) .. lr_at(n), float32.\n\n `lr_values` of the Python class: no input -> its named outputs ([`Outputs`]: `values`). `n` by name in [`Options`]."] ro lr_values() -> Outputs = call_result(M_WARMUPLINEARLR__LR_VALUES.get()?, View::none(), None, None);
+        #[doc = " The learning rates of steps 1 to `n` of the first parameter group, a float32 array of shape (n,) equal to lr_at(1), ..., lr_at(n).\n\n Its outputs:\n - `values`: lr_at(1) .. lr_at(n), float32.\n\n `lr_values` of the Python class: no input -> its named outputs ([`Outputs`]: `values`). `n` by name in [`Options`]."] ro lr_values() -> Outputs = call_result(M_WARMUPLINEARLR__LR_VALUES.get()?, View::none(), None, None);
         #[doc = " [`Self::lr_values`] with [`Options`]: the method's keywords, `n` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `n` (int, default `None`): Number of steps from 1."] ro lr_values_with['a](options: &Options<'a>) -> Outputs = call_result(M_WARMUPLINEARLR__LR_VALUES.get()?, View::none(), None, Some(options));
         #[doc = " The float32 bit pattern of lr_at(t), as an int, for comparing schedules bit for bit across devices.\n\n Its outputs:\n - `bits`: lr_at(t)'s float32 bit pattern.\n\n `bits_at` of the Python class: no input -> its named outputs ([`Outputs`]: `bits`). `t` by name in [`Options`]."] ro bits_at() -> Outputs = call_result(M_WARMUPLINEARLR__BITS_AT.get()?, View::none(), None, None);
         #[doc = " [`Self::bits_at`] with [`Options`]: the method's keywords, `t` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `t` (int, default `None`): One-based step."] ro bits_at_with['a](options: &Options<'a>) -> Outputs = call_result(M_WARMUPLINEARLR__BITS_AT.get()?, View::none(), None, Some(options));
-        #[doc = " The schedule's settings as a dict: 'kind' ('constant', 'linear' or 'cosine'), 'peak_lr' as stored (rounded to float32), 'warmup_steps', 'total_steps' (None when not set), 'min_lr' and 'device'.\n\n Its outputs:\n - `kind`: 'linear', the schedule's kind.\n - `peak_lr`: peak_lr as stored (float32-rounded).\n - `warmup_steps`: warmup_steps.\n - `total_steps`: total_steps, or None when it was not given.\n - `min_lr`: min_lr as stored (float32-rounded).\n - `device`: The device as constructed (None when not given).\n\n `config` of the Python class: no input -> its named outputs ([`Outputs`]: `kind`, `peak_lr`, `warmup_steps`, `total_steps`, `min_lr`, `device`)."] ro config() -> Outputs = call_result(M_WARMUPLINEARLR__CONFIG.get()?, View::none(), None, None);
-        #[doc = " As stored (float32-rounded) (`scalar`, F64)."] ro peak_lr() -> f64 = attribute_f64(c"peak_lr");
-        #[doc = " Warmup steps (`scalar`, I64)."] ro warmup_steps() -> i64 = attribute_i64(c"warmup_steps");
-        #[doc = " Last step of the decay, or None (`scalar`, I64)."] ro total_steps() -> i64 = attribute_i64(c"total_steps");
-        #[doc = " As stored (float32-rounded) (`scalar`, F64)."] ro min_lr() -> f64 = attribute_f64(c"min_lr");
-    }
-
-    /// 'linear' (the config's kind) (`scalar`, None).
-    ///
-    /// The class's constant (no core read).
-    pub fn kind(&self) -> &'static str {
-        "linear"
-    }
-
-    crate::runtime::members! {
-        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro device() -> ParamValue = get_param("device");
+        #[doc = " The learning rates of steps 1 to `n` of the first parameter group as a list of floats, lr_at(1), ..., lr_at(n).\n\n Its outputs:\n - `lrs`: lr_at(1) .. lr_at(n) as Python's list of floats.\n\n `lrs` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`). `n` by name in [`Options`]."] ro lrs() -> Outputs = call_result(M_WARMUPLINEARLR__LRS.get()?, View::none(), None, None);
+        #[doc = " [`Self::lrs`] with [`Options`]: the method's keywords, `n` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `n` (int, default `None`): Number of steps from 1."] ro lrs_with['a](options: &Options<'a>) -> Outputs = call_result(M_WARMUPLINEARLR__LRS.get()?, View::none(), None, Some(options));
+        #[doc = " The steps taken (0 after construction) (`scalar`, I64)."] ro last_epoch() -> i64 = attribute_i64(c"last_epoch");
+        #[doc = " Each parameter group's initial (peak) learning rate (`[n]`, F64)."] ro base_lrs() -> Matrix<f64> = attribute_matrix(c"base_lrs");
+        #[doc = " The optimizer this schedule steps (`scalar`, ESTIMATOR)."] ro optimizer() -> f64 = attribute_f64(c"optimizer");
+        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro warmup_steps() -> ParamValue = get_param("warmup_steps");
+        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro total_steps() -> ParamValue = get_param("total_steps");
+        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro min_lr() -> ParamValue = get_param("min_lr");
     }
 
     crate::runtime::estimator_members!("WarmupLinearLR", ["cpu", "gpu"], ["identical", "fast"]);
@@ -20078,7 +20757,7 @@ impl WarmupLinearLR {
 }
 
 crate::runtime::estimator_type! {
-    /// A linear warmup to peak_lr over warmup_steps, then a cosine decay to min_lr at total_steps (None: no decay), as the float32 nearest the exact value of one-based step t.
+    /// A linear warmup of each parameter group's learning rate over warmup_steps, then a cosine decay to min_lr at total_steps (None: no decay), as the float32 nearest the exact value of one-based step t: Hugging Face's get_cosine_schedule_with_warmup, the peak rate the optimizer's.
     WarmupCosineLR,
     /// The builder of [`WarmupCosineLR`]: one setter per parameter of the Python class `WarmupCosineLR`.
     WarmupCosineLRBuilder, c"WarmupCosineLR", plain
@@ -20086,44 +20765,81 @@ crate::runtime::estimator_type! {
 
 impl WarmupCosineLRBuilder {
     crate::runtime::setters! {
-        #[doc = " The peak rate; finite and >= 0. Python default: `None`; required."] peak_lr(f64) c"peak_lr" => |value| Value::Float(value);
+        #[doc = " The optimizer whose parameter groups' learning rates this schedule sets; it is kept alive while the schedule lives. Python default: `None`; required."] optimizer(impl Into<Value>) c"optimizer" => |value| value.into();
         #[doc = " Warmup steps; >= 0. Python default: `0`."] warmup_steps(i64) c"warmup_steps" => |value| Value::Int(value);
         #[doc = " Last step of the decay (>= max(1, warmup_steps)), or None. Python default: `None`."] total_steps(Option<i64>) c"total_steps" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " The rate the decay ends at; finite and >= 0. Python default: `0.0`."] min_lr(f64) c"min_lr" => |value| Value::Float(value);
-        #[doc = " Where the schedule's owner runs; every device returns the same rates. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Must be -1 (the schedule starts at its first step; resume with load_state_dict). Python default: `-1`."] last_epoch(i64) c"last_epoch" => |value| Value::Int(value);
     }
 
 }
 
+static M_WARMUPCOSINELR__STEP: MethodCell = MethodCell::new(c"WarmupCosineLR", c"step");
+static M_WARMUPCOSINELR__GET_LAST_LR: MethodCell = MethodCell::new(c"WarmupCosineLR", c"get_last_lr");
+static M_WARMUPCOSINELR__STATE_DICT: MethodCell = MethodCell::new(c"WarmupCosineLR", c"state_dict");
+static M_WARMUPCOSINELR__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"WarmupCosineLR", c"load_state_dict");
 static M_WARMUPCOSINELR__LR_AT: MethodCell = MethodCell::new(c"WarmupCosineLR", c"lr_at");
 static M_WARMUPCOSINELR__LR_VALUES: MethodCell = MethodCell::new(c"WarmupCosineLR", c"lr_values");
 static M_WARMUPCOSINELR__BITS_AT: MethodCell = MethodCell::new(c"WarmupCosineLR", c"bits_at");
-static M_WARMUPCOSINELR__CONFIG: MethodCell = MethodCell::new(c"WarmupCosineLR", c"config");
+static M_WARMUPCOSINELR__LRS: MethodCell = MethodCell::new(c"WarmupCosineLR", c"lrs");
 
 impl WarmupCosineLR {
+    /// Advance the schedule one optimizer step (or to `epoch`) and write each parameter group's new learning rate into the optimizer. Call it after the optimizer's step. Returns None.
+    /// `step` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn step(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_WARMUPCOSINELR__STEP.get()?, &arrays_, None, &[], Some(options))?;
+        Ok(())
+    }
+
     crate::runtime::members! {
-        #[doc = " The learning rate of step `t` (one-based) under this schedule, computed in float32 and returned as a float. The value is the one an optimizer using the schedule applies at that step.\n\n Its outputs:\n - `lr`: The float32 rate as Python's float.\n\n `lr_at` of the Python class: no input -> its named outputs ([`Outputs`]: `lr`). `t` by name in [`Options`]."] ro lr_at() -> Outputs = call_result(M_WARMUPCOSINELR__LR_AT.get()?, View::none(), None, None);
+        #[doc = " The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats.\n\n Its outputs:\n - `lrs`: Each group's learning rate.\n\n `get_last_lr` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`)."] ro get_last_lr() -> Outputs = call_result(M_WARMUPCOSINELR__GET_LAST_LR.get()?, View::none(), None, None);
+    }
+
+    /// The schedule's state as a dict: last_epoch, _step_count, base_lrs and _last_lr. `load_state_dict` restores it.
+    ///
+    /// Its outputs:
+    /// - `state`: The schedule's state dict.
+    ///
+    /// `state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn state_dict(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_WARMUPCOSINELR__STATE_DICT.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// Restore a state that `state_dict` returned: the counters and rates are taken. Returns None.
+    ///
+    /// Its outputs:
+    /// - `none`: Nothing (None).
+    ///
+    /// `load_state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn load_state_dict(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_WARMUPCOSINELR__LOAD_STATE_DICT.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
+    }
+
+    crate::runtime::members! {
+        #[doc = " The learning rate of step `t` (one-based) of the first parameter group under this schedule, computed in float32 and returned as a float: the rate the optimizer steps with after t - 1 calls of `step()`.\n\n Its outputs:\n - `lr`: The float32 rate as Python's float.\n\n `lr_at` of the Python class: no input -> its named outputs ([`Outputs`]: `lr`). `t` by name in [`Options`]."] ro lr_at() -> Outputs = call_result(M_WARMUPCOSINELR__LR_AT.get()?, View::none(), None, None);
         #[doc = " [`Self::lr_at`] with [`Options`]: the method's keywords, `t` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `t` (int, default `None`): One-based step."] ro lr_at_with['a](options: &Options<'a>) -> Outputs = call_result(M_WARMUPCOSINELR__LR_AT.get()?, View::none(), None, Some(options));
-        #[doc = " The learning rates of steps 1 to `n`, a float32 array of shape (n,) equal to lr_at(1), ..., lr_at(n).\n\n Its outputs:\n - `values`: lr_at(1) .. lr_at(n), float32.\n\n `lr_values` of the Python class: no input -> its named outputs ([`Outputs`]: `values`). `n` by name in [`Options`]."] ro lr_values() -> Outputs = call_result(M_WARMUPCOSINELR__LR_VALUES.get()?, View::none(), None, None);
+        #[doc = " The learning rates of steps 1 to `n` of the first parameter group, a float32 array of shape (n,) equal to lr_at(1), ..., lr_at(n).\n\n Its outputs:\n - `values`: lr_at(1) .. lr_at(n), float32.\n\n `lr_values` of the Python class: no input -> its named outputs ([`Outputs`]: `values`). `n` by name in [`Options`]."] ro lr_values() -> Outputs = call_result(M_WARMUPCOSINELR__LR_VALUES.get()?, View::none(), None, None);
         #[doc = " [`Self::lr_values`] with [`Options`]: the method's keywords, `n` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `n` (int, default `None`): Number of steps from 1."] ro lr_values_with['a](options: &Options<'a>) -> Outputs = call_result(M_WARMUPCOSINELR__LR_VALUES.get()?, View::none(), None, Some(options));
         #[doc = " The float32 bit pattern of lr_at(t), as an int, for comparing schedules bit for bit across devices.\n\n Its outputs:\n - `bits`: lr_at(t)'s float32 bit pattern.\n\n `bits_at` of the Python class: no input -> its named outputs ([`Outputs`]: `bits`). `t` by name in [`Options`]."] ro bits_at() -> Outputs = call_result(M_WARMUPCOSINELR__BITS_AT.get()?, View::none(), None, None);
         #[doc = " [`Self::bits_at`] with [`Options`]: the method's keywords, `t` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `t` (int, default `None`): One-based step."] ro bits_at_with['a](options: &Options<'a>) -> Outputs = call_result(M_WARMUPCOSINELR__BITS_AT.get()?, View::none(), None, Some(options));
-        #[doc = " The schedule's settings as a dict: 'kind' ('constant', 'linear' or 'cosine'), 'peak_lr' as stored (rounded to float32), 'warmup_steps', 'total_steps' (None when not set), 'min_lr' and 'device'.\n\n Its outputs:\n - `kind`: 'cosine', the schedule's kind.\n - `peak_lr`: peak_lr as stored (float32-rounded).\n - `warmup_steps`: warmup_steps.\n - `total_steps`: total_steps, or None when it was not given.\n - `min_lr`: min_lr as stored (float32-rounded).\n - `device`: The device as constructed (None when not given).\n\n `config` of the Python class: no input -> its named outputs ([`Outputs`]: `kind`, `peak_lr`, `warmup_steps`, `total_steps`, `min_lr`, `device`)."] ro config() -> Outputs = call_result(M_WARMUPCOSINELR__CONFIG.get()?, View::none(), None, None);
-        #[doc = " As stored (float32-rounded) (`scalar`, F64)."] ro peak_lr() -> f64 = attribute_f64(c"peak_lr");
-        #[doc = " Warmup steps (`scalar`, I64)."] ro warmup_steps() -> i64 = attribute_i64(c"warmup_steps");
-        #[doc = " Last step of the decay, or None (`scalar`, I64)."] ro total_steps() -> i64 = attribute_i64(c"total_steps");
-        #[doc = " As stored (float32-rounded) (`scalar`, F64)."] ro min_lr() -> f64 = attribute_f64(c"min_lr");
-    }
-
-    /// 'cosine' (the config's kind) (`scalar`, None).
-    ///
-    /// The class's constant (no core read).
-    pub fn kind(&self) -> &'static str {
-        "cosine"
-    }
-
-    crate::runtime::members! {
-        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro device() -> ParamValue = get_param("device");
+        #[doc = " The learning rates of steps 1 to `n` of the first parameter group as a list of floats, lr_at(1), ..., lr_at(n).\n\n Its outputs:\n - `lrs`: lr_at(1) .. lr_at(n) as Python's list of floats.\n\n `lrs` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`). `n` by name in [`Options`]."] ro lrs() -> Outputs = call_result(M_WARMUPCOSINELR__LRS.get()?, View::none(), None, None);
+        #[doc = " [`Self::lrs`] with [`Options`]: the method's keywords, `n` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `n` (int, default `None`): Number of steps from 1."] ro lrs_with['a](options: &Options<'a>) -> Outputs = call_result(M_WARMUPCOSINELR__LRS.get()?, View::none(), None, Some(options));
+        #[doc = " The steps taken (0 after construction) (`scalar`, I64)."] ro last_epoch() -> i64 = attribute_i64(c"last_epoch");
+        #[doc = " Each parameter group's initial (peak) learning rate (`[n]`, F64)."] ro base_lrs() -> Matrix<f64> = attribute_matrix(c"base_lrs");
+        #[doc = " The optimizer this schedule steps (`scalar`, ESTIMATOR)."] ro optimizer() -> f64 = attribute_f64(c"optimizer");
+        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro warmup_steps() -> ParamValue = get_param("warmup_steps");
+        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro total_steps() -> ParamValue = get_param("total_steps");
+        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro min_lr() -> ParamValue = get_param("min_lr");
     }
 
     crate::runtime::estimator_members!("WarmupCosineLR", ["cpu", "gpu"], ["identical", "fast"]);
@@ -20379,7 +21095,7 @@ impl SCVI {
 }
 
 crate::runtime::estimator_type! {
-    /// A feed-forward model built layer by layer: add layers with the layer methods, choose the loss and optimizer with compile, then fit.
+    /// A feed-forward model, as PyTorch's nn.Sequential: give its layers in order (`Sequential(nn.Linear(784, 128), nn.ReLU(), nn.Linear(128, 10))`, the layers of `mojolearn.nn`), or append them with the layer methods (`Sequential().linear(128).relu().linear(10)`); both build the same model. Choose the loss and optimizer with configure, then fit. The model owns its parameters: a layer object declares a layer and holds no weights of its own.
     ///
     /// The X of `fit`, `predict`, `predict_proba` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     Sequential,
@@ -20389,6 +21105,7 @@ crate::runtime::estimator_type! {
 
 impl SequentialBuilder {
     crate::runtime::setters! {
+        #[doc = " The layers in order, each a layer object of `mojolearn.nn` (Linear, ReLU, Conv2d, LazyConv2d, BatchNorm2d, LayerNorm, Embedding, Conv3d, Upsample, ...); in Python given one by one, as `nn.Sequential(*modules)`. A declared input size (`Linear(784, 128)`'s 784) is checked against the input the layer receives: when the layers are added if the model's input is known, else when the model is first fitted or used. Python default: `None`."] layers(impl Into<Value>) c"layers" => |value| value.into();
         #[doc = " Numeric mode. None uses the library default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " The shape of one sample, for example (channels, height, width); None takes it from X at fit. Python default: `None`."] input_shape(impl Into<Value>) c"input_shape" => |value| value.into();
         #[doc = " None runs on this installation's device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
@@ -20420,7 +21137,6 @@ static M_SEQUENTIAL__MAX_POOL3D: MethodCell = MethodCell::new(c"Sequential", c"m
 static M_SEQUENTIAL__AVG_POOL3D: MethodCell = MethodCell::new(c"Sequential", c"avg_pool3d");
 static M_SEQUENTIAL__ADAPTIVE_AVG_POOL3D: MethodCell = MethodCell::new(c"Sequential", c"adaptive_avg_pool3d");
 static M_SEQUENTIAL__CONV_TRANSPOSE3D: MethodCell = MethodCell::new(c"Sequential", c"conv_transpose3d");
-static M_SEQUENTIAL__UPSAMPLE3D: MethodCell = MethodCell::new(c"Sequential", c"upsample3d");
 static M_SEQUENTIAL__BATCH_NORM3D: MethodCell = MethodCell::new(c"Sequential", c"batch_norm3d");
 static M_SEQUENTIAL__INSTANCE_NORM3D: MethodCell = MethodCell::new(c"Sequential", c"instance_norm3d");
 static M_SEQUENTIAL__BRANCH: MethodCell = MethodCell::new(c"Sequential", c"branch");
@@ -20504,11 +21220,11 @@ static M_SEQUENTIAL__UPSAMPLE: MethodCell = MethodCell::new(c"Sequential", c"ups
 static M_SEQUENTIAL__PIXEL_SHUFFLE: MethodCell = MethodCell::new(c"Sequential", c"pixel_shuffle");
 static M_SEQUENTIAL__PIXEL_UNSHUFFLE: MethodCell = MethodCell::new(c"Sequential", c"pixel_unshuffle");
 static M_SEQUENTIAL__LAYERS: MethodCell = MethodCell::new(c"Sequential", c"layers");
-static M_SEQUENTIAL__COMPILE: MethodCell = MethodCell::new(c"Sequential", c"compile");
+static M_SEQUENTIAL__CONFIGURE: MethodCell = MethodCell::new(c"Sequential", c"configure");
 static M_SEQUENTIAL__FIT: MethodCell = MethodCell::new(c"Sequential", c"fit");
 static M_SEQUENTIAL__PREDICT: MethodCell = MethodCell::new(c"Sequential", c"predict");
 static M_SEQUENTIAL__PREDICT_PROBA: MethodCell = MethodCell::new(c"Sequential", c"predict_proba");
-static M_SEQUENTIAL__ADD: MethodCell = MethodCell::new(c"Sequential", c"add");
+static M_SEQUENTIAL__APPEND: MethodCell = MethodCell::new(c"Sequential", c"append");
 static M_SEQUENTIAL__TRAIN_STEP: MethodCell = MethodCell::new(c"Sequential", c"train_step");
 static M_SEQUENTIAL__TRAIN_STEPS: MethodCell = MethodCell::new(c"Sequential", c"train_steps");
 static M_SEQUENTIAL__LOSS_AND_GRADS: MethodCell = MethodCell::new(c"Sequential", c"loss_and_grads");
@@ -20523,15 +21239,25 @@ static M_SEQUENTIAL__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"Sequential"
 static M_SEQUENTIAL__LOAD_REGISTRY: MethodCell = MethodCell::new(c"Sequential", c"load_registry");
 static M_SEQUENTIAL__PARAMETERS: MethodCell = MethodCell::new(c"Sequential", c"parameters");
 static M_SEQUENTIAL__NAMED_PARAMETERS: MethodCell = MethodCell::new(c"Sequential", c"named_parameters");
+static M_SEQUENTIAL__TRAIN: MethodCell = MethodCell::new(c"Sequential", c"train");
+static M_SEQUENTIAL__EVAL: MethodCell = MethodCell::new(c"Sequential", c"eval");
 static M_SEQUENTIAL__TO: MethodCell = MethodCell::new(c"Sequential", c"to");
-static M_SEQUENTIAL__SAVE_CHECKPOINT: MethodCell = MethodCell::new(c"Sequential", c"save_checkpoint");
-static M_SEQUENTIAL__EXPORT: MethodCell = MethodCell::new(c"Sequential", c"export");
+static M_SEQUENTIAL__SAVE: MethodCell = MethodCell::new(c"Sequential", c"save");
 static M_SEQUENTIAL__SLIDING_WINDOW_INFERENCE: MethodCell = MethodCell::new(c"Sequential", c"sliding_window_inference");
 
 impl Sequential {
+    /// Python's `Sequential(*layers)`: the layers as one slice of references, `Sequential::with_layers(&[&a, &b, &c]).build()?` (any setter
+    /// between); one list of handles, the value `builder().set("layers", Value::estimators(...))` sends. They are
+    /// declarations the core copies at construction: temporaries borrowed for the call are fine.
+    pub fn with_layers(items: &[&dyn AsRef<Estimator>]) -> SequentialBuilder {
+        let items_: Vec<crate::runtime::Nested> =
+            items.iter().map(|e| crate::runtime::Nested::from(AsRef::<Estimator>::as_ref(*e))).collect();
+        Sequential::builder().set("layers", Value::estimators(&items_))
+    }
+
     crate::runtime::members! {
-        #[doc = " Append a fully connected layer x @ W.T + b over the last axis, with `units` outputs and a learned bias unless `bias=False`; the input width is taken from the previous layer. Returns the model.\n `linear` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `units`, `bias` by name in [`Options`]."] rw linear() -> () = call_self(M_SEQUENTIAL__LINEAR.get()?, View::none(), None, None);
-        #[doc = " [`Self::linear`] with [`Options`]: the method's keywords, `units` by name, `bias` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `units` (int|float|bool|str|None|tuple|list, default `None`): The number of outputs.\n - `bias` (int|float|bool|str|None|tuple|list, default `True`): Add a learned bias."] rw linear_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__LINEAR.get()?, View::none(), None, Some(options));
+        #[doc = " Append a fully connected layer x @ W.T + b over the last axis, with `out_features` outputs and a learned bias unless `bias=False`; the input width is taken from the previous layer (PyTorch's LazyLinear). Returns the model.\n `linear` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `out_features`, `bias` by name in [`Options`]."] rw linear() -> () = call_self(M_SEQUENTIAL__LINEAR.get()?, View::none(), None, None);
+        #[doc = " [`Self::linear`] with [`Options`]: the method's keywords, `out_features` by name, `bias` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `out_features` (int|float|bool|str|None|tuple|list, default `None`): The number of outputs.\n - `bias` (int|float|bool|str|None|tuple|list, default `True`): Add a learned bias."] rw linear_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__LINEAR.get()?, View::none(), None, Some(options));
         #[doc = " Append a ReLU activation, max(x, 0) elementwise. Returns the model.\n `relu` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`)."] rw relu() -> () = call_self(M_SEQUENTIAL__RELU.get()?, View::none(), None, None);
         #[doc = " Append a sigmoid activation, 1 / (1 + exp(-x)) elementwise. Returns the model.\n `sigmoid` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`)."] rw sigmoid() -> () = call_self(M_SEQUENTIAL__SIGMOID.get()?, View::none(), None, None);
         #[doc = " Append a tanh activation, elementwise. Returns the model.\n `tanh` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`)."] rw tanh() -> () = call_self(M_SEQUENTIAL__TANH.get()?, View::none(), None, None);
@@ -20541,7 +21267,7 @@ impl Sequential {
         #[doc = " Append a layer normalization over the last axis, (x - mean) / sqrt(var + eps), with a learned scale and shift. Returns the model.\n `layer_norm` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `eps` by name in [`Options`]."] rw layer_norm() -> () = call_self(M_SEQUENTIAL__LAYER_NORM.get()?, View::none(), None, None);
         #[doc = " [`Self::layer_norm`] with [`Options`]: the method's keywords, `eps` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `eps` (int|float|bool|str|None|tuple|list, default `1e-05`): Added to the variance; positive."] rw layer_norm_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__LAYER_NORM.get()?, View::none(), None, Some(options));
         #[doc = " Append a dropout layer: during fit each element is zeroed with probability `p` and the rest scaled by 1 / (1 - p), from the fit's seed; at prediction it passes the input through. Returns the model.\n `dropout` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `p` by name in [`Options`]."] rw dropout() -> () = call_self(M_SEQUENTIAL__DROPOUT.get()?, View::none(), None, None);
-        #[doc = " [`Self::dropout`] with [`Options`]: the method's keywords, `p` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `p` (int|float|bool|str|None|tuple|list, default `None`): The probability of zeroing an element during fit, in \\[0, 1)."] rw dropout_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__DROPOUT.get()?, View::none(), None, Some(options));
+        #[doc = " [`Self::dropout`] with [`Options`]: the method's keywords, `p` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `p` (int|float|bool|str|None|tuple|list, default `0.5`): The probability of zeroing an element during fit, in \\[0, 1); PyTorch's default 0.5."] rw dropout_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__DROPOUT.get()?, View::none(), None, Some(options));
         #[doc = " Append a residual connection: the output of the earlier layer `source` (-1: the model input) is added to the current output, which must have the same shape. Returns the model.\n `residual` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `source` by name in [`Options`]."] rw residual() -> () = call_self(M_SEQUENTIAL__RESIDUAL.get()?, View::none(), None, None);
         #[doc = " [`Self::residual`] with [`Options`]: the method's keywords, `source` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `source` (int|float|bool|str|None|tuple|list, default `-1`): The earlier layer whose output is added (-1: the model input)."] rw residual_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__RESIDUAL.get()?, View::none(), None, Some(options));
         #[doc = " Append a reshape of each sample to `shape` (1 to 6 positive integers, one of them may be -1 to take the rest); the batch axis is kept and the element count must not change. Returns the model.\n `reshape` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `shape` by name in [`Options`]."] rw reshape() -> () = call_self(M_SEQUENTIAL__RESHAPE.get()?, View::none(), None, None);
@@ -20549,14 +21275,14 @@ impl Sequential {
         #[doc = " Append a permutation of each sample's axes into the order `axes`; the batch axis stays first. Returns the model.\n `permute` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `axes` by name in [`Options`]."] rw permute() -> () = call_self(M_SEQUENTIAL__PERMUTE.get()?, View::none(), None, None);
         #[doc = " [`Self::permute`] with [`Options`]: the method's keywords, `axes` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `axes` (int|float|bool|str|None|tuple|list, default `None`): The order of the sample axes."] rw permute_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__PERMUTE.get()?, View::none(), None, Some(options));
         #[doc = " Append a flatten layer: each sample's axes become one axis, (batch, ...) to (batch, features). Returns the model.\n `flatten` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`)."] rw flatten() -> () = call_self(M_SEQUENTIAL__FLATTEN.get()?, View::none(), None, None);
-        #[doc = " Append a 2-D convolution over (channels, height, width) samples with `out_channels` filters of size `kernel_size`, `stride`, zero `padding`, `groups` and an optional bias. Returns the model.\n `conv2d` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `out_channels`, `kernel_size`, `stride`, `padding`, `bias`, `groups` by name in [`Options`]."] rw conv2d() -> () = call_self(M_SEQUENTIAL__CONV2D.get()?, View::none(), None, None);
-        #[doc = " [`Self::conv2d`] with [`Options`]: the method's keywords, `out_channels` by name, `kernel_size` by name, `stride` by name, `padding` by name, `bias` by name, `groups` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `out_channels` (int|float|bool|str|None|tuple|list, default `None`): Channels of the output.\n - `kernel_size` (int|float|bool|str|None|tuple|list, default `None`): The square window.\n - `stride` (int|float|bool|str|None|tuple|list, default `1`): The step between windows.\n - `padding` (int|float|bool|str|None|tuple|list, default `0`): Zeros added on each side.\n - `bias` (int|float|bool|str|None|tuple|list, default `True`): Add a learned bias per output channel.\n - `groups` (int|float|bool|str|None|tuple|list, default `1`): Channel groups."] rw conv2d_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__CONV2D.get()?, View::none(), None, Some(options));
+        #[doc = " Append a 2-D convolution over (channels, height, width) samples with `out_channels` filters of size `kernel_size` (PyTorch's LazyConv2d: the input channels are taken from the previous layer), moved by `stride`, with zero `padding`, taps `dilation` apart, `groups` and an optional bias. The arguments take PyTorch's positional order. Returns the model.\n `conv2d` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `out_channels`, `kernel_size`, `stride`, `padding`, `dilation`, `groups`, `bias`, `padding_mode` by name in [`Options`]."] rw conv2d() -> () = call_self(M_SEQUENTIAL__CONV2D.get()?, View::none(), None, None);
+        #[doc = " [`Self::conv2d`] with [`Options`]: the method's keywords, `out_channels` by name, `kernel_size` by name, `stride` by name, `padding` by name, `dilation` by name, `groups` by name, `bias` by name, `padding_mode` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `out_channels` (int|float|bool|str|None|tuple|list, default `None`): Channels of the output.\n - `kernel_size` (int|float|bool|str|None|tuple|list, default `None`): The square window.\n - `stride` (int|float|bool|str|None|tuple|list, default `1`): The step between windows.\n - `padding` (int|float|bool|str|None|tuple|list, default `0`): Zeros added on each side: an integer, 'valid' (none) or 'same' (stride 1; the output keeps the input's size; dilation * (kernel_size - 1) must be even, where PyTorch pads an odd total unevenly).\n - `dilation` (int|float|bool|str|None|tuple|list, default `1`): The spacing between kernel taps.\n - `groups` (int|float|bool|str|None|tuple|list, default `1`): Channel groups.\n - `bias` (int|float|bool|str|None|tuple|list, default `True`): Add a learned bias per output channel.\n - `padding_mode` (int|float|bool|str|None|tuple|list, default `'zeros'`): 'zeros', the only padding Sequential's convolutions serve; PyTorch's 'reflect', 'replicate' and 'circular' are refused."] rw conv2d_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__CONV2D.get()?, View::none(), None, Some(options));
         #[doc = " Append a 2-D max pool: the maximum of each `kernel_size` square window, moved by `stride` (None: kernel_size). Returns the model.\n `max_pool2d` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `kernel_size`, `stride` by name in [`Options`]."] rw max_pool2d() -> () = call_self(M_SEQUENTIAL__MAX_POOL2D.get()?, View::none(), None, None);
         #[doc = " [`Self::max_pool2d`] with [`Options`]: the method's keywords, `kernel_size` by name, `stride` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `kernel_size` (int|float|bool|str|None|tuple|list, default `None`): The square window.\n - `stride` (int|float|bool|str|None|tuple|list, default `None`): The step between windows; None is kernel_size."] rw max_pool2d_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__MAX_POOL2D.get()?, View::none(), None, Some(options));
         #[doc = " Append a 2-D average pool: the mean of each `kernel_size` square window, moved by `stride` (None: kernel_size). Returns the model.\n `avg_pool2d` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `kernel_size`, `stride` by name in [`Options`]."] rw avg_pool2d() -> () = call_self(M_SEQUENTIAL__AVG_POOL2D.get()?, View::none(), None, None);
         #[doc = " [`Self::avg_pool2d`] with [`Options`]: the method's keywords, `kernel_size` by name, `stride` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `kernel_size` (int|float|bool|str|None|tuple|list, default `None`): The square window.\n - `stride` (int|float|bool|str|None|tuple|list, default `None`): The step between windows; None is kernel_size."] rw avg_pool2d_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__AVG_POOL2D.get()?, View::none(), None, Some(options));
-        #[doc = " Append a 1-D convolution over (channels, length) samples with `out_channels` filters of width `kernel_size`, `stride`, zero `padding`, `groups` and an optional bias. Returns the model.\n `conv1d` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `out_channels`, `kernel_size`, `stride`, `padding`, `bias`, `groups` by name in [`Options`]."] rw conv1d() -> () = call_self(M_SEQUENTIAL__CONV1D.get()?, View::none(), None, None);
-        #[doc = " [`Self::conv1d`] with [`Options`]: the method's keywords, `out_channels` by name, `kernel_size` by name, `stride` by name, `padding` by name, `bias` by name, `groups` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `out_channels` (int|float|bool|str|None|tuple|list, default `None`): Channels of the output.\n - `kernel_size` (int|float|bool|str|None|tuple|list, default `None`): The window.\n - `stride` (int|float|bool|str|None|tuple|list, default `1`): The step between windows.\n - `padding` (int|float|bool|str|None|tuple|list, default `0`): Zeros added at both ends.\n - `bias` (int|float|bool|str|None|tuple|list, default `True`): Add a learned bias per output channel.\n - `groups` (int|float|bool|str|None|tuple|list, default `1`): Channel groups."] rw conv1d_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__CONV1D.get()?, View::none(), None, Some(options));
+        #[doc = " Append a 1-D convolution over (channels, length) samples with `out_channels` filters of width `kernel_size` (PyTorch's LazyConv1d: the input channels are taken from the previous layer), moved by `stride`, with zero `padding`, taps `dilation` apart, `groups` and an optional bias. The arguments take PyTorch's positional order. Returns the model.\n `conv1d` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `out_channels`, `kernel_size`, `stride`, `padding`, `dilation`, `groups`, `bias`, `padding_mode` by name in [`Options`]."] rw conv1d() -> () = call_self(M_SEQUENTIAL__CONV1D.get()?, View::none(), None, None);
+        #[doc = " [`Self::conv1d`] with [`Options`]: the method's keywords, `out_channels` by name, `kernel_size` by name, `stride` by name, `padding` by name, `dilation` by name, `groups` by name, `bias` by name, `padding_mode` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `out_channels` (int|float|bool|str|None|tuple|list, default `None`): Channels of the output.\n - `kernel_size` (int|float|bool|str|None|tuple|list, default `None`): The window.\n - `stride` (int|float|bool|str|None|tuple|list, default `1`): The step between windows.\n - `padding` (int|float|bool|str|None|tuple|list, default `0`): Zeros added at both ends: an integer, 'valid' (none) or 'same' (stride 1; the output keeps the input's length; dilation * (kernel_size - 1) must be even, where PyTorch pads an odd total unevenly).\n - `dilation` (int|float|bool|str|None|tuple|list, default `1`): The spacing between kernel taps.\n - `groups` (int|float|bool|str|None|tuple|list, default `1`): Channel groups.\n - `bias` (int|float|bool|str|None|tuple|list, default `True`): Add a learned bias per output channel.\n - `padding_mode` (int|float|bool|str|None|tuple|list, default `'zeros'`): 'zeros', the only padding Sequential's convolutions serve; PyTorch's 'reflect', 'replicate' and 'circular' are refused."] rw conv1d_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__CONV1D.get()?, View::none(), None, Some(options));
         #[doc = " Append a 1-D max pool over windows of `kernel_size`, moved by `stride` (None: kernel_size), with implicit `padding` at both ends. Returns the model.\n `max_pool1d` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `kernel_size`, `stride`, `padding` by name in [`Options`]."] rw max_pool1d() -> () = call_self(M_SEQUENTIAL__MAX_POOL1D.get()?, View::none(), None, None);
         #[doc = " [`Self::max_pool1d`] with [`Options`]: the method's keywords, `kernel_size` by name, `stride` by name, `padding` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `kernel_size` (int|float|bool|str|None|tuple|list, default `None`): The window.\n - `stride` (int|float|bool|str|None|tuple|list, default `None`): The step between windows; None is kernel_size.\n - `padding` (int|float|bool|str|None|tuple|list, default `0`): Implicit padding at both ends, at most half of kernel_size."] rw max_pool1d_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__MAX_POOL1D.get()?, View::none(), None, Some(options));
         #[doc = " Append a 1-D average pool over windows of `kernel_size`, moved by `stride` (None: kernel_size), with implicit zero `padding` at both ends. Returns the model.\n `avg_pool1d` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `kernel_size`, `stride`, `padding` by name in [`Options`]."] rw avg_pool1d() -> () = call_self(M_SEQUENTIAL__AVG_POOL1D.get()?, View::none(), None, None);
@@ -20573,8 +21299,6 @@ impl Sequential {
         #[doc = " [`Self::adaptive_avg_pool3d`] with [`Options`]: the method's keywords, `output_size` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `output_size` (int|float|bool|str|None|tuple|list, default `None`): The output size: an integer or (depth, height, width)."] rw adaptive_avg_pool3d_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__ADAPTIVE_AVG_POOL3D.get()?, View::none(), None, Some(options));
         #[doc = " Append a 3-D transposed convolution (the gradient of a convolution, which upsamples) with `out_channels`, `kernel_size`, `stride`, `padding`, `output_padding`, `groups`, `dilation` and an optional bias, as PyTorch's ConvTranspose3d. Returns the model.\n `conv_transpose3d` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `out_channels`, `kernel_size`, `stride`, `padding`, `output_padding`, `groups`, `bias`, `dilation` by name in [`Options`]."] rw conv_transpose3d() -> () = call_self(M_SEQUENTIAL__CONV_TRANSPOSE3D.get()?, View::none(), None, None);
         #[doc = " [`Self::conv_transpose3d`] with [`Options`]: the method's keywords, `out_channels` by name, `kernel_size` by name, `stride` by name, `padding` by name, `output_padding` by name, `groups` by name, `bias` by name, `dilation` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `out_channels` (int|float|bool|str|None|tuple|list, default `None`): Channels of the output.\n - `kernel_size` (int|float|bool|str|None|tuple|list, default `None`): The window: an integer or a triple.\n - `stride` (int|float|bool|str|None|tuple|list, default `1`): The step between the input positions in the output.\n - `padding` (int|float|bool|str|None|tuple|list, default `0`): Positions removed at both ends of each output axis.\n - `output_padding` (int|float|bool|str|None|tuple|list, default `0`): Positions added at the end of each output axis, smaller than the stride (at most 127).\n - `groups` (int|float|bool|str|None|tuple|list, default `1`): Channel groups.\n - `bias` (int|float|bool|str|None|tuple|list, default `True`): Add a learned bias per output channel.\n - `dilation` (int|float|bool|str|None|tuple|list, default `1`): The spacing between kernel taps (at most 127)."] rw conv_transpose3d_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__CONV_TRANSPOSE3D.get()?, View::none(), None, Some(options));
-        #[doc = " Append a 3-D upsampling to `size` or by `scale_factor` (give one), with 'nearest' or 'trilinear' interpolation. Returns the model.\n `upsample3d` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `size`, `scale_factor`, `mode`, `align_corners` by name in [`Options`]."] rw upsample3d() -> () = call_self(M_SEQUENTIAL__UPSAMPLE3D.get()?, View::none(), None, None);
-        #[doc = " [`Self::upsample3d`] with [`Options`]: the method's keywords, `size` by name, `scale_factor` by name, `mode` by name, `align_corners` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `size` (int|float|bool|str|None|tuple|list, default `None`): The output size: an integer or (depth, height, width).\n - `scale_factor` (int|float|bool|str|None|tuple|list, default `None`): One factor for every axis; give either size or scale_factor.\n - `mode` (int|float|bool|str|None|tuple|list, default `'nearest'`): 'nearest' or 'trilinear'.\n - `align_corners` (int|float|bool|str|None|tuple|list, default `None`): With 'trilinear': align the corner positions."] rw upsample3d_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__UPSAMPLE3D.get()?, View::none(), None, Some(options));
         #[doc = " Append a batch normalization over the channels of 3-D samples: during fit each channel is normalized by the batch statistics and the running ones are updated with `momentum`; at prediction the running statistics are used. Returns the model.\n `batch_norm3d` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `num_features`, `eps`, `momentum`, `affine`, `track_running_stats` by name in [`Options`]."] rw batch_norm3d() -> () = call_self(M_SEQUENTIAL__BATCH_NORM3D.get()?, View::none(), None, None);
         #[doc = " [`Self::batch_norm3d`] with [`Options`]: the method's keywords, `num_features` by name, `eps` by name, `momentum` by name, `affine` by name, `track_running_stats` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `num_features` (int|float|bool|str|None|tuple|list, default `None`): Channels of the input.\n - `eps` (int|float|bool|str|None|tuple|list, default `1e-05`): Added to the variance; positive.\n - `momentum` (int|float|bool|str|None|tuple|list, default `0.1`): The running statistics' update weight, in \\[0, 1\\].\n - `affine` (int|float|bool|str|None|tuple|list, default `True`): Must be True: a learned scale and shift.\n - `track_running_stats` (int|float|bool|str|None|tuple|list, default `True`): Must be True: predict normalizes with the running statistics."] rw batch_norm3d_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__BATCH_NORM3D.get()?, View::none(), None, Some(options));
         #[doc = " Append an instance normalization of 3-D samples: each channel of each sample is normalized by its own mean and variance, with an optional learned scale and shift. Returns the model.\n `instance_norm3d` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `num_features`, `eps`, `momentum`, `affine`, `track_running_stats` by name in [`Options`]."] rw instance_norm3d() -> () = call_self(M_SEQUENTIAL__INSTANCE_NORM3D.get()?, View::none(), None, None);
@@ -20659,12 +21383,12 @@ impl Sequential {
         #[doc = " [`Self::embedding`] with [`Options`]: the method's keywords, `num_embeddings` by name, `embedding_dim` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `num_embeddings` (int|float|bool|str|None|tuple|list, default `None`): The vocabulary size.\n - `embedding_dim` (int|float|bool|str|None|tuple|list, default `None`): The size of one embedding vector."] rw embedding_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__EMBEDDING.get()?, View::none(), None, Some(options));
         #[doc = " Append a causal self-attention layer over the sequence axis with `heads` query heads and `kv_heads` key and value heads (grouped-query attention), optional rotary embeddings and an optional sliding window. Returns the model.\n `attention` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `heads`, `kv_heads`, `rotary`, `theta`, `window`, `causal` by name in [`Options`]."] rw attention() -> () = call_self(M_SEQUENTIAL__ATTENTION.get()?, View::none(), None, None);
         #[doc = " [`Self::attention`] with [`Options`]: the method's keywords, `heads` by name, `kv_heads` by name, `rotary` by name, `theta` by name, `window` by name, `causal` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `heads` (int|float|bool|str|None|tuple|list, default `None`): The query heads.\n - `kv_heads` (int|float|bool|str|None|tuple|list, default `None`): The key / value heads; None is heads.\n - `rotary` (int|float|bool|str|None|tuple|list, default `True`): Apply rotary position embeddings.\n - `theta` (int|float|bool|str|None|tuple|list, default `10000.0`): The rotary base; positive.\n - `window` (int|float|bool|str|None|tuple|list, default `0`): A sliding window length (0: none).\n - `causal` (int|float|bool|str|None|tuple|list, default `True`): Mask the future positions."] rw attention_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__ATTENTION.get()?, View::none(), None, Some(options));
-        #[doc = " Append an LSTM over the sequence axis with `hidden_size` units, `num_layers` stacked layers, optionally bidirectional, with dropout between layers; `output` chooses the whole output sequence or the last step. Returns the model.\n `lstm` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `hidden_size`, `num_layers` by name in [`Options`]."] rw lstm() -> () = call_self(M_SEQUENTIAL__LSTM.get()?, View::none(), None, None);
-        #[doc = " [`Self::lstm`] with [`Options`]: the method's keywords, `hidden_size` by name, `num_layers` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `hidden_size` (int|float|bool|str|None|tuple|list, default `None`): The size of the hidden state.\n - `num_layers` (int|float|bool|str|None|tuple|list, default `1`): Stacked recurrent layers.\n - `bidirectional` (int|float|bool|str|None|tuple|list, default `False`): Also run each layer backwards and join the two.\n - `dropout` (int|float|bool|str|None|tuple|list, default `0.0`): Dropout after every layer but the last, in \\[0, 1).\n - `output` (int|float|bool|str|None|tuple|list, default `'sequence'`): 'sequence' (every step's state) or 'final'.\n - `proj_size` (int|float|bool|str|None|tuple|list, default `0`): A projected LSTM's output size (0: none)."] rw lstm_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__LSTM.get()?, View::none(), None, Some(options));
-        #[doc = " Append a GRU over the sequence axis with `hidden_size` units, `num_layers` stacked layers, optionally bidirectional, with dropout between layers; `output` chooses the whole output sequence or the last step. Returns the model.\n `gru` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `hidden_size`, `num_layers` by name in [`Options`]."] rw gru() -> () = call_self(M_SEQUENTIAL__GRU.get()?, View::none(), None, None);
-        #[doc = " [`Self::gru`] with [`Options`]: the method's keywords, `hidden_size` by name, `num_layers` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `hidden_size` (int|float|bool|str|None|tuple|list, default `None`): The size of the hidden state.\n - `num_layers` (int|float|bool|str|None|tuple|list, default `1`): Stacked recurrent layers.\n - `bidirectional` (int|float|bool|str|None|tuple|list, default `False`): Also run each layer backwards and join the two.\n - `dropout` (int|float|bool|str|None|tuple|list, default `0.0`): Dropout after every layer but the last, in \\[0, 1).\n - `output` (int|float|bool|str|None|tuple|list, default `'sequence'`): 'sequence' (every step's state) or 'final'."] rw gru_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__GRU.get()?, View::none(), None, Some(options));
-        #[doc = " Append an Elman recurrent layer over the sequence axis with `hidden_size` units, `num_layers` stacked layers, optionally bidirectional, with dropout between layers; `output` chooses the whole output sequence or the last step. Returns the model.\n `rnn` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `hidden_size`, `num_layers` by name in [`Options`]."] rw rnn() -> () = call_self(M_SEQUENTIAL__RNN.get()?, View::none(), None, None);
-        #[doc = " [`Self::rnn`] with [`Options`]: the method's keywords, `hidden_size` by name, `num_layers` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `hidden_size` (int|float|bool|str|None|tuple|list, default `None`): The size of the hidden state.\n - `num_layers` (int|float|bool|str|None|tuple|list, default `1`): Stacked recurrent layers.\n - `bidirectional` (int|float|bool|str|None|tuple|list, default `False`): Also run each layer backwards and join the two.\n - `dropout` (int|float|bool|str|None|tuple|list, default `0.0`): Dropout after every layer but the last, in \\[0, 1).\n - `output` (int|float|bool|str|None|tuple|list, default `'sequence'`): 'sequence' (every step's state) or 'final'."] rw rnn_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__RNN.get()?, View::none(), None, Some(options));
+        #[doc = " Append an LSTM over the sequence axis with `hidden_size` units, `num_layers` stacked layers, optionally bidirectional, with dropout between layers, as PyTorch's nn.LSTM (its argument order; the input size is taken from the previous layer); `output` chooses the whole output sequence or the last step. Returns the model.\n `lstm` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `hidden_size`, `num_layers`, `bias`, `batch_first`, `dropout`, `bidirectional`, `proj_size` by name in [`Options`]."] rw lstm() -> () = call_self(M_SEQUENTIAL__LSTM.get()?, View::none(), None, None);
+        #[doc = " [`Self::lstm`] with [`Options`]: the method's keywords, `hidden_size` by name, `num_layers` by name, `bias` by name, `batch_first` by name, `dropout` by name, `bidirectional` by name, `proj_size` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `hidden_size` (int|float|bool|str|None|tuple|list, default `None`): The size of the hidden state.\n - `num_layers` (int|float|bool|str|None|tuple|list, default `1`): Stacked recurrent layers.\n - `bias` (int|float|bool|str|None|tuple|list, default `True`): Learned biases; must be True (bias=False is refused).\n - `batch_first` (int|float|bool|str|None|tuple|list, default `False`): PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, features); True: (batch, length, features). fit, predict and predict_proba take one row per sample, (n_samples, length, features), either way. Every sequence layer of one model takes the same value.\n - `dropout` (int|float|bool|str|None|tuple|list, default `0.0`): Dropout after every layer but the last, in \\[0, 1).\n - `bidirectional` (int|float|bool|str|None|tuple|list, default `False`): Also run each layer backwards and join the two.\n - `proj_size` (int|float|bool|str|None|tuple|list, default `0`): A projected LSTM's output size (0: none).\n - `output` (int|float|bool|str|None|tuple|list, default `'sequence'`): 'sequence' (every step's state) or 'final'."] rw lstm_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__LSTM.get()?, View::none(), None, Some(options));
+        #[doc = " Append a GRU over the sequence axis with `hidden_size` units, `num_layers` stacked layers, optionally bidirectional, with dropout between layers, as PyTorch's nn.GRU (its argument order; the input size is taken from the previous layer); `output` chooses the whole output sequence or the last step. Returns the model.\n `gru` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `hidden_size`, `num_layers`, `bias`, `batch_first`, `dropout`, `bidirectional` by name in [`Options`]."] rw gru() -> () = call_self(M_SEQUENTIAL__GRU.get()?, View::none(), None, None);
+        #[doc = " [`Self::gru`] with [`Options`]: the method's keywords, `hidden_size` by name, `num_layers` by name, `bias` by name, `batch_first` by name, `dropout` by name, `bidirectional` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `hidden_size` (int|float|bool|str|None|tuple|list, default `None`): The size of the hidden state.\n - `num_layers` (int|float|bool|str|None|tuple|list, default `1`): Stacked recurrent layers.\n - `bias` (int|float|bool|str|None|tuple|list, default `True`): Learned biases; must be True (bias=False is refused).\n - `batch_first` (int|float|bool|str|None|tuple|list, default `False`): PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, features); True: (batch, length, features). fit, predict and predict_proba take one row per sample, (n_samples, length, features), either way. Every sequence layer of one model takes the same value.\n - `dropout` (int|float|bool|str|None|tuple|list, default `0.0`): Dropout after every layer but the last, in \\[0, 1).\n - `bidirectional` (int|float|bool|str|None|tuple|list, default `False`): Also run each layer backwards and join the two.\n - `output` (int|float|bool|str|None|tuple|list, default `'sequence'`): 'sequence' (every step's state) or 'final'."] rw gru_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__GRU.get()?, View::none(), None, Some(options));
+        #[doc = " Append an Elman recurrent layer (tanh) over the sequence axis with `hidden_size` units, `num_layers` stacked layers, optionally bidirectional, with dropout between layers, as PyTorch's nn.RNN (its argument order; the input size is taken from the previous layer); `output` chooses the whole output sequence or the last step. Returns the model.\n `rnn` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `hidden_size`, `num_layers`, `nonlinearity`, `bias`, `batch_first`, `dropout`, `bidirectional` by name in [`Options`]."] rw rnn() -> () = call_self(M_SEQUENTIAL__RNN.get()?, View::none(), None, None);
+        #[doc = " [`Self::rnn`] with [`Options`]: the method's keywords, `hidden_size` by name, `num_layers` by name, `nonlinearity` by name, `bias` by name, `batch_first` by name, `dropout` by name, `bidirectional` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `hidden_size` (int|float|bool|str|None|tuple|list, default `None`): The size of the hidden state.\n - `num_layers` (int|float|bool|str|None|tuple|list, default `1`): Stacked recurrent layers.\n - `nonlinearity` (int|float|bool|str|None|tuple|list, default `'tanh'`): Must be 'tanh' ('relu' is refused).\n - `bias` (int|float|bool|str|None|tuple|list, default `True`): Learned biases; must be True (bias=False is refused).\n - `batch_first` (int|float|bool|str|None|tuple|list, default `False`): PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, features); True: (batch, length, features). fit, predict and predict_proba take one row per sample, (n_samples, length, features), either way. Every sequence layer of one model takes the same value.\n - `dropout` (int|float|bool|str|None|tuple|list, default `0.0`): Dropout after every layer but the last, in \\[0, 1).\n - `bidirectional` (int|float|bool|str|None|tuple|list, default `False`): Also run each layer backwards and join the two.\n - `output` (int|float|bool|str|None|tuple|list, default `'sequence'`): 'sequence' (every step's state) or 'final'."] rw rnn_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__RNN.get()?, View::none(), None, Some(options));
         #[doc = " Append a batch normalization over the features (channels) of 1-D samples: batch statistics during fit, updating the running ones with `momentum`; the running statistics at prediction. Returns the model.\n `batch_norm1d` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `num_features`, `eps`, `momentum`, `affine`, `track_running_stats` by name in [`Options`]."] rw batch_norm1d() -> () = call_self(M_SEQUENTIAL__BATCH_NORM1D.get()?, View::none(), None, None);
         #[doc = " [`Self::batch_norm1d`] with [`Options`]: the method's keywords, `num_features` by name, `eps` by name, `momentum` by name, `affine` by name, `track_running_stats` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `num_features` (int|float|bool|str|None|tuple|list, default `None`): Features (channels) of the input.\n - `eps` (int|float|bool|str|None|tuple|list, default `1e-05`): Added to the variance; positive.\n - `momentum` (int|float|bool|str|None|tuple|list, default `0.1`): The running statistics' update weight, in \\[0, 1\\].\n - `affine` (int|float|bool|str|None|tuple|list, default `True`): Must be True: a learned scale and shift.\n - `track_running_stats` (int|float|bool|str|None|tuple|list, default `True`): Must be True: predict normalizes with the running statistics."] rw batch_norm1d_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__BATCH_NORM1D.get()?, View::none(), None, Some(options));
         #[doc = " Append a batch normalization over the channels of 2-D samples: batch statistics during fit, updating the running ones with `momentum`; the running statistics at prediction. Returns the model.\n `batch_norm2d` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `num_features`, `eps`, `momentum`, `affine`, `track_running_stats` by name in [`Options`]."] rw batch_norm2d() -> () = call_self(M_SEQUENTIAL__BATCH_NORM2D.get()?, View::none(), None, None);
@@ -20722,14 +21446,14 @@ impl Sequential {
     }
 
     crate::runtime::members! {
-        #[doc = " Append multi-head attention as PyTorch's MultiheadAttention with batch_first: `num_heads` heads over width `embed_dim`, self-attention or keys and values from the earlier layer `source`, with optional causal and key-padding masks and dropout on the weights. Returns the model.\n `multihead_attention` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `embed_dim`, `num_heads`, `dropout`, `bias`, `add_bias_kv`, `add_zero_attn`, `kdim`, `vdim`, `batch_first` by name in [`Options`]."] rw multihead_attention() -> () = call_self(M_SEQUENTIAL__MULTIHEAD_ATTENTION.get()?, View::none(), None, None);
-        #[doc = " [`Self::multihead_attention`] with [`Options`]: the method's keywords, `embed_dim` by name, `num_heads` by name, `dropout` by name, `bias` by name, `add_bias_kv` by name, `add_zero_attn` by name, `kdim` by name, `vdim` by name, `batch_first` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `embed_dim` (int|float|bool|str|None|tuple|list, default `None`): The model width.\n - `num_heads` (int|float|bool|str|None|tuple|list, default `None`): The heads; divides embed_dim.\n - `dropout` (int|float|bool|str|None|tuple|list, default `0.0`): Dropout on the attention weights.\n - `bias` (int|float|bool|str|None|tuple|list, default `True`): Biases on the projections.\n - `add_bias_kv` (int|float|bool|str|None|tuple|list, default `False`): Must be False.\n - `add_zero_attn` (int|float|bool|str|None|tuple|list, default `False`): Must be False.\n - `kdim` (int|float|bool|str|None|tuple|list, default `None`): The keys' width (with source).\n - `vdim` (int|float|bool|str|None|tuple|list, default `None`): The values' width, equal to kdim.\n - `batch_first` (int|float|bool|str|None|tuple|list, default `True`): Must be True.\n - `source` (int|float|bool|str|None|tuple|list, default `None`): The earlier layer the keys and values read (None: self-attention).\n - `is_causal` (int|float|bool|str|None|tuple|list, default `False`): Mask the future positions.\n - `attn_mask` (int|float|bool|str|None|tuple|list, default `None`): None or 'causal'.\n - `key_padding_mask` (int|float|bool|str|None|tuple|list, default `False`): Mask the padded keys (the fit's lengths)."] rw multihead_attention_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__MULTIHEAD_ATTENTION.get()?, View::none(), None, Some(options));
+        #[doc = " Append multi-head attention as PyTorch's MultiheadAttention: `num_heads` heads over width `embed_dim`, self-attention or keys and values from the earlier layer `source`, with optional causal and key-padding masks and dropout on the weights. Returns the model.\n `multihead_attention` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `embed_dim`, `num_heads`, `dropout`, `bias`, `add_bias_kv`, `add_zero_attn`, `kdim`, `vdim`, `batch_first` by name in [`Options`]."] rw multihead_attention() -> () = call_self(M_SEQUENTIAL__MULTIHEAD_ATTENTION.get()?, View::none(), None, None);
+        #[doc = " [`Self::multihead_attention`] with [`Options`]: the method's keywords, `embed_dim` by name, `num_heads` by name, `dropout` by name, `bias` by name, `add_bias_kv` by name, `add_zero_attn` by name, `kdim` by name, `vdim` by name, `batch_first` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `embed_dim` (int|float|bool|str|None|tuple|list, default `None`): The model width.\n - `num_heads` (int|float|bool|str|None|tuple|list, default `None`): The heads; divides embed_dim.\n - `dropout` (int|float|bool|str|None|tuple|list, default `0.0`): Dropout on the attention weights.\n - `bias` (int|float|bool|str|None|tuple|list, default `True`): Biases on the projections.\n - `add_bias_kv` (int|float|bool|str|None|tuple|list, default `False`): Must be False.\n - `add_zero_attn` (int|float|bool|str|None|tuple|list, default `False`): Must be False.\n - `kdim` (int|float|bool|str|None|tuple|list, default `None`): The keys' width (with source).\n - `vdim` (int|float|bool|str|None|tuple|list, default `None`): The values' width, equal to kdim.\n - `batch_first` (int|float|bool|str|None|tuple|list, default `False`): PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, embed_dim); True: (batch, length, embed_dim). fit, predict and predict_proba take one row per sample either way. Every sequence layer of one model takes the same value (lane w640b: was True only).\n - `source` (int|float|bool|str|None|tuple|list, default `None`): The earlier layer the keys and values read (None: self-attention).\n - `is_causal` (int|float|bool|str|None|tuple|list, default `False`): Mask the future positions.\n - `attn_mask` (int|float|bool|str|None|tuple|list, default `None`): None or 'causal'.\n - `key_padding_mask` (int|float|bool|str|None|tuple|list, default `False`): Mask the padded keys (the fit's lengths)."] rw multihead_attention_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__MULTIHEAD_ATTENTION.get()?, View::none(), None, Some(options));
         #[doc = " Append the fixed sinusoidal positional encoding of width `d_model` for up to `max_len` positions, added to the input, followed by dropout. Returns the model.\n `positional_encoding` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `d_model`, `dropout`, `max_len` by name in [`Options`]."] rw positional_encoding() -> () = call_self(M_SEQUENTIAL__POSITIONAL_ENCODING.get()?, View::none(), None, None);
         #[doc = " [`Self::positional_encoding`] with [`Options`]: the method's keywords, `d_model` by name, `dropout` by name, `max_len` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `d_model` (int|float|bool|str|None|tuple|list, default `None`): The model width; even.\n - `dropout` (int|float|bool|str|None|tuple|list, default `0.1`): Dropout after the encoding.\n - `max_len` (int|float|bool|str|None|tuple|list, default `5000`): The longest sequence, at most 8192."] rw positional_encoding_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__POSITIONAL_ENCODING.get()?, View::none(), None, Some(options));
-        #[doc = " Append a transformer encoder layer as PyTorch's TransformerEncoderLayer with batch_first: self-attention with `nhead` heads and a feed-forward block of width `dim_feedforward`, each with dropout, a residual connection and a layer norm (before or after, `norm_first`). Returns the model.\n `transformer_encoder_layer` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `d_model`, `nhead`, `dim_feedforward`, `dropout`, `activation`, `layer_norm_eps`, `batch_first`, `norm_first`, `bias` by name in [`Options`]."] rw transformer_encoder_layer() -> () = call_self(M_SEQUENTIAL__TRANSFORMER_ENCODER_LAYER.get()?, View::none(), None, None);
-        #[doc = " [`Self::transformer_encoder_layer`] with [`Options`]: the method's keywords, `d_model` by name, `nhead` by name, `dim_feedforward` by name, `dropout` by name, `activation` by name, `layer_norm_eps` by name, `batch_first` by name, `norm_first` by name, `bias` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `d_model` (int|float|bool|str|None|tuple|list, default `None`): The model width.\n - `nhead` (int|float|bool|str|None|tuple|list, default `None`): The heads; divides d_model.\n - `dim_feedforward` (int|float|bool|str|None|tuple|list, default `2048`): The feed-forward width.\n - `dropout` (int|float|bool|str|None|tuple|list, default `0.1`): Dropout.\n - `activation` (int|float|bool|str|None|tuple|list, default `'relu'`): 'relu' or 'gelu'.\n - `layer_norm_eps` (int|float|bool|str|None|tuple|list, default `1e-05`): The norms' epsilon.\n - `batch_first` (int|float|bool|str|None|tuple|list, default `True`): Must be True.\n - `norm_first` (int|float|bool|str|None|tuple|list, default `False`): Normalize before each block (pre-norm).\n - `bias` (int|float|bool|str|None|tuple|list, default `True`): Must be True.\n - `is_causal` (int|float|bool|str|None|tuple|list, default `False`): Mask the future positions.\n - `key_padding_mask` (int|float|bool|str|None|tuple|list, default `False`): Mask the padded keys."] rw transformer_encoder_layer_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__TRANSFORMER_ENCODER_LAYER.get()?, View::none(), None, Some(options));
-        #[doc = " Append a transformer decoder layer as PyTorch's TransformerDecoderLayer with batch_first: self-attention, cross-attention to the output of the earlier layer `memory`, and a feed-forward block, each with dropout, a residual connection and a layer norm. Returns the model.\n `transformer_decoder_layer` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `d_model`, `nhead`, `dim_feedforward`, `dropout`, `activation`, `layer_norm_eps`, `batch_first`, `norm_first`, `bias` by name in [`Options`]."] rw transformer_decoder_layer() -> () = call_self(M_SEQUENTIAL__TRANSFORMER_DECODER_LAYER.get()?, View::none(), None, None);
-        #[doc = " [`Self::transformer_decoder_layer`] with [`Options`]: the method's keywords, `d_model` by name, `nhead` by name, `dim_feedforward` by name, `dropout` by name, `activation` by name, `layer_norm_eps` by name, `batch_first` by name, `norm_first` by name, `bias` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `d_model` (int|float|bool|str|None|tuple|list, default `None`): The model width.\n - `nhead` (int|float|bool|str|None|tuple|list, default `None`): The heads; divides d_model.\n - `dim_feedforward` (int|float|bool|str|None|tuple|list, default `2048`): The feed-forward width.\n - `dropout` (int|float|bool|str|None|tuple|list, default `0.1`): Dropout.\n - `activation` (int|float|bool|str|None|tuple|list, default `'relu'`): 'relu' or 'gelu'.\n - `layer_norm_eps` (int|float|bool|str|None|tuple|list, default `1e-05`): The norms' epsilon.\n - `batch_first` (int|float|bool|str|None|tuple|list, default `True`): Must be True.\n - `norm_first` (int|float|bool|str|None|tuple|list, default `False`): Normalize before each block (pre-norm).\n - `bias` (int|float|bool|str|None|tuple|list, default `True`): Must be True.\n - `memory` (int|float|bool|str|None|tuple|list, default `None`): The earlier layer the cross-attention reads (None: set by transformer_decoder).\n - `tgt_is_causal` (int|float|bool|str|None|tuple|list, default `False`): Mask the future positions of the self-attention.\n - `tgt_key_padding_mask` (int|float|bool|str|None|tuple|list, default `False`): Mask the padded keys of the self-attention.\n - `memory_key_padding_mask` (int|float|bool|str|None|tuple|list, default `False`): Mask the padded keys of the cross-attention."] rw transformer_decoder_layer_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__TRANSFORMER_DECODER_LAYER.get()?, View::none(), None, Some(options));
+        #[doc = " Append a transformer encoder layer as PyTorch's TransformerEncoderLayer: self-attention with `nhead` heads and a feed-forward block of width `dim_feedforward`, each with dropout, a residual connection and a layer norm (before or after, `norm_first`). Returns the model.\n `transformer_encoder_layer` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `d_model`, `nhead`, `dim_feedforward`, `dropout`, `activation`, `layer_norm_eps`, `batch_first`, `norm_first`, `bias` by name in [`Options`]."] rw transformer_encoder_layer() -> () = call_self(M_SEQUENTIAL__TRANSFORMER_ENCODER_LAYER.get()?, View::none(), None, None);
+        #[doc = " [`Self::transformer_encoder_layer`] with [`Options`]: the method's keywords, `d_model` by name, `nhead` by name, `dim_feedforward` by name, `dropout` by name, `activation` by name, `layer_norm_eps` by name, `batch_first` by name, `norm_first` by name, `bias` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `d_model` (int|float|bool|str|None|tuple|list, default `None`): The model width.\n - `nhead` (int|float|bool|str|None|tuple|list, default `None`): The heads; divides d_model.\n - `dim_feedforward` (int|float|bool|str|None|tuple|list, default `2048`): The feed-forward width.\n - `dropout` (int|float|bool|str|None|tuple|list, default `0.1`): Dropout.\n - `activation` (int|float|bool|str|None|tuple|list, default `'relu'`): 'relu' or 'gelu'.\n - `layer_norm_eps` (int|float|bool|str|None|tuple|list, default `1e-05`): The norms' epsilon.\n - `batch_first` (int|float|bool|str|None|tuple|list, default `False`): PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, embed_dim); True: (batch, length, embed_dim). fit, predict and predict_proba take one row per sample either way. Every sequence layer of one model takes the same value (lane w640b: was True only).\n - `norm_first` (int|float|bool|str|None|tuple|list, default `False`): Normalize before each block (pre-norm).\n - `bias` (int|float|bool|str|None|tuple|list, default `True`): Must be True.\n - `is_causal` (int|float|bool|str|None|tuple|list, default `False`): Mask the future positions.\n - `key_padding_mask` (int|float|bool|str|None|tuple|list, default `False`): Mask the padded keys."] rw transformer_encoder_layer_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__TRANSFORMER_ENCODER_LAYER.get()?, View::none(), None, Some(options));
+        #[doc = " Append a transformer decoder layer as PyTorch's TransformerDecoderLayer: self-attention, cross-attention to the output of the earlier layer `memory`, and a feed-forward block, each with dropout, a residual connection and a layer norm. Returns the model.\n `transformer_decoder_layer` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `d_model`, `nhead`, `dim_feedforward`, `dropout`, `activation`, `layer_norm_eps`, `batch_first`, `norm_first`, `bias` by name in [`Options`]."] rw transformer_decoder_layer() -> () = call_self(M_SEQUENTIAL__TRANSFORMER_DECODER_LAYER.get()?, View::none(), None, None);
+        #[doc = " [`Self::transformer_decoder_layer`] with [`Options`]: the method's keywords, `d_model` by name, `nhead` by name, `dim_feedforward` by name, `dropout` by name, `activation` by name, `layer_norm_eps` by name, `batch_first` by name, `norm_first` by name, `bias` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `d_model` (int|float|bool|str|None|tuple|list, default `None`): The model width.\n - `nhead` (int|float|bool|str|None|tuple|list, default `None`): The heads; divides d_model.\n - `dim_feedforward` (int|float|bool|str|None|tuple|list, default `2048`): The feed-forward width.\n - `dropout` (int|float|bool|str|None|tuple|list, default `0.1`): Dropout.\n - `activation` (int|float|bool|str|None|tuple|list, default `'relu'`): 'relu' or 'gelu'.\n - `layer_norm_eps` (int|float|bool|str|None|tuple|list, default `1e-05`): The norms' epsilon.\n - `batch_first` (int|float|bool|str|None|tuple|list, default `False`): PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, embed_dim); True: (batch, length, embed_dim). fit, predict and predict_proba take one row per sample either way. Every sequence layer of one model takes the same value (lane w640b: was True only).\n - `norm_first` (int|float|bool|str|None|tuple|list, default `False`): Normalize before each block (pre-norm).\n - `bias` (int|float|bool|str|None|tuple|list, default `True`): Must be True.\n - `memory` (int|float|bool|str|None|tuple|list, default `None`): The earlier layer the cross-attention reads (None: set by transformer_decoder).\n - `tgt_is_causal` (int|float|bool|str|None|tuple|list, default `False`): Mask the future positions of the self-attention.\n - `tgt_key_padding_mask` (int|float|bool|str|None|tuple|list, default `False`): Mask the padded keys of the self-attention.\n - `memory_key_padding_mask` (int|float|bool|str|None|tuple|list, default `False`): Mask the padded keys of the cross-attention."] rw transformer_decoder_layer_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__TRANSFORMER_DECODER_LAYER.get()?, View::none(), None, Some(options));
     }
 
     /// Append `num_layers` copies of the encoder layer held by the Sequential `encoder_layer`, then the layers of `norm` when given. Returns the model.
@@ -20788,28 +21512,28 @@ impl Sequential {
         #[doc = " [`Self::replication_pad1d`] with [`Options`]: the method's keywords, `padding` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `padding` (int|float|bool|str|None|tuple|list, default `None`): An integer or (left, right)."] rw replication_pad1d_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__REPLICATION_PAD1D.get()?, View::none(), None, Some(options));
         #[doc = " Append replication padding of the height and width axes by `padding`: the edge values repeated. Returns the model.\n `replication_pad2d` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `padding` by name in [`Options`]."] rw replication_pad2d() -> () = call_self(M_SEQUENTIAL__REPLICATION_PAD2D.get()?, View::none(), None, None);
         #[doc = " [`Self::replication_pad2d`] with [`Options`]: the method's keywords, `padding` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `padding` (int|float|bool|str|None|tuple|list, default `None`): An integer or (left, right, top, bottom)."] rw replication_pad2d_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__REPLICATION_PAD2D.get()?, View::none(), None, Some(options));
-        #[doc = " Append an upsampling of the spatial axes to `size` or by `scale_factor` (give one), with 'nearest', 'linear', 'bilinear' or 'trilinear' interpolation. Returns the model.\n `upsample` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `size`, `scale_factor`, `mode`, `align_corners` by name in [`Options`]."] rw upsample() -> () = call_self(M_SEQUENTIAL__UPSAMPLE.get()?, View::none(), None, None);
-        #[doc = " [`Self::upsample`] with [`Options`]: the method's keywords, `size` by name, `scale_factor` by name, `mode` by name, `align_corners` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `size` (int|float|bool|str|None|tuple|list, default `None`): The output size: an integer or (height, width) (or (length,)).\n - `scale_factor` (int|float|bool|str|None|tuple|list, default `None`): One factor for every axis; give either size or scale_factor.\n - `mode` (int|float|bool|str|None|tuple|list, default `'nearest'`): 'nearest', 'linear', 'bilinear' or 'trilinear'.\n - `align_corners` (int|float|bool|str|None|tuple|list, default `None`): With a linear mode: align the corner positions."] rw upsample_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__UPSAMPLE.get()?, View::none(), None, Some(options));
+        #[doc = " Append an upsampling of the spatial axes to `size` or by `scale_factor` (give one), with 'nearest', 'linear', 'bilinear' or 'trilinear' interpolation, as PyTorch's nn.Upsample: one, two or three spatial axes ((channels, length), (channels, height, width) or (channels, depth, height, width) samples). The axes are those the call states: a `size` or `scale_factor` tuple's length (`scale_factor=(2, 2, 2)` upsamples a volume), the mode ('linear' one, 'bilinear' two, 'trilinear' three) or `dims`; a call that states none (a number and 'nearest') takes them from the model's input when the layer is added (an `input_shape` of four axes: a volume), else from the input when the model is built (one or two axes). Returns the model.\n `upsample` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `size`, `scale_factor`, `mode`, `align_corners` by name in [`Options`]."] rw upsample() -> () = call_self(M_SEQUENTIAL__UPSAMPLE.get()?, View::none(), None, None);
+        #[doc = " [`Self::upsample`] with [`Options`]: the method's keywords, `size` by name, `scale_factor` by name, `mode` by name, `align_corners` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `size` (int|float|bool|str|None|tuple|list, default `None`): The output size: an integer (every spatial axis), (length,), (height, width) or (depth, height, width).\n - `scale_factor` (int|float|bool|str|None|tuple|list, default `None`): The factor of every spatial axis, a number or a tuple of one equal factor per axis (its length states the axes); give either size or scale_factor.\n - `mode` (int|float|bool|str|None|tuple|list, default `'nearest'`): 'nearest' (any number of axes), 'linear' (one), 'bilinear' (two) or 'trilinear' (three).\n - `align_corners` (int|float|bool|str|None|tuple|list, default `None`): With a linear mode: align the corner positions.\n - `dims` (int|None, default `None`): Mojolearn's: the number of spatial axes (1, 2 or 3), for a call whose size or scale_factor is a number and whose model's input is not known when the layer is added; None (the default) takes them as described above. PyTorch's Upsample reads them from its input at each call."] rw upsample_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__UPSAMPLE.get()?, View::none(), None, Some(options));
         #[doc = " Append a pixel shuffle: (C * r^2, H, W) samples become (C, H * r, W * r), r = `upscale_factor`. Returns the model.\n `pixel_shuffle` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `upscale_factor` by name in [`Options`]."] rw pixel_shuffle() -> () = call_self(M_SEQUENTIAL__PIXEL_SHUFFLE.get()?, View::none(), None, None);
         #[doc = " [`Self::pixel_shuffle`] with [`Options`]: the method's keywords, `upscale_factor` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `upscale_factor` (int|float|bool|str|None|tuple|list, default `None`): The factor of each spatial axis."] rw pixel_shuffle_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__PIXEL_SHUFFLE.get()?, View::none(), None, Some(options));
         #[doc = " Append a pixel unshuffle, the inverse of pixel_shuffle: (C, H * r, W * r) samples become (C * r^2, H, W), r = `downscale_factor`. Returns the model.\n `pixel_unshuffle` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `downscale_factor` by name in [`Options`]."] rw pixel_unshuffle() -> () = call_self(M_SEQUENTIAL__PIXEL_UNSHUFFLE.get()?, View::none(), None, None);
         #[doc = " [`Self::pixel_unshuffle`] with [`Options`]: the method's keywords, `downscale_factor` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `downscale_factor` (int|float|bool|str|None|tuple|list, default `None`): The factor of each spatial axis."] rw pixel_unshuffle_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__PIXEL_UNSHUFFLE.get()?, View::none(), None, Some(options));
         #[doc = " The model's layers in order, as a list with one tuple per layer: (name, arg0, arg1, float_arg) or (name, arguments, float_arg).\n\n Its outputs:\n - `records`: The layers in order: (kind, arg0, arg1, float_arg) tuples, and (kind, arguments, float_arg) for reshape, permute, flatten, conv2d, the pools and every later layer, with arguments the layer's six integer arguments.\n\n `layers` of the Python class: no input -> its named outputs ([`Outputs`]: `records`)."] ro layers() -> Outputs = call_result(M_SEQUENTIAL__LAYERS.get()?, View::none(), None, None);
-        #[doc = " Choose how `fit` trains: the loss, the optimizer and its learning rate, momentum, betas, epsilon and weight decay, and the learning-rate schedule. Returns the model.\n `compile` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `loss`, `optimizer`, `lr` by name in [`Options`]."] rw compile() -> () = call_self(M_SEQUENTIAL__COMPILE.get()?, View::none(), None, None);
-        #[doc = " [`Self::compile`] with [`Options`]: the method's keywords, `loss` by name, `optimizer` by name, `lr` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `loss` (int|float|bool|str|None|tuple|list, default `'mse'`): The loss: 'mse', 'cross_entropy', 'bce_with_logits', 'huber', 'token_cross_entropy', 'l1', 'smooth_l1', 'nll', 'kl_div', 'ctc', 'dice', 'dice_ce', 'bce', 'poisson_nll', 'soft_margin', 'multilabel_soft_margin', 'hinge_embedding' or 'multi_margin'.\n - `optimizer` (int|float|bool|str|None|tuple|list, default `'adam'`): 'sgd', 'momentum', 'adam', 'adamw', 'rmsprop', 'adagrad', 'lamb', 'adafactor', 'adamax', 'nadam', 'radam' or 'adadelta'.\n - `lr` (int|float|bool|str|None|tuple|list, default `0.001`): The learning rate.\n - `momentum` (int|float|bool|str|None|tuple|list, default `None`): 'momentum' and 'rmsprop': the momentum (None: 0.9 and 0).\n - `nesterov` (int|float|bool|str|None|tuple|list, default `False`): 'momentum': Nesterov momentum.\n - `beta1` (int|float|bool|str|None|tuple|list, default `0.9`): Adam's first-moment decay.\n - `beta2` (int|float|bool|str|None|tuple|list, default `0.999`): Adam's second-moment decay.\n - `eps` (int|float|bool|str|None|tuple|list, default `None`): The optimizer's epsilon; None is its PyTorch default.\n - `weight_decay` (int|float|bool|str|None|tuple|list, default `None`): Weight decay; None is the optimizer's default.\n - `schedule` (int|float|bool|str|None|tuple|list, default `'constant'`): The learning-rate schedule.\n - `step_size` (int|float|bool|str|None|tuple|list, default `1`): 'step': epochs between decays.\n - `gamma` (int|float|bool|str|None|tuple|list, default `None`): The decay factor (None: 0.1).\n - `huber_delta` (int|float|bool|str|None|tuple|list, default `1.0`): 'huber': the delta.\n - `tol` (int|float|bool|str|None|tuple|list, default `0.0001`): Early stopping's improvement threshold.\n - `n_iter_no_change` (int|float|bool|str|None|tuple|list, default `0`): Epochs without improvement before stopping (0: never).\n - `reduction` (int|float|bool|str|None|tuple|list, default `'mean'`): 'mean', 'sum' or 'batchmean'.\n - `pos_weight` (int|float|bool|str|None|tuple|list, default `1.0`): 'bce_with_logits': the positive class weight.\n - `beta` (int|float|bool|str|None|tuple|list, default `1.0`): 'smooth_l1': the beta.\n - `blank` (int|float|bool|str|None|tuple|list, default `0`): 'ctc': the blank class.\n - `zero_infinity` (int|float|bool|str|None|tuple|list, default `False`): 'ctc': zero the infinite losses.\n - `alpha` (int|float|bool|str|None|tuple|list, default `0.99`): 'rmsprop': the smoothing constant.\n - `centered` (int|float|bool|str|None|tuple|list, default `False`): 'rmsprop': centered.\n - `lr_decay` (int|float|bool|str|None|tuple|list, default `0.0`): 'adagrad': the learning-rate decay.\n - `initial_accumulator_value` (int|float|bool|str|None|tuple|list, default `0.0`): 'adagrad': the accumulators' start.\n - `max_grad_norm` (int|float|bool|str|None|tuple|list, default `'auto'`): The gradient clip norm; 'auto' is 1.0 for 'lamb' and no clip otherwise.\n - `trust_clip` (int|float|bool|str|None|tuple|list, default `False`): 'lamb': clip the trust ratio.\n - `always_adapt` (int|float|bool|str|None|tuple|list, default `False`): 'lamb': adapt every parameter.\n - `milestones` (int|float|bool|str|None|tuple|list, default `None`): 'multi_step': 1 to 8 rising epochs.\n - `T_max` (int|float|bool|str|None|tuple|list, default `None`): 'cosine': the epochs of one half cycle.\n - `eta_min` (int|float|bool|str|None|tuple|list, default `0.0`): The schedule's lowest rate.\n - `T_0` (int|float|bool|str|None|tuple|list, default `None`): 'cosine_warm_restarts': the first cycle's epochs.\n - `T_mult` (int|float|bool|str|None|tuple|list, default `1`): 'cosine_warm_restarts': the cycle growth.\n - `warmup_steps` (int|float|bool|str|None|tuple|list, default `0`): The warmup's optimizer steps.\n - `total_steps` (int|float|bool|str|None|tuple|list, default `None`): The schedule's optimizer steps.\n - `pct_start` (int|float|bool|str|None|tuple|list, default `0.3`): 'one_cycle': the rising fraction.\n - `anneal_strategy` (int|float|bool|str|None|tuple|list, default `'cos'`): 'one_cycle': 'cos' or 'linear'.\n - `div_factor` (int|float|bool|str|None|tuple|list, default `25.0`): 'one_cycle': the initial rate's divisor.\n - `final_div_factor` (int|float|bool|str|None|tuple|list, default `10000.0`): 'one_cycle': the final rate's divisor.\n - `three_phase` (int|float|bool|str|None|tuple|list, default `False`): 'one_cycle': three phases.\n - `factor` (int|float|bool|str|None|tuple|list, default `None`): 'reduce_on_plateau' (None: 0.1) and 'constant_factor' (None: 1/3).\n - `patience` (int|float|bool|str|None|tuple|list, default `10`): 'reduce_on_plateau': epochs without improvement.\n - `threshold` (int|float|bool|str|None|tuple|list, default `0.0001`): 'reduce_on_plateau': the improvement threshold.\n - `cooldown` (int|float|bool|str|None|tuple|list, default `0`): 'reduce_on_plateau': epochs after a reduction.\n - `min_lr` (int|float|bool|str|None|tuple|list, default `0.0`): 'reduce_on_plateau': the lowest rate.\n - `cycle_momentum` (int|float|bool|str|None|tuple|list, default `True`): 'one_cycle' and 'cyclic': must be False (the rate only cycles).\n - `param_groups` (list|None: any `Value` (`Value::List`, `Value::Tuple`, `Value::integers`, ...), default `None`): Optimizer settings per group of parameters, as PyTorch's param_groups: each names its parameters with 'layers' (layer indices) or 'params' (state_dict names) and may set lr, weight_decay and the optimizer's own settings.\n - `no_decay` (str|list|None, default `None`): Parameter-name endings (such as 'bias') whose parameters train with weight_decay=0.\n - `start_factor` (int|float|bool|str|None|tuple|list, default `0.3333333333333333`): 'linear': the first factor.\n - `end_factor` (int|float|bool|str|None|tuple|list, default `1.0`): 'linear': the last factor.\n - `total_iters` (int|float|bool|str|None|tuple|list, default `5`): 'linear', 'constant_factor', 'polynomial': the epochs.\n - `power` (int|float|bool|str|None|tuple|list, default `1.0`): 'polynomial': the exponent.\n - `base_lr` (int|float|bool|str|None|tuple|list, default `None`): 'cyclic': the lower rate (None: lr).\n - `max_lr` (int|float|bool|str|None|tuple|list, default `None`): 'cyclic': the upper rate.\n - `step_size_up` (int|float|bool|str|None|tuple|list, default `2000`): 'cyclic': optimizer steps up.\n - `step_size_down` (int|float|bool|str|None|tuple|list, default `None`): 'cyclic': optimizer steps down (None: step_size_up).\n - `mode` (int|float|bool|str|None|tuple|list, default `'triangular'`): 'cyclic': 'triangular', 'triangular2' or 'exp_range'.\n - `scale_fn` (int|float|bool|str|None|tuple|list, default `None`): 'cyclic': must be None (a Python function cannot run in a fit).\n - `scale_mode` (int|float|bool|str|None|tuple|list, default `'cycle'`): 'cyclic': 'cycle' or 'iterations'.\n - `momentum_decay` (int|float|bool|str|None|tuple|list, default `0.004`): 'nadam': the momentum decay.\n - `decoupled_weight_decay` (int|float|bool|str|None|tuple|list, default `False`): 'nadam' and 'radam': AdamW-style weight decay.\n - `rho` (int|float|bool|str|None|tuple|list, default `0.9`): 'adadelta': the running averages' decay.\n - `clip_grad_value` (int|float|bool|str|None|tuple|list, default `None`): Clip every gradient value to this bound.\n - `accumulation_steps` (int|float|bool|str|None|tuple|list, default `1`): Batches whose gradients are summed per optimizer step.\n - `log_input` (int|float|bool|str|None|tuple|list, default `True`): 'poisson_nll': the input is a log rate.\n - `full` (int|float|bool|str|None|tuple|list, default `False`): 'poisson_nll': add the Stirling term.\n - `margin` (int|float|bool|str|None|tuple|list, default `1.0`): 'hinge_embedding' and 'multi_margin': the margin.\n - `ignore_index` (int|float|bool|str|None|tuple|list, default `-100`): 'cross_entropy', 'nll', 'token_cross_entropy': the target value that adds nothing to the loss or its gradient, as torch's ignore_index (default -100); the mean is over the other targets. None reads as -100.\n - `p` (int|float|bool|str|None|tuple|list, default `1`): 'multi_margin': 1 or 2.\n - `autocast` (int|float|bool|str|None|tuple|list, default `None`): Mixed-precision training (fast mode): None, 'float16' or 'bfloat16', as torch.autocast. Linear layers compute in that dtype from cast inputs and weights with float32 accumulation; every other layer runs as autocast runs it; parameters, optimizer state and the loss stay float32.\n - `grad_scaler` (int|float|bool|str|None|tuple|list, default `False`): Scale the loss and skip steps with non-finite gradients, as torch.amp.GradScaler (fast mode; sgd, momentum, adam, adamw, rmsprop, adagrad and adamax).\n - `init_scale` (int|float|bool|str|None|tuple|list, default `65536.0`): grad_scaler: the starting loss scale.\n - `growth_factor` (int|float|bool|str|None|tuple|list, default `2.0`): grad_scaler: the factor the scale grows by after growth_interval finite steps (> 1).\n - `backoff_factor` (int|float|bool|str|None|tuple|list, default `0.5`): grad_scaler: the factor the scale shrinks by after a step with non-finite gradients (\\< 1).\n - `growth_interval` (int|float|bool|str|None|tuple|list, default `2000`): grad_scaler: consecutive finite steps before the scale grows.\n - `weight` (None|list|tuple|array, default `None`): 'cross_entropy', 'nll': one weight per class, as torch's weight, in the order of classes_ (the sorted labels; a label equal to ignore_index is no class). Each sample's loss is scaled by its class's weight, and the 'mean' divides by the sum of the weights of the targets that are not ignored. None: every class weighs 1. Saved and restored with the model; float32 models only, and not with devices=."] rw compile_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__COMPILE.get()?, View::none(), None, Some(options));
-        #[doc = " Train the model on `X` and `y` for `epochs` passes with the compiled loss and optimizer, in minibatches of `batch_size` (shuffled each epoch unless `shuffle=False`), seeded by `seed`; or stream the batches from a BatchSource given as `source` with X and y None. `resume=True` continues the earlier fit; with `validation_data` the validation loss is recorded each epoch and `restore_best_weights` keeps the best epoch's parameters. Sequence lengths, target lengths and a graph are given as keyword arrays where the layers need them. Returns the model.\n\n Its arrays (through [`Options::array`]):\n - `lengths`: Each sample's number of valid steps, (n_samples,); left out, every step is valid.\n - `target_lengths`: With loss 'ctc': each target sequence's number of labels, (n_samples,).\n - `graph`: The graph's edge index, integer (2, n_edges): source and target node positions of each edge (rows of X), counted from this language's first index, for the graph layers.\n - `graph_weight`: One weight per edge, (n_edges,), read by gcn_conv layers; left out, every edge weighs 1.\n - `validation_data`: A held-out (X, y) or (X, y, lengths) whose loss is evaluated after every epoch.\n `fit` of the Python class: `X` (optional), `y` (optional) -> the estimator, fitted in place. Its arrays `lengths`, `target_lengths`, `graph`, `graph_weight`, `validation_data` by name through [`Options::array`]."] rw fit['a](x: Option<View<'a>>, y: Option<Target<'a>>) -> () = fit_spec(M_SEQUENTIAL__FIT.get()?, x.unwrap_or_else(View::none), y, None);
-        #[doc = " [`Self::fit`] with [`Options`]: the method's keywords, its arrays by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `epochs` (int, default `10`): Passes over the training data.\n - `batch_size` (int|None, default `None`): Samples per optimizer step (None: 32, or the earlier fit's with resume).\n - `shuffle` (bool|None, default `None`): Shuffle every epoch (None: True, or the earlier fit's with resume).\n - `seed` (int|estimator, default `0`): The seed of the initial weights, the shuffles and dropout. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.\n - `resume` (bool, default `False`): Continue the earlier fit (its parameters, optimizer state and schedule position).\n - `restore_best_weights` (bool, default `False`): Keep the parameters of the best validation epoch (needs validation_data).\n - `source` (estimator|None, default `None`): A BatchSource streaming the training data (X and y None).\n - `steps` (int|None, default `None`): With source: train at most this many batches in this call.\n - `y_ndim` (int|None, default `None`): y's rank (1: (n,), 2: (n, o)); filled by the adapter from y.\n - `devices` (int|list|None, default `None`): Train data-parallel on these devices: each batch is split into logical shards, each device runs the same forward and backward on its shards, the gradients are summed in shard order and one optimizer step is taken (None: one device). Also with source= (each batch the source gives is split the same way).\n - `logical_shards` (int|None, default `None`): Shards per batch (None: the number of devices). The result depends on logical_shards, never on the number of devices: keep it fixed to move a run between device counts with the same values.\n - `checkpoint_every` (int|None, default `None`): Write checkpoint_path every this many optimizer batches, at a batch boundary; from_checkpoint and fit(resume=True) continue at the next batch.\n - `checkpoint_path` (str|None, default `None`): The checkpoint file each period replaces (with checkpoint_every)."] rw fit_with['a](x: Option<View<'a>>, y: Option<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_SEQUENTIAL__FIT.get()?, x.unwrap_or_else(View::none), y, Some(options));
+        #[doc = " Choose how `fit` and `train_step` train: a loss of `mojolearn.nn` (`nn.MSELoss()`, `nn.CrossEntropyLoss(ignore_index=0)`, ...), an optimizer of `mojolearn.optim` made without parameters (`optim.AdamW(lr=1e-3)`: PyTorch's optimizers take the parameters first, here the model supplies its own), and an optional learning-rate schedule of `mojolearn.optim` (`StepLR`, `CosineAnnealingLR`, `OneCycleLR`, ...; a schedule that names its own rate, as OneCycleLR's max_lr, sets the rate). Each object's settings are read once, here, and copied into the model: changing or freeing an object afterwards changes nothing about how the model trains, and `fit` never steps the optimizer object itself. Returns the model.\n `configure` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `loss`, `optimizer`, `scheduler` by name in [`Options`]."] rw configure() -> () = call_self(M_SEQUENTIAL__CONFIGURE.get()?, View::none(), None, None);
+        #[doc = " [`Self::configure`] with [`Options`]: the method's keywords, `loss` by name, `optimizer` by name, `scheduler` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `loss` (estimator, default `None`): A loss of mojolearn.nn: MSELoss, L1Loss, CrossEntropyLoss, NLLLoss, BCEWithLogitsLoss, BCELoss, HuberLoss, SmoothL1Loss, KLDivLoss, CTCLoss, PoissonNLLLoss, SoftMarginLoss, MultiLabelSoftMarginLoss, HingeEmbeddingLoss, MultiMarginLoss, DiceLoss, DiceCELoss or TokenCrossEntropyLoss.\n - `optimizer` (estimator, default `None`): An optimizer of mojolearn.optim made without parameters (the model supplies them): SGD (momentum=0 plain, else with momentum and nesterov), Adam, AdamW, RMSprop, Adagrad, Adafactor, LAMB, Adamax, NAdam, RAdam or Adadelta; its lr, betas, eps, weight_decay and own settings are read here, once. The optimizer is a carrier of settings: `fit` and `train_step` keep their own optimizer state with the model and never step this object, so its own `step` does not train the model; an optimizer made over arrays (`params`) is read for its settings only and those arrays are neither read nor changed; one made over models (`module=`) is refused.\n - `scheduler` (estimator|None, default `None`): None (a constant rate) or a schedule of mojolearn.optim: StepLR, ExponentialLR, MultiStepLR, CosineAnnealingLR, CosineAnnealingWarmRestarts, ReduceLROnPlateau, LinearLR, PolynomialLR (stepped once per epoch), OneCycleLR, CyclicLR, WarmupLinearLR, WarmupCosineLR (stepped once per optimizer step) or ConstantLR without warmup.\n - `max_grad_norm` (int|float|None, default `None`): Clip the gradients' global norm to this value before each step (torch.nn.utils.clip_grad_norm_); None does not clip. LAMB clips with its own max_grad_norm.\n - `clip_grad_value` (int|float|None, default `None`): Clip every gradient value to this bound before each step (torch.nn.utils.clip_grad_value_); None does not clip.\n - `accumulation_steps` (int, default `1`): Batches whose gradients are summed per optimizer step.\n - `tol` (int|float, default `0.0001`): Early stopping's improvement threshold.\n - `n_iter_no_change` (int, default `0`): Epochs without improvement before stopping (0: never).\n - `param_groups` (list|None: any `Value` (`Value::List`, `Value::Tuple`, `Value::integers`, ...), default `None`): Optimizer settings per group of parameters, as PyTorch's param_groups: each names its parameters with 'layers' (layer indices) or 'params' (state_dict names) and may set lr, weight_decay and the optimizer's own settings.\n - `no_decay` (str|list|None, default `None`): Parameter-name endings (such as 'bias') whose parameters train with weight_decay=0.\n - `autocast` (int|float|bool|str|None|tuple|list, default `None`): Mixed-precision training (fast mode): None, 'float16' or 'bfloat16', as torch.autocast. Linear layers compute in that dtype from cast inputs and weights with float32 accumulation; every other layer runs as autocast runs it; parameters, optimizer state and the loss stay float32.\n - `grad_scaler` (estimator|None, default `None`): None, or a GradScaler (as torch.amp.GradScaler: its init_scale, growth_factor, backoff_factor, growth_interval and enabled are read here): scale the loss and skip steps with non-finite gradients (fast mode; SGD, Adam, AdamW, RMSprop, Adagrad and Adamax)."] rw configure_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__CONFIGURE.get()?, View::none(), None, Some(options));
+        #[doc = " Train the model on `X` and `y` for `epochs` passes with the configured loss and optimizer, in minibatches of `batch_size` (shuffled each epoch unless `shuffle=False`), seeded by `seed`; or stream the batches from a BatchSource given as `source` with X and y None. `resume=True` continues the earlier fit; with `validation_data` the validation loss is recorded each epoch and `restore_best_weights` keeps the best epoch's parameters. Sequence lengths, target lengths and a graph are given as keyword arrays where the layers need them. Returns the model.\n\n Its arrays (through [`Options::array`]):\n - `lengths`: Each sample's number of valid steps, (n_samples,); left out, every step is valid.\n - `target_lengths`: With loss 'ctc': each target sequence's number of labels, (n_samples,).\n - `graph`: The graph's edge index, integer (2, n_edges): source and target node positions of each edge (rows of X), counted from this language's first index, for the graph layers.\n - `graph_weight`: One weight per edge, (n_edges,), read by gcn_conv layers; left out, every edge weighs 1.\n - `validation_data`: A held-out (X, y) or (X, y, lengths) whose loss is evaluated after every epoch.\n `fit` of the Python class: `X` (optional), `y` (optional) -> the estimator, fitted in place. Its arrays `lengths`, `target_lengths`, `graph`, `graph_weight`, `validation_data` by name through [`Options::array`]."] rw fit['a](x: Option<View<'a>>, y: Option<Target<'a>>) -> () = fit_spec(M_SEQUENTIAL__FIT.get()?, x.unwrap_or_else(View::none), y, None);
+        #[doc = " [`Self::fit`] with [`Options`]: the method's keywords, its arrays by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `epochs` (int, default `10`): Passes over the training data.\n - `batch_size` (int|None, default `None`): Samples per optimizer step (None: 32, or the earlier fit's with resume).\n - `shuffle` (bool|None, default `None`): Shuffle every epoch (None: True, or the earlier fit's with resume).\n - `seed` (int|estimator, default `0`): The seed of the initial weights, the shuffles and dropout. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.\n - `resume` (bool, default `False`): Continue the earlier fit (its parameters, optimizer state and schedule position).\n - `restore_best_weights` (bool, default `False`): Keep the parameters of the best validation epoch (needs validation_data).\n - `source` (estimator|None, default `None`): A BatchSource streaming the training data (X and y None).\n - `steps` (int|None, default `None`): With source: train at most this many batches in this call.\n - `y_ndim` (int|None, default `None`): y's rank (1: (n,), 2: (n, o)); filled by the adapter from y.\n - `devices` (int|list|None, default `None`): Train data-parallel on these devices: each batch is split into logical shards, each device runs the same forward and backward on its shards, the gradients are summed in shard order and one optimizer step is taken (None: one device). Also with source= (each batch the source gives is split the same way).\n - `logical_shards` (int|None, default `None`): Shards per batch (None: the number of devices). The result depends on logical_shards, never on the number of devices: keep it fixed to move a run between device counts with the same values.\n - `checkpoint_every` (int|None, default `None`): Write checkpoint_path every this many optimizer batches, at a batch boundary; Sequential.load and fit(resume=True) continue at the next batch.\n - `checkpoint_path` (str|None, default `None`): The checkpoint file each period replaces (with checkpoint_every)."] rw fit_with['a](x: Option<View<'a>>, y: Option<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_SEQUENTIAL__FIT.get()?, x.unwrap_or_else(View::none), y, Some(options));
         #[doc = " The model's output for the rows of `X` in inference mode (dropout off, batch norms on their running statistics): for a classifier one label per row in the dtype of `classes_`, else the last layer's n_outputs values per row. Raises for an `X` whose feature count differs from the fit's. `dtype='float16'` runs a float32 model under float16 autocast. Raises before fit.\n\n Its arrays (through [`Options::array`]):\n - `lengths`: Each sample's number of valid steps, (n_samples,); left out, every step is valid.\n - `graph`: The graph's edge index, integer (2, n_edges): source and target node positions of each edge, counted from this language's first index, for the graph layers.\n - `graph_weight`: One weight per edge, (n_edges,), read by gcn_conv layers; left out, every edge weighs 1.\n `predict` of the Python class: `X` -> `F32[n,o]`. `lengths`, `dtype`, `graph` by name in [`Options`]. Its arrays `graph_weight` by name through [`Options::array`]."] ro predict['a](x: impl Into<View<'a>>) -> NdArray = call_rows_any(M_SEQUENTIAL__PREDICT.get()?, x.into(), None);
         #[doc = " [`Self::predict`] with [`Options`]: the method's keywords, `lengths` by name, `dtype` by name, `graph` by name, its arrays by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `dtype` (str, default `'float32'`): 'float16' runs a float32 model's forward under float16 autocast (the output stays float32); a float64 model refuses it and a float16 model predicts in float16. A model converted by to(dtype=) answers in its own dtype."] ro predict_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> NdArray = call_rows_any(M_SEQUENTIAL__PREDICT.get()?, x.into(), Some(options));
         #[doc = " [`Self::predict`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_SEQUENTIAL__PREDICT.get()?, x.into(), dst, None);
         #[doc = " The class probabilities of a classifier model for the rows of `X` in inference mode, shape (n_samples, n_classes), columns in the order of `classes_`. Raises for a model fitted with a loss other than cross_entropy, nll or bce_with_logits. `dtype='float16'` runs a float32 model under float16 autocast. Raises before fit.\n\n Its arrays (through [`Options::array`]):\n - `lengths`: Each sample's number of valid steps, (n_samples,); left out, every step is valid.\n - `graph`: The graph's edge index, integer (2, n_edges): source and target node positions of each edge, counted from this language's first index, for the graph layers.\n - `graph_weight`: One weight per edge, (n_edges,), read by gcn_conv layers; left out, every edge weighs 1.\n `predict_proba` of the Python class: `X` -> `F32[n,c]`. `lengths`, `dtype`, `graph` by name in [`Options`]. Its arrays `graph_weight` by name through [`Options::array`]."] ro predict_proba['a](x: impl Into<View<'a>>) -> NdArray = call_rows_any(M_SEQUENTIAL__PREDICT_PROBA.get()?, x.into(), None);
         #[doc = " [`Self::predict_proba`] with [`Options`]: the method's keywords, `lengths` by name, `dtype` by name, `graph` by name, its arrays by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `dtype` (str, default `'float32'`): 'float16' runs a float32 model's forward under float16 autocast; a float64 model refuses it and a float16 model predicts in float16. A model converted by to(dtype=) answers in its own dtype."] ro predict_proba_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> NdArray = call_rows_any(M_SEQUENTIAL__PREDICT_PROBA.get()?, x.into(), Some(options));
         #[doc = " [`Self::predict_proba`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_proba_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_SEQUENTIAL__PREDICT_PROBA.get()?, x.into(), dst, None);
-        #[doc = " Append a layer given as a layer specification object (Conv3d, ConvTranspose2d, ConvTranspose3d, Upsample, AFNO2D) or as a layer name with its default arguments; a name whose layer has a required argument raises. Returns the model.\n `add` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `kind` by name in [`Options`]."] rw add() -> () = call_self(M_SEQUENTIAL__ADD.get()?, View::none(), None, None);
-        #[doc = " [`Self::add`] with [`Options`]: the method's keywords, `kind` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `kind` (str|estimator|int|float|bool|None|tuple|list, default `None`): A layer name, added with its default arguments (as the layer's own method called with none), or a layer object (Conv3d, ConvTranspose2d, ConvTranspose3d, Upsample, AFNO2D)."] rw add_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__ADD.get()?, View::none(), None, Some(options));
+        #[doc = " Append a layer, as PyTorch's nn.Sequential.append(module): a layer object of `mojolearn.nn` (Linear, ReLU, LazyConv2d, ...) or a layer specification (Conv3d, ConvTranspose2d, ConvTranspose3d, Upsample, AFNO2D); also a layer method's name with its arguments (`append('linear', 16)` is `linear(16)`), or a name alone with its default arguments (a name whose layer has a required argument raises). Returns the model.\n `append` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `module` by name in [`Options`]."] rw append() -> () = call_self(M_SEQUENTIAL__APPEND.get()?, View::none(), None, None);
+        #[doc = " [`Self::append`] with [`Options`]: the method's keywords, `module` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `module` (str|estimator|int|float|bool|None|tuple|list, default `None`): A layer object (mojolearn.nn's declarations, or Conv3d, ConvTranspose2d, ConvTranspose3d, Upsample, AFNO2D), or a layer method's name, with its arguments after it or none for its defaults."] rw append_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__APPEND.get()?, View::none(), None, Some(options));
     }
 
-    /// One optimizer step on one batch `X`, `y` with the compiled loss and optimizer; the parameters are initialized from `seed` on the first step. Returns the batch's loss, a float. With `devices` the batch is split into `logical_shards` data-parallel shards whose gradients are combined in a fixed order, so the result depends on the shard count and not on the devices.
+    /// One optimizer step on one batch `X`, `y` with the configured loss and optimizer; the parameters are initialized from `seed` on the first step. Returns the batch's loss, a float. With `devices` the batch is split into `logical_shards` data-parallel shards whose gradients are combined in a fixed order, so the result depends on the shard count and not on the devices.
     ///
     /// Its arrays (through [`Options::array`]):
     /// - `X`: The batch's inputs, (n_samples, ...) in the model's input layout.
@@ -20818,7 +21542,7 @@ impl Sequential {
     /// - `target_lengths`: With loss 'ctc': each sample's number of labels, (n_samples,).
     ///
     /// Its outputs:
-    /// - `loss`: The batch's loss, under the compiled reduction.
+    /// - `loss`: The batch's loss, under the configured reduction.
     ///
     /// `train_step` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
@@ -20901,7 +21625,7 @@ impl Sequential {
         Ok(self.inner.call_admit(M_SEQUENTIAL__FORWARD.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
-    /// The compiled loss of the batch `X`, `y` in inference mode, a float; nothing changes.
+    /// The configured loss of the batch `X`, `y` in inference mode, a float; nothing changes.
     ///
     /// Its arrays (through [`Options::array`]):
     /// - `X`: The batch's inputs, (n_samples, ...) in the model's input layout.
@@ -20969,10 +21693,10 @@ impl Sequential {
         Ok(self.inner.call_admit(M_SEQUENTIAL__PREDICT_LABELS.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
-    /// The model's tensors as an ordered mapping named as torch.nn.Sequential names them, '\<layer index>.weight', '\<layer index>.bias' and so on, in the model's dtype.
+    /// The model's parameters and buffers as an ordered mapping with the keys, order and shapes torch.nn.Sequential gives the same modules: '\<module index>.weight', '\<module index>.bias', a batch norm's '.running_mean', '.running_var' and '.num_batches_tracked' (an int64 scalar: the training batches whose forward updated the running statistics), a recurrent layer's '.weight_ih_l0' ... '.bias_hh_l1_reverse', a MultiheadAttention's '.in_proj_weight', '.in_proj_bias', '.out_proj.weight', '.out_proj.bias' (or '.q_proj_weight', '.k_proj_weight', '.v_proj_weight' when kdim differs from embed_dim), a transformer layer's '.self_attn.in_proj_weight', '.linear1.weight', '.norm1.weight' and so on; the module index is the position of the layer as it was added (a stacked or bidirectional LSTM, a transformer layer and a container are one module). Layers PyTorch has no module for keep names in the same style: Sequential.attention's '.q_proj.weight', '.k_proj.weight', '.v_proj.weight', '.o_proj.weight' (Hugging Face's names for that attention), a container's parts '.body', '.shortcut', '.branches.\<k>', '.gate', '.up'. Before a fit, when the input size is known (input_shape, or the first layer's in_features), the parameters fit(X, y) starts from with its default seed (seed=0; a fit given another seed starts from its own draw, where PyTorch draws once at construction); a model whose layers take their sizes from the input raises until it is fitted or loaded, as PyTorch's Lazy modules hold no tensor before their first forward. num_batches_tracked counts the training forwards since the model's parameters were made: one per batch of fit, train_step and train_steps, and one per loss_and_grads (apply_gradients runs none). The tensors are copies, in the model's dtype.
     ///
     /// Its outputs:
-    /// - `state`: One field per tensor, named '\<layer index>.weight' / '.bias' as torch.nn.Sequential names it, in PyTorch's layouts, in the model's dtype (float32, float64 or float16).
+    /// - `state`: One field per tensor under its PyTorch key, in PyTorch's order and layouts, in the model's dtype (float32, float64 or float16); num_batches_tracked an int64 scalar.
     ///
     /// `state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
@@ -20982,22 +21706,22 @@ impl Sequential {
         Ok(self.inner.call_admit(M_SEQUENTIAL__STATE_DICT.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
-    /// Load the model's tensors from a mapping (as state_dict returns, or PyTorch's) or from a .safetensors file or checkpoint directory `state`; `names` renames layers, `prefix` is put in front of every name, and with `strict=True` a source holding tensors the model does not use raises. Returns the model.
+    /// Copy parameters and buffers from `state_dict` into the model, as torch.nn.Module.load_state_dict: a mapping with the keys and shapes `state_dict()` returns (or a PyTorch model's), or the path of a .safetensors file or checkpoint directory. With `strict=True` the keys must match the model's exactly; a missing or unexpected key, or a tensor of another shape, raises RuntimeError in PyTorch's words ('Error(s) in loading state_dict for Sequential: Missing key(s) in state_dict: "0.weight". ...', shapes written as tuples). Every tensor is checked before any is copied, so a refused load leaves the model unchanged (PyTorch copies the others first). With `strict=False` the model keeps its own value of each key the mapping does not give (before a fit, the parameters fit(X, y) starts from with its default seed) and a num_batches_tracked the mapping does not give keeps its count. The configured optimizer's state (moments, step count) starts again at the next fit or step; PyTorch's load_state_dict leaves the optimizer, a separate object, as it was. The tensors are converted into the model's dtype (float64 rounded once, float16 and bfloat16 exactly). Returns (missing_keys, unexpected_keys), two lists of str, as PyTorch's NamedTuple.
     ///
     /// Its arrays (through [`Options::array`]):
-    /// - `state`: The state as a mapping from name to array, with the names and shapes `state_dict()` returns.
+    /// - `state_dict`: The state as a mapping from name to array, with the names and shapes `state_dict()` returns.
     ///
     /// Its outputs:
-    /// - `self`: The model itself, so calls can be chained.
+    /// - `missing_keys`: The model's keys the mapping did not give, in state_dict order (always empty when strict=True: it raises).
+    /// - `unexpected_keys`: The mapping's keys the model has none of, in the mapping's order (always empty when strict=True: it raises).
     ///
     /// `load_state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn load_state_dict(&self, state: &[(&str, ArrayRef<'_>)], options: &Options<'_>) -> Result<()> {
-        let keys_: Vec<&str> = state.iter().map(|(k, _)| *k).collect();
-        let arrays_: Vec<Option<ArrayRef<'_>>> = state.iter().map(|(_, a)| Some(*a)).collect();
-        self.inner.call_admit(M_SEQUENTIAL__LOAD_STATE_DICT.get()?, &arrays_, Some(&keys_), &["self"], Some(options))?;
-        Ok(())
+    pub fn load_state_dict(&self, state_dict: &[(&str, ArrayRef<'_>)], options: &Options<'_>) -> Result<Outputs> {
+        let keys_: Vec<&str> = state_dict.iter().map(|(k, _)| *k).collect();
+        let arrays_: Vec<Option<ArrayRef<'_>>> = state_dict.iter().map(|(_, a)| Some(*a)).collect();
+        Ok(self.inner.call_admit(M_SEQUENTIAL__LOAD_STATE_DICT.get()?, &arrays_, Some(&keys_), &["data", "data"], Some(options))?.outputs)
     }
 
     /// Give a LanguageModel its parameters, once after construction and before any fit (the C form of LanguageModel(parameters=)); a model LanguageModel did not make raises. Returns the model.
@@ -21018,7 +21742,7 @@ impl Sequential {
         Ok(())
     }
 
-    /// The model's parameters, as torch.nn.Module.parameters gives them: given to an optimizer (`optim.Adam(model.parameters())`), they are the model's own, and each `step` updates the model in place; iterated, they are the weight arrays in `state_dict` order and PyTorch's layouts, in the model's dtype (read-only copies taken at the call). recurse=False yields none, since every parameter of a Sequential belongs to one of its layers.
+    /// The model's parameters, as torch.nn.Module.parameters gives them: given to an optimizer (`optim.Adam(model.parameters())`), they are the model's own, and each `step` updates the model in place; iterated, they are the weight arrays in `state_dict` order and PyTorch's layouts, without the buffers (a batch norm's running_mean, running_var and num_batches_tracked, which `state_dict` holds and an optimizer never steps), in the model's dtype (read-only copies taken at the call). recurse=False yields none, since every parameter of a Sequential belongs to one of its layers.
     ///
     /// Its outputs:
     /// - `state`: The weight arrays in state_dict order, in the model's dtype (float32, float64 or float16).
@@ -21031,7 +21755,7 @@ impl Sequential {
         Ok(self.inner.call_admit(M_SEQUENTIAL__PARAMETERS.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
-    /// The model's parameters with their names, as torch.nn.Module.named_parameters gives them: given to an optimizer, they are the model's own, and each `step` updates the model in place; iterated, they are (name, array) pairs in `state_dict` order and PyTorch's layouts, in the model's dtype (read-only copies taken at the call), each name `prefix` and '.' before the state_dict name when a prefix is given. recurse=False yields none, since every parameter of a Sequential belongs to one of its layers.
+    /// The model's parameters with their names, as torch.nn.Module.named_parameters gives them: given to an optimizer, they are the model's own, and each `step` updates the model in place; iterated, they are (name, array) pairs in `state_dict` order and PyTorch's layouts, without the buffers, in the model's dtype (read-only copies taken at the call), each name `prefix` and '.' before the state_dict name when a prefix is given. recurse=False yields none, since every parameter of a Sequential belongs to one of its layers.
     ///
     /// Its outputs:
     /// - `state`: (name, array) pairs in state_dict order, the arrays in the model's dtype (float32, float64 or float16).
@@ -21042,6 +21766,12 @@ impl Sequential {
     pub fn named_parameters(&self, options: &Options<'_>) -> Result<Outputs> {
         let arrays_: [Option<ArrayRef<'_>>; 0] = [];
         Ok(self.inner.call_admit(M_SEQUENTIAL__NAMED_PARAMETERS.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    crate::runtime::members! {
+        #[doc = " Set the model's mode, as PyTorch's nn.Module.train(mode=True): `forward` then runs in training mode (dropout on, batch norms on batch statistics) or, with `mode=False`, in inference mode, as `eval()`. `fit` and `train_step` always train and `predict` always infers, whatever the mode. Returns the model.\n `train` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `mode` by name in [`Options`]."] rw train() -> () = call_self(M_SEQUENTIAL__TRAIN.get()?, View::none(), None, None);
+        #[doc = " [`Self::train`] with [`Options`]: the method's keywords, `mode` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `mode` (bool, default `True`): True: training mode; False: inference mode."] rw train_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__TRAIN.get()?, View::none(), None, Some(options));
+        #[doc = " Set inference mode, as PyTorch's nn.Module.eval(): `forward` then runs as `predict` does (dropout off, batch norms on their running statistics). Returns the model.\n `eval` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`)."] rw eval() -> () = call_self(M_SEQUENTIAL__EVAL.get()?, View::none(), None, None);
     }
 
     /// Accepted as torch's `Module.to` is: `device` None or this installation's device keeps the model where it is, another device raises; `dtype` 'float32', 'float64' or 'float16' (torch's names and aliases also) converts the fitted parameters once, and later fits and predictions run in it; the optimizer state is dropped, so a following fit with resume=True raises. The model itself is returned.
@@ -21058,31 +21788,17 @@ impl Sequential {
         Ok(())
     }
 
-    /// Write the whole training state (layers, parameters, optimizer state and schedule) to the file `path`, replacing it, with a `\<path>.verify.json` beside it; `Sequential.from_checkpoint` reads it back to continue training.
+    /// Write the model to the file `path`, replacing it, with a `\<path>.verify.json` beside it (the report `mojolearn.verification.model` checks the file against); `Sequential.load(path)` reads it back. With `optimizer=True` (the default) the file holds the whole training state (layers, parameters, optimizer state, schedule and loss history), so `Sequential.load(path).fit(X, y, resume=True)` continues the training exactly where it stopped; with `optimizer=False` it holds the inference model only (layers and parameters). PyTorch saves a model's state with torch.save(model.state_dict(), path) and an optimizer's beside it; here one file holds both.
     ///
     /// Its outputs:
     /// - `result`: Nothing (None); the file and its verify file are written.
     ///
-    /// `save_checkpoint` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// `save` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn save_checkpoint(&self, options: &Options<'_>) -> Result<()> {
+    pub fn save(&self, options: &Options<'_>) -> Result<()> {
         let arrays_: [Option<ArrayRef<'_>>; 0] = [];
-        self.inner.call_admit(M_SEQUENTIAL__SAVE_CHECKPOINT.get()?, &arrays_, None, &["none"], Some(options))?;
-        Ok(())
-    }
-
-    /// Write the inference model (layers and parameters, no optimizer state) to the file `path`, with its verify file beside it; `Sequential.load` reads it.
-    ///
-    /// Its outputs:
-    /// - `result`: Nothing (None); the file and its verify file are written.
-    ///
-    /// `export` of the Python class: a typed core admission (its values checked by the core, in Python's
-    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
-    /// [`Value::Tensors`]).
-    pub fn export(&self, options: &Options<'_>) -> Result<()> {
-        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
-        self.inner.call_admit(M_SEQUENTIAL__EXPORT.get()?, &arrays_, None, &["none"], Some(options))?;
+        self.inner.call_admit(M_SEQUENTIAL__SAVE.get()?, &arrays_, None, &["none"], Some(options))?;
         Ok(())
     }
 
@@ -21101,6 +21817,31 @@ impl Sequential {
     pub fn sliding_window_inference(&self, x: ArrayRef<'_>, roi_weight_map: Option<ArrayRef<'_>>, options: &Options<'_>) -> Result<Outputs> {
         let arrays_: [Option<ArrayRef<'_>>; 2] = [Some(x), roi_weight_map];
         Ok(self.inner.call_admit(M_SEQUENTIAL__SLIDING_WINDOW_INFERENCE.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// Python's `len(model)`: the number of items [`Self::layers`] answers (the core's list).
+    pub fn len(&self) -> Result<usize> {
+        let answer = self.layers()?;
+        Ok(answer.list("").map_or(0, |items| items.len()))
+    }
+
+    /// True when [`Self::len`] is 0.
+    pub fn is_empty(&self) -> Result<bool> {
+        let n = self.len()?;
+        Ok(n == 0)
+    }
+
+    /// Python's `model[i]`: item `index` (from 0) of [`Self::layers`]'s answer, as the core nests it.
+    pub fn get(&self, index: usize) -> Result<FunctionOutput> {
+        let mut items = match self.layers()?.take("") {
+            Some(FunctionOutput::List(v)) | Some(FunctionOutput::Tuple(v)) => v,
+            _ => Vec::new(),
+        };
+        if index < items.len() {
+            Ok(items.swap_remove(index))
+        } else {
+            Err(Error::adapter("IndexError", format!("index {index} is out of range for {} items", items.len())))
+        }
     }
 
     crate::runtime::members! {
@@ -21129,7 +21870,7 @@ impl Sequential {
 }
 
 crate::runtime::estimator_type! {
-    /// Device tensors and the native operations that combine them: every operation takes tensor ids and returns the id of a new tensor; nothing is copied back to the host until numpy, scalar or grad.
+    /// Device tensors and the native operations that combine them: every operation takes tensors and returns a new tensor; nothing is copied back to the host until numpy, scalar or grad. In Python a tensor is an ops.Tensor, PyTorch-like: `(x @ w + b).relu().mean().backward()` is the session's matmul, add, relu, mean and backward, one call each.
     Session,
     /// The builder of [`Session`]: one setter per parameter of the Python class `Session`.
     SessionBuilder, c"Session", plain
@@ -21185,7 +21926,7 @@ static M_SESSION__MEAN: MethodCell = MethodCell::new(c"Session", c"mean");
 static M_SESSION__MAX: MethodCell = MethodCell::new(c"Session", c"max");
 static M_SESSION__SOFTMAX: MethodCell = MethodCell::new(c"Session", c"softmax");
 static M_SESSION__LOG_SOFTMAX: MethodCell = MethodCell::new(c"Session", c"log_softmax");
-static M_SESSION__CONCAT: MethodCell = MethodCell::new(c"Session", c"concat");
+static M_SESSION__CAT: MethodCell = MethodCell::new(c"Session", c"cat");
 static M_SESSION__SPLIT: MethodCell = MethodCell::new(c"Session", c"split");
 static M_SESSION__TAKE: MethodCell = MethodCell::new(c"Session", c"take");
 static M_SESSION__CONV2D: MethodCell = MethodCell::new(c"Session", c"conv2d");
@@ -21197,9 +21938,8 @@ static M_SESSION__SOFTPLUS: MethodCell = MethodCell::new(c"Session", c"softplus"
 static M_SESSION__SILU: MethodCell = MethodCell::new(c"Session", c"silu");
 static M_SESSION__LEAKY_RELU: MethodCell = MethodCell::new(c"Session", c"leaky_relu");
 static M_SESSION__ELU: MethodCell = MethodCell::new(c"Session", c"elu");
-static M_SESSION__HARD_SIGMOID: MethodCell = MethodCell::new(c"Session", c"hard_sigmoid");
-static M_SESSION__HARD_SWISH: MethodCell = MethodCell::new(c"Session", c"hard_swish");
-static M_SESSION__CLIP: MethodCell = MethodCell::new(c"Session", c"clip");
+static M_SESSION__HARDSIGMOID: MethodCell = MethodCell::new(c"Session", c"hardsigmoid");
+static M_SESSION__HARDSWISH: MethodCell = MethodCell::new(c"Session", c"hardswish");
 static M_SESSION__ABS: MethodCell = MethodCell::new(c"Session", c"abs");
 static M_SESSION__FLOOR: MethodCell = MethodCell::new(c"Session", c"floor");
 static M_SESSION__CEIL: MethodCell = MethodCell::new(c"Session", c"ceil");
@@ -21209,10 +21949,10 @@ static M_SESSION__COS: MethodCell = MethodCell::new(c"Session", c"cos");
 static M_SESSION__SIGN: MethodCell = MethodCell::new(c"Session", c"sign");
 static M_SESSION__RECIPROCAL: MethodCell = MethodCell::new(c"Session", c"reciprocal");
 static M_SESSION__POW: MethodCell = MethodCell::new(c"Session", c"pow");
-static M_SESSION__POW_SCALAR: MethodCell = MethodCell::new(c"Session", c"pow_scalar");
 static M_SESSION__MINIMUM: MethodCell = MethodCell::new(c"Session", c"minimum");
 static M_SESSION__MAXIMUM: MethodCell = MethodCell::new(c"Session", c"maximum");
 static M_SESSION__WHERE_: MethodCell = MethodCell::new(c"Session", c"where");
+static M_SESSION__EQ: MethodCell = MethodCell::new(c"Session", c"eq");
 static M_SESSION__EQUAL: MethodCell = MethodCell::new(c"Session", c"equal");
 static M_SESSION__NOT_EQUAL: MethodCell = MethodCell::new(c"Session", c"not_equal");
 static M_SESSION__GREATER: MethodCell = MethodCell::new(c"Session", c"greater");
@@ -21249,13 +21989,11 @@ static M_SESSION__LM_EMBEDDING: MethodCell = MethodCell::new(c"Session", c"lm_em
 static M_SESSION__LM_ROWS: MethodCell = MethodCell::new(c"Session", c"lm_rows");
 static M_SESSION__LM_PICK: MethodCell = MethodCell::new(c"Session", c"lm_pick");
 static M_SESSION__LM_ALIVE: MethodCell = MethodCell::new(c"Session", c"lm_alive");
-static M_SESSION__PERMUTATION: MethodCell = MethodCell::new(c"Session", c"permutation");
-static M_SESSION__GATHER_ROWS: MethodCell = MethodCell::new(c"Session", c"gather_rows");
+static M_SESSION__RANDPERM: MethodCell = MethodCell::new(c"Session", c"randperm");
 static M_SESSION__EMBEDDING: MethodCell = MethodCell::new(c"Session", c"embedding");
-static M_SESSION__MSE: MethodCell = MethodCell::new(c"Session", c"mse");
-static M_SESSION__MAE: MethodCell = MethodCell::new(c"Session", c"mae");
-static M_SESSION__HUBER: MethodCell = MethodCell::new(c"Session", c"huber");
-static M_SESSION__BCE_WITH_LOGITS: MethodCell = MethodCell::new(c"Session", c"bce_with_logits");
+static M_SESSION__MSE_LOSS: MethodCell = MethodCell::new(c"Session", c"mse_loss");
+static M_SESSION__L1_LOSS: MethodCell = MethodCell::new(c"Session", c"l1_loss");
+static M_SESSION__HUBER_LOSS: MethodCell = MethodCell::new(c"Session", c"huber_loss");
 static M_SESSION__CROSS_ENTROPY: MethodCell = MethodCell::new(c"Session", c"cross_entropy");
 static M_SESSION__ACCURACY: MethodCell = MethodCell::new(c"Session", c"accuracy");
 static M_SESSION__LOG_LOSS: MethodCell = MethodCell::new(c"Session", c"log_loss");
@@ -21484,7 +22222,7 @@ impl Session {
     /// Copy the host array `x` into a new tensor of the session; with `requires_grad=True` gradients are recorded for it, so it can be a parameter. Returns the tensor.
     ///
     /// Its arrays (through [`Options::array`]):
-    /// - `x`: The host array to copy, of any shape up to eight dimensions (a 1-D array of n values becomes an (n, 1) tensor); float or integer values, stored as float32.
+    /// - `x`: The host array to copy, of any shape up to eight dimensions (a 1-D array of n values keeps its shape (n,), as torch.tensor, and broadcasts as a row; a 0-D array is a (1, 1) tensor); float or integer values, stored as float32.
     ///
     /// Its outputs:
     /// - `result`: The new tensor, held by this session.
@@ -21624,7 +22362,7 @@ impl Session {
         self.inner.call_admit(M_SESSION__DETACH.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
     }
 
-    /// The matrix product a @ b, batched over leading axes as numpy.matmul. Returns a new tensor.
+    /// The matrix product input @ other, batched over leading axes as torch.matmul; a 1-D operand is a row (first) or a column (second) whose added dim is removed from the result, as torch. Returns a new tensor.
     ///
     /// Its outputs:
     /// - `result`: The new tensor, held by this session.
@@ -21637,7 +22375,7 @@ impl Session {
         self.inner.call_admit(M_SESSION__MATMUL.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
     }
 
-    /// The elementwise sum a + b, broadcast as numpy broadcasts. Returns a new tensor.
+    /// The elementwise sum input + alpha * other, broadcast, as torch.add(input, other, *, alpha=1). Returns a new tensor.
     ///
     /// Its outputs:
     /// - `result`: The new tensor, held by this session.
@@ -21650,7 +22388,7 @@ impl Session {
         self.inner.call_admit(M_SESSION__ADD.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
     }
 
-    /// The elementwise difference a - b, broadcast. Returns a new tensor.
+    /// The elementwise difference input - other, broadcast. Returns a new tensor.
     ///
     /// Its outputs:
     /// - `result`: The new tensor, held by this session.
@@ -21663,7 +22401,7 @@ impl Session {
         self.inner.call_admit(M_SESSION__SUB.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
     }
 
-    /// The elementwise product a * b, broadcast. Returns a new tensor.
+    /// The elementwise product input * other, broadcast. Returns a new tensor.
     ///
     /// Its outputs:
     /// - `result`: The new tensor, held by this session.
@@ -21676,7 +22414,7 @@ impl Session {
         self.inner.call_admit(M_SESSION__MUL.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
     }
 
-    /// The elementwise quotient a / b, broadcast. Returns a new tensor.
+    /// The elementwise quotient input / other, broadcast, as torch.div(input, other, *, rounding_mode=None). Returns a new tensor.
     ///
     /// Its outputs:
     /// - `result`: The new tensor, held by this session.
@@ -21819,7 +22557,7 @@ impl Session {
         self.inner.call_admit(M_SESSION__RESHAPE.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
     }
 
-    /// x with the axes `start` to `end` merged into one. Returns a new tensor.
+    /// input with the axes `start_dim` to `end_dim` merged into one, as torch.flatten(input, start_dim=0, end_dim=-1): by default every axis, a 1-D tensor. Returns a new tensor (a view).
     ///
     /// Its outputs:
     /// - `result`: The new tensor, held by this session.
@@ -21858,7 +22596,7 @@ impl Session {
         self.inner.call_admit(M_SESSION__UNSQUEEZE.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
     }
 
-    /// The sum of x over `axis` (every axis when None), keeping the reduced axes with size 1 when `keepdims` is true. Returns a new tensor.
+    /// The sum of x over `dim` (every element when None), as torch: the reduced dims are dropped unless `keepdim=True` keeps them with size 1, so a reduction of every element is a 0-dim tensor. Returns a new tensor.
     ///
     /// Its outputs:
     /// - `result`: The new tensor, held by this session.
@@ -21871,7 +22609,7 @@ impl Session {
         self.inner.call_admit(M_SESSION__SUM.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
     }
 
-    /// The mean of x over `axis` (every axis when None), keeping the reduced axes with size 1 when `keepdims` is true. Returns a new tensor.
+    /// The mean of x over `dim` (every element when None), as torch: the reduced dims are dropped unless `keepdim=True` keeps them with size 1, so a reduction of every element is a 0-dim tensor. Returns a new tensor.
     ///
     /// Its outputs:
     /// - `result`: The new tensor, held by this session.
@@ -21884,7 +22622,7 @@ impl Session {
         self.inner.call_admit(M_SESSION__MEAN.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
     }
 
-    /// The maximum of x over `axis` (every axis when None), keeping the reduced axes with size 1 when `keepdims` is true. Returns a new tensor.
+    /// The maximum of x over `dim` (every element when None), as torch: the reduced dims are dropped unless `keepdim=True` keeps them with size 1, so a reduction of every element is a 0-dim tensor. Returns a new tensor.
     ///
     /// Its outputs:
     /// - `result`: The new tensor, held by this session.
@@ -21923,17 +22661,17 @@ impl Session {
         self.inner.call_admit(M_SESSION__LOG_SOFTMAX.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
     }
 
-    /// The tensors `xs` joined along `axis`; the other axes must agree. Returns a new tensor.
+    /// The tensors joined along `dim`, as torch.cat(tensors, dim=0); the other axes must agree. Returns a new tensor.
     ///
     /// Its outputs:
     /// - `result`: The new tensor, held by this session.
     ///
-    /// `concat` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// `cat` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn concat(&self, options: &Options<'_>) -> Result<i64> {
+    pub fn cat(&self, options: &Options<'_>) -> Result<i64> {
         let arrays_: [Option<ArrayRef<'_>>; 0] = [];
-        self.inner.call_admit(M_SESSION__CONCAT.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+        self.inner.call_admit(M_SESSION__CAT.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
     }
 
     /// x cut along `axis` into pieces: equal sections when `sizes_or_sections` is an int, else pieces of the listed sizes. Returns the pieces as new tensors.
@@ -21949,10 +22687,10 @@ impl Session {
         Ok(self.inner.call_admit(M_SESSION__SPLIT.get()?, &arrays_, None, &["tensors"], Some(options))?.outputs)
     }
 
-    /// The slices of x at the integer `indices` along `axis`, given as a host array or as an integer tensor. The indices are read flat and each must lie in \[0, the axis length); an index outside raises. Returns a new tensor: x's shape with the axis's length replaced by the number of indices.
+    /// The elements of input at the integer positions `index`, input read as one flat sequence, as torch.take(input, index): the result has index's shape. `index` is a host array or an integer tensor; each position must lie in \[0, the number of elements); a position outside raises. Slices along an axis are Session.index_select.
     ///
     /// Its arrays (through [`Options::array`]):
-    /// - `indices`: The integer positions to take along axis, each in \[0, the axis length), as a host array read flat; give this or indices_tensor.
+    /// - `index`: The integer positions in the flattened input, each in \[0, its number of elements), as a host array; give this or index_tensor.
     ///
     /// Its outputs:
     /// - `result`: The new tensor, held by this session.
@@ -21960,8 +22698,8 @@ impl Session {
     /// `take` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn take(&self, indices: Option<ArrayRef<'_>>, options: &Options<'_>) -> Result<i64> {
-        let arrays_: [Option<ArrayRef<'_>>; 1] = [indices];
+    pub fn take(&self, index: Option<ArrayRef<'_>>, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 1] = [index];
         self.inner.call_admit(M_SESSION__TAKE.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
     }
 
@@ -22031,7 +22769,7 @@ impl Session {
         self.inner.call_admit(M_SESSION__GELU.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
     }
 
-    /// log(1 + exp(x)) elementwise. Returns a new tensor.
+    /// log(1 + exp(beta * x)) / beta elementwise, and x itself where beta * x is above threshold, as torch.nn.functional.softplus(input, beta=1.0, threshold=20.0). Returns a new tensor.
     ///
     /// Its outputs:
     /// - `result`: The new tensor, held by this session.
@@ -22057,7 +22795,7 @@ impl Session {
         self.inner.call_admit(M_SESSION__SILU.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
     }
 
-    /// x where x > 0, else `alpha` * x, elementwise. Returns a new tensor.
+    /// x where x > 0, else `negative_slope` * x, elementwise, as torch.nn.functional.leaky_relu(input, negative_slope=0.01). Returns a new tensor.
     ///
     /// Its outputs:
     /// - `result`: The new tensor, held by this session.
@@ -22083,43 +22821,30 @@ impl Session {
         self.inner.call_admit(M_SESSION__ELU.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
     }
 
-    /// clip(`alpha` * x + `beta`, 0, 1) elementwise. Returns a new tensor.
+    /// clip(`alpha` * x + `beta`, 0, 1) elementwise, by default torch.nn.functional.hardsigmoid's relu6(x + 3) / 6 (alpha 1/6, beta 0.5); alpha=0.2 gives ONNX's HardSigmoid. Returns a new tensor.
     ///
     /// Its outputs:
     /// - `result`: The new tensor, held by this session.
     ///
-    /// `hard_sigmoid` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// `hardsigmoid` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn hard_sigmoid(&self, options: &Options<'_>) -> Result<i64> {
+    pub fn hardsigmoid(&self, options: &Options<'_>) -> Result<i64> {
         let arrays_: [Option<ArrayRef<'_>>; 0] = [];
-        self.inner.call_admit(M_SESSION__HARD_SIGMOID.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+        self.inner.call_admit(M_SESSION__HARDSIGMOID.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
     }
 
-    /// x * relu6(x + 3) / 6 elementwise. Returns a new tensor.
+    /// x * relu6(x + 3) / 6 elementwise, as torch.nn.functional.hardswish. Returns a new tensor.
     ///
     /// Its outputs:
     /// - `result`: The new tensor, held by this session.
     ///
-    /// `hard_swish` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// `hardswish` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn hard_swish(&self, options: &Options<'_>) -> Result<i64> {
+    pub fn hardswish(&self, options: &Options<'_>) -> Result<i64> {
         let arrays_: [Option<ArrayRef<'_>>; 0] = [];
-        self.inner.call_admit(M_SESSION__HARD_SWISH.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
-    }
-
-    /// x clipped elementwise to \[`min`, `max`\] (either bound may be None). Returns a new tensor.
-    ///
-    /// Its outputs:
-    /// - `result`: The new tensor, held by this session.
-    ///
-    /// `clip` of the Python class: a typed core admission (its values checked by the core, in Python's
-    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
-    /// [`Value::Tensors`]).
-    pub fn clip(&self, options: &Options<'_>) -> Result<i64> {
-        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
-        self.inner.call_admit(M_SESSION__CLIP.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+        self.inner.call_admit(M_SESSION__HARDSWISH.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
     }
 
     /// |x| elementwise. Returns a new tensor.
@@ -22161,7 +22886,7 @@ impl Session {
         self.inner.call_admit(M_SESSION__CEIL.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
     }
 
-    /// x rounded to the nearest integer elementwise, a half to the even one (as numpy.round). Returns a new tensor.
+    /// x rounded to `decimals` decimal places elementwise (the nearest integer by default), a half to the even one, as torch.round(input, *, decimals=0). Returns a new tensor.
     ///
     /// Its outputs:
     /// - `result`: The new tensor, held by this session.
@@ -22226,7 +22951,7 @@ impl Session {
         self.inner.call_admit(M_SESSION__RECIPROCAL.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
     }
 
-    /// x raised to the tensor `exponent` elementwise, broadcast. Returns a new tensor.
+    /// x raised to `exponent` elementwise, as torch.pow(input, exponent): the exponent is a tensor of this session that broadcasts with x, or a number (`s.pow(x, 2)`, `x ** 2`). Returns a new tensor.
     ///
     /// Its outputs:
     /// - `result`: The new tensor, held by this session.
@@ -22239,20 +22964,7 @@ impl Session {
         self.inner.call_admit(M_SESSION__POW.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
     }
 
-    /// x raised to the constant `exponent` elementwise. Returns a new tensor.
-    ///
-    /// Its outputs:
-    /// - `result`: The new tensor, held by this session.
-    ///
-    /// `pow_scalar` of the Python class: a typed core admission (its values checked by the core, in Python's
-    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
-    /// [`Value::Tensors`]).
-    pub fn pow_scalar(&self, options: &Options<'_>) -> Result<i64> {
-        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
-        self.inner.call_admit(M_SESSION__POW_SCALAR.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
-    }
-
-    /// The elementwise minimum of a and b, broadcast. Returns a new tensor.
+    /// The elementwise minimum of input and other, broadcast. Returns a new tensor.
     ///
     /// Its outputs:
     /// - `result`: The new tensor, held by this session.
@@ -22265,7 +22977,7 @@ impl Session {
         self.inner.call_admit(M_SESSION__MINIMUM.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
     }
 
-    /// The elementwise maximum of a and b, broadcast. Returns a new tensor.
+    /// The elementwise maximum of input and other, broadcast. Returns a new tensor.
     ///
     /// Its outputs:
     /// - `result`: The new tensor, held by this session.
@@ -22278,7 +22990,7 @@ impl Session {
         self.inner.call_admit(M_SESSION__MAXIMUM.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
     }
 
-    /// a where `condition` is nonzero, else b, elementwise and broadcast. Returns a new tensor.
+    /// input where `condition` is nonzero, else other, elementwise and broadcast, as torch.where(condition, input, other). Returns a new tensor.
     ///
     /// Its outputs:
     /// - `result`: The new tensor, held by this session.
@@ -22293,20 +23005,33 @@ impl Session {
         self.inner.call_admit(M_SESSION__WHERE_.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
     }
 
-    /// 1 where a == b, else 0, elementwise and broadcast. Returns a new tensor with no gradient.
+    /// 1 where input == other, else 0, elementwise and broadcast, as torch.eq (a float tensor of 0 and 1 where torch's is bool). Returns a new tensor with no gradient. One truth value for the whole tensors is Session.equal.
     ///
     /// Its outputs:
     /// - `result`: The new tensor, held by this session.
     ///
+    /// `eq` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn eq(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__EQ.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// Whether input and other have the same shape and every element equal (a NaN equals nothing), as torch.equal(input, other): 1.0 for true, 0.0 for false, so `if s.equal(a, b):` reads as torch's. The elementwise comparison is Session.eq.
+    ///
+    /// Its outputs:
+    /// - `value`: 1.0 when the tensors are equal, else 0.0.
+    ///
     /// `equal` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn equal(&self, options: &Options<'_>) -> Result<i64> {
+    pub fn equal(&self, options: &Options<'_>) -> Result<f64> {
         let arrays_: [Option<ArrayRef<'_>>; 0] = [];
-        self.inner.call_admit(M_SESSION__EQUAL.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+        Ok(self.inner.call_admit(M_SESSION__EQUAL.get()?, &arrays_, None, &["scalar"], Some(options))?.value)
     }
 
-    /// 1 where a != b, else 0, elementwise and broadcast. Returns a new tensor with no gradient.
+    /// 1 where input != other, else 0, elementwise and broadcast. Returns a new tensor with no gradient.
     ///
     /// Its outputs:
     /// - `result`: The new tensor, held by this session.
@@ -22319,7 +23044,7 @@ impl Session {
         self.inner.call_admit(M_SESSION__NOT_EQUAL.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
     }
 
-    /// 1 where a > b, else 0, elementwise and broadcast. Returns a new tensor with no gradient.
+    /// 1 where input > other, else 0, elementwise and broadcast. Returns a new tensor with no gradient.
     ///
     /// Its outputs:
     /// - `result`: The new tensor, held by this session.
@@ -22332,7 +23057,7 @@ impl Session {
         self.inner.call_admit(M_SESSION__GREATER.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
     }
 
-    /// 1 where a >= b, else 0, elementwise and broadcast. Returns a new tensor with no gradient.
+    /// 1 where input >= other, else 0, elementwise and broadcast. Returns a new tensor with no gradient.
     ///
     /// Its outputs:
     /// - `result`: The new tensor, held by this session.
@@ -22345,7 +23070,7 @@ impl Session {
         self.inner.call_admit(M_SESSION__GREATER_EQUAL.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
     }
 
-    /// 1 where a \< b, else 0, elementwise and broadcast. Returns a new tensor with no gradient.
+    /// 1 where input \< other, else 0, elementwise and broadcast. Returns a new tensor with no gradient.
     ///
     /// Its outputs:
     /// - `result`: The new tensor, held by this session.
@@ -22358,7 +23083,7 @@ impl Session {
         self.inner.call_admit(M_SESSION__LESS.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
     }
 
-    /// 1 where a \<= b, else 0, elementwise and broadcast. Returns a new tensor with no gradient.
+    /// 1 where input \<= other, else 0, elementwise and broadcast. Returns a new tensor with no gradient.
     ///
     /// Its outputs:
     /// - `result`: The new tensor, held by this session.
@@ -22384,7 +23109,7 @@ impl Session {
         self.inner.call_admit(M_SESSION__LOGICAL_NOT.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
     }
 
-    /// 1 where both a and b are nonzero, else 0, elementwise and broadcast. Returns a new tensor.
+    /// 1 where both input and other are nonzero, else 0, elementwise and broadcast. Returns a new tensor.
     ///
     /// Its outputs:
     /// - `result`: The new tensor, held by this session.
@@ -22397,7 +23122,7 @@ impl Session {
         self.inner.call_admit(M_SESSION__LOGICAL_AND.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
     }
 
-    /// 1 where a or b is nonzero, else 0, elementwise and broadcast. Returns a new tensor.
+    /// 1 where input or other is nonzero, else 0, elementwise and broadcast. Returns a new tensor.
     ///
     /// Its outputs:
     /// - `result`: The new tensor, held by this session.
@@ -22423,7 +23148,7 @@ impl Session {
         self.inner.call_admit(M_SESSION__EXPAND.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
     }
 
-    /// The position of the largest value of x along `axis` (the first among equal values; a NaN's position when the slice holds one). Returns a new tensor without gradient: the positions as float32 values, or as an int32 ids tensor with `int32=True`; `keepdims` keeps the axis with length 1.
+    /// The position of the largest value of input, as torch.argmax(input, dim=None, keepdim=False): along `dim`, or with dim=None (the default) the index into the flattened input, a 0-dim tensor (the first among equal values; a NaN's position when the slice holds one). Returns a new tensor without gradient: the positions as float32 values, or as an int32 ids tensor with `int32=True`; `keepdim` keeps the reduced axis (with dim=None every axis) with length 1. NumPy's names axis and keepdims are accepted for dim and keepdim.
     ///
     /// Its outputs:
     /// - `result`: The new tensor, held by this session.
@@ -22436,7 +23161,7 @@ impl Session {
         self.inner.call_admit(M_SESSION__ARGMAX.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
     }
 
-    /// x padded by `pads`, every axis's count before and then every axis's count after, with the constant `value`, or with `mode` 'reflect', 'replicate' or 'circular'. Returns a new tensor. A 5-D reflection or replication raises.
+    /// input padded as torch.nn.functional.pad(input, pad, mode='constant', value=None): `pad` lists (before, after) counts for the last axis, then for the one before it, and so on; with the constant `value` (None: 0), or with `mode` 'reflect', 'replicate' or 'circular'. Returns a new tensor. A 5-D reflection or replication raises.
     ///
     /// Its outputs:
     /// - `result`: The new tensor, held by this session.
@@ -22514,7 +23239,7 @@ impl Session {
         self.inner.call_admit(M_SESSION__LINEAR.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
     }
 
-    /// Layer normalization of x over its last axis, (x - mean) / sqrt(var + eps) with the biased variance, scaled by `weight` and shifted by `bias` (both required, (1, features) each, features the last axis's length). Returns a new tensor.
+    /// Layer normalization of input over its last axis, (input - mean) / sqrt(var + eps) with the biased variance, scaled by `weight` and shifted by `bias`, as torch.nn.functional.layer_norm(input, normalized_shape, weight, bias, eps). normalized_shape names the last axis's length; normalizing over more than the last axis raises (reshape so the normalized axes are one). Returns a new tensor.
     ///
     /// Its outputs:
     /// - `result`: The new tensor, held by this session.
@@ -22540,7 +23265,7 @@ impl Session {
         self.inner.call_admit(M_SESSION__DROPOUT.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
     }
 
-    /// RMS normalization of x over its last axis, x / sqrt(mean(x^2) + eps) * weight. Returns a new tensor.
+    /// RMS normalization of input over its last axis, input / sqrt(mean(input^2) + eps) * weight, as torch.nn.functional.rms_norm(input, normalized_shape, weight, eps). normalized_shape names the last axis's length; normalizing over more than the last axis raises. Returns a new tensor.
     ///
     /// Its outputs:
     /// - `result`: The new tensor, held by this session.
@@ -22656,7 +23381,7 @@ impl Session {
     ///
     /// Its outputs:
     /// - `output`: Every step's hidden state, a new (steps, batch, hidden) tensor in time order (also with reverse).
-    /// - `state`: The final state, taken after the last step walked (each sequence's last valid step with lengths): \[h_n\] for gru and rnn, \[h_n, c_n\] for lstm, each (batch, hidden); h_n carries gradient, lstm's c_n does not.
+    /// - `state`: The final state, taken after the last step walked (each sequence's last valid step with lengths): \[h_n\] for gru and rnn, \[h_n, c_n\] for lstm, each (batch, hidden); both carry gradient, as torch's do.
     ///
     /// `lstm` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
@@ -22670,7 +23395,7 @@ impl Session {
     ///
     /// Its outputs:
     /// - `output`: Every step's hidden state, a new (steps, batch, hidden) tensor in time order (also with reverse).
-    /// - `state`: The final state, taken after the last step walked (each sequence's last valid step with lengths): \[h_n\] for gru and rnn, \[h_n, c_n\] for lstm, each (batch, hidden); h_n carries gradient, lstm's c_n does not.
+    /// - `state`: The final state, taken after the last step walked (each sequence's last valid step with lengths): \[h_n\] for gru and rnn, \[h_n, c_n\] for lstm, each (batch, hidden); both carry gradient, as torch's do.
     ///
     /// `gru` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
@@ -22684,7 +23409,7 @@ impl Session {
     ///
     /// Its outputs:
     /// - `output`: Every step's hidden state, a new (steps, batch, hidden) tensor in time order (also with reverse).
-    /// - `state`: The final state, taken after the last step walked (each sequence's last valid step with lengths): \[h_n\] for gru and rnn, \[h_n, c_n\] for lstm, each (batch, hidden); h_n carries gradient, lstm's c_n does not.
+    /// - `state`: The final state, taken after the last step walked (each sequence's last valid step with lengths): \[h_n\] for gru and rnn, \[h_n, c_n\] for lstm, each (batch, hidden); both carry gradient, as torch's do.
     ///
     /// `rnn` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
@@ -22772,36 +23497,23 @@ impl Session {
         self.inner.call_admit(M_SESSION__LM_ALIVE.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
     }
 
-    /// A random permutation of 0 .. n - 1 drawn from `seed` and `epoch`, the same on every device, as a new (n, 1) tensor of float values without gradient; for shuffling rows with `gather_rows`, which takes only this operation's output as its indices.
+    /// A random permutation of 0 .. n - 1 drawn from `seed` and `epoch`, the same on every device, as torch.randperm(n) draws one, as a new 1-D (n,) integer tensor without gradient, the Session's integer dtype int32 where torch's is int64: it indexes directly, so `s.index_select(x, 0, s.randperm(n))` shuffles the rows of x (and a slice of it a minibatch).
     ///
     /// Its outputs:
     /// - `result`: The new tensor, held by this session.
     ///
-    /// `permutation` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// `randperm` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn permutation(&self, options: &Options<'_>) -> Result<i64> {
+    pub fn randperm(&self, options: &Options<'_>) -> Result<i64> {
         let arrays_: [Option<ArrayRef<'_>>; 0] = [];
-        self.inner.call_admit(M_SESSION__PERMUTATION.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+        self.inner.call_admit(M_SESSION__RANDPERM.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
     }
 
-    /// The rows of the 2-D tensor x at `indices\[start : start + count\]` (all from `start` when count is None), in that order: a minibatch of shuffled rows. `indices` must come from `permutation` with n at most x's row count; other indices raise. Returns a new tensor.
-    ///
-    /// Its outputs:
-    /// - `result`: The new tensor, held by this session.
-    ///
-    /// `gather_rows` of the Python class: a typed core admission (its values checked by the core, in Python's
-    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
-    /// [`Value::Tensors`]).
-    pub fn gather_rows(&self, options: &Options<'_>) -> Result<i64> {
-        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
-        self.inner.call_admit(M_SESSION__GATHER_ROWS.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
-    }
-
-    /// The rows of the embedding `table` for the integer ids (a host array or an integer tensor); the row of `padding_idx` gets no gradient. The ids are read flat and each must lie in \[0, rows of table); an id outside raises. Returns a new (n, width) tensor, n the number of ids and width the table's row length.
+    /// The rows of the embedding table `weight` for the integer ids `input` (a host array or an integer tensor), as torch.nn.functional.embedding(input, weight, padding_idx, max_norm, norm_type, scale_grad_by_freq, sparse); the row of `padding_idx` gets no gradient. The ids are read flat and each must lie in \[0, rows of weight); an id outside raises. Returns a new tensor of input's shape plus the table's row length, as torch's (a 1-D input of n ids gives (n, width), a (b, t) input (b, t, width)). max_norm, scale_grad_by_freq=True and sparse=True raise: the table's gradient is the dense sum of its picked rows' gradients.
     ///
     /// Its arrays (through [`Options::array`]):
-    /// - `ids`: The row numbers to pick from table, as an integer host array of any shape, each in \[0, rows of table); give this or ids_tensor.
+    /// - `input`: The row numbers to pick from weight, as an integer host array of any shape, each in \[0, rows of weight); give this or input_tensor.
     ///
     /// Its outputs:
     /// - `result`: The new tensor, held by this session.
@@ -22809,61 +23521,48 @@ impl Session {
     /// `embedding` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn embedding(&self, ids: Option<ArrayRef<'_>>, options: &Options<'_>) -> Result<i64> {
-        let arrays_: [Option<ArrayRef<'_>>; 1] = [ids];
+    pub fn embedding(&self, input: Option<ArrayRef<'_>>, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 1] = [input];
         self.inner.call_admit(M_SESSION__EMBEDDING.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
     }
 
-    /// The squared error (prediction - target)^2, optionally weighted by `weight` (one value per element of prediction, or one per row of its (rows, last axis) view), reduced by `reduction` ('mean', 'sum' or 'none'). Returns a new (1, 1) tensor, or with reduction='none' the weighted losses in prediction's shape.
+    /// The squared error (input - target)^2, as torch.nn.functional.mse_loss, optionally weighted by `weight` (one value per element of input, or one per row of its (rows, last axis) view), reduced by `reduction` ('mean', 'sum' or 'none'). Returns a new (1, 1) tensor, or with reduction='none' the weighted losses in input's shape.
     ///
     /// Its outputs:
     /// - `result`: The new tensor, held by this session.
     ///
-    /// `mse` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// `mse_loss` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn mse(&self, options: &Options<'_>) -> Result<i64> {
+    pub fn mse_loss(&self, options: &Options<'_>) -> Result<i64> {
         let arrays_: [Option<ArrayRef<'_>>; 0] = [];
-        self.inner.call_admit(M_SESSION__MSE.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+        self.inner.call_admit(M_SESSION__MSE_LOSS.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
     }
 
-    /// The absolute error |prediction - target|, optionally weighted by `weight` (one value per element of prediction, or one per row of its (rows, last axis) view), reduced by `reduction` ('mean', 'sum' or 'none'). Returns a new (1, 1) tensor, or with reduction='none' the weighted losses in prediction's shape.
+    /// The absolute error |input - target|, as torch.nn.functional.l1_loss, optionally weighted by `weight` (one value per element of input, or one per row of its (rows, last axis) view), reduced by `reduction` ('mean', 'sum' or 'none'). Returns a new (1, 1) tensor, or with reduction='none' the weighted losses in input's shape.
     ///
     /// Its outputs:
     /// - `result`: The new tensor, held by this session.
     ///
-    /// `mae` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// `l1_loss` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn mae(&self, options: &Options<'_>) -> Result<i64> {
+    pub fn l1_loss(&self, options: &Options<'_>) -> Result<i64> {
         let arrays_: [Option<ArrayRef<'_>>; 0] = [];
-        self.inner.call_admit(M_SESSION__MAE.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+        self.inner.call_admit(M_SESSION__L1_LOSS.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
     }
 
-    /// The Huber loss with threshold `delta`: squared below delta, linear above, optionally weighted by `weight` as in `mse`, reduced by `reduction` ('mean', 'sum' or 'none'). Returns a new (1, 1) tensor, or with reduction='none' the weighted losses in prediction's shape.
+    /// The Huber loss with threshold `delta`, as torch.nn.functional.huber_loss(input, target, reduction, delta, weight): squared below delta, linear above, optionally weighted by `weight`, reduced by `reduction` ('mean', 'sum' or 'none'). Returns a new (1, 1) tensor, or with reduction='none' the weighted losses in input's shape.
     ///
     /// Its outputs:
     /// - `result`: The new tensor, held by this session.
     ///
-    /// `huber` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// `huber_loss` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn huber(&self, options: &Options<'_>) -> Result<i64> {
+    pub fn huber_loss(&self, options: &Options<'_>) -> Result<i64> {
         let arrays_: [Option<ArrayRef<'_>>; 0] = [];
-        self.inner.call_admit(M_SESSION__HUBER.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
-    }
-
-    /// The binary cross-entropy of sigmoid(`logits`) against `target` in \[0, 1\], computed stably from the logits, optionally weighted by `weight` as in `mse`, reduced by `reduction` ('mean', 'sum' or 'none'). Returns a new (1, 1) tensor, or with reduction='none' the weighted losses in prediction's shape.
-    ///
-    /// Its outputs:
-    /// - `result`: The new tensor, held by this session.
-    ///
-    /// `bce_with_logits` of the Python class: a typed core admission (its values checked by the core, in Python's
-    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
-    /// [`Value::Tensors`]).
-    pub fn bce_with_logits(&self, options: &Options<'_>) -> Result<i64> {
-        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
-        self.inner.call_admit(M_SESSION__BCE_WITH_LOGITS.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+        self.inner.call_admit(M_SESSION__HUBER_LOSS.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
     }
 
     /// The softmax cross-entropy of `input` (rows of class scores) against the classes `target`, or against class probabilities with `probabilities=True`, reduced by `reduction`, as torch.nn.functional.cross_entropy, with its per-class `weight`, `ignore_index` (-100 by default) and `label_smoothing`: an ignored target adds no loss and no gradient and is left out of the mean, which divides by the kept targets' weights; with every target ignored the mean is NaN, as torch. Mojolearn's keyword-only `position_weight` (one value per position) makes the mean sum(position_weight * loss) / sum(position_weight * weight of the target). Returns a new (1, 1) tensor, or with reduction='none' one loss per position in the shape of the input's leading axes.
@@ -23241,7 +23940,7 @@ impl Session {
         Ok(())
     }
 
-    /// Scaled dot-product attention softmax(q @ k^T * scale + mask) @ v, with an optional additive `mask`, a causal mask with `causal=True`, and `scale` defaulting to 1 / sqrt(head size). Returns a new tensor.
+    /// Scaled dot-product attention softmax(query @ key^T * scale + attn_mask) @ value, as torch.nn.functional.scaled_dot_product_attention(query, key, value, attn_mask, dropout_p, is_causal, scale, enable_gqa): an optional `attn_mask`, a causal mask with `is_causal=True`, and `scale` defaulting to 1 / sqrt(head size). Returns a new tensor. Unlike torch, a query whose every key is masked gives a row of zeros, not NaN, and dropout_p other than 0.0 raises.
     ///
     /// Its outputs:
     /// - `result`: The new tensor, held by this session.
@@ -23716,7 +24415,7 @@ impl Session {
         self.inner.call_admit(M_SESSION__SLICE.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
     }
 
-    /// The entries of x at the 1-D integer `index` along `dim`, as torch.index_select. Returns a new tensor.
+    /// The entries of input at the integer `index` (read flat) along `dim`, as torch.index_select(input, dim, index). Returns a new tensor: input's shape with that axis the number of positions. torch.take's flat reading is Session.take.
     ///
     /// Its outputs:
     /// - `result`: The new tensor, held by this session.
@@ -23833,7 +24532,7 @@ impl Session {
         self.inner.call_admit(M_SESSION__CLAMP.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
     }
 
-    /// 1 where exactly one of a and b is nonzero, else 0, elementwise and broadcast. Returns a new tensor.
+    /// 1 where exactly one of input and other is nonzero, else 0, elementwise and broadcast. Returns a new tensor.
     ///
     /// Its outputs:
     /// - `result`: The new tensor, held by this session.
@@ -23859,7 +24558,7 @@ impl Session {
         self.inner.call_admit(M_SESSION__ONE_HOT.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
     }
 
-    /// The minimum of x over `axis` (every axis when None), keeping the reduced axes with size 1 when `keepdims` is true. Returns a new tensor.
+    /// The minimum of x over `dim` (every element when None), as torch: the reduced dims are dropped unless `keepdim=True` keeps them with size 1, so a reduction of every element is a 0-dim tensor. Returns a new tensor.
     ///
     /// Its outputs:
     /// - `result`: The new tensor, held by this session.
@@ -23872,7 +24571,7 @@ impl Session {
         self.inner.call_admit(M_SESSION__MIN.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
     }
 
-    /// The position of the smallest value of x along `axis` (the first among equal values; a NaN's position when the slice holds one). Returns a new tensor without gradient: the positions as float32 values, or as an int32 ids tensor with `int32=True`; `keepdims` keeps the axis with length 1.
+    /// The position of the smallest value of input, as torch.argmin(input, dim=None, keepdim=False): along `dim`, or with dim=None (the default) the index into the flattened input, a 0-dim tensor (the first among equal values; a NaN's position when the slice holds one). Returns a new tensor without gradient: the positions as float32 values, or as an int32 ids tensor with `int32=True`; `keepdim` keeps the reduced axis (with dim=None every axis) with length 1. NumPy's names axis and keepdims are accepted for dim and keepdim.
     ///
     /// Its outputs:
     /// - `result`: The new tensor, held by this session.
@@ -24042,7 +24741,7 @@ impl Session {
         self.inner.call_admit(M_SESSION__RSQRT.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
     }
 
-    /// The outer product of the vectors a and b, a matrix of shape (len(a), len(b)). Returns a new tensor.
+    /// The outer product of the vectors input and vec2 (each read flat), a matrix of shape (len(input), len(vec2)), as torch.outer(input, vec2). Returns a new tensor.
     ///
     /// Its outputs:
     /// - `result`: The new tensor, held by this session.
@@ -24055,7 +24754,7 @@ impl Session {
         self.inner.call_admit(M_SESSION__OUTER.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
     }
 
-    /// The values start, start + step, ... below `stop`, as numpy.arange. Returns a new tensor.
+    /// The values start, start + step, ... below `stop`, as torch.arange. Returns a new 1-D tensor of shape (n,).
     ///
     /// Its outputs:
     /// - `result`: The new tensor, held by this session.
@@ -25833,7 +26532,7 @@ impl OrthogonalMatchingPursuit {
         #[doc = " The coefficients, shape (n_features,) for one target, else (n_targets, n_features) (`[t,d]`, F32)."] ro coef_() -> Matrix<f32> = attribute_matrix(c"coef_");
         #[doc = " The intercept, a float for one target, else one per target; 0.0 when fit_intercept is False (`[t]`, F32)."] ro intercept_() -> Matrix<f32> = attribute_matrix(c"intercept_");
         #[doc = " The number of features each target's solution uses: an int for one target, else one per target (`[t]`, I64)."] ro n_iter_() -> Matrix<i64> = attribute_matrix(c"n_iter_");
-        #[doc = " The number of nonzero coefficients the fit allowed; None when tol was given (`scalar`, I64)."] ro n_nonzero_coefs_() -> i64 = attribute_i64(c"n_nonzero_coefs_");
+        #[doc = " The number of nonzero coefficients the fit allowed; None when tol was given (`scalar`, I64)."] ro n_nonzero_coefs_() -> Option<i64> = attribute_optional_number(c"n_nonzero_coefs_");
         #[doc = " The number of features seen in `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
     }
 
@@ -26209,8 +26908,9 @@ impl RobustScaler {
     }
 
     crate::runtime::estimator_members!("RobustScaler", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("RobustScaler", c"RobustScaler");
 }
 
 crate::runtime::estimator_type! {
@@ -26256,8 +26956,9 @@ impl MaxAbsScaler {
     }
 
     crate::runtime::estimator_members!("MaxAbsScaler", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("MaxAbsScaler", c"MaxAbsScaler");
 }
 
 crate::runtime::estimator_type! {
@@ -26295,8 +26996,9 @@ impl Binarizer {
     }
 
     crate::runtime::estimator_members!("Binarizer", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("Binarizer", c"Binarizer");
 }
 
 crate::runtime::estimator_type! {
@@ -26334,8 +27036,9 @@ impl Normalizer {
     }
 
     crate::runtime::estimator_members!("Normalizer", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("Normalizer", c"Normalizer");
 }
 
 crate::runtime::estimator_type! {
@@ -26376,8 +27079,9 @@ impl PolynomialFeatures {
     }
 
     crate::runtime::estimator_members!("PolynomialFeatures", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("PolynomialFeatures", c"PolynomialFeatures");
 }
 
 crate::runtime::estimator_type! {
@@ -26425,8 +27129,9 @@ impl QuantileTransformer {
     }
 
     crate::runtime::estimator_members!("QuantileTransformer", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("QuantileTransformer", c"QuantileTransformer");
 }
 
 crate::runtime::estimator_type! {
@@ -26472,8 +27177,9 @@ impl PowerTransformer {
     }
 
     crate::runtime::estimator_members!("PowerTransformer", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("PowerTransformer", c"PowerTransformer");
 }
 
 crate::runtime::estimator_type! {
@@ -26521,8 +27227,9 @@ impl SimpleImputer {
     }
 
     crate::runtime::estimator_members!("SimpleImputer", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("SimpleImputer", c"SimpleImputer");
 }
 
 crate::runtime::estimator_type! {
@@ -26562,8 +27269,9 @@ impl MissingIndicator {
     }
 
     crate::runtime::estimator_members!("MissingIndicator", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("MissingIndicator", c"MissingIndicator");
 }
 
 crate::runtime::estimator_type! {
@@ -26612,8 +27320,9 @@ impl KBinsDiscretizer {
     }
 
     crate::runtime::estimator_members!("KBinsDiscretizer", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("KBinsDiscretizer", c"KBinsDiscretizer");
 }
 
 crate::runtime::estimator_type! {
@@ -26660,8 +27369,9 @@ impl SplineTransformer {
     }
 
     crate::runtime::estimator_members!("SplineTransformer", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("SplineTransformer", c"SplineTransformer");
 }
 
 crate::runtime::estimator_type! {
@@ -26710,8 +27420,9 @@ impl OrdinalEncoder {
     }
 
     crate::runtime::estimator_members!("OrdinalEncoder", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("OrdinalEncoder", c"OrdinalEncoder");
 }
 
 crate::runtime::estimator_type! {
@@ -26762,8 +27473,9 @@ impl OneHotEncoder {
     }
 
     crate::runtime::estimator_members!("OneHotEncoder", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("OneHotEncoder", c"OneHotEncoder");
 }
 
 crate::runtime::estimator_type! {
@@ -26809,8 +27521,9 @@ impl TargetEncoder {
     }
 
     crate::runtime::estimator_members!("TargetEncoder", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("TargetEncoder", c"TargetEncoder");
 }
 
 crate::runtime::estimator_type! {
@@ -26848,8 +27561,9 @@ impl Log1pTransformer {
     }
 
     crate::runtime::estimator_members!("Log1pTransformer", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("Log1pTransformer", c"Log1pTransformer");
 }
 
 crate::runtime::estimator_type! {
@@ -26891,8 +27605,9 @@ impl ArcsinhTransformer {
     }
 
     crate::runtime::estimator_members!("ArcsinhTransformer", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("ArcsinhTransformer", c"ArcsinhTransformer");
 }
 
 crate::runtime::estimator_type! {
@@ -26938,8 +27653,9 @@ impl FunctionTransformer {
     }
 
     crate::runtime::estimator_members!("FunctionTransformer", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("FunctionTransformer", c"FunctionTransformer");
 }
 
 crate::runtime::estimator_type! {
@@ -26982,8 +27698,9 @@ impl TotalCountNormalizer {
     }
 
     crate::runtime::estimator_members!("TotalCountNormalizer", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("TotalCountNormalizer", c"TotalCountNormalizer");
 }
 
 crate::runtime::estimator_type! {
@@ -27027,8 +27744,9 @@ impl ClippedStandardScaler {
     }
 
     crate::runtime::estimator_members!("ClippedStandardScaler", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("ClippedStandardScaler", c"ClippedStandardScaler");
 }
 
 crate::runtime::estimator_type! {
@@ -27067,8 +27785,9 @@ impl RegressOut {
     }
 
     crate::runtime::estimator_members!("RegressOut", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("RegressOut", c"RegressOut");
 }
 
 crate::runtime::estimator_type! {
@@ -27122,8 +27841,9 @@ impl HighlyVariableGenes {
     }
 
     crate::runtime::estimator_members!("HighlyVariableGenes", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("HighlyVariableGenes", c"HighlyVariableGenes");
 }
 
 crate::runtime::estimator_type! {
@@ -27198,8 +27918,9 @@ impl LabelBinarizer {
     }
 
     crate::runtime::estimator_members!("LabelBinarizer", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("LabelBinarizer", c"LabelBinarizer");
 }
 
 crate::runtime::estimator_type! {
@@ -27236,8 +27957,9 @@ impl MultiLabelBinarizer {
     }
 
     crate::runtime::estimator_members!("MultiLabelBinarizer", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("MultiLabelBinarizer", c"MultiLabelBinarizer");
 }
 
 crate::runtime::estimator_type! {
@@ -27289,8 +28011,9 @@ impl Scrublet {
     }
 
     crate::runtime::estimator_members!("Scrublet", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("Scrublet", c"Scrublet");
 }
 
 crate::runtime::estimator_type! {
@@ -27766,8 +28489,9 @@ impl VarianceThreshold {
     }
 
     crate::runtime::estimator_members!("VarianceThreshold", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("VarianceThreshold", c"VarianceThreshold");
 }
 
 crate::runtime::estimator_type! {
@@ -27813,8 +28537,9 @@ impl SelectKBest {
     }
 
     crate::runtime::estimator_members!("SelectKBest", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("SelectKBest", c"SelectKBest");
 }
 
 crate::runtime::estimator_type! {
@@ -27860,8 +28585,9 @@ impl SelectPercentile {
     }
 
     crate::runtime::estimator_members!("SelectPercentile", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("SelectPercentile", c"SelectPercentile");
 }
 
 crate::runtime::estimator_type! {
@@ -27907,8 +28633,9 @@ impl SelectFpr {
     }
 
     crate::runtime::estimator_members!("SelectFpr", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("SelectFpr", c"SelectFpr");
 }
 
 crate::runtime::estimator_type! {
@@ -27954,8 +28681,9 @@ impl SelectFdr {
     }
 
     crate::runtime::estimator_members!("SelectFdr", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("SelectFdr", c"SelectFdr");
 }
 
 crate::runtime::estimator_type! {
@@ -28001,8 +28729,9 @@ impl SelectFwe {
     }
 
     crate::runtime::estimator_members!("SelectFwe", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("SelectFwe", c"SelectFwe");
 }
 
 crate::runtime::estimator_type! {
@@ -28049,8 +28778,9 @@ impl GenericUnivariateSelect {
     }
 
     crate::runtime::estimator_members!("GenericUnivariateSelect", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("GenericUnivariateSelect", c"GenericUnivariateSelect");
 }
 
 crate::runtime::estimator_type! {
@@ -28938,12 +29668,12 @@ impl SGDClassifierBuilder {
         #[doc = " The learning-rate schedule. Python default: `'optimal'`."] learning_rate(&str) c"learning_rate" => |value| Value::Text(value.to_owned());
         #[doc = " The initial learning rate of the 'constant', 'invscaling' and 'adaptive' schedules. Python default: `0.01`."] eta0(f64) c"eta0" => |value| Value::Float(value);
         #[doc = " The exponent of the 'invscaling' schedule. Python default: `0.5`."] power_t(f64) c"power_t" => |value| Value::Float(value);
-        #[doc = " Only False is supported. Python default: `False`."] early_stopping(bool) c"early_stopping" => |value| Value::Bool(value);
-        #[doc = " The share of the training rows held out for early stopping; read only with early_stopping=True, which is not offered, so it has no effect. Python default: `0.1`."] validation_fraction(f64) c"validation_fraction" => |value| Value::Float(value);
-        #[doc = " Epochs without improvement before stopping. Python default: `5`."] n_iter_no_change(i64) c"n_iter_no_change" => |value| Value::Int(value);
+        #[doc = " When True, set `validation_fraction` of the training rows aside, score the model on them after every epoch, and stop when that score has not improved by at least `tol` for `n_iter_no_change` epochs in a row. The rows are drawn from `random_state`, keeping each class's share; the model never trains on them. The score is the accuracy (for more than two classes, of each class's one-vs-rest problem, which stops on its own). Not available with `partial_fit`. Python default: `False`."] early_stopping(bool) c"early_stopping" => |value| Value::Bool(value);
+        #[doc = " The share of the training rows set aside for early stopping (rounded up to a whole number of rows). Read only with `early_stopping=True`. Python default: `0.1`."] validation_fraction(f64) c"validation_fraction" => |value| Value::Float(value);
+        #[doc = " Epochs without improvement (of the objective, or of the validation score with `early_stopping=True`) before stopping; at least 1. Python default: `5`."] n_iter_no_change(i64) c"n_iter_no_change" => |value| Value::Int(value);
         #[doc = " Weights per class; 'balanced' uses n_samples / (n_classes * count(c)). Python default: `None`."] class_weight(impl Into<Value>) c"class_weight" => |value| value.into();
         #[doc = " When True, fit starts from the previous fit's coef_ and intercept_ (where coef_init and intercept_init are not given); otherwise from zeros. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
-        #[doc = " Only False is supported. Python default: `False`."] average(impl Into<Value>) c"average" => |value| value.into();
+        #[doc = " When True, `coef_` and `intercept_` are the averages of the weights over all updates; an int k starts averaging once k samples have been seen (the last weights are kept while fewer have). `partial_fit` continues both the averages and the last weights. With a minibatch each step's weights count for the rows it read. With an L1 penalty and `batch_size=0` each step's weights are averaged before the penalty truncates them. Python default: `False`."] average(impl Into<Value>) c"average" => |value| value.into();
         #[doc = " A Mojolearn parameter scikit-learn does not have: rows per step, 'auto' the fixed-order minibatch, 0 or None one row at a time, else that many rows. Python default: `'auto'`."] batch_size(impl Into<Value>) c"batch_size" => |value| value.into();
         #[doc = " A Mojolearn parameter scikit-learn does not have: when True, fit keeps each epoch's mean objective in `history_`. With False (the default) nothing is kept and the fit does no extra work. Python default: `False`."] store_history(bool) c"store_history" => |value| Value::Bool(value);
         #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
@@ -28977,7 +29707,7 @@ impl SGDClassifier {
         #[doc = " Coefficients: one row for two classes, one row per class for more (`[t,d]`, F32)."] ro coef_() -> Matrix<f32> = attribute_matrix(c"coef_");
         #[doc = " Intercepts, one per row of `coef_` (`[t]`, F32)."] ro intercept_() -> Matrix<f32> = attribute_matrix(c"intercept_");
         #[doc = " The number of epochs run (`scalar`, I64)."] ro n_iter_() -> i64 = attribute_i64(c"n_iter_");
-        #[doc = " With `store_history=True` and `tol` not None, one row per epoch holding the epoch's mean objective (the mean loss plus the penalty, the value the `tol` stopping test compares). SGDClassifier, Perceptron and PassiveAggressiveClassifier add a second column, the index in `classes_` of the class the row's one-vs-rest problem separates (each problem's rows in turn; one problem, for classes_[1], with two classes). None when `store_history` is False, when `tol` is None (the fit then computes no per-epoch objective) and after `partial_fit` (`[i,k]`, F64)."] ro history_() -> Matrix<f64> = attribute_matrix(c"history_");
+        #[doc = " With `store_history=True` and `tol` not None, one row per epoch holding the epoch's mean objective (the mean loss plus the penalty, the value the `tol` stopping test compares). With `early_stopping=True` the value is the epoch's validation score instead, which the test compares. SGDClassifier, Perceptron and PassiveAggressiveClassifier add a second column, the index in `classes_` of the class the row's one-vs-rest problem separates (each problem's rows in turn; one problem, for classes_[1], with two classes). None when `store_history` is False, when `tol` is None (the fit then computes no per-epoch objective) and after `partial_fit` (`[i,k]`, F64)."] ro history_() -> Matrix<f64> = attribute_matrix(c"history_");
         #[doc = " The number of weight updates performed (`scalar`, F64)."] ro t_() -> f64 = attribute_f64(c"t_");
         #[doc = " The epochs run and the fit loop's milliseconds (`[2]`, F64).\n\n Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro fit_loop_() -> FunctionOutput = attribute_nested(c"fit_loop_");
         #[doc = " The sorted class labels (`[c]`, labels)."] ro classes_() -> Labels = attribute_labels(c"classes_");
@@ -29014,11 +29744,11 @@ impl SGDRegressorBuilder {
         #[doc = " The learning-rate schedule. Python default: `'invscaling'`."] learning_rate(&str) c"learning_rate" => |value| Value::Text(value.to_owned());
         #[doc = " The initial learning rate of the 'constant', 'invscaling' and 'adaptive' schedules. Python default: `0.01`."] eta0(f64) c"eta0" => |value| Value::Float(value);
         #[doc = " The exponent of the 'invscaling' schedule. Python default: `0.25`."] power_t(f64) c"power_t" => |value| Value::Float(value);
-        #[doc = " Only False is supported. Python default: `False`."] early_stopping(bool) c"early_stopping" => |value| Value::Bool(value);
-        #[doc = " The share of the training rows held out for early stopping; read only with early_stopping=True, which is not offered, so it has no effect. Python default: `0.1`."] validation_fraction(f64) c"validation_fraction" => |value| Value::Float(value);
-        #[doc = " Epochs without improvement before stopping. Python default: `5`."] n_iter_no_change(i64) c"n_iter_no_change" => |value| Value::Int(value);
+        #[doc = " When True, set `validation_fraction` of the training rows aside, score the model on them after every epoch, and stop when that score has not improved by at least `tol` for `n_iter_no_change` epochs in a row. The rows are drawn from `random_state`; the model never trains on them. The score is the R^2 of the prediction. Not available with `partial_fit`. Python default: `False`."] early_stopping(bool) c"early_stopping" => |value| Value::Bool(value);
+        #[doc = " The share of the training rows set aside for early stopping (rounded up to a whole number of rows). Read only with `early_stopping=True`. Python default: `0.1`."] validation_fraction(f64) c"validation_fraction" => |value| Value::Float(value);
+        #[doc = " Epochs without improvement (of the objective, or of the validation score with `early_stopping=True`) before stopping; at least 1. Python default: `5`."] n_iter_no_change(i64) c"n_iter_no_change" => |value| Value::Int(value);
         #[doc = " When True, fit starts from the previous fit's coef_ and intercept_ (where coef_init and intercept_init are not given); otherwise from zeros. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
-        #[doc = " Only False is supported. Python default: `False`."] average(impl Into<Value>) c"average" => |value| value.into();
+        #[doc = " When True, `coef_` and `intercept_` are the averages of the weights over all updates; an int k starts averaging once k samples have been seen (the last weights are kept while fewer have). `partial_fit` continues both the averages and the last weights. With a minibatch each step's weights count for the rows it read. With an L1 penalty and `batch_size=0` each step's weights are averaged before the penalty truncates them. Python default: `False`."] average(impl Into<Value>) c"average" => |value| value.into();
         #[doc = " A Mojolearn parameter scikit-learn does not have: rows per step, 'auto' the fixed-order minibatch, 0 or None one row at a time, else that many rows. Python default: `'auto'`."] batch_size(impl Into<Value>) c"batch_size" => |value| value.into();
         #[doc = " A Mojolearn parameter scikit-learn does not have: when True, fit keeps each epoch's mean objective in `history_`. With False (the default) nothing is kept and the fit does no extra work. Python default: `False`."] store_history(bool) c"store_history" => |value| Value::Bool(value);
         #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
@@ -29044,7 +29774,7 @@ impl SGDRegressor {
         #[doc = " The fitted coefficients (`[d]`, F32)."] ro coef_() -> Matrix<f32> = attribute_matrix(c"coef_");
         #[doc = " The fitted intercept (`[1]`, F32)."] ro intercept_() -> Matrix<f32> = attribute_matrix(c"intercept_");
         #[doc = " The number of epochs run (`scalar`, I64)."] ro n_iter_() -> i64 = attribute_i64(c"n_iter_");
-        #[doc = " With `store_history=True` and `tol` not None, one row per epoch holding the epoch's mean objective (the mean loss plus the penalty, the value the `tol` stopping test compares). SGDClassifier, Perceptron and PassiveAggressiveClassifier add a second column, the index in `classes_` of the class the row's one-vs-rest problem separates (each problem's rows in turn; one problem, for classes_[1], with two classes). None when `store_history` is False, when `tol` is None (the fit then computes no per-epoch objective) and after `partial_fit` (`[i,k]`, F64)."] ro history_() -> Matrix<f64> = attribute_matrix(c"history_");
+        #[doc = " With `store_history=True` and `tol` not None, one row per epoch holding the epoch's mean objective (the mean loss plus the penalty, the value the `tol` stopping test compares). With `early_stopping=True` the value is the epoch's validation score instead, which the test compares. SGDClassifier, Perceptron and PassiveAggressiveClassifier add a second column, the index in `classes_` of the class the row's one-vs-rest problem separates (each problem's rows in turn; one problem, for classes_[1], with two classes). None when `store_history` is False, when `tol` is None (the fit then computes no per-epoch objective) and after `partial_fit` (`[i,k]`, F64)."] ro history_() -> Matrix<f64> = attribute_matrix(c"history_");
         #[doc = " The number of weight updates performed (`scalar`, F64)."] ro t_() -> f64 = attribute_f64(c"t_");
         #[doc = " The epochs run and the fit loop's milliseconds (`[2]`, F64).\n\n Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro fit_loop_() -> FunctionOutput = attribute_nested(c"fit_loop_");
         #[doc = " The number of features seen in `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
@@ -29077,9 +29807,9 @@ impl PerceptronBuilder {
         #[doc = " The constant learning rate. Python default: `1.0`."] eta0(f64) c"eta0" => |value| Value::Float(value);
         #[doc = " Accepted for scikit-learn compatibility; ignored. Python default: `None`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " The seed of the row shuffle; None is seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Python default: `0`."] random_state(impl Into<Value>) c"random_state" => |value| value.into();
-        #[doc = " Only False is supported. Python default: `False`."] early_stopping(bool) c"early_stopping" => |value| Value::Bool(value);
-        #[doc = " Accepted for scikit-learn compatibility; unused (early_stopping is not implemented). Python default: `0.1`."] validation_fraction(f64) c"validation_fraction" => |value| Value::Float(value);
-        #[doc = " Epochs without improvement before stopping. Python default: `5`."] n_iter_no_change(i64) c"n_iter_no_change" => |value| Value::Int(value);
+        #[doc = " When True, set `validation_fraction` of the training rows aside, score the model on them after every epoch, and stop when that score has not improved by at least `tol` for `n_iter_no_change` epochs in a row. The rows are drawn from `random_state`, keeping each class's share; the model never trains on them. The score is the accuracy (for more than two classes, of each class's one-vs-rest problem, which stops on its own). Not available with `partial_fit`. Python default: `False`."] early_stopping(bool) c"early_stopping" => |value| Value::Bool(value);
+        #[doc = " The share of the training rows set aside for early stopping (rounded up to a whole number of rows). Read only with `early_stopping=True`. Python default: `0.1`."] validation_fraction(f64) c"validation_fraction" => |value| Value::Float(value);
+        #[doc = " Epochs without improvement (of the objective, or of the validation score with `early_stopping=True`) before stopping; at least 1. Python default: `5`."] n_iter_no_change(i64) c"n_iter_no_change" => |value| Value::Int(value);
         #[doc = " Weights per class; 'balanced' uses n_samples / (n_classes * count(c)). Python default: `None`."] class_weight(impl Into<Value>) c"class_weight" => |value| value.into();
         #[doc = " When True, fit starts from the previous fit's coef_ and intercept_ (where coef_init and intercept_init are not given); otherwise from zeros. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
         #[doc = " A Mojolearn parameter scikit-learn does not have: rows per step, 'auto' the fixed-order minibatch, 0 or None one row at a time, else that many rows. Python default: `'auto'`."] batch_size(impl Into<Value>) c"batch_size" => |value| value.into();
@@ -29109,7 +29839,7 @@ impl Perceptron {
         #[doc = " Coefficients: one row for two classes, one row per class for more (`[t,d]`, F32)."] ro coef_() -> Matrix<f32> = attribute_matrix(c"coef_");
         #[doc = " Intercepts, one per row of `coef_` (`[t]`, F32)."] ro intercept_() -> Matrix<f32> = attribute_matrix(c"intercept_");
         #[doc = " The number of epochs run (`scalar`, I64)."] ro n_iter_() -> i64 = attribute_i64(c"n_iter_");
-        #[doc = " With `store_history=True` and `tol` not None, one row per epoch holding the epoch's mean objective (the mean loss plus the penalty, the value the `tol` stopping test compares). SGDClassifier, Perceptron and PassiveAggressiveClassifier add a second column, the index in `classes_` of the class the row's one-vs-rest problem separates (each problem's rows in turn; one problem, for classes_[1], with two classes). None when `store_history` is False, when `tol` is None (the fit then computes no per-epoch objective) and after `partial_fit` (`[i,k]`, F64)."] ro history_() -> Matrix<f64> = attribute_matrix(c"history_");
+        #[doc = " With `store_history=True` and `tol` not None, one row per epoch holding the epoch's mean objective (the mean loss plus the penalty, the value the `tol` stopping test compares). With `early_stopping=True` the value is the epoch's validation score instead, which the test compares. SGDClassifier, Perceptron and PassiveAggressiveClassifier add a second column, the index in `classes_` of the class the row's one-vs-rest problem separates (each problem's rows in turn; one problem, for classes_[1], with two classes). None when `store_history` is False, when `tol` is None (the fit then computes no per-epoch objective) and after `partial_fit` (`[i,k]`, F64)."] ro history_() -> Matrix<f64> = attribute_matrix(c"history_");
         #[doc = " The number of weight updates performed (`scalar`, F64)."] ro t_() -> f64 = attribute_f64(c"t_");
         #[doc = " The epochs run and the fit loop's milliseconds (`[2]`, F64).\n\n Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro fit_loop_() -> FunctionOutput = attribute_nested(c"fit_loop_");
         #[doc = " The sorted class labels (`[c]`, labels)."] ro classes_() -> Labels = attribute_labels(c"classes_");
@@ -29136,9 +29866,9 @@ impl PassiveAggressiveClassifierBuilder {
         #[doc = " Whether to fit an intercept. Python default: `True`."] fit_intercept(bool) c"fit_intercept" => |value| Value::Bool(value);
         #[doc = " Maximum number of epochs. Python default: `1000`."] max_iter(i64) c"max_iter" => |value| Value::Int(value);
         #[doc = " The stopping tolerance; None never stops early. Python default: `0.001`."] tol(Option<f64>) c"tol" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
-        #[doc = " Only False is supported. Python default: `False`."] early_stopping(bool) c"early_stopping" => |value| Value::Bool(value);
-        #[doc = " Accepted for scikit-learn compatibility; unused (early_stopping is not implemented). Python default: `0.1`."] validation_fraction(f64) c"validation_fraction" => |value| Value::Float(value);
-        #[doc = " Epochs without improvement before stopping. Python default: `5`."] n_iter_no_change(i64) c"n_iter_no_change" => |value| Value::Int(value);
+        #[doc = " When True, set `validation_fraction` of the training rows aside, score the model on them after every epoch, and stop when that score has not improved by at least `tol` for `n_iter_no_change` epochs in a row. The rows are drawn from `random_state`, keeping each class's share; the model never trains on them. The score is the accuracy (for more than two classes, of each class's one-vs-rest problem, which stops on its own). Not available with `partial_fit`. Python default: `False`."] early_stopping(bool) c"early_stopping" => |value| Value::Bool(value);
+        #[doc = " The share of the training rows set aside for early stopping (rounded up to a whole number of rows). Read only with `early_stopping=True`. Python default: `0.1`."] validation_fraction(f64) c"validation_fraction" => |value| Value::Float(value);
+        #[doc = " Epochs without improvement (of the objective, or of the validation score with `early_stopping=True`) before stopping; at least 1. Python default: `5`."] n_iter_no_change(i64) c"n_iter_no_change" => |value| Value::Int(value);
         #[doc = " Whether to shuffle the rows each epoch. Python default: `True`."] shuffle(bool) c"shuffle" => |value| Value::Bool(value);
         #[doc = " Accepted for scikit-learn compatibility; ignored. Python default: `0`."] verbose(i64) c"verbose" => |value| Value::Int(value);
         #[doc = " 'hinge' is PA-I, 'squared_hinge' PA-II. Python default: `'hinge'`."] loss(&str) c"loss" => |value| Value::Text(value.to_owned());
@@ -29146,7 +29876,7 @@ impl PassiveAggressiveClassifierBuilder {
         #[doc = " The seed of the row shuffle; None is seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Python default: `None`."] random_state(impl Into<Value>) c"random_state" => |value| value.into();
         #[doc = " When True, fit starts from the previous fit's coef_ and intercept_ (where coef_init and intercept_init are not given); otherwise from zeros. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
         #[doc = " Weights per class; 'balanced' uses n_samples / (n_classes * count(c)). Python default: `None`."] class_weight(impl Into<Value>) c"class_weight" => |value| value.into();
-        #[doc = " Only False is supported. Python default: `False`."] average(impl Into<Value>) c"average" => |value| value.into();
+        #[doc = " When True, `coef_` and `intercept_` are the averages of the weights over all updates; an int k starts averaging once k samples have been seen (the last weights are kept while fewer have). `partial_fit` continues both the averages and the last weights. With a minibatch each step's weights count for the rows it read. With an L1 penalty and `batch_size=0` each step's weights are averaged before the penalty truncates them. Python default: `False`."] average(impl Into<Value>) c"average" => |value| value.into();
         #[doc = " A Mojolearn parameter scikit-learn does not have: rows per step, 'auto' the fixed-order minibatch, 0 or None one row at a time, else that many rows. Python default: `'auto'`."] batch_size(impl Into<Value>) c"batch_size" => |value| value.into();
         #[doc = " A Mojolearn parameter scikit-learn does not have: when True, fit keeps each epoch's mean objective in `history_`. With False (the default) nothing is kept and the fit does no extra work. Python default: `False`."] store_history(bool) c"store_history" => |value| Value::Bool(value);
         #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
@@ -29174,7 +29904,7 @@ impl PassiveAggressiveClassifier {
         #[doc = " Coefficients: one row for two classes, one row per class for more (`[t,d]`, F32)."] ro coef_() -> Matrix<f32> = attribute_matrix(c"coef_");
         #[doc = " Intercepts, one per row of `coef_` (`[t]`, F32)."] ro intercept_() -> Matrix<f32> = attribute_matrix(c"intercept_");
         #[doc = " The number of epochs run (`scalar`, I64)."] ro n_iter_() -> i64 = attribute_i64(c"n_iter_");
-        #[doc = " With `store_history=True` and `tol` not None, one row per epoch holding the epoch's mean objective (the mean loss plus the penalty, the value the `tol` stopping test compares). SGDClassifier, Perceptron and PassiveAggressiveClassifier add a second column, the index in `classes_` of the class the row's one-vs-rest problem separates (each problem's rows in turn; one problem, for classes_[1], with two classes). None when `store_history` is False, when `tol` is None (the fit then computes no per-epoch objective) and after `partial_fit` (`[i,k]`, F64)."] ro history_() -> Matrix<f64> = attribute_matrix(c"history_");
+        #[doc = " With `store_history=True` and `tol` not None, one row per epoch holding the epoch's mean objective (the mean loss plus the penalty, the value the `tol` stopping test compares). With `early_stopping=True` the value is the epoch's validation score instead, which the test compares. SGDClassifier, Perceptron and PassiveAggressiveClassifier add a second column, the index in `classes_` of the class the row's one-vs-rest problem separates (each problem's rows in turn; one problem, for classes_[1], with two classes). None when `store_history` is False, when `tol` is None (the fit then computes no per-epoch objective) and after `partial_fit` (`[i,k]`, F64)."] ro history_() -> Matrix<f64> = attribute_matrix(c"history_");
         #[doc = " The number of weight updates performed (`scalar`, F64)."] ro t_() -> f64 = attribute_f64(c"t_");
         #[doc = " The epochs run and the fit loop's milliseconds (`[2]`, F64).\n\n Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro fit_loop_() -> FunctionOutput = attribute_nested(c"fit_loop_");
         #[doc = " The sorted class labels (`[c]`, labels)."] ro classes_() -> Labels = attribute_labels(c"classes_");
@@ -29201,16 +29931,16 @@ impl PassiveAggressiveRegressorBuilder {
         #[doc = " Whether to fit an intercept. Python default: `True`."] fit_intercept(bool) c"fit_intercept" => |value| Value::Bool(value);
         #[doc = " Maximum number of epochs. Python default: `1000`."] max_iter(i64) c"max_iter" => |value| Value::Int(value);
         #[doc = " The stopping tolerance; None never stops early. Python default: `0.001`."] tol(Option<f64>) c"tol" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
-        #[doc = " Only False is supported. Python default: `False`."] early_stopping(bool) c"early_stopping" => |value| Value::Bool(value);
-        #[doc = " Accepted for scikit-learn compatibility; unused (early_stopping is not implemented). Python default: `0.1`."] validation_fraction(f64) c"validation_fraction" => |value| Value::Float(value);
-        #[doc = " Epochs without improvement before stopping. Python default: `5`."] n_iter_no_change(i64) c"n_iter_no_change" => |value| Value::Int(value);
+        #[doc = " When True, set `validation_fraction` of the training rows aside, score the model on them after every epoch, and stop when that score has not improved by at least `tol` for `n_iter_no_change` epochs in a row. The rows are drawn from `random_state`; the model never trains on them. The score is the R^2 of the prediction. Not available with `partial_fit`. Python default: `False`."] early_stopping(bool) c"early_stopping" => |value| Value::Bool(value);
+        #[doc = " The share of the training rows set aside for early stopping (rounded up to a whole number of rows). Read only with `early_stopping=True`. Python default: `0.1`."] validation_fraction(f64) c"validation_fraction" => |value| Value::Float(value);
+        #[doc = " Epochs without improvement (of the objective, or of the validation score with `early_stopping=True`) before stopping; at least 1. Python default: `5`."] n_iter_no_change(i64) c"n_iter_no_change" => |value| Value::Int(value);
         #[doc = " Whether to shuffle the rows each epoch. Python default: `True`."] shuffle(bool) c"shuffle" => |value| Value::Bool(value);
         #[doc = " Accepted for scikit-learn compatibility; ignored. Python default: `0`."] verbose(i64) c"verbose" => |value| Value::Int(value);
         #[doc = " 'epsilon_insensitive' is PA-I, 'squared_epsilon_insensitive' PA-II. Python default: `'epsilon_insensitive'`."] loss(&str) c"loss" => |value| Value::Text(value.to_owned());
         #[doc = " The width of the insensitive zone. Python default: `0.1`."] epsilon(f64) c"epsilon" => |value| Value::Float(value);
         #[doc = " The seed of the row shuffle; None is seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Python default: `None`."] random_state(impl Into<Value>) c"random_state" => |value| value.into();
         #[doc = " When True, fit starts from the previous fit's coef_ and intercept_ (where coef_init and intercept_init are not given); otherwise from zeros. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
-        #[doc = " Only False is supported. Python default: `False`."] average(impl Into<Value>) c"average" => |value| value.into();
+        #[doc = " When True, `coef_` and `intercept_` are the averages of the weights over all updates; an int k starts averaging once k samples have been seen (the last weights are kept while fewer have). `partial_fit` continues both the averages and the last weights. With a minibatch each step's weights count for the rows it read. With an L1 penalty and `batch_size=0` each step's weights are averaged before the penalty truncates them. Python default: `False`."] average(impl Into<Value>) c"average" => |value| value.into();
         #[doc = " A Mojolearn parameter scikit-learn does not have: rows per step, 'auto' the fixed-order minibatch, 0 or None one row at a time, else that many rows. Python default: `'auto'`."] batch_size(impl Into<Value>) c"batch_size" => |value| value.into();
         #[doc = " A Mojolearn parameter scikit-learn does not have: when True, fit keeps each epoch's mean objective in `history_`. With False (the default) nothing is kept and the fit does no extra work. Python default: `False`."] store_history(bool) c"store_history" => |value| Value::Bool(value);
         #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
@@ -29235,7 +29965,7 @@ impl PassiveAggressiveRegressor {
         #[doc = " The fitted coefficients (`[d]`, F32)."] ro coef_() -> Matrix<f32> = attribute_matrix(c"coef_");
         #[doc = " The fitted intercept (`[1]`, F32)."] ro intercept_() -> Matrix<f32> = attribute_matrix(c"intercept_");
         #[doc = " The number of epochs run (`scalar`, I64)."] ro n_iter_() -> i64 = attribute_i64(c"n_iter_");
-        #[doc = " With `store_history=True` and `tol` not None, one row per epoch holding the epoch's mean objective (the mean loss plus the penalty, the value the `tol` stopping test compares). SGDClassifier, Perceptron and PassiveAggressiveClassifier add a second column, the index in `classes_` of the class the row's one-vs-rest problem separates (each problem's rows in turn; one problem, for classes_[1], with two classes). None when `store_history` is False, when `tol` is None (the fit then computes no per-epoch objective) and after `partial_fit` (`[i,k]`, F64)."] ro history_() -> Matrix<f64> = attribute_matrix(c"history_");
+        #[doc = " With `store_history=True` and `tol` not None, one row per epoch holding the epoch's mean objective (the mean loss plus the penalty, the value the `tol` stopping test compares). With `early_stopping=True` the value is the epoch's validation score instead, which the test compares. SGDClassifier, Perceptron and PassiveAggressiveClassifier add a second column, the index in `classes_` of the class the row's one-vs-rest problem separates (each problem's rows in turn; one problem, for classes_[1], with two classes). None when `store_history` is False, when `tol` is None (the fit then computes no per-epoch objective) and after `partial_fit` (`[i,k]`, F64)."] ro history_() -> Matrix<f64> = attribute_matrix(c"history_");
         #[doc = " The number of weight updates performed (`scalar`, F64)."] ro t_() -> f64 = attribute_f64(c"t_");
         #[doc = " The epochs run and the fit loop's milliseconds (`[2]`, F64).\n\n Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro fit_loop_() -> FunctionOutput = attribute_nested(c"fit_loop_");
         #[doc = " The number of features seen in `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
@@ -29268,7 +29998,7 @@ impl SGDOneClassSVMBuilder {
         #[doc = " The initial learning rate of the 'constant', 'invscaling' and 'adaptive' schedules. Python default: `0.01`."] eta0(f64) c"eta0" => |value| Value::Float(value);
         #[doc = " The exponent of the 'invscaling' schedule. Python default: `0.5`."] power_t(f64) c"power_t" => |value| Value::Float(value);
         #[doc = " When True, fit starts from the previous fit's coef_ and intercept_ (where coef_init and intercept_init are not given); otherwise from zeros. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
-        #[doc = " Only False is supported. Python default: `False`."] average(impl Into<Value>) c"average" => |value| value.into();
+        #[doc = " When True, `coef_` and `offset_` are the averages of the weights over all updates; an int k starts averaging once k samples have been seen (the last weights are kept while fewer have). `partial_fit` continues both the averages and the last weights. With a minibatch each step's weights count for the rows it read. With an L1 penalty and `batch_size=0` each step's weights are averaged before the penalty truncates them. Python default: `False`."] average(impl Into<Value>) c"average" => |value| value.into();
         #[doc = " A Mojolearn parameter scikit-learn does not have: rows per step, None or 'auto' as the build's default, 0 one row at a time, else that many rows. Python default: `None`."] batch_size(impl Into<Value>) c"batch_size" => |value| value.into();
         #[doc = " A Mojolearn parameter scikit-learn does not have: when True, fit keeps each epoch's mean objective in `history_`. With False (the default) nothing is kept and the fit does no extra work. Python default: `False`."] store_history(bool) c"store_history" => |value| Value::Bool(value);
         #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
@@ -29546,7 +30276,7 @@ impl DiffusionMap {
         #[doc = " Diffusion pseudotime of every fitted cell from the cell `root` (as Scanpy's dpt without branchings): the distance from the root in the space of the first `n_dcs` diffusion components (all of them when None), scaled by the largest finite distance, so the root is 0 and the farthest cell 1. Returns float32 of shape (n,). Raises when root is not a fitted cell, n_dcs is outside 1 to the number of components, n_branchings is positive, or no cell has a finite distance to the root.\n `pseudotime` of the Python class: no input -> `F32[n]`. `root` by name in [`Options`]."] ro pseudotime() -> Outputs = call_result(M_DIFFUSIONMAP__PSEUDOTIME.get()?, View::none(), None, None);
         #[doc = " [`Self::pseudotime`] with [`Options`]: the method's keywords, `root` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `root` (int, default `None`): Index of the root node.\n - `n_dcs` (int|None, default `None`): Number of diffusion components to use, from 1 to n_comps; None uses all of them.\n - `n_branchings` (int, default `0`): Only 0 is supported; a positive value is refused."] ro pseudotime_with['a](options: &Options<'a>) -> Outputs = call_result(M_DIFFUSIONMAP__PSEUDOTIME.get()?, View::none(), None, Some(options));
         #[doc = " The diffusion components (Scanpy's X_diffmap) (`[n,c]`, F32)."] ro embedding_() -> Matrix<f32> = attribute_matrix(c"embedding_");
-        #[doc = " Their eigenvalues, decreasing (Scanpy's diffmap_evals) (`[c]`, F32)."] ro eigenvalues_() -> Matrix<f32> = attribute_matrix(c"eigenvalues_");
+        #[doc = " Their eigenvalues, decreasing (Scanpy's diffmap_evals): the n_comps eigenvalues of largest magnitude, so a negative one can be among them (`[c]`, F32)."] ro eigenvalues_() -> Matrix<f32> = attribute_matrix(c"eigenvalues_");
         #[doc = " Number of nodes of the graph (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
     }
 
@@ -31386,7 +32116,7 @@ impl DecisionTreeClassifierBuilder {
         #[doc = " Grow the tree best-first to at most this many leaves: the node whose split most reduces impurity, scaled by its share of the rows (of the sample weight on a weighted fit), is split first (ties: the earlier node). None grows without a leaf limit. Python default: `None`."] max_leaf_nodes(Option<i64>) c"max_leaf_nodes" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " A node is split only if the split decreases impurity by at least this much. Python default: `0.0`."] min_impurity_decrease(f64) c"min_impurity_decrease" => |value| Value::Float(value);
         #[doc = " Per-class weights, multiplied into sample_weight; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together). Python default: `None`."] class_weight(impl Into<Value>) c"class_weight" => |value| value.into();
-        #[doc = " Complexity parameter of minimal cost-complexity pruning: after the tree is grown, the subtree with the largest cost complexity that is smaller than ccp_alpha is kept (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. Served for a fit on one output, and for a regressor with criterion='squared_error'. Python default: `0.0`."] ccp_alpha(f64) c"ccp_alpha" => |value| Value::Float(value);
+        #[doc = " Complexity parameter of minimal cost-complexity pruning: after the tree is grown, the subtree with the largest cost complexity that is smaller than ccp_alpha is kept (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. A fit on several outputs is pruned by the mean of the outputs' impurities. Served for a regressor with criterion='squared_error'. Python default: `0.0`."] ccp_alpha(f64) c"ccp_alpha" => |value| Value::Float(value);
         #[doc = " The monotonicity constraint to enforce on each feature, one value a feature: 1 the predicted probability of the positive class may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. A split whose children break a constraint, or whose values leave the bounds its ancestors' constrained splits set, is not taken, and each leaf's value is clipped into its bounds. Not supported for multiclass classification (more than two classes), for a fit on several outputs, with splitter='random', or together with ccp_alpha > 0. The children's values are compared in float32. Python default: `None`."] monotonic_cst(impl Into<Value>) c"monotonic_cst" => |value| value.into();
         #[doc = " Number of quantile bins per feature used for the split search. Python default: `128`."] n_bins(i64) c"n_bins" => |value| Value::Int(value);
         #[doc = " Where the tree is fitted and predicts. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
@@ -31429,7 +32159,7 @@ impl DecisionTreeClassifier {
         #[doc = " The tree's raw output for each row of X together with the leaf it reaches, in one pass. Returns (prediction, leaves): float32 of shape (n, n_outputs), the raw leaf values (class vote fractions in classes_ order, not decoded to labels), and int64 leaf node indices of shape (n, 1), the values `apply` returns. Raises before fit.\n\n Its outputs:\n - `prediction`: Ordered raw mean scores (undecoded class votes).\n - `leaves`: Leaf node indices, rows x trees, as `apply` returns them.\n\n `predict_with_leaves` of the Python class: `X` -> `F32[n,o]`."] ro predict_with_leaves['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_DECISIONTREECLASSIFIER__PREDICT_WITH_LEAVES.get()?, x.into(), None, None);
         #[doc = " The depth of the fitted tree: the largest number of splits from the root to a leaf (0 for a tree that is one leaf), an int. Raises before fit.\n `get_depth` of the Python class: no input -> one number."] ro get_depth() -> f64 = call_scalar(M_DECISIONTREECLASSIFIER__GET_DEPTH.get()?, View::none(), None, None);
         #[doc = " The number of leaves of the fitted tree, an int. Raises before fit.\n `get_n_leaves` of the Python class: no input -> one number."] ro get_n_leaves() -> f64 = call_scalar(M_DECISIONTREECLASSIFIER__GET_N_LEAVES.get()?, View::none(), None, None);
-        #[doc = " The fitted tree as named arrays, one entry per node: children_left and children_right (-1 at a leaf), feature (-2 at a leaf), threshold (-2 at a leaf; a row goes left when its feature is at most the threshold), value (per node, the weighted class fractions, n_classes columns), impurity (gini, or entropy in bits, by criterion), n_node_samples and weighted_n_node_samples, then node_count and max_depth (`[m,k]`, F64).\n\n Python's named as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro tree_() -> FunctionOutput = attribute_nested(c"tree_");
+        #[doc = " The fitted tree as named arrays, one entry per node: children_left and children_right (-1 at a leaf), feature (-2 at a leaf), threshold (-2 at a leaf; a row goes left when its feature is at most the threshold), value (per node, the weighted class fractions, n_classes columns; for a fit on several outputs each output's fractions in turn, n_outputs blocks of the largest class count), impurity (gini, or entropy in bits, by criterion; for several outputs the mean over the outputs), n_node_samples and weighted_n_node_samples, then node_count and max_depth (`[m,k]`, F64).\n\n Python's named as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro tree_() -> FunctionOutput = attribute_nested(c"tree_");
         #[doc = " The tree's first node and its end (2 values, int32) (`[t]`, I32)."] ro _offsets() -> Matrix<i32> = attribute_matrix(c"_offsets");
         #[doc = " Each node's split feature (int32) (`[m]`, I32)."] ro _colid() -> Matrix<i32> = attribute_matrix(c"_colid");
         #[doc = " Each node's split threshold (float32) (`[m]`, F32)."] ro _quesval() -> Matrix<f32> = attribute_matrix(c"_quesval");
@@ -31474,7 +32204,7 @@ impl DecisionTreeRegressorBuilder {
         #[doc = " Seed for the random draws; None means seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Python default: `None`."] random_state(impl Into<Value>) c"random_state" => |value| value.into();
         #[doc = " Grow the tree best-first to at most this many leaves: the node whose split most reduces impurity, scaled by its share of the rows (of the sample weight on a weighted fit), is split first (ties: the earlier node). None grows without a leaf limit. Python default: `None`."] max_leaf_nodes(Option<i64>) c"max_leaf_nodes" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " A node is split only if the split decreases impurity by at least this much. Python default: `0.0`."] min_impurity_decrease(f64) c"min_impurity_decrease" => |value| Value::Float(value);
-        #[doc = " Complexity parameter of minimal cost-complexity pruning: after the tree is grown, the subtree with the largest cost complexity that is smaller than ccp_alpha is kept (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. Served for a fit on one output, and for a regressor with criterion='squared_error'. Python default: `0.0`."] ccp_alpha(f64) c"ccp_alpha" => |value| Value::Float(value);
+        #[doc = " Complexity parameter of minimal cost-complexity pruning: after the tree is grown, the subtree with the largest cost complexity that is smaller than ccp_alpha is kept (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. A fit on several outputs is pruned by the mean of the outputs' impurities. Served for a regressor with criterion='squared_error'. Python default: `0.0`."] ccp_alpha(f64) c"ccp_alpha" => |value| Value::Float(value);
         #[doc = " The monotonicity constraint to enforce on each feature, one value a feature: 1 the prediction may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. A split whose children break a constraint, or whose values leave the bounds its ancestors' constrained splits set, is not taken, and each leaf's value is clipped into its bounds. Not supported for a fit on several outputs, with splitter='random', or together with ccp_alpha > 0. The children's values are compared in float32. Python default: `None`."] monotonic_cst(impl Into<Value>) c"monotonic_cst" => |value| value.into();
         #[doc = " Number of quantile bins per feature used for the split search; None uses the numeric mode's default. Python default: `None`."] n_bins(Option<i64>) c"n_bins" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Where the tree is fitted and predicts. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
@@ -31510,7 +32240,7 @@ impl DecisionTreeRegressor {
         #[doc = " The tree's raw output for each row of X together with the leaf it reaches, in one pass. Returns (prediction, leaves): float32 of shape (n, n_outputs), the raw leaf values, and int64 leaf node indices of shape (n, 1), the values `apply` returns. Raises before fit.\n\n Its outputs:\n - `prediction`: The raw leaf values, one row per row of X.\n - `leaves`: Leaf node indices, rows x trees, as `apply` returns them.\n\n `predict_with_leaves` of the Python class: `X` -> `F32[n,o]`."] ro predict_with_leaves['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_DECISIONTREEREGRESSOR__PREDICT_WITH_LEAVES.get()?, x.into(), None, None);
         #[doc = " The depth of the fitted tree: the largest number of splits from the root to a leaf (0 for a tree that is one leaf), an int. Raises before fit.\n `get_depth` of the Python class: no input -> one number."] ro get_depth() -> f64 = call_scalar(M_DECISIONTREEREGRESSOR__GET_DEPTH.get()?, View::none(), None, None);
         #[doc = " The number of leaves of the fitted tree, an int. Raises before fit.\n `get_n_leaves` of the Python class: no input -> one number."] ro get_n_leaves() -> f64 = call_scalar(M_DECISIONTREEREGRESSOR__GET_N_LEAVES.get()?, View::none(), None, None);
-        #[doc = " The fitted tree as named arrays, one entry per node: children_left and children_right (-1 at a leaf), feature (-2 at a leaf), threshold (-2 at a leaf; a row goes left when its feature is at most the threshold), value (per node, the weighted mean of y), impurity (the squared error; for criterion poisson, gamma or inverse_gaussian reading it raises NotImplementedError), n_node_samples and weighted_n_node_samples, then node_count and max_depth (`[m,k]`, F64).\n\n Python's named as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro tree_() -> FunctionOutput = attribute_nested(c"tree_");
+        #[doc = " The fitted tree as named arrays, one entry per node: children_left and children_right (-1 at a leaf), feature (-2 at a leaf), threshold (-2 at a leaf; a row goes left when its feature is at most the threshold), value (per node, the weighted mean of y, one column per target), impurity (the squared error, the mean over the targets for a fit on several; for criterion poisson, gamma or inverse_gaussian reading it raises NotImplementedError), n_node_samples and weighted_n_node_samples, then node_count and max_depth (`[m,k]`, F64).\n\n Python's named as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro tree_() -> FunctionOutput = attribute_nested(c"tree_");
         #[doc = " The tree's first node and its end (2 values, int32) (`[t]`, I32)."] ro _offsets() -> Matrix<i32> = attribute_matrix(c"_offsets");
         #[doc = " Each node's split feature (int32) (`[m]`, I32)."] ro _colid() -> Matrix<i32> = attribute_matrix(c"_colid");
         #[doc = " Each node's split threshold (float32) (`[m]`, F32)."] ro _quesval() -> Matrix<f32> = attribute_matrix(c"_quesval");
@@ -34972,6 +35702,3346 @@ impl SingleCellData {
     #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
 }
 
+/// RAdam, as torch.optim.RAdam, over float32 arrays updated in place, over a model's own parameters (`module=`, Python's `model.parameters()`), or made without parameters as the settings of Sequential.configure, whose model supplies them. Computation is float32.
+///
+/// Made by [`RAdam::builder`] with the Python class's parameters: only the ones set are sent; the core
+/// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
+#[derive(Debug)]
+pub struct RAdam<'p> {
+    inner: Estimator,
+    /// The arrays the construction keeps (the caller's, borrowed for the estimator's life).
+    held: Vec<ArrayRef<'p>>,
+}
+
+/// The builder of [`RAdam`]: one setter per parameter of the Python class `RAdam`.
+///
+/// Parameters whose only value is their default (None) have no setter: `params`.
+#[derive(Clone, Debug, Default)]
+#[must_use]
+pub struct RAdamBuilder {
+    params: Params,
+}
+
+impl RAdamBuilder {
+    crate::runtime::setters! {
+        #[doc = " Learning rate. Python default: `0.001`."] lr(f64) c"lr" => |value| Value::Float(value);
+        #[doc = " Moment decays. Python default: `(0.9, 0.999)`."] betas(&[f64]) c"betas" => |value| Value::Numbers(value.to_vec());
+        #[doc = " Term added to the denominator. Python default: `1e-08`."] eps(f64) c"eps" => |value| Value::Float(value);
+        #[doc = " Weight decay. Python default: `0.0`."] weight_decay(f64) c"weight_decay" => |value| Value::Float(value);
+        #[doc = " Decoupled (AdamW-style) weight decay. Python default: `False`."] decoupled_weight_decay(bool) c"decoupled_weight_decay" => |value| Value::Bool(value);
+        #[doc = " Maximize the objective: the step uses the negated gradient, as torch.optim.RAdam(maximize=True). Sequential.configure refuses True (its fit minimizes the loss). Python default: `False`."] maximize(bool) c"maximize" => |value| Value::Bool(value);
+        #[doc = " Numeric mode. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " The Sequential (one, or a list of several) whose own parameters this optimizer updates where they live (as torch's optimizer over one or several modules' parameters; what `model.parameters()` gives an optimizer in Python). Each step writes the model's own weights, the storage its fit and train_step update, and the model is kept alive while the optimizer lives; the gradients are given as one flat vector per model, in the order the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it. Python default: `None`."] module(impl Into<Value>) c"module" => |value| value.into();
+        #[doc = " Parameter groups, each with its own options, as PyTorch's param_groups: a list of ParamGroup, each giving how many of the models' tensors it holds ('params', a count) and the options it overrides (lr, betas, eps, weight_decay, decoupled_weight_decay, maximize); the tensors are taken in group order, model after model in state_dict order. None: one group of every parameter. In Python, PyTorch's form is taken too: a list of dicts, each with a model's `parameters()` as its 'params', given as `params`. Python default: `None`."] groups(impl Into<Value>) c"groups" => |value| value.into();
+    }
+
+    /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
+    /// words).
+    pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.params.set(name, value);
+        self
+    }
+
+    /// Makes the estimator over `params` (the caller's arrays, borrowed mutably for the estimator's life:
+    /// the core writes them in place at every step; each an [`ArrayMut`]), handed once to `bind_params`;
+    /// the core checks every value, in Python's words.
+    pub fn build<'p>(self, params: &[ArrayMut<'p>]) -> Result<RAdam<'p>> {
+        let block_: Vec<(&str, ArrayRef<'_>)> = params.iter().map(|a| ("", a.array())).collect();
+        let inner = Estimator::make_block_static(c"RAdam", self.params, &block_, None)?;
+        Ok(RAdam { inner, held: params.iter().map(ArrayMut::array).collect() })
+    }
+}
+
+static M_RADAM__BIND_PARAMS: MethodCell = MethodCell::new(c"RAdam", c"bind_params");
+static M_RADAM__STEP: MethodCell = MethodCell::new(c"RAdam", c"step");
+static M_RADAM__ZERO_GRAD: MethodCell = MethodCell::new(c"RAdam", c"zero_grad");
+static M_RADAM__STATE_DICT: MethodCell = MethodCell::new(c"RAdam", c"state_dict");
+static M_RADAM__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"RAdam", c"load_state_dict");
+static M_RADAM__PARAM_GROUPS: MethodCell = MethodCell::new(c"RAdam", c"param_groups");
+static M_RADAM__ADD_PARAM_GROUP: MethodCell = MethodCell::new(c"RAdam", c"add_param_group");
+static M_RADAM__SET_GROUP_OPTION: MethodCell = MethodCell::new(c"RAdam", c"set_group_option");
+static M_RADAM__SET_LR: MethodCell = MethodCell::new(c"RAdam", c"set_lr");
+static M_RADAM__SET_T: MethodCell = MethodCell::new(c"RAdam", c"set_t");
+static M_RADAM__SET_STATE: MethodCell = MethodCell::new(c"RAdam", c"set_state");
+static M_RADAM__STEP_ALL_REDUCE: MethodCell = MethodCell::new(c"RAdam", c"step_all_reduce");
+static M_RADAM__JOIN: MethodCell = MethodCell::new(c"RAdam", c"join");
+static M_RADAM__LEAVE: MethodCell = MethodCell::new(c"RAdam", c"leave");
+
+impl<'p> RAdam<'p> {
+    /// A builder with every parameter at the Python class's default.
+    pub fn builder() -> RAdamBuilder {
+        RAdamBuilder::default()
+    }
+
+    /// Register the parameter arrays the optimizer updates, once after construction: their sizes and shapes, and the parameter groups with their own options (None: one group of every parameter). Every later call that reads or writes the parameters is given the same arrays, checked against this registry, and writes them in place.
+    ///
+    /// Its arrays (through [`Options::array`]):
+    /// - `params`: The parameter arrays to register, float32, any shapes; every later call passes the same arrays, and the steps write them in place.
+    ///
+    /// Its outputs:
+    /// - `none`: Nothing (None).
+    ///
+    #[allow(dead_code)]
+    /// `bind_params` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    fn bind_params(&self, params: &[ArrayMut<'_>], options: &Options<'_>) -> Result<()> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
+        arrays_.extend(params.iter().map(|a| Some(a.array())));
+        self.inner.call_admit(M_RADAM__BIND_PARAMS.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
+    }
+
+    /// Take one optimization step: `grads`, one gradient per parameter in the parameters' order and shapes, update the parameters and the optimizer's state in place by its rule with its current learning rate, and the step count advances. Returns the optimizer. An optimizer made over a model's parameters (`module=`, Python's `model.parameters()`) takes one flat gradient vector per model and updates the model's parameters where they live: on a GPU, on the device, with its state kept there between steps. Such a gradient may be a CUDA or ROCm array on this library's GPU (a PyTorch tensor through DLPack), read in place with nothing copied; a host array is copied to the GPU once per step. Parameter arrays may be CUDA or ROCm tensors on this library's GPU too, with their gradients: the step updates them there.
+    ///
+    /// Its arrays (through [`Options::array`]):
+    /// - `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place.
+    /// - `grads`: One gradient per parameter, in the parameters' order and shapes; converted to float32.
+    ///
+    /// Its outputs:
+    /// - `self`: The optimizer itself, so calls can be chained.
+    ///
+    /// `step` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn step(&self, grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        arrays_.extend(self.held.iter().map(|a| Some(*a)));
+        arrays_.extend(grads.iter().map(|a| Some(*a)));
+        self.inner.call_admit(M_RADAM__STEP.get()?, &arrays_, None, &["self"], Some(options))?;
+        Ok(())
+    }
+
+    /// Set every array of `grads` to zero in place. The arrays are the caller's, so they are always zeroed: `set_to_none` is accepted as PyTorch takes it, and an array cannot be set to None. A later step on zero gradients still updates the optimizer's state (PyTorch's step skips a parameter whose gradient is None).
+    ///
+    /// Its arrays (through [`Options::array`]):
+    /// - `grads`: One float32 gradient per parameter, in the parameters' order and shapes; written in place.
+    ///
+    /// Its outputs:
+    /// - `none`: Nothing (None).
+    ///
+    /// `zero_grad` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn zero_grad(&self, grads: &[ArrayMut<'_>], options: &Options<'_>) -> Result<()> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
+        arrays_.extend(grads.iter().map(|a| Some(a.array())));
+        self.inner.call_admit(M_RADAM__ZERO_GRAD.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
+    }
+
+    /// The optimizer's state in PyTorch's layout: a dict with 'state', a dict from each parameter's index to its 'step' and its buffers under PyTorch's names, each of its parameter's shape (no entry before the first step, as in PyTorch), and 'param_groups', a list of each group's options with 'params', the indices of its parameters. `load_state_dict` restores it, so training continues with the same bits.
+    ///
+    /// Its outputs:
+    /// - `state`: PyTorch's state dict: 'state', a dict from each parameter's index to its 'step' and its buffers under PyTorch's names (RMSprop 'square_avg', 'momentum_buffer' with momentum and 'grad_avg' when centered; Adagrad 'sum'; Adamax 'exp_avg' and 'exp_inf'; NAdam 'exp_avg', 'exp_avg_sq' and 'mu_product'; RAdam and LAMB 'exp_avg' and 'exp_avg_sq'; Lion 'exp_avg'; Adadelta 'square_avg' and 'acc_delta'), each of its parameter's shape, and 'param_groups', each group's options with 'params', the indices of its parameters.
+    ///
+    /// `state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn state_dict(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_RADAM__STATE_DICT.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// Restore a state that `state_dict` returned: the learning rate and every parameter's step and buffers, which must match the registered parameters' sizes, and the saved options, which replace this optimizer's as in PyTorch (an RMSprop dict whose momentum is on where this one's is off, or the other way, or whose centered differs, is refused: its state holds other buffers). Returns None.
+    ///
+    /// Its outputs:
+    /// - `none`: Nothing (None).
+    ///
+    /// `load_state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn load_state_dict(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_RADAM__LOAD_STATE_DICT.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
+    }
+
+    /// The parameter groups, as PyTorch's `param_groups`: a list with each group's options (lr and the optimizer's own) and 'params', the indices of its parameters as `state_dict()` numbers them (PyTorch lists the parameter tensors; this optimizer holds none of its own). A method here (PyTorch's is an attribute): a group's option is set with `set_group_option` (PyTorch's `param_groups\[g\]\[name\] = value`).
+    ///
+    /// Its outputs:
+    /// - `groups`: A list of one dict per parameter group: its options and 'params'.
+    ///
+    /// `param_groups` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn param_groups(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_RADAM__PARAM_GROUPS.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// Add a parameter group, as PyTorch's `add_param_group`: `param_group` gives the group's options and how many arrays it holds ('params'), `params` the new arrays, which the steps update in place from here on as they do the first parameters (each step's gradients then follow the parameters in this order). The options it does not give are the ones the optimizer was constructed with. The new group's state starts fresh; every other group keeps its own. A parameter already in a group is refused.
+    ///
+    /// Its arrays (through [`Options::array`]):
+    /// - `held_params`: The registered parameter arrays, float32, in the order of `bind_params`; checked, not written.
+    /// - `params`: The new group's parameter arrays, float32; kept by the optimizer for its later steps, which write them in place.
+    ///
+    /// Its outputs:
+    /// - `none`: Nothing (None).
+    ///
+    /// `add_param_group` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn add_param_group(&mut self, params: &[ArrayMut<'p>], options: &Options<'_>) -> Result<()> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        arrays_.extend(self.held.iter().map(|a| Some(*a)));
+        arrays_.extend(params.iter().map(|a| Some(a.array())));
+        self.inner.call_admit(M_RADAM__ADD_PARAM_GROUP.get()?, &arrays_, None, &["none"], Some(options))?;
+        self.held.extend(params.iter().map(ArrayMut::array));
+        Ok(())
+    }
+
+    /// Set one option of a parameter group, as PyTorch's `optimizer.param_groups\[group\]\[name\] = value`: the next steps use it. `group` is the group's index (negative counts from the end), `name` one of the group's options as `param_groups()` names them ('lr', 'betas', 'weight_decay', ...). The learning rate is the one a schedule also writes.
+    ///
+    /// Its outputs:
+    /// - `none`: Nothing (None).
+    ///
+    /// `set_group_option` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn set_group_option(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_RADAM__SET_GROUP_OPTION.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
+    }
+
+    /// Set the `lr` property: the learning rate the next steps use.
+    ///
+    /// Its outputs:
+    /// - `none`: Nothing (None).
+    ///
+    /// `set_lr` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn set_lr(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_RADAM__SET_LR.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
+    }
+
+    /// Set the `t` property: the number of steps taken, which the bias corrections of the next step continue from.
+    ///
+    /// Its outputs:
+    /// - `none`: Nothing (None).
+    ///
+    /// `set_t` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn set_t(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_RADAM__SET_T.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
+    }
+
+    /// Set the `state` property: the optimizer's state buffers by name, as the `state` attribute reads them; each must have its buffer's size.
+    ///
+    /// Its outputs:
+    /// - `none`: Nothing (None).
+    ///
+    /// `set_state` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn set_state(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_RADAM__SET_STATE.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
+    }
+
+    /// Data-parallel step: average the replicas' gradients as torch DistributedDataParallel does (each divided by the world size, then summed) in a fixed order, on the optimizer's devices, then take this optimizer's step with the average.
+    ///
+    /// Its arrays (through [`Options::array`]):
+    /// - `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place.
+    /// - `replica_grads`: This process's replicas' gradients: one list per replica, in ascending rank, each of one float32 gradient per parameter in the parameters' order and shapes.
+    ///
+    /// Its outputs:
+    /// - `self`: The optimizer itself, so calls can be chained.
+    ///
+    /// `step_all_reduce` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn step_all_reduce(&self, replica_grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        arrays_.extend(self.held.iter().map(|a| Some(*a)));
+        arrays_.extend(replica_grads.iter().map(|a| Some(*a)));
+        self.inner.call_admit(M_RADAM__STEP_ALL_REDUCE.get()?, &arrays_, None, &["self"], Some(options))?;
+        Ok(())
+    }
+
+    /// Join a cross_vendor.Coordinator's group as a Worker (as SGD.join).
+    ///
+    /// Its arrays (through [`Options::array`]):
+    /// - `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place.
+    ///
+    /// Its outputs:
+    /// - `self`: The optimizer itself, so calls can be chained.
+    ///
+    /// `join` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn join(&self, options: &Options<'_>) -> Result<()> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        arrays_.extend(self.held.iter().map(|a| Some(*a)));
+        self.inner.call_admit(M_RADAM__JOIN.get()?, &arrays_, None, &["self"], Some(options))?;
+        Ok(())
+    }
+
+    /// End the membership after the Coordinator's last step; returns the steps taken in the group.
+    ///
+    /// Its outputs:
+    /// - `rounds`: The number of steps taken in the group, an int.
+    ///
+    /// `leave` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn leave(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_RADAM__LEAVE.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    crate::runtime::members! {
+        #[doc = " Number of steps taken (`scalar`, I64)."] ro t() -> i64 = attribute_i64(c"t");
+        #[doc = " The learning rate (`scalar`, F64)."] ro lr() -> f64 = attribute_f64(c"lr");
+        #[doc = " The whole step state the next step reads, as float32 words (float64 values as their two halves) (`[w]`, F32)."] ro step_state_() -> Matrix<f32> = attribute_matrix(c"step_state_");
+        #[doc = " Whether the state is resident on the device in the optimizer itself (a model's optimizer keeps it with the model) (`scalar`, BOOL)."] ro resident_() -> bool = attribute_bool(c"resident_");
+        #[doc = " The state buffers (`[n]`, F32).\n\n Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro state() -> FunctionOutput = attribute_nested(c"state");
+    }
+
+    fn from_inner(inner: Estimator) -> Self {
+        RAdam { inner, held: Vec::new() }
+    }
+
+    crate::runtime::estimator_members!("RAdam", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+impl<'p> From<&RAdam<'p>> for Value {
+    /// The estimator as a nested estimator value (its handle; the core clones its settings).
+    fn from(e: &RAdam<'p>) -> Value {
+        Value::from(&e.inner)
+    }
+}
+
+impl<'p> HeldArrays for RAdam<'p> {
+    fn held_arrays(&self) -> &[ArrayRef<'_>] {
+        &self.held
+    }
+
+    fn held_value(&self) -> Value {
+        Value::from(self)
+    }
+}
+
+/// Adadelta, as torch.optim.Adadelta, over float32 arrays updated in place, over a model's own parameters (`module=`, Python's `model.parameters()`), or made without parameters as the settings of Sequential.configure, whose model supplies them. Computation is float32.
+///
+/// Made by [`Adadelta::builder`] with the Python class's parameters: only the ones set are sent; the core
+/// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
+#[derive(Debug)]
+pub struct Adadelta<'p> {
+    inner: Estimator,
+    /// The arrays the construction keeps (the caller's, borrowed for the estimator's life).
+    held: Vec<ArrayRef<'p>>,
+}
+
+/// The builder of [`Adadelta`]: one setter per parameter of the Python class `Adadelta`.
+///
+/// Parameters whose only value is their default (None) have no setter: `params`.
+#[derive(Clone, Debug, Default)]
+#[must_use]
+pub struct AdadeltaBuilder {
+    params: Params,
+}
+
+impl AdadeltaBuilder {
+    crate::runtime::setters! {
+        #[doc = " Coefficient scaling the step (PyTorch's default 1.0). Python default: `1.0`."] lr(f64) c"lr" => |value| Value::Float(value);
+        #[doc = " The running averages' decay. Python default: `0.9`."] rho(f64) c"rho" => |value| Value::Float(value);
+        #[doc = " Term added to the denominator. Python default: `1e-06`."] eps(f64) c"eps" => |value| Value::Float(value);
+        #[doc = " Weight decay. Python default: `0.0`."] weight_decay(f64) c"weight_decay" => |value| Value::Float(value);
+        #[doc = " Must be None: the step's launches are this library's own choice (one step body); True or False is refused. Python default: `None`."] foreach(Option<bool>) c"foreach" => |value| match value { Some(v) => Value::Bool(v), None => Value::None };
+        #[doc = " Maximize the objective: the step uses the negated gradient, as torch.optim.Adadelta(maximize=True). Sequential.configure refuses True (its fit minimizes the loss). Python default: `False`."] maximize(bool) c"maximize" => |value| Value::Bool(value);
+        #[doc = " Numeric mode. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " The Sequential (one, or a list of several) whose own parameters this optimizer updates where they live (as torch's optimizer over one or several modules' parameters; what `model.parameters()` gives an optimizer in Python). Each step writes the model's own weights, the storage its fit and train_step update, and the model is kept alive while the optimizer lives; the gradients are given as one flat vector per model, in the order the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it. Python default: `None`."] module(impl Into<Value>) c"module" => |value| value.into();
+        #[doc = " Parameter groups, each with its own options, as PyTorch's param_groups: a list of ParamGroup, each giving how many of the models' tensors it holds ('params', a count) and the options it overrides (lr, rho, eps, weight_decay, maximize); the tensors are taken in group order, model after model in state_dict order. None: one group of every parameter. In Python, PyTorch's form is taken too: a list of dicts, each with a model's `parameters()` as its 'params', given as `params`. Python default: `None`."] groups(impl Into<Value>) c"groups" => |value| value.into();
+    }
+
+    /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
+    /// words).
+    pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.params.set(name, value);
+        self
+    }
+
+    /// Makes the estimator over `params` (the caller's arrays, borrowed mutably for the estimator's life:
+    /// the core writes them in place at every step; each an [`ArrayMut`]), handed once to `bind_params`;
+    /// the core checks every value, in Python's words.
+    pub fn build<'p>(self, params: &[ArrayMut<'p>]) -> Result<Adadelta<'p>> {
+        let block_: Vec<(&str, ArrayRef<'_>)> = params.iter().map(|a| ("", a.array())).collect();
+        let inner = Estimator::make_block_static(c"Adadelta", self.params, &block_, None)?;
+        Ok(Adadelta { inner, held: params.iter().map(ArrayMut::array).collect() })
+    }
+}
+
+static M_ADADELTA__BIND_PARAMS: MethodCell = MethodCell::new(c"Adadelta", c"bind_params");
+static M_ADADELTA__STEP: MethodCell = MethodCell::new(c"Adadelta", c"step");
+static M_ADADELTA__ZERO_GRAD: MethodCell = MethodCell::new(c"Adadelta", c"zero_grad");
+static M_ADADELTA__STATE_DICT: MethodCell = MethodCell::new(c"Adadelta", c"state_dict");
+static M_ADADELTA__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"Adadelta", c"load_state_dict");
+static M_ADADELTA__PARAM_GROUPS: MethodCell = MethodCell::new(c"Adadelta", c"param_groups");
+static M_ADADELTA__ADD_PARAM_GROUP: MethodCell = MethodCell::new(c"Adadelta", c"add_param_group");
+static M_ADADELTA__SET_GROUP_OPTION: MethodCell = MethodCell::new(c"Adadelta", c"set_group_option");
+static M_ADADELTA__SET_LR: MethodCell = MethodCell::new(c"Adadelta", c"set_lr");
+static M_ADADELTA__SET_T: MethodCell = MethodCell::new(c"Adadelta", c"set_t");
+static M_ADADELTA__SET_STATE: MethodCell = MethodCell::new(c"Adadelta", c"set_state");
+static M_ADADELTA__STEP_ALL_REDUCE: MethodCell = MethodCell::new(c"Adadelta", c"step_all_reduce");
+static M_ADADELTA__JOIN: MethodCell = MethodCell::new(c"Adadelta", c"join");
+static M_ADADELTA__LEAVE: MethodCell = MethodCell::new(c"Adadelta", c"leave");
+
+impl<'p> Adadelta<'p> {
+    /// A builder with every parameter at the Python class's default.
+    pub fn builder() -> AdadeltaBuilder {
+        AdadeltaBuilder::default()
+    }
+
+    /// Register the parameter arrays the optimizer updates, once after construction: their sizes and shapes, and the parameter groups with their own options (None: one group of every parameter). Every later call that reads or writes the parameters is given the same arrays, checked against this registry, and writes them in place.
+    ///
+    /// Its arrays (through [`Options::array`]):
+    /// - `params`: The parameter arrays to register, float32, any shapes; every later call passes the same arrays, and the steps write them in place.
+    ///
+    /// Its outputs:
+    /// - `none`: Nothing (None).
+    ///
+    #[allow(dead_code)]
+    /// `bind_params` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    fn bind_params(&self, params: &[ArrayMut<'_>], options: &Options<'_>) -> Result<()> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
+        arrays_.extend(params.iter().map(|a| Some(a.array())));
+        self.inner.call_admit(M_ADADELTA__BIND_PARAMS.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
+    }
+
+    /// Take one optimization step: `grads`, one gradient per parameter in the parameters' order and shapes, update the parameters and the optimizer's state in place by its rule with its current learning rate, and the step count advances. Returns the optimizer. An optimizer made over a model's parameters (`module=`, Python's `model.parameters()`) takes one flat gradient vector per model and updates the model's parameters where they live: on a GPU, on the device, with its state kept there between steps. Such a gradient may be a CUDA or ROCm array on this library's GPU (a PyTorch tensor through DLPack), read in place with nothing copied; a host array is copied to the GPU once per step. Parameter arrays may be CUDA or ROCm tensors on this library's GPU too, with their gradients: the step updates them there.
+    ///
+    /// Its arrays (through [`Options::array`]):
+    /// - `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place.
+    /// - `grads`: One gradient per parameter, in the parameters' order and shapes; converted to float32.
+    ///
+    /// Its outputs:
+    /// - `self`: The optimizer itself, so calls can be chained.
+    ///
+    /// `step` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn step(&self, grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        arrays_.extend(self.held.iter().map(|a| Some(*a)));
+        arrays_.extend(grads.iter().map(|a| Some(*a)));
+        self.inner.call_admit(M_ADADELTA__STEP.get()?, &arrays_, None, &["self"], Some(options))?;
+        Ok(())
+    }
+
+    /// Set every array of `grads` to zero in place. The arrays are the caller's, so they are always zeroed: `set_to_none` is accepted as PyTorch takes it, and an array cannot be set to None. A later step on zero gradients still updates the optimizer's state (PyTorch's step skips a parameter whose gradient is None).
+    ///
+    /// Its arrays (through [`Options::array`]):
+    /// - `grads`: One float32 gradient per parameter, in the parameters' order and shapes; written in place.
+    ///
+    /// Its outputs:
+    /// - `none`: Nothing (None).
+    ///
+    /// `zero_grad` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn zero_grad(&self, grads: &[ArrayMut<'_>], options: &Options<'_>) -> Result<()> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
+        arrays_.extend(grads.iter().map(|a| Some(a.array())));
+        self.inner.call_admit(M_ADADELTA__ZERO_GRAD.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
+    }
+
+    /// The optimizer's state in PyTorch's layout: a dict with 'state', a dict from each parameter's index to its 'step' and its buffers under PyTorch's names, each of its parameter's shape (no entry before the first step, as in PyTorch), and 'param_groups', a list of each group's options with 'params', the indices of its parameters. `load_state_dict` restores it, so training continues with the same bits.
+    ///
+    /// Its outputs:
+    /// - `state`: PyTorch's state dict: 'state', a dict from each parameter's index to its 'step' and its buffers under PyTorch's names (RMSprop 'square_avg', 'momentum_buffer' with momentum and 'grad_avg' when centered; Adagrad 'sum'; Adamax 'exp_avg' and 'exp_inf'; NAdam 'exp_avg', 'exp_avg_sq' and 'mu_product'; RAdam and LAMB 'exp_avg' and 'exp_avg_sq'; Lion 'exp_avg'; Adadelta 'square_avg' and 'acc_delta'), each of its parameter's shape, and 'param_groups', each group's options with 'params', the indices of its parameters.
+    ///
+    /// `state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn state_dict(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_ADADELTA__STATE_DICT.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// Restore a state that `state_dict` returned: the learning rate and every parameter's step and buffers, which must match the registered parameters' sizes, and the saved options, which replace this optimizer's as in PyTorch (an RMSprop dict whose momentum is on where this one's is off, or the other way, or whose centered differs, is refused: its state holds other buffers). Returns None.
+    ///
+    /// Its outputs:
+    /// - `none`: Nothing (None).
+    ///
+    /// `load_state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn load_state_dict(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_ADADELTA__LOAD_STATE_DICT.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
+    }
+
+    /// The parameter groups, as PyTorch's `param_groups`: a list with each group's options (lr and the optimizer's own) and 'params', the indices of its parameters as `state_dict()` numbers them (PyTorch lists the parameter tensors; this optimizer holds none of its own). A method here (PyTorch's is an attribute): a group's option is set with `set_group_option` (PyTorch's `param_groups\[g\]\[name\] = value`).
+    ///
+    /// Its outputs:
+    /// - `groups`: A list of one dict per parameter group: its options and 'params'.
+    ///
+    /// `param_groups` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn param_groups(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_ADADELTA__PARAM_GROUPS.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// Add a parameter group, as PyTorch's `add_param_group`: `param_group` gives the group's options and how many arrays it holds ('params'), `params` the new arrays, which the steps update in place from here on as they do the first parameters (each step's gradients then follow the parameters in this order). The options it does not give are the ones the optimizer was constructed with. The new group's state starts fresh; every other group keeps its own. A parameter already in a group is refused.
+    ///
+    /// Its arrays (through [`Options::array`]):
+    /// - `held_params`: The registered parameter arrays, float32, in the order of `bind_params`; checked, not written.
+    /// - `params`: The new group's parameter arrays, float32; kept by the optimizer for its later steps, which write them in place.
+    ///
+    /// Its outputs:
+    /// - `none`: Nothing (None).
+    ///
+    /// `add_param_group` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn add_param_group(&mut self, params: &[ArrayMut<'p>], options: &Options<'_>) -> Result<()> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        arrays_.extend(self.held.iter().map(|a| Some(*a)));
+        arrays_.extend(params.iter().map(|a| Some(a.array())));
+        self.inner.call_admit(M_ADADELTA__ADD_PARAM_GROUP.get()?, &arrays_, None, &["none"], Some(options))?;
+        self.held.extend(params.iter().map(ArrayMut::array));
+        Ok(())
+    }
+
+    /// Set one option of a parameter group, as PyTorch's `optimizer.param_groups\[group\]\[name\] = value`: the next steps use it. `group` is the group's index (negative counts from the end), `name` one of the group's options as `param_groups()` names them ('lr', 'betas', 'weight_decay', ...). The learning rate is the one a schedule also writes.
+    ///
+    /// Its outputs:
+    /// - `none`: Nothing (None).
+    ///
+    /// `set_group_option` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn set_group_option(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_ADADELTA__SET_GROUP_OPTION.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
+    }
+
+    /// Set the `lr` property: the learning rate the next steps use.
+    ///
+    /// Its outputs:
+    /// - `none`: Nothing (None).
+    ///
+    /// `set_lr` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn set_lr(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_ADADELTA__SET_LR.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
+    }
+
+    /// Set the `t` property: the number of steps taken, which the bias corrections of the next step continue from.
+    ///
+    /// Its outputs:
+    /// - `none`: Nothing (None).
+    ///
+    /// `set_t` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn set_t(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_ADADELTA__SET_T.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
+    }
+
+    /// Set the `state` property: the optimizer's state buffers by name, as the `state` attribute reads them; each must have its buffer's size.
+    ///
+    /// Its outputs:
+    /// - `none`: Nothing (None).
+    ///
+    /// `set_state` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn set_state(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_ADADELTA__SET_STATE.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
+    }
+
+    /// Data-parallel step: average the replicas' gradients as torch DistributedDataParallel does (each divided by the world size, then summed) in a fixed order, on the optimizer's devices, then take this optimizer's step with the average.
+    ///
+    /// Its arrays (through [`Options::array`]):
+    /// - `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place.
+    /// - `replica_grads`: This process's replicas' gradients: one list per replica, in ascending rank, each of one float32 gradient per parameter in the parameters' order and shapes.
+    ///
+    /// Its outputs:
+    /// - `self`: The optimizer itself, so calls can be chained.
+    ///
+    /// `step_all_reduce` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn step_all_reduce(&self, replica_grads: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        arrays_.extend(self.held.iter().map(|a| Some(*a)));
+        arrays_.extend(replica_grads.iter().map(|a| Some(*a)));
+        self.inner.call_admit(M_ADADELTA__STEP_ALL_REDUCE.get()?, &arrays_, None, &["self"], Some(options))?;
+        Ok(())
+    }
+
+    /// Join a cross_vendor.Coordinator's group as a Worker (as SGD.join).
+    ///
+    /// Its arrays (through [`Options::array`]):
+    /// - `params`: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place.
+    ///
+    /// Its outputs:
+    /// - `self`: The optimizer itself, so calls can be chained.
+    ///
+    /// `join` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn join(&self, options: &Options<'_>) -> Result<()> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();
+        arrays_.extend(self.held.iter().map(|a| Some(*a)));
+        self.inner.call_admit(M_ADADELTA__JOIN.get()?, &arrays_, None, &["self"], Some(options))?;
+        Ok(())
+    }
+
+    /// End the membership after the Coordinator's last step; returns the steps taken in the group.
+    ///
+    /// Its outputs:
+    /// - `rounds`: The number of steps taken in the group, an int.
+    ///
+    /// `leave` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn leave(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_ADADELTA__LEAVE.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    crate::runtime::members! {
+        #[doc = " Number of steps taken (`scalar`, I64)."] ro t() -> i64 = attribute_i64(c"t");
+        #[doc = " The learning rate (`scalar`, F64)."] ro lr() -> f64 = attribute_f64(c"lr");
+        #[doc = " The whole step state the next step reads, as float32 words (float64 values as their two halves) (`[w]`, F32)."] ro step_state_() -> Matrix<f32> = attribute_matrix(c"step_state_");
+        #[doc = " Whether the state is resident on the device in the optimizer itself (a model's optimizer keeps it with the model) (`scalar`, BOOL)."] ro resident_() -> bool = attribute_bool(c"resident_");
+        #[doc = " The state buffers (`[n]`, F32).\n\n Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro state() -> FunctionOutput = attribute_nested(c"state");
+    }
+
+    fn from_inner(inner: Estimator) -> Self {
+        Adadelta { inner, held: Vec::new() }
+    }
+
+    crate::runtime::estimator_members!("Adadelta", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+impl<'p> From<&Adadelta<'p>> for Value {
+    /// The estimator as a nested estimator value (its handle; the core clones its settings).
+    fn from(e: &Adadelta<'p>) -> Value {
+        Value::from(&e.inner)
+    }
+}
+
+impl<'p> HeldArrays for Adadelta<'p> {
+    fn held_arrays(&self) -> &[ArrayRef<'_>] {
+        &self.held
+    }
+
+    fn held_value(&self) -> Value {
+        Value::from(self)
+    }
+}
+
+crate::runtime::estimator_type! {
+    /// The learning rate of each parameter group multiplied by gamma at each milestone epoch, as torch.optim.lr_scheduler.MultiStepLR (initial lr times gamma ** the milestones passed, float32); Sequential.configure trains with it once per epoch.
+    MultiStepLR,
+    /// The builder of [`MultiStepLR`]: one setter per parameter of the Python class `MultiStepLR`.
+    MultiStepLRBuilder, c"MultiStepLR", plain
+}
+
+impl MultiStepLRBuilder {
+    crate::runtime::setters! {
+        #[doc = " The optimizer whose parameter groups' learning rates this schedule sets; it is kept alive while the schedule lives. Python default: `None`; required."] optimizer(impl Into<Value>) c"optimizer" => |value| value.into();
+        #[doc = " 1 to 8 rising epochs. Python default: `None`; required."] milestones(impl Into<Value>) c"milestones" => |value| value.into();
+        #[doc = " The decay factor. Python default: `0.1`."] gamma(f64) c"gamma" => |value| Value::Float(value);
+        #[doc = " Must be -1 (the schedule starts at its first step; resume with load_state_dict). Python default: `-1`."] last_epoch(i64) c"last_epoch" => |value| Value::Int(value);
+    }
+
+}
+
+static M_MULTISTEPLR__STEP: MethodCell = MethodCell::new(c"MultiStepLR", c"step");
+static M_MULTISTEPLR__GET_LAST_LR: MethodCell = MethodCell::new(c"MultiStepLR", c"get_last_lr");
+static M_MULTISTEPLR__STATE_DICT: MethodCell = MethodCell::new(c"MultiStepLR", c"state_dict");
+static M_MULTISTEPLR__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"MultiStepLR", c"load_state_dict");
+
+impl MultiStepLR {
+    /// Advance the schedule one epoch (or to `epoch`) and write each parameter group's new learning rate into the optimizer. Returns None.
+    /// `step` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn step(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_MULTISTEPLR__STEP.get()?, &arrays_, None, &[], Some(options))?;
+        Ok(())
+    }
+
+    crate::runtime::members! {
+        #[doc = " The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats.\n\n Its outputs:\n - `lrs`: Each group's learning rate.\n\n `get_last_lr` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`)."] ro get_last_lr() -> Outputs = call_result(M_MULTISTEPLR__GET_LAST_LR.get()?, View::none(), None, None);
+    }
+
+    /// The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr and gamma. `load_state_dict` restores it.
+    ///
+    /// Its outputs:
+    /// - `state`: The schedule's state dict.
+    ///
+    /// `state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn state_dict(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_MULTISTEPLR__STATE_DICT.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// Restore a state that `state_dict` returned: the counters and rates are taken; a setting that differs is refused. Returns None.
+    ///
+    /// Its outputs:
+    /// - `none`: Nothing (None).
+    ///
+    /// `load_state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn load_state_dict(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_MULTISTEPLR__LOAD_STATE_DICT.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
+    }
+
+    crate::runtime::members! {
+        #[doc = " The epochs stepped (0 after construction) (`scalar`, I64)."] ro last_epoch() -> i64 = attribute_i64(c"last_epoch");
+        #[doc = " Each parameter group's initial learning rate (`[n]`, F64)."] ro base_lrs() -> Matrix<f64> = attribute_matrix(c"base_lrs");
+        #[doc = " The optimizer this schedule steps (`scalar`, ESTIMATOR)."] ro optimizer() -> f64 = attribute_f64(c"optimizer");
+        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro gamma() -> ParamValue = get_param("gamma");
+    }
+
+    crate::runtime::estimator_members!("MultiStepLR", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// The cosine annealing eta_min + (lr - eta_min) (1 + cos(pi epoch / T_max)) / 2 of each parameter group's initial lr, as torch.optim.lr_scheduler.CosineAnnealingLR's closed form (float32).
+    CosineAnnealingLR,
+    /// The builder of [`CosineAnnealingLR`]: one setter per parameter of the Python class `CosineAnnealingLR`.
+    CosineAnnealingLRBuilder, c"CosineAnnealingLR", plain
+}
+
+impl CosineAnnealingLRBuilder {
+    crate::runtime::setters! {
+        #[doc = " The optimizer whose parameter groups' learning rates this schedule sets; it is kept alive while the schedule lives. Python default: `None`; required."] optimizer(impl Into<Value>) c"optimizer" => |value| value.into();
+        #[doc = " The epochs of one half cycle. Python default: `None`; required."] t_max(i64) c"T_max" => |value| Value::Int(value);
+        #[doc = " The lowest rate. Python default: `0.0`."] eta_min(f64) c"eta_min" => |value| Value::Float(value);
+        #[doc = " Must be -1 (the schedule starts at its first step; resume with load_state_dict). Python default: `-1`."] last_epoch(i64) c"last_epoch" => |value| Value::Int(value);
+    }
+
+}
+
+static M_COSINEANNEALINGLR__STEP: MethodCell = MethodCell::new(c"CosineAnnealingLR", c"step");
+static M_COSINEANNEALINGLR__GET_LAST_LR: MethodCell = MethodCell::new(c"CosineAnnealingLR", c"get_last_lr");
+static M_COSINEANNEALINGLR__STATE_DICT: MethodCell = MethodCell::new(c"CosineAnnealingLR", c"state_dict");
+static M_COSINEANNEALINGLR__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"CosineAnnealingLR", c"load_state_dict");
+
+impl CosineAnnealingLR {
+    /// Advance the schedule one epoch (or to `epoch`) and write each parameter group's new learning rate into the optimizer. Returns None.
+    /// `step` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn step(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_COSINEANNEALINGLR__STEP.get()?, &arrays_, None, &[], Some(options))?;
+        Ok(())
+    }
+
+    crate::runtime::members! {
+        #[doc = " The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats.\n\n Its outputs:\n - `lrs`: Each group's learning rate.\n\n `get_last_lr` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`)."] ro get_last_lr() -> Outputs = call_result(M_COSINEANNEALINGLR__GET_LAST_LR.get()?, View::none(), None, None);
+    }
+
+    /// The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr, T_max and eta_min. `load_state_dict` restores it.
+    ///
+    /// Its outputs:
+    /// - `state`: The schedule's state dict.
+    ///
+    /// `state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn state_dict(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_COSINEANNEALINGLR__STATE_DICT.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// Restore a state that `state_dict` returned: the counters and rates are taken; a setting that differs is refused. Returns None.
+    ///
+    /// Its outputs:
+    /// - `none`: Nothing (None).
+    ///
+    /// `load_state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn load_state_dict(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_COSINEANNEALINGLR__LOAD_STATE_DICT.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
+    }
+
+    crate::runtime::members! {
+        #[doc = " The epochs stepped (0 after construction) (`scalar`, I64)."] ro last_epoch() -> i64 = attribute_i64(c"last_epoch");
+        #[doc = " Each parameter group's initial learning rate (`[n]`, F64)."] ro base_lrs() -> Matrix<f64> = attribute_matrix(c"base_lrs");
+        #[doc = " The optimizer this schedule steps (`scalar`, ESTIMATOR)."] ro optimizer() -> f64 = attribute_f64(c"optimizer");
+        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro t_max() -> ParamValue = get_param("T_max");
+        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro eta_min() -> ParamValue = get_param("eta_min");
+    }
+
+    crate::runtime::estimator_members!("CosineAnnealingLR", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// Cosine annealing of each parameter group's initial lr restarted every T_0 epochs (each cycle T_mult times longer), as torch.optim.lr_scheduler.CosineAnnealingWarmRestarts at whole epochs (float32).
+    CosineAnnealingWarmRestarts,
+    /// The builder of [`CosineAnnealingWarmRestarts`]: one setter per parameter of the Python class `CosineAnnealingWarmRestarts`.
+    CosineAnnealingWarmRestartsBuilder, c"CosineAnnealingWarmRestarts", plain
+}
+
+impl CosineAnnealingWarmRestartsBuilder {
+    crate::runtime::setters! {
+        #[doc = " The optimizer whose parameter groups' learning rates this schedule sets; it is kept alive while the schedule lives. Python default: `None`; required."] optimizer(impl Into<Value>) c"optimizer" => |value| value.into();
+        #[doc = " The first cycle's epochs. Python default: `None`; required."] t_0(i64) c"T_0" => |value| Value::Int(value);
+        #[doc = " The cycle growth, a whole number >= 1. Python default: `1`."] t_mult(i64) c"T_mult" => |value| Value::Int(value);
+        #[doc = " The lowest rate. Python default: `0.0`."] eta_min(f64) c"eta_min" => |value| Value::Float(value);
+        #[doc = " Must be -1 (the schedule starts at its first step; resume with load_state_dict). Python default: `-1`."] last_epoch(i64) c"last_epoch" => |value| Value::Int(value);
+    }
+
+}
+
+static M_COSINEANNEALINGWARMRESTARTS__STEP: MethodCell = MethodCell::new(c"CosineAnnealingWarmRestarts", c"step");
+static M_COSINEANNEALINGWARMRESTARTS__GET_LAST_LR: MethodCell = MethodCell::new(c"CosineAnnealingWarmRestarts", c"get_last_lr");
+static M_COSINEANNEALINGWARMRESTARTS__STATE_DICT: MethodCell = MethodCell::new(c"CosineAnnealingWarmRestarts", c"state_dict");
+static M_COSINEANNEALINGWARMRESTARTS__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"CosineAnnealingWarmRestarts", c"load_state_dict");
+
+impl CosineAnnealingWarmRestarts {
+    /// Advance the schedule one epoch (or to `epoch`) and write each parameter group's new learning rate into the optimizer. Returns None.
+    /// `step` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn step(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_COSINEANNEALINGWARMRESTARTS__STEP.get()?, &arrays_, None, &[], Some(options))?;
+        Ok(())
+    }
+
+    crate::runtime::members! {
+        #[doc = " The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats.\n\n Its outputs:\n - `lrs`: Each group's learning rate.\n\n `get_last_lr` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`)."] ro get_last_lr() -> Outputs = call_result(M_COSINEANNEALINGWARMRESTARTS__GET_LAST_LR.get()?, View::none(), None, None);
+    }
+
+    /// The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr, T_0, T_mult and eta_min. `load_state_dict` restores it.
+    ///
+    /// Its outputs:
+    /// - `state`: The schedule's state dict.
+    ///
+    /// `state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn state_dict(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_COSINEANNEALINGWARMRESTARTS__STATE_DICT.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// Restore a state that `state_dict` returned: the counters and rates are taken; a setting that differs is refused. Returns None.
+    ///
+    /// Its outputs:
+    /// - `none`: Nothing (None).
+    ///
+    /// `load_state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn load_state_dict(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_COSINEANNEALINGWARMRESTARTS__LOAD_STATE_DICT.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
+    }
+
+    crate::runtime::members! {
+        #[doc = " The epochs stepped (0 after construction) (`scalar`, I64)."] ro last_epoch() -> i64 = attribute_i64(c"last_epoch");
+        #[doc = " Each parameter group's initial learning rate (`[n]`, F64)."] ro base_lrs() -> Matrix<f64> = attribute_matrix(c"base_lrs");
+        #[doc = " The optimizer this schedule steps (`scalar`, ESTIMATOR)."] ro optimizer() -> f64 = attribute_f64(c"optimizer");
+        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro t_0() -> ParamValue = get_param("T_0");
+        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro t_mult() -> ParamValue = get_param("T_mult");
+        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro eta_min() -> ParamValue = get_param("eta_min");
+    }
+
+    crate::runtime::estimator_members!("CosineAnnealingWarmRestarts", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// Reduces each parameter group's learning rate by factor when the metric given to `step(metrics)` has not improved for patience epochs, as torch.optim.lr_scheduler.ReduceLROnPlateau, with its mode ('min', 'max'), threshold_mode ('rel', 'abs'), cooldown, min_lr and eps. Sequential.configure trains with mode 'min', threshold_mode 'rel' and eps 1e-8 (PyTorch's defaults) on the epoch's loss.
+    ReduceLROnPlateau,
+    /// The builder of [`ReduceLROnPlateau`]: one setter per parameter of the Python class `ReduceLROnPlateau`.
+    ReduceLROnPlateauBuilder, c"ReduceLROnPlateau", plain
+}
+
+impl ReduceLROnPlateauBuilder {
+    crate::runtime::setters! {
+        #[doc = " The optimizer whose parameter groups' learning rates this schedule reduces; it is kept alive while the schedule lives. Python default: `None`; required."] optimizer(impl Into<Value>) c"optimizer" => |value| value.into();
+        #[doc = " 'min': the metric should fall; 'max': it should rise (Sequential.configure takes 'min'). Python default: `'min'`."] mode(&str) c"mode" => |value| Value::Text(value.to_owned());
+        #[doc = " The factor the rate is multiplied by; < 1. Python default: `0.1`."] factor(f64) c"factor" => |value| Value::Float(value);
+        #[doc = " Epochs without improvement before the rate falls. Python default: `10`."] patience(i64) c"patience" => |value| Value::Int(value);
+        #[doc = " The improvement that counts. Python default: `0.0001`."] threshold(f64) c"threshold" => |value| Value::Float(value);
+        #[doc = " 'rel': best (1 -/+ threshold); 'abs': best -/+ threshold (Sequential.configure takes 'rel'). Python default: `'rel'`."] threshold_mode(&str) c"threshold_mode" => |value| Value::Text(value.to_owned());
+        #[doc = " Epochs after a reduction before counting again. Python default: `0`."] cooldown(i64) c"cooldown" => |value| Value::Int(value);
+        #[doc = " The lowest rate of every group. Python default: `0.0`."] min_lr(f64) c"min_lr" => |value| Value::Float(value);
+        #[doc = " The smallest change of rate applied. Python default: `1e-08`."] eps(f64) c"eps" => |value| Value::Float(value);
+    }
+
+}
+
+static M_REDUCELRONPLATEAU__STEP: MethodCell = MethodCell::new(c"ReduceLROnPlateau", c"step");
+static M_REDUCELRONPLATEAU__GET_LAST_LR: MethodCell = MethodCell::new(c"ReduceLROnPlateau", c"get_last_lr");
+static M_REDUCELRONPLATEAU__STATE_DICT: MethodCell = MethodCell::new(c"ReduceLROnPlateau", c"state_dict");
+static M_REDUCELRONPLATEAU__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"ReduceLROnPlateau", c"load_state_dict");
+
+impl ReduceLROnPlateau {
+    /// One epoch's end with its metric: the rate of each parameter group falls by factor after patience epochs without improvement (then cooldown epochs of no counting). Returns None.
+    /// `step` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn step(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_REDUCELRONPLATEAU__STEP.get()?, &arrays_, None, &[], Some(options))?;
+        Ok(())
+    }
+
+    crate::runtime::members! {
+        #[doc = " The learning rates after the last step (or at construction), one per parameter group, as a list of floats.\n\n Its outputs:\n - `lrs`: Each group's learning rate.\n\n `get_last_lr` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`)."] ro get_last_lr() -> Outputs = call_result(M_REDUCELRONPLATEAU__GET_LAST_LR.get()?, View::none(), None, None);
+    }
+
+    /// The schedule's state as a dict, as PyTorch's: last_epoch, best, num_bad_epochs, cooldown_counter, min_lrs, _last_lr and the numeric settings. `load_state_dict` restores it.
+    ///
+    /// Its outputs:
+    /// - `state`: The schedule's state dict.
+    ///
+    /// `state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn state_dict(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_REDUCELRONPLATEAU__STATE_DICT.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// Restore a state that `state_dict` returned: the counters, best metric and rates are taken; a setting that differs is refused. Returns None.
+    ///
+    /// Its outputs:
+    /// - `none`: Nothing (None).
+    ///
+    /// `load_state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn load_state_dict(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_REDUCELRONPLATEAU__LOAD_STATE_DICT.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
+    }
+
+    crate::runtime::members! {
+        #[doc = " The epochs stepped (0 after construction) (`scalar`, I64)."] ro last_epoch() -> i64 = attribute_i64(c"last_epoch");
+        #[doc = " The optimizer this schedule reduces (`scalar`, ESTIMATOR)."] ro optimizer() -> f64 = attribute_f64(c"optimizer");
+        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro mode() -> ParamValue = get_param("mode");
+        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro factor() -> ParamValue = get_param("factor");
+        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro patience() -> ParamValue = get_param("patience");
+        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro threshold() -> ParamValue = get_param("threshold");
+        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro threshold_mode() -> ParamValue = get_param("threshold_mode");
+        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro cooldown() -> ParamValue = get_param("cooldown");
+        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro eps() -> ParamValue = get_param("eps");
+    }
+
+    crate::runtime::estimator_members!("ReduceLROnPlateau", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// Each parameter group's initial lr multiplied by a factor going linearly from start_factor to end_factor over total_iters epochs, as torch.optim.lr_scheduler.LinearLR's closed form (float32).
+    LinearLR,
+    /// The builder of [`LinearLR`]: one setter per parameter of the Python class `LinearLR`.
+    LinearLRBuilder, c"LinearLR", plain
+}
+
+impl LinearLRBuilder {
+    crate::runtime::setters! {
+        #[doc = " The optimizer whose parameter groups' learning rates this schedule sets; it is kept alive while the schedule lives. Python default: `None`; required."] optimizer(impl Into<Value>) c"optimizer" => |value| value.into();
+        #[doc = " The first factor, in (0, 1]. Python default: `0.3333333333333333`."] start_factor(f64) c"start_factor" => |value| Value::Float(value);
+        #[doc = " The last factor, in [0, 1]. Python default: `1.0`."] end_factor(f64) c"end_factor" => |value| Value::Float(value);
+        #[doc = " The epochs of the change. Python default: `5`."] total_iters(i64) c"total_iters" => |value| Value::Int(value);
+        #[doc = " Must be -1 (the schedule starts at its first step; resume with load_state_dict). Python default: `-1`."] last_epoch(i64) c"last_epoch" => |value| Value::Int(value);
+    }
+
+}
+
+static M_LINEARLR__STEP: MethodCell = MethodCell::new(c"LinearLR", c"step");
+static M_LINEARLR__GET_LAST_LR: MethodCell = MethodCell::new(c"LinearLR", c"get_last_lr");
+static M_LINEARLR__STATE_DICT: MethodCell = MethodCell::new(c"LinearLR", c"state_dict");
+static M_LINEARLR__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"LinearLR", c"load_state_dict");
+
+impl LinearLR {
+    /// Advance the schedule one epoch (or to `epoch`) and write each parameter group's new learning rate into the optimizer. Returns None.
+    /// `step` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn step(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_LINEARLR__STEP.get()?, &arrays_, None, &[], Some(options))?;
+        Ok(())
+    }
+
+    crate::runtime::members! {
+        #[doc = " The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats.\n\n Its outputs:\n - `lrs`: Each group's learning rate.\n\n `get_last_lr` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`)."] ro get_last_lr() -> Outputs = call_result(M_LINEARLR__GET_LAST_LR.get()?, View::none(), None, None);
+    }
+
+    /// The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr, start_factor, end_factor and total_iters. `load_state_dict` restores it.
+    ///
+    /// Its outputs:
+    /// - `state`: The schedule's state dict.
+    ///
+    /// `state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn state_dict(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_LINEARLR__STATE_DICT.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// Restore a state that `state_dict` returned: the counters and rates are taken; a setting that differs is refused. Returns None.
+    ///
+    /// Its outputs:
+    /// - `none`: Nothing (None).
+    ///
+    /// `load_state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn load_state_dict(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_LINEARLR__LOAD_STATE_DICT.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
+    }
+
+    crate::runtime::members! {
+        #[doc = " The epochs stepped (0 after construction) (`scalar`, I64)."] ro last_epoch() -> i64 = attribute_i64(c"last_epoch");
+        #[doc = " Each parameter group's initial learning rate (`[n]`, F64)."] ro base_lrs() -> Matrix<f64> = attribute_matrix(c"base_lrs");
+        #[doc = " The optimizer this schedule steps (`scalar`, ESTIMATOR)."] ro optimizer() -> f64 = attribute_f64(c"optimizer");
+        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro start_factor() -> ParamValue = get_param("start_factor");
+        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro end_factor() -> ParamValue = get_param("end_factor");
+        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro total_iters() -> ParamValue = get_param("total_iters");
+    }
+
+    crate::runtime::estimator_members!("LinearLR", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// Each parameter group's initial lr decayed by (1 - min(epoch, total_iters) / total_iters) ** power, as torch.optim.lr_scheduler.PolynomialLR's closed form (float32).
+    PolynomialLR,
+    /// The builder of [`PolynomialLR`]: one setter per parameter of the Python class `PolynomialLR`.
+    PolynomialLRBuilder, c"PolynomialLR", plain
+}
+
+impl PolynomialLRBuilder {
+    crate::runtime::setters! {
+        #[doc = " The optimizer whose parameter groups' learning rates this schedule sets; it is kept alive while the schedule lives. Python default: `None`; required."] optimizer(impl Into<Value>) c"optimizer" => |value| value.into();
+        #[doc = " The epochs of the decay. Python default: `5`."] total_iters(i64) c"total_iters" => |value| Value::Int(value);
+        #[doc = " The exponent. Python default: `1.0`."] power(f64) c"power" => |value| Value::Float(value);
+        #[doc = " Must be -1 (the schedule starts at its first step; resume with load_state_dict). Python default: `-1`."] last_epoch(i64) c"last_epoch" => |value| Value::Int(value);
+    }
+
+}
+
+static M_POLYNOMIALLR__STEP: MethodCell = MethodCell::new(c"PolynomialLR", c"step");
+static M_POLYNOMIALLR__GET_LAST_LR: MethodCell = MethodCell::new(c"PolynomialLR", c"get_last_lr");
+static M_POLYNOMIALLR__STATE_DICT: MethodCell = MethodCell::new(c"PolynomialLR", c"state_dict");
+static M_POLYNOMIALLR__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"PolynomialLR", c"load_state_dict");
+
+impl PolynomialLR {
+    /// Advance the schedule one epoch (or to `epoch`) and write each parameter group's new learning rate into the optimizer. Returns None.
+    /// `step` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn step(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_POLYNOMIALLR__STEP.get()?, &arrays_, None, &[], Some(options))?;
+        Ok(())
+    }
+
+    crate::runtime::members! {
+        #[doc = " The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats.\n\n Its outputs:\n - `lrs`: Each group's learning rate.\n\n `get_last_lr` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`)."] ro get_last_lr() -> Outputs = call_result(M_POLYNOMIALLR__GET_LAST_LR.get()?, View::none(), None, None);
+    }
+
+    /// The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr, total_iters and power. `load_state_dict` restores it.
+    ///
+    /// Its outputs:
+    /// - `state`: The schedule's state dict.
+    ///
+    /// `state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn state_dict(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_POLYNOMIALLR__STATE_DICT.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// Restore a state that `state_dict` returned: the counters and rates are taken; a setting that differs is refused. Returns None.
+    ///
+    /// Its outputs:
+    /// - `none`: Nothing (None).
+    ///
+    /// `load_state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn load_state_dict(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_POLYNOMIALLR__LOAD_STATE_DICT.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
+    }
+
+    crate::runtime::members! {
+        #[doc = " The epochs stepped (0 after construction) (`scalar`, I64)."] ro last_epoch() -> i64 = attribute_i64(c"last_epoch");
+        #[doc = " Each parameter group's initial learning rate (`[n]`, F64)."] ro base_lrs() -> Matrix<f64> = attribute_matrix(c"base_lrs");
+        #[doc = " The optimizer this schedule steps (`scalar`, ESTIMATOR)."] ro optimizer() -> f64 = attribute_f64(c"optimizer");
+        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro total_iters() -> ParamValue = get_param("total_iters");
+        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro power() -> ParamValue = get_param("power");
+    }
+
+    crate::runtime::estimator_members!("PolynomialLR", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// Each parameter group's learning rate cycling between base_lr and max_lr every step_size_up + step_size_down optimizer steps, as torch.optim.lr_scheduler.CyclicLR (float32), with cycle_momentum (the default) the optimizer's momentum (SGD, RMSprop) or betas[0] (Adam, AdamW) cycling inversely between max_momentum and base_momentum. base_lr None: the optimizer's lr.
+    CyclicLR,
+    /// The builder of [`CyclicLR`]: one setter per parameter of the Python class `CyclicLR`.
+    CyclicLRBuilder, c"CyclicLR", plain
+}
+
+impl CyclicLRBuilder {
+    crate::runtime::setters! {
+        #[doc = " The optimizer whose parameter groups' learning rates (and momentum) this schedule sets; it is kept alive while the schedule lives. Python default: `None`; required."] optimizer(impl Into<Value>) c"optimizer" => |value| value.into();
+        #[doc = " The lower rate of every group; None: each group's lr. Python default: `None`."] base_lr(Option<f64>) c"base_lr" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
+        #[doc = " The upper rate of every group. Python default: `None`; required."] max_lr(f64) c"max_lr" => |value| Value::Float(value);
+        #[doc = " Optimizer steps rising. Python default: `2000`."] step_size_up(i64) c"step_size_up" => |value| Value::Int(value);
+        #[doc = " Optimizer steps falling (None: step_size_up). Python default: `None`."] step_size_down(Option<i64>) c"step_size_down" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
+        #[doc = " 'triangular', 'triangular2' or 'exp_range'. Python default: `'triangular'`."] mode(&str) c"mode" => |value| Value::Text(value.to_owned());
+        #[doc = " 'exp_range': the decay per step. Python default: `1.0`."] gamma(f64) c"gamma" => |value| Value::Float(value);
+        #[doc = " Must be None (a Python function cannot run in the core). Python default: `None`."] scale_fn(impl Into<Value>) c"scale_fn" => |value| value.into();
+        #[doc = " 'cycle' or 'iterations'. Python default: `'cycle'`."] scale_mode(&str) c"scale_mode" => |value| Value::Text(value.to_owned());
+        #[doc = " Cycle the optimizer's momentum inversely to the rate, as PyTorch (default True): SGD's and RMSprop's momentum, Adam's and AdamW's betas[0]; refused for an optimizer with neither (PyTorch's words) and for the other optimizers. Sequential.configure takes False only. Python default: `True`."] cycle_momentum(bool) c"cycle_momentum" => |value| Value::Bool(value);
+        #[doc = " The lowest momentum of the cycle. Python default: `0.8`."] base_momentum(f64) c"base_momentum" => |value| Value::Float(value);
+        #[doc = " The highest momentum of the cycle (the momentum at construction). Python default: `0.9`."] max_momentum(f64) c"max_momentum" => |value| Value::Float(value);
+        #[doc = " Must be -1 (the schedule starts at its first step; resume with load_state_dict). Python default: `-1`."] last_epoch(i64) c"last_epoch" => |value| Value::Int(value);
+    }
+
+}
+
+static M_CYCLICLR__STEP: MethodCell = MethodCell::new(c"CyclicLR", c"step");
+static M_CYCLICLR__GET_LAST_LR: MethodCell = MethodCell::new(c"CyclicLR", c"get_last_lr");
+static M_CYCLICLR__STATE_DICT: MethodCell = MethodCell::new(c"CyclicLR", c"state_dict");
+static M_CYCLICLR__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"CyclicLR", c"load_state_dict");
+
+impl CyclicLR {
+    /// Advance the schedule one optimizer step (or to `epoch`) and write each parameter group's new learning rate (and with cycle_momentum its momentum) into the optimizer. Call it after the optimizer's step. Returns None.
+    /// `step` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn step(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_CYCLICLR__STEP.get()?, &arrays_, None, &[], Some(options))?;
+        Ok(())
+    }
+
+    crate::runtime::members! {
+        #[doc = " The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats.\n\n Its outputs:\n - `lrs`: Each group's learning rate.\n\n `get_last_lr` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`)."] ro get_last_lr() -> Outputs = call_result(M_CYCLICLR__GET_LAST_LR.get()?, View::none(), None, None);
+    }
+
+    /// The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr, total_size and gamma. `load_state_dict` restores it.
+    ///
+    /// Its outputs:
+    /// - `state`: The schedule's state dict.
+    ///
+    /// `state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn state_dict(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_CYCLICLR__STATE_DICT.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// Restore a state that `state_dict` returned: the counters and rates are taken; a setting that differs is refused. Returns None.
+    ///
+    /// Its outputs:
+    /// - `none`: Nothing (None).
+    ///
+    /// `load_state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn load_state_dict(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_CYCLICLR__LOAD_STATE_DICT.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
+    }
+
+    crate::runtime::members! {
+        #[doc = " The steps taken (0 after construction) (`scalar`, I64)."] ro last_epoch() -> i64 = attribute_i64(c"last_epoch");
+        #[doc = " Each parameter group's lower rate (`[n]`, F64)."] ro base_lrs() -> Matrix<f64> = attribute_matrix(c"base_lrs");
+        #[doc = " The optimizer this schedule steps (`scalar`, ESTIMATOR)."] ro optimizer() -> f64 = attribute_f64(c"optimizer");
+        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro max_lr() -> ParamValue = get_param("max_lr");
+        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro mode() -> ParamValue = get_param("mode");
+        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro gamma() -> ParamValue = get_param("gamma");
+        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro cycle_momentum() -> ParamValue = get_param("cycle_momentum");
+    }
+
+    crate::runtime::estimator_members!("CyclicLR", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// Each parameter group's initial lr multiplied by factor for the first total_iters epochs, then the initial lr, as torch.optim.lr_scheduler.ConstantLR's closed form (float32).
+    ConstantLR,
+    /// The builder of [`ConstantLR`]: one setter per parameter of the Python class `ConstantLR`.
+    ConstantLRBuilder, c"ConstantLR", plain
+}
+
+impl ConstantLRBuilder {
+    crate::runtime::setters! {
+        #[doc = " The optimizer whose parameter groups' learning rates this schedule sets; it is kept alive while the schedule lives. Python default: `None`; required."] optimizer(impl Into<Value>) c"optimizer" => |value| value.into();
+        #[doc = " The multiplier of the rate during the first total_iters epochs; in [0, 1]. Python default: `0.3333333333333333`."] factor(f64) c"factor" => |value| Value::Float(value);
+        #[doc = " The epochs the factor holds. Python default: `5`."] total_iters(i64) c"total_iters" => |value| Value::Int(value);
+        #[doc = " Must be -1 (the schedule starts at its first step; resume with load_state_dict). Python default: `-1`."] last_epoch(i64) c"last_epoch" => |value| Value::Int(value);
+    }
+
+}
+
+static M_CONSTANTLR__STEP: MethodCell = MethodCell::new(c"ConstantLR", c"step");
+static M_CONSTANTLR__GET_LAST_LR: MethodCell = MethodCell::new(c"ConstantLR", c"get_last_lr");
+static M_CONSTANTLR__STATE_DICT: MethodCell = MethodCell::new(c"ConstantLR", c"state_dict");
+static M_CONSTANTLR__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"ConstantLR", c"load_state_dict");
+
+impl ConstantLR {
+    /// Advance the schedule one epoch (or to `epoch`) and write each parameter group's new learning rate into the optimizer. Returns None.
+    /// `step` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn step(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_CONSTANTLR__STEP.get()?, &arrays_, None, &[], Some(options))?;
+        Ok(())
+    }
+
+    crate::runtime::members! {
+        #[doc = " The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats.\n\n Its outputs:\n - `lrs`: Each group's learning rate.\n\n `get_last_lr` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`)."] ro get_last_lr() -> Outputs = call_result(M_CONSTANTLR__GET_LAST_LR.get()?, View::none(), None, None);
+    }
+
+    /// The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr, factor and total_iters. `load_state_dict` restores it.
+    ///
+    /// Its outputs:
+    /// - `state`: The schedule's state dict.
+    ///
+    /// `state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn state_dict(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_CONSTANTLR__STATE_DICT.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// Restore a state that `state_dict` returned: the counters and rates are taken; a setting that differs is refused. Returns None.
+    ///
+    /// Its outputs:
+    /// - `none`: Nothing (None).
+    ///
+    /// `load_state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn load_state_dict(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_CONSTANTLR__LOAD_STATE_DICT.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
+    }
+
+    crate::runtime::members! {
+        #[doc = " The epochs stepped (0 after construction) (`scalar`, I64)."] ro last_epoch() -> i64 = attribute_i64(c"last_epoch");
+        #[doc = " Each parameter group's initial learning rate (`[n]`, F64)."] ro base_lrs() -> Matrix<f64> = attribute_matrix(c"base_lrs");
+        #[doc = " The optimizer this schedule steps (`scalar`, ESTIMATOR)."] ro optimizer() -> f64 = attribute_f64(c"optimizer");
+        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro factor() -> ParamValue = get_param("factor");
+        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro total_iters() -> ParamValue = get_param("total_iters");
+    }
+
+    crate::runtime::estimator_members!("ConstantLR", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// Runs its schedules one after another, switching at the milestone epochs, as torch.optim.lr_scheduler.SequentialLR: before milestones[0] the first schedule, from milestones[i - 1] the i-th, each restarted at its epoch 0 at its milestone.
+    SequentialLR,
+    /// The builder of [`SequentialLR`]: one setter per parameter of the Python class `SequentialLR`.
+    SequentialLRBuilder, c"SequentialLR", plain
+}
+
+impl SequentialLRBuilder {
+    crate::runtime::setters! {
+        #[doc = " The optimizer every schedule steps; it is kept alive while the schedule lives. Python default: `None`; required."] optimizer(impl Into<Value>) c"optimizer" => |value| value.into();
+        #[doc = " One to eight schedules over the same optimizer (not ReduceLROnPlateau); they are kept alive while this schedule lives. Python default: `None`; required."] schedulers(impl Into<Value>) c"schedulers" => |value| value.into();
+        #[doc = " The rising epochs at which the next schedule starts; one fewer than the schedules. Python default: `None`; required."] milestones(impl Into<Value>) c"milestones" => |value| value.into();
+        #[doc = " Must be -1 (the schedule starts at its first step; resume with load_state_dict). Python default: `-1`."] last_epoch(i64) c"last_epoch" => |value| Value::Int(value);
+    }
+
+}
+
+static M_SEQUENTIALLR__STEP: MethodCell = MethodCell::new(c"SequentialLR", c"step");
+static M_SEQUENTIALLR__GET_LAST_LR: MethodCell = MethodCell::new(c"SequentialLR", c"get_last_lr");
+static M_SEQUENTIALLR__STATE_DICT: MethodCell = MethodCell::new(c"SequentialLR", c"state_dict");
+static M_SEQUENTIALLR__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"SequentialLR", c"load_state_dict");
+
+impl SequentialLR {
+    /// Advance one epoch: the schedule of the current milestone steps (and starts at its epoch 0 at its milestone); each parameter group's rate is written into the optimizer. Returns None.
+    /// `step` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn step(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SEQUENTIALLR__STEP.get()?, &arrays_, None, &[], Some(options))?;
+        Ok(())
+    }
+
+    crate::runtime::members! {
+        #[doc = " The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats.\n\n Its outputs:\n - `lrs`: Each group's learning rate.\n\n `get_last_lr` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`)."] ro get_last_lr() -> Outputs = call_result(M_SEQUENTIALLR__GET_LAST_LR.get()?, View::none(), None, None);
+    }
+
+    /// The schedule's state as a dict, as PyTorch's: last_epoch, _step_count, base_lrs, _last_lr and `_schedulers`, each held schedule's own state dict. `load_state_dict` restores it.
+    ///
+    /// Its outputs:
+    /// - `state`: The schedule's state dict.
+    ///
+    /// `state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn state_dict(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_SEQUENTIALLR__STATE_DICT.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// Restore a state that `state_dict` returned, the held schedules' states with it. Returns None.
+    ///
+    /// Its outputs:
+    /// - `none`: Nothing (None).
+    ///
+    /// `load_state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn load_state_dict(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SEQUENTIALLR__LOAD_STATE_DICT.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
+    }
+
+    crate::runtime::members! {
+        #[doc = " The epochs stepped (0 after construction) (`scalar`, I64)."] ro last_epoch() -> i64 = attribute_i64(c"last_epoch");
+        #[doc = " Each parameter group's initial learning rate (`[n]`, F64)."] ro base_lrs() -> Matrix<f64> = attribute_matrix(c"base_lrs");
+        #[doc = " The optimizer this schedule steps (`scalar`, ESTIMATOR)."] ro optimizer() -> f64 = attribute_f64(c"optimizer");
+    }
+
+    crate::runtime::estimator_members!("SequentialLR", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// Steps all its schedules at once, as torch.optim.lr_scheduler.ChainedScheduler: each parameter group's rate is its initial rate times every schedule's factor at that schedule's epoch. For a schedule that is not multiplicative (a cosine one) the product of factors is used, where PyTorch chains each schedule's recursive update.
+    ChainedScheduler,
+    /// The builder of [`ChainedScheduler`]: one setter per parameter of the Python class `ChainedScheduler`.
+    ChainedSchedulerBuilder, c"ChainedScheduler", plain
+}
+
+impl ChainedSchedulerBuilder {
+    crate::runtime::setters! {
+        #[doc = " One to eight schedules over the same optimizer (not ReduceLROnPlateau); they are kept alive while this schedule lives. Python default: `None`; required."] schedulers(impl Into<Value>) c"schedulers" => |value| value.into();
+        #[doc = " The optimizer the schedules step; None: the first schedule's. Python default: `None`."] optimizer(impl Into<Value>) c"optimizer" => |value| value.into();
+    }
+
+}
+
+static M_CHAINEDSCHEDULER__STEP: MethodCell = MethodCell::new(c"ChainedScheduler", c"step");
+static M_CHAINEDSCHEDULER__GET_LAST_LR: MethodCell = MethodCell::new(c"ChainedScheduler", c"get_last_lr");
+static M_CHAINEDSCHEDULER__STATE_DICT: MethodCell = MethodCell::new(c"ChainedScheduler", c"state_dict");
+static M_CHAINEDSCHEDULER__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"ChainedScheduler", c"load_state_dict");
+
+impl ChainedScheduler {
+    /// Step every held schedule one epoch and write each parameter group's composed rate into the optimizer. Returns None.
+    /// `step` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn step(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_CHAINEDSCHEDULER__STEP.get()?, &arrays_, None, &[], Some(options))?;
+        Ok(())
+    }
+
+    crate::runtime::members! {
+        #[doc = " The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats.\n\n Its outputs:\n - `lrs`: Each group's learning rate.\n\n `get_last_lr` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`)."] ro get_last_lr() -> Outputs = call_result(M_CHAINEDSCHEDULER__GET_LAST_LR.get()?, View::none(), None, None);
+    }
+
+    /// The schedule's state as a dict, as PyTorch's: _last_lr and `_schedulers`, each held schedule's own state dict. `load_state_dict` restores it.
+    ///
+    /// Its outputs:
+    /// - `state`: The schedule's state dict.
+    ///
+    /// `state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn state_dict(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_CHAINEDSCHEDULER__STATE_DICT.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// Restore a state that `state_dict` returned, the held schedules' states with it. Returns None.
+    ///
+    /// Its outputs:
+    /// - `none`: Nothing (None).
+    ///
+    /// `load_state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn load_state_dict(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_CHAINEDSCHEDULER__LOAD_STATE_DICT.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
+    }
+
+    crate::runtime::members! {
+        #[doc = " The optimizer this schedule steps (`scalar`, ESTIMATOR)."] ro optimizer() -> f64 = attribute_f64(c"optimizer");
+    }
+
+    crate::runtime::estimator_members!("ChainedScheduler", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// PyTorch's LambdaLR, whose rate is a Python function of the epoch: refused, as the Mojolearn core cannot call a Python function. Use a closed-form schedule (StepLR, MultiStepLR, ExponentialLR, ConstantLR, LinearLR, PolynomialLR, CosineAnnealingLR, CosineAnnealingWarmRestarts, CyclicLR, OneCycleLR, ReduceLROnPlateau) or a ChainedScheduler or SequentialLR of them.
+    LambdaLR,
+    /// The builder of [`LambdaLR`]: one setter per parameter of the Python class `LambdaLR`.
+    LambdaLRBuilder, c"LambdaLR", plain
+}
+
+impl LambdaLRBuilder {
+    crate::runtime::setters! {
+        #[doc = " The optimizer. Python default: `None`; required."] optimizer(impl Into<Value>) c"optimizer" => |value| value.into();
+        #[doc = " Refused: a Python function cannot run in the core. Python default: `None`."] lr_lambda(impl Into<Value>) c"lr_lambda" => |value| value.into();
+        #[doc = " As PyTorch's. Python default: `-1`."] last_epoch(i64) c"last_epoch" => |value| Value::Int(value);
+    }
+
+}
+
+impl LambdaLR {
+    crate::runtime::estimator_members!("LambdaLR", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// PyTorch's MultiplicativeLR, whose factor is a Python function of the epoch: refused, as the Mojolearn core cannot call a Python function. Use a closed-form schedule (ExponentialLR multiplies by a constant factor every epoch) or a ChainedScheduler or SequentialLR of them.
+    MultiplicativeLR,
+    /// The builder of [`MultiplicativeLR`]: one setter per parameter of the Python class `MultiplicativeLR`.
+    MultiplicativeLRBuilder, c"MultiplicativeLR", plain
+}
+
+impl MultiplicativeLRBuilder {
+    crate::runtime::setters! {
+        #[doc = " The optimizer. Python default: `None`; required."] optimizer(impl Into<Value>) c"optimizer" => |value| value.into();
+        #[doc = " Refused: a Python function cannot run in the core. Python default: `None`."] lr_lambda(impl Into<Value>) c"lr_lambda" => |value| value.into();
+        #[doc = " As PyTorch's. Python default: `-1`."] last_epoch(i64) c"last_epoch" => |value| Value::Int(value);
+    }
+
+}
+
+impl MultiplicativeLR {
+    crate::runtime::estimator_members!("MultiplicativeLR", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// A fully connected layer y = x W^T + b over the last axis, as PyTorch's nn.Linear(in_features, out_features, bias=True), for Sequential: `in_features` is checked against the width the previous layer gives.
+    Linear,
+    /// The builder of [`Linear`]: one setter per parameter of the Python class `Linear`.
+    LinearBuilder, c"Linear", plain
+}
+
+impl LinearBuilder {
+    crate::runtime::setters! {
+        #[doc = " The input size, checked against what the previous layer gives (the layer method and the Lazy class take it from the input). Python default: `None`; required."] in_features(impl Into<Value>) c"in_features" => |value| value.into();
+        #[doc = " The number of outputs. Python default: `None`; required."] out_features(impl Into<Value>) c"out_features" => |value| value.into();
+        #[doc = " Add a learned bias. Python default: `True`."] bias(impl Into<Value>) c"bias" => |value| value.into();
+    }
+
+}
+
+impl Linear {
+    crate::runtime::estimator_members!("Linear", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// A fully connected layer as PyTorch's nn.LazyLinear(out_features, bias=True), for Sequential: the input width is taken from the previous layer.
+    LazyLinear,
+    /// The builder of [`LazyLinear`]: one setter per parameter of the Python class `LazyLinear`.
+    LazyLinearBuilder, c"LazyLinear", plain
+}
+
+impl LazyLinearBuilder {
+    crate::runtime::setters! {
+        #[doc = " The number of outputs. Python default: `None`; required."] out_features(impl Into<Value>) c"out_features" => |value| value.into();
+        #[doc = " Add a learned bias. Python default: `True`."] bias(impl Into<Value>) c"bias" => |value| value.into();
+    }
+
+}
+
+impl LazyLinear {
+    crate::runtime::estimator_members!("LazyLinear", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// A ReLU activation, max(x, 0), as PyTorch's nn.ReLU, for Sequential.
+    ReLU,
+    /// The builder of [`ReLU`]: one setter per parameter of the Python class `ReLU`.
+    ReLUBuilder, c"ReLU", plain
+}
+
+impl ReLUBuilder {
+    crate::runtime::setters! {
+        #[doc = " Accepted as PyTorch's; the answer is the same either way (the model computes out of place). Python default: `False`."] inplace(impl Into<Value>) c"inplace" => |value| value.into();
+    }
+
+}
+
+impl ReLU {
+    crate::runtime::estimator_members!("ReLU", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// A sigmoid activation, 1 / (1 + exp(-x)), as PyTorch's nn.Sigmoid, for Sequential.
+    Sigmoid,
+    /// The builder of [`Sigmoid`]: one setter per parameter of the Python class `Sigmoid`.
+    SigmoidBuilder, c"Sigmoid", plain
+}
+
+impl SigmoidBuilder {
+    crate::runtime::setters! {
+    }
+
+}
+
+impl Sigmoid {
+    crate::runtime::estimator_members!("Sigmoid", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// A tanh activation, as PyTorch's nn.Tanh, for Sequential.
+    Tanh,
+    /// The builder of [`Tanh`]: one setter per parameter of the Python class `Tanh`.
+    TanhBuilder, c"Tanh", plain
+}
+
+impl TanhBuilder {
+    crate::runtime::setters! {
+    }
+
+}
+
+impl Tanh {
+    crate::runtime::estimator_members!("Tanh", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// A softmax over the last axis, as PyTorch's nn.Softmax(dim=-1), for Sequential (the axis is the last; PyTorch's dim argument is not taken).
+    Softmax,
+    /// The builder of [`Softmax`]: one setter per parameter of the Python class `Softmax`.
+    SoftmaxBuilder, c"Softmax", plain
+}
+
+impl SoftmaxBuilder {
+    crate::runtime::setters! {
+    }
+
+}
+
+impl Softmax {
+    crate::runtime::estimator_members!("Softmax", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// A log-softmax over axis `dim`, as PyTorch's nn.LogSoftmax, for Sequential.
+    LogSoftmax,
+    /// The builder of [`LogSoftmax`]: one setter per parameter of the Python class `LogSoftmax`.
+    LogSoftmaxBuilder, c"LogSoftmax", plain
+}
+
+impl LogSoftmaxBuilder {
+    crate::runtime::setters! {
+        #[doc = " The axis, counted with the batch axis (PyTorch's dim). Python default: `-1`."] dim(impl Into<Value>) c"dim" => |value| value.into();
+    }
+
+}
+
+impl LogSoftmax {
+    crate::runtime::estimator_members!("LogSoftmax", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// A dropout layer, as PyTorch's nn.Dropout(p=0.5, inplace=False), for Sequential: during fit each element is zeroed with probability p from the fit's seed (the same mask on every device; PyTorch's generator draws differently), at prediction the input passes through.
+    Dropout,
+    /// The builder of [`Dropout`]: one setter per parameter of the Python class `Dropout`.
+    DropoutBuilder, c"Dropout", plain
+}
+
+impl DropoutBuilder {
+    crate::runtime::setters! {
+        #[doc = " The probability of zeroing an element during fit, in [0, 1); PyTorch's default 0.5. Python default: `0.5`."] p(impl Into<Value>) c"p" => |value| value.into();
+        #[doc = " Accepted as PyTorch's; the answer is the same either way (the model computes out of place). Python default: `False`."] inplace(impl Into<Value>) c"inplace" => |value| value.into();
+    }
+
+}
+
+impl Dropout {
+    crate::runtime::estimator_members!("Dropout", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// A flatten layer, as PyTorch's nn.Flatten() (start_dim=1, end_dim=-1: every axis of a sample into one), for Sequential.
+    Flatten,
+    /// The builder of [`Flatten`]: one setter per parameter of the Python class `Flatten`.
+    FlattenBuilder, c"Flatten", plain
+}
+
+impl FlattenBuilder {
+    crate::runtime::setters! {
+    }
+
+}
+
+impl Flatten {
+    crate::runtime::estimator_members!("Flatten", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// A 2-D convolution, as PyTorch's nn.LazyConv2d(out_channels, kernel_size, stride=1, padding=0, dilation=1, groups=1, bias=True, padding_mode='zeros'), for Sequential: the input channels are taken from the previous layer (the standalone Conv2d class is a layer with its own weights and forward).
+    LazyConv2d,
+    /// The builder of [`LazyConv2d`]: one setter per parameter of the Python class `LazyConv2d`.
+    LazyConv2dBuilder, c"LazyConv2d", plain
+}
+
+impl LazyConv2dBuilder {
+    crate::runtime::setters! {
+        #[doc = " Channels of the output. Python default: `None`; required."] out_channels(impl Into<Value>) c"out_channels" => |value| value.into();
+        #[doc = " The square window. Python default: `None`; required."] kernel_size(impl Into<Value>) c"kernel_size" => |value| value.into();
+        #[doc = " The step between windows. Python default: `1`."] stride(impl Into<Value>) c"stride" => |value| value.into();
+        #[doc = " Zeros added on each side: an integer, 'valid' (none) or 'same' (stride 1; the output keeps the input's size; dilation * (kernel_size - 1) must be even, where PyTorch pads an odd total unevenly). Python default: `0`."] padding(impl Into<Value>) c"padding" => |value| value.into();
+        #[doc = " The spacing between kernel taps. Python default: `1`."] dilation(impl Into<Value>) c"dilation" => |value| value.into();
+        #[doc = " Channel groups. Python default: `1`."] groups(impl Into<Value>) c"groups" => |value| value.into();
+        #[doc = " Add a learned bias per output channel. Python default: `True`."] bias(impl Into<Value>) c"bias" => |value| value.into();
+        #[doc = " 'zeros', the only padding Sequential's convolutions serve; PyTorch's 'reflect', 'replicate' and 'circular' are refused. Python default: `'zeros'`."] padding_mode(impl Into<Value>) c"padding_mode" => |value| value.into();
+    }
+
+}
+
+impl LazyConv2d {
+    crate::runtime::estimator_members!("LazyConv2d", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// A 1-D convolution, as PyTorch's nn.LazyConv1d(out_channels, kernel_size, stride=1, padding=0, dilation=1, groups=1, bias=True, padding_mode='zeros'), for Sequential: the input channels are taken from the previous layer (the standalone Conv1d class is a layer with its own weights and forward).
+    LazyConv1d,
+    /// The builder of [`LazyConv1d`]: one setter per parameter of the Python class `LazyConv1d`.
+    LazyConv1dBuilder, c"LazyConv1d", plain
+}
+
+impl LazyConv1dBuilder {
+    crate::runtime::setters! {
+        #[doc = " Channels of the output. Python default: `None`; required."] out_channels(impl Into<Value>) c"out_channels" => |value| value.into();
+        #[doc = " The window. Python default: `None`; required."] kernel_size(impl Into<Value>) c"kernel_size" => |value| value.into();
+        #[doc = " The step between windows. Python default: `1`."] stride(impl Into<Value>) c"stride" => |value| value.into();
+        #[doc = " Zeros added at both ends: an integer, 'valid' (none) or 'same' (stride 1; the output keeps the input's length; dilation * (kernel_size - 1) must be even, where PyTorch pads an odd total unevenly). Python default: `0`."] padding(impl Into<Value>) c"padding" => |value| value.into();
+        #[doc = " The spacing between kernel taps. Python default: `1`."] dilation(impl Into<Value>) c"dilation" => |value| value.into();
+        #[doc = " Channel groups. Python default: `1`."] groups(impl Into<Value>) c"groups" => |value| value.into();
+        #[doc = " Add a learned bias per output channel. Python default: `True`."] bias(impl Into<Value>) c"bias" => |value| value.into();
+        #[doc = " 'zeros', the only padding Sequential's convolutions serve; PyTorch's 'reflect', 'replicate' and 'circular' are refused. Python default: `'zeros'`."] padding_mode(impl Into<Value>) c"padding_mode" => |value| value.into();
+    }
+
+}
+
+impl LazyConv1d {
+    crate::runtime::estimator_members!("LazyConv1d", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// An adaptive 1-D average pool to output_size, as PyTorch's nn.AdaptiveAvgPool1d, for Sequential.
+    AdaptiveAvgPool1d,
+    /// The builder of [`AdaptiveAvgPool1d`]: one setter per parameter of the Python class `AdaptiveAvgPool1d`.
+    AdaptiveAvgPool1dBuilder, c"AdaptiveAvgPool1d", plain
+}
+
+impl AdaptiveAvgPool1dBuilder {
+    crate::runtime::setters! {
+        #[doc = " The output length. Python default: `1`."] output_size(impl Into<Value>) c"output_size" => |value| value.into();
+    }
+
+}
+
+impl AdaptiveAvgPool1d {
+    crate::runtime::estimator_members!("AdaptiveAvgPool1d", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// A 3-D convolution, as PyTorch's nn.LazyConv3d(out_channels, kernel_size, stride=1, padding=0, dilation=1, groups=1, bias=True), for Sequential: the input channels are taken from the previous layer (Conv3d takes them explicitly).
+    LazyConv3d,
+    /// The builder of [`LazyConv3d`]: one setter per parameter of the Python class `LazyConv3d`.
+    LazyConv3dBuilder, c"LazyConv3d", plain
+}
+
+impl LazyConv3dBuilder {
+    crate::runtime::setters! {
+        #[doc = " Channels of the output. Python default: `None`; required."] out_channels(impl Into<Value>) c"out_channels" => |value| value.into();
+        #[doc = " The window: an integer or (depth, height, width). Python default: `None`; required."] kernel_size(impl Into<Value>) c"kernel_size" => |value| value.into();
+        #[doc = " The step: an integer or a triple. Python default: `1`."] stride(impl Into<Value>) c"stride" => |value| value.into();
+        #[doc = " An integer, a triple, 'valid' or 'same'. Python default: `0`."] padding(impl Into<Value>) c"padding" => |value| value.into();
+        #[doc = " The spacing between kernel taps. Python default: `1`."] dilation(impl Into<Value>) c"dilation" => |value| value.into();
+        #[doc = " Channel groups. Python default: `1`."] groups(impl Into<Value>) c"groups" => |value| value.into();
+        #[doc = " Add a learned bias per output channel. Python default: `True`."] bias(impl Into<Value>) c"bias" => |value| value.into();
+    }
+
+}
+
+impl LazyConv3d {
+    crate::runtime::estimator_members!("LazyConv3d", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// A 3-D max pool, as PyTorch's nn.MaxPool3d, for Sequential.
+    MaxPool3d,
+    /// The builder of [`MaxPool3d`]: one setter per parameter of the Python class `MaxPool3d`.
+    MaxPool3dBuilder, c"MaxPool3d", plain
+}
+
+impl MaxPool3dBuilder {
+    crate::runtime::setters! {
+        #[doc = " The window: an integer or a triple. Python default: `None`; required."] kernel_size(impl Into<Value>) c"kernel_size" => |value| value.into();
+        #[doc = " The step; None is kernel_size. Python default: `None`."] stride(impl Into<Value>) c"stride" => |value| value.into();
+        #[doc = " Implicit padding, at most half of the window. Python default: `0`."] padding(impl Into<Value>) c"padding" => |value| value.into();
+        #[doc = " The spacing between window taps. Python default: `1`."] dilation(impl Into<Value>) c"dilation" => |value| value.into();
+        #[doc = " Must be False: the pooled values only. Python default: `False`."] return_indices(impl Into<Value>) c"return_indices" => |value| value.into();
+        #[doc = " Round the output size up. Python default: `False`."] ceil_mode(impl Into<Value>) c"ceil_mode" => |value| value.into();
+    }
+
+}
+
+impl MaxPool3d {
+    crate::runtime::estimator_members!("MaxPool3d", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// A 3-D average pool, as PyTorch's nn.AvgPool3d, for Sequential.
+    AvgPool3d,
+    /// The builder of [`AvgPool3d`]: one setter per parameter of the Python class `AvgPool3d`.
+    AvgPool3dBuilder, c"AvgPool3d", plain
+}
+
+impl AvgPool3dBuilder {
+    crate::runtime::setters! {
+        #[doc = " The window: an integer or a triple. Python default: `None`; required."] kernel_size(impl Into<Value>) c"kernel_size" => |value| value.into();
+        #[doc = " The step; None is kernel_size. Python default: `None`."] stride(impl Into<Value>) c"stride" => |value| value.into();
+        #[doc = " Implicit zero padding, at most half of the window. Python default: `0`."] padding(impl Into<Value>) c"padding" => |value| value.into();
+        #[doc = " Round the output size up. Python default: `False`."] ceil_mode(impl Into<Value>) c"ceil_mode" => |value| value.into();
+        #[doc = " Count the padding in the average. Python default: `True`."] count_include_pad(impl Into<Value>) c"count_include_pad" => |value| value.into();
+        #[doc = " The divisor instead of the window size. Python default: `None`."] divisor_override(impl Into<Value>) c"divisor_override" => |value| value.into();
+    }
+
+}
+
+impl AvgPool3d {
+    crate::runtime::estimator_members!("AvgPool3d", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// An adaptive 3-D average pool to output_size, as PyTorch's nn.AdaptiveAvgPool3d, for Sequential.
+    AdaptiveAvgPool3d,
+    /// The builder of [`AdaptiveAvgPool3d`]: one setter per parameter of the Python class `AdaptiveAvgPool3d`.
+    AdaptiveAvgPool3dBuilder, c"AdaptiveAvgPool3d", plain
+}
+
+impl AdaptiveAvgPool3dBuilder {
+    crate::runtime::setters! {
+        #[doc = " The output size: an integer or (depth, height, width). Python default: `None`; required."] output_size(impl Into<Value>) c"output_size" => |value| value.into();
+    }
+
+}
+
+impl AdaptiveAvgPool3d {
+    crate::runtime::estimator_members!("AdaptiveAvgPool3d", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// A 3-D transposed convolution, as PyTorch's nn.LazyConvTranspose3d(out_channels, kernel_size, stride=1, padding=0, output_padding=0, groups=1, bias=True, dilation=1), for Sequential: the input channels are taken from the previous layer (ConvTranspose3d takes them explicitly).
+    LazyConvTranspose3d,
+    /// The builder of [`LazyConvTranspose3d`]: one setter per parameter of the Python class `LazyConvTranspose3d`.
+    LazyConvTranspose3dBuilder, c"LazyConvTranspose3d", plain
+}
+
+impl LazyConvTranspose3dBuilder {
+    crate::runtime::setters! {
+        #[doc = " Channels of the output. Python default: `None`; required."] out_channels(impl Into<Value>) c"out_channels" => |value| value.into();
+        #[doc = " The window: an integer or a triple. Python default: `None`; required."] kernel_size(impl Into<Value>) c"kernel_size" => |value| value.into();
+        #[doc = " The step between the input positions in the output. Python default: `1`."] stride(impl Into<Value>) c"stride" => |value| value.into();
+        #[doc = " Positions removed at both ends of each output axis. Python default: `0`."] padding(impl Into<Value>) c"padding" => |value| value.into();
+        #[doc = " Positions added at the end of each output axis, smaller than the stride (at most 127). Python default: `0`."] output_padding(impl Into<Value>) c"output_padding" => |value| value.into();
+        #[doc = " Channel groups. Python default: `1`."] groups(impl Into<Value>) c"groups" => |value| value.into();
+        #[doc = " Add a learned bias per output channel. Python default: `True`."] bias(impl Into<Value>) c"bias" => |value| value.into();
+        #[doc = " The spacing between kernel taps (at most 127). Python default: `1`."] dilation(impl Into<Value>) c"dilation" => |value| value.into();
+    }
+
+}
+
+impl LazyConvTranspose3d {
+    crate::runtime::estimator_members!("LazyConvTranspose3d", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// A batch normalization over the channels of 3-D samples, as PyTorch's nn.BatchNorm3d, for Sequential.
+    BatchNorm3d,
+    /// The builder of [`BatchNorm3d`]: one setter per parameter of the Python class `BatchNorm3d`.
+    BatchNorm3dBuilder, c"BatchNorm3d", plain
+}
+
+impl BatchNorm3dBuilder {
+    crate::runtime::setters! {
+        #[doc = " Channels of the input. Python default: `None`; required."] num_features(impl Into<Value>) c"num_features" => |value| value.into();
+        #[doc = " Added to the variance; positive. Python default: `1e-05`."] eps(impl Into<Value>) c"eps" => |value| value.into();
+        #[doc = " The running statistics' update weight, in [0, 1]. Python default: `0.1`."] momentum(impl Into<Value>) c"momentum" => |value| value.into();
+        #[doc = " Must be True: a learned scale and shift. Python default: `True`."] affine(impl Into<Value>) c"affine" => |value| value.into();
+        #[doc = " Must be True: predict normalizes with the running statistics. Python default: `True`."] track_running_stats(impl Into<Value>) c"track_running_stats" => |value| value.into();
+    }
+
+}
+
+impl BatchNorm3d {
+    crate::runtime::estimator_members!("BatchNorm3d", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// An instance normalization of 3-D samples, as PyTorch's nn.InstanceNorm3d, for Sequential.
+    InstanceNorm3d,
+    /// The builder of [`InstanceNorm3d`]: one setter per parameter of the Python class `InstanceNorm3d`.
+    InstanceNorm3dBuilder, c"InstanceNorm3d", plain
+}
+
+impl InstanceNorm3dBuilder {
+    crate::runtime::setters! {
+        #[doc = " Channels of the input. Python default: `None`; required."] num_features(impl Into<Value>) c"num_features" => |value| value.into();
+        #[doc = " Added to the variance; positive. Python default: `1e-05`."] eps(impl Into<Value>) c"eps" => |value| value.into();
+        #[doc = " The running statistics' update weight, in [0, 1]. Python default: `0.1`."] momentum(impl Into<Value>) c"momentum" => |value| value.into();
+        #[doc = " Learn a scale and shift. Python default: `False`."] affine(impl Into<Value>) c"affine" => |value| value.into();
+        #[doc = " Keep running statistics for predict. Python default: `False`."] track_running_stats(impl Into<Value>) c"track_running_stats" => |value| value.into();
+    }
+
+}
+
+impl InstanceNorm3d {
+    crate::runtime::estimator_members!("InstanceNorm3d", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// A SiLU (swish) activation, x sigmoid(x), as PyTorch's nn.SiLU, for Sequential.
+    SiLU,
+    /// The builder of [`SiLU`]: one setter per parameter of the Python class `SiLU`.
+    SiLUBuilder, c"SiLU", plain
+}
+
+impl SiLUBuilder {
+    crate::runtime::setters! {
+        #[doc = " Accepted as PyTorch's; the answer is the same either way (the model computes out of place). Python default: `False`."] inplace(impl Into<Value>) c"inplace" => |value| value.into();
+    }
+
+}
+
+impl SiLU {
+    crate::runtime::estimator_members!("SiLU", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// A GELU activation, as PyTorch's nn.GELU(approximate='none'), for Sequential.
+    GELU,
+    /// The builder of [`GELU`]: one setter per parameter of the Python class `GELU`.
+    GELUBuilder, c"GELU", plain
+}
+
+impl GELUBuilder {
+    crate::runtime::setters! {
+        #[doc = " 'none' or 'tanh'. Python default: `'none'`."] approximate(impl Into<Value>) c"approximate" => |value| value.into();
+    }
+
+}
+
+impl GELU {
+    crate::runtime::estimator_members!("GELU", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// A softplus activation, log(1 + exp(x)), as PyTorch's nn.Softplus() at its defaults (beta 1, threshold 20: PyTorch's beta and threshold arguments are not taken), for Sequential.
+    Softplus,
+    /// The builder of [`Softplus`]: one setter per parameter of the Python class `Softplus`.
+    SoftplusBuilder, c"Softplus", plain
+}
+
+impl SoftplusBuilder {
+    crate::runtime::setters! {
+    }
+
+}
+
+impl Softplus {
+    crate::runtime::estimator_members!("Softplus", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// An identity layer, as PyTorch's nn.Identity, for Sequential.
+    Identity,
+    /// The builder of [`Identity`]: one setter per parameter of the Python class `Identity`.
+    IdentityBuilder, c"Identity", plain
+}
+
+impl IdentityBuilder {
+    crate::runtime::setters! {
+    }
+
+}
+
+impl Identity {
+    crate::runtime::estimator_members!("Identity", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// A leaky ReLU activation, as PyTorch's nn.LeakyReLU(negative_slope=0.01, inplace=False), for Sequential.
+    LeakyReLU,
+    /// The builder of [`LeakyReLU`]: one setter per parameter of the Python class `LeakyReLU`.
+    LeakyReLUBuilder, c"LeakyReLU", plain
+}
+
+impl LeakyReLUBuilder {
+    crate::runtime::setters! {
+        #[doc = " The slope below zero; finite. Python default: `0.01`."] negative_slope(impl Into<Value>) c"negative_slope" => |value| value.into();
+        #[doc = " Accepted as PyTorch's; the answer is the same either way (the model computes out of place). Python default: `False`."] inplace(impl Into<Value>) c"inplace" => |value| value.into();
+    }
+
+}
+
+impl LeakyReLU {
+    crate::runtime::estimator_members!("LeakyReLU", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// An ELU activation, as PyTorch's nn.ELU(alpha=1.0, inplace=False), for Sequential.
+    ELU,
+    /// The builder of [`ELU`]: one setter per parameter of the Python class `ELU`.
+    ELUBuilder, c"ELU", plain
+}
+
+impl ELUBuilder {
+    crate::runtime::setters! {
+        #[doc = " The saturation value; finite. Python default: `1.0`."] alpha(impl Into<Value>) c"alpha" => |value| value.into();
+        #[doc = " Accepted as PyTorch's; the answer is the same either way (the model computes out of place). Python default: `False`."] inplace(impl Into<Value>) c"inplace" => |value| value.into();
+    }
+
+}
+
+impl ELU {
+    crate::runtime::estimator_members!("ELU", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// A PReLU activation with a learned slope, as PyTorch's nn.PReLU(num_parameters=1, init=0.25), for Sequential.
+    PReLU,
+    /// The builder of [`PReLU`]: one setter per parameter of the Python class `PReLU`.
+    PReLUBuilder, c"PReLU", plain
+}
+
+impl PReLUBuilder {
+    crate::runtime::setters! {
+        #[doc = " 1, or one slope per channel. Python default: `1`."] num_parameters(impl Into<Value>) c"num_parameters" => |value| value.into();
+        #[doc = " The initial slope, greater than -1. Python default: `0.25`."] init(impl Into<Value>) c"init" => |value| value.into();
+    }
+
+}
+
+impl PReLU {
+    crate::runtime::estimator_members!("PReLU", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// A Mish activation, x tanh(softplus(x)), as PyTorch's nn.Mish, for Sequential.
+    Mish,
+    /// The builder of [`Mish`]: one setter per parameter of the Python class `Mish`.
+    MishBuilder, c"Mish", plain
+}
+
+impl MishBuilder {
+    crate::runtime::setters! {
+        #[doc = " Accepted as PyTorch's; the answer is the same either way (the model computes out of place). Python default: `False`."] inplace(impl Into<Value>) c"inplace" => |value| value.into();
+    }
+
+}
+
+impl Mish {
+    crate::runtime::estimator_members!("Mish", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// A hard swish activation, x relu6(x + 3) / 6, as PyTorch's nn.Hardswish, for Sequential.
+    Hardswish,
+    /// The builder of [`Hardswish`]: one setter per parameter of the Python class `Hardswish`.
+    HardswishBuilder, c"Hardswish", plain
+}
+
+impl HardswishBuilder {
+    crate::runtime::setters! {
+        #[doc = " Accepted as PyTorch's; the answer is the same either way (the model computes out of place). Python default: `False`."] inplace(impl Into<Value>) c"inplace" => |value| value.into();
+    }
+
+}
+
+impl Hardswish {
+    crate::runtime::estimator_members!("Hardswish", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// A hard sigmoid activation, relu6(x + 3) / 6, as PyTorch's nn.Hardsigmoid, for Sequential.
+    Hardsigmoid,
+    /// The builder of [`Hardsigmoid`]: one setter per parameter of the Python class `Hardsigmoid`.
+    HardsigmoidBuilder, c"Hardsigmoid", plain
+}
+
+impl HardsigmoidBuilder {
+    crate::runtime::setters! {
+        #[doc = " Accepted as PyTorch's; the answer is the same either way (the model computes out of place). Python default: `False`."] inplace(impl Into<Value>) c"inplace" => |value| value.into();
+    }
+
+}
+
+impl Hardsigmoid {
+    crate::runtime::estimator_members!("Hardsigmoid", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// A ReLU6 activation, min(max(x, 0), 6), as PyTorch's nn.ReLU6, for Sequential.
+    ReLU6,
+    /// The builder of [`ReLU6`]: one setter per parameter of the Python class `ReLU6`.
+    ReLU6Builder, c"ReLU6", plain
+}
+
+impl ReLU6Builder {
+    crate::runtime::setters! {
+        #[doc = " Accepted as PyTorch's; the answer is the same either way (the model computes out of place). Python default: `False`."] inplace(impl Into<Value>) c"inplace" => |value| value.into();
+    }
+
+}
+
+impl ReLU6 {
+    crate::runtime::estimator_members!("ReLU6", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// A hardtanh activation, as PyTorch's nn.Hardtanh(min_val=-1.0, max_val=1.0, inplace=False), for Sequential.
+    Hardtanh,
+    /// The builder of [`Hardtanh`]: one setter per parameter of the Python class `Hardtanh`.
+    HardtanhBuilder, c"Hardtanh", plain
+}
+
+impl HardtanhBuilder {
+    crate::runtime::setters! {
+        #[doc = " The lower bound. Python default: `-1.0`."] min_val(impl Into<Value>) c"min_val" => |value| value.into();
+        #[doc = " The upper bound, greater than min_val. Python default: `1.0`."] max_val(impl Into<Value>) c"max_val" => |value| value.into();
+        #[doc = " Accepted as PyTorch's; the answer is the same either way (the model computes out of place). Python default: `False`."] inplace(impl Into<Value>) c"inplace" => |value| value.into();
+    }
+
+}
+
+impl Hardtanh {
+    crate::runtime::estimator_members!("Hardtanh", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// A SELU activation, as PyTorch's nn.SELU, for Sequential.
+    SELU,
+    /// The builder of [`SELU`]: one setter per parameter of the Python class `SELU`.
+    SELUBuilder, c"SELU", plain
+}
+
+impl SELUBuilder {
+    crate::runtime::setters! {
+        #[doc = " Accepted as PyTorch's; the answer is the same either way (the model computes out of place). Python default: `False`."] inplace(impl Into<Value>) c"inplace" => |value| value.into();
+    }
+
+}
+
+impl SELU {
+    crate::runtime::estimator_members!("SELU", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// A CELU activation, as PyTorch's nn.CELU(alpha=1.0, inplace=False), for Sequential.
+    CELU,
+    /// The builder of [`CELU`]: one setter per parameter of the Python class `CELU`.
+    CELUBuilder, c"CELU", plain
+}
+
+impl CELUBuilder {
+    crate::runtime::setters! {
+        #[doc = " The scale; finite and not 0. Python default: `1.0`."] alpha(impl Into<Value>) c"alpha" => |value| value.into();
+        #[doc = " Accepted as PyTorch's; the answer is the same either way (the model computes out of place). Python default: `False`."] inplace(impl Into<Value>) c"inplace" => |value| value.into();
+    }
+
+}
+
+impl CELU {
+    crate::runtime::estimator_members!("CELU", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// A softsign activation, x / (1 + |x|), as PyTorch's nn.Softsign, for Sequential.
+    Softsign,
+    /// The builder of [`Softsign`]: one setter per parameter of the Python class `Softsign`.
+    SoftsignBuilder, c"Softsign", plain
+}
+
+impl SoftsignBuilder {
+    crate::runtime::setters! {
+    }
+
+}
+
+impl Softsign {
+    crate::runtime::estimator_members!("Softsign", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// A tanhshrink activation, x - tanh(x), as PyTorch's nn.Tanhshrink, for Sequential.
+    Tanhshrink,
+    /// The builder of [`Tanhshrink`]: one setter per parameter of the Python class `Tanhshrink`.
+    TanhshrinkBuilder, c"Tanhshrink", plain
+}
+
+impl TanhshrinkBuilder {
+    crate::runtime::setters! {
+    }
+
+}
+
+impl Tanhshrink {
+    crate::runtime::estimator_members!("Tanhshrink", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// A log-sigmoid activation, as PyTorch's nn.LogSigmoid, for Sequential.
+    LogSigmoid,
+    /// The builder of [`LogSigmoid`]: one setter per parameter of the Python class `LogSigmoid`.
+    LogSigmoidBuilder, c"LogSigmoid", plain
+}
+
+impl LogSigmoidBuilder {
+    crate::runtime::setters! {
+    }
+
+}
+
+impl LogSigmoid {
+    crate::runtime::estimator_members!("LogSigmoid", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// A hard shrink, as PyTorch's nn.Hardshrink(lambd=0.5), for Sequential.
+    Hardshrink,
+    /// The builder of [`Hardshrink`]: one setter per parameter of the Python class `Hardshrink`.
+    HardshrinkBuilder, c"Hardshrink", plain
+}
+
+impl HardshrinkBuilder {
+    crate::runtime::setters! {
+        #[doc = " The threshold; finite. Python default: `0.5`."] lambd(impl Into<Value>) c"lambd" => |value| value.into();
+    }
+
+}
+
+impl Hardshrink {
+    crate::runtime::estimator_members!("Hardshrink", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// A soft shrink, as PyTorch's nn.Softshrink(lambd=0.5), for Sequential.
+    Softshrink,
+    /// The builder of [`Softshrink`]: one setter per parameter of the Python class `Softshrink`.
+    SoftshrinkBuilder, c"Softshrink", plain
+}
+
+impl SoftshrinkBuilder {
+    crate::runtime::setters! {
+        #[doc = " The threshold; finite, 0 or greater. Python default: `0.5`."] lambd(impl Into<Value>) c"lambd" => |value| value.into();
+    }
+
+}
+
+impl Softshrink {
+    crate::runtime::estimator_members!("Softshrink", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// A threshold, as PyTorch's nn.Threshold(threshold, value, inplace=False), for Sequential.
+    Threshold,
+    /// The builder of [`Threshold`]: one setter per parameter of the Python class `Threshold`.
+    ThresholdBuilder, c"Threshold", plain
+}
+
+impl ThresholdBuilder {
+    crate::runtime::setters! {
+        #[doc = " The threshold. Python default: `None`; required."] threshold(impl Into<Value>) c"threshold" => |value| value.into();
+        #[doc = " The value written at or below the threshold. Python default: `None`; required."] value(impl Into<Value>) c"value" => |value| value.into();
+        #[doc = " Accepted as PyTorch's; the answer is the same either way (the model computes out of place). Python default: `False`."] inplace(impl Into<Value>) c"inplace" => |value| value.into();
+    }
+
+}
+
+impl Threshold {
+    crate::runtime::estimator_members!("Threshold", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// A softmin over axis dim, as PyTorch's nn.Softmin, for Sequential.
+    Softmin,
+    /// The builder of [`Softmin`]: one setter per parameter of the Python class `Softmin`.
+    SoftminBuilder, c"Softmin", plain
+}
+
+impl SoftminBuilder {
+    crate::runtime::setters! {
+        #[doc = " The axis, counted with the batch axis. Python default: `-1`."] dim(impl Into<Value>) c"dim" => |value| value.into();
+    }
+
+}
+
+impl Softmin {
+    crate::runtime::estimator_members!("Softmin", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// A gated linear unit over axis dim, as PyTorch's nn.GLU(dim=-1), for Sequential.
+    GLU,
+    /// The builder of [`GLU`]: one setter per parameter of the Python class `GLU`.
+    GLUBuilder, c"GLU", plain
+}
+
+impl GLUBuilder {
+    crate::runtime::setters! {
+        #[doc = " The axis split in two, counted with the batch axis. Python default: `-1`."] dim(impl Into<Value>) c"dim" => |value| value.into();
+    }
+
+}
+
+impl GLU {
+    crate::runtime::estimator_members!("GLU", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// An RMS normalization over the last axis, as PyTorch's nn.RMSNorm(normalized_shape, eps), for Sequential: normalized_shape is one integer, checked against the input's last axis; eps defaults to 1e-6 (PyTorch's None means the float32 machine epsilon).
+    RMSNorm,
+    /// The builder of [`RMSNorm`]: one setter per parameter of the Python class `RMSNorm`.
+    RMSNormBuilder, c"RMSNorm", plain
+}
+
+impl RMSNormBuilder {
+    crate::runtime::setters! {
+        #[doc = " The input size, checked against what the previous layer gives (the layer method and the Lazy class take it from the input). Python default: `None`; required."] normalized_shape(impl Into<Value>) c"normalized_shape" => |value| value.into();
+        #[doc = " Added to the mean square; positive. Python default: `1e-06`."] eps(impl Into<Value>) c"eps" => |value| value.into();
+    }
+
+}
+
+impl RMSNorm {
+    crate::runtime::estimator_members!("RMSNorm", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// A long short-term memory layer as PyTorch's nn.LSTM(input_size, hidden_size, num_layers=1, bias=True, batch_first=False, dropout=0.0, bidirectional=False, proj_size=0), for Sequential: `input_size` is checked against the features the previous layer gives. As a layer of a Sequential it returns its output sequence (or, with output='final', the last step), not torch's (output, (h_n, c_n)) pair.
+    LSTM,
+    /// The builder of [`LSTM`]: one setter per parameter of the Python class `LSTM`.
+    LSTMBuilder, c"LSTM", plain
+}
+
+impl LSTMBuilder {
+    crate::runtime::setters! {
+        #[doc = " The input size, checked against what the previous layer gives (the layer method and the Lazy class take it from the input). Python default: `None`; required."] input_size(impl Into<Value>) c"input_size" => |value| value.into();
+        #[doc = " The size of the hidden state. Python default: `None`; required."] hidden_size(impl Into<Value>) c"hidden_size" => |value| value.into();
+        #[doc = " Stacked recurrent layers. Python default: `1`."] num_layers(impl Into<Value>) c"num_layers" => |value| value.into();
+        #[doc = " Learned biases; must be True (bias=False is refused). Python default: `True`."] bias(impl Into<Value>) c"bias" => |value| value.into();
+        #[doc = " PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, features); True: (batch, length, features). fit, predict and predict_proba take one row per sample, (n_samples, length, features), either way. Every sequence layer of one model takes the same value. Python default: `False`."] batch_first(impl Into<Value>) c"batch_first" => |value| value.into();
+        #[doc = " Dropout after every layer but the last, in [0, 1). Python default: `0.0`."] dropout(impl Into<Value>) c"dropout" => |value| value.into();
+        #[doc = " Also run each layer backwards and join the two. Python default: `False`."] bidirectional(impl Into<Value>) c"bidirectional" => |value| value.into();
+        #[doc = " A projected LSTM's output size (0: none). Python default: `0`."] proj_size(impl Into<Value>) c"proj_size" => |value| value.into();
+        #[doc = " 'sequence' (every step's state) or 'final'. Python default: `'sequence'`."] output(impl Into<Value>) c"output" => |value| value.into();
+    }
+
+}
+
+impl LSTM {
+    crate::runtime::estimator_members!("LSTM", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// A gated recurrent unit layer as PyTorch's nn.GRU(input_size, hidden_size, num_layers=1, bias=True, batch_first=False, dropout=0.0, bidirectional=False), for Sequential: `input_size` is checked against the features the previous layer gives. As a layer of a Sequential it returns its output sequence (or the last step), not torch's (output, h_n) pair.
+    GRU,
+    /// The builder of [`GRU`]: one setter per parameter of the Python class `GRU`.
+    GRUBuilder, c"GRU", plain
+}
+
+impl GRUBuilder {
+    crate::runtime::setters! {
+        #[doc = " The input size, checked against what the previous layer gives (the layer method and the Lazy class take it from the input). Python default: `None`; required."] input_size(impl Into<Value>) c"input_size" => |value| value.into();
+        #[doc = " The size of the hidden state. Python default: `None`; required."] hidden_size(impl Into<Value>) c"hidden_size" => |value| value.into();
+        #[doc = " Stacked recurrent layers. Python default: `1`."] num_layers(impl Into<Value>) c"num_layers" => |value| value.into();
+        #[doc = " Learned biases; must be True (bias=False is refused). Python default: `True`."] bias(impl Into<Value>) c"bias" => |value| value.into();
+        #[doc = " PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, features); True: (batch, length, features). fit, predict and predict_proba take one row per sample, (n_samples, length, features), either way. Every sequence layer of one model takes the same value. Python default: `False`."] batch_first(impl Into<Value>) c"batch_first" => |value| value.into();
+        #[doc = " Dropout after every layer but the last, in [0, 1). Python default: `0.0`."] dropout(impl Into<Value>) c"dropout" => |value| value.into();
+        #[doc = " Also run each layer backwards and join the two. Python default: `False`."] bidirectional(impl Into<Value>) c"bidirectional" => |value| value.into();
+        #[doc = " 'sequence' (every step's state) or 'final'. Python default: `'sequence'`."] output(impl Into<Value>) c"output" => |value| value.into();
+    }
+
+}
+
+impl GRU {
+    crate::runtime::estimator_members!("GRU", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// An Elman recurrent layer as PyTorch's nn.RNN(input_size, hidden_size, num_layers=1, nonlinearity='tanh', bias=True, batch_first=False, dropout=0.0, bidirectional=False), for Sequential: `input_size` is checked against the features the previous layer gives. As a layer of a Sequential it returns its output sequence (or the last step), not torch's (output, h_n) pair.
+    RNN,
+    /// The builder of [`RNN`]: one setter per parameter of the Python class `RNN`.
+    RNNBuilder, c"RNN", plain
+}
+
+impl RNNBuilder {
+    crate::runtime::setters! {
+        #[doc = " The input size, checked against what the previous layer gives (the layer method and the Lazy class take it from the input). Python default: `None`; required."] input_size(impl Into<Value>) c"input_size" => |value| value.into();
+        #[doc = " The size of the hidden state. Python default: `None`; required."] hidden_size(impl Into<Value>) c"hidden_size" => |value| value.into();
+        #[doc = " Stacked recurrent layers. Python default: `1`."] num_layers(impl Into<Value>) c"num_layers" => |value| value.into();
+        #[doc = " Must be 'tanh' ('relu' is refused). Python default: `'tanh'`."] nonlinearity(impl Into<Value>) c"nonlinearity" => |value| value.into();
+        #[doc = " Learned biases; must be True (bias=False is refused). Python default: `True`."] bias(impl Into<Value>) c"bias" => |value| value.into();
+        #[doc = " PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, features); True: (batch, length, features). fit, predict and predict_proba take one row per sample, (n_samples, length, features), either way. Every sequence layer of one model takes the same value. Python default: `False`."] batch_first(impl Into<Value>) c"batch_first" => |value| value.into();
+        #[doc = " Dropout after every layer but the last, in [0, 1). Python default: `0.0`."] dropout(impl Into<Value>) c"dropout" => |value| value.into();
+        #[doc = " Also run each layer backwards and join the two. Python default: `False`."] bidirectional(impl Into<Value>) c"bidirectional" => |value| value.into();
+        #[doc = " 'sequence' (every step's state) or 'final'. Python default: `'sequence'`."] output(impl Into<Value>) c"output" => |value| value.into();
+    }
+
+}
+
+impl RNN {
+    crate::runtime::estimator_members!("RNN", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// A group normalization, as PyTorch's nn.GroupNorm(num_groups, num_channels, eps=1e-05, affine=True), for Sequential.
+    GroupNorm,
+    /// The builder of [`GroupNorm`]: one setter per parameter of the Python class `GroupNorm`.
+    GroupNormBuilder, c"GroupNorm", plain
+}
+
+impl GroupNormBuilder {
+    crate::runtime::setters! {
+        #[doc = " The channel groups. Python default: `None`; required."] num_groups(impl Into<Value>) c"num_groups" => |value| value.into();
+        #[doc = " Channels of the input, divisible by num_groups. Python default: `None`; required."] num_channels(impl Into<Value>) c"num_channels" => |value| value.into();
+        #[doc = " Added to the variance; positive. Python default: `1e-05`."] eps(impl Into<Value>) c"eps" => |value| value.into();
+        #[doc = " Learn a scale and shift per channel. Python default: `True`."] affine(impl Into<Value>) c"affine" => |value| value.into();
+    }
+
+}
+
+impl GroupNorm {
+    crate::runtime::estimator_members!("GroupNorm", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// An instance normalization of 1-D samples, as PyTorch's nn.InstanceNorm1d, for Sequential.
+    InstanceNorm1d,
+    /// The builder of [`InstanceNorm1d`]: one setter per parameter of the Python class `InstanceNorm1d`.
+    InstanceNorm1dBuilder, c"InstanceNorm1d", plain
+}
+
+impl InstanceNorm1dBuilder {
+    crate::runtime::setters! {
+        #[doc = " Channels of the input. Python default: `None`; required."] num_features(impl Into<Value>) c"num_features" => |value| value.into();
+        #[doc = " Added to the variance; positive. Python default: `1e-05`."] eps(impl Into<Value>) c"eps" => |value| value.into();
+        #[doc = " The running statistics' update weight, in [0, 1]. Python default: `0.1`."] momentum(impl Into<Value>) c"momentum" => |value| value.into();
+        #[doc = " Learn a scale and shift. Python default: `False`."] affine(impl Into<Value>) c"affine" => |value| value.into();
+        #[doc = " Keep running statistics for predict. Python default: `False`."] track_running_stats(impl Into<Value>) c"track_running_stats" => |value| value.into();
+    }
+
+}
+
+impl InstanceNorm1d {
+    crate::runtime::estimator_members!("InstanceNorm1d", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// An instance normalization of 2-D samples, as PyTorch's nn.InstanceNorm2d, for Sequential.
+    InstanceNorm2d,
+    /// The builder of [`InstanceNorm2d`]: one setter per parameter of the Python class `InstanceNorm2d`.
+    InstanceNorm2dBuilder, c"InstanceNorm2d", plain
+}
+
+impl InstanceNorm2dBuilder {
+    crate::runtime::setters! {
+        #[doc = " Channels of the input. Python default: `None`; required."] num_features(impl Into<Value>) c"num_features" => |value| value.into();
+        #[doc = " Added to the variance; positive. Python default: `1e-05`."] eps(impl Into<Value>) c"eps" => |value| value.into();
+        #[doc = " The running statistics' update weight, in [0, 1]. Python default: `0.1`."] momentum(impl Into<Value>) c"momentum" => |value| value.into();
+        #[doc = " Learn a scale and shift. Python default: `False`."] affine(impl Into<Value>) c"affine" => |value| value.into();
+        #[doc = " Keep running statistics for predict. Python default: `False`."] track_running_stats(impl Into<Value>) c"track_running_stats" => |value| value.into();
+    }
+
+}
+
+impl InstanceNorm2d {
+    crate::runtime::estimator_members!("InstanceNorm2d", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// Multi-head attention as PyTorch's nn.MultiheadAttention(embed_dim, num_heads, dropout=0.0, bias=True, add_bias_kv=False, add_zero_attn=False, kdim=None, vdim=None, batch_first=False), for Sequential: self-attention on the previous layer's output (or keys and values from the earlier layer `source`); as a layer of a Sequential it returns the attention output, not torch's (output, weights) pair.
+    MultiheadAttention,
+    /// The builder of [`MultiheadAttention`]: one setter per parameter of the Python class `MultiheadAttention`.
+    MultiheadAttentionBuilder, c"MultiheadAttention", plain
+}
+
+impl MultiheadAttentionBuilder {
+    crate::runtime::setters! {
+        #[doc = " The model width. Python default: `None`; required."] embed_dim(impl Into<Value>) c"embed_dim" => |value| value.into();
+        #[doc = " The heads; divides embed_dim. Python default: `None`; required."] num_heads(impl Into<Value>) c"num_heads" => |value| value.into();
+        #[doc = " Dropout on the attention weights. Python default: `0.0`."] dropout(impl Into<Value>) c"dropout" => |value| value.into();
+        #[doc = " Biases on the projections. Python default: `True`."] bias(impl Into<Value>) c"bias" => |value| value.into();
+        #[doc = " Must be False. Python default: `False`."] add_bias_kv(impl Into<Value>) c"add_bias_kv" => |value| value.into();
+        #[doc = " Must be False. Python default: `False`."] add_zero_attn(impl Into<Value>) c"add_zero_attn" => |value| value.into();
+        #[doc = " The keys' width (with source). Python default: `None`."] kdim(impl Into<Value>) c"kdim" => |value| value.into();
+        #[doc = " The values' width, equal to kdim. Python default: `None`."] vdim(impl Into<Value>) c"vdim" => |value| value.into();
+        #[doc = " PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, embed_dim); True: (batch, length, embed_dim). fit, predict and predict_proba take one row per sample either way. Every sequence layer of one model takes the same value (lane w640b: was True only). Python default: `False`."] batch_first(impl Into<Value>) c"batch_first" => |value| value.into();
+        #[doc = " The earlier layer the keys and values read (None: self-attention). Python default: `None`."] source(impl Into<Value>) c"source" => |value| value.into();
+        #[doc = " Mask the future positions. Python default: `False`."] is_causal(impl Into<Value>) c"is_causal" => |value| value.into();
+        #[doc = " None or 'causal'. Python default: `None`."] attn_mask(impl Into<Value>) c"attn_mask" => |value| value.into();
+        #[doc = " Mask the padded keys (the fit's lengths). Python default: `False`."] key_padding_mask(impl Into<Value>) c"key_padding_mask" => |value| value.into();
+    }
+
+}
+
+impl MultiheadAttention {
+    crate::runtime::estimator_members!("MultiheadAttention", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// A transformer encoder layer as PyTorch's nn.TransformerEncoderLayer(d_model, nhead, dim_feedforward=2048, dropout=0.1, activation='relu', layer_norm_eps=1e-05, batch_first=False, norm_first=False, bias=True), for Sequential.
+    TransformerEncoderLayer,
+    /// The builder of [`TransformerEncoderLayer`]: one setter per parameter of the Python class `TransformerEncoderLayer`.
+    TransformerEncoderLayerBuilder, c"TransformerEncoderLayer", plain
+}
+
+impl TransformerEncoderLayerBuilder {
+    crate::runtime::setters! {
+        #[doc = " The model width. Python default: `None`; required."] d_model(impl Into<Value>) c"d_model" => |value| value.into();
+        #[doc = " The heads; divides d_model. Python default: `None`; required."] nhead(impl Into<Value>) c"nhead" => |value| value.into();
+        #[doc = " The feed-forward width. Python default: `2048`."] dim_feedforward(impl Into<Value>) c"dim_feedforward" => |value| value.into();
+        #[doc = " Dropout. Python default: `0.1`."] dropout(impl Into<Value>) c"dropout" => |value| value.into();
+        #[doc = " 'relu' or 'gelu'. Python default: `'relu'`."] activation(impl Into<Value>) c"activation" => |value| value.into();
+        #[doc = " The norms' epsilon. Python default: `1e-05`."] layer_norm_eps(impl Into<Value>) c"layer_norm_eps" => |value| value.into();
+        #[doc = " PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, embed_dim); True: (batch, length, embed_dim). fit, predict and predict_proba take one row per sample either way. Every sequence layer of one model takes the same value (lane w640b: was True only). Python default: `False`."] batch_first(impl Into<Value>) c"batch_first" => |value| value.into();
+        #[doc = " Normalize before each block (pre-norm). Python default: `False`."] norm_first(impl Into<Value>) c"norm_first" => |value| value.into();
+        #[doc = " Must be True. Python default: `True`."] bias(impl Into<Value>) c"bias" => |value| value.into();
+        #[doc = " Mask the future positions. Python default: `False`."] is_causal(impl Into<Value>) c"is_causal" => |value| value.into();
+        #[doc = " Mask the padded keys. Python default: `False`."] key_padding_mask(impl Into<Value>) c"key_padding_mask" => |value| value.into();
+    }
+
+}
+
+impl TransformerEncoderLayer {
+    crate::runtime::estimator_members!("TransformerEncoderLayer", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// A transformer decoder layer as PyTorch's nn.TransformerDecoderLayer(d_model, nhead, dim_feedforward=2048, dropout=0.1, activation='relu', layer_norm_eps=1e-05, batch_first=False, norm_first=False, bias=True), for Sequential: the memory is the output of the earlier layer `memory` (a Sequential layer holds no tensor argument).
+    TransformerDecoderLayer,
+    /// The builder of [`TransformerDecoderLayer`]: one setter per parameter of the Python class `TransformerDecoderLayer`.
+    TransformerDecoderLayerBuilder, c"TransformerDecoderLayer", plain
+}
+
+impl TransformerDecoderLayerBuilder {
+    crate::runtime::setters! {
+        #[doc = " The model width. Python default: `None`; required."] d_model(impl Into<Value>) c"d_model" => |value| value.into();
+        #[doc = " The heads; divides d_model. Python default: `None`; required."] nhead(impl Into<Value>) c"nhead" => |value| value.into();
+        #[doc = " The feed-forward width. Python default: `2048`."] dim_feedforward(impl Into<Value>) c"dim_feedforward" => |value| value.into();
+        #[doc = " Dropout. Python default: `0.1`."] dropout(impl Into<Value>) c"dropout" => |value| value.into();
+        #[doc = " 'relu' or 'gelu'. Python default: `'relu'`."] activation(impl Into<Value>) c"activation" => |value| value.into();
+        #[doc = " The norms' epsilon. Python default: `1e-05`."] layer_norm_eps(impl Into<Value>) c"layer_norm_eps" => |value| value.into();
+        #[doc = " PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, embed_dim); True: (batch, length, embed_dim). fit, predict and predict_proba take one row per sample either way. Every sequence layer of one model takes the same value (lane w640b: was True only). Python default: `False`."] batch_first(impl Into<Value>) c"batch_first" => |value| value.into();
+        #[doc = " Normalize before each block (pre-norm). Python default: `False`."] norm_first(impl Into<Value>) c"norm_first" => |value| value.into();
+        #[doc = " Must be True. Python default: `True`."] bias(impl Into<Value>) c"bias" => |value| value.into();
+        #[doc = " The earlier layer the cross-attention reads (None: set by transformer_decoder). Python default: `None`."] memory(impl Into<Value>) c"memory" => |value| value.into();
+        #[doc = " Mask the future positions of the self-attention. Python default: `False`."] tgt_is_causal(impl Into<Value>) c"tgt_is_causal" => |value| value.into();
+        #[doc = " Mask the padded keys of the self-attention. Python default: `False`."] tgt_key_padding_mask(impl Into<Value>) c"tgt_key_padding_mask" => |value| value.into();
+        #[doc = " Mask the padded keys of the cross-attention. Python default: `False`."] memory_key_padding_mask(impl Into<Value>) c"memory_key_padding_mask" => |value| value.into();
+    }
+
+}
+
+impl TransformerDecoderLayer {
+    crate::runtime::estimator_members!("TransformerDecoderLayer", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// A 1-D transposed convolution, as PyTorch's nn.ConvTranspose1d(in_channels, out_channels, kernel_size, stride=1, padding=0, output_padding=0, groups=1, bias=True, dilation=1), for Sequential: in_channels is checked against the channels the previous layer gives.
+    ConvTranspose1d,
+    /// The builder of [`ConvTranspose1d`]: one setter per parameter of the Python class `ConvTranspose1d`.
+    ConvTranspose1dBuilder, c"ConvTranspose1d", plain
+}
+
+impl ConvTranspose1dBuilder {
+    crate::runtime::setters! {
+        #[doc = " The input size, checked against what the previous layer gives (the layer method and the Lazy class take it from the input). Python default: `None`; required."] in_channels(impl Into<Value>) c"in_channels" => |value| value.into();
+        #[doc = " Channels of the output. Python default: `None`; required."] out_channels(impl Into<Value>) c"out_channels" => |value| value.into();
+        #[doc = " The window. Python default: `None`; required."] kernel_size(impl Into<Value>) c"kernel_size" => |value| value.into();
+        #[doc = " The step between the input positions in the output. Python default: `1`."] stride(impl Into<Value>) c"stride" => |value| value.into();
+        #[doc = " Positions removed at both ends of the output. Python default: `0`."] padding(impl Into<Value>) c"padding" => |value| value.into();
+        #[doc = " Positions added at the end, smaller than the stride. Python default: `0`."] output_padding(impl Into<Value>) c"output_padding" => |value| value.into();
+        #[doc = " Channel groups; divides out_channels. Python default: `1`."] groups(impl Into<Value>) c"groups" => |value| value.into();
+        #[doc = " Add a learned bias per output channel. Python default: `True`."] bias(impl Into<Value>) c"bias" => |value| value.into();
+        #[doc = " The spacing between kernel taps. Python default: `1`."] dilation(impl Into<Value>) c"dilation" => |value| value.into();
+    }
+
+}
+
+impl ConvTranspose1d {
+    crate::runtime::estimator_members!("ConvTranspose1d", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// A 1-D transposed convolution, as PyTorch's nn.LazyConvTranspose1d(out_channels, kernel_size, ...), for Sequential: the input channels are taken from the previous layer.
+    LazyConvTranspose1d,
+    /// The builder of [`LazyConvTranspose1d`]: one setter per parameter of the Python class `LazyConvTranspose1d`.
+    LazyConvTranspose1dBuilder, c"LazyConvTranspose1d", plain
+}
+
+impl LazyConvTranspose1dBuilder {
+    crate::runtime::setters! {
+        #[doc = " Channels of the output. Python default: `None`; required."] out_channels(impl Into<Value>) c"out_channels" => |value| value.into();
+        #[doc = " The window. Python default: `None`; required."] kernel_size(impl Into<Value>) c"kernel_size" => |value| value.into();
+        #[doc = " The step between the input positions in the output. Python default: `1`."] stride(impl Into<Value>) c"stride" => |value| value.into();
+        #[doc = " Positions removed at both ends of the output. Python default: `0`."] padding(impl Into<Value>) c"padding" => |value| value.into();
+        #[doc = " Positions added at the end, smaller than the stride. Python default: `0`."] output_padding(impl Into<Value>) c"output_padding" => |value| value.into();
+        #[doc = " Channel groups; divides out_channels. Python default: `1`."] groups(impl Into<Value>) c"groups" => |value| value.into();
+        #[doc = " Add a learned bias per output channel. Python default: `True`."] bias(impl Into<Value>) c"bias" => |value| value.into();
+        #[doc = " The spacing between kernel taps. Python default: `1`."] dilation(impl Into<Value>) c"dilation" => |value| value.into();
+    }
+
+}
+
+impl LazyConvTranspose1d {
+    crate::runtime::estimator_members!("LazyConvTranspose1d", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// A 2-D transposed convolution, as PyTorch's nn.LazyConvTranspose2d(out_channels, kernel_size, stride=1, padding=0, output_padding=0, groups=1, bias=True, dilation=1), for Sequential: the input channels are taken from the previous layer (ConvTranspose2d takes them explicitly).
+    LazyConvTranspose2d,
+    /// The builder of [`LazyConvTranspose2d`]: one setter per parameter of the Python class `LazyConvTranspose2d`.
+    LazyConvTranspose2dBuilder, c"LazyConvTranspose2d", plain
+}
+
+impl LazyConvTranspose2dBuilder {
+    crate::runtime::setters! {
+        #[doc = " Channels of the output. Python default: `None`; required."] out_channels(impl Into<Value>) c"out_channels" => |value| value.into();
+        #[doc = " The square window. Python default: `None`; required."] kernel_size(impl Into<Value>) c"kernel_size" => |value| value.into();
+        #[doc = " The step between the input positions in the output. Python default: `1`."] stride(impl Into<Value>) c"stride" => |value| value.into();
+        #[doc = " Positions removed at both ends of each output axis. Python default: `0`."] padding(impl Into<Value>) c"padding" => |value| value.into();
+        #[doc = " Positions added at the end of each axis, smaller than the stride. Python default: `0`."] output_padding(impl Into<Value>) c"output_padding" => |value| value.into();
+        #[doc = " Channel groups; divides out_channels. Python default: `1`."] groups(impl Into<Value>) c"groups" => |value| value.into();
+        #[doc = " Add a learned bias per output channel. Python default: `True`."] bias(impl Into<Value>) c"bias" => |value| value.into();
+        #[doc = " The spacing between kernel taps. Python default: `1`."] dilation(impl Into<Value>) c"dilation" => |value| value.into();
+    }
+
+}
+
+impl LazyConvTranspose2d {
+    crate::runtime::estimator_members!("LazyConvTranspose2d", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// An adaptive 1-D max pool to output_size, as PyTorch's nn.AdaptiveMaxPool1d (return_indices is not taken), for Sequential.
+    AdaptiveMaxPool1d,
+    /// The builder of [`AdaptiveMaxPool1d`]: one setter per parameter of the Python class `AdaptiveMaxPool1d`.
+    AdaptiveMaxPool1dBuilder, c"AdaptiveMaxPool1d", plain
+}
+
+impl AdaptiveMaxPool1dBuilder {
+    crate::runtime::setters! {
+        #[doc = " The output length. Python default: `None`; required."] output_size(impl Into<Value>) c"output_size" => |value| value.into();
+    }
+
+}
+
+impl AdaptiveMaxPool1d {
+    crate::runtime::estimator_members!("AdaptiveMaxPool1d", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// Zero padding of the length axis, as PyTorch's nn.ZeroPad1d(padding), for Sequential.
+    ZeroPad1d,
+    /// The builder of [`ZeroPad1d`]: one setter per parameter of the Python class `ZeroPad1d`.
+    ZeroPad1dBuilder, c"ZeroPad1d", plain
+}
+
+impl ZeroPad1dBuilder {
+    crate::runtime::setters! {
+        #[doc = " An integer or (left, right); negative crops. Python default: `None`; required."] padding(impl Into<Value>) c"padding" => |value| value.into();
+    }
+
+}
+
+impl ZeroPad1d {
+    crate::runtime::estimator_members!("ZeroPad1d", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// Zero padding of the height and width axes, as PyTorch's nn.ZeroPad2d(padding), for Sequential.
+    ZeroPad2d,
+    /// The builder of [`ZeroPad2d`]: one setter per parameter of the Python class `ZeroPad2d`.
+    ZeroPad2dBuilder, c"ZeroPad2d", plain
+}
+
+impl ZeroPad2dBuilder {
+    crate::runtime::setters! {
+        #[doc = " An integer or (left, right, top, bottom); negative crops. Python default: `None`; required."] padding(impl Into<Value>) c"padding" => |value| value.into();
+    }
+
+}
+
+impl ZeroPad2d {
+    crate::runtime::estimator_members!("ZeroPad2d", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// Constant padding of the length axis, as PyTorch's nn.ConstantPad1d(padding, value), for Sequential.
+    ConstantPad1d,
+    /// The builder of [`ConstantPad1d`]: one setter per parameter of the Python class `ConstantPad1d`.
+    ConstantPad1dBuilder, c"ConstantPad1d", plain
+}
+
+impl ConstantPad1dBuilder {
+    crate::runtime::setters! {
+        #[doc = " An integer or (left, right); negative crops. Python default: `None`; required."] padding(impl Into<Value>) c"padding" => |value| value.into();
+        #[doc = " The padding's value. Python default: `None`; required."] value(impl Into<Value>) c"value" => |value| value.into();
+    }
+
+}
+
+impl ConstantPad1d {
+    crate::runtime::estimator_members!("ConstantPad1d", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// Constant padding of the height and width axes, as PyTorch's nn.ConstantPad2d(padding, value), for Sequential.
+    ConstantPad2d,
+    /// The builder of [`ConstantPad2d`]: one setter per parameter of the Python class `ConstantPad2d`.
+    ConstantPad2dBuilder, c"ConstantPad2d", plain
+}
+
+impl ConstantPad2dBuilder {
+    crate::runtime::setters! {
+        #[doc = " An integer or (left, right, top, bottom); negative crops. Python default: `None`; required."] padding(impl Into<Value>) c"padding" => |value| value.into();
+        #[doc = " The padding's value. Python default: `None`; required."] value(impl Into<Value>) c"value" => |value| value.into();
+    }
+
+}
+
+impl ConstantPad2d {
+    crate::runtime::estimator_members!("ConstantPad2d", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// Reflection padding of the length axis, as PyTorch's nn.ReflectionPad1d(padding), for Sequential.
+    ReflectionPad1d,
+    /// The builder of [`ReflectionPad1d`]: one setter per parameter of the Python class `ReflectionPad1d`.
+    ReflectionPad1dBuilder, c"ReflectionPad1d", plain
+}
+
+impl ReflectionPad1dBuilder {
+    crate::runtime::setters! {
+        #[doc = " An integer or (left, right). Python default: `None`; required."] padding(impl Into<Value>) c"padding" => |value| value.into();
+    }
+
+}
+
+impl ReflectionPad1d {
+    crate::runtime::estimator_members!("ReflectionPad1d", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// Reflection padding of the height and width axes, as PyTorch's nn.ReflectionPad2d(padding), for Sequential.
+    ReflectionPad2d,
+    /// The builder of [`ReflectionPad2d`]: one setter per parameter of the Python class `ReflectionPad2d`.
+    ReflectionPad2dBuilder, c"ReflectionPad2d", plain
+}
+
+impl ReflectionPad2dBuilder {
+    crate::runtime::setters! {
+        #[doc = " An integer or (left, right, top, bottom). Python default: `None`; required."] padding(impl Into<Value>) c"padding" => |value| value.into();
+    }
+
+}
+
+impl ReflectionPad2d {
+    crate::runtime::estimator_members!("ReflectionPad2d", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// Replication padding of the length axis, as PyTorch's nn.ReplicationPad1d(padding), for Sequential.
+    ReplicationPad1d,
+    /// The builder of [`ReplicationPad1d`]: one setter per parameter of the Python class `ReplicationPad1d`.
+    ReplicationPad1dBuilder, c"ReplicationPad1d", plain
+}
+
+impl ReplicationPad1dBuilder {
+    crate::runtime::setters! {
+        #[doc = " An integer or (left, right). Python default: `None`; required."] padding(impl Into<Value>) c"padding" => |value| value.into();
+    }
+
+}
+
+impl ReplicationPad1d {
+    crate::runtime::estimator_members!("ReplicationPad1d", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// Replication padding of the height and width axes, as PyTorch's nn.ReplicationPad2d(padding), for Sequential.
+    ReplicationPad2d,
+    /// The builder of [`ReplicationPad2d`]: one setter per parameter of the Python class `ReplicationPad2d`.
+    ReplicationPad2dBuilder, c"ReplicationPad2d", plain
+}
+
+impl ReplicationPad2dBuilder {
+    crate::runtime::setters! {
+        #[doc = " An integer or (left, right, top, bottom). Python default: `None`; required."] padding(impl Into<Value>) c"padding" => |value| value.into();
+    }
+
+}
+
+impl ReplicationPad2d {
+    crate::runtime::estimator_members!("ReplicationPad2d", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// A pixel shuffle, as PyTorch's nn.PixelShuffle(upscale_factor), for Sequential.
+    PixelShuffle,
+    /// The builder of [`PixelShuffle`]: one setter per parameter of the Python class `PixelShuffle`.
+    PixelShuffleBuilder, c"PixelShuffle", plain
+}
+
+impl PixelShuffleBuilder {
+    crate::runtime::setters! {
+        #[doc = " The factor of each spatial axis. Python default: `None`; required."] upscale_factor(impl Into<Value>) c"upscale_factor" => |value| value.into();
+    }
+
+}
+
+impl PixelShuffle {
+    crate::runtime::estimator_members!("PixelShuffle", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// A pixel unshuffle, as PyTorch's nn.PixelUnshuffle(downscale_factor), for Sequential.
+    PixelUnshuffle,
+    /// The builder of [`PixelUnshuffle`]: one setter per parameter of the Python class `PixelUnshuffle`.
+    PixelUnshuffleBuilder, c"PixelUnshuffle", plain
+}
+
+impl PixelUnshuffleBuilder {
+    crate::runtime::setters! {
+        #[doc = " The factor of each spatial axis. Python default: `None`; required."] downscale_factor(impl Into<Value>) c"downscale_factor" => |value| value.into();
+    }
+
+}
+
+impl PixelUnshuffle {
+    crate::runtime::estimator_members!("PixelUnshuffle", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// The mean squared error, as PyTorch's nn.MSELoss, for Sequential.configure.
+    MSELoss,
+    /// The builder of [`MSELoss`]: one setter per parameter of the Python class `MSELoss`.
+    MSELossBuilder, c"MSELoss", plain
+}
+
+impl MSELossBuilder {
+    crate::runtime::setters! {
+        #[doc = " Deprecated in PyTorch and read as there: with reduce, False gives reduction='sum' (None counts as True); give reduction instead, not both. Python default: `None`."] size_average(impl Into<Value>) c"size_average" => |value| value.into();
+        #[doc = " Deprecated in PyTorch and read as there (None counts as True); reduce=False, PyTorch's reduction='none', is refused: a fit trains on one number. Python default: `None`."] reduce(impl Into<Value>) c"reduce" => |value| value.into();
+        #[doc = " 'mean' or 'sum' ('none' is refused: a fit trains on one number). Python default: `'mean'`."] reduction(impl Into<Value>) c"reduction" => |value| value.into();
+    }
+
+}
+
+impl MSELoss {
+    crate::runtime::estimator_members!("MSELoss", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// The cross entropy of class logits and class labels, as PyTorch's nn.CrossEntropyLoss, for Sequential.configure; label_smoothing is not served (0.0 only).
+    CrossEntropyLoss,
+    /// The builder of [`CrossEntropyLoss`]: one setter per parameter of the Python class `CrossEntropyLoss`.
+    CrossEntropyLossBuilder, c"CrossEntropyLoss", plain
+}
+
+impl CrossEntropyLossBuilder {
+    crate::runtime::setters! {
+        #[doc = " One weight per class, in the order of classes_ (the sorted labels); None: every class weighs 1. Python default: `None`."] weight(impl Into<Value>) c"weight" => |value| value.into();
+        #[doc = " Deprecated in PyTorch and read as there: with reduce, False gives reduction='sum' (None counts as True); give reduction instead, not both. Python default: `None`."] size_average(impl Into<Value>) c"size_average" => |value| value.into();
+        #[doc = " The target value that adds nothing to the loss or its gradient; the mean is over the other targets. Python default: `-100`."] ignore_index(impl Into<Value>) c"ignore_index" => |value| value.into();
+        #[doc = " Deprecated in PyTorch and read as there (None counts as True); reduce=False, PyTorch's reduction='none', is refused: a fit trains on one number. Python default: `None`."] reduce(impl Into<Value>) c"reduce" => |value| value.into();
+        #[doc = " 'mean' or 'sum'. Python default: `'mean'`."] reduction(impl Into<Value>) c"reduction" => |value| value.into();
+        #[doc = " Must be 0.0. Python default: `0.0`."] label_smoothing(impl Into<Value>) c"label_smoothing" => |value| value.into();
+    }
+
+}
+
+impl CrossEntropyLoss {
+    crate::runtime::estimator_members!("CrossEntropyLoss", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// The binary cross entropy of logits, as PyTorch's nn.BCEWithLogitsLoss, for Sequential.configure; pos_weight is one factor for every output.
+    BCEWithLogitsLoss,
+    /// The builder of [`BCEWithLogitsLoss`]: one setter per parameter of the Python class `BCEWithLogitsLoss`.
+    BCEWithLogitsLossBuilder, c"BCEWithLogitsLoss", plain
+}
+
+impl BCEWithLogitsLossBuilder {
+    crate::runtime::setters! {
+        #[doc = " Must be None (a per-element rescaling is not served). Python default: `None`."] weight(impl Into<Value>) c"weight" => |value| value.into();
+        #[doc = " Deprecated in PyTorch and read as there: with reduce, False gives reduction='sum' (None counts as True); give reduction instead, not both. Python default: `None`."] size_average(impl Into<Value>) c"size_average" => |value| value.into();
+        #[doc = " Deprecated in PyTorch and read as there (None counts as True); reduce=False, PyTorch's reduction='none', is refused: a fit trains on one number. Python default: `None`."] reduce(impl Into<Value>) c"reduce" => |value| value.into();
+        #[doc = " 'mean' or 'sum'. Python default: `'mean'`."] reduction(impl Into<Value>) c"reduction" => |value| value.into();
+        #[doc = " The positive class's weight, one number (None: 1). Python default: `None`."] pos_weight(impl Into<Value>) c"pos_weight" => |value| value.into();
+    }
+
+}
+
+impl BCEWithLogitsLoss {
+    crate::runtime::estimator_members!("BCEWithLogitsLoss", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// The Huber loss, as PyTorch's nn.HuberLoss, for Sequential.configure.
+    HuberLoss,
+    /// The builder of [`HuberLoss`]: one setter per parameter of the Python class `HuberLoss`.
+    HuberLossBuilder, c"HuberLoss", plain
+}
+
+impl HuberLossBuilder {
+    crate::runtime::setters! {
+        #[doc = " 'mean' or 'sum'. Python default: `'mean'`."] reduction(impl Into<Value>) c"reduction" => |value| value.into();
+        #[doc = " Where the loss turns from quadratic to linear. Python default: `1.0`."] delta(impl Into<Value>) c"delta" => |value| value.into();
+    }
+
+}
+
+impl HuberLoss {
+    crate::runtime::estimator_members!("HuberLoss", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// The cross entropy of a sequence model's (batch, length, vocabulary) logits and its (batch, length) token ids at every position, for Sequential.configure (PyTorch writes it as CrossEntropyLoss over the flattened logits).
+    TokenCrossEntropyLoss,
+    /// The builder of [`TokenCrossEntropyLoss`]: one setter per parameter of the Python class `TokenCrossEntropyLoss`.
+    TokenCrossEntropyLossBuilder, c"TokenCrossEntropyLoss", plain
+}
+
+impl TokenCrossEntropyLossBuilder {
+    crate::runtime::setters! {
+        #[doc = " The token id that adds nothing to the loss or its gradient (a padding id). Python default: `-100`."] ignore_index(impl Into<Value>) c"ignore_index" => |value| value.into();
+        #[doc = " 'mean' or 'sum'. Python default: `'mean'`."] reduction(impl Into<Value>) c"reduction" => |value| value.into();
+    }
+
+}
+
+impl TokenCrossEntropyLoss {
+    crate::runtime::estimator_members!("TokenCrossEntropyLoss", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// The mean absolute error, as PyTorch's nn.L1Loss, for Sequential.configure.
+    L1Loss,
+    /// The builder of [`L1Loss`]: one setter per parameter of the Python class `L1Loss`.
+    L1LossBuilder, c"L1Loss", plain
+}
+
+impl L1LossBuilder {
+    crate::runtime::setters! {
+        #[doc = " Deprecated in PyTorch and read as there: with reduce, False gives reduction='sum' (None counts as True); give reduction instead, not both. Python default: `None`."] size_average(impl Into<Value>) c"size_average" => |value| value.into();
+        #[doc = " Deprecated in PyTorch and read as there (None counts as True); reduce=False, PyTorch's reduction='none', is refused: a fit trains on one number. Python default: `None`."] reduce(impl Into<Value>) c"reduce" => |value| value.into();
+        #[doc = " 'mean' or 'sum'. Python default: `'mean'`."] reduction(impl Into<Value>) c"reduction" => |value| value.into();
+    }
+
+}
+
+impl L1Loss {
+    crate::runtime::estimator_members!("L1Loss", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// The smooth L1 loss, as PyTorch's nn.SmoothL1Loss, for Sequential.configure.
+    SmoothL1Loss,
+    /// The builder of [`SmoothL1Loss`]: one setter per parameter of the Python class `SmoothL1Loss`.
+    SmoothL1LossBuilder, c"SmoothL1Loss", plain
+}
+
+impl SmoothL1LossBuilder {
+    crate::runtime::setters! {
+        #[doc = " Deprecated in PyTorch and read as there: with reduce, False gives reduction='sum' (None counts as True); give reduction instead, not both. Python default: `None`."] size_average(impl Into<Value>) c"size_average" => |value| value.into();
+        #[doc = " Deprecated in PyTorch and read as there (None counts as True); reduce=False, PyTorch's reduction='none', is refused: a fit trains on one number. Python default: `None`."] reduce(impl Into<Value>) c"reduce" => |value| value.into();
+        #[doc = " 'mean' or 'sum'. Python default: `'mean'`."] reduction(impl Into<Value>) c"reduction" => |value| value.into();
+        #[doc = " Where the loss turns from quadratic to linear. Python default: `1.0`."] beta(impl Into<Value>) c"beta" => |value| value.into();
+    }
+
+}
+
+impl SmoothL1Loss {
+    crate::runtime::estimator_members!("SmoothL1Loss", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// The negative log likelihood of log-probabilities and class labels, as PyTorch's nn.NLLLoss, for Sequential.configure.
+    NLLLoss,
+    /// The builder of [`NLLLoss`]: one setter per parameter of the Python class `NLLLoss`.
+    NLLLossBuilder, c"NLLLoss", plain
+}
+
+impl NLLLossBuilder {
+    crate::runtime::setters! {
+        #[doc = " One weight per class, in the order of classes_; None: every class weighs 1. Python default: `None`."] weight(impl Into<Value>) c"weight" => |value| value.into();
+        #[doc = " Deprecated in PyTorch and read as there: with reduce, False gives reduction='sum' (None counts as True); give reduction instead, not both. Python default: `None`."] size_average(impl Into<Value>) c"size_average" => |value| value.into();
+        #[doc = " The target value that adds nothing to the loss or its gradient. Python default: `-100`."] ignore_index(impl Into<Value>) c"ignore_index" => |value| value.into();
+        #[doc = " Deprecated in PyTorch and read as there (None counts as True); reduce=False, PyTorch's reduction='none', is refused: a fit trains on one number. Python default: `None`."] reduce(impl Into<Value>) c"reduce" => |value| value.into();
+        #[doc = " 'mean' or 'sum'. Python default: `'mean'`."] reduction(impl Into<Value>) c"reduction" => |value| value.into();
+    }
+
+}
+
+impl NLLLoss {
+    crate::runtime::estimator_members!("NLLLoss", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// The Kullback-Leibler divergence of log-probabilities from target probabilities, as PyTorch's nn.KLDivLoss, for Sequential.configure.
+    KLDivLoss,
+    /// The builder of [`KLDivLoss`]: one setter per parameter of the Python class `KLDivLoss`.
+    KLDivLossBuilder, c"KLDivLoss", plain
+}
+
+impl KLDivLossBuilder {
+    crate::runtime::setters! {
+        #[doc = " Deprecated in PyTorch and read as there: with reduce, False gives reduction='sum' (None counts as True); give reduction instead, not both. Python default: `None`."] size_average(impl Into<Value>) c"size_average" => |value| value.into();
+        #[doc = " Deprecated in PyTorch and read as there (None counts as True); reduce=False, PyTorch's reduction='none', is refused: a fit trains on one number. Python default: `None`."] reduce(impl Into<Value>) c"reduce" => |value| value.into();
+        #[doc = " 'mean', 'sum' or 'batchmean' (the sum divided by the batch size, the divergence's own mean). Python default: `'mean'`."] reduction(impl Into<Value>) c"reduction" => |value| value.into();
+        #[doc = " Must be False: the target is a probability. Python default: `False`."] log_target(impl Into<Value>) c"log_target" => |value| value.into();
+    }
+
+}
+
+impl KLDivLoss {
+    crate::runtime::estimator_members!("KLDivLoss", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// The connectionist temporal classification loss, as PyTorch's nn.CTCLoss, for Sequential.configure (give fit its lengths and target_lengths).
+    CTCLoss,
+    /// The builder of [`CTCLoss`]: one setter per parameter of the Python class `CTCLoss`.
+    CTCLossBuilder, c"CTCLoss", plain
+}
+
+impl CTCLossBuilder {
+    crate::runtime::setters! {
+        #[doc = " The blank class's index. Python default: `0`."] blank(impl Into<Value>) c"blank" => |value| value.into();
+        #[doc = " 'mean' or 'sum'. Python default: `'mean'`."] reduction(impl Into<Value>) c"reduction" => |value| value.into();
+        #[doc = " Zero the infinite losses (an impossible alignment) and their gradients. Python default: `False`."] zero_infinity(impl Into<Value>) c"zero_infinity" => |value| value.into();
+    }
+
+}
+
+impl CTCLoss {
+    crate::runtime::estimator_members!("CTCLoss", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// The soft Dice loss of class logits and class labels (MONAI's DiceLoss name), for Sequential.configure.
+    DiceLoss,
+    /// The builder of [`DiceLoss`]: one setter per parameter of the Python class `DiceLoss`.
+    DiceLossBuilder, c"DiceLoss", plain
+}
+
+impl DiceLossBuilder {
+    crate::runtime::setters! {
+        #[doc = " 'mean' or 'sum'. Python default: `'mean'`."] reduction(impl Into<Value>) c"reduction" => |value| value.into();
+    }
+
+}
+
+impl DiceLoss {
+    crate::runtime::estimator_members!("DiceLoss", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// The sum of the soft Dice loss and the cross entropy (MONAI's DiceCELoss name), for Sequential.configure.
+    DiceCELoss,
+    /// The builder of [`DiceCELoss`]: one setter per parameter of the Python class `DiceCELoss`.
+    DiceCELossBuilder, c"DiceCELoss", plain
+}
+
+impl DiceCELossBuilder {
+    crate::runtime::setters! {
+        #[doc = " 'mean' or 'sum'. Python default: `'mean'`."] reduction(impl Into<Value>) c"reduction" => |value| value.into();
+    }
+
+}
+
+impl DiceCELoss {
+    crate::runtime::estimator_members!("DiceCELoss", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// The binary cross entropy of probabilities, as PyTorch's nn.BCELoss, for Sequential.configure.
+    BCELoss,
+    /// The builder of [`BCELoss`]: one setter per parameter of the Python class `BCELoss`.
+    BCELossBuilder, c"BCELoss", plain
+}
+
+impl BCELossBuilder {
+    crate::runtime::setters! {
+        #[doc = " Must be None (a per-element rescaling is not served). Python default: `None`."] weight(impl Into<Value>) c"weight" => |value| value.into();
+        #[doc = " Deprecated in PyTorch and read as there: with reduce, False gives reduction='sum' (None counts as True); give reduction instead, not both. Python default: `None`."] size_average(impl Into<Value>) c"size_average" => |value| value.into();
+        #[doc = " Deprecated in PyTorch and read as there (None counts as True); reduce=False, PyTorch's reduction='none', is refused: a fit trains on one number. Python default: `None`."] reduce(impl Into<Value>) c"reduce" => |value| value.into();
+        #[doc = " 'mean' or 'sum'. Python default: `'mean'`."] reduction(impl Into<Value>) c"reduction" => |value| value.into();
+    }
+
+}
+
+impl BCELoss {
+    crate::runtime::estimator_members!("BCELoss", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// The Poisson negative log likelihood, as PyTorch's nn.PoissonNLLLoss, for Sequential.configure.
+    PoissonNLLLoss,
+    /// The builder of [`PoissonNLLLoss`]: one setter per parameter of the Python class `PoissonNLLLoss`.
+    PoissonNLLLossBuilder, c"PoissonNLLLoss", plain
+}
+
+impl PoissonNLLLossBuilder {
+    crate::runtime::setters! {
+        #[doc = " The input is a log rate (else the rate itself). Python default: `True`."] log_input(impl Into<Value>) c"log_input" => |value| value.into();
+        #[doc = " Add the Stirling approximation term. Python default: `False`."] full(impl Into<Value>) c"full" => |value| value.into();
+        #[doc = " Deprecated in PyTorch and read as there: with reduce, False gives reduction='sum' (None counts as True); give reduction instead, not both. Python default: `None`."] size_average(impl Into<Value>) c"size_average" => |value| value.into();
+        #[doc = " Added to the rate inside the log when log_input is False; 1e-8 only. Python default: `1e-08`."] eps(impl Into<Value>) c"eps" => |value| value.into();
+        #[doc = " Deprecated in PyTorch and read as there (None counts as True); reduce=False, PyTorch's reduction='none', is refused: a fit trains on one number. Python default: `None`."] reduce(impl Into<Value>) c"reduce" => |value| value.into();
+        #[doc = " 'mean' or 'sum'. Python default: `'mean'`."] reduction(impl Into<Value>) c"reduction" => |value| value.into();
+    }
+
+}
+
+impl PoissonNLLLoss {
+    crate::runtime::estimator_members!("PoissonNLLLoss", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// The two-class logistic loss of logits and labels -1 / 1, as PyTorch's nn.SoftMarginLoss, for Sequential.configure.
+    SoftMarginLoss,
+    /// The builder of [`SoftMarginLoss`]: one setter per parameter of the Python class `SoftMarginLoss`.
+    SoftMarginLossBuilder, c"SoftMarginLoss", plain
+}
+
+impl SoftMarginLossBuilder {
+    crate::runtime::setters! {
+        #[doc = " Deprecated in PyTorch and read as there: with reduce, False gives reduction='sum' (None counts as True); give reduction instead, not both. Python default: `None`."] size_average(impl Into<Value>) c"size_average" => |value| value.into();
+        #[doc = " Deprecated in PyTorch and read as there (None counts as True); reduce=False, PyTorch's reduction='none', is refused: a fit trains on one number. Python default: `None`."] reduce(impl Into<Value>) c"reduce" => |value| value.into();
+        #[doc = " 'mean' or 'sum'. Python default: `'mean'`."] reduction(impl Into<Value>) c"reduction" => |value| value.into();
+    }
+
+}
+
+impl SoftMarginLoss {
+    crate::runtime::estimator_members!("SoftMarginLoss", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// The multi-label logistic loss of logits and 0 / 1 targets, as PyTorch's nn.MultiLabelSoftMarginLoss, for Sequential.configure.
+    MultiLabelSoftMarginLoss,
+    /// The builder of [`MultiLabelSoftMarginLoss`]: one setter per parameter of the Python class `MultiLabelSoftMarginLoss`.
+    MultiLabelSoftMarginLossBuilder, c"MultiLabelSoftMarginLoss", plain
+}
+
+impl MultiLabelSoftMarginLossBuilder {
+    crate::runtime::setters! {
+        #[doc = " Must be None (a per-class rescaling is not served). Python default: `None`."] weight(impl Into<Value>) c"weight" => |value| value.into();
+        #[doc = " Deprecated in PyTorch and read as there: with reduce, False gives reduction='sum' (None counts as True); give reduction instead, not both. Python default: `None`."] size_average(impl Into<Value>) c"size_average" => |value| value.into();
+        #[doc = " Deprecated in PyTorch and read as there (None counts as True); reduce=False, PyTorch's reduction='none', is refused: a fit trains on one number. Python default: `None`."] reduce(impl Into<Value>) c"reduce" => |value| value.into();
+        #[doc = " 'mean' or 'sum'. Python default: `'mean'`."] reduction(impl Into<Value>) c"reduction" => |value| value.into();
+    }
+
+}
+
+impl MultiLabelSoftMarginLoss {
+    crate::runtime::estimator_members!("MultiLabelSoftMarginLoss", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// The hinge embedding loss of distances and labels -1 / 1, as PyTorch's nn.HingeEmbeddingLoss, for Sequential.configure.
+    HingeEmbeddingLoss,
+    /// The builder of [`HingeEmbeddingLoss`]: one setter per parameter of the Python class `HingeEmbeddingLoss`.
+    HingeEmbeddingLossBuilder, c"HingeEmbeddingLoss", plain
+}
+
+impl HingeEmbeddingLossBuilder {
+    crate::runtime::setters! {
+        #[doc = " The margin of the -1 targets. Python default: `1.0`."] margin(impl Into<Value>) c"margin" => |value| value.into();
+        #[doc = " Deprecated in PyTorch and read as there: with reduce, False gives reduction='sum' (None counts as True); give reduction instead, not both. Python default: `None`."] size_average(impl Into<Value>) c"size_average" => |value| value.into();
+        #[doc = " Deprecated in PyTorch and read as there (None counts as True); reduce=False, PyTorch's reduction='none', is refused: a fit trains on one number. Python default: `None`."] reduce(impl Into<Value>) c"reduce" => |value| value.into();
+        #[doc = " 'mean' or 'sum'. Python default: `'mean'`."] reduction(impl Into<Value>) c"reduction" => |value| value.into();
+    }
+
+}
+
+impl HingeEmbeddingLoss {
+    crate::runtime::estimator_members!("HingeEmbeddingLoss", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// The multi-class hinge loss of class scores and class labels, as PyTorch's nn.MultiMarginLoss, for Sequential.configure.
+    MultiMarginLoss,
+    /// The builder of [`MultiMarginLoss`]: one setter per parameter of the Python class `MultiMarginLoss`.
+    MultiMarginLossBuilder, c"MultiMarginLoss", plain
+}
+
+impl MultiMarginLossBuilder {
+    crate::runtime::setters! {
+        #[doc = " 1 or 2. Python default: `1`."] p(impl Into<Value>) c"p" => |value| value.into();
+        #[doc = " The margin. Python default: `1.0`."] margin(impl Into<Value>) c"margin" => |value| value.into();
+        #[doc = " Must be None (a per-class rescaling is not served). Python default: `None`."] weight(impl Into<Value>) c"weight" => |value| value.into();
+        #[doc = " Deprecated in PyTorch and read as there: with reduce, False gives reduction='sum' (None counts as True); give reduction instead, not both. Python default: `None`."] size_average(impl Into<Value>) c"size_average" => |value| value.into();
+        #[doc = " Deprecated in PyTorch and read as there (None counts as True); reduce=False, PyTorch's reduction='none', is refused: a fit trains on one number. Python default: `None`."] reduce(impl Into<Value>) c"reduce" => |value| value.into();
+        #[doc = " 'mean' or 'sum'. Python default: `'mean'`."] reduction(impl Into<Value>) c"reduction" => |value| value.into();
+    }
+
+}
+
+impl MultiMarginLoss {
+    crate::runtime::estimator_members!("MultiMarginLoss", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
 impl ColumnTransformer {
     /// Python's `ColumnTransformer.make_column_transformer(...)`: Make a ColumnTransformer from (transformer, columns) entries, each named by its transformer's class name in lower case (with -1, -2, ... when two share one). Its parameters (by their Python names, the core checks them): `transformers`, `remainder`, `sparse_threshold`, `n_jobs`, `verbose`, `verbose_feature_names_out`.
     pub fn make_column_transformer(params: Params) -> Result<ColumnTransformer> {
@@ -35021,9 +39091,9 @@ impl GradientBoosting {
 }
 
 impl LanguageModelTrainer {
-    /// Python's `LanguageModelTrainer.from_checkpoint(...)`: Restore a trainer from a JSON checkpoint written by export_checkpoint. Its parameters (by their Python names, the core checks them): `path`, `resident`, `device`, `devices`, `logical_shards`, `pool_optimizer`, `schedule`.
-    pub fn from_checkpoint(params: Params) -> Result<LanguageModelTrainer> {
-        Ok(LanguageModelTrainer { inner: Estimator::make_static(c"LanguageModelTrainer.from_checkpoint", params)? })
+    /// Python's `LanguageModelTrainer.load(...)`: Restore a trainer from a JSON checkpoint written by save, to continue its training. Its parameters (by their Python names, the core checks them): `path`, `resident`, `device`, `devices`, `logical_shards`, `pool_optimizer`, `schedule`.
+    pub fn load(params: Params) -> Result<LanguageModelTrainer> {
+        Ok(LanguageModelTrainer { inner: Estimator::make_static(c"LanguageModelTrainer.load", params)? })
     }
 
     /// Python's `LanguageModelTrainer.from_checkpoint_binary(...)`: Restore a trainer from export_checkpoint_binary's file (verified whole before anything is allocated). Its parameters (by their Python names, the core checks them): `path`, `resident`, `device`, `devices`, `logical_shards`, `pool_optimizer`, `schedule`.
@@ -35041,7 +39111,7 @@ impl LanguageModelTrainer {
         Ok(LanguageModelTrainer { inner: Estimator::make_static(c"LanguageModelTrainer.for_inference", params)? })
     }
 
-    /// Python's `LanguageModelTrainer.for_inference_from_checkpoint(...)`: Load the parameters of a JSON checkpoint written by export_checkpoint, with the trainer's own integrity checks, into a LanguageModelTrainer that runs the model and holds no optimizer state (as for_inference makes it). Its parameters (by their Python names, the core checks them): `path`, `threaded`, `threads`, `device`.
+    /// Python's `LanguageModelTrainer.for_inference_from_checkpoint(...)`: Load the parameters of a JSON checkpoint written by save, with the trainer's own integrity checks, into a LanguageModelTrainer that runs the model and holds no optimizer state (as for_inference makes it). Its parameters (by their Python names, the core checks them): `path`, `threaded`, `threads`, `device`.
     pub fn for_inference_from_checkpoint(params: Params) -> Result<LanguageModelTrainer> {
         Ok(LanguageModelTrainer { inner: Estimator::make_static(c"LanguageModelTrainer.for_inference_from_checkpoint", params)? })
     }
@@ -35109,30 +39179,6 @@ impl Embedding {
 
 }
 
-impl ConstantLR {
-    /// Python's `ConstantLR.from_config(...)`: The schedule config() describes: the class its 'kind' names ('constant', 'linear' or 'cosine'), as Python's staticmethod makes it whichever class it is called on. Its parameters (by their Python names, the core checks them): `cfg`.
-    pub fn from_config(params: Params) -> Result<ConstantLR> {
-        Ok(ConstantLR { inner: Estimator::make_static(c"ConstantLR.from_config", params)? })
-    }
-
-}
-
-impl WarmupLinearLR {
-    /// Python's `WarmupLinearLR.from_config(...)`: The schedule config() describes (the class its 'kind' names). Its parameters (by their Python names, the core checks them): `cfg`.
-    pub fn from_config(params: Params) -> Result<WarmupLinearLR> {
-        Ok(WarmupLinearLR { inner: Estimator::make_static(c"WarmupLinearLR.from_config", params)? })
-    }
-
-}
-
-impl WarmupCosineLR {
-    /// Python's `WarmupCosineLR.from_config(...)`: The schedule config() describes (the class its 'kind' names). Its parameters (by their Python names, the core checks them): `cfg`.
-    pub fn from_config(params: Params) -> Result<WarmupCosineLR> {
-        Ok(WarmupCosineLR { inner: Estimator::make_static(c"WarmupCosineLR.from_config", params)? })
-    }
-
-}
-
 impl SCVI {
     /// Python's `SCVI.load(...)`: Load a model written by SCVI.save, as scvi-tools' SCVI.load. Its parameters (by their Python names, the core checks them): `dir_path`, `adata`, `prefix`, `device`.
     pub fn load(params: Params) -> Result<SCVI> {
@@ -35142,12 +39188,7 @@ impl SCVI {
 }
 
 impl Sequential {
-    /// Python's `Sequential.from_checkpoint(...)`: Load a model saved with save_checkpoint or export. Its parameters (by their Python names, the core checks them): `path`, `numeric_mode`, `device`.
-    pub fn from_checkpoint(params: Params) -> Result<Sequential> {
-        Ok(Sequential { inner: Estimator::make_static(c"Sequential.from_checkpoint", params)? })
-    }
-
-    /// Python's `Sequential.load(...)`: Load a model saved with export (or save_checkpoint); the same as from_checkpoint. Its parameters (by their Python names, the core checks them): `path`, `numeric_mode`, `device`.
+    /// Python's `Sequential.load(...)`: Load a model written by `save`: with the training state it was saved with (optimizer=True), `fit(X, y, resume=True)` continues the training exactly where it stopped; a model saved with optimizer=False predicts as the saved one did. Its parameters (by their Python names, the core checks them): `path`, `numeric_mode`, `device`.
     pub fn load(params: Params) -> Result<Sequential> {
         Ok(Sequential { inner: Estimator::make_static(c"Sequential.load", params)? })
     }
@@ -35157,7 +39198,7 @@ impl Sequential {
         Ok(Sequential { inner: Estimator::make_static(c"UNet", params)? })
     }
 
-    /// Python's `Sequential.LanguageModel(...)`: Build a decoder language model as a compiled Sequential. Its parameters (by their Python names, the core checks them): `config`, `parameters`, `lr`, `betas`, `eps`, `weight_decay`, `numeric_mode`, `device`, `ignore_index`.
+    /// Python's `Sequential.LanguageModel(...)`: Build a decoder language model as a configured Sequential. Its parameters (by their Python names, the core checks them): `config`, `parameters`, `lr`, `betas`, `eps`, `weight_decay`, `numeric_mode`, `device`, `ignore_index`.
     pub fn languagemodel(params: Params) -> Result<Sequential> {
         Ok(Sequential { inner: Estimator::make_static(c"LanguageModel", params)? })
     }

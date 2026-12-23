@@ -175,7 +175,7 @@ function main()
     # imported_catboost
     estimator("imported_catboost", () -> ML.ImportedTreeModel(; model_str = "{\"features_info\":{\"float_features\":[{\"borders\":[0],\"feature_index\":0,\"flat_feature_index\":0,\"has_nans\":false,\"feature_id\":\"x\",\"nan_value_treatment\":\"AsFalse\"}]},\"model_info\":{\"params\":{\"loss_function\":{\"type\":\"RMSE\",\"params\":{}}}},\"oblivious_trees\":[{\"leaf_values\":[-0.5,1.25],\"leaf_weights\":[2,2],\"splits\":[{\"border\":0,\"float_feature_index\":0,\"split_index\":0,\"split_type\":\"FloatFeature\"}]}],\"scale_and_bias\":[2,[0.25]]}"), false, permutedims(reshape(Float32[-0.25, 0.0, 0.25, -0.25, 0.0, 0.25, 9.75, 10.0, 10.25, 9.75, 10.0, 10.25], 1, 12)), nothing, ("predict", ML.predict))
     # lm_embedding
-    function_case("lm_embedding", "y", () -> ML.Training.embedding_forward(permutedims(reshape(Float32[1.0, 2.0, 3.0, 4.0, 5.0, 6.0], 2, 3)), Int32[2, 0]))
+    function_case("lm_embedding", "y", () -> ML.Training.embedding_forward(Int32[2, 0], permutedims(reshape(Float32[1.0, 2.0, 3.0, 4.0, 5.0, 6.0], 2, 3))))
     # lm_rms_norm
     function_case("lm_rms_norm", "y", () -> ML.Training.rms_norm_forward(permutedims(reshape(Float32[1.0, 1.0], 2, 1)), Float32[2.0, 3.0]; eps = 0.0))
     # lm_linear

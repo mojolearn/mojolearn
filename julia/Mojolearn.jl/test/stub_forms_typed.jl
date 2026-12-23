@@ -432,31 +432,6 @@ end
         check(last_call(), [("construct Embedding", String[]), ("value num_embeddings", String["kind=INT", "integer=2"]), ("value embedding_dim", String["kind=INT", "integer=2"]), ("value padding_idx", String["kind=INT", "integer=2"]), ("value norm_type", String["kind=FLOAT", "number=0.5"]), ("value scale_grad_by_freq", String["kind=BOOL", "number=1"]), ("value plan", String["kind=TEXT", "text=scan"])])
         close(m)
     end
-    @testset "StepLR" begin
-        m = ML.StepLR(; base_lr = 0.5, step_size = 2, gamma = 0.5)
-        check(last_call(), [("construct StepLR", String[]), ("value base_lr", String["kind=FLOAT", "number=0.5"]), ("value step_size", String["kind=INT", "integer=2"]), ("value gamma", String["kind=FLOAT", "number=0.5"])])
-        close(m)
-    end
-    @testset "ExponentialLR" begin
-        m = ML.ExponentialLR(; base_lr = 0.5, gamma = 0.5)
-        check(last_call(), [("construct ExponentialLR", String[]), ("value base_lr", String["kind=FLOAT", "number=0.5"]), ("value gamma", String["kind=FLOAT", "number=0.5"])])
-        close(m)
-    end
-    @testset "OneCycleLR" begin
-        m = ML.OneCycleLR(; max_lr = 0.5, total_steps = 2, pct_start = 0.5, anneal_strategy = "linear", three_phase = true)
-        check(last_call(), [("construct OneCycleLR", String[]), ("value max_lr", String["kind=FLOAT", "number=0.5"]), ("value total_steps", String["kind=INT", "integer=2"]), ("value pct_start", String["kind=FLOAT", "number=0.5"]), ("value anneal_strategy", String["kind=TEXT", "text=linear"]), ("value three_phase", String["kind=BOOL", "number=1"])])
-        close(m)
-    end
-    @testset "ConstantLR" begin
-        m = ML.ConstantLR(; peak_lr = 0.5, warmup_steps = 2)
-        check(last_call(), [("construct ConstantLR", String[]), ("value peak_lr", String["kind=FLOAT", "number=0.5"]), ("value warmup_steps", String["kind=INT", "integer=2"])])
-        close(m)
-    end
-    @testset "WarmupLinearLR" begin
-        m = ML.WarmupLinearLR(; peak_lr = 0.5, warmup_steps = 2, min_lr = 0.5)
-        check(last_call(), [("construct WarmupLinearLR", String[]), ("value peak_lr", String["kind=FLOAT", "number=0.5"]), ("value warmup_steps", String["kind=INT", "integer=2"]), ("value min_lr", String["kind=FLOAT", "number=0.5"])])
-        close(m)
-    end
     @testset "BatchSource" begin
         m = ML.BatchSource(; path = "a", batch_size = 2, target = "a", shuffle = false, bucket_batches = 2)
         check(last_call(), [("construct BatchSource", String[]), ("value path", String["kind=TEXT", "text=a"]), ("value batch_size", String["kind=INT", "integer=2"]), ("value target", String["kind=TEXT", "text=a"]), ("value shuffle", String["kind=BOOL", "number=0"]), ("value bucket_batches", String["kind=INT", "integer=2"])])
@@ -476,6 +451,14 @@ end
         m = ML.LeavePOut(; p = 2)
         check(last_call(), [("construct LeavePOut", String[]), ("value p", String["kind=INT", "integer=2"])])
         close(m)
+    end
+    @testset "Sequential varargs" begin
+        a_ = ML.KMeans(); b_ = ML.KMeans()
+        m1 = ML.Sequential(; layers = [a_, b_]); listed = last_call()
+        m2 = ML.Sequential(a_, b_); varied = last_call()
+        @test occursin("kind=ESTIMATOR_LIST", listed)
+        @test varied == listed
+        close(m1); close(m2); close(a_); close(b_)
     end
     close(state)
 end

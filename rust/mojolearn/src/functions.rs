@@ -12,6 +12,80 @@
 // one could be elided (as estimators.rs)
 #![allow(clippy::needless_lifetimes)]
 
+/// The arrays each function writes in place, by path (the manifest's "inplace"): `call_function` by path
+/// refuses a shared `ArrayRef` for one of them (it takes an `ArrayMut` there, as the wrappers below do).
+pub(crate) static WRITTEN_ARRAYS: &[(&str, &[&str])] = &[
+    ("fft.fft", &["out"]),
+    ("fft.ifft", &["out"]),
+    ("fft.rfft", &["out"]),
+    ("fft.irfft", &["out"]),
+    ("fft.hfft", &["out"]),
+    ("fft.ihfft", &["out"]),
+    ("fft.fftn", &["out"]),
+    ("fft.ifftn", &["out"]),
+    ("fft.rfftn", &["out"]),
+    ("fft.irfftn", &["out"]),
+    ("fft.fft2", &["out"]),
+    ("fft.ifft2", &["out"]),
+    ("fft.rfft2", &["out"]),
+    ("fft.irfft2", &["out"]),
+    ("nn.init.uniform_", &["tensor"]),
+    ("nn.init.normal_", &["tensor"]),
+    ("nn.init.trunc_normal_", &["tensor"]),
+    ("nn.init.constant_", &["tensor"]),
+    ("nn.init.ones_", &["tensor"]),
+    ("nn.init.zeros_", &["tensor"]),
+    ("nn.init.eye_", &["tensor"]),
+    ("nn.init.dirac_", &["tensor"]),
+    ("nn.init.xavier_uniform_", &["tensor"]),
+    ("nn.init.xavier_normal_", &["tensor"]),
+    ("nn.init.kaiming_uniform_", &["tensor"]),
+    ("nn.init.kaiming_normal_", &["tensor"]),
+    ("nn.init.orthogonal_", &["tensor"]),
+    ("nn.init.sparse_", &["tensor"]),
+    ("clip_grad_norm_", &["grads"]),
+    ("spatial.distance.cdist", &["out"]),
+    ("spatial.distance.pdist", &["out"]),
+    ("special.erf", &["out"]),
+    ("special.erfc", &["out"]),
+    ("special.ndtr", &["out"]),
+    ("special.ndtri", &["out"]),
+    ("special.gammaln", &["out"]),
+    ("special.digamma", &["out"]),
+    ("special.psi", &["out"]),
+    ("special.expit", &["out"]),
+    ("special.logit", &["out"]),
+    ("special.log_expit", &["out"]),
+    ("special.log1p", &["out"]),
+    ("special.expm1", &["out"]),
+    ("special.xlogy", &["out"]),
+    ("special.xlog1py", &["out"]),
+    ("special.entr", &["out"]),
+    ("special.rel_entr", &["out"]),
+    ("special.softplus", &["out"]),
+    ("special.i0", &["out"]),
+    ("special.zeta", &["out"]),
+    ("special.betainc", &["out"]),
+    ("special.betaincc", &["out"]),
+    ("special.betaincinv", &["out"]),
+    ("special.betainccinv", &["out"]),
+    ("special.gammainc", &["out"]),
+    ("special.gammaincc", &["out"]),
+    ("special.gammaincinv", &["out"]),
+    ("special.gammainccinv", &["out"]),
+    ("special.stdtr", &["out"]),
+    ("special.stdtrit", &["out"]),
+    ("special.chdtr", &["out"]),
+    ("special.chdtrc", &["out"]),
+    ("special.chdtri", &["out"]),
+    ("special.fdtr", &["out"]),
+    ("special.fdtrc", &["out"]),
+    ("special.fdtri", &["out"]),
+    ("special.gdtr", &["out"]),
+    ("special.gdtrc", &["out"]),
+    ("special.log_ndtr", &["out"]),
+];
+
 /// Python's `OverlapResult`: the outputs of `causal.overlap_diagnostics` by name.
 pub type OverlapResult = crate::Outputs;
 
@@ -55,7 +129,7 @@ pub type BootstrapResult = crate::Outputs;
 pub type PermutationTestResult = crate::Outputs;
 
 #[allow(unused_imports)]
-use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
 #[allow(unused_imports)]
 use crate::runtime::TreeArg;
 #[allow(unused_imports)]
@@ -2342,12 +2416,12 @@ impl<'a> ImportModel<'a> {
 
 static F_IMPORT_MODEL: FunctionCell = FunctionCell::formed(c"import_model", &[OutputForm { name: "program", state_rows: true, ..OutputForm::BASE }]);
 
-/// Clip gradients by their global L2 norm, as torch.nn.utils.clip_grad_norm_: the gradients are scaled in place; the pre-clip total norm is returned.
+/// Clip gradients by their global L2 norm, as torch.nn.utils.clip_grad_norm_(parameters, max_norm, norm_type, error_if_nonfinite, foreach), given the gradient arrays themselves: the gradients are scaled in place by min(1, max_norm / (total_norm + 1e-6)); the pre-clip total norm is returned. A non-finite total norm raises with error_if_nonfinite=True; with False (the default, as torch) the gradients are scaled all the same (an infinite norm scales by 0, a NaN norm by NaN) and the norm is returned. In R, MATLAB and Lean, whose arrays are values, the given arrays are left unchanged and the clipped copies are returned as `grads` after the norm.
 ///
 /// Its outputs: `total_norm` (data). Optional arguments through [`ClipGradNorm`].
-pub fn clip_grad_norm_<'a>(grads: impl IntoIterator<Item = ArrayRef<'a>>, max_norm: f64) -> ClipGradNorm<'a> {
+pub fn clip_grad_norm_<'a>(grads: impl IntoIterator<Item = ArrayMut<'a>>, max_norm: f64) -> ClipGradNorm<'a> {
     let mut call = FunctionCall::new();
-    for array in grads { call.array(c"grads", array); }
+    for array in grads { call.array_mut(c"grads", array); }
     call.value(c"max_norm", Value::Float(max_norm));
     ClipGradNorm { call }
 }
@@ -2366,7 +2440,7 @@ impl<'a> ClipGradNorm<'a> {
         self
     }
 
-    /// Only True is supported: a non-finite total norm always raises (default `True`).
+    /// True: a non-finite total norm (NaN or infinite) raises and leaves the gradients as they were. False (the default, as torch): the gradients are scaled all the same and the non-finite norm is returned (default `False`).
     pub fn error_if_nonfinite(mut self, error_if_nonfinite: bool) -> Self {
         let call = &mut self.call;
         call.value(c"error_if_nonfinite", Value::Bool(error_if_nonfinite));
@@ -4708,7 +4782,7 @@ static F_SELECT_D: FunctionCell = FunctionCell::new(c"select_d");
 /// The public module `astro`.
 pub mod astro {
     #[allow(unused_imports)]
-    use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
     use crate::runtime::TreeArg;
     #[allow(unused_imports)]
@@ -6477,7 +6551,7 @@ pub mod astro {
 /// The public module `bayes`.
 pub mod bayes {
     #[allow(unused_imports)]
-    use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
     use crate::runtime::TreeArg;
     #[allow(unused_imports)]
@@ -6699,7 +6773,7 @@ pub mod bayes {
 /// The public module `ecg`.
 pub mod ecg {
     #[allow(unused_imports)]
-    use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
     use crate::runtime::TreeArg;
     #[allow(unused_imports)]
@@ -6995,7 +7069,7 @@ pub mod ecg {
 /// The public module `survival`.
 pub mod survival {
     #[allow(unused_imports)]
-    use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
     use crate::runtime::TreeArg;
     #[allow(unused_imports)]
@@ -7439,7 +7513,7 @@ pub mod survival {
 /// The public module `calibration`.
 pub mod calibration {
     #[allow(unused_imports)]
-    use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
     use crate::runtime::TreeArg;
     #[allow(unused_imports)]
@@ -7516,7 +7590,7 @@ pub mod calibration {
 /// The public module `causal`.
 pub mod causal {
     #[allow(unused_imports)]
-    use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
     use crate::runtime::TreeArg;
     #[allow(unused_imports)]
@@ -7942,7 +8016,7 @@ pub mod causal {
 /// The public module `verification`.
 pub mod verification {
     #[allow(unused_imports)]
-    use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
     use crate::runtime::TreeArg;
     #[allow(unused_imports)]
@@ -9001,7 +9075,7 @@ pub mod verification {
 /// The public module `chem`.
 pub mod chem {
     #[allow(unused_imports)]
-    use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
     use crate::runtime::TreeArg;
     #[allow(unused_imports)]
@@ -9380,7 +9454,7 @@ pub mod chem {
 /// The public module `cluster`.
 pub mod cluster {
     #[allow(unused_imports)]
-    use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
     use crate::runtime::TreeArg;
     #[allow(unused_imports)]
@@ -10333,7 +10407,7 @@ pub mod cluster {
     /// The public module `hierarchy`.
     pub mod hierarchy {
         #[allow(unused_imports)]
-        use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+        use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
         #[allow(unused_imports)]
         use crate::runtime::TreeArg;
         #[allow(unused_imports)]
@@ -10595,7 +10669,7 @@ pub mod cluster {
 /// The public module `conformal`.
 pub mod conformal {
     #[allow(unused_imports)]
-    use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
     use crate::runtime::TreeArg;
     #[allow(unused_imports)]
@@ -11151,7 +11225,7 @@ pub mod conformal {
 /// The public module `covariance`.
 pub mod covariance {
     #[allow(unused_imports)]
-    use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
     use crate::runtime::TreeArg;
     #[allow(unused_imports)]
@@ -11443,7 +11517,7 @@ pub mod covariance {
 /// The public module `cross_vendor`.
 pub mod cross_vendor {
     #[allow(unused_imports)]
-    use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
     use crate::runtime::TreeArg;
     #[allow(unused_imports)]
@@ -11549,7 +11623,7 @@ pub mod sparse {
     /// The public module `csgraph`.
     pub mod csgraph {
         #[allow(unused_imports)]
-        use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+        use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
         #[allow(unused_imports)]
         use crate::runtime::TreeArg;
         #[allow(unused_imports)]
@@ -11941,7 +12015,7 @@ pub mod sparse {
     /// The public module `linalg`.
     pub mod linalg {
         #[allow(unused_imports)]
-        use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+        use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
         #[allow(unused_imports)]
         use crate::runtime::TreeArg;
         #[allow(unused_imports)]
@@ -12048,7 +12122,7 @@ pub mod sparse {
 /// The public module `decomposition`.
 pub mod decomposition {
     #[allow(unused_imports)]
-    use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
     use crate::runtime::TreeArg;
     #[allow(unused_imports)]
@@ -12817,7 +12891,7 @@ pub mod decomposition {
 /// The public module `diagnostics`.
 pub mod diagnostics {
     #[allow(unused_imports)]
-    use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
     use crate::runtime::TreeArg;
     #[allow(unused_imports)]
@@ -12915,7 +12989,7 @@ pub mod diagnostics {
 /// The public module `ensemble`.
 pub mod ensemble {
     #[allow(unused_imports)]
-    use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
     use crate::runtime::TreeArg;
     #[allow(unused_imports)]
@@ -12969,7 +13043,7 @@ pub mod feature_extraction {
     /// The public module `text`.
     pub mod text {
         #[allow(unused_imports)]
-        use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+        use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
         #[allow(unused_imports)]
         use crate::runtime::TreeArg;
         #[allow(unused_imports)]
@@ -13072,7 +13146,7 @@ pub mod feature_extraction {
 /// The public module `feature_selection`.
 pub mod feature_selection {
     #[allow(unused_imports)]
-    use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
     use crate::runtime::TreeArg;
     #[allow(unused_imports)]
@@ -13409,7 +13483,7 @@ pub mod feature_selection {
 /// The public module `fft`.
 pub mod fft {
     #[allow(unused_imports)]
-    use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
     use crate::runtime::TreeArg;
     #[allow(unused_imports)]
@@ -13473,10 +13547,10 @@ pub mod fft {
             self
         }
 
-        /// the array `out` (F32/C64).
-        pub fn out(mut self, out: impl Into<ArrayRef<'a>>) -> Self {
+        /// the array `out` (F32/C64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.array(c"out", out.into());
+            call.array_mut(c"out", out.into());
             self
         }
 
@@ -13566,10 +13640,10 @@ pub mod fft {
             self
         }
 
-        /// the array `out` (F32/C64).
-        pub fn out(mut self, out: impl Into<ArrayRef<'a>>) -> Self {
+        /// the array `out` (F32/C64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.array(c"out", out.into());
+            call.array_mut(c"out", out.into());
             self
         }
 
@@ -13659,10 +13733,10 @@ pub mod fft {
             self
         }
 
-        /// the array `out` (F32/C64).
-        pub fn out(mut self, out: impl Into<ArrayRef<'a>>) -> Self {
+        /// the array `out` (F32/C64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.array(c"out", out.into());
+            call.array_mut(c"out", out.into());
             self
         }
 
@@ -13752,10 +13826,10 @@ pub mod fft {
             self
         }
 
-        /// the array `out` (F32/C64).
-        pub fn out(mut self, out: impl Into<ArrayRef<'a>>) -> Self {
+        /// the array `out` (F32/C64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.array(c"out", out.into());
+            call.array_mut(c"out", out.into());
             self
         }
 
@@ -13845,10 +13919,10 @@ pub mod fft {
             self
         }
 
-        /// the array `out` (F32/C64).
-        pub fn out(mut self, out: impl Into<ArrayRef<'a>>) -> Self {
+        /// the array `out` (F32/C64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.array(c"out", out.into());
+            call.array_mut(c"out", out.into());
             self
         }
 
@@ -13938,10 +14012,10 @@ pub mod fft {
             self
         }
 
-        /// the array `out` (F32/C64).
-        pub fn out(mut self, out: impl Into<ArrayRef<'a>>) -> Self {
+        /// the array `out` (F32/C64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.array(c"out", out.into());
+            call.array_mut(c"out", out.into());
             self
         }
 
@@ -14031,10 +14105,10 @@ pub mod fft {
             self
         }
 
-        /// the array `out` (F32/C64).
-        pub fn out(mut self, out: impl Into<ArrayRef<'a>>) -> Self {
+        /// the array `out` (F32/C64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.array(c"out", out.into());
+            call.array_mut(c"out", out.into());
             self
         }
 
@@ -14124,10 +14198,10 @@ pub mod fft {
             self
         }
 
-        /// the array `out` (F32/C64).
-        pub fn out(mut self, out: impl Into<ArrayRef<'a>>) -> Self {
+        /// the array `out` (F32/C64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.array(c"out", out.into());
+            call.array_mut(c"out", out.into());
             self
         }
 
@@ -14217,10 +14291,10 @@ pub mod fft {
             self
         }
 
-        /// the array `out` (F32/C64).
-        pub fn out(mut self, out: impl Into<ArrayRef<'a>>) -> Self {
+        /// the array `out` (F32/C64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.array(c"out", out.into());
+            call.array_mut(c"out", out.into());
             self
         }
 
@@ -14310,10 +14384,10 @@ pub mod fft {
             self
         }
 
-        /// the array `out` (F32/C64).
-        pub fn out(mut self, out: impl Into<ArrayRef<'a>>) -> Self {
+        /// the array `out` (F32/C64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.array(c"out", out.into());
+            call.array_mut(c"out", out.into());
             self
         }
 
@@ -14403,10 +14477,10 @@ pub mod fft {
             self
         }
 
-        /// the array `out` (F32/C64).
-        pub fn out(mut self, out: impl Into<ArrayRef<'a>>) -> Self {
+        /// the array `out` (F32/C64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.array(c"out", out.into());
+            call.array_mut(c"out", out.into());
             self
         }
 
@@ -14496,10 +14570,10 @@ pub mod fft {
             self
         }
 
-        /// the array `out` (F32/C64).
-        pub fn out(mut self, out: impl Into<ArrayRef<'a>>) -> Self {
+        /// the array `out` (F32/C64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.array(c"out", out.into());
+            call.array_mut(c"out", out.into());
             self
         }
 
@@ -14589,10 +14663,10 @@ pub mod fft {
             self
         }
 
-        /// the array `out` (F32/C64).
-        pub fn out(mut self, out: impl Into<ArrayRef<'a>>) -> Self {
+        /// the array `out` (F32/C64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.array(c"out", out.into());
+            call.array_mut(c"out", out.into());
             self
         }
 
@@ -14682,10 +14756,10 @@ pub mod fft {
             self
         }
 
-        /// the array `out` (F32/C64).
-        pub fn out(mut self, out: impl Into<ArrayRef<'a>>) -> Self {
+        /// the array `out` (F32/C64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.array(c"out", out.into());
+            call.array_mut(c"out", out.into());
             self
         }
 
@@ -14914,7 +14988,7 @@ pub mod adapters {
     /// The public module `h5ad`.
     pub mod h5ad {
         #[allow(unused_imports)]
-        use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+        use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
         #[allow(unused_imports)]
         use crate::runtime::TreeArg;
         #[allow(unused_imports)]
@@ -15045,7 +15119,7 @@ pub mod adapters {
     /// The public module `medimage`.
     pub mod medimage {
         #[allow(unused_imports)]
-        use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+        use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
         #[allow(unused_imports)]
         use crate::runtime::TreeArg;
         #[allow(unused_imports)]
@@ -15338,7 +15412,7 @@ pub mod adapters {
     /// The public module `single_cell`.
     pub mod single_cell {
         #[allow(unused_imports)]
-        use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+        use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
         #[allow(unused_imports)]
         use crate::runtime::TreeArg;
         #[allow(unused_imports)]
@@ -15594,7 +15668,7 @@ pub mod adapters {
 /// The public module `image`.
 pub mod image {
     #[allow(unused_imports)]
-    use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
     use crate::runtime::TreeArg;
     #[allow(unused_imports)]
@@ -15918,7 +15992,7 @@ pub mod image {
 /// The public module `inspection`.
 pub mod inspection {
     #[allow(unused_imports)]
-    use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
     use crate::runtime::TreeArg;
     #[allow(unused_imports)]
@@ -16112,7 +16186,7 @@ pub mod inspection {
 /// The public module `integrate`.
 pub mod integrate {
     #[allow(unused_imports)]
-    use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
     use crate::runtime::TreeArg;
     #[allow(unused_imports)]
@@ -16304,7 +16378,7 @@ pub mod integrate {
 /// The public module `isotonic`.
 pub mod isotonic {
     #[allow(unused_imports)]
-    use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
     use crate::runtime::TreeArg;
     #[allow(unused_imports)]
@@ -16418,7 +16492,7 @@ pub mod isotonic {
 /// The public module `linalg`.
 pub mod linalg {
     #[allow(unused_imports)]
-    use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
     use crate::runtime::TreeArg;
     #[allow(unused_imports)]
@@ -16967,7 +17041,7 @@ pub mod linalg {
 
     static F_MATMUL_INT15: FunctionCell = FunctionCell::new(c"linalg.matmul_int15");
 
-    /// Compute the QR decomposition a = Q R of a matrix (scipy.linalg.qr), Q orthogonal and R upper triangular, by Householder reflections. mode 'full' (the default) gives Q (M, M) and R (M, N); 'economic' Q (M, K) and R (K, N), K = min(M, N); 'r' the tuple (R,) with R (M, N); 'raw' ((qr, tau), R): qr (M, N) the factored matrix as LAPACK geqrf leaves it (R in its upper part, the reflectors below), tau (K,) the reflectors' scales, and R (K, N). a may be a stack (..., M, N), factored matrix by matrix; an empty a gives SciPy's empty answer (with 'full', Q the identity of order M). The sign rule, the same on every route and every column: R's diagonal is non-negative, its rows and Q's columns flipped together (LAPACK leaves a negative diagonal where the Householder step chooses it; 'raw' keeps geqrf's own signs). Differences from SciPy: the results are float32 (float64 input is converted once), computed in one fixed order so the same bits come out on the CPU and on every GPU, and the signs follow the rule above; overwrite_a never writes a; lwork, which SciPy 1.18 no longer reads, is not read; pivoting=True (the column-pivoted factorization) is refused. Raises ValueError for an unknown mode, for an a of fewer than two dimensions, or (with check_finite) for an infinity or NaN. Example: qr([[1, 2], [3, 4]]) is Q = [[0.3162278, 0.9486833], [0.9486833, -0.3162278]], R = [[3.1622777, 4.4271887], [0, 0.6324555]].
+    /// Compute the QR decomposition a = Q R of a matrix (scipy.linalg.qr), Q orthogonal and R upper triangular, by Householder reflections. mode 'full' (the default) gives Q (M, M) and R (M, N); 'economic' Q (M, K) and R (K, N), K = min(M, N); 'r' the tuple (R,) with R (M, N); 'raw' ((qr, tau), R): qr (M, N) the factored matrix as LAPACK geqrf leaves it (R in its upper part, the reflectors below), tau (K,) the reflectors' scales, and R (K, N). a may be a stack (..., M, N), factored matrix by matrix; an empty a gives SciPy's empty answer (with 'full', Q the identity of order M). The sign rule, the same on every route and every column: R's diagonal is non-negative, its rows and Q's columns flipped together (LAPACK leaves a negative diagonal where the Householder step chooses it; 'raw' keeps geqrf's own signs). Differences from SciPy: the results are float32 (float64 input is converted once), computed in one fixed order so the same bits come out on the CPU and on every GPU, and the signs follow the rule above; the R of 'r' and of 'economic' for a tall a may differ from that of 'full' in the last places, because they are factored without forming the square Q; overwrite_a never writes a; lwork, which SciPy 1.18 no longer reads, is not read; pivoting=True (the column-pivoted factorization) is refused. Raises ValueError for an unknown mode, for an a of fewer than two dimensions, or (with check_finite) for an infinity or NaN. Example: qr([[1, 2], [3, 4]]) is Q = [[0.3162278, 0.9486833], [0.9486833, -0.3162278]], R = [[3.1622777, 4.4271887], [0, 0.6324555]].
     ///
     /// Its outputs: `Q` (data), `R` (data). Optional arguments through [`Qr`].
     pub fn qr<'a>(a: impl Into<ArrayRef<'a>>) -> Qr<'a> {
@@ -18592,7 +18666,7 @@ pub mod linalg {
 /// The public module `linear_model`.
 pub mod linear_model {
     #[allow(unused_imports)]
-    use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
     use crate::runtime::TreeArg;
     #[allow(unused_imports)]
@@ -19410,7 +19484,7 @@ pub mod linear_model {
 /// The public module `lm_corpus`.
 pub mod lm_corpus {
     #[allow(unused_imports)]
-    use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
     use crate::runtime::TreeArg;
     #[allow(unused_imports)]
@@ -19569,7 +19643,7 @@ pub mod lm_corpus {
 /// The public module `models`.
 pub mod models {
     #[allow(unused_imports)]
-    use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
     use crate::runtime::TreeArg;
     #[allow(unused_imports)]
@@ -19702,7 +19776,7 @@ pub mod models {
     /// The public module `tokenizer`.
     pub mod tokenizer {
         #[allow(unused_imports)]
-        use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+        use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
         #[allow(unused_imports)]
         use crate::runtime::TreeArg;
         #[allow(unused_imports)]
@@ -19781,7 +19855,7 @@ pub mod models {
     /// The public module `safetensors`.
     pub mod safetensors {
         #[allow(unused_imports)]
-        use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+        use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
         #[allow(unused_imports)]
         use crate::runtime::TreeArg;
         #[allow(unused_imports)]
@@ -19831,7 +19905,7 @@ pub mod models {
 /// The public module `lowbit`.
 pub mod lowbit {
     #[allow(unused_imports)]
-    use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
     use crate::runtime::TreeArg;
     #[allow(unused_imports)]
@@ -20196,7 +20270,7 @@ pub mod lowbit {
 /// The public module `manifold`.
 pub mod manifold {
     #[allow(unused_imports)]
-    use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
     use crate::runtime::TreeArg;
     #[allow(unused_imports)]
@@ -20613,7 +20687,7 @@ pub mod manifold {
 /// The public module `mcrisk`.
 pub mod mcrisk {
     #[allow(unused_imports)]
-    use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
     use crate::runtime::TreeArg;
     #[allow(unused_imports)]
@@ -21898,7 +21972,7 @@ pub mod mcrisk {
 /// The public module `medimg`.
 pub mod medimg {
     #[allow(unused_imports)]
-    use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
     use crate::runtime::TreeArg;
     #[allow(unused_imports)]
@@ -22861,7 +22935,7 @@ pub mod medimg {
 /// The public module `metrics`.
 pub mod metrics {
     #[allow(unused_imports)]
-    use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
     use crate::runtime::TreeArg;
     #[allow(unused_imports)]
@@ -27897,7 +27971,7 @@ pub mod metrics {
     /// The public module `pairwise`.
     pub mod pairwise {
         #[allow(unused_imports)]
-        use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+        use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
         #[allow(unused_imports)]
         use crate::runtime::TreeArg;
         #[allow(unused_imports)]
@@ -28623,7 +28697,7 @@ pub mod metrics {
 /// The public module `model_selection`.
 pub mod model_selection {
     #[allow(unused_imports)]
-    use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
     use crate::runtime::TreeArg;
     #[allow(unused_imports)]
@@ -29574,7 +29648,7 @@ pub mod model_selection {
 /// The public module `ndimage`.
 pub mod ndimage {
     #[allow(unused_imports)]
-    use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
     use crate::runtime::TreeArg;
     #[allow(unused_imports)]
@@ -30015,6 +30089,13 @@ pub mod ndimage {
             self
         }
 
+        /// scipy's axes the structure acts over: only None (every axis) (default `None`).
+        pub fn axes(mut self, axes: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"axes", axes.into());
+            self
+        }
+
         /// Numeric mode of this call: None or this library's own (default `None`).
         pub fn numeric_mode(mut self, numeric_mode: Option<&str>) -> Self {
             let call = &mut self.call;
@@ -30105,6 +30186,13 @@ pub mod ndimage {
         pub fn brute_force(mut self, brute_force: bool) -> Self {
             let call = &mut self.call;
             call.value(c"brute_force", Value::Bool(brute_force));
+            self
+        }
+
+        /// scipy's axes the structure acts over: only None (every axis) (default `None`).
+        pub fn axes(mut self, axes: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"axes", axes.into());
             self
         }
 
@@ -30201,6 +30289,13 @@ pub mod ndimage {
             self
         }
 
+        /// scipy's axes the structure acts over: only None (every axis) (default `None`).
+        pub fn axes(mut self, axes: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"axes", axes.into());
+            self
+        }
+
         /// Numeric mode of this call: None or this library's own (default `None`).
         pub fn numeric_mode(mut self, numeric_mode: Option<&str>) -> Self {
             let call = &mut self.call;
@@ -30291,6 +30386,13 @@ pub mod ndimage {
         pub fn brute_force(mut self, brute_force: bool) -> Self {
             let call = &mut self.call;
             call.value(c"brute_force", Value::Bool(brute_force));
+            self
+        }
+
+        /// scipy's axes the structure acts over: only None (every axis) (default `None`).
+        pub fn axes(mut self, axes: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"axes", axes.into());
             self
         }
 
@@ -30387,6 +30489,13 @@ pub mod ndimage {
             self
         }
 
+        /// scipy's axes the structure acts over: only None (every axis) (default `None`).
+        pub fn axes(mut self, axes: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"axes", axes.into());
+            self
+        }
+
         /// Numeric mode of this call: None or this library's own (default `None`).
         pub fn numeric_mode(mut self, numeric_mode: Option<&str>) -> Self {
             let call = &mut self.call;
@@ -30471,7 +30580,7 @@ pub mod ndimage {
 /// The public module `neighbors`.
 pub mod neighbors {
     #[allow(unused_imports)]
-    use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
     use crate::runtime::TreeArg;
     #[allow(unused_imports)]
@@ -30714,7 +30823,7 @@ pub mod neighbors {
 /// The public module `neuralops`.
 pub mod neuralops {
     #[allow(unused_imports)]
-    use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
     use crate::runtime::TreeArg;
     #[allow(unused_imports)]
@@ -31608,7 +31717,7 @@ pub mod exporters {
     /// The public module `onnx`.
     pub mod onnx {
         #[allow(unused_imports)]
-        use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+        use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
         #[allow(unused_imports)]
         use crate::runtime::TreeArg;
         #[allow(unused_imports)]
@@ -31652,7 +31761,7 @@ pub mod exporters {
 /// The public module `importers`.
 pub mod importers {
     #[allow(unused_imports)]
-    use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
     use crate::runtime::TreeArg;
     #[allow(unused_imports)]
@@ -31690,7 +31799,7 @@ pub mod importers {
     /// The public module `onnx`.
     pub mod onnx {
         #[allow(unused_imports)]
-        use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+        use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
         #[allow(unused_imports)]
         use crate::runtime::TreeArg;
         #[allow(unused_imports)]
@@ -31738,10 +31847,778 @@ pub mod importers {
 
 }
 
+/// The public module `nn`.
+pub mod nn {
+    /// The public module `init`.
+    pub mod init {
+        #[allow(unused_imports)]
+        use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+        #[allow(unused_imports)]
+        use crate::runtime::TreeArg;
+        #[allow(unused_imports)]
+        use crate::runtime::{record_part, OutputForm};
+
+        /// Fill `tensor` with values drawn from the uniform distribution U(a, b), as torch.nn.init.uniform_. The values come from `generator`'s stream (each call takes its next stream; None draws new values each call), so one Generator gives the same values on every device; they are not PyTorch's random numbers. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer. Example: uniform_(w, -0.1, 0.1, generator=Generator(0)).
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Uniform`].
+        pub fn uniform_<'a>(tensor: impl Into<ArrayMut<'a>>) -> Uniform<'a> {
+            let mut call = FunctionCall::new();
+            call.array_mut(c"tensor", tensor.into());
+            Uniform { call }
+        }
+
+        /// The call of [`uniform_`]: its optional arguments, then [`Uniform::call`].
+        #[must_use]
+        pub struct Uniform<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Uniform<'a> {
+            /// The lower bound (default `0.0`).
+            pub fn a(mut self, a: f64) -> Self {
+                let call = &mut self.call;
+                call.value(c"a", Value::Float(a));
+                self
+            }
+
+            /// The upper bound; at least a (default `1.0`).
+            pub fn b(mut self, b: f64) -> Self {
+                let call = &mut self.call;
+                call.value(c"b", Value::Float(b));
+                self
+            }
+
+            /// The Generator to draw from (its next stream); None draws new values each call (default `None`).
+            pub fn generator(mut self, generator: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"generator", generator.into());
+                self
+            }
+
+            /// Where the draws run: None uses this library's device; every device gives the same values (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_UNIFORM_)
+            }
+        }
+
+        static F_UNIFORM_: FunctionCell = FunctionCell::new(c"nn.init.uniform_");
+
+        /// Fill `tensor` with values drawn from the normal distribution N(mean, std^2), as torch.nn.init.normal_. The values come from `generator`'s stream (None: new values each call); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Normal`].
+        pub fn normal_<'a>(tensor: impl Into<ArrayMut<'a>>) -> Normal<'a> {
+            let mut call = FunctionCall::new();
+            call.array_mut(c"tensor", tensor.into());
+            Normal { call }
+        }
+
+        /// The call of [`normal_`]: its optional arguments, then [`Normal::call`].
+        #[must_use]
+        pub struct Normal<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Normal<'a> {
+            /// The mean (default `0.0`).
+            pub fn mean(mut self, mean: f64) -> Self {
+                let call = &mut self.call;
+                call.value(c"mean", Value::Float(mean));
+                self
+            }
+
+            /// The standard deviation; at least 0 (default `1.0`).
+            pub fn std(mut self, std: f64) -> Self {
+                let call = &mut self.call;
+                call.value(c"std", Value::Float(std));
+                self
+            }
+
+            /// The Generator to draw from (its next stream); None draws new values each call (default `None`).
+            pub fn generator(mut self, generator: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"generator", generator.into());
+                self
+            }
+
+            /// Where the draws run: None uses this library's device; every device gives the same values (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_NORMAL_)
+            }
+        }
+
+        static F_NORMAL_: FunctionCell = FunctionCell::new(c"nn.init.normal_");
+
+        /// Fill `tensor` with values drawn from the normal distribution N(mean, std^2) truncated to [a, b], as torch.nn.init.trunc_normal_ (its inverse-CDF method: a uniform draw between the normal CDF of the two ends, the normal quantile of it, times std plus mean, clamped to [a, b]). The values come from `generator`'s stream (None: new values each call); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer. A std of 0 raises ZeroDivisionError, as PyTorch's does; a mean more than two std outside [a, b] gives PyTorch's UserWarning ('mean is more than 2 std from [a, b] in nn.init.trunc_normal_. The distribution of values may be incorrect.').
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`TruncNormal`].
+        pub fn trunc_normal_<'a>(tensor: impl Into<ArrayMut<'a>>) -> TruncNormal<'a> {
+            let mut call = FunctionCall::new();
+            call.array_mut(c"tensor", tensor.into());
+            TruncNormal { call }
+        }
+
+        /// The call of [`trunc_normal_`]: its optional arguments, then [`TruncNormal::call`].
+        #[must_use]
+        pub struct TruncNormal<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> TruncNormal<'a> {
+            /// The mean of the normal distribution (default `0.0`).
+            pub fn mean(mut self, mean: f64) -> Self {
+                let call = &mut self.call;
+                call.value(c"mean", Value::Float(mean));
+                self
+            }
+
+            /// The standard deviation of the normal distribution (default `1.0`).
+            pub fn std(mut self, std: f64) -> Self {
+                let call = &mut self.call;
+                call.value(c"std", Value::Float(std));
+                self
+            }
+
+            /// The lower end of the truncation (default `-2.0`).
+            pub fn a(mut self, a: f64) -> Self {
+                let call = &mut self.call;
+                call.value(c"a", Value::Float(a));
+                self
+            }
+
+            /// The upper end of the truncation (default `2.0`).
+            pub fn b(mut self, b: f64) -> Self {
+                let call = &mut self.call;
+                call.value(c"b", Value::Float(b));
+                self
+            }
+
+            /// The Generator to draw from (its next stream); None draws new values each call (default `None`).
+            pub fn generator(mut self, generator: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"generator", generator.into());
+                self
+            }
+
+            /// Where the draws run: None uses this library's device; every device gives the same values (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_TRUNC_NORMAL_)
+            }
+        }
+
+        static F_TRUNC_NORMAL_: FunctionCell = FunctionCell::new(c"nn.init.trunc_normal_");
+
+        /// Fill `tensor` with the value `val`, as torch.nn.init.constant_. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Constant`].
+        pub fn constant_<'a>(tensor: impl Into<ArrayMut<'a>>, val: f64) -> Constant<'a> {
+            let mut call = FunctionCall::new();
+            call.array_mut(c"tensor", tensor.into());
+            call.value(c"val", Value::Float(val));
+            Constant { call }
+        }
+
+        /// The call of [`constant_`]: its optional arguments, then [`Constant::call`].
+        #[must_use]
+        pub struct Constant<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Constant<'a> {
+            /// Where the call runs: None uses this library's device (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_CONSTANT_)
+            }
+        }
+
+        static F_CONSTANT_: FunctionCell = FunctionCell::new(c"nn.init.constant_");
+
+        /// Fill `tensor` with ones, as torch.nn.init.ones_. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Ones`].
+        pub fn ones_<'a>(tensor: impl Into<ArrayMut<'a>>) -> Ones<'a> {
+            let mut call = FunctionCall::new();
+            call.array_mut(c"tensor", tensor.into());
+            Ones { call }
+        }
+
+        /// The call of [`ones_`]: its optional arguments, then [`Ones::call`].
+        #[must_use]
+        pub struct Ones<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Ones<'a> {
+            /// Where the call runs: None uses this library's device (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_ONES_)
+            }
+        }
+
+        static F_ONES_: FunctionCell = FunctionCell::new(c"nn.init.ones_");
+
+        /// Fill `tensor` with zeros, as torch.nn.init.zeros_. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Zeros`].
+        pub fn zeros_<'a>(tensor: impl Into<ArrayMut<'a>>) -> Zeros<'a> {
+            let mut call = FunctionCall::new();
+            call.array_mut(c"tensor", tensor.into());
+            Zeros { call }
+        }
+
+        /// The call of [`zeros_`]: its optional arguments, then [`Zeros::call`].
+        #[must_use]
+        pub struct Zeros<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Zeros<'a> {
+            /// Where the call runs: None uses this library's device (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_ZEROS_)
+            }
+        }
+
+        static F_ZEROS_: FunctionCell = FunctionCell::new(c"nn.init.zeros_");
+
+        /// Fill the 2-D `tensor` with the identity matrix (ones where the row equals the column, zeros elsewhere), as torch.nn.init.eye_. Another number of dimensions raises ValueError. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Eye`].
+        pub fn eye_<'a>(tensor: impl Into<ArrayMut<'a>>) -> Eye<'a> {
+            let mut call = FunctionCall::new();
+            call.array_mut(c"tensor", tensor.into());
+            Eye { call }
+        }
+
+        /// The call of [`eye_`]: its optional arguments, then [`Eye::call`].
+        #[must_use]
+        pub struct Eye<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Eye<'a> {
+            /// Where the call runs: None uses this library's device (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_EYE_)
+            }
+        }
+
+        static F_EYE_: FunctionCell = FunctionCell::new(c"nn.init.eye_");
+
+        /// Fill the 3-, 4- or 5-D `tensor` with the Dirac delta, as torch.nn.init.dirac_: zeros, and a one at the centre of the window of every output channel g * (size(0) // groups) + d and input channel d, for d below min(size(0) // groups, size(1)), so a convolution with these weights keeps its input's channels. Another number of dimensions, or a size(0) that `groups` does not divide, raises ValueError. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Dirac`].
+        pub fn dirac_<'a>(tensor: impl Into<ArrayMut<'a>>) -> Dirac<'a> {
+            let mut call = FunctionCall::new();
+            call.array_mut(c"tensor", tensor.into());
+            Dirac { call }
+        }
+
+        /// The call of [`dirac_`]: its optional arguments, then [`Dirac::call`].
+        #[must_use]
+        pub struct Dirac<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Dirac<'a> {
+            /// The number of groups of output channels (as the convolution's groups) (default `1`).
+            pub fn groups(mut self, groups: i64) -> Self {
+                let call = &mut self.call;
+                call.value(c"groups", Value::Int(groups));
+                self
+            }
+
+            /// Where the call runs: None uses this library's device (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_DIRAC_)
+            }
+        }
+
+        static F_DIRAC_: FunctionCell = FunctionCell::new(c"nn.init.dirac_");
+
+        /// Fill `tensor` with Glorot (Xavier) uniform values, as torch.nn.init.xavier_uniform_: U(-a, a) with a = gain * sqrt(6 / (fan_in + fan_out)), where fan_in = size(1) and fan_out = size(0), each times the product of the sizes past the second. Fewer than two dimensions raise ValueError. The values come from `generator`'s stream (None: new values each call); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`XavierUniform`].
+        pub fn xavier_uniform_<'a>(tensor: impl Into<ArrayMut<'a>>) -> XavierUniform<'a> {
+            let mut call = FunctionCall::new();
+            call.array_mut(c"tensor", tensor.into());
+            XavierUniform { call }
+        }
+
+        /// The call of [`xavier_uniform_`]: its optional arguments, then [`XavierUniform::call`].
+        #[must_use]
+        pub struct XavierUniform<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> XavierUniform<'a> {
+            /// The scaling factor (calculate_gain gives the recommended one) (default `1.0`).
+            pub fn gain(mut self, gain: f64) -> Self {
+                let call = &mut self.call;
+                call.value(c"gain", Value::Float(gain));
+                self
+            }
+
+            /// The Generator to draw from (its next stream); None draws new values each call (default `None`).
+            pub fn generator(mut self, generator: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"generator", generator.into());
+                self
+            }
+
+            /// Where the draws run: None uses this library's device; every device gives the same values (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_XAVIER_UNIFORM_)
+            }
+        }
+
+        static F_XAVIER_UNIFORM_: FunctionCell = FunctionCell::new(c"nn.init.xavier_uniform_");
+
+        /// Fill `tensor` with Glorot (Xavier) normal values, as torch.nn.init.xavier_normal_: N(0, std^2) with std = gain * sqrt(2 / (fan_in + fan_out)) (the fans as xavier_uniform_'s). Fewer than two dimensions raise ValueError. The values come from `generator`'s stream (None: new values each call); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`XavierNormal`].
+        pub fn xavier_normal_<'a>(tensor: impl Into<ArrayMut<'a>>) -> XavierNormal<'a> {
+            let mut call = FunctionCall::new();
+            call.array_mut(c"tensor", tensor.into());
+            XavierNormal { call }
+        }
+
+        /// The call of [`xavier_normal_`]: its optional arguments, then [`XavierNormal::call`].
+        #[must_use]
+        pub struct XavierNormal<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> XavierNormal<'a> {
+            /// The scaling factor (calculate_gain gives the recommended one) (default `1.0`).
+            pub fn gain(mut self, gain: f64) -> Self {
+                let call = &mut self.call;
+                call.value(c"gain", Value::Float(gain));
+                self
+            }
+
+            /// The Generator to draw from (its next stream); None draws new values each call (default `None`).
+            pub fn generator(mut self, generator: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"generator", generator.into());
+                self
+            }
+
+            /// Where the draws run: None uses this library's device; every device gives the same values (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_XAVIER_NORMAL_)
+            }
+        }
+
+        static F_XAVIER_NORMAL_: FunctionCell = FunctionCell::new(c"nn.init.xavier_normal_");
+
+        /// Fill `tensor` with He (Kaiming) uniform values, as torch.nn.init.kaiming_uniform_: U(-bound, bound) with bound = gain * sqrt(3 / fan), gain = calculate_gain(nonlinearity, a) and fan the tensor's fan_in or fan_out as `mode` says (the fans as xavier_uniform_'s). The defaults are PyTorch's: a=0, mode='fan_in', nonlinearity='leaky_relu' (bound sqrt(6 / fan_in)); PyTorch's Linear and convolution layers call it with a=sqrt(5). A tensor with a zero-sized dimension is left as it is, with PyTorch's UserWarning 'Initializing zero-element tensors is a no-op'; fewer than two dimensions raise ValueError. The values come from `generator`'s stream (None: new values each call); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`KaimingUniform`].
+        pub fn kaiming_uniform_<'a>(tensor: impl Into<ArrayMut<'a>>) -> KaimingUniform<'a> {
+            let mut call = FunctionCall::new();
+            call.array_mut(c"tensor", tensor.into());
+            KaimingUniform { call }
+        }
+
+        /// The call of [`kaiming_uniform_`]: its optional arguments, then [`KaimingUniform::call`].
+        #[must_use]
+        pub struct KaimingUniform<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> KaimingUniform<'a> {
+            /// The negative slope of the rectifier after this layer (read by 'leaky_relu' only, as PyTorch reads it; None is calculate_gain's None, the slope 0.01) (default `0`).
+            pub fn a(mut self, a: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"a", match a { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// 'fan_in' (the default: keeps the variance of the forward pass) or 'fan_out' (of the backward pass) (default `'fan_in'`).
+            pub fn mode(mut self, mode: &str) -> Self {
+                let call = &mut self.call;
+                call.value(c"mode", Value::Text(mode.to_owned()));
+                self
+            }
+
+            /// The nonlinear function after this layer (calculate_gain's names); 'relu' or 'leaky_relu' are the recommended ones (default `'leaky_relu'`).
+            pub fn nonlinearity(mut self, nonlinearity: &str) -> Self {
+                let call = &mut self.call;
+                call.value(c"nonlinearity", Value::Text(nonlinearity.to_owned()));
+                self
+            }
+
+            /// The Generator to draw from (its next stream); None draws new values each call (default `None`).
+            pub fn generator(mut self, generator: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"generator", generator.into());
+                self
+            }
+
+            /// Where the draws run: None uses this library's device; every device gives the same values (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_KAIMING_UNIFORM_)
+            }
+        }
+
+        static F_KAIMING_UNIFORM_: FunctionCell = FunctionCell::new(c"nn.init.kaiming_uniform_");
+
+        /// Fill `tensor` with He (Kaiming) normal values, as torch.nn.init.kaiming_normal_: N(0, std^2) with std = gain / sqrt(fan), gain = calculate_gain(nonlinearity, a) and fan the tensor's fan_in or fan_out as `mode` says. The defaults are PyTorch's: a=0, mode='fan_in', nonlinearity='leaky_relu' (std sqrt(2 / fan_in)). A tensor with a zero-sized dimension is left as it is, with PyTorch's UserWarning 'Initializing zero-element tensors is a no-op'; fewer than two dimensions raise ValueError. The values come from `generator`'s stream (None: new values each call); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`KaimingNormal`].
+        pub fn kaiming_normal_<'a>(tensor: impl Into<ArrayMut<'a>>) -> KaimingNormal<'a> {
+            let mut call = FunctionCall::new();
+            call.array_mut(c"tensor", tensor.into());
+            KaimingNormal { call }
+        }
+
+        /// The call of [`kaiming_normal_`]: its optional arguments, then [`KaimingNormal::call`].
+        #[must_use]
+        pub struct KaimingNormal<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> KaimingNormal<'a> {
+            /// The negative slope of the rectifier after this layer (read by 'leaky_relu' only, as PyTorch reads it; None is calculate_gain's None, the slope 0.01) (default `0`).
+            pub fn a(mut self, a: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"a", match a { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// 'fan_in' (the default: keeps the variance of the forward pass) or 'fan_out' (of the backward pass) (default `'fan_in'`).
+            pub fn mode(mut self, mode: &str) -> Self {
+                let call = &mut self.call;
+                call.value(c"mode", Value::Text(mode.to_owned()));
+                self
+            }
+
+            /// The nonlinear function after this layer (calculate_gain's names); 'relu' or 'leaky_relu' are the recommended ones (default `'leaky_relu'`).
+            pub fn nonlinearity(mut self, nonlinearity: &str) -> Self {
+                let call = &mut self.call;
+                call.value(c"nonlinearity", Value::Text(nonlinearity.to_owned()));
+                self
+            }
+
+            /// The Generator to draw from (its next stream); None draws new values each call (default `None`).
+            pub fn generator(mut self, generator: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"generator", generator.into());
+                self
+            }
+
+            /// Where the draws run: None uses this library's device; every device gives the same values (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_KAIMING_NORMAL_)
+            }
+        }
+
+        static F_KAIMING_NORMAL_: FunctionCell = FunctionCell::new(c"nn.init.kaiming_normal_");
+
+        /// Fill `tensor` with a (semi-)orthogonal matrix, as torch.nn.init.orthogonal_: the QR decomposition of a matrix of N(0, 1) values of shape (size(0), numel // size(0)) (of its transpose when that is wide), Q made unique by the signs of R's diagonal, times `gain`; the trailing dimensions are flattened. Fewer than two dimensions raise ValueError. The values come from `generator`'s stream (None: new values each call); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Orthogonal`].
+        pub fn orthogonal_<'a>(tensor: impl Into<ArrayMut<'a>>) -> Orthogonal<'a> {
+            let mut call = FunctionCall::new();
+            call.array_mut(c"tensor", tensor.into());
+            Orthogonal { call }
+        }
+
+        /// The call of [`orthogonal_`]: its optional arguments, then [`Orthogonal::call`].
+        #[must_use]
+        pub struct Orthogonal<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Orthogonal<'a> {
+            /// The scaling factor (default `1`).
+            pub fn gain(mut self, gain: f64) -> Self {
+                let call = &mut self.call;
+                call.value(c"gain", Value::Float(gain));
+                self
+            }
+
+            /// The Generator to draw from (its next stream); None draws new values each call (default `None`).
+            pub fn generator(mut self, generator: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"generator", generator.into());
+                self
+            }
+
+            /// Where the draws and the decomposition run: None uses this library's device; every device gives the same values (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_ORTHOGONAL_)
+            }
+        }
+
+        static F_ORTHOGONAL_: FunctionCell = FunctionCell::new(c"nn.init.orthogonal_");
+
+        /// Fill the 2-D `tensor` as a sparse matrix, as torch.nn.init.sparse_: N(0, std^2) values with ceil(sparsity * rows) of the rows of every column set to zero, the rows chosen at random from the next stream of `generator` after the values' (PyTorch draws them with torch.randperm from its global generator, not from the generator given, so here one Generator fixes both the values and the zero rows). Another number of dimensions raises ValueError. The values come from `generator`'s stream (None: new values each call); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer.
+        ///
+        /// Its outputs: `result` (data). Optional arguments through [`Sparse`].
+        pub fn sparse_<'a>(tensor: impl Into<ArrayMut<'a>>, sparsity: f64) -> Sparse<'a> {
+            let mut call = FunctionCall::new();
+            call.array_mut(c"tensor", tensor.into());
+            call.value(c"sparsity", Value::Float(sparsity));
+            Sparse { call }
+        }
+
+        /// The call of [`sparse_`]: its optional arguments, then [`Sparse::call`].
+        #[must_use]
+        pub struct Sparse<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Sparse<'a> {
+            /// The standard deviation of the nonzero values (default `0.01`).
+            pub fn std(mut self, std: f64) -> Self {
+                let call = &mut self.call;
+                call.value(c"std", Value::Float(std));
+                self
+            }
+
+            /// The Generator to draw from (its next two streams: the values, then the zero rows); None draws new values each call (default `None`).
+            pub fn generator(mut self, generator: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"generator", generator.into());
+                self
+            }
+
+            /// Where the draws run: None uses this library's device; every device gives the same values (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_SPARSE_)
+            }
+        }
+
+        static F_SPARSE_: FunctionCell = FunctionCell::new(c"nn.init.sparse_");
+
+        /// The recommended gain for a nonlinearity, as torch.nn.init.calculate_gain: 1 for 'linear', the convolutions ('conv1d', 'conv2d', 'conv3d', 'conv_transpose1d', 'conv_transpose2d', 'conv_transpose3d') and 'sigmoid'; 5/3 for 'tanh'; sqrt(2) for 'relu'; sqrt(2 / (1 + negative_slope^2)) for 'leaky_relu' (negative_slope = param, 0.01 when None); 3/4 for 'selu'. `param` is read by 'leaky_relu' only, as PyTorch reads it. Example: calculate_gain('leaky_relu', 0.2) is 1.3867504905630728.
+        ///
+        /// Its outputs: `gain` (data). Optional arguments through [`CalculateGain`].
+        pub fn calculate_gain<'a>(nonlinearity: &str) -> CalculateGain<'a> {
+            let mut call = FunctionCall::new();
+            call.value(c"nonlinearity", Value::Text(nonlinearity.to_owned()));
+            CalculateGain { call }
+        }
+
+        /// The call of [`calculate_gain`]: its optional arguments, then [`CalculateGain::call`].
+        #[must_use]
+        pub struct CalculateGain<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> CalculateGain<'a> {
+            /// The nonlinearity's parameter: the negative slope of 'leaky_relu' (None: 0.01) (default `None`).
+            pub fn param(mut self, param: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"param", match param { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_CALCULATE_GAIN)
+            }
+        }
+
+        static F_CALCULATE_GAIN: FunctionCell = FunctionCell::new(c"nn.init.calculate_gain");
+
+    }
+
+}
+
 /// The public module `ops`.
 pub mod ops {
     #[allow(unused_imports)]
-    use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
     use crate::runtime::TreeArg;
     #[allow(unused_imports)]
@@ -31886,7 +32763,7 @@ pub mod ops {
 /// The public module `training`.
 pub mod training {
     #[allow(unused_imports)]
-    use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
     use crate::runtime::TreeArg;
     #[allow(unused_imports)]
@@ -32076,13 +32953,13 @@ pub mod training {
 
     static F_RMS_NORM_BACKWARD: FunctionCell = FunctionCell::new(c"training.rms_norm_backward");
 
-    /// Embedding lookup: weight[ids].
+    /// Embedding lookup: weight[input], as torch.nn.functional.embedding(input, weight).
     ///
     /// Its outputs: `y` (data). Optional arguments through [`EmbeddingForward`].
-    pub fn embedding_forward<'a>(weight: impl Into<ArrayRef<'a>>, ids: impl Into<ArrayRef<'a>>) -> EmbeddingForward<'a> {
+    pub fn embedding_forward<'a>(input: impl Into<ArrayRef<'a>>, weight: impl Into<ArrayRef<'a>>) -> EmbeddingForward<'a> {
         let mut call = FunctionCall::new();
+        call.array(c"input", input.into());
         call.array(c"weight", weight.into());
-        call.array(c"ids", ids.into());
         EmbeddingForward { call }
     }
 
@@ -32487,7 +33364,7 @@ pub mod training {
 /// The public module `optimize`.
 pub mod optimize {
     #[allow(unused_imports)]
-    use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
     use crate::runtime::TreeArg;
     #[allow(unused_imports)]
@@ -33013,7 +33890,7 @@ pub mod optimize {
 /// The public module `parallel_training`.
 pub mod parallel_training {
     #[allow(unused_imports)]
-    use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
     use crate::runtime::TreeArg;
     #[allow(unused_imports)]
@@ -33074,7 +33951,7 @@ pub mod parallel_training {
 /// The public module `pde`.
 pub mod pde {
     #[allow(unused_imports)]
-    use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
     use crate::runtime::TreeArg;
     #[allow(unused_imports)]
@@ -33515,7 +34392,7 @@ pub mod pde {
 /// The public module `pharmacometrics`.
 pub mod pharmacometrics {
     #[allow(unused_imports)]
-    use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
     use crate::runtime::TreeArg;
     #[allow(unused_imports)]
@@ -33986,7 +34863,7 @@ pub mod pharmacometrics {
 /// The public module `pharmadev`.
 pub mod pharmadev {
     #[allow(unused_imports)]
-    use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
     use crate::runtime::TreeArg;
     #[allow(unused_imports)]
@@ -34526,7 +35403,7 @@ pub mod pharmadev {
 /// The public module `portfolio`.
 pub mod portfolio {
     #[allow(unused_imports)]
-    use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
     use crate::runtime::TreeArg;
     #[allow(unused_imports)]
@@ -35303,7 +36180,7 @@ pub mod portfolio {
 /// The public module `preprocessing`.
 pub mod preprocessing {
     #[allow(unused_imports)]
-    use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
     use crate::runtime::TreeArg;
     #[allow(unused_imports)]
@@ -35930,7 +36807,7 @@ pub mod preprocessing {
 /// The public module `random_projection`.
 pub mod random_projection {
     #[allow(unused_imports)]
-    use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
     use crate::runtime::TreeArg;
     #[allow(unused_imports)]
@@ -35978,7 +36855,7 @@ pub mod random_projection {
 /// The public module `resample`.
 pub mod resample {
     #[allow(unused_imports)]
-    use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
     use crate::runtime::TreeArg;
     #[allow(unused_imports)]
@@ -36207,7 +37084,7 @@ pub mod resample {
 /// The public module `signal`.
 pub mod signal {
     #[allow(unused_imports)]
-    use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
     use crate::runtime::TreeArg;
     #[allow(unused_imports)]
@@ -39180,7 +40057,7 @@ pub mod signal {
     /// The public module `windows`.
     pub mod windows {
         #[allow(unused_imports)]
-        use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+        use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
         #[allow(unused_imports)]
         use crate::runtime::TreeArg;
         #[allow(unused_imports)]
@@ -39261,7 +40138,7 @@ pub mod spatial {
     /// The public module `distance`.
     pub mod distance {
         #[allow(unused_imports)]
-        use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+        use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
         #[allow(unused_imports)]
         use crate::runtime::TreeArg;
         #[allow(unused_imports)]
@@ -39291,10 +40168,10 @@ pub mod spatial {
                 self
             }
 
-            /// the array `out` (F64).
-            pub fn out(mut self, out: impl Into<ArrayRef<'a>>) -> Self {
+            /// the array `out` (F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+            pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
                 let call = &mut self.call;
-                call.array(c"out", out.into());
+                call.array_mut(c"out", out.into());
                 self
             }
 
@@ -39370,10 +40247,10 @@ pub mod spatial {
                 self
             }
 
-            /// the array `out` (F64).
-            pub fn out(mut self, out: impl Into<ArrayRef<'a>>) -> Self {
+            /// the array `out` (F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+            pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
                 let call = &mut self.call;
-                call.array(c"out", out.into());
+                call.array_mut(c"out", out.into());
                 self
             }
 
@@ -39484,7 +40361,7 @@ pub mod spatial {
 /// The public module `special`.
 pub mod special {
     #[allow(unused_imports)]
-    use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
     use crate::runtime::TreeArg;
     #[allow(unused_imports)]
@@ -39506,10 +40383,10 @@ pub mod special {
     }
 
     impl<'a> Erf<'a> {
-        /// the array `out` (F32/F64).
-        pub fn out(mut self, out: impl Into<ArrayRef<'a>>) -> Self {
+        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.array(c"out", out.into());
+            call.array_mut(c"out", out.into());
             self
         }
 
@@ -39566,10 +40443,10 @@ pub mod special {
     }
 
     impl<'a> Erfc<'a> {
-        /// the array `out` (F32/F64).
-        pub fn out(mut self, out: impl Into<ArrayRef<'a>>) -> Self {
+        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.array(c"out", out.into());
+            call.array_mut(c"out", out.into());
             self
         }
 
@@ -39626,10 +40503,10 @@ pub mod special {
     }
 
     impl<'a> Ndtr<'a> {
-        /// the array `out` (F32/F64).
-        pub fn out(mut self, out: impl Into<ArrayRef<'a>>) -> Self {
+        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.array(c"out", out.into());
+            call.array_mut(c"out", out.into());
             self
         }
 
@@ -39686,10 +40563,10 @@ pub mod special {
     }
 
     impl<'a> Ndtri<'a> {
-        /// the array `out` (F32/F64).
-        pub fn out(mut self, out: impl Into<ArrayRef<'a>>) -> Self {
+        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.array(c"out", out.into());
+            call.array_mut(c"out", out.into());
             self
         }
 
@@ -39746,10 +40623,10 @@ pub mod special {
     }
 
     impl<'a> Gammaln<'a> {
-        /// the array `out` (F32/F64).
-        pub fn out(mut self, out: impl Into<ArrayRef<'a>>) -> Self {
+        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.array(c"out", out.into());
+            call.array_mut(c"out", out.into());
             self
         }
 
@@ -39806,10 +40683,10 @@ pub mod special {
     }
 
     impl<'a> Digamma<'a> {
-        /// the array `out` (F32/F64).
-        pub fn out(mut self, out: impl Into<ArrayRef<'a>>) -> Self {
+        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.array(c"out", out.into());
+            call.array_mut(c"out", out.into());
             self
         }
 
@@ -39866,10 +40743,10 @@ pub mod special {
     }
 
     impl<'a> Psi<'a> {
-        /// the array `out` (F32/F64).
-        pub fn out(mut self, out: impl Into<ArrayRef<'a>>) -> Self {
+        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.array(c"out", out.into());
+            call.array_mut(c"out", out.into());
             self
         }
 
@@ -39926,10 +40803,10 @@ pub mod special {
     }
 
     impl<'a> Expit<'a> {
-        /// the array `out` (F32/F64).
-        pub fn out(mut self, out: impl Into<ArrayRef<'a>>) -> Self {
+        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.array(c"out", out.into());
+            call.array_mut(c"out", out.into());
             self
         }
 
@@ -39986,10 +40863,10 @@ pub mod special {
     }
 
     impl<'a> Logit<'a> {
-        /// the array `out` (F32/F64).
-        pub fn out(mut self, out: impl Into<ArrayRef<'a>>) -> Self {
+        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.array(c"out", out.into());
+            call.array_mut(c"out", out.into());
             self
         }
 
@@ -40046,10 +40923,10 @@ pub mod special {
     }
 
     impl<'a> LogExpit<'a> {
-        /// the array `out` (F32/F64).
-        pub fn out(mut self, out: impl Into<ArrayRef<'a>>) -> Self {
+        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.array(c"out", out.into());
+            call.array_mut(c"out", out.into());
             self
         }
 
@@ -40106,10 +40983,10 @@ pub mod special {
     }
 
     impl<'a> Log1p<'a> {
-        /// the array `out` (F32/F64).
-        pub fn out(mut self, out: impl Into<ArrayRef<'a>>) -> Self {
+        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.array(c"out", out.into());
+            call.array_mut(c"out", out.into());
             self
         }
 
@@ -40166,10 +41043,10 @@ pub mod special {
     }
 
     impl<'a> Expm1<'a> {
-        /// the array `out` (F32/F64).
-        pub fn out(mut self, out: impl Into<ArrayRef<'a>>) -> Self {
+        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.array(c"out", out.into());
+            call.array_mut(c"out", out.into());
             self
         }
 
@@ -40227,10 +41104,10 @@ pub mod special {
     }
 
     impl<'a> Xlogy<'a> {
-        /// the array `out` (F32/F64).
-        pub fn out(mut self, out: impl Into<ArrayRef<'a>>) -> Self {
+        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.array(c"out", out.into());
+            call.array_mut(c"out", out.into());
             self
         }
 
@@ -40288,10 +41165,10 @@ pub mod special {
     }
 
     impl<'a> Xlog1py<'a> {
-        /// the array `out` (F32/F64).
-        pub fn out(mut self, out: impl Into<ArrayRef<'a>>) -> Self {
+        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.array(c"out", out.into());
+            call.array_mut(c"out", out.into());
             self
         }
 
@@ -40348,10 +41225,10 @@ pub mod special {
     }
 
     impl<'a> Entr<'a> {
-        /// the array `out` (F32/F64).
-        pub fn out(mut self, out: impl Into<ArrayRef<'a>>) -> Self {
+        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.array(c"out", out.into());
+            call.array_mut(c"out", out.into());
             self
         }
 
@@ -40409,10 +41286,10 @@ pub mod special {
     }
 
     impl<'a> RelEntr<'a> {
-        /// the array `out` (F32/F64).
-        pub fn out(mut self, out: impl Into<ArrayRef<'a>>) -> Self {
+        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.array(c"out", out.into());
+            call.array_mut(c"out", out.into());
             self
         }
 
@@ -40469,10 +41346,10 @@ pub mod special {
     }
 
     impl<'a> Softplus<'a> {
-        /// the array `out` (F32/F64).
-        pub fn out(mut self, out: impl Into<ArrayRef<'a>>) -> Self {
+        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.array(c"out", out.into());
+            call.array_mut(c"out", out.into());
             self
         }
 
@@ -40529,10 +41406,10 @@ pub mod special {
     }
 
     impl<'a> I0<'a> {
-        /// the array `out` (F32/F64).
-        pub fn out(mut self, out: impl Into<ArrayRef<'a>>) -> Self {
+        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.array(c"out", out.into());
+            call.array_mut(c"out", out.into());
             self
         }
 
@@ -40596,10 +41473,10 @@ pub mod special {
             self
         }
 
-        /// the array `out` (F32/F64).
-        pub fn out(mut self, out: impl Into<ArrayRef<'a>>) -> Self {
+        /// the array `out` (F32/F64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.array(c"out", out.into());
+            call.array_mut(c"out", out.into());
             self
         }
 
@@ -40833,10 +41710,10 @@ pub mod special {
     }
 
     impl<'a> Betainc<'a> {
-        /// the array `out` (F64/F32).
-        pub fn out(mut self, out: impl Into<ArrayRef<'a>>) -> Self {
+        /// the array `out` (F64/F32) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.array(c"out", out.into());
+            call.array_mut(c"out", out.into());
             self
         }
 
@@ -40895,10 +41772,10 @@ pub mod special {
     }
 
     impl<'a> Betaincc<'a> {
-        /// the array `out` (F64/F32).
-        pub fn out(mut self, out: impl Into<ArrayRef<'a>>) -> Self {
+        /// the array `out` (F64/F32) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.array(c"out", out.into());
+            call.array_mut(c"out", out.into());
             self
         }
 
@@ -40957,10 +41834,10 @@ pub mod special {
     }
 
     impl<'a> Betaincinv<'a> {
-        /// the array `out` (F64/F32).
-        pub fn out(mut self, out: impl Into<ArrayRef<'a>>) -> Self {
+        /// the array `out` (F64/F32) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.array(c"out", out.into());
+            call.array_mut(c"out", out.into());
             self
         }
 
@@ -41019,10 +41896,10 @@ pub mod special {
     }
 
     impl<'a> Betainccinv<'a> {
-        /// the array `out` (F64/F32).
-        pub fn out(mut self, out: impl Into<ArrayRef<'a>>) -> Self {
+        /// the array `out` (F64/F32) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.array(c"out", out.into());
+            call.array_mut(c"out", out.into());
             self
         }
 
@@ -41080,10 +41957,10 @@ pub mod special {
     }
 
     impl<'a> Gammainc<'a> {
-        /// the array `out` (F64/F32).
-        pub fn out(mut self, out: impl Into<ArrayRef<'a>>) -> Self {
+        /// the array `out` (F64/F32) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.array(c"out", out.into());
+            call.array_mut(c"out", out.into());
             self
         }
 
@@ -41141,10 +42018,10 @@ pub mod special {
     }
 
     impl<'a> Gammaincc<'a> {
-        /// the array `out` (F64/F32).
-        pub fn out(mut self, out: impl Into<ArrayRef<'a>>) -> Self {
+        /// the array `out` (F64/F32) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.array(c"out", out.into());
+            call.array_mut(c"out", out.into());
             self
         }
 
@@ -41202,10 +42079,10 @@ pub mod special {
     }
 
     impl<'a> Gammaincinv<'a> {
-        /// the array `out` (F64/F32).
-        pub fn out(mut self, out: impl Into<ArrayRef<'a>>) -> Self {
+        /// the array `out` (F64/F32) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.array(c"out", out.into());
+            call.array_mut(c"out", out.into());
             self
         }
 
@@ -41263,10 +42140,10 @@ pub mod special {
     }
 
     impl<'a> Gammainccinv<'a> {
-        /// the array `out` (F64/F32).
-        pub fn out(mut self, out: impl Into<ArrayRef<'a>>) -> Self {
+        /// the array `out` (F64/F32) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.array(c"out", out.into());
+            call.array_mut(c"out", out.into());
             self
         }
 
@@ -41324,10 +42201,10 @@ pub mod special {
     }
 
     impl<'a> Stdtr<'a> {
-        /// the array `out` (F64/F32).
-        pub fn out(mut self, out: impl Into<ArrayRef<'a>>) -> Self {
+        /// the array `out` (F64/F32) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.array(c"out", out.into());
+            call.array_mut(c"out", out.into());
             self
         }
 
@@ -41385,10 +42262,10 @@ pub mod special {
     }
 
     impl<'a> Stdtrit<'a> {
-        /// the array `out` (F64/F32).
-        pub fn out(mut self, out: impl Into<ArrayRef<'a>>) -> Self {
+        /// the array `out` (F64/F32) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.array(c"out", out.into());
+            call.array_mut(c"out", out.into());
             self
         }
 
@@ -41446,10 +42323,10 @@ pub mod special {
     }
 
     impl<'a> Chdtr<'a> {
-        /// the array `out` (F64/F32).
-        pub fn out(mut self, out: impl Into<ArrayRef<'a>>) -> Self {
+        /// the array `out` (F64/F32) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.array(c"out", out.into());
+            call.array_mut(c"out", out.into());
             self
         }
 
@@ -41507,10 +42384,10 @@ pub mod special {
     }
 
     impl<'a> Chdtrc<'a> {
-        /// the array `out` (F64/F32).
-        pub fn out(mut self, out: impl Into<ArrayRef<'a>>) -> Self {
+        /// the array `out` (F64/F32) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.array(c"out", out.into());
+            call.array_mut(c"out", out.into());
             self
         }
 
@@ -41568,10 +42445,10 @@ pub mod special {
     }
 
     impl<'a> Chdtri<'a> {
-        /// the array `out` (F64/F32).
-        pub fn out(mut self, out: impl Into<ArrayRef<'a>>) -> Self {
+        /// the array `out` (F64/F32) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.array(c"out", out.into());
+            call.array_mut(c"out", out.into());
             self
         }
 
@@ -41630,10 +42507,10 @@ pub mod special {
     }
 
     impl<'a> Fdtr<'a> {
-        /// the array `out` (F64/F32).
-        pub fn out(mut self, out: impl Into<ArrayRef<'a>>) -> Self {
+        /// the array `out` (F64/F32) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.array(c"out", out.into());
+            call.array_mut(c"out", out.into());
             self
         }
 
@@ -41692,10 +42569,10 @@ pub mod special {
     }
 
     impl<'a> Fdtrc<'a> {
-        /// the array `out` (F64/F32).
-        pub fn out(mut self, out: impl Into<ArrayRef<'a>>) -> Self {
+        /// the array `out` (F64/F32) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.array(c"out", out.into());
+            call.array_mut(c"out", out.into());
             self
         }
 
@@ -41754,10 +42631,10 @@ pub mod special {
     }
 
     impl<'a> Fdtri<'a> {
-        /// the array `out` (F64/F32).
-        pub fn out(mut self, out: impl Into<ArrayRef<'a>>) -> Self {
+        /// the array `out` (F64/F32) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.array(c"out", out.into());
+            call.array_mut(c"out", out.into());
             self
         }
 
@@ -41816,10 +42693,10 @@ pub mod special {
     }
 
     impl<'a> Gdtr<'a> {
-        /// the array `out` (F64/F32).
-        pub fn out(mut self, out: impl Into<ArrayRef<'a>>) -> Self {
+        /// the array `out` (F64/F32) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.array(c"out", out.into());
+            call.array_mut(c"out", out.into());
             self
         }
 
@@ -41878,10 +42755,10 @@ pub mod special {
     }
 
     impl<'a> Gdtrc<'a> {
-        /// the array `out` (F64/F32).
-        pub fn out(mut self, out: impl Into<ArrayRef<'a>>) -> Self {
+        /// the array `out` (F64/F32) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.array(c"out", out.into());
+            call.array_mut(c"out", out.into());
             self
         }
 
@@ -41938,10 +42815,10 @@ pub mod special {
     }
 
     impl<'a> LogNdtr<'a> {
-        /// the array `out` (F64/F32).
-        pub fn out(mut self, out: impl Into<ArrayRef<'a>>) -> Self {
+        /// the array `out` (F64/F32) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.array(c"out", out.into());
+            call.array_mut(c"out", out.into());
             self
         }
 
@@ -41987,7 +42864,7 @@ pub mod special {
 /// The public module `stats`.
 pub mod stats {
     #[allow(unused_imports)]
-    use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
     use crate::runtime::TreeArg;
     #[allow(unused_imports)]
@@ -43658,7 +44535,7 @@ pub mod stats {
     /// The public module `beta`.
     pub mod beta {
         #[allow(unused_imports)]
-        use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+        use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
         #[allow(unused_imports)]
         use crate::runtime::TreeArg;
         #[allow(unused_imports)]
@@ -44189,7 +45066,7 @@ pub mod stats {
     /// The public module `chi2`.
     pub mod chi2 {
         #[allow(unused_imports)]
-        use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+        use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
         #[allow(unused_imports)]
         use crate::runtime::TreeArg;
         #[allow(unused_imports)]
@@ -44711,7 +45588,7 @@ pub mod stats {
     /// The public module `f`.
     pub mod f {
         #[allow(unused_imports)]
-        use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+        use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
         #[allow(unused_imports)]
         use crate::runtime::TreeArg;
         #[allow(unused_imports)]
@@ -45242,7 +46119,7 @@ pub mod stats {
     /// The public module `gamma`.
     pub mod gamma {
         #[allow(unused_imports)]
-        use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+        use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
         #[allow(unused_imports)]
         use crate::runtime::TreeArg;
         #[allow(unused_imports)]
@@ -45764,7 +46641,7 @@ pub mod stats {
     /// The public module `norm`.
     pub mod norm {
         #[allow(unused_imports)]
-        use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+        use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
         #[allow(unused_imports)]
         use crate::runtime::TreeArg;
         #[allow(unused_imports)]
@@ -46277,7 +47154,7 @@ pub mod stats {
     /// The public module `t`.
     pub mod t {
         #[allow(unused_imports)]
-        use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+        use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
         #[allow(unused_imports)]
         use crate::runtime::TreeArg;
         #[allow(unused_imports)]
@@ -46801,7 +47678,7 @@ pub mod stats {
 /// The public module `svm`.
 pub mod svm {
     #[allow(unused_imports)]
-    use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
     use crate::runtime::TreeArg;
     #[allow(unused_imports)]
@@ -46871,7 +47748,7 @@ pub mod svm {
 /// The public module `utils`.
 pub mod utils {
     #[allow(unused_imports)]
-    use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
     #[allow(unused_imports)]
     use crate::runtime::TreeArg;
     #[allow(unused_imports)]
@@ -46924,7 +47801,7 @@ pub mod utils {
     /// The public module `graph`.
     pub mod graph {
         #[allow(unused_imports)]
-        use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+        use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
         #[allow(unused_imports)]
         use crate::runtime::TreeArg;
         #[allow(unused_imports)]

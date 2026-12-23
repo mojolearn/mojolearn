@@ -9,10 +9,13 @@ paths and computes nothing; its record of the call (stub.last) shows the name, t
 ranks, shapes and sums, and each value's kind and value."""
 from std.sys import exit
 from mojo_api.functions import FunctionArray, FunctionOutputs, function_id, function_call
+from mojo_api.functions import function_call_in_place
 from mojo_api.member import named_float, named_int, named_text, named_bool, Value
 from mojo_api.values import SchemaValue
 from mojo_api.functions_generated import FN_ASTRO_EARTH_ROTATION_ANGLE, FN_ASTRO_ECI_TO_ECEF, FN_ASTRO_GEODETIC2ECEF, FN_ASTRO_HAVERSINE_DISTANCE, FN_ASTRO_KEPLER_PROPAGATE, FN_ASTRO_KEPLER_TO_STATE, FN_ASTRO_PROPAGATE_ORBITS, FN_ASTRO_QUATERNION_MULTIPLY, FN_ASTRO_QUATERNION_SLERP, FN_ASTRO_QUATERNION_TO_EULER, FN_ASTRO_STATE_TO_KEPLER, FN_ASTRO_VINCENTY_INVERSE, FN_BAYES_RHAT, FN_BAYES_SUMMARY, FN_CALIBRATION_CALIBRATION_CURVE, FN_CAUSAL_PERFECT_QINI_CURVE, FN_CAUSAL_PERFECT_UPLIFT_CURVE, FN_CAUSAL_QINI_AUC_SCORE, FN_CAUSAL_TRIM_PROPENSITY, FN_CAUSAL_UPLIFT_AUC_SCORE, FN_CHEM_READ_SMILES, FN_CLUSTER_AFFINITY_PROPAGATION, FN_CLUSTER_CLUSTER_OPTICS_DBSCAN, FN_CLUSTER_CLUSTER_OPTICS_XI, FN_CLUSTER_COMPUTE_OPTICS_GRAPH, FN_CLUSTER_DBSCAN, FN_CLUSTER_ESTIMATE_BANDWIDTH, FN_CLUSTER_GET_BIN_SEEDS, FN_CLUSTER_KMEANS_PLUSPLUS, FN_CLUSTER_K_MEANS, FN_CLUSTER_LINKAGE_TREE, FN_CLUSTER_MEAN_SHIFT, FN_CLUSTER_SPECTRAL_CLUSTERING, FN_CLUSTER_WARD_TREE, FN_CONFORMAL_ADAPTIVE_CONFORMAL_INTERVAL, FN_CONFORMAL_CONFORMAL_FOLDS, FN_CONFORMAL_REGRESSION_MEAN_WIDTH_SCORE, FN_CONFORMAL_SPLIT_CONFORMAL_INTERVAL, FN_CONFORMAL_SPLIT_CONFORMAL_SET, FN_COVARIANCE_FAST_MCD, FN_COVARIANCE_LEDOIT_WOLF, FN_COVARIANCE_LEDOIT_WOLF_SHRINKAGE, FN_COVARIANCE_LOG_LIKELIHOOD, FN_COVARIANCE_OAS, FN_COVARIANCE_SHRUNK_COVARIANCE, FN_CROSS_VENDOR_ORDERED_FOLD, FN_CROSS_VENDOR_STATE_HASH, FN_CUMSUM, FN_DECOMPOSITION_DICT_LEARNING, FN_DECOMPOSITION_DICT_LEARNING_ONLINE, FN_DECOMPOSITION_RANDOMIZED_SVD, FN_DECOMPOSITION_SPARSE_ENCODE, FN_ECG_CALC_MEAN_HR, FN_ECG_CALC_RR, FN_ECG_HRV_TIME_DOMAIN, FN_ENSEMBLE_CATBOOST_AUTO_LEARNING_RATE, FN_MEDIAN, FN_NEIGHBORS_GRAPH, FN_QUANTILE, FN_SPARSE_CSGRAPH_CONNECTED_COMPONENTS, FN_SURVIVAL_CONCORDANCE_INDEX_TIME_VARYING, FN_SURVIVAL_COX_ELASTIC_NET_PATH, FN_SURVIVAL_PROPORTIONAL_HAZARD_TEST, FN_SURVIVAL_SURVIVAL_ALONG_PATH
-from mojo_api.estimators_generated import BasicBlock, BatchNorm2d, BatchSource, CagraIndex, Cholesky, ConformalizedQuantileRegressor, ConstantLR, Coordinator, CoxTimeVaryingFitter, CrossConformalRegressor, DRLearner, Embedding, ExponentialLR, GCNConv, HFConfig, Halton, IVFPQIndex, ImportedTreeModel, LeavePOut, LedoitWolf, LogisticRegressionPropensityModel, NearestNeighborMatch, OneCycleLR, QuadraticDiscriminantAnalysis, RBF, RealSHT, SAGEConv, SLearner, SafetensorsFile, Sobol, SplitConformalRegressor, StepLR, StudentTCopula, TokenBatches, TokenizedCorpus, TransformedTargetRegressor, WarmupLinearLR
+from mojo_api.estimators_generated import BasicBlock, BatchNorm2d, BatchSource, CagraIndex, Cholesky, ConformalizedQuantileRegressor, Coordinator, CoxTimeVaryingFitter, CrossConformalRegressor, DRLearner, Embedding, GCNConv, HFConfig, Halton, IVFPQIndex, ImportedTreeModel, LeavePOut, LedoitWolf, LogisticRegressionPropensityModel, NearestNeighborMatch, QuadraticDiscriminantAnalysis, RBF, RealSHT, SAGEConv, SLearner, SafetensorsFile, Sobol, SplitConformalRegressor, StudentTCopula, TokenBatches, TokenizedCorpus, TransformedTargetRegressor
+from mojo_api.member import EstimatorList
+from mojo_api.estimators_generated import KMeans, Sequential
 
 
 def last_record() raises -> String:
@@ -1797,132 +1800,85 @@ def main() raises:
     except e:
         failures += 1
         print("FAIL", "Embedding", String(e))
-    # StepLR
-    var eheads28: List[String] = ["construct StepLR", "value base_lr", "value step_size", "value gamma"]
-    var eparts28: List[String] = ["", "kind=FLOAT|number=0.5", "kind=INT|integer=2", "kind=FLOAT|number=0.5"]
-    try:
-        var made28 = StepLR(base_lr=Value.number(0.5), step_size=Value.integer(2), gamma=0.5)
-        if check(last_record(), eheads28, eparts28):
-            print("PASS", "StepLR")
-        else:
-            failures += 1
-            print("FAIL", "StepLR")
-        _ = made28^
-    except e:
-        failures += 1
-        print("FAIL", "StepLR", String(e))
-    # ExponentialLR
-    var eheads29: List[String] = ["construct ExponentialLR", "value base_lr", "value gamma"]
-    var eparts29: List[String] = ["", "kind=FLOAT|number=0.5", "kind=FLOAT|number=0.5"]
-    try:
-        var made29 = ExponentialLR(base_lr=Value.number(0.5), gamma=Value.number(0.5))
-        if check(last_record(), eheads29, eparts29):
-            print("PASS", "ExponentialLR")
-        else:
-            failures += 1
-            print("FAIL", "ExponentialLR")
-        _ = made29^
-    except e:
-        failures += 1
-        print("FAIL", "ExponentialLR", String(e))
-    # OneCycleLR
-    var eheads30: List[String] = ["construct OneCycleLR", "value max_lr", "value total_steps", "value pct_start", "value anneal_strategy", "value three_phase"]
-    var eparts30: List[String] = ["", "kind=FLOAT|number=0.5", "kind=INT|integer=2", "kind=FLOAT|number=0.5", "kind=TEXT|text=linear", "kind=BOOL|number=1"]
-    try:
-        var made30 = OneCycleLR(max_lr=Value.number(0.5), total_steps=Value.integer(2), pct_start=0.5, anneal_strategy="linear", three_phase=True)
-        if check(last_record(), eheads30, eparts30):
-            print("PASS", "OneCycleLR")
-        else:
-            failures += 1
-            print("FAIL", "OneCycleLR")
-        _ = made30^
-    except e:
-        failures += 1
-        print("FAIL", "OneCycleLR", String(e))
-    # ConstantLR
-    var eheads31: List[String] = ["construct ConstantLR", "value peak_lr", "value warmup_steps"]
-    var eparts31: List[String] = ["", "kind=FLOAT|number=0.5", "kind=INT|integer=2"]
-    try:
-        var made31 = ConstantLR(peak_lr=Value.number(0.5), warmup_steps=2)
-        if check(last_record(), eheads31, eparts31):
-            print("PASS", "ConstantLR")
-        else:
-            failures += 1
-            print("FAIL", "ConstantLR")
-        _ = made31^
-    except e:
-        failures += 1
-        print("FAIL", "ConstantLR", String(e))
-    # WarmupLinearLR
-    var eheads32: List[String] = ["construct WarmupLinearLR", "value peak_lr", "value warmup_steps", "value min_lr"]
-    var eparts32: List[String] = ["", "kind=FLOAT|number=0.5", "kind=INT|integer=2", "kind=FLOAT|number=0.5"]
-    try:
-        var made32 = WarmupLinearLR(peak_lr=Value.number(0.5), warmup_steps=2, min_lr=0.5)
-        if check(last_record(), eheads32, eparts32):
-            print("PASS", "WarmupLinearLR")
-        else:
-            failures += 1
-            print("FAIL", "WarmupLinearLR")
-        _ = made32^
-    except e:
-        failures += 1
-        print("FAIL", "WarmupLinearLR", String(e))
     # BatchSource
-    var eheads33: List[String] = ["construct BatchSource", "value path", "value batch_size", "value target", "value shuffle", "value bucket_batches"]
-    var eparts33: List[String] = ["", "kind=TEXT|text=a", "kind=INT|integer=2", "kind=TEXT|text=a", "kind=BOOL|number=0", "kind=INT|integer=2"]
+    var eheads28: List[String] = ["construct BatchSource", "value path", "value batch_size", "value target", "value shuffle", "value bucket_batches"]
+    var eparts28: List[String] = ["", "kind=TEXT|text=a", "kind=INT|integer=2", "kind=TEXT|text=a", "kind=BOOL|number=0", "kind=INT|integer=2"]
     try:
-        var made33 = BatchSource(path=Value.text("a"), batch_size=Value.integer(2), target="a", shuffle=False, bucket_batches=2)
-        if check(last_record(), eheads33, eparts33):
+        var made28 = BatchSource(path=Value.text("a"), batch_size=Value.integer(2), target="a", shuffle=False, bucket_batches=2)
+        if check(last_record(), eheads28, eparts28):
             print("PASS", "BatchSource")
         else:
             failures += 1
             print("FAIL", "BatchSource")
-        _ = made33^
+        _ = made28^
     except e:
         failures += 1
         print("FAIL", "BatchSource", String(e))
     # Sobol
-    var eheads34: List[String] = ["construct Sobol", "value d", "value scramble", "value bits", "value optimization"]
-    var eparts34: List[String] = ["", "kind=INT|integer=2", "kind=BOOL|number=0", "kind=INT|integer=2", "kind=TEXT|text=a"]
+    var eheads29: List[String] = ["construct Sobol", "value d", "value scramble", "value bits", "value optimization"]
+    var eparts29: List[String] = ["", "kind=INT|integer=2", "kind=BOOL|number=0", "kind=INT|integer=2", "kind=TEXT|text=a"]
     try:
-        var made34 = Sobol(d=Value.integer(2), scramble=False, bits=2, optimization="a")
-        if check(last_record(), eheads34, eparts34):
+        var made29 = Sobol(d=Value.integer(2), scramble=False, bits=2, optimization="a")
+        if check(last_record(), eheads29, eparts29):
             print("PASS", "Sobol")
         else:
             failures += 1
             print("FAIL", "Sobol")
-        _ = made34^
+        _ = made29^
     except e:
         failures += 1
         print("FAIL", "Sobol", String(e))
     # Halton
-    var eheads35: List[String] = ["construct Halton", "value d", "value scramble", "value optimization"]
-    var eparts35: List[String] = ["", "kind=INT|integer=2", "kind=BOOL|number=0", "kind=TEXT|text=a"]
+    var eheads30: List[String] = ["construct Halton", "value d", "value scramble", "value optimization"]
+    var eparts30: List[String] = ["", "kind=INT|integer=2", "kind=BOOL|number=0", "kind=TEXT|text=a"]
     try:
-        var made35 = Halton(d=Value.integer(2), scramble=False, optimization="a")
-        if check(last_record(), eheads35, eparts35):
+        var made30 = Halton(d=Value.integer(2), scramble=False, optimization="a")
+        if check(last_record(), eheads30, eparts30):
             print("PASS", "Halton")
         else:
             failures += 1
             print("FAIL", "Halton")
-        _ = made35^
+        _ = made30^
     except e:
         failures += 1
         print("FAIL", "Halton", String(e))
     # LeavePOut
-    var eheads36: List[String] = ["construct LeavePOut", "value p"]
-    var eparts36: List[String] = ["", "kind=INT|integer=2"]
+    var eheads31: List[String] = ["construct LeavePOut", "value p"]
+    var eparts31: List[String] = ["", "kind=INT|integer=2"]
     try:
-        var made36 = LeavePOut(p=Value.integer(2))
-        if check(last_record(), eheads36, eparts36):
+        var made31 = LeavePOut(p=Value.integer(2))
+        if check(last_record(), eheads31, eparts31):
             print("PASS", "LeavePOut")
         else:
             failures += 1
             print("FAIL", "LeavePOut")
-        _ = made36^
+        _ = made31^
     except e:
         failures += 1
         print("FAIL", "LeavePOut", String(e))
+    # Sequential varargs
+    try:
+        var a_v0 = KMeans()
+        var b_v0 = KMeans()
+        var items_v0 = EstimatorList()
+        items_v0.add(a_v0.core_words())
+        items_v0.add(b_v0.core_words())
+        var listed_v0 = Sequential(Value.estimators(items_v0))
+        var first_v0 = last_record()
+        var varied_v0 = Sequential(a_v0.core_words(), b_v0.core_words())
+        var second_v0 = last_record()
+        if "kind=ESTIMATOR_LIST" in first_v0 and second_v0 == first_v0:
+            print("PASS", "Sequential varargs")
+        else:
+            failures += 1
+            print("FAIL", "Sequential varargs", first_v0, second_v0)
+        _ = listed_v0^
+        _ = varied_v0^
+        _ = a_v0^
+        _ = b_v0^
+    except e:
+        failures += 1
+        print("FAIL", "Sequential varargs", String(e))
     print("mojo stub forms (typed entries):", failures, "failure(s)")
     if failures > 0:
         exit(1)

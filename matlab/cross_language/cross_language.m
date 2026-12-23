@@ -688,7 +688,7 @@ try
     ran = ran + 1;
     part = 'y';
     try
-        A = mojolearn.training.embedding_forward('weight', reshape(single([1.0 2.0 3.0 4.0 5.0 6.0]), 2, 3).', 'ids', reshape(int32([2 0]), [], 1));
+        A = mojolearn.training.embedding_forward('input', reshape(int32([2 0]), [], 1), 'weight', reshape(single([1.0 2.0 3.0 4.0 5.0 6.0]), 2, 3).');
         t = mojolearn.Model.call_function('digest', dspec, 'value', A);
         if isa(t, 'uint8')
             t = char(t(t ~= 0));

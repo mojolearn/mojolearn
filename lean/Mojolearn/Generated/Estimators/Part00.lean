@@ -1144,7 +1144,7 @@ def pseudoOutcome_ (m : DRLearner) : IO Value := Runtime.attrDense m.model "pseu
 def folds_ (m : DRLearner) : IO Value := Runtime.attrDense m.model "folds_" 3
 
 /-- Coefficients of the final CATE model (empty when fitted without X). (Python's `coef_`, shape [d].) -/
-def coef_ (m : DRLearner) : IO Value := Runtime.attrDense m.model "coef_" 0
+def coef_ (m : DRLearner) : IO Value := Runtime.attr m.model "coef_"
 
 mojolearn_common DRLearner "DRLearner"
 

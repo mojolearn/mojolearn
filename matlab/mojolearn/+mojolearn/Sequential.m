@@ -1,15 +1,17 @@
 classdef Sequential < mojolearn.Model
-%SEQUENTIAL  A feed-forward model built layer by layer: add layers with the layer methods, choose the loss and optimizer with compile, then fit.
+%SEQUENTIAL  A feed-forward model, as PyTorch's nn.Sequential: give its layers in order (`Sequential(nn.Linear(784, 128), nn.ReLU(), nn.Linear(128, 10))`, the layers of `mojolearn.nn`), or append them with the layer methods (`Sequential().linear(128).relu().linear(10)`); both build the same model. Choose the loss and optimizer with configure, then fit. The model owns its parameters: a layer object declares a layer and holds no weights of its own.
 %
 %   m = mojolearn.Sequential(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
+%   m = mojolearn.Sequential(item1, item2, ..., Name, Value, ...) gives layers as the leading arguments (one list, as 'layers', {item1, item2} sends; the core copies them);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
+%     layers: The layers in order, each a layer object of `mojolearn.nn` (Linear, ReLU, Conv2d, LazyConv2d, BatchNorm2d, LayerNorm, Embedding, Conv3d, Upsample, ...); in Python given one by one, as `nn.Sequential(*modules)`. A declared input size (`Linear(784, 128)`'s 784) is checked against the input the layer receives: when the layers are added if the model's input is known, else when the model is first fitted or used (estimator_list|None, default null).
 %     numeric_mode: Numeric mode. None uses the library default (str|None, default null). Kernels exist for: identical, fast.
 %     input_shape: The shape of one sample, for example (channels, height, width); None takes it from X at fit (tuple|list|None|int|float|bool|str, default null).
 %     device: None runs on this installation's device (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
-%   Methods: linear, relu, sigmoid, tanh, softmax, log_softmax, layer_norm, dropout, residual, reshape_, permute, flatten, conv2d, max_pool2d, avg_pool2d, conv1d, max_pool1d, avg_pool1d, adaptive_avg_pool1d, conv3d, max_pool3d, avg_pool3d, adaptive_avg_pool3d, conv_transpose3d, upsample3d, batch_norm3d, instance_norm3d, branch, concat, residual_block, parallel, silu, gelu, softplus, identity, leaky_relu, elu, prelu, mish, hardswish, hardsigmoid, relu6, hardtanh, selu, celu, softsign, tanhshrink, logsigmoid, hardshrink, softshrink, threshold, softmin, glu, rms_norm, rotary, multiply, narrow, embedding, attention, lstm, gru, rnn, batch_norm1d, batch_norm2d, group_norm, instance_norm1d, instance_norm2d, flip, afno2d, selective_scan, ssd_scan, trapezoid_scan, lm_head, mamba1_block, mamba2_block, mamba3_block, transformer_block, moe, gcn_conv, sage_conv, gat_conv, gin_conv, spectral_conv1d, gated, multihead_attention, positional_encoding, transformer_encoder_layer, transformer_decoder_layer, transformer_encoder, transformer_decoder, conv_transpose1d, conv_transpose2d, adaptive_avg_pool2d, adaptive_max_pool2d, adaptive_max_pool1d, global_max_pool, zero_pad1d, zero_pad2d, constant_pad1d, constant_pad2d, reflection_pad1d, reflection_pad2d, replication_pad1d, replication_pad2d, upsample, pixel_shuffle, pixel_unshuffle, layers, compile, add, train_step, train_steps, loss_and_grads, apply_gradients, forward, evaluate, next_tokens, predict_labels, state_dict, load_state_dict, load_registry, parameters, named_parameters, to, save_checkpoint, export, sliding_window_inference
+%   Methods: linear, relu, sigmoid, tanh, softmax, log_softmax, layer_norm, dropout, residual, reshape_, permute, flatten, conv2d, max_pool2d, avg_pool2d, conv1d, max_pool1d, avg_pool1d, adaptive_avg_pool1d, conv3d, max_pool3d, avg_pool3d, adaptive_avg_pool3d, conv_transpose3d, batch_norm3d, instance_norm3d, branch, concat, residual_block, parallel, silu, gelu, softplus, identity, leaky_relu, elu, prelu, mish, hardswish, hardsigmoid, relu6, hardtanh, selu, celu, softsign, tanhshrink, logsigmoid, hardshrink, softshrink, threshold, softmin, glu, rms_norm, rotary, multiply, narrow, embedding, attention, lstm, gru, rnn, batch_norm1d, batch_norm2d, group_norm, instance_norm1d, instance_norm2d, flip, afno2d, selective_scan, ssd_scan, trapezoid_scan, lm_head, mamba1_block, mamba2_block, mamba3_block, transformer_block, moe, gcn_conv, sage_conv, gat_conv, gin_conv, spectral_conv1d, gated, multihead_attention, positional_encoding, transformer_encoder_layer, transformer_decoder_layer, transformer_encoder, transformer_decoder, conv_transpose1d, conv_transpose2d, adaptive_avg_pool2d, adaptive_max_pool2d, adaptive_max_pool1d, global_max_pool, zero_pad1d, zero_pad2d, constant_pad1d, constant_pad2d, reflection_pad1d, reflection_pad2d, replication_pad1d, replication_pad2d, upsample, pixel_shuffle, pixel_unshuffle, layers, configure, append, train_step, train_steps, loss_and_grads, apply_gradients, forward, evaluate, next_tokens, predict_labels, state_dict, load_state_dict, load_registry, parameters, named_parameters, train, eval, to, save, sliding_window_inference
 %   Fitted attributes (properties): params_, loss_curve_, optimizer_m_, optimizer_v_, optimizer_w_, classes_, fit_loop_, n_iter_, n_features_in_, n_outputs_, epochs_run_, best_epoch_, validation_loss_curve_, grad_scaler_state_, layers_, fit_form_
 %
 % GENERATED by tools/ops/gen_adapters.py --lang matlab from capi/mojolearn_api.json; do not edit.
@@ -104,13 +106,8 @@ classdef Sequential < mojolearn.Model
     end
 
     methods (Static)
-        function obj = from_checkpoint(varargin)
-            %FROM_CHECKPOINT  Load a model saved with save_checkpoint or export.
-            obj = mojolearn.Sequential(mojolearn.Model.construct_named('Sequential.from_checkpoint', varargin));
-        end
-
         function obj = load(varargin)
-            %LOAD  Load a model saved with export (or save_checkpoint); the same as from_checkpoint.
+            %LOAD  Load a model written by `save`: with the training state it was saved with (optimizer=True), `fit(X, y, resume=True)` continues the training exactly where it stopped; a model saved with optimizer=False predicts as the saved one did.
             obj = mojolearn.Sequential(mojolearn.Model.construct_named('Sequential.load', varargin));
         end
 
@@ -120,7 +117,7 @@ classdef Sequential < mojolearn.Model
         end
 
         function obj = LanguageModel(varargin)
-            %LANGUAGEMODEL  Build a decoder language model as a compiled Sequential.
+            %LANGUAGEMODEL  Build a decoder language model as a configured Sequential.
             obj = mojolearn.Sequential(mojolearn.Model.construct_named('LanguageModel', varargin));
         end
     end
@@ -128,8 +125,8 @@ classdef Sequential < mojolearn.Model
     methods
 
         function varargout = linear(obj, varargin)
-            %LINEAR  The Python method linear (keywords: units, bias). Append a fully connected layer x @ W.T + b over the last axis, with `units` outputs and a learned bias unless `bias=False`; the input width is taken from the previous layer. Returns the model.
-            %   units: The number of outputs (int|float|bool|str|None|tuple|list, required).
+            %LINEAR  The Python method linear (keywords: out_features, bias). Append a fully connected layer x @ W.T + b over the last axis, with `out_features` outputs and a learned bias unless `bias=False`; the input width is taken from the previous layer (PyTorch's LazyLinear). Returns the model.
+            %   out_features: The number of outputs (int|float|bool|str|None|tuple|list, required).
             %   bias: Add a learned bias (int|float|bool|str|None|tuple|list, default true).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('linear', varargin{:});
         end
@@ -169,8 +166,8 @@ classdef Sequential < mojolearn.Model
 
         function varargout = dropout(obj, varargin)
             %DROPOUT  The Python method dropout (keywords: p). Append a dropout layer: during fit each element is zeroed with probability `p` and the rest scaled by 1 / (1 - p), from the fit's seed; at prediction it passes the input through. Returns the model.
-            %   p: The probability of zeroing an element during fit, in [0, 1) (int|float|bool|str|None|tuple|list,
-            %     required).
+            %   p: The probability of zeroing an element during fit, in [0, 1); PyTorch's default 0.5
+            %     (int|float|bool|str|None|tuple|list, default 0.5).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('dropout', varargin{:});
         end
 
@@ -200,13 +197,18 @@ classdef Sequential < mojolearn.Model
         end
 
         function varargout = conv2d(obj, varargin)
-            %CONV2D  The Python method conv2d (keywords: out_channels, kernel_size, stride, padding, bias, groups). Append a 2-D convolution over (channels, height, width) samples with `out_channels` filters of size `kernel_size`, `stride`, zero `padding`, `groups` and an optional bias. Returns the model.
+            %CONV2D  The Python method conv2d (keywords: out_channels, kernel_size, stride, padding, dilation, groups, bias, padding_mode). Append a 2-D convolution over (channels, height, width) samples with `out_channels` filters of size `kernel_size` (PyTorch's LazyConv2d: the input channels are taken from the previous layer), moved by `stride`, with zero `padding`, taps `dilation` apart, `groups` and an optional bias. The arguments take PyTorch's positional order. Returns the model.
             %   out_channels: Channels of the output (int|float|bool|str|None|tuple|list, required).
             %   kernel_size: The square window (int|float|bool|str|None|tuple|list, required).
             %   stride: The step between windows (int|float|bool|str|None|tuple|list, default 1).
-            %   padding: Zeros added on each side (int|float|bool|str|None|tuple|list, default 0).
-            %   bias: Add a learned bias per output channel (int|float|bool|str|None|tuple|list, default true).
+            %   padding: Zeros added on each side: an integer, 'valid' (none) or 'same' (stride 1; the output keeps the
+            %     input's size; dilation * (kernel_size - 1) must be even, where PyTorch pads an odd total unevenly)
+            %     (int|float|bool|str|None|tuple|list, default 0).
+            %   dilation: The spacing between kernel taps (int|float|bool|str|None|tuple|list, default 1).
             %   groups: Channel groups (int|float|bool|str|None|tuple|list, default 1).
+            %   bias: Add a learned bias per output channel (int|float|bool|str|None|tuple|list, default true).
+            %   padding_mode: 'zeros', the only padding Sequential's convolutions serve; PyTorch's 'reflect',
+            %     'replicate' and 'circular' are refused (int|float|bool|str|None|tuple|list, default "zeros").
             [varargout{1:max(nargout, 1)}] = obj.apply_method('conv2d', varargin{:});
         end
 
@@ -227,13 +229,18 @@ classdef Sequential < mojolearn.Model
         end
 
         function varargout = conv1d(obj, varargin)
-            %CONV1D  The Python method conv1d (keywords: out_channels, kernel_size, stride, padding, bias, groups). Append a 1-D convolution over (channels, length) samples with `out_channels` filters of width `kernel_size`, `stride`, zero `padding`, `groups` and an optional bias. Returns the model.
+            %CONV1D  The Python method conv1d (keywords: out_channels, kernel_size, stride, padding, dilation, groups, bias, padding_mode). Append a 1-D convolution over (channels, length) samples with `out_channels` filters of width `kernel_size` (PyTorch's LazyConv1d: the input channels are taken from the previous layer), moved by `stride`, with zero `padding`, taps `dilation` apart, `groups` and an optional bias. The arguments take PyTorch's positional order. Returns the model.
             %   out_channels: Channels of the output (int|float|bool|str|None|tuple|list, required).
             %   kernel_size: The window (int|float|bool|str|None|tuple|list, required).
             %   stride: The step between windows (int|float|bool|str|None|tuple|list, default 1).
-            %   padding: Zeros added at both ends (int|float|bool|str|None|tuple|list, default 0).
-            %   bias: Add a learned bias per output channel (int|float|bool|str|None|tuple|list, default true).
+            %   padding: Zeros added at both ends: an integer, 'valid' (none) or 'same' (stride 1; the output keeps the
+            %     input's length; dilation * (kernel_size - 1) must be even, where PyTorch pads an odd total unevenly)
+            %     (int|float|bool|str|None|tuple|list, default 0).
+            %   dilation: The spacing between kernel taps (int|float|bool|str|None|tuple|list, default 1).
             %   groups: Channel groups (int|float|bool|str|None|tuple|list, default 1).
+            %   bias: Add a learned bias per output channel (int|float|bool|str|None|tuple|list, default true).
+            %   padding_mode: 'zeros', the only padding Sequential's convolutions serve; PyTorch's 'reflect',
+            %     'replicate' and 'circular' are refused (int|float|bool|str|None|tuple|list, default "zeros").
             [varargout{1:max(nargout, 1)}] = obj.apply_method('conv1d', varargin{:});
         end
 
@@ -322,18 +329,6 @@ classdef Sequential < mojolearn.Model
             %   bias: Add a learned bias per output channel (int|float|bool|str|None|tuple|list, default true).
             %   dilation: The spacing between kernel taps (at most 127) (int|float|bool|str|None|tuple|list, default 1).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('conv_transpose3d', varargin{:});
-        end
-
-        function varargout = upsample3d(obj, varargin)
-            %UPSAMPLE3D  The Python method upsample3d (keywords: size, scale_factor, mode, align_corners). Append a 3-D upsampling to `size` or by `scale_factor` (give one), with 'nearest' or 'trilinear' interpolation. Returns the model.
-            %   size: The output size: an integer or (depth, height, width) (int|float|bool|str|None|tuple|list, default
-            %     null).
-            %   scale_factor: One factor for every axis; give either size or scale_factor
-            %     (int|float|bool|str|None|tuple|list, default null).
-            %   mode: 'nearest' or 'trilinear' (int|float|bool|str|None|tuple|list, default "nearest").
-            %   align_corners: With 'trilinear': align the corner positions (int|float|bool|str|None|tuple|list, default
-            %     null).
-            [varargout{1:max(nargout, 1)}] = obj.apply_method('upsample3d', varargin{:});
         end
 
         function varargout = batch_norm3d(obj, varargin)
@@ -563,40 +558,59 @@ classdef Sequential < mojolearn.Model
         end
 
         function varargout = lstm(obj, varargin)
-            %LSTM  The Python method lstm (keywords: hidden_size, num_layers, bidirectional, dropout, output, proj_size). Append an LSTM over the sequence axis with `hidden_size` units, `num_layers` stacked layers, optionally bidirectional, with dropout between layers; `output` chooses the whole output sequence or the last step. Returns the model.
+            %LSTM  The Python method lstm (keywords: hidden_size, num_layers, bias, batch_first, dropout, bidirectional, proj_size, output). Append an LSTM over the sequence axis with `hidden_size` units, `num_layers` stacked layers, optionally bidirectional, with dropout between layers, as PyTorch's nn.LSTM (its argument order; the input size is taken from the previous layer); `output` chooses the whole output sequence or the last step. Returns the model.
             %   hidden_size: The size of the hidden state (int|float|bool|str|None|tuple|list, required).
             %   num_layers: Stacked recurrent layers (int|float|bool|str|None|tuple|list, default 1).
-            %   bidirectional: Also run each layer backwards and join the two (int|float|bool|str|None|tuple|list,
-            %     default false).
+            %   bias: Learned biases; must be True (bias=False is refused) (int|float|bool|str|None|tuple|list, default
+            %     true).
+            %   batch_first: PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is
+            %     (length, batch, features); True: (batch, length, features). fit, predict and predict_proba take one
+            %     row per sample, (n_samples, length, features), either way. Every sequence layer of one model takes the
+            %     same value (int|float|bool|str|None|tuple|list, default false).
             %   dropout: Dropout after every layer but the last, in [0, 1) (int|float|bool|str|None|tuple|list, default
             %     0.0).
+            %   bidirectional: Also run each layer backwards and join the two (int|float|bool|str|None|tuple|list,
+            %     default false).
+            %   proj_size: A projected LSTM's output size (0: none) (int|float|bool|str|None|tuple|list, default 0).
             %   output: 'sequence' (every step's state) or 'final' (int|float|bool|str|None|tuple|list, default
             %     "sequence").
-            %   proj_size: A projected LSTM's output size (0: none) (int|float|bool|str|None|tuple|list, default 0).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('lstm', varargin{:});
         end
 
         function varargout = gru(obj, varargin)
-            %GRU  The Python method gru (keywords: hidden_size, num_layers, bidirectional, dropout, output). Append a GRU over the sequence axis with `hidden_size` units, `num_layers` stacked layers, optionally bidirectional, with dropout between layers; `output` chooses the whole output sequence or the last step. Returns the model.
+            %GRU  The Python method gru (keywords: hidden_size, num_layers, bias, batch_first, dropout, bidirectional, output). Append a GRU over the sequence axis with `hidden_size` units, `num_layers` stacked layers, optionally bidirectional, with dropout between layers, as PyTorch's nn.GRU (its argument order; the input size is taken from the previous layer); `output` chooses the whole output sequence or the last step. Returns the model.
             %   hidden_size: The size of the hidden state (int|float|bool|str|None|tuple|list, required).
             %   num_layers: Stacked recurrent layers (int|float|bool|str|None|tuple|list, default 1).
-            %   bidirectional: Also run each layer backwards and join the two (int|float|bool|str|None|tuple|list,
-            %     default false).
+            %   bias: Learned biases; must be True (bias=False is refused) (int|float|bool|str|None|tuple|list, default
+            %     true).
+            %   batch_first: PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is
+            %     (length, batch, features); True: (batch, length, features). fit, predict and predict_proba take one
+            %     row per sample, (n_samples, length, features), either way. Every sequence layer of one model takes the
+            %     same value (int|float|bool|str|None|tuple|list, default false).
             %   dropout: Dropout after every layer but the last, in [0, 1) (int|float|bool|str|None|tuple|list, default
             %     0.0).
+            %   bidirectional: Also run each layer backwards and join the two (int|float|bool|str|None|tuple|list,
+            %     default false).
             %   output: 'sequence' (every step's state) or 'final' (int|float|bool|str|None|tuple|list, default
             %     "sequence").
             [varargout{1:max(nargout, 1)}] = obj.apply_method('gru', varargin{:});
         end
 
         function varargout = rnn(obj, varargin)
-            %RNN  The Python method rnn (keywords: hidden_size, num_layers, bidirectional, dropout, output). Append an Elman recurrent layer over the sequence axis with `hidden_size` units, `num_layers` stacked layers, optionally bidirectional, with dropout between layers; `output` chooses the whole output sequence or the last step. Returns the model.
+            %RNN  The Python method rnn (keywords: hidden_size, num_layers, nonlinearity, bias, batch_first, dropout, bidirectional, output). Append an Elman recurrent layer (tanh) over the sequence axis with `hidden_size` units, `num_layers` stacked layers, optionally bidirectional, with dropout between layers, as PyTorch's nn.RNN (its argument order; the input size is taken from the previous layer); `output` chooses the whole output sequence or the last step. Returns the model.
             %   hidden_size: The size of the hidden state (int|float|bool|str|None|tuple|list, required).
             %   num_layers: Stacked recurrent layers (int|float|bool|str|None|tuple|list, default 1).
-            %   bidirectional: Also run each layer backwards and join the two (int|float|bool|str|None|tuple|list,
-            %     default false).
+            %   nonlinearity: Must be 'tanh' ('relu' is refused) (int|float|bool|str|None|tuple|list, default "tanh").
+            %   bias: Learned biases; must be True (bias=False is refused) (int|float|bool|str|None|tuple|list, default
+            %     true).
+            %   batch_first: PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is
+            %     (length, batch, features); True: (batch, length, features). fit, predict and predict_proba take one
+            %     row per sample, (n_samples, length, features), either way. Every sequence layer of one model takes the
+            %     same value (int|float|bool|str|None|tuple|list, default false).
             %   dropout: Dropout after every layer but the last, in [0, 1) (int|float|bool|str|None|tuple|list, default
             %     0.0).
+            %   bidirectional: Also run each layer backwards and join the two (int|float|bool|str|None|tuple|list,
+            %     default false).
             %   output: 'sequence' (every step's state) or 'final' (int|float|bool|str|None|tuple|list, default
             %     "sequence").
             [varargout{1:max(nargout, 1)}] = obj.apply_method('rnn', varargin{:});
@@ -816,7 +830,7 @@ classdef Sequential < mojolearn.Model
         end
 
         function varargout = multihead_attention(obj, varargin)
-            %MULTIHEAD_ATTENTION  The Python method multihead_attention (keywords: embed_dim, num_heads, dropout, bias, add_bias_kv, add_zero_attn, kdim, vdim, batch_first, source, is_causal, attn_mask, key_padding_mask). Append multi-head attention as PyTorch's MultiheadAttention with batch_first: `num_heads` heads over width `embed_dim`, self-attention or keys and values from the earlier layer `source`, with optional causal and key-padding masks and dropout on the weights. Returns the model.
+            %MULTIHEAD_ATTENTION  The Python method multihead_attention (keywords: embed_dim, num_heads, dropout, bias, add_bias_kv, add_zero_attn, kdim, vdim, batch_first, source, is_causal, attn_mask, key_padding_mask). Append multi-head attention as PyTorch's MultiheadAttention: `num_heads` heads over width `embed_dim`, self-attention or keys and values from the earlier layer `source`, with optional causal and key-padding masks and dropout on the weights. Returns the model.
             %   embed_dim: The model width (int|float|bool|str|None|tuple|list, required).
             %   num_heads: The heads; divides embed_dim (int|float|bool|str|None|tuple|list, required).
             %   dropout: Dropout on the attention weights (int|float|bool|str|None|tuple|list, default 0.0).
@@ -825,7 +839,10 @@ classdef Sequential < mojolearn.Model
             %   add_zero_attn: Must be False (int|float|bool|str|None|tuple|list, default false).
             %   kdim: The keys' width (with source) (int|float|bool|str|None|tuple|list, default null).
             %   vdim: The values' width, equal to kdim (int|float|bool|str|None|tuple|list, default null).
-            %   batch_first: Must be True (int|float|bool|str|None|tuple|list, default true).
+            %   batch_first: PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is
+            %     (length, batch, embed_dim); True: (batch, length, embed_dim). fit, predict and predict_proba take one
+            %     row per sample either way. Every sequence layer of one model takes the same value (lane w640b: was
+            %     True only) (int|float|bool|str|None|tuple|list, default false).
             %   source: The earlier layer the keys and values read (None: self-attention)
             %     (int|float|bool|str|None|tuple|list, default null).
             %   is_causal: Mask the future positions (int|float|bool|str|None|tuple|list, default false).
@@ -844,14 +861,17 @@ classdef Sequential < mojolearn.Model
         end
 
         function varargout = transformer_encoder_layer(obj, varargin)
-            %TRANSFORMER_ENCODER_LAYER  The Python method transformer_encoder_layer (keywords: d_model, nhead, dim_feedforward, dropout, activation, layer_norm_eps, batch_first, norm_first, bias, is_causal, key_padding_mask). Append a transformer encoder layer as PyTorch's TransformerEncoderLayer with batch_first: self-attention with `nhead` heads and a feed-forward block of width `dim_feedforward`, each with dropout, a residual connection and a layer norm (before or after, `norm_first`). Returns the model.
+            %TRANSFORMER_ENCODER_LAYER  The Python method transformer_encoder_layer (keywords: d_model, nhead, dim_feedforward, dropout, activation, layer_norm_eps, batch_first, norm_first, bias, is_causal, key_padding_mask). Append a transformer encoder layer as PyTorch's TransformerEncoderLayer: self-attention with `nhead` heads and a feed-forward block of width `dim_feedforward`, each with dropout, a residual connection and a layer norm (before or after, `norm_first`). Returns the model.
             %   d_model: The model width (int|float|bool|str|None|tuple|list, required).
             %   nhead: The heads; divides d_model (int|float|bool|str|None|tuple|list, required).
             %   dim_feedforward: The feed-forward width (int|float|bool|str|None|tuple|list, default 2048).
             %   dropout: Dropout (int|float|bool|str|None|tuple|list, default 0.1).
             %   activation: 'relu' or 'gelu' (int|float|bool|str|None|tuple|list, default "relu").
             %   layer_norm_eps: The norms' epsilon (int|float|bool|str|None|tuple|list, default 1e-05).
-            %   batch_first: Must be True (int|float|bool|str|None|tuple|list, default true).
+            %   batch_first: PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is
+            %     (length, batch, embed_dim); True: (batch, length, embed_dim). fit, predict and predict_proba take one
+            %     row per sample either way. Every sequence layer of one model takes the same value (lane w640b: was
+            %     True only) (int|float|bool|str|None|tuple|list, default false).
             %   norm_first: Normalize before each block (pre-norm) (int|float|bool|str|None|tuple|list, default false).
             %   bias: Must be True (int|float|bool|str|None|tuple|list, default true).
             %   is_causal: Mask the future positions (int|float|bool|str|None|tuple|list, default false).
@@ -860,14 +880,17 @@ classdef Sequential < mojolearn.Model
         end
 
         function varargout = transformer_decoder_layer(obj, varargin)
-            %TRANSFORMER_DECODER_LAYER  The Python method transformer_decoder_layer (keywords: d_model, nhead, dim_feedforward, dropout, activation, layer_norm_eps, batch_first, norm_first, bias, memory, tgt_is_causal, tgt_key_padding_mask, memory_key_padding_mask). Append a transformer decoder layer as PyTorch's TransformerDecoderLayer with batch_first: self-attention, cross-attention to the output of the earlier layer `memory`, and a feed-forward block, each with dropout, a residual connection and a layer norm. Returns the model.
+            %TRANSFORMER_DECODER_LAYER  The Python method transformer_decoder_layer (keywords: d_model, nhead, dim_feedforward, dropout, activation, layer_norm_eps, batch_first, norm_first, bias, memory, tgt_is_causal, tgt_key_padding_mask, memory_key_padding_mask). Append a transformer decoder layer as PyTorch's TransformerDecoderLayer: self-attention, cross-attention to the output of the earlier layer `memory`, and a feed-forward block, each with dropout, a residual connection and a layer norm. Returns the model.
             %   d_model: The model width (int|float|bool|str|None|tuple|list, required).
             %   nhead: The heads; divides d_model (int|float|bool|str|None|tuple|list, required).
             %   dim_feedforward: The feed-forward width (int|float|bool|str|None|tuple|list, default 2048).
             %   dropout: Dropout (int|float|bool|str|None|tuple|list, default 0.1).
             %   activation: 'relu' or 'gelu' (int|float|bool|str|None|tuple|list, default "relu").
             %   layer_norm_eps: The norms' epsilon (int|float|bool|str|None|tuple|list, default 1e-05).
-            %   batch_first: Must be True (int|float|bool|str|None|tuple|list, default true).
+            %   batch_first: PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is
+            %     (length, batch, embed_dim); True: (batch, length, embed_dim). fit, predict and predict_proba take one
+            %     row per sample either way. Every sequence layer of one model takes the same value (lane w640b: was
+            %     True only) (int|float|bool|str|None|tuple|list, default false).
             %   norm_first: Normalize before each block (pre-norm) (int|float|bool|str|None|tuple|list, default false).
             %   bias: Must be True (int|float|bool|str|None|tuple|list, default true).
             %   memory: The earlier layer the cross-attention reads (None: set by transformer_decoder)
@@ -1010,15 +1033,19 @@ classdef Sequential < mojolearn.Model
         end
 
         function varargout = upsample(obj, varargin)
-            %UPSAMPLE  The Python method upsample (keywords: size, scale_factor, mode, align_corners). Append an upsampling of the spatial axes to `size` or by `scale_factor` (give one), with 'nearest', 'linear', 'bilinear' or 'trilinear' interpolation. Returns the model.
-            %   size: The output size: an integer or (height, width) (or (length,)) (int|float|bool|str|None|tuple|list,
-            %     default null).
-            %   scale_factor: One factor for every axis; give either size or scale_factor
-            %     (int|float|bool|str|None|tuple|list, default null).
-            %   mode: 'nearest', 'linear', 'bilinear' or 'trilinear' (int|float|bool|str|None|tuple|list, default
-            %     "nearest").
+            %UPSAMPLE  The Python method upsample (keywords: size, scale_factor, mode, align_corners, dims). Append an upsampling of the spatial axes to `size` or by `scale_factor` (give one), with 'nearest', 'linear', 'bilinear' or 'trilinear' interpolation, as PyTorch's nn.Upsample: one, two or three spatial axes ((channels, length), (channels, height, width) or (channels, depth, height, width) samples). The axes are those the call states: a `size` or `scale_factor` tuple's length (`scale_factor=(2, 2, 2)` upsamples a volume), the mode ('linear' one, 'bilinear' two, 'trilinear' three) or `dims`; a call that states none (a number and 'nearest') takes them from the model's input when the layer is added (an `input_shape` of four axes: a volume), else from the input when the model is built (one or two axes). Returns the model.
+            %   size: The output size: an integer (every spatial axis), (length,), (height, width) or (depth, height,
+            %     width) (int|float|bool|str|None|tuple|list, default null).
+            %   scale_factor: The factor of every spatial axis, a number or a tuple of one equal factor per axis (its
+            %     length states the axes); give either size or scale_factor (int|float|bool|str|None|tuple|list, default
+            %     null).
+            %   mode: 'nearest' (any number of axes), 'linear' (one), 'bilinear' (two) or 'trilinear' (three)
+            %     (int|float|bool|str|None|tuple|list, default "nearest").
             %   align_corners: With a linear mode: align the corner positions (int|float|bool|str|None|tuple|list,
             %     default null).
+            %   dims: Mojolearn's: the number of spatial axes (1, 2 or 3), for a call whose size or scale_factor is a
+            %     number and whose model's input is not known when the layer is added; None (the default) takes them as
+            %     described above. PyTorch's Upsample reads them from its input at each call (int|None, default null).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('upsample', varargin{:});
         end
 
@@ -1042,139 +1069,57 @@ classdef Sequential < mojolearn.Model
             [varargout{1:max(nargout, 1)}] = obj.apply_method('layers', varargin{:});
         end
 
-        function varargout = compile(obj, varargin)
-            %COMPILE  The Python method compile (keywords: loss, optimizer, lr, momentum, nesterov, beta1, beta2, eps, weight_decay, schedule, step_size, gamma, huber_delta, tol, n_iter_no_change, reduction, pos_weight, beta, blank, zero_infinity, alpha, centered, lr_decay, initial_accumulator_value, max_grad_norm, trust_clip, always_adapt, milestones, T_max, eta_min, T_0, T_mult, warmup_steps, total_steps, pct_start, anneal_strategy, div_factor, final_div_factor, three_phase, factor, patience, threshold, cooldown, min_lr, cycle_momentum, param_groups, no_decay, start_factor, end_factor, total_iters, power, base_lr, max_lr, step_size_up, step_size_down, mode, scale_fn, scale_mode, momentum_decay, decoupled_weight_decay, rho, clip_grad_value, accumulation_steps, log_input, full, margin, ignore_index, p, autocast, grad_scaler, init_scale, growth_factor, backoff_factor, growth_interval, weight). Choose how `fit` trains: the loss, the optimizer and its learning rate, momentum, betas, epsilon and weight decay, and the learning-rate schedule. Returns the model.
-            %   loss: The loss: 'mse', 'cross_entropy', 'bce_with_logits', 'huber', 'token_cross_entropy', 'l1',
-            %     'smooth_l1', 'nll', 'kl_div', 'ctc', 'dice', 'dice_ce', 'bce', 'poisson_nll', 'soft_margin',
-            %     'multilabel_soft_margin', 'hinge_embedding' or 'multi_margin' (int|float|bool|str|None|tuple|list,
-            %     default "mse").
-            %   optimizer: 'sgd', 'momentum', 'adam', 'adamw', 'rmsprop', 'adagrad', 'lamb', 'adafactor', 'adamax',
-            %     'nadam', 'radam' or 'adadelta' (int|float|bool|str|None|tuple|list, default "adam").
-            %   lr: The learning rate (int|float|bool|str|None|tuple|list, default 0.001).
-            %   momentum: 'momentum' and 'rmsprop': the momentum (None: 0.9 and 0) (int|float|bool|str|None|tuple|list,
-            %     default null).
-            %   nesterov: 'momentum': Nesterov momentum (int|float|bool|str|None|tuple|list, default false).
-            %   beta1: Adam's first-moment decay (int|float|bool|str|None|tuple|list, default 0.9).
-            %   beta2: Adam's second-moment decay (int|float|bool|str|None|tuple|list, default 0.999).
-            %   eps: The optimizer's epsilon; None is its PyTorch default (int|float|bool|str|None|tuple|list, default
-            %     null).
-            %   weight_decay: Weight decay; None is the optimizer's default (int|float|bool|str|None|tuple|list, default
-            %     null).
-            %   schedule: The learning-rate schedule (int|float|bool|str|None|tuple|list, default "constant").
-            %   step_size: 'step': epochs between decays (int|float|bool|str|None|tuple|list, default 1).
-            %   gamma: The decay factor (None: 0.1) (int|float|bool|str|None|tuple|list, default null).
-            %   huber_delta: 'huber': the delta (int|float|bool|str|None|tuple|list, default 1.0).
-            %   tol: Early stopping's improvement threshold (int|float|bool|str|None|tuple|list, default 0.0001).
-            %   n_iter_no_change: Epochs without improvement before stopping (0: never)
-            %     (int|float|bool|str|None|tuple|list, default 0).
-            %   reduction: 'mean', 'sum' or 'batchmean' (int|float|bool|str|None|tuple|list, default "mean").
-            %   pos_weight: 'bce_with_logits': the positive class weight (int|float|bool|str|None|tuple|list, default
-            %     1.0).
-            %   beta: 'smooth_l1': the beta (int|float|bool|str|None|tuple|list, default 1.0).
-            %   blank: 'ctc': the blank class (int|float|bool|str|None|tuple|list, default 0).
-            %   zero_infinity: 'ctc': zero the infinite losses (int|float|bool|str|None|tuple|list, default false).
-            %   alpha: 'rmsprop': the smoothing constant (int|float|bool|str|None|tuple|list, default 0.99).
-            %   centered: 'rmsprop': centered (int|float|bool|str|None|tuple|list, default false).
-            %   lr_decay: 'adagrad': the learning-rate decay (int|float|bool|str|None|tuple|list, default 0.0).
-            %   initial_accumulator_value: 'adagrad': the accumulators' start (int|float|bool|str|None|tuple|list,
-            %     default 0.0).
-            %   max_grad_norm: The gradient clip norm; 'auto' is 1.0 for 'lamb' and no clip otherwise
-            %     (int|float|bool|str|None|tuple|list, default "auto").
-            %   trust_clip: 'lamb': clip the trust ratio (int|float|bool|str|None|tuple|list, default false).
-            %   always_adapt: 'lamb': adapt every parameter (int|float|bool|str|None|tuple|list, default false).
-            %   milestones: 'multi_step': 1 to 8 rising epochs (int|float|bool|str|None|tuple|list, default null).
-            %   T_max: 'cosine': the epochs of one half cycle (int|float|bool|str|None|tuple|list, default null).
-            %   eta_min: The schedule's lowest rate (int|float|bool|str|None|tuple|list, default 0.0).
-            %   T_0: 'cosine_warm_restarts': the first cycle's epochs (int|float|bool|str|None|tuple|list, default
-            %     null).
-            %   T_mult: 'cosine_warm_restarts': the cycle growth (int|float|bool|str|None|tuple|list, default 1).
-            %   warmup_steps: The warmup's optimizer steps (int|float|bool|str|None|tuple|list, default 0).
-            %   total_steps: The schedule's optimizer steps (int|float|bool|str|None|tuple|list, default null).
-            %   pct_start: 'one_cycle': the rising fraction (int|float|bool|str|None|tuple|list, default 0.3).
-            %   anneal_strategy: 'one_cycle': 'cos' or 'linear' (int|float|bool|str|None|tuple|list, default "cos").
-            %   div_factor: 'one_cycle': the initial rate's divisor (int|float|bool|str|None|tuple|list, default 25.0).
-            %   final_div_factor: 'one_cycle': the final rate's divisor (int|float|bool|str|None|tuple|list, default
-            %     10000.0).
-            %   three_phase: 'one_cycle': three phases (int|float|bool|str|None|tuple|list, default false).
-            %   factor: 'reduce_on_plateau' (None: 0.1) and 'constant_factor' (None: 1/3)
-            %     (int|float|bool|str|None|tuple|list, default null).
-            %   patience: 'reduce_on_plateau': epochs without improvement (int|float|bool|str|None|tuple|list, default
-            %     10).
-            %   threshold: 'reduce_on_plateau': the improvement threshold (int|float|bool|str|None|tuple|list, default
-            %     0.0001).
-            %   cooldown: 'reduce_on_plateau': epochs after a reduction (int|float|bool|str|None|tuple|list, default 0).
-            %   min_lr: 'reduce_on_plateau': the lowest rate (int|float|bool|str|None|tuple|list, default 0.0).
-            %   cycle_momentum: 'one_cycle' and 'cyclic': must be False (the rate only cycles)
-            %     (int|float|bool|str|None|tuple|list, default true).
+        function varargout = configure(obj, varargin)
+            %CONFIGURE  The Python method configure (keywords: loss, optimizer, scheduler, max_grad_norm, clip_grad_value, accumulation_steps, tol, n_iter_no_change, param_groups, no_decay, autocast, grad_scaler). Choose how `fit` and `train_step` train: a loss of `mojolearn.nn` (`nn.MSELoss()`, `nn.CrossEntropyLoss(ignore_index=0)`, ...), an optimizer of `mojolearn.optim` made without parameters (`optim.AdamW(lr=1e-3)`: PyTorch's optimizers take the parameters first, here the model supplies its own), and an optional learning-rate schedule of `mojolearn.optim` (`StepLR`, `CosineAnnealingLR`, `OneCycleLR`, ...; a schedule that names its own rate, as OneCycleLR's max_lr, sets the rate). Each object's settings are read once, here, and copied into the model: changing or freeing an object afterwards changes nothing about how the model trains, and `fit` never steps the optimizer object itself. Returns the model.
+            %   loss: A loss of mojolearn.nn: MSELoss, L1Loss, CrossEntropyLoss, NLLLoss, BCEWithLogitsLoss, BCELoss,
+            %     HuberLoss, SmoothL1Loss, KLDivLoss, CTCLoss, PoissonNLLLoss, SoftMarginLoss, MultiLabelSoftMarginLoss,
+            %     HingeEmbeddingLoss, MultiMarginLoss, DiceLoss, DiceCELoss or TokenCrossEntropyLoss (estimator,
+            %     required).
+            %   optimizer: An optimizer of mojolearn.optim made without parameters (the model supplies them): SGD
+            %     (momentum=0 plain, else with momentum and nesterov), Adam, AdamW, RMSprop, Adagrad, Adafactor, LAMB,
+            %     Adamax, NAdam, RAdam or Adadelta; its lr, betas, eps, weight_decay and own settings are read here,
+            %     once. The optimizer is a carrier of settings: `fit` and `train_step` keep their own optimizer state
+            %     with the model and never step this object, so its own `step` does not train the model; an optimizer
+            %     made over arrays (`params`) is read for its settings only and those arrays are neither read nor
+            %     changed; one made over models (`module=`) is refused (estimator, required).
+            %   scheduler: None (a constant rate) or a schedule of mojolearn.optim: StepLR, ExponentialLR, MultiStepLR,
+            %     CosineAnnealingLR, CosineAnnealingWarmRestarts, ReduceLROnPlateau, LinearLR, PolynomialLR (stepped
+            %     once per epoch), OneCycleLR, CyclicLR, WarmupLinearLR, WarmupCosineLR (stepped once per optimizer
+            %     step) or ConstantLR without warmup (estimator|None, default null).
+            %   max_grad_norm: Clip the gradients' global norm to this value before each step
+            %     (torch.nn.utils.clip_grad_norm_); None does not clip. LAMB clips with its own max_grad_norm
+            %     (int|float|None, default null).
+            %   clip_grad_value: Clip every gradient value to this bound before each step
+            %     (torch.nn.utils.clip_grad_value_); None does not clip (int|float|None, default null).
+            %   accumulation_steps: Batches whose gradients are summed per optimizer step (int, default 1).
+            %   tol: Early stopping's improvement threshold (int|float, default 0.0001).
+            %   n_iter_no_change: Epochs without improvement before stopping (0: never) (int, default 0).
             %   param_groups: Optimizer settings per group of parameters, as PyTorch's param_groups: each names its
             %     parameters with 'layers' (layer indices) or 'params' (state_dict names) and may set lr, weight_decay
             %     and the optimizer's own settings (list|None, default null).
             %   no_decay: Parameter-name endings (such as 'bias') whose parameters train with weight_decay=0
             %     (str|list|None, default null).
-            %   start_factor: 'linear': the first factor (int|float|bool|str|None|tuple|list, default
-            %     0.3333333333333333).
-            %   end_factor: 'linear': the last factor (int|float|bool|str|None|tuple|list, default 1.0).
-            %   total_iters: 'linear', 'constant_factor', 'polynomial': the epochs (int|float|bool|str|None|tuple|list,
-            %     default 5).
-            %   power: 'polynomial': the exponent (int|float|bool|str|None|tuple|list, default 1.0).
-            %   base_lr: 'cyclic': the lower rate (None: lr) (int|float|bool|str|None|tuple|list, default null).
-            %   max_lr: 'cyclic': the upper rate (int|float|bool|str|None|tuple|list, default null).
-            %   step_size_up: 'cyclic': optimizer steps up (int|float|bool|str|None|tuple|list, default 2000).
-            %   step_size_down: 'cyclic': optimizer steps down (None: step_size_up) (int|float|bool|str|None|tuple|list,
-            %     default null).
-            %   mode: 'cyclic': 'triangular', 'triangular2' or 'exp_range' (int|float|bool|str|None|tuple|list, default
-            %     "triangular").
-            %   scale_fn: 'cyclic': must be None (a Python function cannot run in a fit)
-            %     (int|float|bool|str|None|tuple|list, default null).
-            %   scale_mode: 'cyclic': 'cycle' or 'iterations' (int|float|bool|str|None|tuple|list, default "cycle").
-            %   momentum_decay: 'nadam': the momentum decay (int|float|bool|str|None|tuple|list, default 0.004).
-            %   decoupled_weight_decay: 'nadam' and 'radam': AdamW-style weight decay
-            %     (int|float|bool|str|None|tuple|list, default false).
-            %   rho: 'adadelta': the running averages' decay (int|float|bool|str|None|tuple|list, default 0.9).
-            %   clip_grad_value: Clip every gradient value to this bound (int|float|bool|str|None|tuple|list, default
-            %     null).
-            %   accumulation_steps: Batches whose gradients are summed per optimizer step
-            %     (int|float|bool|str|None|tuple|list, default 1).
-            %   log_input: 'poisson_nll': the input is a log rate (int|float|bool|str|None|tuple|list, default true).
-            %   full: 'poisson_nll': add the Stirling term (int|float|bool|str|None|tuple|list, default false).
-            %   margin: 'hinge_embedding' and 'multi_margin': the margin (int|float|bool|str|None|tuple|list, default
-            %     1.0).
-            %   ignore_index: 'cross_entropy', 'nll', 'token_cross_entropy': the target value that adds nothing to the
-            %     loss or its gradient, as torch's ignore_index (default -100); the mean is over the other targets. None
-            %     reads as -100 (int|float|bool|str|None|tuple|list, default -100).
-            %   p: 'multi_margin': 1 or 2 (int|float|bool|str|None|tuple|list, default 1).
             %   autocast: Mixed-precision training (fast mode): None, 'float16' or 'bfloat16', as torch.autocast. Linear
             %     layers compute in that dtype from cast inputs and weights with float32 accumulation; every other layer
             %     runs as autocast runs it; parameters, optimizer state and the loss stay float32
             %     (int|float|bool|str|None|tuple|list, default null).
-            %   grad_scaler: Scale the loss and skip steps with non-finite gradients, as torch.amp.GradScaler (fast
-            %     mode; sgd, momentum, adam, adamw, rmsprop, adagrad and adamax) (int|float|bool|str|None|tuple|list,
-            %     default false).
-            %   init_scale: grad_scaler: the starting loss scale (int|float|bool|str|None|tuple|list, default 65536.0).
-            %   growth_factor: grad_scaler: the factor the scale grows by after growth_interval finite steps (> 1)
-            %     (int|float|bool|str|None|tuple|list, default 2.0).
-            %   backoff_factor: grad_scaler: the factor the scale shrinks by after a step with non-finite gradients (<
-            %     1) (int|float|bool|str|None|tuple|list, default 0.5).
-            %   growth_interval: grad_scaler: consecutive finite steps before the scale grows
-            %     (int|float|bool|str|None|tuple|list, default 2000).
-            %   weight: 'cross_entropy', 'nll': one weight per class, as torch's weight, in the order of classes_ (the
-            %     sorted labels; a label equal to ignore_index is no class). Each sample's loss is scaled by its class's
-            %     weight, and the 'mean' divides by the sum of the weights of the targets that are not ignored. None:
-            %     every class weighs 1. Saved and restored with the model; float32 models only, and not with devices=
-            %     (None|list|tuple|array, default null).
-            [varargout{1:max(nargout, 1)}] = obj.apply_method('compile', varargin{:});
+            %   grad_scaler: None, or a GradScaler (as torch.amp.GradScaler: its init_scale, growth_factor,
+            %     backoff_factor, growth_interval and enabled are read here): scale the loss and skip steps with
+            %     non-finite gradients (fast mode; SGD, Adam, AdamW, RMSprop, Adagrad and Adamax) (estimator|None,
+            %     default null).
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('configure', varargin{:});
         end
 
-        function varargout = add(obj, varargin)
-            %ADD  The Python method add (keywords: kind). Append a layer given as a layer specification object (Conv3d, ConvTranspose2d, ConvTranspose3d, Upsample, AFNO2D) or as a layer name with its default arguments; a name whose layer has a required argument raises. Returns the model.
-            %   kind: A layer name, added with its default arguments (as the layer's own method called with none), or a
-            %     layer object (Conv3d, ConvTranspose2d, ConvTranspose3d, Upsample, AFNO2D)
+        function varargout = append(obj, varargin)
+            %APPEND  The Python method append (keywords: module). Append a layer, as PyTorch's nn.Sequential.append(module): a layer object of `mojolearn.nn` (Linear, ReLU, LazyConv2d, ...) or a layer specification (Conv3d, ConvTranspose2d, ConvTranspose3d, Upsample, AFNO2D); also a layer method's name with its arguments (`append('linear', 16)` is `linear(16)`), or a name alone with its default arguments (a name whose layer has a required argument raises). Returns the model.
+            %   module: A layer object (mojolearn.nn's declarations, or Conv3d, ConvTranspose2d, ConvTranspose3d,
+            %     Upsample, AFNO2D), or a layer method's name, with its arguments after it or none for its defaults
             %     (str|estimator|int|float|bool|None|tuple|list, required).
-            [varargout{1:max(nargout, 1)}] = obj.apply_method('add', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('append', varargin{:});
         end
 
         function varargout = train_step(obj, varargin)
-            %TRAIN_STEP  The Python method train_step (keywords: seed, devices, logical_shards). One optimizer step on one batch `X`, `y` with the compiled loss and optimizer; the parameters are initialized from `seed` on the first step. Returns the batch's loss, a float. With `devices` the batch is split into `logical_shards` data-parallel shards whose gradients are combined in a fixed order, so the result depends on the shard count and not on the devices.
+            %TRAIN_STEP  The Python method train_step (keywords: seed, devices, logical_shards). One optimizer step on one batch `X`, `y` with the configured loss and optimizer; the parameters are initialized from `seed` on the first step. Returns the batch's loss, a float. With `devices` the batch is split into `logical_shards` data-parallel shards whose gradients are combined in a fixed order, so the result depends on the shard count and not on the devices.
             %   X: The batch's inputs, (n_samples, ...) in the model's input layout.
             %   y: The batch's targets: class indices 0 .. classes - 1 for cross_entropy, nll and bce_with_logits, else
             %     values in the output's shape.
@@ -1190,7 +1135,7 @@ classdef Sequential < mojolearn.Model
             %   logical_shards: Shards per batch (None: the number of devices). The result depends on logical_shards,
             %     never on the number of devices: keep it fixed to move a run between device counts with the same values
             %     (int|None, default null).
-            %   Returns loss: The batch's loss, under the compiled reduction.
+            %   Returns loss: The batch's loss, under the configured reduction.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('train_step', varargin{:});
         end
 
@@ -1242,7 +1187,7 @@ classdef Sequential < mojolearn.Model
         end
 
         function varargout = evaluate(obj, varargin)
-            %EVALUATE  The Python method evaluate. The compiled loss of the batch `X`, `y` in inference mode, a float; nothing changes.
+            %EVALUATE  The Python method evaluate. The configured loss of the batch `X`, `y` in inference mode, a float; nothing changes.
             %   X: The batch's inputs, (n_samples, ...) in the model's input layout.
             %   y: The batch's targets: class indices 0 .. classes - 1 for cross_entropy, nll and bce_with_logits, else
             %     values in the output's shape.
@@ -1271,23 +1216,29 @@ classdef Sequential < mojolearn.Model
         end
 
         function varargout = state_dict(obj, varargin)
-            %STATE_DICT  The Python method state_dict. The model's tensors as an ordered mapping named as torch.nn.Sequential names them, '<layer index>.weight', '<layer index>.bias' and so on, in the model's dtype.
-            %   Returns state: One field per tensor, named '<layer index>.weight' / '.bias' as torch.nn.Sequential names
-            %     it, in PyTorch's layouts, in the model's dtype (float32, float64 or float16).
+            %STATE_DICT  The Python method state_dict. The model's parameters and buffers as an ordered mapping with the keys, order and shapes torch.nn.Sequential gives the same modules: '<module index>.weight', '<module index>.bias', a batch norm's '.running_mean', '.running_var' and '.num_batches_tracked' (an int64 scalar: the training batches whose forward updated the running statistics), a recurrent layer's '.weight_ih_l0' ... '.bias_hh_l1_reverse', a MultiheadAttention's '.in_proj_weight', '.in_proj_bias', '.out_proj.weight', '.out_proj.bias' (or '.q_proj_weight', '.k_proj_weight', '.v_proj_weight' when kdim differs from embed_dim), a transformer layer's '.self_attn.in_proj_weight', '.linear1.weight', '.norm1.weight' and so on; the module index is the position of the layer as it was added (a stacked or bidirectional LSTM, a transformer layer and a container are one module). Layers PyTorch has no module for keep names in the same style: Sequential.attention's '.q_proj.weight', '.k_proj.weight', '.v_proj.weight', '.o_proj.weight' (Hugging Face's names for that attention), a container's parts '.body', '.shortcut', '.branches.<k>', '.gate', '.up'. Before a fit, when the input size is known (input_shape, or the first layer's in_features), the parameters fit(X, y) starts from with its default seed (seed=0; a fit given another seed starts from its own draw, where PyTorch draws once at construction); a model whose layers take their sizes from the input raises until it is fitted or loaded, as PyTorch's Lazy modules hold no tensor before their first forward. num_batches_tracked counts the training forwards since the model's parameters were made: one per batch of fit, train_step and train_steps, and one per loss_and_grads (apply_gradients runs none). The tensors are copies, in the model's dtype.
+            %   Returns state: One field per tensor under its PyTorch key, in PyTorch's order and layouts, in the
+            %     model's dtype (float32, float64 or float16); num_batches_tracked an int64 scalar.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('state_dict', varargin{:});
         end
 
         function varargout = load_state_dict(obj, varargin)
-            %LOAD_STATE_DICT  The Python method load_state_dict (keywords: state, source, names, prefix, strict). Load the model's tensors from a mapping (as state_dict returns, or PyTorch's) or from a .safetensors file or checkpoint directory `state`; `names` renames layers, `prefix` is put in front of every name, and with `strict=True` a source holding tensors the model does not use raises. Returns the model.
-            %   state: The state as a mapping from name to array, with the names and shapes `state_dict()` returns.
-            %   state: The path of a .safetensors file or checkpoint directory; None when the tensors are the call's
-            %     named arrays (str|None, default null).
-            %   source: 'torch' for a mapping, 'safetensors' for a path; None takes it from state (str|None, default
-            %     null).
-            %   names: Layers whose tensors are named differently (dict|None, default null).
-            %   prefix: Put in front of every name (str, default "").
-            %   strict: Refuse a source holding tensors the model does not use (bool, default true).
-            %   Returns self: The model itself, so calls can be chained.
+            %LOAD_STATE_DICT  The Python method load_state_dict (keywords: state_dict, strict, assign, source, names, prefix). Copy parameters and buffers from `state_dict` into the model, as torch.nn.Module.load_state_dict: a mapping with the keys and shapes `state_dict()` returns (or a PyTorch model's), or the path of a .safetensors file or checkpoint directory. With `strict=True` the keys must match the model's exactly; a missing or unexpected key, or a tensor of another shape, raises RuntimeError in PyTorch's words ('Error(s) in loading state_dict for Sequential: Missing key(s) in state_dict: "0.weight". ...', shapes written as tuples). Every tensor is checked before any is copied, so a refused load leaves the model unchanged (PyTorch copies the others first). With `strict=False` the model keeps its own value of each key the mapping does not give (before a fit, the parameters fit(X, y) starts from with its default seed) and a num_batches_tracked the mapping does not give keeps its count. The configured optimizer's state (moments, step count) starts again at the next fit or step; PyTorch's load_state_dict leaves the optimizer, a separate object, as it was. The tensors are converted into the model's dtype (float64 rounded once, float16 and bfloat16 exactly). Returns (missing_keys, unexpected_keys), two lists of str, as PyTorch's NamedTuple.
+            %   state_dict: The state as a mapping from name to array, with the names and shapes `state_dict()` returns.
+            %   state_dict: The mapping of names to tensors, or the path of a .safetensors file or checkpoint directory
+            %     (None in the C form when the tensors are the call's named arrays) (str|None, default null).
+            %   strict: Whether the keys must match the model's exactly (PyTorch's strict) (bool, default true).
+            %   assign: Fixed: must be False (PyTorch's default): the tensors are copied into the model's own
+            %     parameters, in its dtype; True raises, naming .to(dtype=) for another dtype (bool, default false).
+            %   source: 'torch' for a mapping, 'safetensors' for a path; None takes it from state_dict (str|None,
+            %     default null).
+            %   names: Modules whose keys start with another name than their index: {module index: name} (dict|None,
+            %     default null).
+            %   prefix: Put in front of every key (str, default "").
+            %   Returns missing_keys: The model's keys the mapping did not give, in state_dict order (always empty when
+            %     strict=True: it raises).
+            %   Returns unexpected_keys: The mapping's keys the model has none of, in the mapping's order (always empty
+            %     when strict=True: it raises).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('load_state_dict', varargin{:});
         end
 
@@ -1300,7 +1251,7 @@ classdef Sequential < mojolearn.Model
         end
 
         function varargout = parameters(obj, varargin)
-            %PARAMETERS  The Python method parameters (keywords: recurse). The model's parameters, as torch.nn.Module.parameters gives them: given to an optimizer (`optim.Adam(model.parameters())`), they are the model's own, and each `step` updates the model in place; iterated, they are the weight arrays in `state_dict` order and PyTorch's layouts, in the model's dtype (read-only copies taken at the call). recurse=False yields none, since every parameter of a Sequential belongs to one of its layers.
+            %PARAMETERS  The Python method parameters (keywords: recurse). The model's parameters, as torch.nn.Module.parameters gives them: given to an optimizer (`optim.Adam(model.parameters())`), they are the model's own, and each `step` updates the model in place; iterated, they are the weight arrays in `state_dict` order and PyTorch's layouts, without the buffers (a batch norm's running_mean, running_var and num_batches_tracked, which `state_dict` holds and an optimizer never steps), in the model's dtype (read-only copies taken at the call). recurse=False yields none, since every parameter of a Sequential belongs to one of its layers.
             %   recurse: Include the parameters of the layers (all of a Sequential's); False yields none (bool, default
             %     true).
             %   Returns state: The weight arrays in state_dict order, in the model's dtype (float32, float64 or
@@ -1309,7 +1260,7 @@ classdef Sequential < mojolearn.Model
         end
 
         function varargout = named_parameters(obj, varargin)
-            %NAMED_PARAMETERS  The Python method named_parameters (keywords: prefix, recurse, remove_duplicate). The model's parameters with their names, as torch.nn.Module.named_parameters gives them: given to an optimizer, they are the model's own, and each `step` updates the model in place; iterated, they are (name, array) pairs in `state_dict` order and PyTorch's layouts, in the model's dtype (read-only copies taken at the call), each name `prefix` and '.' before the state_dict name when a prefix is given. recurse=False yields none, since every parameter of a Sequential belongs to one of its layers.
+            %NAMED_PARAMETERS  The Python method named_parameters (keywords: prefix, recurse, remove_duplicate). The model's parameters with their names, as torch.nn.Module.named_parameters gives them: given to an optimizer, they are the model's own, and each `step` updates the model in place; iterated, they are (name, array) pairs in `state_dict` order and PyTorch's layouts, without the buffers, in the model's dtype (read-only copies taken at the call), each name `prefix` and '.' before the state_dict name when a prefix is given. recurse=False yields none, since every parameter of a Sequential belongs to one of its layers.
             %   prefix: Put with a '.' in front of every name (str, default "").
             %   recurse: Include the parameters of the layers (all of a Sequential's); False yields none (bool, default
             %     true).
@@ -1318,6 +1269,17 @@ classdef Sequential < mojolearn.Model
             %   Returns state: (name, array) pairs in state_dict order, the arrays in the model's dtype (float32,
             %     float64 or float16).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('named_parameters', varargin{:});
+        end
+
+        function varargout = train(obj, varargin)
+            %TRAIN  The Python method train (keywords: mode). Set the model's mode, as PyTorch's nn.Module.train(mode=True): `forward` then runs in training mode (dropout on, batch norms on batch statistics) or, with `mode=False`, in inference mode, as `eval()`. `fit` and `train_step` always train and `predict` always infers, whatever the mode. Returns the model.
+            %   mode: True: training mode; False: inference mode (bool, default true).
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('train', varargin{:});
+        end
+
+        function varargout = eval(obj, varargin)
+            %EVAL  The Python method eval. Set inference mode, as PyTorch's nn.Module.eval(): `forward` then runs as `predict` does (dropout off, batch norms on their running statistics). Returns the model.
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('eval', varargin{:});
         end
 
         function varargout = to(obj, varargin)
@@ -1333,18 +1295,14 @@ classdef Sequential < mojolearn.Model
             [varargout{1:max(nargout, 1)}] = obj.apply_method('to', varargin{:});
         end
 
-        function varargout = save_checkpoint(obj, varargin)
-            %SAVE_CHECKPOINT  The Python method save_checkpoint (keywords: path). Write the whole training state (layers, parameters, optimizer state and schedule) to the file `path`, replacing it, with a `<path>.verify.json` beside it; `Sequential.from_checkpoint` reads it back to continue training.
+        function varargout = save(obj, varargin)
+            %SAVE  The Python method save (keywords: path, optimizer). Write the model to the file `path`, replacing it, with a `<path>.verify.json` beside it (the report `mojolearn.verification.model` checks the file against); `Sequential.load(path)` reads it back. With `optimizer=True` (the default) the file holds the whole training state (layers, parameters, optimizer state, schedule and loss history), so `Sequential.load(path).fit(X, y, resume=True)` continues the training exactly where it stopped; with `optimizer=False` it holds the inference model only (layers and parameters). PyTorch saves a model's state with torch.save(model.state_dict(), path) and an optimizer's beside it; here one file holds both.
             %   path: Destination file (str, required).
+            %   optimizer: True: also the optimizer state, the schedule and the loss history, to continue training (a
+            %     model that holds none, as one loaded from a file saved with optimizer=False, raises); False: the
+            %     inference model only (bool, default true).
             %   Returns result: Nothing (None); the file and its verify file are written.
-            [varargout{1:max(nargout, 1)}] = obj.apply_method('save_checkpoint', varargin{:});
-        end
-
-        function varargout = export(obj, varargin)
-            %EXPORT  The Python method export (keywords: path). Write the inference model (layers and parameters, no optimizer state) to the file `path`, with its verify file beside it; `Sequential.load` reads it.
-            %   path: Destination file (str, required).
-            %   Returns result: Nothing (None); the file and its verify file are written.
-            [varargout{1:max(nargout, 1)}] = obj.apply_method('export', varargin{:});
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('save', varargin{:});
         end
 
         function varargout = sliding_window_inference(obj, varargin)
@@ -1370,6 +1328,17 @@ classdef Sequential < mojolearn.Model
             %   buffer_dim: Read only with buffer_steps (int, default -1).
             %   Returns output: (n_volumes, out_channels, *volume) blended outputs.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('sliding_window_inference', varargin{:});
+        end
+
+        function n = len(obj)
+            %LEN  Python's len(model): the number of items layers answers (the core's list).
+            n = numel(obj.layers());
+        end
+
+        function v = getitem(obj, i)
+            %GETITEM  Python's model[i]: item i (from 0, as every getitem counts) of layers's answer, as the core nests it.
+            items = obj.layers();
+            v = items{i + 1};
         end
     end
 end

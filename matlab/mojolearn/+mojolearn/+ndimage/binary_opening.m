@@ -10,7 +10,7 @@ function varargout = binary_opening(varargin)
 %     mask: Only None (None|array, default null).
 %     border_value: The value read outside the image (its truth) (int|bool, default 0).
 %     brute_force: Accepted; every voxel is computed either way (scipy's brute_force changes the work, not the answer) (bool, default false).
-%     axes: scipy's axes the structure acts over: only None (every axis) (None, default null).
+%     axes: scipy's axes the structure acts over: only None (every axis) (int|tuple|None, default null).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: out

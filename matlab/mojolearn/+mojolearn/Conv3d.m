@@ -1,5 +1,5 @@
 classdef Conv3d < mojolearn.Model
-%CONV3D  A 3-D convolution layer for Sequential.add, as PyTorch's nn.Conv3d.
+%CONV3D  A 3-D convolution layer for Sequential (its layers or append), as PyTorch's nn.Conv3d.
 %
 %   m = mojolearn.Conv3d(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.

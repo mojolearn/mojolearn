@@ -3,7 +3,6 @@ function varargout = irfftn(varargin)
 %   [result] = mojolearn.fft.irfftn(x, s, axes, norm, overwrite_x, workers, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     x: an array (F32/C64).
-%     out: an array (F32/C64), optional.
 %     s: Lengths of the real output along axes (tuple|list|None, default null).
 %     axes: Axes to transform, as for fftn; the last one is transformed as by irfft (tuple|list|None, default null).
 %     norm: Scaling over the product of the transformed lengths (str|None, default null).

@@ -1,11 +1,10 @@
 function varargout = fdtri(varargin)
 %FDTRI  The p-th quantile of the F distribution, as scipy.special.fdtri: x with fdtr(dfn, dfd, x) = p (0 at p = 0, +inf at p = 1), elementwise over the broadcast of dfn, dfd and p. Example: fdtri(1, 2, 0.5) is 2/3 (fdtr(1, 2, x) = sqrt(x / (x + 2))).
-%   [result] = mojolearn.special.fdtri(dfn, dfd, p, out, Name, Value, ...)
+%   [result] = mojolearn.special.fdtri(dfn, dfd, p, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     dfn: an array (F64/F32).
 %     dfd: an array (F64/F32).
 %     p: an array (F64/F32).
-%     out: an array (F64/F32), optional.
 %     where: NumPy's ufunc mask; only True (every element computed) (bool, default true).
 %     casting: NumPy's ufunc casting rule; only 'same_kind' (str, default "same_kind").
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).

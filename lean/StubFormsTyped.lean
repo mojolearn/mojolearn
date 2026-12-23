@@ -323,21 +323,6 @@ def main : IO UInt32 := do
   case "Embedding" do
     let _ ← Embedding.new { numEmbeddings := Arg.given (.int 2), embeddingDim := Arg.given (.int 2), paddingIdx := Arg.given (.int 2), normType := Arg.given (.float 0.5), scaleGradByFreq := Arg.given (.bool true), plan := Arg.given (.text "scan") }
     return checkRecord (← lastRecord) [("construct Embedding", []), ("value num_embeddings", ["kind=INT", "integer=2"]), ("value embedding_dim", ["kind=INT", "integer=2"]), ("value padding_idx", ["kind=INT", "integer=2"]), ("value norm_type", ["kind=FLOAT", "number=0.5"]), ("value scale_grad_by_freq", ["kind=BOOL", "number=1"]), ("value plan", ["kind=TEXT", "text=scan"])]
-  case "StepLR" do
-    let _ ← StepLR.new { baseLr := Arg.given (.float 0.5), stepSize := Arg.given (.int 2), gamma := Arg.given (.float 0.5) }
-    return checkRecord (← lastRecord) [("construct StepLR", []), ("value base_lr", ["kind=FLOAT", "number=0.5"]), ("value step_size", ["kind=INT", "integer=2"]), ("value gamma", ["kind=FLOAT", "number=0.5"])]
-  case "ExponentialLR" do
-    let _ ← ExponentialLR.new { baseLr := Arg.given (.float 0.5), gamma := Arg.given (.float 0.5) }
-    return checkRecord (← lastRecord) [("construct ExponentialLR", []), ("value base_lr", ["kind=FLOAT", "number=0.5"]), ("value gamma", ["kind=FLOAT", "number=0.5"])]
-  case "OneCycleLR" do
-    let _ ← OneCycleLR.new { maxLr := Arg.given (.float 0.5), totalSteps := Arg.given (.int 2), pctStart := Arg.given (.float 0.5), annealStrategy := Arg.given (.text "linear"), threePhase := Arg.given (.bool true) }
-    return checkRecord (← lastRecord) [("construct OneCycleLR", []), ("value max_lr", ["kind=FLOAT", "number=0.5"]), ("value total_steps", ["kind=INT", "integer=2"]), ("value pct_start", ["kind=FLOAT", "number=0.5"]), ("value anneal_strategy", ["kind=TEXT", "text=linear"]), ("value three_phase", ["kind=BOOL", "number=1"])]
-  case "ConstantLR" do
-    let _ ← ConstantLR.new { peakLr := Arg.given (.float 0.5), warmupSteps := Arg.given (.int 2) }
-    return checkRecord (← lastRecord) [("construct ConstantLR", []), ("value peak_lr", ["kind=FLOAT", "number=0.5"]), ("value warmup_steps", ["kind=INT", "integer=2"])]
-  case "WarmupLinearLR" do
-    let _ ← WarmupLinearLR.new { peakLr := Arg.given (.float 0.5), warmupSteps := Arg.given (.int 2), minLr := Arg.given (.float 0.5) }
-    return checkRecord (← lastRecord) [("construct WarmupLinearLR", []), ("value peak_lr", ["kind=FLOAT", "number=0.5"]), ("value warmup_steps", ["kind=INT", "integer=2"]), ("value min_lr", ["kind=FLOAT", "number=0.5"])]
   case "BatchSource" do
     let _ ← BatchSource.new { path := Arg.given (.text "a"), batchSize := Arg.given (.int 2), target := Arg.given (.text "a"), shuffle := Arg.given (.bool false), bucketBatches := Arg.given (.int 2) }
     return checkRecord (← lastRecord) [("construct BatchSource", []), ("value path", ["kind=TEXT", "text=a"]), ("value batch_size", ["kind=INT", "integer=2"]), ("value target", ["kind=TEXT", "text=a"]), ("value shuffle", ["kind=BOOL", "number=0"]), ("value bucket_batches", ["kind=INT", "integer=2"])]
@@ -350,6 +335,14 @@ def main : IO UInt32 := do
   case "LeavePOut" do
     let _ ← LeavePOut.new { p := Arg.given (.int 2) }
     return checkRecord (← lastRecord) [("construct LeavePOut", []), ("value p", ["kind=INT", "integer=2"])]
+  case "Sequential varargs" do
+    let a ← KMeans.new {}
+    let b ← KMeans.new {}
+    let _ ← Sequential.new { layers := .given (.estimators #[] #[.model a, .model b]) }
+    let listed ← lastRecord
+    let _ ← Sequential.ofLayers #[a, b]
+    let varied ← lastRecord
+    return (listed.splitOn "kind=ESTIMATOR_LIST").length > 1 && varied == listed
   let _ := state
   let failed ← failures.get
   IO.println s!"lean stub forms (typed entries): {failed} failure(s)"

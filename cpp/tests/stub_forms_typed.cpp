@@ -651,41 +651,6 @@ int main() {
         p.plan = Value(std::string("scan"));
         mojolearn::Embedding made(p);
     }, {{"construct Embedding", {}}, {"value num_embeddings", {"kind=INT", "integer=2"}}, {"value embedding_dim", {"kind=INT", "integer=2"}}, {"value padding_idx", {"kind=INT", "integer=2"}}, {"value norm_type", {"kind=FLOAT", "number=0.5"}}, {"value scale_grad_by_freq", {"kind=BOOL", "number=1"}}, {"value plan", {"kind=TEXT", "text=scan"}}});
-    run("StepLR", [&]() {
-        mojolearn::StepLR::Params p;
-        p.base_lr = Value(0.5);
-        p.step_size = Value(std::int64_t{2});
-        p.gamma = Value(0.5);
-        mojolearn::StepLR made(p);
-    }, {{"construct StepLR", {}}, {"value base_lr", {"kind=FLOAT", "number=0.5"}}, {"value step_size", {"kind=INT", "integer=2"}}, {"value gamma", {"kind=FLOAT", "number=0.5"}}});
-    run("ExponentialLR", [&]() {
-        mojolearn::ExponentialLR::Params p;
-        p.base_lr = Value(0.5);
-        p.gamma = Value(0.5);
-        mojolearn::ExponentialLR made(p);
-    }, {{"construct ExponentialLR", {}}, {"value base_lr", {"kind=FLOAT", "number=0.5"}}, {"value gamma", {"kind=FLOAT", "number=0.5"}}});
-    run("OneCycleLR", [&]() {
-        mojolearn::OneCycleLR::Params p;
-        p.max_lr = Value(0.5);
-        p.total_steps = Value(std::int64_t{2});
-        p.pct_start = Value(0.5);
-        p.anneal_strategy = Value(std::string("linear"));
-        p.three_phase = Value(true);
-        mojolearn::OneCycleLR made(p);
-    }, {{"construct OneCycleLR", {}}, {"value max_lr", {"kind=FLOAT", "number=0.5"}}, {"value total_steps", {"kind=INT", "integer=2"}}, {"value pct_start", {"kind=FLOAT", "number=0.5"}}, {"value anneal_strategy", {"kind=TEXT", "text=linear"}}, {"value three_phase", {"kind=BOOL", "number=1"}}});
-    run("ConstantLR", [&]() {
-        mojolearn::ConstantLR::Params p;
-        p.peak_lr = Value(0.5);
-        p.warmup_steps = Value(std::int64_t{2});
-        mojolearn::ConstantLR made(p);
-    }, {{"construct ConstantLR", {}}, {"value peak_lr", {"kind=FLOAT", "number=0.5"}}, {"value warmup_steps", {"kind=INT", "integer=2"}}});
-    run("WarmupLinearLR", [&]() {
-        mojolearn::WarmupLinearLR::Params p;
-        p.peak_lr = Value(0.5);
-        p.warmup_steps = Value(std::int64_t{2});
-        p.min_lr = Value(0.5);
-        mojolearn::WarmupLinearLR made(p);
-    }, {{"construct WarmupLinearLR", {}}, {"value peak_lr", {"kind=FLOAT", "number=0.5"}}, {"value warmup_steps", {"kind=INT", "integer=2"}}, {"value min_lr", {"kind=FLOAT", "number=0.5"}}});
     run("BatchSource", [&]() {
         mojolearn::BatchSource::Params p;
         p.path = Value(std::string("a"));
@@ -715,6 +680,21 @@ int main() {
         p.p = Value(std::int64_t{2});
         mojolearn::LeavePOut made(p);
     }, {{"construct LeavePOut", {}}, {"value p", {"kind=INT", "integer=2"}}});
+    run("Sequential varargs", [&]() {
+        mojolearn::KMeans a_, b_;
+        mojolearn::Sequential::Params p;
+        p.layers = Value::estimators({a_, b_});
+        mojolearn::Sequential listed(p);
+        const std::string listed_ = last_call();
+        mojolearn::Sequential braced({a_, b_});
+        const std::string braced_ = last_call();
+        mojolearn::Sequential varied(a_, b_);
+        const std::string varied_ = last_call();
+        if (listed_.find("kind=ESTIMATOR_LIST") == std::string::npos || braced_ != listed_ || varied_ != listed_) {
+            std::fprintf(stderr, "FAIL Sequential varargs: the forms' records differ:\n%s\n%s\n%s\n", listed_.c_str(), braced_.c_str(), varied_.c_str());
+            ++failures;
+        }
+    }, {});
     std::printf("cpp stub forms (typed entries): %d failure(s)\n", failures);
     return failures == 0 ? 0 : 1;
 }

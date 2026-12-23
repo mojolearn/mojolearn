@@ -1138,11 +1138,14 @@ SEXP ml_bind(SEXP addresses, SEXP absent) {
 
 /* WHICH LIBRARY: adapters/select/mojolearn_select.c's entry mojolearn_select_library, reached through `entry` (its
  * address in the opened libmojolearn_select, getNativeSymbolInfo(...)$address), with the library directory and the
- * explicit name ("" for none). list(rc, text): rc 0 the library's name, 1 or 2 the selector's refusal text. Once per
+ * explicit name ("" for none), and its second entry through `note_entry`, asked once for the message of a fall-back.
+ * list(rc, text, note): rc 0 the library's name, 1 or 2 the selector's refusal text; note the message or "". Once per
  * load. */
-SEXP ml_select(SEXP entry, SEXP libdir, SEXP explicit_name) {
+SEXP ml_select(SEXP entry, SEXP note_entry, SEXP libdir, SEXP explicit_name) {
     typedef int64_t (*ml_select_fn)(const char *, const char *, char *, int64_t);
-    if (TYPEOF(entry) != EXTPTRSXP || R_ExternalPtrAddrFn(entry) == NULL) {
+    typedef int64_t (*ml_note_fn)(char *, int64_t);
+    if (TYPEOF(entry) != EXTPTRSXP || R_ExternalPtrAddrFn(entry) == NULL || TYPEOF(note_entry) != EXTPTRSXP ||
+        R_ExternalPtrAddrFn(note_entry) == NULL) {
         Rf_error("mojolearn: the selector library has no mojolearn_select_library");
     }
     if (!Rf_isString(libdir) || XLENGTH(libdir) != 1 || !Rf_isString(explicit_name) || XLENGTH(explicit_name) != 1) {
@@ -1154,14 +1157,19 @@ SEXP ml_select(SEXP entry, SEXP libdir, SEXP explicit_name) {
     int64_t rc = select_library(CHAR(STRING_ELT(libdir, 0)), CHAR(STRING_ELT(explicit_name, 0)), text,
                                 (int64_t)sizeof text);
     text[sizeof text - 1] = '\0';
-    static const char *names[] = {"rc", "text"};
-    SEXP out = PROTECT(Rf_allocVector(VECSXP, 2));
-    SEXP nm = PROTECT(Rf_allocVector(STRSXP, 2));
-    SET_STRING_ELT(nm, 0, Rf_mkChar(names[0]));
-    SET_STRING_ELT(nm, 1, Rf_mkChar(names[1]));
+    char note[4096];
+    note[0] = '\0';
+    ml_note_fn select_note = (ml_note_fn)R_ExternalPtrAddrFn(note_entry);
+    (void)select_note(note, (int64_t)sizeof note);
+    note[sizeof note - 1] = '\0';
+    static const char *names[] = {"rc", "text", "note"};
+    SEXP out = PROTECT(Rf_allocVector(VECSXP, 3));
+    SEXP nm = PROTECT(Rf_allocVector(STRSXP, 3));
+    for (int k = 0; k < 3; k++) SET_STRING_ELT(nm, k, Rf_mkChar(names[k]));
     Rf_setAttrib(out, R_NamesSymbol, nm);
     SET_VECTOR_ELT(out, 0, Rf_ScalarInteger((int)rc));
     SET_VECTOR_ELT(out, 1, Rf_mkString(text));
+    SET_VECTOR_ELT(out, 2, Rf_mkString(note));
     UNPROTECT(2);
     return out;
 }
@@ -2744,7 +2752,8 @@ SEXP ml_dlpack_lend(SEXP x, SEXP data, SEXP shape, SEXP form_s) {
     SET_VECTOR_ELT(keep, 0, x);
     SET_VECTOR_ELT(keep, 1, data);
     int64_t managed = 0;
-    ML_CHECK("dlpack_lend", mojolearn_dlpack_lend(d, 0, NULL, NULL, &managed));
+    /* (lane w701a: read-only, as an R value is never changed in place: the core refuses to write the tensor) */
+    ML_CHECK("dlpack_lend", mojolearn_dlpack_lend(d, MOJOLEARN_DLPACK_READ_ONLY, NULL, NULL, &managed));
     SEXP owner = PROTECT(ml_dlpack_owner((void *)(intptr_t)managed, 0));
     R_SetExternalPtrProtected(owner, keep);
     UNPROTECT(2);
@@ -2796,7 +2805,13 @@ static void ml_arrays_of(SEXP array_keys, SEXP arrays, ml_arrays *ab) {
         int64_t *extents = (int64_t *)ml_alloc(aranks[i] > 0 ? aranks[i] : 1, sizeof(int64_t));
         for (int64_t k = 0; k < aranks[i]; k++) extents[k] = (int64_t)INTEGER(shape)[k];
         ashapes[i] = extents;
-        int64_t layout = (Rf_asLogical(VECTOR_ELT(a, 2)) == TRUE && aranks[i] == 2) ? MOJOLEARN_LAYOUT_COLUMN_MAJOR : 0;
+        /* lane w682b: the third word read once, for the layout bit and the descriptor's order: the order is the one
+         * R/model.R states (TRUE for every array R holds at rank 2 and above, as before; FALSE only for the fresh buffer
+         * of an array the core writes, `.ml_fresh_arrays`, lent in C order so a rank-3+ one is taken by pointer); a
+         * vector's strides are the same either way. Was column-major whatever the word said. */
+        int stated_cols = Rf_asLogical(VECTOR_ELT(a, 2));
+        int64_t layout = (stated_cols == TRUE && aranks[i] == 2) ? MOJOLEARN_LAYOUT_COLUMN_MAJOR : 0;
+        int order_cols = stated_cols != FALSE;
         if (!strcmp(form, "dlpack") || !strcmp(form, "dlpack_out")) {
             /* lane w687 (L4; ABI 17): THE DIRECT FORM: the owner's DLManagedTensor address, MOJOLEARN_LAYOUT_DLPACK with
              * its flags (| MOJOLEARN_ARRAY_INOUT for a run's own output), rank 0 (unread: the core describes it). One
@@ -2916,7 +2931,8 @@ static void ml_arrays_of(SEXP array_keys, SEXP arrays, ml_arrays *ab) {
                 int64_t code = adtypes[i] & 255;
                 /* (R's int32 and logical words carry their NA: MOJOLEARN_STRIDED_INT_NA, the core reads it) */
                 int64_t naflag = (code == MOJOLEARN_DTYPE_BOOL32 || code == MOJOLEARN_DTYPE_I32) ? MOJOLEARN_STRIDED_INT_NA : 0;
-                adata[i] = (const void *)ml_strided(adata[i], code, naflag, aranks[i], extents, (int64_t)ml_elem(code), 1);
+                adata[i] = (const void *)ml_strided(adata[i], code, naflag, aranks[i], extents, (int64_t)ml_elem(code),
+                                                    order_cols);
                 adtypes[i] = MOJOLEARN_LAYOUT_STRIDED;
             }
         } else if (TYPEOF(data) == REALSXP || TYPEOF(data) == INTSXP) {
@@ -2928,7 +2944,7 @@ static void ml_arrays_of(SEXP array_keys, SEXP arrays, ml_arrays *ab) {
             adata[i] = (const void *)ml_strided(ints ? (const void *)INTEGER(data) : (const void *)REAL(data),
                                                 ints ? MOJOLEARN_DTYPE_I32 : MOJOLEARN_DTYPE_F64,
                                                 ints ? MOJOLEARN_STRIDED_INT_NA : 0, aranks[i], extents,
-                                                ints ? (int64_t)sizeof(int) : (int64_t)sizeof(double), 1);
+                                                ints ? (int64_t)sizeof(int) : (int64_t)sizeof(double), order_cols);
             adtypes[i] = MOJOLEARN_LAYOUT_STRIDED;
         } else {
             Rf_error("mojolearn: %s: an array is a double or integer vector", akeys[i]);

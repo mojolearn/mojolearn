@@ -250,21 +250,6 @@ fn stub_forms_typed_entries() {
     let made = mojolearn::Embedding::builder().num_embeddings(2).embedding_dim(2).padding_idx(Some(2)).norm_type(0.5).scale_grad_by_freq(true).plan("scan").build().unwrap_or_else(|e| panic!("Embedding: {e}"));
     check("Embedding", &record_last(), &[("construct Embedding", &[] as &[&str]), ("value num_embeddings", &["kind=INT", "integer=2"] as &[&str]), ("value embedding_dim", &["kind=INT", "integer=2"] as &[&str]), ("value padding_idx", &["kind=INT", "integer=2"] as &[&str]), ("value norm_type", &["kind=FLOAT", "number=0.5"] as &[&str]), ("value scale_grad_by_freq", &["kind=BOOL", "number=1"] as &[&str]), ("value plan", &["kind=TEXT", "text=scan"] as &[&str])]);
     drop(made);
-    let made = mojolearn::StepLR::builder().base_lr(0.5).step_size(2).gamma(0.5).build().unwrap_or_else(|e| panic!("StepLR: {e}"));
-    check("StepLR", &record_last(), &[("construct StepLR", &[] as &[&str]), ("value base_lr", &["kind=FLOAT", "number=0.5"] as &[&str]), ("value step_size", &["kind=INT", "integer=2"] as &[&str]), ("value gamma", &["kind=FLOAT", "number=0.5"] as &[&str])]);
-    drop(made);
-    let made = mojolearn::ExponentialLR::builder().base_lr(0.5).gamma(0.5).build().unwrap_or_else(|e| panic!("ExponentialLR: {e}"));
-    check("ExponentialLR", &record_last(), &[("construct ExponentialLR", &[] as &[&str]), ("value base_lr", &["kind=FLOAT", "number=0.5"] as &[&str]), ("value gamma", &["kind=FLOAT", "number=0.5"] as &[&str])]);
-    drop(made);
-    let made = mojolearn::OneCycleLR::builder().max_lr(0.5).total_steps(2).pct_start(0.5).anneal_strategy("linear").three_phase(true).build().unwrap_or_else(|e| panic!("OneCycleLR: {e}"));
-    check("OneCycleLR", &record_last(), &[("construct OneCycleLR", &[] as &[&str]), ("value max_lr", &["kind=FLOAT", "number=0.5"] as &[&str]), ("value total_steps", &["kind=INT", "integer=2"] as &[&str]), ("value pct_start", &["kind=FLOAT", "number=0.5"] as &[&str]), ("value anneal_strategy", &["kind=TEXT", "text=linear"] as &[&str]), ("value three_phase", &["kind=BOOL", "number=1"] as &[&str])]);
-    drop(made);
-    let made = mojolearn::ConstantLR::builder().peak_lr(0.5).warmup_steps(2).build().unwrap_or_else(|e| panic!("ConstantLR: {e}"));
-    check("ConstantLR", &record_last(), &[("construct ConstantLR", &[] as &[&str]), ("value peak_lr", &["kind=FLOAT", "number=0.5"] as &[&str]), ("value warmup_steps", &["kind=INT", "integer=2"] as &[&str])]);
-    drop(made);
-    let made = mojolearn::WarmupLinearLR::builder().peak_lr(0.5).warmup_steps(2).min_lr(0.5).build().unwrap_or_else(|e| panic!("WarmupLinearLR: {e}"));
-    check("WarmupLinearLR", &record_last(), &[("construct WarmupLinearLR", &[] as &[&str]), ("value peak_lr", &["kind=FLOAT", "number=0.5"] as &[&str]), ("value warmup_steps", &["kind=INT", "integer=2"] as &[&str]), ("value min_lr", &["kind=FLOAT", "number=0.5"] as &[&str])]);
-    drop(made);
     let made = mojolearn::BatchSource::builder().path("a").batch_size(2).target(Some("a")).shuffle(false).bucket_batches(2).build().unwrap_or_else(|e| panic!("BatchSource: {e}"));
     check("BatchSource", &record_last(), &[("construct BatchSource", &[] as &[&str]), ("value path", &["kind=TEXT", "text=a"] as &[&str]), ("value batch_size", &["kind=INT", "integer=2"] as &[&str]), ("value target", &["kind=TEXT", "text=a"] as &[&str]), ("value shuffle", &["kind=BOOL", "number=0"] as &[&str]), ("value bucket_batches", &["kind=INT", "integer=2"] as &[&str])]);
     drop(made);
@@ -277,5 +262,18 @@ fn stub_forms_typed_entries() {
     let made = mojolearn::LeavePOut::builder().p(2).build().unwrap_or_else(|e| panic!("LeavePOut: {e}"));
     check("LeavePOut", &record_last(), &[("construct LeavePOut", &[] as &[&str]), ("value p", &["kind=INT", "integer=2"] as &[&str])]);
     drop(made);
+    {
+        let a_ = mojolearn::KMeans::builder().build().unwrap();
+        let b_ = mojolearn::KMeans::builder().build().unwrap();
+        let items_ = [mojolearn::Nested::from(AsRef::<mojolearn::Estimator>::as_ref(&a_)),
+                      mojolearn::Nested::from(AsRef::<mojolearn::Estimator>::as_ref(&b_))];
+        let listed = mojolearn::Sequential::builder().set("layers", Value::estimators(&items_)).build().unwrap();
+        let first = record_last();
+        let varied = mojolearn::Sequential::with_layers(&[&a_, &b_]).build().unwrap();
+        let second = record_last();
+        assert!(first.contains("kind=ESTIMATOR_LIST") && second == first, "Sequential varargs: the records differ:\n{first}\n{second}");
+        drop(listed);
+        drop(varied);
+    }
     drop(state);
 }

@@ -3,7 +3,6 @@ function varargout = ifft(varargin)
 %   [result] = mojolearn.fft.ifft(x, n, axis, norm, overwrite_x, workers, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     x: an array (F32/C64).
-%     out: an array (F32/C64), optional.
 %     n: Length of the transform; None is x's length along axis (int|None, default null).
 %     axis: Axis to transform (int, default -1).
 %     norm: Scaling: 'backward' (None) scales the inverse by 1/n, 'ortho' by 1/sqrt(n), 'forward' not at all (str|None, default null).

@@ -17,9 +17,9 @@ classdef Perceptron < mojolearn.Model
 %     eta0: The constant learning rate (float, default 1.0).
 %     n_jobs: Accepted for scikit-learn compatibility; ignored (int|None, default null).
 %     random_state: The seed of the row shuffle; None is seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default 0).
-%     early_stopping: Only False is supported (bool, default false).
-%     validation_fraction: Accepted for scikit-learn compatibility; unused (early_stopping is not implemented) (float, default 0.1).
-%     n_iter_no_change: Epochs without improvement before stopping (int, default 5).
+%     early_stopping: When True, set `validation_fraction` of the training rows aside, score the model on them after every epoch, and stop when that score has not improved by at least `tol` for `n_iter_no_change` epochs in a row. The rows are drawn from `random_state`, keeping each class's share; the model never trains on them. The score is the accuracy (for more than two classes, of each class's one-vs-rest problem, which stops on its own). Not available with `partial_fit` (bool, default false).
+%     validation_fraction: The share of the training rows set aside for early stopping (rounded up to a whole number of rows). Read only with `early_stopping=True` (float, default 0.1).
+%     n_iter_no_change: Epochs without improvement (of the objective, or of the validation score with `early_stopping=True`) before stopping; at least 1 (int, default 5).
 %     class_weight: Weights per class; 'balanced' uses n_samples / (n_classes * count(c)) (dict|str|None, default null).
 %     warm_start: When True, fit starts from the previous fit's coef_ and intercept_ (where coef_init and intercept_init are not given); otherwise from zeros (bool, default false).
 %     batch_size: A Mojolearn parameter scikit-learn does not have: rows per step, 'auto' the fixed-order minibatch, 0 or None one row at a time, else that many rows (int|str|None, default "auto").
@@ -35,7 +35,7 @@ classdef Perceptron < mojolearn.Model
         coef_  % Coefficients: one row for two classes, one row per class for more.
         intercept_  % Intercepts, one per row of `coef_`.
         n_iter_  % The number of epochs run.
-        history_  % With `store_history=True` and `tol` not None, one row per epoch holding the epoch's mean objective (the mean loss plus the penalty, the value the `tol` stopping test compares). SGDClassifier, Perceptron and PassiveAggressiveClassifier add a second column, the index in `classes_` of the class the row's one-vs-rest problem separates (each problem's rows in turn; one problem, for classes_[1], with two classes). None when `store_history` is False, when `tol` is None (the fit then computes no per-epoch objective) and after `partial_fit`.
+        history_  % With `store_history=True` and `tol` not None, one row per epoch holding the epoch's mean objective (the mean loss plus the penalty, the value the `tol` stopping test compares). With `early_stopping=True` the value is the epoch's validation score instead, which the test compares. SGDClassifier, Perceptron and PassiveAggressiveClassifier add a second column, the index in `classes_` of the class the row's one-vs-rest problem separates (each problem's rows in turn; one problem, for classes_[1], with two classes). None when `store_history` is False, when `tol` is None (the fit then computes no per-epoch objective) and after `partial_fit`.
         t_  % The number of weight updates performed.
         fit_loop_  % The epochs run and the fit loop's milliseconds.
         classes_  % The sorted class labels.

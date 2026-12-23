@@ -64,7 +64,7 @@ classdef GradScaler < mojolearn.Model
         end
 
         function varargout = unscale_(obj, varargin)
-            %UNSCALE_  The Python method unscale_ (keywords: optimizer). Divide the gradients `grads` of `optimizer`'s parameters by the current scale, in place, and record whether any of them holds inf or NaN, so that the next `step` can be skipped. Call it before clipping or reading the gradients; `step` calls it when it was not called.
+            %UNSCALE_  The Python method unscale_ (keywords: optimizer). Divide the gradients `grads` of `optimizer`'s parameters by the current scale, in place, and record whether any of them holds inf or NaN, so that the next `step` can be skipped. Call it before clipping or reading the gradients; `step` calls it when it was not called. Gradients that are CUDA or ROCm tensors on this library's GPU are divided there. A second call before `update` is refused, the gradients unchanged.
             %   grads: One float32 gradient per parameter, in the parameters' order and shapes; written in place.
             %   optimizer: The optimizer of this family whose parameters the gradients belong to (estimator, required).
             %   Returns none: Nothing (None).
@@ -72,13 +72,13 @@ classdef GradScaler < mojolearn.Model
         end
 
         function varargout = step(obj, varargin)
-            %STEP  The Python method step (keywords: max_norm, optimizer). Unscale the gradients when `unscale_` was not called, then take `optimizer.step(grads, max_norm)` unless a gradient holds inf or NaN, in which case the step is skipped and the parameters are unchanged. Returns the optimizer step's answer: the norm before clipping with `max_norm`, else None.
+            %STEP  The Python method step (keywords: max_norm, optimizer). Unscale the gradients when `unscale_` was not called, then take `optimizer.step(grads, max_norm)` unless a gradient holds inf or NaN, in which case the step is skipped and the parameters are unchanged. Parameters and gradients that are CUDA or ROCm tensors on this library's GPU are unscaled and stepped there. Returns the optimizer step's answer: the norm before clipping with `max_norm`, else None.
             %   params: The parameter arrays registered with `optimizer`, float32, in their order; the step writes them
             %     in place.
             %   grads: One float32 gradient per parameter, in the parameters' order and shapes; unscaled in place, and
             %     clipped in place with `max_norm`.
             %   max_norm: Passed to the optimizer's step: clip the unscaled gradients to this total L2 norm; None: no
-            %     clipping (float|None, default null).
+            %     clipping. Only SGD, Adam and AdamW take one (float|None, default null).
             %   optimizer: The optimizer of this family whose parameters the gradients belong to (estimator, required).
             %   Returns total_norm: The total L2 norm of the gradients before clipping, a float, when `max_norm` is
             %     given; else None.
@@ -152,8 +152,8 @@ classdef GradScaler < mojolearn.Model
         end
 
         function varargout = load_state_dict(obj, varargin)
-            %LOAD_STATE_DICT  The Python method load_state_dict (keywords: state). Restore a state that `state_dict` returned: the scale, the growth and backoff factors, the growth interval and the growth tracker. Returns None.
-            %   state: A state as state_dict returns it (dict, required).
+            %LOAD_STATE_DICT  The Python method load_state_dict (keywords: state_dict). Restore a state that `state_dict` returned: the scale, the growth and backoff factors, the growth interval and the growth tracker. Returns None.
+            %   state_dict: A state as state_dict returns it (dict, required).
             %   Returns none: Nothing (None).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('load_state_dict', varargin{:});
         end
