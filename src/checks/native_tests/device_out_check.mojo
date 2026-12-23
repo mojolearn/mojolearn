@@ -27,7 +27,8 @@ array is written: the four out= tests FAIL), core/sabotage/w701b_nan_words_dropp
 launched: NVIDIA's and AMD's own NaN words stay), training/sabotage/w701b_clip_nan_unpublished.patch (the clip's host
 one not run: x86's NaN word stays), sequence/sabotage/w701b_caller_tensors_unstepped.patch (Lion steps nothing),
 training/sabotage/w701b_caller_params_not_returned.patch (SGD steps the optimizer's own copy),
-core/sabotage/w703b_array_unscale_skipped.patch and w703b_refused_unscale_written.patch (the GradScaler's test).
+core/sabotage/w703b_array_unscale_skipped.patch and w703b_refused_unscale_written.patch (the GradScaler's test),
+core/sabotage/w703d_param_nan_word.patch (an update stores another NaN word: the parameters that become NaN, any column).
 """
 from std.math import inf, nan
 from std.memory import UnsafePointer, bitcast
@@ -59,8 +60,8 @@ from training.function_rows_nn2b import fn_nn2b_route
 from training.optim_member import (
     _optim_member, Q_BIND, Q_STEP, Q_STEP_ACCUMULATED, Q_ZERO_GRAD, Q_ADD_PARAM_GROUP, OPTIM_SGD, OPTIM_LION,
     OPTIM_RADAM, OPTIM_GRAD_SCALER, Q_STEP_DEVICE, Q_GS_UNSCALE, Q_GS_STEP, Q_GS_UPDATE,
-    OPTIM_ADAM, OPTIM_ADAGRAD, OPTIM_ADAFACTOR, Q_PARAMS_TO_DEVICE, Q_PARAMS_TO_HOST, Q_GRADS_TO_DEVICE,
-    Q_GRADS_TO_HOST, Q_STEP_ALL_REDUCE, Q_JOIN, Q_STATE_DICT, Q_LOAD_STATE_DICT, Q_SET_STATE, Q_GS_SCALE,
+    OPTIM_ADAM, OPTIM_ADAGRAD, OPTIM_ADAFACTOR, OPTIM_ADADELTA, OPTIM_LAMB, Q_PARAMS_TO_DEVICE, Q_PARAMS_TO_HOST,
+    Q_GRADS_TO_DEVICE, Q_GRADS_TO_HOST, Q_STEP_ALL_REDUCE, Q_JOIN, Q_STATE_DICT, Q_LOAD_STATE_DICT, Q_SET_STATE, Q_GS_SCALE,
 )
 from x_fft.device.fft_device import fft_run_device
 from x_fft.fft_plan import fft_program_read, FFT_OP_TRANSFORM, FFT_OUT_ON_DEVICE
@@ -798,16 +799,47 @@ def test_adafactor_factors_in_either_memory() raises:
 
 
 def test_a_parameter_that_becomes_nan() raises:
-    """Adagrad(lr=0.5), p = (2, 1), g = (4, inf): the sums (16, inf), p = (2 - 0.5 x 4 / 4, 1 - 0.5 inf / inf) = (1.5, NaN),
-    the NaN the one NaN word of an `identical` library: over host arrays on every column, over device tensors where one is
-    taken."""
+    """Every update body's parameter store (sequence/ops.mojo `st_param`; SGD's and Adam's own kernels and their host
+    form): one step after which p[1] is NaN, its word the one NaN word of an `identical` library, over host arrays on
+    every column and over device tensors where one is taken. By hand, each from PyTorch's (LAMB: timm's) update:
+      p = (2, 1), g = (4, inf):
+        Adagrad(lr 0.5): the sums (16, inf); 2 - 0.5 x 4 / 4 = 1.5, and inf / inf.
+        RAdam(lr 0.5, betas (0.5, 0.5)): step 1 is not rectified, p -= 0.5 / (1 - 0.5) m, m = g - g x 0.5 = 2 (its lerp
+          of weight 0.5; inf - inf in the second): 0.
+        Adadelta(lr 0.5, rho 0.5, eps 1): v = 8, the step sqrt(1) / sqrt(9) x 4 = 4/3: 2 - 2/3; and 0 x inf.
+        LAMB(lr 0.5, betas (0, 0), eps 4, no decay, no clip): 4 / (4 + 4) = 0.5 with the ratio 1: 1.75, and inf / inf.
+        Adafactor(lr 0.25): the infinite square reaches the whole tensor's norm, so only the second word is judged.
+      SGD and Adam refuse an infinite gradient, so theirs overflows inside the step: weight_decay 2, p = (1, 2^127),
+      g = (2, 1), the decayed gradient (4, inf):
+        SGD(lr 0): 1 - 0 x 4 = 1, and 0 x inf.
+        Adam(lr 0.5, betas (0, 0), eps 4): 4 / (4 + 4) = 0.5: 0.75, and inf / inf.
+    Fault arm: core/sabotage/w703d_param_nan_word.patch (the store's select writes another NaN word)."""
     var two: List[Int] = [2]
-    var p0: List[Float32] = [2.0, 1.0]
-    var g0: List[Float32] = [4.0, inf[DType.float32]()]
-    for device in range(2 if _TENSORS else 1):  # small-loop(host arrays, then device tensors)
-        # [kind, lr, lr_decay, weight_decay, initial_accumulator_value, eps]
-        var words: List[Float64] = [Float64(OPTIM_ADAGRAD), 0.5, 0.0, 0.0, 0.0, 1e-10]
-        var state = _made(words^)
+    var skipped = Float32(-1.0)  # no optimizer below answers -1
+    # Adagrad: [kind, lr, lr_decay, weight_decay, initial_accumulator_value, eps]; RAdam: [kind, lr, beta1, beta2, eps,
+    # weight_decay, decoupled, maximize]; Adadelta: [kind, lr, rho, eps, weight_decay, maximize]; LAMB: [kind, lr,
+    # bias_correction, beta1, beta2, eps, weight_decay, grad_averaging, max_grad_norm, clip given, trust_clip,
+    # always_adapt]; Adafactor, SGD and Adam: as in the tests above and below
+    var made: List[List[Float64]] = [
+        [Float64(OPTIM_ADAGRAD), 0.5, 0.0, 0.0, 0.0, 1e-10],
+        [Float64(OPTIM_RADAM), 0.5, 0.5, 0.5, 1e-8, 0.0, 0.0, 0.0],
+        [Float64(OPTIM_ADADELTA), 0.5, 0.5, 1.0, 0.0, 0.0],
+        [Float64(OPTIM_LAMB), 0.5, 1.0, 0.0, 0.0, 4.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0],
+        [Float64(OPTIM_ADAFACTOR), 0.25, -0.8, 0.0, 0.0, 1e-3, 1.0, 0.0, 0.0],
+        [Float64(OPTIM_SGD), 0.0, 0.0, 0.0, 2.0, 0.0, 1.0, 0.0, -1.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+        [Float64(OPTIM_ADAM), 0.5, 0.0, 0.0, 4.0, 2.0, 1.0, 0.0, -1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    ]
+    var first: List[Float32] = [1.5, 0.0, 1.3333333, 1.75, skipped, 1.0, 0.75]
+    for unit in range(2 * len(made) if _TENSORS else len(made)):  # small-loop(host arrays, then device tensors)
+        var device = unit // len(made)
+        var k = unit % len(made)
+        var refuses = k >= 5  # SGD and Adam: a finite gradient that overflows in the step
+        var p0: List[Float32] = [2.0, 1.0]
+        var g0: List[Float32] = [4.0, inf[DType.float32]()]
+        if refuses:
+            p0 = [1.0, bitcast[DType.float32](UInt32(0x7F000000))]  # 2^127
+            g0 = [2.0, 1.0]
+        var state = _made(made[k].copy())
         var got = p0.copy()
         if device == 0:
             var held: List[_Tensor] = [_host_tensor(got, two)]
@@ -830,10 +862,11 @@ def test_a_parameter_that_becomes_nan() raises:
             _ = len(rp)
             _ = len(rg)
         var w = bitcast[DType.uint32](got[1])
-        require(got[0] == 1.5 and _nan32(w), "Adagrad on an infinite gradient: p is " + String(got[0]) + " and the word "
-            + hex(Int(w)))
+        require(_nan32(w) and (first[k] == skipped or abs(got[0] - first[k]) < Float32(1e-6)), "optimizer "
+            + String(Int(made[k][0])) + (" on device tensors" if device == 1 else " on host arrays") + ": p is "
+            + String(got[0]) + " and the word " + hex(Int(w)))
         _free_state(state)
-    _ = len(g0)
+        _ = len(g0)  # read through the block above (AGENTS.md part 6)
 
 
 def test_amsgrad_on_the_device() raises:

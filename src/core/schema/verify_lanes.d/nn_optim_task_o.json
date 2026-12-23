@@ -137,6 +137,18 @@
      {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [2.0, 1.0], "device": true}]},
      {"method": "step", "tamper": true, "inout": true, "digest": true, "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [2.0, 1.0], "device": true}, {"key": "grads", "dtype": "F32", "shape": [2], "bits": [1082130432, 2139095040], "device": true}]}],
    "expect": [{"name": "params0", "values": [1.5, "nan"], "atol": 0}]},
+  {"lane": "identity.optim-arrays.nan-parameter-overflow", "profile": "identity",
+   "note": "Lane w703d: Adam's own update kernel (SGD, Adam and AdamW refuse an infinite gradient, so this one overflows inside the step). Adam(lr=0.5, betas=(0, 0), eps=4, weight_decay=2), one step on p = [1, 2^127] with g = [2, 1], by hand from torch/optim/adam.py _single_tensor_adam: the decayed gradient g + 2 p is [4, +inf] (2^128 is past float32), exp_avg = g, sqrt(exp_avg_sq) = |g|, no bias correction (beta^1 = 0); p[0] = 1 - 0.5 x 4 / (4 + 4) = 0.75 and p[1] holds inf / inf, the one NaN word 0x7FC00000 on every device, which the digest reads. Tamper: the first parameter.",
+   "estimator": "Adam", "construct": {"lr": 0.5, "betas": [0.0, 0.0], "eps": 4.0, "weight_decay": 2.0}, "fit": false, "calls": [
+     {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, 1.7014118346046923e+38]}]},
+     {"method": "step", "tamper": true, "inout": true, "digest": true, "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, 1.7014118346046923e+38]}, {"key": "grads", "dtype": "F32", "shape": [2], "data": [2.0, 1.0]}]}],
+   "expect": [{"name": "params0", "values": [0.75, "nan"], "atol": 0}]},
+  {"lane": "identity.optim-arrays.nan-parameter-overflow.lent", "profile": "identity", "same_as": "identity.optim-arrays.nan-parameter-overflow",
+   "note": "Lane w703d: the nan-parameter-overflow lane on the caller's own device tensors; the host lane's answer and digest. Tamper: the first parameter.",
+   "estimator": "Adam", "construct": {"lr": 0.5, "betas": [0.0, 0.0], "eps": 4.0, "weight_decay": 2.0}, "fit": false, "calls": [
+     {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, 1.7014118346046923e+38], "device": true}]},
+     {"method": "step", "tamper": true, "inout": true, "digest": true, "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, 1.7014118346046923e+38], "device": true}, {"key": "grads", "dtype": "F32", "shape": [2], "data": [2.0, 1.0], "device": true}]}],
+   "expect": [{"name": "params0", "values": [0.75, "nan"], "atol": 0}]},
   {"lane": "identity.optim-decoupled.adam", "profile": "identity",
    "note": "Adam(lr=0.5, betas=(0.5, 0.75), eps=2.0, weight_decay=0.5, decoupled_weight_decay=True), one step on p = [1, -2], g = [2, -6]: AdamW's rule (torch/optim/adam.py, decoupled_weight_decay: the weights times 1 - lr wd, the gradient untouched), so exp_avg = (1 - b1) g = [1, -3] and exp_avg_sq = (1 - b2) g^2 = [1, 9]; the coupled rule would add wd p to g first ([2.5, -7]: exp_avg [1.25, -3.5]). Tamper: the gradient's first word.",
    "estimator": "Adam", "construct": {"lr": 0.5, "betas": [0.5, 0.75], "eps": 2.0, "weight_decay": 0.5, "decoupled_weight_decay": true}, "fit": false, "calls": [

@@ -2283,11 +2283,14 @@ checks/native_tests/device_out_check.mojo	core/sabotage/w703c_first_list_combine
 # test_the_optimizers_own_copies_of_device_tensors FAILS
 capi/tests/verify_lane_faults.mojo	core/sabotage/w703c_device_copies_dropped.patch	# column: gpu
 checks/native_tests/device_out_check.mojo	core/sabotage/w703c_device_copies_dropped.patch	# column: gpu
-# coverage-c-w703c-host-nan-unpublished: training/optim_member.mojo `_publish_host_params` runs over nothing;
-# identity.optim-arrays.nan-parameter's digest moves and device_out_check test_a_parameter_that_becomes_nan FAILS on an
-# x86-64 CPU (0xFFC00000; an Arm CPU's own NaN word is the published one). The GPU columns' pass: w701b_nan_words_dropped
-capi/tests/verify_lane_faults.mojo	core/sabotage/w703c_host_nan_unpublished.patch	# column: cpu
-checks/native_tests/device_out_check.mojo	core/sabotage/w703c_host_nan_unpublished.patch	# column: cpu
+# coverage-c-w703d-param-nan-word (lane w703d): core/nan_canon.mojo `nan_canon_value_f32`, the select every optimizer's
+# update stores a parameter through, writes 0x7FC00001; the digests of identity.optim-arrays.nan-parameter and
+# .nan-parameter-overflow and their .lent twins move, and device_out_check test_a_parameter_that_becomes_nan FAILS, on
+# every column and every CPU
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703d_param_nan_word.patch	# column: cpu
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703d_param_nan_word.patch	# column: gpu
+checks/native_tests/device_out_check.mojo	core/sabotage/w703d_param_nan_word.patch	# column: cpu
+checks/native_tests/device_out_check.mojo	core/sabotage/w703d_param_nan_word.patch	# column: gpu
 # ---- coverage-c-w655 (lane w655, 2026-12-23; PYTORCH_ALIGNMENT_2026-12-21 task O): the verify tests of
 # core/schema/verify_lanes.d/nn_optim_task_o.json, through capi/tests/verify_lane_faults.mojo test_optim_task_o
 # coverage-c-w655-maximize-not-negated: sequence/ops.mojo op_opt_with[NEG=True] (OP_OPT_NEG, lane w661; was
