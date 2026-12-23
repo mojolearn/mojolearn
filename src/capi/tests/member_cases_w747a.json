@@ -1,0 +1,21 @@
+{
+ "source": "lane w747a (2026-12-23; AGENTS.md part 2 \"A name runs what it names\"): QuantileRegressor's solver words, what the verify tests of core/schema/verify_lanes.d/quantile_lp_w747a.json do not reach: the refusals of an option or a parameter given to a solver that does not read it, and of a word that names nothing. Worked by hand from scikit-learn 1.9.1's rules; no reference run.",
+ "cases": [
+  {"name": "w747a_quantile_solver_words",
+   "fixture": "worked by hand (identity.judged.quantile-regressor's rows, whose unique median line passes through (0, 0) and (2, 5)): solver='revised simplex' solves the linear program by the primal simplex method, so predict is [0, 2.5, 5] to float32's rounding. max_iter is a parameter of solver='admm' and is refused beside a linear-programming solver; ipm_optimality_tolerance is the interior-point method's option and is refused by a simplex method; 'simplex' is no word of scikit-learn's QuantileRegressor",
+   "estimator": "QuantileRegressor", "construct": [{"param": "quantile", "kind": "float", "value": 0.5}, {"param": "alpha", "kind": "float", "value": 0.0}, {"param": "solver", "kind": "str", "value": "revised simplex"}],
+   "calls": [
+     {"make": {"estimator": "QuantileRegressor", "construct": [{"param": "solver", "kind": "str", "value": "highs"}, {"param": "max_iter", "kind": "int", "value": 7}]}, "as": "$admm_word"},
+     {"make": {"estimator": "QuantileRegressor", "construct": [{"param": "solver", "kind": "str", "value": "highs-ds"}, {"param": "solver_options", "kind": "dict", "dict": {"ipm_optimality_tolerance": 1e-8}}]}, "as": "$ipm_option"},
+     {"make": {"estimator": "QuantileRegressor", "construct": [{"param": "solver", "kind": "str", "value": "simplex"}]}, "as": "$no_word"},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [0.0, 1.0, 2.0]}, {"key": "y", "dtype": "F32", "rows": 3, "cols": 0, "data": [0.0, 1.0, 5.0]}]},
+     {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [0.0, 1.0, 2.0]}], "expect": [{"values": [0.0, 2.5, 5.0], "tolerance": 1e-6}]},
+     {"method": "fit", "on": "$admm_word", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [0.0, 1.0, 2.0]}, {"key": "y", "dtype": "F32", "rows": 3, "cols": 0, "data": [0.0, 1.0, 5.0]}],
+      "refusal": {"contains": "max_iter and tol are parameters of solver='admm'"}},
+     {"method": "fit", "on": "$ipm_option", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [0.0, 1.0, 2.0]}, {"key": "y", "dtype": "F32", "rows": 3, "cols": 0, "data": [0.0, 1.0, 5.0]}],
+      "refusal": {"contains": "['ipm_optimality_tolerance'] is read by the interior-point method only"}},
+     {"method": "fit", "on": "$no_word", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [0.0, 1.0, 2.0]}, {"key": "y", "dtype": "F32", "rows": 3, "cols": 0, "data": [0.0, 1.0, 5.0]}],
+      "refusal": {"contains": "is not available: use 'highs' or 'highs-ds'"}}
+   ]}
+ ]
+}

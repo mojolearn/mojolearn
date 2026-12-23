@@ -1,0 +1,12 @@
+diff --git a/optimize/optimize_fn_entry.mojo b/optimize/optimize_fn_entry.mojo
+--- a/optimize/optimize_fn_entry.mojo
++++ b/optimize/optimize_fn_entry.mojo
+@@ -603,7 +603,7 @@
+     # for a linear program HiGHS's solver='choose' takes its dual simplex method, so 'highs' runs the dual simplex
+     # method here, always (a rule of the word alone: never of the problem's size, the device or a timing), and the
+     # result's message says which solver ran
+-    var solver = _LP_DUAL if method == _LP_HIGHS else method
++    var solver = _LP_PRIMAL if simplex else method  # SABOTAGE (w747-lp-one-body): every float64 word runs one body
+     var batch = OptCallBatch()
+     var cs = _admitted(q, 0, "c", where)
+     var bc = opt_batched(cs, 1, batch, "c", where)

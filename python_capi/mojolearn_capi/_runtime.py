@@ -9801,6 +9801,22 @@ def _tuple_of(value):
     return value if value is None or isinstance(value, tuple) else (value,)
 
 
+def _items_of_tuples(value, k):
+    """Item k of a Python argument that is ONE tuple of arrays or a list / tuple of such tuples (lane w747b:
+    optimize.milp's constraints, SciPy's one LinearConstraint (A, b_l, b_u) or a sequence of them), as the C form's
+    ARRAY LIST: one item a tuple, None when no tuple gives it. A sequence of constraints holds tuples only; of two or
+    more tuples, the second is a constraint when it begins with an array (its A) and one constraint's b_l when it
+    begins with a number. Selection, never computing: the core refuses a tuple that leaves an item out, and stacks
+    the rows."""
+    if value is None:
+        return None
+    items = tuple(value)
+    several = bool(items) and all(type(c) is tuple for c in items) and (
+        len(items) == 1 or (len(items[1]) > 0 and hasattr(type(items[1][0]), "__len__")))
+    picked = [c[k] if k < len(c) else None for c in (items if several else (items,))]
+    return None if all(c is None for c in picked) else picked
+
+
 def _pair_item(value, k, name, where):
     """Item k of a Python (lower, upper) pair argument whose two items are C arrays (a "python_pair": the portfolio
     functions' weight_bounds); None when not given. The core receives the two items, never the pair, so the pair's

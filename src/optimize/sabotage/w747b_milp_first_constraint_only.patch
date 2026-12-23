@@ -1,0 +1,12 @@
+diff --git a/optimize/optimize_fn_entry.mojo b/optimize/optimize_fn_entry.mojo
+--- a/optimize/optimize_fn_entry.mojo
++++ b/optimize/optimize_fn_entry.mojo
+@@ -1011,7 +1011,7 @@
+     if table == 0:
+         return items^
+     var words = f5_ints(table)
+-    for k in range(words[0]):  # small-loop(the constraints given, once per call)
++    for k in range(min(words[0], 1)):  # SABOTAGE (w747b-milp-first-constraint-only): the constraints after the first are dropped
+         var at = 1 + _LIST_WORDS * k
+         items.append(_MilpItem(words[at], f5_rank_shape(f5_ints(words[at + 3]), 0, 1)))
+     return items^

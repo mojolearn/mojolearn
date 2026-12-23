@@ -31,6 +31,10 @@ from optimize.words import (
     QP_SOLVED, QP_MAX_ITER, QP_PRIMAL_INFEASIBLE, QP_DUAL_INFEASIBLE, QP_NON_CONVEX,
     LP_SUCCESS, LP_INFEASIBLE, LP_UNBOUNDED,
 )
+from optimize.words import (  # lane w747
+    OPT_OP_DUAL_SIMPLEX, OPT_OP_IPM, LI_ITER, LI_SOLVER, LP_SOLVER_DUAL_SIMPLEX, LP_SOLVER_IPM,
+    OPT_OP_MILP, LI_RESTARTS, LP_SOLVER_MILP,
+)
 from optimize.host.native import optimize_native_operation as host_operation
 from optimize.native import optimize_native_operation as device_operation
 from optimize.simplex_body import _layout, _leaving, PW
@@ -200,26 +204,34 @@ struct LpOut(Movable):
 
 def _simplex(c: List[Float64], aub: List[Float64], bub: List[Float64], aeq: List[Float64], beq: List[Float64],
              lb: List[Float64], ub: List[Float64], n: Int, mub: Int, meq: Int, maxiter: Int) raises -> LpOut:
-    """One simplex operation on this binary's column. On the GPU build the host table's words must be the device's
-    (optimize/simplex_body.mojo, binary64 words: native on the host, soft arithmetic in the kernel)."""
-    var ints: List[Int] = [n, mub, meq, 1, maxiter, 0, 0, 0, 0, 0, 0, 0]
+    """One primal simplex operation on this binary's column (`_lp64`)."""
     var floats: List[Float64] = [1e-9, 1e-9]
+    return _lp64(OPT_OP_SIMPLEX, floats, c, aub, bub, aeq, beq, lb, ub, n, mub, meq, maxiter)
+
+
+def _lp64(op: Int, floats: List[Float64], c: List[Float64], aub: List[Float64], bub: List[Float64],
+          aeq: List[Float64], beq: List[Float64], lb: List[Float64], ub: List[Float64], n: Int, mub: Int, meq: Int,
+          maxiter: Int) raises -> LpOut:
+    """One operation of linprog's float64 methods (3 the primal simplex, 7 the dual simplex, 8 the interior-point
+    method; lane w747) on this binary's column. On the GPU build the host table's words must be the device's (each
+    method's one body over binary64 words: native on the host, soft arithmetic in the kernel)."""
+    var ints: List[Int] = [n, mub, meq, 1, maxiter, 0, 0, 0, 0, 0, 0, 0]
     var y_out = LpOut(1, n, mub + meq)
     var a: List[Int] = [Int(c.unsafe_ptr()), Int(aub.unsafe_ptr()), Int(bub.unsafe_ptr()), Int(aeq.unsafe_ptr()),
                         Int(beq.unsafe_ptr()), Int(lb.unsafe_ptr()), Int(ub.unsafe_ptr()), Int(y_out.x.unsafe_ptr()),
                         Int(y_out.dual.unsafe_ptr()), Int(y_out.info.unsafe_ptr())]
     comptime if CPU_COLUMN_BUILD:
-        _ = host_operation(OPT_OP_SIMPLEX, a, ints, floats)
+        _ = host_operation(op, a, ints, floats)
     else:
-        _ = device_operation(OPT_OP_SIMPLEX, a, ints, floats)
+        _ = device_operation(op, a, ints, floats)
         var host = LpOut(1, n, mub + meq)
         var b: List[Int] = [Int(c.unsafe_ptr()), Int(aub.unsafe_ptr()), Int(bub.unsafe_ptr()), Int(aeq.unsafe_ptr()),
                             Int(beq.unsafe_ptr()), Int(lb.unsafe_ptr()), Int(ub.unsafe_ptr()), Int(host.x.unsafe_ptr()),
                             Int(host.dual.unsafe_ptr()), Int(host.info.unsafe_ptr())]
-        _ = host_operation(OPT_OP_SIMPLEX, b, ints, floats)
-        assert_same_words[DType.float64](y_out.x, host.x, "simplex x: device vs host column")
-        assert_same_words[DType.float64](y_out.dual, host.dual, "simplex dual: device vs host column")
-        assert_same_words[DType.float64](y_out.info, host.info, "simplex info: device vs host column")
+        _ = host_operation(op, b, ints, floats)
+        assert_same_words[DType.float64](y_out.x, host.x, "linprog (float64 method) x: device vs host column")
+        assert_same_words[DType.float64](y_out.dual, host.dual, "linprog (float64 method) dual: device vs host column")
+        assert_same_words[DType.float64](y_out.info, host.info, "linprog (float64 method) info: device vs host column")
     _ = c.copy()
     _ = aub.copy()
     _ = bub.copy()
@@ -274,6 +286,161 @@ def check_simplex_status_words() raises:
     var b2: List[Float64] = [1.0]
     var r2 = _simplex(c2, a2, b2, stub, stub, lb, ub, 2, 1, 0, 5000)
     require(Int(r2.info[LI_STATUS]) == LP_UNBOUNDED, "simplex unbounded: status " + String(r2.info[LI_STATUS]))
+
+
+# ---- lane w747: linprog's dual simplex method (operation 7) and interior-point method (operation 8). Each answer
+# is worked by hand in its check's docstring; on the GPU build `_lp64` also requires the device's words to be the
+# host's, bit for bit.
+
+
+def _lp_doc(op: Int, floats: List[Float64], maxiter: Int) raises -> LpOut:
+    """scipy's documentation LP (min -x1 + 4 x2, -3 x1 + x2 <= 6, x1 + 2 x2 <= 4, x1 free, x2 >= -3)."""
+    var c: List[Float64] = [-1.0, 4.0]
+    var aub: List[Float64] = [-3.0, 1.0, 1.0, 2.0]
+    var bub: List[Float64] = [6.0, 4.0]
+    var stub: List[Float64] = [0.0]
+    var lb: List[Float64] = [-_inf64(), -3.0]
+    var ub: List[Float64] = [_inf64(), _inf64()]
+    return _lp64(op, floats, c, aub, bub, stub, stub, lb, ub, 2, 2, 0, maxiter)
+
+
+def _lp_status(op: Int, floats: List[Float64], unbounded: Bool) raises -> Int:
+    """The status of x1 + x2 <= -1 on x >= 0 (no point: 2), or of min -x1 with x1 - x2 <= 1 on x >= 0 (no least
+    value: 3)."""
+    var stub: List[Float64] = [0.0]
+    var lb: List[Float64] = [0.0, 0.0]
+    var ub: List[Float64] = [_inf64(), _inf64()]
+    var c: List[Float64] = [1.0, 1.0]
+    var a: List[Float64] = [1.0, 1.0]
+    var b: List[Float64] = [-1.0]
+    if unbounded:
+        c[0] = -1.0
+        c[1] = 0.0
+        a[1] = -1.0
+        b[0] = 1.0
+    var r = _lp64(op, floats, c, a, b, stub, stub, lb, ub, 2, 1, 0, 5000)
+    return Int(r.info[LI_STATUS])
+
+
+def check_dual_simplex_doc() raises:
+    """The dual simplex method on scipy's documentation LP: x = (10, -3), fun = -22, exact to 1e-9. By hand: x1 is
+    free with cost -1, so the logical basis is not dual feasible; the box subproblem takes two pivots (x1 enters
+    for the first row's slack on the ratio 1/3, then that slack returns for the second row's on the ratio 1), its
+    basis (x1, the first slack) is dual feasible, and with x2 at its bound -3 the basic values are x1 = 10 and the
+    slack 39: within their bounds, so phase 2 takes no pivot. The info row names the dual simplex body."""
+    var floats: List[Float64] = [1e-9, 1e-9]
+    var r = _lp_doc(OPT_OP_DUAL_SIMPLEX, floats, 5000)
+    require(Int(r.info[LI_STATUS]) == LP_SUCCESS, "dual simplex doc: status " + String(r.info[LI_STATUS]))
+    require(abs(r.x[0] - 10.0) <= 1e-9 and abs(r.x[1] + 3.0) <= 1e-9, "dual simplex doc: x " + String(r.x[0]) + ", "
+            + String(r.x[1]))
+    require(abs(r.info[LI_FUN] + 22.0) <= 1e-9, "dual simplex doc: fun " + String(r.info[LI_FUN]))
+    require(Int(r.info[LI_ITER]) == 2, "dual simplex doc: pivots " + String(r.info[LI_ITER]))
+    require(Int(r.info[LI_SOLVER]) == LP_SOLVER_DUAL_SIMPLEX, "dual simplex doc: solver " + String(r.info[LI_SOLVER]))
+    # the rows' marginals (0, -1): only the second row is tight, and one more unit of it moves x1 by 1 at cost -1
+    require(abs(r.dual[0]) <= 1e-9 and abs(r.dual[1] + 1.0) <= 1e-9, "dual simplex doc: marginals "
+            + String(r.dual[0]) + ", " + String(r.dual[1]))
+
+
+def check_dual_simplex_beale() raises:
+    """Beale's cycling LP (`check_simplex_beale`) by the dual simplex method: fun -1.25, the value the primal
+    simplex method reaches; the optimum is degenerate, so the stall rule D3 is what must end it."""
+    var c: List[Float64] = [-0.75, 20.0, -0.5, 6.0]
+    var aub: List[Float64] = [0.25, -8.0, -1.0, 9.0, 0.5, -12.0, -0.5, 3.0, 0.0, 0.0, 1.0, 0.0]
+    var bub: List[Float64] = [0.0, 0.0, 1.0]
+    var stub: List[Float64] = [0.0]
+    var lb: List[Float64] = [0.0, 0.0, 0.0, 0.0]
+    var ub: List[Float64] = [_inf64(), _inf64(), _inf64(), _inf64()]
+    var floats: List[Float64] = [1e-9, 1e-9]
+    var r = _lp64(OPT_OP_DUAL_SIMPLEX, floats, c, aub, bub, stub, stub, lb, ub, 4, 3, 0, 5000)
+    require(Int(r.info[LI_STATUS]) == LP_SUCCESS, "dual simplex beale: status " + String(r.info[LI_STATUS]))
+    require(abs(r.info[LI_FUN] + 1.25) <= 1e-9, "dual simplex beale: fun " + String(r.info[LI_FUN]))
+
+
+def check_dual_simplex_status_words() raises:
+    """The dual simplex method's statuses: infeasible (2: the row's slack is -1 and no column can enter), unbounded
+    (3: dual infeasible after phase 1, and the zero-cost problem has the feasible point (1, 0))."""
+    var floats: List[Float64] = [1e-9, 1e-9]
+    var s1 = _lp_status(OPT_OP_DUAL_SIMPLEX, floats, False)
+    require(s1 == LP_INFEASIBLE, "dual simplex infeasible: status " + String(s1))
+    var s2 = _lp_status(OPT_OP_DUAL_SIMPLEX, floats, True)
+    require(s2 == LP_UNBOUNDED, "dual simplex unbounded: status " + String(s2))
+
+
+def check_ipm_doc() raises:
+    """The interior-point method on scipy's documentation LP, without the crossover: the optimum is the one vertex
+    (10, -3), fun -22; the interior answer is within 1e-5 of it at HiGHS's tolerances (1e-7, 1e-7, 1e-8), x1 a
+    free column. The info row names the interior-point body. With the crossover the answer is the vertex itself
+    (x2 at its bound -3 exactly: the face fixes it there)."""
+    var crossed: List[Float64] = [1e-7, 1e-7, 1e-8, 1.0]
+    var v = _lp_doc(OPT_OP_IPM, crossed, 1000)
+    require(Int(v.info[LI_STATUS]) == LP_SUCCESS, "ipm doc, crossover: status " + String(v.info[LI_STATUS]))
+    require(abs(v.x[0] - 10.0) <= 1e-9 and v.x[1] == -3.0, "ipm doc, crossover: x " + String(v.x[0]) + ", "
+            + String(v.x[1]))
+    var floats: List[Float64] = [1e-7, 1e-7, 1e-8, 0.0]
+    var r = _lp_doc(OPT_OP_IPM, floats, 1000)
+    require(Int(r.info[LI_STATUS]) == LP_SUCCESS, "ipm doc: status " + String(r.info[LI_STATUS]))
+    require(abs(r.x[0] - 10.0) <= 1e-5 and abs(r.x[1] + 3.0) <= 1e-5, "ipm doc: x " + String(r.x[0]) + ", "
+            + String(r.x[1]))
+    require(abs(r.info[LI_FUN] + 22.0) <= 1e-5, "ipm doc: fun " + String(r.info[LI_FUN]))
+    require(Int(r.info[LI_ITER]) < 100, "ipm doc: iterations " + String(r.info[LI_ITER]))
+    require(Int(r.info[LI_SOLVER]) == LP_SOLVER_IPM, "ipm doc: solver " + String(r.info[LI_SOLVER]))
+    require(abs(r.dual[0]) <= 1e-5 and abs(r.dual[1] + 1.0) <= 1e-5, "ipm doc: marginals " + String(r.dual[0])
+            + ", " + String(r.dual[1]))
+
+
+def check_ipm_status_words() raises:
+    """The interior-point method's statuses, from the embedding's certificate: infeasible (2) and unbounded (3)."""
+    var floats: List[Float64] = [1e-7, 1e-7, 1e-8, 1.0]
+    var s1 = _lp_status(OPT_OP_IPM, floats, False)
+    require(s1 == LP_INFEASIBLE, "ipm infeasible: status " + String(s1))
+    var s2 = _lp_status(OPT_OP_IPM, floats, True)
+    require(s2 == LP_UNBOUNDED, "ipm unbounded: status " + String(s2))
+
+
+def check_milp_two_variables() raises:
+    """Operation 9, branch and bound over the dual simplex body: min -5 x1 - 4 x2 with 6 x1 + 4 x2 <= 24,
+    x1 + 2 x2 <= 6, x >= 0, both integers. By hand: the relaxation (3, 3/2), -21; x2 <= 1: (10/3, 1); x1 <= 3:
+    (3, 1), -19, the first incumbent; x1 >= 4: (4, 0), -20, the answer; x2 >= 2: (2, 2), -18, not explored: five
+    nodes, x = (4, 0), fun -20. On the GPU build the device's words must be the host's."""
+    var c: List[Float64] = [-5.0, -4.0]
+    var aub: List[Float64] = [6.0, 4.0, 1.0, 2.0]
+    var bub: List[Float64] = [24.0, 6.0]
+    var stub: List[Float64] = [0.0]
+    var lb: List[Float64] = [0.0, 0.0]
+    var ub: List[Float64] = [_inf64(), _inf64()]
+    var ig: List[Float64] = [1.0, 1.0]
+    # the simplex operation's words, then the node limit and the path's depth
+    var ints: List[Int] = [2, 2, 0, 1, 5000, 0, 0, 0, 0, 0, 0, 0, 1000, 192]
+    var floats: List[Float64] = [1e-9, 1e-9, 1e-4, 1e-6]
+    var y_out = LpOut(1, 2, 2)
+    var a: List[Int] = [Int(c.unsafe_ptr()), Int(aub.unsafe_ptr()), Int(bub.unsafe_ptr()), Int(stub.unsafe_ptr()),
+                        Int(stub.unsafe_ptr()), Int(lb.unsafe_ptr()), Int(ub.unsafe_ptr()), Int(y_out.x.unsafe_ptr()),
+                        Int(y_out.dual.unsafe_ptr()), Int(y_out.info.unsafe_ptr()), Int(ig.unsafe_ptr())]
+    comptime if CPU_COLUMN_BUILD:
+        _ = host_operation(OPT_OP_MILP, a, ints, floats)
+    else:
+        _ = device_operation(OPT_OP_MILP, a, ints, floats)
+        var host = LpOut(1, 2, 2)
+        var b: List[Int] = [Int(c.unsafe_ptr()), Int(aub.unsafe_ptr()), Int(bub.unsafe_ptr()), Int(stub.unsafe_ptr()),
+                            Int(stub.unsafe_ptr()), Int(lb.unsafe_ptr()), Int(ub.unsafe_ptr()), Int(host.x.unsafe_ptr()),
+                            Int(host.dual.unsafe_ptr()), Int(host.info.unsafe_ptr()), Int(ig.unsafe_ptr())]
+        _ = host_operation(OPT_OP_MILP, b, ints, floats)
+        assert_same_words[DType.float64](y_out.x, host.x, "integer program x: device vs host column")
+        assert_same_words[DType.float64](y_out.dual, host.dual, "integer program dual: device vs host column")
+        assert_same_words[DType.float64](y_out.info, host.info, "integer program info: device vs host column")
+    _ = c.copy()
+    _ = aub.copy()
+    _ = bub.copy()
+    _ = stub.copy()
+    _ = lb.copy()
+    _ = ub.copy()
+    _ = ig.copy()
+    require(Int(y_out.info[LI_STATUS]) == LP_SUCCESS, "integer program: status " + String(y_out.info[LI_STATUS]))
+    require(abs(y_out.x[0] - 4.0) <= 1e-9 and abs(y_out.x[1]) <= 1e-9, "integer program: x " + String(y_out.x[0])
+            + ", " + String(y_out.x[1]))
+    require(abs(y_out.info[LI_FUN] + 20.0) <= 1e-9, "integer program: fun " + String(y_out.info[LI_FUN]))
+    require(Int(y_out.info[LI_RESTARTS]) == 5, "integer program: nodes " + String(y_out.info[LI_RESTARTS]))
+    require(Int(y_out.info[LI_SOLVER]) == LP_SOLVER_MILP, "integer program: solver " + String(y_out.info[LI_SOLVER]))
 
 
 def check_bland_leaving_tie() raises:

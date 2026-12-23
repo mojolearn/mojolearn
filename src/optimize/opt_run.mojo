@@ -25,6 +25,10 @@ from optimize.words import (
     MIN_NEWTON_CG, MIN_POWELL, MIN_TNC, MIN_TRUST_CONSTR, MM_SUCCESS, MM_MAXFEV, MM_MAXITER, MM_PRECISION, MM_NAN,
     MM_CURVATURE, MM_OUTSIDE, MM_NO_MODEL, MM_NOT_PSD, TC_GTOL, TC_XTOL, TC_VIOLATED, TNC_LOCAL, TNC_F, TNC_X, TNC_MAXFUN, TNC_SEARCH,
 )
+from optimize.words import (  # lane w747: the solver an LP's info row names
+    LI_SOLVER, LP_SOLVER_PRIMAL_SIMPLEX, LP_SOLVER_DUAL_SIMPLEX, LP_SOLVER_IPM, LP_SOLVER_PDLP,
+    LP_SOLVER_MILP, LI_RESTARTS, LI_DUA, LI_GAP,
+)
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -98,17 +102,58 @@ def opt_lp_success(code: Int) -> Bool:
     return code == LP_SUCCESS
 
 
-def opt_lp_message(code: Int) -> String:
-    """scipy.optimize.linprog's messages, in its words."""
+def opt_lp_solver_name(solver: Int) -> String:
+    """The solver an info row names (lane w747: LI_SOLVER, written by the body that ran)."""
+    if solver == LP_SOLVER_PRIMAL_SIMPLEX:
+        return "primal simplex"
+    if solver == LP_SOLVER_DUAL_SIMPLEX:
+        return "dual simplex"
+    if solver == LP_SOLVER_IPM:
+        return "interior point"
+    if solver == LP_SOLVER_PDLP:
+        return "PDLP"
+    if solver == LP_SOLVER_MILP:
+        return "branch and bound over the dual simplex"
+    return "unknown solver"
+
+
+def opt_lp_message(code: Int, solver: Int) -> String:
+    """scipy.optimize.linprog's messages, in its words, then the solver that ran in brackets (lane w747; scipy's
+    HiGHS methods end their message with HiGHS's own status the same way), so the answer says which body a method
+    word reached."""
+    var text = String("Numerical difficulties were encountered.")
     if code == LP_SUCCESS:
-        return "Optimization terminated successfully."
-    if code == LP_ITERATION_LIMIT:
-        return "The iteration limit was reached before the algorithm converged."
-    if code == LP_INFEASIBLE:
-        return "The algorithm terminated successfully and determined that the problem is infeasible."
-    if code == LP_UNBOUNDED:
-        return "The algorithm terminated successfully and determined that the problem is unbounded."
-    return "Numerical difficulties were encountered."
+        text = String("Optimization terminated successfully.")
+    elif code == LP_ITERATION_LIMIT:
+        text = String("The iteration limit was reached before the algorithm converged.")
+    elif code == LP_INFEASIBLE:
+        text = String("The algorithm terminated successfully and determined that the problem is infeasible.")
+    elif code == LP_UNBOUNDED:
+        text = String("The algorithm terminated successfully and determined that the problem is unbounded.")
+    return text + " (" + opt_lp_solver_name(solver) + ")"
+
+
+@always_inline
+def opt_lp_mip_row(info: Int, t: Int, ran: Bool, counts: Int, bounds: Int, gaps: Int):
+    """Row `t`'s scipy mip_node_count, mip_dual_bound and mip_gap into the typed columns (int32, float64, float64):
+    the integer programs' info words (LI_RESTARTS, LI_DUA, LI_GAP of a binary64 row) when the search `ran`, else
+    scipy's values for an integrality that names no integer variable: 0, 0.0 and 0.0."""
+    var row = t * LI_LEN
+    if ran:
+        _I32P(unsafe_from_address=counts)[t] = Int32(Int(_f64_at(info, row + LI_RESTARTS)))
+        _F64P(unsafe_from_address=bounds)[t] = _f64_at(info, row + LI_DUA)
+        _F64P(unsafe_from_address=gaps)[t] = _f64_at(info, row + LI_GAP)
+    else:
+        _I32P(unsafe_from_address=counts)[t] = Int32(0)
+        _F64P(unsafe_from_address=bounds)[t] = Float64(0)
+        _F64P(unsafe_from_address=gaps)[t] = Float64(0)
+
+
+@always_inline
+def opt_lp_solver_row(info: Int, t: Int, simplex: Bool) -> Int:
+    """The solver word of row `t` (binary64 words for the float64 methods, float32 for PDLP)."""
+    var at = t * LI_LEN + LI_SOLVER
+    return Int(_f64_at(info, at)) if simplex else Int(_f32_at(info, at))
 
 
 @fieldwise_init

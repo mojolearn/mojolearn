@@ -21,6 +21,12 @@ from optimize.qp_body import opt_qp_problem, opt_qp_scratch
 from optimize.lp_body import opt_pdlp_problem, opt_pdlp_scratch
 from optimize.simplex_body import opt_simplex_problem, opt_simplex_scratch, opt_simplex_iscratch, PW
 from core.d64_words import dw
+# lane w747: linprog's dual simplex and interior-point bodies (operations 7 and 8)
+from optimize.dual_simplex_body import opt_dual_simplex_problem, opt_dual_simplex_scratch, opt_dual_simplex_iscratch
+from optimize.ipm_body import opt_ipm_problem, opt_ipm_scratch, opt_ipm_iscratch
+from optimize.words import OPT_OP_DUAL_SIMPLEX, OPT_OP_IPM
+from optimize.milp_body import opt_milp_problem, opt_milp_scratch, opt_milp_iscratch  # operation 9
+from optimize.words import OPT_OP_MILP, WW_DEPTH
 from optimize.min_body import opt_min_problem, opt_min_scratch
 from optimize.min_body import opt_min_sqp_rows  # lane nf-leftovers-2
 from optimize.words import MW_METHOD, MW_MEQ, MW_MINEQ  # lane nf-leftovers-2
@@ -135,11 +141,14 @@ def optimize_pdlp_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
     _ = floats^
 
 
-def optimize_simplex_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
-    """Operation 3 on the host: chunks of problems, each `opt_simplex_problem` (optimize/simplex_body.mojo, the body
-    the device kernel runs) over binary64 words (core/d64_words.mojo: native double here). The caller's float64
-    arrays are read and written in place as their words; each task owns one problem's workspace, reused across its
-    chunk."""
+def optimize_lp64_host(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises:
+    """Operations 3, 7, 8 and 9 on the host (lane w747: was the primal simplex's alone): chunks of problems, each the
+    operation's body, the one the device kernel runs (`opt_simplex_problem`, optimize/simplex_body.mojo;
+    `opt_dual_simplex_problem`, optimize/dual_simplex_body.mojo; `opt_ipm_problem`, optimize/ipm_body.mojo;
+    `opt_milp_problem`, optimize/milp_body.mojo), over
+    binary64 words (core/d64_words.mojo: native double here). The caller's float64 arrays are read and written in
+    place as their words; each task owns one problem's workspace, reused across its chunk. `op` is read once per
+    problem."""
     var n = p[SW_N]
     var mub = p[SW_MUB]
     var meq = p[SW_MEQ]
@@ -147,9 +156,23 @@ def optimize_simplex_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var maxiter = p[SW_MAX_ITER]
     var m = mub + meq
     var words = _words32(p)
-    var tolw: List[UInt64] = [dw(f[SF_TOL]), dw(f[SF_PRIMAL])]
+    var tolw = List[UInt64](capacity=len(f))
+    for i in range(len(f)):  # small-loop(the operation's two or three tolerances, as their words)
+        tolw.append(dw(f[i]))
     var per = opt_simplex_scratch(n, mub, meq)
     var iper = opt_simplex_iscratch(n, mub, meq)
+    if op == OPT_OP_DUAL_SIMPLEX:
+        per = opt_dual_simplex_scratch(n, mub, meq)
+        iper = opt_dual_simplex_iscratch(n, mub, meq)
+    elif op == OPT_OP_IPM:
+        per = opt_ipm_scratch(n, mub, meq)
+        iper = opt_ipm_iscratch(n, mub, meq)
+    # operation 9 (the integer programs) has an eleventh address, the integrality words, and its path's depth
+    var a10 = a[0]
+    if op == OPT_OP_MILP:
+        per = opt_milp_scratch(n, mub, meq, p[WW_DEPTH])
+        iper = opt_milp_iscratch(n, mub, meq, p[WW_DEPTH])
+        a10 = a[10]
     var tasks = _tasks(batch, (m + n) * (m + 2 * n) * max(min(maxiter, 64), 1))
     var chunk = ceildiv(batch, tasks)
     var a0 = a[0]
@@ -166,18 +189,41 @@ def optimize_simplex_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var pf_addr = Int(tolw.unsafe_ptr())
 
     def task(u: Int) {imm a0, imm a1, imm a2, imm a3, imm a4, imm a5, imm a6, imm a7, imm a8, imm a9, imm pi_addr,
-                      imm pf_addr, imm per, imm iper, imm chunk, imm batch}:
+                      imm pf_addr, imm per, imm iper, imm chunk, imm batch, imm op, imm a10}:
         var ws = List[UInt64](length=max(per, 1), fill=UInt64(0))
         var wsi = List[Int32](length=max(iper, 1), fill=Int32(0))
         var wp = PW(unsafe_from_address=Int(ws.unsafe_ptr()))
         var wq = PI(unsafe_from_address=Int(wsi.unsafe_ptr()))
         for b in range(u * chunk, min(batch, (u + 1) * chunk)):  # native data loop (one host task's problems)
-            opt_simplex_problem(b, PW(unsafe_from_address=a0), PW(unsafe_from_address=a1),
+            if op == OPT_OP_DUAL_SIMPLEX:
+                opt_dual_simplex_problem(b, PW(unsafe_from_address=a0), PW(unsafe_from_address=a1),
+                                         PW(unsafe_from_address=a2), PW(unsafe_from_address=a3),
+                                         PW(unsafe_from_address=a4), PW(unsafe_from_address=a5),
+                                         PW(unsafe_from_address=a6), PW(unsafe_from_address=a7),
+                                         PW(unsafe_from_address=a8), PW(unsafe_from_address=a9),
+                                         PI(unsafe_from_address=pi_addr), PW(unsafe_from_address=pf_addr), wp, wq)
+            elif op == OPT_OP_MILP:
+                opt_milp_problem(b, PW(unsafe_from_address=a0), PW(unsafe_from_address=a1),
+                                 PW(unsafe_from_address=a2), PW(unsafe_from_address=a3),
+                                 PW(unsafe_from_address=a4), PW(unsafe_from_address=a5),
+                                 PW(unsafe_from_address=a6), PW(unsafe_from_address=a10),
+                                 PW(unsafe_from_address=a7), PW(unsafe_from_address=a8),
+                                 PW(unsafe_from_address=a9), PI(unsafe_from_address=pi_addr),
+                                 PW(unsafe_from_address=pf_addr), wp, wq)
+            elif op == OPT_OP_IPM:
+                opt_ipm_problem(b, PW(unsafe_from_address=a0), PW(unsafe_from_address=a1),
                                 PW(unsafe_from_address=a2), PW(unsafe_from_address=a3),
                                 PW(unsafe_from_address=a4), PW(unsafe_from_address=a5),
                                 PW(unsafe_from_address=a6), PW(unsafe_from_address=a7),
                                 PW(unsafe_from_address=a8), PW(unsafe_from_address=a9),
                                 PI(unsafe_from_address=pi_addr), PW(unsafe_from_address=pf_addr), wp, wq)
+            else:
+                opt_simplex_problem(b, PW(unsafe_from_address=a0), PW(unsafe_from_address=a1),
+                                    PW(unsafe_from_address=a2), PW(unsafe_from_address=a3),
+                                    PW(unsafe_from_address=a4), PW(unsafe_from_address=a5),
+                                    PW(unsafe_from_address=a6), PW(unsafe_from_address=a7),
+                                    PW(unsafe_from_address=a8), PW(unsafe_from_address=a9),
+                                    PI(unsafe_from_address=pi_addr), PW(unsafe_from_address=pf_addr), wp, wq)
         _ = ws^
         _ = wsi^
 

@@ -394,11 +394,16 @@ _add("lasso-lars", xlane="linear", ours="LassoLars", task="reg", block="reg",
 # refused and the lane has no opponent. Results raced before this change were wrong for this lane; apply extra scrutiny.
 _add("quantile", xlane="linear", ours="QuantileRegressor", task="reg", block="reg",
      sub={"X": SUB["mid"]}, sk="sklearn.linear_model:QuantileRegressor",
-     params=dict(quantile=0.5, alpha=1e-4, solver="highs"),
-     refused={"sklearn-cpu": "different algorithm: ours runs ADMM whatever solver it is given "
+     # the row times ours' default solver, ADMM (max_iter=5000, tol=1e-4), as it always has (lane w747b, 2026-12-23).
+     # The words 'highs', 'highs-ds', 'highs-ipm', 'interior-point' and 'revised simplex' solve scikit-learn's linear
+     # program by the method each names (dense: refused in words above the size one fit may hold), so a race of
+     # ours' 'highs' against scikit-learn's would be the same algorithm class; it is a row of its own to add when
+     # Andrew asks for that measurement
+     params=dict(quantile=0.5, alpha=1e-4),
+     refused={"sklearn-cpu": "different algorithm: ours' default solver is ADMM "
                              "(max_iter=5000, tol=1e-4); scikit-learn's QuantileRegressor has "
                              "only linear-programming solvers (HiGHS, interior point)"},
-     mism=["solver: ours accepts 'highs' and always runs ADMM (max_iter=5000, tol=1e-4); no "
+     mism=["solver: this row runs ours' default, ADMM (max_iter=5000, tol=1e-4); no "
            "library implements an ADMM quantile regression, so no opponent races"])
 # FAIRNESS FIX (2026-10-13 audit): ours' Perceptron and passive-aggressive pair default to
 # minibatch steps of n_samples // 256 rows, at most 256 ('auto'; 0.8.50's fixed Perceptron 256 was reverted in 0.8.51), while scikit-learn updates per sample: a different algorithm.

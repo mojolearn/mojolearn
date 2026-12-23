@@ -1,0 +1,12 @@
+diff --git a/optimize/ipm_body.mojo b/optimize/ipm_body.mojo
+--- a/optimize/ipm_body.mojo
++++ b/optimize/ipm_body.mojo
+@@ -645,7 +645,7 @@
+             db[i] = dcanon(ddiv(ws[P.y + i], tau))
+         else:
+             db[i] = D64_NAN
+-    if status == 0 and not deq(pf[IF_CROSSOVER], D64_ZERO):
++    if status == 0 and deq(pf[IF_CROSSOVER], D64_NAN):  # SABOTAGE (w747-ipm-crossover-skipped): never
+         _ipm_crossover(P, ws, wi, kind, n, mub, meq, cb, aubb, bubb, aeqb, beqb, lbb, ubb, xob, db, told, tolp)
+     lp64_publish(status, nit, pres, dres, gapn, LP_SOLVER_IPM, n, mub, meq, cb, aubb, bubb, aeqb, beqb, lbb, ubb,
+                  xob, db, dual + Int(pw[SW_BATCH]) * 2 * m + bidx * 4 * n, ib)

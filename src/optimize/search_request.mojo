@@ -34,11 +34,6 @@ comptime S_METHOD = 77
 comptime S_FULL = 78
 comptime S_OWN = 84
 
-#: why the least-squares solve of root(method='lm') and leastsq is a host pass (optimize/lsq_fn_entry.mojo's module
-#: note). Both call least_squares' own entry (optimize/inner_call.mojo `least_squares_lm`), so they run where it runs:
-#: once that entry reports where it ran itself, or runs on the device, this text and the two `on_host` lines that use it
-#: (root_fn_entry.mojo `_root_lm`, legacy_fn_entry.mojo `leastsq_run`) are deleted; `done` takes its notices over.
-comptime LSQ_HOST_WHY = "least_squares has no device form in this library"
 comptime SEARCH_MOST = 16777216  # the largest count a float32 holds with every smaller one
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 

@@ -32,7 +32,7 @@ from optimize.roots_body import (
 )
 from optimize.search_cells import SU_KRYLOV, SU_ROOT
 from optimize.search_request import (
-    LSQ_HOST_WHY, S_FULL, S_FUN, S_METHOD, S_OWN, SEARCH_MOST, SearchCall, SearchNotes, SearchOptions, block_put,
+    S_FULL, S_FUN, S_METHOD, S_OWN, SEARCH_MOST, SearchCall, SearchNotes, SearchOptions, block_put,
     plan_slots, plan_values,
 )
 from optimize.search_run import SearchRun
@@ -449,7 +449,6 @@ def _root_lm[DEVICE: Bool](call: SearchCall, n: Int, batched: Bool, tol: Float64
     fields.append(solve.field("nfev", "nfev"))
     fields.append(f5_text_field("method", names, 0))
     solve.done(notes)
-    notes.on_host[DEVICE](call, "the Levenberg-Marquardt solve", LSQ_HOST_WHY)
     notes.mint(fields^, call.result)
 
 

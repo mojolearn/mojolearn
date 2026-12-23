@@ -1,0 +1,12 @@
+diff --git a/optimize/milp_body.mojo b/optimize/milp_body.mojo
+--- a/optimize/milp_body.mojo
++++ b/optimize/milp_body.mojo
+@@ -183,7 +183,7 @@
+             # the node's value and B3's variable, one pass
+             var obj = D64_ZERO
+             var bj = -1
+-            var bdist = itol
++            var bdist = D64_INF  # SABOTAGE (w747-milp-no-branching): no value is far enough to branch on
+             var bdown = D64_ZERO
+             var bup = D64_ZERO
+             var bnear = True

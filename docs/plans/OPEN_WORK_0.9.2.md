@@ -407,8 +407,18 @@ from them and from a complex dilogarithm; `jv`, `yv`, `iv`, `kv` and the Hankel 
 fractions, Hankel's and Debye's series in complex words and the rotation formulas between the half planes; `expm1`,
 `log1p`, `xlogy`, `factorial*` with `extend='complex'` of a complex n follow from the first group. The six GP kernels and
 Matern's general nu written by lane w737;
-HiGHS-class linear programming (SciPy's `highs` names are served by the one simplex method since lane w741; a
-faster pricing rule than Bland's and `milp` are not written). scikit-learn's missing computational
+HiGHS-class linear programming (lane w747, written, not compiled, not run: SciPy's `highs-ds` is a dual simplex
+method, `highs-ipm` and `interior-point` an interior-point method, `highs` the dual simplex method, each its own
+body; w741's one body for three words is withdrawn; `linprog(integrality=...)` runs branch and bound over the dual
+simplex body, `optimize/milp_body.mojo`; the interior answer is moved to a vertex by the dual simplex body on the
+optimal face. Lane w747a (the audit; written, not compiled, not run): the simplex bases are factored again every m
+pivots and on a residual test (`optimize/simplex_body.mojo` `sx_refactor`, one body for the primal method, the dual
+method and every branch and bound node; bits change on every column); after the crossover the marginals are the
+vertex's; integrality 2 and 3 (semi-continuous, semi-integer) are served; `optimize.milp` is served on the same
+body (`Bounds` a pair of arrays, `LinearConstraint` a triple, or a sequence of triples whose rows the core stacks:
+lane w747b).
+Not written: dual steepest-edge pricing and the bound-flipping ratio test, sparse normal equations, and ONE LARGE
+PROBLEM ON MANY DEVICE THREADS (task E3 below). scikit-learn's missing computational
 names, all written, not compiled, not run: NuSVC / NuSVR and ExtraTree* by lane w732; GraphicalLasso(CV)
 and graphical_lasso by lane w734; Birch and FeatureAgglomeration by lane w735; MiniBatchNMF and PLSSVD by lane w736;
 NCA, BallTree / KDTree and the spectral bi- and co-clustering by lane w738 (the trees' GPU build and GPU queries by
@@ -615,6 +625,47 @@ the words of `solver_ran_text` where a word left the choice to the library.
   so the whole form's notice can be required PRESENT on a GPU library only; the C function cases
   (`tools/ops/gen_function_schema.py` CASE_EXPECT_KEYS) still take no `absent`.
 
+### E3. One large linear program on many device threads (lane w747a, 2026-12-23; a task, not started)
+
+WHAT IS TRUE TODAY. `linprog`'s float64 methods (operations 3, 7, 8, 9 of `optimize/words.mojo`) each run one
+PROBLEM whole in one device thread (`optimize/device.mojo` `opt_simplex_kernel`, `opt_dual_simplex_kernel`,
+`opt_ipm_kernel`, `opt_milp_kernel`): parallel across a batch of problems, serial inside one. A single large
+problem on a GPU therefore uses one thread of it. The function's doc says so in one sentence (not silent); the
+float64 words are the integer arithmetic on Apple (no Float64 reaches a Metal kernel: `core/d64_words.mojo`).
+THE WORK PER ITERATION (m rows, n columns, dense): dual simplex: the pivot row over the nonbasic columns m n, the
+entering column m^2, the B^-1 update m^2, a factorization 2 m^3 every m pivots; interior point: A Theta A' m^2 n / 2,
+its Cholesky m^3 / 3, three solves 3 m^2, the products 6 m n; branch and bound: one dual simplex solve a node.
+THE DESIGN (identity by fixed order: every sum below is a fold of block partials in ascending block order, the
+blocks' own folds ascending, the same on the host column, so the words are the same on every vendor):
+1. A COST RULE chooses the form once per call, from sizes only: the one-thread kernels while batch * (m n + m^2)
+   words of work an iteration is below what one launch costs (a constant of the launch, to be measured once on the
+   L40S with neighbouring shapes, `AGENTS.md` "No dimension targeting"); else the driver below, one problem at a time.
+2. THE DRIVER (host loop over iterations only, tagged `# driver-loop`; no value comes home but the stop word, read
+   once a batch of queued iterations, as `x_linear/quantile_grid.mojo` does):
+   - dual simplex: launch A, one thread a nonbasic column: alpha_j (the fold over the rows) and its ratio; launch B,
+     one block: the smallest ratio with the smaller index on a tie (a fixed reduction tree over the blocks, each block's
+     candidate the first of its own); launch C, one thread a row: the entering column's entry and the row's update of
+     B^-1 and x_B (independent rows); the leaving row by the same two launches over the rows. The factorization every
+     m pivots: a right-looking LU with partial pivoting, one launch a column (pivot search by the reduction tree, the
+     trailing update one thread a row), in float64 words.
+   - interior point: A Theta A' one thread a cell (i, k <= i) with the blocked fold over the columns; the Cholesky by
+     a right-looking form in float64 words (one launch a column: the column scaled, the trailing update one thread a
+     cell; `pmx/words.mojo` `pmx_cholesky` is the one-thread order it must reproduce word for word, so the blocked
+     fold order becomes the order of BOTH); the residuals, Theta, the step ratios and the step one thread a column
+     with the fold tree for the maxima and the minimum ratio.
+   - branch and bound: the nodes of one depth-first path are a chain; the device form solves each node by the driver
+     above. (A breadth of independent subtrees on several threads changes the node order and so the incumbent: not
+     taken in `identical`.)
+3. THE HOST COLUMN takes the same blocked folds (bits change for every float64 method, all columns together).
+FILES: `optimize/device.mojo` (the driver and its kernels), `optimize/dual_simplex_body.mojo`,
+`optimize/ipm_body.mojo`, `optimize/simplex_body.mojo` (the cells the kernels and the host call: pricing cell, ratio
+cell, row-update cell, the factor's column step), `optimize/host/host.mojo`, `optimize/words.mojo` (the cost word),
+`core/schema/verify_lanes.d/optimize_w747*.json` (the same fixtures, plus one above the cost rule), fault arms for
+the reduction tree's tie rule. THE TEST THAT DECIDES IT: a verify test above the cost rule whose answer is one of
+the hand fixtures embedded in a larger problem, same digest on every column, and the L40S showing every core of the
+device busy for a single problem. `QuantileRegressor`'s linear programs (`x_linear/quantile_lp.mojo`) are single
+problems and take this driver when it exists.
+
 ## F. Leftovers from finished lanes (small, owned, not to be forgotten)
 
 - (lane w689, 2026-12-23) `selection='random'` is served for `Lasso`, `ElasticNet`, `LassoCV`, `ElasticNetCV`, the
@@ -808,6 +859,11 @@ Open, by lines x libraries and how often a routine change edits them (`git log 6
   under each device (the move has no test yet: no verify form binds a test's calls to two devices). The caller's
   sample_weight is uploaded for each exact kernel density call (n words; the estimator's own one-shot route does the
   same).
+- `QuantileRegressor`: the default ADMM (`solver='admm'`) against scikit-learn's `solver='highs'` (the linear program
+  by the dual simplex method on one device thread), on the same box in the same job, coefficients, pinball loss and
+  time of both: neighbouring sizes from 2^7 to 2^11 samples (the linear program holds about 6 n^2 float64 words and
+  refuses a fit above 64 Mi of them) with 4 and 64 features, on data of no board row (lane w747b, 2026-12-23; the
+  decision it serves is in section H).
 - MAX / Torch device copies and whole-device synchronization (plan D, item 3).
 - The verify runner's cost in the front (size, import latency, memory), if it grows.
 - Apple CNN rules that replaced timings taken at run time (lane w710, 2026-12-22; `src/x_cnn/device.mojo`
@@ -842,6 +898,9 @@ Open, by lines x libraries and how often a routine change edits them (`git log 6
 - FactorAnalysis default svd_method: 'lapack' (ours: the exact decomposition it always ran) or scikit-learn's
   default word 'randomized' (genuine since lane w749b, approximate, drawn from a seed); the orchestrator kept
   'lapack' on 2026-12-23; a same-box A/B of the two decides it (section G).
+- QuantileRegressor default solver: 'admm' (ours, any size, measured) or scikit-learn's 'highs' (exact LP, one device
+  thread, refuses above 64 Mi words); the orchestrator chose 'admm' on 2026-12-23; a same-box A/B of the two on
+  neighbouring sizes decides it (section G).
 - PyTorch audit part (d) D7-D9 (Session defaults).
 - Defaults that moved to the reference's value and cost something (lane w710a, 2026-12-22): `SpectralClustering`'s
   affinity 'rbf' (a dense n x n matrix; 0.9.1: the 10-neighbour graph); `LogisticRegression`'s max_iter 100 (0.9.1:

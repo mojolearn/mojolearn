@@ -29,6 +29,8 @@ from x_linear.isotonic import ISO_IP_WORDS  # lane w550-a3a: the isotonic fit's 
 from x_linear.ridge import RIDGE_IP_WORDS  # RidgeCV / RidgeClassifierCV store_cv_results' word
 from x_linear.cd import ECV_IP_WORDS  # lane w612: enetcv_fit's path and coef_init words (ip[8], ip[9])
 from x_linear.dispatch import ALGO_ENETCV
+from x_linear.dispatch import ALGO_QUANTILE_LP  # lane w747a: QuantileRegressor by its linear program
+from x_linear.quantile_lp_host import quantile_lp_fit_host
 # lane w550-a3a: XL_OP_RESIDUE / XL_OP_HITS / XL_OP_CODED_XTY on the CPU column (the device kernels' bodies)
 from x_linear.path_sums import residue_cell, residue_sum_part, hits_part, hits_blocks, coded_xty_part, path_sum_blocks
 # lane w708b: the weighted hits (accuracy_score's one body of its weighted sums)
@@ -232,6 +234,9 @@ def x_linear_fit_host(
             IP(unsafe_from_address=Int(ipl.unsafe_ptr())), FP(unsafe_from_address=Int(fpl.unsafe_ptr())),
             out, FP(unsafe_from_address=Int(fw.unsafe_ptr())), IP(unsafe_from_address=Int(iw.unsafe_ptr())),
         )
+    elif a == ALGO_QUANTILE_LP:
+        # lane w747a: QuantileRegressor by its linear program (the solver words that name methods of scipy's linprog)
+        quantile_lp_fit_host(x, y, n, d, ipl, fpl, out)
     else:
         fit_dispatch(
             solo(FP(unsafe_from_address=Int(tw.unsafe_ptr())), n, bufs, own), a, x, y, n, d,

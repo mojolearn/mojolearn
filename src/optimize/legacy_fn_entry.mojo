@@ -27,7 +27,7 @@ from optimize.scalar_body import (
 )
 from optimize.scalar_fn_entry import _BOUNDED, _BRENT, _GOLDEN, _ProgramFn, _plan_of, _words
 from optimize.search_request import (
-    LSQ_HOST_WHY, S_FULL, S_FUN, S_FUN2, S_FUN3, S_OWN, SEARCH_MOST, SearchCall, SearchNotes, plan_slots, plan_values,
+    S_FULL, S_FUN, S_FUN2, S_FUN3, S_OWN, SEARCH_MOST, SearchCall, SearchNotes, plan_slots, plan_values,
 )
 from optimize.words import (
     MIN_BFGS, MIN_CG, MIN_LBFGS, MIN_NELDER_MEAD, MIN_NEWTON_CG, MIN_POWELL, MIN_SLSQP, MIN_TNC,
@@ -427,5 +427,4 @@ def leastsq_run[DEVICE: Bool](call: SearchCall) raises:
         notes.add(text.copy(), MEMBER_NOTICE_CATEGORY_RUNTIME)
     fields.append(opt_put_int("ier", code))
     solve.done(notes)
-    notes.on_host[DEVICE](call, "the Levenberg-Marquardt solve", LSQ_HOST_WHY)
     notes.mint(fields^, call.result)

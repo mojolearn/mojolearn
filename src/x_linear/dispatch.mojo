@@ -28,6 +28,10 @@ comptime ALGO_LOGCV = 10
 comptime ALGO_ISOTONIC = 11
 comptime ALGO_ISOTONIC_PREDICT = 12
 comptime ALGO_RIDGE_KFOLD = 13
+#: lane w747a: QuantileRegressor's fit by its linear program (x_linear/quantile_lp.mojo; the solver words that name
+#: methods of scipy's linprog). The host binding calls `quantile_lp_fit_host` and the device binding
+#: `quantile_lp_device`: nothing reaches `fit_dispatch` with it
+comptime ALGO_QUANTILE_LP = 14
 
 
 def isotonic_abi_check(algo: Int, n: Int, n_y: Int, n_out: Int, n_fw: Int, n_iw: Int, n_ip: Int) raises:

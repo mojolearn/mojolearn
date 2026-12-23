@@ -43,6 +43,7 @@ from optimize.words import (
     LF_WEIGHT_SMOOTHING, LI_STATUS, LI_ITER, LI_FUN, LI_PRI, LI_DUA, LI_GAP, LI_RESTARTS, LI_LEN,
     LP_SUCCESS, LP_ITERATION_LIMIT,
 )
+from optimize.words import LI_SOLVER, LP_SOLVER_PDLP  # lane w747: the info row names the solver that ran
 
 comptime LP_INF = Float32(1.0e30)
 comptime LP_TINY = Float32(1.0e-10)
@@ -495,3 +496,4 @@ def opt_pdlp_problem(bidx: Int, c_in: PF, aub: PF, bub: PF, aeq: PF, beq: PF, lb
     ib[LI_DUA] = final.dua
     ib[LI_GAP] = final.gap
     ib[LI_RESTARTS] = Float32(restarts)
+    ib[LI_SOLVER] = Float32(LP_SOLVER_PDLP)

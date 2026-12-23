@@ -13,7 +13,13 @@ THE TABLE'S OPERATIONS (addresses, integer words, Float64 scalars):
     2   lp (PDLP)   c, A_ub, b_ub, A_eq, b_eq, lb, ub, x_out,         LW_LEN      LF_LEN
                     dual_out, info_out
     3   lp simplex  the same ten addresses over float64 words         SW_LEN      SF_LEN
-                    (host column only: the device table refuses it)
+                    (the primal simplex method: optimize/simplex_body.mojo)
+    7   lp dual     the same ten addresses over float64 words         SW_LEN      SF_LEN
+        simplex     (optimize/dual_simplex_body.mojo)
+    8   lp interior the same ten addresses over float64 words         SW_LEN      IF_LEN
+        point       (optimize/ipm_body.mojo)
+    9   lp integer  the same ten, then integrality (n words)          WW_LEN      GF_LEN
+        program     (optimize/milp_body.mojo)
     4   minimize    x0, A, b, x_out, jac_out, info_out                MW_LEN      MF_LEN
                     (a built-in objective family over its data A, b; L-BFGS or Nelder-Mead)
     5   minimize    x0, A, b, x_out, jac_out, info_out, block,        MW_LEN      XF_LEN
@@ -40,7 +46,15 @@ comptime OPT_OP_SIMPLEX = 3
 comptime OPT_OP_MINIMIZE = 4
 comptime OPT_OP_MIN_METHOD = 5  # lane w730: BFGS, CG, Newton-CG, Powell, TNC
 comptime OPT_OP_IVP = 6  # lane w741: integrate.solve_ivp's integrations (optimize/ivp_body.mojo)
-comptime OPT_OPERATIONS = 7
+# lane w747: linprog's dual simplex (optimize/dual_simplex_body.mojo) and interior-point method
+# (optimize/ipm_body.mojo): the simplex operation's ten addresses and SW_* ints over float64 words; floats SF_LEN
+# (dual simplex) and IF_LEN (interior point)
+comptime OPT_OP_DUAL_SIMPLEX = 7
+comptime OPT_OP_IPM = 8
+# linprog's integer programs (optimize/milp_body.mojo: branch and bound over the dual simplex body): the ten
+# addresses, then integrality (n float64 words, one block for every problem of the batch); ints WW_LEN, floats GF_LEN
+comptime OPT_OP_MILP = 9
+comptime OPT_OPERATIONS = 10
 
 comptime OPTIMIZE_NATIVE_ABI_NAME = "mojolearn.optimize.v1"
 
@@ -123,7 +137,17 @@ comptime LI_PRI = 3
 comptime LI_DUA = 4
 comptime LI_GAP = 5
 comptime LI_RESTARTS = 6
-comptime LI_LEN = 7
+# lane w747: the solver that ran, written by the body that ran (LP_SOLVER_*): the result's message names it, so a
+# method word that reached another body is seen in the answer
+comptime LI_SOLVER = 7
+comptime LI_LEN = 8
+
+comptime LP_SOLVER_PRIMAL_SIMPLEX = 1
+comptime LP_SOLVER_DUAL_SIMPLEX = 2
+comptime LP_SOLVER_IPM = 3
+comptime LP_SOLVER_PDLP = 4
+comptime LP_SOLVER_MILP = 5  # branch and bound over the dual simplex method (LI_RESTARTS: its nodes; LI_DUA: the
+                             # dual bound; LI_GAP: the relative gap)
 
 comptime LP_SUCCESS = 0
 comptime LP_ITERATION_LIMIT = 1
@@ -149,6 +173,22 @@ comptime SW_LEN = 12
 comptime SF_TOL = 0      # the reduced costs' tolerance and the smallest pivot
 comptime SF_PRIMAL = 1   # phase 1's (S3 of optimize/simplex_body.mojo)
 comptime SF_LEN = 2
+
+# lane w747: the interior-point method's settings (HiGHS's three tolerances)
+comptime IF_PRIMAL = 0   # primal_feasibility_tolerance
+comptime IF_DUAL = 1     # dual_feasibility_tolerance
+comptime IF_GAP = 2      # ipm_optimality_tolerance
+comptime IF_CROSSOVER = 3  # run_crossover: nonzero, the interior answer is moved to a vertex (HiGHS's default)
+comptime IF_LEN = 4
+
+# lane w747: the integer programs' words: the simplex operation's SW_* ints, then the node limit and the deepest
+# branching path a problem's workspace holds; its floats SF_TOL, SF_PRIMAL, then the two below
+comptime WW_NODES = 12
+comptime WW_DEPTH = 13
+comptime WW_LEN = 14
+comptime GF_REL_GAP = 2  # mip_rel_gap: a node whose bound is within it of the incumbent is not explored
+comptime GF_INT_TOL = 3  # how far from an integer a value may be (HiGHS's mip_feasibility_tolerance)
+comptime GF_LEN = 4
 
 # ------------------------------------------------------------------------------------------------ minimize
 comptime MW_N = 0
@@ -391,6 +431,20 @@ def optimize_native_words(op: Int, a: List[Int], p: List[Int], f: List[Float64])
         na = 10
         np = SW_LEN
         nf = SF_LEN
+    elif op == OPT_OP_DUAL_SIMPLEX:
+        na = 10
+        np = SW_LEN
+        nf = SF_LEN
+    elif op == OPT_OP_IPM:
+        na = 10
+        np = SW_LEN
+        nf = IF_LEN
+    elif op == OPT_OP_MILP:
+        na = 11
+        np = WW_LEN
+        nf = GF_LEN
+        if len(p) == np and (p[WW_NODES] < 1 or p[WW_DEPTH] < 1 or p[WW_DEPTH] > 16777216):
+            raise Error("optimize native ABI: operation 9 needs a node limit and a depth of at least 1")
     elif op == OPT_OP_MINIMIZE:
         na = 7  # lane nf-leftovers-2: the seventh, the constraint block (a stand-in, never read, without SLSQP)
         np = MW_LEN
