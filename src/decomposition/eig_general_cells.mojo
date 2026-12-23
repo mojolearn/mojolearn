@@ -19,25 +19,31 @@ every parallel step below applies one small operation to many lines, and a line'
            from the left to the columns right of it, then from the right to every row (and to every row of Z)
   iterate  LAPACK lahqr (Francis's double shift): `ge_advance` looks for a negligible subdiagonal entry (Ahues and
            Tisseur's test), splits off a 1 x 1 or a standardised 2 x 2 block (`ge_standardize`, LAPACK lanv2) or picks
-           the shifts and the start of one sweep; `ge_round` runs that sweep inside the active window; `ge_far_unit`
-           applies the sweep's reflectors to the lines outside it (the columns right of the window, the rows above it,
-           the rows of Z), each line taking them in the sweep's order, so doing them after the window's sweep gives
-           the words that doing them step by step would give
+           the shifts and the start of one sweep; the sweep then runs as below
   vectors  one unit per eigenvalue: substitution on the quasi-triangular T (LAPACK trevc's 1 x 1 and 2 x 2 steps, a
            pivot below max(eps |lambda|, 2^-50) raised to it), the product with Z, D, then the norm and the sign
+
+THE SWEEP IN BATCHES. Step k's reflector is computed from column k - 1, which the steps before it wrote, so the
+reflectors themselves are a chain along the diagonal. Only the entries next to the diagonal are on that chain. The
+sweep's steps are taken K at a time (`GE_STEPS`, `GE_HOST_STEPS`): `ge_chase`, one thread, makes the batch's K
+reflectors on the K + 3 rows and columns around the diagonal; the K reflectors are then applied together to every
+column of the window right of them, each column a line of its own (`ge_sweep_line`, `ge_sweep_columns`): the next batch
+reads those. The rows above a batch are read by no later step, so what the sweep owes them is applied once, after the
+sweep, together with the columns right of the window, the rows above it and the rows of Z (`ge_far_unit`), every line
+again on its own. A line takes the reflectors in the sweep's order whoever applies them and whatever K is, and an
+entry's left reflectors all come before its right ones exactly as in the step by step sweep, so the words are the
+serial sweep's: K is a matter of speed, and the host and the GPU choose it apart.
 
 ITERATION ORDER AND DEFLATION ARE FIXED: the bottom block is always worked first; an entry is negligible by the test
 of `ge_deflate` only; an exceptional shift is taken on every 10th sweep without a deflation (top on odd tens, bottom on
 even), at most 30 max(10, n) sweeps per eigenvalue (lahqr's numbers). Nothing depends on the thread count, the
 device or the clock.
 
-THE SWEEP IS SERIAL ALONG ITS LENGTH BY NATURE: a reflector is computed from words the one before it wrote. Its lines
-are shared between the threads of one block (`ge_round`, DEV True), the lines outside the window between the whole
-device or all host cores.
-
-SHARING (DEV True): the lead thread writes the state and the reflector words, every other thread reads them only
-between two barriers; each line is written by one thread. Every arithmetic step is a flushed, pinned operation
-(`tf_*`). No launch, no allocation and no state in this file."""
+SHARING (`ge_round`, one GPU block per matrix): the lead thread writes the state, the reflector words and the entries
+around the diagonal, every other thread reads them only between two barriers; each line is written by one thread. Every
+arithmetic step is a flushed, pinned operation (`tf_*`). No launch, no allocation and no state in this file.
+decomposition/qz_cells.mojo (the generalized problem) and decomposition/schur_order_cells.mojo (schur's sort and complex
+form) build on the functions here."""
 from x_decomp.cells import F32Ptr, I32Ptr
 from x_decomp.eigh_tridiag_cells import (
     tf_add, tf_sub, tf_mul, tf_fma, tf_div, tf_sqrt, tf_ldexp, td_pow2_exponent, _td_house,
@@ -78,7 +84,15 @@ comptime GE_SWEEP = 2
 comptime GE_CONVERGED = 1
 comptime GE_FAILED = 2
 
+#: Steps of a sweep's batch (module note; no word depends on them). On the GPU a batch costs two barriers and about
+#: 1.5 K^2 line operations of the lead thread, while the block's threads do K operations on each of their columns; a
+#: few hundred columns over a few hundred threads balance the two near K = 8. A host task is worth handing out from
+#: far more work, so the host takes more steps at once.
+comptime GE_STEPS = 8
+comptime GE_HOST_STEPS = 32
+
 comptime CF = SIMD[DType.float32, 2]
+comptime QF = SIMD[DType.float32, 4]
 
 
 @always_inline
@@ -142,43 +156,44 @@ def ge_balance_cell(h: F32Ptr, g: I32Ptr, n: Int, t: Int):
 
 
 @always_inline
-def ge_house(h: F32Ptr, v: F32Ptr, tau: F32Ptr, n: Int, k: Int):
-    """Step k's reflector I - tau v v^T, which zeroes column k below row k + 1: v[k + 1] = 1, v[k + 2 ..], tau[0]; the
-    column's own answer (beta, then zeros) is written here. tau 0: nothing to zero."""
+def ge_house(h: F32Ptr, v: F32Ptr, tau: F32Ptr, n: Int, col: Int, top: Int):
+    """The reflector I - tau v v^T that zeroes column `col` below row `top`: v[top] = 1, v[top + 1 ..], tau[0]; the
+    column's own answer (beta, then zeros) is written here. tau 0: nothing to zero. (The Hessenberg reduction's step k
+    is column k, top k + 1; a QR factorization's is column k, top k.)"""
     var xn2 = Float32(0.0)
-    for i in range(k + 2, n):
-        var x = h.unsafe_load(i * n + k)
+    for i in range(top + 1, n):
+        var x = h.unsafe_load(i * n + col)
         xn2 = tf_fma(x, x, xn2)
-    var made = _td_house(h.unsafe_load((k + 1) * n + k), xn2)
+    var made = _td_house(h.unsafe_load(top * n + col), xn2)
     tau.unsafe_store(0, made[1])
-    v.unsafe_store(k + 1, Float32(1.0))
-    for i in range(k + 2, n):
-        v.unsafe_store(i, tf_mul(h.unsafe_load(i * n + k), made[2]))
-        h.unsafe_store(i * n + k, Float32(0.0))
-    h.unsafe_store((k + 1) * n + k, made[0])
+    v.unsafe_store(top, Float32(1.0))
+    for i in range(top + 1, n):
+        v.unsafe_store(i, tf_mul(h.unsafe_load(i * n + col), made[2]))
+        h.unsafe_store(i * n + col, Float32(0.0))
+    h.unsafe_store(top * n + col, made[0])
 
 
 @always_inline
-def ge_house_line(x: F32Ptr, stride: Int, v: F32Ptr, tau: Float32, n: Int, k: Int):
-    """x -= tau (v . x) v over the line's words k + 1 .. n - 1, both folds ascending."""
-    var s = x.unsafe_load((k + 1) * stride)
-    for i in range(k + 2, n):
+def ge_house_line(x: F32Ptr, stride: Int, v: F32Ptr, tau: Float32, n: Int, top: Int):
+    """x -= tau (v . x) v over the line's words top .. n - 1, both folds ascending."""
+    var s = x.unsafe_load(top * stride)
+    for i in range(top + 1, n):
         s = tf_fma(v.unsafe_load(i), x.unsafe_load(i * stride), s)
     s = tf_mul(tau, s)
-    x.unsafe_store((k + 1) * stride, tf_sub(x.unsafe_load((k + 1) * stride), s))
-    for i in range(k + 2, n):
+    x.unsafe_store(top * stride, tf_sub(x.unsafe_load(top * stride), s))
+    for i in range(top + 1, n):
         x.unsafe_store(i * stride, tf_fma(-v.unsafe_load(i), s, x.unsafe_load(i * stride)))
 
 
 @always_inline
-def ge_house_columns(h: F32Ptr, v: F32Ptr, tau: Float32, n: Int, k: Int, lo: Int, hi: Int, w: F32Ptr):
+def ge_house_columns(h: F32Ptr, v: F32Ptr, tau: Float32, n: Int, top: Int, lo: Int, hi: Int, w: F32Ptr):
     """`ge_house_line` of the columns lo .. hi - 1, their chains advanced together one row at a time: the same
     operations on every word in the same order, read along the rows (the host's form: a column of a row-major matrix
     is one cache line per word). w holds the running sums, w[c] of column c."""
-    var first = (k + 1) * n
+    var first = top * n
     for c in range(lo, hi):
         w.unsafe_store(c, h.unsafe_load(first + c))
-    for i in range(k + 2, n):
+    for i in range(top + 1, n):
         var vi = v.unsafe_load(i)
         for c in range(lo, hi):
             w.unsafe_store(c, tf_fma(vi, h.unsafe_load(i * n + c), w.unsafe_load(c)))
@@ -186,7 +201,7 @@ def ge_house_columns(h: F32Ptr, v: F32Ptr, tau: Float32, n: Int, k: Int, lo: Int
         var s = tf_mul(tau, w.unsafe_load(c))
         w.unsafe_store(c, s)
         h.unsafe_store(first + c, tf_sub(h.unsafe_load(first + c), s))
-    for i in range(k + 2, n):
+    for i in range(top + 1, n):
         var nv = -v.unsafe_load(i)
         for c in range(lo, hi):
             h.unsafe_store(i * n + c, tf_fma(nv, w.unsafe_load(c), h.unsafe_load(i * n + c)))
@@ -215,6 +230,21 @@ def ge_hypot(a: Float32, b: Float32) -> Float32:
 def _signed(a: Float32, b: Float32) -> Float32:
     """|a| with b's sign (a zero b counts as positive)."""
     return -abs(a) if b < Float32(0.0) else abs(a)
+
+
+@always_inline
+def ge_house3(x1: Float32, x2: Float32, x3: Float32) -> QF:
+    """The reflector of a sweep's step: (beta, tau, v2, v3) with (I - tau v v^T) (x1, x2, x3) = (beta, 0, 0), v = (1, v2,
+    v3); tau 0 when x2 and x3 are 0. The three words are scaled by one power of two first (exact), so the squares of a
+    small block's entries do not vanish (LAPACK larfg's rescaling)."""
+    var tail = max(abs(x2), abs(x3))
+    if tail == Float32(0.0):
+        return QF(x1, Float32(0.0), Float32(0.0), Float32(0.0))
+    var e = td_pow2_exponent(max(abs(x1), tail))
+    var b = tf_ldexp(x2, e)
+    var c = tf_ldexp(x3, e)
+    var made = _td_house(tf_ldexp(x1, e), tf_fma(c, c, tf_mul(b, b)))
+    return QF(tf_ldexp(made[0], -e), made[1], tf_mul(b, made[2]), tf_mul(c, made[2]))
 
 
 @always_inline
@@ -275,89 +305,92 @@ def ge_deflate(h: F32Ptr, n: Int, bottom: Int) -> Int:
 
 
 @always_inline
+def ge_shifts(a11: Float32, a21: Float32, a12: Float32, a22: Float32) -> QF:
+    """The two shifts (re1, im1, re2, im2) of a sweep: the eigenvalues of [[a11, a12], [a21, a22]], the one nearer a22
+    twice when both are real (LAPACK lahqr)."""
+    var s = tf_add(tf_add(tf_add(abs(a11), abs(a12)), abs(a21)), abs(a22))
+    if s == Float32(0.0):
+        return QF(Float32(0.0), Float32(0.0), Float32(0.0), Float32(0.0))
+    var h11 = tf_div(a11, s)
+    var h21 = tf_div(a21, s)
+    var h12 = tf_div(a12, s)
+    var h22 = tf_div(a22, s)
+    var tr = tf_mul(tf_add(h11, h22), Float32(0.5))
+    var det = tf_fma(-h12, h21, tf_mul(tf_sub(h11, tr), tf_sub(h22, tr)))
+    var root = tf_sqrt(abs(det))
+    if det >= Float32(0.0):
+        # a complex pair of shifts
+        var re = tf_mul(tr, s)
+        var im = tf_mul(root, s)
+        return QF(re, im, re, -im)
+    var one = tf_add(tr, root)
+    var two = tf_sub(tr, root)
+    var near = one if abs(tf_sub(one, h22)) <= abs(tf_sub(two, h22)) else two
+    near = tf_mul(near, s)
+    return QF(near, Float32(0.0), near, Float32(0.0))
+
+
+@always_inline
+def ge_exceptional(corner: Float32, s: Float32) -> QF:
+    """LAPACK lahqr's exceptional pair, of size s around the diagonal entry `corner`: it moves a matrix the ordinary
+    shifts leave where it is (a cyclic permutation)."""
+    var d = tf_fma(Float32(0.75), s, corner)
+    return ge_shifts(d, s, tf_mul(Float32(-0.4375), s), d)
+
+
+@always_inline
+def ge_start_vector(hmm: Float32, above: Float32, below: Float32, hm1: Float32, next: Float32, rt: QF) -> QF:
+    """The first column of (H - s1)(H - s2) up to a factor, sum of magnitudes 1, from H's leading words [[hmm, above],
+    [below, hm1], [0, next]] (below not 0)."""
+    var d2 = tf_sub(hmm, rt[2])
+    var scale = tf_add(tf_add(abs(d2), abs(rt[3])), abs(below))
+    var b = tf_div(below, scale)
+    var v1 = tf_mul(b, above)
+    v1 = tf_fma(tf_sub(hmm, rt[0]), tf_div(d2, scale), v1)
+    v1 = tf_fma(-rt[1], tf_div(rt[3], scale), v1)
+    var v2 = tf_mul(b, tf_sub(tf_sub(tf_add(hmm, hm1), rt[0]), rt[2]))
+    var v3 = tf_mul(b, next)
+    var size = tf_add(tf_add(abs(v1), abs(v2)), abs(v3))
+    if size > Float32(0.0):
+        v1 = tf_div(v1, size)
+        v2 = tf_div(v2, size)
+        v3 = tf_div(v3, size)
+    return QF(v1, v2, v3, Float32(0.0))
+
+
+@always_inline
 def ge_start(h: F32Ptr, n: Int, top: Int, bottom: Int, defl: Int, start: F32Ptr) -> Int:
     """The first step m of the sweep on rows top .. bottom (bottom >= top + 2) and its start vector (three words at
-    `start`): the shifts are the eigenvalues of the trailing 2 x 2 block (the nearer one twice when both are real), an
-    exceptional pair on every 10th sweep without a deflation; m is the lowest row two consecutive small subdiagonal
-    entries allow. LAPACK lahqr."""
-    var h11: Float32
-    var h21: Float32
-    var h12: Float32
-    var h22: Float32
+    `start`): the shifts are the trailing 2 x 2 block's (`ge_shifts`), an exceptional pair on every 10th sweep without
+    a deflation; m is the lowest row two consecutive small subdiagonal entries allow. LAPACK lahqr."""
+    var rt: QF
     if defl % 20 == 0:
         # exceptional shift from the bottom
-        var s = tf_add(abs(h.unsafe_load(bottom * n + bottom - 1)),
-                       abs(h.unsafe_load((bottom - 1) * n + bottom - 2)))
-        h11 = tf_fma(Float32(0.75), s, h.unsafe_load(bottom * n + bottom))
-        h12 = tf_mul(Float32(-0.4375), s)
-        h21 = s
-        h22 = h11
+        rt = ge_exceptional(h.unsafe_load(bottom * n + bottom),
+                            tf_add(abs(h.unsafe_load(bottom * n + bottom - 1)),
+                                   abs(h.unsafe_load((bottom - 1) * n + bottom - 2))))
     elif defl % 10 == 0:
         # exceptional shift from the top
-        var s = tf_add(abs(h.unsafe_load((top + 1) * n + top)), abs(h.unsafe_load((top + 2) * n + top + 1)))
-        h11 = tf_fma(Float32(0.75), s, h.unsafe_load(top * n + top))
-        h12 = tf_mul(Float32(-0.4375), s)
-        h21 = s
-        h22 = h11
+        rt = ge_exceptional(h.unsafe_load(top * n + top),
+                            tf_add(abs(h.unsafe_load((top + 1) * n + top)),
+                                   abs(h.unsafe_load((top + 2) * n + top + 1))))
     else:
-        h11 = h.unsafe_load((bottom - 1) * n + bottom - 1)
-        h21 = h.unsafe_load(bottom * n + bottom - 1)
-        h12 = h.unsafe_load((bottom - 1) * n + bottom)
-        h22 = h.unsafe_load(bottom * n + bottom)
-    var rt1r = Float32(0.0)
-    var rt1i = Float32(0.0)
-    var rt2r = Float32(0.0)
-    var rt2i = Float32(0.0)
-    var s = tf_add(tf_add(tf_add(abs(h11), abs(h12)), abs(h21)), abs(h22))
-    if s != Float32(0.0):
-        h11 = tf_div(h11, s)
-        h21 = tf_div(h21, s)
-        h12 = tf_div(h12, s)
-        h22 = tf_div(h22, s)
-        var tr = tf_mul(tf_add(h11, h22), Float32(0.5))
-        var det = tf_fma(-h12, h21, tf_mul(tf_sub(h11, tr), tf_sub(h22, tr)))
-        var root = tf_sqrt(abs(det))
-        if det >= Float32(0.0):
-            # a complex pair of shifts
-            rt1r = tf_mul(tr, s)
-            rt2r = rt1r
-            rt1i = tf_mul(root, s)
-            rt2i = -rt1i
-        else:
-            rt1r = tf_add(tr, root)
-            rt2r = tf_sub(tr, root)
-            if abs(tf_sub(rt1r, h22)) <= abs(tf_sub(rt2r, h22)):
-                rt1r = tf_mul(rt1r, s)
-                rt2r = rt1r
-            else:
-                rt2r = tf_mul(rt2r, s)
-                rt1r = rt2r
+        rt = ge_shifts(h.unsafe_load((bottom - 1) * n + bottom - 1), h.unsafe_load(bottom * n + bottom - 1),
+                       h.unsafe_load((bottom - 1) * n + bottom), h.unsafe_load(bottom * n + bottom))
     var m = bottom - 2
     while True:
         var hmm = h.unsafe_load(m * n + m)
         var hm1 = h.unsafe_load((m + 1) * n + m + 1)
-        var below = h.unsafe_load((m + 1) * n + m)
-        var d2 = tf_sub(hmm, rt2r)
-        var scale = tf_add(tf_add(abs(d2), abs(rt2i)), abs(below))
-        var b = tf_div(below, scale)
-        var v1 = tf_mul(b, h.unsafe_load(m * n + m + 1))
-        v1 = tf_fma(tf_sub(hmm, rt1r), tf_div(d2, scale), v1)
-        v1 = tf_fma(-rt1i, tf_div(rt2i, scale), v1)
-        var v2 = tf_mul(b, tf_sub(tf_sub(tf_add(hmm, hm1), rt1r), rt2r))
-        var v3 = tf_mul(b, h.unsafe_load((m + 2) * n + m + 1))
-        var size = tf_add(tf_add(abs(v1), abs(v2)), abs(v3))
-        if size > Float32(0.0):
-            v1 = tf_div(v1, size)
-            v2 = tf_div(v2, size)
-            v3 = tf_div(v3, size)
-        start.unsafe_store(0, v1)
-        start.unsafe_store(1, v2)
-        start.unsafe_store(2, v3)
+        var v = ge_start_vector(hmm, h.unsafe_load(m * n + m + 1), h.unsafe_load((m + 1) * n + m), hm1,
+                                h.unsafe_load((m + 2) * n + m + 1), rt)
+        start.unsafe_store(0, v[0])
+        start.unsafe_store(1, v[1])
+        start.unsafe_store(2, v[2])
         if m == top:
             break
-        var left = tf_mul(abs(h.unsafe_load(m * n + m - 1)), tf_add(abs(v2), abs(v3)))
+        var left = tf_mul(abs(h.unsafe_load(m * n + m - 1)), tf_add(abs(v[1]), abs(v[2])))
         var around = tf_add(tf_add(abs(h.unsafe_load((m - 1) * n + m - 1)), abs(hmm)), abs(hm1))
-        if left <= tf_mul(tf_mul(GE_EPS, abs(v1)), around):
+        if left <= tf_mul(tf_mul(GE_EPS, abs(v[0])), around):
             break
         m -= 1
     return m
@@ -529,10 +562,10 @@ def ge_bulge(h: F32Ptr, n: Int, k: Int, top: Int, m: Int, bottom: Int, rf: F32Pt
         x1 = rf.unsafe_load(3 * n)
         x2 = rf.unsafe_load(3 * n + 1)
         x3 = rf.unsafe_load(3 * n + 2)
-    var made = _td_house(x1, tf_fma(x3, x3, tf_mul(x2, x2)))
+    var made = ge_house3(x1, x2, x3)
     rf.unsafe_store(3 * k, made[1])
-    rf.unsafe_store(3 * k + 1, tf_mul(x2, made[2]))
-    rf.unsafe_store(3 * k + 2, tf_mul(x3, made[2]))
+    rf.unsafe_store(3 * k + 1, made[2])
+    rf.unsafe_store(3 * k + 2, made[3])
     if k > m:
         h.unsafe_store(k * n + k - 1, made[0])
         h.unsafe_store((k + 1) * n + k - 1, Float32(0.0))
@@ -545,65 +578,116 @@ def ge_bulge(h: F32Ptr, n: Int, k: Int, top: Int, m: Int, bottom: Int, rf: F32Pt
 
 
 @always_inline
-def ge_round[DEV: Bool](tid: Int, nt: Int, h: F32Ptr, n: Int, wr: F32Ptr, wi: F32Ptr, st: I32Ptr, rf: F32Ptr):
-    """One round of one problem, run by `nt` threads (DEV False: one, on the host): the lead's decision, then, for a
-    sweep, its steps inside the active window (rows and columns top .. bottom), the lines of each step dealt out by
-    thread. Nothing when the problem is done (then the far lines find GE_NONE)."""
+def ge_batch_edge(k1: Int, bottom: Int) -> Int:
+    """The last column of the entries around the diagonal that the batch ending before step k1 works on."""
+    return min(k1 + 1, bottom)
+
+
+@always_inline
+def ge_first_owed[K: Int](r: Int, m: Int) -> Int:
+    """The first step of a sweep starting at m that row r is still owed after the sweep: the start of the first batch
+    whose steps are all below the row (`ge_chase` gave it the ones before)."""
+    if r < m:
+        return m
+    return m + ((r - m) // K + 1) * K
+
+
+@always_inline
+def ge_sweep_line(x: F32Ptr, stride: Int, lo: Int, hi: Int, bottom: Int, rf: F32Ptr):
+    """The reflectors of steps lo .. hi - 1 on one line, in order."""
+    for k in range(lo, hi):
+        ge_bulge_line(x + k * stride, stride, rf.unsafe_load(3 * k), rf.unsafe_load(3 * k + 1),
+                      rf.unsafe_load(3 * k + 2), k < bottom - 1)
+
+
+@always_inline
+def ge_sweep_columns(h: F32Ptr, n: Int, k0: Int, k1: Int, lo: Int, hi: Int, bottom: Int, rf: F32Ptr):
+    """`ge_sweep_line` of the columns lo .. hi - 1, their chains advanced together one step at a time: the same
+    operations on every word in the same order, read along the rows (the host's form)."""
+    for k in range(k0, k1):
+        var t1 = rf.unsafe_load(3 * k)
+        var v2 = rf.unsafe_load(3 * k + 1)
+        var v3 = rf.unsafe_load(3 * k + 2)
+        var three = k < bottom - 1
+        for c in range(lo, hi):
+            ge_bulge_line(h + (k * n + c), n, t1, v2, v3, three)
+
+
+@always_inline
+def ge_chase(h: F32Ptr, n: Int, k0: Int, k1: Int, top: Int, m: Int, bottom: Int, rf: F32Ptr):
+    """One batch of a sweep, by one thread: the reflectors of steps k0 .. k1 - 1, each applied to the columns up to
+    `ge_batch_edge` and to the rows from k0 down, which are all the words the batch's own steps read."""
+    var edge = ge_batch_edge(k1, bottom)
+    for k in range(k0, k1):
+        ge_bulge(h, n, k, top, m, bottom, rf)
+        var t1 = rf.unsafe_load(3 * k)
+        var v2 = rf.unsafe_load(3 * k + 1)
+        var v3 = rf.unsafe_load(3 * k + 2)
+        var three = k < bottom - 1
+        for c in range(k, edge + 1):
+            ge_bulge_line(h + (k * n + c), n, t1, v2, v3, three)
+        for r in range(k0, min(k + 3, bottom) + 1):
+            ge_bulge_line(h + (r * n + k), 1, t1, v2, v3, three)
+
+
+@always_inline
+def ge_round(tid: Int, nt: Int, h: F32Ptr, n: Int, wr: F32Ptr, wi: F32Ptr, st: I32Ptr, rf: F32Ptr, own_rows: Bool):
+    """One round of one problem, run by the `nt` threads of one GPU block (the host runs the same functions:
+    decomposition/eig_general_run.mojo `_host_iterate`): the lead's decision, then, for a sweep, its batches inside the
+    active window (module note), two barriers each. own_rows: the block also gives the window's rows what the sweep owes
+    them (else `ge_far_unit` does). Nothing when the problem is done (then the far lines find GE_NONE)."""
     if st.unsafe_load(GE_ST_DONE) != Int32(0):
         return
-    comptime if DEV:
-        dev_barrier()
+    dev_barrier()
     if tid == 0:
         ge_advance(h, n, wr, wi, st, rf)
-    comptime if DEV:
-        dev_barrier()
+    dev_barrier()
     if st.unsafe_load(GE_ST_KIND) != Int32(GE_SWEEP):
         return
     var top = Int(st.unsafe_load(GE_ST_TOP))
     var m = Int(st.unsafe_load(GE_ST_START))
     var bottom = Int(st.unsafe_load(GE_ST_WIN))
-    for k in range(m, bottom):
+    var k0 = m
+    while k0 < bottom:
+        var k1 = min(k0 + GE_STEPS, bottom)
         if tid == 0:
-            ge_bulge(h, n, k, top, m, bottom, rf)
-        comptime if DEV:
-            dev_barrier()
-        var t1 = rf.unsafe_load(3 * k)
-        var v2 = rf.unsafe_load(3 * k + 1)
-        var v3 = rf.unsafe_load(3 * k + 2)
-        var three = k < bottom - 1
-        var c = k + tid
+            ge_chase(h, n, k0, k1, top, m, bottom, rf)
+        dev_barrier()
+        var c = ge_batch_edge(k1, bottom) + 1 + tid
         while c <= bottom:
-            ge_bulge_line(h + (k * n + c), n, t1, v2, v3, three)
+            ge_sweep_line(h + c, n, k0, k1, bottom, rf)
             c += nt
-        comptime if DEV:
-            dev_barrier()
-        var last = min(k + 3, bottom)
+        dev_barrier()
+        k0 = k1
+    if own_rows:
         var r = top + tid
-        while r <= last:
-            ge_bulge_line(h + (r * n + k), 1, t1, v2, v3, three)
+        while r <= bottom:
+            ge_sweep_line(h + r * n, 1, ge_first_owed[GE_STEPS](r, m), bottom, bottom, rf)
             r += nt
-        comptime if DEV:
-            dev_barrier()
 
 
 @always_inline
-def ge_far_unit(t: Int, n: Int, h: F32Ptr, z: F32Ptr, st: I32Ptr, rf: F32Ptr, wantz: Bool):
-    """Line t of the 3 n lines a round's reflectors (or its rotation) still owe: column t (right of the window), row
-    t - n (above it), row t - 2 n of Z."""
+def ge_far_unit[K: Int](t: Int, n: Int, h: F32Ptr, z: F32Ptr, st: I32Ptr, rf: F32Ptr, wantt: Bool, wantz: Bool):
+    """Line t of the 3 n lines a round's reflectors (or its rotation) still owe: column t (right of the window, only
+    when the whole T is wanted), row t - n (of the window; above it when the whole T is wanted), row t - 2 n of Z. K:
+    the steps of the batches the sweep was taken in."""
     var kind = Int(st.unsafe_load(GE_ST_KIND))
     if kind == GE_NONE:
         return
     var top = Int(st.unsafe_load(GE_ST_TOP))
     var bottom = Int(st.unsafe_load(GE_ST_WIN))
+    var lo = Int(st.unsafe_load(GE_ST_START))
     var x = h + t
     var stride = n
     if t < n:
-        if t <= bottom:
+        if t <= bottom or not wantt:
             return
     elif t < 2 * n:
-        if t - n >= top:
+        var r = t - n
+        if r > bottom or (r < top and not wantt) or (r >= top and kind == GE_ROT):
             return
-        x = h + (t - n) * n
+        lo = ge_first_owed[K](r, lo)
+        x = h + r * n
         stride = 1
     else:
         if not wantz:
@@ -613,9 +697,7 @@ def ge_far_unit(t: Int, n: Int, h: F32Ptr, z: F32Ptr, st: I32Ptr, rf: F32Ptr, wa
     if kind == GE_ROT:
         ge_rot_line(x + top * stride, stride, rf.unsafe_load(0), rf.unsafe_load(1))
         return
-    for k in range(Int(st.unsafe_load(GE_ST_START)), bottom):
-        ge_bulge_line(x + k * stride, stride, rf.unsafe_load(3 * k), rf.unsafe_load(3 * k + 1),
-                      rf.unsafe_load(3 * k + 2), k < bottom - 1)
+    ge_sweep_line(x, stride, lo, bottom, bottom, rf)
 
 
 # ---------------------------------------------------------------- the eigenvectors
@@ -668,6 +750,28 @@ def _ge_pivot(p: CF, smin: Float32) -> CF:
     if _abs1(p) < smin:
         return CF(smin, Float32(0.0))
     return p
+
+
+@always_inline
+def ge_solve_two(p0: CF, m01: CF, m10: CF, p1: CF, r0: CF, r1: CF, smin: Float32) -> QF:
+    """[[p0, m01], [m10, p1]] (x0, x1) = (r0, r1) by elimination with the larger of p0 and m10 as the pivot, a pivot
+    below smin raised to it: (re x0, im x0, re x1, im x1)."""
+    var x0: CF
+    var x1: CF
+    if _abs1(p0) >= _abs1(m10):
+        var p = _ge_pivot(p0, smin)
+        var l = _ge_cdiv(m10, p)
+        var u = _ge_pivot(_ge_mulsub(p1, l, m01), smin)
+        x1 = _ge_cdiv(_ge_mulsub(r1, l, r0), u)
+        x0 = _ge_cdiv(_ge_mulsub(r0, m01, x1), p)
+    else:
+        # the rows exchanged
+        var p = _ge_pivot(m10, smin)
+        var l = _ge_cdiv(p0, p)
+        var u = _ge_pivot(_ge_mulsub(m01, l, p1), smin)
+        x1 = _ge_cdiv(_ge_mulsub(r0, l, r1), u)
+        x0 = _ge_cdiv(_ge_mulsub(r1, p1, x1), p)
+    return QF(x0[0], x0[1], x1[0], x1[1])
 
 
 @always_inline
@@ -731,24 +835,11 @@ def ge_vector_solve[LEFT: Bool](t: F32Ptr, x: F32Ptr, wr: F32Ptr, wi: F32Ptr, n:
         var x0: CF
         if two:
             var p1 = CF(tf_sub(_ge_m[LEFT](t, n, a1, a1), lam[0]), -lam[1])
-            var m01 = _ge_m[LEFT](t, n, a0, a1)
-            var m10 = _ge_m[LEFT](t, n, a1, a0)
-            var x1: CF
-            if _abs1(p0) >= abs(m10):
-                p0 = _ge_pivot(p0, smin)
-                var l = _ge_cdiv(CF(m10, Float32(0.0)), p0)
-                var u = _ge_pivot(_ge_mulsub(p1, l, CF(m01, Float32(0.0))), smin)
-                x1 = _ge_cdiv(_ge_mulsub(r1, l, r0), u)
-                x0 = _ge_cdiv(_ge_mulsub(r0, CF(m01, Float32(0.0)), x1), p0)
-            else:
-                # the rows exchanged
-                var p = _ge_pivot(CF(m10, Float32(0.0)), smin)
-                var l = _ge_cdiv(p0, p)
-                var u = _ge_pivot(_ge_mulsub(CF(m01, Float32(0.0)), l, p1), smin)
-                x1 = _ge_cdiv(_ge_mulsub(r0, l, r1), u)
-                x0 = _ge_cdiv(_ge_mulsub(r1, p1, x1), p)
-            x.unsafe_store(a1, x1[0])
-            x.unsafe_store(n + a1, x1[1])
+            var both = ge_solve_two(p0, CF(_ge_m[LEFT](t, n, a0, a1), Float32(0.0)),
+                                    CF(_ge_m[LEFT](t, n, a1, a0), Float32(0.0)), p1, r0, r1, smin)
+            x0 = CF(both[0], both[1])
+            x.unsafe_store(a1, both[2])
+            x.unsafe_store(n + a1, both[3])
         else:
             x0 = _ge_cdiv(r0, _ge_pivot(p0, smin))
         x.unsafe_store(a0, x0[0])
@@ -776,9 +867,15 @@ def ge_vector_unit[LEFT: Bool, REAL: Bool](
         return
     var pair = im_k > Float32(0.0)
     ge_vector_solve[LEFT](t, x, wr, wi, n, k)
-    # the rows of x that can be nonzero
-    var lo = k if LEFT else 0
-    var hi = n if LEFT else (k + 2 if pair else k + 1)
+    ge_vector_finish[LEFT, REAL](k, n, k if LEFT else 0, n if LEFT else (k + 2 if pair else k + 1), pair, z, x, d, vec)
+
+
+@always_inline
+def ge_vector_finish[LEFT: Bool, REAL: Bool](
+    k: Int, n: Int, lo: Int, hi: Int, pair: Bool, z: F32Ptr, x: F32Ptr, d: I32Ptr, vec: F32Ptr
+):
+    """`ge_vector_unit` after the substitution: x, whose words outside lo .. hi - 1 are 0, times Z, the balancing d
+    undone, the norm and the phase; a complex pair's second vector written with its first."""
     comptime W = 1 if REAL else 2
     var ld = W * n
     var at = W * k
