@@ -390,7 +390,12 @@ V2_WORDS = ("ref", "refs", "dict", "array_value", "vector", "construct_lists", "
             # A SHAPED CALL VALUE (lane w560-array-params): an array / integers value with "shape" (and "dtype") is one
             # mojolearn_strided descriptor of that shape (any rank) and element type, MOJOLEARN_VALUE_STRIDED in its
             # kind (`_shaped`; member_cases_run.h mc_shaped_value)
-            "shaped_value")
+            "shaped_value",
+            # DAMAGED BYTES (a call form): {"damage": "$blob", "truncate": n | "flip": k, "as": "$bad"} is a copy of the
+            # saved bytes $blob (a save's or a state_save's) cut to its first n bytes, or with the byte at offset k
+            # changed, for a later load / state_load, which must refuse it in words (`_damage`; member_cases_run.h
+            # mc_damage)
+            "damage")
 #: the field word of EVERY_FIELD ("$k.*")
 EVERY_FIELD = "*"
 EVERY_FIELD_RE = re.compile(r"^(\$[A-Za-z0-9_]+)\.\*$")
@@ -444,8 +449,13 @@ CALL_FORMS = ("method", "attribute", "save", "load", "make", "clone", "set_param
               # version 2 (lane cases2)
               "function", "result", "training_digest", "get_param",
               # lane core-forms (V2_WORDS above)
-              "present", "get_params", "closed", "items_refuse", "state_save", "state_load", "attribute_cm")
-CALL_KEYS = set(CALL_FORMS) | {"on", "as", "values", "arrays", "expect", "refusal", "classes", "estimator", "note",
+              "present", "get_params", "closed", "items_refuse", "state_save", "state_load", "attribute_cm",
+              # changed saved bytes (V2_WORDS above)
+              "damage")
+#: a damage call's own keys: one of the two changes, then the flip's mask and the text its offset counts from
+DAMAGE_KEYS = ("truncate", "flip", "mask", "after")
+CALL_KEYS = set(CALL_FORMS) | set(DAMAGE_KEYS) | {
+                               "on", "as", "values", "arrays", "expect", "refusal", "classes", "estimator", "note",
                                "states",
                                # lane core-forms (B2): a plain fit made through mojolearn_member_call_named with a
                                # RESULT (its result object answered there)
@@ -1559,6 +1569,26 @@ def _as(case, c, call, required=False):
     return name
 
 
+def _damage(case, c, index):
+    """A damage call as (the saved bytes it copies, {"kind", "at", "after", "mask"}): "truncate" keeps the bytes before
+    the offset, "flip" exclusive-ors the byte at it with "mask" (1 .. 255, default 255: every bit). The offset counts from
+    the first byte; a negative one from the end; with "after" from the end of that text's first occurrence in the bytes
+    (either sign). That it lies inside the bytes is checked by the runner, which has them."""
+    blob = c["damage"]
+    if not isinstance(blob, str) or blob not in case.blobs:
+        case.fail("damage names an earlier save's or state_save's as", index)
+    kinds = [k for k in ("truncate", "flip") if k in c]
+    if len(kinds) != 1 or not _is_int(c[kinds[0]]):
+        case.fail("damage is one of truncate / flip, an integer offset", index)
+    mask = c.get("mask", 255)
+    if ("mask" in c and kinds[0] != "flip") or not _is_int(mask) or not 1 <= mask <= 255:
+        case.fail("mask is flip's: the bits changed, 1 .. 255", index)
+    after = c.get("after", "")
+    if not isinstance(after, str) or ("after" in c and not after):
+        case.fail("after is a text of the saved bytes", index)
+    return blob, {"kind": kinds[0], "at": c[kinds[0]], "after": after, "mask": mask}
+
+
 def _call(case, c, index, man):
     """One call of the case, checked and normalized (module note; the specification lists every form)."""
     _check_keys(case, c, CALL_KEYS, "a call", index)
@@ -1580,7 +1610,7 @@ def _call(case, c, index, man):
         cls = _state(case, n["on"], index)
         e = man.estimator(cls) if cls else None
     if op in ("function", "result", "training_digest", "get_param", "present", "get_params", "closed", "items_refuse",
-              "state_save", "state_load", "attribute_cm"):
+              "state_save", "state_load", "attribute_cm", "damage"):
         case.words.add(op)
     if op in ("present", "items_refuse", "attribute_cm"):
         # lane core-forms (B1, R13): an attribute of the state, by name (mojolearn_estimator_present /
@@ -1614,6 +1644,12 @@ def _call(case, c, index, man):
             case.fail("state_load names an earlier state_save's as", index)
         n["on"] = blob
         cls = case.blobs.get(blob) if isinstance(blob, str) else None
+    elif op == "damage":
+        n["on"], n["damage"] = _damage(case, c, index)
+        cls = case.blobs[n["on"]]
+        outputs = {"length"}
+    if op != "damage" and set(DAMAGE_KEYS) & set(c):
+        case.fail("%s are a damage call's" % " / ".join(DAMAGE_KEYS), index)
     if op == "function":
         # version 2 (lane cases2): a public function by path (mojolearn_function_find / _call; no dst, a RESULT)
         path = c["function"]
@@ -1762,7 +1798,9 @@ def _call(case, c, index, man):
         case.fail("values / arrays / classes are a method call's (values / arrays also a function call's)", index)
     if op == "function" and "classes" in c:
         case.fail("classes is a method call's", index)
-    n["as"] = _as(case, c, index, required=op in ("load", "make", "clone", "state_save", "state_load"))
+    if op == "damage" and refusal:
+        case.fail("a damage call asks the library nothing: the refusal is the later load's", index)
+    n["as"] = _as(case, c, index, required=op in ("load", "make", "clone", "state_save", "state_load", "damage"))
     if n["as"] and fn_outputs and all(_state_output(o) for o in fn_outputs):
         # lane w632 (module note): such a function answers its states and nothing else to name; the state is taken by
         # `states`, so a later `on` finds it (lane w631's held read_h5ad call named its answer and called get on that)
@@ -1776,7 +1814,7 @@ def _call(case, c, index, man):
     if n["as"]:
         if op in ("load", "make", "clone", "state_load"):
             case.states[n["as"]] = cls
-        elif op in ("save", "state_save"):
+        elif op in ("save", "state_save", "damage"):
             case.blobs[n["as"]] = cls
             case.outputs[n["as"]] = outputs
         else:
