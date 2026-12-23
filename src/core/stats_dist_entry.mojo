@@ -305,8 +305,9 @@ def _run(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall) raise
             c1[1] = _W_HALF
     elif m == DM_STATS:
         var letters = fn_text(a[_A_EXTRA], q[_I_EXTRA_COUNT]) if a[_A_EXTRA] != 0 else String("mv")
-        for letter in letters.codepoint_slices():  # small-loop(the letters of one short text)
-            if letter != "m" and letter != "v" and letter != "s" and letter != "k":
+        for k in range(letters.byte_length()):  # small-loop(the letters of one short text, by byte: m v s k)
+            var letter = Int(letters.as_bytes()[k])
+            if letter != 109 and letter != 118 and letter != 115 and letter != 107:
                 raise Error("ValueError: " + where + ": moments is made of the letters 'mvsk', got '" + letters + "'")
         if "m" in letters:
             names.append(String("mean"))
