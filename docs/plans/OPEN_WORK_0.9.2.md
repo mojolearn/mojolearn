@@ -373,13 +373,7 @@ fits, a judged verify lane, a fault arm, one library unit.
   from 0, 1, ..., so an arm that ignores the word on BOTH columns at once can pass unseen. Audit w689a narrowed (2):
   the three same_as twins now run the same problem through another route or class (the weighted ElasticNet, ElasticNet
   with l1_ratio 1 on the Gram kernel, MultiTaskLasso), so a route or a class's schema row that drops the selection or
-  the seed moves its twin (unless the dropped order equals the drawn one in all three epochs). (3) found by audit
-  w689a, not w689's: a saved `Lasso` / `ElasticNet` model file (`mojolearn-cd-1`, core/native_archive_writer.mojo
-  `native_archive_cd_members`) keeps alpha, l1_ratio, tol, fit_intercept and max_iter only, so a loaded model's
-  get_params() shows the defaults of selection, random_state, positive, precompute and warm_start whatever was fitted;
-  the fitted coefficients load right. The fix adds those words to the format's `hyper` / `meta` members (writer and
-  reader in core/, a shared-core change that owes every family's rebuild: the orchestrator's call, with the next
-  change to the archive format).
+  the seed moves its twin (unless the dropped order equals the drawn one in all three epochs).
 
 - (lane w665, 2026-12-23) `warm_start=True` is served for `RandomForest*`, `ExtraTrees*` and `RandomTreesEmbedding`.
   Owed, each refused in words until done: (1) `IsolationForest(warm_start=True)`: its member keeps the forest resident
@@ -389,9 +383,8 @@ fits, a judged verify lane, a fault arm, one library unit.
   .tsv row isolation_forest.json 219); (2) `oob_score=True` while adding trees to a `RandomForest*`: an out-of-bag pass
   after the fit over the RF draws of every tree (the host oracle's `host_sampled_rows` arms and the device's), as
   `_et_oob` is for ExtraTrees: the exact piece is a compile-time RF-draw variant of the ExtraTrees pass's mask step on
-  both columns (refused_params row forest.json 243); (3) DONE by audit w665a: a loaded forest warm-starts (the model
-  file's optional `importance_accumulator`); (4) the gradient boosting estimators' `warm_start` (the four gbdt.json
-  rows: adding stages, `_resize_state`); (5) (audit w665a) `oob_score=True` with `n_estimators` unchanged on a forest
+  both columns (refused_params row forest.json 243); (3) the gradient boosting estimators' `warm_start` (the four
+  gbdt.json rows: adding stages, `_resize_state`); (4) (audit w665a) `oob_score=True` with `n_estimators` unchanged on a forest
   fitted without it: scikit-learn computes the out-of-bag score over the existing trees, here refused in words (the
   ExtraTrees pass could serve it from `_warm_plan`'s early return with the fit's X and y; the RF layout needs (2)).
 - (audit w656a, 2026-12-23) SciPy's frozen distribution methods that have no function form here yet: `mean`, `var`,
@@ -428,88 +421,25 @@ fits, a judged verify lane, a fault arm, one library unit.
   class-0 weight kept in the fit's export beside the node moments (a new export block, a store version and the
   model file's block), so `_tree_arrays` clips every node's value and forms the impurity from the true weights, and
   `_ccp_prune` gives a collapsed node its clipped value.
-- `partial_dependence(method='auto')` is always 'brute' (scikit-learn: 'recursion' for trees); the inspection
-  functions have no end-to-end judged answer.
-- `cv_results_` (RidgeCV, RidgeClassifierCV) has no fault arm; RidgeCV with one alpha reports `best_score_` 0.
-- RANSAC's infinite defaults are written `1e308` in the schema, not the schema's infinite-default form.
-- TF-IDF converts its counts float64 -> float32 -> float64 around the device call (keep weights as float32 state).
-- ETS re-estimates its parameters at every predict (estimate once, keep); KalmanFilter lacks pykalman's
-  `filter_update`; a sparse-input case for the csgraph Laplacian; a verify test for reuse + refit with two devices.
-- Softmax copies still outside the one body: neuralops edge and molecule softmax, the glm cuML kernel, the training
-  LM vector rows, `nn_attention` / `nn_qkv` hardware max.
-- `metrics.check_scoring` and the other 57 functions with no verify test (mostly diagnostics): judge or exempt each.
-- `src/mixture/NOT_IMPLEMENTED.tsv:3-11` lists options the schema now serves (stale).
-- Tombstones: `experiments/removed/RadiusNeighbors.patch` has no manifest row; refresh the R2 copy of the store; 95
-  patches are regenerations (recorded as such).
-- SciPy's names outside SciPy's modules beyond T2 (ndimage under `image` / `medimg`, QMC, `dpss`, `expm_multiply`):
-  moved by their tasks; check none is left after B.
-- DONE by lane w649 (item 1; compile, run and the arm owed to the orchestrator): `linalg.expm` of one matrix of order
-  >= 64 takes gemm/linalg_expm_wide.mojo `lin_expm_wide` (the kit's GEMM, `LinKit.onenorm` / `max_word` over the
-  image's existing max reduction XD_DEV_REDUCE / XD_REDUCE, `LinKit.gesv`); the decisions are pkpd/expm_bodies.mojo's
-  shared scalar functions. Still one thread per matrix below order 64 (a stack fills the column there).
-- DONE by lane w649 (item 2; compile, generator run and the arm owed to the orchestrator): `linalg.matmul` of stacks
-  through the generator's new output form "lead_of" (core/function_call.mojo `function_output_lead`: sized, checked,
-  allocated and minted by the call; the rank-2 path is the plain form) and gemm/linalg_fn_entry.mojo `_matmul_stack`
-  (one GEMM per product). Audit w649a: a 1-D operand is served as numpy promotes it (the core's shape words,
-  `function_output_drop`), a stack by one matrix is ONE GEMM, and the fast float64 route serves stacks. STILL OPEN: a
-  general stack (b stacked, or a stretched or transposed) is one GEMM launch per product: the linalg table has no
-  batched GEMM (no batched or strided-batched op in gemm/ or x_decomp/); one launch over the stack needs a new table
-  operation (host and device bodies, one fold order per cell, the batch-invariance clause of
-  gemm/IDENTICAL_FP32_CONTRACT.md 6.1), then the per-product loop of `_matmul_stack` is removed.
-- Audit w649a: `linalg.expm`'s wide route reads 4 to 10 small downloads per matrix (was up to 86); the degree and
-  scaling decisions stay on the host because each decides whether the next product is computed. Its threshold (order
-  64) is cost reasoning in gemm/linalg_expm_wide.mojo; a measurement of the cross-over (orders 32 to 128, NVIDIA)
-  is owed when Andrew asks for measurement.
-- Lane w620b (2026-12-23), PARITY DEFECTS: names of the schema that a language's template leaves out (each listed in
-  its generated header's "NOT OFFERED" block; inventory `~/mojolearn-evidence/w620b/not_offered_whole.txt`, counts per
-  file `not_offered_counts.txt`). FIXED by w620b: Julia's cumsum and cumprod (unexported, `Mojolearn.cumsum`), Julia's
-  Checkpoint.open (`Base.open(::Type{Checkpoint}; ...)`), and the Mojo API's X-only fit of every fit whose y is
-  optional (UMAP's and 35 others). FIXED by w620c (2026-12-23, lane/w620-cross-language-once; each in its template's
-  general mechanism, regenerate and compile): C++ `clip_grad_norm_` (a required in-place array is the caller's own
-  Input, cpp_template `function_reason`); C++ and MATLAB ProphetForecaster (a rank-1 X; Rust already offered it);
-  Python FeatureHasher and DictVectorizer (a keyword is refused only when the method takes an input of its name);
-  Lean TfidfTransformer, FeatureHasher, DictVectorizer and the other 126 methods of another operation returning the
-  model (lean/c/mojolearn_lean.c routes them to the RESULT call); C++ the same 141 methods (`self_call`); Mojo
-  GradientBoosting and ParamGroup (`kwargs_keys` / `kwargs_values`), Mamba1/2/3Block and TransformerBlock (an array
-  block's method is the admit form; `with_arrays`), the 21 table constants (a function of the constant's name:
-  List[String] / List[Int] / List[Float64] or TreeValue), and a rank-3 X in every generated method (rows, steps,
-  features: `steps_variant`, mojo_api/member.mojo `f32_steps`), so the cross-language test has the spoc case
-  (SIGNAL_SPATIAL). STILL OPEN, method-level, each a general mechanism of its template (inventory of every header line:
-  `~/mojolearn-evidence/w620c/not_offered_blocks.txt`, by reason `reasons.txt`): RESULT attributes with no reader
-  (Julia 102, C++ 102, Mojo 101); Mojo's text attributes (34), rows / self through call_named (47), a result-form
-  method taking y (22), X of dtype "given" (21: a "given" X is also a ragged U8 text, so List[Float32] is not its form
-  in general), I64 and C64 outputs (12), method keywords (24: Member's call takes none), "a method without X" (85, less
-  the array-block methods now admit); C++ dtype ESTIMATOR outputs (14) and byte-string lists (5); Julia's Base.close
-  methods (11: the runtime's close frees the model; the core's close of a Checkpoint / session needs its own name) and
-  the 6 names that meet a model field; R's in-place arrays (17: R has copy semantics; the nearest form returns the
-  written arrays); scalar answers of a non-SCORE operation (Julia 5, Lean 5); Go and Rust AdaBoost staged_score (y on a
-  PREDICT call). By a language's own rule, not a defect: BF16 in R and MATLAB (no bfloat16 type: the other dtypes of
-  the same array are passed), R / MATLAB out= (no caller array is written: the product is returned), molecule and
-  term parts in R and Julia (the language passes the whole value, the core reads no separate part), Lean's hidden
-  construction methods (the adapter's own call).
-- Lane w646 (2026-12-23, lane/w646-method-parity), METHOD PARITY: the grouped table is
-  `docs/plans/method_parity_2026-12-23.tsv` (class, languages, before, after, decision). FIXED by a mechanism each:
-  RESULT attributes in C++ (Model::attribute_result), Julia (the one `_present` read) and Mojo (Member.attribute_answer);
-  Mojo's text-list and dtype-by-read attributes, named methods taking y / sample_weight, rows methods with y (AdaBoost
-  staged_score: Member.call_sized) and I64 rows outputs; R's in-place arrays (returned copies, rich$returns); Julia's
-  Base.close of a class (its own type, then the free) and `in` (Python __contains__). STILL OPEN (the table's OPEN rows,
-  each with what it needs): Mojo X of dtype given / C64 (23), rows / self through call_named (47), X-less methods (85),
-  non-fit keywords and scalar queries (~45); Lean namespace clashes (~32); a non-fit call returning the model in C++ and
-  Lean (273); C++ ESTIMATOR / byte-string attributes (19); non-SCORE scalars in Julia and Lean (10); y on a rows call in
-  Go, Rust and C++ (6); a shared cross-language case that reads an attribute (the case runners run methods only: lane
-  w632 owns them).
-- Lane w660 (2026-12-23, lane/w660-parity-rest), THE LAST FOUR OPEN GROUPS of `method_parity_2026-12-23.tsv`, each
-  a mechanism of its template and runtime (regenerate Julia, Lean, C++, Mojo and compile): one number from a non-SCORE
-  call in Julia (julia_template `scalar_call`, runtime.jl `_one_number`) and Lean (the stale reason deleted: the C shim
-  already reads the RESULT); C++ ESTIMATOR attributes and byte-string lists (Model::estimator_attribute,
-  Model::byte_items_attribute); Mojo keywords on non-fit methods (mojo_template `call_keywords` / `_keyword_lines`,
-  Member.call_keyworded / score_keyworded, NamedOutputs.into); Lean taken names (the core name for `public_taken`, a
-  trailing "_" for any other, `taken_name`). Audit w660a closed what w660 left: Lean's 4 binder clashes (Session.eye,
-  Sobol.random_base2, LanguageModelTrainer.load_state_dict, Sequential.load_state_dict: the argument escaped by the
-  same trailing "_", lean_template `method_binder_map`), Mojo's `_labels` / `_text` companions with the keywords, Julia's
-  C64 rows (RealSHT) and Julia / Lean's non-fit class-code y (as Go). Left by rule only (method_parity row "WHAT EACH OF
-  THE FOUR LANGUAGES STILL LEAVES OUT"). Owed: the orchestrator's generator run, tool tests and the compile of the
-  regenerated Julia, Lean, C++ and Mojo adapters.
+- `partial_dependence(method='auto')` is always 'brute' and 'recursion' is refused (model_selection/inspection_run.mojo);
+  scikit-learn's 'auto' is 'recursion' for DecisionTreeRegressor, RandomForestRegressor and gradient boosting without
+  an init, when sample_weight is None and kind is 'average'. What it needs: a query of the forest member over its node
+  arrays (one weighted traversal per grid point and tree, each branch weighted by weighted_n_node_samples, folded up
+  from the node moments by `_fold_tree_moments`), and the same for gradient boosting, whose trees keep no node weights
+  (gbdt/: its fit's export has to keep each leaf's row weight first). permutation_importance has no answer worked by
+  hand: its numbers depend on this library's own shuffles (its digest and the arm coverage-inspection-mean-and-grid
+  cover it).
+- Machine run owed (tombstone of RadiusNeighbors): `shasum -a 256 experiments/removed/RadiusNeighbors.patch`, then the
+  row `RadiusNeighbors.patch <TAB> 110688 <TAB> <sha256> <TAB> 5f409439c745be0fb8c81baa4a979afe8a1af488` (its size and
+  git blob, read from the tree) ADDED to experiments/tombstones/removed_patches.tsv; then the R2 copy of the store
+  refreshed from experiments/removed/.
+- `linalg.matmul` of a general stack (b stacked, or a stretched or transposed) is one GEMM launch per product: the
+  linalg table has no batched GEMM (no batched or strided-batched op in gemm/ or x_decomp/); one launch over the stack
+  needs a new table operation (host and device bodies, one fold order per cell, the batch-invariance clause of
+  gemm/IDENTICAL_FP32_CONTRACT.md 6.1), then the per-product loop of gemm/linalg_fn_entry.mojo `_matmul_stack` is
+  removed.
+- Machine run owed when Andrew asks for a measurement: `linalg.expm`'s cross-over between the batched and the wide
+  route (gemm/linalg_expm_wide.mojo, threshold order 64 by cost reasoning), orders 32 to 128 on NVIDIA.
 - Lanes w620b / w620c: ONNX import and a Hugging Face checkpoint are not cross-language cases. The packaged models ARE
   in every language's package (the native archive's models/, lane w526: bert_tiny.onnx 17,562,134 bytes,
   mobilenet_v3_small.onnx 10,442,774, mnist-12-opset13.onnx 26,143), and since w620c
