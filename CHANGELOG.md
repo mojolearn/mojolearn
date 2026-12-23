@@ -947,6 +947,14 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   with the gradient of `digamma` in the autograd sessions, whose float32 trigamma now also has values below 0 (it
   gave NaN there) and changes in its last bits. The float32 `gammaln` and `digamma` between -1/2 and 0 now take the
   fraction of their reflection exactly and change there.
+- **Sixty-two more functions of `special`**, with SciPy's names and arguments, on the CPU and every GPU, the same bits
+  on each. The gamma family (`gamma`, `loggamma`, `rgamma`, `gammasgn`, `beta`, `betaln`, `poch`, `multigammaln`) and
+  counting (`comb`, `perm`, `binom`, `factorial`, `factorial2`, `factorialk`); the error functions (`erfinv`,
+  `erfcinv`, `erfcx`, `erfi`, `dawsn`, `wofz`, `voigt_profile`, `fresnel`); `kl_div`, `huber` and `pseudo_huber`;
+  `cbrt`, `exp2`, `exp10`, `cosm1`, `powm1`, `exprel`, `sinc`, `agm`; angles in degrees (`sindg`, `cosdg`, `tandg`,
+  `cotdg`, `radian`); `expi`, `exp1`, `expn`, `shichi`, `sici`, `spence`; and the Bessel functions of a real order
+  (`jv`, `jn`, `yv`, `iv`, the scaled `jve`, `yve`, `ive`, and `j0`, `j1`, `y0`, `y1`, `yn`, `i0e`, `i1`, `i1e`, `kn`,
+  `k0e`, `k1e`).
 - **The distribution tails.** `special.betainc`, `betaincc`, `betaincinv`, `betainccinv`, `gammainc`, `gammaincc`,
   `gammaincinv`, `gammainccinv`, `stdtr`, `stdtrit`, `chdtr`, `chdtrc`, `chdtri`, `fdtr`, `fdtrc`, `fdtri`, `gdtr`,
   `gdtrc` and `log_ndtr`, with SciPy's names and the same ufunc form, and the distribution methods `cdf`, `sf`,

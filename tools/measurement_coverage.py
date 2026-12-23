@@ -360,6 +360,16 @@ NOT_MEASURED = (
                     "log1p", "expm1", "xlogy", "xlog1py", "entr", "rel_entr", "softplus", "i0",
                     # lane w530-t19: the zeta body is timed inside the tape's digamma backward (its trigamma)
                     "zeta", "polygamma")],
+    # lane w744: the elementwise functions of core/schema/functions/special_elementwise.json and
+    # special_elementwise_bessel.json
+    *[("mojolearn.special." + _name, "an elementwise special function (scipy.special's): one scalar evaluation, or a "
+       "bounded series or fraction, per element; no algorithm to race")
+      for _name in ("gamma", "loggamma", "rgamma", "gammasgn", "beta", "betaln", "poch", "multigammaln", "binom",
+                    "comb", "perm", "factorial", "factorial2", "factorialk", "erfinv", "erfcinv", "erfcx", "erfi",
+                    "dawsn", "wofz", "voigt_profile", "fresnel", "kl_div", "huber", "pseudo_huber", "cbrt", "exp2",
+                    "exp10", "cosm1", "powm1", "sinc", "exprel", "sindg", "cosdg", "tandg", "cotdg", "radian", "agm",
+                    "expi", "exp1", "expn", "shichi", "sici", "spence", "jv", "jve", "jn", "yv", "yve", "yn", "iv",
+                    "ive", "kn", "j0", "j1", "y0", "y1", "i0e", "i1", "i1e", "k0e", "k1e")],
     # lane w530-t2 (2026-12-20): the distribution tails of core/schema/functions/special_tails.json and the six
     # distributions' methods of stats_<distribution>.json, on the one tail body core/tails_d64.mojo; a standalone call
     # is one scalar evaluation per element (no algorithm to race); the body is timed inside the statistics tests,
