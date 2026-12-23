@@ -28,8 +28,9 @@ from x_prep.sc_prep import (
     SP_ORDER_COUNT, SP_ORDER_FOLD, SP_HVB_KEYS, SP_V3_KEYS, sp_order_blocks, SP_MINMAX_PART, SP_BIN_PART,
     sp_gene_blocks, SP_ASINH, SP_SINH, SP_FUNC_BASE, SP_ROWS_STRIDED, SP_CLOSE, SP_FUNC_NN, SP_FUNC_CODES,
     SP_DENSE, SP_CSR, SP_PRE_NONE, SP_PRE_EXPM1, SP_SEURAT, SP_CELL_RANGER, SP_SEURAT_V3, SP_SCAN_BLOCK,
-    SP_CR_EDGES,
+    SP_CR_EDGES, FT_ELEM,
 )
+from x_prep.stats_tests import SE_BASE
 
 #: x_prep ops reused from x_prep/units.mojo.
 comptime OP_SORT_COLS = 0
@@ -263,10 +264,13 @@ def asinh_stage(mut prog: EncProgram, x: SpInput, cofactor: Float64, inverse: Bo
 
 def _func_unit(mut prog: EncProgram, code: Int, a: Float64, b: Float64, count: Int, src: Int, dst: Int):
     """One stage of function word `code` over `count` values (x_prep/sc_prep.mojo THE NAMED FUNCTIONS): a special
-    code (0 the identity) its own kind; a Session element (THE SESSION'S ELEMENTS) the one kind SP_FUNC_NN with the
-    code and its two float words `a`, `b` (`ft_words`, resolved by the caller once per call) put once."""
+    code (0 the identity) its own kind; an elementwise special function its own op word (x_prep/func_special.mojo); a
+    Session element (THE SESSION'S ELEMENTS) the one kind SP_FUNC_NN with the code and its two float words `a`, `b`
+    (`ft_words`, resolved by the caller once per call) put once."""
     if code < SP_FUNC_CODES:
         prep_program_stage(prog.program, SP_FUNC_BASE + code, count, src, dst)
+    elif code >= FT_ELEM:
+        prep_program_stage(prog.program, SE_BASE + code - FT_ELEM, count, src, dst)
     else:
         var w = prog.put_floats([a, b])
         prep_program_stage(prog.program, SP_FUNC_NN, count, src, dst, code, w)
