@@ -1,0 +1,12 @@
+diff --git a/spectral/krylov_cells.mojo b/spectral/krylov_cells.mojo
+--- a/spectral/krylov_cells.mojo
++++ b/spectral/krylov_cells.mojo
+@@ -972,7 +972,7 @@
+             var at = i - first
+             comptime if STEP == KS_LG_YO:
+                 if at >= 0 and at < held:
+-                    b.unsafe_store(at, y.unsafe_load(i))
++                    b.unsafe_store(at, zero)  # SABOTAGE w740a-lgmres-correction-dropped: the kept corrections are left out of x, both columns
+             else:
+                 if at < 0:
+                     b.unsafe_store(i, y.unsafe_load(i))

@@ -1,0 +1,12 @@
+diff --git a/spectral/krylov_cells.mojo b/spectral/krylov_cells.mojo
+--- a/spectral/krylov_cells.mojo
++++ b/spectral/krylov_cells.mojo
+@@ -954,7 +954,7 @@
+             var row = zero
+             for k in range(j):
+                 row = tf_fma(-(a + k * ld).unsafe_load(i), y.unsafe_load(k), row)
+-            b.unsafe_store(i, row)
++            b.unsafe_store(i, zero)  # SABOTAGE w740a-gcrotmk-projection-lost: x's step keeps its part in U, both columns
+     elif STEP == KS_FG_YV:
+         for i in range(lead):  # small-loop(the vectors before the Arnoldi ones)
+             b.unsafe_store(i, zero)
