@@ -769,7 +769,7 @@ def _cubature[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: In
     var shape = _value_shape(plans, program)
     var c = C(plans^)
     var r = cubature_run(c, program, _words(args), low, high, q[_I_WORD], f[2], f[3],
-                         q[_I_LIMIT] if q[_I_LIMIT_GIVEN] != 0 else -1, points)
+                         max(q[_I_LIMIT], 0) if q[_I_LIMIT_GIVEN] != 0 else -1, points)
     var count = len(r.low) // d
     var corners: List[Int] = [count, d]
     var each = List[Int](length=1, fill=count)

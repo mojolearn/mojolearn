@@ -432,8 +432,9 @@ degenerate case's vertex and leave the optimum.
   with it is false), where this one answers 2; QUADPACK's qelg leaves its mark in the table's last place when three sums
   agree, so a later sum would be extrapolated against 1.8e308.
 - `scipy.integrate`: the quadrature functions and `solve_bvp` evaluate their programs in 64-bit words (lane w763), so the
-  default tolerances are met as SciPy's are. `cubature` stops cutting boxes at an error of 2.2e-15 of the integral of
-  `|f|` ('not_converged'), where SciPy goes on without end over an integral of 0 with `atol=0`. `odeint` runs
+  default tolerances are met as SciPy's are; a number written in a program keeps its float64 digits and `qmc_quad`'s
+  points are float64 (lane w763a). `cubature` answers 'not_converged' at once where only rounding is left (an integral of
+  0 with `atol=0`), where SciPy cuts its 10000 times first and answers the same. `odeint` runs
   `solve_ivp`'s BDF, not LSODA.
 
 ## (c) Agent tasks, lane-sized, no two editing one file
