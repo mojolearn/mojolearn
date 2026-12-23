@@ -18,14 +18,17 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `GCNConv`, `SAGEConv`, `MoEBlock` and an `Embedding` without a table draw their weights, and `Dropout2d` its masks, in
   turn from one fixed sequence, as PyTorch's layers draw from its default generator: two layers of one shape differ,
   and every run and every device gives the same ones. `random_state` now defaults to None (it was 0, which gave every
-  layer of one shape the same weights); pass a seed for chosen weights. Loading a saved layer takes no draw. The draws
-  belong to the first thread that makes one; another thread is refused and passes seeds. Layers inside a `Sequential`
-  are initialised from the model's own seed, as before.
+  layer of one shape the same weights); pass a seed for chosen weights. Loading a saved layer takes no draw. One more
+  unseeded layer moves the draws of those made after it, as in PyTorch; layers made at the same time on several threads
+  take their draws in the order they happen to be made, so give those seeds. Layers inside a `Sequential` are
+  initialised from the model's own seed, as before.
 - **A `Session`'s random operations without a seed draw afresh at every call.** `dropout`, `randn_like`, `randperm`,
   `gamma_sample`, `poisson_sample`, `multihead_attention`, `positional_encoding` and `dmpnn` with no `seed` and no
   `counter` (`randperm`: `epoch`), and `scan` and `checkpoint` with no `counter`, take the session's next draw: three
   dropouts give three masks, and every run gives the same three. They repeated one draw before. With a `seed` or a
-  `counter` given they draw what they drew.
+  `counter` given they draw what they drew. `Session.reset` keeps the session's place in its draws, and
+  `Session.save_state` / `load_state` carry it, so a resumed loop meets the masks the interrupted one would have; a
+  state file saved by an earlier version is refused by name.
 
 ### mojolearn.nn.init
 
@@ -36,9 +39,9 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   float64 array is filled with the float32 values) and returns its values; the refusals are PyTorch's words. The
   values come from the `generator` given (a `Generator`, its next stream) and are the same on every device; with
   `generator=None` the calls of a program draw in turn from one default `Generator(0)`, which moves on at each call as
-  PyTorch's does: two layers of one shape differ, and every run draws the same values. Only one thread may draw
-  without a `Generator`; a second thread is refused and passes its own. A model's parameter is set through
-  its state dict: `sd = model.state_dict(); nn.init.kaiming_uniform_(sd['0.weight']); model.load_state_dict(sd)`.
+  PyTorch's does: two layers of one shape differ, and every run draws the same values. Calls made at the same
+  time on several threads take their values in the order they happen to run: give each thread a `Generator` of its
+  own. A model's parameter is set through its state dict: `sd = model.state_dict(); nn.init.kaiming_uniform_(sd['0.weight']); model.load_state_dict(sd)`.
 - `Generator.kaiming_uniform`, `xavier_uniform`, `kaiming_normal` and `xavier_normal` are removed: use the
   `nn.init` functions. `Generator.kaiming_uniform(shape, fan_in, a=None)` meant a = sqrt(5) (bound 1 / sqrt(fan_in));
   `nn.init.kaiming_uniform_`'s default is PyTorch's a = 0 (bound sqrt(6 / fan_in)).
