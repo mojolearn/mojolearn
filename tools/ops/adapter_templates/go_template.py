@@ -2807,6 +2807,10 @@ def functions_go(plans, names):
         out += frozen_go(names, [f for f in functions if f["path"] in made])
     except (ValueError, KeyError) as why:
         out += ["// LEFT: the frozen distributions: %s" % " ".join(str(why).split()), ""]
+    try:
+        out += objects_go(names, [f for f in functions if f["path"] in made])
+    except (ValueError, KeyError) as why:
+        out += ["// LEFT: the objects that hold a fit: %s" % " ".join(str(why).split()), ""]
     # (2026-12-14: `functionsByPath`, every wrapper by its core path for the conformance runner, is deleted with that
     # runner: the Go adapter's test is its forms test over the stub library, stub_forms_typed_test.go calling the
     # wrappers by name)
@@ -2873,6 +2877,115 @@ def frozen_go(names, functions):
                     "func (d %s) %s(%s) (Outputs, error) {" % (typ, method, ", ".join(formals)),
                     "\treturn %s(%s)" % (go, ", ".join(call + [options])),
                     "}", ""]
+    return out
+
+
+def objects_go(names, functions):
+    """lane w779 (plan.objects): the objects that hold a fit (scipy.interpolate's classes): `s, err :=
+    NewInterpolateCubicSpline(x, y, InterpolateCubicSplineBcType("natural"))`, an InterpolatePPoly, then `s.Call(t)`,
+    `s.Derivative()`. A type per object with methods over runtime_objects.go `heldFit`, a constructor per object: its
+    arrays in the reference's order, everything else options by the reference's names (the fit's own options, or With).
+    The rows are data; each method is one call of a function's wrapper's function. A row with its fit's own name
+    (make_interp_spline) is Python's: here the function answers t, c and k, which NewInterpolateBSpline takes."""
+    rows = [o for o in plan.objects(functions) if not o["same_name"]]
+    out = []
+
+    def strings(items):
+        return "[]string{%s}" % ", ".join(go_str(n) for n in items) if items else "nil"
+
+    def value(v):
+        return "Bool(%s)" % ("true" if v else "false") if isinstance(v, bool) else "Str(%s)" % go_str(v)
+
+    def rules(items):
+        return "[]objectRule{%s}" % ", ".join("{%s, %s, %s, %s}" % (
+            go_str(r["param"]), value(r["value"]), go_str(r["when"][0] if r["when"] else ""),
+            go_str(r["when"][1] if r["when"] else "")) for r in items) if items else "nil"
+
+    def split(f, taken):
+        """The function's arrays (heldArray rows) and values among `taken`, in its signature's order."""
+        arrays = {a["name"]: a for a in f["arrays"]}
+        order = [s["name"] for s in f["signature"] if s["name"] in taken]
+        return ("[]heldArray{%s}" % ", ".join("{%s, %s, %s}" % (
+            go_str(n), go_rank(arrays[n]), "true" if arrays[n].get("list") else "false") for n in order if n in arrays),
+            strings([n for n in order if n not in arrays]))
+
+    def fn_var(f):
+        return "fn" + FORMS["functions"][f["path"]]["go"]
+
+    def formal(name, spec):
+        return "%sArg %s" % (lower_camel(name), "[]Array" if spec.get("list") else "Array")
+
+    def given(name, spec):
+        return "%s: %s" % (go_str(name), "%sArg" % lower_camel(name) if spec.get("list")
+                           else "{%sArg}" % lower_camel(name))
+    types, vars_ = {}, {}
+    for o in rows:
+        base = pascal(o["module"]) + pascal(o["name"])
+        vars_[o["name"]] = names.take("obj" + base, "the row of %s.%s" % (o["module"], o["name"]))
+        if o["makes"] == o["name"]:
+            types[o["name"]] = names.take(go_name(base, "function"), "the object %s.%s" % (o["module"], o["name"]))
+    for o in rows:
+        path = "%s.%s" % (o["module"], o["name"])
+        specs = {s["name"]: plan.object_spec(o, s["name"]) for s in o["signature"]}
+        arrays = [s["name"] for s in o["signature"] if specs[s["name"]][0]]
+        values = [s["name"] for s in o["signature"] if not specs[s["name"]][0]]
+        fit_arrays, fit_values = split(o["fit"], set(o["fit_takes"])) if o["fit"] else ("nil", "nil")
+        typ = types[o["makes"]]
+        ctor = names.take("New" + go_name(pascal(o["module"]) + pascal(o["name"]), "function"), "the constructor of %s" % path)
+        out += ["var %s = &objectRow{" % vars_[o["name"]],
+                "\tname: %s, makes: %s," % (go_str(path), go_str("%s.%s" % (o["module"], o["makes"]))),
+                "\tfit: %s, fitArrays: %s, fitValues: %s," % (fn_var(o["fit"]) if o["fit"] else "nil", fit_arrays, fit_values),
+                "\tkeeps: %s, numbers: %s," % (strings([k for k, _ in o["keeps"]]), strings([k for k, v in o["keeps"] if v])),
+                "\ttakes: %s, holds: %s," % (strings(values), strings(o["holds"])),
+                "\tdefaults: %s," % rules(o["defaults"]), "}", ""]
+        optional = [n for n in arrays if specs[n][1]["optional"]]
+        out += ["// %s is %s: %s%s%s" % (ctor, path, sentence(o["doc"]),
+                                         " Its options, by name: %s." % ", ".join(values) if values else "",
+                                         " nil: %s not given." % " or ".join(optional) if optional else ""),
+                "func %s(%s) (%s, error) {" % (ctor, ", ".join([formal(n, specs[n][1]) for n in arrays]
+                                                              + ["opts ...Option"]), typ),
+                "\th, err := newHeldFit(%s, map[string][]Array{%s}, opts)" % (
+                    vars_[o["name"]], ", ".join(given(n, specs[n][1]) for n in arrays)),
+                "\treturn %s{h}, err" % typ, "}", ""]
+    for o in rows:
+        if o["makes"] != o["name"]:
+            continue
+        typ = types[o["name"]]
+        out += ["// %s is an object of %s.%s: %s Array(name) is an array it holds (%s)." % (
+                    typ, o["module"], o["name"], sentence(o["doc"]), ", ".join(o["kind"]["arrays"])),
+                "type %s struct{ heldFit }" % typ, ""]
+        for m in o["kind"]["methods"]:
+            f = m["function"]
+            method = "Call" if m["name"] == "__call__" else go_name(pascal(m["name"]), "function")
+            var = names.take("met" + pascal(o["module"]) + pascal(o["name"]) + method, "%s.%s's %s" % (
+                o["module"], o["name"], m["name"]))
+            spec = {a["name"]: a for a in f["arrays"]}
+            own_arrays = [a for a in m["own"] if a["array"]]
+            own_values = [a for a in m["own"] if not a["array"]]
+            got_arrays, got_values = split(f, set(m["held"]) | {a["argument"] for a in m["own"]})
+            out += ["var %s = &objectMethod{" % var,
+                    "\tname: %s, fn: %s," % (go_str(m["name"]), fn_var(f)),
+                    "\tarrays: %s, values: %s," % (got_arrays, got_values),
+                    "\town: []ownValue{%s}," % ", ".join("{%s, %s, %s}" % (
+                        go_str(a["name"]), go_str(a["argument"]), "true" if a["held"] else "false") for a in own_values),
+                    "\tanswers: %s, sets: %s," % (vars_[m["answers"]] if m["answers"] else "nil", rules(m["sets"])),
+                    "}", ""]
+            formals = [formal(a["name"], spec[a["argument"]]) for a in own_arrays] + ["opts ...Option"]
+            own = "map[string][]Array{%s}" % ", ".join(
+                "%s: %s" % (go_str(a["argument"]), "%sArg" % lower_camel(a["name"]) if spec[a["argument"]].get("list")
+                            else "{%sArg}" % lower_camel(a["name"])) for a in own_arrays) if own_arrays else "nil"
+            says = "// %s is %s with what the object holds%s%s." % (
+                method, FORMS["functions"][f["path"]]["go"], "; its options: %s" % ", ".join(
+                    a["name"] for a in own_values) if own_values else "",
+                "; it answers another %s" % types[m["answers"]] if m["answers"] else "")
+            if m["answers"]:
+                if own_arrays:
+                    raise ValueError("go_template: %s.%s answers an object and takes arrays" % (o["name"], m["name"]))
+                out += [says, "func (o %s) %s(opts ...Option) (%s, error) {" % (typ, method, types[m["answers"]]),
+                        "\th, err := o.like(%s, opts)" % var, "\treturn %s{h}, err" % types[m["answers"]], "}", ""]
+            else:
+                out += [says, "func (o %s) %s(%s) (Outputs, error) {" % (typ, method, ", ".join(formals)),
+                        "\treturn o.ask(%s, %s, opts)" % (var, own), "}", ""]
     return out
 
 

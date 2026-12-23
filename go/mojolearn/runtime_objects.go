@@ -1,0 +1,232 @@
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+
+// THE OBJECTS THAT HOLD A FIT (hand-written, generic; lane w779). scipy.interpolate's classes, from the manifest's
+// "objects": the generated New<Object> calls the object's fit once and holds its outputs and the arguments its methods
+// take; each generated method is one call of a public function with them. Nothing is computed here, and nothing here names
+// an object, an argument or a function: the generated rows do.
+
+package mojolearn
+
+import "fmt"
+
+// heldArray is an array a function takes: its name and rank word (fnArray), whether it is a list of arrays.
+type heldArray struct {
+	name string
+	rank int
+	list bool
+}
+
+// objectRule says what a held argument is that was not given: value, always (when "") or where the argument `when` is the
+// text `is`.
+type objectRule struct {
+	param string
+	value Value
+	when  string
+	is    string
+}
+
+// objectRow is an object: whose methods it has, the function called at construction (nil: none), the outputs kept (those
+// in numbers one integer each), its arguments (takes: the values), which it holds, their rules.
+type objectRow struct {
+	name, makes string
+	fit         *function
+	fitArrays   []heldArray
+	fitValues   []string
+	keeps       []string
+	numbers     []string
+	takes       []string
+	holds       []string
+	defaults    []objectRule
+}
+
+// ownValue is a method's own value: its name, the function's, whether it stands for a held one when given.
+type ownValue struct {
+	name, target string
+	falls        bool
+}
+
+// objectMethod is a method: its function, the arrays and values that one gets (held or the method's own), the row whose
+// object the outputs make (nil: the outputs are the answer), the rules on that object's held values.
+type objectMethod struct {
+	name    string
+	fn      *function
+	arrays  []heldArray
+	values  []string
+	own     []ownValue
+	answers *objectRow
+	sets    []objectRule
+}
+
+// heldFit is what an object holds. The arrays given by the caller are held as they are (never copied): change one and the
+// object's next call sees it.
+type heldFit struct {
+	kind   string
+	arrays map[string][]Array
+	values map[string]Value
+}
+
+// Array is the array the object holds under this name (a spline's coefficients "c"), nil when it holds none.
+func (h heldFit) Array(name string) Array {
+	if a := h.arrays[name]; len(a) == 1 {
+		return a[0]
+	}
+	return nil
+}
+
+func contains(names []string, name string) bool {
+	for _, n := range names {
+		if n == name {
+			return true
+		}
+	}
+	return false
+}
+
+func (v Value) isText(text string) bool { return v.hasText && v.text == text }
+
+// ruled sets the held values the rules say, the first that holds of each argument.
+func ruled(held map[string]Value, rules []objectRule, seen map[string]Value, over bool) {
+	done := map[string]bool{}
+	for _, r := range rules { // small-loop(the schema's rules, at most two)
+		if v, given := held[r.param]; done[r.param] || (!over && given && v.kind != None().kind) {
+			continue
+		}
+		if r.when != "" && !seen[r.when].isText(r.is) {
+			continue
+		}
+		held[r.param] = r.value
+		done[r.param] = true
+	}
+}
+
+// keep holds a fit's outputs.
+func (h heldFit) keep(row *objectRow, out Outputs) error {
+	for _, name := range row.keeps { // small-loop(the outputs kept)
+		o, ok := out.Get(name)
+		if !ok {
+			return newError("RuntimeError", fmt.Sprintf("mojolearn: %s: its fit answered no %s", row.name, name))
+		}
+		if contains(row.numbers, name) {
+			h.values[name] = Int(firstWord(o))
+		} else {
+			h.arrays[name] = []Array{o.Array}
+		}
+	}
+	return nil
+}
+
+func laid(arrays []heldArray, given map[string][]Array) []fnArray {
+	out := make([]fnArray, 0, len(arrays))
+	for _, a := range arrays { // small-loop(the function's arrays)
+		items, ok := given[a.name]
+		if a.list {
+			out = appendList(out, a.name, items, a.rank)
+		} else if ok {
+			out = append(out, fnArray{a.name, items[0], a.rank})
+		}
+	}
+	return out
+}
+
+func optionsOf(names []string, given map[string]Value) []Option {
+	out := make([]Option, 0, len(names))
+	for _, name := range names { // small-loop(the function's values)
+		if v, ok := given[name]; ok {
+			out = append(out, With(name, v))
+		}
+	}
+	return out
+}
+
+// valuesOf reads the options of an object's constructor or method by name; a name it does not take is refused.
+func valuesOf(what string, opts []Option, takes func(string) (string, bool)) (map[string]Value, error) {
+	keys, values, err := valueOptions(what, opts, nil)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]Value, len(keys))
+	for i, key := range keys { // small-loop(the options given)
+		name, ok := takes(key)
+		if !ok {
+			return nil, newError("TypeError", fmt.Sprintf("%s got an unexpected keyword argument '%s'", what, key))
+		}
+		out[name] = values[i]
+	}
+	return out, nil
+}
+
+// newHeldFit makes an object: its arrays by name and its options.
+func newHeldFit(row *objectRow, arrays map[string][]Array, opts []Option) (heldFit, error) {
+	h := heldFit{kind: row.makes, arrays: map[string][]Array{}, values: map[string]Value{}}
+	given, err := valuesOf(row.name, opts, func(k string) (string, bool) { return k, contains(row.takes, k) })
+	if err != nil {
+		return h, err
+	}
+	for _, name := range row.holds { // small-loop(the arguments held)
+		if a, ok := arrays[name]; ok {
+			h.arrays[name] = a
+		} else if v, ok := given[name]; ok {
+			h.values[name] = v
+		}
+	}
+	ruled(h.values, row.defaults, given, false)
+	if row.fit == nil {
+		return h, nil
+	}
+	out, err := row.fit.call(laid(row.fitArrays, arrays), optionsOf(row.fitValues, given))
+	if err != nil {
+		return h, err
+	}
+	return h, h.keep(row, out)
+}
+
+// ask is a method's call: what the object holds, then the method's own arrays and options.
+func (h heldFit) ask(m *objectMethod, own map[string][]Array, opts []Option) (Outputs, error) {
+	falls := map[string]bool{}
+	given, err := valuesOf(h.kind+"."+m.name, opts, func(k string) (string, bool) {
+		for _, o := range m.own { // small-loop(the method's values)
+			if k == o.name || k == o.target {
+				falls[o.target] = o.falls
+				return o.target, true
+			}
+		}
+		return "", false
+	})
+	if err != nil {
+		return nil, err
+	}
+	arrays, values := map[string][]Array{}, map[string]Value{}
+	for name, a := range h.arrays {
+		arrays[name] = a
+	}
+	for name, a := range own {
+		arrays[name] = a
+	}
+	for name, v := range h.values {
+		values[name] = v
+	}
+	for name, v := range given {
+		if !(falls[name] && v.kind == None().kind) {
+			values[name] = v
+		}
+	}
+	return m.fn.call(laid(m.arrays, arrays), optionsOf(m.values, values))
+}
+
+// like is another object from a method's outputs, its held arguments this one's or what the method's rules say.
+func (h heldFit) like(m *objectMethod, opts []Option) (heldFit, error) {
+	made := heldFit{kind: m.answers.makes, arrays: map[string][]Array{}, values: map[string]Value{}}
+	for name, a := range h.arrays {
+		made.arrays[name] = a
+	}
+	for name, v := range h.values {
+		made.values[name] = v
+	}
+	out, err := h.ask(m, nil, opts)
+	if err != nil {
+		return made, err
+	}
+	ruled(made.values, m.sets, h.values, true)
+	return made, made.keep(m.answers, out)
+}
