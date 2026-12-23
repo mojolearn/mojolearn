@@ -4436,6 +4436,12 @@ struct _ObjectMethod
     answers::String
     sets::Vector{_ObjectRule}
     varargs::Bool   # several arguments are the arrays of the one list it takes: s(X, Y)
+    # of the object it answers: the outputs held (`numbers`: one integer each), the method's own arguments held from then
+    # on, and the held ones it does not get
+    keeps::Vector{String}
+    numbers::Vector{String}
+    replaces::Vector{String}
+    drops::Vector{String}
 end
 
 # An object's row: whose methods it has, the function called at construction (nothing: none) with these of its
@@ -4479,9 +4485,10 @@ function _object_ask(slot::_Function, arrays::Vector{String}, values::Vector{Str
     return _function_call(slot, pick(arrays), pick(values), NamedTuple())
 end
 
-function _object_keep!(held::Dict{String,Any}, row::_ObjectRow, answer)
-    for k in row.keeps
-        held[k] = k in row.numbers ? Int(first(answer[Symbol(k)])) : answer[Symbol(k)]
+function _object_keep!(held::Dict{String,Any}, by::Union{_ObjectRow,_ObjectMethod}, answer)
+    for k in by.keeps  # (a function of one output answers it by itself)
+        value = answer isa NamedTuple ? answer[Symbol(k)] : answer
+        held[k] = k in by.numbers ? Int(first(value)) : value
     end
     return held
 end
@@ -4516,8 +4523,11 @@ function _object_call(o::FittedObject, name::String, @nospecialize(args), @nospe
     m.answers == "" && _object_rules!(given, m.sets, given, false)  # (derivative(x) is of order 1)
     answer = _object_ask(m.slot, m.arrays, m.values, given)
     m.answers == "" && return answer
-    return FittedObject(m.answers, _object_keep!(_object_rules!(copy(held), m.sets, held, true), _OBJECTS[m.answers],
-                                                 answer))
+    made = Dict{String,Any}(k => v for (k, v) in held if !(k in m.drops))
+    for k in m.replaces
+        haskey(given, k) && (made[k] = given[k])
+    end
+    return FittedObject(m.answers, _object_keep!(_object_rules!(made, m.sets, held, true), m, answer))
 end
 
 (o::FittedObject)(args...; keywords...) = _object_call(o, "__call__", args, keywords)

@@ -10,13 +10,19 @@ import Mojolearn.Runtime
 
 namespace Mojolearn.Held
 
-/-- Output `name` of a fit's answer. -/
+/-- Output `name` of a fit's answer (the answer itself of a function that has one output). -/
 def output (what name : String) (answer : Value) : IO Value :=
   match answer with
   | .fields fs => match fs.find? (fun p => p.1 == name) with
     | some p => return p.2
     | Option.none => throw (IO.userError s!"mojolearn (Lean 4 adapter): {what} answered no {name}")
-  | _ => throw (IO.userError s!"mojolearn (Lean 4 adapter): {what} answered no {name}")
+  | v => return v
+
+/-- An array that an object may lack: the data of a spline, which its derivative does not have. -/
+def heldArray (what name : String) (held : Option NDArray) : IO NDArray :=
+  match held with
+  | some a => return a
+  | Option.none => throw (IO.userError s!"TypeError: {what}: the object holds no {name}")
 
 /-- Output `name` of a fit's answer, an array (the answer's own: no copy). -/
 def array (what name : String) (answer : Value) : IO NDArray := do

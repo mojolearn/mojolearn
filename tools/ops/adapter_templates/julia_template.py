@@ -1930,13 +1930,15 @@ def object_tables(rows):
         out.append("    %s => Dict{String,_ObjectMethod}(" % key(o, o["name"]))
         for m in o["kind"]["methods"]:
             f = m["function"]
-            out.append("        %s => _ObjectMethod(%s, Pair{String,String}[%s], %s, %s, %s, %s, %s, %s)," % (
+            out.append("        %s => _ObjectMethod(%s, Pair{String,String}[%s], %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)," % (
                 jl_string(m["name"]), slot_of("_F_", f["path"]),
                 ", ".join("%s => %s" % (jl_string(a["name"]), jl_string(a["argument"])) for a in m["own"]),
                 jl_strings([a["name"] for a in m["own"] if a["required"]]),
                 jl_strings([a["name"] for a in m["own"] if a["held"]]),
                 split(f, set(m["held"]) | {a["argument"] for a in m["own"]}),
-                key(o, m["answers"]) if m["answers"] else '""', rules(m["sets"]), "true" if m.get("varargs") else "false"))
+                key(o, m["answers"]) if m["answers"] else '""', rules(m["sets"]), "true" if m.get("varargs") else "false",
+                jl_strings([k for k, _ in m["keeps"]]), jl_strings([k for k, value in m["keeps"] if value]),
+                jl_strings([a["argument"] for a in m["own"] if a["replaces"]]), jl_strings(m["drops"])))
         out.append("    ),")
     return out + [")", ""]
 
