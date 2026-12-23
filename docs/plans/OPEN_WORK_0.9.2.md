@@ -357,9 +357,13 @@ of lane w737 holds K of a real order, served as `special.kv`, `kve`, `k0`, `k1` 
 are lane w744's; the six GP kernels and Matern's general nu written by lane w737);
 HiGHS-class linear programming (lane w747, written, not compiled, not run: SciPy's `highs-ds` is a dual simplex
 method, `highs-ipm` and `interior-point` an interior-point method, `highs` the dual simplex method, each its own
-body; w741's one body for three words is withdrawn. Not written: a crossover from the interior answer to a vertex,
-LU factors with refactorization for the simplex bases (both keep an explicit inverse), dual steepest-edge pricing and
-the bound-flipping ratio test, sparse normal equations, and `milp`). scikit-learn's missing computational
+body; w741's one body for three words is withdrawn; `linprog(integrality=...)` runs branch and bound over the dual
+simplex body, `optimize/milp_body.mojo`. Not written: a crossover from the interior answer to a vertex, LU factors
+with refactorization for the simplex bases (both keep an explicit inverse), dual steepest-edge pricing and the
+bound-flipping ratio test, sparse normal equations, semi-continuous variables (integrality 2 and 3), and the function
+`optimize.milp` itself: its body is the one linprog's integrality runs, and what it needs is SciPy's argument
+classes `Bounds` and `LinearConstraint` in the schema and every adapter (none exists; a two-sided row maps to an
+A_ub row each side, or an A_eq row where the sides are equal)). scikit-learn's missing computational
 names, all written, not compiled, not run: NuSVC / NuSVR and ExtraTree* by lane w732; GraphicalLasso(CV)
 and graphical_lasso by lane w734; Birch and FeatureAgglomeration by lane w735; MiniBatchNMF and PLSSVD by lane w736;
 NCA, BallTree / KDTree and the spectral bi- and co-clustering by lane w738; image feature extraction by lane w742.

@@ -56,6 +56,9 @@ THE REQUEST (descriptor; all words borrowed for the call):
     or the UserObjective state handle (minimize: 0 none), 73 scaling, 74 adaptive_rho, 75 adaptive_rho_interval,
     76 check_termination, 77 polish, 78 verbose, 79 method, 80 integrality, 81 integrality given, 82 the options'
     count, 83 its keys' bytes, 84 the UserObjective given as fun (0 none; parity-api), 85 args_2 given
+  lane w747, linprog: int 79 the method word's code (_LP_*: every word its own algorithm); integrality is None
+    (int 81 = 0), one int for every variable (81 = 1, the value in int 80) or an array (81 = 2: address 6, its
+    count of numbers in int 84)
   floats (OPTIMIZE_FN_FLOATS): solve_qp 0..7 rho, sigma, alpha, eps_abs, eps_rel, eps_prim_inf, eps_dual_inf,
     adaptive_rho_tolerance; minimize 0 tol, 1 tol given, 2 jac, 3 jac given, 4 fun's code (-1: not given), 5 args_2
 

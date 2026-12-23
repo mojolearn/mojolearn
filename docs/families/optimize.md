@@ -12,6 +12,7 @@ minimizers. Public module `mojolearn.optimize`; bindings `_mojolearn_x_optimize`
 | `linprog(..., method='pdlp')` | Google's PDLP / cuPDLP (option names of OR-tools' PDLP) | restarted average PDHG, Ruiz scaling, constant step from a norm bound, primal weight smoothing | GPU and CPU, same body (`src/optimize/lp_body.mojo`) |
 | `linprog(...)`: `method='simplex'`, `'revised simplex'` | `scipy.optimize.linprog` (its arguments and OptimizeResult) | two-phase primal revised simplex, explicit B^-1, Bland's rule, float64 | GPU: one thread per problem of a batch; CPU: one task per chunk of problems; same body (`src/optimize/simplex_body.mojo`, binary64 words of `src/core/d64_words.mojo`: native on the host, soft in the kernel) |
 | `linprog(...)`: `method='highs'` (the default), `'highs-ds'` | `scipy.optimize.linprog` | dual simplex with bounded variables: the box subproblem for dual phase 1, Dantzig's rule, the textbook ratio test, index tie-breaks, float64 | as above; body `src/optimize/dual_simplex_body.mojo` (it calls the primal body's pivot, prices and column) |
+| `linprog(..., integrality=...)` with `method='highs'` | `scipy.optimize.linprog` (its `integrality`, `mip_rel_gap`, `mip_max_nodes`, `mip_node_count`, `mip_dual_bound`, `mip_gap`) | branch and bound over the dual simplex body: most fractional branching, depth first with the nearer side first, each node from the logical basis, float64 | as above; body `src/optimize/milp_body.mojo` |
 | `linprog(...)`: `method='highs-ipm'`, `'interior-point'` | `scipy.optimize.linprog` | Mehrotra's predictor-corrector on the homogeneous self-dual embedding, bounded columns (nothing split), dense normal equations by Cholesky, HiGHS's three tolerances, no crossover (an interior answer), float64 | as above; body `src/optimize/ipm_body.mojo` |
 | `minimize(fun, x0, args, method='L-BFGS-B')` | `scipy.optimize.minimize` | L-BFGS (two-loop recursion) with a backtracking Armijo line search; bounds refused | GPU and CPU, same body (`src/optimize/min_body.mojo`) |
 | `minimize(..., method='Nelder-Mead')` | scipy's Nelder-Mead (`adaptive=False`) | reflection 1, expansion 2, contraction 1/2, shrink 1/2 | GPU and CPU, same body |
@@ -48,6 +49,9 @@ simplex method in float64.
 | D1 | dual simplex leaving | Dantzig: the largest bound violation above the primal tolerance; an equal one goes to the smaller basic column |
 | D2 | dual simplex entering | the textbook ratio test: the smallest `|d| / |alpha|` by exact `<`, an equal ratio keeps the smaller column index; no bound flipping |
 | D3 | dual simplex stall | after more than `n + 2 m` pivots in a row with a zero dual step, the leaving row is the infeasible one with the smallest basic column (Bland) |
+| B3 | branch and bound branching | the integer variable farthest from an integer (exact `>` above 1e-6); a tie keeps the smaller index |
+| B4 | branch and bound order | depth first; the child `x <= floor` first when the fraction is at most 1/2, else `x >= floor + 1` |
+| B5 | branch and bound pruning | a node not below the incumbent by more than `mip_rel_gap` times its size |
 | I1 | interior-point start | `tau = kappa = 1`, `y = 0`, each column 1 inside its bound (or `min(1, half its width)`), `z = 1 / (distance to the bound)` |
 | I2 | interior-point free column | one column with the proximal weight `2^-27` about the current iterate; never split |
 | I3 | interior-point dependent row | a Cholesky pivot not above `2^-46` of its diagonal entry: root `2^200`, column 0 |
