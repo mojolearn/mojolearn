@@ -1023,6 +1023,14 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   (`jv`, `jn`, `yv`, `iv`, `kv`, the scaled `jve`, `yve`, `ive`, `kve`, and `j0`, `j1`, `y0`, `y1`, `yn`, `i0e`, `i1`,
   `i1e`, `k0`, `k1`, `kn`, `k0e`, `k1e`), at large orders and arguments too. `exact=True` of the counting functions
   returns int64, and `wofz`, `erfcx`, `erfi` and `dawsn` take complex arguments.
+- **Ninety-eight more functions of `special`**, on the same terms: elliptic integrals and Jacobi's functions (`ellipk`
+  to `ellipj`, Carlson's `elliprc` to `elliprj`); the orthogonal polynomials `eval_*` and the Gauss rules `roots_*`,
+  each node found by itself; `hyp0f1`, `hyp1f1`, `hyp2f1`, `hyperu`; the associated Legendre functions and spherical
+  harmonics (`lpmv`, `legendre_p`, `assoc_legendre_p`, `sph_legendre_p`, `sph_harm_y` and their `_all` forms); the Bessel
+  functions' derivatives, the Hankel, spherical Bessel, Airy and Struve functions and the zeros; `bdtr`, `nbdtr`, `pdtr`
+  and their complements and inverses, `kolmogorov`, `smirnov`, `owens_t`; `boxcox` and its kin, `lambertw` (complex, any
+  branch), `wrightomega`, `zetac`, `bernoulli` and `euler`. The elliptic filter design runs on the same integrals, which
+  changes its last bits.
 - **`gammaln`, `digamma` and `gammaincc` keep their digits where their values are small:** `gammaln` beside 1 and 2,
   `digamma` beside its zeros 1.4616 and -0.5041, and `gammaincc` at a small shape and argument, whose value also changes
   in the last bits in the chi-square and gamma tails that call it.

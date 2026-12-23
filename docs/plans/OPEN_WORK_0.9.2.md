@@ -420,7 +420,19 @@ first; `expi`, `exp1` need the ascending series and Lentz's fraction of `core/sp
 (`_sici_fraction` is that fraction on the imaginary axis) and the sheet of the logarithm; `shichi`, `sici`, `spence` follow
 from them and from a complex dilogarithm; `jv`, `yv`, `iv`, `kv` and the Hankel functions need Temme's series, the two
 fractions, Hankel's and Debye's series in complex words and the rotation formulas between the half planes; `expm1`,
-`log1p`, `xlogy`, `factorial*` with `extend='complex'` of a complex n follow from the first group. The six GP kernels and
+`log1p`, `xlogy`, `factorial*` with `extend='complex'` of a complex n follow from the first group. Lane w766 wrote the
+rest of scipy.special on the same table (98 names: elliptic, orthogonal polynomials and Gauss rules, hypergeometric,
+associated Legendre and spherical harmonics, the Bessel derivatives, Hankel, spherical, Airy, Struve functions and zeros,
+the distribution names, Box-Cox, `lambertw`, `wrightomega`, `zetac`, `bernoulli`, `euler`; not compiled, not run). Still to
+write there: the Kelvin functions `ber`, `bei`, `ker`, `kei`, their derivatives, `kelvin` and their zeros (K_0 and I_0 at
+x exp(i pi / 4): Temme's series and the K fraction of `core/special_bessel_d64.mojo` in complex words); the integrals
+`itj0y0`, `it2j0y0`, `iti0k0`, `it2i0k0`, `itstruve0`, `it2struve0`, `itmodstruve0`, `itairy`, `besselpoly` (double-word
+series near 0, an asymptotic series beyond); `jnjnp_zeros` (a merge of the zeros over the orders, a sequence and no
+element); `stirling2` (a row of the recurrence an element: its own body); `lqn`; the gradient and Hessian of `sph_harm_y`;
+`roots_chebyc`, `roots_chebys`, `roots_sh_*`; the parameter inverses `bdtrik` and its kin; Mathieu, spheroidal and
+parabolic-cylinder functions (a characteristic-value solver first). `x_prep/stats_ktests.mojo` `_kolmogorov_sf` and
+`x_prep/scorecard.mojo` `_ks_smirnov` are second bodies of `core/special_dist_d64.mojo`'s two laws: to call them once
+their files are free. The six GP kernels and
 Matern's general nu written by lane w737;
 HiGHS-class linear programming (lane w747, written, not compiled, not run: SciPy's `highs-ds` is a dual simplex
 method, `highs-ipm` and `interior-point` an interior-point method, `highs` the dual simplex method, each its own

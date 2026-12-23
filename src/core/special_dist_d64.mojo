@@ -14,7 +14,7 @@ w766, 2026-12-23), one body each for the host loop and every kernel.
   zetac            zeta(x, 2) above 1, where zeta(x) - 1 would lose its digits
   wrightomega      omega + log(omega) = x by the third-order step of Fritsch, Shafer and Crowley (1973)
   lambertw         SciPy's starts (the branch point's series, a rational fit, the logarithms) and Halley's steps to tol
-  bernoulli, euler   from zeta(k) and the Dirichlet beta function; a value below 2^53 that is whole is returned exactly
+  bernoulli, euler   from zeta(k) and the Dirichlet beta function; an Euler number, a whole one, is exact below 2^53
 
 THE CAPS: smirnov's sum one term a sample, 10^6 (NaN past it); the halvings 200; Halley's steps 100, NaN where they have
 not converged, as SciPy; the products of bernoulli and euler end where they are infinite (some 260 terms). No state, no
@@ -73,6 +73,23 @@ comptime _1_9 = bitcast[DType.uint64](Float64(1.9))
 comptime _2_9 = bitcast[DType.uint64](Float64(2.9))
 comptime _17_60 = bitcast[DType.uint64](Float64(17.0 / 60.0))
 comptime _101_60 = bitcast[DType.uint64](Float64(101.0 / 60.0))
+#: the nodes above the middle of the 16-point Gauss-Legendre rule on [-1, 1] and their weights (A&S table 25.4)
+comptime _X0 = bitcast[DType.uint64](Float64(0.09501250983763744))
+comptime _X1 = bitcast[DType.uint64](Float64(0.2816035507792589))
+comptime _X2 = bitcast[DType.uint64](Float64(0.45801677765722737))
+comptime _X3 = bitcast[DType.uint64](Float64(0.6178762444026438))
+comptime _X4 = bitcast[DType.uint64](Float64(0.755404408355003))
+comptime _X5 = bitcast[DType.uint64](Float64(0.8656312023878318))
+comptime _X6 = bitcast[DType.uint64](Float64(0.9445750230732326))
+comptime _X7 = bitcast[DType.uint64](Float64(0.9894009349916499))
+comptime _W0 = bitcast[DType.uint64](Float64(0.1894506104550685))
+comptime _W1 = bitcast[DType.uint64](Float64(0.18260341504492358))
+comptime _W2 = bitcast[DType.uint64](Float64(0.16915651939500254))
+comptime _W3 = bitcast[DType.uint64](Float64(0.14959598881657674))
+comptime _W4 = bitcast[DType.uint64](Float64(0.12462897125553388))
+comptime _W5 = bitcast[DType.uint64](Float64(0.09515851168249279))
+comptime _W6 = bitcast[DType.uint64](Float64(0.062253523938647894))
+comptime _W7 = bitcast[DType.uint64](Float64(0.027152459411754095))
 
 
 @always_inline
@@ -226,8 +243,6 @@ def _smirnov(n: Int, x: D64) -> D64:
         var up = dadd(x, ddiv(at, count))
         var down = dsub(D64_ONE, up)
         if not dgt(down, D64_ZERO):
-            if j == n:
-                break
             break
         var e = dadd(dadd(level, own), dmul(dfrom_int(j - 1), dlog(up)))
         total = dadd(total, dexp(dadd(e, dmul(dfrom_int(n - j), dlog(down)))))
@@ -281,19 +296,19 @@ def _node(k: Int) -> Pair:
     """Node k of 0 .. 7 above the middle of the 16-point Gauss-Legendre rule, and its weight."""
     if k < 4:
         if k == 0:
-            return Pair(bitcast[DType.uint64](Float64(0.09501250983763744)), bitcast[DType.uint64](Float64(0.1894506104550685)))
+            return Pair(_X0, _W0)
         if k == 1:
-            return Pair(bitcast[DType.uint64](Float64(0.2816035507792589)), bitcast[DType.uint64](Float64(0.18260341504492358)))
+            return Pair(_X1, _W1)
         if k == 2:
-            return Pair(bitcast[DType.uint64](Float64(0.45801677765722737)), bitcast[DType.uint64](Float64(0.16915651939500254)))
-        return Pair(bitcast[DType.uint64](Float64(0.6178762444026438)), bitcast[DType.uint64](Float64(0.14959598881657674)))
+            return Pair(_X2, _W2)
+        return Pair(_X3, _W3)
     if k == 4:
-        return Pair(bitcast[DType.uint64](Float64(0.755404408355003)), bitcast[DType.uint64](Float64(0.12462897125553388)))
+        return Pair(_X4, _W4)
     if k == 5:
-        return Pair(bitcast[DType.uint64](Float64(0.8656312023878318)), bitcast[DType.uint64](Float64(0.09515851168249279)))
+        return Pair(_X5, _W5)
     if k == 6:
-        return Pair(bitcast[DType.uint64](Float64(0.9445750230732326)), bitcast[DType.uint64](Float64(0.062253523938647894)))
-    return Pair(bitcast[DType.uint64](Float64(0.9894009349916499)), bitcast[DType.uint64](Float64(0.027152459411754095)))
+        return Pair(_X6, _W6)
+    return Pair(_X7, _W7)
 
 
 def _owen_inside(h: D64, a: D64) -> D64:
