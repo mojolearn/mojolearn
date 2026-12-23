@@ -47,7 +47,7 @@ def _whiten_svd[E: Exec, D: RDev, RES: Bool](mut kit: RKit[E, D, RES], xc: Int) 
     if not tall:
         a = kit.transpose(xc)
     var raw = kit.tall_svd(a)
-    var largest = Float64(kit.ptr(raw[0])[0])
+    var largest = kit.word(raw[0])  # the first of the descending values: one word, once per fit
     var s = kit.ew(OP_MAXS, raw[0], scalar=max(largest * _F32_EPS, _F32_TINY))
     if tall:
         return (kit.transpose(raw[1]), s)

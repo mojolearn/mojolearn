@@ -44,6 +44,9 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   columns is first reduced by one QR factorization); its results change in the last bits.
 - **`Leiden` and `PhenoGraph`: `'ModularityVertexPartition'` takes no resolution**, as in leidenalg; a resolution
   other than 1 under that name raises ValueError (it used to run `'RBConfigurationVertexPartition'`'s quality).
+- **A word nothing runs is refused by name**: `woe_binning`'s `mip_solver` takes optbinning's `'bop'` and `'cbc'` (any
+  text used to be accepted; both name the one exact dynamic programme), and `signal.iirdesign` names the Bessel word
+  it was given when it refuses it, as SciPy does.
 - **Names that share one computation say so**: `csgraph.shortest_path`'s `method`, `Isomap`'s `path_method`,
   `KMeans`' `'elkan'`, and `'lars'` / `'cd'` in the dictionary-learning estimators.
 
