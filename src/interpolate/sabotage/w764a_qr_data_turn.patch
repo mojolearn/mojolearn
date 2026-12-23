@@ -1,0 +1,12 @@
+diff --git a/interpolate/spline_solve_cells.mojo b/interpolate/spline_solve_cells.mojo
+--- a/interpolate/spline_solve_cells.mojo
++++ b/interpolate/spline_solve_cells.mojo
+@@ -97,7 +97,7 @@
+             var turns = w + a.i0 + (i * wide + j) * 2
+             var one = held[j]
+             held[j] = dadd(dmul(turns[0], one), dmul(turns[1], rest))
+-            rest = dsub(dmul(turns[0], rest), dmul(turns[1], one))
++            rest = dadd(dmul(turns[0], rest), dmul(turns[1], one))  # SABOTAGE (w764a-qr-data-turn): the data's rest adds
+     for j in range(wide):
+         w[a.i8 + u * wide + j] = held[j]
+

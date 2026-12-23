@@ -1,0 +1,12 @@
+diff --git a/interpolate/spline_entry.mojo b/interpolate/spline_entry.mojo
+--- a/interpolate/spline_entry.mojo
++++ b/interpolate/spline_entry.mojo
+@@ -441,7 +441,7 @@
+                 for i in range(k):  # small-loop(the first end)
+                     t[i] = t[n - k + i] - span
+                     places[i] = Int32(n - k + i)
+-            if ell <= 2 * k - 1:
++            if ell < 0:  # SABOTAGE (w764a-insert-end-stale): the last end keeps its knots and coefficients
+                 for i in range(k):  # small-loop(the last end)
+                     t[n + 1 + i] = t[k + 1 + i] + span
+                     places[n - k + i] = places[i]
