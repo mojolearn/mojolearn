@@ -135,7 +135,7 @@ Plans: `PYTORCH_ALIGNMENT_2026-12-21.md`, `SCIPY_NUMPY_ALIGNMENT_2026-12-21.md`,
    NaN check and marginals; T12 ndimage names with bool results; T5 `fft` follows SciPy, `fftshift` keeps dtype;
    T4 `cumsum` / `cumprod` dtypes; T6 signal windows, `gust`, two-sided `istft`, exact integer convolve; T7
    Mojolearn's parameters keyword-only everywhere; T9 float64 ranks, frozen distributions; T11
-   `RandomStream(seed=None)` fresh entropy; T8 bool input to `special`; T14 `LinAlgError` reaches Python as
+   `RandomStream(seed=None)` the fixed seed 0; T8 bool input to `special`; T14 `LinAlgError` reaches Python as
    `LinAlgError`; T13 generator and docstrings; T10 fault arms last.
 5. scikit-learn: the 12 existing estimators that refuse parameters which change the mathematics (309 refused
    parameters; `CAPABILITY_AUDIT_2026-12-21.md`), before any new estimator.
@@ -587,6 +587,21 @@ Open, by lines x libraries and how often a routine change edits them (`git log 6
 - The two convolution bodies (keep both until measured).
 - MAX / Torch device copies and whole-device synchronization (plan D, item 3).
 - The verify runner's cost in the front (size, import latency, memory), if it grows.
+- Apple CNN rules that replaced timings taken at run time (lane w710, 2026-12-22; `src/x_cnn/device.mojo`
+  `_apple_tn_plan` and the BatchNorm block kernels; no `identical` bits depend on them). On an Apple GPU, when Andrew
+  asks: `tools/apple_speed_cnn/gemm_plans.mojo`'s forced-plan sweep for the weight gradient with both output sides at
+  least 64 (the large tile against the small one on a 10-core M4, whose sweep predates the large tile), with 2 to 7
+  columns or 1 to 7 rows, and for the bias gradient's one column (the matrix form against the 16 x 16 scalar tile),
+  each also at a neighbouring shape (60 x 300, 70 x 243); and `fast` BatchNorm with fewer than 2048 values per channel
+  (the block fold against the element launch).
+- `fast` answers that can differ from run to run on one machine (lane w710a, 2026-12-22): eight places add floats in
+  the order threads arrive, and none has a fixed order that is provably free. To time first, on Apple: the split
+  matrix products of `src/x_decomp/device_fast.mojo` and `src/x_decomp/pca.mojo` with one slice per split, folded in
+  order. Second, on NVIDIA: boosting's binary and half-byte histograms with the Int32 flush `identical` compiles
+  (`src/checks/kernel_matrix.mojo` `deterministic_flush_for`). The others: the embedding's scatter
+  (`src/autograd/kernels/embedding_fast.mojo`), MinCovDet's products (`src/x_decomp/mcd_bmma.mojo`, `mcd_bgemm.mojo`),
+  sparse naive Bayes on fractions (`src/x_prep/fastnb_csr.mojo`), DART's leaf sums
+  (`src/xtrees/dart_leaf_sum_fast.mojo`) and the pointwise histograms (`src/gbdt/methods/kernel/pointwise_hist2_*`).
 
 ## H. Decisions waiting for Andrew
 
@@ -598,6 +613,10 @@ Open, by lines x libraries and how often a routine change edits them (`git log 6
 - SciPy audit D9 (accept bool in `special`), D10 (answer empty `linalg` input as SciPy does), D11 (pull HiGHS's dual
   simplex forward or keep it under E).
 - PyTorch audit part (d) D7-D9 (Session defaults).
+- Defaults that moved to the reference's value and cost something (lane w710a, 2026-12-22): `SpectralClustering`'s
+  affinity 'rbf' (a dense n x n matrix; 0.9.1: the 10-neighbour graph); `LogisticRegression`'s max_iter 100 (0.9.1:
+  1000; no warning when it stops early, only `retcode_` 3); `GaussianProcessRegressor`'s optimizer (0.9.1: None, a
+  caller's own kernel used as given).
 - The 103 verify fault arms that sit in the native listing beside the main arm table: one table or two.
 - Worktrees kept because they are dirty or unmerged: admit-tree, apple-release, records-091, release-091, src-move.
 - A text value holding a NUL byte in the AnnData-compatible container (audit lane w669a, 2026-12-23). TODAY: `set`

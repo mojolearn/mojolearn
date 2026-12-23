@@ -200,8 +200,8 @@ static int64_t p3r_int_kw(int64_t family, int64_t state, int64_t query, const ch
 static void p3r_streams(void) {
     int64_t family = -1, state = 0, result = 0;
 
-    /* RandomStream.oracle "seed0": the first call of RandomStream(0, 0) draws stream id 0 (seed 0 given: lane w680,
-       T11, RandomStream() with no seed takes a new seed from OS entropy, numpy.random.default_rng()'s rule) */
+    /* RandomStream.oracle "seed0": the first call of RandomStream(0, 0) draws stream id 0 (seed 0 given; it is
+       also what RandomStream() with no seed uses) */
     {
         const char *keys[1] = {"seed"};
         int64_t kinds[1] = {MOJOLEARN_VALUE_INT};

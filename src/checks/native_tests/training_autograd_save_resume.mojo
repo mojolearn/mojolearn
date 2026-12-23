@@ -28,7 +28,9 @@ yr = 2 x0 - x1 + 0.5 x2, y3 = [x0 > 0] + [x1 > 0.5].
       argmax and softmax predictions word for word and holds no training state.
   7   session parameters and counters: w (4, 3) and b (1, 3) with seed
       2^40 + 5, epoch 3, step 17 round-trip exactly and are trainable after
-      loading.
+      loading; the session's count of unseeded draws (3) becomes the loading
+      session's (lane w714a; arm autograd/sabotage/
+      w714a_load_state_forgets_draws.patch).
   8   session optimizer: six Adam (lr 0.01) steps of mse(x @ w, y) equal three
       steps, a save with the optimizer state, a load into a new session and
       three more steps, word for word.
@@ -292,6 +294,7 @@ def run_session_case[E: Exec & Movable & Deinitable, KIND: Int](column: String, 
             var b = tensor(s[], b0, dims2(1, 3), True)
             var hs: List[Int] = [w, b]
             var counters: List[Int] = [seed & 0xFFFFFFFF, seed >> 32, 3, 17]
+            s[].draws = 3
             _ = ops_save_state[E, KIND](sid, path, hs, 0, counters)
         except error:
             ops_session_close[E, KIND](sid)
@@ -305,6 +308,7 @@ def run_session_case[E: Exec & Movable & Deinitable, KIND: Int](column: String, 
             var s = ops_session[E, KIND](lid)
             require(st.counters[0] == (seed & 0xFFFFFFFF) and st.counters[1] == (seed >> 32), "the seed round-trips")
             require(st.counters[2] == 3 and st.counters[3] == 17, "epoch and step round-trip")
+            require(s[].draws == 3, "the loading session's count of unseeded draws is the saved one's")
             require(len(st.handles) == 2, "two tensors")
             require(same_words(values(s[], st.handles[0], dims2(4, 3)), w0), "w round-trips")
             require(same_words(values(s[], st.handles[1], dims2(1, 3)), b0), "b round-trips")

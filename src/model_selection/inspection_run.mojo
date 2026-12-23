@@ -43,7 +43,7 @@ from std.builtin.sort import sort
 from core.d64_words import dsqrt64
 from checks.numerics import identical_mul64
 from core.host_parallel import host_parallelize
-from core.seed_none import seed_of_none, SEED_NONE_SPLITTER
+from core.seed_none import seed_of_none, SEED_NONE_SAMPLER
 from core.fn_words import fn_given, fn_word_int
 from core.fn_entry_kit import fn_text, field_bytes, field_vector, field_matrix
 from core.result_store import ResultArray, ResultNesting, result_mint
@@ -79,13 +79,13 @@ comptime _BATCH_WORDS = 1 << 24
 
 
 def _seed(q: _IntP) raises -> UInt64:
-    """random_state: the int as given (a negative one refused), None a new seed per call (`seed_of_none`'s splitter
-    group, as scikit-learn draws anew)."""
+    """random_state: the int as given (a negative one refused), None the fixed seed of `seed_of_none`'s sampler
+    group (the same importances at every call; scikit-learn draws anew)."""
     if fn_given(q, 20):
         if fn_word_int(q, 19) < 0:
             raise Error("ValueError: random_state must be None or a non-negative native integer")
         return UInt64(fn_word_int(q, 19))
-    return seed_of_none(SEED_NONE_SPLITTER, String(""))
+    return seed_of_none(SEED_NONE_SAMPLER, String(""))
 
 
 def _gather_f32_rows(src: Int, rows: List[Int32], width: Int) -> List[Float32]:

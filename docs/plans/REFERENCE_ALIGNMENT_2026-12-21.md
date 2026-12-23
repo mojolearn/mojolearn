@@ -90,7 +90,7 @@ SciPy and NumPy (the audit's D1-D8):
 | Duplicate bf16 functions | consolidate, after the rounding difference is resolved |
 | Additional signal functions | keep them |
 | `linprog` | work toward the HiGHS default; `'simplex'` stays the explicit method until HiGHS is properly served |
-| `RandomStream(seed=None)` | fresh entropy |
+| `RandomStream(seed=None)` | the fixed seed 0 (2026-12-22; was fresh entropy) |
 
 `minimize`: L-BFGS-B supports bounds by design; our refusing them is an implementation deficiency to fix, not a
 difference to document.

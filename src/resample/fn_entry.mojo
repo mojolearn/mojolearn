@@ -19,7 +19,7 @@ Python door keeps its own sequence until the Python pass, which switches it to t
 LANE w602 (2026-12-22, task T2 of docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md): operations 0 and 1 are SciPy's
 scipy.stats.bootstrap and scipy.stats.permutation_test (core/schema/functions/stats_resampling.json, module stats):
 `data` is a sequence of 1-D samples (the array list), the statistic is chosen by its code (STATISTICS), `rng` None
-draws a new seed from core/seed_none.mojo (the samplers' group, as SciPy's default_rng(None)), `axis` is 0 or -1,
+is the fixed seed of core/seed_none.mojo (the samplers' group; SciPy's None draws a new seed), `axis` is 0 or -1,
 bootstrap's `bootstrap_result` (address 1, its length at int 2) is the previous bootstrap distribution the new resamples
 follow, and permutation_test enumerates every distinct rearrangement (SciPy's exact test) when they number at most
 n_resamples (`exact_partition_count`, `exact_sign_count`: once per call, here, before any table call). The counts of the
@@ -94,9 +94,9 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_VENDOR
 from core.device_route import VENDOR_METAL
 from parallel.parallel_plan_run import PLAN_VENDOR_REFUSAL, plan_one_gpu_admits
 from parallel.parallel_classical_plan import pc_devices_admit
-# lane w602 (T2): rng=None is the samplers' group (a new seed each call, as SciPy's default_rng(None)); the exact test's
+# lane w602 (T2): rng=None is the samplers' group (the fixed seed at each call); the exact test's
 # counts and the statistic names / sample counts
-from core.seed_none import seed_of_none, SEED_NONE_SPLITTER
+from core.seed_none import seed_of_none, SEED_NONE_SAMPLER
 from resample.resample_statistics import (
     STAT_COUNT,
     STAT_DIFF_MEANS,
@@ -200,8 +200,8 @@ def _table(a: WP, op: Int, addresses: List[Int], ints: List[Int], floats: List[F
 
 def _seed(q: WP, who: String) raises -> Int:
     """`rng`: the given non-negative int (the reader refused any other kind and a negative value), or None's seed from
-    core/seed_none.mojo, the samplers' group (a new seed from OS entropy at each call, as SciPy's default_rng(None)),
-    masked to 63 bits so it travels as a non-negative Int. Once per call.
+    core/seed_none.mojo, the samplers' group (the fixed seed: the same resamples at every call, where SciPy's
+    default_rng(None) draws new ones), masked to 63 bits so it travels as a non-negative Int. Once per call.
 
     `random_state` (lane w602a): SciPy 1.18 still takes its legacy keyword (`scipy._lib._util._transition_to_rng
     ('random_state')`, no end_version: no warning) and passes it on as `rng`; giving both is SciPy's TypeError. Here
@@ -215,7 +215,7 @@ def _seed(q: WP, who: String) raises -> Int:
         return q[_I_LEGACY_SEED]
     if q[_I_SEED_GIVEN] != 0:
         return q[_I_SEED]
-    return Int(seed_of_none(SEED_NONE_SPLITTER, who) & UInt64(0x7FFFFFFFFFFFFFFF))
+    return Int(seed_of_none(SEED_NONE_SAMPLER, who) & UInt64(0x7FFFFFFFFFFFFFFF))
 
 
 def _batch(q: WP, who: String) raises -> Int:

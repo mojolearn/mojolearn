@@ -304,8 +304,8 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         slot[].losses = List[Float32](length=max_iter * nsteps, fill=0.0)
         var seed: UInt64
         if w[20] != 0.0:
-            # random_state=None: a fresh training stream at every fit, so
-            # every fold or candidate of a caller draws its own shuffles.
+            # random_state=None: the model group's fixed seed, the same
+            # training stream at every fit (core/seed_none.mojo).
             seed = _entropy_seed()
         else:
             seed = UInt64(Int(w[21])) | (UInt64(Int(w[22])) << 32)

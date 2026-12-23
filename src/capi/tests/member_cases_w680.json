@@ -1,16 +1,21 @@
 {
-  "source": "lane w680 (2026-12-23; docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md task T11): RandomStream against numpy.random.Generator (NumPy 2.5.3, numpy/random/_generator.pyi) and stats.qmc.Sobol / Halton against SciPy 1.18.1 (scipy/stats/_qmc.py, scipy/_lib/_util.py `_transition_to_rng`), read as source, never run. Judged answers are NumPy's and SciPy's rules or numbers worked by hand (the unscrambled van der Corput points; a permutation's values are its input's values, each once); the stream's own numbers are never a reference here (they are Mojolearn's by design: the verify lanes hold their digests). Unseeded draws are judged only for being admitted and well formed, never for their values.",
+  "source": "lane w680 (2026-12-23; docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md task T11): RandomStream against numpy.random.Generator (NumPy 2.5.3, numpy/random/_generator.pyi) and stats.qmc.Sobol / Halton against SciPy 1.18.1 (scipy/stats/_qmc.py, scipy/_lib/_util.py `_transition_to_rng`), read as source, never run. Judged answers are NumPy's and SciPy's rules or numbers worked by hand (the unscrambled van der Corput points; a permutation's values are its input's values, each once); the stream's own numbers are never a reference here (they are Mojolearn's by design: the verify lanes hold their digests). Unseeded draws are seed 0's (lane w710, 2026-12-22).",
   "cases": [
-    {"name": "w680_stream_seed_none_admitted",
-     "fixture": "RandomStream() with no seed (decision D8: numpy.random.default_rng(None), a new seed from OS entropy, core/seed_none.mojo SEED_NONE_SPLITTER) is admitted and draws: random(size=4) answers 4 float32 values in [0, 1); state_dict after the call reports counter 1 (the seed taken is not judged: it is not reproducible by definition); a second RandomStream() draws other values (the plan's 'two unseeded streams differ': two 64-bit entropy seeds agree with probability 2**-64; audit w680a)",
+    {"name": "w680_stream_seed_none_fixed",
+     "fixture": "RandomStream() with no seed is the stream of seed 0 (Andrew, 2026-12-22: defaults are deterministic; core/seed_none.mojo SEED_NONE_SAMPLER): random(size=4) answers 4 float32 values in [0, 1); state_dict after the call reports seed 0 and counter 1; a second draw of the same object differs (its calls advance); a second RandomStream() and RandomStream(seed=0) each draw the first one's values",
      "estimator": "RandomStream",
      "calls": [
        {"method": "random", "as": "$first", "values": [{"key": "size", "kind": "int", "integer": 4}],
         "expect": [{"of": "values", "count": 4, "range": [0.0, 1.0], "dtype": "F32"}]},
-       {"method": "state_dict", "expect": [{"of": "counter", "values": [1]}]},
+       {"method": "state_dict", "expect": [{"of": "seed", "values": [0]}, {"of": "counter", "values": [1]}]},
+       {"method": "random", "values": [{"key": "size", "kind": "int", "integer": 4}],
+        "expect": [{"differs_from": "$first"}]},
        {"make": {"estimator": "RandomStream"}, "as": "$other"},
        {"method": "random", "on": "$other", "values": [{"key": "size", "kind": "int", "integer": 4}],
-        "expect": [{"differs_from": "$first"}]}
+        "expect": [{"same_as": "$first"}]},
+       {"make": {"estimator": "RandomStream", "construct": [{"param": "seed", "kind": "int", "value": 0}]}, "as": "$zero"},
+       {"method": "random", "on": "$zero", "values": [{"key": "size", "kind": "int", "integer": 4}],
+        "expect": [{"same_as": "$first"}]}
      ]},
     {"name": "w680_stream_seed_reproduces_and_dtype_float32",
      "fixture": "RandomStream(seed=7) twice: random(size=8) and random(size=8, dtype='float32') (float32 is the default here, NumPy's is float64) answer the same words; an explicit seed reproduces",
@@ -86,13 +91,30 @@
      "estimator": "Halton",
      "construct": [{"param": "d", "kind": "int", "value": 2}, {"param": "rng", "kind": "int", "value": 1}, {"param": "seed", "kind": "int", "value": 1}],
      "refusal": {"text": "TypeError: __init__() got multiple values for argument now known as `rng`. Specify one of `rng` or `seed`."}},
-    {"name": "w680_sobol_rng_none_admitted",
-     "fixture": "Sobol(2) scrambled with rng None (SciPy's default_rng(None): a new seed from OS entropy) is admitted: random(4) answers 8 float32 coordinates in [0, 1)",
+    {"name": "w680_sobol_rng_none_fixed",
+     "fixture": "Sobol(2) scrambled with rng None is the scrambling of seed 0 (core/seed_none.mojo SEED_NONE_SAMPLER): random(4) answers 8 float32 coordinates in [0, 1), and a second Sobol(2) and Sobol(2, rng=0) the same ones",
      "estimator": "Sobol",
      "construct": [{"param": "d", "kind": "int", "value": 2}],
      "calls": [
-       {"method": "random", "values": [{"key": "n", "kind": "int", "integer": 4}],
-        "expect": [{"of": "points", "count": 8, "range": [0.0, 1.0], "dtype": "F32"}]}
+       {"method": "random", "as": "$first", "values": [{"key": "n", "kind": "int", "integer": 4}],
+        "expect": [{"of": "points", "count": 8, "range": [0.0, 1.0], "dtype": "F32"}]},
+       {"make": {"estimator": "Sobol", "construct": [{"param": "d", "kind": "int", "value": 2}]}, "as": "$other"},
+       {"method": "random", "on": "$other", "values": [{"key": "n", "kind": "int", "integer": 4}],
+        "expect": [{"same_as": "$first"}]},
+       {"make": {"estimator": "Sobol", "construct": [{"param": "d", "kind": "int", "value": 2}, {"param": "rng", "kind": "int", "value": 0}]}, "as": "$zero"},
+       {"method": "random", "on": "$zero", "values": [{"key": "n", "kind": "int", "integer": 4}],
+        "expect": [{"same_as": "$first"}]}
+     ]},
+    {"name": "w710_halton_rng_none_fixed",
+     "fixture": "Halton(2) scrambled with rng None is the scrambling of seed 0 (core/seed_none.mojo SEED_NONE_SAMPLER): Halton(2, rng=0) answers the same 4 points",
+     "estimator": "Halton",
+     "construct": [{"param": "d", "kind": "int", "value": 2}],
+     "calls": [
+       {"method": "random", "as": "$first", "values": [{"key": "n", "kind": "int", "integer": 4}],
+        "expect": [{"of": "points", "count": 8, "range": [0.0, 1.0], "dtype": "F32"}]},
+       {"make": {"estimator": "Halton", "construct": [{"param": "d", "kind": "int", "value": 2}, {"param": "rng", "kind": "int", "value": 0}]}, "as": "$zero"},
+       {"method": "random", "on": "$zero", "values": [{"key": "n", "kind": "int", "integer": 4}],
+        "expect": [{"same_as": "$first"}]}
      ]},
     {"name": "w680_sobol_bits_three",
      "fixture": "Sobol(1, scramble=False, bits=3): random(8) is van der Corput's first eight points in Gray-code order, worked by hand from the directions 1/2, 1/4, 1/8 (0, 1/2, 3/4, 1/4, 3/8, 7/8, 5/8, 1/8; SciPy's Sobol(1, scramble=False).random(8)); a ninth point passes 2**3 and is SciPy's ValueError in its words (stats/_qmc.py:1852-1860)",

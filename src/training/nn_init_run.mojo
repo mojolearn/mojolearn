@@ -34,9 +34,13 @@ one). The values are the host tensor's, bit for bit. The CPU library never sees 
 
 THE STREAM. A draw consumes the next stream of the Generator given as `generator` (`generator_take_streams`: as one of
 its own uniform / normal calls would; sparse_ two, its values and its zero rows), from element 0. generator=None is
-torch's global generator: new draws each call, the seed of the splitter group of core/seed_none.mojo (eight bytes of OS
-entropy), stream 0. The VALUES are this library's Philox stream's (core/philox_neural.mojo), not torch's bits; the
-distributions, bounds, fans and gains are torch's, the same bits on every column for one Generator.
+the process's default generator (core/default_stream.mojo; lane w710a): the model group's fixed seed of
+core/seed_none.mojo and a stream number that moves on by the call's draws, as torch's default generator moves on, so
+two layers of one shape differ and a program draws the same on every run (Andrew, 2026-12-22: defaults are
+deterministic). Its order is the order of the calls, whatever thread each is on. The
+VALUES are this library's Philox stream's
+(core/philox_neural.mojo), not torch's bits; the distributions, bounds, fans and gains are torch's, the
+same bits on every column for one Generator.
 
 ONE BODY. uniform_ / normal_ and the xavier / kaiming forms draw through `generator_draw_run` (the Generator's own RUN on
 the column's primitive table, the call Generator.uniform makes); trunc_normal_, orthogonal_ and sparse_ launch the same
@@ -60,6 +64,7 @@ from std.memory import unsafe_memcpy
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import ftz, identical_mul, identical_mul_add, identical_ndtr, identical_ndtri, pinned_mul_f64
+from core.default_stream import default_stream_take
 from core.device_write import device_write, on_device
 from core.entry_table import EntryRef
 from core.fn_entry_kit import FnIntPtr, FnF64Ptr, FnResult, fn_array
@@ -72,11 +77,11 @@ from core.philox_neural import (
     neural_rng_admit, neural_rng_kernel, neural_uniform_at, neural_normal_at, neural_unit_at, NRNG_TPB, NRNG_UNIFORM,
     NRNG_NORMAL,
 )
-from core.seed_none import seed_of_none, SEED_NONE_SPLITTER
+from core.seed_none import seed_of_none, SEED_NONE_MODEL
 from training.generator_draw_run import (
     GeneratorDrawRequest, generator_draw_run, generator_index_check, generator_uniform_span, generator_div,
     generator_sqrt, generator_gain, generator_fans, generator_correct_fan, generator_kaiming_normal_std,
-    generator_kaiming_uniform_bound, generator_xavier_scale, GENERATOR_UNIFORM, GENERATOR_NORMAL,
+    generator_kaiming_uniform_bound, generator_xavier_scale, generator_stream_next, GENERATOR_UNIFORM, GENERATOR_NORMAL,
 )
 from training.generator_streams import generator_take_streams
 from sequence.seq_context import sequence_ctx
@@ -136,9 +141,11 @@ struct NnInitStream(Copyable, Movable):
         if self.fixed:
             return
         if self.handle == 0:
-            # torch's global generator: new draws each call (core/seed_none.mojo, the splitter / sampler group)
-            self.seed = seed_of_none(SEED_NONE_SPLITTER, String("mojolearn.nn.init"))
-            self.first = 0
+            # generator=None: the process's default sequence (core/default_stream.mojo), consumed as a caller's
+            # Generator(0) is, so two layers of one shape differ and every run draws the same
+            self.seed = seed_of_none(SEED_NONE_MODEL, String("mojolearn.nn.init"))
+            self.first = default_stream_take(count)
+            _ = generator_stream_next(self.first + count - 1)  # (the call's last stream exists, or it is refused)
             return
         var seed = UInt64(0)
         var first = 0

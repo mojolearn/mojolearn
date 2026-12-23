@@ -748,14 +748,19 @@ counts do not add up to E. The record's meaning belongs to the kind:
 - **2, operation session**: layout `p<i>`; payload the parameters and, per
   parameter, the optimizer's first and second state buffers (`exp_avg` /
   `exp_avg_sq`, or `momentum_buffer` and zeros; all zeros without an
-  optimizer). Ints: record version 1, K, (rows, cols) per parameter, has
+  optimizer). Ints: record version 3, K, (rows, cols) per parameter, has
   optimizer, then per parameter (step count, has first buffer, has second
-  buffer), seed low, seed high, epoch, step. Floats: per parameter
-  (beta1^t, beta2^t, NAdam's mu product) by their bits. These are the words
+  buffer, has third buffer), seed low, seed high, epoch, step, and the
+  Session's count of random operations called with no seed and no counter
+  (at least 0). Floats: per parameter (beta1^t, beta2^t, NAdam's mu product)
+  by their bits, then the third buffers (centered RMSprop's gradient average)
+  of the parameters that have one. These are the words
   `OpsSession.optimizer_state` returns, and `Session.load_state` restores
   them through `OpsSession.load_optimizer_state`, the session's one restore
-  path, so the next `step` continues word for word. The header `t` is the
-  first parameter's step count.
+  path, so the next `step` continues word for word; the loading Session takes
+  the saved count, so its next unseeded draw is the one the saved Session
+  would have made. The header `t` is the first parameter's step count. A file
+  of another record version is refused.
 - **3, captured program** (`autograd/model_checkpoint.mojo`
   ops_save_program / ops_load_program, lane ag-program): layout `p<i>` per
   program parameter (one `unused` word for a program without parameters);

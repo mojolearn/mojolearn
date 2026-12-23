@@ -1492,6 +1492,39 @@ capi/tests/verify_lane_faults.mojo	core/sabotage/split_listed_sides.patch	# colu
 # seed.mlp_unseeded_again (digest and same_as) and by seed_none_check test_fixed_groups
 capi/tests/verify_lane_faults.mojo	core/sabotage/c_seed_none_model_entropy.patch	# column: cpu
 checks/native_tests/seed_none_check.mojo	core/sabotage/c_seed_none_model_entropy.patch
+# w710-seed-none-sampler-entropy: core/seed_none.mojo SEED_NONE_SAMPLER's bit cleared (the sample methods, bootstrap,
+# permutation_test, RandomStream(), scrambled Sobol / Halton and permutation_importance read OS entropy for a missing
+# seed). Caught by the verify lanes default.* (THE DEFAULT TWICE), by seed_none_check
+# test_fixed_groups and by mixture_sample_route test_bgmm_sample_seeds_and_refusals
+capi/tests/verify_lane_faults.mojo	core/sabotage/w710_seed_none_sampler_entropy.patch	# column: cpu
+checks/native_tests/seed_none_check.mojo	core/sabotage/w710_seed_none_sampler_entropy.patch
+checks/native_tests/mixture_sample_route.mojo	core/sabotage/w710_seed_none_sampler_entropy.patch
+# w710-seed-none-search-entropy: core/seed_none.mojo SEED_NONE_SEARCH's bit cleared (RandomizedSearchCV's candidates)
+capi/tests/verify_lane_faults.mojo	core/sabotage/w710_seed_none_search_entropy.patch	# column: cpu
+checks/native_tests/seed_none_check.mojo	core/sabotage/w710_seed_none_search_entropy.patch
+# w710a-default-stream-stands-still: core/default_stream.mojo default_stream_take leaves the default sequence where it
+# was, so every nn.init draw without a Generator is seed 0's stream 0 and every layer made without a seed takes draw 0;
+# identity.nn-init.default-generator.moves-on MOVED, default.layers.cnn / .graph / .embedding WRONG,
+# nn_init_check test_no_generator_moves_on and nn_cnn_member_check test_unseeded_layers_draw_in_turn FAIL
+capi/tests/verify_lane_faults.mojo	core/sabotage/w710a_default_stream_stands_still.patch	# column: cpu
+checks/native_tests/nn_init_check.mojo	core/sabotage/w710a_default_stream_stands_still.patch	# column: cpu
+checks/native_tests/nn_cnn_member_check.mojo	core/sabotage/w710a_default_stream_stands_still.patch	# column: cpu
+# w714-session-draws-stand-still: autograd/session_op_admit.mojo SessionArgs.draw_words / draw_key leave the Session's
+# count where it was, so every random operation with no seed and no counter takes draw 0; default.session.dropout,
+# .draws and .scan WRONG (two masks equal) and .resume WRONG, session_admit_check test_unseeded_draws_advance FAILS
+capi/tests/verify_lane_faults.mojo	autograd/sabotage/w714_session_draws_stand_still.patch	# column: cpu
+checks/native_tests/session_admit_check.mojo	autograd/sabotage/w714_session_draws_stand_still.patch	# column: cpu
+# w714a-load-state-forgets-draws: autograd/model_checkpoint.mojo ops_load_state sets the loading Session's count of
+# unseeded draws to 0; default.session.resume WRONG, training_autograd_save_resume's session case 0 FAILS
+capi/tests/verify_lane_faults.mojo	autograd/sabotage/w714a_load_state_forgets_draws.patch	# column: cpu
+checks/native_tests/training_autograd_save_resume.mojo	autograd/sabotage/w714a_load_state_forgets_draws.patch	# column: cpu
+# w710-random-state-none-entropy: core/member_schema.mojo _number packs OS entropy for every random_state=None the
+# schema packs as 0 (KMeans, the forests, SGD, the projections and the other default.fit.* lanes)
+capi/tests/verify_lane_faults.mojo	core/sabotage/w710_random_state_none_entropy.patch	# column: cpu
+# w710-gbdt-seed-none-entropy: gbdt/gbdt_schema.mojo reads OS entropy for random_state=None (GradientBoosting*)
+capi/tests/verify_lane_faults.mojo	core/sabotage/w710_gbdt_seed_none_entropy.patch	# column: cpu
+# w710-rsf-seed-none-entropy: survx/survx_member.mojo reads OS entropy for random_state=None (RandomSurvivalForest)
+capi/tests/verify_lane_faults.mojo	survx/sabotage/w710_rsf_seed_none_entropy.patch	# column: cpu
 # coverage-c-ipw-kept-short: causal/causal_member.mojo:762 kept_ mask copied n - 1 rows (every column); IPWEstimator.fit
 capi/tests/verify_lane_faults.mojo	causal/sabotage/c_ipw_kept_short.patch	# column: cpu
 # coverage-c-dr-folds-short: causal/causal_member.mojo:918 folds_ copied n - 1 rows (every column); DRLearner.fit

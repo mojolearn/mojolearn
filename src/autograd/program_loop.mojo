@@ -48,7 +48,6 @@
 # program body is the existing `MOJOLEARN_AG_PROFILE` (sequence/launch_profile.mojo).
 from std.memory import bitcast
 from std.sys.compile import is_defined
-from std.time import perf_counter_ns
 from sequence.ops import Args
 
 # The register block words, the chunk rule and LoopTimers live in

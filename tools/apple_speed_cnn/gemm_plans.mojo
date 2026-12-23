@@ -41,8 +41,8 @@ def mismatch_kernel(a: MutPointer[Float32, MutAnyOrigin], b: MutPointer[Float32,
 
 def cnn_pick(m: Int, n: Int, k: Int, op: Int) -> Int:
     """x_cnn/device.mojo `device_gemm`'s DEFAULT (the split plan tuned on the
-    RTX 4090; -1 = the shipped dispatcher). On Apple IDENTICAL device_gemm
-    measures its candidates per shape (`_apple_tuned_plan`)."""
+    RTX 4090; -1 = the shipped dispatcher). On Apple device_gemm
+    takes its own rule instead (x_cnn/device.mojo `_apple_tn_plan`)."""
     if op == OP_TN and m * n <= 65536:
         return PLAN_SPLIT_64_4X4 if (m >= 64 and n >= 64) else PLAN_SPLIT_32_2X2
     return -1

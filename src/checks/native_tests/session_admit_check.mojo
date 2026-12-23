@@ -13,6 +13,7 @@ test_session_admit_refusals: the door's words for linear's activation 'gelu' (bi
   door.mojo:1502), mse's reduction 'max' (torch's three words are served), dropout's p 1.0 (:1643), a tensor id
   given as a float (bindings/autograd_program_pyapi_door.mojo:481 `_integer`).
 test_session_admit_mse_values: mse's reduction='none' and one tensor as prediction and target, values by hand.
+test_unseeded_draws_advance: random operations with no seed and no counter take the session's draws in turn.
 test_session_sink_no_dst_output_beside_a_dst_block: an output written with no dst (`put_int(-1, ...)`) while the
   caller gave a dst block lands in the RESULT and writes nothing outside the block (the word before it is planted).
 
@@ -295,6 +296,60 @@ def test_session_sink_no_dst_output_beside_a_dst_block() raises:
     _ = len(block)
     _ = len(dtypes)
     _ = len(results)
+
+
+def _draw(mut s: OpsSession[HostExec], k: Int, seed: SchemaValue, counter: SchemaValue) raises -> List[Int]:
+    """`SessionArgs.draw_words` of a (seed, counter) pair at slots k and k + 1, on the session's own count."""
+    var finals = List[SchemaValue]()
+    for _ in range(k):  # small-loop(the arguments before the pair)
+        finals.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
+    finals.append(seed.copy())
+    finals.append(counter.copy())
+    var words = List[Int]()
+    SessionArgs(Int(finals.unsafe_ptr()), len(finals)).draw_words(k, "counter", s.draws, words)
+    _ = len(finals)
+    return words^
+
+
+def test_unseeded_draws_advance() raises:
+    """Lane w714 (autograd/session_op_admit.mojo `draw_words`, `draw_key`; arm autograd/sabotage/
+    w714_session_draws_stand_still.patch): with no seed and no counter, successive draws take seeds 2**62 and 2**62 + 1
+    (halves 0 and 1 over 0x40000000) at counter 0, a scan's key for the third draw is 3 * 2**32; draw 2**32 + 5 carries
+    into the high half; a seed alone has counter 0, a counter alone seed 0, and neither moves the count; a second
+    session starts the same sequence again."""
+    var none = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    var seven = SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(7), String(""))
+    for _ in range(2):  # small-loop(two sessions: the same draws)
+        var sid = ops_session_open[HostExec, OPS_HOST](HostExec(), False)
+        var s = ops_session[HostExec, OPS_HOST](sid)
+        try:
+            var first = _draw(s[], 2, none, none)
+            var seeded = _draw(s[], 2, seven, none)
+            var counted = _draw(s[], 1, none, seven)
+            var second = _draw(s[], 1, none, none)
+            var finals = List[SchemaValue]()
+            finals.append(none.copy())
+            var a = SessionArgs(Int(finals.unsafe_ptr()), 1)
+            var key = a.draw_key(0, s[].draws)
+            _ = len(finals)
+            var one: List[Int] = [0, 1073741824, 0]  # 2**62, its halves low first
+            var two: List[Int] = [1, 1073741824, 0]  # 2**62 + 1
+            for k in range(3):  # small-loop(the seed's two halves and the counter)
+                assert_true(first[k] == one[k], "the first unseeded draw's word " + String(k) + " is " + String(first[k]))
+                assert_true(second[k] == two[k], "the second's word " + String(k) + " is " + String(second[k]))
+            assert_true(seeded[0] == 7 and seeded[1] == 0 and seeded[2] == 0, "a seed alone is not at counter 0")
+            assert_true(counted[0] == 0 and counted[1] == 0 and counted[2] == 7, "a counter alone is not seed 0's")
+            assert_true(key == 12884901888, "the third draw's scan key is " + String(key))
+            assert_true(s[].draws == 3, "three unseeded draws counted " + String(s[].draws))
+            s[].draws = 4294967301  # 2**32 + 5
+            var far = _draw(s[], 1, none, none)
+            assert_true(far[0] == 5 and far[1] == 1073741825 and far[2] == 0, "draw 2**32 + 5 is not seed 2**62 + 2**32 + 5")
+            s[].reset()
+            assert_true(s[].draws == 4294967302, "reset moved the session's count of draws")
+        except error:
+            ops_session_close[HostExec, OPS_HOST](sid)
+            raise error^
+        ops_session_close[HostExec, OPS_HOST](sid)
 
 
 def main() raises:

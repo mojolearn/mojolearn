@@ -19,6 +19,7 @@ the words a state holds after NEW, which every forward, backward and digest read
 """
 from std.math import sqrt
 from checks.native_tests.testsuite_cases import require
+from core.default_stream import default_stream_get, default_stream_put
 from core.hotpath_impl_rows import uniform_init_f32, normal_init_f32
 from sequence.xseq_native_common_run import xseq_stream_child_seed
 from sequence.nn_graph_layer_member import nn_graph_new, nn_moe_new, nn_embedding_new
@@ -106,6 +107,46 @@ def _embedding() raises:
     _ = w^
 
 
+def _unseeded() raises:
+    """Lane w714 (core/default_stream.mojo): GCNConv, SAGEConv, MoEBlock and Embedding made with no seed take the first
+    four seeds of the default sequence in turn (SplitMix64's published first outputs from seed 0 shifted right by one
+    bit), and the same layers filled by a model file (`loaded`) take none."""
+    var gcn: List[Float64] = [12.0, 3.0, 2.0, 0.0, 1.0, 1.0, 1.0, 0.0, 0.0, 1.0, 0.0]
+    var sage: List[Float64] = [13.0, 3.0, 2.0, 1.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0]
+    var moe: List[Float64] = [15.0, 3.0, 4.0, 4.0, 2.0, 1.0, 0.0, 0.0, 0.0, 1.0]
+    var emb: List[Float64] = [16.0, 4.0, 3.0, 0.0, 0.0, 2.0, 0.0, 0.0, 0.0]
+    var callers = default_stream_get()
+    default_stream_put(0)
+    _ = nn_graph_new(_words(gcn), len(gcn), False, loaded=True)
+    _ = nn_graph_new(_words(sage), len(sage), True, loaded=True)
+    _ = nn_moe_new(_words(moe), len(moe), loaded=True)
+    _ = nn_embedding_new(_words(emb), len(emb), loaded=True)
+    var untouched = default_stream_get()
+    var g = nn_graph_new(_words(gcn), len(gcn), False)
+    var s = nn_graph_new(_words(sage), len(sage), True)
+    var m = nn_moe_new(_words(moe), len(moe))
+    var e = nn_embedding_new(_words(emb), len(emb))
+    var taken = default_stream_get()
+    default_stream_put(callers)
+    require(untouched == 0, "a layer a model file fills took a draw of the default sequence")
+    require(taken == 4, "four unseeded layers took " + String(taken) + " draws")
+    var want = List[Float32](length=12, fill=0)
+    var bound = sqrt(6.0 / 5.0)
+    _ = uniform_init_f32(Int(want.unsafe_ptr()), 6, -bound, bound, UInt64(8147104208329303767), UInt64(0))
+    _same(g.w, want, 6, "unseeded GCNConv weight_ (draw 0)")
+    bound = 1.0 / sqrt(3.0)
+    _ = uniform_init_f32(Int(want.unsafe_ptr()), 6, -bound, bound, UInt64(3980143261097177850), UInt64(1))
+    _same(s.wr, want, 6, "unseeded SAGEConv weight_r_ (draw 1)")
+    _ = normal_init_f32(Int(want.unsafe_ptr()), 12, 0.0, 0.02, UInt64(243808509735772839), UInt64(0))
+    _same(m.router, want, 12, "unseeded MoEBlock router (draw 2)")
+    _ = normal_init_f32(Int(want.unsafe_ptr()), 12, 0.0, 1.0, UInt64(8954805688390271222), UInt64(0))
+    _same(e.table, want, 12, "Embedding made with no table (draw 3)")
+    _ = gcn^
+    _ = sage^
+    _ = moe^
+    _ = emb^
+
+
 def embedding_device_tensor_check() raises:
     """lane core-asks (item 6; the patches lane's open row: the nn-graph layers' GPU embedding gather had no check to
     carry a fault arm). Embedding.forward(ids, device=True, session=S) on a session of the column: the gather
@@ -163,6 +204,7 @@ def run_checks() raises:
     _sage()
     _moe()
     _embedding()
+    _unseeded()
     # the session-tensor forward: here on the CPU library (a host session); on a GPU column by its own driver
     # (checks/native_tests/nn_graph_layer_device_check.mojo, lane core-asks item 6)
     comptime if MEMBER_ROUTE_COLUMN_HOST:

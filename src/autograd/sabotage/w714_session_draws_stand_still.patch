@@ -1,0 +1,21 @@
+diff --git a/autograd/session_op_admit.mojo b/autograd/session_op_admit.mojo
+--- a/autograd/session_op_admit.mojo
++++ b/autograd/session_op_admit.mojo
+@@ -453,7 +453,7 @@
+             words.append(draws & 0xffffffff)
+             words.append(SESSION_DRAW_SEED_HIGH + (draws >> 32))
+             words.append(0)
+-            draws += 1
++            draws += 0  # SABOTAGE w714-session-draws-stand-still (lane w714): a Session's unseeded draws all take draw 0 (every column)
+             return
+         var seed = UInt64(0)
+         if kind != SCHEMA_VALUE_NONE:
+@@ -469,7 +469,7 @@
+         call's key. One compare, one add and one shift per call; the scan's own per-step mix takes the key as it is."""
+         if not self.nil(k):
+             return self.integer(k, "counter", 0)
+-        draws += 1
++        draws += 0  # SABOTAGE w714-session-draws-stand-still (lane w714): and every scan and checkpoint without a counter takes one key
+         return draws << SESSION_DRAW_KEY_SHIFT
+
+     def seed64(self, k: Int, name: String) raises -> UInt64:

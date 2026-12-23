@@ -1120,7 +1120,7 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
         if not a.nil(7) and every < 1:
             raise Error("ValueError: scan: checkpoint_every must be a positive number of steps, or None")
         var got = session_scan[E, KIND](sid, cell_owner[].sid, cell[].pid, a.integer(1, "xs", 1), states, lengths,
-                                        params, given, a.truthy(4), a.integer(6, "counter", 0), every)
+                                        params, given, a.truthy(4), a.draw_key(6, s[].draws), every)
         sink.put_int(0, "ys", got[0])
         var finals = List[Int](capacity=len(got) - 1)
         for k in range(1, len(got)):  # driver-loop: over the final state handles
@@ -1141,7 +1141,7 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
         if given:
             params = a.ints(2, "params", 1)
         sink.put_ids("outputs", session_checkpoint[E, KIND](sid, seg_owner[].sid, segment[].pid,
-                     a.ints(1, "input", 1), params, given, a.integer(3, "counter", 0), a.truthy(4)))
+                     a.ints(1, "input", 1), params, given, a.draw_key(3, s[].draws), a.truthy(4)))
         return
     if query == _SOP_SAVE_STATE:
         # ops door:944: (path, params, optimizer=None, *, seed=0, epoch=0, step=0)

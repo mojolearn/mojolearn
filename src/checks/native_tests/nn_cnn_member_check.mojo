@@ -13,6 +13,7 @@ C reader hands them) by x_cnn/nn_cnn_layer_member.mojo `nn_cnn_slot_new`, and ru
   10    Dropout2d: whole channels zeroed or scaled by 1 / (1 - p); two training forwards draw two masks; the backward
         is grad_out * mask
   11    BasicBlock with zero convolution weights: forward relu(x), backward grad_out where x > 0
+and test_unseeded_layers_draw_in_turn: layers made with no seed take the process's default sequence in turn.
 
     pixi run mojo run -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_COLUMN_CPU=1 -I . \
         checks/native_tests/nn_cnn_member_check.mojo
@@ -25,6 +26,7 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
 from checks.native_tests.oracle_fixture import OracleCase, oracle_read, oracle_index, oracle_check_out, widen
 from checks.native_tests.cnn_cases import cnn_entry, addr
+from core.default_stream import default_stream_get, default_stream_put
 from x_cnn.host.entry_runs_host import publish_x_cnn_host_entries
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
@@ -397,6 +399,59 @@ def test_nn_cnn_member() raises:
     publish_x_cnn_host_entries()
     require(len(oracle_index("cnn")) == 10, "src/checks/oracle_fixtures/cnn/INDEX lists 10 files")
     check_cases("nn-cnn member", _UNITS, _unit)
+
+
+def _conv_words(state: SchemaValue) raises -> List[Float64]:
+    """The NEW words of Conv2d(1, 2, 3, random_state=state)."""
+    var finals = List[SchemaValue]()
+    finals.append(_int(1))
+    finals.append(_int(2))
+    finals.append(_int(3))
+    finals.append(_int(1))
+    finals.append(_int(0))
+    finals.append(_int(1))
+    finals.append(_int(1))
+    finals.append(_bool(True))
+    finals.append(_text("zeros"))
+    finals.append(state.copy())
+    finals.append(_none())
+    return nn_cnn_construct_words(0, finals, 0)
+
+
+def _seed_value(seed: Int64) -> SchemaValue:
+    """An int value with its exact 64-bit integer (`_int`'s float64 keeps 53 bits)."""
+    return SchemaValue(SCHEMA_VALUE_INT, 0.0, seed, String(""))
+
+
+def test_unseeded_layers_draw_in_turn() raises:
+    """Lane w714 (core/default_stream.mojo; arm core/sabotage/w710a_default_stream_stands_still.patch): Conv2d made
+    twice with random_state None takes the first two seeds of the default sequence, SplitMix64's published first outputs
+    from seed 0 (e220a8397b1dcdaf, 6e789e6aa1b965f4) shifted right by one bit, so the two weights differ and a new
+    sequence makes the same two; a layer with a seed and a layer a model file fills take none; Dropout2d takes the
+    third."""
+    var callers = default_stream_get()
+    var want_a = nn_cnn_slot_new(_conv_words(_seed_value(8147104208329303767)))
+    var want_b = nn_cnn_slot_new(_conv_words(_seed_value(3980143261097177850)))
+    for _ in range(2):  # small-loop(two programs: the same layers)
+        default_stream_put(0)
+        var a = nn_cnn_slot_new(_conv_words(_none()))
+        _ = nn_cnn_slot_new(_conv_words(_int(5)))
+        _ = nn_cnn_slot_new(_conv_words(_none()), loaded=True)
+        var b = nn_cnn_slot_new(_conv_words(_none()))
+        var differ = False
+        for k in range(18):  # small-loop(the weight's 2 x 1 x 3 x 3 words)
+            require(a.conv.weight[k] == want_a.conv.weight[k], "the first unseeded Conv2d is not the first seed's")
+            require(b.conv.weight[k] == want_b.conv.weight[k], "the second unseeded Conv2d is not the second seed's")
+            differ = differ or a.conv.weight[k] != b.conv.weight[k]
+        require(differ, "two unseeded Conv2d of one shape start with equal weights")
+        require(default_stream_get() == 2, "a layer with a seed, or a loaded one, took a draw")
+    var finals = List[SchemaValue]()
+    finals.append(_float(0.5))
+    finals.append(_none())
+    finals.append(_none())
+    var drop = nn_cnn_slot_new(nn_cnn_construct_words(8, finals, 0))
+    default_stream_put(callers)
+    require(drop.drop.seed == UInt64(243808509735772839), "the unseeded Dropout2d is not the sequence's third seed's")
 
 
 def main() raises:

@@ -38,8 +38,10 @@ second state buffers in the payload (zeros where the optimizer keeps none),
 and in the extension
   ints:   [record version, K, (rows, cols) per parameter, has optimizer,
            then per parameter (step count, has first buffer, has second
-           buffer), seed low, seed high, epoch, step]
-  floats: per parameter (beta1^t, beta2^t, NAdam's mu product)
+           buffer, has third buffer), seed low, seed high, epoch, step,
+           the Session's count of unseeded random operations]
+  floats: per parameter (beta1^t, beta2^t, NAdam's mu product), then the
+          third state buffers of the parameters that have one
 the words OpsSession.optimizer_state returns; a restore goes through
 OpsSession.load_optimizer_state, the one restore path.
 
@@ -106,7 +108,11 @@ comptime SEQ_MODULES_MARK = 0x4D4F4453  # "MODS"
 # optimizer keeps a third state buffer for the parameter (centered RMSprop's gradient average), and those buffers
 # follow the per-parameter scalars in the extension's floats, in parameter order. Version 1 refused such an
 # optimizer at save while Session.save_state's docstring promised every buffer.
-comptime SESSION_RECORD_VERSION = 2
+# Session record version 3 (lane w714a, 2026-12-22): one integer after the step, the Session's count of random
+# operations called with no seed and no counter (autograd/ops_api.mojo `OpsSession.draws`), so a resumed loop draws
+# what the interrupted one would have. Version 2 files are refused by name (no users yet, no upgrade path).
+comptime SESSION_RECORD_VERSION = 3
+comptime SESSION_TAIL_INTS = 5  # seed low, seed high, epoch, step, draws
 comptime SEQ_OPT_INTS = 9      # loss, target, optimizer, flags, schedule, step, patience, batch, shuffle
 comptime SEQ_MODEL_INTS = 3    # n_features, n_outputs, y_1d
 comptime SEQ_OPT_FLOATS = 8    # lr, f1, f2, eps, weight_decay, f7, gamma, huber delta
@@ -397,7 +403,9 @@ def _session_record(ck: Checkpoint, path: String) raises -> List[Int64]:
     if len(xi) < 2 or Int(xi[0]) != SESSION_RECORD_VERSION:
         raise Error("mojolearn: '" + path + "' holds an unknown session record version")
     var K = Int(xi[1])
-    if K < 1 or K != ck.j_count() or len(xi) != 2 + 2 * K + 1 + SESSION_PER_PARAM_INTS * K + 4:
+    if K < 1 or K != ck.j_count() or len(xi) != 2 + 2 * K + 1 + SESSION_PER_PARAM_INTS * K + SESSION_TAIL_INTS:
+        raise Error("mojolearn: '" + path + "' holds a damaged session record")
+    if xi[len(xi) - 1] < 0:  # the count of unseeded draws
         raise Error("mojolearn: '" + path + "' holds a damaged session record")
     var thirds = 0
     for i in range(K):  # driver-loop: over parameter tensors
@@ -875,8 +883,9 @@ def ops_save_state[E: Exec & Movable & Deinitable, KIND: Int](
     sid: Int, file: String, hs: List[Int], opt: Int, counters: List[Int],
 ) raises -> Int:
     """Write the session tensors `hs`, the state of optimizer `opt` (0 for
-    none) for each of them and counters = [seed low, seed high, epoch,
-    step] to `file`. Returns the byte count."""
+    none) for each of them, counters = [seed low, seed high, epoch,
+    step] and the session's count of unseeded draws to `file`. Returns the
+    byte count."""
     if len(counters) != 4:
         raise Error("ops_save_state: counters are [seed low, seed high, epoch, step]")
     var K = len(hs)
@@ -952,6 +961,7 @@ def ops_save_state[E: Exec & Movable & Deinitable, KIND: Int](
     xi.append(Int64(hi))
     xi.append(Int64(counters[2]))
     xi.append(Int64(counters[3]))
+    xi.append(Int64(p[].draws))
     ck.seed = (UInt64(hi) << 32) | UInt64(lo)
     ck.t = first_step
     ck.ext_ints = xi^
@@ -979,7 +989,8 @@ def ops_load_state[E: Exec & Movable & Deinitable, KIND: Int](
     """Upload the parameters of a session checkpoint as new tensors and,
     with optimizer `opt` (or 0), restore each one's saved optimizer state
     through OpsSession.load_optimizer_state (the buffers are copied from
-    temporary tensors, freed after)."""
+    temporary tensors, freed after); the session's count of unseeded draws
+    becomes the saved one's."""
     var ck = read_checkpoint_unchecked(file)
     var xi = _session_record(ck, file)
     var K = Int(xi[1])
@@ -1030,6 +1041,8 @@ def ops_load_state[E: Exec & Movable & Deinitable, KIND: Int](
     res.has_opt = has_opt
     for i in range(4):  # driver-loop: over the four counters
         res.counters.append(Int(xi[c + i]))
+    # the session goes on with the saved one's next unseeded draw (a refused load leaves its count as it was)
+    p[].draws = Int(xi[c + 4])
     _ = ck^
     return res^
 

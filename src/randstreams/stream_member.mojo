@@ -15,12 +15,12 @@ tables are randstreams/qmc.mojo `sobol_table` / `halton_table`, built ONCE at NE
 __init__.
 
 KINDS (NEW word 0) AND NEW WORDS (core/schema/randstream.json "source" gives the same table):
-  0 RandomStream  [1] [2] seed (split32: low, high 32 bits), [3] stream, [4] seed given (0: None, a new seed from OS
-                  entropy taken once here, core/seed_none.mojo SEED_NONE_SPLITTER; lane w680, T11 decision D8)
+  0 RandomStream  [1] [2] seed (split32: low, high 32 bits), [3] stream, [4] seed given (0: None, the fixed seed of
+                  core/seed_none.mojo SEED_NONE_SAMPLER, read once here; the calls of one object still advance)
   1 Sobol         [1] d, [2] scramble, [3] [4] rng (split32), [5] rng given, [6] [7] seed (SciPy's legacy keyword of
                   rng), [8] seed given, [9] bits (None 30)
   2 Halton        [1] d, [2] scramble, [3] [4] rng, [5] rng given, [6] [7] seed, [8] seed given
-                  (rng and seed both given: SciPy's TypeError; neither and scramble on: a new seed from OS entropy)
+                  (rng and seed both given: SciPy's TypeError; neither and scramble on: the same fixed seed)
 The state holds what the door keeps as the object's attributes: RandomStream's seed, stream and call counter (each
 call k draws from stream id (stream << 32) | k: calls never share a block); Sobol / Halton's table, point limit and
 `num_generated`.
@@ -119,8 +119,8 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from checks.numerics import ftz, identical_log, identical_mul, identical_mul_add, identical_sqrt
 # lane w680 (T11): THE meaning of a None seed (RandomStream(seed=None), Sobol / Halton rng=None): the samplers' group,
-# a new seed from OS entropy, taken once at NEW
-from core.seed_none import seed_of_none, SEED_NONE_SPLITTER
+# the fixed seed, read once at NEW
+from core.seed_none import seed_of_none, SEED_NONE_SAMPLER
 
 # ---- kinds (NEW word 0)
 comptime RANDSTREAM_KIND_STREAM = 0
@@ -131,7 +131,7 @@ comptime RANDSTREAM_KIND_HALTON = 2  # = QMC_HALTON
 comptime RS_W_KIND = 0
 comptime RS_W_SEED = 1      # RandomStream: [1] [2] the seed's low / high 32 bits
 comptime RS_W_STREAM = 3    # RandomStream: the stream id
-comptime RS_W_SEED_GIVEN = 4  # lane w680 (T11): 1 for a given seed, 0 for None (a new seed from OS entropy at NEW)
+comptime RS_W_SEED_GIVEN = 4  # lane w680 (T11): 1 for a given seed, 0 for None (the fixed seed)
 comptime RS_STREAM_WORDS = 5
 comptime QMC_W_D = 1
 comptime QMC_W_SCRAMBLE = 2
@@ -673,9 +673,9 @@ def _qmc_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
 def _qmc_seed(w: _Options, kind: Int, scramble: Bool) raises -> UInt64:
     """Sobol / Halton's scrambling seed (lane w680, T11): `rng`, or `seed`, SciPy 1.18's legacy keyword of it
     (scipy/_lib/_util.py `_transition_to_rng('seed')`, no end_version: the same meaning, no warning); both given is
-    SciPy's TypeError, in its words; neither: a new seed from OS entropy (the samplers' group of core/seed_none.mojo,
-    SciPy's default_rng(None)) when the sequence is scrambled, else 0 (an unscrambled sequence reads no seed). Once
-    per construction."""
+    SciPy's TypeError, in its words; neither: the fixed seed of the samplers' group of core/seed_none.mojo (SciPy's
+    default_rng(None) scrambles anew each time) when the sequence is scrambled, else 0 (an unscrambled
+    sequence reads no seed). Once per construction."""
     var rng_given = w.word(QMC_W_RNG_GIVEN, 0.0) != 0.0
     var seed_given = w.word(QMC_W_LEGACY_GIVEN, 0.0) != 0.0
     if rng_given and seed_given:
@@ -686,15 +686,16 @@ def _qmc_seed(w: _Options, kind: Int, scramble: Bool) raises -> UInt64:
     if seed_given:
         return w.bits(QMC_W_LEGACY_SEED)
     if scramble:
-        return seed_of_none(SEED_NONE_SPLITTER, randstream_kind_name(kind))
+        return seed_of_none(SEED_NONE_SAMPLER, randstream_kind_name(kind))
     return UInt64(0)
 
 
 def _new(call: _CallPtr) raises:
     """NEW from the schema's words (module note): a RandomStream's seed and stream as given (the schema refused what
-    the door refuses, in its words), or for seed None a new seed from OS entropy (lane w680, T11 decision D8:
-    numpy.random.default_rng(None)); a Sobol / Halton table built once (`sobol_table` / `halton_table`: the door's
-    d range refusal, its words) from `_qmc_seed`'s seed, Sobol's of `bits` bits. Once per construction."""
+    the door refuses, in its words), or for seed None the samplers' fixed seed (core/seed_none.mojo, where
+    numpy.random.default_rng(None) takes a new one); a Sobol / Halton table built once (`sobol_table` /
+    `halton_table`: the door's d range refusal, its words) from `_qmc_seed`'s seed, Sobol's of `bits` bits. Once per
+    construction."""
     if call[].param_count < 1 or not call[].params:
         raise Error("member ABI: a RANDSTREAM member takes its NEW words")
     var w = _Options(call[].params, call[].param_count)
@@ -706,9 +707,9 @@ def _new(call: _CallPtr) raises:
             raise Error("member ABI: a RandomStream takes " + String(RS_STREAM_WORDS) + " words")
         slot.seed = w.bits(RS_W_SEED)
         if w.word(RS_W_SEED_GIVEN, 0.0) == 0.0:
-            # seed None: the samplers' group of core/seed_none.mojo, a new seed every construction (its draws are not
-            # reproducible, in identical mode too; state_dict reports the seed taken)
-            slot.seed = seed_of_none(SEED_NONE_SPLITTER, String("RandomStream"))
+            # seed None: the samplers' group of core/seed_none.mojo, the same fixed seed at every construction
+            # (state_dict reports it)
+            slot.seed = seed_of_none(SEED_NONE_SAMPLER, String("RandomStream"))
         slot.stream = UInt64(Int(w.word(RS_W_STREAM, 0.0)))
         slot.counter = 0
     elif kind == RANDSTREAM_KIND_SOBOL or kind == RANDSTREAM_KIND_HALTON:

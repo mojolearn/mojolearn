@@ -112,6 +112,9 @@
 #             read or written after the local's last named use, where Mojo has freed it; a list grown while its address
 #             is held; outside tools/pointer_lifetime_lint_allow.txt). No compiler reports it: forest_member_run.mojo
 #             `_tree_arrays`'s `syy` cost two box rounds (lane w686a, 2026-12-22; tools/tests/test_pointer_lifetime_lint.py)
+#   entropy   tools/ops/check_entropy_readers.py               count = ENTROPY FAIL lines (a Mojo source that reads the
+#             operating system's entropy, a clock, or the splitters' new-seed group outside the check's own lists:
+#             defaults are deterministic, Andrew 2026-12-22; tools/tests/test_check_entropy_readers.py)
 set -u
 
 # the stage check's pattern (git grep -i -E) and the paths it scans; tools/tests/test_merge_checks_stage.py reads both
@@ -140,7 +143,7 @@ for generated in src/core/unicode_printable_generated.mojo src/tokenizer/impl/un
     fi
 done
 
-names=(pyfree imports names hand adapter core capi pypi schema vcover formats layering versions guards pipes srconly unicode mathlint budget cprov placeh stage fastonly mojonames metalptr ptrlife)
+names=(pyfree imports names hand adapter core capi pypi schema vcover formats layering versions guards pipes srconly unicode mathlint budget cprov placeh stage fastonly mojonames metalptr ptrlife entropy)
 script_of() {
     # no associative arrays: macOS /bin/bash is 3.2
     case $1 in
@@ -170,6 +173,7 @@ script_of() {
         mojonames) echo tools/mojo_name_lint.py ;;
         metalptr) echo tools/ops/check_metal_pointers.py ;;
         ptrlife) echo tools/pointer_lifetime_lint.py ;;
+        entropy) echo tools/ops/check_entropy_readers.py ;;
     esac
 }
 
@@ -207,6 +211,7 @@ run_one() {
         mojonames) python3 tools/mojo_name_lint.py ;;
         metalptr) python3 tools/ops/check_metal_pointers.py ;;
         ptrlife) python3 tools/pointer_lifetime_lint.py ;;
+        entropy) python3 tools/ops/check_entropy_readers.py ;;
         # passes only when git grep finds nothing (rc 1); a hit (rc 0) or a git error (rc 128) fails
         placeh) git grep -n -I -E '<(DATE|TAG|SHA|GEOMEAN|NOISE|VERDICT|R|NONE OR LIST)>|<N> cases|<JOB|<HOST' \
                     -- src docs/apple-fast/EXPERIMENTS.md > "$logdir/placeh.hits"
@@ -272,6 +277,7 @@ for name in "${names[@]}"; do
         mojonames) count=$(grep -c '^NAMELINT FAIL ' "$log") ;;
         metalptr) count=$(grep -c '^METALPTR FAIL ' "$log") ;;
         ptrlife) count=$(grep -c '^PTRLIFE FAIL ' "$log") ;;
+        entropy) count=$(grep -c '^ENTROPY FAIL ' "$log") ;;
         # a SKIP (no Python with the pinned unicodedata) is shown, never read as a pass
         unicode) if grep '^SKIP ' "$log" > /dev/null; then extra=" SKIPPED(nothing-compared)"; fi ;;
     esac

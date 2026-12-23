@@ -269,6 +269,12 @@ goroutine to its OS thread for the whole block and closes the scope on every pat
 `ResidentClose` yourself, call `runtime.LockOSThread()` first and keep every call of the block on that goroutine.
 Do not write into an array passed inside the block until it ends.
 
+The `nn.init` functions called without a generator, and the layers made on their own without a `RandomState`
+(`Conv1d`, `Conv2d`, `BasicBlock`, `Dropout2d`, `GCNConv`, `SAGEConv`, `MoEBlock`, an `Embedding` without a table),
+draw in turn from one default sequence, in the order of the calls, whichever OS thread a goroutine is on: a program
+that makes them one after another gets the same values on every run. Goroutines that make them at the same time each
+get values of their own, in the order the calls happen to run; pass a `Generator` or a `RandomState` there.
+
 ## Module path and versions
 
 `github.com/mojolearn/mojolearn/go/mojolearn`, the directory `go/mojolearn` of `github.com/mojolearn/mojolearn`.

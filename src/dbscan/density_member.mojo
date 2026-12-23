@@ -116,7 +116,7 @@ from core.member_abi import (
 from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_X_ROWS_TESTED, MEMBER_FAMILY_QUERY
 from core.member_abi import MEMBER_X_UNTESTED, MEMBER_WEIGHTS_TESTED
 from core.member_abi import MEMBER_GIL_FREE
-from core.seed_none import seed_of_none, SEED_NONE_SPLITTER
+from core.seed_none import seed_of_none, SEED_NONE_SAMPLER
 from kde.kde_native_api import KDESampleRequest
 from core.member_dtypes import MEMBER_ROWS_EMPTY
 from neighbors.neighbors_kde_run import kde_query_finite_status
@@ -740,11 +740,11 @@ def _kde_sample(slot: _Slot, call: _Call) raises:
     """`KernelDensity.sample(n_samples=1, random_state=None)` (scikit-learn's, sklearn/neighbors/_kde.py): the
     fitted check, the kernel (gaussian and tophat only, KDE_SAMPLE_TEXT), then n_samples rows of the training
     features drawn into `call.dst` (n_samples x features float32, sized by the caller from n_samples). random_state
-    None draws a new seed each call (a sampler: core/seed_none.mojo SEED_NONE_SPLITTER, as scikit-learn's global
-    generator); an int seeds the draws (option word 1). X is not read. The draws go through the image's KDE entry
-    (KDE_SAMPLE, every draw kde/kde_sample.mojo's one body, a pure function of the seed and the draw's index): the
-    host image over the host training rows across the host's cores; the GPU image ON THE DEVICE over its resident
-    fit (prepared here as score_samples prepares it, once per fit), so no host step runs inside a GPU sample.
+    None is the fixed seed (core/seed_none.mojo SEED_NONE_SAMPLER: the same draws at every call, where scikit-learn's
+    global generator gives new ones); an int seeds the draws (option word 1). X is not read. The draws go through the
+    image's KDE entry (KDE_SAMPLE, every draw kde/kde_sample.mojo's one body, a pure function of the seed and the
+    draw's index): the host image over the host training rows across the host's cores; the GPU image ON THE DEVICE
+    over its resident fit (prepared here as score_samples prepares it, once per fit), so no host step runs inside a GPU sample.
     n_samples 0 answers scikit-learn's (0, features) (sized MEMBER_ROWS_EMPTY). Nothing an existing call runs is
     touched: fit, score_samples and score are unchanged."""
     if not slot[].fitted:
@@ -765,7 +765,7 @@ def _kde_sample(slot: _Slot, call: _Call) raises:
     if call[].param_count >= 2 and call[].params:
         given = Int(_Words(unsafe_from_address=call[].params)[1])
     if given < 0:
-        seed = seed_of_none(SEED_NONE_SPLITTER, "KernelDensity.sample")
+        seed = seed_of_none(SEED_NONE_SAMPLER, "KernelDensity.sample")
     else:
         seed = UInt64(given)
     var seed_lo = Int(seed & UInt64(0xFFFFFFFF))
