@@ -7,9 +7,9 @@ and heights back as host words). Serial by nature: each merge's size is its two 
 follows the merges before it; O(n) words once per call (a stable sort only when the heights are out of order)."""
 
 
-def _merge_sort_by(dist: List[Float32], mut order: List[Int]):
-    """`order` (0 .. m - 1) stably sorted by dist (NumPy's argsort kind='mergesort'): bottom-up merges. Once per call,
-    only when the heights are out of order."""
+def stable_order_by[T: DType](dist: List[Scalar[T]], mut order: List[Int]):
+    """`order` (a permutation of 0 .. m - 1) stably sorted by dist (NumPy's argsort kind='mergesort'): bottom-up merges.
+    Once per call: linkage's only when the heights are out of order, cut_tree's (float64 heights) always."""
     var m = len(order)
     var tmp = List[Int](length=m, fill=0)
     var width = 1
@@ -85,7 +85,7 @@ def linkage_matrix(children: List[Int32], dist: List[Float32], n: Int, sorts: Bo
     var order = List[Int](length=m, fill=0)
     for t in range(m):  # small-loop(one word per merge)
         order[t] = t
-    _merge_sort_by(dist, order)
+    stable_order_by[DType.float32](dist, order)
     var parent = List[Int](length=n + m, fill=0)
     for v in range(n + m):  # small-loop(one word per node)
         parent[v] = v

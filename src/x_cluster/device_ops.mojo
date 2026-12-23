@@ -134,6 +134,12 @@ from x_cluster.device_tree import (
     tree_tour_kernel,
     tree_flat_key_kernel,
     tree_flat_label_kernel,
+    tree_cut_key_kernel,
+    tree_cut_label_kernel,
+    olo_reach_kernel,
+    olo_cost_kernel,
+    olo_end_kernel,
+    olo_trace_kernel,
 )
 from x_cluster.tree_bodies import TREE_WALK_SIZE, TREE_WALK_MAX, TREE_WALK_STATS
 from x_cluster.device_post import (
@@ -3287,6 +3293,53 @@ struct DeviceOps(ClusterOps):
         var c = self._int1(sc[1])
         self._ph1("tree_flat")
         return c
+
+    def tree_cut(mut self, parent: Int, rank: Int, low: Int, applied: Int, n: Int, cols: Int, labels: Int) raises:
+        self._ph0()
+        var cells = n * cols
+        var keys = self.zeros_i(cells)
+        var flags = self.zeros_i(cells)
+        self.ctx.enqueue_function[tree_cut_key_kernel](
+            self._ip(parent), self._ip(rank), self._ip(low), self._ip(applied), Int32(n), Int64(cells), self._ip(keys),
+            self._ip(flags), grid_dim=pgrid(cells), block_dim=PTPB,
+        )
+        var sc = self._scan(self._ip(flags), cells)
+        self.ctx.enqueue_function[tree_cut_label_kernel](
+            self._ip(keys), self._ip(sc[0]), Int32(n), Int64(cells), self._ip(labels), grid_dim=pgrid(cells),
+            block_dim=PTPB,
+        )
+        self._ph1("tree_cut")
+
+    def tree_optimal(
+        mut self, children: Int, sizes: Int, start: Int, order: Int, d: Int, n: Int, left: Int, pairs: List[Int],
+        turned: Int,
+    ) raises:
+        self._ph0()
+        var m = n - 1
+        var cost = self.alloc(n * n)
+        var arg = self.zeros_i(n * n)
+        for t in range(m):  # driver-loop: over the merges (each reads the costs of the two it joins)
+            var grid = pgrid(pairs[t])
+            self.ctx.enqueue_function[olo_reach_kernel](
+                self._ip(children), self._ip(sizes), self._ip(start), self._ip(order), self._fp(d), Int32(n), Int32(t),
+                Int64(pairs[t]), self._fp(cost), self._ip(arg), grid_dim=grid, block_dim=PTPB,
+            )
+            self.ctx.enqueue_function[olo_cost_kernel](
+                self._ip(children), self._ip(sizes), self._ip(start), Int32(n), Int32(t), Int64(pairs[t]),
+                self._fp(cost), self._ip(arg), grid_dim=grid, block_dim=PTPB,
+            )
+        var best = self.alloc(left)
+        var end = self.zeros_i(left)
+        self.ctx.enqueue_function[olo_end_kernel](
+            self._fp(cost), Int32(n), Int32(left), self._fp(best), self._ip(end), grid_dim=pgrid(left), block_dim=PTPB,
+        )
+        var first = self.zeros_i(m)
+        var last = self.zeros_i(m)
+        self.ctx.enqueue_function[olo_trace_kernel](
+            Int32(left), Int32(n), self._ip(children), self._ip(sizes), self._ip(start), self._fp(best), self._ip(end),
+            self._ip(arg), self._ip(first), self._ip(last), self._ip(turned), grid_dim=1, block_dim=1,
+        )
+        self._ph1("tree_optimal")
 
     def check_nonneg(mut self, x: Int, n: Int) raises -> Bool:
         self._ph0()

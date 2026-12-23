@@ -1024,6 +1024,36 @@ def _distances[DEVICE: Bool](op: Int, a: _I, q: _I, f: _F64P, who: String) raise
     return result_mint(-1, fields^)
 
 
+def distance_condensed[DEVICE: Bool](x: Int, m: Int, k: Int, metric: Int, dst: Int) raises:
+    """pdist(X, metric) of the m x k float32 rows at `x` into the m (m - 1) / 2 float32 words at `dst`, the metric's
+    values pdist's defaults (p 2, V and VI of the rows): the run of pdist without its request and result, for
+    cluster.hierarchy (spatial/seam_condensed.mojo; lane w780). Once per call."""
+    var a = List[Int](length=DISTANCE_FN_ADDRESSES, fill=0)
+    var q = List[Int](length=DISTANCE_FN_INTS, fill=0)
+    var f = List[Float64](length=DISTANCE_FN_FLOATS, fill=0.0)
+    a[_A_X] = x
+    q[_I_M] = m
+    q[_I_D] = k
+    q[_I_METRIC] = metric
+    q[_I_XDTYPE] = MEMBER_F32
+    var pl = _Plan(0, 0, 0, 0, 0, 0, 0, _MODE_COND, Float32(2.0), Float32(1.0), pd_nan(), True, True, False, 0, 0, 0, 0)
+    var hx = List[Float32]()
+    var hy = List[Float32]()
+    var hw = List[Float32]()
+    var hvi = List[Float32]()
+    var run = _prepare[DEVICE](DISTANCE_FN_PDIST, a.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](),
+                               q.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](),
+                               f.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](), pl, hx, hy, hw, hvi, "pdist")
+    pl.mode = _MODE_COND
+    _run_pairs[DEVICE](run, pl, dst, 0, List[Int]())
+    _ = len(a)  # read by the admission and the run through their addresses: named after both
+    _ = len(q)
+    _ = len(f)
+    _ = len(hx)
+    _ = len(hw)
+    _ = len(hvi)
+
+
 def _precomputed_check(a: _I, q: _I) raises:
     """pairwise_distances(metric='precomputed')'s checks of X (scikit-learn's check_pairwise_arrays(precomputed=True)
     and check_non_negative, their words): (n_queries, n_indexed) against Y when Y is given, finite as asked, no

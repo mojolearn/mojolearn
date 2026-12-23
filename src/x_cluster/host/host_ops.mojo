@@ -71,7 +71,8 @@ from checks.numerics import identical_sqrt
 from x_cluster.bodies import LINK_WARD, LINK_COMPLETE, LINK_AVERAGE, LINK_SINGLE
 from x_cluster.tree_bodies import (
     TREE_WALK_SIZE, TREE_WALK_MAX, TREE_WALK_STATS, tree_walk_cell, tree_order_cell, tree_cophenet_cell, tree_tour_cell,
-    tree_flat_key_cell, tree_flat_label_cell, tree_node_size,
+    tree_flat_key_cell, tree_flat_label_cell, tree_node_size, tree_cut_key_cell, olo_reach_cell, olo_cost_cell,
+    olo_end_cell, olo_trace,
 )
 from x_cluster.post_bodies import KEY_NONE, order_key
 from x_cluster.flowsom_bodies import (
@@ -1406,6 +1407,70 @@ struct HostOps(ClusterOps):
         if labels >= 0:
             host_cells(body_label, n, 1)
         return c
+
+    def tree_cut(mut self, parent: Int, rank: Int, low: Int, applied: Int, n: Int, cols: Int, labels: Int) raises:
+        var keys = self.zeros_i(n)
+        var flags = self.zeros_i(n)
+        var pp = self._ip(parent)
+        var pr = self._ip(rank)
+        var pw = self._ip(low)
+        var pa = self._ip(applied)
+        var pk = self._ip(keys)
+        var pf = self._ip(flags)
+        var pl = self._ip(labels)
+        for c in range(cols):  # driver-loop: over the columns, each split over the host's cores
+            var count = Int(pa[c])
+
+            def body(t: Int) {imm pp, imm pr, imm pw, imm pk, imm pf, imm count, imm n}:
+                tree_cut_key_cell(t, count, pp, pr, pw, n, pk, pf, t)
+
+            host_cells(body, n, 16)
+            # the clusters in order of their lowest leaf: a running count (serial by nature, n integer adds); a leaf's
+            # key is itself or a lower leaf, whose own number the pass has already written
+            var at = Int32(0)
+            for v in range(n):
+                if pf[v] != 0:
+                    pl[c * n + v] = at
+                    at += 1
+                else:
+                    pl[c * n + v] = pl[c * n + Int(pk[v])]
+
+    def tree_optimal(
+        mut self, children: Int, sizes: Int, start: Int, order: Int, d: Int, n: Int, left: Int, pairs: List[Int],
+        turned: Int,
+    ) raises:
+        var m = n - 1
+        var cost = self.zeros(n * n)
+        var arg = self.zeros_i(n * n)
+        var pc = self._ip(children)
+        var ps = self._ip(sizes)
+        var pst = self._ip(start)
+        var po = self._ip(order)
+        var pd = self._fp(d)
+        var pcost = self._fp(cost)
+        var parg = self._ip(arg)
+        for t in range(m):  # driver-loop: over the merges (each reads the costs of the two it joins)
+            def reach(c: Int) {imm t, imm pc, imm ps, imm pst, imm po, imm pd, imm n, imm pcost, imm parg}:
+                olo_reach_cell(t, c, pc, ps, pst, po, pd, n, pcost, parg)
+
+            host_cells(reach, pairs[t], Int(ps[t]))
+
+            def lay(c: Int) {imm t, imm pc, imm ps, imm pst, imm n, imm pcost, imm parg}:
+                olo_cost_cell(t, c, pc, ps, pst, n, pcost, parg)
+
+            host_cells(lay, pairs[t], Int(ps[t]))
+        var best = self.zeros(left)
+        var end = self.zeros_i(left)
+        var pb = self._fp(best)
+        var pe = self._ip(end)
+
+        def ends(p: Int) {imm left, imm n, imm pcost, imm pb, imm pe}:
+            olo_end_cell(p, left, n, pcost, pb, pe)
+
+        host_cells(ends, left, n)
+        var first = self.zeros_i(m)
+        var last = self.zeros_i(m)
+        olo_trace(left, n, pc, ps, pst, pb, pe, parg, self._ip(first), self._ip(last), self._ip(turned))
 
     def optics_order_fast(
         mut self, dm: Int, core: Int, n: Int, max_eps: Float32, ordering: Int, reach: Int, pred: Int, proc: Int
