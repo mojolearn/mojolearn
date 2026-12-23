@@ -15,8 +15,7 @@ ONE UPLOAD of the image per call, then every voxel-sized step on the device:
   sizes         one thread per voxel adds one to its region's count (integer atomics: exact in any order)
   largest       per pick, one block per chunk for the best (size, label) word, one thread folds the chunks (the
                 pick count is the caller's `num_components`: a driver loop over picks)
-  morphology    one thread per voxel per iteration (a driver loop over iterations, or over steps until none
-                changes a word)
+  morphology    ndimage's binary morphology (medimg/morph.mojo, image/ndi_device.mojo)
 Module state: the binding's DeviceContext slot (medimg/seg_device.mojo `MI_CTX_SLOT`).
 """
 from std.atomic import Atomic
@@ -33,13 +32,12 @@ from core.hostptr import f32_ptr
 from core.fast_radix_sort import FRS_SCAN_TPB, frs_scan_blocks, _frs_scan_seg_kernel, _frs_scan_add_kernel
 from medimg.body import MiF32Ptr, MiI32Ptr, MiU8Ptr, MiI64Ptr, MI_TPB, MI_CHUNK, mi_chunks
 from medimg.region_body import (
-    MI_LAB_NONE, MI_LAB_BORDER, mi_on_border, mi_label_ok, mi_prop_point, mi_erode_point, mi_dilate_point,
-    mi_region_key, mi_key_label, mi_key_size,
+    MI_LAB_NONE, MI_LAB_BORDER, mi_on_border, mi_label_ok, mi_prop_point, mi_region_key, mi_key_label, mi_key_size,
 )
+from image.ndi_device import ndi_run_device
+from medimg.morph import medimg_morph_program
 from medimg.plan import (
-    RW_RANK, RW_DIMS, RW_NOFF, RW_OFFS, RW_BACKGROUND_SET, LF_BACKGROUND, RW_NUM_COMPONENTS, RW_KIND,
-    RW_ITERATIONS, RW_BORDER, BW_N, BW_K, MI_MORPH_ERODE, MI_MORPH_DILATE, MI_MORPH_OPEN, MI_MORPH_CLOSE,
-    mi_check_dims,
+    RW_RANK, RW_DIMS, RW_NOFF, RW_OFFS, RW_BACKGROUND_SET, LF_BACKGROUND, RW_NUM_COMPONENTS, BW_N, BW_K, mi_check_dims,
     MedimgRegion,
 )
 from medimg.seg_device import MI_CTX_SLOT
@@ -257,29 +255,6 @@ def mi_fill_mask_kernel(img: MiF32Ptr, lab: MiI32Ptr, dst: MiU8Ptr, n_in: Int32)
     if t >= Int(n_in):
         return
     dst[t] = UInt8(1) if (img[t] != Float32(0) or lab[t] != MI_LAB_BORDER) else UInt8(0)
-
-
-def mi_binarize_kernel(img: MiF32Ptr, dst: MiU8Ptr, n_in: Int32):
-    var t = _gid()
-    if t >= Int(n_in):
-        return
-    dst[t] = UInt8(1) if img[t] != Float32(0) else UInt8(0)
-
-
-def mi_morph_kernel(src: MiU8Ptr, dst: MiU8Ptr, offs: MiI32Ptr, n_off_in: Int32, border_in: Int32,
-                    dilate_in: Int32, n_in: Int32, d0_in: Int32, d1_in: Int32, d2_in: Int32, changed: MiI32Ptr):
-    var t = _gid()
-    if t >= Int(n_in):
-        return
-    var border = UInt8(1) if Int(border_in) != 0 else UInt8(0)
-    var v: UInt8
-    if Int(dilate_in) != 0:
-        v = mi_dilate_point(src, t, offs, Int(n_off_in), border, Int(d0_in), Int(d1_in), Int(d2_in))
-    else:
-        v = mi_erode_point(src, t, offs, Int(n_off_in), border, Int(d0_in), Int(d1_in), Int(d2_in))
-    dst[t] = v
-    if v != src[t]:
-        changed[0] = Int32(1)
 
 
 # ---------------------------------------------------------------------------------------------------- drivers
@@ -552,68 +527,6 @@ def medimg_fill_holes_device(a: List[Int], p: List[Int], f: List[Float64]) raise
     _ = lb^
 
 
-def _morph_pass(ctx: DeviceContext, mut ua: DeviceBuffer[DType.uint8], mut ub: DeviceBuffer[DType.uint8],
-                in_b: Bool, offs: MiI32Ptr, r: _Region, border: Int, dilate: Bool, iterations: Int) raises -> Bool:
-    """`iterations` erosions or dilations (or, for iterations < 1, until one changes nothing) from the buffer
-    `in_b` names; returns where the result is."""
-    var flag = ctx.enqueue_create_buffer[DType.int32](1)
-    var cur = in_b
-    var done = 0
-    while True:  # driver-loop: over the iterations (a parameter), or over steps until one changes no word
-        ctx.enqueue_memset(flag, Int32(0))
-        if cur:
-            ctx.enqueue_function[mi_morph_kernel](
-                ub.unsafe_ptr(), ua.unsafe_ptr(), offs, Int32(r.n_off), Int32(border), Int32(1 if dilate else 0),
-                Int32(r.n), Int32(r.d0), Int32(r.d1), Int32(r.d2), flag.unsafe_ptr(),
-                grid_dim=(_grid(r.n), 1, 1), block_dim=(MI_TPB, 1, 1))
-        else:
-            ctx.enqueue_function[mi_morph_kernel](
-                ua.unsafe_ptr(), ub.unsafe_ptr(), offs, Int32(r.n_off), Int32(border), Int32(1 if dilate else 0),
-                Int32(r.n), Int32(r.d0), Int32(r.d1), Int32(r.d2), flag.unsafe_ptr(),
-                grid_dim=(_grid(r.n), 1, 1), block_dim=(MI_TPB, 1, 1))
-        cur = not cur
-        done += 1
-        if iterations >= 1:
-            if done >= iterations:
-                break
-        else:
-            var changed = transfer_download_list[DType.int32](ctx, flag, 1)
-            if changed[0] == 0:
-                break
-    ctx.synchronize()
-    _ = flag^
-    return cur
-
-
 def medimg_morph_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
-    """Operation 8: scipy binary_erosion, binary_dilation, binary_opening, binary_closing."""
-    var r = _Region(p)
-    var n = r.n
-    var kind = p[RW_KIND]
-    var iterations = p[RW_ITERATIONS]
-    var border = p[RW_BORDER]
-    var ctx = process_ctx[MI_CTX_SLOT]()
-    var img = transfer_upload_ptr[DType.float32](ctx, f32_ptr(a[0]), n, n)
-    var offs = _up_i32(ctx, r.offs)
-    var ua = ctx.enqueue_create_buffer[DType.uint8](n)
-    var ub = ctx.enqueue_create_buffer[DType.uint8](n)
-    ctx.enqueue_function[mi_binarize_kernel](img.unsafe_ptr(), ua.unsafe_ptr(), Int32(n), grid_dim=(_grid(n), 1, 1),
-                                             block_dim=(MI_TPB, 1, 1))
-    var in_b = False
-    if kind == MI_MORPH_ERODE or kind == MI_MORPH_OPEN:
-        in_b = _morph_pass(ctx, ua, ub, in_b, offs.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), r, border,
-                           False, iterations)
-    if kind == MI_MORPH_DILATE or kind == MI_MORPH_OPEN or kind == MI_MORPH_CLOSE:
-        in_b = _morph_pass(ctx, ua, ub, in_b, offs.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), r, border,
-                           True, iterations)
-    if kind == MI_MORPH_CLOSE:
-        in_b = _morph_pass(ctx, ua, ub, in_b, offs.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), r, border,
-                           False, iterations)
-    if in_b:
-        _store_u8(ctx, ub, n, a[1])
-    else:
-        _store_u8(ctx, ua, n, a[1])
-    _ = img^  # read by the binarize above; drained by the download
-    _ = offs^
-    _ = ua^
-    _ = ub^
+    """Operation 8: binary erosion, dilation, opening and closing by ndimage's program (medimg/morph.mojo)."""
+    ndi_run_device([a[0]], medimg_morph_program(p), a[1], True)

@@ -1,0 +1,91 @@
+{
+  "module": "ndimage",
+  "source": "lane w753 (2026-12-23; row C22b of docs/plans/CAPABILITY_AUDIT_2026-12-21.md): SciPy 1.18.1's scipy.ndimage.binary_hit_or_miss, binary_propagation, generate_binary_structure and iterate_structure (scipy/ndimage/_morphology.py), with its signatures. Entry image/ndi_entry.mojo (table mojolearn.ndimage.functions.v1) through image/ndi_binary_entry.mojo, which serves ndimage.json's binary_erosion, binary_dilation, binary_opening and binary_closing too. binary_fill_holes and label are ndimage.json's, on medimg's region labelling.",
+  "note": "Every binary answer is bool. A binary image may be bool or numbers: a value that is not 0 is true.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.ndimage.functions.v1", "host": "image/ndi_entry.mojo ndimage_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 64, "floats": 4},
+      "dims": {},
+      "entry_result": true
+    },
+    "arrays": {
+      "input": {"role": "image", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "BOOL"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The binary image, 1 to 8 dimensions."}
+    },
+    "params": {
+      "output": {"type": "ignored", "default": null, "kind_texts": ["ValueError: mojolearn.ndimage: output must be None; the result is a new array", "ValueError: mojolearn.ndimage: output must be None; the result is a new array", "ValueError: mojolearn.ndimage: output must be None; the result is a new array", "ValueError: mojolearn.ndimage: output must be None; the result is a new array", "", "ValueError: mojolearn.ndimage: output must be None; the result is a new array", "ValueError: mojolearn.ndimage: output must be None; the result is a new array"], "stage": "fit_x", "value": "None|array", "doc": "Only None: the result is a new array."},
+      "axes": {"type": "union", "default": null, "pack": {"address": 6}, "forms": [{"accept": "none", "words": {"47": 0}}, {"accept": "int", "words": {"47": 1, "52": "value"}}, {"accept": "array", "words": {"47": 2}}], "kind_texts": ["", "ValueError: axes must be an integer, iterable of integers, or None", "ValueError: axes must be an integer, iterable of integers, or None", "ValueError: axes must be an integer, iterable of integers, or None", ""], "stage": "fit_x", "value": "int|tuple|list|None", "doc": "The axes the structure acts over (None: every axis)."},
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+    }
+  },
+  "functions": [
+    {
+      "name": "binary_hit_or_miss",
+      "doc": "Hit or miss transform (scipy.ndimage.binary_hit_or_miss): the elements where every element of structure1 lies on the image and every element of structure2 on its background.",
+      "signature": ["input", "structure1", "structure2", "output", "origin1", "origin2", "*", "axes", "device"],
+      "entry": {"operation": 39}, "aux_counts": [{"address": 5, "count": {"int": 41}}, {"address": 6, "count": {"int": 42}}, {"address": 7, "count": {"int": 43}}],
+      "arrays": [
+        "input",
+        {"name": "structure1", "role": "structure", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "BOOL"], "shape": "[...]", "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "optional": true, "pack": {"address": 1}, "doc": "The elements that must lie on the image (None: generate_binary_structure(n, 1))."},
+        {"name": "structure2", "role": "structure", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "BOOL"], "shape": "[...]", "rank_pack": {"int": 20}, "extents_pack": {"int": 21}, "optional": true, "pack": {"address": 2}, "doc": "The elements that must lie on the background (None: those structure1 leaves out)."}
+      ],
+      "params": [
+        "output",
+        {"name": "origin1", "type": "union", "default": 0, "pack": {"address": 5}, "forms": [{"accept": "int", "words": {"46": 1, "51": "value"}}, {"accept": "array", "words": {"46": 2}}], "kind_texts": ["", "TypeError: '{type}' object cannot be interpreted as an integer", "TypeError: '{type}' object cannot be interpreted as an integer", "TypeError: '{type}' object cannot be interpreted as an integer", "TypeError: '{type}' object cannot be interpreted as an integer"], "stage": "fit_x", "value": "int|tuple|list", "doc": "structure1's placement, one value or one for each filtered axis."},
+        {"name": "origin2", "type": "union", "default": null, "pack": {"address": 7}, "forms": [{"accept": "none", "words": {"48": 0}}, {"accept": "int", "words": {"48": 1, "53": "value"}}, {"accept": "array", "words": {"48": 2}}], "kind_texts": ["", "TypeError: '{type}' object cannot be interpreted as an integer", "TypeError: '{type}' object cannot be interpreted as an integer", "TypeError: '{type}' object cannot be interpreted as an integer", ""], "stage": "fit_x", "value": "int|tuple|list|None", "doc": "structure2's placement (None: origin1)."},
+        "axes", "device"
+      ],
+      "outputs": [{"name": "out", "kind": "data", "dtype": "U8", "text": "bool", "shape": "[...]", "entry": true, "doc": "bool, the input's shape."}],
+      "conformance": {"refusal": {"param": "origin1", "kind": "float", "value": 0.5, "text": "TypeError: 'float' object cannot be interpreted as an integer"}}
+    },
+    {
+      "name": "binary_propagation",
+      "doc": "Grow a binary image inside a mask until nothing changes (scipy.ndimage.binary_propagation): binary_dilation with iterations below 1. A structure that never settles is refused.",
+      "signature": ["input", "structure", "mask", "output", "border_value", "origin", "*", "axes", "device"],
+      "entry": {"operation": 40}, "aux_counts": [{"address": 5, "count": {"int": 41}}, {"address": 6, "count": {"int": 42}}],
+      "arrays": [
+        "input",
+        {"name": "structure", "role": "structure", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "BOOL"], "shape": "[...]", "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "optional": true, "pack": {"address": 1}, "doc": "The structuring element, one dimension for each filtered axis (None: generate_binary_structure(n, 1))."},
+        {"name": "mask", "role": "mask", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "BOOL"], "shape": "[...]", "rank_pack": {"int": 30}, "extents_pack": {"int": 31}, "optional": true, "pack": {"address": 3}, "doc": "The elements the image may grow into (not 0), of the input's shape."}
+      ],
+      "params": [
+        "output",
+        {"name": "border_value", "type": "truthy", "default": 0, "pack": {"int": 58}, "kind_texts": ["", "", "", "TypeError: mojolearn.ndimage: border_value must be True or False, got {type}", "TypeError: mojolearn.ndimage: border_value must be True or False, got {type}"], "stage": "fit_x", "value": "int|bool", "doc": "The value read past the edges (its truth)."},
+        {"name": "origin", "type": "union", "default": 0, "pack": {"address": 5}, "forms": [{"accept": "int", "words": {"46": 1, "51": "value"}}, {"accept": "array", "words": {"46": 2}}], "kind_texts": ["", "TypeError: '{type}' object cannot be interpreted as an integer", "TypeError: '{type}' object cannot be interpreted as an integer", "TypeError: '{type}' object cannot be interpreted as an integer", "TypeError: '{type}' object cannot be interpreted as an integer"], "stage": "fit_x", "value": "int|tuple|list", "doc": "The structure's placement, one value or one for each filtered axis."},
+        "axes", "device"
+      ],
+      "outputs": [{"name": "out", "kind": "data", "dtype": "U8", "text": "bool", "shape": "[...]", "entry": true, "doc": "bool, the input's shape."}],
+      "conformance": {"refusal": {"param": "origin", "kind": "float", "value": 0.5, "text": "TypeError: 'float' object cannot be interpreted as an integer"}}
+    },
+    {
+      "name": "generate_binary_structure",
+      "doc": "A binary structure for morphology (scipy.ndimage.generate_binary_structure): of the 3 x .. x 3 elements the ones at most connectivity steps along the axes from the centre. Example: generate_binary_structure(2, 1) is the cross [[F, T, F], [T, T, T], [F, T, F]].",
+      "signature": ["rank", "connectivity"],
+      "entry": {"operation": 41},
+      "arrays": [],
+      "params": [
+        {"name": "rank", "type": "number", "default": null, "required": true, "pack": {"int": 57}, "kind_texts": ["", "TypeError: '{type}' object cannot be interpreted as an integer", "TypeError: '{type}' object cannot be interpreted as an integer", "TypeError: '{type}' object cannot be interpreted as an integer", "TypeError: '{type}' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The number of dimensions, at most 8; below 1 the answer is a single True."},
+        {"name": "connectivity", "type": "number", "default": null, "required": true, "pack": {"int": 59}, "kind_texts": ["", "TypeError: '{type}' object cannot be interpreted as an integer", "TypeError: '{type}' object cannot be interpreted as an integer", "TypeError: '{type}' object cannot be interpreted as an integer", "TypeError: '{type}' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "1 joins neighbours along one axis only; rank joins every neighbour. Below 1 it is 1."}
+      ],
+      "outputs": [{"name": "out", "kind": "data", "dtype": "U8", "text": "bool", "shape": "[...]", "entry": true, "doc": "bool, of length 3 on every axis."}],
+      "conformance": {"refusal": {"param": "rank", "kind": "float", "value": 2.0, "text": "TypeError: 'float' object cannot be interpreted as an integer"}}
+    },
+    {
+      "name": "iterate_structure",
+      "doc": "The structure that acts as iterations dilations by the given one (scipy.ndimage.iterate_structure). With origin given the answer is the pair (structure, the origin that goes with it).",
+      "signature": ["structure", "iterations", "origin", "*", "device"],
+      "entry": {"operation": 42}, "aux_counts": [{"address": 5, "count": {"int": 41}}],
+      "arrays": [{"name": "structure", "role": "structure", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "BOOL"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The structuring element."}],
+      "params": [
+        {"name": "iterations", "type": "number", "default": null, "required": true, "pack": {"int": 57}, "kind_texts": ["", "TypeError: '{type}' object cannot be interpreted as an integer", "TypeError: '{type}' object cannot be interpreted as an integer", "TypeError: '{type}' object cannot be interpreted as an integer", "TypeError: '{type}' object cannot be interpreted as an integer"], "stage": "fit_x", "value": "int", "doc": "The number of dilations; below 2 the answer is the structure itself."},
+        {"name": "origin", "type": "union", "default": null, "pack": {"address": 5}, "forms": [{"accept": "none", "words": {"46": 0}}, {"accept": "int", "words": {"46": 1, "51": "value"}}, {"accept": "array", "words": {"46": 2}}], "kind_texts": ["", "TypeError: '{type}' object cannot be interpreted as an integer", "TypeError: '{type}' object cannot be interpreted as an integer", "TypeError: '{type}' object cannot be interpreted as an integer", ""], "stage": "fit_x", "value": "int|tuple|list|None", "doc": "The structure's origin, one value or one for each axis; None answers the structure alone."},
+        "device"
+      ],
+      "outputs": [
+        {"name": "structure", "kind": "data", "dtype": "U8", "text": "bool", "shape": "[...]", "entry": true, "doc": "The iterated structure, bool."},
+        {"name": "origin", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "iterations times the origin given, one value for each axis."}
+      ],
+      "conformance": {"refusal": {"param": "iterations", "kind": "float", "value": 2.0, "text": "TypeError: 'float' object cannot be interpreted as an integer"}}
+    }
+  ]
+}

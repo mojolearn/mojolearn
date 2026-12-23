@@ -1,0 +1,8 @@
+diff --git a/image/ndi_program.mojo b/image/ndi_program.mojo
+--- a/image/ndi_program.mojo
++++ b/image/ndi_program.mojo
+@@ -181,3 +181,3 @@ struct NdiProgram(Movable):
+         """The latest window repeated until a step changes no element's truth, each step's words kept outside the mask."""
+-        self.passes[self.latest].what = NDI_PASS_SETTLE
++        self.passes[self.latest].what = NDI_PASS_WINDOW  # SABOTAGE w753-settle-once: one step, not until nothing changes
+         self.passes[self.latest].mask = mask

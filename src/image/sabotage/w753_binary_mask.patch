@@ -1,0 +1,8 @@
+diff --git a/image/ndi_binary.mojo b/image/ndi_binary.mojo
+--- a/image/ndi_binary.mojo
++++ b/image/ndi_binary.mojo
+@@ -68,3 +68,3 @@ def ndi_morphology_program(dims: List[Int], e: NdiElement, shrink_first: Bool, b
+     var inputs = 2 if masked else 1
+-    var mask = 1 if masked else -1
++    var mask = -1  # SABOTAGE w753-binary-mask: the mask is not read
+     var p = NdiProgram(dims, Float64(1.0 if border else 0.0), inputs)

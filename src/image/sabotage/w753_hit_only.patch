@@ -1,0 +1,8 @@
+diff --git a/image/ndi_body.mojo b/image/ndi_body.mojo
+--- a/image/ndi_body.mojo
++++ b/image/ndi_body.mojo
+@@ -223,3 +223,3 @@ def ndi_blend_point[KIND: Int](a: Float32, b: Float32) -> Float32:
+     elif KIND == NDI_BLEND_WITHOUT:
+-        return a if b == Float32(0) else Float32(0)
++        return a  # SABOTAGE w753-hit-only: the background structure is not asked
+     else:

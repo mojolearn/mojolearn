@@ -17,13 +17,12 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work
 from medimg.body import MiF32Ptr, MiI32Ptr, MiU8Ptr, MiI64Ptr
 from medimg.region_body import (
-    MI_LAB_NONE, MI_LAB_BORDER, mi_on_border, mi_label_ok, mi_prop_point, mi_erode_point, mi_dilate_point,
-    mi_region_key, mi_key_label, mi_key_size,
+    MI_LAB_NONE, MI_LAB_BORDER, mi_on_border, mi_label_ok, mi_prop_point, mi_region_key, mi_key_label, mi_key_size,
 )
+from image.host.ndi_host import ndi_run_host
+from medimg.morph import medimg_morph_program
 from medimg.plan import (
-    RW_RANK, RW_DIMS, RW_NOFF, RW_OFFS, RW_BACKGROUND_SET, LF_BACKGROUND, RW_NUM_COMPONENTS, RW_KIND,
-    RW_ITERATIONS, RW_BORDER, BW_N, BW_K, MI_MORPH_ERODE, MI_MORPH_DILATE, MI_MORPH_OPEN, MI_MORPH_CLOSE,
-    mi_check_dims,
+    RW_RANK, RW_DIMS, RW_NOFF, RW_OFFS, RW_BACKGROUND_SET, LF_BACKGROUND, RW_NUM_COMPONENTS, BW_N, BW_K, mi_check_dims,
     MedimgRegion,
 )
 
@@ -368,99 +367,6 @@ def medimg_fill_holes_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
     _ = len(lb_l)
 
 
-def _morph_pass_host(ua: Int, ub: Int, in_b: Bool, r: _HostRegion, border: Int, dilate: Bool,
-                     iterations: Int) -> Bool:
-    """medimg/region_device.mojo `_morph_pass` on the host."""
-    var n = r.n
-    var tasks = _tasks(n, 2 * max(r.n_off, 1))
-    var chunk = ceildiv(max(n, 1), tasks)
-    var flags = List[Int32](length=tasks, fill=Int32(0))
-    var fp = Int(flags.unsafe_ptr())
-    var op = r.offs_addr()
-    var n_off = r.n_off
-    var d0 = r.d0
-    var d1 = r.d1
-    var d2 = r.d2
-    var bword = UInt8(1) if border != 0 else UInt8(0)
-    var cur = in_b
-    var done = 0
-    while True:  # driver-loop: over the iterations (a parameter), or over steps until one changes no word
-        var src = ub if cur else ua
-        var dst = ua if cur else ub
-
-        def step(u: Int) {imm src, imm dst, imm fp, imm op, imm n_off, imm bword, imm dilate, imm n, imm chunk,
-                          imm d0, imm d1, imm d2}:
-            var s = _b(src)
-            var d = _b(dst)
-            var changed = Int32(0)
-            for t in range(u * chunk, min(n, (u + 1) * chunk)):  # native data loop (one task's voxels)
-                var v: UInt8
-                if dilate:
-                    v = mi_dilate_point(s, t, _i(op), n_off, bword, d0, d1, d2)
-                else:
-                    v = mi_erode_point(s, t, _i(op), n_off, bword, d0, d1, d2)
-                d[t] = v
-                if v != s[t]:
-                    changed = Int32(1)
-            var fl = _i(fp)
-            fl[u] = changed
-
-        host_parallelize(step, tasks)
-        cur = not cur
-        done += 1
-        if iterations >= 1:
-            if done >= iterations:
-                break
-        else:
-            var seen = False
-            for u in range(tasks):  # small-loop(one word per task)
-                if flags[u] != 0:
-                    seen = True
-            if not seen:
-                break
-    _ = len(flags)
-    _ = len(r.offs)
-    return cur
-
-
 def medimg_morph_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
-    """Operation 8 on the host column."""
-    var r = _HostRegion(p)
-    var n = r.n
-    var kind = p[RW_KIND]
-    var iterations = p[RW_ITERATIONS]
-    var border = p[RW_BORDER]
-    var img = a[0]
-    var ua_l = List[UInt8](length=max(n, 1), fill=UInt8(0))
-    var ub_l = List[UInt8](length=max(n, 1), fill=UInt8(0))
-    var ua = Int(ua_l.unsafe_ptr())
-    var ub = Int(ub_l.unsafe_ptr())
-    var tasks = _tasks(n, 1)
-    var chunk = ceildiv(max(n, 1), tasks)
-
-    def binarize(u: Int) {imm img, imm ua, imm n, imm chunk}:
-        var v = _f(img)
-        var o = _b(ua)
-        for t in range(u * chunk, min(n, (u + 1) * chunk)):  # native data loop (one task's voxels)
-            o[t] = UInt8(1) if v[t] != Float32(0) else UInt8(0)
-
-    host_parallelize(binarize, tasks)
-    var in_b = False
-    if kind == MI_MORPH_ERODE or kind == MI_MORPH_OPEN:
-        in_b = _morph_pass_host(ua, ub, in_b, r, border, False, iterations)
-    if kind == MI_MORPH_DILATE or kind == MI_MORPH_OPEN or kind == MI_MORPH_CLOSE:
-        in_b = _morph_pass_host(ua, ub, in_b, r, border, True, iterations)
-    if kind == MI_MORPH_CLOSE:
-        in_b = _morph_pass_host(ua, ub, in_b, r, border, False, iterations)
-    var src = ub if in_b else ua
-    var dst = a[1]
-
-    def copy(u: Int) {imm src, imm dst, imm n, imm chunk}:
-        var s = _b(src)
-        var o = _b(dst)
-        for t in range(u * chunk, min(n, (u + 1) * chunk)):  # native data loop (one task's voxels)
-            o[t] = s[t]
-
-    host_parallelize(copy, tasks)
-    _ = len(ua_l)
-    _ = len(ub_l)
+    """Operation 8 on the host column: ndimage's program (medimg/morph.mojo)."""
+    ndi_run_host([a[0]], medimg_morph_program(p), a[1], True)
