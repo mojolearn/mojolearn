@@ -59,6 +59,15 @@ from core.member_meta_archive import (
     META_FOREIGN_DEPTH_CAP, META_ARCHIVE_FORMAT, META_ARCHIVE_VERSION, _open_file, _close_file, meta_archive_load,
 )
 from core.archive_member_common import ArchiveLoad, archive_shape_whole
+# lane w776: the saved parts of the states no fit made
+from core.member_abi import (
+    MEMBER_OP_IMPORT, MEMBER_OP_NEW, MEMBER_OP_TRANSFORM, MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY, MEMBER_F64,
+)
+from core.member_host_door import member_host_adopt
+from core.member_walk import (
+    walk_row_f32, walk_row_f64, walk_row_i32, walk_take_f32, walk_take_f64, walk_take_i32, walk_take_i64,
+)
+from core.saved_parts import MEMBER_BLOCK_SAVED, MEMBER_NEW_BLANK, saved_row_i64
 from core.archive_load_state import archive_load_state
 from core.member_abi import MEMBER_I64
 from core.member_families import MEMBER_FAMILY_MIXEDMODELS
@@ -729,6 +738,254 @@ def test_gp_kernel_hyperparameters_are_named() raises:
     require(gp_spec_reads_vectors(words, 0, len(words)), "a kernel with an RBF reads its rows' features")
     var flat: List[Float64] = [2.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0]  # ConstantKernel(1, "fixed")
     require(not gp_spec_reads_vectors(flat, 0, len(flat)), "a constant kernel reads no feature")
+
+
+# ---------------------------------------------------------------- the states no fit made (lane w776)
+
+
+def _import_part(handle: Int, block: Int, x: MemberMatrix, last: Bool) raises:
+    var entry = member_state_find(handle)
+    var call = member_call_of(entry[].plan, entry[].state)
+    call.block = block
+    call.x = x
+    call.flags = MEMBER_IMPORT_DONE if last else 0
+    _ = member_call(entry[].plan.member, MEMBER_OP_IMPORT, call)
+
+
+def _part(handle: Int, part: Int, mut count: Int) raises -> List[Float64]:
+    """Saved part `part` of a state as float64 (every dtype these states write is exact in it), and the part count."""
+    var entry = member_state_find(handle)
+    var call = member_call_of(entry[].plan, entry[].state)
+    call.block = MEMBER_BLOCK_SAVED + part
+    _ = member_call(entry[].plan.member, MEMBER_OP_EXPORT, call)
+    count = call.out_cols
+    var out = List[Float64]()
+    if call.dst.dtype == MEMBER_F64:
+        out = walk_take_f64(call.dst, "state", "part")
+    elif call.dst.dtype == MEMBER_F32:
+        var row = walk_take_f32(call.dst, "state", "part")
+        for k in range(len(row)):
+            out.append(Float64(row[k]))
+    else:
+        var row = walk_take_i64(call.dst, "state", "part")
+        for k in range(len(row)):
+            out.append(Float64(Int(row[k])))
+    return out^
+
+
+def _is(got: List[Float64], want: List[Float64], what: String) raises:
+    require(len(got) == len(want), what + " holds " + String(len(got)) + " words, not " + String(len(want)))
+    for k in range(len(want)):
+        require(got[k] == want[k] or (got[k] != got[k] and want[k] != want[k]),
+                what + " word " + String(k) + " is " + String(got[k]) + ", not " + String(want[k]))
+
+
+def _through_a_blob(handle: Int) raises -> Int:
+    var entry = member_state_find(handle)
+    var blob = meta_state_bytes(entry[].plan, entry[].record, entry[].state, _ABI)
+    return _restore(blob, String(""))
+
+
+def _estimator_of(handle: Int) raises -> SchemaValue:
+    var value = SchemaValue(SCHEMA_VALUE_ESTIMATOR, Float64(handle), Int64(handle), String(""))
+    value.handles.append(Int64(handle))
+    value.nested.append(member_state_nested_of(Int64(handle)))
+    return value^
+
+
+def _drop(handle: Int):
+    if handle == 0:
+        return
+    try:
+        member_state_free(member_state_find(handle)[].family, handle)
+    except:
+        pass
+
+
+def _decode_token(session: Int, token: Float32) raises -> Float32:
+    """One token of two equal features through an open session; its first output feature."""
+    var x: List[Float32] = [token, token]
+    var y: List[Float32] = [0.0, 0.0]
+    var entry = member_state_find(session)
+    var call = member_call_of(entry[].plan, entry[].state)
+    call.x = walk_row_f32(x)
+    call.x.steps = 1
+    call.dst = walk_row_f32(y)
+    call.flags = MEMBER_FAMILY_QUERY
+    call.block = 1  # decode
+    _ = member_call(entry[].plan.member, MEMBER_OP_TRANSFORM, call)
+    _ = len(x)
+    require(y[0] == y[1], "the two features of one token differ")
+    return y[0]
+
+
+def test_saved_session_decodes_the_next_token() raises:
+    """The block of the verify test identity.judged.transformer-decode-session, by hand there: the token 1000 decodes to
+    1004, then -1000 to -1000 because the cache holds the first token's value (-1002 from an empty cache). The session is
+    saved open between them: its state's own arrays are still the zeros it was made with."""
+    var block = 0
+    var state = 0
+    var session = 0
+    var back = 0
+    try:
+        var heads: List[String] = [String("n_heads")]
+        var one = List[SchemaValue]()
+        one.append(SchemaValue(SCHEMA_VALUE_INT, 1.0, Int64(1), String("")))
+        block = member_state_new_named(schema_find(String("TransformerBlock")), heads, one)
+        var weights = List[List[Float32]]()
+        weights.append([1.0, 1.0])  # input_layernorm
+        weights.append([1.0, 1.0])  # post_attention_layernorm
+        weights.append([0.0, 0.0, 0.0, 0.0])  # q
+        weights.append([0.0, 0.0, 0.0, 0.0])  # k
+        weights.append([1.0, 0.0, 0.0, 1.0])  # v
+        weights.append([2.0, 0.0, 0.0, 2.0])  # o
+        weights.append([64.0, 0.0])  # gate
+        weights.append([1.0, 0.0])  # up
+        weights.append([0.03125, 0.03125])  # down
+        for k in range(len(weights)):
+            _import_part(block, MEMBER_BLOCK_FAMILY + k, walk_row_f32(weights[k]), k == len(weights) - 1)
+        # a zero state of the block, one row and four tokens: the class made empty and its two caches given
+        var plan = member_state_find(block)[].plan.copy()
+        plan.params = [11.0]
+        var fresh = member_call_of(plan)
+        fresh.flags = MEMBER_NEW_BLANK
+        _ = member_call(plan.member, MEMBER_OP_NEW, fresh)
+        var made = member_host_adopt(schema_find(String("TransformerState")), plan^, fresh.state)
+        var record = MemberSchemaRecord()
+        swap(record, made.record)
+        state = member_state_mint(made.plan.copy(), made.state, record^)
+        var words: List[Int64] = [11, 1, 4, 1, 2, 0, 0, 0, 0, 0, 1, 1, 0, 0]
+        var cache = List[Float32](length=8, fill=0.0)
+        _import_part(state, MEMBER_BLOCK_SAVED, saved_row_i64(words), False)
+        _import_part(state, MEMBER_BLOCK_SAVED + 1, walk_row_f32(cache), False)
+        _import_part(state, MEMBER_BLOCK_SAVED + 2, walk_row_f32(cache), True)
+        var both: List[String] = [String("block"), String("state")]
+        var held = List[SchemaValue]()
+        held.append(_estimator_of(block))
+        held.append(_estimator_of(state))
+        session = member_state_new_named(schema_find(String("TransformerDecodeSession")), both, held)
+        var first = _decode_token(session, 1000.0)
+        require(abs(first - 1004.0) < 1e-3, "the first token decodes to " + String(first) + ", not 1004")
+        back = _through_a_blob(session)
+        var second = _decode_token(back, -1000.0)
+        require(abs(second + 1000.0) < 1e-3, "the loaded session decodes the second token to " + String(second)
+                + ", not -1000")
+        second = _decode_token(session, -1000.0)
+        require(abs(second + 1000.0) < 1e-3, "the saved session decodes the second token to " + String(second)
+                + ", not -1000")
+    finally:
+        _drop(back)
+        _drop(session)
+        _drop(state)
+        _drop(block)
+
+
+def test_saved_optimizer_keeps_its_groups_and_moments() raises:
+    """An SGD of two parameter groups (a 2 x 2 tensor and a vector of one; the second alone at rate 0.25), three steps in,
+    written part by part by hand and taken by the member: through a blob every word of the head and of both groups comes
+    back, the rates, the step counts, the buffers and which of them have started."""
+    var sgd = 0
+    var back = 0
+    try:
+        sgd = member_state_new_named(schema_find(String("SGD")), List[String](), List[SchemaValue]())
+        var nan = bitcast[DType.float64](UInt64(0x7FF8000000000000))
+        var hyper: List[Float64] = [0.0, 0.0, 0.0, 0.5, 0.0, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0]
+        var parts = List[List[Float64]]()
+        var head: List[Float64] = [1.0, 1.0, 2.0, 0.5, nan, 0.5, nan, nan, -1.0, 0.0]
+        head.extend(hyper.copy())
+        head.extend(hyper.copy())
+        parts.append(head^)
+        var one: List[Float64] = [0.0, 1.0, 4.0, 3.0]
+        one.extend(hyper.copy())
+        var tail: List[Float64] = [0.0, nan, 2.0, 2.0, 2.0, 1.0]
+        one.extend(tail^)
+        parts.append(one^)
+        parts.append([0.25, -0.5, 1.0, 2.0])
+        parts.append([0.0, 0.0, 0.0, 0.0])
+        parts.append(List[Float64]())
+        parts.append(List[Float64]())
+        var two: List[Float64] = [1.0, 1.0, 1.0, 2.0]
+        hyper[3] = 0.25
+        two.extend(hyper.copy())
+        var end: List[Float64] = [0.0, 0.25, 1.0, 1.0, 0.0]
+        two.extend(end^)
+        parts.append(two^)
+        parts.append([-0.75])
+        parts.append([0.0])
+        parts.append(List[Float64]())
+        parts.append(List[Float64]())
+        for i in range(len(parts)):
+            var last = i == len(parts) - 1
+            if i == 0 or (i - 1) % 5 == 0:
+                _import_part(sgd, MEMBER_BLOCK_SAVED + i, walk_row_f64(parts[i]), last)
+                continue
+            var row = List[Float32]()
+            for k in range(len(parts[i])):
+                row.append(Float32(parts[i][k]))
+            _import_part(sgd, MEMBER_BLOCK_SAVED + i, walk_row_f32(row), last)
+        back = _through_a_blob(sgd)
+        for i in range(len(parts)):
+            var count = 0
+            var got = _part(back, i, count)
+            require(count == len(parts), "the loaded optimizer has " + String(count) + " parts, not "
+                    + String(len(parts)))
+            _is(got, parts[i], "part " + String(i))
+    finally:
+        _drop(back)
+        _drop(sgd)
+
+
+def test_saved_parts_that_do_not_fit_are_refused() raises:
+    """A state whose counts do not fit its arrays is refused at the load, in words, before a step can index by them."""
+    var sgd = member_state_new_named(schema_find(String("SGD")), List[String](), List[SchemaValue]())
+    var said = String("")
+    try:
+        var hyper: List[Float64] = [0.0, 0.0, 0.0, 0.5, 0.0, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0]
+        var head: List[Float64] = [1.0, 0.0, 1.0, 0.5, 0.0, 0.0, 0.0, 0.0, -1.0, 0.0]
+        head.extend(hyper.copy())
+        head.extend(hyper.copy())
+        var group: List[Float64] = [0.0, 1.0, 4.0, 3.0]
+        group.extend(hyper.copy())
+        var tail: List[Float64] = [0.0, 0.0, 1.0, 4.0, 1.0]
+        group.extend(tail^)
+        var short: List[Float32] = [0.25, -0.5]  # two of the four moments the group says it has
+        var none = List[Float32]()
+        try:
+            _import_part(sgd, MEMBER_BLOCK_SAVED, walk_row_f64(head), False)
+            _import_part(sgd, MEMBER_BLOCK_SAVED + 1, walk_row_f64(group), False)
+            _import_part(sgd, MEMBER_BLOCK_SAVED + 2, walk_row_f32(short), False)
+            _import_part(sgd, MEMBER_BLOCK_SAVED + 3, walk_row_f32(short), False)
+            _import_part(sgd, MEMBER_BLOCK_SAVED + 4, walk_row_f32(none), False)
+            _import_part(sgd, MEMBER_BLOCK_SAVED + 5, walk_row_f32(none), True)
+        except error:
+            said = String(error)
+    finally:
+        _drop(sgd)
+    require(said.find("does not hold together") >= 0, "two moments of four were answered '" + said + "'")
+
+
+def test_saved_feed_keeps_its_batches() raises:
+    """A BatchFeed of [1 step, 1 shard, 1 batch, 3] = 7, 8, 9 comes back with its dimensions and its data."""
+    var feed = 0
+    var back = 0
+    try:
+        feed = member_state_new_named(schema_find(String("BatchFeed")), List[String](), List[SchemaValue]())
+        var dims: List[Int64] = [1, 1, 1, 3]
+        var data: List[Int32] = [7, 8, 9]
+        _import_part(feed, MEMBER_BLOCK_SAVED, saved_row_i64(dims), False)
+        _import_part(feed, MEMBER_BLOCK_SAVED + 1, walk_row_i32(data), True)
+        back = _through_a_blob(feed)
+        var count = 0
+        _is(_part(back, 0, count), [1.0, 1.0, 1.0, 3.0], "the feed's dimensions")
+        var entry = member_state_find(back)
+        var call = member_call_of(entry[].plan, entry[].state)
+        call.block = MEMBER_BLOCK_SAVED + 1
+        _ = member_call(entry[].plan.member, MEMBER_OP_EXPORT, call)
+        var got = walk_take_i32(call.dst, "BatchFeed", "batches")
+        require(len(got) == 3 and got[0] == 7 and got[1] == 8 and got[2] == 9, "the feed's batches are not 7, 8, 9")
+    finally:
+        _drop(back)
+        _drop(feed)
 
 
 # (lane w40-heavy-import, 2026-12-12: test_nesting_fields_list_each_path_once is core_state_nesting_check.mojo, which
