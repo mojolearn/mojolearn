@@ -1,7 +1,7 @@
 diff --git a/spectral/lobpcg.mojo b/spectral/lobpcg.mojo
 --- a/spectral/lobpcg.mojo
 +++ b/spectral/lobpcg.mojo
-@@ -217,7 +217,7 @@
+@@ -239,7 +239,7 @@
              worst = ftz(identical_sqrt(worst))
              status.iterations = step
              status.residual = worst
