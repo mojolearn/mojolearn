@@ -3271,6 +3271,11 @@ def _method_expects(m, call, dims, labels=None, nonfinite=False):
             # "has dtype N" on 20 such answers; a composite that computes its own answer, a vote, a bagging average,
             # a boost, keeps its declared dtype judged)
             x["dtype"] = output["dtype"]
+            if output["dtype"] == "C64" and any(isinstance(v, dict) and v.get("key") == "pairs" and _value_truth(v)
+                                                for v in call.get("values") or []):
+                # (lane w719, run r18: RealSHT and RealVectorSHT with pairs=True, "has dtype 0, its case states 11")
+                # a complex answer asked as (re, im) pairs is float32
+                x["dtype"] = "F32"
         shape = _expected_shape(output.get("shape"), dims)
         if shape is not None and -1 not in shape:
             # (a symbol the inputs do not bind, a target axis "t", may be absent from the answer: no extents then)
