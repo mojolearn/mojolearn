@@ -36,7 +36,6 @@ from sequence.opt_public import (
     W_SC_T,
     W_T,
     W_USED,
-    adafactor_step_host,
     begin_step,
     export_copy,
     import_copy,
@@ -46,7 +45,6 @@ from sequence.opt_public import (
     words_ptr,
 )
 from sequence.opt_resident import (
-    AF_RESIDENT,
     adafactor_resident_open,
     adafactor_resident_step,
     adafactor_resident_step_dev,
@@ -244,52 +242,48 @@ def seq_adafactor_step_device(words: Int, handles: Int, addrs: List[Int], ip: Li
     own handle (`handles`, J words). Returns J."""
     var w = words_ptr(words)
     var a = SeqStep(addrs, ip)
-    comptime if not AF_RESIDENT:
-        if a.dev:
-            raise Error("Adafactor: this binding has no device-parameter step; pass NumPy arrays")
-        var ex = DeviceExec()
-        return adafactor_step_host(ex, w, a, fp)
-    else:
-        if len(a.rest_a) != 2 * a.J or len(a.rest_i) != 2 * a.J:
-            raise Error("Adafactor: a step requires two state addresses and (R, C) per tensor")
-        var hp = _handles_ptr(handles)
-        var t = word(w, W_T) + 1
-        var maximize = word(w, W_FLAGS) != 0
-        if word(w, W_HANDLE) < 0:
-            var zeroed = True
-            for j in range(a.J):
-                var oip: List[Int] = [a.rest_i[j], a.rest_i[a.J + j]]
-                var ret = adafactor_resident_open(oip)
-                hp[j] = Int64(ret[0])
-                zeroed = zeroed and len(ret) > 2 and ret[2] == 1
-            _opened(w, zeroed, True)
-        if word(w, W_OWNED) != 0:
-            for j in range(a.J):
-                _ = opt_resident_move(Int(hp[j]), 0, a.rest_a[j], True)
-                if a.rest_i[a.J + j] > 0:
-                    _ = opt_resident_move(Int(hp[j]), 1, a.rest_a[a.J + j], True)
-            set_word(w, W_OWNED, 0)
-        set_word(w, W_FRESH, 0)
-        var f = List[Float64]()
-        for k in range(6):
-            f.append(fp[k])
+    # (a `fast` library on NVIDIA / AMD does not come here: sequence/adafactor_step_fast.mojo, lane w703c, holds its
+    # per-call branch, which was `comptime if not AF_RESIDENT` in this body)
+    if len(a.rest_a) != 2 * a.J or len(a.rest_i) != 2 * a.J:
+        raise Error("Adafactor: a step requires two state addresses and (R, C) per tensor")
+    var hp = _handles_ptr(handles)
+    var t = word(w, W_T) + 1
+    var maximize = word(w, W_FLAGS) != 0
+    if word(w, W_HANDLE) < 0:
+        var zeroed = True
         for j in range(a.J):
-            var ip2: List[Int] = [a.rest_i[j], a.rest_i[a.J + j], t]
-            if a.dev:
-                var one: List[Int] = [j]
-                var gt = _grad_tensors(a, one)
-                var hs2: List[Int] = [a.ps[j], gt[0][0]]
-                try:
-                    _ = adafactor_resident_step_dev(Int(hp[j]), hs2, ip2, f, maximize)
-                except e:
-                    _free(gt[1])
-                    raise e
+            var oip: List[Int] = [a.rest_i[j], a.rest_i[a.J + j]]
+            var ret = adafactor_resident_open(oip)
+            hp[j] = Int64(ret[0])
+            zeroed = zeroed and len(ret) > 2 and ret[2] == 1
+        _opened(w, zeroed, True)
+    if word(w, W_OWNED) != 0:
+        for j in range(a.J):
+            _ = opt_resident_move(Int(hp[j]), 0, a.rest_a[j], True)
+            if a.rest_i[a.J + j] > 0:
+                _ = opt_resident_move(Int(hp[j]), 1, a.rest_a[a.J + j], True)
+        set_word(w, W_OWNED, 0)
+    set_word(w, W_FRESH, 0)
+    var f = List[Float64]()
+    for k in range(6):
+        f.append(fp[k])
+    for j in range(a.J):
+        var ip2: List[Int] = [a.rest_i[j], a.rest_i[a.J + j], t]
+        if a.dev:
+            var one: List[Int] = [j]
+            var gt = _grad_tensors(a, one)
+            var hs2: List[Int] = [a.ps[j], gt[0][0]]
+            try:
+                _ = adafactor_resident_step_dev(Int(hp[j]), hs2, ip2, f, maximize)
+            except e:
                 _free(gt[1])
-            else:
-                var at: List[Int] = [a.ps[j], a.gs[j]]
-                _ = adafactor_resident_step(Int(hp[j]), at, ip2, f, maximize)
-        set_word(w, W_T, t)
-        return a.J
+                raise e
+            _free(gt[1])
+        else:
+            var at: List[Int] = [a.ps[j], a.gs[j]]
+            _ = adafactor_resident_step(Int(hp[j]), at, ip2, f, maximize)
+    set_word(w, W_T, t)
+    return a.J
 
 
 def seq_optimizer_state_device(words: Int, handles: Int, addrs: List[Int]) raises -> Int:

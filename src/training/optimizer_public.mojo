@@ -55,8 +55,7 @@ from training.optimizer_public_common import (
     stack_microbatches, step_lr,
 )
 from core.shared_slot import SharedSlot
-from core.device_nan_words import device_nan_words
-from core.nan_canon import NAN_CANON_ON
+from core.device_write import publish_device_f32
 
 
 # ===========================================================================
@@ -385,6 +384,7 @@ def resident_get(ctx: DeviceContext, handle: Int, which: Int, dst: F32P, n: Int)
     opt_dev_pair(ctx, h)
     var pool = OPT_POOL.get_or_create_ptr()
     if which == 0:
+        publish_device_f32(ctx, Int(pool[].p[h].unsafe_ptr()), n)
         ctx.enqueue_copy(dst_ptr=dst, src_buf=pool[].p[h])
     else:
         ctx.enqueue_copy(dst_ptr=dst, src_buf=pool[].g[h])
@@ -457,8 +457,31 @@ def resident_param_copy_to(ctx: DeviceContext, handle: Int, off: Int, n: Int, ds
     var dst_view = DeviceBuffer[DType.float32](
         ctx, MutPointer[Float32, MutAnyOrigin](unsafe_from_address=dst), n, owning=False)
     ctx.enqueue_copy(dst_buf=dst_view, src_buf=src_view)
+    publish_device_f32(ctx, dst, n)
     _ = src_view^
     _ = dst_view^
+
+
+def _caller_io(ctx: DeviceContext, req: PublicStep, h: Int, which: Int, up: Bool) raises:
+    """`public_io`'s moves between the slot's parameter (which 0) or gradient (1) buffer and the caller's own device
+    tensors (`req.caller_device`: `req.g_addr` their device addresses): one device copy a tensor, one wait, nothing
+    through the host (lane w703c)."""
+    opt_dev_pair(ctx, h)
+    var pool = OPT_POOL.get_or_create_ptr()
+    var base = Int(pool[].p[h].unsafe_ptr()) if which == 0 else Int(pool[].g[h].unsafe_ptr())
+    if which == 0 and not up:
+        publish_device_f32(ctx, base, req.n_total)
+    var op = I32P(unsafe_from_address=req.offsets)
+    for j in range(req.j):  # driver-loop: over parameter tensors (one device copy each)
+        var off = Int(op[j])
+        var n_j = Int(op[j + 1]) - off
+        var ours = _caller_view(ctx, base + 4 * off, n_j)
+        var theirs = _caller_view(ctx, req.g_addr[j], n_j)
+        if up:
+            ctx.enqueue_copy(dst_buf=ours, src_buf=theirs)
+        else:
+            ctx.enqueue_copy(dst_buf=theirs, src_buf=ours)
+    ctx.synchronize()
 
 
 # ===========================================================================
@@ -522,20 +545,20 @@ def _caller_tensor_step(ctx: DeviceContext, plan: DevicePlan, req: PublicStep) r
     parameters, and the gradients a max_norm clipped, copied back. Nothing
     crosses the host but the step's three info words, and the words are the
     host-address step's, bit for bit (the same kernels over the same
-    buffers). The state stays in the optimizer's slot, on the device."""
+    buffers). The state stays in the optimizer's slot, on the device.
+
+    Lane w703c: after params_to_device (`req.p_dev`) the parameters stepped are the slot's own and none is copied: only
+    the caller's device gradients (`req.caller_grads`) come in. The caller's parameters with a gradient in host memory
+    (step_all_reduce's mean of a joined worker) take one upload a tensor instead of the gradient's device copy."""
     comptime if not OPT_DEVICE_PARAM_ENTRIES:
         raise Error("RuntimeError: mojolearn optimizer: this build steps host arrays only; give the parameters "
                     "and gradients as host arrays (PyTorch: .cpu())")
-    if req.amsgrad:
-        raise Error("RuntimeError: mojolearn optimizer: amsgrad steps host arrays; give the parameters and "
-                    "gradients as host arrays (PyTorch: .cpu())")
-    if req.p_dev:
-        raise Error("RuntimeError: mojolearn optimizer: these parameters are device tensors already; "
-                    "params_to_device is for host arrays")
     if req.resident_wanted == 0:
         raise Error("RuntimeError: mojolearn optimizer: device tensors need the optimizer's state on the device; "
                     "construct it without resident=False")
-    registry_check(req)
+    var copies = not req.p_dev  # the caller's parameters go in and come back
+    if copies:
+        registry_check(req)
     sizes_check(req.g_bytes, req.j, req.n_total)
     var hy = req.hyper
     var h = _open_slot(ctx, plan, req, True)
@@ -548,10 +571,14 @@ def _caller_tensor_step(ctx: DeviceContext, plan: DevicePlan, req: PublicStep) r
     for j in range(req.j):  # driver-loop: over parameter tensors (two device copies each)
         var off = Int(op[j])
         var n_j = Int(op[j + 1]) - off
-        var p_slot = pool[].p[h].create_sub_buffer[DType.float32](off, n_j)
-        ctx.enqueue_copy(dst_buf=p_slot, src_buf=_caller_view(ctx, req.p_addr[j], n_j))
+        if copies:
+            var p_slot = pool[].p[h].create_sub_buffer[DType.float32](off, n_j)
+            ctx.enqueue_copy(dst_buf=p_slot, src_buf=_caller_view(ctx, req.p_addr[j], n_j))
         var g_slot = pool[].g[h].create_sub_buffer[DType.float32](off, n_j)
-        ctx.enqueue_copy(dst_buf=g_slot, src_buf=_caller_view(ctx, req.g_addr[j], n_j))
+        if req.caller_grads:
+            ctx.enqueue_copy(dst_buf=g_slot, src_buf=_caller_view(ctx, req.g_addr[j], n_j))
+        else:
+            ctx.enqueue_copy(dst_buf=g_slot, src_ptr=F32P(unsafe_from_address=req.g_addr[j]))
     var clip = hy.max_norm > 0.0
     var lr = Float32(step_lr(req))
     var t = req.t + 1
@@ -562,18 +589,21 @@ def _caller_tensor_step(ctx: DeviceContext, plan: DevicePlan, req: PublicStep) r
         Float32(hy.beta1), Float32(hy.beta2), Float32(hy.eps), Float32(hy.weight_decay), Float32(hy.momentum),
         Float32(hy.dampening), Float32(hy.max_norm) if clip else Float32(0.0), hy.maximize,
     )
+    if copies:
+        publish_device_f32(ctx, Int(pool[].p[h].unsafe_ptr()), req.n_total)
     for j in range(req.j):  # driver-loop: over parameter tensors (one device copy each, two when clipped)
         var off = Int(op[j])
         var n_j = Int(op[j + 1]) - off
-        var theirs = _caller_view(ctx, req.p_addr[j], n_j)
-        ctx.enqueue_copy(dst_buf=theirs, src_buf=pool[].p[h].create_sub_buffer[DType.float32](off, n_j))
-        if clip:
+        if copies:
+            var theirs = _caller_view(ctx, req.p_addr[j], n_j)
+            ctx.enqueue_copy(dst_buf=theirs, src_buf=pool[].p[h].create_sub_buffer[DType.float32](off, n_j))
+        if clip and req.caller_grads:
             var clipped = _caller_view(ctx, req.g_addr[j], n_j)
             ctx.enqueue_copy(dst_buf=clipped, src_buf=pool[].g[h].create_sub_buffer[DType.float32](off, n_j))
     ctx.synchronize()
     var ran = info[0] != Float32(0.0)
     var out = PublicStepOut(
-        t, h, True, ran, info[1] if ran else Float32(0.0), info[2] if ran else Float32(0.0), lr, -1, False,
+        t, h, True, ran, info[1] if ran else Float32(0.0), info[2] if ran else Float32(0.0), lr, -1, req.p_dev,
     )
     _ = info^
     return out
@@ -582,7 +612,7 @@ def _caller_tensor_step(ctx: DeviceContext, plan: DevicePlan, req: PublicStep) r
 def public_step(ctx: DeviceContext, plan: DevicePlan, req: PublicStep) raises -> PublicStepOut:
     """`step`, `step_device` and `step_accumulated` of the public optimizers
     in one call (see the file docstring)."""
-    if req.caller_device:
+    if req.caller_device or req.caller_grads:
         return _caller_tensor_step(ctx, plan, req)
     var hy = req.hyper
     var lr64 = step_lr(req)
@@ -817,6 +847,9 @@ def public_io(
         var off = Int(op[tensor])
         var n_j = Int(op[tensor + 1]) - off
         var dh = train_dev_alloc(ctx, n_j)
+        var pool = OPT_POOL.get_or_create_ptr()
+        if len(pool[].p[h]) >= off + n_j:
+            publish_device_f32(ctx, Int(pool[].p[h].unsafe_ptr()) + 4 * off, n_j)
         try:
             _ = resident_copy_dev(ctx, h, 0, dh, off, n_j, 1)
         except error:
@@ -828,6 +861,9 @@ def public_io(
         return (h, dh)
     var which = 0 if (op_code == IO_PARAMS_UP or op_code == IO_PARAMS_DOWN) else 1
     sizes_check(req.g_bytes, req.j, req.n_total)
+    if req.caller_device:
+        _caller_io(ctx, req, h, which, op_code == IO_PARAMS_UP or op_code == IO_GRADS_UP)
+        return (h, req.n_total)
     var f = gather(req.g_addr, req.g_bytes, 0, req.j, req.n_total)
     if op_code == IO_PARAMS_UP or op_code == IO_GRADS_UP:
         _ = resident_put(ctx, h, which, f.ptr(), req.n_total)

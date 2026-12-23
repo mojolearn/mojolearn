@@ -42,6 +42,7 @@ from autograd.nn_optim import (  # lane w703a: RAdam, Adadelta
     NN_OPT_ADADELTA, NN_OPT_RADAM, nn_opt2_args, nn_opt2_launch, nn_opt2_step,
 )
 from sequence.seq_tensor import seq_tensor_ptr, seq_tensor_view
+from core.device_write import publish_device_f32
 from core.resident_upload_count import RUC_OPTIMIZER_STATE, resident_upload_note
 from core.shared_slot import SharedSlot, shared_slot_wait_lock, shared_slot_unlock
 
@@ -144,11 +145,11 @@ comptime OPT_PIPE_CH = 1 << 21
 # TOMBSTONE: MOJOLEARN_IDN_AF_RESIDENT_OFF (old path, no A/B recorded) deleted 2026-11-15 by lane/expdel2-30-neural; code recoverable at e39daf79ad.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_AF_RESIDENT_OFF.patch
 #: MOJOLEARN_SEQ_FAST_AF_RESIDENT (lane fast-kernels, 2026-12-07), default OFF: the resident Adafactor (the IDENTICAL
-#: and FAST + Apple default, the same `adafactor_core` launches) on a FAST NVIDIA / AMD build too, which also opens the
-#: device-parameter step there (refused today: "this binding has no device-parameter step"). It REPLACES the fast
-#: NVIDIA / AMD per-call default, so it is an experiment: A/B owed on the L40S (adafactor row, per-call vs resident;
-#: Apple FAST measured 392.8 -> 205.2 ms for the same change). Not taken as a default arm without that measurement
-#: because a mixed host / device step on the per-call default would read moments the resident path never opened.
+#: and FAST + Apple default, the same `adafactor_core` launches) for HOST arrays on a FAST NVIDIA / AMD build too. It
+#: REPLACES the fast NVIDIA / AMD per-call default, so it is an experiment: A/B owed on the L40S (adafactor row,
+#: per-call vs resident; Apple FAST measured 392.8 -> 205.2 ms for the same change). The caller's device tensors are
+#: stepped there without it (lane w703c, sequence/adafactor_step_fast.mojo: the resident state, and its hand-over
+#: between a host step and a device one).
 comptime AF_RESIDENT = _OPT_APPLE_FAST or _OPT_IDN or is_defined["MOJOLEARN_SEQ_FAST_AF_RESIDENT"]()
 
 #: MOJOLEARN_OPT_FAST_STREAM (lane apple-fast-rec-optim, 2026-10-04), default OFF,
@@ -565,6 +566,13 @@ def _pipe_download(mut ex: DeviceExec, P: FP, ps: List[Int], sizes: List[Int]) r
 # _raw_download (and its _download_all branch); code recoverable at b639a2bd2.
 # Restore: git apply experiments/removed/MOJOLEARN_OPT_FAST_RAW_DOWN.patch
 def _download_all(mut ex: DeviceExec, P: FP, ps: List[Int], sizes: List[Int]) raises:
+    """Every host step's stepped parameters into the caller's arrays: published first (core/device_write.mojo, lane
+    w703c: one launch over the flat buffer in `identical`, nothing in `fast`), then the download."""
+    comptime if _OPT_IDN:
+        var n = 0
+        for j in range(len(sizes)):  # small-loop(sizes: parameter tensors of the model): their total
+            n += sizes[j]
+        publish_device_f32(ex.ctx, Int(P), n)
     comptime if OPT_PIPE_DOWN:
         _pipe_download(ex, P, ps, sizes)
         return
@@ -810,8 +818,6 @@ def adafactor_resident_open(ip: List[Int]) raises -> List[Int]:
     vector of R values): slot 0 = row_var (R) or the variance (R), slot 1 =
     col_var (C, matrices only), zero filled. Returns [handle, used mask]
     (and 1 under OPT_ZERO_OPEN)."""
-    comptime if not AF_RESIDENT:
-        raise Error("adafactor_resident_open: not built (IDENTICAL default, FAST + Apple default)")
     if len(ip) != 2:
         raise Error("adafactor_resident_open: requires [R, C]")
     var R = ip[0]
@@ -956,6 +962,7 @@ def opt_resident_step_dev[NEG: Bool = False, OPT2: Bool = False](handle: Int, ha
             a2.p2 = s1 + at2
             a2.p3 = s2 + at2
             nn_opt2_launch[DeviceExec, NEG](ex, cfg.kind, a2, sizes[j])
+            publish_device_f32(ex.ctx, pg[0][j], sizes[j])  # lane w703c (identical only)
             at2 += sizes[j]
         return n  # (the executor's end waits for the queue; its scalars are powers of t: nothing to carry)
     var sc = _host_fp(handles[2 * J], "scalars")
@@ -985,6 +992,7 @@ def opt_resident_step_dev[NEG: Bool = False, OPT2: Bool = False](handle: Int, ha
         a.p3 = (a0.p3 + off) if u[1] else pj
         a.p4 = (a0.p4 + off) if u[2] else pj
         _opt_launch[NEG](ctx, a, sizes[j])
+        publish_device_f32(ctx, pg[0][j], sizes[j])  # lane w703c: the caller's words, published where they lie (identical only)
         off += sizes[j]
     # lane fb15-sync-counts (2026-11-18): ONE wait per step. The step ran on a
     # `DeviceExec`, whose `sync()` drained the queue and whose destructor then
@@ -1071,6 +1079,7 @@ def lamb_resident_step_dev(handle: Int, handles: List[Int], ip: List[Int],
         lamb_core(ex, P, G, _slot_ptr(h, 0), _slot_ptr(h, 1), U, TAB, partsA, partsB, nrm, ratio, scal,
                   n, nt, nb, flags, Float32(fp[0]), Float32(fp[1]), Float32(fp[2]), Float32(fp[3]), Float32(fp[4]),
                   Float32(fp[5]), bias[0], bias[1])
+    publish_device_f32(ex.ctx, Int(P), n)  # lane w703c: before the copies back (one tensor: where it lies)
     if J > 1:
         var o2 = 0
         for j in range(J):  # small-loop(J: parameter tensors of the model): one device copy back per tensor
@@ -1098,8 +1107,6 @@ def adafactor_resident_step_dev(handle: Int, handles: List[Int], ip: List[Int],
     handles = [param, grad] (seq_tensor handles); ip = [R, C, t]; fp =
     `adafactor_step`'s six. The parameter is updated where it lives (the
     same `adafactor_core` launches). Returns n."""
-    comptime if not AF_RESIDENT:
-        raise Error("adafactor_resident_step_dev: not built (IDENTICAL default, FAST + Apple default)")
     var h = _handle(handle, RES_ADAFACTOR)
     if len(handles) != 2 or len(ip) != 3 or len(fp) != 6:
         raise Error("adafactor_resident_step_dev: requires 2 handles, 3 integer and 6 float parameters")
@@ -1114,6 +1121,7 @@ def adafactor_resident_step_dev(handle: Int, handles: List[Int], ip: List[Int],
     var G = seq_tensor_ptr(handles[1], n, "grad")
     var ex = DeviceExec()
     adafactor_core(ex, P, G, _slot_ptr(h, 0), _slot_ptr(h, 1), R, C, t, fp, maximize)
+    publish_device_f32(ex.ctx, Int(P), n)  # lane w703c
     # lane fb15-sync-counts (2026-11-18): one wait per step, the executor's
     # destructor drain (was `ex.sync()` and then that drain again on an empty
     # queue). No bit moves.

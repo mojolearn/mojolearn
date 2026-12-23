@@ -30,6 +30,8 @@ from training.optimizer_public_common import (
     F32P, I32P, Flat, GRADS_DEVICE, GRADS_HOST, OPT_IO_VMAX_DOWN, OPT_IO_VMAX_UP, PublicStep, PublicStepOut, gather,
     registry_check, resident_entries_refusal, scatter, sizes_check, stack_microbatches, step_lr,
 )
+from core.member_dtypes import MEMBER_F32
+from core.nan_canon import nan_canon_words  # lane w703c: the parameters published with the one NaN word
 from core.shared_slot import SharedSlot
 from core.registry_lock import RegistryLock, RegistryHold
 
@@ -201,6 +203,7 @@ def host_resident_param_copy_to(handle: Int, off: Int, n: Int, dst: Int) raises:
     if n < 1 or off < 0 or off + n > held:
         raise Error("RuntimeError: optimizer.param_device: call params_to_device() first")
     unsafe_memcpy(dest=F32P(unsafe_from_address=dst), src=F32P(unsafe_from_address=src) + off, count=n)
+    _ = nan_canon_words(dst, MEMBER_F32, n)  # published: the one NaN word, as the GPU column's (lane w703c)
 
 
 def host_download(handle: Int, m_addr: Int, v_addr: Int, n: Int) raises -> Int:
@@ -332,6 +335,10 @@ def public_io_host(req: PublicStep, op_code: Int, tensor: Int) raises -> Tuple[I
     sizes_check(req.g_bytes, req.j, req.n_total)
     var pair = host_resident_pair(h, req.n_total)
     var words = F32P(unsafe_from_address=pair[0] if op_code <= 2 else pair[1])
+    if op_code == 2:
+        # params_to_host publishes the slot's parameters: the one NaN word, as the GPU column's `resident_get`
+        # (lane w703c; core/nan_canon.mojo, split over the host's cores; nothing per step)
+        _ = nan_canon_words(pair[0], MEMBER_F32, req.n_total)
     _resident_tensors_copy(req.g_addr, req.g_bytes, req.j, words, op_code == 1 or op_code == 3)
     return (h, req.n_total)
 

@@ -4,7 +4,7 @@
 and its table publication (lane calltable-byte-lm, 2026-11-11). ABI in
 `sequence/opt_entry_abi.mojo`. The same compiled functions and argument
 words as providers/python/sequence_opt_public_pyapi.mojo."""
-from checks.numerics import GLOBAL_NUMERIC_MODE
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from checks.vendor import COMPILED_VENDOR
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
@@ -16,6 +16,7 @@ from sequence.opt_entry_abi import (
 )
 from sequence.seq_tensor import seq_tensor_adopt, seq_tensor_disown
 from sequence.exec_device import DeviceExec
+from sequence.opt_resident import AF_RESIDENT
 from sequence.opt_public import seq_grads_unscale_on, seq_lamb_clip_on, seq_optimizer_init
 from sequence.opt_public_device import (
     seq_adafactor_step_device,
@@ -65,6 +66,15 @@ def seq_opt_device_operation(op: Int, a: List[Int], p: List[Int], f: List[Float6
     return _operation(op, a, p, f)
 
 
+def _adafactor_step(p: List[Int], a: List[Int], f: List[Float64]) raises -> Int:
+    """SO_ADAFACTOR_STEP: the resident step, or a `fast` NVIDIA / AMD library's own routine (chosen at compile time)."""
+    comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
+        from sequence.adafactor_step_fast import seq_adafactor_step_fast
+        comptime if not AF_RESIDENT:
+            return seq_adafactor_step_fast(p[0], p[1], a, seq_opt_rest(p, 2), f)
+    return seq_adafactor_step_device(p[0], p[1], a, seq_opt_rest(p, 2), f)
+
+
 def _operation(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
     if op == SO_INIT:
         return seq_optimizer_init(p[0], seq_opt_rest(p, 1))
@@ -75,7 +85,7 @@ def _operation(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises -> 
     if op == SO_LAMB_STEP:
         return seq_lamb_step_device(p[0], p[1], a, seq_opt_rest(p, 2), f)
     if op == SO_ADAFACTOR_STEP:
-        return seq_adafactor_step_device(p[0], p[1], a, seq_opt_rest(p, 2), f)
+        return _adafactor_step(p, a, f)
     if op == SO_STATE:
         return seq_optimizer_state_device(p[0], p[1], a)
     if op == SO_EXPORT:

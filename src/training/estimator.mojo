@@ -101,6 +101,7 @@ from checks.kernel_matrix import COLUMN_AMD, COLUMN_APPLE, COLUMN_NVIDIA, TARGET
 from std.time import perf_counter_ns
 
 from core.device_nan_words import device_nan_words
+from core.device_write import publish_device_f32
 from core.nan_canon import NAN_CANON_ON
 from core.staged_download import download_f32_into, staged_copy_f32
 from core.device_pool import pool_give, pool_take
@@ -991,6 +992,10 @@ def identical_optimizer_step_resident_io(
     if negate:
         # back to the caller's sign (the clip scaled -g; -(-g c) = g c exactly)
         maximize_negate_device(ctx, g_buf, n_total)
+    if down_p:
+        # lane w703c: the parameters leave for the caller's host arrays: a computed NaN goes as the one NaN word on every
+        # vendor (one launch over them, before their download; a step that keeps them in the slot launches none)
+        publish_device_f32(ctx, Int(p_buf.unsafe_ptr()), n_total)
     _step_timing_tick(ctx, rton, rtk, "resident.device_step")
     if not down_p and not down_g:
         # everything stays on the device: the wait ends the entry (the
