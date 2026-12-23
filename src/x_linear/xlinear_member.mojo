@@ -298,6 +298,10 @@ comptime XL_MEMBER_BLOCK_CV_SHAPE = MEMBER_BLOCK_FAMILY + 18
 comptime XL_MEMBER_BLOCK_RCV_INTERCEPT = MEMBER_BLOCK_FAMILY + 19
 comptime XL_MEMBER_BLOCK_RCV_ALPHA = MEMBER_BLOCK_FAMILY + 20
 comptime XL_MEMBER_BLOCK_RCV_SCORE = MEMBER_BLOCK_FAMILY + 21
+#: and their extents (float64 1 x 1, -1 a float; lane w708b, the schema's shape_block), by name only
+comptime XL_MEMBER_BLOCK_RCV_INTERCEPT_SHAPE = MEMBER_BLOCK_FAMILY + 30
+comptime XL_MEMBER_BLOCK_RCV_ALPHA_SHAPE = MEMBER_BLOCK_FAMILY + 31
+comptime XL_MEMBER_BLOCK_RCV_SCORE_SHAPE = MEMBER_BLOCK_FAMILY + 32
 #: RidgeClassifier's solver_ code (float64 1 x 1: 0 'cholesky', 1 'lbfgs' after a fit with positive=True; lane w708), by
 #: name only: the walk carries a positive fit's SCALARS word [1]
 comptime XL_MEMBER_BLOCK_SOLVER = MEMBER_BLOCK_FAMILY + 22
@@ -954,7 +958,7 @@ def _ridge_cv_scored(slot: _SlotP, call: _CallP, alphas: List[Float64], code: In
     var chosen = List[Float64](capacity=each)
     for t in range(each):  # small-loop(the choices)
         chosen.append(alphas[max(best[t], 0)])
-    _ridge_cv_scalars(slot, words, d, t_n, chosen^, scores^)
+    _ridge_cv_scalars(slot, words, d, t_n, chosen^, scores^, history_asked(call, _FIT_OPTION_PER_TARGET))
     if store:
         slot[].record = List[Float32](length=kept, fill=0.0)
         unsafe_memcpy(dest=slot[].record.unsafe_ptr(), src=result.unsafe_ptr() + head, count=kept)
@@ -979,19 +983,24 @@ def _ridge_cv_keep(slot: _SlotP, result: List[Float32], d: Int, t_n: Int):
 
 
 def _ridge_cv_scalars(slot: _SlotP, result: List[Float32], d: Int, t_n: Int, var alphas: List[Float64],
-                      var scores: List[Float64]):
+                      var scores: List[Float64], per_target: Bool = False):
     """SCALARS of a RidgeCV fit: the T intercepts, then alpha_ and best_score_, each one word (one alpha for every
     target) or T words (alpha_per_target): T + 2 or 3 T words, one target the [intercept, alpha_, best_score_] of
-    every earlier state."""
-    slot[].scalars = List[Float64](capacity=t_n + len(alphas) + len(scores))
+    every earlier state. `per_target`: a one-target fit with alpha_per_target, which appends one word 1, since
+    scikit-learn's best_score_ of a y of shape (n, 1) then has shape (1,) (_ridge.py `_score_without_scorer`: the
+    mean over axis 0), while its alpha_ stays a float."""
+    slot[].scalars = List[Float64](capacity=t_n + len(alphas) + len(scores) + 1)
     for t in range(t_n):  # small-loop(the targets' intercepts)
         slot[].scalars.append(Float64(result[t_n * d + t]))
     slot[].scalars.extend(alphas^)
     slot[].scalars.extend(scores^)
+    if per_target and t_n == 1:
+        slot[].scalars.append(1.0)
 
 
 def _ridge_cv_targets(slot: _SlotP) -> Int:
-    """The words of alpha_ (and of best_score_) a RidgeCV state holds: 1, or T for a fit that chose per target."""
+    """The words of alpha_ (and of best_score_) a RidgeCV state holds: 1, or T for a fit that chose per target (a
+    one-target state's fourth word, `_ridge_cv_scalars`, leaves it 1)."""
     return max((len(slot[].scalars) - slot[].outputs) // 2, 1)
 
 
@@ -1076,7 +1085,8 @@ def _ridge_cv_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, 
                     break
             chosen_alphas.append(alpha_)
             chosen_scores.append(Float64(result[t_n * d + t_n + 1]))
-        _ridge_cv_scalars(slot, result, d, t_n, chosen_alphas^, chosen_scores^)
+        _ridge_cv_scalars(slot, result, d, t_n, chosen_alphas^, chosen_scores^,
+                          history_asked(call, _FIT_OPTION_PER_TARGET))
         if store:
             # cv_results_: each sample's squared leave-one-out error of every target and alpha (x_linear/ridge.mojo
             # `ridge_cv_at`, sample-major), as scikit-learn 1.9.1 _RidgeGCV stores looe ** 2 for scoring None
@@ -2640,26 +2650,36 @@ def _has_posterior(slot: _SlotP) -> Bool:
 
 def _ridge_cv_view(slot: _SlotP, call: _CallP, block: Int) -> Bool:
     """RidgeCV's attributes by name (lane w708): `call.dst` a view of the state's words for `block`, False for any
-    other block. intercept_ (1 x T), alpha_ and best_score_ (1 x 1, or 1 x T for a fit that chose per target), all of
-    SCALARS; cv_results_' extents [n_samples, n_alphas], or [n_samples, n_targets, n_alphas] for several targets
-    (the attribute's shape_block). No loop; once per read."""
+    other block. intercept_ (1 x T; one word without an intercept), alpha_ and best_score_ (1 x 1, or 1 x T for a fit
+    that chose per target), all of SCALARS; and THE SHAPE BLOCKS (lane w708b; scikit-learn 1.9.1 _ridge.py
+    `_RidgeGCV.fit`), each the attribute's extents for a y of shape (n, T), whose T axis the core drops for a vector y
+    (core/member_schema_run.mojo `schema_attribute_shape`), [-1] a float whatever y's rank: intercept_ [T], a float
+    0.0 without an intercept; alpha_ [T] for a fit that chose per target, else a float; best_score_ the same, and [1]
+    for alpha_per_target with one target; cv_results_ [n_samples, T, n_alphas]. No loop; once per read."""
     var t_n = slot[].outputs
     var each = _ridge_cv_targets(slot)
     var words = Int(slot[].scalars.unsafe_ptr())
     if block == XL_MEMBER_BLOCK_RCV_INTERCEPT:
-        call[].dst = MemberMatrix(words, 1, t_n, MEMBER_F64)
+        call[].dst = MemberMatrix(words, 1, t_n if slot[].params[1] != 0.0 else 1, MEMBER_F64)
+    elif (block == XL_MEMBER_BLOCK_RCV_INTERCEPT_SHAPE or block == XL_MEMBER_BLOCK_RCV_ALPHA_SHAPE
+            or block == XL_MEMBER_BLOCK_RCV_SCORE_SHAPE):
+        var extent = -1
+        if block == XL_MEMBER_BLOCK_RCV_INTERCEPT_SHAPE:
+            extent = t_n if slot[].params[1] != 0.0 else -1
+        elif each > 1:
+            extent = each
+        elif block == XL_MEMBER_BLOCK_RCV_SCORE_SHAPE and t_n == 1 and len(slot[].scalars) == 4:
+            extent = 1
+        slot[].cv_shape = [Float64(extent)]
+        call[].dst = MemberMatrix(Int(slot[].cv_shape.unsafe_ptr()), 1, 1, MEMBER_F64)
     elif block == XL_MEMBER_BLOCK_RCV_ALPHA:
         call[].dst = MemberMatrix(words + 8 * t_n, 1, each, MEMBER_F64)
     elif block == XL_MEMBER_BLOCK_RCV_SCORE:
         call[].dst = MemberMatrix(words + 8 * (t_n + each), 1, each, MEMBER_F64)
     elif block == XL_MEMBER_BLOCK_CV_SHAPE and len(slot[].record) > 0:
         var a_n = max(Int(slot[].params[4]), 1)
-        var rows = len(slot[].record) // (t_n * a_n)
-        if t_n == 1:
-            slot[].cv_shape = [Float64(rows), Float64(a_n)]
-        else:
-            slot[].cv_shape = [Float64(rows), Float64(t_n), Float64(a_n)]
-        call[].dst = MemberMatrix(Int(slot[].cv_shape.unsafe_ptr()), 1, len(slot[].cv_shape), MEMBER_F64)
+        slot[].cv_shape = [Float64(len(slot[].record) // (t_n * a_n)), Float64(t_n), Float64(a_n)]
+        call[].dst = MemberMatrix(Int(slot[].cv_shape.unsafe_ptr()), 1, 3, MEMBER_F64)
     else:
         return False
     return True
@@ -2997,13 +3017,16 @@ def _import(slot: _SlotP, call: _CallP) raises:
         slot[].features = count
         slot[].block = words^
     elif call[].block == MEMBER_BLOCK_SCALARS:
-        if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != scalar_count:
+        var count = call[].x.rows * call[].x.cols
+        # (a RidgeCV of one target fitted with alpha_per_target holds a fourth word: `_ridge_cv_scalars`)
+        if not call[].x.dense_host(MEMBER_F64) or (count != scalar_count and not (
+                count == 4 and _kind(slot) == XL_MEMBER_RIDGE_CV)):
             raise Error("member ABI: the " + _name(slot) + " scalars block is " + String(scalar_count)
                 + " host float64 words")
         var source = _F64P(unsafe_from_address=call[].x.data)
         slot[].fitted = False
-        slot[].scalars = List[Float64](length=scalar_count, fill=0.0)
-        unsafe_memcpy(dest=slot[].scalars.unsafe_ptr(), src=source, count=scalar_count)
+        slot[].scalars = List[Float64](length=count, fill=0.0)
+        unsafe_memcpy(dest=slot[].scalars.unsafe_ptr(), src=source, count=count)
     elif _posterior_kind(_kind(slot)) and (call[].block == XL_MEMBER_BLOCK_X_OFFSET
             or (_kind(slot) == XL_MEMBER_ARD and (call[].block == XL_MEMBER_BLOCK_SIGMA
                 or call[].block == XL_MEMBER_BLOCK_LAMBDA))
@@ -3037,7 +3060,8 @@ def _import(slot: _SlotP, call: _CallP) raises:
         raise Error("member ABI: a " + _name(slot) + " member imports no fitted block " + String(call[].block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
-    if len(slot[].block) == 0 or len(slot[].scalars) != scalar_count:
+    if len(slot[].block) == 0 or (len(slot[].scalars) != scalar_count and not (
+            len(slot[].scalars) == 4 and _kind(slot) == XL_MEMBER_RIDGE_CV)):
         raise Error("member ABI: a fitted " + _name(slot) + " state needs its coefficient and scalars blocks")
     slot[].block[slot[].features] = Float32(slot[].scalars[0])
     _ard_kept(slot)
