@@ -230,6 +230,20 @@ def _full_rank(rdiag: PF, n: Int, rows: Int) -> Bool:
     return least > _nd_mul(_nd_mul(LSQ_EPS, Float32(rows)), most)
 
 
+def lsq_square_full_rank(A: PF, n: Int) -> Bool:
+    """Whether the n x n matrix at A has full rank (L2, by its QR): Powell's check of direc. One copy of A."""
+    var work = List[Float32](length=n * (n + 1) + 2 * n, fill=Float32(0))
+    var a = lsq_at(Int(work.unsafe_ptr()))
+    for i in range(n * n):  # admission: the matrix's words
+        a[i] = A[i]
+    var at = n * (n + 1)
+    var ok = _qr_solve(a, 0, n, n, n, at, at + n)
+    if ok:
+        ok = _full_rank(a + at, n, n)
+    _ = len(work)
+    return ok
+
+
 struct _Region(Movable):
     """min |A p + b| with |p| <= Delta for the scaled Jacobian A of one iteration (rows x n) and its residuals b:
     factored once, solved at each radius (`step`, L1). `a` holds A (ld x n), b, then R's diagonal and the

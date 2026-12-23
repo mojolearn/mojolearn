@@ -48,8 +48,8 @@ THE C FORM (core/schema/functions/optimize.json; audit-p3-f5):
 THE REQUEST (descriptor; all words borrowed for the call):
   addresses (OPTIMIZE_FN_ADDRESSES): 0..7 the arrays (solve_qp: P q A l u; linprog: c A_ub b_ub A_eq b_eq bounds;
     minimize: x0 args_0 args_1 constraints bounds user_objective_int_words _float_words _parameters), 8 the options
-    dict's numbers, 9 its keys, 10 unused (was the user_objective text), 11 the column's optimize table (the route
-    row's companion)
+    dict's numbers, 9 its keys, 10 minimize's hess_inv0 (n x n), 11 the column's optimize table (the route row's
+    companion), 12 minimize's direc (n x n), 13 its scale (n), 14 its offset (n): their orders in ints 73 to 76
   ints (OPTIMIZE_FN_INTS): 0..7 the arrays' ranks, 8 + 8 k .. 15 + 8 k array k's extents, 72 max_iter (solve_qp)
     or the UserObjective state handle (minimize: 0 none), 73 scaling, 74 adaptive_rho, 75 adaptive_rho_interval,
     76 check_termination, 77 polish, 78 verbose, 79 method, 80 integrality, 81 integrality given, 82 the options'
@@ -94,14 +94,17 @@ from optimize.opt_run import (
     opt_min_message,
 )
 from usermodel.lower import um_lower_record
-from optimize.minimize_methods_entry import OptMinRequest, opt_minimize_method, opt_method_name
-from optimize.words import MIN_BFGS, MIN_CG, MIN_NEWTON_CG, MIN_POWELL
+from optimize.minimize_methods_entry import (
+    OptMinRequest, opt_minimize_method, opt_method_name, opt_method_bounds, opt_admit_start,
+)
+from optimize.words import MIN_BFGS, MIN_POWELL, MIN_TNC, MIN_TRUST_CONSTR
+from checks.numerics import _nd_nan
 from optimize.scalar_fn_entry import scalar_fn_run, SCALAR_FN_FIRST, SCALAR_FN_LAST
 from optimize.lsq_fn_entry import lsq_fn_run, LSQ_FN_FIRST, LSQ_FN_LAST
 
 comptime OPTIMIZE_FN_ABI = "mojolearn.optimize.functions.v1"
 comptime OPTIMIZE_FN_OPERATION_COUNT = 13
-comptime OPTIMIZE_FN_ADDRESSES = 12
+comptime OPTIMIZE_FN_ADDRESSES = 15
 comptime OPTIMIZE_FN_INTS = 86
 comptime OPTIMIZE_FN_FLOATS = 8
 comptime OPTIMIZE_FN_OPERATIONS = "1 solve_qp -;2 linprog -;3 minimize -;4 linear_sum_assignment -;5 minimize_scalar -;6 root_scalar -;7 brentq -;8 bisect -;9 newton -;10 least_squares -;11 curve_fit -;12 nnls -"
@@ -116,6 +119,15 @@ comptime _I_OBJECTIVE = 72
 #: union's estimator form, core/schema/functions/optimize.json; 0: none). Was unused (the user_objective text's bytes)
 comptime _I_FUN_OBJECTIVE = 84
 comptime _A_TABLE = 11
+#: lane w730a: minimize's array options and, in solve_qp's int slots that minimize does not read, their orders
+comptime _A_HESS_INV0 = 10
+comptime _A_DIREC = 12
+comptime _A_SCALE = 13
+comptime _A_OFFSET = 14
+comptime _I_HESS_INV0 = 73
+comptime _I_DIREC = 74
+comptime _I_SCALE = 75
+comptime _I_OFFSET = 76
 comptime _I_MAX_ITER = 72
 comptime _I_SCALING = 73
 comptime _I_ADAPTIVE = 74
@@ -920,6 +932,19 @@ def _fill_bounds(a: F5IntPtr, q: F5IntPtr, n: Int, dst: MutPointer[Float32, MutU
                 raise Error("ValueError: An upper bound is less than the corresponding lower bound.")
 
 
+def _tnc_words(address: Int, count: Int, n: Int, at: Int, name: String, where: String,
+               mut block: List[Float32]) raises:
+    """TNC's scale or offset (n words, or absent: the block keeps its NaN marks) into the block at `at`."""
+    if address == 0:
+        return
+    if count != n:
+        raise Error("ValueError: " + where + ": " + name + " holds " + String(count) + " numbers for the " + String(n)
+                    + " variables of x0")
+    var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=address)
+    for j in range(n):  # admission: the variables' words
+        block[at + j] = src[j]
+
+
 def _x0_outside(x0: Int, count: Int, n: Int, block: List[Float32]) -> Bool:
     """Whether a start of x0 (`count` words, n a problem) lies outside the bounds (SciPy's Nelder-Mead check before
     its clip, scipy/optimize/_optimize.py:783-786). Once per call, Nelder-Mead with bounds only."""
@@ -997,15 +1022,23 @@ def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCa
                     + "is never called during the solve")
     # lane w641 (T1): bounds are honoured by every method that takes them (L-BFGS-B's projected method and
     # Nelder-Mead's clip, optimize/min_body.mojo; SLSQP's rows; TNC's box and Powell's bounded lines)
-    if a[4] != 0 and (method == MIN_BFGS or method == MIN_CG or method == MIN_NEWTON_CG):
+    if a[4] != 0 and other and not opt_method_bounds(method):
         # SciPy warns "Method BFGS cannot handle bounds." and solves without them: another problem's answer
         raise Error("ValueError: " + where + ": Method " + opt_method_name(method) + " cannot handle bounds: use "
-                    + "'L-BFGS-B', 'TNC', 'SLSQP', 'Powell' or 'Nelder-Mead'")
+                    + "'L-BFGS-B', 'TNC', 'SLSQP', 'Powell', 'Nelder-Mead' or 'trust-constr'")
+    var constr = method == MIN_TRUST_CONSTR  # lane w730a: it reads SLSQP's block, constraint rows and bounds
     var bounded = a[4] != 0 and not slsqp
-    if not slsqp and a[3] != 0:
+    if not slsqp and not constr and a[3] != 0:
         var cs = _shape(q, 3)
         if f5_count(cs) > 0:
-            raise Error("ValueError: " + where + ": constraints need method='SLSQP'")
+            raise Error("ValueError: " + where + ": constraints need method='SLSQP' or 'trust-constr'")
+    # lane w730a: SciPy's options that are arrays, minimize's own arguments
+    if a[_A_HESS_INV0] != 0 and method != MIN_BFGS:
+        raise Error("ValueError: " + where + ": hess_inv0 is an option of method='BFGS'")
+    if a[_A_DIREC] != 0 and method != MIN_POWELL:
+        raise Error("ValueError: " + where + ": direc is an option of method='Powell'")
+    if (a[_A_SCALE] != 0 or a[_A_OFFSET] != 0) and method != MIN_TNC:
+        raise Error("ValueError: " + where + ": scale and offset are options of method='TNC'")
     var batch = OptCallBatch()
     var xs = _admitted(q, 0, "x0", where)
     var bx = opt_batched(xs, 1, batch, "x0", where)
@@ -1077,8 +1110,15 @@ def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCa
     var sqp_meq = 0
     var sqp_mineq = 0
     var sqp_block = List[Float32](length=1, fill=Float32(0))  # one word, never read, without SLSQP
-    if slsqp:
+    var scaled = a[_A_SCALE] != 0 or a[_A_OFFSET] != 0  # TNC only (refused above for the others)
+    if slsqp or constr:
         sqp_block = _sqp_block(a, q, n, where, sqp_meq, sqp_mineq)
+    elif scaled:
+        # lane w730a: the bounds (or their fill), then scale and offset; NaN: SciPy's default of that variable
+        sqp_block = List[Float32](length=4 * n, fill=_nd_nan())
+        _fill_bounds(a, q, n, MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(sqp_block.unsafe_ptr())))
+        _tnc_words(a[_A_SCALE], q[_I_SCALE], n, 2 * n, "scale", where, sqp_block)
+        _tnc_words(a[_A_OFFSET], q[_I_OFFSET], n, 3 * n, "offset", where, sqp_block)
     elif bounded:
         # lane w641 (T1): lb then ub (2 n words), the block's bounds rows (no constraint rows: offset 0)
         sqp_block = List[Float32](unsafe_uninit_length=2 * n)  # every word is written by _fill_bounds
@@ -1111,8 +1151,11 @@ def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCa
         b_given = b_words
     if other:
         # lane w730: BFGS, CG, Newton-CG, Powell, TNC: their options, table operation and RESULT
+        var start = a[_A_HESS_INV0] if method == MIN_BFGS else a[_A_DIREC]  # 0: SciPy's identity
+        if start != 0:
+            opt_admit_start(method, start, q[_I_HESS_INV0] if method == MIN_BFGS else q[_I_DIREC], n, where, notices)
         var request = OptMinRequest(kind, a[0], A_addr, b_addr, n, m, B, is_batch, x0_stride, a_given, b_given, alpha,
-                                    bounded, f[_F_TOL_GIVEN] != 0.0, f[_F_TOL])
+                                    bounded, f[_F_TOL_GIVEN] != 0.0, f[_F_TOL], sqp_meq, sqp_mineq, start, scaled)
         opt_minimize_method(request, method, given, sqp_block, notices^, table, where, result)
         _ = len(stub)
         _ = len(plan)
