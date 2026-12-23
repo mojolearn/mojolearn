@@ -4308,13 +4308,34 @@ def _on_state(c, name):
     return on == name
 
 
+#: the seed a state and its twin are both made with (`_seed_stated`)
+TWIN_SEED = 0
+
+
+def _seed_stated(entry, construct):
+    """`construct` (a make's construct values, a new list) with the class's seed (a SEED_PARAMS param whose default is
+    None) stated as TWIN_SEED; a seed the construction states stays, and a class without such a param keeps its
+    construction. (lane w721, run r23: two layers made with random_state None are two draws of the process's default
+    sequence by design (core/seed_none.mojo SEED_NONE_MODEL, core/default_stream.mojo; the verify test
+    default.layers.cnn judges that they differ), so a twin of an unseeded Conv1d, Conv2d, BasicBlock, Dropout2d or
+    MoEBlock held other weights or masks than the state: ten cases "array differs".)"""
+    out = list(construct or [])
+    name = next((p.get("name") for p in (entry or {}).get("params") or [] if isinstance(p, dict)
+                 and p.get("name") in SEED_PARAMS and p.get("default") is None), None)
+    if name is None or any(c.get("param") == name and c.get("kind") != "None" for c in out if isinstance(c, dict)):
+        return out
+    return [c for c in out if not (isinstance(c, dict) and c.get("param") == name)] + [
+        {"param": name, "kind": "int", "value": TWIN_SEED}]
+
+
 def _twin_calls(world, state, before, base=None):
     """A second state of `state`'s class made by the same calls (`before`: the case's calls before its tensor operands
     were made): the make of `state` and every later call on it, copied in order, each answer renamed. (twin name,
     calls), or (None, []) when `state` is not made by a make among them (nor is the case's own state, `base` its
     {"estimator", "construct"}) or a call on it is of another form, refused or takes states. Its history is `state`'s
     own: the same construction, weights and call count, so a forward that draws from a counter-based stream
-    (Dropout2d's mask of (random_state, calls)) draws the same on both."""
+    (Dropout2d's mask of (random_state, calls)) draws the same on both. A class with a seed that defaults to None is
+    made with TWIN_SEED on BOTH, the case's own make included (`_seed_stated`)."""
     names = {state.name: world.fresh("w")}
     out = []
     if state.name == CASE_STATE:
@@ -4323,6 +4344,7 @@ def _twin_calls(world, state, before, base=None):
         # was found and the pair check was dropped without a word)
         if not isinstance(base, dict) or not isinstance(base.get("estimator"), str):
             return None, []
+        base["construct"] = _seed_stated(state.entry, base.get("construct"))
         out.append({"make": {"estimator": base["estimator"], "construct": copy.deepcopy(base.get("construct") or [])},
                     "as": names[state.name]})
         made, start = None, 0
@@ -4331,6 +4353,7 @@ def _twin_calls(world, state, before, base=None):
                      and c.get("as") == state.name), None)
         if made is None:
             return None, []
+        before[made]["make"]["construct"] = _seed_stated(state.entry, before[made]["make"].get("construct"))
         start = made
     for k in range(start, len(before)):
         c = before[k]
@@ -5630,6 +5653,10 @@ def _method_candidates(world, e, m, found):
             raw["fixture"] += ("; the answered tensor read back with Session.numpy equals, element for element, the "
                                "host form %s on a twin of the state made by the same calls, on the same input"
                                % ("forward then backward" if pair.get("forward") else m.get("python_name")))
+            # (the twin's make comes first, `_twin_calls`)
+            if any(c.get("param") in SEED_PARAMS for c in pair_after[0]["make"]["construct"]):
+                raw["fixture"] += ("; both made with one stated seed (made without one, two objects take two draws of "
+                                   "the default sequence)")
         if member_after:
             raw["fixture"] += ("; the value is the bag's own estimators_ read back, the bag then fitted again with "
                                "another random_state%s, %s then answering otherwise, and %s after the set answers "

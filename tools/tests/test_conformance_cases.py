@@ -1150,6 +1150,26 @@ def test_a_layer_s_tensor_methods_make_their_session_and_check_the_host_form():
                                     cc._Manifest.method(layer, "forward_tensor")) is None
 
 
+def test_a_state_and_its_twin_are_made_with_one_stated_seed():
+    # (lane w721, run r23: two layers made with random_state None take two draws of the default sequence, so the twin
+    # of an unseeded layer held other weights: both makes state one seed; a seed the case gives stays)
+    layer = dict(_tensor_layer(), params=[{"name": "random_state", "default": None}])
+    world = cc._World(cc._Manifest({"estimators": [layer, TENSOR_SESSION]}), {}, {}, {})
+    state = cc._State("$s", "Layer", layer)
+    seed = {"param": "random_state", "kind": "int", "value": cc.TWIN_SEED}
+    calls = [{"make": {"estimator": "Layer", "construct": []}, "as": "$s"}]
+    twin, out = cc._twin_calls(world, state, calls)
+    assert twin == out[0]["as"] and out[0]["make"]["construct"] == calls[0]["make"]["construct"] == [seed]
+    own = cc._State(cc.CASE_STATE, "Layer", layer)
+    base = {"estimator": "Layer", "construct": []}
+    out = cc._twin_calls(world, own, [], base)[1]
+    assert out[0]["make"]["construct"] == base["construct"] == [seed]
+    given = [{"param": "random_state", "kind": "int", "value": 7}]
+    assert cc._seed_stated(layer, given) == given
+    assert cc._seed_stated(layer, [{"param": "random_state", "kind": "None", "value": None}]) == [seed]
+    assert cc._seed_stated(_tensor_layer(), []) == []
+
+
 def test_a_call_given_out_answers_no_output_by_name():
     # lane w701b: the values are in the caller's array, so the schema's expectation is each output's absence
     f = {"arrays": [{"name": "x", "shape": "[n]"}, {"name": "out", "shape": "[n]", "optional": True, "inplace": True}],
