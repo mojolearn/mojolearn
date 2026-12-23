@@ -16,6 +16,7 @@ from std.math import isfinite, floor, copysign
 from std.os import getenv
 from std.memory import bitcast
 from checks.numerics import portable_exp64, portable_log64, pinned_mul_f64
+from core.admitted_weights import admitted_weight_words
 from core.host_parallel import host_parallelize
 from core.host_finite_scan import host_all_finite_f32
 
@@ -385,14 +386,14 @@ def gbdt_weights_check(w: Int, n: Int, name: StaticString = "sample_weight") rai
     for i in range(n):  # native data loop (the weights, one pass)
         var v = Float64(p[i])
         if not isfinite(v):
-            raise Error("mojolearn: " + String(name) + " must be finite and non-negative")
+            raise Error(admitted_weight_words(String(name), False))
         total += v
         if i == 0 or v < lowest:
             lowest = v
         if i == 0 or v > highest:
             highest = v
     if n > 0 and lowest < 0.0:
-        raise Error("mojolearn: " + String(name) + " must be finite and non-negative")
+        raise Error(admitted_weight_words(String(name), False))
     if not highest > 0.0:
-        raise Error("mojolearn: " + String(name) + " must have positive sum")
+        raise Error(admitted_weight_words(String(name), True))
     return total

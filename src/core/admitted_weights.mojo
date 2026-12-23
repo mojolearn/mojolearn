@@ -38,6 +38,23 @@ comptime WEIGHTS_ALL_ZERO = -5
 comptime _AW_U8P = MutPointer[UInt8, MutUntrackedOrigin]
 
 
+def admitted_weight_words(name: String, all_zero: Bool) -> String:
+    """The refusal of the weights given as `name`: all zero, else not finite or negative (a boosting fit's weights,
+    gbdt/trees_gbdt_fit_run.mojo `gbdt_weights_check`; a number given for the held-out rows, `admitted_weight_number`).
+    Built on a refusal only."""
+    if all_zero:
+        return "mojolearn: " + name + " must have positive sum"
+    return "mojolearn: " + name + " must be finite and non-negative"
+
+
+def admitted_weight_number(name: String, value: Float32) raises:
+    """One number given as every row's weight, refused as an array holding it in every row is."""
+    if not isfinite(value) or value < 0.0:
+        raise Error(admitted_weight_words(name, False))
+    if value == 0.0:
+        raise Error(admitted_weight_words(name, True))
+
+
 def admitted_fill[dtype: DType](dst: MutPointer[Scalar[dtype], MutUntrackedOrigin], n: Int, value: Scalar[dtype]):
     """`value` into each of the `n` words at `dst`, row tasks across the
     host's cores."""

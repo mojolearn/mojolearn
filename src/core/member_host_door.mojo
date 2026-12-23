@@ -2088,6 +2088,16 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             # given with their count): validation_data's y_val integer indices as given, int32 once. One family test
             # (`seq`) for every other fit
             _sequence_yval_source_codes(seq_block, est)
+        if (call.classes > 0 and call.eval_y.given() and (call.eval_y.dtype & 255) != MEMBER_I32
+                and (plan.family == MEMBER_FAMILY_GBDT or plan.family == MEMBER_FAMILY_ENSEMBLE)):
+            # audit w726a: a boosting classifier fitted on CLASS CODES with their count (the Mojo adapter's y, classes):
+            # held-out codes of another dtype (its y_val, a list of float64) are coded against 0 .. classes - 1 as raw
+            # labels are, one outside refused in those words; the member refused them as no int32 view. Two compares
+            # for every other such fit
+            var numbered = List[UInt64](capacity=call.classes)
+            for c in range(call.classes):  # small-loop(the classes, once per such fit)
+                numbered.append(UInt64(c))
+            _eval_label_codes(MemberLabels(MEMBER_I64, numbered^), call, est, eval_codes)
         member_host_admit(plan.family, kind, mask, MEMBER_OP_FIT, call.x, call.y, MemberMatrix(), call.classes, est,
                           deferred)
     # lack-b3 W-OUTLIER (lane wire-core3): RadiusNeighborsClassifier given an outlier_label (NEW word [5] 2, packed by

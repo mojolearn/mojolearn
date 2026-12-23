@@ -25,7 +25,8 @@ GradientBoosting (gbdt/gbdt_member.mojo, the booster kind) reads:
 `eval_at` is a number keyword of the fit method (its option word 0; core/schema/gbdt.json), not an array.
 GradientBoostingClassifier / GradientBoostingRegressor (lane parity-classic) read eval_set only, one (X_eval, y_eval)
 pair (`_adapter_eval_set`). HistGradientBoostingClassifier / HistGradientBoostingRegressor read the same pair as X_val
-and y_val, and sample_weight_val, `call.eval_weights` (float32 rows x 1, cast once; `_hist_eval_arrays`).
+and y_val, and sample_weight_val, `call.eval_weights` (float32 rows x 1, cast once; a number: nothing;
+`_hist_eval_arrays`).
 Every other class, or another key, is refused as Python refuses an unexpected keyword.
 
 Python-free. Cost: once per fit given arrays: one compare chain per array, the casts the door makes (once), one pass
@@ -39,7 +40,9 @@ from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import SCHEMA_DTYPE_TEXT, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_INT
 from core.member_schema_types import SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_NUMBERS  # lane nf-pa: member_fit_value_arrays
 from core.member_schema_types import SCHEMA_VALUE_BOOL, SCHEMA_VALUE_NONE  # lane w726
+from core.member_schema_types import SCHEMA_VALUE_FLOAT  # audit w726a: a number given as sample_weight_val
 from core.admitted_f32_plan import admitted_weight_shape  # lane w726: the one weights-shape refusal
+from core.admitted_weights import admitted_weight_number  # audit w726a: the one refusal of a number as a weight
 from core.member_lent import lent_owned
 from core.member_schema_types import SchemaValue, SCHEMA_ESTIMATOR_CLASSIFIER  # lane capi-root2 (RFE's estimator)
 from core.member_schema_cache import schema_estimator_ref  # lane capi-root2 (RFE's estimator's class)
@@ -53,6 +56,17 @@ from core.arrow_table_plan import table_numeric_array
 
 #: the query-wise losses, whose held-out set carries its query ids (the door's `grouped`)
 comptime _GROUPED: StaticString = "QueryRMSE,PairLogit,YetiRank,lambdarank,rank_xendcg"
+
+#: `cols` of a keyword array's view that holds ONE NUMBER (rank 0; rows 1), never a vector of one value (cols 1): only a
+#: key `fit_array_takes_number` names is handed one (audit w726a)
+comptime FIT_ARRAY_NUMBER = -1
+
+
+@always_inline
+def fit_array_takes_number(key: String) -> Bool:
+    """The fit keyword array `key` may be one number, every row's value: the held-out rows' weights, as scikit-learn's
+    `_check_sample_weight` takes one (sample_weight itself: capi `_strided_in`)."""
+    return key == "sample_weight_val"
 
 
 struct FitArraysHeld(Movable):
@@ -270,8 +284,10 @@ def _hist_eval_arrays(cls: String, y_labels: Bool, rkeys: List[String], rvalues:
     scikit-learn's words (`_check_sample_weight`), cast once to float32 into `call.eval_weights`; that they are finite,
     non-negative and not all zero is checked where they are summed (gbdt/gbdt_member.mojo `_fit_body`,
     `gbdt_weights_check`: one pass). Without them every held-out row counts alike, whatever the training rows' weights,
-    as in scikit-learn. sample_weight_val without X_val is refused where scikit-learn ignores it in silence, and the
-    pair with early_stopping=False in scikit-learn's words. Once per fit given one of the three."""
+    as in scikit-learn; one NUMBER (audit w726a) weighs every held-out row alike, so their weighted average is the plain
+    one: it is checked as an array of it is and nothing is filled or handed on. sample_weight_val without X_val is
+    refused where scikit-learn ignores it in silence, and the pair with early_stopping=False in scikit-learn's words.
+    Once per fit given one of the three."""
     var x_at = -1
     var y_at = -1
     var w_at = -1
@@ -292,7 +308,14 @@ def _hist_eval_arrays(cls: String, y_labels: Bool, rkeys: List[String], rvalues:
     var pair_keys: List[String] = ["eval_set", "eval_set"]
     var pair_views: List[MemberMatrix] = [views[x_at], views[y_at]]
     _adapter_eval_set(cls, y_labels, pair_keys, pair_views, call, held)
-    if w_at >= 0:
+    if w_at >= 0 and views[w_at].cols == FIT_ARRAY_NUMBER:
+        var one = member_host_cast(MemberMatrix(views[w_at].data, 1, 1, views[w_at].dtype), True, held.eval_weights)
+        if one.dtype != MEMBER_F32:
+            raise Error("TypeError: " + cls + ".fit(): sample_weight_val is a number or an array of numbers")
+        admitted_weight_number("sample_weight_val",
+                               MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=one.data)[])
+        _ = len(held.eval_weights)  # read through `one` above
+    elif w_at >= 0:
         var w = views[w_at]
         # (a vector is n x 1; an array with no address or no column holds no weight)
         _ = admitted_weight_shape(2 if w.cols > 1 else 1, w.rows if w.data != 0 and w.cols == 1 else 0,
@@ -317,9 +340,9 @@ def member_fit_arrays(record: MemberSchemaRecord, keys: List[String], views: Lis
     _member_fit_arrays_admitted(record, keys, views, call, held)
 
 
-def member_fit_value_arrays(cls: String, x_cols: Int, mut keys: List[String], mut values: List[SchemaValue],
-                            mut fit_keys: List[String], mut fit_views: List[MemberMatrix],
-                            mut held: FitArraysHeld) raises:
+def member_fit_value_arrays(record: MemberSchemaRecord, x_cols: Int, mut keys: List[String],
+                            mut values: List[SchemaValue], mut fit_keys: List[String],
+                            mut fit_views: List[MemberMatrix], mut held: FitArraysHeld) raises:
     """A FIT'S KEYWORD ARRAYS GIVEN AS KEYWORD VALUES (lane nf-pa, wave 4; box run 0083 parity_a inputs row 2): an
     adapter that hands group_id / pairs / pairs_weight / subgroup_id as a named ARRAY or NUMBERS value (the generated
     Mojo adapter's `fit(group_id=...)`) had them read by the schema as the "ignored" array-block params they are, so
@@ -327,12 +350,16 @@ def member_fit_value_arrays(cls: String, x_cols: Int, mut keys: List[String], mu
     / `values` and joins the fit's keyword arrays (`fit_keys` / `fit_views`), read by `member_fit_arrays` exactly as
     the C array block is: ids and pairs given as numbers are the integers they spell (a non-integral id keeps its
     float64 view, which `_ids` refuses in CatBoost's words), pairs_weight, X_val and sample_weight_val their float64
-    words, a list of str (y_val's labels, text ids) its texts. eval_set is a tuple of arrays, which one value cannot
-    carry: refused by name, never dropped; so is any value that is no array (a None is not given). One compare chain
-    per keyword, once per fit; nothing for a fit with no such keyword. `cls`: the state's class; only the
-    GradientBoosting and (lane w726: their X_val, y_val and sample_weight_val were dropped here) HistGradientBoosting
-    classes declare array-block params (core/schema/gbdt.json), so every other class returns at once (its keywords are
-    its own). `x_cols`: the fit's features, the width of an X_val given flat (the Mojo adapter's List[Float64])."""
+    words, a list of str (y_val's labels, text ids) its texts, a number given as sample_weight_val a view of cols
+    FIT_ARRAY_NUMBER. eval_set is a tuple of arrays, which one value cannot carry: refused by name, never dropped; so is
+    any other value that is no array (a None is not given). One compare chain per keyword, once per fit; nothing for a
+    fit with no such keyword. The class is the state's (`record`), or the estimator's an RFE forwards its keywords to
+    (`_forwarded_to`; audit w726a: a group_id given to RFE.fit as a value was still dropped); only the GradientBoosting
+    and (lane w726: their X_val, y_val and sample_weight_val were dropped here) HistGradientBoosting classes declare
+    array-block params (core/schema/gbdt.json), so every other class returns at once (its keywords are its own).
+    `x_cols`: the fit's features, the width of an X_val given flat (the Mojo adapter's List[Float64])."""
+    var nested = _forwarded_to(record)
+    var cls = schema_estimator_ref(record.nested_index[nested])[].name.copy() if nested >= 0 else record.name.copy()
     if not (cls.startswith("GradientBoosting") or cls.startswith("HistGradientBoosting")):
         return
     var j = 0
@@ -359,6 +386,15 @@ def member_fit_value_arrays(cls: String, x_cols: Int, mut keys: List[String], mu
             _ = keys.pop(j)
             _ = values.pop(j)
             continue
+        if fit_array_takes_number(key) and (kind == SCHEMA_VALUE_FLOAT or kind == SCHEMA_VALUE_INT
+                                            or kind == SCHEMA_VALUE_BOOL):
+            var number = List[Float64](length=1, fill=values[j].number)
+            fit_views.append(MemberMatrix(Int(number.unsafe_ptr()), 1, FIT_ARRAY_NUMBER, MEMBER_F64))
+            held.value_words.append(number^)  # the element's buffer does not move with the list that holds it
+            fit_keys.append(key^)
+            _ = keys.pop(j)
+            _ = values.pop(j)
+            continue
         if kind != SCHEMA_VALUE_ARRAY and kind != SCHEMA_VALUE_NUMBERS:
             raise Error("TypeError: " + cls + ".fit(): " + key + " is an array, not one value")
         var owned = lent_owned(values[j])  # float64 words, once per fit (a float32 view widened exactly)
@@ -372,13 +408,20 @@ def member_fit_value_arrays(cls: String, x_cols: Int, mut keys: List[String], mu
             raise Error("ValueError: mojolearn: " + key + " holds " + String(count) + " values, not whole rows of "
                 + String(cols))
         var integral = key != "pairs_weight" and key != "X_val" and key != "sample_weight_val"
-        if integral:
+        # an INTEGERS value's own int64 elements (audit w726a: ids and labels above 2^53 were read through their float64
+        # views, where neighbours are equal), taken as they are
+        var exact = integral and count > 0 and len(owned.exact) == count
+        if integral and not exact:
             for k in range(count):  # small-loop(the ids of one keyword value, once per fit)
                 var v = owned.numbers[k]
                 if not isfinite(v) or v != Float64(Int64(v)):
                     integral = False
                     break
-        if integral:
+        if exact:
+            var ids = owned.exact.copy()
+            fit_views.append(MemberMatrix(Int(ids.unsafe_ptr()), count // cols, cols, MEMBER_I64))
+            held.value_ints.append(ids^)  # the elements' buffer does not move with the list that holds it
+        elif integral:
             var ints = List[Int64](capacity=count)
             for k in range(count):  # small-loop(the ids of one keyword value, once per fit)
                 ints.append(Int64(owned.numbers[k]))
