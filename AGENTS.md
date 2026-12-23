@@ -594,13 +594,23 @@ Measure when speed or quality could actually change. Do not measure to remove du
 - The release's timing against the paper baseline is where an unexpected slowdown from any refactor is caught; a
   refactor that could not have changed the kernels does not wait for it.
 
-### Unseeded calls: fits and searches are fixed, splitters vary (Andrew, 2026-12-08)
+### Defaults are deterministic; unseeded calls are fixed except where randomness is the point (Andrew, 2026-12-22; 2026-12-08)
+
+Andrew, 2026-12-22: "defaults should be deterministic for preserving bitwise identity across gpu and cpu vendors by
+default except for select testing functions where randomness is the point of the function. even seeds for most
+functions should be deterministic."
+
+- By default, with no argument given, a call returns the same bits on every run and on every vendor's GPU and the
+  CPU. No default reads the clock, entropy, an address, a thread or device count, a map's iteration order or the
+  order in which parallel work happens to finish; a default seed is a fixed number.
+- The exceptions are few, named in one table, and each is a function whose purpose is to vary; a new one is added
+  only with Andrew's word. Everything else is deterministic, its seed included.
 
 The rule is the same in `fast` and `identical`; a default never depends on the mode.
 
 - An estimator fit or a search called with no seed (`random_state=None`: the MLPs, `RandomizedSearchCV`, solvers)
   uses a fixed seed and gives the same result on every run, like every other estimator.
-- A splitter or sampler called with no seed (`train_test_split`, the `KFold` and `ShuffleSplit` families with
+- The exceptions as they stand (the 2026-12-08 list): a splitter or sampler called with no seed (`train_test_split`, the `KFold` and `ShuffleSplit` families with
   shuffling, `check_cv`, `learning_curve`, `ParameterSampler`, the conformal splitters) draws a new seed each call, as
   scikit-learn does: a loop over an unseeded splitter must never silently return the same split. A reproducible
   split is asked for with a seed.
