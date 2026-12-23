@@ -176,7 +176,7 @@ RUN IT
 from std.testing import TestSuite
 from checks.native_tests.kit import download_buffer_into, download_host_into, upload_whole_into
 
-from max.gpu.host import DeviceBuffer, DeviceContext
+from max.gpu.host import DeviceContext
 
 from checks.kernel_matrix import (
     TARGET_COLUMN,
@@ -197,6 +197,7 @@ from gbdt.methods.kernel.pointwise_hist2_one_byte_templ import PW_WRITE_EPS
 from gbdt.methods.pointwise_kernels import (
     FoldsHistogram,
     PW_MAX_MULTIPLIER,
+    PwScratch,
     compute_hist2,
     compute_hist2_non_binary,
     folds_histogram_from_folds,
@@ -500,7 +501,7 @@ def compare(
 def test_pointwise_dispatch() raises:
     var ctx = DeviceContext()
     # what the queued histogram launches read (their scale word and slot scratch), named again past the last wait
-    var held = List[DeviceBuffer[DType.float32]]()
+    var held = PwScratch()
     var failures = 0
     var fx = Fixture()
 

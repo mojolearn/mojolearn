@@ -33,7 +33,7 @@ from core.device_zero import enqueue_fill
 from std.sys.compile import is_defined
 from core.multi_gpu import peer_clone, copy_columns_kernel, copy_scalar_kernel
 from checks.numerics import NUMERIC_IDENTICAL
-from gbdt.methods.pointwise_kernels import compute_hist2, compute_hist2_dev, FoldsHistogram, HIST_BUILD_MODE, PW_PRIVATE_DOC_SLOTS
+from gbdt.methods.pointwise_kernels import compute_hist2, compute_hist2_dev, FoldsHistogram, HIST_BUILD_MODE, PW_PRIVATE_DOC_SLOTS, PwScratch
 from gbdt.gpu_data.grid_policy import POLICY_BINARY, POLICY_HALF_BYTE
 from gbdt.methods.greedy_subsets_searcher.kernel.hist_one_byte import (
     BUILD_MODE as GREEDY_HIST_BUILD_MODE,
@@ -177,7 +177,7 @@ def pointwise_feature_shards(ctx: DeviceContext, policy: Int,
                          imm fh, imm sm_count, imm fixed_scale}:
         try:
             ref s = sp[rank]
-            var held = List[DeviceBuffer[DType.float32]]()
+            var held = PwScratch()
             compute_hist2(s.ctx,policy,s.offset.unsafe_ptr(),s.first.unsafe_ptr(),
                 s.folds.unsafe_ptr(),s.one_hot.unsafe_ptr(),s.features,s.bin_first,s.bin_count,
                 s.cindex.unsafe_ptr(),s.target.unsafe_ptr(),s.weight.unsafe_ptr(),
@@ -231,7 +231,7 @@ def pointwise_hist_dispatch(
     full_pass: Bool, folds_hist: FoldsHistogram, sm_count: Int,
     fixed_scale: Float32,
     scale_word: MutPointer[Float32, MutAnyOrigin],
-    mut slots: List[DeviceBuffer[DType.float32]],
+    mut slots: PwScratch,
     dither_ids: Optional[MutPointer[UInt32, MutAnyOrigin]] = None,
     fold_part_sizes: List[Int] = List[Int](),
 ) raises -> Bool:
@@ -243,7 +243,7 @@ def pointwise_hist_dispatch(
     `fixed_scale` is the host scale the shards take; `scale_word` the device
     word the one-device launch reads. `fold_part_sizes` is one device only.
     `slots`: the caller's scratch of the one-device launch, which is only
-    queued on return (`pw_slot_scratch`); a shard holds its own and waits.
+    queued on return (`PwScratch`); a shard holds its own and waits.
     """
     var devices = pointwise_device_count(plan)
     if devices > 1:

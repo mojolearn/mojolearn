@@ -2438,9 +2438,10 @@ def orth_on_device(
         if orth_tsqr_shape_ok(m, l):
             _orth_tsqr_device(ctx, da, m, l)
             return
-    var none = ctx.enqueue_create_buffer[DType.float32](1)
-    orth_on_device_diag(ctx, da, m, l, none, False, work, work_at)
-    _ = none^
+    # no diagonal asked: a view stands in for it, no launch reads it (was a one-float buffer a call)
+    var unread = work.create_sub_buffer[DType.float32](work_at, 1)
+    orth_on_device_diag(ctx, da, m, l, unread, False, work, work_at)
+    _ = unread^
 
 
 # TOMBSTONE: MOJOLEARN_IDN_SVD_TALL_LEAN (noise) deleted 2026-10-11 by f4b8fa942; code recoverable at f4b8fa942^.

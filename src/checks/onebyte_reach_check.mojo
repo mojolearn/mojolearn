@@ -94,7 +94,7 @@ R2  THE SABOTAGE. The same fixture's data, re-declared at four fold counts
 from std.testing import TestSuite
 from checks.native_tests.kit import download_buffer_into, upload_host_into
 
-from max.gpu.host import DeviceBuffer, DeviceContext
+from max.gpu.host import DeviceContext
 from gbdt.device_units import device_multiprocessor_count
 
 from gbdt.grid_creator.binarization import binarize
@@ -105,7 +105,7 @@ from gbdt.gpu_data.kernel.binarize import (
     WRITE_BLOCK_SIZE,
     write_compressed_index_kernel,
 )
-from gbdt.methods.pointwise_kernels import compute_hist2_non_binary
+from gbdt.methods.pointwise_kernels import PwScratch, compute_hist2_non_binary
 from gbdt.methods.pointwise_scores_calcer import PolicyScoreHelper
 
 from checks.oracle_check import Oracle, load_oracle
@@ -210,7 +210,7 @@ def claim_counts(
         out.append(-1)
 
     var sm_count = device_multiprocessor_count(ctx)
-    var held = List[DeviceBuffer[DType.float32]]()  # what the queued histogram launches read
+    var held = PwScratch()  # what the queued histogram launches read
 
     for b in range(len(blocks)):
         if blocks[b].policy != POLICY_ONE_BYTE:

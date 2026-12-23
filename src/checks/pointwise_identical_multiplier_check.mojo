@@ -50,6 +50,7 @@ from gbdt.gpu_data.grid_policy import (
 )
 from gbdt.methods.pointwise_kernels import (
     FoldsHistogram,
+    PwScratch,
     compute_hist2,
     folds_histogram_from_folds,
     pw_block_multiplier,
@@ -212,7 +213,7 @@ def run_policy(
     var d_hist = ctx.enqueue_create_buffer[DType.float32](2 * line2)
     var h_hist = ctx.enqueue_create_host_buffer[DType.float32](2 * line2)
     ctx.enqueue_memset(d_hist, Float32(0.0))
-    var held = List[DeviceBuffer[DType.float32]]()  # what the queued histogram launches read
+    var held = PwScratch()  # what the queued histogram launches read
 
     compute_hist2(
         ctx, p.policy,
