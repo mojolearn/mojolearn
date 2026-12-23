@@ -143,6 +143,7 @@ from core.member_abi import MEMBER_LENT_NONE, MEMBER_LENT_EVAL_X, MEMBER_LENT_Y 
 from core.member_abi import MEMBER_CW_FORM_OPTION, MEMBER_CW_FORM_GIVEN, MEMBER_CW_FORM_TAIL  # lane nested-meta P3 b
 from core.member_class_weight import member_cw_given_family  # the MEMBER_CW_GIVEN families' table (lane core-owed-e)
 from core.member_plan_cw import member_plan_cw_spec  # lane nested-meta P3 b
+from core.member_label_one import member_label_one_carry  # lane w708c
 from core.member_schema_types import SCHEMA_ESTIMATOR_REGRESSOR  # lane nested-meta: `meta_nested_lend`'s slot rule
 # lane split-seams-a: the META words and types live in core/meta_words.mojo (moved unchanged; the shared code names
 # them there without this file's members)
@@ -385,6 +386,7 @@ def meta_nested_carry(mut plan: MemberPlan, family: Int, name: String, fit_words
             else:
                 raise Error(String(META_NESTED_CW_DICT) + name)
             plan.cw_keys = member_plan_cw_spec(values[k])
+    member_label_one_carry(family, plan.kind, words)  # lane w708c: a RidgeClassifierCV's `scoring` reads the label 1
     if len(words) > 0 and (nonzero or not zero_free):
         plan.fit_options = words^
     plan.fit_flags = (fit_flags & ~_TREE_SCHEMA_FIT_FLAGS) if zero_free else fit_flags
