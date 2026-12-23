@@ -1289,7 +1289,7 @@ def csg_unweigh_kernel(n: Int32, cells: Int64, srcs: _I32P, each: Int32, h: _F32
 
 
 def _cycle_refused(node: Int) raises:
-    """SciPy's NegativeCycleError text (scipy/sparse/csgraph/_shortest_path.pyx)."""
+    """The refusal of a graph with a negative cycle (SciPy raises its NegativeCycleError there; the words are ours)."""
     raise Error("ValueError: Negative cycle detected on node " + String(node))
 
 

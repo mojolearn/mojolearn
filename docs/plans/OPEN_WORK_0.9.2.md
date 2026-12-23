@@ -822,15 +822,13 @@ lane w641); `watershed_ift` on the device (its ties are the order of a serial qu
 `core/host_ran.mojo`'s words). medimg's surface distances take their crossings from `image/ndi_distance.mojo`'s exact
 body (lane w762).
 
-- (lane w780, written, not compiled, not run) Functions that run on the CPU of a GPU library and say so in its notice
-  (`capi/tests/function_gpu_cases_w780.json`): `sparse.csgraph.depth_first_order`, `reverse_cuthill_mckee`,
-  `maximum_flow`, `min_weight_full_bipartite_matching` (each step reads what the step before it left) and
-  `spatial.ConvexHull`, `Delaunay`, `Voronoi` (`x_neighbors/hull.mojo`: the points are inserted one at a time). Possible
-  device forms, none written: maximum flow by push and relabel would be a third method word, not Dinic's; the plane and
-  space Delaunay stars of `x_neighbors/spatial_par.mojo` find each point's neighbours on the device, and simplices could
-  be read from them once a rule cuts a cospherical polygon the same way from each of its corners.
-  `min_weight_full_bipartite_matching` works on a dense table of rows times columns float64 numbers (the body of
-  `optimize.linear_sum_assignment`); a sparse graph with many nodes on both sides needs that much memory.
+- (lanes w780 and w781, written, not compiled, not run) What still runs on the CPU of a GPU library, and says so in its
+  notice (`capi/tests/function_gpu_cases_w780.json`): `sparse.csgraph.depth_first_order` (serial by nature:
+  `x_neighbors/csgraph_more.mojo` `csg_depth_first`), and of `spatial.ConvexHull`, `Delaunay` and `Voronoi` the tables and
+  float64 numbers made from the facets (`x_neighbors/hull.mojo`), and the hull itself above eight dimensions
+  (`x_neighbors/hull_dev.mojo` HULL_DEVICE_DIM). The facets, `reverse_cuthill_mckee`, `maximum_flow` and
+  `min_weight_full_bipartite_matching` are on the device since lane w781. The tables (the rows' sort, the lists per point)
+  are integers and could follow the facets; the numbers need a float64 that every GPU has.
 
 ## F. Leftovers from finished lanes (small, owned, not to be forgotten)
 

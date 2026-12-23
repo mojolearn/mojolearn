@@ -1,0 +1,12 @@
+diff --git a/x_neighbors/csgraph_match.mojo b/x_neighbors/csgraph_match.mojo
+--- a/x_neighbors/csgraph_match.mojo
++++ b/x_neighbors/csgraph_match.mojo
+@@ -160,7 +160,7 @@
+         m = m >> down
+         if rest > half or (rest == half and (m & 1) != 0):
+             m += 1
+-    return -m if ((word >> 31) != 0) != negate else m
++    return m if ((word >> 31) != 0) != negate else -m  # SABOTAGE (w781-matching-greatest): the greatest weight for the least
+
+
+ # ---------------------------------------------------------------- the steps

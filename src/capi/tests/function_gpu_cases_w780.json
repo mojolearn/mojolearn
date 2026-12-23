@@ -1,26 +1,17 @@
 {
-  "source": "lane w780 (2026-12-23; AGENTS.md part 2 \"A name runs what it names; a GPU request is never silently served on the CPU\"; the form of capi/tests/function_gpu_cases_w747a.json): a GPU library's cases of the four sparse.csgraph functions and the three hulls of spatial whose method is serial by nature and runs on the CPU in every library. Each expects an answer worked by hand (the fixture says how) and the notice of core/host_ran.mojo, so a GPU library that ran it on the CPU and said nothing fails here. A CPU library skips these cases.",
+  "source": "lane w780 (2026-12-23; AGENTS.md part 2 \"A name runs what it names; a GPU request is never silently served on the CPU\"; the form of capi/tests/function_gpu_cases_w747a.json), cut by lane w781 to what still runs on the CPU of a GPU library: sparse.csgraph.depth_first_order, serial by nature, and of spatial's three hulls the tables and float64 numbers made from the facets the device found. Each expects an answer worked by hand (the fixture says how) and the notice of core/host_ran.mojo, so a GPU library that ran it on the CPU and said nothing fails here. A CPU library skips these cases.",
   "cases": [
     {"function": "sparse.csgraph.depth_first_order", "column": "gpu", "fixture": "worked by hand: the walk 0, 1 of a graph with the edge 0-1",
      "values": [{"key": "i_start", "kind": "int", "integer": 0}], "arrays": [{"key": "csgraph", "dtype": "F32", "rows": 2, "cols": 2, "data": [0.0, 1.0, 0.0, 0.0]}],
      "expect": [{"name": "node_array", "values": [0, 1], "tolerance": 0}, {"name": "notices", "contains": "mojolearn sparse.csgraph.depth_first_order: the walk ran on the CPU for this GPU request"}], "refusal": null},
-    {"function": "sparse.csgraph.reverse_cuthill_mckee", "column": "gpu", "fixture": "worked by hand: the path 0 - 2 - 1: 0, 2, 1 reversed",
-     "values": [], "arrays": [{"key": "graph", "dtype": "F32", "rows": 3, "cols": 3, "data": [0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0]}],
-     "expect": [{"name": "perm", "values": [1, 2, 0], "tolerance": 0}, {"name": "notices", "contains": "mojolearn sparse.csgraph.reverse_cuthill_mckee: the ordering ran on the CPU for this GPU request"}], "refusal": null},
-    {"function": "sparse.csgraph.maximum_flow", "column": "gpu", "fixture": "worked by hand: capacities 0-1 5, 1-2 3: 3 passes",
-     "values": [{"key": "source", "kind": "int", "integer": 0}, {"key": "sink", "kind": "int", "integer": 2}], "arrays": [{"key": "csgraph", "dtype": "F32", "rows": 3, "cols": 3, "data": [0.0, 5.0, 0.0, 0.0, 0.0, 3.0, 0.0, 0.0, 0.0]}],
-     "expect": [{"name": "flow_value", "values": [3], "tolerance": 0}, {"name": "notices", "contains": "mojolearn sparse.csgraph.maximum_flow: the search for augmenting paths ran on the CPU for this GPU request"}], "refusal": null},
-    {"function": "sparse.csgraph.min_weight_full_bipartite_matching", "column": "gpu", "fixture": "the docstring case of function_conformance_w780_csgraph.json",
-     "values": [], "arrays": [{"key": "biadjacency", "dtype": "F32", "rows": 2, "cols": 3, "data": [0.0, 1.0, 1.0, 0.0, 2.0, 3.0]}],
-     "expect": [{"name": "col_ind", "values": [2, 1], "tolerance": 0}, {"name": "notices", "contains": "mojolearn sparse.csgraph.min_weight_full_bipartite_matching: the search for augmenting paths ran on the CPU for this GPU request"}], "refusal": null},
     {"function": "spatial.ConvexHull", "column": "gpu", "fixture": "worked by hand: a right triangle with sides 3 and 4: half of 12 inside",
      "values": [], "arrays": [{"key": "points", "dtype": "F64", "rows": 3, "cols": 2, "data": [0.0, 0.0, 3.0, 0.0, 0.0, 4.0]}],
-     "expect": [{"name": "volume", "values": [6], "tolerance": 1e-12}, {"name": "notices", "contains": "mojolearn spatial.ConvexHull: the hull ran on the CPU for this GPU request"}], "refusal": null},
+     "expect": [{"name": "volume", "values": [6], "tolerance": 1e-12}, {"name": "notices", "contains": "mojolearn spatial.ConvexHull: the work on the tables and numbers made from the device's facets ran on the CPU for this GPU request"}], "refusal": null},
     {"function": "spatial.Delaunay", "column": "gpu", "fixture": "worked by hand: three points are one triangle",
      "values": [], "arrays": [{"key": "points", "dtype": "F64", "rows": 3, "cols": 2, "data": [0.0, 0.0, 3.0, 0.0, 0.0, 4.0]}],
-     "expect": [{"name": "simplices", "values": [0, 1, 2], "tolerance": 0}, {"name": "notices", "contains": "mojolearn spatial.Delaunay: the hull ran on the CPU for this GPU request"}], "refusal": null},
+     "expect": [{"name": "simplices", "values": [0, 1, 2], "tolerance": 0}, {"name": "notices", "contains": "mojolearn spatial.Delaunay: the work on the tables and numbers made from the device's facets ran on the CPU for this GPU request"}], "refusal": null},
     {"function": "spatial.Voronoi", "column": "gpu", "fixture": "worked by hand: a right triangle's circumcenter is the middle of its longest side",
      "values": [], "arrays": [{"key": "points", "dtype": "F64", "rows": 3, "cols": 2, "data": [0.0, 0.0, 3.0, 0.0, 0.0, 4.0]}],
-     "expect": [{"name": "vertices", "values": [1.5, 2], "tolerance": 1e-12}, {"name": "notices", "contains": "mojolearn spatial.Voronoi: the hull ran on the CPU for this GPU request"}], "refusal": null}
+     "expect": [{"name": "vertices", "values": [1.5, 2], "tolerance": 1e-12}, {"name": "notices", "contains": "mojolearn spatial.Voronoi: the work on the tables and numbers made from the device's facets ran on the CPU for this GPU request"}], "refusal": null}
   ]
 }

@@ -1,0 +1,12 @@
+diff --git a/spatial/distance_fn_entry.mojo b/spatial/distance_fn_entry.mojo
+--- a/spatial/distance_fn_entry.mojo
++++ b/spatial/distance_fn_entry.mojo
+@@ -1935,7 +1935,7 @@
+ def _line_word(words: _I64P, line: Int, j: Int, which: Int) -> Int:
+     """Where value j of line `line` stands in array `which` (0 p, 1 q)."""
+     var rank = Int(words.unsafe_load(0))
+-    var axis = Int(words.unsafe_load(1))
++    var axis = rank - 1  # SABOTAGE (w781-jensenshannon-last-axis): the last axis whatever was asked
+     var left = line
+     var at = j * Int(words.unsafe_load(_LINE_HEAD + 3 * axis + 1 + which))
+     for back in range(rank):  # the axes, the last one fastest (at most 8)

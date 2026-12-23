@@ -1,12 +1,12 @@
 diff --git a/x_neighbors/hull.mojo b/x_neighbors/hull.mojo
 --- a/x_neighbors/hull.mojo
 +++ b/x_neighbors/hull.mojo
-@@ -757,7 +757,7 @@
+@@ -572,7 +572,7 @@
      row (and what lies across from them) change places. The sign is exact."""
      for i in range(rows.count):
          var ids: List[Int32] = [rows.vert[3 * i], rows.vert[3 * i + 1], rows.vert[3 * i + 2]]
--        if hull.pts._exact_sign(ids, 2) < 0:
-+        if hull.pts._exact_sign(ids, 2) > 0:  # SABOTAGE (w780-delaunay-clockwise)
+-        if hull.pts.exact_sign(ids, 2) < 0:
++        if hull.pts.exact_sign(ids, 2) > 0:  # SABOTAGE (w780-delaunay-clockwise)
              var w = rows.vert[3 * i + 1]
              rows.vert[3 * i + 1] = rows.vert[3 * i + 2]
              rows.vert[3 * i + 2] = w

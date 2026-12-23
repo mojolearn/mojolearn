@@ -1,6 +1,6 @@
 {
   "module": "sparse.csgraph",
-  "source": "lane w780 (2026-12-23): the other functions of SciPy 1.18.1's scipy.sparse.csgraph with SciPy's names, signatures and return forms: bellman_ford, floyd_warshall, johnson (_shortest_path.pyx), breadth_first_order, depth_first_order (_traversal.pyx), reverse_cuthill_mckee (_reordering.pyx), maximum_flow (_flow.pyx) and min_weight_full_bipartite_matching (_matching.pyx), on the graph function entry (x_neighbors/graph_fn_entry.mojo ops 23 .. 30) and its runs x_neighbors/csgraph_run.mojo and csgraph_more.mojo. Searched before adding: shortest_path and dijkstra (core/schema/functions/csgraph.json) ran Dijkstra's method alone; optimize.linear_sum_assignment is the dense form of the matching, whose body (optimize/lsa_body.mojo) the matching runs.",
+  "source": "lane w780 (2026-12-23): the other functions of SciPy 1.18.1's scipy.sparse.csgraph with SciPy's names, signatures and return forms: bellman_ford, floyd_warshall, johnson (_shortest_path.pyx), breadth_first_order, depth_first_order (_traversal.pyx), reverse_cuthill_mckee (_reordering.pyx), maximum_flow (_flow.pyx) and min_weight_full_bipartite_matching (_matching.pyx), on the graph function entry (x_neighbors/graph_fn_entry.mojo ops 23 .. 30) and its runs x_neighbors/csgraph_run.mojo, csgraph_more.mojo, csgraph_order.mojo, csgraph_flow.mojo and csgraph_match.mojo (the last three on the device since lane w781). The refusals are this library's words: SciPy's sources of these functions are compiled and were not at hand. Searched before adding: shortest_path and dijkstra (core/schema/functions/csgraph.json) ran Dijkstra's method alone; optimize.linear_sum_assignment is the matching of a dense table of costs, one augmenting path at a time on one CPU thread (optimize/lsa_body.mojo), which a sparse graph has no use for.",
   "note": "Float32 throughout, integers exact. SciPy has shortest_path(method=) and the four methods' own functions: both names are SciPy's, one body each (AGENTS.md 'No duplicates').",
   "functions": [
     {
@@ -130,8 +130,8 @@
     },
     {
       "name": "reverse_cuthill_mckee",
-      "doc": "The reverse Cuthill-McKee ordering of a graph, as scipy.sparse.csgraph.reverse_cuthill_mckee: a permutation that brings the entries of a sparse matrix close to its diagonal (graph[perm][:, perm] has a small bandwidth). From the node of lowest degree, each placed node's unplaced neighbours follow by degree; the order is then reversed. Equal degrees take the lower node. The ordering runs on the CPU, also in a GPU library, which says so in a warning: each place depends on every place before it. Example: for the path 0 - 2 - 1 the ordering is [1, 2, 0].",
-      "note": "lane w780: operation 28 (x_neighbors/csgraph_more.mojo csg_reverse_cuthill_mckee)",
+      "doc": "The reverse Cuthill-McKee ordering of a graph, as scipy.sparse.csgraph.reverse_cuthill_mckee: a permutation that brings the entries of a sparse matrix close to its diagonal (graph[perm][:, perm] has a small bandwidth). From the node of lowest degree, each placed node's unplaced neighbours follow by degree; the order is then reversed. Equal degrees take the lower node. The same permutation on every device. Example: for the path 0 - 2 - 1 the ordering is [1, 2, 0].",
+      "note": "lane w780: operation 28; lane w781: x_neighbors/csgraph_order.mojo, on a device a level of every piece of the graph at once",
       "signature": ["graph", "symmetric_mode", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.graph.functions.v1", "host": "x_neighbors/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8, "operation": 28},
@@ -151,8 +151,8 @@
     },
     {
       "name": "maximum_flow",
-      "doc": "The largest flow from one node to another, as scipy.sparse.csgraph.maximum_flow: csgraph[i, j] is the whole-number capacity of the edge i to j. The result's flow_value is the size of the flow and its flow a CSR matrix of int32 with the net flow of each edge (flow[j, i] = -flow[i, j]). Several flows can have the largest size; the method and the order of the nodes decide which is returned. A dense array is taken too. The search runs on the CPU, also in a GPU library, which says so in a warning: each path depends on the capacities the paths before it left. Example: maximum_flow([[0, 5, 0], [0, 0, 3], [0, 0, 0]], 0, 2).flow_value is 3.",
-      "note": "lane w780: operation 29 (x_neighbors/csgraph_more.mojo csg_maximum_flow: each method word its own search)",
+      "doc": "The largest flow from one node to another, as scipy.sparse.csgraph.maximum_flow: csgraph[i, j] is the whole-number capacity of the edge i to j. The result's flow_value is the size of the flow and its flow a CSR matrix of int32 with the net flow of each edge (flow[j, i] = -flow[i, j]). Several flows can have the largest size; the method and the order of the nodes decide which is returned, the same one on every device (SciPy may return another of them). A dense array is taken too. Example: maximum_flow([[0, 5, 0], [0, 0, 3], [0, 0, 0]], 0, 2).flow_value is 3.",
+      "note": "lane w780: operation 29; lane w781: x_neighbors/csgraph_flow.mojo, each method word its own method: a search a level at a time, then one path (Edmonds and Karp) or a blocking flow by waves (Dinic)",
       "signature": ["csgraph", "source", "sink", "*", "method", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.graph.functions.v1", "host": "x_neighbors/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8, "operation": 29},
@@ -164,7 +164,7 @@
       "params": [
         {"name": "source", "type": "number", "required": true, "default": null, "pack": {"int": 3}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: maximum_flow: source must be an integer, not bool", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The node the flow leaves."},
         {"name": "sink", "type": "number", "required": true, "default": null, "pack": {"int": 4}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: maximum_flow: sink must be an integer, not bool", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The node the flow reaches."},
-        {"name": "method", "type": "enum", "default": "dinic", "pack": {"int": 5}, "spellings": {"dinic": 0, "edmonds_karp": 1}, "enum_text": "ValueError: {str} method is not supported yet.", "kind_texts": ["ValueError: {str} method is not supported yet.", "ValueError: {str} method is not supported yet.", "ValueError: {str} method is not supported yet.", "", "ValueError: {str} method is not supported yet."], "stage": "fit_data", "value": "str", "doc": "'dinic' (Dinic: every shortest path of a level graph at once) or 'edmonds_karp' (Edmonds and Karp: one shortest path at a time)."},
+        {"name": "method", "type": "enum", "default": "dinic", "pack": {"int": 5}, "spellings": {"dinic": 0, "edmonds_karp": 1}, "enum_text": "ValueError: {str} method is not supported yet.", "kind_texts": ["ValueError: {str} method is not supported yet.", "ValueError: {str} method is not supported yet.", "ValueError: {str} method is not supported yet.", "", "ValueError: {str} method is not supported yet."], "stage": "fit_data", "value": "str", "doc": "'dinic' (Dinic: a blocking flow through all the shortest paths at a time) or 'edmonds_karp' (Edmonds and Karp: one shortest path at a time)."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Which library answers: None uses this one."}
       ],
       "outputs": [
@@ -175,15 +175,15 @@
     },
     {
       "name": "min_weight_full_bipartite_matching",
-      "doc": "The full matching of least total weight in a bipartite graph, as scipy.sparse.csgraph.min_weight_full_bipartite_matching: biadjacency[i, j] is the weight of the edge between row i and column j (a zero is no edge), and as many pairs as the smaller side has nodes are chosen. A graph without a full matching is refused with a ValueError. The search runs on the CPU, also in a GPU library, which says so in a warning, on a dense table of the weights (rows times columns numbers of memory). Example: min_weight_full_bipartite_matching([[0, 1, 1], [0, 2, 3]]) is ([0, 1], [2, 1]).",
-      "note": "lane w780: operation 30 (x_neighbors/graph_fn_entry.mojo _bipartite_matching over optimize/lsa_body.mojo lsa_min, the body of optimize.linear_sum_assignment)",
+      "doc": "The full matching of least total weight in a bipartite graph, as scipy.sparse.csgraph.min_weight_full_bipartite_matching: biadjacency[i, j] is the weight of the edge between row i and column j (a zero is no edge), and as many pairs as the smaller side has nodes are chosen. A graph without a full matching is refused with a ValueError. The weights are read as float32 and added as whole numbers, without rounding; the memory grows with the edges. Where several matchings have the least weight, every device returns the same one (SciPy may return another of them). Example: min_weight_full_bipartite_matching([[0, 1, 1], [0, 2, 3]]) is ([0, 1], [2, 1]).",
+      "note": "lane w780: operation 30; lane w781: x_neighbors/csgraph_match.mojo, the Hungarian method in phases on the sparse graph, every step parallel over the nodes",
       "signature": ["biadjacency", "maximize", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.graph.functions.v1", "host": "x_neighbors/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8, "operation": 30},
       "dims": {"n": {"int": 1}, "m": {"int": 2}},
       "entry_result": true,
       "arrays": [
-        {"name": "biadjacency", "role": "adjacency", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "densify"}, "doc": "The weights, rows by columns: a dense array or a CSR matrix, read as float32; a zero is no edge."}
+        {"name": "biadjacency", "role": "adjacency", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "doc": "The weights, rows by columns: a dense array or a CSR matrix, read as float32; a zero is no edge."}
       ],
       "params": [
         {"name": "maximize", "type": "truthy", "default": false, "pack": {"int": 3}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "The matching of greatest weight instead."},

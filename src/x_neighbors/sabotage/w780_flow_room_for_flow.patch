@@ -1,12 +1,12 @@
-diff --git a/x_neighbors/csgraph_more.mojo b/x_neighbors/csgraph_more.mojo
---- a/x_neighbors/csgraph_more.mojo
-+++ b/x_neighbors/csgraph_more.mojo
-@@ -889,7 +889,7 @@
-             u = Int(net.indices[Int(back[e])])
-             at[u] += 1
-     for e in range(size):  # the net flow of each entry's direction
--        var f = capacity[e] - room[e]
-+        var f = room[e]  # SABOTAGE (w780-flow-room-for-flow): what is left of a capacity for what is used
-         if f > Int64(2147483647) or f < Int64(-2147483648):
-             raise Error("ValueError: mojolearn maximum_flow: a flow between two nodes passes the range of int32")
-         net.flow.append(Int32(f))
+diff --git a/x_neighbors/csgraph_flow.mojo b/x_neighbors/csgraph_flow.mojo
+--- a/x_neighbors/csgraph_flow.mojo
++++ b/x_neighbors/csgraph_flow.mojo
+@@ -174,7 +174,7 @@
+ @always_inline
+ def flow_net_cell(e: Int, capacity: _I64P, room: _I64P, flow: _I32P) -> Bool:
+     """The net flow of an entry's direction; whether int32 holds it."""
+-    var f = capacity.unsafe_load(e) - room.unsafe_load(e)
++    var f = room.unsafe_load(e)  # SABOTAGE (w780-flow-room-for-flow): what is left of a capacity for what is used
+     flow.unsafe_store(e, Int32(f))
+     return f <= Int64(2147483647) and f >= Int64(-2147483648)
+

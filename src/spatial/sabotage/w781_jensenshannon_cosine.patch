@@ -1,0 +1,12 @@
+diff --git a/spatial/distance_fn_entry.mojo b/spatial/distance_fn_entry.mojo
+--- a/spatial/distance_fn_entry.mojo
++++ b/spatial/distance_fn_entry.mojo
+@@ -1812,7 +1812,7 @@
+     elif METRIC == PD_CITYBLOCK:
+         return cityblock_rows[False](x, off, y, off, k, x)
+     elif METRIC == PD_JENSENSHANNON:
+-        return jensenshannon_rows[True](x, off, y, off, k)
++        return paired_cosine_rows(x, off, y, off, k)  # SABOTAGE (w781-jensenshannon-cosine): another distance
+     else:
+         return paired_cosine_rows(x, off, y, off, k)
+

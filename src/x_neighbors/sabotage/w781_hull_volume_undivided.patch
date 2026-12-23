@@ -1,0 +1,12 @@
+diff --git a/x_neighbors/hull.mojo b/x_neighbors/hull.mojo
+--- a/x_neighbors/hull.mojo
++++ b/x_neighbors/hull.mojo
+@@ -561,7 +561,7 @@
+                 height += identical_mul64(plane.normal[c], hull.pts.near[foot * dim + c])
+             self.equations.append(offset)
+             self.area += length / under
+-            self.volume += height / (under * Float64(dim))
++            self.volume += height / under  # SABOTAGE (w781-hull-volume-undivided)
+
+
+ def orient_plane_rows(hull: Hull, mut rows: Simplices):

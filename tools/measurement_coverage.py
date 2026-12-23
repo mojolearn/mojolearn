@@ -481,7 +481,7 @@ NOT_MEASURED = (
                     "rogerstanimoto", "russellrao", "sokalsneath", "yule")],
     ("mojolearn.spatial.distance_matrix", "cdist(metric='minkowski') under SciPy's older name (one body)"),
     ("mojolearn.spatial.procrustes", "two standardizations around linalg.orthogonal_procrustes' steps, on small sets"),
-    *[("mojolearn.spatial." + _name, "an exact hull on the CPU of every library; no lane times it yet")
+    *[("mojolearn.spatial." + _name, "an exact hull; no board dataset asks for one")
       for _name in ("ConvexHull", "Delaunay", "Voronoi")],
     # lane w752 (2026-12-23): scipy.fft's other names around the one FFT pass
     *[("mojolearn.fft." + _name, "the library's FFT pass (timed by the fft lanes) between two elementwise steps")

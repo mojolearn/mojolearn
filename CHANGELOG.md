@@ -13,8 +13,9 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **`cluster.hierarchy`**: `cut_tree`, `optimal_leaf_ordering`, `linkage(optimal_ordering=True)`, and every metric of
   `pdist` by name in `linkage`.
 - **`cluster.vq`**: `whiten`, `vq`, `kmeans` and `kmeans2`.
-- **`spatial`**: `ConvexHull`, `Delaunay` and `Voronoi` in two or more dimensions, with exact side tests, `procrustes`,
-  `distance_matrix`, and the nineteen distances of two vectors by name in `spatial.distance`.
+- **`spatial`**: `ConvexHull`, `Delaunay` and `Voronoi` in two or more dimensions, with exact side tests and
+  `furthest_site`, `procrustes`, `distance_matrix`, and the nineteen distances of two vectors by name in
+  `spatial.distance`, `jensenshannon` also of arrays along an `axis`.
 
 ### A method word runs the algorithm it names
 
