@@ -3192,7 +3192,7 @@ def _cls_fit(slot: _SlotP, call: _CallP) raises:
 
 def _cls_ridge(slot: _SlotP, call: _CallP, p: List[Float64], cw_at: Int, alphas: List[Float64], n: Int, d: Int,
                k: Int, outputs: Int, fold: Bool, loo_word: Int, mut loo: List[Float32],
-               mut score: Float64, cap: Int = 0, tol: Float64 = 0.0) raises -> Int:
+               mut score: Float64, cap: Int = 0, tol: Float64 = 0.0, kept: Int = 0) raises -> Int:
     """RidgeClassifier's fit (its {-1, 1} coding of the codes, ALGO_RIDGE over the T targets), its class weights from
     word `cw_at` of the NEW words (RidgeClassifier 3; RidgeClassifierCV 5 + its alphas): the statements `_cls_fit`
     held, moved here by lane w550-a3 so RidgeClassifierCV's refit is this body. One alpha: the fit at it. Several
@@ -3205,7 +3205,9 @@ def _cls_ridge(slot: _SlotP, call: _CallP, p: List[Float64], cw_at: Int, alphas:
     the first form ran one leave-one-out request per coded target, forming the Gram and factoring every alpha T
     times. Returns the chosen alpha's index (0 for one alpha). `cap` > 0 (RidgeClassifier's positive=True, one alpha;
     lane w708): the non-negative fit within `cap` steps at the gradient tolerance `tol`
-    (x_linear/ridge_positive.mojo), `score` then 1 when the cap cut it, else 0."""
+    (x_linear/ridge_positive.mojo), `score` then 1 when the cap cut it, else 0. `kept` (lane w708c; 0: none), with
+    RIDGE_LOO_PREDICT on a GPU column: the fold X word of the slot that keeps the predictions, `loo` then holding the A
+    mean errors only."""
     var grid = len(alphas)
     var estimator = _name(slot)
     var joined = List[Float32]()
@@ -3275,7 +3277,7 @@ def _cls_ridge(slot: _SlotP, call: _CallP, p: List[Float64], cw_at: Int, alphas:
     # [coef T*d | intercept T | alpha | best_score | A mean errors | status], then with store_cv_results every
     # sample's error of every coded target and alpha, n x T x A (x_linear/ridge.mojo `ridge_cv_at`)
     var head = outputs * d + outputs
-    var n_out = head + 3 + grid + (n * outputs * grid if store else 0)
+    var n_out = head + 3 + grid + (n * outputs * grid if store and kept == 0 else 0)
     # the host column's work words: a plain fit's; the leave-one-out's terms of T targets and their solves when the
     # leave-one-out runs (several alphas, or RidgeClassifierCV's cv=None at one alpha)
     var loo_runs = grid > 1 or loo_word != RIDGE_LOO_NONE
@@ -3288,6 +3290,7 @@ def _cls_ridge(slot: _SlotP, call: _CallP, p: List[Float64], cw_at: Int, alphas:
         n * (1 + has_sw), ip^, fp^, n_out, n_fw, 1,
         Int(result.unsafe_ptr()), fold, call[].x.data if fold else 0, call[].x.rows if fold else 0,
         call[].row_index.data if fold else 0)
+    request.kept = kept
     var status = xl_class_fit_run(request, prep)
     _ = joined^
     _ = class_weight^
@@ -3308,7 +3311,7 @@ def _cls_ridge(slot: _SlotP, call: _CallP, p: List[Float64], cw_at: Int, alphas:
     if store:
         # cv_results_ (n_samples, n_targets, n_alphas), scikit-learn 1.9.1 _RidgeGCV's looe ** 2 of the coded Y: the
         # fit's words after its status, copied once
-        var count = n * outputs * grid
+        var count = n * outputs * grid if kept == 0 else 0
         # RIDGE_LOO_PREDICT (lane w708a): the predictions, then the A mean errors, which say the alphas that have them
         var tail = grid if loo_word == RIDGE_LOO_PREDICT else 0
         loo = List[Float32](length=count + tail, fill=0.0)
