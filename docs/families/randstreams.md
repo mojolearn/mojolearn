@@ -8,7 +8,7 @@ Lane nf-randstreams, 2026-12-01. Plan: `~/CascadeProjects/mlsys/FUTURE_FAMILIES_
 
 | Public name | Reference | What it is | Where it runs |
 |---|---|---|---|
-| `RandomStream(seed=None, stream, *, device)` | `numpy.random.Generator(numpy.random.Philox(seed))` | a seeded stream; each call draws from its own sub-stream `(stream << 32) \| call`; seed None a new seed from OS entropy at construction (`default_rng(None)`, core/seed_none.mojo SEED_NONE_SPLITTER; lane w680) | both |
+| `RandomStream(seed=None, stream, *, device)` | `numpy.random.Generator(numpy.random.Philox(seed))` | a seeded stream; each call draws from its own sub-stream `(stream << 32) \| call`; seed None the fixed seed 0 (core/seed_none.mojo SEED_NONE_SAMPLER; `default_rng(None)` takes a new one) | both |
 | `.random`, `.uniform`, `.normal`, `.standard_normal`, `.exponential`, `.standard_exponential`, `.gamma`, `.standard_gamma` | the `Generator` methods of the same names | float32 draws; `dtype` float32 (float64 refused), `out` only None, `standard_exponential(method)` 'inv' (the inverse transform, the default here), 'zig' refused (audit w680a) | both |
 | `.integers(low, high, size, dtype, endpoint)` | `Generator.integers` | int64, `high - low <= 2**32` | both |
 | `.permutation(x, axis=0)` | `Generator.permutation` | int x: int64 positions; array x: its copy shuffled along `axis` in its own dtype, choice's body over `x.shape[axis]` taken whole (the int form's permutation; lane w680) | both |

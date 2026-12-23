@@ -4,6 +4,17 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 ## 0.9.2
 
+### Defaults are deterministic
+
+- **A call with no seed gives the same answer every time, on every device.** With no seed, `KernelDensity.sample`,
+  `GaussianMixture.sample`, `BayesianGaussianMixture.sample`, `stats.bootstrap`, `stats.permutation_test`,
+  `inspection.permutation_importance`, `RandomStream()`, a scrambled `stats.qmc.Sobol` / `Halton` and the `nn.init`
+  functions use the fixed seed 0, as every estimator fit already does. The parameters keep the names scikit-learn,
+  SciPy, NumPy and PyTorch give them; pass a seed of your own for different draws. Successive draws from one
+  `RandomStream` still differ. Only the splitters draw a new seed at each call: `train_test_split`, the `KFold`,
+  `ShuffleSplit` and `Repeated*` families, `check_cv`, `learning_curve`, `permutation_test_score`,
+  `ParameterSampler` and the conformal splitters.
+
 ### mojolearn.nn.init
 
 - `mojolearn.nn.init` holds PyTorch's initialisation functions with PyTorch's names, argument order and defaults:
@@ -12,7 +23,8 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `kaiming_normal_`, `orthogonal_`, `sparse_` and `calculate_gain`. Each writes the array it is given in place (a
   float64 array is filled with the float32 values) and returns its values; the refusals are PyTorch's words. The
   values come from the `generator` given (a `Generator`, its next stream) and are the same on every device; with
-  `generator=None` each call draws new values, as PyTorch's global generator does. A model's parameter is set through
+  `generator=None` every call draws the values of seed 0 (PyTorch's global generator moves on between calls), so pass
+  one `Generator` to every call of a network. A model's parameter is set through
   its state dict: `sd = model.state_dict(); nn.init.kaiming_uniform_(sd['0.weight']); model.load_state_dict(sd)`.
 - `Generator.kaiming_uniform`, `xavier_uniform`, `kaiming_normal` and `xavier_normal` are removed: use the
   `nn.init` functions. `Generator.kaiming_uniform(shape, fan_in, a=None)` meant a = sqrt(5) (bound 1 / sqrt(fan_in));
@@ -706,15 +718,14 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **Quasi-random sequences in `stats.qmc`.** `Sobol` and `Halton` are `stats.qmc.Sobol` and `stats.qmc.Halton`, where
   SciPy keeps them; the submodule `randstreams` no longer exports them.
 - **`rng` for `stats.qmc.Sobol` and `Halton`, as SciPy 1.18.** The scrambling's seed is `rng`; `seed` is still taken
-  with the same meaning, as SciPy takes it, and giving both raises SciPy's `TypeError`. `rng=None` (the default) now
-  takes a new seed from the operating system's entropy at each construction, as SciPy does (it was seed 0); an
-  unscrambled sequence reads no seed. `Sobol(bits=)` takes 1 to 32 (it took 32 only); None is 30, SciPy's default: at
+  with the same meaning, as SciPy takes it, and giving both raises SciPy's `TypeError`. `rng=None` (the default) is
+  seed 0, the same points on every run (SciPy scrambles anew each time); an unscrambled sequence reads no seed. `Sobol(bits=)` takes 1 to 32 (it took 32 only); None is 30, SciPy's default: at
   most `2**bits` points are drawn and the next one raises SciPy's `ValueError`, and with up to 24 bits every
   coordinate is a multiple of `2**-bits`. The points stay float32. `random(n, *, workers=-1)` takes SciPy's `workers`:
   -1 (every core, what is always run) is the default here and the only count taken (SciPy's default is 1); a
   positive count raises `ValueError`.
-- **`RandomStream` follows `numpy.random.Generator` further.** `RandomStream()` with no seed takes a new seed from the
-  operating system's entropy, as `numpy.random.default_rng()` does (it was seed 0); give a seed for draws that repeat.
+- **`RandomStream` follows `numpy.random.Generator` further.** `RandomStream()` with no seed is seed 0
+  (`numpy.random.default_rng()` takes a new seed each time).
   `permutation(x, axis=0)` takes an array and answers its copy shuffled along `axis`, in its own element type, with
   the integer form's permutation at the same place of the stream. `random`, `standard_normal`,
   `standard_exponential` and `standard_gamma` take `dtype` (float32, their default here; float64 raises `TypeError`)
@@ -738,7 +749,7 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `resample.permutation_test` are now `stats.bootstrap(data, statistic, *, ...)` and
   `stats.permutation_test(data, statistic, *, ...)`, as in `scipy.stats`, in every language; the `resample` names are
   gone. `data` is a sequence of samples, the statistic is the second argument and every other argument is keyword-only;
-  the seed is `rng` (None draws a new seed at every call, as SciPy's). `STATISTICS`, `METHODS` and `ALTERNATIVES` moved
+  the seed is `rng` (None is seed 0, the same resamples at every call; SciPy draws new ones). `STATISTICS`, `METHODS` and `ALTERNATIVES` moved
   to `stats` with them.
 - **`bootstrap` gives SciPy's default interval.** The default `method` is `'BCa'` and the default `paired` is False, as
   SciPy's; until now a call with the defaults returned the percentile interval of a paired resample. BCa now serves

@@ -134,7 +134,7 @@ Plans: `PYTORCH_ALIGNMENT_2026-12-21.md`, `SCIPY_NUMPY_ALIGNMENT_2026-12-21.md`,
    NaN check and marginals; T12 ndimage names with bool results; T5 `fft` follows SciPy, `fftshift` keeps dtype;
    T4 `cumsum` / `cumprod` dtypes; T6 signal windows, `gust`, two-sided `istft`, exact integer convolve; T7
    Mojolearn's parameters keyword-only everywhere; T9 float64 ranks, frozen distributions; T11
-   `RandomStream(seed=None)` fresh entropy; T8 bool input to `special`; T14 `LinAlgError` reaches Python as
+   `RandomStream(seed=None)` the fixed seed 0; T8 bool input to `special`; T14 `LinAlgError` reaches Python as
    `LinAlgError`; T13 generator and docstrings; T10 fault arms last.
 5. scikit-learn: the 12 existing estimators that refuse parameters which change the mathematics (309 refused
    parameters; `CAPABILITY_AUDIT_2026-12-21.md`), before any new estimator.

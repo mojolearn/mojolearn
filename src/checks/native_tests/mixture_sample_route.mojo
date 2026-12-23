@@ -16,8 +16,8 @@
                    - a GaussianMixture made with random_state 5 and given the same weights, means, covariances,
                      precision factors, log constants and scalars (IMPORT) draws the same rows and components;
                    - the components are in [0, 2) and grouped ascending.
-  SEEDS          random_state None (NEW word 12 = int64 -1): two calls draw different rows; a seed: two calls draw
-                 the same rows; n_samples 0 is refused in scikit-learn's words; an unfitted state is refused.
+  SEEDS          random_state None (NEW word 12 = int64 -1) and a seed: each draws the same rows at two calls;
+                 n_samples 0 is refused in scikit-learn's words; an unfitted state is refused.
   WORKERS        the host body over a hand-written 3-component, 3-feature model with full factors (n = 257) equals a
                  serial row-by-row run of the same row body (`gmm_sample_row`) over components recomputed one draw
                  after another: the parallel split changes no bit at any worker count.
@@ -288,11 +288,8 @@ def test_bgmm_sample_seeds_and_refusals() raises:
         var by = List[Int32]()
         _sample(bgmm, unseeded, _N, a, ay)
         _sample(bgmm, unseeded, _N, b, by)
-        var differ = False
-        for i in range(len(a)):  # driver-loop: over the drawn words (small)
-            if bitcast[DType.uint32](a[i]) != bitcast[DType.uint32](b[i]):
-                differ = True
-        require(differ, "random_state None: two sample calls draw different rows")
+        _same_bits(a, b, "random_state None (the fixed seed, core/seed_none.mojo SEED_NONE_SAMPLER): sample x twice")
+        _same_ints(ay, by, "random_state None: sample y twice")
         var refused = _sample_refusal(bgmm, unseeded, 0)
         require(refused == "ValueError: Invalid value for 'n_samples': 0 . The sampling requires at least one sample.",
             "n_samples 0: " + refused)

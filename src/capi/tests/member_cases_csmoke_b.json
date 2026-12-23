@@ -1440,7 +1440,7 @@
      ]},
 
     {"name": "p3mix_default_sample_random_state_none",
-     "fixture": "capi/tests/smoke_p3mix.h:205-215 p3mix_default: GaussianMixture(n_components=2, random_state=None) fits; sample(n_samples=8) draws components in {0, 1} grouped ascending and finite rows, and a second call draws other rows (a sampler's None: a new seed each call)",
+     "fixture": "capi/tests/smoke_p3mix.h:205-215 p3mix_default: GaussianMixture(n_components=2, random_state=None) fits; sample(n_samples=8) draws components in {0, 1} grouped ascending and finite rows, and a second call draws the same rows (a sampler's None is the fixed seed, core/seed_none.mojo SEED_NONE_SAMPLER)",
      "estimator": "GaussianMixture",
      "construct": [{"param": "n_components", "kind": "int", "value": 2}, {"param": "random_state", "kind": "None"}],
      "calls": [
@@ -1448,7 +1448,7 @@
        {"method": "sample", "as": "$s1", "values": [{"key": "n_samples", "kind": "int", "integer": 8}],
         "expect": [{"of": "y", "in_set": [0, 1], "monotone": "up"}, {"of": "x", "finite": true}]},
        {"method": "sample", "values": [{"key": "n_samples", "kind": "int", "integer": 8}],
-        "expect": [{"of": "x", "differs_from": "$s1.x"}]}
+        "expect": [{"of": "x", "same_as": "$s1.x"}, {"of": "y", "same_as": "$s1.y"}]}
      ]},
 
     {"name": "p3xcl_bgmm_sample",
@@ -1469,7 +1469,7 @@
      ]},
 
     {"name": "p3xcl_bgmm_sample_random_state_none",
-     "fixture": "BayesianGaussianMixture(n_components=2, random_state=None) fits; sample(n_samples=8) draws components in {0, 1} grouped ascending and finite rows, and a second call draws other rows (a sampler's None: a new seed each call)",
+     "fixture": "BayesianGaussianMixture(n_components=2, random_state=None) fits; sample(n_samples=8) draws components in {0, 1} grouped ascending and finite rows, and a second call draws the same rows (a sampler's None is the fixed seed, core/seed_none.mojo SEED_NONE_SAMPLER)",
      "estimator": "BayesianGaussianMixture",
      "construct": [{"param": "n_components", "kind": "int", "value": 2}, {"param": "random_state", "kind": "None"}],
      "calls": [
@@ -1477,7 +1477,7 @@
        {"method": "sample", "as": "$s1", "values": [{"key": "n_samples", "kind": "int", "integer": 8}],
         "expect": [{"of": "y", "in_set": [0, 1], "monotone": "up"}, {"of": "x", "finite": true}]},
        {"method": "sample", "values": [{"key": "n_samples", "kind": "int", "integer": 8}],
-        "expect": [{"of": "x", "differs_from": "$s1.x"}]}
+        "expect": [{"of": "x", "same_as": "$s1.x"}, {"of": "y", "same_as": "$s1.y"}]}
      ]},
 
     {"name": "p3mix_default_sample_before_fit",
@@ -1529,7 +1529,7 @@
      ]},
 
     {"name": "p3mix_kde_sample",
-     "fixture": "scikit-learn's KernelDensity.sample (2026-12-15; was refused 'not implemented'): KernelDensity(bandwidth=0.5).sample(n_samples=3, random_state=4) is refused before a fit (the fitted check), then on the shared fixture draws 3 x 3 finite float32 rows; the same seed again gives the same bits, another seed other draws; two unseeded calls (random_state None: a sampler draws a new seed each call, as scikit-learn's global generator) other draws; n_samples 0 scikit-learn's (0, n_features) empty array",
+     "fixture": "scikit-learn's KernelDensity.sample (2026-12-15; was refused 'not implemented'): KernelDensity(bandwidth=0.5).sample(n_samples=3, random_state=4) is refused before a fit (the fitted check), then on the shared fixture draws 3 x 3 finite float32 rows; the same seed again gives the same bits, another seed other draws; two unseeded calls (random_state None: the fixed seed, core/seed_none.mojo SEED_NONE_SAMPLER) the same draws; n_samples 0 scikit-learn's (0, n_features) empty array",
      "estimator": "KernelDensity",
      "construct": [{"param": "bandwidth", "kind": "float", "value": 0.5}],
      "calls": [
@@ -1545,7 +1545,7 @@
        {"method": "sample", "values": [{"key": "n_samples", "kind": "int", "integer": 3}],
         "as": "$none1", "expect": [{"dtype": "F32", "shape": [3, 3], "finite": true}]},
        {"method": "sample", "values": [{"key": "n_samples", "kind": "int", "integer": 3}],
-        "expect": [{"differs_from": "$none1"}]},
+        "expect": [{"same_as": "$none1"}]},
        {"method": "sample", "values": [{"key": "n_samples", "kind": "int", "integer": 0}, {"key": "random_state", "kind": "int", "integer": 4}],
         "expect": [{"dtype": "F32", "shape": [0, 3]}]}
      ]},

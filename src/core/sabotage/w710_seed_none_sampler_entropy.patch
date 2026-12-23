@@ -1,0 +1,12 @@
+diff --git a/core/seed_none.mojo b/core/seed_none.mojo
+--- a/core/seed_none.mojo
++++ b/core/seed_none.mojo
+@@ -62,7 +62,7 @@
+     (1 << SEED_NONE_SEARCH)
+     | (1 << SEED_NONE_MODEL)
+     | (1 << SEED_NONE_SOLVER)
+-    | (1 << SEED_NONE_SAMPLER)
++    # SABOTAGE w710-seed-none-sampler-entropy (lane w710, 2026-12-22): a sampler's None seed read from OS entropy (every column)
+ )
+ comptime SEED_NONE_FIXED_SEED: UInt64 = 0
+ comptime _ENTROPY_READ_MAX = 256  # getentropy's largest single read (POSIX / glibc / macOS)

@@ -21,9 +21,8 @@ k = rng.integers(0, 10, size=4)
 ```
 
 Streams with the same seed and different stream ids are independent: give each worker, chain or path its
-own id. `RandomStream()` with no seed takes a new seed from the operating system each time, as
-`numpy.random.default_rng()` does, so its draws do not repeat; give a seed whenever the numbers must be the same
-again, on any device. The methods are `random`, `uniform`, `normal`, `standard_normal`, `exponential`,
+own id. `RandomStream()` with no seed is `RandomStream(0)`: the same draws on every run and every device, where
+`numpy.random.default_rng()` takes a new seed each time. Give a seed of your own for different draws. The methods are `random`, `uniform`, `normal`, `standard_normal`, `exponential`,
 `standard_exponential`, `gamma`, `standard_gamma`, `integers` and `permutation`. `state_dict()` and
 `load_state_dict(state)` save and restore the position in a stream.
 
@@ -112,8 +111,8 @@ print(sobol.random(1))         # [[0. 0.]]: the first point again
 ```
 
 `scramble=True` (the default) randomizes the sequence with `rng=`, an integer seed, as SciPy names it (`seed=` is
-still taken, as SciPy takes it). With no `rng` a scrambled sequence takes a new seed from the operating system each
-time, as SciPy's does; give `rng` for points that repeat. `fast_forward(n)` skips `n` points, and `Halton(d=...)` has
+still taken, as SciPy takes it). With no `rng` the scrambling is seed 0's, the same points on every run (SciPy's
+change each time); give `rng` a seed of your own for a different scrambling. `fast_forward(n)` skips `n` points, and `Halton(d=...)` has
 the same methods. Both live in `mojolearn.stats.qmc`, where SciPy keeps them.
 
 The points are float32: a Sobol coordinate is its sequence word truncated to 24 bits, so the first `2**24` points keep
