@@ -137,7 +137,7 @@ static void pv_freed_handle_case(void) {
 
 /* lane w712: the names of a list of estimators DESCRIBED with their byte count (capi/mojolearn_core.h "DESCRIBED TEXTS",
  * MOJOLEARN_VALUE_ESTIMATOR_LIST | _STRIDED), the form every adapter sends: a name may hold the unit separator (joined,
- * it was read as two names), a NUL is refused, and get_param_items' NEGATED text cap answers each name with its NUL.
+ * it was read as two names), a NUL is refused, and get_param_items answers each name with its NUL.
  * Text class labels described the same way: one holding a NUL is refused at the fit. */
 static void pv_described_names_case(void) {
     int64_t f1 = -1, f2 = -1, family = -1, state = 0;
@@ -160,8 +160,8 @@ static void pv_described_names_case(void) {
     char back[16];
     memset(back, '?', sizeof back);
     int64_t handles[2] = {0, 0}, count = -1, length = -1;
-    OK(mojolearn_estimator_get_param_items(state, "estimators", NULL, 0, handles, 2, back, -(int64_t)sizeof back, &count,
-                                           &length));
+    OK(mojolearn_estimator_get_param_items(state, "estimators", 0, NULL, 0, handles, 2, back, (int64_t)sizeof back,
+                                           &count, &length));
     CHECK(count == 2 && length == (int64_t)sizeof odd - 1 && memcmp(back, odd, sizeof odd) == 0,
           "described names came back as %lld names in %lld bytes", (long long)count, (long long)length);
     CHECK(handles[0] == lr && handles[1] == nb, "the handles came back changed");

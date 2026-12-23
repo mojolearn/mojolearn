@@ -124,22 +124,70 @@ static void smoke_w1c(void) {
     OK(mojolearn_estimator_new_named(MOJOLEARN_EST_MINMAXSCALER, 1, fr, kn, zero, len2, NULL, t23, &family, &state));
     double got[4] = {0, 0, 0, 0};
     int64_t count = -1, tlen = -1;
-    OK(mojolearn_estimator_get_param_items(state, "feature_range", got, 4, NULL, 0, NULL, 0, &count, &tlen));
+    OK(mojolearn_estimator_get_param_items(state, "feature_range", 0, got, 4, NULL, 0, NULL, 0, &count, &tlen));
     CHECK(count == 2 && got[0] == 2.0 && got[1] == 3.0 && tlen == 0, "feature_range items: %lld [%g, %g] text %lld",
           (long long)count, got[0], got[1], (long long)tlen);
-    REFUSED(mojolearn_estimator_get_param_items(state, "feature_range", got, 1, NULL, 0, NULL, 0, &count, NULL),
+    REFUSED(mojolearn_estimator_get_param_items(state, "feature_range", 0, got, 1, NULL, 0, NULL, 0, &count, NULL),
             "a numbers buffer of one double");
+    REFUSED(mojolearn_estimator_get_param_items(state, "feature_range", 0, got, -4, NULL, 0, NULL, 0, &count, NULL),
+            "a negative capacity (the order is asked by flags; lane w712a)");
+    REFUSED(mojolearn_estimator_get_param_items(state, "feature_range", 1, got, 4, NULL, 0, NULL, 0, &count, NULL),
+            "a flag that is none of the entry's");
     OK(mojolearn_member_free(family, state));
     OK(mojolearn_estimator_new_named(MOJOLEARN_EST_MINMAXSCALER, 1, fr, ki, zero, len2, NULL, ti, &family, &state));
     OK(mojolearn_estimator_get_param(state, "feature_range", &kind, NULL, &count, NULL, 0, NULL, NULL));
     CHECK(kind == MOJOLEARN_VALUE_INTEGERS && count == 2, "an INTEGERS value answered kind %lld, count %lld",
           (long long)kind, (long long)count);
     int64_t exact[2] = {0, 0};
-    OK(mojolearn_estimator_get_param_items(state, "feature_range", NULL, 0, exact, 2, NULL, 0, &count, NULL));
+    OK(mojolearn_estimator_get_param_items(state, "feature_range", 0, NULL, 0, exact, 2, NULL, 0, &count, NULL));
     CHECK(exact[0] == 2 && exact[1] == 3, "INTEGERS elements [%lld, %lld]", (long long)exact[0], (long long)exact[1]);
     OK(mojolearn_member_fit(family, state, x, W1C_N, W1C_D, MOJOLEARN_DTYPE_F32, NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL,
                             0, MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
     OK(mojolearn_member_free(family, state));
+    /* lane w712a: a matrix value in both orders. KMeans(init=[[1, 2, 3], [4, 5, 6]]) row by row, and column by column
+     * with MOJOLEARN_LAYOUT_COLUMN_MAJOR; ProphetForecaster(changepoints=) of four days in two rows, [18050, 18060;
+     * 18100, 18110], as days (the strided unit word 4) */
+    {
+        const char *ik[1] = {"init"}, *ck[1] = {"changepoints"};
+        const int64_t ak[1] = {MOJOLEARN_VALUE_ARRAY}, dk[1] = {MOJOLEARN_VALUE_DATETIMES}, six[1] = {6}, four[1] = {4};
+        const double three_cols[1] = {3.0}, two_cols[1] = {2.0};
+        const double centers[6] = {1.0, 2.0, 3.0, 4.0, 5.0, 6.0};
+        const double *ct[1] = {centers};
+        double by_row[6] = {0}, by_col[6] = {0};
+        OK(mojolearn_estimator_new_named(MOJOLEARN_EST_KMEANS, 1, ik, ak, three_cols, six, NULL, ct, &family, &state));
+        OK(mojolearn_estimator_get_param_items(state, "init", 0, by_row, 6, NULL, 0, NULL, 0, &count, NULL));
+        CHECK(count == 6 && memcmp(by_row, centers, sizeof centers) == 0, "init row by row: %g, %g, ..", by_row[0], by_row[1]);
+        OK(mojolearn_estimator_get_param_items(state, "init", MOJOLEARN_LAYOUT_COLUMN_MAJOR, by_col, 6, NULL, 0, NULL, 0,
+                                               &count, NULL));
+        CHECK(by_col[0] == 1.0 && by_col[1] == 4.0 && by_col[2] == 2.0 && by_col[3] == 5.0 && by_col[4] == 3.0 &&
+                  by_col[5] == 6.0,
+              "init column by column: %g %g %g %g %g %g", by_col[0], by_col[1], by_col[2], by_col[3], by_col[4], by_col[5]);
+        OK(mojolearn_member_free(family, state));
+        const int64_t day = 86400000000000LL;  /* nanoseconds */
+        const int64_t ns[4] = {18050 * day, 18060 * day, 18100 * day, 18110 * day};
+        const double *nt[1] = {(const double *)(const void *)ns};
+        int64_t ticks[4] = {0, 0, 0, 0};
+        OK(mojolearn_estimator_new_named(MOJOLEARN_EST_PROPHETFORECASTER, 1, ck, dk, two_cols, four, NULL, nt, &family,
+                                         &state));
+        OK(mojolearn_estimator_get_param_times(state, "changepoints", 4, 1, 0, ticks, 4, &count));
+        CHECK(count == 4 && ticks[0] == 18050 && ticks[1] == 18060 && ticks[2] == 18100 && ticks[3] == 18110,
+              "changepoints row by row: %lld %lld %lld %lld", (long long)ticks[0], (long long)ticks[1], (long long)ticks[2],
+              (long long)ticks[3]);
+        OK(mojolearn_estimator_get_param_times(state, "changepoints", 4, 1, MOJOLEARN_LAYOUT_COLUMN_MAJOR, ticks, 4, &count));
+        CHECK(count == 4 && ticks[0] == 18050 && ticks[1] == 18100 && ticks[2] == 18060 && ticks[3] == 18110,
+              "changepoints column by column: %lld %lld %lld %lld", (long long)ticks[0], (long long)ticks[1],
+              (long long)ticks[2], (long long)ticks[3]);
+        /* Julia's own ask, the order and the epoch in one flags word: 1970-01-01 is day 719163 from 0000-12-31, so day
+         * 18050 is 737213 and day 18100 is 737263 */
+        OK(mojolearn_estimator_get_param_times(state, "changepoints", 4, 1,
+                                               MOJOLEARN_LAYOUT_COLUMN_MAJOR | MOJOLEARN_STRIDED_EPOCH_RATA_DIE, ticks, 4,
+                                               &count));
+        CHECK(ticks[0] == 737213 && ticks[1] == 737263, "changepoints from 0000-12-31: %lld, %lld",
+              (long long)ticks[0], (long long)ticks[1]);
+        REFUSED(mojolearn_estimator_get_param_times(state, "changepoints", 4, 1, 0, ticks, -4, &count),
+                "a negative capacity of ticks");
+        OK(mojolearn_member_free(family, state));
+    }
     /* a TEXTS value with no texts: the library refuses the arguments (2) */
     int64_t kt[1] = {MOJOLEARN_VALUE_TEXTS};
     int64_t rc = mojolearn_estimator_new_named(MOJOLEARN_EST_MINMAXSCALER, 1, fr, kt, zero, len2, NULL, NULL, &family,
