@@ -23,8 +23,9 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `kaiming_normal_`, `orthogonal_`, `sparse_` and `calculate_gain`. Each writes the array it is given in place (a
   float64 array is filled with the float32 values) and returns its values; the refusals are PyTorch's words. The
   values come from the `generator` given (a `Generator`, its next stream) and are the same on every device; with
-  `generator=None` every call draws the values of seed 0 (PyTorch's global generator moves on between calls), so pass
-  one `Generator` to every call of a network. A model's parameter is set through
+  `generator=None` the calls of a program draw in turn from one default `Generator(0)`, which moves on at each call as
+  PyTorch's does: two layers of one shape differ, and every run draws the same values. Only one thread may draw
+  without a `Generator`; a second thread is refused and passes its own. A model's parameter is set through
   its state dict: `sd = model.state_dict(); nn.init.kaiming_uniform_(sd['0.weight']); model.load_state_dict(sd)`.
 - `Generator.kaiming_uniform`, `xavier_uniform`, `kaiming_normal` and `xavier_normal` are removed: use the
   `nn.init` functions. `Generator.kaiming_uniform(shape, fan_in, a=None)` meant a = sqrt(5) (bound 1 / sqrt(fan_in));

@@ -49,6 +49,7 @@ from training.nn_init_run import (
 )
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from core.admission_array import ADMIT_STRIDED_READ_ONLY
+from core.default_stream import DefaultStream, default_stream_get, default_stream_put
 from core.device_route import VENDOR_CUDA, VENDOR_HIP
 from core.fn_entry_kit import FnIntPtr, FnF64Ptr, FnResult
 from core.function_call import FunctionView
@@ -385,6 +386,52 @@ def test_device_tensors_refused_in_words() raises:
         desc[1] = Int64(1)  # float64
         _refused("nn.init.zeros_", "tensor", desc, "so it must be float32")
     _ = len(memory)
+
+
+def _unit_draw(var rng: NnInitStream) raises -> List[Float32]:
+    """uniform_ of a (4,) tensor from `rng`."""
+    var w = List[Float32](length=4, fill=Float32(0.0))
+    nn_init_uniform(generator_primitive_entry(), Int(w.unsafe_ptr()), 4, 0.0, 1.0, rng)
+    return w^
+
+
+def test_no_generator_moves_on() raises:
+    """Lane w710a (core/default_stream.mojo; arm core/sabotage/w710a_default_stream_stands_still.patch): with
+    generator=None a uniform_, a sparse_ (two streams) and a uniform_ take streams 0, 1 with 2, and 3 of seed 0, as one
+    Generator(0) given to all three; the two equal-shaped tensors differ; a new sequence draws the same again; a draw
+    from a thread other than the sequence's is refused and takes nothing."""
+    var callers = default_stream_get()
+    for _ in range(2):  # small-loop(two programs: the same draws)
+        default_stream_put(DefaultStream())
+        var first = _unit_draw(NnInitStream(0, False, UInt64(0), 0))
+        var zeros = List[Float32](length=6, fill=Float32(1.0))
+        var dims: List[Int] = [3, 2]
+        var between = NnInitStream(0, False, UInt64(0), 0)
+        nn_init_sparse(generator_primitive_entry(), Int(zeros.unsafe_ptr()), dims, 0.5, 1.0, between)
+        var second = _unit_draw(NnInitStream(0, False, UInt64(0), 0))
+        var want_first = _unit_draw(NnInitStream(0, True, UInt64(0), 0))
+        var want_second = _unit_draw(NnInitStream(0, True, UInt64(0), 3))
+        require(between.first == 1, "sparse_ after one draw starts at stream " + String(between.first) + ", not 1")
+        require(default_stream_get().next == 4, "the sequence stands at " + String(default_stream_get().next)
+                + " after four streams")
+        var differ = False
+        for k in range(4):  # small-loop(the four words)
+            require(first[k] == want_first[k], "the first unseeded draw is not seed 0's stream 0")
+            require(second[k] == want_second[k], "the second unseeded uniform_ is not seed 0's stream 3")
+            differ = differ or first[k] != second[k]
+        require(differ, "two unseeded draws of one shape are equal")
+    var others = default_stream_get()
+    others.owner = 1  # (no thread's word)
+    default_stream_put(others)
+    var refused = False
+    try:
+        _ = _unit_draw(NnInitStream(0, False, UInt64(0), 0))
+    except e:
+        refused = "another thread already uses" in String(e)
+    var after = default_stream_get().next
+    default_stream_put(callers)
+    require(refused, "a second thread's draw without a Generator is not refused")
+    require(after == others.next, "a refused draw took a stream")
 
 
 def main() raises:
