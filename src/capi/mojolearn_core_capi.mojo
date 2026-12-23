@@ -2570,7 +2570,7 @@ def _state_outputs(entry: MemberStatePtr, handle: Int, operation: Int, query: In
 #|  * as MOJOLEARN_CALL_FORM_RESULT, rank 0, cols 0, dtype -1; the core fits ONCE (the fit holds its own output, or its
 #|  * operation runs on the fitted state): ask it
 #|  * this way. A TEXT y (MOJOLEARN_DTYPE_TEXT, y_rows x 1; SCORE's y_rows x k for a fit on k outputs) is
-#|  * SCORE's or TRANSFORM's (a label transformer, a splitter). The keywords:
+#|  * SCORE's or TRANSFORM's (a label transformer, a splitter; StratifiedShuffleSplit's y_rows x k). The keywords:
 #|  * n_keywords values (kinds, numbers, integers, texts, tuples, handles as mojolearn_estimator_new_with_handles) named by
 #|  * keywords[i], or, with keywords NULL, the method's parameters in their documented order (the first n_keywords of
 #|  * them, the rest at their defaults). A method without X (sample, log_marginal_likelihood) takes x NULL. The array

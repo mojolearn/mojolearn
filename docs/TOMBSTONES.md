@@ -27994,3 +27994,13 @@ The Generator's initializer methods `kaiming_uniform`, `xavier_uniform`, `kaimin
   docs/MIGRATION_0.9.2.md has the rows; CHANGELOG.md the lines.
 - Bits: none (the same description, made inside the entry). Recoverable at: `9f830b5be1^` (the device record) and
   `bdfb2ce6f9^` (describe, its info words, verify entry 23). No patch: not an experiment.
+## READER removed: the load of `mojolearn-radius-1` and `mojolearn-knn-1` model files (2026-12-23, lane w728a)
+
+- What it was: `archive_load_radius` (neighbors/archive_member_neighbors.mojo) over `native_archive_radius_plan` and
+  `native_archive_radius_index` (core/native_archive_reader.mojo), which loaded a file saved by 0.9.1's RadiusNeighbors
+  as a NearestNeighbors; and the k-NN reader's acceptance of a version 1 file, whose classifier targets are labels where
+  this version holds class codes (it read right only when the labels were 0 .. k-1).
+- Why removed (the owner's rule: no users, no upgrade-path engineering): each read only files of an earlier version.
+- Now: the three k-NN estimators write and read `mojolearn-knn-2`; core/archive_words.mojo `archive_pending` refuses both
+  older formats naming the version read here.
+- Bits: none. Recoverable at: `97130daefb`. No patch: not an experiment.

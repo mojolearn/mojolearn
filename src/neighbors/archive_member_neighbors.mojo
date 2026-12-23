@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE MODEL FILES OF THE K-NEIGHBORS MEMBERS (lane P3-S1 SAVE-LOAD; docs/plans/C_LIBRARY_PASS3_SPEC.md section 6):
-`mojolearn-knn-1` (NearestNeighbors, KNeighborsClassifier, KNeighborsRegressor): SAVE through the ONE writer
+`mojolearn-knn-2` (NearestNeighbors, KNeighborsClassifier, KNeighborsRegressor): SAVE through the ONE writer
 (core/native_archive_writer.mojo `native_archive_knn_members`), LOAD through the ONE reader
 (core/native_archive_reader.mojo `native_archive_knn_plan`) into core/archive_member_common.mojo `ArchiveLoad`.
 
@@ -9,16 +9,15 @@ The member (core/neighbors_member.mojo): NEW words [0] kind (0 classifier, 1 reg
 n_neighbors, [2] metric code, [3] Minkowski's p, [4] weights, [5] query_tile; blocks FAMILY the points float32 n x
 features, FAMILY + 1 the targets outputs x n (the classifier's int32 class CODES, the regressor's float32 values).
 The file keeps both as the member holds them (`y_cols` outputs x n, <i4 or <f4), and a classifier's class table beside
-them: `class_counts` <i8 (outputs,) and `classes`, each output's classes in turn (<i8, <f8 or a list of str). The targets
-were integer labels before, so real labels were refused and an int64 label outside int32 was cut. (A file of that form
-reads the same where its labels are 0 .. k-1 and is refused otherwise: a label then is no code below its class count.)
+them: `class_counts` <i8 (outputs,) and `classes`, each output's classes in turn (<i8, <f8 or a list of str). Version 1 held
+a classifier's integer labels in `y_cols` (real labels were refused, an int64 label outside int32 was cut); it is refused
+by its version (core/archive_words.mojo `archive_pending`).
 
 Once per save or load; the targets are borrowed in place both ways.
 """
 from core.native_archive_read import NativeArchiveDecoded
 from core.native_archive_reader import (
-    NativeArchivePlan, native_archive_radius_plan, native_archive_radius_index,
-    native_archive_ivf_plan, native_archive_ann_plan,
+    NativeArchivePlan, native_archive_ivf_plan, native_archive_ann_plan,
 )
 from neighbors.native_archive_knn import native_archive_knn_plan  # lane split-seams-b (moved unchanged)
 from core.native_archive_writer import (
@@ -167,8 +166,7 @@ def archive_load_knn(members: List[NativeArchiveDecoded], kind: Int) raises -> A
     archive_metric_params_load(members, load)
     load.block(archive_block_of(MEMBER_BLOCK_FAMILY, members[plan.blocks[0]], n, nf))
     if kind == 0:
-        if len(plan.reals) > 1:
-            load.put(String("radius"), archive_value_float(plan.reals[1]))  # w520-s2: NearestNeighbors' saved radius
+        load.put(String("radius"), archive_value_float(plan.reals[1]))  # w520-s2: NearestNeighbors' saved radius
         load.fitted_shape(nf, 1, 0)
         return load^
     load.put(String("weights"), archive_value_text(archive_saved_text(members, String("weights"))))
@@ -191,15 +189,12 @@ def archive_load_knn(members: List[NativeArchiveDecoded], kind: Int) raises -> A
     return load^
 
 
-# ---------------------------------------------------------------- RadiusNeighbors files and IVFIndex (lane lack-b2)
-# `mojolearn-radius-1` (RadiusNeighbors' file, read only since w520-s2 merged it into NearestNeighbors: block FAMILY
-# the fitted points float32 n x features) and
+# ---------------------------------------------------------------- IVFIndex (lane lack-b2)
 # `mojolearn-ivf-flat-1` (IVFIndex's member form, cluster/ann_member_form.mojo: SCALARS [n_rows_, n_lists_, pq_dim_,
 # pq_bits_, pq_len_, seed_, graph_degree_, metric_code_], FAMILY + ANN_BLOCK_CENTERS 0 / OFFSETS 1 / INDICES 2 / NORMS 8
-# / LIST_DATA 13, its SAVE walk), through the ONE writer (core/native_archive_writer.mojo native_archive_radius_members,
-# native_archive_ivf_members) and the ONE reader (core/native_archive_reader.mojo native_archive_radius_plan / _index,
-# native_archive_ivf_plan), as the Python classes' saves (bindings/mojolearn/neighbors.py RadiusNeighbors.save,
-# bindings/mojolearn/_ivf_impl.py's registered steps). Once per save or load.
+# / LIST_DATA 13, its SAVE walk), through the ONE writer (core/native_archive_writer.mojo
+# native_archive_ivf_members) and the ONE reader (core/native_archive_reader.mojo native_archive_ivf_plan), as the Python
+# class's save (bindings/mojolearn/_ivf_impl.py's registered steps). Once per save or load.
 comptime _IVF_CENTERS = MEMBER_BLOCK_FAMILY + 0
 comptime _IVF_OFFSETS = MEMBER_BLOCK_FAMILY + 1
 comptime _IVF_INDICES = MEMBER_BLOCK_FAMILY + 2
@@ -226,27 +221,9 @@ def _int_param(record: MemberSchemaRecord, name: String) raises -> Int:
 # Restore: experiments/removed/RadiusNeighbors.patch
 
 
-def archive_load_radius(members: List[NativeArchiveDecoded]) raises -> ArchiveLoad:
-    """A `mojolearn-radius-1` file (RadiusNeighbors' save before its merge into NearestNeighbors, plan P10) loads as a
-    NearestNeighbors with the saved radius, p, metric and algorithm and the saved points, the kind-2 state whose
-    radius_neighbors is the same search (n_neighbors and query_tile keep NearestNeighbors' defaults). Once per load."""
-    var plan = NativeArchivePlan()
-    try:
-        plan = native_archive_radius_plan(members, False, 0, archive_c_ancestry(members))
-        native_archive_radius_index(members, plan)
-    except error:
-        raise Error(archive_c_refusal(String(error), members, _no_tables()))
-    var load = ArchiveLoad(String("NearestNeighbors"))
-    load.mode = archive_mode_of_plan(plan.flags)
-    var nf = plan.ints[0]
-    var n = plan.ints[1]
-    load.put(String("radius"), archive_value_float(plan.reals[0]))
-    load.put(String("p"), archive_value_float(plan.reals[1]))
-    load.put(String("metric"), archive_value_text(archive_saved_text(members, String("metric"))))
-    load.put(String("algorithm"), archive_value_text(archive_saved_text(members, String("algorithm"))))
-    load.block(archive_block_of(MEMBER_BLOCK_FAMILY, members[plan.blocks[0]], n, nf))
-    load.fitted_shape(nf, 1, 0)
-    return load^
+# (The load of a `mojolearn-radius-1` file, `archive_load_radius`, deleted 2026-12-23 by lane w728a with its readers
+# core/native_archive_reader.mojo `native_archive_radius_plan` / `_index`: such a file is refused by its version;
+# recoverable at 97130daefb.)
 
 
 def archive_save_ivf(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises -> List[NativeArchiveMember]:

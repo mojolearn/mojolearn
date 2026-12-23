@@ -34,7 +34,6 @@ from core.native_archive_scalar_text import archive_data_word, archive_bytes_rep
 from core.native_archive_unicode import archive_text_equal, archive_text_string
 from std.math import isfinite, trunc
 from std.builtin.sort import sort
-from core.host_finite_scan import host_finite_status
 from core.host_archive_native_run import _umap_whole, _umap_real
 from core.host_archive_impl import host_archive_mean_f64
 from core.host_parallel import host_parallelize  # lane core-audit2: the IVF lists' check across the cores
@@ -1101,8 +1100,7 @@ def native_archive_logistic_plan(members: List[NativeArchiveDecoded], numpy: Boo
     return plan^
 
 
-# ---- neighbors (NearestNeighbors / KNeighborsClassifier / KNeighborsRegressor load, `mojolearn-knn-1`;
-# RadiusNeighbors load, `mojolearn-radius-1`) ----
+# ---- neighbors (NearestNeighbors / KNeighborsClassifier / KNeighborsRegressor load, `mojolearn-knn-2`) ----
 
 def archive_lower(points: List[UInt32]) -> String:
     """`text.lower()` where only its ASCII result matters: A-Z lowered and the
@@ -1121,42 +1119,6 @@ def archive_lower(points: List[UInt32]) -> String:
 
 # `native_archive_knn_plan`: core/native_archive_knn.mojo (lane split-seams-b, moved unchanged: it reads the neighbors
 # family's metric tables, which this shared reader does not import)
-
-
-def native_archive_radius_plan(members: List[NativeArchiveDecoded], numpy: Bool, print_mode: Int,
-                               ancestry: ArchiveClass) raises -> NativeArchivePlan:
-    """RadiusNeighbors.load, first part (the old `host_archive_radius` up to the
-    constructor's refusals, which the adapter runs on the published fields):
-    meta (2), radius and p, the metric / algorithm texts, the saving class,
-    the mode. ints: meta; reals: radius, p."""
-    var plan = NativeArchivePlan()
-    var meta = archive_held(members, "meta", "<i8", 2)
-    var saved_radius = archive_exact(members, "radius", "<f8")
-    var saved_p = archive_exact(members, "p", "<f8")
-    if members[saved_radius].layout.count != 1 or members[saved_p].layout.count != 1:
-        raise Error(archive_where() + " radius and p must hold one value each")
-    _ = archive_text_points(members, "metric", numpy, print_mode)
-    _ = archive_text_points(members, "algorithm", numpy, print_mode)
-    archive_ancestry(members, ancestry, numpy, print_mode)
-    plan.flags = archive_mode(members, numpy, print_mode)
-    plan.ints = _archive_words_i64(members[meta])
-    plan.reals = [archive_f64(members[saved_radius], 0), archive_f64(members[saved_p], 0)]
-    return plan^
-
-
-def native_archive_radius_index(members: List[NativeArchiveDecoded], mut plan: NativeArchivePlan) raises:
-    """RadiusNeighbors.load, second part: the index of the saved shape, nonempty
-    and finite (tested once, here). blocks: index."""
-    var nf = plan.ints[0]
-    var ns = plan.ints[1]
-    var index = archive_exact(members, "index", "<f4")
-    ref shape = members[index].layout.shape
-    if len(shape) != 2 or shape[0] != ns or shape[1] != nf or ns < 1 or nf < 1:
-        raise Error(archive_where() + " index has shape " + archive_shape_text(shape) + ", meta says ("
-                    + String(ns) + ", " + String(nf) + ")")
-    if host_finite_status(members[index].layout.payload.address, members[index].layout.count) != 0:
-        raise Error(archive_where() + " index contains NaN or infinity")
-    plan.blocks = [index]
 
 
 # ---- ARIMA load (`mojolearn-arima-1` / `-2`) ----
