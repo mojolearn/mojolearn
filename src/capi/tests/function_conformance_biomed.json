@@ -3,7 +3,7 @@
   "cases": [
     {
       "function": "ecg.compare_annotations",
-      "fixture": "checks/native_tests/biomed_check_suite.mojo check_ecg_compare_and_hrv (wfdb Comparitor's walk traced by hand)",
+      "fixture": "checks/native_tests/biomed_check_suite.mojo check_ecg_compare_and_hrv (wfdb Comparitor's walk traced by hand: 100 and 200 match 102 and 205, 300 has none within 10; two of three reference beats and two of three test beats)",
       "values": [{"key": "window_width", "kind": "int", "integer": 10}],
       "arrays": [
         {"key": "ref_sample", "dtype": "I32", "rows": 1, "cols": 3, "data": [100, 200, 300]},
@@ -15,7 +15,9 @@
         {"name": "fp", "values": [1.0], "tolerance": 0},
         {"name": "fn", "values": [1.0], "tolerance": 0},
         {"name": "mean_abs_error", "values": [3.5], "tolerance": 0},
-        {"name": "mean_error", "values": [-3.5], "tolerance": 0}
+        {"name": "mean_error", "values": [-3.5], "tolerance": 0},
+        {"name": "sensitivity", "values": [0.6666666666666666], "tolerance": 1e-15},
+        {"name": "positive_predictivity", "values": [0.6666666666666666], "tolerance": 1e-15}
       ],
       "refusal": null
     },
@@ -38,7 +40,7 @@
       "fixture": "checks/native_tests/biomed_check_suite.mojo check_ecg_compare_and_hrv (wfdb calc_rr keeps rr > min_rr and rr < max_rr: RR 1.0, 1.0, 1.1, 0.9 s)",
       "values": [{"key": "fs", "kind": "float", "number": 100.0}, {"key": "min_rr", "kind": "float", "number": 0.95}, {"key": "max_rr", "kind": "float", "number": 1.05}, {"key": "rr_units", "kind": "str", "text": "seconds"}],
       "arrays": [{"key": "qrs_locs", "dtype": "I32", "rows": 1, "cols": 5, "data": [0, 100, 200, 310, 400]}],
-      "expect": [{"name": "counts", "values": [2], "tolerance": 0}],
+      "expect": [{"name": "counts", "values": [2], "tolerance": 0}, {"name": "rr", "values": [1.0, 1.0, "nan", "nan", "nan"], "tolerance": 0}],
       "refusal": null
     },
     {

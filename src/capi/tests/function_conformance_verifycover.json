@@ -62,20 +62,20 @@
     },
     {
       "function": "survival.survival_along_path",
-      "fixture": "lane VERIFY-COVER: two subjects' paths (subject 0 changes its covariate at time 2), a one-stratum baseline of five event times, three evaluation times. By hand (each baseline increment times exp(0.3 (x - 0.5)) of the row it falls in): subject 0: 0.1, then 0.2 + 0.15 e^0.15 = 0.3742751364, then 0.2 + 0.3 e^0.15 = 0.5485502728; subject 1: e^-0.15 times 0.1, 0.35, 0.5; the survival is exp(-H)",
+      "fixture": "lane VERIFY-COVER: two subjects' paths (subject 0 changes its covariate at time 2), a one-stratum baseline of five event times, three evaluation times. By hand (each baseline increment times exp(0.3 (x - 0.5)) of the row it falls in): subject 0: 0.1, then 0.2 + 0.15 e^0.15 = 0.3742751364, then 0.2 + 0.5 e^0.15 = 0.7809171214; subject 1: e^-0.15 times 0.1, 0.35, 0.7; the survival is exp(-H). The last evaluation time is the baseline's last, so a walk that stops one baseline time early is wrong there (lane w699e)",
       "values": [],
       "arrays": [
         {"key": "path_id", "dtype": "F64", "rows": 3, "cols": 0, "data": [0.0, 0.0, 1.0]},
         {"key": "start", "dtype": "F64", "rows": 3, "cols": 0, "data": [0.0, 2.0, 0.0]},
-        {"key": "stop", "dtype": "F64", "rows": 3, "cols": 0, "data": [2.0, 5.0, 4.0]},
+        {"key": "stop", "dtype": "F64", "rows": 3, "cols": 0, "data": [2.0, 5.0, 5.0]},
         {"key": "X", "dtype": "F64", "rows": 3, "cols": 1, "data": [0.5, 1.0, 0.0]},
         {"key": "norm_mean", "dtype": "F64", "rows": 1, "cols": 0, "data": [0.5]},
         {"key": "params", "dtype": "F64", "rows": 1, "cols": 0, "data": [0.3]},
         {"key": "baseline_timeline", "dtype": "F64", "rows": 5, "cols": 0, "data": [1.0, 2.0, 3.0, 4.0, 5.0]},
         {"key": "baseline_cumulative_hazard", "dtype": "F64", "rows": 5, "cols": 1, "data": [0.1, 0.2, 0.35, 0.5, 0.7]},
-        {"key": "times", "dtype": "F64", "rows": 3, "cols": 0, "data": [1.0, 3.0, 4.0]}
+        {"key": "times", "dtype": "F64", "rows": 3, "cols": 0, "data": [1.0, 3.0, 5.0]}
       ],
-      "expect": [{"name": "cumulative_hazard", "values": [0.1, 0.3742751364, 0.5485502728, 0.0860707976, 0.3012477917, 0.4303539882], "tolerance": 1e-9}, {"name": "survival_function", "values": [0.9048374180, 0.6877876503, 0.5777868369, 0.9175292700, 0.7398944104, 0.6502788629], "tolerance": 1e-8}],
+      "expect": [{"name": "cumulative_hazard", "values": [0.1, 0.3742751364, 0.7809171214, 0.0860707976, 0.3012477917, 0.6024955835], "tolerance": 1e-9}, {"name": "survival_function", "values": [0.9048374180, 0.6877876503, 0.4579857901, 0.9175292700, 0.7398944104, 0.5474437384], "tolerance": 1e-8}],
       "refusal": null
     },
     {
