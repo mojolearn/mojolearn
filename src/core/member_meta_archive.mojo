@@ -241,8 +241,9 @@ from core.member_schema import _same_value
 # lane w776 (THE STATES NO FIT MADE)
 from core.member_schema import _bound_by_name
 from core.saved_parts import (
-    MEMBER_BLOCK_SAVED, MEMBER_SAVED_ASK, MEMBER_SAVED_RELEASE, MEMBER_NEW_BLANK,
+    MEMBER_BLOCK_SAVED, MEMBER_SAVED_ASK, MEMBER_SAVED_RELEASE, MEMBER_NEW_BLANK, saved_take_texts,
 )
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.member_families import (
     MEMBER_FAMILY_NN_BLOCK, MEMBER_FAMILY_NN_OPTIM, MEMBER_FAMILY_LM_CAUSAL, MEMBER_FAMILY_LM_BYTE,
     MEMBER_FAMILY_CROSS_VENDOR, MEMBER_FAMILY_NN_SEQUENTIAL,
@@ -2240,9 +2241,28 @@ def _load_fit(mut r: _Reader, mut made: MemberNamed, depth: Int, unfit: Bool = F
         made.record.y_matrix = y_matrix
         made.record.feature_names = feature_names^
         made.record.feature_names_mode = names_mode
+        if unfit and _saves_parts(made.plan.family):
+            _say_unrestored(made)
     except error:
         _free_made(made)
         raise error^
+
+
+def _say_unrestored(mut made: MemberNamed) raises:
+    """What no file holds and the caller gives again (a joined optimizer's connection), in the member's words
+    (core/saved_parts.mojo MEMBER_SAVED_ASK), as the warnings of the loaded state: mojolearn_member_capabilities flags them
+    and mojolearn_estimator_notice answers them, as a construction's. Two member calls per loaded state of these
+    families."""
+    var ask = member_call_of(made.plan, made.state)
+    ask.block = MEMBER_BLOCK_SAVED
+    ask.flags = MEMBER_SAVED_ASK
+    _ = member_call(made.plan.member, MEMBER_OP_EXPORT, ask)
+    if ask.dst.rows * ask.dst.cols > 0:
+        var texts = saved_take_texts(ask.dst, made.record.name, "warnings")
+        for i in range(len(texts)):  # small-loop(at most one)
+            made.record.add_call_notice(MEMBER_NOTICE_CATEGORY_USER, texts[i].copy())
+    ask.flags = MEMBER_SAVED_RELEASE
+    _ = member_call(made.plan.member, MEMBER_OP_EXPORT, ask)
 
 
 def _labels_of_state(made: MemberNamed, labels: List[MemberLabels]) raises:

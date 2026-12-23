@@ -69,7 +69,7 @@ the first step), the configuration is the slot's typed words (no lookup), one ta
 borrowed (never copied) unless the table packs them, exactly where the door's table packs them. The sequence step's
 gradient cast (non-float32 integer gradients) is the door's `seq_cast`, into a kept scratch list.
 
-SECOND BINARY: compiled into the C library only; its store is the process slot `MojolearnNnOptimMemberStoreV7`. The
+SECOND BINARY: compiled into the C library only; its store is the process slot `MojolearnNnOptimMemberStoreV8`. The
 tables it calls keep their own process slots (the host optimizer pool `HOST_OPT_POOL`, the sequence resident pool) by
 the names the Python images use: a C optimizer's handle is opened and closed only through this member, so no binary
 frees another's slot.
@@ -79,7 +79,13 @@ from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F64, MEMBER_I64, MEMBER_F32, MEMBER_I32, MEMBER_U8, MEMBER_DTYPE_MASK,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_PREDICT, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT,
     MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX,
-    MEMBER_FAMILY_QUERY, member_call_from_spans, member_unsupported,
+    MEMBER_FAMILY_QUERY, member_call_from_spans, member_unsupported, MEMBER_OP_IMPORT, MEMBER_IMPORT_DONE,
+)
+# lane w776: an optimizer handed whole to a save and taken back from it
+from std.math import isfinite
+from core.member_walk import walk_row_f32, walk_row_f64, walk_take_f32, walk_take_f64
+from core.saved_parts import (
+    MEMBER_BLOCK_SAVED, MEMBER_SAVED_ASK, MEMBER_SAVED_RELEASE, saved_part, saved_row_u8, saved_texts, saved_damaged,
 )
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
@@ -545,9 +551,19 @@ struct OptimSlot(Movable, Defaultable):
     # lane w600 (S1), w600a: constructed over a Sequential's own parameters (module=; training/module_live_params.mojo):
     # the model's handle, its layout and the views' kept lists; live.handle 0: bound to the caller's arrays
     var live: ModuleLive
+    # lane w776 (the saved parts): a part's words while a save reads it; a load's parts until the last has come; that the
+    # state was saved while it was a Coordinator's worker, told once at the load (`_export_saved`)
+    var saved64: List[List[Float64]]
+    var saved32: List[List[Float32]]
+    var saved_say: List[UInt8]
+    var rejoin: Bool
 
     def __init__(out self):
         self.live = ModuleLive()
+        self.saved64 = List[List[Float64]]()
+        self.saved32 = List[List[Float32]]()
+        self.saved_say = List[UInt8]()
+        self.rejoin = False
         self.kind = 0
         self.bound = False
         self.group_specs = List[Int]()
@@ -640,7 +656,8 @@ def _is_nan(x: Float64) -> Bool:
 # (tools/ops/hand_numbers_slots.tsv, hash ffc9de43528a6dc1): ONE bump for the whole of task O, name and version together
 # (core/shared_slot.mojo THE RULE: a recorded layout never changes under its name, released or not).
 # V7 / 7 (lane w703c): OptimSlot gained `combined` (the device buffers of combined gradients), ModuleLive `own_device`
-comptime _STORE = MemberStore[OptimSlot, "MojolearnNnOptimMemberStoreV7", 7, "NN_OPTIM", _CHUNK, _INDEX_SPAN]
+# V8 / 8 (lane w776): OptimSlot gained `saved64`, `saved32`, `saved_say` and `rejoin` (the saved parts)
+comptime _STORE = MemberStore[OptimSlot, "MojolearnNnOptimMemberStoreV8", 8, "NN_OPTIM", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[OptimSlot, MutUntrackedOrigin]
 
 
@@ -1433,6 +1450,12 @@ def _seq_bind_one(slot: _SlotPtr, arr: _Arrays, first: Int, J: Int) raises:
         slot[].ranks.append(rank)
         for axis in range(rank):  # small-loop(a tensor's rank)
             slot[].shapes.append(arr.dim(first + i, axis))
+    _seq_bind_made(slot, J)
+
+
+def _seq_bind_made(slot: _SlotPtr, J: Int) raises:
+    """`_seq_bind_one` once the slot's own sizes, ranks and shapes name its J tensors (lane w776: a load has them from the
+    file and no array): SO_INIT and the state buffers. Once per group per bind."""
     slot[].words = List[Int64](length=9, fill=Int64(0))
     var nh = J if slot[].kind == OPTIM_ADAFACTOR else 1
     slot[].handles = List[Int64](length=nh, fill=Int64(-1))
@@ -1700,6 +1723,12 @@ def _registry(mut g: TorchGroup, arr: _Arrays, name: String) raises:
         g.ranks.append(arr.rank(i))
         for axis in range(arr.rank(i)):  # small-loop(a tensor's rank)
             g.shapes.append(arr.dim(i, axis))
+    _registry_made(g)
+
+
+def _registry_made(mut g: TorchGroup) raises:
+    """`_registry` once the group's own nbytes, ranks and shapes name its tensors (lane w776: a load has no array): the
+    offsets, the init words; the moments lazy."""
     g.offsets = List[Int32](length=g.count + 1, fill=Int32(0))
     g.n_total = registry_offsets(g.nbytes, I32P(unsafe_from_address=Int(g.offsets.unsafe_ptr())))
     g.init = List[Int32](length=max(g.count, 1), fill=Int32(0))
@@ -3783,6 +3812,415 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     call[].out_cols = B_COUNT
 
 
+# ---------------------------------------------------------------- the saved parts (lane w776; core/saved_parts.mojo)
+#
+#   an optimizer   part 0 float64 the head [bound, grouped, the group count G, lr, initial_lr, lr_used, total_norm, clip_coef,
+#                  packed, joined, base (11 words), defaults (11 words), seq_defaults], then five parts a group:
+#                  its words, and four float32 parts of its state. Words, SGD / Adam / AdamW: [first, count, n_total, t,
+#                  hyper (11), betas_given, initial_lr, the ranks, the extents, the init words], state m, v,
+#                  max_exp_avg_sq, nothing. Words, a sequence optimizer: [first, count, n_total, words 0, 1 and 8, lr,
+#                  initial_lr, flags, maximize, the step words, the stored options, the ranks, the extents], state the
+#                  carried scalars, then its buffers (Adafactor: every tensor's rows, every tensor's columns, nothing)
+#   a GradScaler   part 0 float64 [scale, growth_factor, backoff_factor, growth_interval, growth tracker]
+# A ParamGroup is its settings. An optimizer over arrays is bound at the load by the saved shapes: every step hands the
+# parameters over, so nothing is given again; one over a model binds to the model saved with it. A connection to a
+# Coordinator (join) is the one thing no file holds: the loaded optimizer says so once, as a warning of its load.
+
+comptime _SAVED_HEAD = 32  # the head without seq_defaults
+comptime _SAVED_GROUP = 5  # the parts of one group
+
+
+def _hyper_words(mut words: List[Float64], h: OptHyper):
+    var eleven: List[Float64] = [Float64(h.kind), Float64(h.nesterov), 1.0 if h.maximize else 0.0, h.lr, h.beta1,
+                                 h.beta2, h.eps, h.weight_decay, h.momentum, h.dampening, h.max_norm]
+    words.extend(eleven^)
+
+
+def _hyper_from(words: List[Float64], at: Int, kind: Int) -> OptHyper:
+    """`_hyper_words` read back; the kind is the optimizer's own, never the file's."""
+    return OptHyper(kind, 1 if words[at + 1] != 0.0 else 0, words[at + 2] != 0.0, words[at + 3], words[at + 4],
+                    words[at + 5], words[at + 6], words[at + 7], words[at + 8], words[at + 9], words[at + 10])
+
+
+def _saved_int(words: List[Float64], at: Int, owner: String) raises -> Int:
+    """A saved count: a whole number of 0 .. 2^53 (NaN and every other value are refused)."""
+    if at >= len(words) or not (words[at] >= 0.0 and words[at] <= 9007199254740992.0) or (
+            Float64(Int(words[at])) != words[at]):
+        raise saved_damaged(owner, "word " + String(at) + " is no count")
+    return Int(words[at])
+
+
+def _export_saved(slot: _SlotPtr, call: _CallPtr) raises:
+    """The saved parts of an optimizer or a GradScaler (section note). The state comes down from its device once, at
+    part 0."""
+    var kind = slot[].kind
+    if (call[].flags & MEMBER_SAVED_ASK) != 0:
+        call[].out_cols = 0 if kind == OPTIM_PARAM_GROUP else 1
+        if slot[].rejoin:
+            var say: List[String] = [String("mojolearn.") + optim_kind_name(kind) + ": it was saved while it was "
+                + "joined to a Coordinator, and a connection is not saved: call join(address, ranks, world_size) again "
+                + "before step_all_reduce, which until then averages the gradients of this process alone"]
+            slot[].saved_say = saved_texts(say)
+            call[].dst = saved_row_u8(slot[].saved_say)
+        return
+    if (call[].flags & MEMBER_SAVED_RELEASE) != 0:
+        slot[].saved64 = List[List[Float64]]()
+        slot[].saved32 = List[List[Float32]]()
+        slot[].saved_say = List[UInt8]()
+        slot[].rejoin = False
+        return
+    var part = saved_part(call[])
+    if kind == OPTIM_GRAD_SCALER:
+        ref s = slot[].scaler
+        var five: List[Float64] = [amp_scaler_scale_value(s), Float64(s.growth_factor), Float64(s.backoff_factor),
+                                   Float64(s.growth_interval), Float64(amp_scaler_tracker(s))]
+        slot[].saved64 = List[List[Float64]]()
+        slot[].saved64.append(five^)
+        call[].dst = walk_row_f64(slot[].saved64[0])
+        call[].out_cols = 1
+        return
+    var torch = _torch(kind)
+    var G = 0
+    if slot[].bound:
+        G = len(slot[].groups) if torch else _seq_group_count(slot)
+    call[].out_cols = 1 + _SAVED_GROUP * G
+    if part == 0:
+        if torch and _params_resident(slot):
+            raise Error("ValueError: mojolearn." + optim_kind_name(kind) + ": the parameters live on the device "
+                + "(params_to_device) and the caller's arrays are behind them; call params_to_host() before saving")
+        _live_state_down(slot)
+        for gi in range(G):  # driver-loop: over parameter groups (one read each)
+            if torch:
+                _download_moments(slot, gi)
+                slot[].groups[gi].pristine = False
+            else:
+                _seq_sync(_seq_group(slot, gi))
+        var grouped = slot[].grouped if torch else len(slot[].seq_groups) > 0
+        var head: List[Float64] = [1.0 if slot[].bound else 0.0, 1.0 if grouped else 0.0, Float64(G), slot[].lr,
+                                   slot[].initial_lr, slot[].lr_used, slot[].total_norm, slot[].clip_coef,
+                                   Float64(slot[].packed), 1.0 if slot[].worker.joined else 0.0]
+        _hyper_words(head, slot[].base)
+        _hyper_words(head, slot[].defaults)
+        head.extend(slot[].seq_defaults.copy())
+        slot[].saved64 = List[List[Float64]]()
+        slot[].saved64.append(head^)
+        call[].dst = walk_row_f64(slot[].saved64[0])
+        return
+    var gi = (part - 1) // _SAVED_GROUP
+    var k = (part - 1) % _SAVED_GROUP
+    if k == 0:
+        var words = _torch_group_words(slot[].groups[gi]) if torch else _seq_group_words(slot, gi)
+        swap(slot[].saved64[0], words)
+        call[].dst = walk_row_f64(slot[].saved64[0])
+    elif torch:
+        ref g = slot[].groups[gi]
+        if k == 1:
+            call[].dst = walk_row_f32(g.m)
+        elif k == 2:
+            call[].dst = walk_row_f32(g.v)
+        elif k == 3:
+            call[].dst = walk_row_f32(g.vmax)
+        else:
+            call[].dst = MemberMatrix(0, 0, 0, MEMBER_F32)
+    else:
+        var gs = _seq_group(slot, gi)
+        if k == 1:
+            call[].dst = walk_row_f32(gs[].sc)
+        elif kind != OPTIM_ADAFACTOR:
+            call[].dst = walk_row_f32(gs[].slots[k - 2]) if k - 2 < len(gs[].slots) else (
+                MemberMatrix(0, 0, 0, MEMBER_F32))
+        else:
+            var joined = List[Float32]()
+            for i in range(len(gs[].ranks) if k < 4 else 0):  # driver-loop: over the group's tensors (once per save)
+                joined.extend(gs[].slots[2 * i + k - 2].copy())
+            slot[].saved32 = List[List[Float32]]()
+            slot[].saved32.append(joined^)
+            call[].dst = walk_row_f32(slot[].saved32[0])
+
+
+def _torch_group_words(g: TorchGroup) -> List[Float64]:
+    var words: List[Float64] = [Float64(g.first), Float64(g.count), Float64(g.n_total), Float64(g.t)]
+    _hyper_words(words, g.hyper)
+    words.append(1.0 if g.betas_given else 0.0)
+    words.append(g.initial_lr)
+    for i in range(g.count):  # small-loop(the group's tensors)
+        words.append(Float64(g.ranks[i]))
+    for i in range(len(g.shapes)):  # small-loop(the tensors' extents)
+        words.append(Float64(g.shapes[i]))
+    for i in range(g.count):  # small-loop(the group's tensors)
+        words.append(Float64(Int(g.init[i])))
+    return words^
+
+
+def _seq_group_words(slot: _SlotPtr, gi: Int) -> List[Float64]:
+    var gs = _seq_group(slot, gi)
+    var words: List[Float64] = [Float64(_live_group_first(slot, gi)), Float64(len(gs[].ranks)), Float64(gs[].n_total),
+                                Float64(Int(gs[].words[0])), Float64(Int(gs[].words[1])), Float64(Int(gs[].words[8])),
+                                gs[].lr, gs[].initial_lr, Float64(gs[].flags), 1.0 if _seq_maximizes(gs) else 0.0]
+    words.extend(gs[].fp.copy())
+    words.extend(gs[].option_values.copy())
+    for i in range(len(gs[].ranks)):  # small-loop(the group's tensors)
+        words.append(Float64(gs[].ranks[i]))
+    for i in range(len(gs[].shapes)):  # small-loop(the tensors' extents)
+        words.append(Float64(gs[].shapes[i]))
+    return words^
+
+
+struct _SavedShapes(Movable):
+    """The tensors of one saved group: where they begin, their sizes, ranks and extents."""
+    var first: Int
+    var total: Int
+    var sizes: List[Int]
+    var ranks: List[Int]
+    var shapes: List[Int]
+    var end: Int  # the word after them
+
+    def __init__(out self, words: List[Float64], at: Int, owner: String) raises:
+        """The words of a group whose ranks begin at `at`; every count is held to the words there are."""
+        self.first = _saved_int(words, 0, owner)
+        var count = _saved_int(words, 1, owner)
+        self.total = 0
+        self.sizes = List[Int]()
+        self.ranks = List[Int]()
+        self.shapes = List[Int]()
+        self.end = at + count
+        if count < 1 or count > len(words) - at:
+            raise saved_damaged(owner, "a group has no tensor, or more than its words")
+        for i in range(count):  # small-loop(the group's tensors)
+            var rank = _saved_int(words, at + i, owner)
+            if rank > 64:
+                raise saved_damaged(owner, "a tensor has " + String(rank) + " axes")
+            var n = 1
+            for _ in range(rank):  # small-loop(a tensor's rank)
+                var e = _saved_int(words, self.end, owner)
+                if e < 1 or n > 2147483647 // e:
+                    raise saved_damaged(owner, "a tensor has no size")
+                n *= e
+                self.shapes.append(e)
+                self.end += 1
+            self.ranks.append(rank)
+            self.sizes.append(n)
+            self.total += n
+        if self.total != _saved_int(words, 2, owner) or self.total > 2147483647:
+            raise saved_damaged(owner, "a group's tensors do not add up")
+
+    def are(self, ranks: List[Int], shapes: List[Int]) -> Bool:
+        """Whether these are the tensors of a registry (its ranks and extents)."""
+        var same = len(ranks) == len(self.ranks) and len(shapes) == len(self.shapes)
+        for i in range(len(ranks) if same else 0):  # small-loop(the group's tensors)
+            same = same and ranks[i] == self.ranks[i]
+        for i in range(len(shapes) if same else 0):  # small-loop(the tensors' extents)
+            same = same and shapes[i] == self.shapes[i]
+        return same
+
+
+def _import_saved(slot: _SlotPtr, call: _CallPtr, part: Int) raises:
+    """The saved parts into the optimizer the load made from its settings (section note): kept as they come, checked and
+    taken with the last. Once per load."""
+    var owner = optim_kind_name(slot[].kind)
+    if slot[].kind == OPTIM_PARAM_GROUP:
+        raise saved_damaged(owner, "it holds nothing beside its settings")
+    if part == 0:
+        slot[].saved64 = List[List[Float64]]()
+        slot[].saved32 = List[List[Float32]]()
+    if part == 0 or (part - 1) % _SAVED_GROUP == 0:
+        slot[].saved64.append(walk_take_f64(call[].x, owner, "words"))
+    else:
+        slot[].saved32.append(walk_take_f32(call[].x, owner, "state"))
+    if (call[].flags & MEMBER_IMPORT_DONE) == 0:
+        return
+    var words = List[List[Float64]]()
+    var state = List[List[Float32]]()
+    swap(words, slot[].saved64)
+    swap(state, slot[].saved32)
+    if len(words) == 0:
+        raise saved_damaged(owner, "it has no words")
+    if slot[].kind == OPTIM_GRAD_SCALER:
+        if len(words[0]) != 5:
+            raise saved_damaged(owner, "its words are " + String(len(words[0])))
+        for i in range(5):  # small-loop(the five words)
+            if not isfinite(words[0][i]):
+                raise saved_damaged(owner, "a word is not finite")
+        amp_scaler_load(slot[].scaler, words[0][0], words[0][1], words[0][2], words[0][3], words[0][4])
+        return
+    var torch = _torch(slot[].kind)
+    if len(words[0]) != _SAVED_HEAD + len(slot[].seq_defaults):
+        raise saved_damaged(owner, "its head is " + String(len(words[0])) + " words")
+    var bound = words[0][0] != 0.0
+    var G = _saved_int(words[0], 2, owner)
+    if len(words) != 1 + G or len(state) != (_SAVED_GROUP - 1) * G or bound != (G > 0):
+        raise saved_damaged(owner, "it has not the parts of its " + String(G) + " groups")
+    var grouped = words[0][1] != 0.0
+    if G > 1 and not grouped:
+        raise saved_damaged(owner, "it has several groups and says it has one")
+    var over_model = slot[].live.handle != 0
+    if over_model and G > 0:
+        # the model saved with it, whose tensors the groups must be (`_put_group`)
+        if not _live_bind(slot, call):
+            raise saved_damaged(owner, "the model it steps has no parameters")
+        if (len(slot[].groups) if torch else _seq_group_count(slot)) != G:
+            raise saved_damaged(owner, "its model has another number of parameter groups")
+    else:
+        if slot[].bound:
+            _close(slot)
+            slot[].bound = False
+        slot[].groups = List[TorchGroup]()
+    slot[].lr = words[0][3]
+    slot[].initial_lr = words[0][4]
+    slot[].lr_used = words[0][5]
+    slot[].total_norm = words[0][6]
+    slot[].clip_coef = words[0][7]
+    slot[].packed = -1 if not (words[0][8] >= 0.0) else _saved_int(words[0], 8, owner)
+    slot[].rejoin = words[0][9] != 0.0
+    slot[].base = _hyper_from(words[0], 10, slot[].base.kind)
+    slot[].defaults = _hyper_from(words[0], 21, slot[].defaults.kind)
+    for i in range(len(slot[].seq_defaults)):  # small-loop(the construction's options)
+        if i != 1 and i != 2:  # (the flags and the step code are the construction's: codes, never a file's)
+            slot[].seq_defaults[i] = words[0][_SAVED_HEAD + i]
+    var at = 0
+    for gi in range(G):  # driver-loop: over parameter groups (each made and its state put, once per load)
+        var four = List[List[Float32]]()
+        for k in range(_SAVED_GROUP - 1):  # small-loop(a group's state parts)
+            four.append(List[Float32]())
+            swap(four[k], state[gi * (_SAVED_GROUP - 1) + k])
+        if torch:
+            at = _torch_put_group(slot, gi, at, words[1 + gi], four, over_model)
+        else:
+            at = _seq_put_group(slot, gi, at, words[1 + gi], four, over_model, grouped)
+    if G == 0:
+        return
+    if torch and not over_model:
+        slot[].grouped = grouped
+    slot[].bound = True
+    if over_model:
+        if at != slot[].live.count:
+            raise saved_damaged(owner, "its groups are not its model's tensors")
+        slot[].live.host_newer = True  # the block takes the loaded state before the next step (`_live_ready`)
+
+
+def _torch_put_group(slot: _SlotPtr, gi: Int, at: Int, words: List[Float64], mut state: List[List[Float32]],
+                     over_model: Bool) raises -> Int:
+    """Saved group `gi` of SGD / Adam / AdamW, its tensors from `at`: made (over a model: bound already, and compared),
+    its options, step count and moments put. Answers where the next group's tensors begin."""
+    var owner = optim_kind_name(slot[].kind)
+    var shapes = _SavedShapes(words, 17, owner)
+    var count = len(shapes.ranks)
+    var n = shapes.total
+    if shapes.first != at or shapes.end + count != len(words):
+        raise saved_damaged(owner, "group " + String(gi) + " is not of its words")
+    if len(state[0]) != n or len(state[1]) != n or (len(state[2]) != 0 and len(state[2]) != n) or len(state[3]) != 0:
+        raise saved_damaged(owner, "the moments of group " + String(gi) + " are not of its tensors")
+    if not over_model:
+        var fresh = TorchGroup()
+        fresh.first = at
+        fresh.count = count
+        fresh.hyper = slot[].base
+        fresh.ranks = shapes.ranks.copy()
+        fresh.shapes = shapes.shapes.copy()
+        for i in range(count):  # small-loop(the group's tensors)
+            fresh.nbytes.append(4 * shapes.sizes[i])
+        _registry_made(fresh)
+        slot[].groups.append(fresh^)
+    ref g = slot[].groups[gi]
+    if g.first != at or not shapes.are(g.ranks, g.shapes):
+        raise saved_damaged(owner, "group " + String(gi) + " is not of its model's tensors")
+    g.t = _saved_int(words, 3, owner)
+    g.hyper = _hyper_from(words, 4, g.hyper.kind)
+    g.betas_given = words[15] != 0.0
+    g.initial_lr = words[16]
+    for i in range(count):  # small-loop(the group's tensors)
+        g.init[i] = Int32(1 if words[shapes.end + i] != 0.0 else 0)
+    swap(g.m, state[0])
+    swap(g.v, state[1])
+    swap(g.vmax, state[2])
+    g.pristine = False
+    g.host_fresh = True
+    return at + count
+
+
+def _seq_put_group(slot: _SlotPtr, gi: Int, at: Int, words: List[Float64], mut state: List[List[Float32]],
+                   over_model: Bool, grouped: Bool) raises -> Int:
+    """`_torch_put_group` for a sequence optimizer: its group slot made over the defaults (one group: this slot itself),
+    its options put before its registry, whose device words they decide, then its state words and buffers."""
+    var kind = slot[].kind
+    var owner = optim_kind_name(kind)
+    var nf = len(slot[].fp)
+    var no = len(slot[].option_values)
+    var shapes = _SavedShapes(words, 10 + nf + no, owner)
+    var count = len(shapes.ranks)
+    var adafactor = kind == OPTIM_ADAFACTOR
+    var whole = shapes.first == at and shapes.end == len(words)
+    if adafactor:
+        var rows = 0
+        var cols = 0
+        var s = 0
+        for i in range(count):  # small-loop(the group's tensors)
+            var rank = shapes.ranks[i]
+            whole = whole and (rank == 1 or rank == 2)
+            if not whole:
+                break
+            rows += shapes.shapes[s]
+            cols += shapes.shapes[s + 1] if rank == 2 else 0
+            s += rank
+        whole = whole and len(state[1]) == rows and len(state[2]) == cols and len(state[3]) == 0
+    else:
+        var k = 2 if kind == OPTIM_LAMB else 3
+        whole = whole and len(state[0]) == k and len(state[1]) == shapes.total and len(state[2]) == shapes.total and (
+            len(state[3]) == (shapes.total if k == 3 else 0))
+    if not whole:
+        raise saved_damaged(owner, "the state of group " + String(gi) + " is not of its tensors")
+    if grouped and not over_model:
+        var made = _seq_group_new(slot)
+        var h = _STORE.mint(made^)
+        slot[].seq_groups.append(h)
+        slot[].seq_groups_at.append(_STORE.lookup(h))
+        if gi == 0:
+            slot[].seq_bounds = [0]
+        slot[].seq_bounds.append(at + count)
+    var gs = _seq_group(slot, gi)
+    var flags = _saved_int(words, 8, owner)
+    if flags > 31:
+        raise saved_damaged(owner, "its flags are " + String(flags))
+    gs[].lr = words[6]
+    gs[].initial_lr = words[7]
+    gs[].flags = flags
+    for i in range(nf):  # small-loop(at most six step words)
+        gs[].fp[i] = words[10 + i]
+    for i in range(no):  # small-loop(at most six stored options)
+        gs[].option_values[i] = words[10 + nf + i]
+    if not adafactor and kind != OPTIM_LION and kind != OPTIM_LAMB:
+        gs[].step_op = _seq_step_op(words[9] != 0.0, kind)
+    if not over_model:
+        gs[].sizes = shapes.sizes.copy()
+        gs[].ranks = shapes.ranks.copy()
+        gs[].shapes = shapes.shapes.copy()
+        _seq_bind_made(gs, count)
+    elif not shapes.are(gs[].ranks, gs[].shapes):
+        raise saved_damaged(owner, "group " + String(gi) + " is not of its model's tensors")
+    if adafactor:
+        var row_at = 0
+        var col_at = 0
+        for i in range(count):  # driver-loop: over the group's tensors (their factors, once per load)
+            for e in range(len(gs[].slots[2 * i])):  # small-loop(one tensor's rows, once per load)
+                gs[].slots[2 * i][e] = state[1][row_at + e]
+            for e in range(len(gs[].slots[2 * i + 1])):  # small-loop(one tensor's columns, once per load)
+                gs[].slots[2 * i + 1][e] = state[2][col_at + e]
+            row_at += len(gs[].slots[2 * i])
+            col_at += len(gs[].slots[2 * i + 1])
+    else:
+        swap(gs[].sc, state[0])
+        for k in range(len(gs[].slots)):  # small-loop(two or three state buffers)
+            swap(gs[].slots[k], state[1 + k])
+    gs[].words[0] = Int64(_saved_int(words, 3, owner))
+    gs[].words[1] = Int64(_saved_int(words, 4, owner))
+    gs[].words[8] = Int64(_saved_int(words, 5, owner))
+    # the host words are the state, no device holds one yet (as `_set_state` leaves them)
+    gs[].words[4] = 1
+    gs[].words[5] = 1
+    gs[].words[6] = 0
+    return at + count
+
+
 # ---------------------------------------------------------------- param_device (lane parity-nn2)
 
 
@@ -5446,7 +5884,13 @@ def _optim_member(operation: Int, address: Int) raises -> Int:
         return 0
     var slot = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
     if operation == MEMBER_OP_EXPORT:
-        _export(slot, call)
+        if call[].block >= MEMBER_BLOCK_SAVED:
+            _export_saved(slot, call)
+        else:
+            _export(slot, call)
+        return 0
+    if operation == MEMBER_OP_IMPORT and call[].block >= MEMBER_BLOCK_SAVED:
+        _import_saved(slot, call, saved_part(call[]))
         return 0
     if operation != MEMBER_OP_PREDICT or (call[].flags & MEMBER_FAMILY_QUERY) == 0:
         member_unsupported(optim_kind_name(slot[].kind), operation)

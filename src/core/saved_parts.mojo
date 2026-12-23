@@ -10,7 +10,8 @@ STATES NO FIT MADE). Its state blob held its settings alone, so the loaded state
       others need (a device state comes down once, there). Text is MEMBER_U8 bytes, each value NUL-ended (`saved_texts`).
       `call.block` is left as asked: the part is imported under that name.
   EXPORT of MEMBER_BLOCK_SAVED with MEMBER_SAVED_ASK   `call.out_cols` 1 when the state holds more than its settings,
-      else 0; nothing gathered.
+      else 0; nothing gathered. Asked once more right after a load, when `call.dst` (texts) says in words what no file holds
+      and the caller gives again (a connection to a Coordinator); no `dst`: everything was restored.
   EXPORT of MEMBER_BLOCK_SAVED with MEMBER_SAVED_RELEASE   the save is over: copies made for it are dropped.
   IMPORT of MEMBER_BLOCK_SAVED + i   part i (borrowed for the call: copied in), in order, the last with
       MEMBER_IMPORT_DONE, which checks the whole and takes it; the state was made by name from the saved settings, or by
