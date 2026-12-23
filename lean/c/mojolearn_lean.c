@@ -2203,6 +2203,24 @@ static lean_object *ml_result_field(int64_t result, const char *name) {
             free(buf);
             return ml_v_obj(V_TEXT, one);
         }
+        int64_t nvalues = 0;
+        if (rank == 2) for (int64_t i = 0; i < cols; i++) nvalues += buf[i] == '\0';
+        if (rank == 2 && nvalues > 0 && nvalues == shape[0] * shape[1]) {
+            /* the labels of several outputs (a recurrent classifier's one label a step): a text NDArray of shape
+             * #[rows, outputs], its bytes as the core wrote them, row by row */
+            void *data = NULL;
+            int64_t bytes = 0;
+            lean_object *nd = ml_nd_alloc(MOJOLEARN_DTYPE_TEXT, 1, &cols, &data, &bytes);
+            if (nd != NULL) {
+                memcpy(data, buf, (size_t)cols);
+                lean_object *extents = lean_alloc_array(2, 2);
+                for (size_t k = 0; k < 2; k++) lean_array_set_core(extents, k, lean_usize_to_nat((size_t)shape[k]));
+                lean_dec(lean_ctor_get(nd, 1));
+                lean_ctor_set(nd, 1, extents);
+            }
+            free(buf);
+            return nd == NULL ? NULL : ml_v_obj(V_ARRAY, nd);
+        }
         lean_object *texts = ml_texts_of(buf, cols);
         free(buf);
         if (rank == 0 && lean_array_size(texts) == 1) {

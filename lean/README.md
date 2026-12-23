@@ -155,7 +155,8 @@ cannot give are listed, with the reason, at the top of `Mojolearn/Generated.lean
   `FloatArray` for float64 (`NDArray.ofFloatArray`, `NDArray.vector`, `NDArray.ofRows`). The core reads it in place
   and converts any dtype it does not take as given once. Outputs come back in the core's dtype (a float32 prediction
   is a float32 `NDArray`); read elements with `getFloat` / `getInt`, or the raw bytes with `bytes`.
-- Text class labels are an `NDArray.ofStrings` array; the classes and predictions come back as texts.
+- Text class labels are an `NDArray.ofStrings` array; the classes and predictions come back as texts. Those of several
+  outputs are `NDArray.ofStringRows` rows; the predictions are then a text `NDArray` of shape #[rows, outputs].
 - Cluster numbers and indices are the core's, 0-based, as in every Mojolearn language.
 - Methods answer a `Value`: an array, a number, texts, a model, or `Value.fields` for several named outputs
   (`toNDArray`, `toFloat`, `field?`).

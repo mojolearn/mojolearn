@@ -163,6 +163,14 @@ private def packText {α : Type} (xs : Array α) (label : α → TextLabel) : ND
 one packing copy). A value holding a NUL character is refused by the call that is given it. -/
 def ofStrings (xs : Array String) : Except String NDArray := .ok (packText xs .text)
 
+/-- The text labels of SEVERAL OUTPUTS from their rows (one array per sample, one label per output), laid out row by
+row once in `ofStrings`' form with shape #[rows, outputs]; refused when the rows differ in length. -/
+def ofStringRows (rows : Array (Array String)) : Except String NDArray := do
+  let cols := if h : 0 < rows.size then rows[0].size else 0
+  for r in rows do
+    if r.size != cols then throw s!"NDArray.ofStringRows: a row of {r.size} texts in a matrix of {cols} columns"
+  return { packText (rows.foldl (init := #[]) (fun acc r => acc ++ r)) .text with shape := #[rows.size, cols] }
+
 /-- Class labels some of which are MISSING (`none`, Python's None; lane thin9-g3, capi/mojolearn_core.h
 MOJOLEARN_TEXT_NA): `ofStrings`' form with a missing label as the one byte 255 and its NUL, which the core refuses or
 admits in scikit-learn's words. -/
@@ -371,10 +379,12 @@ def text? : Value → Option String
   | .text s => some s
   | _ => Option.none
 
-/-- A texts answer (one text as a list of one). -/
+/-- A texts answer (one text as a list of one; the labels of several outputs, a text array of shape #[rows, outputs],
+row by row). -/
 def texts? : Value → Option (Array String)
   | .texts a => some a
   | .text s => some #[s]
+  | .array a => a.strings?
   | _ => Option.none
 
 /-- Field `name` of a result's fields. -/

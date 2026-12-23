@@ -284,6 +284,19 @@ def main : IO UInt32 := do
     Estimator.fit est x (some (NDArray.ofFloatArray ⟨#[1, 2, 3]⟩ #[3, 1]))
     let mtx := has (lineOf (textOf (output (← stub "stub.last") "call")) "array y") ["rank=2 shape=3x1"]
     return v && mtx
+  -- the text labels of several outputs: one buffer, row by row, with its two extents
+  case "a fit's text labels of several outputs" do
+    match NDArray.ofStringRows #[#["a", "x"], #["b", "yy"], #["a", "x"]] with
+    | .error _ => return false
+    | .ok y =>
+      let est ← Estimator.make "KNeighborsClassifier"
+      Estimator.fit est (NDArray.ofFloatArray ⟨#[1, 1, 1, 1, 1, 1]⟩ #[3, 2]) (some y)
+      let sent := has (lineOf (textOf (output (← stub "stub.last") "call")) "array y")
+        ["dtype=TEXT", "rank=2 shape=3x2", "texts=a|x|b|yy|a|x"]
+      let refused := match NDArray.ofStringRows #[#["a", "x"], #["b"]] with
+        | .ok _ => false
+        | .error _ => true
+      return sent && refused && y.strings? == some #["a", "x", "b", "yy", "a", "x"]
   -- a method output the core marks absent ("@present" 0: the stub's kneighbors under return_distance=false) is left
   -- out: the call answers the indices alone, not fields holding the distances
   case "a method output marked absent is left out" do
