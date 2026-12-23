@@ -525,6 +525,37 @@ def _unlaid_lines(pl: _Plan) -> List[Int]:
     return desc^
 
 
+struct _TwoPlans(Movable):
+    """Two samples planned along one axis request: the kept axes broadcast, each its own extent along the reduced ones
+    (SciPy's `_axis_nan_policy` decorator for samples that are not paired)."""
+    var x: _Plan
+    var y: _Plan
+
+    def __init__(out self, var x: _Plan, var y: _Plan):
+        self.x = x^
+        self.y = y^
+
+
+def _two_plans(a: FnIntPtr, q: FnIntPtr, xd: List[Int], yd: List[Int], who: String) raises -> _TwoPlans:
+    """The plans of samples of extents xd and yd; `who` the refusal of shapes that do not broadcast."""
+    if _axis_form(q) == _AXIS_NONE:
+        var every: List[Bool] = [True]
+        var ones = max(len(xd), len(yd))
+        var fx: List[Int] = [_count(xd)]
+        var fy: List[Int] = [_count(yd)]
+        return _TwoPlans(_plan_of(fx, every, ones), _plan_of(fy, every, ones))
+    var rank = max(len(xd), len(yd), 1)
+    var red = _axis_set(a, q, rank)
+    var pair: List[List[Int]] = [_aligned(xd, rank), _aligned(yd, rank)]
+    var tx = _broadcast(pair, red, who)
+    var ty = tx.copy()
+    for k in range(rank):  # small-loop(the axes)
+        if red[k]:
+            tx[k] = pair[0][k]
+            ty[k] = pair[1][k]
+    return _TwoPlans(_plan_of(tx, red, -1), _plan_of(ty, red, -1))
+
+
 def _scores(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     """scipy.stats.zmap(scores, compare, axis=0, ddof=0, nan_policy='propagate') and gzscore(a, *, axis=0, ddof=0,
     nan_policy='propagate'): (score - mean) / std, the mean and deviation compare's (gzscore: of log a, its own), in the
@@ -532,28 +563,13 @@ def _scores(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) 
     var own = operation == SU_FN_GZSCORE
     var sa = _first_array(a, q)
     var ca = _first_array(a, q) if own else _second_array(a, q)
-    var ps: _Plan
-    var pc: _Plan
-    var shape: List[Int]
+    var two = _two_plans(a, q, sa.dims, ca.dims, "operands could not be broadcast together")
+    var ps = two.x.copy()
+    var pc = two.y.copy()
+    var shape = ps.tgt.copy()
     if _axis_form(q) == _AXIS_NONE:
-        ps = _single_plan(a, q, sa.dims)
-        pc = _single_plan(a, q, ca.dims)
         # (the mean keeps compare's axes with extent one: more axes than the scores' own lead the answer's shape)
         shape = _aligned(sa.dims, max(len(sa.dims), len(ca.dims)))
-    else:
-        var rank = max(len(sa.dims), len(ca.dims), 1)
-        var red = _axis_set(a, q, rank)
-        var pair: List[List[Int]] = [_aligned(sa.dims, rank), _aligned(ca.dims, rank)]
-        var kept = _broadcast(pair, red, "operands could not be broadcast together")
-        var ts = kept.copy()
-        var tc = kept^
-        for k in range(rank):  # small-loop(the axes)
-            if red[k]:
-                ts[k] = pair[0][k]
-                tc[k] = pair[1][k]
-        shape = ts.copy()
-        ps = _plan_of(ts, red, -1)
-        pc = _plan_of(tc, red, -1)
     var total = ps.d * ps.n
     var fields = _one_field(FN_F64)
     var out = fields.alloc(0, shape)

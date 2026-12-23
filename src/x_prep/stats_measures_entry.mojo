@@ -73,7 +73,7 @@ from x_prep.prep_encode_prog_run import (
     EncProgram, enc_input, enc_col_stats, ENC_OP_COLB_PART, ENC_OP_COLB_FOLD, ENC_OP_COLB_SS,
 )
 from x_prep.preprocessing_program import prep_program_stage
-from x_prep.fn_prog_run import fn_prog_run, fn_select_plan
+from x_prep.fn_prog_run import FnProgRun, fn_prog_run, fn_select_plan
 from x_prep.prep_scprep_run import sp_rank_pairs_stages, sp_sorted_pairs
 from x_prep.sc_prep import SP_GROUP_START, SP_ZERO, SP_SCATTER, SP_ORDER_QUANTILE, SP_ORDER_GATHER
 from x_prep.order_quantile import ORDER_METHODS, ORDER_OMIT_NAN
@@ -1227,15 +1227,64 @@ def _zero_position(arena: Int, marg: Int, dims: List[Int]) -> String:
     return s + ")"
 
 
+struct _Contingency(Movable):
+    """A contingency table's run: where its answers stand in the run's arena (the statistic, the p-value and the expected
+    counts, binary64; the total, float32), its size and degrees of freedom."""
+    var ran: FnProgRun
+    var o_stat: Int
+    var o_p: Int
+    var o_ex: Int
+    var totw: Int
+    var size: Int
+    var dof: Int
+
+    def __init__(out self, var ran: FnProgRun, o_stat: Int, o_p: Int, o_ex: Int, totw: Int, size: Int, dof: Int):
+        self.ran = ran^
+        self.o_stat = o_stat
+        self.o_p = o_p
+        self.o_ex = o_ex
+        self.totw = totw
+        self.size = size
+        self.dof = dof
+
+
+def _lambda_given(q: FnIntPtr, f: FnF64Ptr) -> Float64:
+    """The power of the request's lambda_: None is Pearson's, a number, a member of the family by name."""
+    if q[_Q_LAMBDA_FORM] == 1:
+        return f[_F_LAMBDA]
+    if q[_Q_LAMBDA_FORM] == 2:
+        return _lambda_of(q[_Q_LAMBDA_CODE])
+    return 1.0
+
+
 def _chi2_contingency(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     """scipy.stats.chi2_contingency(observed, correction=True, lambda_=None, *, method=None): the expected counts of
     independence (the product of the margins over the total to the power ndim - 1), Yates' correction for one degree of
     freedom, the power-divergence statistic of lambda_ (chi2's cell for Pearson's), the chi-square tail."""
     var oa = _first_array(a, q)
-    var dims = oa.dims.copy()
+    var c = _contingency(a[_A_FIRST], oa.dims, q[_Q_CORRECTION] != 0, _lambda_given(q, f))
+    var arena = c.ran.address()
+    var names: List[String] = [String("statistic"), String("pvalue"), String("dof"), String("expected_freq")]
+    var dtypes: List[Int] = [FN_F64, FN_F64, FN_I64, FN_F64]
+    var fields = FnResult(names^, dtypes^)
+    var scalar_shape = List[Int]()
+    _copy_words(fields.alloc(0, scalar_shape), arena, c.o_stat, 2)
+    _copy_words(fields.alloc(1, scalar_shape), arena, c.o_p, 2)
+    MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=fields.alloc(2, scalar_shape))[] = Int64(c.dof)
+    _copy_words(fields.alloc(3, oa.dims), arena, c.o_ex, 2 * c.size)
+    _ = c^  # read above
+    _mint(result, fields)
+
+
+def _contingency(address: Int, given: List[Int], correction: Bool, lam: Float64,
+                 refuses: Bool = True) raises -> _Contingency:
+    """The run of chi2_contingency over the float32 counts at `address`, of extents `given` (lane w765: named, for
+    median_test, contingency.association and contingency.expected_freq; the same stages in the same order), with SciPy's
+    refusals of a negative count and of a zero expected count unless not `refuses` (expected_freq has neither)."""
+    var dims = given.copy()
     if len(dims) == 0:
         dims.append(1)
-    var size = oa.count()
+    var size = _count(dims)
     if size == 0:
         raise Error("ValueError: No data; `observed` has size 0.")
     var r = len(dims)
@@ -1243,12 +1292,6 @@ def _chi2_contingency(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises
     for k in range(r):  # small-loop(the table's axes)
         sum_shape += dims[k]
     var dof = size - sum_shape + r - 1
-    var lam = 1.0
-    var lf = q[_Q_LAMBDA_FORM]
-    if lf == 1:
-        lam = f[_F_LAMBDA]
-    elif lf == 2:
-        lam = _lambda_of(q[_Q_LAMBDA_CODE])
     var kind = SM_CT_POW
     if lam == 1.0:
         kind = SM_CT_PEARSON
@@ -1256,9 +1299,9 @@ def _chi2_contingency(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises
         kind = SM_CT_LOG
     elif lam == -1.0:
         kind = SM_CT_MODLOG
-    var yates = dof == 1 and q[_Q_CORRECTION] != 0
+    var yates = dof == 1 and correction
     var prog = EncProgram(xprep_r3("work"))
-    var owners: List[Int] = [a[_A_FIRST]]
+    var owners: List[Int] = [address]
     var xo = enc_input(prog, size, 0)
     var desc = List[Int](capacity=2 * r)
     for k in range(r):  # small-loop(the table's axes)
@@ -1287,22 +1330,14 @@ def _chi2_contingency(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises
     prep_program_stage(prog.program, SM_WIDEN, size, ex, o_ex)
     var ran = fn_prog_run(fn_select_plan().route, prog, owners)
     var arena = ran.address()
-    _refuse_if(arena, negw, "ValueError: All values in `observed` must be nonnegative.")
     var total = _w32(arena, totw)
-    if total == total and (total != Float32(0) or r == 1) and _w32(arena, zerow) > Float32(0):
+    if refuses:
+        _refuse_if(arena, negw, "ValueError: All values in `observed` must be nonnegative.")
+    if refuses and total == total and (total != Float32(0) or r == 1) and _w32(arena, zerow) > Float32(0):
         raise Error("ValueError: The internally computed table of expected frequencies has a zero element at "
             + _zero_position(arena, marg, dims) + ".")
-    var names: List[String] = [String("statistic"), String("pvalue"), String("dof"), String("expected_freq")]
-    var dtypes: List[Int] = [FN_F64, FN_F64, FN_I64, FN_F64]
-    var fields = FnResult(names^, dtypes^)
-    var scalar_shape = List[Int]()
-    _copy_words(fields.alloc(0, scalar_shape), arena, o_stat, 2)
-    _copy_words(fields.alloc(1, scalar_shape), arena, o_p, 2)
-    MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=fields.alloc(2, scalar_shape))[] = Int64(dof)
-    _copy_words(fields.alloc(3, oa.dims), arena, o_ex, 2 * size)
-    _ = ran^  # read above
     _ = len(owners)  # the caller's words, alive past the run
-    _mint(result, fields)
+    return _Contingency(ran^, o_stat, o_p, o_ex, totw, size, dof)
 
 
 # ---------------------------------------------------------------- the entry
