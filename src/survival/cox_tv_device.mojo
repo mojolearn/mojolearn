@@ -82,14 +82,14 @@ def k_tv_path(bounds: IP32, start: WP64, stop: WP64, x: WP64, strata: IP32, has_
     if s >= Int(n_subjects):
         return
     tv_path_body(s, bounds, start, stop, x, strata, has_strata != 0, mean, params, Int(p), base_t, base_h, Int(nb),
-                 Int(k), times, Int(nt), cum_dst, surv_dst, Int(n_subjects))
+                 Int(k), times, Int(nt), cum_dst, surv_dst)
 
 
 def tv_path_device(bounds: List[Int32], start: Int, stop: Int, x: Int, strata: Int, has_strata: Bool, n: Int,
                    mean: Int, params: Int, p: Int, base_t: Int, base_h: Int, nb: Int, k: Int, times: Int, nt: Int,
                    cum_dst: Int, surv_dst: Int) raises:
     """survival/cox_tv_diag.mojo `tv_path_host` on the device: one subject per thread, the same body; the float64
-    inputs at the given host addresses go up once, the two nt x subjects outputs come down once."""
+    inputs at the given host addresses go up once, the two subjects x nt outputs come down once."""
     var ctx = process_ctx[_TV_DEVCTX_SLOT]()
     var n_subjects = len(bounds) - 1
     var bdev = _up_i32(ctx, Int(bounds.unsafe_ptr()), n_subjects + 1)
