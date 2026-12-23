@@ -1,11 +1,11 @@
---- a/x_prep/dummy_run.mojo
-+++ b/x_prep/dummy_run.mojo
-@@ -139,7 +139,7 @@
-     while low < high:  # small-loop(log2 n steps)
-         var mid = (low + high) // 2
-         var held = cumulative[mid]
--        if held < target or (target == 0.0 and held <= 0.0):
-+        if held <= target:  # SABOTAGE w743-dummy-weighted-past
-             low = mid + 1
-         else:
-             high = mid
+--- a/x_prep/dummy_cells.mojo
++++ b/x_prep/dummy_cells.mojo
+@@ -162,7 +162,7 @@
+         for q in range(t * DM_LEAF, min((t + 1) * DM_LEAF, rows)):  # the leaf's rows
+             inside = dadd(inside, dm_weight(w, True, Int(v[order_at + q])))
+             var held = dadd(before, inside)
+-            if not (dlt(held, aim) or (zero and not dgt(held, D64_ZERO))):
++            if dgt(held, aim):  # SABOTAGE w743-dummy-weighted-past
+                 found = q
+                 break
+         break

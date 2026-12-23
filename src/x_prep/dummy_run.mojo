@@ -184,7 +184,7 @@ def dummy_limits(shares: List[Float64], first: Int, classes: Int) -> List[UInt64
     for c in range(classes):  # small-loop(one output's classes)
         if shares[first + c] > 0.0:
             cumulative += shares[first + c]
-        var limit = 1.0 if c >= last else min(ceil(cumulative * 16777216.0) / 16777216.0, 1.0)
+        var limit: Float64 = 1.0 if c >= last else min(ceil(cumulative * 16777216.0) / 16777216.0, 1.0)
         limits.append(bitcast[DType.uint32](Float32(limit)).cast[DType.uint64]())
     return limits^
 

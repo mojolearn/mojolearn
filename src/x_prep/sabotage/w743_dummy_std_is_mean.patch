@@ -1,11 +1,11 @@
 --- a/x_prep/dummy_member.mojo
 +++ b/x_prep/dummy_member.mojo
-@@ -439,7 +439,7 @@
+@@ -392,7 +392,7 @@
      if operation == MEMBER_OP_PREDICT:
-         _repeat[DType.float32](slot[].values, dst.data, rows)
+         dummy_served[DEVICE](estimator, "predict", dummy_repeat[C, DType.float32](slot[].values, dst.data, rows))
          return
--    _repeat[DType.float32](List[Float64](length=outputs, fill=0.0), dst.data, rows)
-+    _repeat[DType.float32](slot[].values, dst.data, rows)  # SABOTAGE w743-dummy-std-is-mean
+-    var none = List[Float64](length=outputs, fill=0.0)
++    var none = slot[].values.copy()  # SABOTAGE w743-dummy-std-is-mean
+     dummy_served[DEVICE](estimator, "predict_std", dummy_repeat[C, DType.float32](none, dst.data, rows))
      if call[].y.data != 0:
          _answer(call[].y, rows, outputs, estimator, "predict_std mean")
-         if call[].y.dtype != MEMBER_F32:
