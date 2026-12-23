@@ -1,15 +1,15 @@
 {
   "module": "special",
   "source": "lane w744 (2026-12-23; tasks C19a of docs/plans/CAPABILITY_AUDIT_2026-12-21.md): scipy.special's gamma family and combinatorics, the error-function family beyond erf and erfc, the information and robust losses, the elementary functions and the exponential and trigonometric integrals, under SciPy 1.18's names, argument names and order, on the typed entry core/special_elem_entry.mojo (one table, mojolearn.special.elementwise.v1). The bodies are core/special_gamma_d64.mojo, special_erf_d64.mojo and special_elem_d64.mojo. Searched first: gammaln, digamma, psi, polygamma, zeta, erf, erfc, ndtr, ndtri, expit, logit, log_expit, log1p, expm1, xlogy, xlog1py, entr, rel_entr, softplus and i0 are special.json's; gammainc, gammaincc, betainc, betaincc, their inverses and log_ndtr special_tails.json's; logsumexp, softmax and log_softmax special_lse.json's. The Bessel functions of the same table are special_elementwise_bessel.json's.",
-  "note": "THE C FORM (core/special_elem_entry.mojo THE REQUEST): each operand is an array of any rank (a Python number is a rank-0 array), float32 or float64 as given, any other real dtype cast once to float64; the operands broadcast by NumPy's rules; the result has the broadcast shape, float32 when every operand of rank 1 or more is float32, else float64. Operand k: address k, ints 10 k (rank), 10 k + 1 .. (extents), 10 k + 9 (dtype); out: address 3, ints 30 .. 39; int 40 the flag of comb, factorial, factorial2 and factorialk. where and casting are NumPy's ufunc keywords: only their defaults. SciPy's functions that are no ufuncs (comb, perm, the factorials, multigammaln, sinc) have no out, where or casting there, so none here. A value outside a function's domain gives NaN for that element.",
+  "note": "THE C FORM (core/special_elem_entry.mojo THE REQUEST): each operand is an array of any rank (a Python number is a rank-0 array), float32 or float64 as given, any other real dtype cast once to float64; the operands broadcast by NumPy's rules; the result has the broadcast shape, float32 when every operand of rank 1 or more is float32, else float64. Operand k: address k, ints 10 k (rank), 10 k + 1 .. (extents), 10 k + 9 (dtype); out: address 3, ints 30 .. 39; int 40 the flag of comb, factorial, factorial2 and factorialk, int 41 exact=True of those and perm (the result is then int64). A complex argument of wofz, erfcx, erfi and dawsn (complex64 or complex128, as given) gives a complex result of its precision. where and casting are NumPy's ufunc keywords: only their defaults. SciPy's functions that are no ufuncs (comb, perm, the factorials, multigammaln, sinc) have no out, where or casting there, so none here. A value outside a function's domain gives NaN for that element.",
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.special.elementwise.v1", "host": "core/special_elem_entry.mojo special_elem_entry_v1", "device": "core/special_elem_entry.mojo special_elem_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 41, "floats": 0},
+      "entry": {"table": "mojolearn.special.elementwise.v1", "host": "core/special_elem_entry.mojo special_elem_entry_v1", "device": "core/special_elem_entry.mojo special_elem_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 42, "floats": 0},
       "dims": {}, "entry_result": true,
       "params": ["where", "casting", "device"],
       "outputs": [
-        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does."}
+        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an infinity where the function does."}
       ],
       "conformance": {"refusal": {"param": "casting", "kind": "str", "value": "unsafe", "text": "ValueError: mojolearn.special: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'"}}
     },
@@ -31,7 +31,7 @@
       "where": {"type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": true, "refuse_text": "ValueError: mojolearn.special: where= is refused: every element is computed; pass where=True and select the elements of the result", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|array", "doc": "NumPy's ufunc mask: only True (every element) is supported."},
       "casting": {"type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": "same_kind", "refuse_text": "ValueError: mojolearn.special: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "NumPy's ufunc casting rule: only 'same_kind' is supported."},
       "out": {"type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.special: out= is refused for a function of two results; the call returns the two arrays", "kind_texts": ["", "", "", "", "", "", ""], "stage": "construct", "value": "tuple|None", "doc": "SciPy's pair of output arrays: only None (the two results are returned)."},
-      "exact": {"type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": false, "refuse_text": "NotImplementedError: mojolearn.special: exact=True is refused: the result is a floating-point number, which holds every count below 2**53 exactly; pass exact=False", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "SciPy's integer arithmetic of unlimited size: only False. The floating-point result is exact while it is below 2**53."},
+      "exact": {"type": "truthy", "default": false, "pack": {"int": 41}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "If True, count in whole numbers: the result is int64, for whole arguments, and a result above 2**63 - 1 (or an argument above 2**53) is refused, where SciPy's Python integers have no bound. If False, a floating-point result, exact while it is below 2**53."},
       "extend": {"type": "enum", "default": "zero", "pack": {"int": 40}, "spellings": {"zero": 0, "complex": 1}, "enum_text": "ValueError: argument `extend` must be either 'zero' or 'complex', received: {str}", "kind_texts": ["ValueError: argument `extend` must be either 'zero' or 'complex', received: {repr}", "ValueError: argument `extend` must be either 'zero' or 'complex', received: {repr}", "ValueError: argument `extend` must be either 'zero' or 'complex', received: {repr}", "", "ValueError: argument `extend` must be either 'zero' or 'complex', received: {repr}"], "stage": "construct", "value": "str", "doc": "'zero' (the default): 0 for a negative n. 'complex': the analytic continuation, for any real n that is not one of its poles (NaN there). Complex values of n are not taken."},
       "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device; another device is refused naming the library that serves it."}
     }
@@ -44,7 +44,7 @@
     },
     {
       "name": "loggamma",
-      "doc": "The logarithm of the gamma function on the real axis, element by element (scipy.special.loggamma): gammaln for x > 0, inf at 0, NaN below 0, where the principal branch is complex. Within about 2e-15 absolute near 1 and 2 and 1e-15 relative elsewhere. Example: loggamma(0.5) is 0.5723649429247001.",
+      "doc": "The logarithm of the gamma function on the real axis, element by element (scipy.special.loggamma): gammaln for x > 0, inf at 0, NaN below 0, where the principal branch is complex. About 1e-15 relative, beside its zeros at 1 and 2 too. Example: loggamma(0.5) is 0.5723649429247001.",
       "signature": ["z", "out", "*", "where", "casting", "device"], "entry": {"operation": 2}, "arrays": ["z", "out"]
     },
     {
@@ -87,32 +87,38 @@
     },
     {
       "name": "comb",
-      "doc": "The number of combinations of N things taken k at a time, element by element over the broadcast arguments (scipy.special.comb with exact=False). 0 where N < 0, k < 0 or k > N; with repetition=True the number of multisets, binom(N + k - 1, k), 1 at k = 0. A floating-point number, exact while it is below 2^53. NaN gives NaN. Example: comb(10, 3) is 120.0 and comb(10, 3, repetition=True) is 220.0.",
+      "doc": "The number of combinations of N things taken k at a time, element by element over the broadcast arguments (scipy.special.comb). 0 where N < 0, k < 0 or k > N; with repetition=True the number of multisets, binom(N + k - 1, k), 1 at k = 0. A floating-point number, exact while it is below 2^53, or with exact=True an int64. NaN gives NaN. Example: comb(10, 3) is 120.0 and comb(10, 3, repetition=True) is 220.0.",
       "signature": ["N", "k", "*", "exact", "repetition", "device"], "entry": {"operation": 10}, "arrays": ["N", "k"],
       "params": ["exact", {"name": "repetition", "type": "truthy", "default": false, "pack": {"int": 40}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "If True, count the combinations with repetition."}, "device"],
-      "conformance": {"refusal": {"param": "exact", "kind": "bool", "value": true, "text": "NotImplementedError: mojolearn.special: exact=True is refused: the result is a floating-point number, which holds every count below 2**53 exactly; pass exact=False"}}
+      "outputs": [
+        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The count of every broadcast element: float32 when every array argument is float32, else float64; int64 with exact=True."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
     {
       "name": "perm",
-      "doc": "The number of k-permutations of N things, N! / (N - k)!, element by element over the broadcast arguments (scipy.special.perm with exact=False). 0 where N < 0, k < 0 or k > N. A floating-point number, exact while it is below 2^53. NaN gives NaN. Example: perm(10, 3) is 720.0.",
+      "doc": "The number of k-permutations of N things, N! / (N - k)!, element by element over the broadcast arguments (scipy.special.perm). 0 where N < 0, k < 0 or k > N. A floating-point number, exact while it is below 2^53, or with exact=True an int64. NaN gives NaN. Example: perm(10, 3) is 720.0.",
       "signature": ["N", "k", "exact", "*", "device"], "entry": {"operation": 11}, "arrays": ["N", "k"], "params": ["exact", "device"],
-      "conformance": {"refusal": {"param": "exact", "kind": "bool", "value": true, "text": "NotImplementedError: mojolearn.special: exact=True is refused: the result is a floating-point number, which holds every count below 2**53 exactly; pass exact=False"}}
+      "outputs": [
+        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The count of every broadcast element: float32 when every array argument is float32, else float64; int64 with exact=True."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
     {
       "name": "factorial",
-      "doc": "The factorial n! = gamma(n + 1), element by element (scipy.special.factorial with exact=False): 0 for n < 0, inf above 170; exact up to 22!. With extend='complex' a negative n gives gamma(n + 1) too, NaN at the negative integers. A fractional n is taken in both. Example: factorial([3, 4, 5]) is [6.0, 24.0, 120.0].",
+      "doc": "The factorial n! = gamma(n + 1), element by element (scipy.special.factorial): 0 for n < 0, inf above 170; exact up to 22!, or with exact=True an int64, up to 20!. With extend='complex' a negative n gives gamma(n + 1) too, NaN at the negative integers. A fractional n is taken in both. Example: factorial([3, 4, 5]) is [6.0, 24.0, 120.0].",
       "signature": ["n", "exact", "extend", "*", "device"], "entry": {"operation": 46}, "arrays": ["n"], "params": ["exact", "extend", "device"],
       "conformance": {"refusal": {"param": "extend", "kind": "str", "value": "real", "text": "ValueError: argument `extend` must be either 'zero' or 'complex', received: real"}}
     },
     {
       "name": "factorial2",
-      "doc": "The double factorial n!! = n (n - 2) (n - 4) ..., element by element (scipy.special.factorial2 with exact=False): 0 for n < 0, 1 for 0; the product itself, exact while it is below 2^53. A fractional n gives NaN unless extend='complex', which answers the continuation 2^((n - 1) / 2) gamma(n / 2 + 1) / gamma(3 / 2) for every real n: as in SciPy it differs from n!! at the even n by the factor sqrt(2 / pi). Example: factorial2(7) is 105.0.",
+      "doc": "The double factorial n!! = n (n - 2) (n - 4) ..., element by element (scipy.special.factorial2): 0 for n < 0, 1 for 0; the product itself, exact while it is below 2^53, or with exact=True an int64. A fractional n gives NaN unless extend='complex', which answers the continuation 2^((n - 1) / 2) gamma(n / 2 + 1) / gamma(3 / 2) for every real n: as in SciPy it differs from n!! at the even n by the factor sqrt(2 / pi). Example: factorial2(7) is 105.0.",
       "signature": ["n", "exact", "extend", "*", "device"], "entry": {"operation": 47}, "arrays": ["n"], "params": ["exact", "extend", "device"],
       "conformance": {"refusal": {"param": "extend", "kind": "str", "value": "real", "text": "ValueError: argument `extend` must be either 'zero' or 'complex', received: real"}}
     },
     {
       "name": "factorialk",
-      "doc": "The multifactorial of step k, n (n - k) (n - 2 k) ... over its positive terms, element by element (scipy.special.factorialk with exact=False): 0 for n < 0, 1 for 0; exact while it is below 2^53. k is one positive whole number. A fractional n gives NaN unless extend='complex', which answers the continuation k^((n - 1) / k) gamma(n / k + 1) / gamma(1 / k + 1) for every real n and any k > 0: as in SciPy it differs from the product where n mod k is not 1. Example: factorialk([5, 7, 9], 3) is [10.0, 28.0, 162.0].",
+      "doc": "The multifactorial of step k, n (n - k) (n - 2 k) ... over its positive terms, element by element (scipy.special.factorialk): 0 for n < 0, 1 for 0; exact while it is below 2^53, or with exact=True an int64. k is one positive whole number. A fractional n gives NaN unless extend='complex', which answers the continuation k^((n - 1) / k) gamma(n / k + 1) / gamma(1 / k + 1) for every real n and any k > 0: as in SciPy it differs from the product where n mod k is not 1. Example: factorialk([5, 7, 9], 3) is [10.0, 28.0, 162.0].",
       "signature": ["n", "k", "exact", "extend", "*", "device"], "entry": {"operation": 12},
       "arrays": ["n", {"name": "k", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "dtype_pack": {"int": 19}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real number; got dtype {dtype_name}", "doc": "The step, one positive whole number (any positive number with extend='complex')."}],
       "params": ["exact", "extend", "device"],
@@ -132,29 +138,50 @@
     },
     {
       "name": "erfcx",
-      "doc": "The scaled complementary error function exp(x^2) erfc(x), element by element (scipy.special.erfcx): it stays an ordinary number, about 1 / (sqrt(pi) x), where erfc underflows. 0 at inf, inf below -26.7. Below 2e-15 relative. Example: erfcx([0.0, 1.0]) is [1.0, 0.427583576155807].",
-      "signature": ["x", "out", "*", "where", "casting", "device"], "entry": {"operation": 15}, "arrays": ["x", "out"]
+      "doc": "The scaled complementary error function exp(x^2) erfc(x), element by element (scipy.special.erfcx): it stays an ordinary number, about 1 / (sqrt(pi) x), where erfc underflows. 0 at inf, inf below -26.7. Below 2e-15 relative. A complex argument gives wofz(1j * x). Example: erfcx([0.0, 1.0]) is [1.0, 0.427583576155807].",
+      "signature": ["x", "out", "*", "where", "casting", "device"], "entry": {"operation": 15},
+      "arrays": [
+        {"name": "x", "role": "data", "dtypes": ["F32", "F64", "C64", "C128"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a complex or real numeric array; got dtype {dtype_name}", "doc": "Real or complex argument, an array of any rank or a number."},
+        {"name": "out", "role": "data", "dtypes": ["F32", "F64", "C64", "C128"], "shape": "[...]", "optional": true, "inplace": true, "device_write": true, "pack": {"address": 3}, "rank_pack": {"int": 30}, "extents_pack": {"int": 31}, "dtype_pack": {"int": 39}, "dtype_text": "TypeError: mojolearn.special.{fn}: out has dtype code {dtype}; the result is written to a float32, float64, complex64 or complex128 array of its own dtype", "doc": "Optional destination of the result's shape and dtype, written in place; the call then returns it."}
+      ],
+      "outputs": [
+        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The function of every element, x's shape: float32 for a float32 array, else float64; complex64 or complex128 for a complex argument, as given. May hold NaN or an infinity where the function does."}
+      ]
     },
     {
       "name": "erfi",
-      "doc": "The imaginary error function -i erf(i x) = 2 / sqrt(pi) times the integral of exp(t^2) from 0 to x, element by element (scipy.special.erfi); odd, infinite above 26.7. Below 1e-14 relative. Example: erfi(1.0) is 1.6504257587975428.",
-      "signature": ["z", "out", "*", "where", "casting", "device"], "entry": {"operation": 16}, "arrays": ["z", "out"]
+      "doc": "The imaginary error function -i erf(i x) = 2 / sqrt(pi) times the integral of exp(t^2) from 0 to x, element by element (scipy.special.erfi); odd, infinite above 26.7. Below 1e-14 relative. A complex argument gives a complex value, accurate relative to its magnitude. Example: erfi(1.0) is 1.6504257587975428.",
+      "signature": ["z", "out", "*", "where", "casting", "device"], "entry": {"operation": 16},
+      "arrays": [
+        {"name": "z", "role": "data", "dtypes": ["F32", "F64", "C64", "C128"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a complex or real numeric array; got dtype {dtype_name}", "doc": "Real or complex argument, an array of any rank or a number."},
+        {"name": "out", "role": "data", "dtypes": ["F32", "F64", "C64", "C128"], "shape": "[...]", "optional": true, "inplace": true, "device_write": true, "pack": {"address": 3}, "rank_pack": {"int": 30}, "extents_pack": {"int": 31}, "dtype_pack": {"int": 39}, "dtype_text": "TypeError: mojolearn.special.{fn}: out has dtype code {dtype}; the result is written to a float32, float64, complex64 or complex128 array of its own dtype", "doc": "Optional destination of the result's shape and dtype, written in place; the call then returns it."}
+      ],
+      "outputs": [
+        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The function of every element, z's shape: float32 for a float32 array, else float64; complex64 or complex128 for a complex argument, as given. May hold NaN or an infinity where the function does."}
+      ]
     },
     {
       "name": "dawsn",
-      "doc": "Dawson's integral exp(-x^2) times the integral of exp(t^2) from 0 to x, element by element (scipy.special.dawsn); odd, about 1 / (2 x) for a large x. Below 1e-14 relative. Example: dawsn(1.0) is 0.5380795069127684.",
-      "signature": ["x", "out", "*", "where", "casting", "device"], "entry": {"operation": 17}, "arrays": ["x", "out"]
+      "doc": "Dawson's integral exp(-x^2) times the integral of exp(t^2) from 0 to x, element by element (scipy.special.dawsn); odd, about 1 / (2 x) for a large x. Below 1e-14 relative. A complex argument gives a complex value, accurate relative to its magnitude. Example: dawsn(1.0) is 0.5380795069127684.",
+      "signature": ["x", "out", "*", "where", "casting", "device"], "entry": {"operation": 17},
+      "arrays": [
+        {"name": "x", "role": "data", "dtypes": ["F32", "F64", "C64", "C128"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a complex or real numeric array; got dtype {dtype_name}", "doc": "Real or complex argument, an array of any rank or a number."},
+        {"name": "out", "role": "data", "dtypes": ["F32", "F64", "C64", "C128"], "shape": "[...]", "optional": true, "inplace": true, "device_write": true, "pack": {"address": 3}, "rank_pack": {"int": 30}, "extents_pack": {"int": 31}, "dtype_pack": {"int": 39}, "dtype_text": "TypeError: mojolearn.special.{fn}: out has dtype code {dtype}; the result is written to a float32, float64, complex64 or complex128 array of its own dtype", "doc": "Optional destination of the result's shape and dtype, written in place; the call then returns it."}
+      ],
+      "outputs": [
+        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The function of every element, x's shape: float32 for a float32 array, else float64; complex64 or complex128 for a complex argument, as given. NaN for NaN."}
+      ]
     },
     {
       "name": "wofz",
-      "doc": "The Faddeeva function w(z) = exp(-z^2) erfc(-i z), element by element (scipy.special.wofz). The argument is complex or real; the result is complex64 (SciPy answers complex128 for a double argument): each part is computed in float64 and rounded once. Below the real axis it grows as exp(Im(z)^2 - Re(z)^2) does and overflows to an infinity. A real float64 argument is used as given; a complex128 one is converted to complex64 once. Example: wofz(1j) is 0.42758358 (erfcx(1)), and wofz(1.0) is 0.36787945 + 0.60715771j.",
+      "doc": "The Faddeeva function w(z) = exp(-z^2) erfc(-i z), element by element (scipy.special.wofz). The argument is complex or real; the result is complex64 for a complex64 or float32 array, else complex128, computed in float64. About 1e-15 relative in the upper half plane; below the real axis it grows as exp(Im(z)^2 - Re(z)^2) does, its error with the size of that exponent, and overflows to an infinity. Example: wofz(1j) is 0.427583576155807 (erfcx(1)), and wofz(1.0) is 0.36787944117144233 + 0.6071577058413937j.",
       "signature": ["z", "out", "*", "where", "casting", "device"], "entry": {"operation": 18},
       "arrays": [
-        {"name": "z", "role": "data", "dtypes": ["F32", "F64", "I32", "I64", "C64"], "cast": "C64", "cast_from": ["C128"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a complex or real numeric array; got dtype {dtype_name}", "doc": "Complex or real argument, an array of any rank or a number."},
-        {"name": "out", "role": "data", "dtypes": ["C64"], "shape": "[...]", "optional": true, "inplace": true, "device_write": true, "pack": {"address": 3}, "rank_pack": {"int": 30}, "extents_pack": {"int": 31}, "dtype_pack": {"int": 39}, "dtype_text": "TypeError: mojolearn.special.{fn}: out has dtype code {dtype}; the result is written to a complex64 array", "doc": "Optional complex64 destination of z's shape, written in place; the call then returns it."}
+        {"name": "z", "role": "data", "dtypes": ["F32", "F64", "C64", "C128"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a complex or real numeric array; got dtype {dtype_name}", "doc": "Complex or real argument, an array of any rank or a number."},
+        {"name": "out", "role": "data", "dtypes": ["C64", "C128"], "shape": "[...]", "optional": true, "inplace": true, "device_write": true, "pack": {"address": 3}, "rank_pack": {"int": 30}, "extents_pack": {"int": 31}, "dtype_pack": {"int": 39}, "dtype_text": "TypeError: mojolearn.special.{fn}: out has dtype code {dtype}; the result is written to a complex64 or complex128 array of its own dtype", "doc": "Optional destination of z's shape and the result's dtype, written in place; the call then returns it."}
       ],
       "outputs": [
-        {"name": "result", "kind": "data", "dtype": "C64", "shape": "[...]", "entry": true, "doc": "w of every element, complex64, z's shape. May hold NaN or an infinity where the function does."}
+        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "w of every element, z's shape: complex64 for a complex64 or float32 array, else complex128. May hold NaN or an infinity where the function does."}
       ]
     },
     {
@@ -207,7 +234,7 @@
     },
     {
       "name": "cosm1",
-      "doc": "cos(x) - 1 without the cancellation near x = 0, element by element (scipy.special.cosm1): a few units in the last place. NaN at +-inf, and from 2^53 on, where a float64 no longer resolves the angle. Example: cosm1(1e-9) is -5e-19, where cos(1e-9) - 1 is 0.",
+      "doc": "cos(x) - 1 without the cancellation near x = 0, element by element (scipy.special.cosm1): a few units in the last place at every finite x, however large. NaN at +-inf. Example: cosm1(1e-9) is -5e-19, where cos(1e-9) - 1 is 0.",
       "signature": ["x", "out", "*", "where", "casting", "device"], "entry": {"operation": 27}, "arrays": ["x", "out"]
     },
     {
@@ -228,12 +255,12 @@
     },
     {
       "name": "sindg",
-      "doc": "The sine of an angle in degrees, element by element (scipy.special.sindg): the angle is reduced exactly, whatever its size (SciPy answers 0 above 1e14), and the value is exact at the multiples of 90. A unit or two in the last place. NaN at +-inf. Example: sindg([90.0, 180.0]) is [1.0, 0.0].",
+      "doc": "The sine of an angle in degrees, element by element (scipy.special.sindg): the angle is reduced exactly, whatever its size (SciPy answers 0 above 1e14), and the value is exact at the multiples of 30 and 45 whose sine is 0, 1/2 or 1 and correctly rounded at 45. A unit or two in the last place. NaN at +-inf. Example: sindg([90.0, 180.0]) is [1.0, 0.0].",
       "signature": ["x", "out", "*", "where", "casting", "device"], "entry": {"operation": 31}, "arrays": ["x", "out"]
     },
     {
       "name": "cosdg",
-      "doc": "The cosine of an angle in degrees, element by element (scipy.special.cosdg): the angle is reduced exactly, whatever its size (SciPy answers 0 above 1e14), and the value is exact at the multiples of 90. A unit or two in the last place. NaN at +-inf. Example: cosdg([90.0, 180.0]) is [0.0, -1.0].",
+      "doc": "The cosine of an angle in degrees, element by element (scipy.special.cosdg): the angle is reduced exactly, whatever its size (SciPy answers 0 above 1e14), and the value is exact at the multiples of 30 and 45 whose cosine is 0, 1/2 or 1 and correctly rounded at 45. A unit or two in the last place. NaN at +-inf. Example: cosdg([90.0, 180.0]) is [0.0, -1.0].",
       "signature": ["x", "out", "*", "where", "casting", "device"], "entry": {"operation": 32}, "arrays": ["x", "out"]
     },
     {
