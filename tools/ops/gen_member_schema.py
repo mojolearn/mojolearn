@@ -3554,7 +3554,10 @@ def check_wave1_method(e, m, w):
     if "python_result" in m and m["python_result"] not in ("dict", "iter_values", "iter_items", "flat_dict",
                                                               "names_dict", "names_values", "names_items",
                                                               "list", "lists", "bytes_list", "text_list",
-                                                              "module_values", "module_items", "incompatible_keys"):
+                                                              "module_values", "module_items", "incompatible_keys",
+                                                              "bunch"):
+        # (lane w707a: "bunch", cost_complexity_pruning_path's answer: scikit-learn's Bunch, a dict of the outputs whose
+        # keys are attributes too)
         # (lane wire-gen2, nn2a2: Sequential.parameters / named_parameters: the fields' values / (name, value) pairs)
         # (lane integ2, nn2b2 W2: "flat_dict", the fields' dotted names nested back into Python's dict: a torch
         # optimizer's state_dict, rank-1 fields lists, betas / scalars tuples, a dict's leaves numbered ".k")
@@ -3565,7 +3568,8 @@ def check_wave1_method(e, m, w):
                    "the counts output, pieces cut at the offsets field), \"text_list\" (the U8 output cut by the "
                    "lengths output, each piece one UTF-8 text), \"module_values\" / \"module_items\" (a model's own "
                    "parameters, which an optimizer binds to, iterated as the fields' read-only values / pairs) or "
-                   "\"incompatible_keys\" (two TEXT outputs as PyTorch's (missing_keys, unexpected_keys) NamedTuple)")
+                   "\"incompatible_keys\" (two TEXT outputs as PyTorch's (missing_keys, unexpected_keys) NamedTuple) or "
+                   "\"bunch\" (the RESULT's fields as a dict whose keys are attributes too, scikit-learn's Bunch)")
     if m.get("python_result") == "incompatible_keys" and [o.get("dtype") for o in m.get("outputs", [])] != ["TEXT",
                                                                                                           "TEXT"]:
         problem(w, "python_result \"incompatible_keys\" reads two TEXT outputs (missing_keys, unexpected_keys)")
