@@ -12,13 +12,16 @@ expected value is written out by hand from the inputs here:
   nested lists        (core/array_nested.mojo) a 2 x 3 list's extents and int32 elements, float16 halves rounded to
                       even, an empty list of lists, a bare number; refused: lists that are not rectangular, real numbers
                       for an integer dtype, a number out of range
+  a table of numbers  (core/table_matrix.mojo) columns of an R data frame as one column-major matrix in their own type,
+                      NA as NaN beside a real column and its own word among integers; one column by pointer
   date-times out      (core/result_store.mojo `result_copy_times`) nanoseconds as float64 seconds: a fraction kept, a
                       time before 1970, NaT as NaN"""
 from std.memory import unsafe_memcpy
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
 from core.array_nested import array_nested
-from core.member_dtypes import MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_DATETIME_NS
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_DATETIME_NS, MEMBER_BOOL32
+from core.table_matrix import table_matrix, TABLE_MATRIX_NUMBERS
 from core.result_array import ResultArray
 from core.result_store import result_copy_times
 from core.text_column import text_column_lengths
@@ -263,6 +266,115 @@ def test_date_times_leave_as_seconds() raises:
     require(out[0] == 1.5 and out[1] == -0.25 and out[2] != out[2], "seconds: " + String(out[0]) + ", " + String(out[1]))
     _ = len(desc)
     _ = len(out)
+
+
+comptime _INT_MIN = Int32(-2147483647) - Int32(1)
+
+
+def _numbers_table(columns: List[List[Int]], rows: Int, mut words: List[Int64]) -> Int:
+    """A `mojolearn_table` of one NUMBERS piece a column, each given as {address, dtype, flags, stride}, laid out in
+    `words` (the table's six, twelve a piece, a rank-1 descriptor's twenty-two each); its address."""
+    var n = len(columns)
+    words = List[Int64](length=6 + 34 * n, fill=Int64(0))
+    var base = Int(words.unsafe_ptr())
+    words[0] = Int64(rows)
+    words[1] = Int64(n)
+    words[2] = Int64(n)
+    words[3] = Int64(base + 8 * 6)
+    for j in range(n):
+        var at = 6 + 12 * j
+        var d = 6 + 12 * n + 22 * j
+        words[at] = Int64(TABLE_MATRIX_NUMBERS)
+        words[at + 1] = Int64(j)
+        words[at + 2] = Int64(rows)
+        words[at + 4] = Int64(base + 8 * d)
+        words[d] = Int64(columns[j][0])
+        words[d + 1] = Int64(columns[j][1])
+        words[d + 2] = Int64(1)
+        words[d + 4] = Int64(columns[j][2])
+        words[d + 6] = Int64(rows)
+        words[d + 14] = Int64(columns[j][3])
+    return base
+
+
+def test_a_table_of_numbers_is_the_matrix_its_columns_spell() raises:
+    # R's data.frame(a = c(1L, NA, 3L), b = c(0.5, 1, 2), c = c(TRUE, FALSE, TRUE)); 4: the NA mark
+    var a: List[Int32] = [1, _INT_MIN, 3]
+    var b: List[Float64] = [0.5, 1.0, 2.0]
+    var c: List[Int32] = [1, 0, 1]
+    var ints: List[Int] = [Int(a.unsafe_ptr()), MEMBER_I32, 4, 4]
+    var reals: List[Int] = [Int(b.unsafe_ptr()), MEMBER_F64, 0, 8]
+    var flags: List[Int] = [Int(c.unsafe_ptr()), MEMBER_BOOL32, 4, 4]
+    var table = List[Int64]()
+    var desc = List[Int64]()
+    var held = List[UInt64]()
+    # with a real column: float64, NA as NaN, column after column
+    var three: List[List[Int]] = [ints.copy(), reals.copy(), flags.copy()]
+    require(table_matrix(_numbers_table(three, 3, table), False, desc, held), "three number columns are a matrix")
+    require(Int(desc[1]) == MEMBER_F64 and Int(desc[2]) == 2 and Int(desc[4]) == 0 and Int(desc[6]) == 3
+            and Int(desc[7]) == 3 and Int(desc[14]) == 8 and Int(desc[15]) == 24, "the float64 matrix's words")
+    var p = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(desc[0]))
+    require(p[0] == 1.0 and p[1] != p[1] and p[2] == 3.0, "the integers, NA as NaN")
+    require(p[3] == 0.5 and p[4] == 1.0 and p[5] == 2.0, "the doubles")
+    require(p[6] == 1.0 and p[7] == 0.0 and p[8] == 1.0, "the logicals")
+    # integers and logicals: int32, NA its own word and the mark kept
+    var two: List[List[Int]] = [ints.copy(), flags.copy()]
+    require(table_matrix(_numbers_table(two, 3, table), False, desc, held), "two whole-number columns are a matrix")
+    require(Int(desc[1]) == MEMBER_I32 and Int(desc[4]) == 4 and Int(desc[15]) == 12, "the int32 matrix's words")
+    var q = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(desc[0]))
+    require(q[0] == 1 and q[1] == _INT_MIN and q[2] == 3 and q[3] == 1 and q[4] == 0 and q[5] == 1, "the int32 matrix")
+    # one column is its own memory, here every second element of b read backwards: 2, 0.5
+    held = List[UInt64]()
+    var back: List[Int] = [Int(b.unsafe_ptr()) + 16, MEMBER_F64, 0, -16]
+    var one: List[List[Int]] = [back.copy()]
+    require(table_matrix(_numbers_table(one, 2, table), False, desc, held), "one number column is a matrix")
+    require(Int(desc[0]) == Int(b.unsafe_ptr()) + 16 and Int(desc[14]) == -16 and Int(desc[7]) == 1 and len(held) == 0,
+            "one column by pointer")
+    # beside another column it is copied by its stride
+    var pair: List[List[Int]] = [back.copy(), back.copy()]
+    require(table_matrix(_numbers_table(pair, 2, table), False, desc, held), "two stepped columns are a matrix")
+    var r = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(desc[0]))
+    require(r[0] == 2.0 and r[1] == 0.5 and r[2] == 2.0 and r[3] == 0.5, "stepped columns")
+    # a sizing question copies nothing; a column of cells, or fewer rows than the table's, is not this body's
+    held = List[UInt64]()
+    require(table_matrix(_numbers_table(three, 3, table), True, desc, held) and len(held) == 0, "a sizing question")
+    table[6] = Int64(2)
+    require(not table_matrix(Int(table.unsafe_ptr()), False, desc, held), "a table with a column of cells")
+    table[6] = Int64(TABLE_MATRIX_NUMBERS)
+    table[0] = Int64(4)
+    require(not table_matrix(Int(table.unsafe_ptr()), False, desc, held), "columns shorter than the table")
+    _ = len(a)
+    _ = len(b)
+    _ = len(c)
+    _ = len(table)
+    _ = len(held)
+
+
+def test_a_wide_split_of_a_number_table_moves_no_value() raises:
+    # 3 columns of 30000 rows, value 100000 j + r: float32, float64, float32, so the matrix is float64
+    var rows = 30000
+    var narrow = List[Float32](length=2 * rows, fill=Float32(0.0))
+    var wide = List[Float64](length=rows, fill=0.0)
+    for r in range(rows):
+        narrow[r] = Float32(r)
+        wide[r] = Float64(100000 + r)
+        narrow[rows + r] = Float32(200000 + r)
+    var first: List[Int] = [Int(narrow.unsafe_ptr()), MEMBER_F32, 0, 4]
+    var second: List[Int] = [Int(wide.unsafe_ptr()), MEMBER_F64, 0, 8]
+    var third: List[Int] = [Int(narrow.unsafe_ptr()) + 4 * rows, MEMBER_F32, 0, 4]
+    var columns: List[List[Int]] = [first.copy(), second.copy(), third.copy()]
+    var table = List[Int64]()
+    var desc = List[Int64]()
+    var held = List[UInt64]()
+    require(table_matrix(_numbers_table(columns, rows, table), False, desc, held), "three real columns are a matrix")
+    var p = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(desc[0]))
+    for j in range(3):
+        for r in range(rows):
+            require(p[j * rows + r] == Float64(100000 * j + r), "column " + String(j) + ", row " + String(r))
+    _ = len(narrow)
+    _ = len(wide)
+    _ = len(table)
+    _ = len(held)
 
 
 def main() raises:

@@ -99,7 +99,7 @@ centers <- function(.model, ...) UseMethod("centers")
     }
     # lane w711a: a data frame of numbers goes as its columns too, lent as R holds them; the core reads them as the matrix
     # they spell, in their own type (as.matrix, a copy of every column here, is deleted). (No columns: nothing to lend)
-    if (!length(X)) return(matrix(0, nrow(X), 0L))
+    if (!length(X)) return(matrix(numeric(0), nrow(X), 0L))
     class(X) <- unique(c("mojolearn_table", class(X)))
     return(X)
   }

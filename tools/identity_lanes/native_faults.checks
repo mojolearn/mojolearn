@@ -2485,5 +2485,8 @@ checks/native_tests/adapters_core_check.mojo	core/sabotage/w711_text_fixed_offse
 checks/native_tests/adapters_core_check.mojo	core/sabotage/w711_text_lengths_shift.patch
 # w711-nested-rect-unchecked: core/array_nested.mojo takes lists of unequal lengths as rows; test_a_nested_list_is_one_array FAILS
 checks/native_tests/adapters_core_check.mojo	core/sabotage/w711_nested_rect_unchecked.patch
+# w711a-table-matrix-reversed: core/table_matrix.mojo lays a table of numbers out with its columns last first;
+# test_a_table_of_numbers_is_the_matrix_its_columns_spell FAILS
+checks/native_tests/adapters_core_check.mojo	core/sabotage/w711a_table_matrix_reversed.patch
 # w711-times-fraction-dropped: core/result_store.mojo `result_copy_times` answers whole seconds; test_date_times_leave_as_seconds FAILS
 checks/native_tests/adapters_core_check.mojo	core/sabotage/w711_times_fraction_dropped.patch

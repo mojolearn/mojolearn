@@ -125,9 +125,10 @@ into one UTF-8 buffer; an NA label is refused by the glue, a value the core cann
 every label, text and numbers alike. Tables (R/frames.R): a fit from named columns keeps
 the names in the R model (the core's schema has no feature names) and a later call with a named table is
 reordered to them by name, a missing / unseen / repeated name refused; outputs keep the input's row names; a core
-NaN refusal of an input holding R's NA says so. THE TABLE X (src/capi/mojolearn_core.h "A TABLE X"): a data frame with
-character or factor columns is passed as ONE borrowed `mojolearn_table` (`MOJOLEARN_X_TABLE`), column by column, never
-made a matrix: double columns by pointer (integer and logical ones as doubles, R's NA kept NaN), a factor by its
+NaN refusal of an input holding R's NA says so. THE TABLE X (src/capi/mojolearn_core.h "A TABLE X"): a data frame is
+passed as ONE borrowed `mojolearn_table` (`MOJOLEARN_X_TABLE`), column by column, never made a matrix in R (the library
+reads one of numbers alone as the matrix its columns spell, in their own type): double, integer and logical columns by
+pointer (R's NA read as NaN), a factor by its
 integer codes with `MOJOLEARN_COLUMN_ONE_BASED` (NA_integer_ missing; no code shifted) and its levels, a character
 column laid out once as text cells (NA_character_ the missing category). Gradient boosting reads them where
 `cat_features` names them (fit, predict, and a fit's `eval_set` X); every other estimator's core refuses a text column

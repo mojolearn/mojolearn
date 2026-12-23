@@ -1099,7 +1099,9 @@ test_that("a data frame of numbers is lent as its columns: no matrix made in R, 
   m <- fit(linear_regression(), df, df$a)
   # one NUMBERS piece a column, six rows each, columns 0 and 1
   expect_true(has(last_x(), "layout=table", "shape=6x2", "pieces=NUMBERS@0:6,NUMBERS@1:6"), info = last_x())
-  # the second and third predict give the kept form's word (the stand-in refuses one for a table that is no matrix)
+  # without names (a call with no keyword) the second and third predict give the kept form's word, which the stand-in
+  # refuses for a table that is no matrix
+  m$feature_names <- NULL
   first <- predict(m, df)
   expect_identical(predict(m, df), first)
   expect_identical(predict(m, df), first)
