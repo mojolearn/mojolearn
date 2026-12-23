@@ -1,0 +1,6 @@
+{
+  "module": "stats.fisk", "template": "stats_continuous",
+  "row": {"name": "fisk", "title": "Fisk (log-logistic)", "code": 22, "shapes": [{"name": "c", "doc": "Shape parameter c > 0 (array_like)."}],
+    "law": "1 / (1 + z^(-c)), z = (x - loc) / scale >= 0", "density": "c z^(-c - 1) / ((1 + z^(-c))^2 scale)", "domain": "scale or c is not positive"},
+  "functions": [{"name": "pdf"}, {"name": "logpdf"}, {"name": "cdf", "example": "stats.fisk.cdf(2.0, 1.0) is 2 / 3 = 0.6666666666666666."}, {"name": "logcdf"}, {"name": "sf"}, {"name": "logsf"}, {"name": "ppf"}, {"name": "isf"}, {"name": "mean"}, {"name": "var"}, {"name": "std"}, {"name": "median"}, {"name": "support"}, {"name": "interval"}, {"name": "stats"}, {"name": "moment"}, {"name": "entropy"}, {"name": "rvs"}]
+}

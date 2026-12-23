@@ -6,7 +6,7 @@ uniform, lognorm, gamma, weibull_min, rayleigh, laplace, logistic and gumbel_r: 
 table "mojolearn.stats.ktests.v1", whose entry (x_prep/stats_ktests_entry.mojo) calls `stats_fit_run`.
 
 THE REQUEST, that entry's: address 0 the data (float32, any rank, read flat); floats 0 f0 (the shape parameter held), 1 floc,
-2 fscale; ints 26, 27, 28: 1 where that one is not given.
+2 fscale; ints 26, 27, 28: 1 where that one is given (0: None).
 THE RESULT: the shape parameter where there is one, loc, scale.
 
 THE ESTIMATES. Closed from the sample's sums: norm, expon, uniform, laplace (the median), lognorm at a given loc (the mean and
@@ -60,9 +60,9 @@ comptime SF_FIT_GUMBEL_R = 9
 comptime SF_FIT_COUNT = 10
 comptime _NAMES = "norm expon uniform lognorm gamma weibull_min rayleigh laplace logistic gumbel_r"
 
-comptime _Q_NO_SHAPE = 26
-comptime _Q_NO_LOC = 27
-comptime _Q_NO_SCALE = 28
+comptime _Q_HAS_SHAPE = 26
+comptime _Q_HAS_LOC = 27
+comptime _Q_HAS_SCALE = 28
 comptime _F_SHAPE = 0
 comptime _F_LOC = 1
 comptime _F_SCALE = 2
@@ -291,9 +291,9 @@ def stats_fit_run(code: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int)
         at += 1
     var where = "mojolearn.stats." + name + ".fit"
     var shaped = code == SF_FIT_LOGNORM or code == SF_FIT_GAMMA or code == SF_FIT_WEIBULL_MIN
-    var has_shape = shaped and q[_Q_NO_SHAPE] == 0
-    var has_loc = q[_Q_NO_LOC] == 0
-    var has_scale = q[_Q_NO_SCALE] == 0
+    var has_shape = shaped and q[_Q_HAS_SHAPE] != 0
+    var has_loc = q[_Q_HAS_LOC] != 0
+    var has_scale = q[_Q_HAS_SCALE] != 0
     if has_loc and has_scale and (has_shape or not shaped):
         raise Error("ValueError: All parameters fixed. There is nothing to optimize.")
     var shape = dw(f[_F_SHAPE]) if has_shape else D64_ONE

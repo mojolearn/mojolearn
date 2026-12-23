@@ -1,0 +1,6 @@
+{
+  "module": "stats.rayleigh", "template": "stats_fit",
+  "row": {"name": "rayleigh", "title": "Rayleigh", "code": 6, "shapes": [], "without_loc": "None estimates it",
+    "estimate": "scale the root of half the mean squared distance from loc, and loc, where it is free, the root of the likelihood equation below the smallest value"},
+  "functions": [{"name": "fit", "example": "stats.rayleigh.fit([1.0, 7.0], floc=0) is (0.0, sqrt(12.5))."}]
+}

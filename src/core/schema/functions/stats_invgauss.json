@@ -1,0 +1,6 @@
+{
+  "module": "stats.invgauss", "template": "stats_continuous",
+  "row": {"name": "invgauss", "title": "inverse Gaussian", "code": 15, "shapes": [{"name": "mu", "doc": "Shape parameter mu > 0, the mean at scale 1 (array_like)."}],
+    "law": "ndtr((z / mu - 1) / sqrt(z)) + exp(2 / mu) ndtr(-(z / mu + 1) / sqrt(z)), z = (x - loc) / scale > 0", "density": "exp(-(z - mu)^2 / (2 z mu^2)) / (sqrt(2 pi z^3) scale)", "domain": "scale or mu is not positive"},
+  "functions": [{"name": "pdf"}, {"name": "logpdf"}, {"name": "cdf", "example": "stats.invgauss.cdf(1.0, 1.0) is 1/2 + exp(2) ndtr(-2) = 0.6681020012231706."}, {"name": "logcdf"}, {"name": "sf"}, {"name": "logsf"}, {"name": "ppf"}, {"name": "isf"}, {"name": "mean"}, {"name": "var"}, {"name": "std"}, {"name": "median"}, {"name": "support"}, {"name": "interval"}, {"name": "stats"}, {"name": "moment"}, {"name": "entropy"}, {"name": "rvs"}]
+}

@@ -1,0 +1,6 @@
+{
+  "module": "stats.gamma", "template": "stats_fit",
+  "row": {"name": "gamma", "title": "gamma", "code": 4, "shapes": [{"name": "a", "doc": "Shape parameter a > 0."}], "without_loc": "it must be given, since with the location free the likelihood has no maximum (for a shape below 1 it grows without bound as the location nears the smallest value)",
+    "estimate": "a the root of log(a) - digamma(a) = log(mean) - mean(log) over data - floc, and scale the mean over a"},
+  "functions": [{"name": "fit", "example": "stats.gamma.fit([1.0, 2.0, 3.0], f0=2.0, floc=0) is (2.0, 0.0, 1.0)."}]
+}

@@ -1,0 +1,6 @@
+{
+  "module": "stats.laplace", "template": "stats_fit",
+  "row": {"name": "laplace", "title": "Laplace", "code": 7, "shapes": [], "without_loc": "None estimates it",
+    "estimate": "loc the median and scale the mean distance from loc"},
+  "functions": [{"name": "fit", "example": "stats.laplace.fit([1.0, 2.0, 6.0]) is (2.0, 5 / 3)."}]
+}

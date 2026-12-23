@@ -1,0 +1,6 @@
+{
+  "module": "stats.weibull_max", "template": "stats_continuous",
+  "row": {"name": "weibull_max", "title": "Weibull maximum", "code": 4, "shapes": [{"name": "c", "doc": "Shape parameter c > 0 (array_like)."}],
+    "law": "exp(-(-z)^c), z = (x - loc) / scale <= 0", "density": "c (-z)^(c - 1) exp(-(-z)^c) / scale", "domain": "scale or c is not positive"},
+  "functions": [{"name": "pdf"}, {"name": "logpdf"}, {"name": "cdf", "example": "stats.weibull_max.cdf(-1.0, 2.0) is exp(-1) = 0.36787944117144233."}, {"name": "logcdf"}, {"name": "sf"}, {"name": "logsf"}, {"name": "ppf"}, {"name": "isf"}, {"name": "mean"}, {"name": "var"}, {"name": "std"}, {"name": "median"}, {"name": "support"}, {"name": "interval"}, {"name": "stats"}, {"name": "moment"}, {"name": "entropy"}, {"name": "rvs"}]
+}

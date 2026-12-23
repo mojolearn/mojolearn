@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
-"""tools/ops/function_schema_file.py -- a function schema file's "shared" words (lane w705b, 2026-12-23).
+"""tools/ops/function_schema_file.py -- what a function schema file states once (lane w705b, 2026-12-23): its "shared"
+words, and (lane w745) the template its functions are rows of.
 
 A file of src/core/schema/functions/*.json may state once what its functions have in common (the methods of one
 distribution: the same loc, scale, device and entry in every one):
@@ -11,21 +12,172 @@ distribution: the same loc, scale, device and entry in every one):
   arrays,   an entry of a function's "arrays" / "params" that is a string is the shared spec of that name, its "name"
   params    added
 
-`expand(doc)` writes them out, so every reader sees whole functions: tools/ops/gen_function_schema.py (which applies
+A FILE THAT IS A ROW OF A TEMPLATE (lane w745: the 36 further continuous distributions have the same eighteen methods with
+the same words). The file states
+
+    "template": "stats_continuous", "row": {<the row's words>}, "functions": [{"name": "cdf"}, ..]
+
+and src/core/schema/function_templates/<template>.json the functions, each once. A function of the file is the template's
+function of its name with its own keys over it; its "example" is appended to its doc. In every text of the template
+<<word>> is the row's word, and a list item "<<word*>>" is replaced by the items of the row's list. Beside the row's own
+words there are, from its "shapes" ([{"name", "doc"}]): <<call>> ("a, b, "), <<over>> ("a, b, loc and scale"),
+<<shapes*>> (their names), <<shape_outputs*>> (one float64 output each) and <<held*>> (f0, f1 ..).
+A template's function names its "group", {"entry", "base", "stride", "ranks", "extents", "dtypes", "slots", "third"}: its
+"operation" is relative (base + stride * the row's "code" + operation), and an array with a "slot" gets the request words of
+that slot (address slot, rank word ranks + slot, extents from extents + 8 slot, dtype word dtypes + slot); the row's shapes
+stand in the group's "slots", the third in the words of "third" where the group states them.
+
+`expand(doc)` writes both out, so every reader sees whole functions: tools/ops/gen_function_schema.py (which applies
 rule zero to the result), gen_verify_table.py, verify_fixture_cost.py and api_coverage_audit.py read a file through it. A
-file without "shared" is returned as it is.
+file with neither is returned as it is. (tools/sabotage_patches_apply_check.py reads only the module and the functions'
+names, which a row's file states itself.)
+
+`expand_cases(doc)` does the same for a file of conformance cases (src/capi/tests/function_conformance_<lane>.json) with
+"distributions": see there.
 """
 import copy
+import json
+import re
+from pathlib import Path
 
 SHARED_KEYS = {"function", "arrays", "params"}
+TEMPLATE_DIR = Path(__file__).resolve().parents[2] / "src" / "core" / "schema" / "function_templates"
+TEMPLATE_KEYS = {"note", "frozen", "source", "groups", "function", "array", "arrays", "params", "functions"}
+ROW_WORD = re.compile(r"<<(\w+)>>")
+ROW_LIST = re.compile(r"^<<(\w+)\*>>$")
+
+
+def _row_words(row):
+    """The words of a template's texts: the row's own and those its shapes give (module note)."""
+    shapes = [s["name"] for s in row.get("shapes") or []]
+    words = dict(row)
+    words["call"] = "".join(s + ", " for s in shapes)
+    words["over"] = ", ".join(shapes + ["loc"]) + " and scale"
+    words["shapes"] = shapes
+    words["held"] = ["f%d" % k for k in range(len(shapes))]
+    words["shape_outputs"] = [{"name": s["name"], "kind": "data", "dtype": "F64", "shape": "[...]", "entry": True,
+                               "doc": "The estimate of the shape parameter %s (f%d where it is given)." % (s["name"], k)}
+                              for k, s in enumerate(row.get("shapes") or [])]
+    return words
+
+
+def _filled(node, words, found):
+    """`node` with the row's words written into every text and list (module note)."""
+    if isinstance(node, str):
+        def word(match):
+            value = words.get(match.group(1))
+            if not isinstance(value, (str, int)):
+                found.append("the template's <<%s>> is no word of the row" % match.group(1))
+                return ""
+            return str(value)
+        return ROW_WORD.sub(word, node)
+    if isinstance(node, dict):
+        return {k: _filled(v, words, found) for k, v in node.items()}
+    if isinstance(node, list):
+        out = []
+        for item in node:
+            splice = ROW_LIST.match(item) if isinstance(item, str) else None
+            if splice is None:
+                out.append(_filled(item, words, found))
+            elif isinstance(words.get(splice.group(1)), list):
+                out += copy.deepcopy(words[splice.group(1)])
+            else:
+                found.append("the template's <<%s*>> is no list of the row" % splice.group(1))
+        return out
+    return node
+
+
+def _slot_words(group, slot, third):
+    """The request words of an array in slot `slot` of a group (module note)."""
+    if third:
+        return copy.deepcopy(group["third"])
+    return {"pack": {"address": slot}, "rank_pack": {"int": group["ranks"] + slot},
+            "extents_pack": {"int": group["extents"] + 8 * slot}, "dtype_pack": {"int": group["dtypes"] + slot}}
+
+
+def _templated_function(template, row, own, words, found):
+    """The template's function `own["name"]` for the row, `own`'s keys over it (None when the template has none)."""
+    source = next((f for f in template["functions"] if f["name"] == own.get("name")), None)
+    if source is None:
+        found.append("function %s is not one of the template" % own.get("name"))
+        return None
+    filled = _filled({k: v for k, v in source.items() if k not in ("group", "operation")}, words, found)
+    group = template["groups"][source["group"]]
+    whole = copy.deepcopy(template.get("function") or {})
+    whole.update(filled)
+    whole["entry"] = dict(group["entry"], operation=group["base"] + group["stride"] * row["code"] + source["operation"])
+    shapes = {s["name"]: s for s in row.get("shapes") or []}
+    slots = group.get("slots") or []
+    arrays = []
+    for item in whole.get("arrays") or []:
+        name = item if isinstance(item, str) else item.get("name")
+        if name in shapes:
+            k = list(shapes).index(name)
+            spec = {"doc": shapes[name]["doc"]}
+            at = _slot_words(group, slots[k], k == 2 and "third" in group)
+        else:
+            spec = dict((template.get("arrays") or {}).get(name) or {}) if isinstance(item, str) else dict(item)
+            if not spec:
+                found.append("function %s: the template states no array %r" % (own["name"], name))
+                continue
+            spec.pop("name", None)
+            at = _slot_words(group, spec.pop("slot"), False) if "slot" in spec else {}
+        out = {"name": name}
+        if not spec.pop("whole", False):
+            out.update(_filled(template.get("array") or {}, words, found))
+        out.update(at)
+        out.update(_filled(spec, words, found))
+        arrays.append(out)
+    whole["arrays"] = arrays
+    params = []
+    for item in whole.get("params") or []:
+        if isinstance(item, str):
+            spec = (template.get("params") or {}).get(item)
+            if not isinstance(spec, dict):
+                found.append("function %s: the template states no param %r" % (own["name"], item))
+                continue
+            item = dict({"name": item}, **_filled(spec, words, found))
+        params.append(item)
+    whole["params"] = params
+    whole.update({k: copy.deepcopy(v) for k, v in own.items() if k != "example"})
+    if own.get("example"):
+        whole["doc"] = whole["doc"] + " Example: " + own["example"]
+    return whole
+
+
+def _from_template(doc, found):
+    """`doc` with its template written out (module note)."""
+    row = doc.get("row")
+    path = TEMPLATE_DIR / ("%s.json" % doc["template"])
+    if not isinstance(row, dict) or not isinstance(row.get("code"), int) or not path.exists():
+        found.append("template names a file of core/schema/function_templates and row its words, with an integer code")
+        return {k: v for k, v in doc.items() if k not in ("template", "row")}
+    template = json.loads(path.read_text(encoding="utf-8"))
+    if not set(template) <= TEMPLATE_KEYS:
+        found.append("a template's keys are %s" % ", ".join(sorted(TEMPLATE_KEYS)))
+    words = _row_words(row)
+    out = {k: v for k, v in doc.items() if k not in ("template", "row", "functions")}
+    for key in ("frozen", "source"):
+        if key in template and key not in out:
+            out[key] = _filled(template[key], words, found)
+    functions = [_templated_function(template, row, f, words, found) for f in doc.get("functions") or []
+                 if isinstance(f, dict)]
+    out["functions"] = [f for f in functions if f is not None]
+    return out
 
 
 def expand(doc, problems=None):
-    """`doc` with its functions written out and "shared" left out. What is wrong is appended to `problems` (a list),
-    or raised as a ValueError when none is given."""
-    if not isinstance(doc, dict) or "shared" not in doc:
+    """`doc` with its functions written out, "shared", "template" and "row" left out. What is wrong is appended to
+    `problems` (a list), or raised as a ValueError when none is given."""
+    if not isinstance(doc, dict) or ("shared" not in doc and "template" not in doc):
         return doc
     found = [] if problems is None else problems
+    if "template" in doc:
+        doc = _from_template(doc, found)
+    if "shared" not in doc:
+        if problems is None and found:
+            raise ValueError("; ".join(found))
+        return doc
     shared = doc["shared"]
     if not isinstance(shared, dict) or not set(shared) <= SHARED_KEYS or not all(
             isinstance(v, dict) for v in shared.values()):
@@ -64,4 +216,84 @@ def expand(doc, problems=None):
         raise ValueError("; ".join(found))
     out = {k: v for k, v in doc.items() if k != "shared"}
     out["functions"] = functions
+    return out
+
+
+#: `expand_cases`: the methods whose own argument is an array, and its name
+CASE_POINTS = {"cdf": "x", "sf": "x", "pdf": "x", "logpdf": "x", "logcdf": "x", "logsf": "x", "ppf": "q", "isf": "q"}
+#: the methods with parameters only
+CASE_PLAIN = ("mean", "var", "std", "median", "entropy")
+#: the words of the other methods' rows
+CASE_ROWS = {"moment": 3, "stats": 3, "support": 2, "interval": 4, "rvs": 3}
+#: stats' outputs by letter
+CASE_LETTERS = {"m": "mean", "v": "variance", "s": "skewness", "k": "kurtosis"}
+
+
+def _case_array(key, data):
+    """A float64 case array: a number is a rank-0 one, a list a vector."""
+    if isinstance(data, list):
+        return {"key": key, "dtype": "F64", "shape": [len(data)], "rows": len(data), "cols": 0, "data": data}
+    return {"key": key, "dtype": "F64", "shape": [], "rows": 1, "cols": 0, "data": [data]}
+
+
+def _case_expect(name, value, tolerance):
+    """An expected float64 field: a number a scalar, a list a vector."""
+    many = isinstance(value, list)
+    return {"name": name, "shape": [len(value)] if many else [], "values": value if many else [value],
+            "tolerance": tolerance}
+
+
+def expand_cases(doc, problems=None):
+    """A case file's "distributions" written out into its "cases" (lane w745). Each entry is
+        {"name": "weibull_min", "at": {<parameter>: <value>}, "why": <the derivation>, <method>: [<row>, ..], ..}
+    and each row of a method is a case of stats.<name>.<method> at those parameters (CASE_ROWS words, then, where the row
+    states its own, a text: the derivation):
+        cdf, sf, pdf, logpdf, logcdf, logsf, ppf, isf   [points, answers, tolerance]
+        mean, var, std, median, entropy                 [answer, tolerance]
+        moment   [order, answer, tolerance]        stats     [letters, [answers], tolerance]
+        support  [low, high]                       interval  [confidence, low, high, tolerance]
+        rvs      [seed, answer, tolerance]
+    A file without "distributions" is returned as it is."""
+    if not isinstance(doc, dict) or "distributions" not in doc:
+        return doc
+    found = [] if problems is None else problems
+    cases = []
+    for d in doc["distributions"]:
+        at = [_case_array(k, v) for k, v in (d.get("at") or {}).items()]
+        for method, rows in d.items():
+            if method in ("name", "at", "why"):
+                continue
+            function = "stats.%s.%s" % (d.get("name"), method)
+            size = 3 if method in CASE_POINTS else 2 if method in CASE_PLAIN else CASE_ROWS.get(method)
+            for row in rows:
+                if size is None or not isinstance(row, list) or len(row) not in (size, size + 1):
+                    found.append("distributions: %s: a row is %s words and an optional text" % (function, size))
+                    continue
+                why = row[size] if len(row) > size else d.get("why", "")
+                values, arrays, expect = [], list(at), []
+                if method in CASE_POINTS:
+                    arrays.insert(0, _case_array(CASE_POINTS[method], row[0]))
+                    expect = [_case_expect("result", row[1], row[2])]
+                elif method in CASE_PLAIN:
+                    expect = [_case_expect("result", row[0], row[1])]
+                elif method == "moment":
+                    arrays.insert(0, _case_array("order", row[0]))
+                    expect = [_case_expect("result", row[1], row[2])]
+                elif method == "stats":
+                    values = [{"key": "moments", "kind": "str", "text": row[0]}]
+                    expect = [_case_expect(CASE_LETTERS[c], v, row[2]) for c, v in zip(row[0], row[1])]
+                elif method == "support":
+                    expect = [_case_expect("low", row[0], 0), _case_expect("high", row[1], 0)]
+                elif method == "interval":
+                    arrays.insert(0, _case_array("confidence", row[0]))
+                    expect = [_case_expect("low", row[1], row[3]), _case_expect("high", row[2], row[3])]
+                else:  # rvs
+                    values = [{"key": "random_state", "kind": "int", "integer": row[0]}]
+                    expect = [_case_expect("result", row[1], row[2])]
+                cases.append({"function": function, "fixture": why, "values": values, "arrays": arrays,
+                              "expect": expect, "refusal": None})
+    if problems is None and found:
+        raise ValueError("; ".join(found))
+    out = {k: v for k, v in doc.items() if k != "distributions"}
+    out["cases"] = cases + list(doc.get("cases") or [])
     return out

@@ -1,0 +1,6 @@
+{
+  "module": "stats.lognorm", "template": "stats_fit",
+  "row": {"name": "lognorm", "title": "log-normal", "code": 3, "shapes": [{"name": "s", "doc": "Shape parameter s > 0."}], "without_loc": "it must be given, since with the location free the likelihood has no maximum (it grows without bound as the location nears the smallest value)",
+    "estimate": "scale the exponential of the mean of log(data - floc) and s the deviation of those logarithms from log(scale)"},
+  "functions": [{"name": "fit", "example": "stats.lognorm.fit([1.0, 4.0], floc=0) is (log(2), 0.0, 2.0)."}]
+}

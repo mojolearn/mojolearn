@@ -16,7 +16,7 @@ THE REQUEST (borrowed until return):
             1, 2 the shape parameters, 3 loc, 4 scale (0: absent), 5 expect's ub, 6 stats' moments text or rvs' size
             (float64 lengths; 0: None), 7 the column's compute entry (the route row's companion)
   ints (STATS_DIST_INTS): 0 .. 5 the operands' ranks, 6 + 8 k operand k's extents, 54 + k its dtype word, 60 the text's
-            bytes or the size's length, 61 expect's conditional, 62 rvs' seed, 63 1 for rvs' random_state None
+            bytes or the size's length, 61 expect's conditional, 62 rvs' seed, 63 1 when rvs' random_state is given (0: None)
   floats    none
 THE RESULT WORD: the RESULT handle this entry mints: `result`, or support's and interval's `low`, `high`, or stats'
 `mean`, `variance`, `skewness`, `kurtosis`, those the letters of `moments` name.
@@ -92,7 +92,8 @@ comptime _I_DTYPE = 54
 comptime _I_EXTRA_COUNT = 60
 comptime _I_CONDITIONAL = 61
 comptime _I_SEED = 62
-comptime _I_SEED_NONE = 63
+#: 1 when a random_state was given (the schema's none_flag_word: core/member_schema.mojo `_put_modifiers`)
+comptime _I_SEED_GIVEN = 63
 comptime _CHECK_CHUNK = 4096
 comptime _MAX_ELEMENTS = 9007199254740992  # 2**53
 
@@ -362,7 +363,8 @@ def _run(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall) raise
         result_shape = _rvs_shape(a, q, where, result_shape)
         for j in range(len(shapes)):  # small-loop(the parameters: their leading ones may pass the size's rank)
             shapes[j] = _without_leading_ones(shapes[j])
-        plan[DP_SEED] = seed_of_none(SEED_NONE_SAMPLER, where) if q[_I_SEED_NONE] != 0 else UInt64(q[_I_SEED])
+        # (lane w742: the flag was read as 1 for None, so a given seed drew seed 0's values)
+        plan[DP_SEED] = UInt64(q[_I_SEED]) if q[_I_SEED_GIVEN] != 0 else seed_of_none(SEED_NONE_SAMPLER, where)
     if len(result_shape) > TAILS_RANK_MAX:
         raise Error("ValueError: " + where + ": the result has " + String(len(result_shape))
                     + " axes; the C interface holds arrays of at most " + String(TAILS_RANK_MAX))

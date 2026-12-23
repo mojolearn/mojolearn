@@ -1,0 +1,6 @@
+{
+  "module": "stats.loggamma", "template": "stats_continuous",
+  "row": {"name": "loggamma", "title": "log-gamma", "code": 21, "shapes": [{"name": "c", "doc": "Shape parameter c > 0 (array_like)."}],
+    "law": "gammainc(c, exp(z)), z = (x - loc) / scale", "density": "exp(c z - exp(z)) / (Gamma(c) scale)", "domain": "scale or c is not positive"},
+  "functions": [{"name": "pdf"}, {"name": "logpdf"}, {"name": "cdf", "example": "stats.loggamma.cdf(0.0, 1.0) is 1 - exp(-1) = 0.6321205588285577."}, {"name": "logcdf"}, {"name": "sf"}, {"name": "logsf"}, {"name": "ppf"}, {"name": "isf"}, {"name": "mean"}, {"name": "var"}, {"name": "std"}, {"name": "median"}, {"name": "support"}, {"name": "interval"}, {"name": "stats"}, {"name": "moment"}, {"name": "entropy"}, {"name": "rvs"}]
+}

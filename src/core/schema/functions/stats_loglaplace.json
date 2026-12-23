@@ -1,0 +1,6 @@
+{
+  "module": "stats.loglaplace", "template": "stats_continuous",
+  "row": {"name": "loglaplace", "title": "log-Laplace", "code": 28, "shapes": [{"name": "c", "doc": "Shape parameter c > 0 (array_like)."}],
+    "law": "z^c / 2 up to z = 1 and 1 - z^(-c) / 2 above, z = (x - loc) / scale >= 0", "density": "c z^(c - 1) / (2 scale) up to z = 1 and c z^(-c - 1) / (2 scale) above", "domain": "scale or c is not positive"},
+  "functions": [{"name": "pdf"}, {"name": "logpdf"}, {"name": "cdf", "example": "stats.loglaplace.cdf(2.0, 1.0) is 0.75."}, {"name": "logcdf"}, {"name": "sf"}, {"name": "logsf"}, {"name": "ppf"}, {"name": "isf"}, {"name": "mean"}, {"name": "var"}, {"name": "std"}, {"name": "median"}, {"name": "support"}, {"name": "interval"}, {"name": "stats"}, {"name": "moment"}, {"name": "entropy"}, {"name": "rvs"}]
+}

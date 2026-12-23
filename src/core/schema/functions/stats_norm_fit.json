@@ -1,0 +1,6 @@
+{
+  "module": "stats.norm", "template": "stats_fit",
+  "row": {"name": "norm", "title": "normal", "code": 0, "shapes": [], "without_loc": "None estimates it",
+    "estimate": "loc the mean and scale the root of the mean squared distance from loc"},
+  "functions": [{"name": "fit", "example": "stats.norm.fit([1.0, 2.0, 3.0, 6.0]) is (3.0, sqrt(3.5))."}]
+}

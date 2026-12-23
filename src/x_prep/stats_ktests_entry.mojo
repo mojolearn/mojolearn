@@ -33,7 +33,7 @@ functions at the same places):
     cdf form (1 a name, 2 a sample), 29 that sample's count, 30 fisher_exact's method (a SPLIT state handle, 0 none), 31 fisher_exact's alternative given, 32
     axis's sequence count, 33 the rank of binomtest's p, 34 .. 41 its extents
   floats (SK_FN_FLOATS): 0 proportiontocut, 1 confidence_level (the fits: 0 f0, 1 floc, 2 fscale; ints 26 .. 28: 1 where
-    that one is not given)
+    that one is given)
 THE RESULT: a RESULT this entry mints, the fields of SciPy's result object in its order.
 
 DETERMINISM. Nothing here draws from entropy. fisher_exact's r x c p-value (SciPy: 9999 random tables of an unseeded

@@ -1,0 +1,6 @@
+{
+  "module": "stats.genpareto", "template": "stats_continuous",
+  "row": {"name": "genpareto", "title": "generalized Pareto", "code": 12, "shapes": [{"name": "c", "doc": "Shape parameter c, any finite number (c < 0 bounds the support above) (array_like)."}],
+    "law": "1 - (1 + c z)^(-1 / c), 1 - exp(-z) at c = 0, z = (x - loc) / scale >= 0", "density": "(1 + c z)^(-1 - 1 / c) / scale", "domain": "scale is not positive or c is not finite"},
+  "functions": [{"name": "pdf"}, {"name": "logpdf"}, {"name": "cdf", "example": "stats.genpareto.cdf(1.0, 1.0) is 0.5."}, {"name": "logcdf"}, {"name": "sf"}, {"name": "logsf"}, {"name": "ppf"}, {"name": "isf"}, {"name": "mean"}, {"name": "var"}, {"name": "std"}, {"name": "median"}, {"name": "support"}, {"name": "interval"}, {"name": "stats"}, {"name": "moment"}, {"name": "entropy"}, {"name": "rvs"}]
+}
