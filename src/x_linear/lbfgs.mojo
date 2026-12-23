@@ -10,7 +10,7 @@ search (c1 = 1e-4, step halved up to 40 times) in place of their Wolfe
 search; a step inside float32's objective noise (1e-6 relative) is also
 accepted when it meets the strong Wolfe curvature test (c2 = 0.9). A pair with s'y <= 1e-10 * |s|*|y| is skipped. Stops when
 max|g| <= tol, when the line search cannot decrease f at float32 resolution,
-or at max_iter. Every P-vector sum is x_linear/vfold.mojo's chunked
+at max_iter, or (DECREASE, NeighborhoodComponentsAnalysis) after a small step. Every P-vector sum is x_linear/vfold.mojo's chunked
 aligned-tree fold (lane cgr4-device-optim; it was one ascending chain);
 the objective is a comptime function parameter, so each caller compiles
 its own copy.
@@ -154,13 +154,22 @@ def lb_pair(
     return (count, head)
 
 
-def lbfgs[obj: Objective](
+@always_inline
+def lb_small_decrease(f: Float32, fnew: Float32, tol: Float32) -> Bool:
+    """SciPy's `ftol` test of L-BFGS-B after an accepted step: (f - fnew) / max(|f|, |fnew|, 1) <= tol."""
+    return fs(f, fnew) <= fm(tol, fmax(fmax(fabs(f), fabs(fnew)), Float32(1)))
+
+
+def lbfgs[obj: Objective, DECREASE: Bool = False](
     t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP,
     theta: FP, toff: Int, p: Int, max_iter: Int, tol: Float32, fw: FP, woff: Int, sc: FP,
 ) -> Int:
     """Minimizes obj over theta[toff:toff+p] in place. Returns iterations
     run (negative when it stopped on max_iter without meeting tol). The
-    vector phases run on the lead alone (a team of one: no scratch)."""
+    vector phases run on the lead alone (a team of one: no scratch).
+    DECREASE (compile time; False costs its callers nothing) also stops
+    after a step that `lb_small_decrease` calls small: `tol` is then both
+    tolerances, as SciPy's minimize(method='L-BFGS-B', tol=tol) sets them."""
     var tn = woff
     var g = tn + p
     var gn = g + p
@@ -211,5 +220,9 @@ def lbfgs[obj: Objective](
             copy(theta, toff, fw, tn, p)
             copy(fw, g, fw, gn, p)
         t.sync()
+        comptime if DECREASE:
+            # after the count: a fit that max_iter ends answers -it, as the device driver
+            if it < max_iter and lb_small_decrease(f, fnew, tol):
+                return it
         f = fnew
     return -it

@@ -38,6 +38,7 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.cluster_member_words import member_words_take_f32
 from core.host_finite_scan import host_all_finite_f32
+from core.host_predict_threads import host_list_ptr
 from cluster.clext_biclusters import (
     BiclusterState, bicluster_indicators, bicluster_labels_of, bicluster_positions, bicluster_state_fit,
     bicluster_submatrix, bicluster_take,
@@ -175,7 +176,7 @@ def _nca_fit[DEVICE: Bool](slot: _Slot, call: _Call) raises:
     if init == NCA_INIT_ARRAY:
         var rows = Int(w[3])
         var cols = Int(w[4])
-        if not host_all_finite_f32(_F32P(unsafe_from_address=Int(slot[].start.unsafe_ptr())), rows * cols):
+        if not host_all_finite_f32(host_list_ptr(slot[].start), rows * cols):
             raise Error("ValueError: Input contains NaN or infinity.")
         if cols != d:
             raise Error("ValueError: The input dimensionality (" + String(cols) + ") of the given linear "
@@ -199,7 +200,8 @@ def _nca_fit[DEVICE: Bool](slot: _Slot, call: _Call) raises:
         theta = nca_start(call[].route, x.data, codes, n, d, call[].classes, nc, init, UInt32(Int(w[8])))
     var steps = nca_fit[DEVICE](x.data, codes, n, d, nc, Int(w[6]), Float32(w[7]), theta)
     slot[].components = theta^
-    slot[].scalars = [Float64(d), Float64(nc), Float64(call[].classes), Float64(steps)]
+    # n_iter_ as scikit-learn counts it: its first evaluation sets it to 1, and every iteration adds one
+    slot[].scalars = [Float64(d), Float64(nc), Float64(call[].classes), Float64(steps + 1)]
     slot[].fitted = True
 
 

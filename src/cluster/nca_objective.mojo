@@ -43,6 +43,9 @@ from x_linear.tops import FOLD_BLOCK, chain_fmad, fold_blocks, fold_fa, fold_par
 
 #: the components one unit of the second pass sums (their accumulators are its private words)
 comptime NCA_LANES = 8
+#: the L-BFGS (both columns) also stops after a small decrease: scikit-learn calls minimize(method='L-BFGS-B', tol=tol),
+#: and SciPy sets both ftol and gtol from it (scipy/optimize/_minimize.py)
+comptime NCA_DECREASE = True
 comptime _F32_MAX = Float32(3.4028234663852886e38)
 
 

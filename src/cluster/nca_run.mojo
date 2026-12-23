@@ -12,19 +12,20 @@ start), 'lda' LinearDiscriminantAnalysis' own 'svd' fit program (x_prep/prep_cla
 rank zero (scikit-learn's "the rest of the components will be zero"). 'auto' chooses as the reference does.
 
 THE FIT minimises the objective of cluster/nca_objective.mojo with the library's one L-BFGS: x_linear/lbfgs.mojo on
-the host, x_linear/lbfgs_device.mojo on a GPU, the same statements. It ends when the largest absolute gradient is at
-most `tol`, when no step lowers the objective in float32, or after max_iter iterations; scikit-learn's L-BFGS-B tests
-the relative decrease of the objective with the same number as well, so the two can stop at different iterations.
+the host, x_linear/lbfgs_device.mojo on a GPU, the same statements. It ends as scikit-learn's minimize(method=
+'L-BFGS-B', tol=tol) does: when the largest absolute gradient is at most `tol`, when a step lowered the objective by at
+most tol * max(|F before|, |F after|, 1) (NCA_DECREASE), or after max_iter iterations; and when no step lowers the
+objective in float32. SciPy's line search is another one, so the two can take different steps to the same optimum.
 
 COST: once per fit. No module state."""
 from checks.numerics import ftz
 from core.entry_table import EntryRef
 from core.device_route import DeviceRoute
 from core.host_parallel import host_parallelize
-from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from core.host_predict_threads import host_list_ptr, host_predict_task_count_work, host_predict_chunk
 from core.member_abi import MEMBER_SCOPE_NONE
 from cluster.nca_device import nca_fit_device, nca_transform_device
-from cluster.nca_objective import nca_host_scratch, nca_map_cell, nca_objective_host
+from cluster.nca_objective import NCA_DECREASE, nca_host_scratch, nca_map_cell, nca_objective_host
 from naive_bayes.da_mode_words import DA_MODE_STATS_BLOCKED, DA_MODE_CLASS_ONEPASS, DA_MODE_GRAM
 from naive_bayes.nb_route_rows import (
     NB_ROUTE_DEV_STORE, NB_ROUTE_OUT, NB_ROUTE_RANGES, NB_ROUTE_SCRATCH, NB_ROUTE_TAKE_ROWS, _plain,
@@ -134,12 +135,13 @@ def nca_fit[DEVICE: Bool](x: Int, codes: List[Int32], n: Int, d: Int, nc: Int, m
         # the L-BFGS' own words, then the objective's
         var work = List[Float32](length=lbfgs_work(p) + nca_host_scratch(n, d, nc), fill=Float32(0.0))
         var slots = List[Float32](length=team_work(0, 0, 0), fill=Float32(0.0))
-        var fw = FP(unsafe_from_address=Int(work.unsafe_ptr()))
-        var th = FP(unsafe_from_address=Int(theta.unsafe_ptr()))
+        var fw = rebind[FP](host_list_ptr(work))
+        var th = rebind[FP](host_list_ptr(theta))
         var xp = FP(unsafe_from_address=x)
         var ip = IP(unsafe_from_address=Int(words.unsafe_ptr()))
-        var team = team_at(0, 1, FP(unsafe_from_address=Int(slots.unsafe_ptr())), 0, 0, 0)
-        run = lbfgs[nca_objective_host](team, xp, xp, n, d, ip, fw, th, 0, p, max_iter, tol, fw, 0, fw + lbfgs_work(p))
+        var team = team_at(0, 1, rebind[FP](host_list_ptr(slots)), 0, 0, 0)
+        run = lbfgs[nca_objective_host, NCA_DECREASE](team, xp, xp, n, d, ip, fw, th, 0, p, max_iter, tol, fw, 0,
+                                                      fw + lbfgs_work(p))
         _ = len(work) + len(words) + len(slots) + len(theta)  # read and written through the pointers above
     return run if run >= 0 else -run
 
@@ -152,7 +154,7 @@ def nca_transform[DEVICE: Bool](x: Int, components: List[Float32], n: Int, d: In
         nca_transform_device(x, components, n, d, nc, dst)
     else:
         var xp = FP(unsafe_from_address=x)
-        var ap = FP(unsafe_from_address=Int(components.unsafe_ptr()))
+        var ap = rebind[FP](host_list_ptr(components))
         var yp = FP(unsafe_from_address=dst)
         var tasks = max(host_predict_task_count_work(n, n * d * nc), 1)
         var chunk = host_predict_chunk(n, tasks)

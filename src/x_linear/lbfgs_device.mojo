@@ -67,7 +67,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from max.gpu.host import DeviceBuffer, DeviceContext
 from x_decomp.ops import FP, IP, ld, st, fm, fmad
 from x_linear.team import Team, team_at
-from x_linear.lbfgs import LBFGS_M, lb_direction, lb_accept, lb_pair
+from x_linear.lbfgs import LBFGS_M, lb_direction, lb_accept, lb_pair, lb_small_decrease
 from x_linear.vfold import vscratch
 from x_linear.witness import Witness, witness_end, WITNESS_TRIES
 
@@ -188,8 +188,10 @@ def lbd_trial_kernel(lw: FP, p: Int32, c: Int32, tt: Float32, wf: IP, woff: Int3
     witness_end(wf, woff, nonce)
 
 
-def lbd_step_kernel(lw: FP, p: Int32, c: Int32, tt: Float32, tol: Float32, wf: IP, woff: Int32, nonce: Int32):
+def lbd_step_kernel[DECREASE: Bool](lw: FP, p: Int32, c: Int32, tt: Float32, tol: Float32, wf: IP, woff: Int32,
+                                    nonce: Int32):
     """Accept or not; on accept the pair and the next direction at parity o.
+    DECREASE (compile time): a small decrease stops too (`lb_small_decrease`).
     Nothing once the halt word is set (every thread reads it at entry; only
     `lbd_halt_kernel`, a later launch, writes it)."""
     var t = _team(lw)
@@ -213,7 +215,11 @@ def lbd_step_kernel(lw: FP, p: Int32, c: Int32, tt: Float32, tol: Float32, wf: I
                 st(lw, sco + 1, dd[1])
                 st(lw, sco + 2, _bits(dd[2]))
                 st(lw, sco + 3, _bits(dd[3]))
-                st(lw, lbd_flags(pp) + 1, Float32(dd[0]))
+                var stop = dd[0]
+                comptime if DECREASE:
+                    if lb_small_decrease(f, fnew, tol):
+                        stop = 1
+                st(lw, lbd_flags(pp) + 1, Float32(stop))
         if t.lead():
             st(lw, lbd_flags(pp), Float32(ok))
     witness_end(wf, woff, nonce)
@@ -252,13 +258,13 @@ def lbd_witness_words(ob: Int, p: Int) -> Int:
     return lbd_blocks(p) + ob + 1
 
 
-def lbfgs_device[O: LbObjective](
+def lbfgs_device[O: LbObjective, DECREASE: Bool = False](
     mut ctx: DeviceContext, mut obj: O, mut wit: Witness, lw: DeviceBuffer[DType.float32], p: Int,
     max_iter: Int, tol: Float32, what: String,
 ) raises -> Tuple[Int, Int]:
     """Minimizes from theta[0] (lbd_th(p, 0), set by the caller). Returns
     (lbfgs's iteration count, negative on max_iter; the parity holding
-    the final theta)."""
+    the final theta). DECREASE: x_linear/lbfgs.mojo `lbfgs`'s."""
     var lp = FP(unsafe_from_address=Int(lw.unsafe_ptr()))
     var ob = obj.blocks()
     var bt = lbd_blocks(p)
@@ -302,7 +308,7 @@ def lbfgs_device[O: LbObjective](
                                                        grid_dim=bt, block_dim=LBD_TPB)
                 obj.enqueue(ctx, lp + lbd_th(p, 1 - cu), lp + lbd_g(p, 1 - cu), lp + lbd_sc(p, 1 - cu), wf, bt, nonce,
                             hp, Int32(1))
-                ctx.enqueue_function[lbd_step_kernel](lp, Int32(p), Int32(cu), Float32(1), tol, wf, Int32(bt + ob), nonce,  # small-launch(p: parameters): one block strides the P-vector accept, pair and two-loop
+                ctx.enqueue_function[lbd_step_kernel[DECREASE]](lp, Int32(p), Int32(cu), Float32(1), tol, wf, Int32(bt + ob), nonce,  # small-launch(p: parameters): one block strides the P-vector accept, pair and two-loop
                                                       grid_dim=1, block_dim=LBD_TPB)
                 ctx.enqueue_function[lbd_halt_kernel](lp, Int32(p), grid_dim=1, block_dim=1)
                 cu = 1 - cu
@@ -331,7 +337,7 @@ def lbfgs_device[O: LbObjective](
                                                        grid_dim=bt, block_dim=LBD_TPB)
                 obj.enqueue(ctx, lp + lbd_th(p, 1 - c), lp + lbd_g(p, 1 - c), lp + lbd_sc(p, 1 - c), wf, bt, nonce,
                             hp, Int32(0))
-                ctx.enqueue_function[lbd_step_kernel](lp, Int32(p), Int32(c), tt, tol, wf, Int32(bt + ob), nonce,  # small-launch(p: parameters): one block strides the P-vector accept, pair and two-loop phases, sequential over pairs
+                ctx.enqueue_function[lbd_step_kernel[DECREASE]](lp, Int32(p), Int32(c), tt, tol, wf, Int32(bt + ob), nonce,  # small-launch(p: parameters): one block strides the P-vector accept, pair and two-loop phases, sequential over pairs
                                                       grid_dim=1, block_dim=LBD_TPB)
                 ctx.enqueue_copy(dst_ptr=flags.unsafe_ptr(), src_buf=fl)
                 if wit.ok(ctx, bt + ob + 1, what):

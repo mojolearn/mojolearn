@@ -8,7 +8,8 @@ cluster/nca_objective.mojo's cells, one thread a unit, as an `LbObjective` of th
 ONE EVALUATION is five launches: the map z = A x (a thread a word), the pair of n^2 passes (a thread a row; a thread
 NCA_LANES components of a row), the blocks' partials and their folds. The L-BFGS queues evaluations ahead of the one
 flag it reads back, and a kernel queued after the halt word does nothing (`lbd_live`). Nothing but the flags and the
-fitted transformation comes to the host; X and the class codes go up once per fit.
+fitted transformation comes to the host (four words once per LBD_BATCH accepted steps in an `identical` build on NVIDIA
+and AMD, once per trial elsewhere; the objective stays on the device); X and the class codes go up once per fit.
 
 The family's own process context. A kernel argument is a buffer's own pointer; offsets are Int32 words added inside the
 kernel (Metal)."""
@@ -16,7 +17,7 @@ from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from cluster.nca_objective import (
-    nca_fold_cell, nca_groups, nca_map_cell, nca_part_cell, nca_pull_cell, nca_row_cell, nca_work,
+    NCA_DECREASE, nca_fold_cell, nca_groups, nca_map_cell, nca_part_cell, nca_pull_cell, nca_row_cell, nca_work,
 )
 from core.neural_context import process_ctx
 from x_decomp.ops import FP, IP, st
@@ -162,7 +163,8 @@ def nca_fit_device(x: Int, codes: List[Int32], n: Int, d: Int, nc: Int, max_iter
     var start = words.create_sub_buffer[DType.float32](lbd_th(p, 0), p)
     ctx.enqueue_copy(dst_buf=start, src_ptr=theta.unsafe_ptr())
     ctx.synchronize()
-    var run = lbfgs_device(ctx, objective, witness, words, p, max_iter, tol, "NeighborhoodComponentsAnalysis fit")
+    var run = lbfgs_device[NcaObjective, NCA_DECREASE](ctx, objective, witness, words, p, max_iter, tol,
+                                                       "NeighborhoodComponentsAnalysis fit")
     var last = words.create_sub_buffer[DType.float32](lbd_th(p, run[1]), p)
     ctx.enqueue_copy(dst_ptr=theta.unsafe_ptr(), src_buf=last)
     ctx.synchronize()
