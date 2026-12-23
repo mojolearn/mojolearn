@@ -38,10 +38,12 @@ THE PINNED DECISIONS:
   N7 a search that finds no better point is a success when the gradient has fallen to 2^-20 of the largest one of the
      solve: its terms cancel to float32's rounding there, so scipy's gtol 1e-5 can be out of reach. Above that it is
      scipy's "precision loss".
-  N8 no loop runs to maxiter on a tolerance float32 cannot meet: BFGS and CG stop, by N7's rule, after STALLS
-     iterations in a row that lowered neither f nor the smallest gradient norm so far; Newton-CG when a step moves x
-     by at most 2^-22 of it (two spacings), whatever xtol asks; TNC when f did not fall by more than ftol (a rise
-     inside N2's noise is no fall).
+  N8 no loop runs to maxiter on a tolerance float32 cannot meet: BFGS, CG and Newton-CG stop, by N7's rule, after
+     STALLS iterations in a row that lowered neither the smallest f nor the smallest gradient norm so far (the
+     smallest, not the last: N2 lets f rise by its noise, so the last alone could fall and rise for ever); Newton-CG
+     also when a step moves x by at most 2^-22 of it (two spacings), whatever xtol asks; TNC when f did not fall by
+     more than ftol (a rise inside N2's noise is no fall). STALLS changes where a stalled solve stops, so its answer's
+     last bits, the same way on every column.
   N9 TNC's rescale: the reduced problem's right-hand side and Hessian products are multiplied by a power of two near
      1 / |g| when |g| leaves [10^-rescale, 10^rescale] (scipy multiplies f and g by 1 / |g| itself), so the conjugate
      gradients neither overflow nor flush; a power of two rounds nothing. f, its gradient and every tolerance stay
@@ -88,6 +90,9 @@ comptime ST_COUNT = 4  # Powell: the evaluations so far
 comptime ST_OVER = 5   # Powell: 1 when maxfev stopped an evaluation
 comptime ST_SR = 6     # Powell: the scalar minimizer's result words (SR_LEN)
 comptime ST_LEN = ST_SR + SR_LEN
+# CG (it runs no scalar minimizer: two of those words): g'g at the accepted point and the next direction's beta
+comptime ST_GG = ST_SR
+comptime ST_BETA = ST_SR + 1
 
 comptime _VECTORS = 12  # the most n-vectors a method keeps (TNC)
 
@@ -184,6 +189,14 @@ def _interpolate(a: Float32, fa: Float32, da: Float32, b: Float32, fb: Float32, 
     return _nd_add(a, _nd_mul(Float32(0.5), h))
 
 
+@always_inline
+def _next_beta(g: PF, gt: PF, gg: Float32, n: Int, st: PF):
+    """Polak-Ribiere at the trial point: g'g there into st[ST_GG], beta >= 0 into st[ST_BETA]."""
+    var g1 = opt_dot(gt, gt, n)
+    st[ST_GG] = g1
+    st[ST_BETA] = opt_max(Float32(0), _nd_div(_nd_sub(g1, opt_dot(g, gt, n)), gg))
+
+
 def opt_wolfe[CG: Bool](kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32, p: PF, f0: Float32,
                         gd0: Float32, first: Float32, amax: Float32, c1: Float32, c2: Float32, g: PF, gg: Float32,
                         gtol: Float32, ord: Float32, xt: PF, gt: PF, tmp: PF, st: PF,
@@ -191,7 +204,8 @@ def opt_wolfe[CG: Bool](kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: F
     """A step t along p with f(x + t p) <= f0 + c1 t gd0 (N2) and |g'p| <= c2 |gd0|, or with the first alone at t = amax
     (a bound was reached) or after `brackets` doublings (line_search's maxiter; every method's is WOLFE_BRACKETS).
     True: st[ST_STEP], st[ST_F], and xt, gt the point and its gradient. st[ST_EVALS] counts the evaluations. CG: also
-    Gilbert and Nocedal's condition on the next Polak-Ribiere direction, or convergence."""
+    Gilbert and Nocedal's condition on the next Polak-Ribiere direction, or convergence; st[ST_GG] and st[ST_BETA] are
+    that direction's, which the caller takes."""
     var noise = _nd_mul(WOLFE_NOISE, opt_abs(f0))
     var curv = _nd_mul(-c2, gd0)
     var a_lo = Float32(0)
@@ -216,10 +230,9 @@ def opt_wolfe[CG: Bool](kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: F
             var good = opt_abs(da) <= curv or a >= amax
             comptime if CG:
                 if good:
-                    var g1 = opt_dot(gt, gt, n)
-                    var beta = opt_max(Float32(0), _nd_div(_nd_sub(g1, opt_dot(g, gt, n)), gg))
-                    var next = _nd_sub(_nd_mul(beta, da), g1)
-                    if not (next <= _nd_mul(-CG_DESCENT, g1)):
+                    _next_beta(g, gt, gg, n, st)
+                    var next = _nd_sub(_nd_mul(st[ST_BETA], da), st[ST_GG])
+                    if not (next <= _nd_mul(-CG_DESCENT, st[ST_GG])):
                         good = _vecnorm(gt, n, ord) <= gtol
             if good:
                 st[ST_STEP] = a
@@ -261,6 +274,8 @@ def opt_wolfe[CG: Bool](kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: F
                 steps += 1
                 if steps >= brackets:
                     # f still falls after every doubling: the longest step is taken, as scipy's bracketing does
+                    comptime if CG:
+                        _next_beta(g, gt, gg, n, st)
                     st[ST_STEP] = a
                     st[ST_F] = fa
                     st[ST_SLOPE] = da
@@ -319,6 +334,7 @@ def _opt_bfgs(x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float32, ma
     var f_old = _nd_add(f, _nd_mul(Float32(0.5), opt_sqrt(opt_dot(g, g, n))))
     var gnorm = _vecnorm(g, n, ord)
     var steepest = gnorm
+    var lowest = f
     var least = gnorm
     var stalls = 0
     var it = 0
@@ -349,13 +365,17 @@ def _opt_bfgs(x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float32, ma
         steepest = opt_max(steepest, gnorm)
         if gnorm <= gtol:
             break
-        stalls = stalls + 1 if (f >= f_old and gnorm >= least) else 0
+        stalls = stalls + 1 if (f >= lowest and gnorm >= least) else 0
+        lowest = opt_min(lowest, f)
         least = opt_min(least, gnorm)
         if stalls >= STALLS:  # N8
             if not (gnorm <= _nd_mul(GRAD_NOISE, steepest)):
                 status = MM_PRECISION
             break
-        if _nd_mul(t, opt_sqrt(opt_dot(p, p, n))) <= _nd_mul(xrtol, _nd_add(xrtol, opt_sqrt(opt_dot(x, x, n)))):
+        # scipy's |t p| <= xrtol (xrtol + |x|); with xrtol 0, its default, only a step of length 0 is that short, which
+        # N8 ends: neither norm is formed
+        if xrtol != Float32(0) and _nd_mul(t, opt_sqrt(opt_dot(p, p, n))) <= _nd_mul(
+                xrtol, _nd_add(xrtol, opt_sqrt(opt_dot(x, x, n)))):
             break
         if not (opt_abs(f) < _nd_inf()):
             status = MM_PRECISION
@@ -389,6 +409,7 @@ def _opt_cg(x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float32, maxi
     var steepest = gnorm
     for j in range(n):  # small-loop(over the variables)
         p[j] = -g[j]
+    var lowest = f
     var least = gnorm
     var stalls = 0
     var it = 0
@@ -404,19 +425,19 @@ def _opt_cg(x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float32, maxi
                 status = MM_PRECISION
             break
         nfev += Int(st[ST_EVALS])
-        var g1 = opt_dot(gt, gt, n)
-        var beta = opt_max(Float32(0), _nd_div(_nd_sub(g1, opt_dot(g, gt, n)), gg))
+        var beta = st[ST_BETA]  # the search formed it, and g'g, at the point it took
         for j in range(n):  # small-loop(over the variables)
             p[j] = _nd_sub(_nd_mul(beta, p[j]), gt[j])
         _copy(x, xt, n)
         _copy(g, gt, n)
-        gg = g1
+        gg = st[ST_GG]
         f_old = f
         f = st[ST_F]
         gnorm = _vecnorm(g, n, ord)
         steepest = opt_max(steepest, gnorm)
         it += 1
-        stalls = stalls + 1 if (f >= f_old and gnorm >= least) else 0
+        stalls = stalls + 1 if (f >= lowest and gnorm >= least) else 0
+        lowest = opt_min(lowest, f)
         least = opt_min(least, gnorm)
         if stalls >= STALLS and gnorm > gtol:  # N8
             if not (gnorm <= _nd_mul(GRAD_NOISE, steepest)):
@@ -431,13 +452,14 @@ def _opt_cg(x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float32, maxi
 
 
 @always_inline
-def _leaves(x: PF, h: Float32, sc: PF, v: PF, lo: PF, hi: PF, n: Int) -> Bool:
-    """True when x + h S v is outside the box."""
+def _scaled_point(dst: PF, x: PF, h: Float32, sc: PF, v: PF, lo: PF, hi: PF, n: Int) -> Bool:
+    """dst = x + h S v; True when it is outside the box."""
+    var outside = False
     for j in range(n):  # small-loop(over the variables)
         var t = _nd_add(x[j], _nd_mul(h, _nd_mul(sc[j], v[j])))
-        if t < lo[j] or t > hi[j]:
-            return True
-    return False
+        dst[j] = t
+        outside = outside or t < lo[j] or t > hi[j]
+    return outside
 
 
 def _newton_direction[TNC: Bool](kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32, g: PF, gz: PF,
@@ -465,10 +487,11 @@ def _newton_direction[TNC: Bool](kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int,
         var pn = opt_sqrt(opt_dot(ps, ps, n))
         var h = absolute if absolute > Float32(0) else _nd_div(reach, pn)
         comptime if TNC:
-            if _leaves(x, h, sc, ps, lo, hi, n) and not _leaves(x, -h, sc, ps, lo, hi, n):
-                h = -h
-            for j in range(n):  # small-loop(over the variables)
-                xt[j] = _nd_add(x[j], _nd_mul(h, _nd_mul(sc[j], ps[j])))
+            if _scaled_point(xt, x, h, sc, ps, lo, hi, n):  # outside: the other way, unless that leaves too
+                if _scaled_point(xt, x, -h, sc, ps, lo, hi, n):
+                    _ = _scaled_point(xt, x, h, sc, ps, lo, hi, n)
+                else:
+                    h = -h
         else:
             _axpy(xt, x, h, ps, n)
         _ = _fg(kind, xt, n, A, b, m, alpha, gt, tmp)
@@ -523,7 +546,11 @@ def _opt_newton_cg(x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float3
     var f_old = f
     var xtol = _nd_mul(Float32(n), pf[XF_XTOL])
     var update = _nd_inf()
-    var steepest = opt_norm_inf(g, n)
+    var gnorm = opt_norm_inf(g, n)
+    var steepest = gnorm
+    var lowest = f
+    var least = gnorm
+    var stalls = 0
     var it = 0
     var status = MM_SUCCESS
     # small-loop(over the iterations, at most maxiter: a setting); N8
@@ -531,7 +558,7 @@ def _opt_newton_cg(x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float3
         if it >= maxiter:
             status = MM_MAXITER
             break
-        if opt_norm_inf(g, n) == Float32(0):
+        if gnorm == Float32(0):
             break  # a stationary point: no direction, no step
         var solved = _newton_direction[False](kind, x, n, A, b, m, alpha, g, g, g, g, g, g,
                                               opt_sqrt(opt_dot(x, x, n)), FD_STEP, pf[XF_EPS], Float32(1), 20 * n, p, ri,
@@ -549,7 +576,7 @@ def _opt_newton_cg(x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float3
             nfev += Int(st[ST_EVALS])
             njev += Int(st[ST_EVALS])
         if not ok:
-            if not (opt_norm_inf(g, n) <= _nd_mul(GRAD_NOISE, steepest)):  # N7
+            if not (gnorm <= _nd_mul(GRAD_NOISE, steepest)):  # N7
                 status = MM_PRECISION
             break
         update = Float32(0)
@@ -557,10 +584,18 @@ def _opt_newton_cg(x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float3
             update = _nd_add(update, opt_abs(_nd_sub(xt[j], x[j])))
         _copy(x, xt, n)
         _copy(g, gt, n)
-        steepest = opt_max(steepest, opt_norm_inf(g, n))
+        gnorm = opt_norm_inf(g, n)
+        steepest = opt_max(steepest, gnorm)
         f_old = f
         f = st[ST_F]
         it += 1
+        stalls = stalls + 1 if (f >= lowest and gnorm >= least) else 0
+        lowest = opt_min(lowest, f)
+        least = opt_min(least, gnorm)
+        if stalls >= STALLS and update > xtol:  # N8
+            if not (gnorm <= _nd_mul(GRAD_NOISE, steepest)):
+                status = MM_PRECISION
+            break
     if status == MM_SUCCESS and (opt_is_nan(f) or opt_is_nan(update)):
         status = MM_NAN
     _finish(info, status, it, nfev, njev, f)
