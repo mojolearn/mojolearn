@@ -22,7 +22,7 @@ dtype word SX_C64 or SX_C128, and so are the result's. exact=True of comb, perm 
 No state, no allocation, no launch.
 """
 from core.cast_in import f32_to_f64_bits, f64_to_f32_bits
-from core.d64_words import D64, D64_ZERO, D64_ONE, D64_TWO, dcanon, dfrom_int
+from core.d64_words import D64, D64_ZERO, D64_ONE, D64_TWO, dcanon
 from core.special_bessel_d64 import sx_iv, sx_jv, sx_kv, sx_yv
 from core.special_elem_d64 import (
     sx_agm, sx_cbrt, sx_cosdg, sx_cosm1, sx_exp2, sx_exp10, sx_expi, sx_expn, sx_exprel, sx_huber, sx_kl_div, sx_powm1,
@@ -297,6 +297,15 @@ struct SxRow(ImplicitlyCopyable, Movable):
     var word2: D64
 
 
+def _number_word(i: Int) -> D64:
+    """The binary64 word of i in 0 .. 7, read from a table: the compiler evaluates `sx_row`, which holds words alone."""
+    if i < 4:
+        if i < 2:
+            return D64_ONE if i == 1 else D64_ZERO
+        return D64_TWO if i == 2 else _THREE
+    return UInt64(0x4010000000000000) + UInt64(i - 4) * UInt64(0x0004000000000000)
+
+
 def _row_last(op: Int) -> SxRow:
     """`_row_more` from SX_JVP on. Slot 2 of a derivative (jvp .. kvp, h1vp, h2vp, spherical_*) is the request's flag word; the
     parameters of the sequences and of the stacked functions are put in their slots by the entry; a fourth constant word is
@@ -346,11 +355,11 @@ def _row_last(op: Int) -> SxRow:
     if op == SX_SPH_HARM_Y or op == SX_SPH_HARM_Y_ALL:
         return SxRow(SX_SPH_HARM_Y, 0, 0, D64_ZERO, D64_ZERO, D64_ZERO)
     if op >= SX_BER and op <= SX_KEIP:  # which of the eight (core/special_kelvin_d64.mojo `sx_kelvin_parts`)
-        return SxRow(SX_BER, 1, 0, D64_ZERO, dfrom_int(op - SX_BER), D64_ZERO)
+        return SxRow(SX_BER, 1, 0, D64_ZERO, _number_word(op - SX_BER), D64_ZERO)
     if op >= SX_ITJ0Y0 and op <= SX_IT2I0K0:
-        return SxRow(SX_ITJ0Y0, 1, 0, D64_ZERO, dfrom_int(op - SX_ITJ0Y0), D64_ZERO)
+        return SxRow(SX_ITJ0Y0, 1, 0, D64_ZERO, _number_word(op - SX_ITJ0Y0), D64_ZERO)
     if op >= SX_ITSTRUVE0 and op <= SX_ITMODSTRUVE0:
-        return SxRow(SX_ITSTRUVE0, 1, 0, D64_ZERO, dfrom_int(op - SX_ITSTRUVE0), D64_ZERO)
+        return SxRow(SX_ITSTRUVE0, 1, 0, D64_ZERO, _number_word(op - SX_ITSTRUVE0), D64_ZERO)
     if op == SX_MATHIEU_A or op == SX_MATHIEU_B:
         return SxRow(SX_MATHIEU_A, 2, 0, D64_ZERO, D64_ZERO, D64_ONE if op == SX_MATHIEU_B else D64_ZERO)
     if op == SX_MATHIEU_CEM or op == SX_MATHIEU_SEM:

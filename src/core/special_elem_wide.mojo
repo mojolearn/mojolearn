@@ -140,7 +140,14 @@ def sx_eval_wide[OP: Int](a: D64, b: D64, c: D64, d: D64, i: Int) -> Wide:
     elif OP == SX_BER:
         var which = dto_int(b)
         var falls = (which & 2) != 0
-        return _single(sx_kelvin_parts(a, not falls, falls)[which])
+        var p = sx_kelvin_parts(a, not falls, falls)
+        # (the bits of `which` by turns: no lane of a vector is chosen at run time)
+        var even = p[4] if which >= 4 else p[0]
+        var odd = p[5] if which >= 4 else p[1]
+        if falls:
+            even = p[6] if which >= 4 else p[2]
+            odd = p[7] if which >= 4 else p[3]
+        return _single(odd if (which & 1) != 0 else even)
     elif OP == SX_ITJ0Y0:
         return _double(sx_bessel_integrals(a, dto_int(b)))
     elif OP == SX_ITSTRUVE0:

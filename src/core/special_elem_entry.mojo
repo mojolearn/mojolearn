@@ -12,7 +12,7 @@ by the route row (signal/function_rows_special_elem.mojo): DEVICE False the host
 the host's cores), True a GPU column (one upload of each operand, one launch of one thread per element, one download).
 
 THE KERNELS (lane w766a). A function of lane w744 has a device kernel of its own. The later ones, whose bodies call one
-another's, are eight kernels, a family each (`sx_group`, `k_special_group`): the function's word is compared once a thread
+another's, are twelve kernels, a family each (`sx_group`, `k_special_group`): the function's word is compared once a thread
 and each function has its own loop inside, as lane w745a's distributions have. On the host every function is its own loop.
 
 WHY A TABLE BESIDE `mojolearn.special.functions.v1` (core/special_fn_entry.mojo): that one's request holds two operands
