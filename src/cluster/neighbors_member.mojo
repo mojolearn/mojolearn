@@ -187,6 +187,7 @@ from core.host_finite_scan import host_all_finite_f32
 from cluster.neighbor_search import (
     NeighborSearch, NEIGHBOR_ALGORITHM_AUTO, NEIGHBOR_ALGORITHM_BALL_TREE, NEIGHBOR_ALGORITHM_BRUTE,
     NEIGHBOR_ALGORITHM_KD_TREE, NEIGHBOR_EXEC_WORDS, neighbor_algorithm_refuse, neighbor_auto_kind, neighbor_search_drop,
+    neighbor_leaf_export, neighbor_leaf_import,
     neighbor_auto_takes_tree, neighbor_tree_build, neighbor_tree_knn, neighbor_tree_radius, neighbor_tree_serves,
 )
 # THE INDEX STAMP's radius scan (lane LEFT, wave 6): NB_QUERY_INDEX_SCAN.
@@ -444,6 +445,11 @@ comptime NEIGHBORS_BLOCK_CLASSES_PER_OUTPUT = MEMBER_BLOCK_FAMILY + 24
 #: which the reference blocks of several devices search (parallel/parallel_devices_kept.mojo `_reference`). A state
 #: without metric_params answers rows 0: its points are the searched rows
 comptime NEIGHBORS_BLOCK_SPACE_POINTS = MEMBER_BLOCK_FAMILY + 25
+#: lane w749b: the leaf size of a state with a tree word (algorithm 'kd_tree' / 'ball_tree' / 'auto'), int32 1 x 1,
+#: THE LAST BLOCK OF SUCH A STATE'S SAVE WALK (cluster/neighbor_search.mojo `neighbor_leaf_export` /
+#: `neighbor_leaf_import`): leaf_size reaches the state as a FIT option word, so without this block a loaded model
+#: built its tree with the default. A brute-force state walks the blocks it walked
+comptime NEIGHBORS_BLOCK_LEAF_SIZE = MEMBER_BLOCK_FAMILY + 27
 #: lane w709: a family query of the member form beside them: `x` moved into the fitted metric's space, into `dst`
 comptime NB_QUERY_SPACE_ROWS = 11
 #: THE METRICS THAT TAKE A MATRIX OR VARIANCES (lane w709), as the schema's spellings pack them: the k-NN kinds' brute
@@ -3620,13 +3626,25 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     var counts_walk = not slot[].unsupervised and not slot[].regressor and slot[].outputs > 1
     if counts_walk:
         count += 1
+    # lane w749b: a tree-word state walks its leaf size last (NEIGHBORS_BLOCK_LEAF_SIZE); one compare otherwise
+    var leaf_walk = slot[].search.algorithm != NEIGHBOR_ALGORITHM_BRUTE
+    if leaf_walk:
+        count += 1
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= count:
             raise Error("member ABI: a " + _name(slot) + " member has " + String(count) + " fitted blocks")
-        if counts_walk and block == count - 1:
+        if leaf_walk and block == count - 1:
+            block = NEIGHBORS_BLOCK_LEAF_SIZE
+        elif counts_walk and block == count - 1 - (1 if leaf_walk else 0):
             block = NEIGHBORS_BLOCK_CLASSES_PER_OUTPUT
         else:
             block = NEIGHBORS_BLOCK_OUTLIER_GIVEN if block == 2 else NEIGHBORS_BLOCK_POINTS + block
+    if block == NEIGHBORS_BLOCK_LEAF_SIZE:
+        call[].dst = MemberMatrix(neighbor_leaf_export(slot[].search), 1, 1, MEMBER_I32)
+        call[].block = block
+        call[].out_cols = count
+        call[].classes = 0 if slot[].unsupervised else slot[].classes
+        return
     if block == NEIGHBORS_BLOCK_OUTLIER_GIVEN:
         if not given_walk:
             raise Error("member ABI: a " + _name(slot) + " member holds no given outlier_label")
@@ -3811,6 +3829,12 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].per_output = List[Int64](length=count, fill=Int64(0))
         unsafe_memcpy(dest=slot[].per_output.unsafe_ptr(), src=MutPointer[Int64, MutUntrackedOrigin](
             unsafe_from_address=call[].x.data), count=count)
+    elif call[].block == NEIGHBORS_BLOCK_LEAF_SIZE:
+        # lane w749b: the leaf size of a tree-word state (the walk's last block); the tree is built at the first
+        # search after the completing import
+        if not call[].x.dense_host(MEMBER_I32):
+            raise Error("TypeError: a " + estimator + " member reads its leaf_size as a dense host int32 view")
+        neighbor_leaf_import(slot[].search, estimator, call[].x.data, call[].x.rows * call[].x.cols)
     elif call[].block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         raise Error("member ABI: a k-NN member has no fitted block " + String(call[].block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:

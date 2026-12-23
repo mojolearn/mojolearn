@@ -99,6 +99,11 @@ struct NeighborSearch(Copyable, Movable, Defaultable):
     # NEIGHBOR_ALGORITHM_KD_TREE or _BALL_TREE: the tree `tree` is
     var built_kind: Int
     var execution: List[Int32]
+    # the leaf size as the one int32 word a save walk's block views (`neighbor_leaf_export`; lane w749b)
+    var saved: List[Int32]
+    # the logarithm of the weights' total of a tree built with weights, in KernelDensity's own word
+    # (cluster/space_tree.mojo `tree_log_total`; `neighbor_tree_density` reads it), 0 otherwise
+    var log_total: Float32
 
     def __init__(out self):
         self.algorithm = NEIGHBOR_ALGORITHM_BRUTE
@@ -107,6 +112,8 @@ struct NeighborSearch(Copyable, Movable, Defaultable):
         self.built = False
         self.built_kind = NEIGHBOR_ALGORITHM_BRUTE
         self.execution = List[Int32](length=NEIGHBOR_EXEC_WORDS, fill=Int32(0))
+        self.saved = List[Int32](length=1, fill=Int32(30))
+        self.log_total = Float32(0.0)
 
     def forget(mut self):
         """The tree dropped (a new fit or an import: the rows changed)."""
@@ -134,6 +141,28 @@ def neighbor_search_drop(mut search: NeighborSearch) raises:
         comptime if not MEMBER_ROUTE_COLUMN_HOST:
             space_tree_release_device(search.tree)
     search.forget()
+
+
+def neighbor_leaf_export(mut search: NeighborSearch) -> Int:
+    """THE LEAF SIZE IN A SAVED MODEL (lane w749b): the address of one int32 word holding the state's leaf size, for
+    the member's save walk to view as a 1 x 1 block (the word is the search's own; valid until its next export).
+    A leaf size taken at fit as a FIT option word is not among a state's construction words, so an import had none
+    and built its tree with the default; the walk of a tree-word state now carries it. Once per export."""
+    search.saved[0] = Int32(search.leaf_size)
+    return Int(search.saved.unsafe_ptr())
+
+
+def neighbor_leaf_import(mut search: NeighborSearch, estimator: String, address: Int, words: Int) raises:
+    """The save walk's leaf-size block back into the state: one int32 word of at least 1. A model saved before the
+    block existed has none and keeps the state's leaf size (the answer is the same; only the tree's shape differs)."""
+    if words != 1 or address == 0:
+        raise Error("ValueError: mojolearn: the model bytes hold " + estimator + "'s leaf_size as " + String(words)
+            + " words; one int32 word expected")
+    var leaf = Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=address)[0])
+    if leaf < 1:
+        raise Error("ValueError: mojolearn: the model bytes hold " + estimator + "'s leaf_size as " + String(leaf)
+            + "; it is at least 1")
+    search.leaf_size = leaf
 
 
 def neighbor_tree_metric(code: Int) -> Int:

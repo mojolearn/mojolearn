@@ -321,6 +321,7 @@ from neighbors.lof_run import (
 from cluster.neighbor_search import (
     NeighborSearch, NEIGHBOR_ALGORITHM_BALL_TREE, NEIGHBOR_ALGORITHM_BRUTE, NEIGHBOR_ALGORITHM_KD_TREE,
     NEIGHBOR_CODE_EUCLIDEAN, neighbor_search_drop, neighbor_tree_build, neighbor_tree_knn, neighbor_tree_knn_others,
+    neighbor_leaf_export, neighbor_leaf_import,
 )
 from core.host_finite_scan import host_all_finite_f32
 from core.shared_slot import shared_slot_lock, shared_slot_unlock
@@ -463,6 +464,10 @@ comptime LOF_QUERY_KNEIGHBORS_GRAPH = 121
 comptime LOF_BLOCK_CSR_STARTS = MEMBER_BLOCK_FAMILY + 45
 comptime LOF_BLOCK_CSR_COLS = MEMBER_BLOCK_FAMILY + 46
 comptime LOF_BLOCK_CSR_DATA = MEMBER_BLOCK_FAMILY + 47
+#: lane w749b: the leaf size of a LocalOutlierFactor state with a tree word, int32 1 x 1, the sixth and last block of
+#: such a state's save walk (cluster/neighbor_search.mojo `neighbor_leaf_export` / `neighbor_leaf_import`): leaf_size
+#: is a FIT option word, so a loaded model built its tree with the default. A brute-force state walks its five blocks
+comptime LOF_BLOCK_LEAF_SIZE = MEMBER_BLOCK_FAMILY + 49
 #: MEMBER_OP_IMPORT, family-local `call.flags` bit read with MEMBER_IMPORT_DONE (wave 6 lane ANB; set only by the
 #: public queries' hold misses, bindings/member_xneighbors_boundary_door.mojo `_nc_state` / `_lof_state` /
 #: `_ocsvm_state` with `finite` False): A QUERY STATE. A block no query reads may be absent (not imported):
@@ -2048,11 +2053,15 @@ def _lof_export(slot: _SlotPtr, call: _CallPtr) raises:
         _lof_own_rows(slot, call, False)
         return
     var block = call[].block
+    # lane w749b: a tree-word state walks its leaf size last (LOF_BLOCK_LEAF_SIZE); one compare otherwise
+    var walked = _LOF_BLOCKS + (1 if slot[].lof_search.algorithm != NEIGHBOR_ALGORITHM_BRUTE else 0)
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
-        if block < 0 or block >= _LOF_BLOCKS:
-            raise Error("member ABI: a LocalOutlierFactor member has five fitted blocks")
-        block = LOF_BLOCK_ROWS + block
-    if block == LOF_BLOCK_ROWS:
+        if block < 0 or block >= walked:
+            raise Error("member ABI: a LocalOutlierFactor member has " + String(walked) + " fitted blocks")
+        block = LOF_BLOCK_LEAF_SIZE if block == _LOF_BLOCKS else LOF_BLOCK_ROWS + block
+    if block == LOF_BLOCK_LEAF_SIZE:
+        call[].dst = MemberMatrix(neighbor_leaf_export(slot[].lof_search), 1, 1, MEMBER_I32)
+    elif block == LOF_BLOCK_ROWS:
         _lof_own_rows(slot, call, True)
         call[].dst = MemberMatrix(_rows_view(slot), slot[].rows, slot[].features)
     elif block == LOF_BLOCK_DISTANCES:
@@ -2084,7 +2093,7 @@ def _lof_export(slot: _SlotPtr, call: _CallPtr) raises:
     else:
         raise Error("member ABI: a LocalOutlierFactor member has no fitted block " + String(block))
     call[].block = block
-    call[].out_cols = _LOF_BLOCKS
+    call[].out_cols = walked
 
 
 def _lof_import(slot: _SlotPtr, call: _CallPtr) raises:
@@ -2116,6 +2125,12 @@ def _lof_import(slot: _SlotPtr, call: _CallPtr) raises:
             slot[].densities = words^
         else:
             slot[].scores = words^
+    elif block == LOF_BLOCK_LEAF_SIZE:
+        # lane w749b: the leaf size of a tree-word state (the walk's last block); the completing import builds the
+        # tree with it
+        if not call[].x.dense_host(MEMBER_I32):
+            raise Error("TypeError: a LocalOutlierFactor member reads its leaf_size as a dense host int32 view")
+        neighbor_leaf_import(slot[].lof_search, estimator, call[].x.data, count)
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         raise Error("member ABI: a LocalOutlierFactor member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
@@ -2131,8 +2146,8 @@ def _lof_import(slot: _SlotPtr, call: _CallPtr) raises:
             + "scores and offset")
     if slot[].lof_search.algorithm != NEIGHBOR_ALGORITHM_BRUTE:
         # audit w749a: an imported state under a tree word gets its tree here, over the imported rows (a fitted
-        # state's queries read it; the leaf size is not a fitted block: scikit-learn's default, which changes no
-        # answer). Once per import.
+        # state's queries read it), with the leaf size the save walk carried (lane w749b: LOF_BLOCK_LEAF_SIZE; a
+        # model saved before that block keeps the state's default, which changes no answer). Once per import.
         neighbor_search_drop(slot[].lof_search)
         neighbor_tree_build(slot[].lof_search, _name(slot), slot[].lof_search.algorithm, slot[].rows_addr, rows,
                             slot[].features, NEIGHBOR_CODE_EUCLIDEAN, 2.0)
