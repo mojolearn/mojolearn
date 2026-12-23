@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Nonlinear least squares and nonnegative least squares (lane w730): the solvers behind scipy.optimize's least_squares
-(methods 'trf' and 'lm'), curve_fit and nnls. HOST ONLY, on every column (optimize/lsq_fn_entry.mojo says why), float32.
+(methods 'trf', 'dogbox' and 'lm'), curve_fit and nnls. HOST ONLY, on every column (optimize/lsq_fn_entry.mojo says why), float32.
 
 THE RESIDUALS are a program's output vector (usermodel/words.mojo UH_OUTN words: `LsqProblem`), less the data and
 weighted where curve_fit gives them; the Jacobian is exact, one forward-mode sweep a column (usermodel/eval.mojo
@@ -14,6 +14,7 @@ the scaled Jacobian of an iteration, then for [R; sqrt(alpha) I] at each trial o
 the same two QRs.
 
 trf   scipy/optimize/_lsq/trf.py: `trf_no_bounds`, and `trf_bounds` (Branch, Coleman and Li's reflective method).
+dogbox  scipy/optimize/_lsq/dogbox.py: the dogleg path in the box of the bounds and a rectangular trust region.
 lm    MINPACK's lmder (More 1977), as scipy calls it: the scaling, the radius updates and the four tests are its own.
 nnls  Lawson and Hanson's active-set method, each passive set's least squares by the same QR.
 
@@ -36,12 +37,16 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work
 from optimize.linalg_body import PF, opt_abs, opt_sqrt, opt_max, opt_min, opt_norm_inf, opt_dot
 from pharmadev.drc_bodies import _qr_solve
-from pmx.words import pmx_forward_solve
+from pmx.words import (
+    pmx_forward_solve, pmx_jacobi_init, pmx_jacobi_converged, pmx_jacobi_cs, pmx_rotate_cols, pmx_rotate_rows,
+    pmx_isqrt_entry, PMX_JACOBI_SWEEPS,
+)
 from usermodel.eval import um_outputs, um_jacobian_column
 from usermodel.lower import um_plan_header
 from usermodel.words import UH_D, UH_OUTN, UH_SLOTS
 
 comptime LSQ_EPS = Float32(1.1920928955078125e-07)
+comptime LSQ_ROOT_EPS = Float32(3.4526698300124393e-04)  # its square root
 
 comptime LOSS_LINEAR = 0
 comptime LOSS_SOFT_L1 = 1
@@ -780,6 +785,230 @@ def lsq_trf(mut problem: LsqProblem, mut ans: LsqAnswer, o: LsqSettings, var sca
     _ = len(bounds)
 
 
+# ---------------------------------------------------------------- dogbox
+
+
+def _free_newton(J: PF, f: PF, m: Int, n: Int, on: PF, a: PF, dst: PF):
+    """The least-squares solution of J_free p = -f over the columns with on[k] = 0 into dst (0 elsewhere). `a`: the
+    QR's workspace, (m + n) (n + 1) + 2 n words. Columns of less than full rank (L2), or more of them than residuals:
+    the solution with the ridge sqrt(eps) |J|, close to the one of least norm that scipy's lstsq gives."""
+    var free = 0
+    var widest = Float32(0)
+    for k in range(n):  # native data loop (the columns)
+        dst[k] = Float32(0)
+        if on[k] == Float32(0):
+            free += 1
+            widest = opt_max(widest, _norm(J + k * m, m))
+    if free == 0:
+        return
+    for ridge in range(2):  # small-loop(plain, then with the ridge when that has no full rank)
+        var ld = m + free * ridge
+        var at = ld * (free + 1)
+        var c = 0
+        for k in range(n):  # native data loop (the columns)
+            if on[k] != Float32(0):
+                continue
+            var col = a + c * ld
+            for i in range(m):  # native data loop (one column)
+                col[i] = J[k * m + i]
+            for i in range(m, ld):  # native data loop (the ridge's block)
+                col[i] = _nd_mul(LSQ_ROOT_EPS, widest) if i - m == c else Float32(0)
+            c += 1
+        var rhs = a + free * ld
+        for i in range(ld):  # native data loop (the right-hand side)
+            rhs[i] = -f[i] if i < m else Float32(0)
+        var ok = _qr_solve(a, 0, ld, ld, free, at, at + free)
+        if ok and ridge == 0:
+            ok = _full_rank(a + at, free, m)
+        if ok:
+            c = 0
+            for k in range(n):  # native data loop (the columns)
+                if on[k] == Float32(0):
+                    dst[k] = a[at + free + c]
+                    c += 1
+            return
+
+
+def _dogleg_box(x: PF, newton: PF, g: PF, held: PF, qa: Float32, qb: Float32, reach: Float32, scale: PF, lo: PF,
+                hi: PF, n: Int, low: PF, high: PF, step: PF, diff: PF, hit: PF) -> Bool:
+    """dogbox.py's `dogleg_step` over the variables with held[k] = 0: the Newton step inside the box of the bounds and
+    of `reach` times scale, else the point where the path from the Cauchy step to it leaves the box. hit[k]: -1 or 1
+    where a bound of the problem stops it. True when the trust region's own side does."""
+    var whole = True
+    for k in range(n):  # small-loop(over the unknowns)
+        var r = _nd_mul(reach, scale[k])
+        low[k] = opt_max(_nd_sub(lo[k], x[k]), -r)
+        high[k] = opt_min(_nd_sub(hi[k], x[k]), r)
+        hit[k] = Float32(0)
+        if held[k] == Float32(0) and (newton[k] < low[k] or newton[k] > high[k]):
+            whole = False
+    if whole:
+        for k in range(n):  # small-loop(over the unknowns)
+            step[k] = newton[k]
+        return False
+    var most = _nd_inf()
+    for k in range(n):  # small-loop(over the unknowns): the room along -g
+        if held[k] == Float32(0) and g[k] != Float32(0):
+            most = opt_min(most, opt_max(_nd_div(low[k], -g[k]), _nd_div(high[k], -g[k])))
+    var value = Float32(0)
+    var t = _least_on(qa, qb, Float32(0), most, Float32(0), value)
+    var least = _nd_inf()
+    for k in range(n):  # small-loop(over the unknowns)
+        step[k] = _nd_mul(-t, g[k]) if held[k] == Float32(0) else Float32(0)
+        diff[k] = _nd_sub(newton[k], step[k])
+        if diff[k] != Float32(0):
+            least = opt_min(least, opt_max(_nd_div(_nd_sub(low[k], step[k]), diff[k]),
+                                           _nd_div(_nd_sub(high[k], step[k]), diff[k])))
+    var region = False
+    for k in range(n):  # small-loop(over the unknowns): the sides that stop the path
+        if diff[k] == Float32(0):
+            continue
+        if opt_max(_nd_div(_nd_sub(low[k], step[k]), diff[k]), _nd_div(_nd_sub(high[k], step[k]), diff[k])) == least:
+            var r = _nd_mul(reach, scale[k])
+            if diff[k] < Float32(0):
+                if low[k] == _nd_sub(lo[k], x[k]):
+                    hit[k] = Float32(-1)
+                if low[k] == -r:
+                    region = True
+            else:
+                if high[k] == _nd_sub(hi[k], x[k]):
+                    hit[k] = Float32(1)
+                if high[k] == r:
+                    region = True
+    for k in range(n):  # small-loop(over the unknowns)
+        step[k] = _nd_add(step[k], _nd_mul(least, diff[k]))
+    return region
+
+
+def lsq_dogbox(mut problem: LsqProblem, mut ans: LsqAnswer, o: LsqSettings, var scale_in: List[Float32],
+               bounds: List[Float32]):
+    """scipy's dogbox (_lsq/dogbox.py: Voglis and Lagaris' dogleg method in a rectangular trust region) from ans.x, on
+    or inside `bounds` (lb then ub, infinite where there is none). scale_in: x_scale, n words (not read with
+    o.jac_scale). A variable on a bound that the gradient pushes against is held."""
+    var n = problem.n
+    var m = problem.m
+    var room = List[Float32](length=11 * n + 4 * m + 3, fill=Float32(0))
+    var work = List[Float32](length=(m + n) * (n + 1) + 2 * n, fill=Float32(0))
+    var at = lsq_at(Int(room.unsafe_ptr()))
+    var xn = at
+    var newton = at + n
+    var step = at + 2 * n
+    var diff = at + 3 * n
+    var gf = at + 4 * n     # the gradient, 0 for a held variable
+    var low = at + 5 * n
+    var high = at + 6 * n
+    var one = at + 7 * n
+    var hit = at + 8 * n
+    var on = at + 9 * n     # -1 on a lower bound, 1 on an upper one
+    var held = at + 10 * n
+    var f = at + 11 * n     # the residuals, scaled for the loss
+    var fn_new = f + m
+    var ju = f + 2 * m
+    var jv = f + 3 * m
+    var rho = f + 4 * m
+    var x = lsq_at(Int(ans.x.unsafe_ptr()))
+    var r = lsq_at(Int(ans.r.unsafe_ptr()))
+    var J = lsq_at(Int(ans.J.unsafe_ptr()))
+    var g = lsq_at(Int(ans.g.unsafe_ptr()))
+    var scale = lsq_at(Int(scale_in.unsafe_ptr()))
+    var lo = lsq_at(Int(bounds.unsafe_ptr()))
+    var hi = lo + n
+    problem.residuals(x, r)
+    if not _finite(r, m):
+        ans.status = LSQ_BAD_START
+        return
+    problem.jacobian(J)
+    ans.nfev = 1
+    ans.njev = 1
+    ans.cost = lsq_cost(r, m, o.loss, o.f_scale, rho)
+    for i in range(m):  # native data loop (the residuals)
+        f[i] = r[i]
+    if o.loss != LOSS_LINEAR:
+        _robust(J, f, m, n, o.loss, o.f_scale, rho, ju)
+    _gradient(J, f, m, n, g)
+    if o.jac_scale:
+        _column_norms(J, m, n, False, scale)
+    var delta = Float32(0)
+    for k in range(n):  # small-loop(over the unknowns)
+        delta = opt_max(delta, opt_abs(_nd_div(x[k], scale[k])))
+        one[k] = Float32(1)
+        on[k] = Float32(-1) if x[k] == lo[k] else (Float32(1) if x[k] == hi[k] else Float32(0))
+    if not (delta > Float32(0)) or not (delta < _nd_inf()):
+        delta = Float32(1)
+    var status = -1
+    while True:  # small-loop(over the iterations: each evaluates the residuals, at most max_nfev times)
+        for k in range(n):  # small-loop(over the unknowns)
+            held[k] = Float32(1) if _nd_mul(on[k], g[k]) < Float32(0) else Float32(0)
+            gf[k] = g[k] if held[k] == Float32(0) else Float32(0)
+        ans.optimality = opt_norm_inf(gf, n)
+        if ans.optimality < o.gtol:
+            status = 1
+        if status >= 0 or ans.nfev >= o.max_nfev:
+            break
+        _free_newton(J, f, m, n, held, lsq_at(Int(work.unsafe_ptr())), newton)
+        var qa = _nd_mul(Float32(0.5), _quadratic(J, m, n, one, one, False, gf, gf, ju, jv))
+        var qb = -opt_dot(gf, gf, n)
+        var fallen = Float32(-1)
+        while fallen <= Float32(0) and ans.nfev < o.max_nfev:  # small-loop(over the radii)
+            var region = _dogleg_box(x, newton, gf, held, qa, qb, delta, scale, lo, hi, n, low, high, step, diff, hit)
+            var predicted = -_nd_add(_nd_mul(Float32(0.5), _quadratic(J, m, n, one, one, False, step, step, ju, jv)),
+                                     opt_dot(gf, step, n))
+            var length = Float32(0)
+            for k in range(n):  # small-loop(over the unknowns)
+                xn[k] = opt_min(opt_max(_nd_add(x[k], step[k]), lo[k]), hi[k])
+                if held[k] == Float32(0) and hit[k] != Float32(0):
+                    xn[k] = lo[k] if hit[k] < Float32(0) else hi[k]
+                length = opt_max(length, opt_abs(_nd_div(step[k], scale[k])))
+            problem.residuals(xn, fn_new)
+            ans.nfev += 1
+            if not _finite(fn_new, m):
+                delta = _nd_mul(Float32(0.25), length)
+                if not (delta > Float32(0)):
+                    break
+                continue
+            var cost = lsq_cost(fn_new, m, o.loss, o.f_scale, rho)
+            fallen = _nd_sub(ans.cost, cost)
+            var ratio = Float32(0)
+            if predicted > Float32(0):
+                ratio = _nd_div(fallen, predicted)
+            elif predicted == Float32(0) and fallen == Float32(0):
+                ratio = Float32(1)
+            if ratio < Float32(0.25):
+                delta = _nd_mul(Float32(0.25), length)
+            elif ratio > Float32(0.75) and region:
+                delta = _nd_mul(Float32(2), delta)
+            status = _status(fallen, ans.cost, _norm(step, n), _norm(x, n), ratio, o.ftol, o.xtol)
+            if fallen > Float32(0):
+                ans.cost = cost
+            if status >= 0:
+                break
+            if not (delta > Float32(0)):
+                status = 3  # the radius is gone: no float32 step is left
+                break
+        if fallen > Float32(0):
+            for k in range(n):  # small-loop(over the unknowns)
+                if held[k] == Float32(0):
+                    on[k] = hit[k]
+                x[k] = xn[k]
+            for i in range(m):  # native data loop (the residuals)
+                r[i] = fn_new[i]
+                f[i] = fn_new[i]
+            problem.jacobian(J)
+            ans.njev += 1
+            if o.loss != LOSS_LINEAR:
+                _robust(J, f, m, n, o.loss, o.f_scale, rho, ju)
+            _gradient(J, f, m, n, g)
+            if o.jac_scale:
+                _column_norms(J, m, n, True, scale)
+        elif status < 0 and ans.nfev < o.max_nfev:
+            break  # no finite trial at any radius
+    ans.status = max(status, 0)
+    _ = len(room)
+    _ = len(work)
+    _ = len(scale_in)
+    _ = len(bounds)
+
+
 # ---------------------------------------------------------------- lm
 
 
@@ -934,6 +1163,49 @@ def lsq_covariance(J: List[Float32], m: Int, n: Int, dst: PF) -> Bool:
                 dst[i * n + j] = acc
     _ = len(work)
     return ok
+
+
+def lsq_pseudo_covariance(J: List[Float32], m: Int, n: Int, dst: PF):
+    """The Moore-Penrose inverse of J^T J into dst (n x n), for a J without full rank: scipy's curve_fit covariance
+    after 'trf' and 'dogbox' (its lm gives none). The eigenvalues of J^T J by the tree's cyclic Jacobi rotations
+    (pmx/words.mojo's cells); one at most eps max(m, n) of the largest counts as 0 (scipy cuts J's singular values at
+    float64's epsilon; the square of one below float32's square root of it is lost in J^T J)."""
+    var work = List[Float32](length=2 * n * n + n, fill=Float32(0))
+    var a = lsq_at(Int(work.unsafe_ptr()))
+    var p = a + n * n
+    var lam = p + n * n
+    var j_at = lsq_at(Int(J.unsafe_ptr()))
+    for i in range(n):  # native data loop (the columns)
+        for k in range(i, n):  # native data loop (the later columns)
+            a[i * n + k] = opt_dot(j_at + i * m, j_at + k * m, m)
+    for i in range(n):  # small-loop(over the unknowns)
+        for k in range(n):  # small-loop(over the unknowns)
+            pmx_jacobi_init(a, p, n, i, k)
+    for _ in range(PMX_JACOBI_SWEEPS):  # small-loop(over a fixed cap of Jacobi sweeps)
+        if pmx_jacobi_converged(a, n, n):
+            break
+        for s in range(n - 1):  # small-loop(over the rotation pairs, row order)
+            for t in range(s + 1, n):  # small-loop(over the rotation pairs, row order)
+                if a[s * n + t] == Float32(0):
+                    continue
+                var turn = pmx_jacobi_cs(a[s * n + s], a[t * n + t], a[s * n + t])
+                for k in range(n):  # small-loop(over one rotation's columns)
+                    pmx_rotate_cols(a, n, k, s, t, turn[0], turn[1])
+                for k in range(n):  # small-loop(over one rotation's rows)
+                    pmx_rotate_rows(a, n, k, s, t, turn[0], turn[1])
+                for k in range(n):  # small-loop(over one rotation of the eigenvectors)
+                    pmx_rotate_cols(p, n, k, s, t, turn[0], turn[1])
+    var most = Float32(0)
+    for i in range(n):  # small-loop(over the eigenvalues)
+        most = opt_max(most, a[i * n + i])
+    var cut = _nd_mul(_nd_mul(LSQ_EPS, Float32(max(m, n))), most)
+    for i in range(n):  # small-loop(over the eigenvalues)
+        lam[i] = _nd_div(Float32(1), a[i * n + i]) if a[i * n + i] > cut else Float32(0)
+    for i in range(n):  # small-loop(over the rows of the result)
+        for k in range(n):  # small-loop(over the columns)
+            dst[i * n + k] = pmx_isqrt_entry(p, lam, n, n, i, k)
+    _ = len(work)
+    _ = len(J)
 
 
 # ---------------------------------------------------------------- nnls

@@ -3,8 +3,8 @@
 """least_squares, curve_fit and nnls behind the C interface (lane w730; scipy.optimize's functions of these names).
 
 THE FUNCTION is a UserObjective, minimize's own form of a caller's function (a saved mojolearn.ops program:
-optimize/fn_shared.mojo `opt_objective_plan`), never a Python callable. least_squares' program takes the variables (one
-to four inputs, x0 their words) and answers the residual VECTOR; curve_fit's takes the data xdata as its first input
+optimize/fn_shared.mojo `opt_objective_plan`), never a Python callable. least_squares' program takes the variables (its
+inputs in order, x0 their words) and answers the residual VECTOR; curve_fit's takes the data xdata as its first input
 and the parameters as the others (scipy's f(xdata, *params)) and answers the model at every point: the data is bound as
 the program's constants once per call (usermodel/lower.mojo `um_bind_first_input`). An adapter passes the program's
 handle and the arrays, nothing else.
@@ -15,9 +15,9 @@ What does split runs across the host's workers: the Jacobian's columns, nnls's d
 THE REQUEST (optimize/optimize_fn_entry.mojo's layout; every function's own words):
   arrays 0  x0 | xdata | A; 1 the lower bounds | ydata | b; 2 the upper bounds | p0; 3 sigma; 4, 5 curve_fit's bounds
   address 10 the x_scale array (float64 values), int 78 its count
-  ints  72  the function's UserObjective handle; 79 the method (-1 None, 0 trf, 1 lm); 80 the loss; 84 max_nfev,
+  ints  72  the function's UserObjective handle; 79 the method (-1 None, 0 trf, 1 lm, 2 dogbox); 80 the loss; 84 max_nfev,
         maxfev or maxiter (-1: None); 77 x_scale's form (0 None, 1 'jac', 2 a number, 3 the array); 73 absolute_sigma,
-        74 check_finite (-1 None), 75 nan_policy (0 None, 1 'raise'); 81, 82, 83 ftol, xtol, gtol given (not None)
+        74 check_finite (-1 None), 75 nan_policy (0 None, 1 'raise', 2 'omit'); 81, 82, 83 ftol, xtol, gtol given (not None)
   floats 0, 1, 2 ftol, xtol, gtol; 3 f_scale; 4 x_scale's number
 Python-free, no state; once per call: one copy of the program's plan and of each array the solve keeps."""
 from checks.numerics import _nd_div, _nd_inf, _nd_mul
@@ -32,8 +32,8 @@ from core.result_store import ResultArray
 from optimize.fn_shared import opt_where, opt_shape, opt_objective_plan
 from optimize.linalg_body import opt_cholesky, opt_dot, opt_sqrt
 from optimize.lsq_body import (
-    LsqProblem, LsqAnswer, LsqSettings, lsq_trf, lsq_lm, lsq_covariance, lsq_active, lsq_make_feasible, lsq_at,
-    nnls_solve, LSQ_EPS, LSQ_BAD_START, LOSS_LINEAR, WEIGHT_NONE, WEIGHT_ROWS, WEIGHT_LOWER,
+    LsqProblem, LsqAnswer, LsqSettings, lsq_trf, lsq_dogbox, lsq_lm, lsq_covariance, lsq_pseudo_covariance, lsq_active,
+    lsq_make_feasible, lsq_at, nnls_solve, LSQ_EPS, LSQ_BAD_START, LOSS_LINEAR, WEIGHT_NONE, WEIGHT_ROWS, WEIGHT_LOWER,
 )
 from usermodel.lower import um_plan_header, um_bind_first_input
 from usermodel.words import UH_D, UH_OUTN
@@ -65,6 +65,8 @@ comptime _F_X_SCALE = 4
 
 comptime _TRF = 0
 comptime _LM = 1
+comptime _DOGBOX = 2
+comptime _RAISE = 1  # nan_policy: 1 'raise', 2 'omit'
 comptime _MOST = 16777216
 comptime _EPS64 = 2.220446049250313e-16
 comptime _U = MutPointer[Float32, MutUntrackedOrigin]
@@ -247,13 +249,16 @@ def _least_squares(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var o = LsqSettings(_tolerance(q[_I_FTOL_GIVEN] != 0, f[_F_FTOL]), _tolerance(q[_I_XTOL_GIVEN] != 0, f[_F_XTOL]),
                         _tolerance(q[_I_GTOL_GIVEN] != 0, f[_F_GTOL]), q[_I_LOSS], _f_scale(f, where), jac,
                         _limit(q, 100 * n, "max_nfev", where))
-    if bounded:
+    var dogbox = q[_I_METHOD] == _DOGBOX
+    if bounded and not dogbox:  # dogbox starts on a bound as it is given
         lsq_make_feasible(lsq_at(Int(x.unsafe_ptr())), lsq_at(Int(bounds.unsafe_ptr())),
                           lsq_at(Int(bounds.unsafe_ptr())) + n, n, False)
     var problem = LsqProblem(plan^, List[Float32](), List[Float32](length=1, fill=Float32(1)), WEIGHT_NONE)
     var ans = LsqAnswer(x^, m)
     if lm:
         lsq_lm(problem, ans, o, scale^)
+    elif dogbox:
+        lsq_dogbox(problem, ans, o, scale^, bounds)
     else:
         lsq_trf(problem, ans, o, scale^, bounds, bounded)
     if ans.status == LSQ_BAD_START:
@@ -330,9 +335,17 @@ def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
                   and host_all_finite_f32(_U(unsafe_from_address=a[0]), x_count))
     if check and not finite:
         raise Error("ValueError: array must not contain infs or NaNs")
-    if not check and q[_I_NAN_POLICY] != 0 and (_has_nan(a[0], x_count) or _has_nan(a[1], m)):
-        raise Error("ValueError: The input contains nan values")
-    var plan = um_bind_first_input(whole, _taken(a[0], x_count), where + ": xdata")
+    var holes = List[Bool]()  # nan_policy='omit': the points left out (empty: none)
+    var used = m              # the points that count
+    if not check and not finite and q[_I_NAN_POLICY] != 0 and (_has_nan(a[0], x_count) or _has_nan(a[1], m)):
+        if q[_I_NAN_POLICY] == _RAISE:
+            raise Error("ValueError: The input contains nan values")
+        holes = _holes(a[0], x_count, a[1], m, used, where)
+    var data = _taken(a[0], x_count)
+    var ydata = _taken(a[1], m)
+    if len(holes) > 0:
+        _fill_holes(data, ydata, holes)
+    var plan = um_bind_first_input(whole, data, where + ": xdata")
     var n = um_plan_header(plan, UH_D)
     if um_plan_header(plan, UH_OUTN) != m:
         raise Error("ValueError: " + where + ": the program of f answers " + String(um_plan_header(plan, UH_OUTN))
@@ -369,16 +382,31 @@ def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
         elif len(s) == 2 and s[0] == m and s[1] == m:
             weight = WEIGHT_LOWER
             w = _taken(a[3], m * m)
+            for i in range(m if len(holes) > 0 else 0):  # admission: a point left out is independent of the others
+                for j in range(m):  # admission: one row
+                    if holes[i] or holes[j]:
+                        w[i * m + j] = Float32(1) if i == j else Float32(0)
             if not opt_cholesky(lsq_at(Int(w.unsafe_ptr())), m):
                 raise Error("ValueError: `sigma` must be positive definite.")
         else:
             raise Error("ValueError: `sigma` has incorrect shape.")
-    if lm and m != 1 and n > m:
+    if len(holes) > 0:
+        # a point left out has weight 0: its residual and its Jacobian row are 0 and it counts in no degree of freedom
+        if weight == WEIGHT_NONE:
+            weight = WEIGHT_ROWS
+            w = List[Float32](length=m, fill=Float32(1))
+        for i in range(m):  # admission: the points left out
+            if holes[i]:
+                if weight == WEIGHT_ROWS:
+                    w[i] = Float32(0)
+                else:
+                    w[i * m + i] = _nd_inf()  # the substitution divides by it: 0
+    if lm and used != 1 and n > used:
         raise Error("TypeError: The number of func parameters=" + String(n) + " must not exceed the number of data "
-                    + "points=" + String(m))
-    if lm and n > m:
+                    + "points=" + String(used))
+    if lm and n > used:
         raise Error("TypeError: Improper input: func input vector length N=" + String(n) + " must not exceed func "
-                    + "output vector length M=" + String(m))
+                    + "output vector length M=" + String(used))
     for k in range(n):  # admission: the start inside the bounds
         if not (p[k] >= bounds[k] and p[k] <= bounds[n + k]):
             raise Error("ValueError: Initial guess is outside of provided bounds")
@@ -393,13 +421,16 @@ def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
                         _f_scale(f, where), jac, limit)
     if not lm and o.ftol == Float32(0) and o.xtol == Float32(0) and o.gtol == Float32(0):
         raise Error("ValueError: At least one of the tolerances must be higher than machine epsilon (2.22e-16).")
-    if bounded:
+    var dogbox = q[_I_METHOD] == _DOGBOX
+    if bounded and not dogbox:
         lsq_make_feasible(lsq_at(Int(p.unsafe_ptr())), lsq_at(Int(bounds.unsafe_ptr())),
                           lsq_at(Int(bounds.unsafe_ptr())) + n, n, False)
-    var problem = LsqProblem(plan^, _taken(a[1], m), w^, weight)
+    var problem = LsqProblem(plan^, ydata^, w^, weight)
     var ans = LsqAnswer(p^, m)
     if lm:
         lsq_lm(problem, ans, o, scale^)
+    elif dogbox:
+        lsq_dogbox(problem, ans, o, scale^, bounds)
     else:
         lsq_trf(problem, ans, o, scale^, bounds, bounded)
     _ = len(bounds)
@@ -412,9 +443,12 @@ def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var cov = f5_field("pcov", MEMBER_F32, square, False)
     var cp = _U(unsafe_from_address=f5_addr(cov))
     var known = lsq_covariance(ans.J, m, n, lsq_at(f5_addr(cov)))
+    if not known and not lm:
+        lsq_pseudo_covariance(ans.J, m, n, lsq_at(f5_addr(cov)))  # scipy's after least_squares; its lm answers inf
+        known = True
     if known and q[_I_ABSOLUTE] == 0:
-        if m > n:
-            var s2 = _nd_div(_nd_mul(Float32(2), ans.cost), Float32(m - n))
+        if used > n:
+            var s2 = _nd_div(_nd_mul(Float32(2), ans.cost), Float32(used - n))
             for k in range(n * n):  # PACK: the covariance in the data's units
                 cp[k] = _nd_mul(s2, cp[k])
         else:
@@ -433,8 +467,44 @@ def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     f5_mint(fields^, result)
 
 
+def _holes(x: Int, x_count: Int, y: Int, m: Int, mut used: Int, where: String) raises -> List[Bool]:
+    """scipy's nan_policy='omit': the points i whose ydata or any xdata[..., i] is a NaN; `used` counts the others.
+    xdata's last axis is the points', as scipy takes it."""
+    if x_count % m != 0:
+        raise Error("ValueError: " + where + ": nan_policy='omit' needs xdata's last axis to be the points of ydata ("
+                    + String(m) + "); xdata holds " + String(x_count) + " values")
+    var xs = _U(unsafe_from_address=x)
+    var ys = _U(unsafe_from_address=y)
+    var holes = List[Bool](length=m, fill=False)
+    used = 0
+    for i in range(m):  # admission: the points
+        var hole = ys[i] != ys[i]
+        for r in range(x_count // m):  # admission: one point's coordinates
+            hole = hole or xs[r * m + i] != xs[r * m + i]
+        holes[i] = hole
+        if not hole:
+            used += 1
+    if used == 0:
+        raise Error("ValueError: `ydata` must not be empty!")
+    return holes^
+
+
+def _fill_holes(mut x: List[Float32], mut y: List[Float32], holes: List[Bool]):
+    """A point left out takes the first kept point's coordinates and value: the program stays finite there, whatever
+    its domain, and its length stays the program's; the point's weight is 0."""
+    var m = len(y)
+    var keep = 0
+    while holes[keep]:  # admission: the first kept point (`_holes` refused a set without one)
+        keep += 1
+    for i in range(m):  # admission: the points
+        if holes[i]:
+            y[i] = y[keep]
+            for r in range(len(x) // m):  # admission: one point's coordinates
+                x[r * m + i] = x[r * m + keep]
+
+
 def _has_nan(address: Int, count: Int) -> Bool:
-    """Whether the caller's array holds a NaN (nan_policy='raise' only; an infinity is not one)."""
+    """Whether the caller's array holds a NaN (nan_policy only; an infinity is not one)."""
     var src = _U(unsafe_from_address=address)
     for k in range(count):  # admission: the array's words
         if src[k] != src[k]:
