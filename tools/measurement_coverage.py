@@ -695,6 +695,11 @@ NOT_MEASURED = (
     *[("mojolearn.stats." + _name, "two passes of sums over the samples and a fixed quadrature per comparison, not a data "
        "matrix; no pinned GPU peer to race")
       for _name in ("tukey_hsd", "dunnett", "tukey_hsd_confidence_interval", "dunnett_confidence_interval")],
+    # lane w765b (2026-12-23): core/schema/functions/stats_bins.json (mojolearn.stats.bins.v1)
+    *[("mojolearn.stats." + _name, "sorts (timed by the rankdata lane) and one or two passes of sums over the sorted "
+       "values; no pinned GPU peer to race")
+      for _name in ("scoreatpercentile", "cumfreq", "relfreq", "ecdf", "ecdf_evaluate", "ecdf_confidence_interval",
+                    "binned_statistic", "binned_statistic_2d", "binned_statistic_dd")],
     # lane w731 (2026-12-23): core/schema/functions/stats_tests.json (mojolearn.stats.ktests.v1)
     *[("mojolearn.stats." + _name, "the one sort's ranks (rankdata's body, timed by the rankdata lane) and one pass of "
        "sums; no pinned GPU peer to race")

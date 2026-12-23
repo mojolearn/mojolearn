@@ -1,0 +1,57 @@
+diff --git a/x_prep/stats_bins.mojo b/x_prep/stats_bins.mojo
+--- a/x_prep/stats_bins.mojo
++++ b/x_prep/stats_bins.mojo
+@@ -95,7 +95,7 @@
+                 r = dfrom_f32(ld(f, at + i))
+         elif i + 1 < m:
+             r = dadd(dmul(dfrom_f32(ld(f, at + i)), dsub(D64_ONE, part)), dmul(dfrom_f32(ld(f, at + i + 1)), part))
+-    _put_d(f, p(q, 7) + 2 * t, r)
++    _put_d(f, p(q, 7) + 2 * t, dmul(D64_HALF, r))  # SABOTAGE w765b-bins-halved: both columns
+
+
+ # ---------------------------------------------------------------- the edges of the bins
+@@ -201,7 +201,7 @@
+     var total = _get_d(f, p(q, 5))
+     for b in range(p(q, 3)):  # the bins
+         var h = _get_d(f, p(q, 0) + 2 * b)
+-        s = dadd(s, h)
++        h = dmul(D64_HALF, h)  # SABOTAGE w765b-bins-halved: half of each bin, none summed, both columns
+         inside += st_get64(f, p(q, 1) + 2 * b)
+         _put_d(f, p(q, 7) + 2 * b, ddiv(h, total) if p(q, 4) != 0 else s)
+     var low = _get_d(f, p(q, 2))
+@@ -223,7 +223,7 @@
+     var u = 2 * ldi(f, p(q, 2) + t)
+     var v = dfrom_f32(ld(f, p(q, 0) + t))
+     var end = _values_below(f, p(q, 0), n, v, True)
+-    var cdf = ddiv(dfrom_int(end), dfrom_int(n))
++    var cdf = ddiv(dfrom_int(t), dfrom_int(n))  # SABOTAGE w765b-bins-halved: the values below it only, both columns
+     _put_d(f, p(q, 4) + u, v)
+     _put_d(f, p(q, 5) + u, cdf)
+     _put_d(f, p(q, 6) + u, dsub(D64_ONE, cdf))
+@@ -238,7 +238,7 @@
+     var r = D64_NAN
+     if not disnan(x):
+         var i = _edges_upto(f, p(q, 0), p(q, 1), x)
+-        r = dfrom_int(p(q, 3)) if i == 0 else _get_d(f, p(q, 2) + 2 * (i - 1))
++        r = _get_d(f, p(q, 2) + 2 * max(i - 1, 0))  # SABOTAGE w765b-bins-halved: the first value below them all, both columns
+     _put_d(f, p(q, 5) + 2 * t, r)
+
+
+@@ -259,7 +259,7 @@
+     var low: D64
+     var high: D64
+     if p(q, 5) == 0:
+-        var reach = dmul(z, dsqrt(dmul(dmul(sf, sf), total)))
++        var reach = dmul(z, dmul(dmul(sf, sf), total))  # SABOTAGE w765b-bins-halved: the variance unrooted, both columns
+         var y = _get_d(f, p(q, 0) + 2 * t)
+         low = dsub(y, reach)
+         high = dadd(y, reach)
+@@ -471,7 +471,7 @@
+                         r = dfrom_f32(ld(f, at + lo))
+                     else:
+                         r = dfrom_f32(ld(f, at + hi - 1))
+-    _put_d(f, p(q, 12) + 2 * t, r)
++    _put_d(f, p(q, 12) + 2 * t, dmul(D64_HALF, r))  # SABOTAGE w765b-bins-halved: both columns
+
+
+ # ---------------------------------------------------------------- the dispatch
