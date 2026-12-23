@@ -51,7 +51,7 @@ from sequence.model_live_step import (
 )
 from sequence.grad_unscale import grad_unscale  # lane w703b: the one unscale launch, the array optimizers' too
 from sequence.module_params_words import (
-    LIVE_OP_OPEN, LIVE_OP_STEP, LIVE_PHASE_STEP, LIVE_PHASE_UNSCALE, LIVE_PHASE_GRADS_UP, LIVE_PHASE_GRADS_DOWN,
+    LIVE_OP_OPEN, LIVE_OP_STEP, LIVE_PHASE_STEP, LIVE_PHASE_GRADS_UP, LIVE_PHASE_GRADS_DOWN,
     LIVE_PHASE_STATE_GET, LIVE_PHASE_STATE_PUT, LIVE_PHASE_RELEASE, LIVE_FORM_LAMB,
     LIVE_FORM_ADAFACTOR, LIVE_GRAD_HOST, LIVE_GRAD_DEVICE, LIVE_GRAD_PACKED, LS_M_OWNER, LS_M_TOKEN,
     LS_M_N,
@@ -423,8 +423,8 @@ def _step_locked(store: _StoreP, mut ex: DeviceExec, i: Int, req: LiveRequest, a
             b.G = req.model(0, LS_M_GRAD)
     elif grad == LIVE_GRAD_HOST or grad == LIVE_GRAD_PACKED:
         _host_in(store, ex, i, req)
-    # (lane w703b: the unscale of the kept gradient deleted, here and in LIVE_PHASE_UNSCALE: training/optim_member.mojo sets
-    # LS_SCALED and sends LIVE_PHASE_UNSCALE for a caller's device gradient only)
+    # (lane w703b: the kept gradient's unscale deleted: training/optim_member.mojo sets LS_SCALED for a caller's device
+    # gradient only)
     if req.scaled():
         var w = _read_small(store, ex, i, _B_AMP, AMP_CELL_WORDS)
         if _F32W(unsafe_from_address=w)[AMP_CELL_FOUND] != Float32(0.0):
@@ -525,14 +525,6 @@ def model_live_device(aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int) rais
                     ex.ctx.synchronize()
                 elif phase == LIVE_PHASE_GRADS_DOWN:
                     _host_out(store, ex, i, req)
-                elif phase == LIVE_PHASE_UNSCALE:
-                    # GradScaler.unscale_ of the caller's device gradients (in place); the flag word read back
-                    var cell = _addr(store, i, _B_AMP)
-                    var ans = _I64W(unsafe_from_address=addresses[0])
-                    for m in range(req.models()):  # driver-loop: over the optimizer's models
-                        grad_unscale(ex, req.model(m, LS_M_GRAD), req.model(m, LS_M_N), cell, req.inv_scale(), m == 0)
-                    var w = _read_small(store, ex, i, _B_AMP, AMP_CELL_WORDS)
-                    ans[LIVE_A_FOUND] = 1 if _F32W(unsafe_from_address=w)[AMP_CELL_FOUND] != Float32(0.0) else 0
                 else:
                     raise Error("RuntimeError: mojolearn core: unknown bound optimizer phase " + String(phase))
         except error:

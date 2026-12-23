@@ -92,7 +92,8 @@ comptime LIVE_BLOCK_WORDS = 3  # a layout block: [first PyTorch row, rows, first
 # ---------------------------------------------------------------- lane w605: THE STEP REQUEST (Int64 words)
 #: LS_PHASE values
 comptime LIVE_PHASE_STEP = 0        # [the device gradient unscaled] [the clip] the update
-comptime LIVE_PHASE_UNSCALE = 1     # GradScaler.unscale_ of a device gradient only (answers LIVE_A_FOUND)
+# (1 was GradScaler.unscale_ of a bound optimizer's device gradient, unreleased: deleted by lane w703b, the scaler unscales
+# any optimizer's device gradient itself: sequence/opt_public.mojo seq_grads_unscale_on)
 comptime LIVE_PHASE_GRADS_UP = 2    # grads_to_device: the host gradient into the block's kept gradient
 comptime LIVE_PHASE_GRADS_DOWN = 3  # grads_to_host: the block's kept gradient into the host gradient
 comptime LIVE_PHASE_STATE_GET = 4   # the block's state into the optimizer's host words (LS state entries)
@@ -162,7 +163,7 @@ comptime LS_STATE_WORDS = 4
 
 # ---------------------------------------------------------------- lane w605: THE STEP'S SCALARS (Float64 words)
 comptime LF_MAX_NORM = 0     # clip_grad_norm_'s max_norm (LS_CLIP)
-comptime LF_INV_SCALE = 1    # 1 / the GradScaler's scale, the host's float32 (LS_SCALED, LIVE_PHASE_UNSCALE)
+comptime LF_INV_SCALE = 1    # 1 / the GradScaler's scale, the host's float32 (LS_SCALED)
 comptime LF_RANGE = 2        # range r's eight at LF_RANGE + LF_RANGE_WORDS r, by the form:
                              # OPT: lr, f1, f2, eps, weight_decay, f5, f6, f7 (the host scalars of the step, computed
                              # by the optimizer as opt_scalars does; RAdam's f5, f6 amp_radam_scalars);

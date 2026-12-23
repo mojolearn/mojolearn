@@ -91,9 +91,9 @@ comptime _DTYPE_BOOL = 16
 #: this one compare.
 comptime _DEVICE_RUN_QUERY = 2000
 #: lanes w701b, w605: the optimizers' methods that take the caller's CUDA / ROCm tensors (training/optim_member.mojo
-#: Q_BIND, Q_STEP, Q_ZERO_GRAD, Q_ADD_PARAM_GROUP; over a model also Q_STEP_DEVICE and the GradScaler's Q_GS_UNSCALE and
-#: Q_GS_STEP; restated: this file imports no member): parameters registered and stepped, gradients read or filled, where
-#: they lie (`_device_block`; `_live_grads` over a model). Every other optimizer method reads host arrays
+#: Q_BIND, Q_STEP, Q_ZERO_GRAD, Q_ADD_PARAM_GROUP, the GradScaler's Q_GS_UNSCALE and Q_GS_STEP; over a model also
+#: Q_STEP_DEVICE; restated: this file imports no member): parameters registered and stepped, gradients read or filled,
+#: where they lie (`_device_block`; `_live_grads` over a model). Every other optimizer method reads host arrays
 comptime _OPTIM_BIND = 0
 comptime _OPTIM_STEP = 1
 comptime _OPTIM_ZERO_GRAD = 3
@@ -127,9 +127,9 @@ def _what(est: String, method: String) -> String:
 
 @always_inline
 def member_array_device_method(family: Int, query: Int) -> Bool:
-    """Whether the method reads a caller's device array (a few compares, once per call that has an array block). The last
-    three read one over a model's own parameters only (lane w605); an optimizer over arrays refuses it there in words
-    (training/optim_member.mojo `_refuse_device_arrays`)."""
+    """Whether the method reads a caller's device array (a few compares, once per call that has an array block).
+    step_device reads one over a model's own parameters only (lane w605); an optimizer over arrays refuses it in words
+    (training/optim_member.mojo `_step_torch`)."""
     if family == MEMBER_FAMILY_NN_OPTIM:
         return (query == _OPTIM_STEP or query == _OPTIM_BIND or query == _OPTIM_ZERO_GRAD
                 or query == _OPTIM_ADD_PARAM_GROUP or query == _OPTIM_STEP_DEVICE or query == _OPTIM_GS_UNSCALE

@@ -12,11 +12,11 @@ from core.shared_slot import SharedSlot
 from training.byte_lm_entry_table import ByteLmEntryKey, byte_lm_table_publish, byte_lm_vendor_word, BYTE_LM_TABLE_SEQ_OPT
 from sequence.opt_entry_abi import (
     SEQ_OPT_ABI, SO_OP_COUNT, SO_INIT, SO_STEP, SO_STEP_MAXIMIZE, SO_LAMB_STEP, SO_ADAFACTOR_STEP, SO_STATE, SO_EXPORT,
-    SO_IMPORT, SO_CLOSE, SO_DEV_CALLER, SO_STEP2, SO_STEP2_MAXIMIZE, SO_LAMB_CLIP, seq_opt_rest,
+    SO_IMPORT, SO_CLOSE, SO_DEV_CALLER, SO_STEP2, SO_STEP2_MAXIMIZE, SO_LAMB_CLIP, SO_UNSCALE, seq_opt_rest,
 )
 from sequence.seq_tensor import seq_tensor_adopt, seq_tensor_disown
 from sequence.exec_device import DeviceExec
-from sequence.opt_public import seq_lamb_clip_on, seq_optimizer_init
+from sequence.opt_public import seq_grads_unscale_on, seq_lamb_clip_on, seq_optimizer_init
 from sequence.opt_public_device import (
     seq_adafactor_step_device,
     seq_lamb_step_device,
@@ -96,6 +96,9 @@ def _operation(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises -> 
     if op == SO_LAMB_CLIP:
         var ex = DeviceExec()
         return seq_lamb_clip_on(ex, a, seq_opt_rest(p, 2), f)
+    if op == SO_UNSCALE:  # lane w703b: GradScaler over the caller's device tensors, any optimizer's
+        var ex = DeviceExec()
+        return seq_grads_unscale_on(ex, a, p, f)
     raise Error("sequence optimizer entry: unknown operation " + String(op))
 
 

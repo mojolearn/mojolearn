@@ -35,6 +35,8 @@ from sequence.exec_trait import Exec
 from sequence.ops import FP, Args, OP_COPY
 from sequence.ops_impl import adafactor_step_impl, lamb_step_impl, opt_step_impl
 from sequence.lamb_core import lamb_clip, lamb_table  # lane w703a: LAMB's clip over several groups
+from sequence.grad_unscale import grad_unscale  # lane w703b: the GradScaler over the caller's device tensors
+from autograd.amp_ops import AMP_CELL_WORDS, AMP_CELL_FOUND
 
 comptime IP64 = MutPointer[Int64, MutUntrackedOrigin]
 
@@ -480,6 +482,20 @@ def seq_lamb_clip_on[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: Li
     ex.download(host_fp(addrs[nt], "answer"), scal, 1)
     _ = len(tab)
     return n
+
+
+def seq_grads_unscale_on[E: Exec](mut ex: E, addrs: List[Int], p: List[Int], fp: List[Float64]) raises -> Int:
+    """SO_UNSCALE (lane w703b): GradScaler.unscale_ of J gradients where they lie (this Exec's memory: the caller's device
+    tensors), in place, any optimizer's. addrs = [g_0 .. g_{J-1}, the answer's float32]; p = [J, size_0 .. size_{J-1}];
+    fp = [1 / scale]. One launch a tensor (sequence/grad_unscale.mojo) and ONE read back for all of them, the flag word:
+    the host decides whether the optimizer steps, as PyTorch's `_maybe_opt_step` does. Returns J."""
+    if len(p) < 2 or p[0] < 1 or len(p) != 1 + p[0] or len(addrs) != p[0] + 1 or len(fp) != 1:
+        raise Error("GradScaler: an unscale takes J >= 1 gradients, their sizes, the answer and 1 / scale")
+    var cell = ex.alloc(AMP_CELL_WORDS)  # zero filled: the flag starts clear
+    for j in range(p[0]):  # driver-loop: over the gradient tensors (one launch each)
+        grad_unscale(ex, addrs[j], p[1 + j], Int(cell), Float32(fp[0]), False)
+    ex.download(host_fp(addrs[p[0]], "answer"), cell + AMP_CELL_FOUND, 1)
+    return p[0]
 
 
 def seq_lamb_step_on[E: Exec](mut ex: E, words: Int, addrs: List[Int], ip: List[Int],
