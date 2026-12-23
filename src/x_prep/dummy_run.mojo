@@ -51,42 +51,62 @@ def dummy_class_weights[C: DmColumn](codes: Int, rows: Int, counts: List[Int64],
     _sortable(rows)
     var outputs = len(counts)
     var most = 1
+    var columns = 0
     for j in range(outputs):  # small-loop(the outputs)
         most = max(most, Int(counts[j]))
+        columns += Int(counts[j])
+    # each output's run starts (its classes and one more) and class totals have their own places, so what does not size
+    # a later launch comes back in one read after the outputs (audit w761: one or two reads an output)
     var order_at = rows
     var starts_at = 2 * rows
-    var offsets_at = starts_at + most + 1
+    var offsets_at = starts_at + columns + outputs
     var totals_at = offsets_at + most + 1
-    var leaves_at = totals_at + most
+    var leaves_at = totals_at + columns
     var c = C(codes, rows * outputs, weights, rows if weights != 0 else 0, 0, 0, 0, 0,
               leaves_at + (_leaves(rows) + most if weights != 0 else 0))
-    var held = List[Float64](capacity=most)
+    var held = List[Float64](capacity=columns)
+    var before = 0  # the classes of the outputs before
     for j in range(outputs):  # driver-loop: over the outputs, one sort each
         var classes = Int(counts[j])
+        var first = starts_at + before + j
         c.run[DM_CELL_CLASS_KEY](rows, 1, 1, dm_args(outputs, j, classes))
         c.order(rows, order_at)
-        c.run[DM_CELL_START](classes + 1, 1, _DRAW, dm_args(rows, order_at, starts_at))
-        var starts = c.take(starts_at, classes + 1)
-        if Int(starts[classes]) != rows:
-            raise Error("ValueError: y holds a class code outside 0 .. " + String(classes - 1))
-        if weights == 0:
+        c.run[DM_CELL_START](classes + 1, 1, _DRAW, dm_args(rows, order_at, first))
+        if weights != 0:
+            var starts = c.take(first, classes + 1)  # the runs' lengths size the leaves
+            _codes_held(starts, 0, classes, rows)
+            var offsets = List[UInt64](capacity=classes + 1)
+            var leaves = 0
             for k in range(classes):  # small-loop(one output's classes)
-                held.append(Float64(starts[k + 1] - starts[k]))
-            continue
-        var offsets = List[UInt64](capacity=classes + 1)
-        var leaves = 0
-        for k in range(classes):  # small-loop(one output's classes)
+                offsets.append(UInt64(leaves))
+                leaves += _leaves(Int(starts[k + 1] - starts[k]))
             offsets.append(UInt64(leaves))
-            leaves += _leaves(Int(starts[k + 1] - starts[k]))
-        offsets.append(UInt64(leaves))
-        c.put(offsets_at, offsets^)
-        c.run[DM_CELL_CLASS_LEAF](leaves, 1, 2 * DM_LEAF, dm_args(order_at, starts_at, offsets_at, classes, leaves_at))
-        c.run[DM_CELL_CLASS_TOTAL](classes, 1, leaves // classes + 1, dm_args(offsets_at, leaves_at, totals_at))
-        var totals = c.take(totals_at, classes)
-        for k in range(classes):  # small-loop(one output's classes)
+            c.put(offsets_at, offsets^)
+            c.run[DM_CELL_CLASS_LEAF](leaves, 1, 2 * DM_LEAF, dm_args(order_at, first, offsets_at, classes, leaves_at))
+            c.run[DM_CELL_CLASS_TOTAL](classes, 1, leaves // classes + 1,
+                                       dm_args(offsets_at, leaves_at, totals_at + before))
+        before += classes
+    if weights != 0:
+        var totals = c.take(totals_at, columns)
+        for k in range(columns):  # small-loop(every output's classes)
             held.append(bitcast[DType.float64](totals[k]))
+    else:
+        var starts = c.take(starts_at, columns + outputs)
+        var at = 0
+        for j in range(outputs):  # small-loop(the outputs)
+            var classes = Int(counts[j])
+            _codes_held(starts, at, classes, rows)
+            for k in range(at, at + classes):  # small-loop(one output's classes)
+                held.append(Float64(starts[k + 1] - starts[k]))
+            at += classes + 1
     ran = c.finish()
     return held^
+
+
+def _codes_held(starts: List[UInt64], at: Int, classes: Int, rows: Int) raises:
+    """Every row of one output has a class: the run starts from `at` end at `rows`."""
+    if Int(starts[at + classes]) != rows:
+        raise Error("ValueError: y holds a class code outside 0 .. " + String(classes - 1))
 
 
 def dummy_column_means[C: DmColumn](y: Int, rows: Int, outputs: Int, weights: Int, mut ran: Int) raises -> List[Float64]:
@@ -118,7 +138,7 @@ def dummy_column_quantiles[C: DmColumn](y: Int, rows: Int, outputs: Int, weights
     var leaves = _leaves(rows)
     var order_at = rows
     var answer_at = 2 * rows
-    var leaves_at = answer_at + 2
+    var leaves_at = answer_at + 2 * outputs  # two words an output, read together after the last (audit w761)
     var c = C(y, rows * outputs, weights, rows if weights != 0 else 0, 0, 0, 0, 0,
               leaves_at + (leaves if weights != 0 else 0))
     var at = identical_mul64(Float64(rows - 1), fraction)
@@ -130,15 +150,17 @@ def dummy_column_quantiles[C: DmColumn](y: Int, rows: Int, outputs: Int, weights
         c.order(rows, order_at)
         if weights != 0:
             c.run[DM_CELL_WEIGHT_LEAF](leaves, 1, 2 * DM_LEAF, dm_args(rows, order_at, leaves_at))
-            c.run[DM_CELL_WEIGHT_FIND](1, 1, 1, dm_args(rows, order_at, leaves_at, leaves, answer_at,
+            c.run[DM_CELL_WEIGHT_FIND](1, 1, 1, dm_args(rows, order_at, leaves_at, leaves, answer_at + 2 * j,
                                                         s0=bitcast[DType.uint64](fraction)))
-            var word = c.take(answer_at, 1)
-            found.append(Float64(dm_of_rank_word(word[0])))
+        else:
+            c.run[DM_CELL_PICK](2, 1, 1, dm_args(order_at, answer_at + 2 * j, low, rows - 1))
+    var words = c.take(answer_at, 2 * outputs)
+    for j in range(outputs):  # small-loop(the outputs)
+        var a = Float64(dm_of_rank_word(words[2 * j]))
+        if weights != 0:
+            found.append(a)
             continue
-        c.run[DM_CELL_PICK](2, 1, 1, dm_args(order_at, answer_at, low, rows - 1))
-        var words = c.take(answer_at, 2)
-        var a = Float64(dm_of_rank_word(words[0]))
-        var b = Float64(dm_of_rank_word(words[1]))
+        var b = Float64(dm_of_rank_word(words[2 * j + 1]))
         if gamma >= 0.5:
             found.append(b - identical_mul64(b - a, 1.0 - gamma))
         else:

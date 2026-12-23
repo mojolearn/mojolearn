@@ -72,6 +72,11 @@ struct DmDevice(DmColumn):
     var wide: Int
     #: uploaded tables, kept to `finish`'s wait
     var held: List[List[UInt64]]
+    #: the sort's buffers and the size they were made for: made at the first sort, used by every output's, and held to
+    #: `finish`'s wait (audit w761: six buffers and a wait an output)
+    var sort_words: List[DeviceBuffer[DType.uint32]]
+    var sort_sums: List[DeviceBuffer[DType.int32]]
+    var sorted: Int
 
     def __init__(out self, y: Int, y_count: Int, weights: Int, weight_count: Int, narrow: Int, narrow_count: Int,
                  wide: Int, wide_count: Int, words: Int) raises:
@@ -84,6 +89,9 @@ struct DmDevice(DmColumn):
         self.narrow = narrow if narrow_count > 0 else 0
         self.wide = wide if wide_count > 0 else 0
         self.held = List[List[UInt64]]()
+        self.sort_words = List[DeviceBuffer[DType.uint32]]()
+        self.sort_sums = List[DeviceBuffer[DType.int32]]()
+        self.sorted = 0
 
     def run[CELL: Int](mut self, rows: Int, cols: Int, work: Int, a: DmArgs) raises:
         var cells = rows * cols
@@ -111,12 +119,23 @@ struct DmDevice(DmColumn):
     def order(mut self, count: Int, to: Int) raises:
         if count <= 0:
             return
-        var k = self.ctx.enqueue_create_buffer[DType.uint32](count)
-        var q = self.ctx.enqueue_create_buffer[DType.uint32](count)
-        var k_next = self.ctx.enqueue_create_buffer[DType.uint32](count)
-        var q_next = self.ctx.enqueue_create_buffer[DType.uint32](count)
-        var counts = self.ctx.enqueue_create_buffer[DType.int32](stable_radix_counts_len(count))
-        var sums = self.ctx.enqueue_create_buffer[DType.int32](stable_radix_bsum_len(count))
+        if self.sorted != count:
+            if self.sorted > 0:
+                self.ctx.synchronize()  # a sort of the last size may still run (no caller sorts two sizes)
+            self.sort_words.clear()
+            self.sort_sums.clear()
+            for _ in range(4):  # small-loop(the keys, the places and the two they move to)
+                self.sort_words.append(self.ctx.enqueue_create_buffer[DType.uint32](count))
+            self.sort_sums.append(self.ctx.enqueue_create_buffer[DType.int32](stable_radix_counts_len(count)))
+            self.sort_sums.append(self.ctx.enqueue_create_buffer[DType.int32](stable_radix_bsum_len(count)))
+            self.sorted = count
+        # handles of the held buffers: the sort takes six buffers it may change, which one list cannot lend at once
+        var k = self.sort_words[0].copy()
+        var q = self.sort_words[1].copy()
+        var k_next = self.sort_words[2].copy()
+        var q_next = self.sort_words[3].copy()
+        var counts = self.sort_sums[0].copy()
+        var sums = self.sort_sums[1].copy()
         self.ctx.enqueue_function[dm_key_kernel](
             rebind[DmW](self.v.unsafe_ptr()), rebind[DmU](k.unsafe_ptr()), rebind[DmU](q.unsafe_ptr()), Int64(count),
             grid_dim=_grid(count), block_dim=DM_TPB)
@@ -124,13 +143,6 @@ struct DmDevice(DmColumn):
         self.ctx.enqueue_function[dm_place_kernel](
             rebind[DmU](q.unsafe_ptr()), rebind[DmW](self.v.unsafe_ptr()), Int64(to), Int64(count),
             grid_dim=_grid(count), block_dim=DM_TPB)
-        self.ctx.synchronize()
-        _ = k^
-        _ = q^
-        _ = k_next^
-        _ = q_next^
-        _ = counts^
-        _ = sums^
 
     def finish(mut self) raises -> Int:
         if self.narrow != 0:
