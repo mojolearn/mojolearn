@@ -77,7 +77,11 @@ a = np.array([[1, -4], [1, 1]], dtype=np.float32)
 w, vr = linalg.eig(a)                     # w = [1 + 2j, 1 - 2j]
 w, vl, vr = linalg.eig(a, left=True)      # left eigenvectors too
 linalg.eigvals(a)                         # the eigenvalues alone
+b = np.array([[2, 0], [0, 0]], dtype=np.float32)
+linalg.eigvals(a, b)                      # a x = w b x; b is singular: [2.5, inf]
 T, Z = linalg.schur(a)                    # a = Z @ T @ Z.T
+T, Z = linalg.schur(a, output='complex')  # T upper triangular, a = Z @ T @ Z.conj().T
+T, Z, sdim = linalg.schur(a, sort='lhp')  # the eigenvalues with negative real part first; sdim = 0 of them here
 H, Q = linalg.hessenberg(np.array([[1, 2, 3], [3, 4, 5], [4, 6, 8]]), calc_q=True)   # a = Q @ H @ Q.T
 ```
 
@@ -85,8 +89,16 @@ These functions take any real square matrix, or a stack of shape `(..., M, M)`. 
 by powers of two, reduce it to Hessenberg form and bring it to real Schur form with the double-shift QR iteration. The
 eigenvalues are complex64 and come in the order of the Schur form's diagonal, the two of a complex pair together with
 the positive imaginary part first. The eigenvectors have unit length; they are float32 when every eigenvalue of the call
-is real and complex64 otherwise. `schur` gives the real form: a 2 x 2 block on the diagonal of `T` is a complex pair.
-For a symmetric matrix use `eigh`. `eig(solve(b, a))` answers the generalized problem of a well-conditioned `b`.
+is real and complex64 otherwise. For a symmetric matrix use `eigh`.
+
+With `b`, of the same shape as `a`, `eig` and `eigvals` solve the generalized problem `a x = w b x` by the QZ iteration.
+`b` is never inverted, so it may be singular: an eigenvalue at infinity is `inf`. `homogeneous_eigvals=True` returns the
+pairs `(alpha, beta)` instead, with `w = alpha / beta`.
+
+`schur` gives the real form by default, in which a 2 x 2 block on the diagonal of `T` is a complex pair, and with
+`output='complex'` the triangular complex form. `sort` moves the eigenvalues in the left half plane (`'lhp'`), the right
+half plane (`'rhp'`), inside the unit circle (`'iuc'`) or outside it (`'ouc'`) to the top; the first `sdim` columns of
+`Z` then span their invariant subspace.
 
 ## LU factors, range and null space
 
