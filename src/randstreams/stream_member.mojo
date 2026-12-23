@@ -21,6 +21,7 @@ KINDS (NEW word 0) AND NEW WORDS (core/schema/randstream.json "source" gives the
                   rng), [8] seed given, [9] bits (None 30)
   2 Halton        [1] d, [2] scramble, [3] [4] rng, [5] rng given, [6] [7] seed, [8] seed given
                   (rng and seed both given: SciPy's TypeError; neither and scramble on: the same fixed seed)
+  3 LatinHypercube (lane w765b)  as Sobol's, [9] strength (1, 2); neither rng nor seed: the fixed seed, scrambled or not
 The state holds what the door keeps as the object's attributes: RandomStream's seed, stream and call counter (each
 call k draws from stream id (stream << 32) | k: calls never share a block); Sobol / Halton's table, point limit and
 `num_generated`.
@@ -40,7 +41,8 @@ outputs a RESULT (export blocks read right after the call):
                 14 binomial  15 poisson -> values (FAMILY+2, int64); 18 choice -> values (FAMILY+8: int64 indices, or
                 an array a's entries in a's own element type, lane w560-array-params); each with its shape (FAMILY+1)
                 (lane w530-t18)
-  Sobol, Halton 0 random  1 random_base2 (Sobol)  -> points (FAMILY+6, n x d float32)
+  Sobol, Halton, LatinHypercube
+                0 random  1 random_base2 (Sobol)  -> points (FAMILY+6, n x d float32)
                 2 reset  3 fast_forward -> num_generated (FAMILY+7, int64)
 `values` is the draw row-major whatever its shape; `shape` the dimensions of `size` (empty for size=None, whose one
 value is Python's scalar). MEMBER_BLOCK_SCALARS: [num_generated, d, limit] (float64; Sobol / Halton's
@@ -93,10 +95,11 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
-from randstreams.run import RsRequest, RS_RUN_DRAW, RS_RUN_INT, RS_RUN_PERM, RS_RUN_QMC, rs_run_host
+from randstreams.run import RsRequest, RS_RUN_DRAW, RS_RUN_INT, RS_RUN_LATIN, RS_RUN_PERM, RS_RUN_QMC, rs_run_host
 from randstreams.device import rs_run_device
 from randstreams.fill import RS_UNIFORM, RS_NORMAL, RS_EXPONENTIAL, RS_GAMMA
 from randstreams.qmc import QmcTable, sobol_table, halton_table, QMC_SOBOL, QMC_HALTON
+from randstreams.qmc import latin_table, LATIN_MAX_DIM
 from randstreams.stream_admit import (
     RS_TWO_POW_32, rs_draw_who, rs_check_stream_state, rs_draw_params, rs_shape_count, rs_integers_range,
     rs_permutation_count, rs_load_state_check, rs_qmc_take, rs_qmc_base2_count, rs_qmc_forward_check,
@@ -126,6 +129,7 @@ from core.seed_none import seed_of_none, SEED_NONE_SAMPLER
 comptime RANDSTREAM_KIND_STREAM = 0
 comptime RANDSTREAM_KIND_SOBOL = 1   # = QMC_SOBOL
 comptime RANDSTREAM_KIND_HALTON = 2  # = QMC_HALTON
+comptime RANDSTREAM_KIND_LATIN = 3   # LatinHypercube (lane w765b), = QMC_LATIN
 
 # ---- NEW words
 comptime RS_W_KIND = 0
@@ -142,6 +146,9 @@ comptime QMC_W_LEGACY_GIVEN = 8
 comptime QMC_W_BITS = 9     # Sobol: bits (None packed as 30, SciPy's default)
 comptime QMC_WORDS = 9      # Halton's count; Sobol's is QMC_WORDS + 1 (bits)
 comptime QMC_BITS_DEFAULT = 30
+comptime QMC_W_STRENGTH = 9  # LatinHypercube: strength, 1 or 2 (its count is Sobol's)
+#: a Latin hypercube engine draws a hypercube a call: its point count has no end of its own
+comptime QMC_LATIN_LIMIT = 9007199254740992
 
 # ---- queries (the C call's flags = query + 1)
 comptime RS_Q_RANDOM = 0
@@ -212,6 +219,8 @@ def randstream_kind_name(kind: Int) -> String:
         return String("Sobol")
     if kind == RANDSTREAM_KIND_HALTON:
         return String("Halton")
+    if kind == RANDSTREAM_KIND_LATIN:
+        return String("LatinHypercube")
     return String("RandomStream")
 
 
@@ -619,6 +628,25 @@ def _qmc_draw(slot: _SlotPtr, n: Int, who: String) raises:
     slot[].generated = first + n
 
 
+def _latin_draw(slot: _SlotPtr, n: Int, who: String) raises:
+    """LatinHypercube.random: a hypercube of n points of its own, the one of the points drawn before it (so fast_forward(n)
+    stands where random(n) would, and reset starts again)."""
+    var first = slot[].generated
+    rs_qmc_take(first, n, slot[].limit, who)
+    var table = latin_table(slot[].d, Int(slot[].table[0]), slot[].table[1] != 0, slot[].seed, UInt64(first), n)
+    slot[].values = List[Float32](unsafe_uninit_length=n * slot[].d)
+    if n > 0:
+        var q = RsRequest(RS_RUN_LATIN)
+        q.n = n
+        q.d = slot[].d
+        q.table = Int(table.words.unsafe_ptr())
+        q.table_words = len(table.words)
+        q.out = Int(slot[].values.unsafe_ptr())
+        _rs_run(q)
+    _ = len(table.words)  # read through its address by the run: named past it
+    slot[].generated = first + n
+
+
 #: The seeds of the engines made from an engine (`qmc_engine_tables`): draws of this stream of its own seed.
 comptime RS_TAG_SPAWN: UInt64 = 0x59A3000000000001
 
@@ -636,6 +664,9 @@ def qmc_engine_tables(state: Int, kind_in: Int, d_in: Int, bits: Int, n: Int, co
     if state != 0:
         var slot = _SlotPtr(unsafe_from_address=_STORE.lookup(state))
         kind = slot[].kind
+        if kind != RANDSTREAM_KIND_SOBOL and kind != RANDSTREAM_KIND_HALTON:
+            raise Error("NotImplementedError: qmc_quad: a " + randstream_kind_name(kind) + " engine is not served; pass a "
+                        + "Sobol or a Halton engine")
         d = slot[].d
         seed = slot[].seed
         first = slot[].generated
@@ -684,7 +715,10 @@ def _qmc_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
             raise Error("ValueError: " + _qmc_who(slot, "random") + ": workers=" + String(workers) + " is not served: "
                         + "the points are computed on every core (or on the GPU) whatever is asked; pass workers=-1 "
                         + "(the default here) or leave workers out")
-        _qmc_draw(slot, Int(o.word(QMC_O_N, 1.0)), _qmc_who(slot, "random"))
+        if slot[].kind == RANDSTREAM_KIND_LATIN:
+            _latin_draw(slot, Int(o.word(QMC_O_N, 1.0)), _qmc_who(slot, "random"))
+        else:
+            _qmc_draw(slot, Int(o.word(QMC_O_N, 1.0)), _qmc_who(slot, "random"))
     elif query == QMC_Q_RANDOM_BASE2 and slot[].kind == RANDSTREAM_KIND_SOBOL:
         var who = String("Sobol.random_base2")
         if not o.given():
@@ -761,6 +795,19 @@ def _new(call: _CallPtr) raises:
         slot.seed = seed
         slot.limit = Int(table.limit)
         swap(slot.table, table.words)
+        slot.generated = 0
+    elif kind == RANDSTREAM_KIND_LATIN:
+        if call[].param_count < QMC_WORDS + 1:
+            raise Error("member ABI: a LatinHypercube state takes " + String(QMC_WORDS + 1) + " words")
+        var d = Int(w.word(QMC_W_D, 0.0))
+        if d < 1 or d > LATIN_MAX_DIM:
+            raise Error("ValueError: LatinHypercube: d must be in [1, " + String(LATIN_MAX_DIM) + "], got " + String(d))
+        slot.d = d
+        # (its permutations are drawn whether the points are scrambled within their cells or not)
+        slot.seed = _qmc_seed(w, kind, True)
+        slot.limit = QMC_LATIN_LIMIT
+        # what a call builds its table from (randstreams/qmc.mojo `latin_table`): the strength, scramble
+        slot.table = [UInt32(Int(w.word(QMC_W_STRENGTH, 1.0))), UInt32(1 if w.word(QMC_W_SCRAMBLE, 1.0) != 0.0 else 0)]
         slot.generated = 0
     else:
         raise Error("member ABI: unknown RANDSTREAM member kind " + String(kind))

@@ -1,0 +1,51 @@
+{
+  "source": "lane w765b (2026-12-23): stats.qmc.LatinHypercube against SciPy 1.18.1 (scipy/stats/_qmc.py LatinHypercube), read as source, never run. Judged answers are the definition's: unscrambled, the n points of one column are the middles of its n intervals, each once. The structure (the same engine twice, skipping, starting again) is judged between answers.",
+  "cases": [
+    {"name": "w765b_latin_middles",
+     "fixture": "LatinHypercube(1, scramble=False).random(4): the middles 1/8, 3/8, 5/8, 7/8 of the four intervals, each once",
+     "estimator": "LatinHypercube",
+     "construct": [{"param": "d", "kind": "int", "value": 1}, {"param": "scramble", "kind": "bool", "value": false}],
+     "calls": [
+       {"method": "random", "values": [{"key": "n", "kind": "int", "integer": 4}],
+        "expect": [{"of": "points", "count": 4, "distinct": true, "in_set": [0.125, 0.375, 0.625, 0.875], "dtype": "F32"}]}
+     ]},
+    {"name": "w765b_latin_strength_two",
+     "fixture": "LatinHypercube(1, scramble=False, strength=2).random(4): a column of an orthogonal array's hypercube is a hypercube too, the four middles each once; 10 points are refused in SciPy's words, which name the squares of the last two primes up to its root",
+     "estimator": "LatinHypercube",
+     "construct": [{"param": "d", "kind": "int", "value": 1}, {"param": "scramble", "kind": "bool", "value": false}, {"param": "strength", "kind": "int", "value": 2}],
+     "calls": [
+       {"method": "random", "values": [{"key": "n", "kind": "int", "integer": 4}],
+        "expect": [{"of": "points", "count": 4, "distinct": true, "in_set": [0.125, 0.375, 0.625, 0.875], "dtype": "F32"}]},
+       {"method": "random", "values": [{"key": "n", "kind": "int", "integer": 10}],
+        "refusal": {"text": "ValueError: n is not the square of a prime number. Close values are [4 9]"}}
+     ]},
+    {"name": "w765b_latin_strength_two_dimensions",
+     "fixture": "strength 2 holds p + 1 columns: 4 points serve 3 dimensions, not 4",
+     "estimator": "LatinHypercube",
+     "construct": [{"param": "d", "kind": "int", "value": 4}, {"param": "strength", "kind": "int", "value": 2}],
+     "calls": [
+       {"method": "random", "values": [{"key": "n", "kind": "int", "integer": 4}],
+        "refusal": {"text": "ValueError: n is too small for d. Must be n > (d-1)**2"}}
+     ]},
+    {"name": "w765b_latin_strength_refused",
+     "fixture": "a strength that is neither 1 nor 2",
+     "estimator": "LatinHypercube",
+     "construct": [{"param": "d", "kind": "int", "value": 2}, {"param": "strength", "kind": "int", "value": 3}],
+     "refusal": {"text": "ValueError: 3 is not a valid strength. It must be one of {1, 2}"}},
+    {"name": "w765b_latin_calls",
+     "fixture": "rng None is seed 0: two engines answer the same points in [0, 1); a second call draws another hypercube; reset starts again; fast_forward(5) stands where random(5) does",
+     "estimator": "LatinHypercube",
+     "construct": [{"param": "d", "kind": "int", "value": 3}],
+     "calls": [
+       {"method": "random", "as": "$first", "values": [{"key": "n", "kind": "int", "integer": 5}],
+        "expect": [{"of": "points", "count": 15, "range": [0.0, 1.0], "dtype": "F32"}]},
+       {"method": "random", "as": "$second", "values": [{"key": "n", "kind": "int", "integer": 5}],
+        "expect": [{"differs_from": "$first"}]},
+       {"method": "reset"},
+       {"method": "random", "values": [{"key": "n", "kind": "int", "integer": 5}], "expect": [{"same_as": "$first"}]},
+       {"make": {"estimator": "LatinHypercube", "construct": [{"param": "d", "kind": "int", "value": 3}, {"param": "rng", "kind": "int", "value": 0}]}, "as": "$zero"},
+       {"method": "fast_forward", "on": "$zero", "values": [{"key": "n", "kind": "int", "integer": 5}]},
+       {"method": "random", "on": "$zero", "values": [{"key": "n", "kind": "int", "integer": 5}], "expect": [{"same_as": "$second"}]}
+     ]}
+  ]
+}

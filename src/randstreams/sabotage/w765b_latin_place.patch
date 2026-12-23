@@ -1,0 +1,13 @@
+diff --git a/randstreams/qmc.mojo b/randstreams/qmc.mojo
+--- a/randstreams/qmc.mojo
++++ b/randstreams/qmc.mojo
+@@ -395,8 +395,7 @@
+         part = UInt64(rs_u32_at(rs_stream(seed, column | 0xFFFFFFFF), i) >> 8)
+     var q = ((cell << 24) + part) // n
+     var least = ((cell << 24) + n - 1) // n
+-    if q < least:
+-        q = least
++    q = least  # SABOTAGE w765b-latin-place: every point at the start of its interval, both columns
+     return Float32(Int(q)) * bitcast[DType.float32](QMC_TWO_POW_M24_BITS)
+
+

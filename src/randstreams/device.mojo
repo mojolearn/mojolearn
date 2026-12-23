@@ -13,8 +13,8 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.neural_context import process_ctx
 from randstreams.fill import rs_fill_device, rs_fill_int_device, rs_permutation_device, RsF32P, RsI64P
-from randstreams.qmc import qmc_fill_words_device, QmcF32P
-from randstreams.run import RsRequest, RS_RUN_DRAW, RS_RUN_INT, RS_RUN_PERM, RS_RUN_QMC
+from randstreams.qmc import latin_fill_device, qmc_fill_words_device, QmcF32P
+from randstreams.run import RsRequest, RS_RUN_DRAW, RS_RUN_INT, RS_RUN_LATIN, RS_RUN_PERM, RS_RUN_QMC
 from randstreams.fill import RS_NORMAL
 from randstreams.draws import (
     RsDraw, RsU32P, RsU64P, RSD_TPB, RSD_BETA, RSD_BINOMIAL, RSD_POISSON, RSD_STANDARD_T, RSD_LOGNORMAL,
@@ -58,11 +58,14 @@ def rs_run_device(address: Int, count: Int) raises:
             ctx.synchronize()
             _ = view^
         _ = buf^
-    elif q.op == RS_RUN_QMC:
+    elif q.op == RS_RUN_QMC or q.op == RS_RUN_LATIN:
         var count_out = q.n * q.d
         var buf = ctx.enqueue_create_buffer[DType.float32](max(count_out, 1))
         var bp = QmcF32P(unsafe_from_address=Int(buf.unsafe_ptr()))
-        qmc_fill_words_device(ctx, q.kind, q.d, q.table, q.table_words, q.limit, q.first, q.n, bp)
+        if q.op == RS_RUN_LATIN:
+            latin_fill_device(ctx, q.d, q.table, q.table_words, q.n, bp)
+        else:
+            qmc_fill_words_device(ctx, q.kind, q.d, q.table, q.table_words, q.limit, q.first, q.n, bp)
         if count_out > 0:
             var view = buf.create_sub_buffer[DType.float32](0, count_out)
             ctx.enqueue_copy(dst_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=q.out), src_buf=view)

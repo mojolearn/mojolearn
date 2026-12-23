@@ -18,12 +18,13 @@ No Python object, no module state.
 from std.memory import bitcast
 from randstreams.stream import RandStream, rs_stream
 from randstreams.fill import rs_fill_host, rs_fill_int_host, rs_permutation_host
-from randstreams.qmc import qmc_fill_words_host
+from randstreams.qmc import latin_fill_host, qmc_fill_words_host
 
 comptime RS_RUN_DRAW = 1
 comptime RS_RUN_INT = 2
 comptime RS_RUN_PERM = 3
 comptime RS_RUN_QMC = 4
+comptime RS_RUN_LATIN = 5  # lane w765b: one Latin hypercube (n, d, table, table_words, out)
 
 comptime RS_REQUEST_WORDS = 13
 
@@ -127,5 +128,7 @@ def rs_run_host(address: Int, count: Int) raises:
     elif q.op == RS_RUN_QMC:
         qmc_fill_words_host(q.kind, q.d, q.table, q.table_words, q.limit, q.first, q.n,
                             MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=q.out))
+    elif q.op == RS_RUN_LATIN:
+        latin_fill_host(q.d, q.table, q.table_words, q.n, MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=q.out))
     else:
         raise Error("RuntimeError: unknown randstreams request " + String(q.op))

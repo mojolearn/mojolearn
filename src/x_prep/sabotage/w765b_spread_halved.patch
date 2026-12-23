@@ -37,3 +37,12 @@ diff --git a/x_prep/stats_space.mojo b/x_prep/stats_space.mojo
 
 
  def sj_nearest_unit(t: Int, f: FP, q: IP):
+@@ -409,7 +409,7 @@
+     tolerance[SF_PRIMAL] = _dk[1e-9]()
+     opt_dual_simplex_problem(0, c, aeq, beq, aeq, beq, lower, upper, x, dual, info, plan, tolerance, room, plan + LP_PLAN)
+     var solved = deq(info[LI_STATUS], dfrom_int(LP_SUCCESS))
+-    _put_d(f, p(q, 3), info[LI_FUN] if solved else D64_NAN)
++    _put_d(f, p(q, 3), dmul(D64_HALF, info[LI_FUN]) if solved else D64_NAN)  # SABOTAGE w765b-spread-halved: both columns
+
+
+ # ---------------------------------------------------------------- the dispatch
