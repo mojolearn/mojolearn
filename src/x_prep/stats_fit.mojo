@@ -16,6 +16,12 @@ Cauchy law's location and scale. A step is a Newton step kept inside a bracket t
 (`_bracketed`), or for the Cauchy law one round of Kent, Tyler and Vardi's reweighting, which never lowers the likelihood;
 the rounds are a fixed number (a round after convergence moves nothing).
 
+A SEARCH IN SEVERAL PARAMETERS (lane w774), for what those roots do not solve: Nelder and Mead's method as scipy.optimize.fmin
+runs it, one iteration a round. nnlf's density stage evaluates the four points an iteration can ask for (or a new simplex's
+vertices) together, `sf_search_step_unit` moves the simplex and writes the next points: the data stay where they are for
+all the rounds of a program and no value goes to the host between two of them. The arithmetic and the decisions are
+optimize's own (optimize/nelder_mead_cells.mojo).
+
 PRECISION AND ORDER. The sample is float32 (cast once by the core, as every test of x_prep/stats_ktests.mojo; nnlf's values are
 float64), each sum a binary64 fold over fixed blocks of SK_BLOCK positions, the blocks folded ascending: the same words on
 every column.
@@ -32,11 +38,13 @@ from x_prep.stats_measures import _get_d, _put_d
 from x_prep.stats_ktests import (
     SK_AD_REC, SK_BASE, SK_BLOCK, SK_N, _sorted_x, sk_gumbel_sums, sk_logistic_sums, sk_value,
 )
+from std.memory import bitcast
 from core.contin_d64 import _asinh
 from core.d64_words import (
-    D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, dadd, dsub, dmul, ddiv, dexp, dlog, dsqrt, dge, dgt, dle, dneg, dabs,
-    dfrom_int,
+    D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, D64_INF, D64_NAN, dadd, dsub, dmul, ddiv, dexp, dlog, dsqrt, dge, dgt, dle,
+    dneg, dabs, deq, disnan, dfrom_int, dto_int,
 )
+from optimize.nelder_mead_cells import NM_EXPAND, NM_REFLECT, nm_asks, nm_point, nm_shrunk, nm_takes
 from core.special_d64 import sd_log1p, sd_logit
 from core.special_elem_d64 import sx_sincos
 
@@ -69,7 +77,44 @@ comptime SFM_COUNT = 9
 #: sin(x - loc): no kind of its own (audit w760: it was a second pass that formed every sine and cosine again); it follows
 #: SFM_COS in a list of maps and names the values that stage writes beside its own
 comptime SFM_SIN = SFM_COUNT
-comptime SF_N = 12 + SFM_COUNT
+#: one step of the search in several parameters (`sf_search_step_unit`), the last of these kinds
+comptime SF_SEARCH_STEP = SF_MAP + SFM_COUNT
+comptime SF_N = 13 + SFM_COUNT
+
+#: THE SEARCH'S STATE, float64 words: the phase, the iterations made, the points evaluated; then the simplex, a row a vertex
+#: (its value, then its coordinates), the best first; then the parameter rows the density stage reads (SK_DIST_NLL's five
+#: words: the two shapes, loc, scale, the third shape), one a trial point, and behind them the row of what is held.
+comptime SF_SEARCH_HEAD = 3
+comptime SF_SEARCH_ROW = SK_AD_REC
+#: the phases: the points are the first simplex's vertices, an iteration's four, a shrunk simplex's vertices; ended
+comptime SFS_FIRST = 0
+comptime SFS_ITERATE = 1
+comptime SFS_SHRUNK = 2
+comptime SFS_ENDED = 3
+#: scipy.optimize.fmin's xtol and ftol
+comptime _SEARCH_CLOSE = bitcast[DType.uint64](Float64(1.0e-4))
+#: what a value with no finite log density adds: 100 log(the largest float64), SciPy's `_nnlf_and_penalty`
+comptime _SEARCH_PENALTY = bitcast[DType.uint64](Float64(70978.2712893384))
+comptime _THREE = bitcast[DType.uint64](Float64(3.0))
+comptime _THREE_HALVES = bitcast[DType.uint64](Float64(1.5))
+
+
+@always_inline
+def sf_search_points(free: Int) -> Int:
+    """The points evaluated together: an iteration's four, or the first simplex's free + 1."""
+    return max(4, free + 1)
+
+
+@always_inline
+def sf_search_rows_at(free: Int) -> Int:
+    """The float64 word of the state where the parameter rows start."""
+    return SF_SEARCH_HEAD + (free + 1) * (free + 1)
+
+
+@always_inline
+def sf_search_words(free: Int) -> Int:
+    """The float64 words of the whole state."""
+    return sf_search_rows_at(free) + SF_SEARCH_ROW * (sf_search_points(free) + 1)
 
 #: float64 words of the state, and of SF_FOLD's answer: the five sums; the first, last and median mapped value; the smallest
 #: and the largest value of the sample
@@ -149,8 +194,8 @@ def _map_block[MAP: Int](t: Int, f: FP, q: IP):
 
 
 def sf_linear_unit(t: Int, f: FP, q: IP):
-    """q = [V, n, nb, REC, CENTRE, AT]; t = block. With y = v - c, c the values' median (CENTRE 1: it keeps the squares small),
-    0 (0) or the float64 word at AT (2): the sums of y, y^2 and |y|."""
+    """q = [V, n, nb, REC, CENTRE, AT, POWERS]; t = block. With y = v - c, c the values' median (CENTRE 1: it keeps the squares
+    small), 0 (0) or the float64 word at AT (2): the sums of y, y^2 and |y|, and with POWERS y^3 and y^4."""
     var n = p(q, 1)
     var at = p(q, 0)
     var c = D64_ZERO
@@ -166,7 +211,19 @@ def sf_linear_unit(t: Int, f: FP, q: IP):
         s0 = dadd(s0, y)
         s1 = dadd(s1, dmul(y, y))
         s2 = dadd(s2, dabs(y))
-    _put_sums(f, p(q, 3) + 2 * SK_AD_REC * t, s0, s1, s2, D64_ZERO)
+    var rec = p(q, 3) + 2 * SK_AD_REC * t
+    _put_sums(f, rec, s0, s1, s2, D64_ZERO)
+    if p(q, 6) == 0:
+        return
+    var s3 = D64_ZERO
+    var s4 = D64_ZERO
+    for i in range(t * SK_BLOCK, min(n, (t + 1) * SK_BLOCK)):  # one block's values
+        var y = dsub(sk_value[True](f, at, i), c)
+        var y2 = dmul(y, y)
+        s3 = dadd(s3, dmul(y2, y))
+        s4 = dadd(s4, dmul(y2, y2))
+    _put_d(f, rec + 6, s3)
+    _put_d(f, rec + 8, s4)
 
 
 def sf_inverse_unit(t: Int, f: FP, q: IP):
@@ -357,6 +414,161 @@ def sf_cauchy_step_unit(t: Int, f: FP, q: IP):
         _put_d(f, state + 4, dsub(D64_ONE, spread))  # how far the round still moved the scale (its square, relatively)
 
 
+# ---------------------------------------------------------------- the search in several parameters
+
+
+@always_inline
+def _point_value(f: FP, q: IP, c: Int, rows: Int) -> D64:
+    """Trial point c's penalized negative log likelihood (SciPy's `_penalized_nnlf`): n log(scale) less the finite log
+    densities, _SEARCH_PENALTY more for each value without one; +inf for a parameter outside its domain."""
+    var nb = p(q, 1)
+    var total = D64_ZERO
+    var bad = D64_ZERO
+    var outside = False
+    for b in range(nb):  # the sample's blocks
+        var rec = p(q, 2) + 2 * SK_AD_REC * (c * nb + b)
+        total = dadd(total, _get_d(f, rec))
+        bad = dadd(bad, dadd(_get_d(f, rec + 2), _get_d(f, rec + 4)))
+        outside = outside or dgt(_get_d(f, rec + 6), D64_ZERO)
+    if outside:
+        return D64_INF
+    var scale = _get_d(f, rows + 2 * (SF_SEARCH_ROW * c + 3))
+    var value = dsub(dmul(dfrom_int(p(q, 0)), dlog(scale)), total)
+    value = dadd(value, dmul(bad, _SEARCH_PENALTY))
+    return D64_INF if disnan(value) else value
+
+
+@always_inline
+def _place_of(q: IP, j: Int) -> Int:
+    """The word of a parameter row that free parameter j is."""
+    return (p(q, 5) >> (3 * j)) & 7
+
+
+@always_inline
+def _settle(f: FP, simplex: Int, width: Int, at: Int):
+    """Vertex `at` moved up among the sorted ones before it, past every larger value: equal ones keep their order."""
+    var k = at
+    while k > 0 and dgt(_get_d(f, simplex + 2 * width * (k - 1)), _get_d(f, simplex + 2 * width * k)):  # small-loop(at most 5)
+        for j in range(width):  # small-loop(a vertex's words: at most 6)
+            var above = simplex + 2 * (width * (k - 1) + j)
+            var below = simplex + 2 * (width * k + j)
+            var held = _get_d(f, above)
+            _put_d(f, above, _get_d(f, below))
+            _put_d(f, below, held)
+        k -= 1
+
+
+@always_inline
+def _simplex_close(f: FP, simplex: Int, width: Int) -> Bool:
+    """Every vertex within xtol of the best one in each coordinate, its value within ftol (no for a NaN: two infinite
+    values)."""
+    for k in range(1, width):  # small-loop(the vertices but the best: at most 5)
+        for j in range(width):  # small-loop(a vertex's words: at most 6)
+            var apart = dabs(dsub(_get_d(f, simplex + 2 * (width * k + j)), _get_d(f, simplex + 2 * j)))
+            if not dle(apart, _SEARCH_CLOSE):
+                return False
+    return True
+
+
+@always_inline
+def _leave_out(f: FP, rows: Int, c: Int):
+    """Trial point c is not evaluated: a scale that is no number ends its density blocks at once."""
+    _put_d(f, rows + 2 * (SF_SEARCH_ROW * c + 3), D64_NAN)
+
+
+def sf_search_step_unit(t: Int, f: FP, q: IP):
+    """q = [n, nb, REC, STATE, FREE, PLACES, LIMIT]; t = 0. scipy.optimize.fmin over the FREE parameters, one iteration a round:
+    the round's density stage has evaluated the points of the state's parameter rows (all four an iteration can ask for, in
+    one launch), this step reads their values, moves the simplex and writes the next points. The arithmetic and the
+    decisions are optimize/nelder_mead_cells.mojo's. PLACES: three bits a free parameter, its word of a row. LIMIT: SciPy's
+    200 evaluations a free parameter, of the points its own order would have evaluated. Ended, it writes nothing more."""
+    var state = p(q, 3)
+    var phase = dto_int(_get_d(f, state))
+    if phase == SFS_ENDED:
+        return
+    var free = p(q, 4)
+    var width = free + 1
+    var points = sf_search_points(free)
+    var simplex = state + 2 * SF_SEARCH_HEAD
+    var rows = state + 2 * sf_search_rows_at(free)
+    var made = dto_int(_get_d(f, state + 2))
+    var tried = dto_int(_get_d(f, state + 4))
+    var worst = simplex + 2 * width * free
+    if phase == SFS_FIRST:
+        for k in range(width):  # small-loop(the first vertices: at most 6)
+            _put_d(f, simplex + 2 * width * k, _point_value(f, q, k, rows))
+            for j in range(free):  # small-loop(over the free parameters: at most 5)
+                _put_d(f, simplex + 2 * (width * k + 1 + j), _get_d(f, rows + 2 * (SF_SEARCH_ROW * k + _place_of(q, j))))
+        tried += width
+        for k in range(1, width):  # small-loop(over the vertices)
+            _settle(f, simplex, width, k)
+    elif phase == SFS_SHRUNK:
+        for k in range(1, width):  # small-loop(over the vertices but the best)
+            _put_d(f, simplex + 2 * width * k, _point_value(f, q, k - 1, rows))
+        tried += free
+        made += 1
+        for k in range(1, width):  # small-loop(over the vertices)
+            _settle(f, simplex, width, k)
+    else:
+        var value = _point_value(f, q, 0, rows)
+        var largest = _get_d(f, worst)
+        var asked = nm_asks[DType.uint64](value, _get_d(f, simplex), _get_d(f, simplex + 2 * width * (free - 1)), largest)
+        var taken = 0
+        tried += 1
+        if asked != NM_REFLECT:
+            tried += 1
+            var which = 1 if asked == NM_EXPAND else asked  # the points' order: reflected, expanded, contracted outside, inside
+            var second = _point_value(f, q, which, rows)
+            if nm_takes[DType.uint64](asked, second, value, largest):
+                taken = which
+                value = second
+            elif asked != NM_EXPAND:
+                taken = -1
+        if taken < 0:
+            for k in range(1, width):  # small-loop(over the vertices but the best)
+                for j in range(free):  # small-loop(over the free parameters)
+                    var at = simplex + 2 * (width * k + 1 + j)
+                    var v = nm_shrunk[DType.uint64](_get_d(f, simplex + 2 * (1 + j)), _get_d(f, at), D64_HALF)
+                    _put_d(f, at, v)
+                    _put_d(f, rows + 2 * (SF_SEARCH_ROW * (k - 1) + _place_of(q, j)), v)
+            for c in range(free, points):  # small-loop(over the points a shrunk simplex has no vertex for)
+                _leave_out(f, rows, c)
+            _put_d(f, state, dfrom_int(SFS_SHRUNK))
+            _put_d(f, state + 4, dfrom_int(tried))
+            return
+        _put_d(f, worst, value)
+        for j in range(free):  # small-loop(over the free parameters)
+            _put_d(f, worst + 2 * (1 + j), _get_d(f, rows + 2 * (SF_SEARCH_ROW * taken + _place_of(q, j))))
+        made += 1
+        _settle(f, simplex, width, free)
+    var ended = tried >= p(q, 6) or _simplex_close(f, simplex, width)
+    _put_d(f, state, dfrom_int(SFS_ENDED if ended else SFS_ITERATE))
+    _put_d(f, state + 2, dfrom_int(made))
+    _put_d(f, state + 4, dfrom_int(tried))
+    if ended:
+        for c in range(points):  # small-loop(over the points)
+            _leave_out(f, rows, c)
+        return
+    var held_scale = _get_d(f, rows + 2 * (SF_SEARCH_ROW * points + 3))
+    for c in range(4):  # small-loop(over an iteration's points)
+        _put_d(f, rows + 2 * (SF_SEARCH_ROW * c + 3), held_scale)  # (back where a point was left out)
+    for c in range(4, points):  # small-loop(over the points only the first simplex has)
+        _leave_out(f, rows, c)
+    var share = ddiv(D64_ONE, dfrom_int(free))
+    for j in range(free):  # small-loop(over the free parameters)
+        var centre = D64_ZERO
+        for k in range(free):  # small-loop(over the vertices but the worst, ascending)
+            centre = dadd(centre, _get_d(f, simplex + 2 * (width * k + 1 + j)))
+        centre = dmul(centre, share)
+        var last = _get_d(f, worst + 2 * (1 + j))
+        var at = rows + 2 * _place_of(q, j)
+        var row = 2 * SF_SEARCH_ROW
+        _put_d(f, at, nm_point[DType.uint64](D64_TWO, centre, D64_ONE, last))
+        _put_d(f, at + row, nm_point[DType.uint64](_THREE, centre, D64_TWO, last))
+        _put_d(f, at + 2 * row, nm_point[DType.uint64](_THREE_HALVES, centre, D64_HALF, last))
+        _put_d(f, at + 3 * row, nm_point[DType.uint64](D64_HALF, centre, dneg(D64_HALF), last))
+
+
 # ---------------------------------------------------------------- the dispatch
 
 
@@ -386,5 +598,7 @@ def run_sf_unit[OP: Int](t: Int, f: FP, q: IP):
         sf_power_step_unit(t, f, q)
     elif OP == SF_CAUCHY_STEP:
         sf_cauchy_step_unit(t, f, q)
+    elif OP == SF_SEARCH_STEP:
+        sf_search_step_unit(t, f, q)
     elif OP >= SF_MAP and OP < SF_MAP + SFM_COUNT:
         _map_block[OP - SF_MAP](t, f, q)

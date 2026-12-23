@@ -1,8 +1,8 @@
 diff --git a/x_prep/stats_fit_entry.mojo b/x_prep/stats_fit_entry.mojo
 --- a/x_prep/stats_fit_entry.mojo
 +++ b/x_prep/stats_fit_entry.mojo
-@@ -876,7 +876,7 @@
-         raise Error(_needs_scale(where, "the moments are matched on a known interval (fscale=1 for data in (0, 1))"))
+@@ -1132,7 +1132,7 @@
+                     + "for data in (0, 1))")
      var maps: List[Int] = [SFM_SHIFT]
      var y = _Stat(_sums(a, n, maps, True, loc, D64_ONE), 0, n, True)  # of x - loc
 -    var m = y.mean

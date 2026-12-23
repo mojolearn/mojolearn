@@ -13,7 +13,7 @@ HELD EQUAL to the table and to the stage ranges at compile time by each runner (
 `check_stage_kinds`): a code or a range that moves stops the build there, in words. A leaf: no imports, no state."""
 
 #: the first op word of the kind: x_prep/stats_tests.mojo SE_BASE (the words behind the maximum-likelihood fits')
-comptime SE_FIRST_WORD = 579
+comptime SE_FIRST_WORD = 580
 
 
 def se_code_known(code: Int) -> Bool:

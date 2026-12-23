@@ -19,30 +19,38 @@ pareto, powerlaw, invgauss, johnsonsu and johnsonsb (the normal law of asinh z a
 gamma, and through it chi2 (a = df / 2), chi (y^2), invgamma (1 / y) and loggamma at a given scale (e^(x / scale)); beta; the
 von Mises kappa. Roots over the data by the units of x_prep/stats_fit.mojo: gumbel_r, gumbel_l (-x), weibull_min and
 weibull_max (-log |y|), logistic, fisk (log y), rayleigh, maxwell, cauchy, halfcauchy.
+THE SEARCH (lane w774, `_search`): every other free set of every law, among them a free loc of the laws on one side of it and t,
+f, triang, genextreme, genpareto, truncnorm, exponweib, exponpow, gompertz, nct, ncx2, ncf and skewnorm whole. It is SciPy's
+own method, rv_continuous.fit: the start of the law's `_fitstart` (`_start`), then scipy.optimize.fmin on the penalized
+negative log likelihood over the free parameters, one fixed start and one fixed order, so one answer. It ends at a local
+maximum of the likelihood near the start, as SciPy's does, or where fmin's 200 evaluations a parameter end it (a likelihood
+that grows without bound as loc nears the data has no other end).
 THE METHOD OF MOMENTS matches as many raw moments as there are free parameters, as SciPy: closed for the laws with no shape
 parameter that have moments, and at a given loc for gamma, chi2, lognorm, invgamma, invgauss, pareto, powerlaw and beta.
 
-WHAT IS REFUSED, in words that name the served ones. A free loc where the likelihood grows without bound as loc nears an end of
-the data (lognorm always; gamma, weibull and their kin at a small shape) or where only a search in several parameters is left:
-SciPy answers where its optimizer stops, which another start moves. The laws whose equations have no closed or
-one-dimensional form (`_shape_names` names no parameter of theirs). Every parameter held, data that are not finite or outside a held support, data all equal
-where the scale would be 0, in SciPy's words where it has them.
+WHAT IS REFUSED. Every parameter held, data that are not finite or outside a held support, a search that ends outside the
+law's parameters, data all equal where a closed scale would be 0, in SciPy's words where it has them; the method of moments
+where it is not closed, in words that name the laws it is served for.
 
 THE GPU PATH: one x_prep program for the sums, a second for a root over the data (both on this library's transport,
-fn_select_plan); the host forms a few scalars from the summed answers over binary64 words (the same words on every column).
+fn_select_plan), a program every _SEARCH_ROUNDS iterations of a search, whose steps are its own stages: the host reads the
+simplex between two programs only. The host forms a few scalars from the summed answers over binary64 words (the same words
+on every column).
 Once per call. No state: a second binary compiling this file holds nothing.
 """
 from std.memory import bitcast
 from core.contin_d64 import (
-    CONT_CAUCHY, CONT_CHI, CONT_COUNT, CONT_EXPON, CONT_FISK, CONT_GUMBEL_L, CONT_GUMBEL_R, CONT_HALFCAUCHY, CONT_HALFNORM,
-    CONT_INVGAMMA, CONT_INVGAUSS, CONT_JOHNSONSB, CONT_JOHNSONSU, CONT_LAPLACE, CONT_LOGGAMMA, CONT_LOGISTIC,
-    CONT_LOGLAPLACE, CONT_LOGNORM, CONT_MAXWELL, CONT_PARETO, CONT_POWERLAW, CONT_RAYLEIGH, CONT_UNIFORM, CONT_VONMISES,
-    CONT_WEIBULL_MAX, CONT_WEIBULL_MIN,
+    CONT_CAUCHY, CONT_CHI, CONT_COUNT, CONT_EXPON, CONT_EXPONPOW, CONT_EXPONWEIB, CONT_FISK, CONT_GENEXTREME, CONT_GENPARETO,
+    CONT_GOMPERTZ, CONT_GUMBEL_L, CONT_GUMBEL_R, CONT_HALFCAUCHY, CONT_HALFNORM, CONT_INVGAMMA, CONT_INVGAUSS,
+    CONT_JOHNSONSB, CONT_JOHNSONSU, CONT_LAPLACE, CONT_LOGGAMMA, CONT_LOGISTIC, CONT_LOGLAPLACE, CONT_LOGNORM, CONT_MAXWELL,
+    CONT_NCF, CONT_NCT, CONT_NCX2, CONT_PARETO, CONT_POWERLAW, CONT_RAYLEIGH, CONT_SKEWNORM, CONT_TRIANG, CONT_TRUNCNORM,
+    CONT_UNIFORM, CONT_VONMISES, CONT_WEIBULL_MAX, CONT_WEIBULL_MIN,
 )
-from core.contin_moments import cont_stat, CONT_MEAN, CONT_VAR
+from core.contin_moments import cont_stat, CONT_MEAN, CONT_SKEW, CONT_VAR
+from core.stats_dist_eval import _std_moment_step, _std_var
 from core.d64_words import (
-    D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, D64_INF, D64_NEG_INF, dw, dv, dadd, dsub, dmul, ddiv, dsqrt, dexp, dlog,
-    dabs, dneg, dmax, dfloor, deq, dge, dgt, dle, dlt, disnan, dfrom_int,
+    D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, D64_INF, D64_NAN, D64_NEG_INF, dw, dv, dadd, dsub, dmul, ddiv, dsqrt, dexp,
+    dlog, dabs, dneg, dmax, dfloor, deq, dge, dgt, dle, dlt, dfrom_int,
 )
 from core.env_switches import xprep_r3
 from core.fn_entry_kit import FnF64Ptr, FnIntPtr, FnResult, FN_F64, fn_array, fn_numbers
@@ -52,7 +60,8 @@ from core.special_bessel_d64 import sx_iv
 from core.special_d64 import sd_digamma, sd_log1p, sd_polygamma
 from core.special_tails_entry import _dist_name, _shape_count, _third_shape
 from core.special_tails_eval import (
-    dist_discrete, ST_BETA, ST_CHI2, ST_DIST_BASE, ST_DIST_COUNT, ST_GAMMA, ST_MORE, ST_NORM,
+    _dist_lower, _dist_upper, dist_discrete, ST_BETA, ST_CHI2, ST_CONTINUOUS, ST_DIST_BASE, ST_DIST_COUNT, ST_F, ST_GAMMA,
+    ST_MORE, ST_NORM, ST_T,
 )
 from core.tails_d64 import _q as _quotient, d_stdtr
 from x_prep.fn_prog_run import fn_prog_run, fn_select_plan
@@ -61,7 +70,8 @@ from x_prep.preprocessing_program import prep_program_stage
 from x_prep.stats_fit import (
     SF_ANSWER, SF_CAUCHY, SF_CAUCHY_STEP, SF_FOLD, SF_GUMBEL, SF_GUMBEL_LOC_STEP, SF_INVERSE, SF_LINEAR, SF_LOGISTIC,
     SF_LOGISTIC_LOC_STEP, SF_LOGISTIC_SCALE_STEP, SF_MAP, SF_POWER_STEP, SF_PUT, SF_STATE, SFM_ASINH, SFM_COS, SFM_EXP,
-    SFM_INVERSE, SFM_LOG, SFM_LOG_BELOW, SFM_LOG_REST, SFM_LOGIT, SFM_SHIFT, SFM_SIN,
+    SFM_INVERSE, SFM_LOG, SFM_LOG_BELOW, SFM_LOG_REST, SFM_LOGIT, SFM_SHIFT, SFM_SIN, SF_SEARCH_HEAD, SF_SEARCH_ROW,
+    SF_SEARCH_STEP, SFS_ENDED, sf_search_points, sf_search_rows_at, sf_search_words,
 )
 from x_prep.stats_ktests import SK_AD_GUMBEL_STEP, SK_AD_LOGISTIC_STEP, SK_AD_REC, SK_BLOCK, SK_DIST, SK_DIST_NLL
 from x_prep.stats_measures import SM_FLAG_INT_BELOW
@@ -85,8 +95,7 @@ comptime _Q_THETA_RANK = 15
 comptime _LOC = 3
 comptime _SCALE = 4
 
-#: the fitted distributions, for the refusals
-comptime _SERVED = "norm, expon, uniform, halfnorm, laplace, logistic, gumbel_r, gumbel_l, rayleigh, maxwell, cauchy, halfcauchy and vonmises; with floc given gamma, chi2, chi, lognorm, invgamma, invgauss, weibull_min, weibull_max, pareto, powerlaw, fisk and loglaplace; with fscale given loggamma; with both given beta, johnsonsu and johnsonsb"
+#: the distributions fitted by moments, for the refusals
 comptime _SERVED_MM = "norm, expon, uniform, halfnorm, laplace, logistic, gumbel_r, gumbel_l, rayleigh and maxwell; with floc given gamma, chi2, lognorm, invgamma, invgauss, pareto and powerlaw; with both given beta"
 
 #: rounds of the roots over the data: Newton doubles the digits a round and a bisection halves the bracket where it leaves
@@ -96,6 +105,10 @@ comptime _GUMBEL_ROUNDS = 40
 comptime _LOGISTIC_ROUNDS = 30
 comptime _HELD_ROUNDS = 60
 comptime _CAUCHY_ROUNDS = 120
+#: iterations of a search in one program (its data go up once a program; rounds after its end return at once)
+comptime _SEARCH_ROUNDS = 64
+#: scipy.optimize.fmin's evaluations a free parameter
+comptime _SEARCH_LIMIT = 200
 #: Newton steps of a scalar root
 comptime _SCALAR_STEPS = 60
 comptime _MAX_VALUES = 268435456
@@ -159,29 +172,13 @@ def _no_moments(where: String, why: String) -> String:
     return "ValueError: " + where + ": the method of moments has no answer: " + why
 
 
-def _needs_loc(d: Int, where: String) -> String:
-    """The refusal of a free loc."""
-    var end = String("smallest")
-    if d == ST_MORE + CONT_WEIBULL_MAX:
-        end = "largest"
-    elif not (d == ST_GAMMA or d == ST_MORE + CONT_LOGNORM or d == ST_MORE + CONT_WEIBULL_MIN):
-        return ("ValueError: " + where + ": floc must be given: the fit is served at a known location, since with loc free the "
-                + "answer depends on where a search starts; floc=0 fits data measured from 0")
-    return ("ValueError: " + where + ": floc must be given: with loc free the likelihood has no maximum (it grows "
-            + "without bound as loc nears the " + end + " value); floc=0 fits data measured from 0")
-
-
-def _needs_scale(where: String, why: String) -> String:
-    return "ValueError: " + where + ": fscale must be given: " + why
-
-
 # ---------------------------------------------------------------- the programs
 
 
-def _sums(a: FnIntPtr, n: Int, maps: List[Int], centred: Bool, loc: D64, scale: D64) raises -> List[D64]:
+def _sums(a: FnIntPtr, n: Int, maps: List[Int], centred: Bool, loc: D64, scale: D64, powers: Bool = False) raises -> List[D64]:
     """SF_FOLD's answer for each of `maps` (x_prep/stats_fit.mojo SFM_*, with these loc and scale): sum v, sum v^2, sum |v| over
-    the values less their median (`centred`) or less 0, two unused, the first, last and median value in the sample's order,
-    the sample's smallest and largest value. Refuses data that are not finite."""
+    the values less their median (`centred`) or less 0, with `powers` sum v^3 and sum v^4 (else 0), the first, last and median
+    value in the sample's order, the sample's smallest and largest value. Refuses data that are not finite."""
     var prog = EncProgram(xprep_r3("work"))
     var owners: List[Int] = [a[0]]
     var xo = enc_input(prog, n, 0)
@@ -199,7 +196,7 @@ def _sums(a: FnIntPtr, n: Int, maps: List[Int], centred: Bool, loc: D64, scale: 
             beside = prog.work(2 * n) if maps[k] == SFM_COS else 0
             prep_program_stage(prog.program, SF_MAP + maps[k], nb, seg, n, v, state, beside)
         var rec = prog.work(2 * SK_AD_REC * nb)
-        prep_program_stage(prog.program, SF_LINEAR, nb, v, n, nb, rec, 1 if centred else 0)
+        prep_program_stage(prog.program, SF_LINEAR, nb, v, n, nb, rec, 1 if centred else 0, 0, 1 if powers else 0)
         folded.append(prog.alloc(2 * SF_ANSWER))
         prep_program_stage(prog.program, SF_FOLD, 1, seg, n, nb, rec, v, folded[k])
     var nanw = _flag_word(prog, start + 1, 2, n, 1, SM_FLAG_INT_BELOW)
@@ -515,6 +512,8 @@ def _gamma_pair(mean: D64, mean_log: D64, spread: Bool, shape_held: Bool, shape:
 
 def _likeliest(d: Int, a: FnIntPtr, n: Int, held: _Held, name: String, where: String) raises -> List[D64]:
     """The maximum-likelihood estimate: the shape parameters, loc, scale."""
+    if _searched(d):
+        return _search(d, a, n, held)
     var r = d - ST_MORE
     var h0 = held.given[0]
     var f0 = held.values[0]
@@ -630,8 +629,7 @@ def _likeliest(d: Int, a: FnIntPtr, n: Int, held: _Held, name: String, where: St
     if r == CONT_LOGGAMMA:
         # e^((x - top) / scale) is a gamma sample of shape c and scale e^((loc - top) / scale), top the largest value
         if not has_scale:
-            raise Error(_needs_scale(where, "at a known scale e^(x / scale) is a gamma sample; with it free the answer depends "
-                                     + "on where a search starts"))
+            return _search(d, a, n, held)
         var ends: List[Int] = [SFM_SHIFT]
         var plainly = _sums(a, n, ends, True, D64_ZERO, D64_ONE)
         var top = plainly[9]
@@ -647,8 +645,7 @@ def _likeliest(d: Int, a: FnIntPtr, n: Int, held: _Held, name: String, where: St
         return plain^
     if d == ST_BETA or r == CONT_JOHNSONSB or r == CONT_JOHNSONSU:
         if not has_loc or not has_scale:
-            raise Error("ValueError: " + where + ": floc and fscale must be given: the fit is served at a known location and "
-                        + "scale; floc=0, fscale=1 fits data in their own unit")
+            return _search(d, a, n, held)
         var maps = List[Int]()
         if d == ST_BETA:
             maps.append(SFM_LOG)
@@ -700,7 +697,7 @@ def _likeliest(d: Int, a: FnIntPtr, n: Int, held: _Held, name: String, where: St
         loc = dsub(plainly[8], scale)
         has_loc = True
     if not has_loc:
-        raise Error(_needs_loc(d, where))
+        return _search(d, a, n, held)
     var below = r == CONT_WEIBULL_MAX
     var maps: List[Int] = [SFM_LOG_BELOW if below else SFM_LOG]
     if not (below or r == CONT_WEIBULL_MIN or r == CONT_LOGNORM or r == CONT_FISK or r == CONT_LOGLAPLACE or r == CONT_PARETO
@@ -839,6 +836,259 @@ def _mean_distance(a: FnIntPtr, n: Int, loc: D64, centre: D64) raises -> D64:
     return ddiv(total, dfrom_int(n))
 
 
+# ---------------------------------------------------------------- the search in several parameters
+
+
+def _searched(d: Int) -> Bool:
+    """A law whose likelihood equations have no closed or one-dimensional form, whatever is held."""
+    var r = d - ST_MORE
+    return (d == ST_T or d == ST_F or r == CONT_GENEXTREME or r == CONT_GENPARETO or r == CONT_TRUNCNORM or r == CONT_TRIANG
+            or r == CONT_EXPONWEIB or r == CONT_EXPONPOW or r == CONT_GOMPERTZ or r == CONT_NCT or r == CONT_NCX2
+            or r == CONT_NCF or r == CONT_SKEWNORM)
+
+
+struct _Spread(ImplicitlyCopyable, Movable):
+    """What a search's start reads of the sample: the mean, the variance (over n), the skewness and the excess kurtosis
+    (NaN where the data are all equal, as SciPy's), the smallest and the largest value."""
+    var mean: D64
+    var square: D64
+    var skew: D64
+    var kurt: D64
+    var low: D64
+    var high: D64
+
+    def __init__(out self, s: List[D64], n: Int):
+        # the sums are of y, the distance from the median: the central moments by the binomial in d, the mean of y
+        var nn = dfrom_int(n)
+        var d = ddiv(s[0], nn)
+        var p2 = ddiv(s[1], nn)
+        var p3 = ddiv(s[3], nn)
+        var p4 = ddiv(s[4], nn)
+        var d2 = dmul(d, d)
+        var m2 = dmax(D64_ZERO, dsub(p2, d2))
+        var m3 = dadd(dsub(p3, dmul(dfrom_int(3), dmul(d, p2))), dmul(D64_TWO, dmul(d2, d)))
+        var m4 = dsub(dadd(dsub(p4, dmul(dfrom_int(4), dmul(d, p3))), dmul(dfrom_int(6), dmul(d2, p2))),
+                      dmul(dfrom_int(3), dmul(d2, d2)))
+        self.mean = dadd(s[7], d)
+        self.square = m2
+        self.skew = ddiv(m3, dmul(m2, dsqrt(m2)))
+        self.kurt = dsub(ddiv(m4, dmul(m2, m2)), dfrom_int(3))
+        self.low = s[8]
+        self.high = s[9]
+
+
+struct _Law(ImplicitlyCopyable, Movable):
+    """The standardized law at given shape parameters: its mean, its variance (SciPy's `stats`: infinite or NaN where they do
+    not exist) and the ends of its support."""
+    var mean: D64
+    var square: D64
+    var lower: D64
+    var upper: D64
+
+    def __init__(out self, d: Int, s1: D64, s2: D64, s3: D64):
+        self.mean = D64_NAN
+        self.square = D64_NAN
+        self.lower = D64_NEG_INF
+        self.upper = D64_INF
+        comptime for k in range(ST_T, ST_CONTINUOUS):
+            if d == k:
+                self.mean = _std_moment_step[k](1, D64_ONE, D64_ZERO, s1, s2)
+                self.square = _std_var[k](s1, s2)
+                self.lower = _dist_lower[k](s1, s2)
+                self.upper = _dist_upper[k](s1, s2)
+        comptime for k in range(CONT_COUNT):
+            comptime if not _is_plain(k) and k != CONT_CAUCHY and k != CONT_HALFCAUCHY and k != CONT_VONMISES:
+                if d == ST_MORE + k:
+                    if k != CONT_TRUNCNORM or dlt(s1, s2):  # (no law between equal ends)
+                        self.mean = cont_stat[k, CONT_MEAN](s1, s2, s3)
+                        self.square = cont_stat[k, CONT_VAR](s1, s2, s3)
+                    self.lower = _dist_lower[ST_MORE + k](s1, s2)
+                    self.upper = _dist_upper[ST_MORE + k](s1, s2)
+
+
+def _weibull_start(skew: D64) -> D64:
+    """c between 0.02 and 10^4 whose Weibull law has this skewness, which falls as c rises (weibull_min.fit's start)."""
+    var lo = _quotient(2, 100)
+    var hi = dfrom_int(10000)
+    for _ in range(_SCALAR_STEPS):  # small-loop(bisections of one scalar: 10^4 / 2^60 is left)
+        var c = dmul(D64_HALF, dadd(lo, hi))
+        if dgt(cont_stat[CONT_WEIBULL_MIN, CONT_SKEW](c, D64_ONE, D64_ZERO), skew):
+            lo = c
+        else:
+            hi = c
+    return dmul(D64_HALF, dadd(lo, hi))
+
+
+def _skewnorm_start(skew: D64) -> D64:
+    """a whose skew-normal law has this skewness, held to 0.99 (skewnorm.fit's start): with u = |skew|^(2/3) and
+    v = ((4 - pi) / 2)^(2/3), delta^2 = pi / 2 u / (u + v) and a = delta / sqrt(1 - delta^2)."""
+    var size = dabs(skew)
+    if not dgt(size, D64_ZERO):
+        return D64_ZERO if deq(size, D64_ZERO) else D64_NAN
+    if dgt(size, _quotient(99, 100)):
+        size = _quotient(99, 100)
+    var third = _quotient(2, 3)
+    var u = dexp(dmul(third, dlog(size)))
+    var v = dexp(dmul(third, dlog(dmul(D64_HALF, dsub(dfrom_int(4), _PI)))))
+    var square = ddiv(dmul(dmul(D64_HALF, _PI), u), dadd(u, v))
+    var a = dsqrt(ddiv(square, dsub(D64_ONE, square)))
+    return a if dgt(skew, D64_ZERO) else dneg(a)
+
+
+def _beta_start(m: _Spread) -> List[D64]:
+    """a and b of the beta law with the sample's skewness and kurtosis, the two equations of SciPy's `_fitstart` in closed form
+    (Pearson's first type: r = a + b = 6 (B2 - B1 - 1) / (6 + 3 B1 - 2 B2), B1 the skewness squared, B2 the kurtosis); 1 and
+    1, where SciPy's solver starts, for a sample no beta law has the two of."""
+    var ones: List[D64] = [D64_ONE, D64_ONE]
+    var b1 = dmul(m.skew, m.skew)
+    var b2 = dadd(m.kurt, dfrom_int(3))
+    var top = dmul(dfrom_int(6), dsub(dsub(b2, b1), D64_ONE))
+    var below = dsub(dadd(dfrom_int(6), dmul(dfrom_int(3), b1)), dmul(D64_TWO, b2))
+    if not dgt(top, D64_ZERO) or not dgt(below, D64_ZERO):
+        return ones^
+    var r = ddiv(top, below)
+    var r2 = dadd(r, D64_TWO)
+    var part = dsqrt(dadd(dmul(dmul(r2, r2), b1), dmul(dfrom_int(16), dadd(r, D64_ONE))))
+    var tilt = ddiv(dmul(r2, m.skew), part)  # above 0 where the longer tail is on the right: a below b
+    var half = dmul(D64_HALF, r)
+    var both: List[D64] = [dmul(half, dsub(D64_ONE, tilt)), dmul(half, dadd(D64_ONE, tilt))]
+    return both^
+
+
+def _start(d: Int, m: _Spread, held: _Held) -> List[D64]:
+    """Where SciPy's search starts, a parameter row (the two shapes, loc, scale, the third shape). The law's `_fitstart`: its
+    shapes (1 unless named below), then loc and scale from the mean and the variance, or where that support does not hold the
+    data one that does with a tenth of their range to spare (`_fit_loc_scale_support`). weibull_min and skewnorm have their
+    own: the shape by the skewness, loc and scale by the mean and the variance at what is held."""
+    var r = d - ST_MORE
+    var s1 = D64_ONE
+    var s2 = D64_ONE
+    var by_skew = r == CONT_SKEWNORM
+    if r == CONT_WEIBULL_MIN:
+        # (below the skewness of c = 10^4 SciPy takes the common start)
+        by_skew = held.given[0] or not dlt(m.skew, cont_stat[CONT_WEIBULL_MIN, CONT_SKEW](dfrom_int(10000), D64_ONE,
+                                                                                          D64_ZERO))
+    if by_skew:
+        s1 = held.values[0] if held.given[0] else (
+            _skewnorm_start(m.skew) if r == CONT_SKEWNORM else _weibull_start(m.skew))
+    elif d == ST_GAMMA:
+        s1 = ddiv(dfrom_int(4), dadd(_quotient(1, 100000000), dmul(m.skew, m.skew)))
+    elif d == ST_BETA:
+        var both = _beta_start(m)
+        s1 = both[0]
+        s2 = both[1]
+    elif r == CONT_GENEXTREME:
+        s1 = D64_HALF if dlt(m.skew, D64_ZERO) else dneg(D64_HALF)
+    elif r == CONT_TRUNCNORM:
+        s1 = m.low
+        s2 = m.high
+    var law = _Law(d, s1, s2, D64_ONE)
+    var scale = dsqrt(ddiv(m.square, law.square))
+    if by_skew:
+        if held.given[_SCALE]:
+            scale = held.values[_SCALE]
+        var own: List[D64] = [s1, s2, dsub(m.mean, dmul(scale, law.mean)), scale, D64_ONE]
+        return own^
+    var loc = dsub(m.mean, dmul(scale, law.mean))
+    if not deq(dsub(loc, loc), D64_ZERO):
+        loc = D64_ZERO
+    if not dgt(scale, D64_ZERO) or deq(scale, D64_INF):
+        scale = D64_ONE
+    var wide = dsub(law.upper, law.lower)
+    if dgt(wide, D64_ZERO) and not (dlt(dadd(loc, dmul(law.lower, scale)), m.low)
+                                    and dlt(m.high, dadd(loc, dmul(law.upper, scale)))):
+        var span = dsub(m.high, m.low)
+        var margin = dmul(_quotient(1, 10), span)
+        scale = D64_ONE
+        if dlt(wide, D64_INF):
+            loc = dsub(dsub(m.low, law.lower), margin)
+            scale = ddiv(dadd(span, dmul(D64_TWO, margin)), wide)
+        elif dgt(law.lower, D64_NEG_INF):
+            loc = dsub(dsub(m.low, law.lower), margin)
+        else:
+            loc = dadd(dsub(m.high, law.upper), margin)
+    var row: List[D64] = [s1, s2, loc, scale, D64_ONE]
+    return row^
+
+
+def _search_program(d: Int, a: FnIntPtr, n: Int, given: List[D64], free: Int, places: Int) raises -> List[D64]:
+    """The search's state (x_prep/stats_fit.mojo THE SEARCH'S STATE) after _SEARCH_ROUNDS more iterations: the sample widened
+    once, then a round is the density blocks of every trial point and one step."""
+    var prog = EncProgram(xprep_r3("work"))
+    var owners: List[Int] = [a[0]]
+    var xo = enc_input(prog, n, 0)
+    var nb = (n + SK_BLOCK - 1) // SK_BLOCK
+    var plain: List[D64] = [D64_ZERO, D64_ONE]
+    var placed = _words(prog, plain)
+    var first = _words(prog, given)
+    var words = len(given)
+    var points = sf_search_points(free)
+    var state = prog.work(2 * words)
+    var rows = state + 2 * sf_search_rows_at(free)
+    var v = prog.work(2 * n)
+    var rec = prog.work(2 * SK_AD_REC * nb * points)
+    prep_program_stage(prog.program, SF_MAP + SFM_SHIFT, nb, xo, n, v, placed)
+    prep_program_stage(prog.program, SF_PUT, words, first, state)
+    for _ in range(_SEARCH_ROUNDS):  # driver-loop: over the search's iterations
+        prep_program_stage(prog.program, SK_DIST + d, nb * points, v, n, 0, nb, rows, rec, SK_DIST_NLL)
+        prep_program_stage(prog.program, SF_SEARCH_STEP, 1, n, nb, rec, state, free, places, _SEARCH_LIMIT * free)
+    var kept = prog.alloc(2 * words)
+    prep_program_stage(prog.program, SF_PUT, words, state, kept)
+    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
+    var answer = List[D64](capacity=words)
+    for k in range(words):  # small-loop(the state's words: at most 74)
+        answer.append(_read_d(ran.address(), kept + 2 * k))
+    _ = ran^  # read above
+    _ = len(owners)  # the caller's words, alive past the run
+    return answer^
+
+
+def _search(d: Int, a: FnIntPtr, n: Int, held: _Held) raises -> List[D64]:
+    """The shape parameters, loc and scale where scipy.optimize.fmin ends on the penalized negative log likelihood over what is
+    not held, from `_start` (module note, THE SEARCH)."""
+    var maps: List[Int] = [SFM_SHIFT]
+    var row = _start(d, _Spread(_sums(a, n, maps, True, D64_ZERO, D64_ONE, True), n), held)
+    var code = ST_DIST_BASE + 8 * d
+    var shapes = _shape_count(code)
+    # a parameter's word of a row, in SciPy's order (the shapes, loc, scale), and which are free
+    var order = List[Int]()
+    var free = List[Int]()
+    var places = 0
+    for k in range(SF_FN_FLOATS):  # small-loop(f0, f1, f2, floc, fscale)
+        if k < _LOC and k >= shapes and not (k == 2 and _third_shape(code)):
+            continue
+        var at = (4 if k == 2 else k) if k < _LOC else k - 1
+        order.append(at)
+        if held.given[k]:
+            row[at] = held.values[k]
+        else:
+            places |= at << (3 * len(free))
+            free.append(at)
+    var count = len(free)
+    var points = sf_search_points(count)
+    var first = sf_search_rows_at(count)
+    var state = List[D64](length=sf_search_words(count), fill=D64_ZERO)
+    for c in range(points + 1):  # small-loop(the trial points, then the row of what is held: at most 7)
+        for j in range(SF_SEARCH_ROW):  # small-loop(a row's five words)
+            state[first + SF_SEARCH_ROW * c + j] = row[j]
+        if c >= 1 and c <= count:
+            # the first simplex: a coordinate one twentieth up, or 0.00025 from 0
+            var at = first + SF_SEARCH_ROW * c + free[c - 1]
+            state[at] = dw(0.00025) if deq(state[at], D64_ZERO) else dmul(dw(1.05), state[at])
+        elif c > count and c < points:
+            state[first + SF_SEARCH_ROW * c + 3] = D64_NAN  # not evaluated in the first round
+    while not deq(state[0], dfrom_int(SFS_ENDED)):  # driver-loop: over the programs (each iteration evaluates a point: at most 17)
+        state = _search_program(d, a, n, state, count, places)
+    if not dlt(state[SF_SEARCH_HEAD], D64_INF):
+        raise Error("RuntimeError: Optimization converged to parameters that are outside the range allowed by the distribution.")
+    for j in range(count):  # small-loop(over the free parameters)
+        row[free[j]] = state[SF_SEARCH_HEAD + 1 + j]
+    var answer = List[D64](capacity=len(order))
+    for k in range(len(order)):  # small-loop(over the parameters)
+        answer.append(row[order[k]])
+    return answer^
+
+
 # ---------------------------------------------------------------- the method of moments
 
 
@@ -878,7 +1128,8 @@ def _by_moments(d: Int, a: FnIntPtr, n: Int, held: _Held, where: String) raises 
         raise Error("ValueError: " + where + ": floc must be given with method='MM': the moments are matched at a known "
                     + "location; floc=0 fits data measured from 0")
     if d == ST_BETA and not has_scale:
-        raise Error(_needs_scale(where, "the moments are matched on a known interval (fscale=1 for data in (0, 1))"))
+        raise Error("ValueError: " + where + ": fscale must be given: the moments are matched on a known interval (fscale=1 "
+                    + "for data in (0, 1))")
     var maps: List[Int] = [SFM_SHIFT]
     var y = _Stat(_sums(a, n, maps, True, loc, D64_ONE), 0, n, True)  # of x - loc
     var m = y.mean
@@ -983,24 +1234,47 @@ def _shape_names(d: Int) -> List[String]:
     """The shape parameters' names of a fitted distribution, SciPy's."""
     var r = d - ST_MORE
     var names = List[String]()
-    if d == ST_BETA or r == CONT_JOHNSONSB or r == CONT_JOHNSONSU:
+    if d == ST_BETA or r == CONT_JOHNSONSB or r == CONT_JOHNSONSU or r == CONT_TRUNCNORM:
         names.append(String("a"))
         names.append(String("b"))
-    elif d == ST_CHI2 or r == CONT_CHI:
+    elif r == CONT_EXPONWEIB:
+        names.append(String("a"))
+        names.append(String("c"))
+    elif d == ST_F or r == CONT_NCF:
+        names.append(String("dfn"))
+        names.append(String("dfd"))
+        if r == CONT_NCF:
+            names.append(String("nc"))
+    elif r == CONT_NCT or r == CONT_NCX2:
         names.append(String("df"))
-    elif d == ST_GAMMA or r == CONT_INVGAMMA or r == CONT_POWERLAW:
+        names.append(String("nc"))
+    elif d == ST_T or d == ST_CHI2 or r == CONT_CHI:
+        names.append(String("df"))
+    elif d == ST_GAMMA or r == CONT_INVGAMMA or r == CONT_POWERLAW or r == CONT_SKEWNORM:
         names.append(String("a"))
     elif r == CONT_LOGNORM:
         names.append(String("s"))
-    elif r == CONT_PARETO:
+    elif r == CONT_PARETO or r == CONT_EXPONPOW:
         names.append(String("b"))
     elif r == CONT_INVGAUSS:
         names.append(String("mu"))
     elif r == CONT_VONMISES:
         names.append(String("kappa"))
-    elif r == CONT_WEIBULL_MIN or r == CONT_WEIBULL_MAX or r == CONT_LOGGAMMA or r == CONT_FISK or r == CONT_LOGLAPLACE:
+    elif not (d == ST_NORM or _is_plain(r) or r == CONT_CAUCHY or r == CONT_HALFCAUCHY):
         names.append(String("c"))
     return names^
+
+
+def _held_domain(d: Int, k: Int) -> Int:
+    """What a held shape k may be: 0 above 0, 1 from 0 up, 2 any number (each finite)."""
+    var r = d - ST_MORE
+    if (r == CONT_VONMISES or r == CONT_TRIANG) or (r == CONT_NCX2 and k == 1) or (r == CONT_NCF and k == 2):
+        return 1
+    if (r == CONT_TRUNCNORM or (r == CONT_NCT and k == 1)
+            or (k == 0 and (r == CONT_JOHNSONSB or r == CONT_JOHNSONSU or r == CONT_GENEXTREME or r == CONT_GENPARETO
+                            or r == CONT_SKEWNORM))):
+        return 2
+    return 0
 
 
 @always_inline
@@ -1016,22 +1290,18 @@ def _fit(d: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     var code = ST_DIST_BASE + 8 * d
     var shapes = _shape_count(code) + (1 if _third_shape(code) else 0)
     var names = _shape_names(d)
-    if len(names) != shapes:
-        raise Error("NotImplementedError: " + where + " is not served: its likelihood equations have no closed or "
-                    + "one-dimensional form, and a search's answer depends on where it starts. The fits served are "
-                    + String(_SERVED))
     var free = 0
     for k in range(SF_FN_FLOATS):  # small-loop(the parameters)
         if (k < shapes or k >= _LOC) and not held.given[k]:
             free += 1
     if free == 0:
         raise Error("ValueError: All parameters fixed. There is nothing to optimize.")
-    var signed = d == ST_MORE + CONT_JOHNSONSB or d == ST_MORE + CONT_JOHNSONSU  # their first shape is any number
     for k in range(shapes):  # small-loop(the held shapes)
-        var ok = _finite(f[k]) and (f[k] > 0.0 or (signed and k == 0) or (d == ST_MORE + CONT_VONMISES and f[k] == 0.0))
-        if held.given[k] and not ok:
+        var domain = _held_domain(d, k)
+        if held.given[k] and not (_finite(f[k]) and (domain == 2 or f[k] > 0.0 or (domain == 1 and f[k] == 0.0))):
             raise Error("ValueError: " + where + ": f" + String(k) + " must be "
-                        + (String("finite") if signed and k == 0 else String("positive and finite")))
+                        + (String("finite") if domain == 2 else (
+                            String("non-negative and finite") if domain == 1 else String("positive and finite"))))
     if held.given[_SCALE] and not (f[_SCALE] > 0.0 and _finite(f[_SCALE])):
         raise Error("ValueError: " + where + ": fscale must be positive and finite")
     if held.given[_LOC] and not _finite(f[_LOC]):
