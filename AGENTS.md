@@ -1300,9 +1300,14 @@ can bundle changes together and require more compiles than necessary". The orche
   timing loop for them stays local; the L40S is used for the NVIDIA confirmation only. A Fable lane that Andrew
   asks for by name may use the laptop inside the limit he gives (2026-11-30: at most 3 cores and 25 % of the
   machine, one compile at a time); every other lane still runs nothing.
-- For a development repair, build the smallest affected groups (`tools/development_build.py`,
-  `bindings/development_groups.json`) and reuse unchanged compiled groups whose source closure, compiler, flags,
-  target and dependencies match (Andrew, 2026-10-29). Separately compiled groups are valid evidence for the paths
+- For a development repair, build the smallest affected libraries (`tools/ops/capi_split.py build --reuse-from DIR`,
+  `tools/ops/local_round.sh`) and reuse a library only on an equal key (`tools/ops/unit_reuse.py`: source closure,
+  compiler, flags, target and dependencies match) (Andrew, 2026-10-29; the tools named are those of 2026-12-23, the
+  two older ones no longer exist).
+- One integration compile, by the orchestrator (Andrew, 2026-12-23): "only you compile ... maybe we do that in an
+  integration lane once everything is merged ... to save on time." A wave of lanes is merged first; then one round,
+  which reuses every library whose key is unchanged and reports built and reused counts. The cheap test groups all
+  run every round. Stale evidence is never reused. Separately compiled groups are valid evidence for the paths
   they actually execute. Keep standard optimized settings (the local `-O0` compile check above is the only
   exception). Do not interrupt an active valid build. Do not start a new loader
   or build scheme to make one repair's compile smaller. Test changed loading and linking boundaries at assembly.
