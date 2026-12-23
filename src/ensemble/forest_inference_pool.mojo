@@ -21,7 +21,7 @@ from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identical_div
 from std.atomic import Atomic
-from core.device_fold import device_exclusive_scan_total
+from core.device_fold import device_exclusive_scan_total, scan_total_blocks
 from core.multi_gpu import transfer_bytes
 from ensemble.forest_inference import (
     forest_add, reached_leaf, FOREST_PACKED_NODES, FOREST_FINITE_TPB, device_ptr_all_finite,
@@ -308,12 +308,14 @@ struct ForestGroveOwner(Movable):
                     grid_dim=(t + FOREST_FINITE_TPB - 1) // FOREST_FINITE_TPB,
                     block_dim=FOREST_FINITE_TPB,
                 )
-            device_exclusive_scan_total(self.ctx.value(), loff, t)
+            var bsum = self.ctx.value().enqueue_create_buffer[DType.int32](scan_total_blocks(t))
+            device_exclusive_scan_total(self.ctx.value(), loff, t, bsum)
             var h = self.ctx.value().enqueue_create_host_buffer[DType.int32](1)
             var tail = loff.create_sub_buffer[DType.int32](t, 1)
             self.ctx.value().enqueue_copy(dst_ptr=h.unsafe_ptr(), src_buf=tail)
             self.ctx.value().synchronize()
             var n = Int(h.unsafe_ptr().unsafe_load(0))
+            _ = bsum^
             _ = tail^
             _ = h^
             self.nodes = n

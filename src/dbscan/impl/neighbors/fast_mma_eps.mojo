@@ -48,7 +48,7 @@ from max.gpu.primitives.warp import shuffle_xor
 from std.memory import bitcast, stack_allocation
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from max.gpu.host import DeviceBuffer, DeviceContext
-from core.device_fold import device_column_means32
+from core.device_fold import column_means32_len, device_column_means32
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 
@@ -314,7 +314,7 @@ def fast_mma_eps_neighborhood(
     """Same contract as `eps_unexp_neighborhood[DBSCAN_METRIC_L2]`, or
     False (nothing written) when a row's norm is outside the filter's range
     and the caller must run the unexpanded kernel."""
-    var mean = ctx.enqueue_create_buffer[DType.float32](ME_MAX_D)
+    var mean = ctx.enqueue_create_buffer[DType.float32](column_means32_len(n))
     var xc = ctx.enqueue_create_buffer[DType.float32](n * k)
     var nc = ctx.enqueue_create_buffer[DType.float32](n)
     var flag = ctx.enqueue_create_buffer[DType.int32](1)

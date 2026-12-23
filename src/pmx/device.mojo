@@ -25,7 +25,9 @@ from std.atomic import Atomic
 
 from core.neural_context import process_ctx
 from core.device_zero import enqueue_fill_n
-from core.device_fold import fold_blocks, device_sum_i32, device_exclusive_scan_total, _sum_f32_kernel
+from core.device_fold import (
+    fold_blocks, device_sum_i32, device_exclusive_scan_total, scan_total_blocks, _sum_f32_kernel,
+)
 from core.device_scan import SCAN_TPB
 from core.stable_radix_sort import (
     stable_radix_sort_pairs_u32, stable_radix_counts_len, stable_radix_bsum_len, key_bits_for,
@@ -1002,7 +1004,8 @@ def pmx_npde_device(y_addr: Int, sim_addr: Int, ids_addr: Int, n: Int, k: Int, m
         return early
     if total >= Int64(2147483647):
         raise Error("ValueError: npde: the subjects' decorrelation needs more than 2^31 scratch words; split the data")
-    device_exclusive_scan_total(ctx, words, n)
+    var bsum = ctx.enqueue_create_buffer[DType.int32](scan_total_blocks(n))  # both scans' (one after the other)
+    device_exclusive_scan_total(ctx, words, n, bsum)
     var scratch = ctx.enqueue_create_buffer[DType.float32](max(1, Int(total)))
     var idx = ctx.enqueue_create_buffer[DType.int32](max(1, n))
     var pde = ctx.enqueue_create_buffer[DType.float32](max(1, n))
@@ -1016,7 +1019,7 @@ def pmx_npde_device(y_addr: Int, sim_addr: Int, ids_addr: Int, n: Int, k: Int, m
     var big = ctx.enqueue_create_buffer[DType.int32](n + 1)
     ctx.enqueue_function[pmx_big_flag_kernel](length.unsafe_ptr(), Int32(n), big.unsafe_ptr(), grid_dim=_grid(n),
                                               block_dim=PMX_TPB)
-    device_exclusive_scan_total(ctx, big, n)
+    device_exclusive_scan_total(ctx, big, n, bsum)
     var nblocks = max(1, n // PMX_BLOCK_MIN_OBS)
     var rows = ctx.enqueue_create_buffer[DType.int32](nblocks)
     ctx.enqueue_function[pmx_big_list_kernel](length.unsafe_ptr(), big.unsafe_ptr(), Int32(n), rows.unsafe_ptr(),
@@ -1042,6 +1045,7 @@ def pmx_npde_device(y_addr: Int, sim_addr: Int, ids_addr: Int, n: Int, k: Int, m
     _download_f32(ctx, npde, npde_out, n)
     var code = _read_flags(ctx, flags)
     _ = rows^
+    _ = bsum^
     _ = big^
     _ = npd^
     _ = npde^

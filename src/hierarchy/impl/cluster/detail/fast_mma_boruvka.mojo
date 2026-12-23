@@ -42,7 +42,7 @@ from std.math import sqrt
 from std.memory import bitcast, stack_allocation
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from max.gpu.host import DeviceBuffer, DeviceContext
-from core.device_fold import device_column_means32
+from core.device_fold import column_means32_len, device_column_means32
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from std.atomic import Atomic
@@ -406,7 +406,7 @@ struct MmaBoruvka(Movable):
         mutual_reach: Bool,
         core_ptr: MutPointer[Float32, MutAnyOrigin],
     ) raises:
-        var mean = ctx.enqueue_create_buffer[DType.float32](MB_MAX_D)
+        var mean = ctx.enqueue_create_buffer[DType.float32](column_means32_len(m))
         var flag = ctx.enqueue_create_buffer[DType.int32](1)
         var flag_h = ctx.enqueue_create_host_buffer[DType.int32](1)
         ctx.enqueue_memset(flag, Int32(0))

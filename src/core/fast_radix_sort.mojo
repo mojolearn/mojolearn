@@ -32,8 +32,10 @@ comptime FRS_SCAN_TPB = 1024
 
 
 def frs_counts_len(size: Int) -> Int:
-    """int32 slots `counts` must hold for `size` elements."""
-    return FRS_BINS * ((size + FRS_TILE - 1) // FRS_TILE)
+    """int32 slots `counts` must hold for `size` elements: the digit table,
+    then the segment totals of its scan (`fast_radix_sort_pairs_u32`)."""
+    var m = FRS_BINS * ((size + FRS_TILE - 1) // FRS_TILE)
+    return m + frs_scan_blocks(m)
 
 
 def _frs_count_kernel(
@@ -204,12 +206,15 @@ def fast_radix_sort_pairs_u32(
 ) raises:
     """Sort `keys` ascending carrying `values`, stably, in place (four
     passes, so the answer ends where it started). `counts` holds at least
-    `frs_counts_len(size)` slots."""
+    `frs_counts_len(size)` slots. Enqueued only: the caller names all five
+    buffers past its own wait."""
     if size <= 0:
         return
     var n_tiles = (size + FRS_TILE - 1) // FRS_TILE
     var m = FRS_BINS * n_tiles
-    var bsum = ctx.enqueue_create_buffer[DType.int32](frs_scan_blocks(m))
+    # the scan's segment totals: a view of the tail of the caller's `counts` (lane w697d: a buffer of this function's own
+    # was released with the passes still queued)
+    var bsum = counts.create_sub_buffer[DType.int32](m, frs_scan_blocks(m))
     for p in range(4):
         var shift = Int32(8 * p)
         if p % 2 == 0:

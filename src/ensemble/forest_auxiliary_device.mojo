@@ -11,7 +11,7 @@ from ensemble.forest_auxiliary_units import (
     AuxI32, AuxF32, AuxI64, forest_auxiliary_row, forest_path_length, forest_path_write, FOREST_PATH_STARTS,
     forest_log_word, forest_et_oob_sampled,
 )
-from core.device_fold import device_exclusive_scan_total
+from core.device_fold import device_exclusive_scan_total, scan_total_blocks
 from core.philox import launch_uniform_int
 from extratrees.checks.pcg_rng import row_sample_seed
 from ensemble.oob_device import (
@@ -174,10 +174,11 @@ def forest_decision_path_device(forest: List[Int], parent: Int, x: Int, rows: In
         raise Error("forest decision_path requires valid finite trees and input")
     var counts = ctx.enqueue_create_buffer[DType.int32](rows + 1)
     var dstarts = ctx.enqueue_create_buffer[DType.int64](rows + 1)
+    var bsum = ctx.enqueue_create_buffer[DType.int32](scan_total_blocks(rows) if phase == FOREST_PATH_STARTS else 1)
     if phase == FOREST_PATH_STARTS:
         ctx.enqueue_function[_path_count_kernel](did.unsafe_ptr(), dparent.unsafe_ptr(), doff.unsafe_ptr(),
             counts.unsafe_ptr(), Int32(rows), Int32(trees), grid_dim=blocks, block_dim=128)
-        device_exclusive_scan_total(ctx, counts, rows)
+        device_exclusive_scan_total(ctx, counts, rows, bsum)
         ctx.enqueue_function[_path_widen_kernel](counts.unsafe_ptr(), dstarts.unsafe_ptr(), Int32(rows + 1),
             grid_dim=(rows + 128) // 128, block_dim=128)
         ctx.enqueue_copy(dst_ptr=AuxI64(unsafe_from_address=starts), src_buf=dstarts)
@@ -206,6 +207,7 @@ def forest_decision_path_device(forest: List[Int], parent: Int, x: Int, rows: In
     _ = did^
     _ = bad^
     _ = counts^
+    _ = bsum^
     _ = dstarts^
 
 

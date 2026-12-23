@@ -25,7 +25,7 @@ Host work validates/stages only. All prediction arithmetic/traversal is GPU.
 from max.gpu import block_idx, block_dim, thread_idx
 from std.sys.compile import is_defined
 from std.atomic import Atomic
-from core.device_fold import device_exclusive_scan_total
+from core.device_fold import device_exclusive_scan_total, scan_total_blocks
 from core.host_finite_scan import host_all_finite_list
 from std.memory import bitcast, stack_allocation
 from max.gpu.host import DeviceContext, DeviceBuffer
@@ -1069,12 +1069,14 @@ def forest_pack_resident(
         rank.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
         grid_dim=grid, block_dim=FOREST_FINITE_TPB,
     )
-    device_exclusive_scan_total(ctx, rank, nodes)
+    var bsum = ctx.enqueue_create_buffer[DType.int32](scan_total_blocks(nodes))
+    device_exclusive_scan_total(ctx, rank, nodes, bsum)
     var h = ctx.enqueue_create_host_buffer[DType.int32](1)
     var tail = rank.create_sub_buffer[DType.int32](nodes, 1)
     ctx.enqueue_copy(dst_ptr=h.unsafe_ptr(), src_buf=tail)
     ctx.synchronize()
     var n_leaf = Int(h.unsafe_ptr().unsafe_load(0))
+    _ = bsum^
     _ = tail^
     _ = h^
     var packed = ctx.enqueue_create_buffer[DType.int32](4 * nodes)
