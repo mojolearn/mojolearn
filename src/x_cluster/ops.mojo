@@ -594,6 +594,18 @@ trait ClusterOps(KmeansPlusPlusOps):
         of the root's first child, pairs[t] merge t's left x right leaves."""
         ...
 
+    # scipy.cluster.vq (lane w780; x_cluster/vq_fn.mojo over x_cluster/vq_bodies.mojo)
+    def vq_means(mut self, sums: Int, k: Int, d: Int, codes: Int) raises:
+        """codes (k x d) = each code's mean from `fs_code_sums`' sums and
+        counts; a code without an observation keeps its value."""
+        ...
+
+    def vq_spread(mut self, z: Int, n: Int, d: Int, dst: Int) raises:
+        """dst (2 d words) = the standard deviation (over n) of each column
+        of the centered z, 1 for a column that does not vary; then 1 for
+        each such column, else 0."""
+        ...
+
     def check_nonneg(mut self, x: Int, n: Int) raises -> Bool:
         """Every one of the first n values is >= 0 (a NaN is not)."""
         ...

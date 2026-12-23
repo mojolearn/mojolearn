@@ -66,6 +66,7 @@ from x_cluster.harmony_bodies import (
     hm_reference_cell,
 )
 from x_cluster.bgmm_device import bgmm_host_step
+from x_cluster.vq_bodies import vq_mean_cell, vq_square_part, vq_spread_cell  # lane w780
 # FlowSOM (lane flowsom-1, 2026-11-29): the bodies of the HostOps.fs_* methods
 from checks.numerics import identical_sqrt
 from x_cluster.bodies import LINK_WARD, LINK_COMPLETE, LINK_AVERAGE, LINK_SINGLE
@@ -1407,6 +1408,32 @@ struct HostOps(ClusterOps):
         if labels >= 0:
             host_cells(body_label, n, 1)
         return c
+
+    def vq_means(mut self, sums: Int, k: Int, d: Int, codes: Int) raises:
+        var ps = self._fp(sums)
+        var pc = self._fp(codes)
+
+        def body(t: Int) {imm ps, imm pc, imm d}:
+            vq_mean_cell(ps, d, pc, t)
+
+        host_cells(body, k * d, 4)
+
+    def vq_spread(mut self, z: Int, n: Int, d: Int, dst: Int) raises:
+        var np = hm_parts(n, d)
+        var parts = self.zeros(np * d)
+        var pz = self._fp(z)
+        var pp = self._fp(parts)
+        var pd = self._fp(dst)
+
+        def body_p(t: Int) {imm pz, imm pp, imm n, imm d, imm np}:
+            vq_square_part(pz, n, d, np, pp, t)
+
+        host_cells(body_p, np * d, 2 * hm_chunk(n, np))
+
+        def body_s(f: Int) {imm pp, imm pd, imm n, imm d, imm np}:
+            vq_spread_cell(pp, n, d, np, pd, f)
+
+        host_cells(body_s, d, 2 * np)
 
     def tree_cut(mut self, parent: Int, rank: Int, low: Int, applied: Int, n: Int, cols: Int, labels: Int) raises:
         var keys = self.zeros_i(n)

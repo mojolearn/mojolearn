@@ -85,6 +85,7 @@ from x_cluster.harmony_kernels import (
     hm_reference_kernel, hm_ridge_a_part_ref_kernel, hm_ridge_rhs_part_ref_kernel,
 )
 from x_cluster.harmony_bodies import hm_parts
+from x_cluster.vq_kernels import vq_mean_kernel, vq_square_part_kernel, vq_spread_kernel  # lane w780
 # FlowSOM (lane flowsom-1, 2026-11-29): its kernels, launched only by the DeviceOps.fs_* methods
 from x_cluster.flowsom_kernels import (
     FS_TPB, fs_scale_kernel, fs_grid_kernel, fs_online_kernel, fs_assign_kernel, fs_sums_part_kernel, fs_fold_kernel,
@@ -3293,6 +3294,25 @@ struct DeviceOps(ClusterOps):
         var c = self._int1(sc[1])
         self._ph1("tree_flat")
         return c
+
+    def vq_means(mut self, sums: Int, k: Int, d: Int, codes: Int) raises:
+        self._ph0()
+        self.ctx.enqueue_function[vq_mean_kernel](
+            self._fp(sums), Int32(k), Int32(d), self._fp(codes), grid_dim=_grid(k * d), block_dim=TPB,
+        )
+        self._ph1("vq_means")
+
+    def vq_spread(mut self, z: Int, n: Int, d: Int, dst: Int) raises:
+        self._ph0()
+        var np = hm_parts(n, d)
+        var parts = self.alloc(np * d)
+        self.ctx.enqueue_function[vq_square_part_kernel](
+            self._fp(z), Int32(n), Int32(d), Int32(np), self._fp(parts), grid_dim=_grid(np * d), block_dim=TPB,
+        )
+        self.ctx.enqueue_function[vq_spread_kernel](
+            self._fp(parts), Int32(n), Int32(d), Int32(np), self._fp(dst), grid_dim=_grid(d), block_dim=TPB,
+        )
+        self._ph1("vq_spread")
 
     def tree_cut(mut self, parent: Int, rank: Int, low: Int, applied: Int, n: Int, cols: Int, labels: Int) raises:
         self._ph0()

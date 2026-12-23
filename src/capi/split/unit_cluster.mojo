@@ -14,7 +14,8 @@ from core.split_unit import (
 from core.split_unit_names import SPLIT_UNIT_CLUSTER
 # this unit's three function tables, one route (SPLIT_OP_FN_ROUTE, `_function_route`) and one packed-rows seam
 # (core/function_schema_rows_cluster.mojo, generated over them): lane w520-s3a's mojolearn.cluster.functions.v1
-# (the clustering fits' steps as scikit-learn's functions), lane w530-t9's mojolearn.hierarchy.functions.v1
+# (the clustering fits' steps as scikit-learn's functions; lane w780: and mojolearn.vq.functions.v1, cluster.vq, by the
+# same rows file), lane w530-t9's mojolearn.hierarchy.functions.v1
 # (cluster.hierarchy's linkage, fcluster, cophenet, leaves_list, inconsistent on the agglomerative body this unit
 # compiles) and lane w740's mojolearn.sparse.linalg.v1 (the Krylov solvers, and eigsh and svds on this unit's Lanczos
 # and LOBPCG)
