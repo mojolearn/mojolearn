@@ -112,7 +112,7 @@ def adapter_own_forms(mut failures: Int) raises:
     check(failures, ints.cols == 2 and len(ints.exact) == 4 and ints.numbers[3] == 4.0, "named_integers")
     var items: List[String] = ["a", "b"]
     var listed = named_texts(items)
-    check(failures, len(listed.texts) == 2 and listed.text == String("a") + chr(31) + String("b"), "named_texts")
+    check(failures, len(listed.texts) == 2 and listed.texts[0] == "a" and listed.texts[1] == "b", "named_texts")
     var tuples = List[List[String]]()
     var t1: List[String] = ["w", "1"]
     var t2: List[String] = ["b", "2"]

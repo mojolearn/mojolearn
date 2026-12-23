@@ -487,16 +487,11 @@ def named_bools(values: List[Bool]) raises -> SchemaValue:
 
 def named_texts(values: List[String]) raises -> SchemaValue:
     """A LIST OF TEXTS (C MOJOLEARN_VALUE_TEXTS: Harmony's reference values, a categories list, a partial_fit's text
-    classes, a tokenizer's encode_batch texts). A text holding a NUL byte is kept whole: the packer sends such a list
-    as a TREE of TEXT leaves with their lengths (mojo_api/capi_pack.mojo `CNamed.add`), as Python sends it, and the
-    core takes it where it can (a tokenizer's texts) and refuses it in its own words elsewhere. (Was: refused here,
-    which the packer's TREE form made wrong: encode_batch of a text holding NUL could not be given from Mojo.)"""
-    var joined = String("")
-    for k in range(len(values)):  # small-loop(the items of one parameter value, once per value)
-        if k > 0:
-            joined += chr(31)
-        joined += values[k]
-    var listed = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, joined^)
+    classes, a tokenizer's encode_batch texts), held as its items: the packer sends them as ONE TEXT COLUMN, their bytes
+    and offsets (mojo_api/capi_pack.mojo `CNamed.add`), so a text holding a NUL byte is kept whole; the core takes it
+    where it can (a tokenizer's texts) and refuses it in its own words elsewhere. (Lane w712a, deleted: a second copy of
+    the items joined at the unit separator, which nothing read.)"""
+    var listed = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String(""))
     listed.texts = values.copy()
     return listed^
 
