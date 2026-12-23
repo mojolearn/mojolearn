@@ -1623,6 +1623,17 @@ def _export_nmf_batch(slot: _Slot, call: _Call) raises:
     call[].out_cols = 1 + _NMF_BATCH_STORES
 
 
+def _nmf_block_taken(slot: _Slot, call: _Call) raises -> List[Float32]:
+    """The float32 matrix an NMF or MiniBatchNMF import lends in `call.x`, copied once through a span of its checked
+    extents (no zero fill first, no raw copy); the address itself is the member ABI's (`MemberMatrix.data`)."""
+    var size = call[].x.rows * call[].x.cols
+    var values = List[Float32](capacity=size)
+    if size > 0:
+        _dense(call[].x, "a fitted block", _name(slot))
+        values.extend(Span(unsafe_ptr=_F32P(unsafe_from_address=call[].x.data), length=size))
+    return values^
+
+
 def _import_nmf_batch(slot: _Slot, call: _Call) raises:
     var block = call[].block
     if slot[].fitted or len(slot[].blocks) != _NMF_BATCH_STORES:
@@ -1632,17 +1643,11 @@ def _import_nmf_batch(slot: _Slot, call: _Call) raises:
     if block == MEMBER_BLOCK_SCALARS:
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != _NMF_BATCH_SCALARS:
             raise Error("member ABI: the MiniBatchNMF scalars block is six host float64 words")
-        var source = _F64P(unsafe_from_address=call[].x.data)
-        slot[].scalars = List[Float64](length=_NMF_BATCH_SCALARS, fill=0.0)
-        for index in range(_NMF_BATCH_SCALARS):  # driver-loop: six fitted scalars
-            slot[].scalars[index] = source[index]
+        var scalars = List[Float64](capacity=_NMF_BATCH_SCALARS)
+        scalars.extend(Span(unsafe_ptr=_F64P(unsafe_from_address=call[].x.data), length=_NMF_BATCH_SCALARS))
+        slot[].scalars = scalars^
     elif block >= XDECOMP_BLOCK_COMPONENTS and block < XDECOMP_BLOCK_COMPONENTS + _NMF_BATCH_STORES:
-        var size = call[].x.rows * call[].x.cols
-        var values = List[Float32](length=size, fill=0.0)
-        if size > 0:
-            _dense(call[].x, "a fitted block", _name(slot))
-            unsafe_memcpy(dest=values.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=size)
-        slot[].blocks[block - XDECOMP_BLOCK_COMPONENTS] = values^
+        slot[].blocks[block - XDECOMP_BLOCK_COMPONENTS] = _nmf_block_taken(slot, call)
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         raise Error("member ABI: a MiniBatchNMF member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
@@ -1724,7 +1729,6 @@ def _export_nmf(slot: _Slot, call: _Call) raises:
 
 
 def _import_nmf(slot: _Slot, call: _Call) raises:
-    var estimator = _name(slot)
     var block = call[].block
     if slot[].fitted or len(slot[].blocks) != 1:
         slot[].clear()
@@ -1741,12 +1745,7 @@ def _import_nmf(slot: _Slot, call: _Call) raises:
         for index in range(given):  # driver-loop: four or five fitted scalars
             slot[].scalars[index] = source[index]
     elif block == XDECOMP_BLOCK_COMPONENTS:
-        var size = call[].x.rows * call[].x.cols
-        var words = List[Float32](length=size, fill=0.0)
-        if size > 0:
-            _dense(call[].x, "a fitted block", estimator)
-            unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=size)
-        slot[].blocks[0] = words^
+        slot[].blocks[0] = _nmf_block_taken(slot, call)
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         raise Error("member ABI: an NMF member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
