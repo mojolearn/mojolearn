@@ -3340,10 +3340,24 @@ def train(
         )
     var staged = len(stage_options) == 1 and stage_options[0].staged()
     var fit_result: FitResult
-    if staged:
+    if staged and stage_options[0].drawn_rows:
+        # lane w707b: the stage driver's form that counts a node's drawn rows
+        fit_result = fit_stage_trees[True](
+            model, ctx, trace, stage_options[0], n_rows, n_estimators,
+            fold_counts, column_one_hot, cindex, targets, weights,
+            use_class_weights or use_sample_weight, learning_rate,
+            resolved_l2, objective, num_classes, loss_desc.kernel_alpha(),
+            loss_desc.get_alpha(), loss_desc.get_logloss_border(),
+            estimation.method, estimation.iterations, bfa, boot_kind,
+            boot_param, random_seed, score_function, policy, max_depth,
+            max_leaves, min_data_in_leaf, min_split_gain, min_child_hessian,
+            feature_fraction, Optional(test_arm^), od_kind, od_pvalue,
+            od_wait, warm^, device_plan, fit_constraints,
+        )
+    elif staged:
         # lane w707: scikit-learn's stage where it is not the learner's
         # (`gbdt/methods/stage_boosting.mojo`), decided once per fit
-        fit_result = fit_stage_trees(
+        fit_result = fit_stage_trees[False](
             model, ctx, trace, stage_options[0], n_rows, n_estimators,
             fold_counts, column_one_hot, cindex, targets, weights,
             use_class_weights or use_sample_weight, learning_rate,

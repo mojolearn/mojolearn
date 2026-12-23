@@ -64,7 +64,6 @@ from gbdt.methods.greedy_subsets_searcher.greedy_search_helper_depthwise import 
 )
 from gbdt.methods.greedy_subsets_searcher.kernel.hist_2_one_byte_base import HIST2_SMEM_MODE
 from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import (
-    NS_VARIANT_DRAWN,
     TSplitConstraints,
     TTreeStructureSearcherOptions,
     ns_variant_for,
@@ -220,7 +219,7 @@ def _prune_tree(mut tree: TNonSymmetricTree, sums: List[Float32], alpha: Float64
     return True
 
 
-def fit_stage_trees(
+def fit_stage_trees[count_drawn: Bool](
     mut model: TAdditiveModel,
     ctx: DeviceContext,
     mut trace: IdentityTrace,
@@ -264,7 +263,10 @@ def fit_stage_trees(
 ) raises -> FitResult:
     """`n_estimators` stages (the module note), their trees appended to `model`: one tree a stage, or `num_classes`
     with `options.class_trees`. `min_split_gain` is per unit of weight with `options.bag_gain`. The losses are one a
-    stage, as the ordinary loop's."""
+    stage, as the ordinary loop's. `count_drawn` is `options.drawn_rows`, the caller's one test a fit: the other form
+    holds none of the count's launches or tests."""
+    if options.drawn_rows != count_drawn:
+        raise Error("the stage driver counts the drawn rows in its own instantiation")
     if grow_policy != GROW_DEPTHWISE and grow_policy != GROW_LOSSGUIDE:
         raise Error("the stage driver grows Depthwise and Lossguide trees")
     if options.class_trees != (objective == OBJECTIVE_MULTICLASS):
@@ -287,9 +289,8 @@ def fit_stage_trees(
         leaf_cap = max_leaves if max_leaves >= 0 else 31
     var ns_variant = ns_variant_for(
         max(min_child_hessian, 0.0) if options.leaf_fraction > 0.0 else min_child_hessian, len(split_constraints) > 0,
+        count_drawn,  # (lane w707b) min_data_in_leaf counts the rows of nonzero weight
     )
-    if options.drawn_rows:
-        ns_variant = NS_VARIANT_DRAWN  # (lane w707b) min_data_in_leaf counts the drawn rows; no constraints (admission)
     # whether a tree's own draw is read before its search: resolved once, one test a tree
     var reads_draw = options.bag_weight() or not IDN_NS_SCALE_DEVICE
     stage_constraints_check(split_constraints, len(fold_counts))
@@ -446,7 +447,7 @@ def fit_stage_trees(
             var child = min_child_hessian
             if reads_draw:
                 ctx.enqueue_copy(dst_ptr=h_mags.unsafe_ptr(), src_buf=mags)
-                if options.drawn_rows:
+                comptime if count_drawn:
                     if len(root_rows) == 0:
                         root_rows.append(TDrawnRows(ctx, 1, n_rows))
                     root_rows[0].enqueue_root(ctx, sm, stats, row_index)
@@ -457,8 +458,9 @@ def fit_stage_trees(
                     gain = stage_split_bound(min_split_gain, w_mag)
                 if options.leaf_fraction > 0.0:
                     child = stage_child_bound(min_child_hessian, options.leaf_fraction, w_mag)
-                if options.drawn_rows and root_rows[0].rows(0) <= min_data_in_leaf:
-                    gain = GBDT_NO_SPLIT_GAIN  # the root itself draws too few rows; the search tests a split's children
+                comptime if count_drawn:
+                    if root_rows[0].rows(0) <= min_data_in_leaf:
+                        gain = GBDT_NO_SPLIT_GAIN  # the root itself holds too few rows; the search tests a split's children
             if options.ccp_alpha > 0.0:
                 if len(leaf_sums) == 0:
                     leaf_sums.append(_LeafSums(ctx, n_rows, leaf_cap, sm))
