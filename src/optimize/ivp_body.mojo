@@ -3,7 +3,7 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """One initial value problem dy/dt = f(t, y, *args), y(t0) = y0 (lane w741: scipy.integrate.solve_ivp), f a saved
 program. The steps are the ODE bodies' own (pkpd/ode_bodies.mojo: RK45 and BDF as the pharmacometric models run them,
-the explicit pairs RK23 and DOP853, and Radau), over `ProgramField`; the root of an event is optimize/root_body.mojo's
+the explicit pairs RK23 and DOP853, and Radau) and LSODA's (optimize/lsoda_body.mojo), over `ProgramField`; the root of an event is optimize/root_body.mojo's
 Brent on the step's interpolant; what is here is scipy/integrate/_ivp/ivp.py `solve_ivp`'s loop over the steps, in its
 order. The device kernel (optimize/device_ivp.mojo, one thread a state) and the host column
 (optimize/host/host_ivp.mojo) both call `ivp_problem`, so every column takes the same steps.
@@ -18,6 +18,9 @@ stops there (IVP_FULL) until the caller has taken the record.
 
 float32 throughout, on the seams of the ODE bodies, the program evaluator and the root finder. No allocation, no module
 state."""
+from optimize.lsoda_body import (
+    ivs_eval, ivs_implicit, ivs_layout, ivs_pivots, ivs_start, ivs_step, ivs_words, lsoda_answered,
+)
 from optimize.root_body import root_brent, RR_X, RR_LEN
 from optimize.scalar_body import OptScalarFn
 from optimize.words import (
@@ -25,12 +28,11 @@ from optimize.words import (
     IV_EVENT_SLOTS, IV_RECORD, IV_STEPS, IV_ROOM, IC_T0, IC_DIR, IC_SPAN, IC_RTOL, IC_MAX_STEP, IC_FIRST_STEP,
     IN_STATE, IN_FAIL, IN_STEPS, IN_HITS, IN_TIMES, IN_NFEV, IN_NJEV, IN_NLU, IN_ORDER, IN_EQUAL, IN_LU, IN_LEN,
     IVP_RUNNING, IVP_FINISHED, IVP_EVENT, IVP_FAILED, IVP_FULL, IV_JAC_FORM, IV_JAC, IV_JAC_SLOTS,
-    IVJ_EXACT, IVJ_PROGRAM, IVJ_CONSTANT,
+    IVJ_EXACT, IVJ_PROGRAM, IVJ_CONSTANT, IVJ_COLUMNS, IV_NOTES, IVP_METHOD_LSODA,
 )
 from pkpd.bodies import FPtr, IPtr, pk_fma, pk_m
 from pkpd.ode_bodies import (
-    OdeField, PkOde, PK_ODE_OK, ode_eval, ode_implicit, ode_layout, ode_pivots, ode_prepare, ode_start, ode_step,
-    ode_words,
+    OdeField, PkOde, PK_ODE_OK, ode_prepare,
 )
 from usermodel.arith import int_word, word_int
 from usermodel.eval import um_forward, um_header, um_jacobian_column, um_ref
@@ -92,11 +94,15 @@ struct ProgramField(OdeField):
         var form = Int(spec[IV_JAC_FORM])
         if form != IVJ_EXACT:
             var rows = prm + Int(spec[IV_JAC])
-            if form == IVJ_PROGRAM:
+            if form != IVJ_CONSTANT:
                 var own = ws + (r_at + Int(spec[IV_FUN_SLOTS]))
                 _load(prm, own, n, ws, x_at, t)
                 um_forward(rows, own)
                 rows = um_ref(rows, own, um_header(rows, UH_OUT))
+                if form == IVJ_COLUMNS:  # a row a component of y already: the solver's own order
+                    for k in range(n * n):
+                        ws[j_at + k] = pk_m(along, rows[k])
+                    return
             for k in range(n):
                 for i in range(n):
                     ws[j_at + k * n + i] = pk_m(along, rows[i * n + k])
@@ -115,7 +121,7 @@ struct ProgramField(OdeField):
 @always_inline
 def ivp_fun_scratch(method: Int, fun_slots: Int, jac_slots: Int) -> Int:
     """f's values, then for an implicit method the values of the Jacobian's own program, or f's tangents."""
-    if not ode_implicit(method):
+    if not ivs_implicit(method):
         return fun_slots
     return fun_slots + (jac_slots if jac_slots > 0 else fun_slots)
 
@@ -124,7 +130,7 @@ def ivp_fun_scratch(method: Int, fun_slots: Int, jac_slots: Int) -> Int:
 def ivp_words(method: Int, n: Int, ne: Int, fun_slots: Int, jac_slots: Int, event_slots: Int) -> Int:
     """Float32 words of one state's workspace: the scalars, the solver, f's scratch and, with events, their scratch,
     their values before the step, after it and inside it, their roots, one state and the root finder's words."""
-    var w = _FS_LEN + ode_words(method, n) + ivp_fun_scratch(method, fun_slots, jac_slots)
+    var w = _FS_LEN + ivs_words(method, n) +ivp_fun_scratch(method, fun_slots, jac_slots)
     if ne > 0:
         w += event_slots + 4 * ne + n + RR_LEN
     return w
@@ -133,7 +139,7 @@ def ivp_words(method: Int, n: Int, ne: Int, fun_slots: Int, jac_slots: Int, even
 @always_inline
 def ivp_ints(method: Int, n: Int, ne: Int) -> Int:
     """Int32 words of one state: IN_*, an implicit method's pivots, each event's count and the events of one step."""
-    return IN_LEN + ode_pivots(method, n) + 2 * ne
+    return IN_LEN + ivs_pivots(method, n) + 2 * ne
 
 
 @always_inline
@@ -194,7 +200,7 @@ struct _EventFn[M: Int](Movable, OptScalarFn):
         var ws = self.ws.unsafe_origin_cast[MutAnyOrigin]()
         var prm = self.prm.unsafe_origin_cast[MutAnyOrigin]()
         var spec = self.spec.unsafe_origin_cast[MutAnyOrigin]()
-        ode_eval[Self.M](self.o, ws, prm, Int(spec[IV_PB]), t, ws, self.y_at)
+        ivs_eval[Self.M](self.o, ws, prm, Int(spec[IV_PB]), t, ws, self.y_at)
         _event_values(prm, spec, self.o.n, self.ne, ws, self.e_at, self.y_at, t, self.v_at)
         return ws[self.v_at + self.which]
 
@@ -242,7 +248,7 @@ def ivp_problem[M: Int](y0: FPtr, prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, yev
     var ne = Int(spec[IV_NE])
     var pb = Int(spec[IV_PB])
     var span = prm[IC_SPAN]
-    var r_at = _FS_LEN + ode_words(M, n)
+    var r_at = _FS_LEN + ivs_words(M, n)
     var e_at = r_at + ivp_fun_scratch(M, Int(spec[IV_FUN_SLOTS]), Int(spec[IV_JAC_SLOTS]))
     var g_at = e_at + Int(spec[IV_EVENT_SLOTS])
     var new_at = g_at + ne
@@ -250,9 +256,9 @@ def ivp_problem[M: Int](y0: FPtr, prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, yev
     var root_at = probe_at + ne
     var yr_at = root_at + ne
     var rr_at = yr_at + n
-    var count_at = IN_LEN + ode_pivots(M, n)
+    var count_at = IN_LEN + ivs_pivots(M, n)
     var hit_at = count_at + ne
-    var o = ode_layout[M](n, _FS_LEN, IN_LEN, prm[IC_RTOL], prm[IC_MAX_STEP], prm[IC_FIRST_STEP])
+    var o = ivs_layout[M](n, _FS_LEN, IN_LEN, prm[IC_RTOL], prm[IC_MAX_STEP], prm[IC_FIRST_STEP])
     o.jac_const = Int(spec[IV_JAC_FORM]) == IVJ_CONSTANT
     if start:
         for k in range(ivp_ints(M, n, ne)):
@@ -262,13 +268,13 @@ def ivp_problem[M: Int](y0: FPtr, prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, yev
             ws[r_at + 1 + n + k] = args[k]
             if ne > 0:
                 ws[e_at + 1 + n + k] = args[k]
-        comptime if ode_implicit(M):
-            if Int(spec[IV_JAC_FORM]) == IVJ_PROGRAM:
+        comptime if ivs_implicit(M):
+            if Int(spec[IV_JAC_FORM]) == IVJ_PROGRAM or Int(spec[IV_JAC_FORM]) == IVJ_COLUMNS:
                 for k in range(Int(spec[IV_NARGS])):
                     ws[r_at + Int(spec[IV_FUN_SLOTS]) + 1 + n + k] = args[k]
         for i in range(n):
             ws[o.y + i] = y0[i]
-        ode_start[ProgramField, M](o, ws, prm, pb, spec, r_at, span)
+        ivs_start[ProgramField, M](o, ws, prm, pb, spec, r_at, span)
         if o.jac_const:
             o.njev = 0  # scipy counts no evaluation of a constant matrix
         if ne > 0:
@@ -310,7 +316,7 @@ def ivp_problem[M: Int](y0: FPtr, prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, yev
         left -= 1
         var moved = o.t < span  # else t0 == tf: scipy's one step of length zero
         if moved:
-            var status = ode_step[ProgramField, M](o, ws, iw, prm, pb, spec, r_at, span)
+            var status = ivs_step[ProgramField, M](o, ws, iw, prm, pb, spec, r_at, span)
             if status != PK_ODE_OK:
                 state = IVP_FAILED
                 iw[IN_FAIL] = Int32(status)
@@ -348,12 +354,12 @@ def ivp_problem[M: Int](y0: FPtr, prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, yev
                     var row = hits_at + hits * (2 + n)
                     rec[row] = int_word(Int(iw[hit_at + a]))
                     rec[row + 1] = ws[root_at + a]
-                    ode_eval[M](o, ws, prm, pb, ws[root_at + a], rec, row + 2)
+                    ivs_eval[M](o, ws, prm, pb, ws[root_at + a], rec, row + 2)
                     hits += 1
                 if ended:
                     tl = ws[root_at + active - 1]
                     y_at = yr_at
-                    ode_eval[M](o, ws, prm, pb, tl, ws, yr_at)
+                    ivs_eval[M](o, ws, prm, pb, tl, ws, yr_at)
             for e in range(ne):
                 ws[g_at + e] = ws[new_at + e]
         if record:
@@ -366,7 +372,12 @@ def ivp_problem[M: Int](y0: FPtr, prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, yev
             if moved and not ready:
                 ode_prepare[ProgramField, M](o, ws, prm, pb, spec, r_at)
                 ready = True
-            ode_eval[M](o, ws, prm, pb, times[reached], yev, reached * n)
+            comptime if M == IVP_METHOD_LSODA:
+                var notes = Int(spec[IV_NOTES])
+                ivs_eval[M](o, ws, prm, pb, times[reached], yev, reached * (n + notes))
+                lsoda_answered(o, ws, yev + (reached * (n + notes) + n), notes > 0)
+            else:
+                ivs_eval[M](o, ws, prm, pb, times[reached], yev, reached * n)
             reached += 1
         if ended:
             state = IVP_EVENT
