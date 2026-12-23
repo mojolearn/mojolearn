@@ -192,6 +192,8 @@ def sc_ks_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUnt
     var alternative = p[3]
     var method = p[4]
     var labelled = p[5] != 0
+    var omit = p[6] != 0
+    var lines = p[7] != 0
     var total = n1 + n2
     # per column, the exact p-value's edge row and column: n1 + n2 + 2 words (sc_ks_exact_words; labelled has the
     # split of its one column's rows into events and non-events only after its unit, the total is known here)
@@ -209,10 +211,10 @@ def sc_ks_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUnt
     var chunk = host_predict_chunk(d, tasks)
 
     def columns(c: Int) {imm s1, imm s2, imm ylab, imm outi, imm outf, imm u, imm chunk, imm d, imm n1,
-                         imm n2, imm alternative, imm method, imm labelled}:
+                         imm n2, imm alternative, imm method, imm labelled, imm omit, imm lines}:
         var lo = c * chunk
         for j in range(lo, min(lo + chunk, d)):
-            sc_ks_unit(j, s1, s2, ylab, n1, n2, d, alternative, method, labelled, u, outi, outf)
+            sc_ks_unit(j, s1, s2, ylab, n1, n2, d, alternative, method, labelled, omit, lines, u, outi, outf)
 
     host_parallelize(columns, tasks)
     # the exact p-value: only when a column owes it (the lattice size is every column's: labelled has one column)

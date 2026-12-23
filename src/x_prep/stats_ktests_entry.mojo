@@ -27,8 +27,8 @@ functions at the same places):
     form, 19 axis, 20 alternative (0 'two-sided', 1 'less', 2 'greater'), 21 nan_policy, 22 the method (ks: 0 'auto',
     1 'exact', 2 'approx', 3 'asymp'; proportion_ci: 0 'exact', 1 'wilson', 2 'wilsoncc'), 23 the centre (0 'median',
     1 'mean', 2 'trimmed') or the reference distribution (ks: core/special_tails_eval.mojo ST_NORM ..; anderson: AD_*, 4
-    the Gumbel of the smallest value), 24 the args' count, 25 keepdims, 26 barnard_exact's pooled, 27 the grid points n
-    or binomtest's n, 28 kstest's cdf form (1 a name, 2 a sample), 29 that sample's count, 30 fisher_exact's method (a
+    the Gumbel of the smallest value), 24 the args' count, 25 keepdims, 26 barnard_exact's pooled or the columns of
+    kstest's second sample (0 for one axis), 27 the grid points n, 28 kstest's cdf form (1 a name, 2 a sample), 29 that sample's count, 30 fisher_exact's method (a
     SPLIT state handle, 0 none), 31 fisher_exact's alternative given, 32 axis's sequence count, 33 binomtest's k
   floats (SK_FN_FLOATS): 0 proportiontocut, 1 confidence_level, 2 binomtest's p
 THE RESULT: a RESULT this entry mints, the fields of SciPy's result object in its order.
@@ -69,7 +69,7 @@ from x_prep.prep_scprep_run import sp_sorted_pairs
 from x_prep.preprocessing_program import prep_program_stage
 from x_prep.sc_prep import SP_GROUP_START, SP_ORDER_QUANTILE
 from x_prep.scorecard import SC_KS_AUTO, SC_KS_EXACT, SC_KS_ASYMP, SC_KS_OI, SC_KS_OF
-from x_prep.scorecard_table import SC_OP_KS
+from x_prep.scorecard_table import SC_OP_KS, ks_two_sample_plan
 from x_prep.stats_exact import sx_wald
 from x_prep.stats_ktests import (
     SK_PLACE, SK_ABSDEV, SK_RANKS, SK_RANKS_ROW, SK_KRUSKAL, SK_FRIEDMAN, SK_TRIM, SK_TRIM_FIN, SK_SCORES, SK_FLIGNER,
@@ -125,6 +125,8 @@ comptime _Q_CODE = 23
 comptime _Q_ARGS_COUNT = 24
 comptime _Q_KEEPDIMS = 25
 comptime _Q_POOLED = 26
+#: (kstest) the second sample's columns, 0 for one axis
+comptime _Q_SAMPLE_COLS = 26
 comptime _Q_POINTS = 27
 comptime _Q_CDF_FORM = 28
 comptime _Q_SAMPLE_COUNT = 29
@@ -552,17 +554,27 @@ def _kstest(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     if q[_Q_ARGS_COUNT] > 0:
         raise Error("TypeError: kstest: args holds the parameters of a named cdf; it is not taken with a second sample")
     var xa = _first_array(a, q)
-    if len(xa.dims) != 1:
-        raise Error("NotImplementedError: kstest: the two-sample test takes 1-D samples; ks_2samp tests column by column")
-    if _axis_form(q) != _AXIS_NONE:
-        _ = _axis_set(a, q, 1)
-    var n1 = xa.count()
-    var n2 = q[_Q_SAMPLE_COUNT]
-    if n1 < 1 or n2 < 1:
+    var rank = len(xa.dims)
+    if rank != 1 and rank != 2:
+        raise Error("ValueError: kstest: rvs must be 1-D or 2-D with a second sample")
+    var count2 = q[_Q_SAMPLE_COUNT]
+    if xa.count() < 1 or count2 < 1:
         raise Error("ValueError: kstest: the samples must not be empty")
+    var cols2 = max(q[_Q_SAMPLE_COLS], 1)
+    var rank2 = 2 if q[_Q_SAMPLE_COLS] > 0 else 1
+    var axis_none = _axis_form(q) == _AXIS_NONE
+    var axis = 0
+    if not axis_none:
+        var red = _axis_set(a, q, rank)
+        var named = 0
+        for k in range(rank):  # small-loop(the axes, one or two)
+            if red[k]:
+                axis = k
+                named += 1
+        axis_none = named == 2  # both axes: every value of each sample
+        if named == 0:
+            raise Error("ValueError: kstest: axis names no axis")
     var policy = q[_Q_NAN_POLICY]
-    if policy == _NP_OMIT:
-        raise Error("NotImplementedError: kstest: nan_policy 'omit' is not supported for two samples")
     var method = SC_KS_AUTO
     if q[_Q_METHOD] == 1:
         method = SC_KS_EXACT
@@ -570,23 +582,30 @@ def _kstest(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         method = SC_KS_ASYMP
     elif q[_Q_METHOD] == 2:
         raise Error("ValueError: Invalid value for mode: approx")
-    var second_dims: List[Int] = [n2]
+    var plan = ks_two_sample_plan(xa.dims[0], xa.dims[1] if rank == 2 else 1, count2 // cols2, cols2, rank, rank2,
+                                  axis_none, axis, q[_Q_ALT], method, policy == _NP_OMIT, q[_Q_KEEPDIMS] != 0, "kstest",
+                                  "rvs and cdf")
+    var d = plan.d
+    var second_dims: List[Int] = [count2]
     var second = fn_as_f32(FnArray(a[_A_SECOND], FN_F64, second_dims^))
-    var outi = List[Int32](length=SC_KS_OI, fill=Int32(0))
-    var outf = List[Float32](length=SC_KS_OF, fill=Float32(0.0))
+    var outi = List[Int32](length=d * SC_KS_OI, fill=Int32(0))
+    var outf = List[Float32](length=d * SC_KS_OF, fill=Float32(0.0))
     var addresses: List[Int] = [xa.address, second.address, Int(outi.unsafe_ptr()), Int(outf.unsafe_ptr())]
-    var ints: List[Int] = [n1, n2, 1, q[_Q_ALT], method, 0]
-    _ = fn_table_call(a[SK_FN_TABLE_SLOT], SC_OP_KS, addresses, ints, List[Float64]())
-    if policy == _NP_RAISE and Int(outi[1]) == -1:
-        raise Error("ValueError: The input contains nan values")
-    var shape = List[Int]()
-    if q[_Q_KEEPDIMS] != 0:
-        shape.append(1)
+    _ = fn_table_call(a[SK_FN_TABLE_SLOT], SC_OP_KS, addresses, plan.words, List[Float64]())
+    if policy == _NP_RAISE:
+        for j in range(d):  # small-loop(the tests: the NaN words)
+            if Int(outi[j * SC_KS_OI + 1]) == -1:
+                raise Error("ValueError: The input contains nan values")
     var fields = _ks_fields()
-    _F64P(unsafe_from_address=fields.alloc(0, shape))[0] = Float64(outf[0])
-    _F64P(unsafe_from_address=fields.alloc(1, shape))[0] = Float64(outf[1])
-    _F64P(unsafe_from_address=fields.alloc(2, shape))[0] = Float64(outf[2])
-    _I64P(unsafe_from_address=fields.alloc(3, shape))[0] = Int64(outi[0])
+    var f_stat = _F64P(unsafe_from_address=fields.alloc(0, plan.shape))
+    var f_p = _F64P(unsafe_from_address=fields.alloc(1, plan.shape))
+    var f_loc = _F64P(unsafe_from_address=fields.alloc(2, plan.shape))
+    var f_sign = _I64P(unsafe_from_address=fields.alloc(3, plan.shape))
+    for j in range(d):  # small-loop(the tests: their answers)
+        f_stat[j] = Float64(outf[j * SC_KS_OF])
+        f_p[j] = Float64(outf[j * SC_KS_OF + 1])
+        f_loc[j] = Float64(outf[j * SC_KS_OF + 2])
+        f_sign[j] = Int64(outi[j * SC_KS_OI])
     _ = len(second.held)  # the samples and the answers, alive past the call
     _ = len(outi)
     _ = len(outf)

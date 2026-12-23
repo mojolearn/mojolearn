@@ -212,7 +212,10 @@ FORM_WORDS = {"value": 0, "code": 1, "count": 2, "fraction": 3,  # a number: 4 (
               # core/seed_u64.mojo seed_of_word reads it back), never its float64 value, which rounds above 2**53
               "bits": 5,
               # parity-api: an "estimator" form's state handle as its int64 bits (an INT slot of a function request)
-              "handle": 6}
+              "handle": 6,
+              # lane w731a: an "array" form's columns (0 for a vector), beside the count `aux_counts` gives: a matrix
+              # lent by address keeps its shape (kstest's second sample)
+              "cols": 7}
 OPS = {"FIT", "PREDICT", "PREDICT_PROBA", "DECISION", "SCORE", "TRANSFORM", "INVERSE_TRANSFORM", "PARTIAL_FIT",
        "PREDICT_STD", "SCORE_SAMPLES"}
 #: the operations whose query-less method has ONE public name in every class: the core names a call of such a method
@@ -2262,7 +2265,9 @@ def check_param(e, p, j, where, ctx):
             check_text(f["vector_text"], "%s vector_text" % w, e, set(value_place) | {"ndim"})
         for word, what in (f.get("words") or {}).items():
             if not re.match(r"^\d+$", str(word)) or not (what in FORM_WORDS or _is_number_word(what)):
-                problem(w, "words is {\"<word>\": value / code / count / fraction / bits / number}")
+                problem(w, "words is {\"<word>\": value / code / count / fraction / bits / handle / cols / number}")
+            if what == "cols" and f.get("accept") != "array":
+                problem(w, "a \"cols\" word is an array form's (its columns, 0 for a vector)")
             if what == "code" and f.get("accept") != "spelling":
                 problem(w, "a \"code\" word is a spelling form's")
             if what == "bits" and f.get("accept") != "int":

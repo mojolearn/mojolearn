@@ -156,7 +156,7 @@ def _ks(mut a: List[Float32], mut b: List[Float32], alternative: Int, mut outi: 
         mut outf: List[Float32]) raises:
     var entry: NativeDescriptorCall = scorecard_ops_host_v1
     var addrs: List[Int] = [_fa(a), _fa(b), _ia(outi), _fa(outf)]
-    var ints: List[Int] = [len(a), len(b), 1, alternative, SC_KS_EXACT, 0]
+    var ints: List[Int] = [len(a), len(b), 1, alternative, SC_KS_EXACT, 0, 0, 0]
     var floats = List[Float64]()
     _ = native_descriptor_call(entry, SC_OP_KS, addrs, ints, floats)
 
@@ -176,6 +176,43 @@ def test_ks_by_hand() raises:
     var a_again = a.copy()  # the same sample in a second buffer: _ks takes both samples mutably
     _ks(a, a_again, SC_KS_TWO_SIDED, outi, outf)
     require(outf[0] == Float32(0) and outf[1] == Float32(1), "a sample against itself")
+
+
+def test_ks_lines_and_omit() raises:
+    """lane w731a: two tests a row each (axis=1), and NaNs left out of their samples (nan_policy='omit'). By hand: each
+    row's first pair lies wholly below its second one: D = 1, two of the C(4, 2) = 6 orders reach it. Read by columns the
+    same words would give D = 1/2."""
+    var entry: NativeDescriptorCall = scorecard_ops_host_v1
+    var a: List[Float32] = [1.0, 2.0, 5.0, 6.0]
+    var b: List[Float32] = [3.0, 4.0, 7.0, 8.0]
+    var outi = List[Int32](length=2 * SC_KS_OI, fill=Int32(0))
+    var outf = List[Float32](length=2 * SC_KS_OF, fill=Float32(0))
+    var addrs: List[Int] = [_fa(a), _fa(b), _ia(outi), _fa(outf)]
+    var rows: List[Int] = [2, 2, 2, SC_KS_TWO_SIDED, SC_KS_EXACT, 0, 0, 1]
+    _ = native_descriptor_call(entry, SC_OP_KS, addrs, rows, List[Float64]())
+    for j in range(2):
+        require(outf[j * SC_KS_OF] == Float32(1), "row by row: D = 1")
+        require(_near(outf[j * SC_KS_OF + 1], 1.0 / 3.0, 1e-6), "row by row: p = 1/3")
+    var nan = Float32(0.0) / Float32(0.0)
+    var c: List[Float32] = [nan, 2.0, 1.0, nan]
+    var e: List[Float32] = [4.0, nan, 3.0, nan]
+    var one: List[Int] = [4, 4, 1, SC_KS_TWO_SIDED, SC_KS_EXACT, 0, 1, 0]
+    addrs = [_fa(c), _fa(e), _ia(outi), _fa(outf)]
+    _ = native_descriptor_call(entry, SC_OP_KS, addrs, one, List[Float64]())
+    require(outf[0] == Float32(1) and outf[2] == Float32(2) and Int(outi[2]) == 2 and Int(outi[3]) == 2,
+            "NaNs left out: two values a sample, D = 1 at 2")
+    require(_near(outf[1], 1.0 / 3.0, 1e-6), "NaNs left out: p = 1/3")
+    var none: List[Float32] = [nan, nan, nan, nan]
+    addrs = [_fa(none), _fa(e), _ia(outi), _fa(outf)]
+    _ = native_descriptor_call(entry, SC_OP_KS, addrs, one, List[Float64]())
+    require(outf[0] != outf[0] and outf[1] != outf[1], "a sample left empty answers NaN")
+    _ = len(a)
+    _ = len(b)
+    _ = len(c)
+    _ = len(e)
+    _ = len(none)
+    _ = len(outi)
+    _ = len(outf)
 
 
 def _ks_serial(n1: Int, n2: Int, k: Int, alternative: Int) -> Float32:

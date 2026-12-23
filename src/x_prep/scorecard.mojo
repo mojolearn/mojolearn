@@ -1727,14 +1727,20 @@ def _ks_two_sided_asymp(n1: Int, n2: Int, kstat: Int) -> Float32:
 
 
 def sc_ks_unit(j: Int, s1: ScF, s2: ScF, ylab: ScI, n1_in: Int, n2_in: Int, d: Int, alternative: Int, method: Int,
-               labelled: Bool, u: ScU, outi: ScI, outf: ScF):
-    """Column j: scipy's ks_2samp statistic (the empirical CDFs compared after every distinct pooled value, as exact
+               labelled: Bool, omit: Bool, lines: Bool, u: ScU, outi: ScI, outf: ScF):
+    """Test j: scipy's ks_2samp statistic (the empirical CDFs compared after every distinct pooled value, as exact
     integers i n2 - j n1), its location and sign, and the p-value (the exact one by the tiled stages after this
     unit, sc_ks_exact_init_unit, sc_ks_exact_tile_unit and sc_ks_exact_end_unit; or the asymptotic forms here: the limiting
     one-sample distribution at round(n1 n2 / (n1 + n2)) two-sided (`sc_kstwo_sf`), Hodges' one-sided form as scipy). `labelled`:
-    the scorecard KS of one score column against binary codes, sample 1 the events, sample 2 the non-events."""
+    the scorecard KS of one score column against binary codes, sample 1 the events, sample 2 the non-events. `lines`:
+    test j reads row j of the samples (d x n1 and d x n2, axis=1), else column j (n1 x d and n2 x d). `omit` (lane
+    w731a): a NaN is left out of its sample, the counts are the values that are left, and a sample left empty answers
+    NaN; otherwise a NaN in either sample does."""
     var total = n1_in + n2_in
     var ub = j * total
+    var step = 1 if lines else d
+    var from1 = j * n1_in if lines else j
+    var from2 = j * n2_in if lines else j
     var n1 = 0
     if labelled:
         for i in range(n1_in):
@@ -1744,14 +1750,24 @@ def sc_ks_unit(j: Int, s1: ScF, s2: ScF, ylab: ScI, n1_in: Int, n2_in: Int, d: I
     else:
         n1 = n1_in
         for i in range(n1_in):
-            u[ub + i] = UInt64(key(canon(s1[i * d + j]))) << UInt64(1)
+            u[ub + i] = UInt64(key(canon(s1[from1 + i * step]))) << UInt64(1)
         for i in range(n2_in):
-            u[ub + n1_in + i] = (UInt64(key(canon(s2[i * d + j]))) << UInt64(1)) | UInt64(1)
+            u[ub + n1_in + i] = (UInt64(key(canon(s2[from2 + i * step]))) << UInt64(1)) | UInt64(1)
     var n2 = total - n1
     var oi = outi + j * SC_KS_OI
     var of_ = outf + j * SC_KS_OF
     sc_heap_sort_u64(u, ub, total)
-    if total > 0 and (u[ub + total - 1] >> UInt64(1)) == UInt64(0xFFFFFFFF):
+    var empty = False
+    if omit:
+        # the NaNs are the last keys: each leaves its sample
+        while total > 0 and (u[ub + total - 1] >> UInt64(1)) == UInt64(0xFFFFFFFF):
+            total -= 1
+            if (u[ub + total] & UInt64(1)) == UInt64(0):
+                n1 -= 1
+            else:
+                n2 -= 1
+        empty = n1 == 0 or n2 == 0
+    if empty or (total > 0 and (u[ub + total - 1] >> UInt64(1)) == UInt64(0xFFFFFFFF)):
         # a NaN (the key order puts it last): scipy's nan_policy "propagate", every result NaN, method word -1
         var nan = bitcast[DType.float32](UInt32(0x7FC00000))
         of_[0] = nan

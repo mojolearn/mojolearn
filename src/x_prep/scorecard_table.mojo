@@ -26,9 +26,10 @@ layouts (a: addresses, p: Int words, f: Float64 words); x_prep/scorecard.mojo ha
                    f [intercept, pdo, odds, scorecard_points, min, max]
   SC_OP_PSI        a [expected (f32 ne x d), actual (f32 na x d), edges (f32 k, or 0), outi, outf]
                    p [ne, na, d, n_bins, method, k]   f [eps]
-  SC_OP_KS         a [s1 (f32 n1 x d), s2 (f32 n2 x d) or the codes (i32 n1, labelled), outi (i32 d x 4),
-                      outf (f32 d x 4)]
-                   p [n1, n2, d, alternative, method, labelled]
+  SC_OP_KS         a [s1 (f32 n1 x d; d x n1 for `lines`), s2 (f32 n2 x d; d x n2) or the codes (i32 n1, labelled),
+                      outi (i32 d x SC_KS_OI), outf (f32 d x SC_KS_OF)]
+                   p [n1, n2, d, alternative, method, labelled, omit (NaNs left out), lines] (two samples:
+                      `ks_two_sample_plan` below)
   SC_OP_LOGIT      a [x (f32 n x p), y (i32 n), beta (f32 k: the intercept first), out_vec (f32 6k), out_cov (f32 k^2),
                       out_sc (f32 10), status (i32 1)]
                    p [n, p, fit_intercept, cov_type]   f [l2 strength 1 / C (0 unpenalized), alpha]
@@ -91,7 +92,7 @@ def sc_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
         want_f = 1
     elif operation == SC_OP_KS:
         want_a = 4
-        want_p = 6
+        want_p = 8
         want_f = 0
     elif operation == SC_OP_LOGIT:
         want_a = 7
@@ -114,6 +115,54 @@ def sc_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
     if na != want_a or np != want_p or nf != want_f:
         raise Error("scorecard ops: operation " + String(operation) + " takes " + String(want_a) + " addresses, "
                     + String(want_p) + " integers and " + String(want_f) + " floats")
+
+
+struct KsTwoSample(Copyable, Movable):
+    """The two-sample Kolmogorov-Smirnov request (lane w731a). `words`: SC_OP_KS's integers; `shape`: the answer's
+    extents (none: a number); `d`: its elements, one a test."""
+    var words: List[Int]
+    var shape: List[Int]
+    var d: Int
+
+    def __init__(out self, var words: List[Int], var shape: List[Int]):
+        self.d = words[2]
+        self.words = words^
+        self.shape = shape^
+
+
+def ks_two_sample_plan(rows1: Int, cols1: Int, rows2: Int, cols2: Int, rank1: Int, rank2: Int, axis_none: Bool,
+                       axis: Int, alternative: Int, method: Int, omit: Bool, keepdims: Bool, who: String,
+                       names: String) raises -> KsTwoSample:
+    """The request of two C-order samples, rows x cols each (cols 1 for one axis), tested along `axis` as
+    scipy.stats.ks_2samp: one plan for ks_2samp (survival/scorecard_fn_entry.mojo) and kstest with a second sample
+    (x_prep/stats_ktests_entry.mojo). axis=None tests all the values of each sample; else the samples run along `axis`
+    and agree in the other one. `names`: the two parameters, for the refusals. Once per call."""
+    var drop = 1 if omit else 0
+    var shape = List[Int]()
+    if axis_none:
+        if keepdims:
+            shape = List[Int](length=max(rank1, rank2), fill=1)
+        var flat: List[Int] = [rows1 * cols1, rows2 * cols2, 1, alternative, method, 0, drop, 0]
+        return KsTwoSample(flat^, shape^)
+    var at = axis + rank1 if axis < 0 else axis
+    if at < 0 or at >= rank1:
+        raise Error("ValueError: `axis` is out of bounds for array of dimension " + String(rank1))
+    if at == 0:
+        if rank1 != rank2 or cols1 != cols2:
+            raise Error("ValueError: " + who + ": " + names + " must both be 1-D, or 2-D with the same columns")
+        if keepdims:
+            shape.append(1)
+        if rank1 == 2:
+            shape.append(cols1)
+        var columns: List[Int] = [rows1, rows2, cols1, alternative, method, 0, drop, 0]
+        return KsTwoSample(columns^, shape^)
+    if rank1 != rank2 or rows1 != rows2:
+        raise Error("ValueError: " + who + ": " + names + " must both be 2-D with the same rows for axis=1")
+    shape.append(rows1)
+    if keepdims:
+        shape.append(1)
+    var rows: List[Int] = [cols1, cols2, rows1, alternative, method, 0, drop, 1]
+    return KsTwoSample(rows^, shape^)
 
 
 def sc_ops_publish(key: NeighborsEntryKey, publisher: Int, entry: NativeDescriptorCall) raises:
