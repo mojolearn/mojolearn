@@ -2196,6 +2196,9 @@ def test_the_committed_manifest_carries_the_repository_model_formats():
     assert formats and modules, "no save body found in the repository"
     manifest = json.loads((ROOT / "src" / "capi" / "mojolearn_api.json").read_text())
     entries = {e["name"]: e for e in manifest["estimators"]}
+    # an internal class (the public / internal split) has its entry in the internal file, with the same two fields
+    internal = json.loads((ROOT / "src" / "capi" / "tests" / "internal_estimators.json").read_text())
+    entries.update({e["name"]: e for e in internal["estimators"]})
     estimators, _ = gen.load()
     for e in estimators:
         entry = entries[e["name"]]
