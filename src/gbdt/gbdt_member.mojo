@@ -1870,6 +1870,32 @@ def _sk_set_min_gain(mut config: GbdtConfig, decrease: Float64, total: Float64) 
     return bag
 
 
+def _sk_zero_weight(call: _CallPtr) raises -> Bool:
+    """Whether a row of the fit has sample weight 0: the weights split over the host's cores, once per fit of
+    min_samples_split above 2 with sample_weight; no other fit reads them here."""
+    if call[].weights.rows == 0:
+        return False
+    _dense(call[].weights, MEMBER_F32, "sample weights")
+    var n = call[].weights.rows * call[].weights.cols
+    var w = _F32P(unsafe_from_address=call[].weights.data)
+    var tasks = max(host_predict_task_count_work(n, n), 1)
+    var chunk = host_predict_chunk(n, tasks)
+    var found = List[Int](length=tasks, fill=0)
+    var fp = Pointer(to=found)
+
+    def scan(task: Int) {imm w, imm fp, imm chunk, imm n}:
+        for i in range(task * chunk, min((task + 1) * chunk, n)):  # native data loop (one task's weights)
+            if w[i] == Float32(0.0):
+                fp[][task] = 1
+                return
+
+    host_parallelize(scan, tasks)
+    var hits = 0
+    for t in range(tasks):  # small-loop(the tasks)
+        hits += found[t]
+    return hits > 0
+
+
 def _sk_no_split(mut config: GbdtConfig):
     """The learner's split bound (the config's first tail word) above every gain: each tree is its root."""
     var hessian = config.tail[1] if len(config.tail) >= 2 else GBDT_UNSET
@@ -1880,7 +1906,8 @@ def _sk_no_split(mut config: GbdtConfig):
 
 def _sk_fit_config(slot: _SlotPtr, call: _CallPtr, warm: _WarmPlan, mut stage: GbdtStageOptions) raises -> Int:
     """The working config of this fit, from the config NEW made (`base_config`), once per fit (a few word writes; one
-    pass over the weights only for min_weight_fraction_leaf with sample_weight):
+    pass over the weights only for min_weight_fraction_leaf, min_impurity_decrease or min_samples_split above 2 with
+    sample_weight):
     - more than two classes fit MultiClass, starting at the log of each class's weighted share (scikit-learn's prior
       init and baseline; init='zero' at zero: boost_from_average, as with two classes; lane w707b, it was always
       zero), one of two ways. A GradientBoostingClassifier with every parameter that acts on a node's own rows at the value
@@ -1931,8 +1958,9 @@ def _sk_fit_config(slot: _SlotPtr, call: _CallPtr, warm: _WarmPlan, mut stage: G
         # the absolute-error gradient is half scikit-learn's (`_sk_set_min_gain`), so every node's cost is a quarter
         stage.ccp_alpha = identical_mul64(ccp, 0.25) if slot[].config.loss == "MAE" else ccp
     if slot[].config.min_data_in_leaf > 1:
-        # (lane w707b) min_samples_split above 2: scikit-learn tests n_node_samples, the rows of the tree's own sample
-        if slot[].config.bootstrap == "Bernoulli":
+        # (lane w707b) min_samples_split above 2: scikit-learn tests n_node_samples, the rows of the tree's own sample:
+        # those of nonzero weight times draw (_splitter.pyx `init`), so with a sample weight of 0 too (lane w707c)
+        if slot[].config.bootstrap == "Bernoulli" or _sk_zero_weight(call):
             stage.drawn_rows = True  # counted a leaf, the root with them (gbdt/methods/stage_boosting.mojo)
         elif rows <= slot[].config.min_data_in_leaf:
             _sk_no_split(slot[].config)  # the learner tests a split's children only: here no root may split
