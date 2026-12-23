@@ -8,8 +8,11 @@ work that grows with the square of the taps is split over the cores.
 
 FIRWIN2 sums its inverse transform term by term, tap by tap (the FFT family's is float32); the angles are its twiddle rule
 in float64 (x_fft/fft_plan.mojo `fft_cos_sin64`).
-FIRLS solves its normal equations by Cholesky (`_cholesky`, over the cores). Bands that leave the taps undetermined are
-refused; SciPy answers one of the many solutions there.
+FIRLS solves its normal equations by Cholesky (`_cholesky`, over the cores). WHY IT STAYS ON THE HOST: its input is a few
+band edges, its (numtaps + 1) / 2 unknowns are a filter's length and not a signal's, and its answer is float64,
+which the equations need (bands that leave part of the axis free make them ill-conditioned); a GPU without float64 would
+run the order^3 / 6 products in software and every column as a launch that waits for the one before. Bands that leave the
+taps undetermined are refused; SciPy answers one of the many solutions there.
 REMEZ is the exchange algorithm of McClellan, Parks and Rabiner, SciPy's compiled one. THE GRID is theirs: steps of
 0.5 / (grid_density cosines) from a band's lower edge, the last of them moved to the upper edge. An exchange takes the
 deviation in closed form, the polynomial by the barycentric form of Lagrange's interpolation, and the extremes of the

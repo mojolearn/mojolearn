@@ -1,0 +1,11 @@
+diff --git a/solver/impl/cd_gram_rows.mojo b/solver/impl/cd_gram_rows.mojo
+--- a/solver/impl/cd_gram_rows.mojo
++++ b/solver/impl/cd_gram_rows.mojo
+@@ -248,6 +248,6 @@
+             var g = gram_gap[T](fw, q, qw, w, d, tw, ynorm2, l1, l2, positive)
+             comptime if T != 1:
+                 st(fw, gap_at, g)
+-            if g <= tol_s:
++            if g >= 0 and g <= tol_s:  # SABOTAGE w783-cd-negative-end: a negative gap never ends a sweep
+                 return it + 1
+     return max_iter

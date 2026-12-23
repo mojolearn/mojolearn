@@ -88,7 +88,7 @@ from core.member_schema_text import schema_parse_float
 from core.member_dtypes import MEMBER_BOOL
 from core.d64_words import dv
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
-from signal.table_windows import named_table_values
+from signal.table_windows import named_table_values, names_table_window
 from signal.native_abi import SIGNAL_OP_RUN_WORDS
 from signal.wavelets import WaveletFilters, wavelet_order, dwt_max_level, CwtTables, cwt_kind, CWT_MAX_PRECISION
 from signal.sig_body import (
@@ -454,6 +454,10 @@ def _seg_window(w: _Window, spec: WinSpec, nperseg: Int) raises -> _SegWindow:
     periodic window unless its name says otherwise)."""
     if w.kind == 2:
         return _SegWindow(w.values.copy(), spec)
+    if w.kind == 3:
+        var made = List[Float64]()
+        _ = named_table_values[not MEMBER_ROUTE_COLUMN_HOST](w.text, nperseg, False, made)
+        return _SegWindow(made^, spec)
     window_check(spec, nperseg, False)
     return _SegWindow(List[Float64](), spec)
 
@@ -601,15 +605,18 @@ def _window_repr(text: String) raises -> String:
 
 
 struct _Window(Movable):
-    """A window value as the call gives it: TEXT (a spec), VALUES, a NUMBER (Kaiser's beta) or None."""
-    var kind: Int  # 0 None, 1 spec, 2 values
+    """A window value as the call gives it: TEXT (a spec, or `text`: a window that takes a table), VALUES, a NUMBER
+    (Kaiser's beta) or None."""
+    var kind: Int  # 0 None, 1 spec, 2 values, 3 the name of a window that takes a table (signal/table_windows.mojo)
     var spec: WinSpec
     var values: List[Float64]
+    var text: String
 
     def __init__(out self, kind: Int, spec: WinSpec, var values: List[Float64]):
         self.kind = kind
         self.spec = spec
         self.values = values^
+        self.text = String("")
 
 
 def _window_form(q: FnIntPtr) -> Int:
@@ -619,14 +626,20 @@ def _window_form(q: FnIntPtr) -> Int:
     return fn_word_int(q, _Q_WIN_FORM)
 
 
-def _window(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, fname: String) raises -> _Window:
+def _window(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, fname: String, tables: Bool = False) raises -> _Window:
     """The window param by its form: its TEXT (a name, or a (name, *params) TEXT LIST), its values (a list / an
     array; an empty one stays values), its number (Kaiser's beta: `_window_spec`'s float() branch, NaN included),
-    or None."""
+    or None. `tables` (the spectral functions, lane w783): general_cosine, taylor, chebwin and kaiser_bessel_derived
+    are taken by name as SciPy's get_window takes them; `_seg_window` makes their values once the length is known."""
     var none = WinSpec(WIN_BOXCAR, Float64(0), Float64(0), 0, False)
     var form = _window_form(q)
     if form == _WIN_TEXT:
-        var spec = _window_text_spec(fn_text(a[_A_WIN_TEXT], q[_Q_WIN_TEXT]), fname)
+        var text = fn_text(a[_A_WIN_TEXT], q[_Q_WIN_TEXT])
+        if tables and names_table_window(text):
+            var named = _Window(3, none, List[Float64]())
+            named.text = text^
+            return named^
+        var spec = _window_text_spec(text, fname)
         return _Window(1, spec, List[Float64]())
     if form == _WIN_VALUES:
         return _Window(2, none, fn_numbers(a[_A_WIN_VALUES], q[_Q_NWIN]))
@@ -1194,7 +1207,7 @@ def _empty_out(a: FnIntPtr, sig: _Sig, fields: Int) raises -> Bool:
 
 def _seg_params(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, n: Int, overlap_div: Int, fname: String) raises -> _Seg:
     """`_seg_params`: the window (given values, or the spec, periodic, of nperseg points), nperseg, noverlap, nfft."""
-    var w = _window(a, q, f, fname)
+    var w = _window(a, q, f, fname, True)
     var spec = w.spec
     var nperseg: Int
     if w.kind == 2:
@@ -1287,7 +1300,7 @@ def _periodogram(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
         nfft = given
         if given < n:
             nperseg = given
-    var w = _window(a, q, f, fname)
+    var w = _window(a, q, f, fname, True)
     if w.kind == 2 and len(w.values) != nperseg:
         raise Error("ValueError: the size of the window must be the same size of the input on the specified axis")
     var spec = WinSpec(WIN_BOXCAR, Float64(0), Float64(0), 0, False)  # window=None is the boxcar
@@ -1636,7 +1649,7 @@ def _istft(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     var nperseg = lens.nperseg
     var nfft = lens.nfft
     var step = nperseg - lens.noverlap
-    var w = _window(a, q, f, fname)
+    var w = _window(a, q, f, fname, True)
     var spec = w.spec
     if w.kind == 2:
         if len(w.values) != nperseg:

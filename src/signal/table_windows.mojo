@@ -171,6 +171,13 @@ def table_window_kind(name: String) -> Int:
     return 0
 
 
+def names_table_window(text: String) -> Bool:
+    """Whether a (name, *parameters) text names one of these four (`named_table_values`)."""
+    var parts = text.split("\x1f")
+    var given_name = String(parts[0])
+    return table_window_kind(window_base_name(given_name, window_suffix(given_name))) != 0
+
+
 def named_table_values[DEVICE: Bool](text: String, length: Int, call_sym: Bool, mut made: List[Float64]) raises -> Bool:
     """The window of a (name, *parameters) text (its items joined by "\x1f"), when it is one of these four: SciPy's
     get_window. A name's '_symmetric' or '_periodic' overrides `call_sym`. general_cosine's coefficients are its items."""

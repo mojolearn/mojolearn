@@ -63,7 +63,7 @@ from signal.sig_body import SIG_EXT_ZERO, SIG_EXT_SYMMETRIC, SIG_EXT_PERIODIC, S
 from signal.sig_math import sqrt64
 from signal.device.sig_device import sig_run_device
 from signal.design_words import IIR_ZPK, IIR_BA, IIR_SOS, iir_out_words
-from signal.window_units import WS_DENSITY, WindowAsk
+from signal.window_units import WS_DENSITY, WindowAsk, frequency_axis, segment_axis
 
 
 def _close64(got: Float64, want: Float64, tol: Float64, what: String) raises:
@@ -564,6 +564,40 @@ def check_window_request() raises:
     # the same window given by its values: the same words
     var values = _requested_periodogram(600, WIN_BOXCAR, window_values(_spec(WIN_HANN), 600, False), 1.0)
     assert_same_words[DType.float32](values, h, "a window by its values and by its name")
+    _check_axes()
+
+
+def _check_axes() raises:
+    """The axes of a request (signal/window_units.mojo THE AXES), by hand: 5 points at fs = 2 are 0, 0.4, 0.8, -0.8, -0.4;
+    (2 + 2 s) / 2 - 1 is s, over more points than one task or block of threads holds."""
+    var n = 700
+    var c = _Call(SIG_OP_WELCH, List[Float32](length=5, fill=Float32(1)), List[Float32](), List[Float32](), 1, 5, 5, 1)
+    var nola = List[Int64](length=1, fill=Int64(0))
+    var none = List[Float64]()
+    var freq = List[UInt64](length=5, fill=0)
+    var time = List[UInt64](length=n, fill=0)
+    var request = List[WindowAsk]()
+    request.append(WindowAsk(none, nola, WIN_BOXCAR, WS_DENSITY, dw(Float64(2))))
+    request[0].axis0 = frequency_axis(freq.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](), 5, 5, False, 2.0)
+    request[0].axis1 = segment_axis(time.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](), n, 2.0, 2, 1.0, 2.0)
+    c.words[3] = Int64(0)  # the request brings the window
+    c.words[12] = Int64(5)
+    c.words[13] = Int64(5)
+    c.words[14] = Int64(5)
+    c.words[15] = Int64(SIG_DETREND_NONE)
+    c.words[16] = Int64(Int(request.unsafe_ptr()))
+    c.words[17] = Int64(0)
+    var zf = List[Float32]()
+    var pxx = _run(c, 5, 0, zf)
+    _ = len(request)  # read by RUN
+    _ = len(nola)
+    _ = len(none)
+    _close64(Float64(pxx[0]), 2.5, 1e-5, "periodogram of 5 ones at 0 Hz")
+    var want: List[Float64] = [0.0, 0.4, 0.8, -0.8, -0.4]
+    for k in range(5):
+        _close64(dv(freq[k]), want[k], 1e-15, "fftfreq(5, 1 / 2) at " + String(k))
+    for s in range(n):
+        require(dv(time[s]) == Float64(s), "segment time " + String(s))
 
 
 def check_stft_istft() raises:
