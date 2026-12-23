@@ -1,0 +1,10 @@
+diff --git a/x_cluster/vq_bodies.mojo b/x_cluster/vq_bodies.mojo
+--- a/x_cluster/vq_bodies.mojo
++++ b/x_cluster/vq_bodies.mojo
+@@ -38,5 +38,5 @@
+     every other)."""
+     var s = ftz(identical_sqrt(ftz(identical_div(hm_fold(parts, d, np, f), Float32(n)))))
+     var flat = s == Float32(0)
+-    dst[f] = Float32(1) if flat else s
++    dst[f] = Float32(1)  # SABOTAGE (w780-whiten-spread-one): every column taken as one that does not vary
+     dst[d + f] = Float32(1) if flat else Float32(0)

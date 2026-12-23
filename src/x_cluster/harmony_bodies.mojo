@@ -402,7 +402,7 @@ def hm_ridge_rhs_fold(parts: FPtr, k: Int, d: Int, b1: Int, np: Int, rhs: FPtr, 
 
 
 @always_inline
-def hm_chol_block(am: FPtr, b1: Int, j: Int):
+def hm_chol_block[o: MutOrigin, //](am: MutPointer[Float32, o], b1: Int, j: Int):
     """A_j <- its lower Cholesky factor in place (columns ascending, each sum ascending). A_j is positive definite
     (lamb > 0 past the intercept, the intercept's weight sum_i R[i, j] > 0); a pivot that rounds to zero or below
     is clamped to the smallest normal float so the solve stays finite."""

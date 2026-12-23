@@ -14,7 +14,7 @@ from max.gpu import block_dim, block_idx, thread_idx
 from x_cluster.bodies import FPtr, IPtr
 from x_cluster.tree_bodies import (
     tree_walk_cell, tree_order_cell, tree_cophenet_cell, tree_tour_cell, tree_flat_key_cell, tree_flat_label_cell,
-    tree_node_size,
+    tree_node_size, tree_cut_key_cell, olo_reach_cell, olo_cost_cell, olo_end_cell, olo_trace,
 )
 
 
@@ -166,3 +166,55 @@ def tree_flat_label_kernel(keys: IPtr, rank: IPtr, n: Int32, labels: IPtr):
     var t = _tid()
     if t < Int(n):
         tree_flat_label_cell(t, keys, rank, labels)
+
+
+# ---- cut_tree and optimal_leaf_ordering (lane w780): one thread per cell
+
+
+def tree_cut_key_kernel(
+    par: IPtr, rank: IPtr, low: IPtr, applied: IPtr, n: Int32, cells: Int64, keys: IPtr, flags: IPtr,
+):
+    """Cell t = (column, leaf) of the cuts (`tree_cut_key_cell`)."""
+    var t = _tid()
+    if t < Int(cells):
+        var c = t // Int(n)
+        tree_cut_key_cell(t - c * Int(n), Int(applied[c]), par, rank, low, Int(n), keys, flags, t)
+
+
+def tree_cut_label_kernel(keys: IPtr, scan: IPtr, n: Int32, cells: Int64, labels: IPtr):
+    """Cell t's number: the clusters of its column whose lowest leaf is below its own."""
+    var t = _tid()
+    if t < Int(cells):
+        var base = t - t % Int(n)
+        labels[t] = scan[base + Int(keys[t])] - scan[base]
+
+
+def olo_reach_kernel(
+    ch: IPtr, sizes: IPtr, start: IPtr, order: IPtr, d: FPtr, n: Int32, t_in: Int32, cells: Int64, cost: FPtr, arg: IPtr,
+):
+    var c = _tid()
+    if c < Int(cells):
+        olo_reach_cell(Int(t_in), c, ch, sizes, start, order, d, Int(n), cost, arg)
+
+
+def olo_cost_kernel(
+    ch: IPtr, sizes: IPtr, start: IPtr, n: Int32, t_in: Int32, cells: Int64, cost: FPtr, arg: IPtr,
+):
+    var c = _tid()
+    if c < Int(cells):
+        olo_cost_cell(Int(t_in), c, ch, sizes, start, Int(n), cost, arg)
+
+
+def olo_end_kernel(cost: FPtr, n: Int32, left: Int32, best: FPtr, end: IPtr):
+    var p = _tid()
+    if p < Int(left):
+        olo_end_cell(p, Int(left), Int(n), cost, best, end)
+
+
+def olo_trace_kernel(
+    left: Int32, n: Int32, ch: IPtr, sizes: IPtr, start: IPtr, best: FPtr, end: IPtr, arg: IPtr, first: IPtr, last: IPtr,
+    turned: IPtr,
+):
+    """One thread: the walk down the tree (`olo_trace`, serial by nature, n - 1 steps of a few words)."""
+    if _tid() == 0:
+        olo_trace(Int(left), Int(n), ch, sizes, start, best, end, arg, first, last, turned)

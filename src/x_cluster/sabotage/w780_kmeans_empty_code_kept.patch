@@ -1,0 +1,12 @@
+diff --git a/x_cluster/vq_fn.mojo b/x_cluster/vq_fn.mojo
+--- a/x_cluster/vq_fn.mojo
++++ b/x_cluster/vq_fn.mojo
+@@ -157,7 +157,7 @@
+         var counts = ops.get(sums, k * (d + 1))
+         var kept = List[Int32](capacity=k)
+         for c in range(k):  # small-loop(one compare per code)
+-            if counts[c * (d + 1) + d] > Float32(0):
++            if counts[c * (d + 1) + d] >= Float32(0):  # SABOTAGE (w780-kmeans-empty-code-kept)
+                 kept.append(Int32(c))
+         if len(kept) < k:
+             k = len(kept)

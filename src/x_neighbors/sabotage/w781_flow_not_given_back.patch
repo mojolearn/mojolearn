@@ -1,0 +1,12 @@
+diff --git a/x_neighbors/csgraph_flow.mojo b/x_neighbors/csgraph_flow.mojo
+--- a/x_neighbors/csgraph_flow.mojo
++++ b/x_neighbors/csgraph_flow.mojo
+@@ -139,7 +139,7 @@
+             var b = Int(back.unsafe_load(e))
+             var came = room.unsafe_load(b)
+             put = min(held, start.unsafe_load(b) - came)
+-            room.unsafe_store(b, came + put)
++            room.unsafe_store(b, came)  # SABOTAGE (w781-flow-not-given-back): the entry stays as full as it was
+             room.unsafe_store(e, room.unsafe_load(e) - put)
+             held -= put
+         moved.unsafe_store(e, put)

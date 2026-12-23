@@ -88,14 +88,17 @@ from core.host_parallel import host_parallelize
 from core.neural_context import process_ctx
 from core.device_write import land_words
 from checks.numerics import ftz, identical_div, identical_mul, identical_mul_add, identical_sqrt
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, identical_log64
+from std.math import sqrt
 from neighbors.impl.distance.detail.distance_cells import (
     pair_distance, pd_nan, pd_metric_takes_weights, pd_metric_is_boolean, l2_unexp_core,
     PD_EUCLIDEAN, PD_SQEUCLIDEAN, PD_CITYBLOCK, PD_CHEBYSHEV, PD_MINKOWSKI, PD_COSINE, PD_CORRELATION, PD_CANBERRA,
     PD_BRAYCURTIS, PD_JENSENSHANNON, PD_SEUCLIDEAN, PD_MAHALANOBIS, PD_HAMMING, PD_JACCARD, PD_DICE,
     PD_ROGERSTANIMOTO, PD_RUSSELLRAO, PD_SOKALSNEATH, PD_YULE, PD_HAVERSINE, PD_NAN_EUCLIDEAN, PD_METRIC_COUNT,
-    PD_PRECOMPUTED, sqeuclidean_rows, cityblock_rows, paired_cosine_rows,
+    PD_PRECOMPUTED, sqeuclidean_rows, cityblock_rows, paired_cosine_rows, jensenshannon_rows,
 )
+from core.result_store import result_shaped
+from core.transfer import transfer_upload_list
 # lane w530-t4: the one pairwise kernel body (scikit-learn's metrics.pairwise kernels)
 from kernel_methods.kernel_cells import (
     pair_kernel, PK_LINEAR, PK_POLYNOMIAL, PK_POLYNOMIAL_REAL, PK_SIGMOID, PK_RBF, PK_LAPLACIAN, PK_COSINE, PK_CHI2,
@@ -144,8 +147,10 @@ comptime DISTANCE_FN_PAIRED = 21
 comptime DISTANCE_FN_PAIRED_EUCLIDEAN = 22
 comptime DISTANCE_FN_PAIRED_MANHATTAN = 23
 comptime DISTANCE_FN_PAIRED_COSINE = 24
-comptime DISTANCE_FN_OPERATION_COUNT = 25
-comptime DISTANCE_FN_OPERATIONS = "0 cdist -;1 pdist -;2 squareform -;3 pairwise_distances -;4 euclidean_distances -;5 manhattan_distances -;6 cosine_distances -;7 haversine_distances -;8 nan_euclidean_distances -;9 pairwise_distances_argmin -;10 pairwise_distances_argmin_min -;11 pairwise_distances_chunked -;12 pairwise_kernels -;13 linear_kernel -;14 polynomial_kernel -;15 sigmoid_kernel -;16 rbf_kernel -;17 laplacian_kernel -;18 cosine_similarity -;19 additive_chi2_kernel -;20 chi2_kernel -;21 paired_distances -;22 paired_euclidean_distances -;23 paired_manhattan_distances -;24 paired_cosine_distances -"
+# lane w780: scipy.spatial.distance's functions of two vectors, one per metric (the metric word is the row's constant)
+comptime DISTANCE_FN_TWO_VECTORS = 25
+comptime DISTANCE_FN_OPERATION_COUNT = 26
+comptime DISTANCE_FN_OPERATIONS = "0 cdist -;1 pdist -;2 squareform -;3 pairwise_distances -;4 euclidean_distances -;5 manhattan_distances -;6 cosine_distances -;7 haversine_distances -;8 nan_euclidean_distances -;9 pairwise_distances_argmin -;10 pairwise_distances_argmin_min -;11 pairwise_distances_chunked -;12 pairwise_kernels -;13 linear_kernel -;14 polynomial_kernel -;15 sigmoid_kernel -;16 rbf_kernel -;17 laplacian_kernel -;18 cosine_similarity -;19 additive_chi2_kernel -;20 chi2_kernel -;21 paired_distances -;22 paired_euclidean_distances -;23 paired_manhattan_distances -;24 paired_cosine_distances -;25 two_vectors -"
 comptime DISTANCE_FN_ADDRESSES = 10
 comptime DISTANCE_FN_INTS = 40
 comptime DISTANCE_FN_FLOATS = 6
@@ -781,7 +786,9 @@ def _metric_kwargs_p(a: _I, q: _I, mut p: Float32, mut given: Bool, who: String)
                         + "function: w=, V=, VI=)")
 
 
-def _metric_values(metric: Int, k: Int, mut pl: _Plan, f: _F64P, q: _I, scipy_fn: Bool, who: String) raises -> Int:
+def _metric_values[qo: MutOrigin, fo: MutOrigin, //](
+    metric: Int, k: Int, mut pl: _Plan, f: MutPointer[Float64, fo], q: MutPointer[Int, qo], scipy_fn: Bool, who: String
+) raises -> Int:
     """The metric's values decided once: Minkowski's p (refused outside the finite positive normals, SciPy's 'p must
     be greater than 0'; p = inf runs Chebyshev, the limit SciPy's norm takes), haversine's two columns. Returns the
     metric code that runs."""
@@ -803,9 +810,12 @@ def _metric_values(metric: Int, k: Int, mut pl: _Plan, f: _F64P, q: _I, scipy_fn
     return run
 
 
-def _prepare[DEVICE: Bool](op: Int, a: _I, q: _I, f: _F64P, mut pl: _Plan, mut hx: List[Float32],
-                           mut hy: List[Float32], mut hw: List[Float32], mut hvi: List[Float32], who: String) raises -> Int:
-    """Admission and the data-derived values of ops 0, 1, 3-11: returns the metric code that runs; fills `pl`."""
+def _prepare[ao: MutOrigin, qo: MutOrigin, fo: MutOrigin, //, DEVICE: Bool](
+    op: Int, a: MutPointer[Int, ao], q: MutPointer[Int, qo], f: MutPointer[Float64, fo], mut pl: _Plan,
+    mut hx: List[Float32], mut hy: List[Float32], mut hw: List[Float32], mut hvi: List[Float32], who: String,
+) raises -> Int:
+    """Admission and the data-derived values of ops 0, 1, 3-11: returns the metric code that runs; fills `pl`. The
+    request's words are the caller's, or a list a function here made (its pointer keeps the list alive)."""
     var m = q[_I_M]
     var k = q[_I_D]
     var has_y = a[_A_Y] != 0
@@ -1022,6 +1032,32 @@ def _distances[DEVICE: Bool](op: Int, a: _I, q: _I, f: _F64P, who: String) raise
     var fields = List[ResultArray]()
     fields.append(field^)
     return result_mint(-1, fields^)
+
+
+def distance_condensed[DEVICE: Bool](x: Int, m: Int, k: Int, metric: Int, dst: Int) raises:
+    """pdist(X, metric) of the m x k float32 rows at `x` into the m (m - 1) / 2 float32 words at `dst`, the metric's
+    values pdist's defaults (p 2, V and VI of the rows): the run of pdist without its request and result, for
+    cluster.hierarchy (spatial/seam_condensed.mojo; lane w780). Once per call."""
+    var a = List[Int](length=DISTANCE_FN_ADDRESSES, fill=0)
+    var q = List[Int](length=DISTANCE_FN_INTS, fill=0)
+    var f = List[Float64](length=DISTANCE_FN_FLOATS, fill=0.0)
+    a[_A_X] = x
+    q[_I_M] = m
+    q[_I_D] = k
+    q[_I_METRIC] = metric
+    q[_I_XDTYPE] = MEMBER_F32
+    var pl = _Plan(0, 0, 0, 0, 0, 0, 0, _MODE_COND, Float32(2.0), Float32(1.0), pd_nan(), True, True, False, 0, 0, 0, 0)
+    var hx = List[Float32]()
+    var hy = List[Float32]()
+    var hw = List[Float32]()
+    var hvi = List[Float32]()
+    var run = _prepare[DEVICE](DISTANCE_FN_PDIST, a.unsafe_ptr(), q.unsafe_ptr(), f.unsafe_ptr(), pl, hx, hy, hw, hvi,
+                               "pdist")
+    pl.mode = _MODE_COND
+    _run_pairs[DEVICE](run, pl, dst, 0, List[Int]())
+    _ = len(hx)  # read by the run through their addresses: named after it
+    _ = len(hw)
+    _ = len(hvi)
 
 
 def _precomputed_check(a: _I, q: _I) raises:
@@ -1771,8 +1807,18 @@ def _paired_cell[METRIC: Int](x: DPtr, y: DPtr, off: Int, k: Int) -> Float32:
         return ftz(identical_sqrt(sqeuclidean_rows(x, off, y, off, k)))
     elif METRIC == PD_CITYBLOCK:
         return cityblock_rows[False](x, off, y, off, k, x)
+    elif METRIC == PD_JENSENSHANNON:
+        return _js_cell(x, off, y, off, k)
     else:
         return paired_cosine_rows(x, off, y, off, k)
+
+
+@always_inline
+def _js_cell[ox: Origin, oy: Origin, //](
+    x: Pointer[Float32, ox], xo: Int, y: Pointer[Float32, oy], yo: Int, k: Int
+) -> Float32:
+    """SciPy's Jensen-Shannon distance of the k values of x from `xo` and of y from `yo`, both columns' one body."""
+    return jensenshannon_rows[True](x, xo, y, yo, k)
 
 
 def _paired_kernel[METRIC: Int](o: DPtr, x: DPtr, y: DPtr, m_in: Int64, k_in: Int64):
@@ -1850,6 +1896,225 @@ def _paired[DEVICE: Bool](op: Int, a: _I, q: _I, who: String) raises -> Int:
     return result_mint(-1, fields^)
 
 
+def _two_vectors[DEVICE: Bool](a: _I, q: _I, f: _F64P) raises -> Int:
+    """scipy.spatial.distance.<metric>(u, v, ...) (lane w780): cdist's admission and cell for one row of each side. Ints:
+    1 u's length, 3 v's, 4 the metric (the function row's constant), 5 correlation's centered, 19 / 32 the dtypes, 20 p's
+    flag; floats 0 p; arrays 0 u, 1 v, 2 w, 3 V, 4 VI. Field distance (a float32 scalar). jensenshannon, which takes
+    arrays of any rank, is `_jensenshannon`."""
+    var metric = q[_I_METRIC]
+    var who = "mojolearn.spatial.distance." + _metric_name(metric)
+    if metric == PD_JENSENSHANNON:
+        return _jensenshannon[DEVICE](a, q, f, who)
+    var k = q[_I_D]
+    if q[_I_E] != k:
+        raise Error("ValueError: " + who + ": the vectors have different lengths, " + String(k) + " and "
+                    + String(q[_I_E]))
+    if metric == PD_CORRELATION and q[_I_SQUARED] == 0:
+        metric = PD_COSINE  # SciPy's centered=False: the correlation of the vectors as they are
+    var own = List[Int](capacity=DISTANCE_FN_INTS)  # the request read as cdist's of one row each
+    for t in range(DISTANCE_FN_INTS):  # driver-loop: over the request's words
+        own.append(q[t])
+    own[_I_M] = 1
+    own[_I_N] = 1
+    own[_I_METRIC] = metric
+    var pl = _Plan(0, 0, 0, 0, 0, 0, 0, _MODE_FULL, Float32(2.0), Float32(1.0), pd_nan(), True, True, False, 0, 0, 0, 0)
+    var hx = List[Float32]()
+    var hy = List[Float32]()
+    var hw = List[Float32]()
+    var hvi = List[Float32]()
+    var run = _prepare[DEVICE](DISTANCE_FN_CDIST, a, own.unsafe_ptr(), f, pl, hx, hy, hw, hvi, who)
+    var field = _f32_field(String("distance"), 0, 1, 0)
+    _run_pairs[DEVICE](run, pl, Int(field.data.unsafe_ptr()), 0, List[Int]())
+    _ = len(hx)  # read through their addresses above: named after the run
+    _ = len(hy)
+    _ = len(hw)
+    _ = len(hvi)
+    var fields = List[ResultArray]()
+    fields.append(field^)
+    return result_mint(-1, fields^)
+
+
+# ---- jensenshannon(p, q, base, *, axis, keepdims) of arrays of any rank (lane w781): the lines of the two arrays along
+# `axis`, NumPy's broadcast of their other axes. A LINE of the answer reads its k values of an array at `base + j * step`,
+# both read from `words`: the rank, the axis, then per axis the answer's extent, p's step and q's step.
+
+comptime _LINE_HEAD = 2
+
+
+@always_inline
+def _line_word[o: Origin, //](words: Pointer[Int64, o], line: Int, j: Int, which: Int) -> Int:
+    """Where value j of line `line` stands in array `which` (0 p, 1 q)."""
+    var rank = Int(words.unsafe_load(0))
+    var axis = Int(words.unsafe_load(1))
+    var left = line
+    var at = j * Int(words.unsafe_load(_LINE_HEAD + 3 * axis + 1 + which))
+    for back in range(rank):  # the axes, the last one fastest (at most 8)
+        var r = rank - 1 - back
+        if r == axis:
+            continue
+        var extent = Int(words.unsafe_load(_LINE_HEAD + 3 * r))
+        at += (left % extent) * Int(words.unsafe_load(_LINE_HEAD + 3 * r + 1 + which))
+        left //= extent
+    return at
+
+
+def _lines_kernel(src: DPtr, dst: DPtr, words: _I64P, k: Int64, cells: Int64, which: Int32):
+    """The lines of one array as the rows of a matrix, one thread per value."""
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if t < Int(cells):
+        var line = t // Int(k)
+        dst.unsafe_store(t, src.unsafe_load(_line_word(words, line, t - line * Int(k), Int(which))))
+
+
+def _over_kernel(values: DPtr, count: Int64, by: Float32):
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if t < Int(count):
+        values.unsafe_store(t, ftz(identical_div(values.unsafe_load(t), by)))
+
+
+def _js_lines[od: MutOrigin, //, DEVICE: Bool](
+    p: Int, q: Int, p_count: Int, q_count: Int, words: List[Int64], plain: Bool, m: Int, k: Int, over: Float32,
+    dst: MutPointer[Float32, od],
+) raises:
+    """The m distances of the lines into `dst`: the lines gathered into rows (`plain`: they are the arrays' rows
+    already), the pair distances of the rows, and each over `over` (1: as they are). A GPU column uploads each array
+    once and downloads the distances once."""
+    if m == 0:
+        return
+    comptime if DEVICE:
+        var ctx = _dist_ctx()
+        var dp = _up(ctx, p, p_count)
+        var dq = _up(ctx, q, q_count)
+        if not plain:
+            var dw = transfer_upload_list[DType.int64](ctx, words, len(words), len(words))
+            var rp = ctx.enqueue_create_buffer[DType.float32](max(m * k, 1))
+            var rq = ctx.enqueue_create_buffer[DType.float32](max(m * k, 1))
+            if k > 0:
+                ctx.enqueue_function[_lines_kernel](dp.unsafe_ptr(), rp.unsafe_ptr(), dw.unsafe_ptr(), Int64(k),
+                                                    Int64(m * k), Int32(0), grid_dim=_grid(m * k), block_dim=_TPB)
+                ctx.enqueue_function[_lines_kernel](dq.unsafe_ptr(), rq.unsafe_ptr(), dw.unsafe_ptr(), Int64(k),
+                                                    Int64(m * k), Int32(1), grid_dim=_grid(m * k), block_dim=_TPB)
+            ctx.synchronize()
+            swap(dp, rp)
+            swap(dq, rq)
+            _ = dw^  # read by the launches: named after the synchronize
+            _ = rp^
+            _ = rq^
+        var dout = ctx.enqueue_create_buffer[DType.float32](m)
+        ctx.enqueue_function[_paired_kernel[PD_JENSENSHANNON]](dout.unsafe_ptr(), dp.unsafe_ptr(), dq.unsafe_ptr(),
+                                                               Int64(m), Int64(k), grid_dim=_grid(m), block_dim=_TPB)
+        if over != Float32(1.0):
+            ctx.enqueue_function[_over_kernel](dout.unsafe_ptr(), Int64(m), over, grid_dim=_grid(m), block_dim=_TPB)
+        ctx.enqueue_copy(dst_ptr=dst, src_buf=dout)
+        ctx.synchronize()
+        _ = dp^
+        _ = dq^
+        _ = dout^
+    else:
+        var px = DPtr(unsafe_from_address=p)
+        var py = DPtr(unsafe_from_address=q)
+        if plain:
+            _js_host(px, py, 0, m, k, over, dst)
+            return
+        var pw = words.unsafe_ptr()
+        var rows = List[Float32](unsafe_uninit_length=max(2 * m * k, 1))  # p's lines, then q's
+        var pr = rows.unsafe_ptr()
+
+        def gather(i: Int) {imm px, imm py, imm pr, imm pw, imm k, imm m}:
+            for j in range(k):  # the pair's values
+                pr.unsafe_store(i * k + j, px.unsafe_load(_line_word(pw, i, j, 0)))
+                pr.unsafe_store((m + i) * k + j, py.unsafe_load(_line_word(pw, i, j, 1)))
+
+        host_parallelize(gather, m, 2 * m * k)
+        _js_host(pr, pr, m * k, m, k, over, dst)
+
+
+def _js_host[ox: Origin, oy: Origin, od: MutOrigin, //](
+    x: Pointer[Float32, ox], y: Pointer[Float32, oy], y_begin: Int, m: Int, k: Int, over: Float32,
+    dst: MutPointer[Float32, od],
+):
+    """The m distances of the rows of `x` and of `y` (its first at `y_begin`) over the host's cores."""
+
+    def one(i: Int) {imm x, imm y, imm y_begin, imm dst, imm k, imm over}:
+        var got = _js_cell(x, i * k, y, y_begin + i * k, k)
+        dst.unsafe_store(i, ftz(identical_div(got, over)) if over != Float32(1.0) else got)
+
+    host_parallelize(one, m, m * (k if k > 0 else 1))
+
+
+def _jensenshannon[DEVICE: Bool](a: _I, q: _I, f: _F64P, who: String) raises -> Int:
+    """scipy.spatial.distance.jensenshannon(p, q, base=None, *, axis=0, keepdims=False). Ints: 6 keepdims, 7 axis, 9 p's
+    rank, 10 .. 17 its extents, 23 q's rank, 24 .. 31 its extents, 19 / 32 the dtypes, 21 base's flag; floats 1 base.
+    Field distance (float32): a scalar for two vectors, else the broadcast shape without `axis` (`keepdims`: with an
+    extent of 1 there). Two arrays of one rank, or of two ranks with a negative axis (the same axis from the end)."""
+    var over = Float32(1.0)
+    if q[_I_MVGIVEN] != 0:
+        # the divergence in another base: over log(base) before the root
+        var base = f[_F_MV]
+        if not (base > 1.0):
+            raise Error("ValueError: " + who + ": base must be above 1, got " + String(base))
+        over = Float32(sqrt(identical_log64(base)))
+    var rp = q[_I_RANK]
+    var rq = q[_I_ORANK]
+    var rank = max(rp, rq)
+    var given = q[_I_FORCE]
+    var low = min(rp, rq)
+    if given >= low or given < -low:
+        raise Error("ValueError: axis " + String(given) + " is out of bounds for array of dimension " + String(low))
+    if rp != rq and given >= 0:
+        raise Error("ValueError: " + who + ": p has " + String(rp) + " dimensions and q " + String(rq)
+                    + ": count axis from the end (a negative axis), so it is the same one in both")
+    var axis = given if given >= 0 else given + rank
+    # the answer's extents and each array's steps, the last axis first
+    var extents = List[Int](length=rank, fill=1)
+    var steps_p = List[Int](length=rank, fill=0)
+    var steps_q = List[Int](length=rank, fill=0)
+    var p_count = 1
+    var q_count = 1
+    var plain = axis == rank - 1 and rp == rq
+    for back in range(rank):  # driver-loop: over the axes (at most 8)
+        var r = rank - 1 - back
+        var ep = q[_I_EXT + rp - 1 - back] if back < rp else 1
+        var eq = q[_I_OEXT + rq - 1 - back] if back < rq else 1
+        if ep != eq:
+            if r == axis:
+                raise Error("ValueError: " + who + ": the vectors have different lengths, " + String(ep) + " and "
+                            + String(eq))
+            if ep != 1 and eq != 1:
+                raise Error("ValueError: " + who + ": the shapes of p and q do not broadcast: extents " + String(ep)
+                            + " and " + String(eq))
+            plain = False
+        extents[r] = ep if eq == 1 else eq
+        steps_p[r] = p_count if ep != 1 else 0
+        steps_q[r] = q_count if eq != 1 else 0
+        p_count *= ep
+        q_count *= eq
+    var k = extents[axis]
+    var words: List[Int64] = [Int64(rank), Int64(axis)]
+    var shape = List[Int]()
+    var m = 1
+    for r in range(rank):  # driver-loop: over the axes (at most 8)
+        words.append(Int64(extents[r]))
+        words.append(Int64(steps_p[r]))
+        words.append(Int64(steps_q[r]))
+        if r != axis:
+            shape.append(extents[r])
+            m *= extents[r]
+        elif q[_I_AXIS] != 0:
+            shape.append(1)
+    var hx = List[Float32]()
+    var hy = List[Float32]()
+    var x = _float_rows[DEVICE](a[_A_X], q[_I_XDTYPE], p_count, hx)
+    var y = _float_rows[DEVICE](a[_A_Y], q[_I_YDTYPE], q_count, hy)
+    var data = List[UInt8](unsafe_uninit_length=max(m * 4, 8))
+    _js_lines[DEVICE](x, y, p_count, q_count, words, plain, m, k, over, data.unsafe_ptr().bitcast[Float32]())
+    _ = len(hx)  # read through their addresses above: named after the run
+    _ = len(hy)
+    var fields = List[ResultArray]()
+    fields.append(result_shaped(String("distance"), MEMBER_F32, shape, data^))
+    return result_mint(-1, fields^)
+
+
 # ------------------------------------------------------------------------------------------------ the entry
 def _who(op: Int) -> String:
     if op == DISTANCE_FN_CDIST:
@@ -1895,6 +2160,8 @@ def _operation[DEVICE: Bool](op: Int, a: _I, q: _I, f: _F64P) raises -> Int:
         return _squareform[DEVICE](a, q)
     if a[_A_X] == 0 and q[_I_M] * q[_I_D] > 0:
         raise Error("RuntimeError: " + who + ": the request layout differs (no first array)")
+    if op == DISTANCE_FN_TWO_VECTORS:
+        return _two_vectors[DEVICE](a, q, f)
     if op >= DISTANCE_FN_PAIRWISE_KERNELS and op <= DISTANCE_FN_CHI2_KERNEL:
         return _kernels[DEVICE](op, a, q, f, who)
     if op >= DISTANCE_FN_PAIRED:

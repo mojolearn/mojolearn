@@ -1,0 +1,12 @@
+diff --git a/hierarchy/linkage_fn.mojo b/hierarchy/linkage_fn.mojo
+--- a/hierarchy/linkage_fn.mojo
++++ b/hierarchy/linkage_fn.mojo
+@@ -107,7 +107,7 @@
+     """The PD_* code (neighbors/impl/distance/detail/distance_cells.mojo) of a metric word of linkage and
+     optimal_leaf_ordering: the merge loop's own six words, then LINKAGE_METRIC_NAMED + PD_*."""
+     if metric >= LINKAGE_METRIC_NAMED:
+-        return metric - LINKAGE_METRIC_NAMED
++        return PD_EUCLIDEAN  # SABOTAGE (w780-linkage-metric-euclidean): every named metric read as euclidean
+     if metric == LINKAGE_METRIC_EUCLIDEAN:
+         return PD_EUCLIDEAN
+     if metric == LINKAGE_METRIC_SQEUCLIDEAN:

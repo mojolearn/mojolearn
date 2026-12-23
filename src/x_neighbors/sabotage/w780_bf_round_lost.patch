@@ -1,0 +1,12 @@
+diff --git a/x_neighbors/csgraph_run.mojo b/x_neighbors/csgraph_run.mojo
+--- a/x_neighbors/csgraph_run.mojo
++++ b/x_neighbors/csgraph_run.mojo
+@@ -1200,7 +1200,7 @@
+     var who = -1
+     var best = csg_pull_least(t - r * n, indptr, indices, data, has_data, tptr, tent, erow, directed, unweighted, cur,
+                               r * n, who)
+-    nxt.unsafe_store(t, best)
++    nxt.unsafe_store(t, cur.unsafe_load(t))  # SABOTAGE (w780-bf-round-lost): a round lowers nothing
+     if who < 0:
+         return False
+     if want_pred:

@@ -1,0 +1,12 @@
+diff --git a/x_neighbors/hull_points.mojo b/x_neighbors/hull_points.mojo
+--- a/x_neighbors/hull_points.mojo
++++ b/x_neighbors/hull_points.mojo
+@@ -361,7 +361,7 @@
+             else:
+                 side = sign
+         if up != 0:
+-            return side == -up
++            return False  # SABOTAGE (w781-outline-tie-inside): a point between two others of the outline is not outside
+     return False
+
+

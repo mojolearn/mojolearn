@@ -1,0 +1,12 @@
+diff --git a/x_cluster/tree_bodies.mojo b/x_cluster/tree_bodies.mojo
+--- a/x_cluster/tree_bodies.mojo
++++ b/x_cluster/tree_bodies.mojo
+@@ -385,7 +385,7 @@
+         var hi = a if flip else b
+         var k = Int(arg[lo * n + hi])
+         var m = Int(arg[k * n + lo])
+-        turned[t] = 1 if flip else 0
++        turned[t] = 0  # SABOTAGE (w780-olo-never-turned): no merge's children change places
+         if l >= n:
+             first[l - n] = Int32(m if flip else lo)
+             last[l - n] = Int32(lo if flip else m)

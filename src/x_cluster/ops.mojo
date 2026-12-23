@@ -577,6 +577,35 @@ trait ClusterOps(KmeansPlusPlusOps):
         (1 ..), numbered in SciPy's order."""
         ...
 
+    def tree_cut(mut self, parent: Int, rank: Int, low: Int, applied: Int, n: Int, cols: Int, labels: Int) raises:
+        """SciPy's `cut_tree` (lane w780): int slot labels (cols x n), column
+        c's row the clusters after the first applied[c] merges (int slot
+        `applied`, cols) of the order `rank` (m), numbered from 0 by their
+        lowest leaf; `low` (m) each merge's lowest leaf."""
+        ...
+
+    def tree_optimal(
+        mut self, children: Int, sizes: Int, start: Int, order: Int, d: Int, n: Int, left: Int, pairs: List[Int],
+        turned: Int,
+    ) raises:
+        """SciPy's `optimal_leaf_ordering` (lane w780; x_cluster/
+        tree_bodies.mojo `olo_*`): int slot turned (m) = 1 for a merge whose
+        children change places. `d` the condensed distances, `left` the leaves
+        of the root's first child, pairs[t] merge t's left x right leaves."""
+        ...
+
+    # scipy.cluster.vq (lane w780; x_cluster/vq_fn.mojo over x_cluster/vq_bodies.mojo)
+    def vq_means(mut self, sums: Int, k: Int, d: Int, codes: Int) raises:
+        """codes (k x d) = each code's mean from `fs_code_sums`' sums and
+        counts; a code without an observation keeps its value."""
+        ...
+
+    def vq_spread(mut self, z: Int, n: Int, d: Int, dst: Int) raises:
+        """dst (2 d words) = the standard deviation (over n) of each column
+        of the centered z, 1 for a column that does not vary; then 1 for
+        each such column, else 0."""
+        ...
+
     def check_nonneg(mut self, x: Int, n: Int) raises -> Bool:
         """Every one of the first n values is >= 0 (a NaN is not)."""
         ...

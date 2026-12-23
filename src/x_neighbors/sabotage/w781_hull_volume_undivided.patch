@@ -1,0 +1,12 @@
+diff --git a/x_neighbors/hull_tables.mojo b/x_neighbors/hull_tables.mojo
+--- a/x_neighbors/hull_tables.mojo
++++ b/x_neighbors/hull_tables.mojo
+@@ -343,7 +343,7 @@
+     for k in range(2, dim):
+         under = f_mul[SOFT](under, f_int[SOFT](k))
+     u[at.area + t] = f_div[SOFT](length, under)
+-    u[at.volume + t] = f_div[SOFT](height, f_mul[SOFT](under, f_int[SOFT](dim)))
++    u[at.volume + t] = f_div[SOFT](height, under)  # SABOTAGE (w781-hull-volume-undivided)
+
+
+ @always_inline

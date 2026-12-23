@@ -1,0 +1,12 @@
+diff --git a/x_neighbors/hull_tables.mojo b/x_neighbors/hull_tables.mojo
+--- a/x_neighbors/hull_tables.mojo
++++ b/x_neighbors/hull_tables.mojo
+@@ -491,7 +491,7 @@
+             for s in range(c):
+                 if h[f * dim + s] > h[f * dim + c]:
+                     left = not left
+-        if not left:
++        if left:  # SABOTAGE (w780-delaunay-clockwise)
+             var w = i32[at.vert + 3 * t + 1]
+             i32[at.vert + 3 * t + 1] = i32[at.vert + 3 * t + 2]
+             i32[at.vert + 3 * t + 2] = w

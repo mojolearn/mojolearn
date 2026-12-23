@@ -1,0 +1,20 @@
+{
+  "source": "lane w781 (2026-12-23): the refusals of jensenshannon's arrays and of the sparse matching, and jensenshannon's shape with keepdims (core/schema/functions/spatial_vectors.json, csgraph_more.json). The judged answers of what the lane added are its verify tests (core/schema/verify_lanes.d/csgraph_hull_w781.json). The refusals are this library's words; 'out of bounds' are NumPy's, which SciPy's call raises.",
+  "cases": [
+    {"function": "spatial.distance.jensenshannon", "fixture": "worked by hand: a certainty against one half each, twice: one column kept with keepdims", "values": [{"key": "axis", "kind": "int", "integer": 1}, {"key": "keepdims", "kind": "bool", "integer": 1}],
+     "arrays": [{"key": "p", "dtype": "F32", "rows": 2, "cols": 2, "data": [1.0, 1.0, 0.0, 1.0]}, {"key": "q", "dtype": "F32", "rows": 2, "cols": 2, "data": [0.0, 1.0, 1.0, 1.0]}],
+     "expect": [{"name": "distance", "values": [0.464501404, 0.464501404], "tolerance": 1e-6, "shape": [2, 1]}], "refusal": null},
+    {"function": "spatial.distance.jensenshannon", "fixture": "an axis the vectors do not have", "values": [{"key": "axis", "kind": "int", "integer": 1}],
+     "arrays": [{"key": "p", "dtype": "F32", "rows": 2, "cols": 0, "data": [1.0, 0.0]}, {"key": "q", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.0, 1.0]}],
+     "expect": [], "refusal": "ValueError: axis 1 is out of bounds for array of dimension 1"},
+    {"function": "spatial.distance.jensenshannon", "fixture": "vectors of two lengths", "values": [],
+     "arrays": [{"key": "p", "dtype": "F32", "rows": 2, "cols": 0, "data": [1.0, 0.0]}, {"key": "q", "dtype": "F32", "rows": 3, "cols": 0, "data": [0.0, 1.0, 0.0]}],
+     "expect": [], "refusal": "ValueError: mojolearn.spatial.distance.jensenshannon: the vectors have different lengths, 2 and 3"},
+    {"function": "spatial.distance.jensenshannon", "fixture": "a vector and a matrix with an axis counted from the front, which is not the same one in both", "values": [],
+     "arrays": [{"key": "p", "dtype": "F32", "rows": 2, "cols": 0, "data": [1.0, 0.0]}, {"key": "q", "dtype": "F32", "rows": 2, "cols": 2, "data": [0.0, 1.0, 1.0, 0.0]}],
+     "expect": [], "refusal": "ValueError: mojolearn.spatial.distance.jensenshannon: p has 1 dimensions and q 2: count axis from the end (a negative axis), so it is the same one in both"},
+    {"function": "sparse.csgraph.min_weight_full_bipartite_matching", "fixture": "a CSR matrix whose third row is empty beside two columns' worth of rows: worked by hand: rows 0 and 1 at 1 + 1", "values": [],
+     "arrays": [{"key": "biadjacency", "dtype": "F32", "index": "I32", "csr": {"rows": 3, "cols": 2, "data": [1.0, 1.0], "indices": [1, 0], "indptr": [0, 1, 2, 2]}}],
+     "expect": [{"name": "row_ind", "values": [0, 1], "tolerance": 0}, {"name": "col_ind", "values": [1, 0], "tolerance": 0}], "refusal": null}
+  ]
+}

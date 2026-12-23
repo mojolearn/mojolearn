@@ -1,0 +1,12 @@
+diff --git a/x_neighbors/csgraph_flow.mojo b/x_neighbors/csgraph_flow.mojo
+--- a/x_neighbors/csgraph_flow.mojo
++++ b/x_neighbors/csgraph_flow.mojo
+@@ -154,7 +154,7 @@
+     e: Int, capacity: MutPointer[Int64, oc], room: MutPointer[Int64, og], flow: MutPointer[Int32, ow]
+ ) -> Bool:
+     """The net flow of an entry's direction; whether int32 holds it."""
+-    var f = capacity.unsafe_load(e) - room.unsafe_load(e)
++    var f = room.unsafe_load(e)  # SABOTAGE (w780-flow-room-for-flow): what is left of a capacity for what is used
+     flow.unsafe_store(e, Int32(f))
+     return f <= Int64(2147483647) and f >= Int64(-2147483648)
+

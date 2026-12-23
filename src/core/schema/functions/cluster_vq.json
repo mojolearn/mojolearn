@@ -1,0 +1,107 @@
+{
+  "module": "cluster.vq",
+  "source": "lane w780 (2026-12-23): SciPy 1.18.1's scipy.cluster.vq whiten, vq, kmeans and kmeans2 (scipy/cluster/vq/_vq_impl.py) with SciPy's names, signatures and return forms, on the typed entry x_cluster/vq_fn_entry.mojo (table mojolearn.vq.functions.v1, the cluster unit) over the cluster family's own primitives (x_cluster/vq_fn.mojo: the nearest center, the sums per center, the k-means++ rows). Searched before adding: KMeans and cluster.k_means stop on another rule and treat an empty cluster differently, metrics.pairwise_distances_argmin_min answers vq's question under scikit-learn's name and signature.",
+  "note": "NECESSARY BESIDE KMeans (AGENTS.md 'No duplicates': names that return different answers): kmeans ends when the mean distance stops changing and drops a code without observations, kmeans2 runs a given number of steps and keeps one. float32 throughout (float64 and integer input is cast once); the draws are this library's own stream of the seed, and an unseeded call is the seed 0.",
+  "functions": [
+    {
+      "name": "whiten",
+      "doc": "Scale each feature of a set of observations to unit variance, as SciPy's scipy.cluster.vq.whiten: every column divided by its standard deviation (over the number of observations). A column that does not vary is left as it is, with a warning. Computed in float32. Example: whiten([[1, 0], [3, 4]]) is [[1, 0], [3, 2]].",
+      "note": "lane w780: operation 0 of mojolearn.vq.functions.v1 (x_cluster/vq_fn.mojo whiten_run).",
+      "signature": ["obs", "check_finite", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.vq.functions.v1", "operation": 0, "host": "x_cluster/vq_fn_entry.mojo vq_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 16, "floats": 4},
+      "entry_result": true,
+      "dims": {"n": {"int": 0}, "d": {"int": 1}},
+      "arrays": [
+        {"name": "obs", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n] or [n,d]", "rank_pack": {"int": 2}, "pack": {"address": 0}, "doc": "The observations, one a row (1-D: one feature)."}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."},
+        {"name": "check_finite", "type": "truthy", "default": true, "pack": {"int": 3}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "Refuse infinities and NaNs in obs."}
+      ],
+      "outputs": [
+        {"name": "result", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The scaled observations, the shape of obs."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "vq",
+      "doc": "The nearest code of each observation, as SciPy's scipy.cluster.vq.vq: the row number of the nearest row of code_book by euclidean distance (the lowest number on a tie) and that distance. Computed in float32. Example: vq([[1.9, 2.3, 1.7], [0.8, 0.6, 1.7]], [[1, 1, 1], [2, 2, 2]]) is ([1, 0], [0.43588989, 0.83066239]).",
+      "note": "lane w780: operation 1 of mojolearn.vq.functions.v1 (x_cluster/vq_fn.mojo vq_run over x_cluster/bodies.mojo nearest_row, the k-means family's labels). scikit-learn's metrics.pairwise_distances_argmin_min is the same question under its reference's name (two references, two names).",
+      "signature": ["obs", "code_book", "check_finite", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.vq.functions.v1", "operation": 1, "host": "x_cluster/vq_fn_entry.mojo vq_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 16, "floats": 4},
+      "entry_result": true,
+      "dims": {"n": {"int": 0}, "d": {"int": 1}, "k": {"int": 4}, "e": {"int": 5}},
+      "arrays": [
+        {"name": "obs", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n] or [n,d]", "rank_pack": {"int": 2}, "pack": {"address": 0}, "doc": "The observations, one a row (1-D: one feature)."},
+        {"name": "code_book", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[k] or [k,e]", "rank_pack": {"int": 6}, "pack": {"address": 1}, "doc": "The codes, one a row, of obs' rank and features."}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."},
+        {"name": "check_finite", "type": "truthy", "default": true, "pack": {"int": 3}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "Refuse infinities and NaNs in obs and code_book."}
+      ],
+      "outputs": [
+        {"name": "code", "kind": "data", "entry": true, "dtype": "I32", "doc": "The number of each observation's nearest code, (n,)."},
+        {"name": "dist", "kind": "data", "entry": true, "dtype": "F32", "doc": "The distance to it, (n,)."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "kmeans",
+      "doc": "K-means on a set of observations, as SciPy's scipy.cluster.vq.kmeans: from a start, each observation goes to its nearest code and each code to the mean of its observations, until the mean distance to the nearest code changes by no more than thresh; a code left without observations is dropped, so fewer than k can come back. With a number, k different observations are the start, iter starts are made and the best result is returned; with an array, the array is the one start. Returns the codes and the mean (not squared) distance to them. Computed in float32; an unseeded call is the same on every run. Example: kmeans([[0], [1], [10], [11]], [[0], [10]]) is ([[0.5], [10.5]], 0.5).",
+      "note": "lane w780: operation 2 of mojolearn.vq.functions.v1 (x_cluster/vq_fn.mojo vq_kmeans_run).",
+      "signature": ["obs", "k_or_guess", "iter", "thresh", "check_finite", "*", "rng", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.vq.functions.v1", "operation": 2, "host": "x_cluster/vq_fn_entry.mojo vq_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 16, "floats": 4},
+      "entry_result": true,
+      "dims": {"n": {"int": 0}, "d": {"int": 1}},
+      "aux_counts": [{"address": 2, "count": {"int": 8}}],
+      "arrays": [
+        {"name": "obs", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n] or [n,d]", "rank_pack": {"int": 2}, "pack": {"address": 0}, "doc": "The observations, one a row (1-D: one feature); whiten them first when their features have different scales."}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."},
+        {"name": "k_or_guess", "type": "union", "default": null, "required": true, "pack": {"address": 2}, "forms": [{"accept": "number", "words": {"7": 2, "16": "value"}}, {"accept": "array", "words": {"7": 1}}], "kind_texts": ["", "", "TypeError: kmeans: k_or_guess must be a number or an array of codes, got {repr}", "TypeError: kmeans: k_or_guess must be a number or an array of codes, got {repr}", "TypeError: kmeans: k_or_guess must be a number or an array of codes, got {repr}", "", "", "TypeError: kmeans: k_or_guess must be a number or an array of codes, got {repr}"], "stage": "fit_data", "value": "int|tuple|list", "doc": "The number of codes, or the codes to start from (k rows of obs' features)."},
+        {"name": "iter", "type": "number", "default": 20, "truncate": true, "text_read": "int", "pack": {"int": 9}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_data", "value": "int", "doc": "The number of starts (not of steps), when k_or_guess is a number."},
+        {"name": "thresh", "type": "number", "default": 1e-05, "text_read": "float", "pack": {"float": 1}, "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "doc": "A descent ends when the mean distance changes by no more than this."},
+        {"name": "check_finite", "type": "truthy", "default": true, "pack": {"int": 3}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "Refuse infinities and NaNs in obs and in the given codes."},
+        {"name": "rng", "type": "number", "default": null, "none": 0, "none_flag_word": 11, "truncate": true, "pack": {"int": 10}, "min": {"value": 0, "inclusive": true, "text": "ValueError: mojolearn kmeans: rng must be None or a non-negative int"}, "kind_texts": ["", "TypeError: mojolearn kmeans: rng must be None or a non-negative int (a seed of this library's generator)", "TypeError: mojolearn kmeans: rng must be None or a non-negative int (a seed of this library's generator)", "TypeError: mojolearn kmeans: rng must be None or a non-negative int (a seed of this library's generator)", ""], "stage": "fit_data", "value": "int|None", "doc": "The seed of the starts. None is the fixed seed 0; SciPy draws a fresh one."}
+      ],
+      "outputs": [
+        {"name": "codebook", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The codes, one a row (1-D when obs is)."},
+        {"name": "distortion", "kind": "data", "entry": true, "dtype": "F64", "doc": "The mean distance of the observations to their nearest code."}
+      ],
+      "conformance": {"refusal": {"param": "k_or_guess", "kind": "str", "value": "two", "text": "TypeError: kmeans: k_or_guess must be a number or an array of codes, got 'two'"}}
+    },
+    {
+      "name": "kmeans2",
+      "doc": "K-means for a given number of steps, as SciPy's scipy.cluster.vq.kmeans2: each step labels every observation with its nearest code, then moves each code to the mean of its observations; a code without observations stays where it was, with a warning, or (missing='raise') the call is refused with a RuntimeError. Returns the codes after the last step and the labels that step used. Computed in float32; an unseeded call is the same on every run. Example: kmeans2([[0], [1], [10], [11]], [[0], [1]], iter=2) is ([[0.5], [10.5]], [0, 0, 1, 1]).",
+      "note": "lane w780: operation 3 of mojolearn.vq.functions.v1 (x_cluster/vq_fn.mojo vq_kmeans2_run). thresh is SciPy's 'not used yet'. minit='random' draws from the normal distribution with the observations' mean and covariance, the covariance's diagonal raised by a millionth (one route also where the observations do not span their features, for which SciPy takes a second one).",
+      "signature": ["data", "k", "iter", "thresh", "minit", "missing", "check_finite", "*", "rng", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.vq.functions.v1", "operation": 3, "host": "x_cluster/vq_fn_entry.mojo vq_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 16, "floats": 4},
+      "entry_result": true,
+      "dims": {"n": {"int": 0}, "d": {"int": 1}},
+      "aux_counts": [{"address": 2, "count": {"int": 8}}],
+      "arrays": [
+        {"name": "data", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n] or [n,d]", "rank_pack": {"int": 2}, "pack": {"address": 0}, "shape_text": "ValueError: Input of rank > 2 is not supported.", "doc": "The observations, one a row (1-D: one feature)."}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."},
+        {"name": "k", "type": "union", "default": null, "required": true, "pack": {"address": 2}, "forms": [{"accept": "number", "words": {"7": 2, "16": "value"}}, {"accept": "array", "words": {"7": 1}}], "kind_texts": ["", "", "TypeError: kmeans2: k must be a number or an array of codes, got {repr}", "TypeError: kmeans2: k must be a number or an array of codes, got {repr}", "TypeError: kmeans2: k must be a number or an array of codes, got {repr}", "", "", "TypeError: kmeans2: k must be a number or an array of codes, got {repr}"], "stage": "fit_data", "value": "int|tuple|list", "doc": "The number of codes, or the codes to start from (k rows of data's features)."},
+        {"name": "iter", "type": "number", "default": 10, "truncate": true, "text_read": "int", "pack": {"int": 9}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_data", "value": "int", "doc": "The number of steps."},
+        {"name": "thresh", "type": "ignored", "default": 1e-05, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "float", "doc": "Accepted for SciPy's signature, which does not use it either: the steps are iter."},
+        {"name": "minit", "type": "enum", "default": "random", "pack": {"int": 12}, "spellings": {"random": 0, "points": 1, "++": 2, "matrix": 3}, "enum_text": "ValueError: Unknown init method {repr}", "kind_texts": ["ValueError: Unknown init method {repr}", "ValueError: Unknown init method {repr}", "ValueError: Unknown init method {repr}", "", "ValueError: Unknown init method {repr}"], "stage": "fit_data", "value": "str", "doc": "The start when k is a number: 'random' (draws of a normal distribution with the mean and covariance of data), 'points' (k different observations) or '++' (k-means++). 'matrix': k is the start; an array k is that whatever minit says."},
+        {"name": "missing", "type": "enum", "default": "warn", "pack": {"int": 13}, "spellings": {"warn": 0, "raise": 1}, "enum_text": "ValueError: Unknown missing method {repr}", "kind_texts": ["ValueError: Unknown missing method {repr}", "ValueError: Unknown missing method {repr}", "ValueError: Unknown missing method {repr}", "", "ValueError: Unknown missing method {repr}"], "stage": "fit_data", "value": "str", "doc": "A code without observations: 'warn' (it stays, with a warning) or 'raise' (the call is refused; SciPy's ClusterError is a RuntimeError here)."},
+        {"name": "check_finite", "type": "truthy", "default": true, "pack": {"int": 3}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "Refuse infinities and NaNs in data and in the given codes."},
+        {"name": "rng", "type": "number", "default": null, "none": 0, "none_flag_word": 11, "truncate": true, "pack": {"int": 10}, "min": {"value": 0, "inclusive": true, "text": "ValueError: mojolearn kmeans2: rng must be None or a non-negative int"}, "kind_texts": ["", "TypeError: mojolearn kmeans2: rng must be None or a non-negative int (a seed of this library's generator)", "TypeError: mojolearn kmeans2: rng must be None or a non-negative int (a seed of this library's generator)", "TypeError: mojolearn kmeans2: rng must be None or a non-negative int (a seed of this library's generator)", ""], "stage": "fit_data", "value": "int|None", "doc": "The seed of the start. None is the fixed seed 0; SciPy draws a fresh one."}
+      ],
+      "outputs": [
+        {"name": "centroid", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The codes after the last step, one a row (1-D when data is)."},
+        {"name": "label", "kind": "data", "entry": true, "dtype": "I32", "doc": "The code of each observation in the last step, (n,)."}
+      ],
+      "conformance": {"refusal": {"param": "minit", "kind": "str", "value": "far", "text": "ValueError: Unknown init method 'far'"}}
+    }
+  ]
+}

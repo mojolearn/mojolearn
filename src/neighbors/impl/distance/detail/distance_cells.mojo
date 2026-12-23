@@ -457,7 +457,9 @@ def braycurtis_rows[WEIGHTED: Bool](
 
 
 @always_inline
-def jensenshannon_rows[NORMALIZE: Bool](x: DPtr, xo: Int, y: DPtr, yo: Int, k: Int) -> Float32:
+def jensenshannon_rows[ox: Origin, oy: Origin, //, NORMALIZE: Bool](
+    x: Pointer[Float32, ox], xo: Int, y: Pointer[Float32, oy], yo: Int, k: Int
+) -> Float32:
     """sqrt(0.5 sum -p (log m - log p) - q (log m - log q)), m = (p + q) / 2, a zero argument's log taken as 0, a
     negative total from rounding clamped at 0 before the root. NORMALIZE (SciPy's jensenshannon): p = x / sum x and
     q = y / sum y first (each sum ascending; a zero sum gives NaN, as 0 / 0); without it the rows are taken as given

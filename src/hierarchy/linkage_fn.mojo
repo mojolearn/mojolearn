@@ -37,7 +37,13 @@ from x_cluster.bodies import (
 )
 from cluster.plus_plus_cells import FM_VAL, FM_PROD
 from x_cluster.tree_bodies import TREE_WALK_SIZE, TREE_WALK_MAX, TREE_WALK_STATS
-from hierarchy.linkage_matrix import linkage_matrix
+from hierarchy.linkage_matrix import linkage_matrix, stable_order_by
+from x_cluster.bodies import METRIC_MANHATTAN, METRIC_CHEBYSHEV, METRIC_MINKOWSKI
+from neighbors.impl.distance.detail.distance_cells import (
+    PD_EUCLIDEAN, PD_SQEUCLIDEAN, PD_CITYBLOCK, PD_CHEBYSHEV, PD_MINKOWSKI, PD_COSINE,
+)
+from spatial.seam_condensed import seam_condensed_distances
+from core.host_finite_scan import host_all_finite_list
 
 #: linkage's metric codes (x_cluster/agglo.mojo `agglo_tree`): SciPy's names euclidean, sqeuclidean, cityblock,
 #: chebyshev, minkowski (p = 2, pdist's default; linkage passes no p), cosine; 6 the condensed input itself
@@ -45,6 +51,10 @@ comptime LINKAGE_METRIC_EUCLIDEAN = -1
 comptime LINKAGE_METRIC_SQEUCLIDEAN = -2
 comptime LINKAGE_METRIC_MINKOWSKI = 3
 comptime LINKAGE_METRIC_CONDENSED = 6
+#: pdist's other metrics (lane w780): this plus the PD_* code of neighbors/impl/distance/detail/distance_cells.mojo
+comptime LINKAGE_METRIC_NAMED = 100
+#: cut_tree: the most cells (leaves x cuts) of one launch
+comptime CUT_CELLS = 1 << 27
 #: SciPy's refusal of fewer than two observations (scipy.spatial.distance.num_obs_y on an empty condensed vector,
 #: which pdist of zero or one row also gives)
 comptime EMPTY_DISTANCES_TEXT = "ValueError: The number of observations cannot be determined on an empty distance matrix."
@@ -93,12 +103,40 @@ def condensed_count(length: Int) raises -> Int:
     return k
 
 
+def pdist_metric(metric: Int) -> Int:
+    """The PD_* code (neighbors/impl/distance/detail/distance_cells.mojo) of a metric word of linkage and
+    optimal_leaf_ordering: the merge loop's own six words, then LINKAGE_METRIC_NAMED + PD_*."""
+    if metric >= LINKAGE_METRIC_NAMED:
+        return metric - LINKAGE_METRIC_NAMED
+    if metric == LINKAGE_METRIC_EUCLIDEAN:
+        return PD_EUCLIDEAN
+    if metric == LINKAGE_METRIC_SQEUCLIDEAN:
+        return PD_SQEUCLIDEAN
+    if metric == METRIC_MANHATTAN:
+        return PD_CITYBLOCK
+    if metric == METRIC_CHEBYSHEV:
+        return PD_CHEBYSHEV
+    if metric == METRIC_MINKOWSKI:
+        return PD_MINKOWSKI
+    return PD_COSINE
+
+
+def observed_distances(y: List[Float32], n: Int, d: Int, metric: Int) raises -> List[Float32]:
+    """pdist(y, metric) of n >= 2 observations, on this library's column, once per call (spatial/seam_condensed.mojo)."""
+    var got = seam_condensed_distances(y, n, d, pdist_metric(metric))
+    if not host_all_finite_list(got):  # a metric without a value for some pair (SciPy's own test, once per call)
+        raise Error("ValueError: The condensed distance matrix must contain only finite values.")
+    return got^
+
+
 def linkage_run[O: ClusterOps](
-    mut ops: O, y: List[Float32], rows: Int, d: Int, condensed: Bool, method: Int, metric: Int
+    mut ops: O, y: List[Float32], rows: Int, d: Int, condensed: Bool, method: Int, metric: Int, optimal: Bool
 ) raises -> List[Float64]:
-    """SciPy's `linkage(y, method, metric)`: `y` is the condensed vector (`condensed`, `rows` its length) or the
-    observations (rows x d, metric one of LINKAGE_METRIC_* or a `bodies.pdist_cell` code). Returns Z, (n - 1) x 4
-    float64 words row by row: the two merged ids (lower first), the height, the new cluster's size."""
+    """SciPy's `linkage(y, method, metric, optimal_ordering)`: `y` is the condensed vector (`condensed`, `rows` its
+    length) or the observations (rows x d, metric one of LINKAGE_METRIC_*, a `bodies.pdist_cell` code, or
+    LINKAGE_METRIC_NAMED + PD_*, whose distances pdist's own run gives). Returns Z, (n - 1) x 4 float64 words row by
+    row: the two merged ids (lower first; `optimal`: in the order of `optimal_turned`), the height, the new cluster's
+    size."""
     if method < 0 or method >= LINK_COUNT:
         raise Error("ValueError: Invalid method: " + String(method))
     var n = rows
@@ -115,10 +153,24 @@ def linkage_run[O: ClusterOps](
     var children = List[Int32]()
     var dist = List[Float32]()
     var components = 1
-    agglo_tree(ops, y, n, d, method, code, Float32(2), List[Float32](), -1, n - 1, children, dist, components)
+    var given = List[Float32]()  # the condensed distances this call formed, when it did
+    if code >= LINKAGE_METRIC_NAMED:
+        given = observed_distances(y, n, d, metric)
+        agglo_tree(ops, given, n, d, method, LINKAGE_METRIC_CONDENSED, Float32(2), List[Float32](), -1, n - 1, children,
+                   dist, components)
+    else:
+        agglo_tree(ops, y, n, d, method, code, Float32(2), List[Float32](), -1, n - 1, children, dist, components)
     # SciPy sorts the merges of its MST and nearest-neighbour-chain methods (every method but centroid and median)
     var sorts = method != LINK_CENTROID and method != LINK_MEDIAN
-    return linkage_matrix(children, dist, n, sorts)
+    var z = linkage_matrix(children, dist, n, sorts)
+    if optimal:
+        if condensed:
+            optimal_turned(ops, z, y, n)
+        else:
+            if len(given) == 0:
+                given = observed_distances(y, n, d, metric)
+            optimal_turned(ops, z, given, n)
+    return z^
 
 
 # ---------------------------------------------------------------- a given linkage matrix
@@ -350,6 +402,110 @@ def leaves_list_run[O: ClusterOps](mut ops: O, tree: LinkageTree) raises -> List
     var order = ops.zeros_i(n)
     ops.tree_order(s.children, s.parent, s.sizes, n, pos, start, order)
     return ops.get_i(order, n)
+
+
+# ---------------------------------------------------------------- optimal_leaf_ordering, cut_tree (lane w780)
+
+
+def optimal_turned[O: ClusterOps](mut ops: O, mut z: List[Float64], y: List[Float32], n: Int) raises:
+    """SciPy's `optimal_leaf_ordering(Z, y)`: the two children of some merges of `z` (m x 4) change places, so that the
+    leaves left to right (`leaves_list`) have the least sum of distances between neighbours the tree allows; `y` the
+    condensed distances. The root's children keep their places (an order and its mirror image cost the same). A tie
+    takes the lowest leaf position (x_cluster/tree_bodies.mojo, `olo_*`); the sums are float32."""
+    var m = n - 1
+    var children = List[Int32](capacity=2 * m)
+    var hgt = List[Float32](capacity=m)
+    for t in range(m):  # small-loop(two words per merge, once per call)
+        children.append(Int32(Int(z[4 * t])))
+        children.append(Int32(Int(z[4 * t + 1])))
+        hgt.append(Float32(z[4 * t + 2]))
+    var tree = LinkageTree(n, children^, hgt^)
+    var s = _tree_slots(ops, tree)
+    var pos = ops.zeros_i(n)
+    var start = ops.zeros_i(m)
+    var order = ops.zeros_i(n)
+    ops.tree_order(s.children, s.parent, s.sizes, n, pos, start, order)
+    var sizes = ops.get_i(s.sizes, m)
+    var pairs = List[Int](capacity=m)
+    var left = 1
+    for t in range(m):  # small-loop(one product per merge, once per call)
+        var l = Int(tree.children[2 * t])
+        var r = Int(tree.children[2 * t + 1])
+        left = 1 if l < n else Int(sizes[l - n])
+        pairs.append(left * (1 if r < n else Int(sizes[r - n])))
+    var turned = ops.zeros_i(m)
+    var ds = ops.put(y)
+    ops.tree_optimal(s.children, s.sizes, start, order, ds, n, left, pairs, turned)
+    var flags = ops.get_i(turned, m)
+    for t in range(m):  # small-loop(one compare per merge, once per call)
+        if flags[t] != 0:
+            var first = z[4 * t]
+            z[4 * t] = z[4 * t + 1]
+            z[4 * t + 1] = first
+
+
+def merge_ranks(tree: LinkageTree, heights: List[Float64]) raises -> List[Int]:
+    """The merges in the order SciPy's `cut_tree` applies them (`_order_cluster_tree`): by height; of equal heights the
+    one its walk from the root (breadth first, right child before left) meets last comes first, so a merge follows the
+    merges below it. Serial by nature (a walk), O(m) words once per call."""
+    var n = tree.n
+    var m = n - 1
+    var walk = List[Int](capacity=m)
+    walk.append(m - 1)
+    var at = 0
+    while at < len(walk):  # small-loop(every merge once)
+        var t = walk[at]
+        at += 1
+        var r = Int(tree.children[2 * t + 1])
+        var l = Int(tree.children[2 * t])
+        if r >= n:
+            walk.append(r - n)
+        if l >= n:
+            walk.append(l - n)
+    var order = List[Int](capacity=m)
+    for k in range(m):  # small-loop(the walk reversed)
+        order.append(walk[m - 1 - k])
+    stable_order_by[DType.float64](heights, order)
+    return order^
+
+
+def cut_tree_run[O: ClusterOps](
+    mut ops: O, tree: LinkageTree, order: List[Int], applied: List[Int32]
+) raises -> List[Int32]:
+    """SciPy's `cut_tree`: per cut c (a row of the answer) the cluster number of each leaf after the first applied[c]
+    merges of `order` (`merge_ranks`), numbered from 0 by each cluster's lowest leaf."""
+    var n = tree.n
+    var m = n - 1
+    var low = List[Int32](capacity=m)
+    var rank = List[Int32](length=m, fill=Int32(0))
+    for t in range(m):  # small-loop(serial by nature: a merge's lowest leaf is the lower of its children's)
+        var l = tree.children[2 * t]
+        var r = tree.children[2 * t + 1]
+        var a = l if Int(l) < n else low[Int(l) - n]
+        var b = r if Int(r) < n else low[Int(r) - n]
+        low.append(a if a < b else b)
+        rank[order[t]] = Int32(t)
+    var cs = ops.put_i(tree.children)
+    var parent = ops.zeros_i(n + m)
+    ops.tree_parent(cs, n, m, parent)
+    var rs = ops.put_i(rank)
+    var ls = ops.put_i(low)
+    var cuts = len(applied)
+    var batch = max(1, min(cuts, CUT_CELLS // n))
+    var got = List[Int32](capacity=cuts * n)
+    var c0 = 0
+    while c0 < cuts:  # driver-loop: over the launches of at most CUT_CELLS cells
+        var nc = min(batch, cuts - c0)
+        var part = List[Int32](capacity=nc)
+        for c in range(nc):  # small-loop(the launch's cuts)
+            part.append(applied[c0 + c])
+        var labels = ops.zeros_i(nc * n)
+        var counts = ops.put_i(part)
+        ops.tree_cut(parent, rs, ls, counts, n, nc, labels)
+        var words = ops.get_i(labels, nc * n)
+        got.extend(words^)
+        c0 += nc
+    return got^
 
 
 struct CophenetAnswer(Movable):

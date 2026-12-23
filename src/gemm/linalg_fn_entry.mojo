@@ -68,6 +68,7 @@ The same kernels on the same words in the same order: bits unchanged against the
   40  linalg.orthogonal_procrustes          (lane w530-t13, scipy.linalg's) one GEMM, op 16's SVD, one GEMM, XD_NORM
   41  linalg.null_space                     (lane w729, scipy.linalg's) op 16's SVD, the null columns of Vh^T
   42  linalg.orth                           (lane w729, scipy.linalg's) op 16's thin SVD, the leading columns of U
+  43  spatial.procrustes                    (lane w780, scipy.spatial's) two standardizations, then op 40's steps
   (linalg.inv, det, slogdet, cond and lu are the decomposition table's: x_decomp/fn_entry.mojo, on lu_factor's and
   solve's routes; audit w530-t13a moved cond there so its inverse is linalg.inv's; linalg.eig, eigvals, schur and
   hessenberg have their own table, decomposition/eig_general_fn_entry.mojo)
@@ -110,6 +111,7 @@ from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMB
 from core.member_convert import member_convert
 from core.result_store import ResultArray, result_mint
 from core.result_array import ResultNesting, result_shaped
+from core.result_words import result_bytes, result_words  # lane w781: a typed list as a field
 from core.tensor_view import shape_text
 from x_decomp.linalg_ops_lowbit_run import (
     LIN_OP_GEMM, LIN_OP_GEMM_BF16, LIN_OP_GEMM_INT8, LIN_OP_QUANTIZE_INT8, LIN_OP_DEQUANTIZE_INT8, LIN_OP_GEMM_INT15,
@@ -119,6 +121,8 @@ from x_decomp.linalg_ops_lowbit_run import (
 from x_decomp.linalg_ops_kit_run import LinKit, lin_svd_tall_run, lin_svd_hermitian_run, _lin_tsqr_on
 # lane w530-t13: linalg.pinv / norm / polar / orthogonal_procrustes (ops 37-40) and the SVD and QR sign rules
 from x_decomp.linalg_ops_kit_run import OP_MUL, OP_SELECT, OP_RECIP
+from x_decomp.linalg_ops_kit_run import OP_DIV, OP_SUB, OP_SCALE  # lane w780: spatial.procrustes
+from checks.numerics import identical_sqrt
 from x_decomp.pinv_cell import pinv_cutoff, pinv_rtol_default
 from x_decomp.norm_cell import NORM_SUMSQ, NORM_SUMABS, NORM_MAXABS, NORM_MINABS, NORM_NONZERO, NORM_POWP
 # audit w530-t13a: numpy's norm orders over XD_NORM and the svdvals body, one module linalg.norm and linalg.cond share
@@ -155,7 +159,7 @@ from pkpd.codes import PK_NMAX, PK_EXPM_SINGULAR, PK_EXPM_OK, PK_EXPM_NONFINITE
 from gemm.linalg_expm_wide import EXPM_WIDE_MIN_ORDER, lin_expm_wide  # lane w649: expm of one large matrix
 
 comptime LINALG_FN_ABI = "mojolearn.linalg.functions.v1"
-comptime LINALG_FN_OPERATION_COUNT = 43
+comptime LINALG_FN_OPERATION_COUNT = 44
 comptime LINALG_FN_ADDRESSES = 24
 #: lane W2-CORE (the ONE spelling, W2-GEN's conversion of the linalg / lowbit / pharmacometrics rows): ints 0 .. 15 as
 #: before, then input j's [rank, extent 0 .. 7] at ints 16 + 9 j .. 24 + 9 j (its rank_pack / extents_pack: the nine
@@ -167,7 +171,7 @@ comptime LINALG_FN_NUM_GIVEN = 70
 comptime LINALG_FN_FLOATS = 8
 
 #: The operation list a later tool reads (code, public name, the float words' parameter).
-comptime LINALG_FN_OPERATIONS = "0 matmul -;2 profile -;3 require_identical -;4 to_bf16 -;5 from_bf16 -;6 quantize_int8 -;7 dequantize_int8 -;8 matmul_bf16 -;9 matmul_int8 -;10 quantize_int15 -;11 dequantize_int15 -;12 matmul_int15 -;13 qr -;14 eigh -;15 svdvals -;16 svd -;17 expm -;18 expm_multiply grid;22 widen_bf16 -;23 pack_one -;24 materialize_one -;25 is_packed -;26 format_of -;27 pack -;28 unpack -;29 BF16Weight -;30 Int8Weight -;31 widen_f16 -;32 solve_triangular -;33 cholesky -;34 cho_factor -;35 cho_solve -;36 eigvalsh -;37 pinv -;38 norm -;39 polar -;40 orthogonal_procrustes -;41 null_space -;42 orth -"
+comptime LINALG_FN_OPERATIONS = "0 matmul -;2 profile -;3 require_identical -;4 to_bf16 -;5 from_bf16 -;6 quantize_int8 -;7 dequantize_int8 -;8 matmul_bf16 -;9 matmul_int8 -;10 quantize_int15 -;11 dequantize_int15 -;12 matmul_int15 -;13 qr -;14 eigh -;15 svdvals -;16 svd -;17 expm -;18 expm_multiply grid;22 widen_bf16 -;23 pack_one -;24 materialize_one -;25 is_packed -;26 format_of -;27 pack -;28 unpack -;29 BF16Weight -;30 Int8Weight -;31 widen_f16 -;32 solve_triangular -;33 cholesky -;34 cho_factor -;35 cho_solve -;36 eigvalsh -;37 pinv -;38 norm -;39 polar -;40 orthogonal_procrustes -;41 null_space -;42 orth -;43 procrustes -"
 
 #: fast-kernels2 (2026-12-07): matmul's float64 route (gemm/gemm_f64_fast.mojo) exists in a fast GPU library off
 #: Apple (no float64 on Metal); in an identical library, the CPU column and Apple the C call casts float64 operands
@@ -227,6 +231,8 @@ comptime LINALG_FN_PROCRUSTES = 40
 # lane w729 (2026-12-23): scipy.linalg's null_space and orth
 comptime LINALG_FN_NULL_SPACE = 41
 comptime LINALG_FN_ORTH = 42
+# lane w780: scipy.spatial.procrustes, on op 40's steps
+comptime LINALG_FN_SPATIAL_PROCRUSTES = 43
 
 # ---- the request's slots (module note)
 comptime LINALG_FN_LIN = 0
@@ -3095,6 +3101,58 @@ def _procrustes(a: _IntP, q: _IntP) raises:
     linalg_fn_field(a, String("scale"), MEMBER_F32, out_batch, scales^)
 
 
+def _spatial_procrustes(a: _IntP) raises:
+    """Op 43 `spatial.procrustes(data1, data2, *, device)` (scipy/spatial/_procrustes.py; lane w780): both matrices
+    centered on their columns' means and brought to Frobenius norm 1, then the second turned and scaled onto the first
+    by op 40's R and scale (A^T B's SVD). Every pass over the rows is a kit operation, on this library's column. Fields
+    mtx1, mtx2 (m x n), disparity (the sum of squared differences: a scalar)."""
+    var ashape = linalg_fn_shape(a, 0)
+    var bshape = linalg_fn_shape(a, 1)
+    if len(ashape) != 2 or len(bshape) != 2:
+        raise Error("ValueError: Input matrices must be two-dimensional")
+    var m = ashape[0]
+    var n = ashape[1]
+    if bshape[0] != m or bshape[1] != n:
+        raise Error("ValueError: Input matrices must be of same shape")
+    if m * n == 0:
+        raise Error("ValueError: Input matrices must be >0 rows and >0 cols")
+    _finite_or_refuse(a, 0, m * n)
+    _finite_or_refuse(a, 1, m * n)
+    var first = List[UInt8]()
+    var second = List[UInt8]()
+    var left: List[Float32] = [Float32(0)]  # the disparity
+    var kit = _kit(a)
+    try:
+        var rows = kit.constant(Float32(m))
+        var unit = List[Int]()  # the two standardized matrices
+        for which in range(2):  # small-loop(the two inputs)
+            var x = kit.borrow(a[LINALG_FN_IN0 + which], m, n)
+            var mean = kit.ew(OP_DIV, kit._sum(x, True), rows)
+            var z = kit.ew(OP_SUB, x, mean)
+            var size = identical_sqrt(kit.total_word(kit.ew(OP_MUL, z, z)))
+            if size == Float32(0):
+                raise Error("ValueError: Input matrices must contain >1 unique points")
+            var length = kit.constant(size)
+            unit.append(kit.ew(OP_DIV, z, length))
+        var u = 0
+        var w = 0
+        var vt = 0
+        var product_at = kit.addr(kit.mm(unit[0], unit[1], ta=True))
+        _svd_kit(kit, product_at, n, n, False, False, u, w, vt)
+        var scale = kit.total_word(w)
+        var turned = kit.mm(unit[1], kit.mm(u, vt), tb=True)
+        var fitted = kit.ew(OP_SCALE, turned, scalar=Float64(scale))
+        var gap = kit.ew(OP_SUB, unit[0], fitted)
+        left[0] = kit.total_word(kit.ew(OP_MUL, gap, gap))
+        first = result_bytes(kit.ptr(unit[0]), m * n)
+        second = result_bytes(kit.ptr(fitted), m * n)
+    finally:
+        kit.close()
+    linalg_fn_field(a, String("mtx1"), MEMBER_F32, ashape, first^)
+    linalg_fn_field(a, String("mtx2"), MEMBER_F32, ashape, second^)
+    _results(a)[].append(result_words(String("disparity"), left, 0))
+
+
 # ---- the packed weights (bindings/lowbit_weight_pyapi_door.mojo)
 
 
@@ -3635,6 +3693,8 @@ def linalg_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             _procrustes(a, q)
         elif operation == LINALG_FN_NULL_SPACE or operation == LINALG_FN_ORTH:
             _basis(a, q, f, operation == LINALG_FN_NULL_SPACE)
+        elif operation == LINALG_FN_SPATIAL_PROCRUSTES:
+            _spatial_procrustes(a)
         else:
             # 19 and 20, the retired linalg_fast.matmul_fused / has_fused (no schema row routes them)
             raise Error("RuntimeError: unknown linalg function " + String(operation))

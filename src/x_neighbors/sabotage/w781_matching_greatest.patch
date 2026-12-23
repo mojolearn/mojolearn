@@ -1,0 +1,12 @@
+diff --git a/x_neighbors/csgraph_match.mojo b/x_neighbors/csgraph_match.mojo
+--- a/x_neighbors/csgraph_match.mojo
++++ b/x_neighbors/csgraph_match.mojo
+@@ -173,7 +173,7 @@
+     got.w[word] = m << shift
+     if shift != 0 and word + 1 < K:
+         got.w[word + 1] = m >> (UInt64(64) - shift)
+-    if ((bits >> 63) != 0) != negate:
++    if ((bits >> 63) != 0) == negate:  # SABOTAGE (w781-matching-greatest): the greatest weight for the least
+         return Wide[K]().less(got)
+     return got^
+

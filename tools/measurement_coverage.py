@@ -461,6 +461,28 @@ NOT_MEASURED = (
      "dataset holds a linkage matrix"),
     ("mojolearn.cluster.hierarchy.inconsistent", "the inconsistency statistics of a given linkage matrix (a bounded "
      "walk per merge); no board dataset holds a linkage matrix"),
+    # lane w780 (2026-12-23): the rest of cluster.hierarchy, cluster.vq, sparse.csgraph and spatial
+    ("mojolearn.cluster.hierarchy.optimal_leaf_ordering", "the order of a given linkage matrix's leaves; no board "
+     "dataset holds a linkage matrix"),
+    ("mojolearn.cluster.hierarchy.cut_tree", "the cuts of a given linkage matrix (a walk per leaf and cut); no board "
+     "dataset holds a linkage matrix"),
+    ("mojolearn.cluster.vq.whiten", "one pass per column (StandardScaler's work without its shift)"),
+    ("mojolearn.cluster.vq.vq", "one labelling pass of k-means, timed inside the kmeans lanes' fits"),
+    ("mojolearn.cluster.vq.kmeans", "SciPy's stopping rule over the k-means lanes' labelling and sums"),
+    ("mojolearn.cluster.vq.kmeans2", "a given number of the k-means lanes' steps"),
+    *[("mojolearn.sparse.csgraph." + _name, "a graph routine; no board dataset holds a graph with " + _why)
+      for _name, _why in (("bellman_ford", "negative weights"), ("floyd_warshall", "dense weights"),
+                          ("johnson", "negative weights"), ("breadth_first_order", "a start node"),
+                          ("depth_first_order", "a start node"), ("reverse_cuthill_mckee", "a matrix to reorder"),
+                          ("maximum_flow", "capacities"), ("min_weight_full_bipartite_matching", "two sides"))],
+    *[("mojolearn.spatial.distance." + _name, "one distance of two vectors: cdist's cell once; no array of pairs to time")
+      for _name in ("euclidean", "sqeuclidean", "cityblock", "chebyshev", "minkowski", "cosine", "correlation",
+                    "canberra", "braycurtis", "jensenshannon", "seuclidean", "mahalanobis", "hamming", "jaccard", "dice",
+                    "rogerstanimoto", "russellrao", "sokalsneath", "yule")],
+    ("mojolearn.spatial.distance_matrix", "cdist(metric='minkowski') under SciPy's older name (one body)"),
+    ("mojolearn.spatial.procrustes", "two standardizations around linalg.orthogonal_procrustes' steps, on small sets"),
+    *[("mojolearn.spatial." + _name, "an exact hull; no board dataset asks for one")
+      for _name in ("ConvexHull", "Delaunay", "Voronoi")],
     # lane w752 (2026-12-23): scipy.fft's other names around the one FFT pass
     *[("mojolearn.fft." + _name, "the library's FFT pass (timed by the fft lanes) between two elementwise steps")
       for _name in ("dct", "idct", "dst", "idst", "dctn", "idctn", "dstn", "idstn", "fht", "ifht", "hfft2", "hfftn",

@@ -58,6 +58,10 @@ from pkpd.seam_pkpd_answer import pkpd_seam_answer  # lane untangle2-map: the pk
 # audit w769: wasserstein_distance_nd's linear program (optimize/seam_transport.mojo), by linprog's own run
 from core.seam_ids_u3 import SEAM_TRANSPORT_LP
 from optimize.transport_lp import transport_optimum
+# lane w780: linkage's distances by a metric's name (spatial/seam_condensed.mojo), by pdist's own run
+from core.seam_ids_u3 import SEAM_CONDENSED_DISTANCES
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from spatial.distance_fn_entry import distance_condensed
 
 #: core/member_route_resolve.mojo MEMBER_ROUTE_KIND_NONE.
 comptime _KIND_NONE = -1
@@ -149,6 +153,11 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
     if seam == SEAM_TRANSPORT_LP:  # audit w769: once per wasserstein_distance_nd call
         transport_optimum(split_int(aa, na, 0), split_int(aa, na, 1), split_int(pp, np, 1), split_int(pp, np, 2),
                           split_int(aa, na, 2))
+        return
+    if seam == SEAM_CONDENSED_DISTANCES:  # lane w780: once per linkage / optimal_leaf_ordering call that needs it
+        distance_condensed[not MEMBER_ROUTE_COLUMN_HOST](split_int(aa, na, 0), split_int(pp, np, 1),
+                                                         split_int(pp, np, 2), split_int(pp, np, 3),
+                                                         split_int(aa, na, 1))
         return
     if seam == SEAM_SCHEMA_ROWS:  # last: once per estimator per binary, after every per-call seam
         schema_rows_put(schema_rows_stats(split_int(pp, np, 1)), aa, na)

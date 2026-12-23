@@ -1,0 +1,21 @@
+diff --git a/x_neighbors/csgraph_more.mojo b/x_neighbors/csgraph_more.mojo
+--- a/x_neighbors/csgraph_more.mojo
++++ b/x_neighbors/csgraph_more.mojo
+@@ -304,7 +304,7 @@
+ def scc_decide_kernel(n: Int32, comp: _I32P, color: _I32P, mark: _I32P):
+     var v = _gid()
+     if v < Int(n) and mark.unsafe_load(v) != Int32(0):
+-        comp.unsafe_store(v, color.unsafe_load(v))
++        comp.unsafe_store(v, Int32(v))  # SABOTAGE (w780-scc-each-alone): every node a component of its own
+
+
+ def scc_first_kernel(n: Int32, comp: _I32P, first: _I32P):
+@@ -361,7 +361,7 @@
+                 while True:
+                     var w = Int(stack.pop())
+                     held[w] = False
+-                    root[w] = Int32(v)
++                    root[w] = Int32(w)  # SABOTAGE (w780-scc-each-alone): every node a component of its own
+                     if w == v:
+                         break
+     return root^

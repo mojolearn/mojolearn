@@ -1,0 +1,116 @@
+{
+  "module": "spatial",
+  "source": "lane w780 (2026-12-23): scipy.spatial's distance_matrix, procrustes, ConvexHull, Delaunay and Voronoi (SciPy 1.18.1 scipy/spatial/_kdtree.py, _procrustes.py, _qhull.pyx) with SciPy's names and argument order. ONE BODY each: distance_matrix is cdist's minkowski cell (spatial/distance_fn_entry.mojo operation 0), procrustes linalg.orthogonal_procrustes' steps between two standardizations (gemm/linalg_fn_entry.mojo operation 43), the three hulls x_neighbors/hull.mojo. Searched before adding: graph.spatial_neighbors(delaunay=True) answers the edges of the Delaunay subdivision (x_neighbors/spatial_par.mojo), not simplices.",
+  "note": "SciPy's three hull classes are functions whose result holds the class's attributes. The hulls take float64 points and decide every side exactly, so the facets do not depend on the machine. A GPU library finds the facets and makes the answer on the device (lane w781), in up to eight dimensions.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.graph.functions.v1", "host": "x_neighbors/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8},
+      "dims": {"n": {"int": 1}, "d": {"int": 2}},
+      "entry_result": true,
+      "arrays": ["points"],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    "arrays": {
+      "points": {"role": "x", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[n,d]", "pack": {"address": 0}, "finite_text": "ValueError: Points cannot contain NaN", "shape_text": "ValueError: `points` should be a 2-dimensional array", "doc": "The points, (npoints, ndim), finite, of two or more dimensions."}
+    },
+    "params": {
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Which library answers: None uses this one."},
+      "furthest_site": {"type": "truthy", "default": false, "pack": {"int": 3}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "The farthest-site form: simplices whose circumscribed sphere holds every point, and the regions of what lies farthest from a point. Only corners of the points' hull take part."},
+      "incremental": {"type": "refuse_unless_default", "refuse_if": "truthy", "default": false, "refuse_text": "NotImplementedError: mojolearn.spatial: incremental=True keeps a structure to add points to, which this function's result is not; call it again with all the points", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "False only: the result takes no further points."},
+      "qhull_options": {"type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.spatial: qhull_options are Qhull's own words and Qhull is not used; pass qhull_options=None", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str|None", "doc": "None only: Qhull is not used."}
+    }
+  },
+  "functions": [
+    {
+      "name": "distance_matrix",
+      "doc": "The Minkowski distances between every row of x and every row of y (scipy.spatial.distance_matrix; SciPy asks for spatial.distance.cdist in its place). Computed in float32. Example: distance_matrix([[0, 0], [0, 1]], [[1, 0], [1, 1]]) is [[1, 1.4142135], [1.4142135, 1]].",
+      "note": "lane w780: operation 0 of mojolearn.spatial.distance.v1 with the metric word minkowski (4)",
+      "signature": ["x", "y", "p", "threshold", "*", "device"],
+      "entry": {"table": "mojolearn.spatial.distance.v1", "operation": 0, "host": "spatial/distance_fn_entry.mojo distance_fn_v1", "device": "spatial/distance_fn_entry.mojo distance_fn_v1", "layout": "descriptor", "addresses": 10, "ints": 40, "floats": 6},
+      "dims": {"m": {"int": 0}, "d": {"int": 1}, "n": {"int": 2}, "e": {"int": 3}},
+      "fixed": [{"int": 4, "value": 4}],
+      "arrays": [
+        {"name": "x", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[m,d]", "pack": {"address": 0}, "dtype_pack": {"int": 19}, "shape_text": "ValueError: XA must be a 2-dimensional array.", "doc": "The first vectors, one a row."},
+        {"name": "y", "role": "y", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,e]", "pack": {"address": 1}, "dtype_pack": {"int": 32}, "shape_text": "ValueError: XB must be a 2-dimensional array.", "doc": "The second vectors, one a row, of x's length."}
+      ],
+      "params": [
+        {"name": "p", "type": "number", "default": 2, "pack": {"float": 0}, "none_flag_word": 20, "kind_texts": ["", "", "TypeError: mojolearn.spatial.distance_matrix: p must be a number, got {repr}", "TypeError: mojolearn.spatial.distance_matrix: p must be a number, got {repr}", ""], "stage": "construct", "value": "float", "doc": "The order of the norm (above 0; inf: the largest difference)."},
+        {"name": "threshold", "type": "ignored", "default": 1000000, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int", "doc": "Accepted for SciPy's signature: it chooses SciPy's memory layout, not the answer."},
+        "device"
+      ],
+      "outputs": [
+        {"name": "Y", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The (M, N) distances."}
+      ]
+    },
+    {
+      "name": "procrustes",
+      "doc": "Compare two sets of points up to shift, scale, rotation and reflection (scipy.spatial.procrustes): both are centered and brought to unit size, the second is turned and scaled onto the first as closely as possible, and the disparity is the sum of the squared differences left. Computed in float32. Example: for [[1, 3], [1, 2], [1, 1], [2, 1]] and [[4, -2], [4, -4], [4, -6], [2, -6]], its mirror image at twice the size, the disparity is 0.",
+      "note": "lane w780: operation 43 of mojolearn.linalg.functions.v1 (gemm/linalg_fn_entry.mojo _spatial_procrustes)",
+      "signature": ["data1", "data2", "*", "device"],
+      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 43, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
+      "dims": {"n": null, "nb": null},
+      "arrays": [
+        {"name": "data1", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "doc": "The reference points, one a row."},
+        {"name": "data2", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[nb]", "any_rank": true, "rank_pack": {"int": 25}, "extents_pack": {"int": 26}, "pack": {"address": 4}, "doc": "The points fitted to them, of the same shape."}
+      ],
+      "params": ["device"],
+      "outputs": [
+        {"name": "mtx1", "kind": "data", "entry": true, "dtype": "F32", "doc": "data1 centered and of unit size."},
+        {"name": "mtx2", "kind": "data", "entry": true, "dtype": "F32", "doc": "data2 centered, turned and scaled onto mtx1."},
+        {"name": "disparity", "kind": "data", "entry": true, "dtype": "F32", "doc": "The sum of the squared differences of mtx1 and mtx2, a number."}
+      ]
+    },
+    {
+      "name": "ConvexHull",
+      "doc": "The convex hull of points in two or more dimensions (scipy.spatial.ConvexHull, as a function whose result holds the class's attributes). simplices are the hull's facets (edges in the plane, triangles in space, a flat face with more corners in several), each row's points ascending and the rows in lexicographic order; neighbors[i, k] is the facet across from the k-th point of facet i. Whether a point lies on a facet is decided exactly, and only true corners are vertices. In the plane area is the perimeter and volume the area, as in SciPy. A GPU library computes hulls of up to eight dimensions on the device; above that it uses the CPU and a warning says so. Example: the vertices of [[0, 0], [2, 0], [2, 2], [0, 2], [1, 1]] are [0, 1, 2, 3], the area 8 and the volume 4.",
+      "note": "lane w780: operation 31 of mojolearn.graph.functions.v1 (x_neighbors/hull.mojo convex_hull_of)",
+      "signature": ["points", "incremental", "qhull_options", "*", "device"],
+      "entry": {"operation": 31},
+      "result_object": true, "result_class": {"name": "ConvexHullResult"},
+      "params": ["incremental", "qhull_options", "device"],
+      "outputs": [
+        {"name": "vertices", "kind": "data", "entry": true, "dtype": "I32", "doc": "The corners: in the plane counterclockwise from the lowest number, else ascending."},
+        {"name": "simplices", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The points of each facet, (nfacet, ndim)."},
+        {"name": "neighbors", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The facet across from each point of each facet, (nfacet, ndim)."},
+        {"name": "equations", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "[normal, offset] of each facet's plane, the normal outward and of length 1, (nfacet, ndim + 1)."},
+        {"name": "area", "kind": "data", "entry": true, "dtype": "F64", "doc": "The size of the hull's surface."},
+        {"name": "volume", "kind": "data", "entry": true, "dtype": "F64", "doc": "The size of the hull."}
+      ]
+    },
+    {
+      "name": "Delaunay",
+      "doc": "The Delaunay triangulation of points in two or more dimensions (scipy.spatial.Delaunay, as a function whose result holds the class's attributes): simplices whose circumscribed sphere holds no point inside. Rows are in lexicographic order of their points; in the plane each triangle is given counterclockwise from its lowest point. neighbors[i, k] is the simplex across from the k-th point of simplex i, -1 for none. Every test is exact; points on one empty sphere are triangulated in one fixed way. A point given twice is a corner once. With furthest_site=True the simplices are those whose sphere holds every point. A GPU library computes it on the device for points of up to seven dimensions; above that it uses the CPU and a warning says so. Example: the simplices of [[0, 0], [4, 0], [0, 4], [1, 1]] are [[0, 1, 3], [0, 3, 2], [1, 2, 3]].",
+      "note": "lane w780: operation 32 of mojolearn.graph.functions.v1 (x_neighbors/hull.mojo: the lower hull of the lifted points). vertex_neighbor_vertices, a pair in SciPy, is two fields",
+      "signature": ["points", "furthest_site", "incremental", "qhull_options", "*", "device"],
+      "entry": {"operation": 32},
+      "result_object": true, "result_class": {"name": "DelaunayResult"},
+      "params": ["furthest_site", "incremental", "qhull_options", "device"],
+      "outputs": [
+        {"name": "simplices", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The points of each simplex, (nsimplex, ndim + 1)."},
+        {"name": "neighbors", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The simplex across from each point of each simplex, (nsimplex, ndim + 1); -1 for none."},
+        {"name": "convex_hull", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The points of each facet of the points' hull, (nfacet, ndim)."},
+        {"name": "vertex_to_simplex", "kind": "data", "entry": true, "dtype": "I32", "doc": "The lowest simplex that holds each point, (npoints,); -1 for a point given twice, or with furthest_site=True inside the hull."},
+        {"name": "vertex_neighbor_indptr", "kind": "data", "entry": true, "dtype": "I32", "doc": "The neighbours of point k are vertex_neighbor_indices[vertex_neighbor_indptr[k]:vertex_neighbor_indptr[k + 1]] (the first of SciPy's pair vertex_neighbor_vertices)."},
+        {"name": "vertex_neighbor_indices", "kind": "data", "entry": true, "dtype": "I32", "doc": "The points that share a simplex with each point, ascending (the second of that pair)."}
+      ]
+    },
+    {
+      "name": "Voronoi",
+      "doc": "The Voronoi diagram of points in two or more dimensions (scipy.spatial.Voronoi, as a function whose result holds the class's attributes). vertices are the points as far from three or more (in space four or more) of the given points as from no nearer one; a ridge lies between the two points of ridge_points; a region is what lies nearest to a point. SciPy's lists of lists ridge_vertices and regions are given as one array each with the places where the lists begin: list k is a[indptr[k]:indptr[k + 1]]; -1 stands for a vertex at infinity and comes first. regions are in the order of the points. In the plane a region's vertices are in order around it, in space a ridge's. With furthest_site=True a region is what lies farthest from a point (empty for a point inside the hull). The simplices behind it are found exactly. A GPU library computes it on the device for points of up to seven dimensions; above that it uses the CPU and a warning says so. Example: for [[0, 0], [4, 0], [0, 4], [1, 1]] the vertices are [[2, -1], [-1, 2], [3.5, 3.5]].",
+      "note": "lane w780: operation 33 of mojolearn.graph.functions.v1 (x_neighbors/hull.mojo voronoi_of)",
+      "signature": ["points", "furthest_site", "incremental", "qhull_options", "*", "device"],
+      "entry": {"operation": 33},
+      "result_object": true, "result_class": {"name": "VoronoiResult"},
+      "params": ["furthest_site", "incremental", "qhull_options", "device"],
+      "outputs": [
+        {"name": "vertices", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The coordinates of the Voronoi vertices, (nvertices, ndim)."},
+        {"name": "ridge_points", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The two points each ridge lies between, (nridges, 2)."},
+        {"name": "ridge_vertices", "kind": "data", "entry": true, "dtype": "I32", "doc": "The vertices of the ridges, one list after another."},
+        {"name": "ridge_indptr", "kind": "data", "entry": true, "dtype": "I32", "doc": "Where each ridge's list begins, (nridges + 1,)."},
+        {"name": "regions", "kind": "data", "entry": true, "dtype": "I32", "doc": "The vertices of the points' regions, one list after another."},
+        {"name": "region_indptr", "kind": "data", "entry": true, "dtype": "I32", "doc": "Where each point's list begins, (npoints + 1,)."}
+      ]
+    }
+  ]
+}

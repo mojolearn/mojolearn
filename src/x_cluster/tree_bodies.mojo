@@ -222,3 +222,173 @@ def tree_flat_label_cell(leaf: Int, keys: IPtr, rank: IPtr, labels: IPtr):
     """The flat cluster number of a leaf: 1 + the clusters keyed before its own (rank is the exclusive scan of the
     key flags)."""
     labels[leaf] = rank[Int(keys[leaf])] + 1
+
+
+# ---------------------------------------------------------------- cut_tree (lane w780)
+
+
+@always_inline
+def tree_cut_key_cell(
+    leaf: Int, applied: Int, par: IPtr, rank: IPtr, low: IPtr, n: Int, keys: IPtr, flags: IPtr, at: Int,
+):
+    """SciPy's `cut_tree` for one leaf and one column, the partition after the first `applied` merges of SciPy's order
+    (`rank[t]` merge t's place in it): the leaf's cluster is led by its highest ancestor among them, else it is the leaf
+    alone. SciPy numbers a merged cluster by the lower of its two numbers and closes the gap, from 0 .. n - 1 at the
+    leaves, so a cluster's number is its rank by its lowest leaf. keys[at] = that lowest leaf (`low[t]` for merge t);
+    flags[at] = 1 on the leaf that is the lowest of its cluster."""
+    var v = leaf
+    var lead = -1
+    while True:
+        var p = Int(par[v])
+        if p == v:
+            break
+        if Int(rank[p - n]) < applied:
+            lead = p - n
+        v = p
+    var key = leaf if lead < 0 else Int(low[lead])
+    keys[at] = Int32(key)
+    flags[at] = 1 if key == leaf else 0
+
+
+# ---------------------------------------------------------------- optimal_leaf_ordering (lane w780)
+#
+# Bar-Joseph, Gifford and Jaakkola (2001), SciPy's `optimal_leaf_ordering`: of the 2^(n - 1) orders a tree allows, the one
+# with the least sum of distances between neighbouring leaves. Leaves are named by their POSITION in `prelist` order
+# (`tree_order_cell`), so every node is a range of positions. For merge t with the left range L and the right range R,
+#
+#     T(p, k) = min over m in far(L, p) of cost(p, m) + D(m, k)        p in L, k in R
+#     cost(p, q) = min over k in far(R, q) of T(p, k) + cost(k, q)     p in L, q in R
+#
+# cost(p, q) is the least length of t's leaves laid out from p at one end to q at the other. far(S, p) is the child of S
+# that does not hold p (p itself when S is one leaf, cost 0). A pair of positions meets in exactly one merge, so ONE n x n
+# matrix holds every cost (at the lower position's row, the higher one's column) and every T (mirrored: at [k, p]), and one
+# int matrix of the same layout the k and the m that gave them. A tie takes the lowest position. Work n^3, each merge's
+# cells independent, the merges in order (each reads its children's cells).
+
+
+@always_inline
+def olo_far(child: Int, p: Int, n: Int, ch: IPtr, sizes: IPtr, start: IPtr, mut lo: Int, mut hi: Int):
+    """far(child, p) as positions [lo, hi): the child of `child` that does not hold position p; p itself for a leaf."""
+    if child < n:
+        lo = p
+        hi = p + 1
+        return
+    var u = child - n
+    var first = Int(start[u])
+    var middle = first + tree_node_size(Int(ch[2 * u]), n, sizes)
+    if p < middle:
+        lo = middle
+        hi = first + Int(sizes[u])
+    else:
+        lo = first
+        hi = middle
+
+
+@always_inline
+def olo_distance(a: Int, b: Int, order: IPtr, d: FPtr, n: Int) -> Float32:
+    """The distance of the leaves at two positions, from the condensed distances of the observations."""
+    var x = Int(order[a])
+    var y = Int(order[b])
+    var i = x if x < y else y
+    var j = y if x < y else x
+    return ftz(d[n * i - (i * (i + 1)) // 2 + j - i - 1])
+
+
+@always_inline
+def olo_reach_cell(
+    t: Int, c: Int, ch: IPtr, sizes: IPtr, start: IPtr, order: IPtr, d: FPtr, n: Int, cost: FPtr, arg: IPtr,
+):
+    """T(p, k) of merge t for cell c of its left x right pairs, stored at [k, p]."""
+    var left = Int(ch[2 * t])
+    var right = Int(ch[2 * t + 1])
+    var sr = tree_node_size(right, n, sizes)
+    var p = Int(start[t]) + c // sr
+    var k = Int(start[t]) + tree_node_size(left, n, sizes) + c % sr
+    var lo = 0
+    var hi = 0
+    olo_far(left, p, n, ch, sizes, start, lo, hi)
+    var least = Float32(0)
+    var at = -1
+    for m in range(lo, hi):
+        var own = Float32(0)
+        if m != p:
+            own = cost[p * n + m] if p < m else cost[m * n + p]
+        var v = ftz(own + olo_distance(m, k, order, d, n))
+        if at < 0 or v < least:
+            least = v
+            at = m
+    cost[k * n + p] = least
+    arg[k * n + p] = Int32(at)
+
+
+@always_inline
+def olo_cost_cell(t: Int, c: Int, ch: IPtr, sizes: IPtr, start: IPtr, n: Int, cost: FPtr, arg: IPtr):
+    """cost(p, q) of merge t for cell c of its left x right pairs, stored at [p, q]; reads merge t's T."""
+    var left = Int(ch[2 * t])
+    var right = Int(ch[2 * t + 1])
+    var sr = tree_node_size(right, n, sizes)
+    var p = Int(start[t]) + c // sr
+    var q = Int(start[t]) + tree_node_size(left, n, sizes) + c % sr
+    var lo = 0
+    var hi = 0
+    olo_far(right, q, n, ch, sizes, start, lo, hi)
+    var least = Float32(0)
+    var at = -1
+    for k in range(lo, hi):
+        var own = Float32(0)
+        if k != q:
+            own = cost[k * n + q] if k < q else cost[q * n + k]
+        var v = ftz(cost[k * n + p] + own)
+        if at < 0 or v < least:
+            least = v
+            at = k
+    cost[p * n + q] = least
+    arg[p * n + q] = Int32(at)
+
+
+@always_inline
+def olo_end_cell(p: Int, left: Int, n: Int, cost: FPtr, best: FPtr, end: IPtr):
+    """The root's best right end for left end p < left: the lowest position on a tie."""
+    var at = left
+    var least = cost[p * n + left]
+    for q in range(left + 1, n):
+        var v = cost[p * n + q]
+        if v < least:
+            least = v
+            at = q
+    best[p] = least
+    end[p] = Int32(at)
+
+
+@always_inline
+def olo_trace(
+    left: Int, n: Int, ch: IPtr, sizes: IPtr, start: IPtr, best: FPtr, end: IPtr, arg: IPtr, first: IPtr, last: IPtr,
+    turned: IPtr,
+):
+    """turned[t] = 1 for every merge whose two children change places. Serial by nature, n - 1 steps of a few words: a
+    merge's ends are given by the merge above it. first / last: the positions at each merge's two ends."""
+    var root = n - 2
+    var p = 0
+    for u in range(1, left):
+        if best[u] < best[p]:
+            p = u
+    first[root] = Int32(p)
+    last[root] = end[p]
+    for back in range(n - 1):
+        var t = root - back
+        var l = Int(ch[2 * t])
+        var r = Int(ch[2 * t + 1])
+        var a = Int(first[t])
+        var b = Int(last[t])
+        var flip = a > b
+        var lo = b if flip else a
+        var hi = a if flip else b
+        var k = Int(arg[lo * n + hi])
+        var m = Int(arg[k * n + lo])
+        turned[t] = 1 if flip else 0
+        if l >= n:
+            first[l - n] = Int32(m if flip else lo)
+            last[l - n] = Int32(lo if flip else m)
+        if r >= n:
+            first[r - n] = Int32(hi if flip else k)
+            last[r - n] = Int32(k if flip else hi)

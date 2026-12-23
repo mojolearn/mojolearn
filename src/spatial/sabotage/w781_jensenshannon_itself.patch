@@ -1,0 +1,12 @@
+diff --git a/spatial/distance_fn_entry.mojo b/spatial/distance_fn_entry.mojo
+--- a/spatial/distance_fn_entry.mojo
++++ b/spatial/distance_fn_entry.mojo
+@@ -1818,7 +1818,7 @@
+     x: Pointer[Float32, ox], xo: Int, y: Pointer[Float32, oy], yo: Int, k: Int
+ ) -> Float32:
+     """SciPy's Jensen-Shannon distance of the k values of x from `xo` and of y from `yo`, both columns' one body."""
+-    return jensenshannon_rows[True](x, xo, y, yo, k)
++    return jensenshannon_rows[True](x, xo, x, xo, k)  # SABOTAGE (w781-jensenshannon-itself): p against p
+
+
+ def _paired_kernel[METRIC: Int](o: DPtr, x: DPtr, y: DPtr, m_in: Int64, k_in: Int64):

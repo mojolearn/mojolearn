@@ -1,0 +1,12 @@
+diff --git a/x_neighbors/hull_points.mojo b/x_neighbors/hull_points.mojo
+--- a/x_neighbors/hull_points.mojo
++++ b/x_neighbors/hull_points.mojo
+@@ -427,7 +427,7 @@
+         at += 1
+     if at == dim:
+         return rank
+-    if rank + 1 == need:
++    if rank + 2 >= need:  # SABOTAGE (w781-normals-one-short): one direction fewer is taken for enough
+         return need
+     var turn = mod_pow(row[at], q - 2, q)
+     for t in range(dim):

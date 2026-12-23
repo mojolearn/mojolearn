@@ -30,6 +30,19 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   version are refused with a message to save them again.
 - **A `CausalLM` made from a plan and given its weights owns its decode states**: a state of one such model was taken
   by another, and a stream of one kept every other from loading weights.
+### SciPy's graphs, trees and hulls
+
+- **`sparse.csgraph.shortest_path` runs the method it is given**: Dijkstra, Floyd-Warshall, Bellman-Ford or Johnson; the
+  last three take negative weights, and `'auto'` takes Johnson's when a weight is negative. New functions
+  `bellman_ford`, `floyd_warshall`, `johnson`, `breadth_first_order`, `depth_first_order`, `reverse_cuthill_mckee`,
+  `maximum_flow` and `min_weight_full_bipartite_matching` (float64 weights, compared and added exactly);
+  `connected_components` answers `connection='strong'`.
+- **`cluster.hierarchy`**: `cut_tree`, `optimal_leaf_ordering`, `linkage(optimal_ordering=True)`, and every metric of
+  `pdist` by name in `linkage`.
+- **`cluster.vq`**: `whiten`, `vq`, `kmeans` and `kmeans2`.
+- **`spatial`**: `ConvexHull`, `Delaunay` and `Voronoi` in two or more dimensions, with exact side tests and
+  `furthest_site`, `procrustes`, `distance_matrix`, and the nineteen distances of two vectors by name in
+  `spatial.distance`, `jensenshannon` also of arrays along an `axis`.
 
 ### A method word runs the algorithm it names
 

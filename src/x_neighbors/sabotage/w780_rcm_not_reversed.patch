@@ -1,0 +1,21 @@
+diff --git a/x_neighbors/csgraph_order.mojo b/x_neighbors/csgraph_order.mojo
+--- a/x_neighbors/csgraph_order.mojo
++++ b/x_neighbors/csgraph_order.mojo
+@@ -121,7 +121,7 @@
+                 order[k] = Int32(v)
+     var turned_order = List[Int32](capacity=n)
+     for q in range(n):  # the order reversed
+-        turned_order.append(order[n - 1 - q])
++        turned_order.append(order[q])  # SABOTAGE (w780-rcm-not-reversed)
+     return turned_order^
+
+
+@@ -350,7 +350,7 @@
+ def rcm_last_kernel(n: Int32, vals: _U32P, perm: _I32P):
+     var i = _gid()
+     if i < Int(n):
+-        perm.unsafe_store(Int(n) - 1 - i, Int32(vals.unsafe_load(i)))
++        perm.unsafe_store(i, Int32(vals.unsafe_load(i)))  # SABOTAGE (w780-rcm-not-reversed)
+
+
+ # ---------------------------------------------------------------- the device driver
